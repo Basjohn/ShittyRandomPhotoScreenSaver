@@ -539,20 +539,14 @@ the card edge).
   both take a member of a mapping-valued setting as a dotted key (`widgets.spotify_visualizer.fullscreen_overlays.
   display_style`), merged into the stored record. The third recipe in `--help` runs each Fullscreen Visualizer display
   style and a style switch while expanded.
-- **Cold native pipelines** (`--salt-packs [SALT]`, step 6 rung 3; `--salt-floats` opt-in): the runner installs
-  `tools/pack_salt.py` before the app, so every shader pack the saver hands the native core is salted with one salt for
-  the run (default `random`, drawn in the parent; `1..0xFFFFFFFF` repeats one) and its native pipelines are new to the
-  driver's, Qt's and the core's caches; a pack seen again in the run gets the same salted bytes, so a warm switch stays
-  warm. The salt mirrors `pipeline_prime.cpp` `saltedSpirv`: each SPIR-V variant's generator word and one
-  `OpSourceExtension "srpss-prime-salt-<salt>"`; `--salt-floats` adds rung 1's third salt (each float constant's low
-  mantissa bit; one ulp off the drawn image). The hook is the native module object: `loader.checked` returns a core
-  whose module salts the pack arguments of `composite_mode_program`, `composite_mode_field` and
-  `composite_spectrum_program` (every native mode, transition, background and field pack); every `.qsb` under the
-  Visualizer and Qt Quick shader folders is salted before the app starts so the measured switch pays a lookup. Not
-  salted: the core's built-in shaders (stage steps, Spectrum's compiled-in copy, the texture-node material, the backdrop
-  pyramid, probe and load passes), QML's own ShaderEffect packs, and OpenGL (only SPIR-V is salted). The salt is in
-  `plan.json`; `pack_salt.json` holds the presalt time, the calls, each delivered pack and what was kept unsalted.
-  Tests: `tests/test_pack_salt.py`.
+- **Cold native pipelines** (`--salt [NUMBER]`): every shader the native core gives the driver carries one number for
+  the run (default a random one, drawn in the parent; `1..0xFFFFFFFF` repeats one), so no cache has seen its pipelines;
+  a second use in the run is warm, as it would be. The core puts it in after the recipe and its key were taken
+  (`pipeline_door.h`), as the module's generator word and one `OpSourceExtension`, so keys and pictures stay, and its
+  own built-in shaders carry it too. Not salted: Qt Quick's own pipelines (QML's ShaderEffect packs, the composite's
+  material) and OpenGL. The number is in `plan.json`; `pipelines.json` is the door's account at the end: for each who
+  asked (`window`, `job`, `twin`, `list`) how many, how long together, the longest, and how many took over 100 ms. A
+  `long` one of the window's is a frame that waited. Test: `tests/test_d1_run.py`.
 
 - **Many scenes in one run** (`--showcase-session FILE`, `tools/showcase_session.py`; set by `tools/showcase_core.py`
   only): the runner changes theme, preset, arrangement and wallpaper between slides through the product's own owners and
@@ -1210,11 +1204,14 @@ reads.
 # compile on another family's queues, its uploads stay in the frame); Vulkan validated
 python native/core/python/job_service_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
     [--apis opengl vulkan] [--rounds swap lifetime | one_queue] [--photos A.jpg B.jpg ...] [--label n38_job_service]
-# Step 6 rung 1 (first pipeline creates off the render thread): whether the driver carries a compile across QRhis of
-# one device (no window, no validation; the probe's own device and two QRhis, the job queue's and queue 0's): Neon
-# Lake's basin surface and marks with glow, RGBA8 and RGBA16F x4, every SPIR-V salted so no cache has seen it; each
-# create timed alone. Verdict FEASIBLE / NOT CARRIED / INCONCLUSIVE (7 Dec, a17bbbdbd: FEASIBLE)
-python native/core/python/pipeline_prime_check.py --module-dir release/native_module [--label rung1]
+# ABI 92, what the core gives of its pipelines (Design/Shader_Preparation.md), each new to the driver by the salt: a mesh
+# pass's pipeline made ahead of the frame and told under its label (ahead), the salted picture and keys (salt), a list on
+# a running window's compile threads (list), the same in a process with nothing but a device, and on a card with one
+# graphics queue, looked for by a program started after it (prepare: one that runs already never sees what another process
+# stored), a card without mesh shaders (absent), the shipped shaders' capabilities (capabilities);
+# Vulkan validated. Needs shaderc (tools/mesh_shader_bake.py)
+python native/core/python/pipeline_door_check.py --module-dir release/native_module --require-validation
+    --layer-path <layer dir> [--rounds ahead salt list prepare absent capabilities] [--label pipeline_door]
 # N3.6, the device-loss rebuild: the hidden host's harness-only forced loss (HiddenHost.force_device_loss, no env flag)
 # on the Crossfade item at progress 0.5, twice in a row: rebuild (nothing published, the textures' lost edge sent again
 # by the owner, the frame after equal to the one before; Vulkan: a new device given from sceneGraphInvalidated on the

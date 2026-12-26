@@ -241,6 +241,152 @@ def test_a_device_with_one_graphics_queue_compiles_off_the_frame_and_uploads_in_
     assert failed["service"]["started"] is False
 
 
+def _listed(step: dict, name: str = "list") -> list[str]:
+    return [recipe["state"] for recipe in step["lists"][name]["recipes"]]
+
+
+@needs_module
+def test_a_list_never_takes_the_last_free_thread(core):
+    """ABI 92: a list of recipes compiles on what a scene leaves free, and the next scene finds a thread at once."""
+    steps = [
+        {"op": "prime_threads", "count": 3},
+        {"op": "hold_primes"},
+        {"op": "submit_list", "name": "list", "keys": [1, 2, 3, 4]},
+        {"op": "wait_entered", "count": 2},
+        {"op": "submit_primes", "name": "scene", "keys": [11]},
+        {"op": "wait_entered", "count": 3},
+        {"op": "go_primes"},
+        {"op": "wait_idle"},
+    ]
+    result = _run(core, steps)
+    during, rested = _step(result, 5), _final(result)
+    assert during["primes"]["scene"] == [RUNNING]                             # the thread the list left
+    assert _listed(during) == ["running", "running", "waiting", "waiting"]
+    assert rested["idle"] is True and _listed(rested) == ["made"] * 4 and rested["lists"]["list"]["left"] == 0
+    assert rested["service"]["lists"]["made"] == 4
+    # The control: a scene's own units take every thread there is.
+    own = [steps[0], steps[1], {"op": "submit_primes", "name": "scene", "units": 4}, {"op": "wait_entered", "count": 3}]
+    assert _final(_run(core, own))["primes"]["scene"] == [RUNNING] * 3 + [PENDING]
+    # One thread is always the last free one: such a window takes no list, and compiles none of it.
+    refused = _final(_run(core, [{"op": "prime_threads", "count": 1}, steps[2], {"op": "rest", "ms": 100}]))
+    assert _listed(refused) == ["waiting"] * 4 and refused["service"]["primes"]["threads"] == []
+    assert _step(_run(core, [{"op": "prime_threads", "count": 1}, steps[2]]), 1)["submitted"] is False
+
+
+@needs_module
+def test_a_scene_goes_before_a_list(core):
+    result = _run(core, [
+        {"op": "prime_threads", "count": 2},
+        {"op": "hold_primes"},
+        {"op": "submit_list", "name": "list", "keys": [1, 2, 3]},
+        {"op": "wait_entered", "count": 1},
+        {"op": "submit_primes", "name": "scene", "keys": [11, 12, 13, 14]},
+        {"op": "wait_entered", "count": 2},
+        {"op": "go_primes"},
+        {"op": "wait_idle"},
+    ])
+    order = _final(result)["service"]["backend"]["compiled"]
+    assert order[:2] == [1, 11] and sorted(order[2:5]) == [12, 13, 14] and order[5:] == [2, 3]
+    assert _listed(_final(result)) == ["made"] * 3
+
+
+@needs_module
+def test_a_list_waits_for_its_shaders_where_they_compile_already(core):
+    result = _run(core, [
+        {"op": "prime_threads", "count": 3},
+        {"op": "hold_primes"},
+        {"op": "submit_primes", "name": "scene", "keys": [7]},
+        {"op": "wait_entered", "count": 1},
+        {"op": "submit_list", "name": "list", "keys": [7, 8]},
+        {"op": "wait_entered", "count": 2},
+        {"op": "go_primes"},
+        {"op": "wait_idle"},
+    ])
+    assert _listed(_step(result, 5)) == ["waiting", "running"]
+    assert _step(result, 5)["packs_held"]["list"] == 0                        # both had found their shaders
+    assert _listed(_final(result)) == ["made", "made"]
+    assert _final(result)["service"]["backend"]["compiled_twice_at_once"] == 0
+
+
+@needs_module
+@pytest.mark.parametrize("end", [{"op": "drop_list", "name": "list"}, {"op": "window_gone", "wait_ms": 20000}],
+                         ids=["its owner", "its window"])
+def test_a_dropped_list_ends_with_what_runs(core, end):
+    result = _run(core, [
+        {"op": "prime_threads", "count": 3},
+        {"op": "hold_primes"},
+        {"op": "submit_list", "name": "list", "keys": [1, 2, 3, 4, 5]},
+        {"op": "wait_entered", "count": 2},
+        end,
+        {"op": "go_primes"},
+        {"op": "wait_idle"},
+        {"op": "submit_list", "name": "next", "keys": [3]},
+        {"op": "wait_idle"},
+    ])
+    assert _listed(_step(result, 4)) == ["running"] * 2 + ["dropped"] * 3
+    assert _step(result, 3)["packs_held"]["list"] == 3 and _step(result, 4)["packs_held"]["list"] == 0
+    assert _listed(_final(result)) == ["made"] * 2 + ["dropped"] * 3
+    assert _listed(_final(result), "next") == ["made"]                        # and the service takes another
+    assert sorted(_final(result)["service"]["backend"]["compiled"]) == [1, 2, 3]
+
+
+@needs_module
+def test_a_list_says_of_each_recipe_what_came_of_it(core):
+    result = _run(core, [
+        {"op": "prime_threads", "count": 2},
+        {"op": "submit_list", "name": "list", "unread": 1, "keys": [0, 5]},
+        {"op": "wait_idle"},
+        {"op": "submit_list", "name": "unread", "unread": 2},
+    ])
+    end = _final(result)
+    assert _listed(end) == ["skipped", "skipped", "made"]
+    assert "its key was made of" in end["lists"]["list"]["recipes"][0]["why"]
+    assert end["lists"]["list"]["recipes"][1]["why"] == "scripted: no pack holds its code"
+    assert {key: end["service"]["lists"][key] for key in ("made", "skipped", "failed", "waiting")} == {
+        "made": 1, "skipped": 1, "failed": 0, "waiting": 0}
+    assert end["submitted"] is True and _listed(end, "unread") == ["skipped"] * 2
+    # No thread can be set up: the list is given back, never left waiting.
+    dead = _final(_run(core, [{"op": "prime_threads", "count": 2, "fail": True},
+                              {"op": "submit_list", "name": "list", "keys": [1, 2]}, {"op": "wait_idle"}]))
+    assert dead["idle"] is True and _listed(dead) == ["dropped"] * 2
+
+
+@needs_module
+def test_a_listed_compile_the_driver_refuses_ends_alone(core):
+    result = _run(core, [
+        {"op": "prime_threads", "count": 2},
+        {"op": "refuse_prime", "key": 2},
+        {"op": "submit_list", "name": "list", "keys": [1, 2, 3]},
+        {"op": "wait_idle"},
+    ])
+    end = _final(result)
+    assert _listed(end) == ["made", "failed", "made"]
+    assert [recipe["why"] for recipe in end["lists"]["list"]["recipes"]] == ["", "scripted: the driver refused it", ""]
+    assert (end["service"]["lists"]["made"], end["service"]["lists"]["failed"]) == (2, 1)
+
+
+@needs_module
+def test_what_the_lists_needed_goes_once_none_waits(core):
+    """ABI 93: a compile thread holds a device of its own for them, and gives it back at rest."""
+    steps = [
+        {"op": "prime_threads", "count": 2},
+        {"op": "hold_primes"},
+        {"op": "submit_list", "name": "list", "keys": [1, 2, 3]},
+        {"op": "wait_entered", "count": 1},
+        {"op": "go_primes"},
+        {"op": "wait_idle"},
+        {"op": "rest", "ms": 100},
+    ]
+    result = _run(core, steps)
+    assert _step(result, 3)["service"]["backend"]["list_ends"] == 0           # while it waits
+    rested = _step(result, 5)["service"]["backend"]["list_ends"]
+    assert 1 <= rested <= 2                                                   # each thread that took one, once
+    assert _final(result)["service"]["backend"]["list_ends"] == rested and _final(result)["wakeups_during_rest"] == 0
+    # The control: a scene's own units leave nothing of the kind.
+    own = [*steps[:2], {"op": "submit_primes", "name": "scene", "units": 3}, *steps[3:6]]
+    assert _final(_run(core, own))["service"]["backend"]["list_ends"] == 0
+
+
 @needs_module
 def test_a_lost_devices_service_is_not_kept(core):
     result = _run(core, [
@@ -458,6 +604,23 @@ def test_stop_abandons_the_job_in_flight_and_the_queue_and_joins(core):
     assert _own(result, _step(result, 2)["counts"], "job_threads") > 0
     assert _own(result, after, "job_threads") == 0 and _own(result, after, "job_services") == 0
     assert after["job_images"] == 0 and after["jobs_queued"] == 0 and after["jobs_running"] == 0
+
+
+@needs_module
+def test_a_stop_ends_what_a_list_compiles_and_drops_the_rest(core):
+    result = _run(core, [
+        {"op": "prime_threads", "count": 3},
+        {"op": "hold_primes"},
+        {"op": "submit_list", "name": "list", "keys": [1, 2, 3, 4, 5]},
+        {"op": "wait_entered", "count": 2},
+        {"op": "stop"},
+    ])
+    held, end = _step(result, 3), _final(result)
+    assert _listed(held) == ["running"] * 2 + ["waiting"] * 3
+    assert _listed(end) == ["made"] * 2 + ["dropped"] * 3 and end["packs_held"]["list"] == 0
+    assert sorted(end["service"]["backend"]["compiled"]) == [1, 2]
+    assert _own(result, held["counts"], "job_threads") > 0
+    assert _own(result, result["counts_after"], "job_threads") == 0
 
 
 @needs_module

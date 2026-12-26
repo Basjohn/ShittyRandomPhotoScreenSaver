@@ -541,7 +541,7 @@ def test_native_harness_forwards_visible_bound_and_requires_validation(tool_name
     monkeypatch.delenv(vk_validation.LAYER_PATH_VARIABLE, raising=False)
     argv = ["--apis", "vulkan", "--rounds", "translucent", "--display", "secondary", "--visible-seconds", "1",
             "--backdrop", "glass", "--require-validation", "--layer-path", str(tmp_path)]
-    assert tool.main(argv) == 0     # harness verdict, not process status, owns this existing CLI contract
+    assert tool.main(argv) == 1     # a failed verdict is a failed process, so a chain of checks can be trusted
     summary = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
     assert not summary["pass"]
     assert "validation layer did not load" in " ".join(summary["verdicts"]["vulkan"]["failed"])

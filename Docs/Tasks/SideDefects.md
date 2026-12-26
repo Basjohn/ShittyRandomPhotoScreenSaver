@@ -147,12 +147,13 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] **A graphics chip with one queue in all still compiles in the frame (23 Dec).** ABI 88 needs a second queue for
       its background compiles; some old integrated chips have none. Owner: the lead, with [shaders that prepare
       themselves](QoL.md), whose separate process covers those chips too.
-- [ ] **The pipeline of the Waveform's stones is compiled in the window's frame (24 Dec, found with R-314).** A mesh
-      pipeline is no recipe for the core's compile threads (`native/core/src/mode_content.cpp`, `queuePrimes`), and it
-      is created without a pipeline cache (`mesh_shader_pass.cpp:546`). With a shader the driver had never seen, one
-      frame took 378 ms; with a known one, 1.5 ms. So the first start of the Waveform with stones after a new driver or
-      a new version may hold its window that long once. Cure in C++: prime it beside the others and hand it the core's
-      cache. Owner: the core's next build ([its plan](NativeCoreOneBuild.md)).
+- [x] **The pipeline of the Waveform's stones is compiled in the window's frame (24 Dec, found with R-314).** A mesh
+      pipeline was no recipe for the core's compile threads. With a shader the driver had never seen, one frame took
+      378 ms; with a known one, 1.5 ms. So the first start of the Waveform with stones after a new driver or a new
+      version could hold its window that long once. Mended with [step
+      7](NativeCoreOneBuild.md#step-7-mesh-pipelines-are-made-ahead-and-the-core-notes-and-remakes-its-pipelines) of the
+      core's small changes (ABI 92): it is made ahead like the others. In main since 26 Dec: a cold first
+      start holds the window 49 ms instead of 335.
 - [~] **A pipeline the driver refuses was tried again every four seconds for the rest of the run (26 Dec, found in the
       code).** The user sees the mode's card faded out, as after any failure, and a hitch at each try. A failed build is
       tried three times and then once a minute, but a build counted as good before its pipelines were made
@@ -245,7 +246,7 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   than it).** Its frame takes the theme's accent fill and its two figures keep the page's text colour: 2.6 to 1 in
   Alpine Observatory, where text needs 4.5. The frame also stays as bright while the control is off. Fix: the figures
   take a text role checked on the frame's own fill (`ui/tabs/sources_tab.py`, `ratioFrame`). Owner: the lead.
-- [ ] **In half the dark themes the pills, fields and buckets cast no shadow one can see (operator, 26 Dec, on the
+- [x] **In half the dark themes the pills, fields and buckets cast no shadow one can see (operator, 26 Dec, on the
   Visualizers' pills in Alpine Observatory: "Why is there no shadow in the dark version there?").** It is drawn, but the
   theme gives it a colour as pale as the panel it falls on: 25, 41, 58 on 19, 35, 53 there, so a shade lighter. Of the
   104 dark themes shipped 47 stay under 1.10 to 1 and 37 of them cast a paler patch instead; the 14 light ones are all
@@ -254,7 +255,35 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   than the pills' dot. Cure: those documents get a shadow darker than their own panel, in the theme's own hue, at the
   strength they have (black would give 1.19 to 1 in the middle), and the check of the shipped themes refuses a shadow
   that is not darker than its panel, so no new one comes in. Not a patch in the renderer: the theme owns the colour. It
-  changes how half the themes look, so pictures first. Owner: the lead.
+  changes how half the themes look, so pictures first. Owner: the lead. **Done 26 Dec, both looks agreeing:** the first
+  try changed only the colour in 47 documents and stayed invisible in half of them. Now all 103 dark documents have
+  every shadow as many steps of L* darker than its panel as the light themes have in the median, or what a very dark
+  panel allows at a strength of 235 (then 1 or 2 px more offset), and `tools/ship_theme.py` (`shadow_faults`) refuses
+  less. **Finished the same day after two looks:** on clear glass (55 documents, and the compiled Default Dark by the
+  same rule) a hard shadow is at most 18 steps over a bright desktop, which leaves 6 to 8 under a pill over a dark one;
+  the check holds both limits. Eight near-black themes (Smoked Neon Orchard, Smoked Violet Jade, Smoked Absinthe,
+  Magenta Ash, Electric Violet Gold, Obsidian Orchid, CRT Amber Terminal, Nocturne Split) had panels no shadow can be
+  seen on; they are lifted to about L* 12 in their own hue, and the check no longer excuses a dark panel. The operator
+  sees before and after when they are back.
+- [x] **A closed bucket on the Fullscreen Mode page had no shadow below it, in every theme (26 Dec, mended).** Each
+  bucket stood in a widget only as high as itself, and Qt cuts what a widget draws at its parent's edge. The rows now
+  stand in the group itself (`build_collapsible_bucket`, `ui/tabs/media/builder_scaffold.py`); nothing else moved.
+- [x] **A group's fill lay under the lower edge of its title and began above its border at the top left (26 Dec,
+  mended).** The title's box reached into the frame, and Qt leaves the border out there but not the fill. The title now
+  stands above the frame, 11 px higher, and the frame is whole (`QGroupBox::title` in `ui/settings_theme.py` and
+  `ui/tabs/shared_styles.py`).
+- [ ] **Words in Ghost's sidebar look smeared over a bright wallpaper (26 Dec, the Visual Auditor's find, older than the
+  shadows' change).** The shadow of the words, not of the buttons, is strong there against a pale panel. Look at the
+  text shadows of the clear-glass themes over a bright desktop (`text.*` in `SETTINGS_SHADOW_STACKS`). Owner: the lead.
+- [ ] **The quiet words of Settings and Guided Setup vanish when something plain white lies behind clear glass (26 Dec,
+  seen in Idle or Pause's pictures, older than it).** The panel covers a third, so over white it is 178 and the words
+  (`text.secondary`, 170) stand at about 1.1 to 1, white words at about 2 to 1. Over real wallpapers both read well.
+  First a look at the real window over a white one, because what Windows adds to the glass is not in the pictures; then
+  the panel's cover follows how bright it is behind it, never the words' colour alone. Owner: the lead, with the entry
+  above.
+- [x] **Most native check scripts, and the harness the new ones share, ended with 0 also after a failed round (26 Dec,
+  mended the same night).** A chain of them could not be trusted. All of `native/core/python/*_check.py` now end with 1
+  for FAIL.
 - [~] **The lowest 10 px of a Studio panel took no clicks (23 Dec, found and mended with the alignment).** The scroll
   view's horizontal bar, unseen and with nothing to scroll, lay over them; a row scrolled to the panel's lower edge
   could be missed. `C.ScrollBar.horizontal.policy` is off in every scroll view of the Studio (`StudioShell.qml`,
@@ -320,3 +349,10 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [x] **Preparing a worktree again kept the native module of an older core (26 Dec, mended the same day).** After a
   merge that brought another `native/core`, `tools/worktree_prepare.py` said "native module present" and every test
   that opens the core failed on its number. It compares the module's own manifest now and replaces what does not fit.
+- [x] **A 33rd shape of a field in the middle of its record freed pipelines the record still used (26 Dec, read, never
+  seen).** `FieldRecorder::pipelineFor` dropped all 32 while `record` held pointers to those of its earlier dispatches.
+  Room is made before a record now, never inside it (ABI 93, in main since 26 Dec).
+- [ ] **One timing check of the job thread fails now and then on an idle card (26 Dec).** `job_service_check.py --rounds
+  swap`, `image_change_frames_cheaper_than_in_frame`: medians of 5 and 10 frames jump between 0.7 and 3.7 ms with the
+  card's clock (ABI 92 and 93 alike, 1 of 17 runs failed). Fix: more frames of each kind in turn. Owner: the next core
+  builder.

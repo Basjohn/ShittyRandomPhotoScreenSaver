@@ -35,7 +35,9 @@
 #include "mode_schema.h"
 #include "packet_reader.h"
 #include "pipeline_cache.h"
-#include "pipeline_prime.h"
+#include "pipeline_door.h"
+#include "pipeline_prepare.h"
+#include "pipeline_recipe.h"
 #include "post_stages.h"
 #include "process_counters.h"
 #include "rhi_owned.h"
@@ -1370,6 +1372,19 @@ PyObject *composite_update(PyObject *, PyObject *args)
     Py_RETURN_NONE;
 }
 
+PyObject *composite_label(PyObject *, PyObject *args)
+{
+    long long handle = 0;
+    const char *label = "";
+    if (!PyArg_ParseTuple(args, "Ls", &handle, &label))
+        return nullptr;
+    srpss_core::CompositeItem *item = compositeOf(handle);
+    if (!item)
+        return nullptr;
+    item->setLabel(QByteArray(label));
+    Py_RETURN_NONE;
+}
+
 PyObject *slotHeadDict(const srpss_core::SlotHead &head);
 
 PyObject *composite_spectrum_head(PyObject *, PyObject *args)
@@ -1980,27 +1995,214 @@ PyObject *pipeline_cache_self_test(PyObject *, PyObject *args)
     return pyJson(result);
 }
 
-// ------------------------------------------------- step 6: first pipeline creates off the render thread (rung 1)
+// ------------------------------------------------- ABI 92: the pipelines noted, and made from a list
 
-PyObject *pipeline_prime_probe(PyObject *, PyObject *args)
+PyObject *pyBytes(const QByteArray &bytes)
 {
-    const char *vertex = nullptr;
-    Py_ssize_t vertexLength = 0;
-    const char *fragment = nullptr;
-    Py_ssize_t fragmentLength = 0;
-    const char *options = nullptr;
-    Py_ssize_t optionsLength = 0;
-    if (!PyArg_ParseTuple(args, "y#y#s#", &vertex, &vertexLength, &fragment, &fragmentLength, &options,
-                          &optionsLength))
+    return PyBytes_FromStringAndSize(bytes.constData(), bytes.size());
+}
+
+// `item` goes into the list, or the list goes.
+bool addTo(PyObject *list, PyObject *item)
+{
+    const bool added = item && PyList_Append(list, item) == 0;
+    Py_XDECREF(item);
+    return added;
+}
+
+PyObject *take_pipeline_notes(PyObject *, PyObject *)
+{
+    const srpss_core::PipelineNotes notes = srpss_core::takePipelineNotes();
+    PyObject *pipelines = PyList_New(0);
+    PyObject *uses = PyList_New(0);
+    bool ok = pipelines && uses;
+    for (qsizetype i = 0; ok && i < notes.pipelines.size(); ++i) {
+        const srpss_core::PipelineNote &note = notes.pipelines.at(i);
+        ok = addTo(pipelines, Py_BuildValue("(NNsd)", pyBytes(note.key), pyBytes(note.recipe),
+                                            srpss_core::pipelineAskerName(note.asker), note.ms));
+    }
+    for (qsizetype i = 0; ok && i < notes.uses.size(); ++i) {
+        const srpss_core::PipelineUse &use = notes.uses.at(i);
+        ok = addTo(uses, Py_BuildValue("(NN)", pyStr(QString::fromUtf8(use.label)), pyBytes(use.key)));
+    }
+    if (ok)
+        return Py_BuildValue("(NN)", pipelines, uses);
+    Py_XDECREF(pipelines);
+    Py_XDECREF(uses);
+    return nullptr;
+}
+
+PyObject *pipelines_in_flight(PyObject *, PyObject *)
+{
+    return PyLong_FromLong(srpss_core::pipelinesInFlight());
+}
+
+PyObject *pipelines_state(PyObject *, PyObject *)
+{
+    return pyJson(srpss_core::pipelineDoorJson());
+}
+
+PyObject *pipeline_salt(PyObject *, PyObject *args)
+{
+    unsigned int salt = 0;
+    if (!PyArg_ParseTuple(args, "I", &salt))
         return nullptr;
-    const QByteArray vertexQsb(vertex, qsizetype(vertexLength));
-    const QByteArray fragmentQsb(fragment, qsizetype(fragmentLength));
-    const QByteArray optionsJson(options, qsizetype(optionsLength));
-    QByteArray result;
-    Py_BEGIN_ALLOW_THREADS // seconds of driver compiles
-    result = srpss_core::pipelinePrimeProbeJson(vertexQsb, fragmentQsb, optionsJson);
+    srpss_core::setPipelineSalt(salt);
+    Py_RETURN_NONE;
+}
+
+PyObject *pipeline_door_self_test(PyObject *, PyObject *args)
+{
+    unsigned int salt = 0;
+    if (!PyArg_ParseTuple(args, "I", &salt))
+        return nullptr;
+    return pyJson(srpss_core::pipelineDoorSelfTestJson(salt));
+}
+
+PyObject *pipeline_recipe_facts(PyObject *, PyObject *args)
+{
+    const char *data = nullptr;
+    Py_ssize_t size = 0;
+    if (!PyArg_ParseTuple(args, "y#", &data, &size))
+        return nullptr;
+    const QByteArray bytes(data, qsizetype(size));
+    srpss_core::PipelineRecipe recipe;
+    QString why;
+    if (!srpss_core::readRecipe(bytes, &recipe, &why)) {
+        PyErr_SetString(PyExc_ValueError, why.toUtf8().constData());
+        return nullptr;
+    }
+    QJsonObject facts = srpss_core::recipeJson(recipe);
+    facts.insert(QStringLiteral("key"), QString::fromLatin1(srpss_core::recipeKey(bytes).toHex()));
+    return pyJson(facts);
+}
+
+PyObject *shader_code_name(PyObject *, PyObject *args)
+{
+    const char *data = nullptr;
+    Py_ssize_t size = 0;
+    if (!PyArg_ParseTuple(args, "y#", &data, &size))
+        return nullptr;
+    return pyStr(QString::fromLatin1(srpss_core::packCodeName(QByteArray(data, qsizetype(size))).toHex()));
+}
+
+PyObject *core_shader_names(PyObject *, PyObject *)
+{
+    return pyJson(srpss_core::coreShaderNames());
+}
+
+PyObject *pipeline_head(PyObject *, PyObject *args)
+{
+    unsigned long long device = 0;
+    if (!PyArg_ParseTuple(args, "K", &device))
+        return nullptr;
+    return pyJson(srpss_core::pipelineHeadJson(quint64(device)));
+}
+
+// One entry of a list, for a running window and for the preparer alike.
+bool listedArgument(PyObject *entry, srpss_core::ListedRecipe *out)
+{
+    PyObject *key = nullptr;
+    PyObject *recipe = nullptr;
+    PyObject *packs = nullptr;
+    if (PyTuple_Check(entry) && PyTuple_Size(entry) == 3) {
+        key = PyTuple_GetItem(entry, 0);      // borrowed, as the next two
+        recipe = PyTuple_GetItem(entry, 1);
+        packs = PyTuple_GetItem(entry, 2);
+    }
+    if (!key || !recipe || !packs || !PyBytes_Check(key) || !PyBytes_Check(recipe)) {
+        PyErr_SetString(PyExc_TypeError, "a listed pipeline is (key, recipe, packs), the first two bytes as noted");
+        return false;
+    }
+    return packArgument(key, &out->key) && packArgument(recipe, &out->recipe) && packsArgument(packs, &out->packs);
+}
+
+PyObject *prepare_open(PyObject *, PyObject *args)
+{
+    int nullBackend = 0;
+    if (!PyArg_ParseTuple(args, "|p", &nullBackend))
+        return nullptr;
+    QJsonObject head;
+    QString error;
+    Py_BEGIN_ALLOW_THREADS
+    head = srpss_core::openPipelinePreparer(nullBackend != 0, &error);
     Py_END_ALLOW_THREADS
-    return pyJson(result);
+    return head.isEmpty() ? runtimeError(error) : pyJson(head);
+}
+
+PyObject *prepare_recipe(PyObject *, PyObject *args)
+{
+    PyObject *entry = nullptr;
+    srpss_core::ListedRecipe listed;
+    if (!PyArg_ParseTuple(args, "O", &entry) || !listedArgument(entry, &listed))
+        return nullptr;
+    srpss_core::PreparedRecipe prepared;
+    QString error;
+    bool open = false;
+    Py_BEGIN_ALLOW_THREADS                    // seconds of a driver's compile
+    open = srpss_core::prepareRecipe(listed, &prepared, &error);
+    Py_END_ALLOW_THREADS
+    if (!open)
+        return runtimeError(error);
+    return Py_BuildValue("(sdN)", srpss_core::primeStateName(prepared.state), prepared.ms, pyStr(prepared.why));
+}
+
+PyObject *prepare_close(PyObject *, PyObject *)
+{
+    QString error;
+    bool closed = false;
+    Py_BEGIN_ALLOW_THREADS
+    closed = srpss_core::closePipelinePreparer(&error);
+    Py_END_ALLOW_THREADS
+    if (!closed)
+        return runtimeError(error);
+    Py_RETURN_NONE;
+}
+
+PyObject *recipe_list_submit(PyObject *, PyObject *args)
+{
+    PyObject *sequence = nullptr;
+    if (!PyArg_ParseTuple(args, "O", &sequence))
+        return nullptr;
+    if (!PySequence_Check(sequence) || PyBytes_Check(sequence)) {
+        PyErr_SetString(PyExc_TypeError, "a list is a sequence of (key, recipe, packs)");
+        return nullptr;
+    }
+    QList<srpss_core::ListedRecipe> recipes;
+    const Py_ssize_t count = PySequence_Size(sequence);
+    for (Py_ssize_t i = 0; i < count; ++i) {
+        PyObject *item = PySequence_GetItem(sequence, i);
+        if (!item)
+            return nullptr;
+        srpss_core::ListedRecipe listed;
+        const bool ok = listedArgument(item, &listed);
+        Py_DECREF(item);
+        if (!ok)
+            return nullptr;
+        recipes.append(listed);
+    }
+    if (count < 0)
+        return nullptr;
+    QString why;
+    const quint64 ticket = srpss_core::submitRecipeList(recipes, &why);
+    return Py_BuildValue("(KN)", (unsigned long long)ticket, pyStr(why));
+}
+
+PyObject *recipe_list_state(PyObject *, PyObject *args)
+{
+    unsigned long long ticket = 0;
+    if (!PyArg_ParseTuple(args, "K", &ticket))
+        return nullptr;
+    return pyJson(srpss_core::recipeListJson(quint64(ticket)));
+}
+
+PyObject *recipe_list_drop(PyObject *, PyObject *args)
+{
+    unsigned long long ticket = 0;
+    if (!PyArg_ParseTuple(args, "K", &ticket))
+        return nullptr;
+    srpss_core::dropRecipeList(quint64(ticket));
+    Py_RETURN_NONE;
 }
 
 PyObject *pipeline_cache_directory(PyObject *, PyObject *args)
@@ -4059,6 +4261,10 @@ PyMethodDef methods[] = {
       "their QRhi objects." },
     { "composite_update", composite_update, METH_VARARGS,
       "(handle) -> None: asks Qt for a frame of the item (a wake's present request)." },
+    { "composite_label", composite_label, METH_VARARGS,
+      "(handle, label) -> None: ABI 92, what the app calls whatever it hands the item from here on (a mode, a preset, a "
+      "transition): take_pipeline_notes tells the pipelines it draws with under this name, the ones that stood before "
+      "among them. Given just before the settings, the program or the fields it names." },
     { "composite_spectrum_bind", composite_spectrum_bind, METH_VARARGS,
       "(handle, mapping_name, reader_config_json='') -> None: the item draws Spectrum from this frame stream, read at "
       "its sync on the render thread (the previous stream retires); ValueError for a mapping that is not a frame "
@@ -4156,10 +4362,51 @@ PyMethodDef methods[] = {
       "(directory) -> JSON str: N3.6's GPU-free test of the core's pipeline cache file (the format's accept and every "
       "refusal, the round trip, two writers replacing it while it is read) in directory "
       "(tests/test_native_core_pipeline_cache.py)." },
-    { "pipeline_prime_probe", pipeline_prime_probe, METH_VARARGS,
-      "(vertex_qsb, fragment_qsb, options_json) -> JSON str: step 6 rung 1 (harness only, GPU, Vulkan process "
-      "instance first): whether a pipeline compiled on one QRhi makes its create on another QRhi of the same device "
-      "fast (pipeline_prime.h; native/core/python/pipeline_prime_check.py)." },
+    { "take_pipeline_notes", take_pipeline_notes, METH_NOARGS,
+      "() -> ([(key, recipe, asker, ms)], [(label, key)]): ABI 92, what came since the last call (pipeline_door.h): the "
+      "first pipeline of each key each asker made ('window': a frame waited for it, 'job', 'twin', 'list'), its recipe "
+      "as bytes and what it took; and which labels draw with which keys, made for them or not. Each told once." },
+    { "pipelines_in_flight", pipelines_in_flight, METH_NOARGS,
+      "() -> int: ABI 92, how many pipelines the process makes now, on any thread, the drawing one's among them." },
+    { "pipelines_state", pipelines_state, METH_NOARGS,
+      "() -> JSON str: ABI 92, the door's counts by asker (made, failed, long, ms, longest_ms, keys), the pipelines "
+      "held, the ones no recipe holds with the reason, in_flight, the salt." },
+    { "pipeline_salt", pipeline_salt, METH_VARARGS,
+      "(number) -> None: ABI 92, harness: every shader module goes to the driver with this number in it (0: as it is), "
+      "so no driver has seen it; recipes, keys and pictures stay." },
+    { "pipeline_door_self_test", pipeline_door_self_test, METH_VARARGS,
+      "(salt) -> JSON str: ABI 92, GPU-free (tests/test_native_core_pipelines.py)." },
+    { "pipeline_recipe_facts", pipeline_recipe_facts, METH_VARARGS,
+      "(recipe) -> JSON str: ABI 92, what a recipe's owner needs of its bytes: key, form, kind, backend, shaders "
+      "[{stage, code}] by their names (shader_code_name), capabilities, samples, shading_rate, mesh and task limits; "
+      "ValueError with the reason for bytes this core does not read." },
+    { "shader_code_name", shader_code_name, METH_VARARGS,
+      "(pack) -> str: ABI 92, the name recipes give this pack's code: BLAKE2b-256 of its SPIR-V, hex ('': it holds "
+      "none)." },
+    { "core_shader_names", core_shader_names, METH_NOARGS,
+      "() -> JSON str: ABI 92, the core's own shaders, which are in no pack: {file: name}." },
+    { "pipeline_head", pipeline_head, METH_VARARGS,
+      "(vk_device_handle) -> JSON str: ABI 92, where a list of recipes holds: the card, its driver with the id of its "
+      "cache, Qt, the recipes' form ({} for a device the core did not make)." },
+    { "prepare_open", prepare_open, METH_VARARGS,
+      "(null_backend=False) -> JSON str: ABI 92, a device to compile recipes on in a process without a window "
+      "(pipeline_prepare.h; vulkan_instance_create first), and its head (pipeline_head); RuntimeError with the reason. "
+      "null_backend (ABI 93, harness): Qt's, which needs no device and asks no driver." },
+    { "prepare_recipe", prepare_recipe, METH_VARARGS,
+      "((key, recipe, packs)) -> (state, ms, why): ABI 92, one recipe compiled on it: 'made', 'skipped' or 'failed'. "
+      "`key`: the recipe's as it was noted, or it is skipped (ABI 93); `packs` hold its shaders, the core finds its own. "
+      "RuntimeError where none is open on this thread." },
+    { "prepare_close", prepare_close, METH_NOARGS,
+      "() -> None: ABI 92, that device destroyed; nothing where none is open." },
+    { "recipe_list_submit", recipe_list_submit, METH_VARARGS,
+      "([(key, recipe, packs)]) -> (ticket, why): ABI 92, a list (prepare_recipe's entries) for the compile threads of a "
+      "running window: compiled while nothing of a content's waits, never on the last free thread. 0 with the reason "
+      "where no window can take it." },
+    { "recipe_list_state", recipe_list_state, METH_VARARGS,
+      "(ticket) -> JSON str: ABI 92, {left, recipes: [{state, ms, why}]} in the list's order: 'waiting', 'running', "
+      "'made', 'skipped', 'failed', 'dropped' (its window went); {} for no such ticket." },
+    { "recipe_list_drop", recipe_list_drop, METH_VARARGS,
+      "(ticket) -> None: ABI 92, whatever has not begun is dropped, and the ticket is given back." },
     { "pipeline_cache_directory", pipeline_cache_directory, METH_VARARGS,
       "(directory=None) -> str: the core's pipeline cache directory for devices made afterwards; a directory (harness "
       "only) replaces it, an empty string restores Qt Quick's own (<CacheLocation>/qtpipelinecache-<abi>)." },

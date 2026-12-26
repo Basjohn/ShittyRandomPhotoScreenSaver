@@ -128,7 +128,8 @@ class Harness:
 
 
 def _child(harness: Harness, args) -> dict:
-    names = [name for name in args.rounds if args.api in harness.rounds[name][1]]
+    # In the harness's own order, whatever order they were asked for in: a round may need a process that is still new.
+    names = [name for name, (_runs, apis) in harness.rounds.items() if name in args.rounds and args.api in apis]
     record: dict = {"api": args.api, "rounds": names, "module_loaded": False, "instance_created": False}
     vulkan = args.api == "vulkan"
     if vulkan:
@@ -255,7 +256,7 @@ def main(harness: Harness, argv: list[str] | None = None) -> int:
     (out / "summary.json").write_text(json.dumps({"results": results, "failed": failed}, indent=2, default=str),
                                       encoding="utf-8")
     print(f"{harness.title} VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(f[:600] for f in failed)))
-    return 0
+    return 1 if failed else 0
 
 
 __all__ = ["APIS", "Bench", "CARD", "Harness", "ROOT", "Run", "drawn_reason", "equal", "forced", "main", "same",

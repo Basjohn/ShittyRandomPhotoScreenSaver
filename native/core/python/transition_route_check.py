@@ -36,7 +36,7 @@ Usage (repository venv, from the checkout holding the built module):
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--variants burn burn_options ...] [--label n52a_transition_route]
 Evidence: .artifacts/evidence/native_core/n5_2a/<date>_<label>/ (summary.json; one PNG sheet per API; the frames for the
-comparison in work/: delete it once judged). Exit 0 whenever the harness ran; the verdict is the last printed line
+comparison in work/: delete it once judged). Exit 0 for PASS, 1 for FAIL; the verdict is the last printed line
 ("N52A VERDICT PASS" or "N52A VERDICT FAIL: ...").
 """
 from __future__ import annotations
@@ -1711,7 +1711,7 @@ def main(argv: list[str] | None = None) -> int:
     missing = [str(p) for p in PHOTOS if not p.is_file()]
     if missing:
         print(f"N52A VERDICT FAIL: photos missing ({', '.join(missing)})")
-        return 0
+        return 1
     vk_validation.use_layer_path(args.layer_path, _ALLOWED_ENV)
     root = host_check._root(args.repo)
     from tools import artifact_paths
@@ -1767,7 +1767,7 @@ def main(argv: list[str] | None = None) -> int:
               + json.dumps(comparison.get("variants")))
     print(f"evidence: {out / 'summary.json'}")
     print("N52A VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)[:4000]))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

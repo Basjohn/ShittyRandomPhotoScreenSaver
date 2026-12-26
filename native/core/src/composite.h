@@ -100,6 +100,8 @@ public:
     void apply(const CompositeConfig &config);
     const CompositeConfig &config() const { return m_config; }
     QJsonObject stateJson() const;
+    // GUI thread: what the app calls whatever it hands over from here on (StreamSource::setLabel).
+    void setLabel(const QByteArray &label);
     // GUI thread: the window's framebuffer in device pixels, from Qt's own swapchain or redirect target (audit N29 L1):
     // the last sync's, else read now; invalid before the window has either.
     QSize windowPixels() const;
@@ -167,12 +169,14 @@ private:
     // caller keeps only when its call succeeds; modeSource() keeps it at once.
     std::shared_ptr<ModeSource> currentOrNewMode();
     std::shared_ptr<ModeSource> modeSource();
+    std::shared_ptr<SpectrumSource> currentOrNewSpectrum(); // likewise
 
     CompositeConfig m_config;
     std::shared_ptr<WindowSurfaces> m_surfaces; // the window's registry (GUI thread; copied by the node at sync)
     std::shared_ptr<CompositeStats> m_stats;
     std::shared_ptr<SpectrumSource> m_spectrum; // shared with the node, which holds it until Qt deletes the node
     std::shared_ptr<ModeSource> m_mode;         // the same, for a generic mode
+    QByteArray m_label;                         // for a source made later
     std::unique_ptr<UnpackedShaders> m_unpacked; // made at its first program
     QPropertyAnimation *m_fade = nullptr;       // the item's opacity fade (a child QObject)
     bool m_fadingOut = false;

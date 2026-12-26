@@ -200,6 +200,7 @@ private:
     std::shared_ptr<SpectrumSource> m_source;
     std::unique_ptr<Resources> m_res;
     ContentLatch m_latch;                   // a failed build (audit 14 Nov, M2; N29 L10)
+    QByteArray m_toldLabel;                 // ABI 92, as ModeContent's
     // The frame packed by keepsTarget for the record that follows it.
     QByteArray m_block;
     SpectrumFacts m_facts;

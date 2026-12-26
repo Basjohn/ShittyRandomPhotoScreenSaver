@@ -132,6 +132,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
+- **Until the operator is back (26 Dec, night; their displays are off):** "I am going to trust the judgement of the both
+  of you and when I return simply show me a comparison series of panels for theme shadows. You can freely merge and push
+  in that time". So the lead and the Visual Auditor decide together, the dark themes' shadows and the near-black panels
+  included; everything that passes both looks and its tests is merged and pushed. Still their word alone: what is closed
+  (the ice on the bubbles, the glass), reactivity, sound, a product build. Kept ready for their return: the shadows
+  before and after, four pages (`.artifacts/evidence/settings/20261226_dark_shadows_series/`).
 - **What waits for an answer from the operator (never nag):** whether each bubble also starts clear and freezes as it
   rises (on a yes: an own Studio setting, old ice never regrown); a page of general lessons from Concrete Rain, offered;
   pictures without a reaction yet (Crescent Gap, the slots' previews, the Settings pages' alignment, the alley's smooth
@@ -164,7 +170,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            [closed](Docs/Tasks/Design/N6_8_Frost.md#handover): no change without the operator's word.
     2. [ ] [The ice's whole scene, rough](Docs/Tasks/Design/N6_8_Frost.md#whole-scene-first): the sheet with its gap and
        rays, the [lumps](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards) and the preset's water, each in its simplest
-       form. The operator sees it at that point.
+       form. The operator sees it at that point. Three rounds built (branch `worktree-agent-aaf26b65c29e849f1`,
+       `8d0cfccc6`, not in main). The third is the first that reads as one place under ice, from most angles; back on 26
+       Dec for its depth (a third brighter than the mock), ice that looks cut out, objects in a heap and lumps like
+       pebbles. Round four runs. The operator's words to the builder, both verdicts and the brief: `AUDIT.md` and
+       `BRIEF_round_four.md` in
+       `D:/Temp/Scratch/SRPSS/worktrees/agent-aaf26b65c29e849f1/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_three/`.
     3. [ ] The ice, the part that spoils the whole most first, until the preset stands, with [what the milky ice took
        along](Docs/Tasks/Design/N6_8_Frost.md#handover) (bubbles that look bare, the lanterns' light on the ice);
        [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (not in main before the core prepares mesh
@@ -178,8 +189,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     core is to be improved and refined, "the whole reason we built the native cores"). Each change is built when it is
     ready and waits for no other; [what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes):
     1. [x] [Steps 2 to 6](Docs/Tasks/NativeCoreOneBuild.md): in main since 26 Dec (ABI 90 and 91).
-    2. [ ] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and the six things the shaders'
-           preparation needs. The design's second audit is answered (26 Dec).
+    2. [x] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and the six things the shaders'
+           preparation needs (ABI 92, 26 Dec: a cold first start of Rain Slick holds the window 49 ms, before 335).
+           What its audit asked before the first list is in main too (ABI 93, 26 Dec).
     3. [ ] The count of what a frame does (the [drawing core's
        audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md), 6), and what it proves: a transition's frame no longer
        checks its whole program (7, with 14's first cut).
@@ -201,14 +213,15 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     2. [x] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25
        Dec).
     3. [x] [Concrete Rain's small controls](Docs/Tasks/Design/Concrete_Rain.md) and its darker pipe (26 Dec).
-    4. [ ] The dark themes' [shadows that cannot be seen](Docs/Tasks/SideDefects.md) (operator, 26 Dec: "Why is there no
-       shadow in the dark version there?"): before and after as pictures to the operator first.
+    4. [x] The dark themes' [shadows that could not be seen](Docs/Tasks/SideDefects.md) (26 Dec): every one is clear
+       now, eight near-black themes got lighter panels for it, and closed buckets and group titles keep their whole
+       edge.
     5. [ ] [Idle or Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec) for a Visualizer
        while nothing plays (operator, 26 Dec; decision 22), with its one question in Guided Setup. The player's open
        Settings use the same thing later.
     6. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side, once step 7 is
        in main. The next public release waits for it.
-        7. [ ] The Python audit's C5, D3 and B5.
+    7. [ ] The Python audit's C5, D3 and B5.
   - *The player's audio core:*
     1. [x] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md): in main since 26 Dec.
     2. [ ] The searching job for damaged files (the same page, E1): before the core ships in every product with step 5.

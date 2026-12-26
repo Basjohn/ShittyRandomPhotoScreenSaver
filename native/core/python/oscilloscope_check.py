@@ -33,7 +33,7 @@ Usage (repository venv, from the checkout holding the built module):
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers [--label n51_oscilloscope]
   python native/core/python/oscilloscope_check.py ... --label n51_oscilloscope --control skipped_release
 Evidence: .artifacts/evidence/native_core/n5_1_oscilloscope/<date>_<label>/ (summary.json, summary_control_<name>.json).
-Exit 0 whenever the harness ran; the verdict is the last printed line.
+Exit 0 for PASS, 1 for FAIL; the verdict is the last printed line.
 """
 from __future__ import annotations
 

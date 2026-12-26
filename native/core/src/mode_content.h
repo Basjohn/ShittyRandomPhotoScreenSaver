@@ -1129,6 +1129,7 @@ private:
         qint64 bytes = 0;
         std::shared_ptr<JobService> frontService; // an imported front: its output's service and id
         quint64 frontOutput = 0;
+        QList<QByteArray> fieldPipelines;    // ABI 93: a field's front: what made it, by its keys (pipeline_door.h)
         quint64 candidate = 0;               // the image the candidate carries (0: none)
         std::shared_ptr<UploadJob> job;      // a job in flight for it
         std::shared_ptr<JobService> jobService;
@@ -1306,6 +1307,7 @@ private:
     std::shared_ptr<WindowSurfaces> m_registry;
     std::unique_ptr<Resources> m_res;
     ContentLatch m_latch;
+    QByteArray m_toldLabel;                  // ABI 92: the label the pipelines held were last told under
     GpuTexture m_textures[kMaxModeTextures];
     MipChainKernel m_textureChains;          // ABI 35: the item textures' box kernel (mip_chain.h)
     FieldRecorder m_fieldRecorder;           // ABI 43: the in-frame form of the item's field recipes (field_recipe.h)

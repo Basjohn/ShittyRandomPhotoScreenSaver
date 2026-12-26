@@ -61,3 +61,21 @@ def test_a_helper_that_stops_only_to_wait_is_sent_back(hook, capsys, monkeypatch
     assert bool(out) is sent_back
     hook.mode_substop({"stop_hook_active": True})
     assert not capsys.readouterr().out
+
+
+def test_a_picture_reaches_the_operator_only_with_a_verdict_no_older_than_it(hook, tmp_path, capsys):
+    """Two pairs of eyes judge a picture before the operator's do (26 Dec 2026)."""
+    import os
+    picture, audit, words = tmp_path / "round.png", tmp_path / "AUDIT.md", tmp_path / "notes.md"
+    picture.write_bytes(b"x"), words.write_text("x")
+
+    def refused(*files):
+        hook.mode_check({"tool_name": "SendUserFile", "tool_input": {"files": [str(name) for name in files]}})
+        said = capsys.readouterr().out
+        return bool(said) and json.loads(said)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+    assert refused(picture) and refused(words, picture) and not refused(words)
+    audit.write_text("both verdicts")
+    assert not refused(picture)
+    os.utime(picture, (audit.stat().st_mtime + 60,) * 2)      # drawn anew since
+    assert refused(picture)

@@ -906,7 +906,7 @@ own cache carries a compile across two QRhis of one device (3.8 s cold on the jo
    the service: in the product its device rests for the next window (`keepWindowDevice`), whose units take over
    whatever still compiles.
 6. *Measured (rung 3, 7 Dec, Display 1 at 90 Hz, recorded music, Neon Lake preset switches with every shader pack
-   salted by `tools/d1_run.py --salt-packs`, so no cache had seen the pipelines).*
+   salted by `tools/d1_run.py`, `--salt` today, so no cache had seen the pipelines).*
    - The cold switch: 19 units primed in 12.1 s of job-thread compile, 0 fallbacks, 0 skipped. The old preset played
      on and the GUI stayed live (no stall sample), and the reveal came after the last prime, 13-16 s after the
      request. Before rung 2 the same compile held the render thread (8.2 s in one unit, R-281).
@@ -920,6 +920,10 @@ own cache carries a compile across two QRhis of one device (3.8 s cold on the jo
      layer: 0 errors, 0 warnings, its units primed with 0 fallbacks).
    - `--viz` writes each activation's warm-up at its first drawn frame (`[VISUALIZER][NATIVE] Warm-up of`: units,
      creates, the longest, the primed, their compile time, the waits, fallbacks and skipped).
+7. *Since ABI 92* a recipe is bytes with a key that is the same in every process, every pipeline of the core goes
+   through one door that notes it (`pipeline_door.h`), and a mesh pass's pipeline is primed like any other. A list of
+   recipes from outside compiles on the prime threads too and gives way: only while no content's unit waits, and never
+   on the last free thread ([the design](../Tasks/Design/Shader_Preparation.md#what-the-core-gives)).
 OpenGL is unchanged (its program binary cache, R-180), and so is a device with one queue in all (no service).
 
 ## D10. The Vulkan rehearsal path and the flip gate (decided 12 Nov 2026)

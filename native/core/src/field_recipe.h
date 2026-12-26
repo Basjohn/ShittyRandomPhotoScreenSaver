@@ -119,6 +119,7 @@ QJsonObject fieldCountsJson();
 struct FieldOutputs
 {
     RhiOwned<QRhiTexture> textures[kMaxFieldOutputs];
+    QList<QByteArray> pipelines;          // what made them, by their keys (pipeline_door.h pipelinesUsed)
 };
 
 class FieldRecorder
@@ -148,6 +149,7 @@ private:
         RhiOwned<QRhiShaderResourceBindings> layout;
     };
     bool ensurePlaceholders(QRhi *rhi, QString *error);
+    QRhiComputePipeline *held(quint64 shape) const;
     QRhiComputePipeline *pipelineFor(QRhi *rhi, const FieldRecipe &recipe, const FieldDispatch &d, QString *error);
     void releasePipes();
 

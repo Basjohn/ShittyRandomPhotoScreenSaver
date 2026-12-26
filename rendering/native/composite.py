@@ -236,6 +236,12 @@ class CompositeItem:
         """The record's composite (``composite_geometry``), plus any other options."""
         self.set(**geometry.item_config(parent_origin), **config)
 
+    def label(self, label: str) -> None:
+        """What the app calls whatever it hands the item from here on (a mode, a preset, a transition), given just before
+        its settings, program or fields: the pipelines it draws with are noted under this name, the ones that stood
+        before among them (``rendering.native.pipelines``)."""
+        self._module.composite_label(self._live(), str(label))
+
     def state(self) -> dict:
         """The item's configuration, its node's last sync (device pixel ratio, sizes, coverage in device pixels),
         its draws, and its surface (passes recorded, live QRhi objects)."""

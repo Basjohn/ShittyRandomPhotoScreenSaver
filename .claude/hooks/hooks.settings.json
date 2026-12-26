@@ -19,7 +19,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Agent|SendMessage|Bash|PowerShell",
+        "matcher": "Agent|SendMessage|Bash|PowerShell|SendUserFile",
         "hooks": [
           {
             "type": "command",

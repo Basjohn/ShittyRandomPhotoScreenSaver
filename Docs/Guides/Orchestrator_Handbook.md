@@ -40,7 +40,7 @@ only the last column changes.
 | Lead | the strongest reasoning there is, on extra effort, and a judge of pictures | Claude Opus 5.6 |
 | Builders of the cores | the strongest reasoning, on extra effort: C++ and the two cores, and nothing else (operator, 26 Dec: "Extra is for you and extremely complex work like C++ and Cores") | Claude Opus 5.6 |
 | Builders of everything else, the visual slot included | the strongest reasoning, on high effort, or medium for a [small task](#4-audit-checklist-every-merge-an-audit-agent-only-where-the-risk-pays) (operator, 24 and 26 Dec) | Claude Opus 5.6 |
-| Visual Auditor | the strongest at judging pictures, on high effort. A lighter model was tried: the operator found 80 % of its report wrong (22 Dec) | Claude Opus 5.6 |
+| Visual Auditor | a critical second pair of eyes beside the lead's, on high effort (operator, 26 Dec, for visual results of every kind, the Visualizers' included). On 22 Dec the operator found 80 % of a lighter model's report wrong, so it refutes its own findings and the lead checks them in the picture | Claude Sonnet 5.6 |
 | Auditor, the usual one | careful reading, on high effort: sensitive work, once it is built (operator, 26 Dec: such audits "tend to find slip ups well") | Claude Sonnet 5.6 |
 | Auditor of complex work | the strongest reasoning, on high effort: the cores and what is as complex, nothing else (operator, 26 Dec) | Claude Opus 5.6 |
 | Workhorse | exact work to a finished design, on medium effort | Claude Sonnet 5.6 |
@@ -301,6 +301,14 @@ section records why. The rules check and the compaction line spend no model toke
      smoothed it into a milky sheet, and eight rounds, four of them the lead's own, polished that. The operator: "The
      first image is better than all the work any of you have done".) What the operator calls good is written down as the
      bar the same hour, with its commit and pictures, and its look is then closed.
+   - **Two pairs of eyes before the operator's** (operator, 26 Dec: "this kind of issue is best shown to a critical
+     visual [...] auditor. This also includes visual results from visualizer work. You can judge as well, two 'eyes'
+     catch more"): the Visual Auditor gets the pictures, the goal or yardstick and the best round so far, and neither
+     the builder's words nor the lead's. The lead writes down its own look first and only then reads the auditor's. What
+     either sees counts until the picture refutes it; both verdicts go into `AUDIT.md` beside the pictures, and a page
+     that fails goes back to the builder, not to the operator. The hook refuses to send a picture without that file. The
+     rule is from 21 Dec; on 26 Dec the lead skipped it twice and was wrong twice (the ice's joins, the dark themes'
+     shadows).
    - **Then the independent audit** (section 4): the diff, numbered questions, "read, do not run". Its findings go back
      to the same builder by SendMessage (it holds the context; a fresh agent would rebuild it). A fix round that adds
      substantial new logic (new geometry, a new owner, a new lifecycle) gets a delta audit of that range only (12 Dec:

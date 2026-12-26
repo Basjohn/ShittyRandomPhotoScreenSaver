@@ -151,6 +151,14 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
     winning (a rename that loses to another window's reader keeps the earlier whole file and is a reported skip, not an
     error). A raw `VkPipelineCache` gets its own section when the first raw pipeline exists. `pipeline_cache_self_test`
     is its GPU-free proof (`tests/test_native_core_pipeline_cache.py`).
+  - `pipeline_recipe.*`, `pipeline_door.*` (ABI 92): a pipeline as data, with a key that is the same in every process,
+    and the one door that makes and creates every pipeline of the core (a test over the source holds it). The door notes
+    each recipe once, who asked, how long the driver took and which label draws with it, counts the creates in flight,
+    and puts a harness's salt into the code. `pipeline_prime.*` makes twins of recipes ahead of the window, a content's
+    (ABI 59) or a list's; `pipeline_prepare.*` does it in a process with nothing but a device. A list's recipe comes
+    with its key and is judged by the code of its shaders, and it compiles where no file of ours is kept (ABI 93).
+    Python: `rendering/native/pipelines.py`.
+  - `core_shader_files.h` (ABI 92): the table of the core's own shaders, which are in no pack, written by the build.
   - `item_notifier.*` (N3.8): how the render and job threads reach an item on the GUI thread (a queued `update()`, the
     owner's lost-texture edge) without ever touching a deleted item.
   - `backdrop.*` (N5.7b, D7 points 2 to 6 "As built (N5.7b)"): the card-material backdrop pyramid, level for level the
@@ -242,8 +250,9 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
   host; the job route against the in-frame control on Vulkan, frames identical, the hand-over keeping the previous
   photo, the render thread's cost per image change both ways, a superseded image cancelled, nothing at rest, the lost
   edge, teardown with jobs in flight, the job thread's probe, validation).
-- `python/pipeline_prime_check.py`: step 6 rung 1 (`src/pipeline_prime.*`): whether a pipeline compiled cold on one
-  QRhi makes the same create on another QRhi of the device fast (the driver's own cache across pipeline caches).
+- `python/pipeline_door_check.py`: ABI 92's proof on a driver (`src/pipeline_door.h`, `pipeline_recipe.h`,
+  `pipeline_prepare.h`), with shaders it has never seen: a mesh pass's pipeline made ahead of the frame, a list compiled
+  by a running window and by a process with nothing but a device, and the next window that finds them compiled.
 - `python/background_layer_check.py`: N5.7a's proof of the display's background layer (the photo drawn as a still by
   the fullscreen pass, through the product's route `rendering/quick/render/native_background.py`: OpenGL native equal to
   the Python presenter's frames on real photos at dpr 1 and 1.5 under the overscan placement, Vulkan within 1 level,

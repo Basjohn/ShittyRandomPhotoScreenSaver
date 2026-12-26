@@ -1482,6 +1482,36 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admiss
             meshFacts.insert(QStringLiteral("limits"), limits);
         }
         facts.insert(QStringLiteral("mesh_shader"), meshFacts);
+        // ABI 92: the SPIR-V capabilities a shader may ask of this device, by their numbers, from the features enabled
+        // above (Vulkan's own table of them). One that stands here for no device is refused before the driver is asked
+        // (pipeline_recipe.h recipeFits): a shipped shader that asks for a new one gets its line here.
+        const VkPhysicalDeviceFeatures &has = f2.features;
+        const struct { int capability; VkBool32 given; } spirv[] = {
+            { 0, true }, { 1, true },                                   // Matrix, Shader
+            { 2, has.geometryShader }, { 3, has.tessellationShader },
+            { 9, f12.shaderFloat16 }, { 10, has.shaderFloat64 }, { 11, has.shaderInt64 }, { 22, has.shaderInt16 },
+            { 39, f12.shaderInt8 },
+            { 25, has.shaderImageGatherExtended }, { 27, has.shaderStorageImageMultisample },
+            { 28, has.shaderUniformBufferArrayDynamicIndexing }, { 29, has.shaderSampledImageArrayDynamicIndexing },
+            { 30, has.shaderStorageBufferArrayDynamicIndexing }, { 31, has.shaderStorageImageArrayDynamicIndexing },
+            { 32, has.shaderClipDistance }, { 33, has.shaderCullDistance },
+            { 34, has.imageCubeArray }, { 45, has.imageCubeArray },     // ImageCubeArray, SampledCubeArray
+            { 35, has.sampleRateShading }, { 52, has.sampleRateShading }, // SampleRateShading, InterpolationFunction
+            { 40, true }, { 42, has.shaderResourceMinLod },             // InputAttachment, MinLod
+            { 43, true }, { 44, true }, { 46, true }, { 47, true },     // 1D images and texel buffers
+            { 48, has.shaderStorageImageMultisample },                  // ImageMSArray
+            { 49, has.shaderStorageImageExtendedFormats }, { 50, true }, { 51, true }, // ImageQuery, DerivativeControl
+            { 55, has.shaderStorageImageReadWithoutFormat }, { 56, has.shaderStorageImageWriteWithoutFormat },
+            { 57, has.multiViewport },
+            { 4422, fsr.pipelineFragmentShadingRate || fsr.primitiveFragmentShadingRate },
+            { 4427, f11.shaderDrawParameters }, { 4439, f11.multiview },
+            { 5283, meshAvailable }, { 5345, f12.vulkanMemoryModel } };
+        QJsonArray capabilities;
+        for (const auto &c : spirv) {
+            if (c.given)
+                capabilities.append(double(c.capability));
+        }
+        facts.insert(QStringLiteral("spirv_capabilities"), capabilities);
         QMutexLocker lock(&g_factsMutex);
         g_deviceFacts.insert(out->m_device, facts);
     }

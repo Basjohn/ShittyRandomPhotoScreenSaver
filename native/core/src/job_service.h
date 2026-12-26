@@ -35,10 +35,17 @@
 //   its own that it never submits to; they are started as units wait for them, parked afterwards. The job thread keeps
 //   the uploads and field jobs, which never wait for a compile again, and a window that goes leaves no reason to wait
 //   for one: the next window takes the device while it runs, and its own unit of the same shaders waits for that end
-//   instead of compiling them a second time (PrimeRecipe::key). (23 Dec, Concrete Rain's first start: two shaders of 32
+//   instead of compiling them a second time (PipelineRecipe::key). (23 Dec, Concrete Rain's first start: two shaders of 32
 //   and 30 s one after the other, every upload behind them, and begun again by a layout loaded meanwhile.) Where the
 //   family has no queue left for them, or none could be set up, the job thread makes the twins as it did under ABI 59:
 //   only on a turn that took no job, and a job queued while a unit compiles waits for that compile.
+// - ABI 92: a list (RecipeList, submitList) is compiled by the prime threads too, and gives way: they take one of its
+//   recipes only while no unit of a content's waits, and never with the last of them that is free, so the next build
+//   finds a thread. A service with fewer than two prime threads takes none. A list is dropped by its owner, and by a
+//   window that goes. The app's lists go to one service of the process (submitRecipeList), named by a ticket. ABI 93:
+//   a prime thread compiles them on a second QRhi of its own, which keeps no file and goes once no list waits: the
+//   threads' files have a limit past which all in them is lost, and are the contents' alone; what a list compiles is in
+//   the driver's store.
 //
 // The backend is an interface (JobBackend) so the service's thread, latch and cancellation run GPU-free under a scripted
 // backend (jobServiceSelfTestJson: tests/test_native_core_jobs.py); the product's backend is the QRhi upload
@@ -63,13 +70,17 @@
 
 #include <memory>
 
+class QVulkanDeviceFunctions;
 class QVulkanInstance;
 
 namespace srpss_core {
 
 struct TextureImage; // mode_content.h
-struct PrimeRecipe; // pipeline_prime.h (ABI 59)
-class PrimeBatch;
+struct PipelineRecipe; // pipeline_recipe.h
+class PrimeBatch;      // pipeline_prime.h (ABI 59)
+class RecipeList;      // the same (ABI 92)
+struct ListedRecipe;
+struct ListedUnit;
 class PrimeThread;
 enum class ModeTextureFormat; // mode_content.h (ABI 33: RGBA8 or RGBA16F)
 class JobThread;
@@ -126,6 +137,7 @@ public:
     const bool mips;
     const ModeTextureFormat format; // ABI 33: the image's (its output texture's format)
     const std::shared_ptr<const FieldRecipe> recipe; // ABI 43: a field job's (null: an upload)
+    QByteArray label;          // ABI 92: what a field is for (StreamSource::setLabel), set before it is submitted
 
     // ABI 43: the outputs it publishes (an upload one, a field job its recipe's), and output `index`'s id once published.
     int outputCount() const;
@@ -156,6 +168,7 @@ public:
     int nativeLayout = 0;      // VkImageLayout the job left it in
     qint64 outputBytes = 0;    // every level (a field job: every output)
     JobOutput fieldOutputs[kMaxFieldOutputs]; // ABI 43: a field job's, in its recipe's output order (outputId the first)
+    QList<QByteArray> pipelines;              // ABI 93: a field job's: what made them (FieldOutputs::pipelines)
     QString error;             // failed: why
 
     // Times (ns on one monotonic clock): submitted (consumer), started, recorded (submitted to the GPU), completed (the
@@ -186,7 +199,11 @@ class PrimeBackend
 public:
     virtual ~PrimeBackend() = default;
     virtual bool setUp(QString *error) = 0;
-    virtual bool prime(const PrimeRecipe &recipe, bool *skipped, QString *error) = 0; // as JobBackend::prime
+    // ABI 92: a listed recipe's shaders found and what they ask checked against the device (PrimeWorkshop::supply).
+    virtual bool supply(ListedUnit *unit, QString *why) = 0;
+    virtual bool prime(const PipelineRecipe &recipe, bool *skipped, QString *error) = 0; // as JobBackend::prime
+    // ABI 93: no list waits any more: whatever this thread held for them alone goes.
+    virtual void endLists() {}
     virtual void save() {}      // as JobBackend::save, its own file; never called after a device loss
     virtual void tearDown() = 0; // one prime thread at a time, the job thread gone
     virtual QJsonObject stateJson() const = 0;
@@ -226,7 +243,7 @@ public:
     virtual void markDeviceLost() {}
     // ABI 59: a warm unit's twin made and released on the backend's QRhi (pipeline_prime.h PrimeWorkshop). True: its
     // create succeeded (the driver compiled it); false with the reason, `skipped` when no twin alike could be made.
-    virtual bool prime(const PrimeRecipe &, bool *skipped, QString *error)
+    virtual bool prime(const PipelineRecipe &, bool *skipped, QString *error)
     {
         *skipped = true;
         *error = QStringLiteral("this backend primes nothing");
@@ -266,6 +283,13 @@ struct JobDevice
     QString cacheFile;
 };
 std::unique_ptr<JobBackend> createRhiUploadBackend(const JobDevice &device);
+// A QRhi of the core's own on the module's device and one of its queues, the pipeline cache file it starts from loaded
+// (empty: none); null with the reason. `facts`: the report (create_ms, the queue, pipeline_cache_load); `fileBytes`: the
+// size of the blob the file held; `functions`: the device's, looked up here once for the thread's life (the instance's
+// table of them is every window's, and this is where threads take turns at it).
+std::unique_ptr<QRhi> createServiceRhi(const JobDevice &device, quint32 family, quint32 queueIndex,
+                                       const QString &cacheFile, QJsonObject *facts, qsizetype *fileBytes,
+                                       QVulkanDeviceFunctions **functions, QString *error);
 
 // Process-wide counts (the destruction barrier's reading, lifecycle proofs).
 struct JobCounts
@@ -304,6 +328,10 @@ public:
     bool submitPrimes(const std::shared_ptr<PrimeBatch> &batch);
     // The batch's owner released it (PrimeBatch::release first): it leaves the queue now; a unit in flight ends alone.
     void dropPrimes(const std::shared_ptr<PrimeBatch> &batch);
+    // ABI 92, any thread: a list for the prime threads. False: the service failed or stopped, or has fewer than two.
+    bool submitList(const std::shared_ptr<RecipeList> &list);
+    // Its owner wants no more of it (RecipeList::drop is called here); a recipe in flight ends alone.
+    void dropList(const std::shared_ptr<RecipeList> &list);
     // The thread that destroys the device (GUI). Abandons, destroys every output, tears the backend down, joins.
     // Idempotent; the service refuses jobs afterwards.
     QJsonObject stop();
@@ -362,11 +390,19 @@ private:
     bool primeWorkLocked();
     std::shared_ptr<PrimeBatch> takePrimeLocked(qsizetype *unit);
     void runPrime(const std::shared_ptr<PrimeBatch> &batch, qsizetype unit, Primer *primer = nullptr);
-    // ABI 88, under m_mutex: as many prime threads as units wait for one, up to the backend's; whether any serves (else
-    // the job thread primes); whether one still has a file to write that no compile holds back.
+    // ABI 92, under m_mutex: whether a list has a recipe to compile (spent ones leave the queue); the next one, when a
+    // list may run now; every list dropped.
+    bool listWorkLocked();
+    std::shared_ptr<RecipeList> takeListedLocked(ListedUnit *unit);
+    void dropListsLocked();
+    // A prime thread, its lock released: the recipe's shaders found, then its twin.
+    void runListed(const std::shared_ptr<RecipeList> &list, ListedUnit unit, Primer *primer);
+    QList<size_t> compilingLocked() const;
+    // ABI 88, under m_mutex: as many prime threads as units wait for one, up to the backend's; how many serve (none: the
+    // job thread primes); whether one still has a file to write that no compile holds back.
     void startPrimersLocked();
     void giveBackPrimesLocked();
-    bool primersServeLocked() const;
+    int primersServingLocked() const;
     bool primersSavingLocked() const;
     QJsonArray primersJsonLocked() const;
     void runReleases(const QList<quint64> &ids, bool counted = true);
@@ -388,6 +424,7 @@ private:
     std::shared_ptr<UploadJob> m_running;
     QList<std::shared_ptr<PrimeBatch>> m_primes; // ABI 59: batches with units to prime, taken in turn
     std::shared_ptr<PrimeBatch> m_primeRunning;  // the job thread's own (no prime thread serves)
+    QList<std::shared_ptr<RecipeList>> m_lists;  // ABI 92: in the order they came
     QList<std::shared_ptr<Primer>> m_primers;    // ABI 88: the prime threads started, for the service's life
     QWaitCondition m_primeWake;                  // their park
     QAtomicInteger<int> m_priming { 0 };         // ABI 88: the units compiling now (idlePrimeNs, read without the lock)
@@ -398,6 +435,8 @@ private:
     qint64 m_primeNs = 0;
     qint64 m_primeMaxNs = 0;
     qint64 m_primeBatches = 0;
+    qint64 m_listed[3] = {};                     // ABI 92: a list's recipes made, skipped and failed
+    qint64 m_listedNs = 0;                       // the made ones' time
     bool m_quit = false;
     bool m_setUp = false;
     QString m_setUpError;
@@ -422,6 +461,12 @@ private:
     QAtomicInteger<int> m_abandon { 0 };
     ThreadProbe m_probe;                         // D5.4 on the job thread: no Python thread state, never the GUI's
 };
+
+// ABI 92, any thread: a list for the compile threads of this process's running windows. One service takes it, the first
+// that can; its ticket (0: none can, `why` says so). The answers stand until dropRecipeList, which ends the list too.
+quint64 submitRecipeList(const QList<ListedRecipe> &recipes, QString *why);
+QJsonObject recipeListJson(quint64 ticket);      // empty: no such ticket
+void dropRecipeList(quint64 ticket);
 
 // GPU-free: the service's thread, latch, cancellation and teardown under a scripted backend. `scriptJson` is a list of
 // steps run in order on the calling (GUI) thread (tests/test_native_core_jobs.py documents them); the result is one JSON

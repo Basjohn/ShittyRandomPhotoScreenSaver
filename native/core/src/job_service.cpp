@@ -3,6 +3,7 @@
 #include "rhi_owned.h"
 
 #include "mode_content.h" // TextureImage, rgba8TextureBytes
+#include "pipeline_door.h"
 #include "pipeline_prime.h" // ABI 59
 
 #include <rhi/qrhi.h>
@@ -48,6 +49,7 @@ struct JobService::Primer
     bool compiling = false;
     bool save = false;      // a window went: write what was compiled since the last time
     bool saving = false;
+    bool listed = false;    // ABI 93: it took a list's recipe and has not let go of what that needed (endLists)
     size_t key = 0;         // the unit's it compiles
     qint64 units = 0;
     QString error;
@@ -390,6 +392,7 @@ void JobService::giveBackPrimesLocked()
     for (const std::shared_ptr<PrimeBatch> &batch : std::as_const(m_primes))
         batch->abandonRest();
     m_primes.clear();
+    dropListsLocked();
     m_primeWake.wakeAll();
     m_idle.wakeAll();
 }
@@ -404,7 +407,7 @@ bool JobService::submitPrimes(const std::shared_ptr<PrimeBatch> &batch)
     m_primes.append(batch);
     ++m_primeBatches;
     startPrimersLocked();
-    if (primersServeLocked()) {
+    if (primersServingLocked()) {
         m_primeWake.wakeAll();
         return true;
     }
@@ -416,14 +419,80 @@ bool JobService::submitPrimes(const std::shared_ptr<PrimeBatch> &batch)
     return true;
 }
 
+bool JobService::submitList(const std::shared_ptr<RecipeList> &list)
+{
+    if (!list || failed() || stopped() || m_backend->primeThreads() < 2)
+        return false;
+    if (!list->pending())
+        return true;                          // none of it read: every answer stands
+    QMutexLocker lock(&m_mutex);
+    if (m_quit)
+        return false;
+    m_lists.append(list);
+    startPrimersLocked();
+    if (primersServingLocked() < 2) {
+        m_lists.removeAll(list);
+        return false;
+    }
+    m_primeWake.wakeAll();
+    return true;
+}
+
+void JobService::dropList(const std::shared_ptr<RecipeList> &list)
+{
+    list->drop();
+    QMutexLocker lock(&m_mutex);
+    m_lists.removeAll(list);
+    m_primeWake.wakeAll();                    // the threads let go of what the lists needed
+    if (idleLocked())
+        m_idle.wakeAll();
+}
+
+void JobService::dropListsLocked()
+{
+    for (const std::shared_ptr<RecipeList> &list : std::as_const(m_lists))
+        list->drop();
+    m_lists.clear();
+    m_primeWake.wakeAll();
+}
+
+bool JobService::listWorkLocked()
+{
+    for (qsizetype i = m_lists.size() - 1; i >= 0; --i) {
+        if (!m_lists.at(i)->pending())
+            m_lists.removeAt(i);
+    }
+    return !m_lists.isEmpty();
+}
+
+std::shared_ptr<RecipeList> JobService::takeListedLocked(ListedUnit *unit)
+{
+    int free = 0;                             // the asking thread is one of them
+    for (const std::shared_ptr<Primer> &primer : std::as_const(m_primers))
+        free += primer->setUp && !primer->ended && !primer->compiling && !primer->saving ? 1 : 0;
+    if (free < 2 || !listWorkLocked() || primeWorkLocked())
+        return {};
+    const QList<size_t> compiling = compilingLocked();
+    for (const std::shared_ptr<RecipeList> &list : std::as_const(m_lists)) {
+        *unit = list->takeNext(compiling);
+        if (unit->index >= 0)
+            return list;
+    }
+    return {};
+}
+
 void JobService::startPrimersLocked()
 {
-    int waiting = 0;
+    qsizetype waiting = 0;
+    for (const std::shared_ptr<RecipeList> &list : std::as_const(m_lists))
+        waiting += list->pending();
+    if (waiting)
+        ++waiting;                            // ABI 92: the one a list leaves free
     for (const std::shared_ptr<PrimeBatch> &batch : std::as_const(m_primes)) {
         for (qsizetype unit = 0; unit < batch->size(); ++unit)
             waiting += batch->state(unit) == PrimeState::Pending ? 1 : 0;
     }
-    const int wanted = qMin(waiting, m_backend->primeThreads());
+    const int wanted = int(qMin(waiting, qsizetype(m_backend->primeThreads())));
     while (m_primers.size() < wanted) {
         auto primer = std::make_shared<Primer>();
         primer->index = int(m_primers.size());
@@ -443,13 +512,22 @@ void JobService::startPrimersLocked()
     }
 }
 
-bool JobService::primersServeLocked() const
+int JobService::primersServingLocked() const
 {
+    int serving = 0;
+    for (const std::shared_ptr<Primer> &primer : m_primers)
+        serving += primer->ended ? 0 : 1;
+    return serving;
+}
+
+QList<size_t> JobService::compilingLocked() const
+{
+    QList<size_t> keys;
     for (const std::shared_ptr<Primer> &primer : m_primers) {
-        if (!primer->ended)
-            return true;
+        if (primer->compiling && primer->key)
+            keys.append(primer->key);
     }
-    return false;
+    return keys;
 }
 
 bool JobService::primersSavingLocked() const
@@ -491,7 +569,9 @@ void JobService::primeThreadMain(Primer *primer)
         primer->ended = true;
         primer->error = error.isEmpty() ? QStringLiteral("the prime backend could not be set up") : error;
         qWarning("[NATIVE_JOBS] a prime thread could not be set up (%s)", qPrintable(primer->error));
-        if (!primersServeLocked() && primeWorkLocked()) {
+        if (primersServingLocked() < 2)
+            dropListsLocked();
+        if (!primersServingLocked() && primeWorkLocked()) {
             if (startedLocked())
                 m_wake.wakeOne();
             else
@@ -501,10 +581,21 @@ void JobService::primeThreadMain(Primer *primer)
     while (!m_quit && !primer->ended) {
         qsizetype unit = -1;
         std::shared_ptr<PrimeBatch> batch;
+        ListedUnit listed;                    // ABI 92
+        std::shared_ptr<RecipeList> list;
         const bool save = primer->save;
         if (!save)
             batch = takePrimeLocked(&unit);
-        if (!save && !batch) {
+        if (!save && !batch)
+            list = takeListedLocked(&listed);
+        if (!save && !batch && !list) {
+            if (primer->listed && !listWorkLocked()) {
+                lock.unlock();
+                primer->backend->endLists();
+                lock.relock();
+                primer->listed = false;
+                continue;
+            }
             m_idle.wakeAll();
             m_primeWake.wait(&m_mutex);       // parked: no timeout, no polling
             ++m_wakeups;
@@ -513,23 +604,27 @@ void JobService::primeThreadMain(Primer *primer)
         }
         primer->save = false;
         primer->saving = save;
-        primer->compiling = bool(batch);
-        primer->key = batch ? batch->recipe(unit).key : 0;
+        primer->compiling = batch || list;
+        primer->listed = primer->listed || list;
+        primer->key = batch ? batch->recipe(unit).key : listed.recipe.key;
         lock.unlock();
         if (save && !m_backend->deviceLost())
             primer->backend->save();
         if (batch)
             runPrime(batch, unit, primer);
+        if (list)
+            runListed(list, listed, primer);
         lock.relock();
-        primer->units += batch ? 1 : 0;
+        primer->units += batch || list ? 1 : 0;
         primer->saving = false;
         primer->compiling = false;
         primer->key = 0;
-        if (primeWorkLocked())
-            m_primeWake.wakeAll();            // a unit may have waited for these shaders
+        if (list || primeWorkLocked() || listWorkLocked())
+            m_primeWake.wakeAll();            // one may have waited for these shaders, a second free thread, or the end
         m_idle.wakeAll();
     }
     primer->ended = true;
+    primer->listed = false;
     lock.unlock();
     if (setUp && !m_backend->deviceLost())
         primer->backend->save();
@@ -556,11 +651,7 @@ bool JobService::primeWorkLocked()
 
 std::shared_ptr<PrimeBatch> JobService::takePrimeLocked(qsizetype *unit)
 {
-    QList<size_t> compiling;
-    for (const std::shared_ptr<Primer> &primer : std::as_const(m_primers)) {
-        if (primer->compiling && primer->key)
-            compiling.append(primer->key);
-    }
+    const QList<size_t> compiling = compilingLocked();
     for (qsizetype left = m_primes.size(); left > 0; --left) {
         std::shared_ptr<PrimeBatch> batch = m_primes.takeFirst();
         *unit = batch->takeNext(compiling);
@@ -656,9 +747,11 @@ bool JobService::idleLocked() const
 {
     bool primes = !m_primeRunning && !primersSavingLocked();
     for (const std::shared_ptr<Primer> &primer : m_primers)
-        primes = primes && !primer->compiling;
+        primes = primes && !primer->compiling && !primer->listed;
     for (const std::shared_ptr<PrimeBatch> &batch : m_primes)
         primes = primes && !batch->hasPending();
+    for (const std::shared_ptr<RecipeList> &list : m_lists)
+        primes = primes && !list->pending();
     return m_queue.isEmpty() && m_releases.isEmpty() && m_orphans.isEmpty() && !m_saveAsked && !m_running && primes;
 }
 
@@ -680,7 +773,7 @@ void JobService::threadMain()
     QMutexLocker lock(&m_mutex);
     for (;;) {
         while (m_queue.isEmpty() && m_releases.isEmpty() && m_orphans.isEmpty() && !m_saveAsked && !m_quit
-               && (primersServeLocked() || !primeWorkLocked())) {
+               && (primersServingLocked() || !primeWorkLocked())) {
             m_idle.wakeAll();
             m_wake.wait(&m_mutex); // parked: no timeout, no polling; every return counted
             ++m_wakeups;
@@ -703,8 +796,8 @@ void JobService::threadMain()
         // ABI 59: a warm unit's prime only on a turn that took no job (uploads and field jobs go first).
         qsizetype unit = -1;
         // ABI 88: and none at all while a prime thread serves.
-        std::shared_ptr<PrimeBatch> prime = job || primersServeLocked() ? std::shared_ptr<PrimeBatch>()
-                                                                        : takePrimeLocked(&unit);
+        std::shared_ptr<PrimeBatch> prime = job || primersServingLocked() ? std::shared_ptr<PrimeBatch>()
+                                                                          : takePrimeLocked(&unit);
         m_primeRunning = prime;
         lock.unlock();
         m_probe.hit();
@@ -918,6 +1011,43 @@ void JobService::runPrime(const std::shared_ptr<PrimeBatch> &batch, qsizetype un
     }
 }
 
+void JobService::runListed(const std::shared_ptr<RecipeList> &list, ListedUnit unit, Primer *primer)
+{
+    QString why;
+    const auto over = [this, &list, &unit](PrimeState state, qint64 ns, const QString &reason) {
+        list->finish(unit, state, ns, reason);
+        QMutexLocker lock(&m_mutex);
+        ++m_listed[int(state) - int(PrimeState::Primed)]; // made, skipped, failed
+        m_listedNs += state == PrimeState::Primed ? ns : 0;
+    };
+    if (m_abandon.loadAcquire() || m_backend->deviceLost()) {
+        over(PrimeState::Skipped, 0, QStringLiteral("the device is lost, or its window ends"));
+        return;
+    }
+    if (!unit.recipe.key) {
+        if (!primer->backend->supply(&unit, &why)) {
+            over(PrimeState::Skipped, 0, why);
+            return;
+        }
+        unit.packs.clear();                   // seconds of a compile: its shaders are in the recipe now
+        QMutexLocker lock(&m_mutex);
+        if (compilingLocked().contains(unit.recipe.key) || primeWorkLocked()) {
+            list->putBack(unit);              // its key is known now: takeNext leaves it until that compile ended
+            return;
+        }
+        primer->key = unit.recipe.key;
+    }
+    bool skipped = false;
+    QElapsedTimer timer;
+    timer.start();
+    m_priming.fetchAndAddOrdered(1);          // a content's unit of the same shaders waits for this one
+    const bool made = primer->backend->prime(unit.recipe, &skipped, &why);
+    const qint64 ns = timer.nsecsElapsed();
+    m_primeEndedNs.storeRelease(jobClockNs());
+    m_priming.fetchAndAddOrdered(-1);
+    over(made ? PrimeState::Primed : skipped ? PrimeState::Skipped : PrimeState::Failed, ns, why);
+}
+
 void JobService::runReleases(const QList<quint64> &ids, bool counted)
 {
     int destroyed = 0;
@@ -1064,6 +1194,14 @@ QJsonObject JobService::stateJson(bool withLog) const
     primes.insert(QStringLiteral("prime_ms"), double(m_primeNs) / 1e6);
     primes.insert(QStringLiteral("max_prime_ms"), double(m_primeMaxNs) / 1e6);
     o.insert(QStringLiteral("primes"), primes);
+    qsizetype listed = 0;                     // ABI 92
+    for (const std::shared_ptr<RecipeList> &list : std::as_const(m_lists))
+        listed += list->pending();
+    o.insert(QStringLiteral("lists"), QJsonObject { { QStringLiteral("waiting"), double(listed) },
+                                                    { QStringLiteral("made"), double(m_listed[0]) },
+                                                    { QStringLiteral("skipped"), double(m_listed[1]) },
+                                                    { QStringLiteral("failed"), double(m_listed[2]) },
+                                                    { QStringLiteral("made_ms"), double(m_listedNs) / 1e6 } });
     o.insert(QStringLiteral("backend"), m_backend->stateJson());
     if (!m_stopRecord.isEmpty())
         o.insert(QStringLiteral("stop"), m_stopRecord);
@@ -1104,16 +1242,68 @@ bool JobService::waitAllIdle(int timeoutMs)
     return idle;
 }
 
-// ------------------------------------------------------------------------------------------------- the QRhi backend
+// ------------------------------------------------------------------------------------------------- the app's lists
 
 namespace {
 
-// A QRhi of the service's own on the module's device and one of its queues, the pipeline cache file it starts from
-// loaded; null with the reason. `facts`: the report (create_ms, the queue, pipeline_cache_load); `fileBytes`: the size
-// of the blob the file held. A file over the size limit goes at once: this QRhi may never compile enough to replace it.
+struct Ticket
+{
+    std::weak_ptr<JobService> service;
+    std::shared_ptr<RecipeList> list;
+};
+struct Tickets
+{
+    QMutex mutex;
+    QHash<quint64, Ticket> open;
+    quint64 last = 0;
+};
+Tickets &tickets()
+{
+    static Tickets &one = *new Tickets;       // a module global outlives the process's teardown
+    return one;
+}
+
+} // namespace
+
+quint64 submitRecipeList(const QList<ListedRecipe> &recipes, QString *why)
+{
+    const auto list = std::make_shared<RecipeList>(recipes);
+    for (const std::shared_ptr<JobService> &service : registeredServices()) {
+        if (!service->submitList(list))
+            continue;
+        QMutexLocker lock(&tickets().mutex);
+        const quint64 ticket = ++tickets().last;
+        tickets().open.insert(ticket, Ticket { service, list });
+        return ticket;
+    }
+    *why = QStringLiteral("no running window has two compile threads");
+    return 0;
+}
+
+QJsonObject recipeListJson(quint64 ticket)
+{
+    QMutexLocker lock(&tickets().mutex);
+    const std::shared_ptr<RecipeList> list = tickets().open.value(ticket).list;
+    return list ? list->toJson() : QJsonObject();
+}
+
+void dropRecipeList(quint64 ticket)
+{
+    Ticket gone;
+    {
+        QMutexLocker lock(&tickets().mutex);
+        gone = tickets().open.take(ticket);
+    }
+    if (const std::shared_ptr<JobService> service = gone.service.lock())
+        service->dropList(gone.list);
+}
+
+// ------------------------------------------------------------------------------------------------- the QRhi backend
+
+// A file over the size limit goes at once: this QRhi may never compile enough to replace it.
 std::unique_ptr<QRhi> createServiceRhi(const JobDevice &device, quint32 family, quint32 queueIndex,
-                                       const QString &cacheFile,
-                                       QJsonObject *facts, qsizetype *fileBytes, QString *error)
+                                       const QString &cacheFile, QJsonObject *facts, qsizetype *fileBytes,
+                                       QVulkanDeviceFunctions **functions, QString *error)
 {
     if (!device.instance || !device.device || !device.physicalDevice) {
         *error = QStringLiteral("no Vulkan instance or device for the job QRhi");
@@ -1152,6 +1342,7 @@ std::unique_ptr<QRhi> createServiceRhi(const JobDevice &device, quint32 family, 
         *error = QStringLiteral("the job QRhi is not on the module's device and the job queue");
         return {};
     }
+    *functions = device.instance->deviceFunctions(handles.dev);
     if (!cacheFile.isEmpty()) {
         // N3.6: the core's file, before the QRhi builds any pipeline. A file of another device, driver, Qt or core
         // is refused silently (the report says why) and the QRhi starts empty: a recompile, never an error.
@@ -1169,6 +1360,8 @@ std::unique_ptr<QRhi> createServiceRhi(const JobDevice &device, quint32 family, 
     }
     return rhi;
 }
+
+namespace {
 
 // Its file written when it compiled something since the last time; the report. A pipeline cache only gains entries, so
 // data of the size the file holds means nothing was compiled (23 Dec: 177 MB were written at every close of a source
@@ -1194,6 +1387,7 @@ QJsonObject saveServiceRhiCache(QRhi *rhi, const JobDevice &device, const QStrin
 // ABI 88: a prime thread's QRhi, on a queue nothing is ever submitted to (its finish() waits for that queue alone, so it
 // needs one of its own), with a pipeline cache file of its own: no two QRhis share a cache, and Qt's data cannot be
 // merged. A unit another thread compiled last time is still the driver's own hit.
+// ABI 93: a list's recipes (PipelineRecipe::foreign) are compiled on a second one, on the same queue and without a file.
 class RhiPrimeBackend final : public PrimeBackend
 {
 public:
@@ -1207,35 +1401,45 @@ public:
     bool setUp(QString *error) override
     {
         QJsonObject facts;
-        m_rhi = createServiceRhi(m_device, m_device.primeFamily, m_queueIndex, m_file, &facts, &m_fileBytes, error);
-        if (m_rhi)
-            m_workshop.reset(new PrimeWorkshop(m_rhi.get()));
+        m_contents = open(m_file, &facts, &m_fileBytes, error);
         QMutexLocker lock(&m_factsMutex);
         m_facts = facts;
-        return bool(m_rhi);
+        return bool(m_contents);
     }
 
-    // The twin; its deferred releases run at once (this QRhi has no frame).
-    bool prime(const PrimeRecipe &recipe, bool *skipped, QString *error) override
+    bool supply(ListedUnit *unit, QString *why) override
     {
-        const bool ok = m_workshop->prime(recipe, skipped, error);
-        m_rhi->finish();
+        return listsReady(why) && m_lists->workshop->supply(&unit->recipe, unit->packs, why);
+    }
+
+    // The twin; its deferred releases run at once (these QRhis have no frame).
+    bool prime(const PipelineRecipe &recipe, bool *skipped, QString *error) override
+    {
+        if (recipe.foreign && !listsReady(error)) { // another thread may have found its shaders (RecipeList::putBack)
+            *skipped = true;
+            return false;
+        }
+        const Room &room = recipe.foreign ? *m_lists : *m_contents;
+        const bool ok = room.workshop->prime(recipe, skipped, error);
+        room.rhi->finish();
         return ok;
     }
 
+    void endLists() override { m_lists.reset(); }
+
     void save() override
     {
-        if (!m_rhi || m_file.isEmpty())
+        if (!m_contents || m_file.isEmpty())
             return;
-        const QJsonObject cache = saveServiceRhiCache(m_rhi.get(), m_device, m_file, &m_fileBytes);
+        const QJsonObject cache = saveServiceRhiCache(m_contents->rhi.get(), m_device, m_file, &m_fileBytes);
         QMutexLocker lock(&m_factsMutex);
         m_facts.insert(QStringLiteral("pipeline_cache_save"), cache);
     }
 
     void tearDown() override
     {
-        m_workshop.reset();                   // its twins and stand-ins, before their QRhi
-        m_rhi.reset();
+        m_lists.reset();
+        m_contents.reset();
     }
 
     QJsonObject stateJson() const override
@@ -1251,12 +1455,42 @@ public:
     }
 
 private:
+    struct Room                                // the members go from the last to the first
+    {
+        std::unique_ptr<QRhi> rhi;
+        std::unique_ptr<PrimeWorkshop> workshop;
+    };
+
+    std::unique_ptr<Room> open(const QString &file, QJsonObject *facts, qsizetype *fileBytes, QString *error) const
+    {
+        auto room = std::make_unique<Room>();
+        QVulkanDeviceFunctions *functions = nullptr;
+        room->rhi = createServiceRhi(m_device, m_device.primeFamily, m_queueIndex, file, facts, fileBytes, &functions,
+                                     error);
+        if (!room->rhi)
+            return {};
+        room->workshop = std::make_unique<PrimeWorkshop>(room->rhi.get(), functions);
+        return room;
+    }
+
+    bool listsReady(QString *why)
+    {
+        if (m_lists)
+            return true;
+        QJsonObject facts;
+        qsizetype noFile = 0;
+        m_lists = open(QString(), &facts, &noFile, why);
+        QMutexLocker lock(&m_factsMutex);
+        m_facts.insert(QStringLiteral("lists"), facts);
+        return bool(m_lists);
+    }
+
     const JobDevice m_device;
     const quint32 m_queueIndex;
-    const QString m_file;
+    const QString m_file;                      // the contents' only
     qsizetype m_fileBytes = 0;
-    std::unique_ptr<QRhi> m_rhi;               // its thread's only, as the workshop
-    std::unique_ptr<PrimeWorkshop> m_workshop;
+    std::unique_ptr<Room> m_contents;          // its thread's only, as the next
+    std::unique_ptr<Room> m_lists;             // from a list's first recipe to endLists()
     mutable QMutex m_factsMutex;
     QJsonObject m_facts;
 };
@@ -1280,7 +1514,7 @@ public:
     {
         QJsonObject facts;
         m_rhi = createServiceRhi(m_device, m_device.family, m_device.queueIndex, m_file, &facts, &m_fileBlobBytes,
-                                 error);
+                                 &m_functions, error);
         setFacts(facts);
         return bool(m_rhi);
     }
@@ -1398,7 +1632,11 @@ public:
         }
         FieldOutputs outputs;
         QString why;
-        const bool recorded = m_fields.record(m_rhi.get(), cb, recipe, input.get(), &updates, &outputs, &why);
+        bool recorded = false;
+        {
+            const PipelineScope asked(PipelineAsker::Job, job.label);
+            recorded = m_fields.record(m_rhi.get(), cb, recipe, input.get(), &updates, &outputs, &why);
+        }
         if (updates)
             cb->resourceUpdate(updates);      // not recorded: the batch is handed back (nothing reads it)
         const QRhi::FrameOpResult ended = m_rhi->endOffscreenFrame();
@@ -1438,6 +1676,8 @@ public:
         job.nativeImage = job.fieldOutputs[0].nativeImage;
         job.nativeLayout = job.fieldOutputs[0].nativeLayout;
         job.outputBytes = total;
+        job.pipelines = outputs.pipelines;
+        pipelinesUsed(job.pipelines, job.label);
         QMutexLocker lock(&m_factsMutex);
         ++m_fieldJobs;
         return true;
@@ -1456,7 +1696,7 @@ public:
 
     // ABI 59: the twin on this QRhi; its deferred releases run at once (no frame of this QRhi is in flight: a job waits
     // for its own GPU work before it returns).
-    bool prime(const PrimeRecipe &recipe, bool *skipped, QString *error) override
+    bool prime(const PipelineRecipe &recipe, bool *skipped, QString *error) override
     {
         if (!m_rhi) {
             *skipped = true;
@@ -1464,7 +1704,7 @@ public:
             return false;
         }
         if (!m_workshop)
-            m_workshop.reset(new PrimeWorkshop(m_rhi.get()));
+            m_workshop.reset(new PrimeWorkshop(m_rhi.get(), m_functions));
         const bool ok = m_workshop->prime(recipe, skipped, error);
         m_rhi->finish();
         QMutexLocker lock(&m_factsMutex);
@@ -1541,11 +1781,7 @@ private:
     bool waitQueue(QString *error)
     {
         const VkDevice dev = reinterpret_cast<VkDevice>(quintptr(m_device.device));
-        QVulkanDeviceFunctions *df = m_device.instance ? m_device.instance->deviceFunctions(dev) : nullptr;
-        if (!df) {
-            *error = QStringLiteral("no device functions for the job queue's fence");
-            return false;
-        }
+        QVulkanDeviceFunctions *const df = m_functions;
         VkQueue queue = VK_NULL_HANDLE;
         df->vkGetDeviceQueue(dev, m_device.family, m_device.queueIndex, &queue);
         VkFenceCreateInfo info = {};
@@ -1570,6 +1806,7 @@ private:
     const QString m_file;
     QAtomicInteger<int> m_deviceLost { 0 };
     std::unique_ptr<QRhi> m_rhi;                 // job thread only
+    QVulkanDeviceFunctions *m_functions = nullptr; // the device's, as createServiceRhi gave them
     qsizetype m_fileBlobBytes = 0;               // job thread only: the blob the file holds, as read or last written
     QHash<quint64, QRhiTexture *> m_textures;    // job thread only (owned)
     mutable QMutex m_factsMutex;                 // guards the report below (read from the GUI thread)
@@ -1695,18 +1932,22 @@ public:
         ++m_saves;
     }
 
-    bool prime(const PrimeRecipe &recipe, bool *, QString *) override
+    bool prime(const PipelineRecipe &recipe, bool *, QString *error) override
     {
         QMutexLocker lock(&m_mutex);
         ++m_entered;
         m_twice += recipe.key && m_compiling.contains(recipe.key) ? 1 : 0;
         m_compiling.append(recipe.key);
+        m_order.append(double(recipe.key));
         m_mostAtOnce = qMax(m_mostAtOnce, int(m_compiling.size()));
         m_changed.wakeAll();
         while (m_hold || m_holdPrimes)
             m_changed.wait(&m_mutex);            // the "compile" the script holds
         m_compiling.removeOne(recipe.key);
-        return true;
+        if (!m_refused.contains(recipe.key))
+            return true;
+        *error = QStringLiteral("scripted: the driver refused it");
+        return false;
     }
 
     bool uploads() const override { return m_canUpload.loadAcquire() != 0; }
@@ -1730,9 +1971,22 @@ public:
                     *error = QStringLiteral("scripted set-up failure");
                 return !m_owner->m_failPrimeSetUp;
             }
-            bool prime(const PrimeRecipe &recipe, bool *skipped, QString *error) override
+            // A listed recipe's shaders "found": its key is the number its patch size carries (submit_list).
+            bool supply(ListedUnit *unit, QString *why) override
+            {
+                unit->recipe.key = size_t(unit->recipe.patchControlPointCount);
+                if (!unit->recipe.key)
+                    *why = QStringLiteral("scripted: no pack holds its code");
+                return unit->recipe.key != 0;
+            }
+            bool prime(const PipelineRecipe &recipe, bool *skipped, QString *error) override
             {
                 return m_owner->prime(recipe, skipped, error);
+            }
+            void endLists() override
+            {
+                QMutexLocker lock(&m_owner->m_mutex);
+                ++m_owner->m_listEnds;
             }
             void save() override
             {
@@ -1756,6 +2010,11 @@ public:
         QMutexLocker lock(&m_mutex);
         m_primeThreads = count;
         m_failPrimeSetUp = failSetUp;
+    }
+    void refusePrime(size_t key)
+    {
+        QMutexLocker lock(&m_mutex);
+        m_refused.append(key);
     }
     void holdPrimes(bool on)
     {
@@ -1803,6 +2062,8 @@ public:
         o.insert(QStringLiteral("prime_tear_downs"), m_primeTearDowns);
         o.insert(QStringLiteral("most_at_once"), m_mostAtOnce);
         o.insert(QStringLiteral("compiled_twice_at_once"), m_twice);
+        o.insert(QStringLiteral("compiled"), m_order);  // ABI 92: the keys as they began
+        o.insert(QStringLiteral("list_ends"), m_listEnds);
         o.insert(QStringLiteral("torn_down"), m_tornDown);
         return o;
     }
@@ -1861,9 +2122,28 @@ private:
     int m_mostAtOnce = 0;
     int m_twice = 0;
     QList<size_t> m_compiling;
+    QList<size_t> m_refused;                     // the keys whose compile fails
+    int m_listEnds = 0;
+    QJsonArray m_order;
     bool m_tornDown = false;
     QHash<quint64, bool> m_outputs;
 };
+
+// ABI 93: a list's entry as a file would give it. `key` (0 to 32): its shaders' once the scripted backend supplies it.
+ListedRecipe scriptedEntry(int key)
+{
+    PipelineRecipe recipe;
+    recipe.usable = true;
+    recipe.patchControlPointCount = key;
+    for (const int type : { int(QRhiShaderStage::Vertex), int(QRhiShaderStage::Fragment) }) {
+        RecipeStage stage;
+        stage.type = type;
+        stage.code = QByteArray(32, char(type));
+        recipe.stages.append(stage);
+    }
+    const QByteArray bytes = recipeBytes(recipe);
+    return { recipeKey(bytes), bytes, { QByteArrayLiteral("a pack") } };
+}
 
 class CountingNotifier final : public JobNotifier
 {
@@ -1888,6 +2168,7 @@ QByteArray jobServiceSelfTestJson(const QByteArray &scriptJson)
     const std::shared_ptr<CountingNotifier> notifier = std::make_shared<CountingNotifier>();
     QHash<QString, std::shared_ptr<UploadJob>> jobs;
     QHash<QString, std::shared_ptr<PrimeBatch>> batches; // ABI 88
+    QHash<QString, std::shared_ptr<RecipeList>> lists;   // ABI 92
     QJsonArray steps;
     for (const QJsonValue &value : document.array()) {
         const QJsonObject step = value.toObject();
@@ -1936,10 +2217,10 @@ QByteArray jobServiceSelfTestJson(const QByteArray &scriptJson)
         } else if (op == QLatin1String("submit_primes")) {
             // ABI 88: a batch of `units` warm units, each compiled by the scripted backend (which `hold` and
             // `hold_primes` hold); or of one unit for each of `keys` (its shaders' key).
-            PrimeRecipe recipe;
+            PipelineRecipe recipe;
             recipe.usable = true;
             const QJsonArray keys = step.value(QStringLiteral("keys")).toArray();
-            QList<PrimeRecipe> recipes;
+            QList<PipelineRecipe> recipes;
             for (int i = 0; i < step.value(QStringLiteral("units")).toInt(qMax(1, int(keys.size()))); ++i) {
                 recipe.key = size_t(keys.at(i).toInt(0));
                 recipes.append(recipe);
@@ -1947,6 +2228,21 @@ QByteArray jobServiceSelfTestJson(const QByteArray &scriptJson)
             auto batch = std::make_shared<PrimeBatch>(recipes, notifier, nullptr);
             batches.insert(name, batch);
             seen.insert(QStringLiteral("submitted"), service->submitPrimes(batch));
+        } else if (op == QLatin1String("submit_list")) {
+            // ABI 92: a list of one recipe for each of `keys`, a key known once it is supplied (0: nothing holds its
+            // code). `unread` more stand before them whose bytes are another key's.
+            QList<ListedRecipe> recipes(step.value(QStringLiteral("unread")).toInt(), scriptedEntry(1));
+            for (ListedRecipe &recipe : recipes)
+                recipe.recipe = scriptedEntry(2).recipe;
+            for (const QJsonValue &key : step.value(QStringLiteral("keys")).toArray())
+                recipes.append(scriptedEntry(key.toInt()));
+            const auto list = std::make_shared<RecipeList>(recipes);
+            lists.insert(name, list);
+            seen.insert(QStringLiteral("submitted"), service->submitList(list));
+        } else if (op == QLatin1String("drop_list")) {
+            service->dropList(lists.value(name));
+        } else if (op == QLatin1String("refuse_prime")) {
+            backend->refusePrime(size_t(step.value(QStringLiteral("key")).toInt())); // ABI 93: its compile fails
         } else if (op == QLatin1String("idle_prime")) {
             // The wait's clock since `since_ms` ago (ModeContent::primeHolds), whole milliseconds.
             const qint64 now = jobClockNs();
@@ -2047,6 +2343,13 @@ QByteArray jobServiceSelfTestJson(const QByteArray &scriptJson)
             units.insert(it.key(), list);
         }
         seen.insert(QStringLiteral("primes"), units);
+        QJsonObject listed, packs;
+        for (auto it = lists.cbegin(); it != lists.cend(); ++it) {
+            listed.insert(it.key(), it.value()->toJson());
+            packs.insert(it.key(), double(it.value()->packsHeld()));
+        }
+        seen.insert(QStringLiteral("lists"), listed);
+        seen.insert(QStringLiteral("packs_held"), packs);
         seen.insert(QStringLiteral("free_for_a_window"), service->freeForAWindow());
         seen.insert(QStringLiteral("service"), service->stateJson(false));
         seen.insert(QStringLiteral("counts"), jobCountsJson());
@@ -2057,6 +2360,7 @@ QByteArray jobServiceSelfTestJson(const QByteArray &scriptJson)
     out.insert(QStringLiteral("final_stop"), service->stop());
     jobs.clear();
     batches.clear();
+    lists.clear();
     service.reset();
     out.insert(QStringLiteral("counts_after"), jobCountsJson());
     return QJsonDocument(out).toJson(QJsonDocument::Compact);
