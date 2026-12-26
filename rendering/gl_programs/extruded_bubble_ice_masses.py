@@ -8,11 +8,11 @@ is divided the finer the larger it stands on screen. The sheet's map asks the sa
 from __future__ import annotations
 
 import math
-import random
 
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_VERTEX_GLSL
 from rendering.gl_programs.extruded_bubble_ice_body import ICE_BODY_GLSL
-from rendering.gl_programs.extruded_bubble_ice_sheet import _SHEET_PLACE_GLSL, _SHEET_SEEN_GLSL, SHEET_SPAN
+from rendering.gl_programs.extruded_bubble_ice_sheet import (
+    _SHEET_PLACE_GLSL, _SHEET_SEEN_GLSL, SHEET_ALONG, SHEET_DEEP, SHEET_PARTS, SHEET_SIDE, SHEET_SPAN)
 from rendering.gl_programs.extruded_bubble_water_glsl import BASIN_MEDIUM_GLSL, SHAFT_SAMPLING_GLSL
 from rendering.gl_programs.scene3d_optics import SCENE3D_OPTICS_GLSL
 from rendering.gl_programs.scene3d_sky import SCENE3D_SKY_GLSL
@@ -54,21 +54,8 @@ const vec4 MASS_LIES[MASSES] = vec4[]({", ".join("vec4(%.3f, %.3f, %.4f, %.4f)" 
 const vec3 MASS_WIDE[MASSES] = vec3[]({", ".join("vec3(%.3f, %.3f, %.3f)" % m[3:6] for m in MASSES)});
 const float MASS_SPAN = {SHEET_SPAN:.1f};
 """ + """
-// Round lobes side by side, each to its own size (0 between them, 1 at the middle of one).
-float lobes(vec2 p, uint seed) {
-    ivec2 home = ivec2(floor(p));
-    float best = 0.0;
-    for (int j = -1; j <= 1; ++j) for (int i = -1; i <= 1; ++i) {
-        ivec2 c = home + ivec2(i, j);
-        vec2 off = p - vec2(c) - 0.5 - 0.36 * (vec2(skyLattice2(c, seed), skyLattice2(c, seed + 1u)) * 2.0 - 1.0);
-        float wide = mix(0.62, 1.02, skyLattice2(c, seed + 2u));
-        best = max(best, 1.0 - dot(off, off) / (wide * wide));
-    }
-    return best;
-}
 vec2 toWorld(vec2 v) { return v.x * vec2(SHEET_ALONG.x, -SHEET_ALONG.y) + v.y * vec2(SHEET_ALONG.y, SHEET_ALONG.x); }
 vec2 massOwn(int mass) { return vec2(float(mass) * 17.3, float(mass) * 7.9); }
-// How far the rim lies from the middle, that way round.
 // Cups the water has worn, each a bowl to its own size round its own middle; where two meet they leave a sharp ridge. How deep the
 // ice hangs under it (0 in the middle of a cup, the most on a ridge) and how that rises, in cups.
 struct Cups { float hangs; vec2 rise, next; float over; vec2 lean; };     // the rise beyond the nearest ridge; how much deeper that cup lies here
@@ -160,6 +147,27 @@ float massesHang(vec2 at) {
 }
 """
 
+#: The sheet's map (``extruded_bubble_ice_sheet``), made from the floes that hang there: whether a place lies under one (above 0),
+#: how thick the ice is.
+SHEET_COMPUTE = f"""#version 460 core
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(rgba16f, binding = 9) uniform writeonly image2D uSheetOut;
+layout(std140, binding = 0) uniform SheetWork {{ uvec4 u_srpss_compute; }};
+const int BAND = {SHEET_SIDE // SHEET_PARTS}, PARTS = {SHEET_PARTS};
+const float SPAN = {SHEET_SPAN:.1f}, DEEP = {SHEET_DEEP:.2f};
+const vec2 SHEET_ALONG = vec2({SHEET_ALONG[0]}, {SHEET_ALONG[1]});       // the world's x, in the map
+""" + SCENE3D_SKY_GLSL + MASS_GLSL + """
+void place(ivec2 texel) {
+    float thick = max(massesHang((vec2(texel) + 0.5) / vec2(imageSize(uSheetOut)) * SPAN), 0.06);
+    imageStore(uSheetOut, texel, vec4(2.5 * min(thick, 0.6) - 0.5, min(thick, DEEP), 0.0, 0.0));
+}
+void main() {
+    int from = u_srpss_compute.z != 0u ? 0 : int(u_srpss_compute.y);
+    ivec2 due = clamp(ivec2(from, int(u_srpss_compute.x)), 0, PARTS);
+    for (int part = due.x; part < due.y; ++part) place(ivec2(gl_GlobalInvocationID.xy) + ivec2(0, part * BAND));
+}
+"""
+
 # The block its stages read.
 _BLOCK = """
 layout(std140, binding = 14) uniform EbIcePlates {
@@ -217,7 +225,7 @@ const ivec2 LEVEL[{len(LEVELS)}] = ivec2[]({", ".join("ivec2(%d, %d)" % level fo
 const float LEVEL_END[{len(LEVEL_ENDS)}] = float[]({", ".join(map(str, LEVEL_ENDS))});
 const int PATCH = {PATCH};
 """ + """
-struct IceMass { vec2 at; int mass; int level; };
+struct IceMass { vec2 at; int mass; int level; float whole; };
 taskPayloadSharedEXT IceMass told;
 """
 
@@ -244,8 +252,11 @@ void main() {
     float reach = 1.45 * wide.x + 0.8, far = length(view), pixels = wide.x / (max(far - 0.8 * wide.x, 1.0) * specks_u_pixel);
     int level = 0;
     while (level < LEVEL_END.length() && pixels >= LEVEL_END[level]) ++level;
+    // The less ice the setting leaves (and while the ice comes or goes), the smaller a floe, one after the other; at last there is none.
+    float left = ice_now.w * (1.0 - clamp(ice_sheet.x / SHEET_NONE, 0.0, 1.0));
+    told.whole = smoothstep(0.0, 1.0, 1.7 * left - 0.7 * fract(float(mass) * 0.618034 + 0.31));
     told.at = place; told.mass = mass; told.level = level;
-    EmitMeshTasksEXT(far < 90.0 && seen(view, reach) ? uint(LEVEL[level].x * LEVEL[level].y) : 0u, 1, 1);
+    EmitMeshTasksEXT(told.whole > 0.02 && far < 90.0 && seen(view, reach) ? uint(LEVEL[level].x * LEVEL[level].y) : 0u, 1, 1);
 }
 """
 
@@ -274,6 +285,7 @@ void main() {
         n = dot(n, n) > 1e-14 ? normalize(n) : vec3(0.0, -1.0, 0.0);
         float cup = cupOf(told.mass);
         local += n * CUP_HANGS * cup * (cupsAt(cupPlace(told.mass, skin), 941u).hangs - 0.30) * wornAt(told.mass, skin) * smoothstep(1.0, 0.93, out_) * min(1.0, 2.0 * MASS_WIDE[told.mass].z);
+        local *= told.whole; inside *= told.whole;
         // It floats: no piece lies level, and each rocks slowly in the water, the small ones the most.
         float light = 1.0 / (1.0 + 1.6 * MASS_WIDE[told.mass].x), own = fract(float(told.mass) * 0.754);
         vec2 lean = light * (0.55 * (vec2(fract(float(told.mass) * 0.569), fract(float(told.mass) * 0.292)) * 2.0 - 1.0)
@@ -394,4 +406,4 @@ void main() {
 }
 """
 
-__all__ = ["GROUPS", "MASSES", "MASSES_FRAGMENT", "MASSES_MESH", "MASSES_TASK", "MASSES_VERTEX", "MASS_GLSL"]
+__all__ = ["GROUPS", "MASSES", "MASSES_FRAGMENT", "MASSES_MESH", "MASSES_TASK", "MASSES_VERTEX", "MASS_GLSL", "SHEET_COMPUTE"]

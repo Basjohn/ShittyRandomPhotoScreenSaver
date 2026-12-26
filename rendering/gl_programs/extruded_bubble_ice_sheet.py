@@ -1,13 +1,9 @@
-"""Extruded Bubble's ice sheet (N6.8): one broken cover of ice over all of the water, seen from below, and the light through it.
+"""Extruded Bubble's ice sheet (N6.8): the ceiling of ice and open water over the scene, seen from below, and the light through it.
 
 **The map** is a square of the surface, ``SHEET_SPAN`` units a side and the same again beyond it, made once on the GPU, a part a
-step (``core.extruded_ice``): how far the next opening is (below 0: in one), how thick the ice is, how cloudy, how much of a great
-floe. The cover is closed. A few great floes (``FLOES``), no two of a size, are its thick places and rise out of the thin ice by wide
-slopes; open are only narrow leads and a few small holes. It goes slowly with the stream (``SHEET_PACE``) and comes round after a
-span; the sun keeps its place, and the ice passes under it.
-
-**The skin** (``SKIN_COMPUTE``) is the wet, worn surface of the ice, a second map that repeats every ``SKIN_SPAN`` units: cups of
-two sizes that meet in ridges, how each leans and how near the next ridge is.
+step (``core.extruded_ice``): whether a place lies under a floe (below 0: open water) and how thick the ice is there. It asks the
+floes themselves (``extruded_bubble_ice_masses.SHEET_COMPUTE``). It goes slowly with the stream (``SHEET_PACE``) and comes round
+after a span; the sun keeps its place, and the ice passes under it.
 
 **The ice is floes**, bodies of their own that hang from the surface (``extruded_bubble_ice_masses``); between them is open water, drawn
 here: dark, and lit where the sun comes in. Far off floes and water run together into one soft ceiling (``farCeiling``).
@@ -16,12 +12,14 @@ here: dark, and lit where the sun comes in. Far off floes and water run together
 all of it through an opening, less through thick or snowed-over ice, and that spread at three widths, for light goes sideways
 in ice as it goes down. The light on a floe's side and the rays under the sheet read this one light, so they agree from every side.
 
-``iced_water`` puts the sheet into a water text. Where a view ray would meet the surface it first crosses the depth the ice hangs
-down: marched there, it meets the ice, or in an opening the open water that is drawn without ice.
+**The day lies over the whole surface**, floes and water, in every view, also with the sun behind; where the sun stands it is only
+brighter (``farDay``, ``sunBlaze``). No falloff may end it.
+
+``iced_water`` puts the sheet's open water and its far end into a water text.
 ``iced_shafts`` hangs the rays under it (``iceShafts``): one shaft under each open place of a loose grid that goes with the ice, all
 from where the sun stands.
 
-Ice Sheet moves how wide the openings are: from a closed cover to loose floes to open water, and nothing is made anew for it.
+Ice Sheet moves how much ice there is: a full cover of floes, fewer and smaller ones, open water. Nothing is made anew for it.
 """
 from __future__ import annotations
 
@@ -45,106 +43,9 @@ SHEET_DEEP, SHEET_INNER = 3.00, 7.0
 #: How fast the sheet goes with the stream (a share of its pace): the light keeps its place, and the ice passes under it.
 SHEET_PACE = 0.50
 
-#: The floes that carry the ceiling, no two of a size: where the middle of each lies in the square, how long and how broad half of
-#: it is (units), which way it lies (radians), how deep it hangs (of ``SHEET_DEEP``).
-FLOES = ((7.0, 8.0, 12.6, 5.0, 0.62, 0.92), (26.0, 4.5, 6.2, 4.2, -0.45, 0.66), (41.0, 13.0, 9.0, 4.6, 0.98, 0.84), (20.0, 20.5, 11.8, 4.8, 0.40, 1.00),
-         (36.5, 27.5, 5.0, 3.6, -0.75, 0.54), (6.5, 32.5, 8.0, 5.0, 1.25, 0.78), (25.0, 38.0, 7.0, 4.4, 0.10, 0.88), (42.5, 41.0, 9.6, 4.4, 0.55, 0.72),
-         (13.0, 44.5, 3.0, 2.2, -0.30, 0.42), (31.0, 15.0, 2.2, 1.7, 0.20, 0.30))
-#: How many sides a floe is broken to.
-FLOE_SIDES = 7
-
 #: The way the plates run, as the world's x lies in the map: away from the home view to its right, so that seen from below
 #: they come down toward the light.
 SHEET_ALONG = (0.50, 0.866)
-
-SHEET_COMPUTE = f"""#version 460 core
-layout(local_size_x = 8, local_size_y = 8) in;
-layout(rgba16f, binding = 9) uniform writeonly image2D uSheetOut;
-layout(std140, binding = 0) uniform SheetWork {{ uvec4 u_srpss_compute; }};
-const int BAND = {SHEET_SIDE // SHEET_PARTS}, PARTS = {SHEET_PARTS};
-const float SPAN = {SHEET_SPAN:.1f}, DEEP = {SHEET_DEEP:.2f};
-const vec2 SHEET_ALONG = vec2({SHEET_ALONG[0]}, {SHEET_ALONG[1]});       // the world's x, in the map
-const int FLOES = {len(FLOES)}, SIDES = {FLOE_SIDES};
-const vec4 FLOE_LIES[FLOES] = vec4[]({", ".join("vec4(%.2f, %.2f, %.2f, %.2f)" % f[:4] for f in FLOES)});
-const vec2 FLOE_HANGS[FLOES] = vec2[]({", ".join("vec2(%.2f, %.3f)" % f[4:] for f in FLOES)});
-""" + SCENE3D_SKY_GLSL + """
-// All of it goes round with the square: a lattice of ``n`` cells a side.
-float chance(ivec2 c, int n, uint seed) { return skyLattice2(((c % n) + n) % n, seed); }
-float sway(vec2 uv, int n, uint seed) {
-    vec2 p = uv * float(n), cell = floor(p), f = p - cell, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    ivec2 a = ivec2(cell);
-    return mix(mix(chance(a, n, seed), chance(a + ivec2(1, 0), n, seed), u.x), mix(chance(a + ivec2(0, 1), n, seed), chance(a + 1, n, seed), u.x), u.y);
-}
-vec2 swayed(vec2 uv, int n, uint seed) { return vec2(sway(uv, n, seed), sway(uv, n, seed + 1u)) * 2.0 - 1.0; }
-// How far off (units) the line runs along which a noise crosses its middle: a net of long bent lines that never end.
-float crossing(vec2 uv, int n, uint seed) {
-    const float E = 0.0010;
-    float here = sway(uv, n, seed) - 0.5;
-    vec2 rise = vec2(sway(uv + vec2(E, 0.0), n, seed), sway(uv + vec2(0.0, E), n, seed)) - 0.5 - here;
-    return abs(here) / max(length(rise) / (E * SPAN), 0.02);
-}
-// The great floes: how thick each makes the ice here (of ``SHEET_DEEP``), and how much of a floe the place is (0 .. 1). Each is a
-// piece of a few sides, its corners worn round, that rises out of the thin ice by a wide slope; where two meet they grow together.
-vec2 floes(vec2 at, float bent) {
-    float thick = 0.0, great = 0.0;
-    for (int i = 0; i < FLOES; ++i) {
-        vec2 off = at - FLOE_LIES[i].xy;
-        off -= SPAN * round(off / SPAN);
-        float inside = 0.0;
-        for (int k = 0; k < SIDES; ++k) {
-            float turn = 6.2831853 * (float(k) + 0.7 * chance(ivec2(i, k), 64, 601u)) / float(SIDES);
-            vec2 out_ = vec2(cos(turn), sin(turn));                          // along the floe and across it
-            float far = length(FLOE_LIES[i].zw * out_) * mix(0.72, 1.16, chance(ivec2(i, k), 64, 603u)), lies = FLOE_HANGS[i].x;
-            vec2 way = vec2(out_.x * cos(lies) - out_.y * sin(lies), out_.x * sin(lies) + out_.y * cos(lies));
-            inside += exp(-1.6 * (far - dot(off, way)));
-        }
-        float share = smoothstep(-1.6, 2.6, -log(max(inside, 1e-30)) / 1.6 + bent), own = share * FLOE_HANGS[i].y;
-        thick += own * own * own * own; great = max(great, share);
-    }
-    return vec2(sqrt(sqrt(thick)), great);
-}
-// Pits the water has worn, bowls that meet in ridges (0: the middle of one, about 1: a ridge).
-float pits(vec2 uv, int n, uint seed) {
-    vec2 p = uv * float(n);
-    ivec2 home = ivec2(floor(p));
-    float best = 9.0;
-    for (int j = -1; j <= 1; ++j) for (int i = -1; i <= 1; ++i) {
-        ivec2 c = home + ivec2(i, j);
-        vec2 off = p - vec2(c) - 0.5 - 0.40 * (vec2(chance(c, n, seed), chance(c, n, seed + 1u)) * 2.0 - 1.0);
-        best = min(best, dot(off, off) / mix(0.45, 1.10, chance(c, n, seed + 2u)));
-    }
-    return min(best, 1.2);
-}
-void place(ivec2 texel) {
-    vec2 uv = (vec2(texel) + 0.5) / vec2(imageSize(uSheetOut)), at = uv * SPAN;
-    vec2 torn = at + 1.5 * swayed(uv, 7, 629u) + 0.85 * swayed(uv, 17, 631u) + 0.26 * swayed(uv, 41, 633u);
-    vec2 floe = floes(torn, 2.4 * (sway(uv, 12, 675u) - 0.5) + 0.7 * (sway(uv, 29, 677u) - 0.5));
-    // The ice between them is thin, here a skin and there a good slab, with keels where it was pressed together.
-    float slab = 0.55 * sway(uv, 9, 701u) + 0.30 * sway(uv, 21, 703u) + 0.15 * sway(uv, 47, 705u);
-    float pressed = 1.0 - abs(2.0 * sway(uv + 0.8 * swayed(uv, 19, 707u) / SPAN, 10, 709u) - 1.0);
-    pressed *= pressed; pressed *= pressed; pressed *= pressed;
-    float thick = mix(0.08, 0.62, smoothstep(0.30, 0.74, slab)) + 0.34 * pressed * smoothstep(0.42, 0.68, sway(uv, 6, 711u));
-    thick += 0.62 * DEEP * floe.x * (0.80 + 0.62 * (sway(uv, 8, 691u) - 0.5) + 0.36 * (sway(uv, 17, 693u) - 0.5));
-    // Its underside is worn: wide swells, and in patches the water's pits, bowls that meet in ridges.
-    vec2 bent = uv + 0.35 * swayed(uv, 40, 671u) / SPAN;
-    float worn = smoothstep(0.42, 0.68, sway(uv, 11, 687u));
-    thick += (0.20 * (sway(uv, 31, 695u) - 0.5) + 0.07 * (sway(uv, 74, 697u) - 0.5) + worn * (0.15 * (pits(bent, 19, 681u) - 0.5) + 0.06 * (pits(bent + 0.21, 47, 684u) - 0.5))) * smoothstep(0.10, 0.70, thick);
-    // Open are only narrow leads that wander between the floes, here a hand wide and there closed again, and a few small holes.
-    vec2 split = uv + (0.95 * swayed(uv, 15, 713u) + 0.28 * swayed(uv, 44, 715u) + 0.08 * swayed(uv, 110, 717u)) / SPAN;
-    float lead = crossing(split, 8, 721u) - mix(-0.55, 0.40, smoothstep(0.42, 0.78, sway(uv, 13, 723u)));
-    lead = min(lead, crossing(split + 0.37, 17, 725u) - mix(-0.60, 0.26, smoothstep(0.50, 0.78, sway(uv, 16, 727u))));
-    ivec2 cell = ivec2(floor(split * 22.0));
-    vec2 hole = (fract(split * 22.0) - 0.5 - 0.25 * (vec2(chance(cell, 22, 731u), chance(cell, 22, 732u)) * 2.0 - 1.0)) * SPAN / 22.0;
-    if (chance(cell, 22, 733u) < 0.12) lead = min(lead, length(hole) - mix(0.06, 0.30, chance(cell, 22, 734u)));
-    float clouds = 0.55 * sway(uv, 10, 741u) + 0.45 * sway(uv, 27, 743u);
-    imageStore(uSheetOut, texel, vec4(clamp(lead + 2.0 * floe.y, -1.0, 6.9), clamp(thick, 0.05, DEEP), clouds, floe.y));
-}
-void main() {
-    int from = u_srpss_compute.z != 0u ? 0 : int(u_srpss_compute.y);
-    ivec2 due = clamp(ivec2(from, int(u_srpss_compute.x)), 0, PARTS);
-    for (int part = due.x; part < due.y; ++part) place(ivec2(gl_GlobalInvocationID.xy) + ivec2(0, part * BAND));
-}
-"""
 
 #: The light under the sheet: its side, the parts it is made in, the step the first is made at (the map is whole by then).
 LIGHT_SIDE, LIGHT_PARTS, LIGHT_FROM = 512, 8, SHEET_PARTS + 1
@@ -194,66 +95,11 @@ void main() {
 }
 """
 
-#: The skin of the ice's underside: a square of worn cups that repeats, its side, its span (units), the parts it is made in.
-SKIN_SIDE, SKIN_SPAN, SKIN_PARTS = 1024, 12.0, 8
-if SKIN_PARTS > FROST_STEPS or SKIN_SIDE % (8 * SKIN_PARTS):
-    raise ValueError("the ice's skin is made in whole rows of workgroups within the ice clock's steps")
-SKIN_IMAGE = ("ice_sheet_skin", (SKIN_SIDE, SKIN_SIDE), "rgba16f")
-SKIN_SAMPLER, SKIN_BINDING = "uSheetSkin", 28
-#: How many cups lie along the square, the wide ones and the small ones in them.
-SKIN_CUPS = (16, 38)
-
-SKIN_COMPUTE = f"""#version 460 core
-layout(local_size_x = 8, local_size_y = 8) in;
-layout(rgba16f, binding = 9) uniform writeonly image2D uSheetSkinOut;
-layout(std140, binding = 0) uniform SheetWork {{ uvec4 u_srpss_compute; }};
-const int BAND = {SKIN_SIDE // SKIN_PARTS}, PARTS = {SKIN_PARTS};
-const float SPAN = {SKIN_SPAN:.1f};
-const ivec2 CUPS = ivec2({SKIN_CUPS[0]}, {SKIN_CUPS[1]});
-""" + SCENE3D_SKY_GLSL + """
-float chance(ivec2 c, int n, uint seed) { return skyLattice2(((c % n) + n) % n, seed); }
-float sway(vec2 uv, int n, uint seed) {
-    vec2 p = uv * float(n), cell = floor(p), f = p - cell, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    ivec2 a = ivec2(cell);
-    return mix(mix(chance(a, n, seed), chance(a + ivec2(1, 0), n, seed), u.x), mix(chance(a + ivec2(0, 1), n, seed), chance(a + 1, n, seed), u.x), u.y);
-}
-vec2 swayed(vec2 uv, int n, uint seed) { return vec2(sway(uv, n, seed), sway(uv, n, seed + 1u)) * 2.0 - 1.0; }
-// Cups worn by the water, of many sizes, each a bowl round its own middle; where two meet they leave a sharp ridge. (How the
-// skin rises here, a unit a unit; how far off the ridge is, in cups.)
-vec3 cups(vec2 uv, int n, uint seed) {
-    vec2 p = uv * float(n), rise = vec2(0.0);
-    ivec2 home = ivec2(floor(p));
-    float best = 9.0, next = 9.0;
-    for (int j = -2; j <= 2; ++j) for (int i = -2; i <= 2; ++i) {
-        ivec2 c = home + ivec2(i, j);
-        float wide = mix(0.62, 1.35, chance(c, n, seed + 2u));
-        vec2 off = p - vec2(c) - 0.5 - 0.44 * (vec2(chance(c, n, seed), chance(c, n, seed + 1u)) * 2.0 - 1.0);
-        float d = length(off) / wide;
-        if (d < best) {
-            next = best; best = d;
-            rise = 2.0 * off / (wide * wide) * mix(0.55, 1.15, chance(c, n, seed + 3u)) + 0.14 * (vec2(chance(c, n, seed + 4u), chance(c, n, seed + 5u)) * 2.0 - 1.0);
-        } else next = min(next, d);
-    }
-    return vec3(rise, next - best);
-}
-void place(ivec2 texel) {
-    vec2 uv = (vec2(texel) + 0.5) / vec2(imageSize(uSheetSkinOut)), bent = uv + (0.30 * swayed(uv, 9, 741u) + 0.12 * swayed(uv, 25, 743u)) / SPAN;
-    vec3 wide = cups(bent, CUPS.x, 745u), small = cups(bent + 0.13, CUPS.y, 755u);
-    float shown = smoothstep(0.30, 0.65, sway(uv, 7, 765u));
-    imageStore(uSheetSkinOut, texel, vec4(wide.xy + 0.55 * shown * small.xy, wide.z, mix(1.0, small.z, shown)));
-}
-void main() {
-    int from = u_srpss_compute.z != 0u ? 0 : int(u_srpss_compute.y);
-    ivec2 due = clamp(ivec2(from, int(u_srpss_compute.x)), 0, PARTS);
-    for (int part = due.x; part < due.y; ++part) place(ivec2(gl_GlobalInvocationID.xy) + ivec2(0, part * BAND));
-}
-"""
-
 #: Where the map lies and how far inside a floe a place is.
 _SHEET_PLACE_GLSL = f"""
 layout(binding = {SHEET_BINDING}) uniform sampler2D {SHEET_SAMPLER};
 layout(binding = {LIGHT_BINDING}) uniform sampler2D {LIGHT_SAMPLER};
-const float SHEET_SPAN = {SHEET_SPAN:.1f}, SKIN_SPAN = {SKIN_SPAN:.1f}, SKIN_CUP = {SKIN_SPAN / SKIN_CUPS[0]:.4f};
+const float SHEET_SPAN = {SHEET_SPAN:.1f};
 const vec2 SHEET_ALONG = vec2({SHEET_ALONG[0]}, {SHEET_ALONG[1]});
 const float SHEET_NONE = {SHEET_INNER:.1f};                   // how far the edges are drawn back where the setting leaves no ice
 """ + """
@@ -284,9 +130,7 @@ vec4 sheetLight(vec2 place) {
 vec3 sunward(vec3 way, vec3 toSun) { float off = 1.0 - dot(way, toSun); return exp(-off * vec3(5.0, 38.0, 330.0)); }
 """
 
-_SHEET_SEEN_GLSL = f"""
-layout(binding = {SKIN_BINDING}) uniform sampler2D {SKIN_SAMPLER};
-""" + """
+_SHEET_SEEN_GLSL = """
 const float LENS = 2.6;                                      // the sky through an opening straight overhead
 const float BLAZE = 3.5;                                    // the sun itself in the openings
 const float SUN_WIDE = 0.55, SUN_CORE = 3.5;                 // the day round the sun and at it
@@ -295,16 +139,6 @@ const float WATER_ROUGH = 0.10;                             // how far the slope
 const vec2 SHEET_FAR = vec2(0.018, 0.0020);                  // how much water stands before the ceiling, by the way to it
 // A noise of ``each`` cells a unit that goes with the sheet.
 float iceNoise(vec2 at, float each, uint seed) { return skyNoise2(at * each, -ice_sheet_way.xy * each, ice_drift.xy, seed); }
-// The skin at a place: how it rises (x, z), how near a ridge of its wide cups and of its small ones is (units). Laid on twice,
-// the second time smaller and turned, so that it never shows that it repeats; what a pixel cannot hold is let go.
-vec4 skinAt(vec2 at, float footprint) {
-    const mat2 TURNED = mat2(0.7986, 0.6018, -0.6018, 0.7986);
-    const float SMALLER = 2.37;
-    vec4 a = textureLod(uSheetSkin, at / SKIN_SPAN - clockFract(ice_drift.xy, ice_sheet_way.xy / SKIN_SPAN), 0.0);
-    vec4 b = textureLod(uSheetSkin, (TURNED * at) * SMALLER / SKIN_SPAN + 0.31 - clockFract(ice_drift.xy, (TURNED * ice_sheet_way.xy) * SMALLER / SKIN_SPAN), 0.0);
-    vec2 keep = 1.0 - smoothstep(vec2(0.25), vec2(0.90), footprint / (SKIN_CUP * vec2(1.0, 1.0 / SMALLER)));
-    return vec4(a.xy * keep.x + 0.50 * keep.y * (b.xy * TURNED), a.z * SKIN_CUP, min(a.w * 0.45, b.z / SMALLER) * SKIN_CUP);
-}
 // The day seen up through a wet face, ice or water: the sky, the sun's wide light in it. ``rough``: see ``iceOpens``.
 vec3 dayThrough(vec3 ray, vec3 n, vec3 sun, float rough) {
     float c = clamp(dot(ray, n), 0.0, 1.0), k = 1.0 - 1.769 * (1.0 - c * c);
@@ -509,7 +343,7 @@ def iced_water(fragment: str) -> str:
         float wide = s * 0.0012 / max(ray.y, 0.05);
         seen += cover * 0.40 * basinMedium(ray, 0.0) * smoothstep(0.02, 0.15, ray.y);
         // An opening is where the day comes in: never darker than the ice round it.
-        seen += smoothstep(0.45, 0.95, cover) * farDay(there, lobe) * (1.0 - off) * clamp(0.80 + 1.5 * dot(waveletNormal(there, uSurfaceTravel, wide).xz, normalize(toSun.xz + 1e-4)), 0.45, 2.2);
+        seen += smoothstep(0.0, 0.30, cover) * farDay(there, lobe) * (1.0 - off) * clamp(0.80 + 1.5 * dot(waveletNormal(there, uSurfaceTravel, wide).xz, normalize(toSun.xz + 1e-4)), 0.45, 2.2);
         float glints = sunBlaze(there, waveletNormal(there, uSurfaceTravel, wide).xz, wide) * (1.0 - smoothstep(20.0, 60.0, s)) * (0.16 + 0.84 * exp(-dot(there - uLightPlace.xz, there - uLightPlace.xz) / 60.0));
         seen += cover * uSurfaceGain * BLAZE * 1.2 * glints * mix(vec3(0.34, 0.84, 0.96), vec3(0.88, 0.98, 1.0), smoothstep(0.03, 0.13, glints));     // a weak one in the water's colour, only the strong white
     }
@@ -530,5 +364,5 @@ def iced_shafts(fragment: str) -> str:
     return _put(fragment, "        sum += acceptedBeamExtent(p) * shaftPattern(", f"        sum += {sunlit} * acceptedBeamExtent(p) * shaftPattern(")
 
 
-__all__ = ["LIGHT_BINDING", "LIGHT_IMAGE", "LIGHT_PARTS", "LIGHT_SAMPLER", "LIGHT_SIDE", "SHEET_BINDING", "SHEET_COMPUTE", "SHEET_DEEP", "SHEET_IMAGE", "SHEET_INNER", "SHEET_LIGHT_COMPUTE", "SHEET_MEMBERS", "SHEET_PACE", "SHEET_PARTS", "SHEET_SAMPLER", "SHEET_SIDE",
-           "SHEET_SPAN", "SKIN_COMPUTE", "SKIN_IMAGE", "SKIN_PARTS", "SKIN_SAMPLER", "SKIN_SIDE", "iced_shafts", "iced_water"]
+__all__ = ["LIGHT_BINDING", "LIGHT_IMAGE", "LIGHT_PARTS", "LIGHT_SAMPLER", "LIGHT_SIDE", "SHEET_BINDING", "SHEET_DEEP", "SHEET_IMAGE", "SHEET_INNER", "SHEET_LIGHT_COMPUTE", "SHEET_MEMBERS", "SHEET_PACE", "SHEET_PARTS", "SHEET_SAMPLER", "SHEET_SIDE",
+           "SHEET_SPAN", "iced_shafts", "iced_water"]

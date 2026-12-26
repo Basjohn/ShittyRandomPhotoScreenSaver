@@ -176,20 +176,18 @@ def _frost(pack) -> tuple[list, list, list, tuple]:
 
 
 def _sheet(pack) -> tuple:
-    """The ice sheet (``rendering.gl_programs.extruded_bubble_ice_sheet``): the entries that lay out its map, its skin and then the
+    """The ice sheet (``rendering.gl_programs.extruded_bubble_ice_sheet``): the entries that lay out its map and then the
     light that comes through it, a part a step with the frost's; their images; and what every water text with the sheet reads them by."""
     from rendering.gl_programs import extruded_bubble_ice_sheet as sheet
     from rendering.native.mode import ComputeBinding, ComputePass, PassSampler, StorageImage
 
-    (name, size, texels), (light, light_size, light_texels), (skin, skin_size, skin_texels) = sheet.SHEET_IMAGE, sheet.LIGHT_IMAGE, sheet.SKIN_IMAGE
+    (name, size, texels), (light, light_size, light_texels) = sheet.SHEET_IMAGE, sheet.LIGHT_IMAGE
     entries = [ComputePass("sheet_map", pack("eb_sheet_map.comp"), groups=(size[0] // 8, size[1] // 8 // sheet.SHEET_PARTS, 1), trigger="frost_step",
                            bindings=(ComputeBinding("uSheetOut", name, "image", "write"),)),
-               ComputePass("sheet_skin", pack("eb_sheet_skin.comp"), groups=(skin_size[0] // 8, skin_size[1] // 8 // sheet.SKIN_PARTS, 1), trigger="frost_step",
-                           bindings=(ComputeBinding("uSheetSkinOut", skin, "image", "write"),)),
                ComputePass("sheet_light", pack("eb_sheet_light.comp"), groups=(light_size[0] // 8, light_size[1] // 8 // sheet.LIGHT_PARTS, 1), trigger="frost_step",
                            bindings=(ComputeBinding("uSheetIn", name, "image", "read"), ComputeBinding("uSheetLightOut", light, "image", "write")))]
-    return (entries, [StorageImage(name, size, texels), StorageImage(light, light_size, light_texels), StorageImage(skin, skin_size, skin_texels)],
-            tuple(PassSampler(sampler, image, filter="linear", wrap="repeat") for sampler, image in ((sheet.SHEET_SAMPLER, name), (sheet.LIGHT_SAMPLER, light), (sheet.SKIN_SAMPLER, skin))))
+    return (entries, [StorageImage(name, size, texels), StorageImage(light, light_size, light_texels)],
+            tuple(PassSampler(sampler, image, filter="linear", wrap="repeat") for sampler, image in ((sheet.SHEET_SAMPLER, name), (sheet.LIGHT_SAMPLER, light))))
 
 
 def _lumps(pack, body, light, shafts):
@@ -445,7 +443,7 @@ def program(variant: tuple) -> dict:
     # With the habitat drawn the rays stop at what stands in its light grid (the shelf, under the far sun, has none).
     rays = f"eb_sheet_{water}shafts.frag" if ice else "eb_shafts_kelp.frag" if grid else "eb_shafts.frag"
     passes += [ModePass("shafts", qsb(rays), "replace",
-                        target=SHAFTS_A, geometry=full(f"{ice}shafts"), samplers=(*(shade if grid else ()), *sheeted[:2]),       # the rays read no skin
+                        target=SHAFTS_A, geometry=full(f"{ice}shafts"), samplers=(*(shade if grid else ()), *sheeted),
                         shading_rate=rate("shafts")),
                ModePass("blur_x", qsb("eb_blur.frag"), "replace", target=SHAFTS_B, geometry=full("blur"),
                         samplers=(PassSampler("uSource", f"{SHAFTS_A}.colour", **linear),)),

@@ -497,11 +497,12 @@ def _ice_files() -> dict[str, str]:
 def _sheet_files() -> dict[str, str]:
     """The ice sheet's packs: its map and the light under it, and the water in the picture, in the bubbles' cube and in the light shafts with the
     sheet over it, over open water and over the kelp's. Their blocks have more members, so their vertex stages are their own."""
-    from rendering.gl_programs import extruded_bubble_ice_sheet as sheet
+    from rendering.gl_programs import extruded_bubble_ice_masses as masses, extruded_bubble_ice_sheet as sheet
     from rendering.gl_programs.extruded_bubble_water_glsl import current_surface
 
-    files = {"eb_sheet_map.comp": sheet.SHEET_COMPUTE, "eb_sheet_light.comp": sheet.SHEET_LIGHT_COMPUTE, "eb_sheet_skin.comp": sheet.SKIN_COMPUTE}
-    files.update(_plate_files(files))
+    files = {"eb_sheet_map.comp": masses.SHEET_COMPUTE, "eb_sheet_light.comp": sheet.SHEET_LIGHT_COMPUTE}
+    files.update({"eb_ice_masses.vert": _instanced(placed_vertex(masses.MASSES_VERTEX), HABITAT), "eb_ice_masses.frag": _instanced(placed_fragment(masses.MASSES_FRAGMENT), HABITAT),
+                  "eb_ice_masses.task": _instanced(masses.MASSES_TASK, HABITAT), "eb_ice_masses.mesh": _instanced(masses.MASSES_MESH, HABITAT)})
     for program, iced in (("backdrop", sheet.iced_water), ("probe_backdrop", sheet.iced_water), ("shafts", sheet.iced_shafts)):
         vertex, water, _layout = _texts()[program]
         vertex = _with_members(vertex, sheet.SHEET_MEMBERS)
@@ -516,21 +517,6 @@ def _sheet_files() -> dict[str, str]:
             files[f"eb_sheet_{program}.vert"] = _instanced(_renamed(stage, program), program)
             files[f"eb_sheet_{ground}{program}.frag"] = _instanced(_renamed(fragment, program), program)
     return files
-
-
-def _plate_files(files: dict[str, str]) -> dict[str, str]:
-    """The bodies of the ice ceiling, drawn with mesh shaders, and the sheet's map that lies behind them."""
-    from rendering.gl_programs import extruded_bubble_ice_masses as masses
-
-    text = files["eb_sheet_map.comp"]
-    for old, new in (("// All of it goes round with the square", masses.MASS_GLSL + "// All of it goes round with the square"),
-                     ("    float clouds = 0.55 * sway", "    thick = max(massesHang(at), 0.06); lead = 2.5 * min(thick, 0.6) - 0.5 - 2.0 * floe.y;\n    float clouds = 0.55 * sway")):
-        if text.count(old) != 1:
-            raise ValueError(old)
-        text = text.replace(old, new)
-    return {"eb_ice_masses.vert": _instanced(placed_vertex(masses.MASSES_VERTEX), HABITAT), "eb_ice_masses.frag": _instanced(placed_fragment(masses.MASSES_FRAGMENT), HABITAT),
-            "eb_ice_masses.task": _instanced(masses.MASSES_TASK, HABITAT), "eb_ice_masses.mesh": _instanced(masses.MASSES_MESH, HABITAT),
-            "eb_sheet_map.comp": text}
 
 
 def _lantern_files() -> dict[str, str]:
