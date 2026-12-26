@@ -2,8 +2,9 @@ import QtQuick
 import QtQuick.Effects
 import "MediaArtworkRule.js" as ArtworkRule
 
-// The Expanded Visualizer's full-display overlays (plan 01 §G, milestone M3b): the preset's name and Now Playing
-// (Artist, Song and Artwork), each fading in and out gently on its own event.
+// The Expanded Visualizer's full-display overlays (plan 01 §G, milestone M3b): the preset's name, Now Playing
+// (Artist, Song and Artwork) and, where the user asks for it, the rows of the System Stats card, each fading in and out
+// gently on its own event.
 //
 // VisualizerPresentation.qml loads this only while the display-wide card is drawn (and the displays are on), so on
 // every other display, and at any other time, none of it exists: no item, binding, animation or Media subscription.
@@ -12,15 +13,18 @@ import "MediaArtworkRule.js" as ArtworkRule
 //
 // Sources, never a second one: the preset's display name (title-cased by Python at the activation edge), and the
 // Media model the Visualizer's playback truth already binds (MediaPresentationModel: one coherent snapshot of
-// title, artist and artwork, and the one artwork image provider). Media Controls emit transportRequested; Python
+// title, artist and artwork, and the one artwork image provider), and the System Stats card's own model, which reads on
+// under the cover exactly while systemStatsShown says its rows are up. Media Controls emit transportRequested; Python
 // routes it to the Media card's own transport owner.
 //
 // Events: entering the full display (once the startup reveal has opened), a preset announcement, a change of the
 // track's identity, and playback resuming (paused -> playing: Now Playing shows again, as on a track change; operator,
 // 8 Nov), and with Now Playing's Show On Hover the pointer arriving where it is placed (a HoverHandler edge; it holds
-// while the pointer rests and fades after it leaves). Nothing else reveals an overlay; nothing runs at rest.
+// while the pointer rests and fades after it leaves). System Stats has no event of its own: it stands (its Always Show is
+// on until the user says otherwise), and without it comes with each of the others' events. Nothing else reveals an
+// overlay; nothing runs at rest.
 //
-// Fullscreen Edit (M3c): while ``editing`` (the Edit session is open on this display's overlays) both overlays show
+// Fullscreen Edit (M3c): while ``editing`` (the Edit session is open on this display's overlays) the overlays show
 // and hold, with a quiet placeholder where there is no preset name or track yet, so each can be grabbed; their
 // geometry changes are reported through editGeometryChanged (Python re-reads the Edit frames: the preset toast and
 // Now Playing's block, whose parts are its children for ordinary Edit's child editor). When Edit ends they return to
@@ -34,6 +38,8 @@ Item {
     property string presetName: ""
     property int presetSerial: 0
     property var mediaModel: null
+    // The System Stats card's model while its rows are wanted here, else null.
+    property var statsModel: null
     // The OSD's foreground lane: a showing OSD keeps priority over an overlay beneath it.
     property Item osdHost: null
     // The generation's startup reveal has opened (a restore before reveal waits for it).
@@ -117,6 +123,7 @@ Item {
     // ---- options (Settings: Visualizers -> Fullscreen Mode; widgets.spotify_visualizer.fullscreen_overlays)
     readonly property var presetOptions: config && config.preset ? config.preset : ({})
     readonly property var nowPlayingOptions: config && config.nowPlaying ? config.nowPlaying : ({})
+    readonly property var systemStatsOptions: config && config.systemStats ? config.systemStats : ({})
     readonly property string fontFamily: config && config.fontFamily ? String(config.fontFamily) : "Inter"
     readonly property real fontSize: config && Number(config.fontSize) > 0 ? Number(config.fontSize) : 30.0
     readonly property color cardTextColor: config && config.cardTextColor ? config.cardTextColor : "#ffffffff"
@@ -139,7 +146,7 @@ Item {
 
     // A showing overlay in the same corner as ``slot`` (it would have to make room).
     function cornerPeerShowing(slot) {
-        const peers = [presetSlot, nowPlayingSlot]
+        const peers = [presetSlot, nowPlayingSlot, systemStatsSlot]
         for (let i = 0; i < peers.length; ++i) {
             const peer = peers[i]
             if (peer !== slot && peer.corner === slot.corner && peer.shown && peer.presence > 0.001)
@@ -167,9 +174,15 @@ Item {
         return false
     }
 
-    // Stacking: two overlays in one corner stack without overlapping, the newer nearer the corner's edge.
-    function stackShiftFor(slot, peer) {
-        return peer.corner === slot.corner && peer.shown && peer.order > slot.order ? peer.height + stackGap : 0.0
+    // Stacking: overlays in one corner stack without overlapping, the newer nearer the corner's edge.
+    function stackShiftFor(slot, peers) {
+        let shift = 0.0
+        for (let i = 0; i < peers.length; ++i) {
+            const peer = peers[i]
+            if (peer.corner === slot.corner && peer.shown && peer.order > slot.order)
+                shift += peer.height + stackGap
+        }
+        return shift
     }
 
     // ---- events
@@ -189,6 +202,25 @@ Item {
             presetSlot.reveal()
         if (liveTrackKey.length > 0 || editing)
             nowPlayingSlot.reveal()
+        if (statsWanted)
+            systemStatsSlot.reveal()
+    }
+
+    // System Stats: there is a card whose rows are wanted here, and it has rows.
+    readonly property bool statsWanted: !!statsModel
+        && (statsModel.enabledMetricCount > 0 || statsModel.gpuPlaceKept === true)
+    readonly property bool systemStatsShown: systemStatsSlot.shown
+    onStatsWantedChanged: {
+        if (!entered)
+            return
+        if (statsWanted)
+            systemStatsSlot.reveal()
+        else
+            systemStatsSlot.conceal()
+    }
+    function showStatsAgain() {
+        if (entered && statsWanted)
+            systemStatsSlot.resume()
     }
 
     Component.onCompleted: {
@@ -202,11 +234,14 @@ Item {
         // same bounded window as a track change). Already up (Always Show, or still showing) it stays as it is.
         if (entered && previous === "paused" && livePlaybackState === "playing" && liveTrackKey.length > 0)
             nowPlayingSlot.resume()
+        if (previous === "paused" && livePlaybackState === "playing")
+            showStatsAgain()
     }
     onRevealOpenChanged: enter()
     onPresetSerialChanged: {
         if (entered && (presetName.length > 0 || editing))
             presetSlot.reveal()
+        showStatsAgain()
     }
     onLiveTrackKeyChanged: {
         if (!entered)
@@ -215,6 +250,8 @@ Item {
             nowPlayingSlot.reveal()
         else
             nowPlayingSlot.conceal()
+        if (liveTrackKey.length > 0)
+            showStatsAgain()
     }
     onEditingChanged: {
         if (!entered)
@@ -224,10 +261,13 @@ Item {
                 ? presetName : editPresetPlaceholder))
             nowPlayingSlot.holdForEdit(nowPlayingSlot.contentKey !== liveTrackKey
                 || (liveTrackKey.length === 0 && nowPlayingSlot.contentTitle !== editTitlePlaceholder))
+            if (statsWanted)
+                systemStatsSlot.holdForEdit(false)
             noteEditGeometry()
         } else {
             presetSlot.endEdit(presetName.length > 0)
             nowPlayingSlot.endEdit(liveTrackKey.length > 0)
+            systemStatsSlot.endEdit(statsWanted)
         }
     }
 
@@ -248,7 +288,7 @@ Item {
         fadeOutMs: 1400
         swapOutMs: 420
         swapInMs: 560
-        stackShift: overlays.stackShiftFor(presetSlot, nowPlayingSlot)
+        stackShift: overlays.stackShiftFor(presetSlot, [nowPlayingSlot, systemStatsSlot])
         // A set text width replaces the natural one (the name elides in it); a set height is at least one line and
         // gives the name as many lines as fit (it wraps, then elides). Unset, it is one line at its natural width.
         readonly property real lineHeight: Math.max(1.0, Math.ceil(presetMetrics.height))
@@ -311,7 +351,7 @@ Item {
         fadeOutMs: 2000
         swapOutMs: 700
         swapInMs: 900
-        stackShift: overlays.stackShiftFor(nowPlayingSlot, presetSlot)
+        stackShift: overlays.stackShiftFor(nowPlayingSlot, [presetSlot, systemStatsSlot])
         // The block is its content box: the artwork beside the text group (plan 1C.3).
         naturalWidth: blockWidth
         naturalHeight: blockHeight
@@ -945,6 +985,87 @@ Item {
                     nextObjectName: "expandedOverlayTransport_next"
                     onTransportRequested: function(key) { overlays.transportRequested(key) }
                 }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------ System Stats
+    ExpandedOverlaySlot {
+        id: systemStatsSlot
+        objectName: "expandedOverlaySystemStats"
+        stage: overlays
+        options: overlays.systemStatsOptions
+        defaultCorner: "top_right"
+        // Never the wallpaper's backdrop over a live Visualizer, as Now Playing.
+        cardSurfaceMode: "normal"
+        cardShadowBlur: overlays.cardBorderWidth > 0.0 ? overlays.cardShadowBlur : 0.0
+        fadeInMs: 1300
+        holdMs: 5200
+        fadeOutMs: 2000
+        stackShift: overlays.stackShiftFor(systemStatsSlot, [presetSlot, nowPlayingSlot])
+        // Always Show turned on or off while it is here: it comes to stand, or goes as after an event.
+        onAlwaysShowChanged: if (overlays.entered && overlays.statsWanted && !overlays.editing) _showAgain()
+
+        // The model whose rows are drawn: kept until the fade-out ends, so switched-off rows fade as they stand.
+        property var rowsModel: null
+        readonly property var liveModel: overlays.statsModel
+        onLiveModelChanged: if (liveModel) rowsModel = liveModel
+        onShownChanged: if (!shown) rowsModel = liveModel
+        Component.onCompleted: rowsModel = liveModel
+
+        cardFill: rowsModel ? rowsModel.cardFillColor : adjustedCardColor
+        cardEdge: rowsModel ? rowsModel.cardEdgeColor : overlays.borderColor
+        cardCorners: rowsModel ? rowsModel.cardCorners : Qt.vector4d(0, 0, 0, 0)
+
+        // The GPU's row comes and goes with its reading, as on the card.
+        property real gpuPlace: rowsModel && rowsModel.gpuPlaceKept ? 1.0 : 0.0
+        property real gpuPresence: rowsModel && rowsModel.gpuShown ? 1.0 : 0.0
+        Behavior on gpuPlace { enabled: systemStatsSlot.visible
+            NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+        Behavior on gpuPresence { enabled: systemStatsSlot.visible
+            NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+
+        // ---- size: the card's rows as they are, scaled so that a number of the authored card (32 px) is as tall as the
+        // overlays' text. They stop growing where they would reach the other half of the display or the card's own
+        // controls, and stop shrinking where their small print could not be read (9 px; it is 14 px on the card).
+        readonly property real rowGap: 9.0
+        readonly property real rowWidth: rowsModel ? rowsModel.baseAuthoredWidth - 32.0 : 488.0
+        readonly property real authoredRowHeight: rowsModel ? rowsModel.extraRowHeight - rowGap : 74.0
+        readonly property real rowShares: Math.max(1.0, rowsModel ? rowsModel.enabledMetricCount + gpuPlace : 1.0)
+        readonly property real authoredRowsHeight: rowShares * (authoredRowHeight + rowGap) - rowGap
+        readonly property real margin: cardOn ? 16.0 : 0.0
+        readonly property real edge: cardOn ? overlays.cardBorderWidth : 0.0
+        readonly property real clearHeight: Math.max(1.0, overlays.height
+            - Math.max(overlays.safeInset, overlays.topRightReserve)
+            - Math.max(overlays.safeInset, overlays.bottomRightReserve) - 2.0 * edge)
+        readonly property real largestScale: Math.max(0.05, Math.min(
+            (overlays.safeWidth * 0.45 - 2.0 * edge) / (rowWidth + 2.0 * margin),
+            clearHeight / (authoredRowsHeight + 2.0 * margin)))
+        readonly property real smallestScale: Math.min(largestScale, 9.0 / 14.0)
+        readonly property real rowScale: Math.max(smallestScale, Math.min(largestScale, fontSize / 32.0))
+        // The same two bounds as this overlay's own scale (Fullscreen Edit stops there).
+        readonly property real scaleFloor: smallestScale * 32.0 / Math.max(1.0, overlays.fontSize)
+        readonly property real scaleCeiling: largestScale * 32.0 / Math.max(1.0, overlays.fontSize)
+        contentPadding: margin * rowScale
+        // A set box (Fullscreen Edit's side handles) widens or narrows the rows and gives them height, never less than
+        // the card's own least row, so no row is cut or lost.
+        naturalWidth: setTextWidth > 0.0
+            ? Math.round(Math.min(maxBoxWidth, Math.max(408.0 * rowScale, setTextWidth))) : rowWidth * rowScale
+        naturalHeight: setTextHeight > 0.0
+            ? Math.round(Math.min(clearHeight - 2.0 * contentPadding, Math.max(
+                (rowShares * (58.0 + rowGap) - rowGap) * rowScale, setTextHeight))) : authoredRowsHeight * rowScale
+
+        Loader {
+            active: !!systemStatsSlot.rowsModel
+            sourceComponent: SystemStatsRows {
+                systemStatsModel: systemStatsSlot.rowsModel
+                onCard: systemStatsSlot.cardOn
+                gpuPlace: systemStatsSlot.gpuPlace
+                gpuPresence: systemStatsSlot.gpuPresence
+                rowGap: systemStatsSlot.rowGap
+                scale: systemStatsSlot.rowScale
+                width: systemStatsSlot.naturalWidth / systemStatsSlot.rowScale
+                height: systemStatsSlot.naturalHeight / systemStatsSlot.rowScale
             }
         }
     }

@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from PySide6.QtCore import QObject, Property, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QVector4D
 
 from core.settings.default_contract import require_canonical_default
 from core.settings.shadow_direction import (
@@ -388,6 +388,9 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
         self._active = False
         self._retired = False
         self._work_suspension = ProviderWorkSuspension("System Stats")
+        self._covered = False
+        #: Its rows are on screen over the fullscreen Visualizer (the scene controller says so at the overlay's edges).
+        self._overlay_shown = False
 
     @property
     def is_active(self) -> bool:
@@ -413,7 +416,22 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
         """The display's widget work suspension edge (the Expanded Visualizer's cover, or the saver paused): the
         provider's cadence stops while suspended and refreshes once at resume if one fell due
         (``rendering.quick.widgets.work_suspension``). Bound by the retained presentation to its widget's cover edge."""
-        return self._work_suspension.apply(covered, self._runtime_service, active=self._active and not self._retired)
+        self._covered = bool(covered)
+        return self._apply_work_suspension()
+
+    def set_overlay_shown(self, shown: bool) -> bool:
+        """The rows appear over the fullscreen Visualizer, or are gone from it: while they are up this card's own lease
+        goes on although the card is covered, so nothing reads a second time and nothing reads for nobody."""
+        if self._retired:
+            return False
+        self._overlay_shown = bool(shown)
+        if self._overlay_shown:
+            self.card_shown()
+        return self._apply_work_suspension()
+
+    def _apply_work_suspension(self) -> bool:
+        return self._work_suspension.apply(self._covered and not self._overlay_shown, self._runtime_service,
+                                           active=self._active and not self._retired)
 
     def activate(self, thread_manager: Any | None = None) -> bool:
         if self._retired:
@@ -752,6 +770,19 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     @Property(float, notify=stateChanged)
     def headerBorderWidth(self) -> float:
         return max(1.0, self.style.card_style.border_width - 3.0)
+
+    # The card itself, for its rows' place over the fullscreen Visualizer (the card on the desk gets it from its host).
+    @Property(QColor, notify=stateChanged)
+    def cardFillColor(self) -> QColor:
+        return QColor(self.style.card_style.background_color)
+
+    @Property(QColor, notify=stateChanged)
+    def cardEdgeColor(self) -> QColor:
+        return QColor(self.style.card_style.border_color)
+
+    @Property(QVector4D, notify=stateChanged)
+    def cardCorners(self) -> QVector4D:
+        return self.style.card_style.drawn_corner_radii
 
     @Property(bool, notify=stateChanged)
     def textShadowEnabled(self) -> bool:
