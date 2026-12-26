@@ -1302,9 +1302,11 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
 - **A lamp gives its whole light, always; music moves the water.** No lamp's level follows anything heard: dimming one
   to sing it up again looked like blinking eyes in the first live run
   (`test_a_lamp_gives_its_whole_light_whatever_plays_and_sparks_only_come_on_top`). The highest notes add sparks
-  (`u_flare`, Lamp Sparks): small soft glows without a ray or a point, quick and at most three a second. A strike is its
-  place, its size (a snare's below 0) and its age; the size before the Settings' own factor says how it breaks and how
-  long its rings are seen (`STRIKE_LIFE`).
+  (`u_flare`, Lamp Pulse): small soft glows without a ray or a point, quick and at most three a second. Lamp Brightness
+  holds what every lamp gives at rest (`u_lamp_light`) and the most a pulse may reach over that (`lamp_pulses`); neither
+  touches when one begins. Rain Splashes (`u_lamp_light[3].w`) sizes the falling rain's own splashes, never a hit's or
+  the pipe's. A strike is its place, its size (a snare's below 0) and its age; the size before the Settings' own factor
+  says how it breaks and how long its rings are seen (`STRIKE_LIFE`).
 - **The beat turns up the lit windows** (Window Beat, `u_windows`), the street's own by up to two fifths, every other by
   up to a fifth, as the picture shows it, with what each throws on wall, air and water; never below their own light. A
   pane stops before it would turn white (`PANE_MOST` in `concrete_window.py`). Each strong kick or snare is a rise at

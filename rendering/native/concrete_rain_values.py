@@ -107,16 +107,26 @@ def lamp_colour(marched: tuple[float, float, float], colour: tuple[int, ...]) ->
 
 
 def lamp_light(state: Any) -> tuple[float, ...]:
-    """Each lamp's light, four numbers a lamp: its colour and what it gives, whatever plays."""
+    """Each lamp's light, four numbers a lamp: its colour and what it gives while it rests, whatever plays."""
     read, street = state.parameters, street_of(state.parameters)
+    rests = float(read["concrete_rain_lamp_brightness"][0])
     out: list[float] = []
     for lamp in street.lamps:
         colour = lamp_colour(street.marched[lamp.colour], tuple(read[f"concrete_rain_{lamp.colour}_color"]))
-        out += [lamp.gives * v for v in colour] + [0.0]
+        out += [rests * (lamp.gives * v) for v in colour] + [0.0]
     # What a kick's and a snare's size were multiplied by: how a strike breaks and how long it is seen stay the hit's own.
     out[3], out[7] = float(read["concrete_rain_kick_size"]), float(read["concrete_rain_snare_size"])
     out[11] = state.heard      # whether anything plays
+    out[15] = float(read["concrete_rain_splashes"])      # how large the falling rain's own splashes are
     return tuple(out)
+
+
+def lamp_pulses(state: Any) -> tuple[float, ...]:
+    """Each lamp's pulse now: as strong as Lamp Pulse makes it, and no more than Lamp Brightness leaves over what it rests at.
+    When one begins, and how soon the next may, is the runtime's alone (``FLARE_RESTS``)."""
+    rests, most = state.parameters["concrete_rain_lamp_brightness"]
+    strong, room = float(state.parameters["concrete_rain_flares"]), max(0.0, float(most) - float(rests))
+    return tuple(min(room, strong * v) for v in state.flares) or (0.0,) * LAMPS
 
 
 def rain_hard(rests: float, reactivity: float, heard: float, loud: float) -> float:
@@ -147,13 +157,13 @@ def water_values(state: Any) -> dict[str, Any]:
     past, waves, bends, stirs = state.past, float(read["concrete_rain_waves"]), float(read["concrete_rain_voice_ripples"]), stir * STIR_PLAYS
     strong = (*state.waves, *(0.0,) * (len(past) // 3 - len(state.waves)))
     heard = [v for n in range(0, len(past), 3) for v in (waves * past[n], bends * past[n + 1], stirs * past[n + 2], strong[n // 3])]
-    sparks, lit = float(read["concrete_rain_flares"]), float(read["concrete_rain_window_beat"]) * state.window
+    lit = float(read["concrete_rain_window_beat"]) * state.window
     return {"u_water": (hard, rain, stir * STIR_RESTS, haze * (HAZE_RESTS + HAZE_RAINS * slow)),
             # the pipe and the air follow the rain's own slow tail, and the grate steams most as the rain falls off
             "u_pour": (*((pour, STEAM * (1.0 - STEAM_LOSES * rain)) if street_of(read).pours else (0.0, 0.0)),
                        float(read["concrete_rain_glitter"]) * state.glitter, haze * (HAZE_RESTS + HAZE_RAINS * rests)),
             "u_clock": (*steady(state.time), *steady(state.fall)),
-            "u_lamp_light": lamp_light(state), "u_flare": tuple(sparks * v for v in state.flares) or (0.0,) * LAMPS,
+            "u_lamp_light": lamp_light(state), "u_flare": lamp_pulses(state),
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
             "u_heard": (*heard, *(0.0,) * (4 * HEARD_SAMPLES - len(heard))), "u_waves": (math.fmod(state.time * WAVE_LINES, WAVE_ROUND), state.past_age, *steady(state.weather)),
             "u_windows": (street_of(read).window * lit, OTHER_WINDOWS * lit, 0.0, 0.0),

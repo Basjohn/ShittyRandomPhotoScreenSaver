@@ -227,7 +227,7 @@ without the safe path below.
   hands its value to both (`SPLIT_VISUALIZER_KEYS`, `visualizer_migrations`). `concrete_rain_window_voice` (24 Dec 2026)
   hands its value to `concrete_rain_window_beat` the same way: the windows follow the drums now.
 - **Concrete Rain's moving lamps** (`concrete_rain_hit_light`, `concrete_rain_voice_light`,
-  `concrete_rain_kick_light`, `concrete_rain_snare_light`, 23 Dec 2026): dropped at load. Lamp Sparks
+  `concrete_rain_kick_light`, `concrete_rain_snare_light`, 23 Dec 2026): dropped at load. Lamp Pulse
   (`concrete_rain_flares`) is another thing and starts from its own default.
   *Blocked:* carrying a value over, which would bring back lamps that dim while music plays.
 - **Melt retired edge directions** (`transitions.melt_drip.direction` values
