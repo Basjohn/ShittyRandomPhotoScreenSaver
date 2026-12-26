@@ -364,11 +364,15 @@ The operator caught five of these. Prose rules did not hold, so these are gates 
 3. **Stop-loss at every notice.** Each agent notice or operator message asks of every running job: is its remaining
    output still needed? If not, stop it now. A finished fraction is no reason to continue, and stopping never waits
    for a run to end.
-4. **Check before asserting.** A claim about what a tool or a proof covers (the hashes, a cache, a guard) is read
+4. **Behaviour is read in the code** (26 Dec: a plan of the ice's music and settings, never built, stood in the present
+   tense, passed the audits, and the lead briefed from it). A page says "planned, not built" where that is so. An audit
+   of documents takes each sentence on what a mode does, reacts to or offers, and names the line of code that does it;
+   links, dates and form alone are not an audit. No brief states a behaviour the lead has not read in the code.
+5. **Check before asserting.** A claim about what a tool or a proof covers (the hashes, a cache, a guard) is read
    from the tool's help or source before it goes into a plan, a brief or a reply. "I believe" is said as such.
-5. **Open items either get done or get closed.** A lead "open" line that survives one summary gets a box or a ruling
+6. **Open items either get done or get closed.** A lead "open" line that survives one summary gets a box or a ruling
    ("not pursued", and why). It is never carried a second time.
-6. **Pre-mortem line in each brief:** "the likeliest waste here is ...", with the guard against it. Specification
+7. **Pre-mortem line in each brief:** "the likeliest waste here is ...", with the guard against it. Specification
    gaps cause most multi-agent failures, and they need structural fixes, not more prompt text (Cemri et al., "Why Do
    Multi-Agent LLM Systems Fail?", MAST, 2025).
 

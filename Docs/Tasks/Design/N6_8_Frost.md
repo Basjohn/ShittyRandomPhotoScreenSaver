@@ -36,8 +36,7 @@ just realised we never did the ice primitive and preset for EB! That is a very v
 [Canopy Cut's ninth round](N4_h_Shadows.md#canopy-cut-ninth-round). Order: the mock marked up part by part, then shell
 frost, then the sheet, then chunks and their break-up, then the preset. What the live runs of 23 Dec taught holds here
 too: every part is judged in motion; light has its minimum and is never dimmed to be brightened again; the ice carries
-the music (frost creeps and recedes with the passage, a hit cracks a chunk, high notes sparkle in the rime), with calm
-between; idle is slow.
+the music by the mode's own ranges, with calm between; idle is slow.
 
 [Ice Passage proof preset](ProofPresets.md) · [Visual brief](Mockups.md#frost-and-ice)
 
@@ -273,17 +272,13 @@ part. Two born joined come with it grown; with Frost at 0 there is none. This ri
 lightest at the rim and toward the light, its hollows a middling blue of the water's, never black. A white film is the
 likely failure.
 
-**Music.** Always from fixed scales, nothing learned from the song. The passage moves the frost's edge (seconds out,
-slower back). A drum hit past a fixed strength cracks one chunk, a harder one a larger; at most one in about a second
-and a half, so it stays an event, and the first strong hit is never delayed. Hits between two breaks light a few chunks
-from within for a moment, small and soft, so the beat stays readable *(lead)*. High notes light single grains of the
-rime. The voice moves the light in the sheet, up from its rest and never under it. The bubbles keep their own reactions.
+**Music:** as built, in [Ice Passage composition](#ice-passage-composition). The plan of 23 Dec that stood here gave
+each effect an instrument of its own. It was never built, contradicts how the mode reacts, and is withdrawn (26 Dec).
 
-**Settings**, in one Ice group under its own switch: Frost (quiet to loud), Freeze Speed, Rime Sparkle, Rime Colour
-*(lead)*; Ice Sheet, Sheet Openings, Sheet Thickness, Trapped Light (quiet to loud, *lead*); Ice Chunks (quiet to loud),
-Chunk Size (smallest to largest), Chunk Speed (quiet to loud), Chunk Melt, Chunk Rotation (0: they do not turn), Chunk
-Break-up, Chill Glow, Ice Dust; Ice Colour. At 0 (Frost, Ice Sheet, Ice Chunks, Ice Dust) a part is not in the program.
-Each joins the settings with its part.
+**Settings, as built** (26 Dec, read from the defaults): Frost, Freeze Speed, Rime Sparkle, Rime Colour, Ice Sheet, Ice
+Chunks, Chunk Rotation, Ice Dust. At 0 Frost, Ice Sheet, Ice Chunks and Ice Dust are not in the program. Planned once
+and not built: Sheet Openings, Sheet Thickness, Trapped Light, Chunk Size, Speed, Melt and Break-up, Chill Glow, Ice
+Colour.
 
 **Judged** *(lead)*: each part still and in 40 consecutive frames, from the side, below and above.
 
