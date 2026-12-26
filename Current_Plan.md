@@ -193,9 +193,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     2. [x] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and the six things the shaders'
            preparation needs (ABI 92, 26 Dec: a cold first start of Rain Slick holds the window 49 ms, before 335).
            What its audit asked before the first list is in main too (ABI 93, 26 Dec).
-    3. [ ] The count of what a frame does (the [drawing core's
-       audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md), 6), and what it proves: a transition's frame no longer
-       checks its whole program (7, with 14's first cut).
+    3. [ ] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
+       6), and what it proves: a transition's frame no longer checks its whole program (7, with 14's first cut). With it
+       the compile threads' priority, normal today (`JobService`'s `PrimeThread`): beside a playing Visualizer a list
+       that compiles made 80 of 3,700 frames late (26 Dec). A list's recipe wants the lowest that still ends, what a
+       card waits for stays as it is, and a thread that holds a lock of the driver may not starve the render thread:
+       measured both ways.
     4. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones first (2.1 of 5 ms at 4K, worked out anew in
        every frame), then [the candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and
        after; the picture stays the same.
