@@ -29,6 +29,9 @@ it the brighter toward the sun.
 """
 from __future__ import annotations
 
+import math
+from functools import lru_cache
+
 from core.extruded_ice import MIDDLE, WAYS, WINDS
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.extruded_bubble_ice_body import ICE_BODY_GLSL
@@ -185,9 +188,68 @@ Lump lumpUnderWay(int lump, out float come) {
 }
 """
 
+
+def _chances(life, salt):
+    """``chances`` of every lump."""
+    import numpy as np
+
+    from rendering.gl_programs.scene3d_sky import sky_lattice2
+
+    return sky_lattice2(np.arange(LUMPS)[:, None], np.asarray(life)[..., None], salt + np.arange(4))
+
+
+@lru_cache(maxsize=2)
+def _lumps_of(along: tuple):
+    """What of the lumps never changes while the stream goes this way."""
+    import numpy as np
+
+    from core.constants.extruded_bubble_world import WORLD_HALF
+
+    n, along = np.arange(LUMPS), np.asarray(along) / math.hypot(*along)
+    side = np.cross(along, (0.0, 0.0, 1.0) if abs(along[2]) < 0.9 else (0.0, 1.0, 0.0))
+    side /= np.linalg.norm(side)
+    own, kind = _chances(np.zeros(LUMPS, int), 821), _chances(np.zeros(LUMPS, int), 861)
+    dealt = np.array([int(f"{(5 * k + 3) & 0xFFFFFFFF:032b}"[::-1], 2) >> 8 for k in range(LUMPS)])
+    large = ((dealt + 0.5) / 16777216.0) ** 3.6
+    whole = 2.0 * float(np.abs(along) @ np.asarray(WORLD_HALF))
+    pace = (1.0 - 0.30 * np.sqrt(large)) * (0.92 + 0.16 * own[:, 0]) / whole
+    lane = (np.array([0.8566749, 0.7338919, 0.6287067]) * n[:, None] + 0.37) % 1.0
+    return along, side, np.cross(along, side), whole, pace, 7.5385973 * n + 0.06 * own[:, 1], lane, large, 0.55 - 0.27 * large, math.tau * kind
+
+
+def lumps_under_way(travel, direction, loud: float):
+    """Where the lumps are when the stream has come ``travel`` (one or more ways, units), and how large: places (each way, each
+    lump, 3), half widths (0: none), at their most for the loud handle of Ice Chunks (those close under the surface with them,
+    where the shader has none), and the most of its distance each is ever seen wide. ``lumpUnderWay`` and ``lumpPath`` on the CPU:
+    the bubbles keep clear of the lumps when they set out."""
+    import numpy as np
+
+    from core.constants.extruded_bubble_world import WORLD_CENTER, WORLD_HALF
+
+    smooth = lambda a, b, x: (lambda t: t * t * (3.0 - 2.0 * t))(np.clip((x - a) / (b - a), 0.0, 1.0))
+    along, side, deep, whole, pace, begun, lane, large, sway, kind = _lumps_of(tuple(map(float, direction)))
+    way = (np.asarray(travel, float).reshape(-1, 1) * pace + begun) % 1024.0
+    life = way.astype(np.int64)
+    on, where, share = way - life, _chances(life, 831), (np.arange(LUMPS) + 0.5) / LUMPS
+    at = ((lane + 0.16 * (where[..., :3] - 0.5)) % 1.0 * 2.0 - 1.0) * WORLD_HALF
+    u, v = at @ side, at @ deep
+    out = np.sqrt(u * u + v * v + MIDDLE * MIDDLE)
+    turn = (np.arctan2(v, u) / math.tau + WINDS * out) * WAYS
+    lie = np.floor(turn)
+    angle = ((lie + 0.5 * (turn - lie) + 0.5) / WAYS - WINDS * out) * math.tau
+    s = on * whole
+    aside = out * np.cos(angle) + sway * np.sin(0.43 * s + kind[:, 1])
+    inward = out * np.sin(angle) + 0.7 * sway * np.sin(0.31 * s + kind[:, 2])
+    places = np.stack([aside, inward, s - 0.5 * whole], -1) @ np.stack([side, deep, along]) + WORLD_CENTER
+    gone = 0.62 + 0.35 * where[..., 3]
+    wide = ((0.12 + 1.98 * large) * smooth(share - 0.10, share + 0.02, 1.02 * float(loud)) * smooth(0.0, 0.05, on)
+            * np.sqrt(np.maximum(1.0 - smooth(0.35 * gone, gone, on), 0.0)))
+    return places, wide, 0.030 + 0.115 * large
+
+
 #: How long a lump's trail is.
 _TRAIL_GLSL = """
-float lumpTrail(Lump one) { return 2.4 + 8.0 * one.full; }
+float lumpTrail(Lump one) { return 9.2 * one.full; }                  // so many of its half widths: a small one's is short
 """
 
 LUMP_VERTEX = "#version 460 core\n" + _BLOCK + SCENE3D_WATER_GLSL + _SHAPE_GLSL + _PATH_GLSL + """
@@ -413,8 +475,10 @@ void main() {
     vec3 now = lumpPath(one, come), to = now + one.near * (at - now), look = normalize(to - specks_u_eye);
     // None on the lump's own face: the trail comes out from behind it.
     float beside = smoothstep(0.80, 1.25, length(cross(now - specks_u_eye, look)) / one.size);
-    if (mist(to, a, b, behind / reach, one.full * one.near, beside * smoothstep(0.12, 0.50, one.size / (one.full * one.near)) * ice_now.w)) return;
-    grainDrawn(to, b, behind / reach, one.full * one.near, beside * (1.0 - smoothstep(0.55, 1.0, age)) * smoothstep(0.12, 0.50, one.size / (one.full * one.near)) * ice_now.w);
+    // As the lump wears away its trail ends sooner, and goes before it does: no trail without a head.
+    float head = smoothstep(0.20, 0.80, one.size / (one.full * one.near)), there = beside * head * (1.0 - smoothstep(0.55 * head, max(head, 0.05), behind / reach)) * ice_now.w;
+    if (mist(to, a, b, behind / reach, one.full * one.near, there)) return;
+    grainDrawn(to, b, behind / reach, one.full * one.near, there * (1.0 - smoothstep(0.55, 1.0, age)));
 }
 """
 
@@ -470,8 +534,11 @@ void main() {
     if (body.w <= 0.0 || float(grain) > float(WAKE_GRAINS) * many) return;
     int who = int(more.x);
     vec4 a = chances(who, grain, 921u), b = chances(who, grain, 931u);
-    float reach = 1.8 + 8.5 * body.w, behind = fract(a.x + clockFract(ice_drift.xy, 1.0 / reach)) * reach, age = behind / reach / grainLasts(a.w);
+    // Two in five are the finest, and go no farther than the trail's first third: it is dense and fine at the bubble and thins out.
+    bool close = b.y < 0.4;
+    float reach = min(1.8, 6.0 * body.w) + 8.5 * body.w, goes = close ? 0.35 * reach : reach, behind = fract(a.x + clockFract(ice_drift.xy, 1.0 / goes)) * goes, age = behind / goes / (close ? 1.0 : grainLasts(a.w));
     if (age >= 1.0) return;
+    if (close) b.x *= 0.80;
     vec3 along = normalize(specks_u_stream_world), side = normalize(cross(along, abs(along.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0))), deep = cross(along, side);
     float angle = 6.2831853 * a.y, spread = sqrt(-2.0 * log(max(a.z, 1e-4)));
     vec2 stands = vec2(cos(angle), sin(angle)) * spread * 0.62 * trailWide(behind / reach);
@@ -557,4 +624,28 @@ void main() {
 }
 """
 
-__all__ = ["DUST_FRAGMENT", "DUST_INSTANCES", "DUST_VERTEX", "FREE_BUBBLES", "LUMPS", "LUMP_FRAGMENT", "LUMP_VERTEX", "LUMP_VERTICES", "TROUGH_FRAGMENT", "TROUGH_PIECES", "TROUGH_VERTEX", "WAKE_GRAINS", "WAKE_VERTEX"]
+#: A bubble's usual tail (Wake Trails) as it lies under its dust: the water it moved, not a sheet of glass. No walls, no edge,
+#: its threads faint, brightest at the bubble and gone sooner than the sheet. (what the tail's text says, what is drawn here)
+_TAIL_UNDER_DUST = (
+    ("    float body = 1.0 - smoothstep(1.0 - 1.5 * pixel - blur, 1.0, abs(x));\n", "    float body = 1.0 - smoothstep(0.05, 0.95, abs(x));\n"),
+    ("    float rim = exp(", "    float rim = 0.0 * exp("),
+    # Its lines are as wide as a pixel at any size: a small one's fill it, across a wide one they were scratches.
+    ("    float strands = pow(web, 5.0) * body * sharp;\n", "    float strands = pow(web, 5.0) * body * sharp * (1.0 - smoothstep(0.008, 0.022, vWidthPx / max(uTargetSize.y, 1.0)));\n"),
+    ("    fine *= body * smoothstep(0.85, 0.55, abs(x)) * sharp;\n", "    fine *= 0.55 * body * sharp * (1.0 - 0.8 * s) * (1.0 - smoothstep(0.008, 0.022, vWidthPx / max(uTargetSize.y, 1.0)));\n"),
+    ("(1.0 - smoothstep(TRAIL_FADE, 1.0, s));\n", "pow(1.0 - s, 1.6);\n"),
+    ("smoothstep(0.06, 0.16, vWidthPx / ", "smoothstep(0.14, 0.26, vWidthPx / "),                     # as wide as the bubble that leads
+    ("    float fill = body * (0.03 + 0.14 * ", "    float fill = body * (0.05 + 0.10 * "),
+    ("    vec3 glow = light * tint * (", "    vec3 glow = 0.7 * light * tint * ("),
+)
+
+
+def tail_under_dust(fragment: str) -> str:
+    """The wake trail's own fragment for a scene with Ice Dust (``eb_trails_ice``): every other scene runs the text as it is."""
+    for says, drawn in _TAIL_UNDER_DUST:
+        if fragment.count(says) != 1:
+            raise ValueError(f"the wake trail's text has changed where the dust's tail takes it up: {says.strip()[:60]}")
+        fragment = fragment.replace(says, drawn)
+    return fragment
+
+
+__all__ = ["DUST_FRAGMENT", "DUST_INSTANCES", "DUST_VERTEX", "FREE_BUBBLES", "LUMPS", "LUMP_FRAGMENT", "LUMP_VERTEX", "LUMP_VERTICES", "TROUGH_FRAGMENT", "TROUGH_PIECES", "TROUGH_VERTEX", "WAKE_GRAINS", "WAKE_VERTEX", "lumps_under_way", "tail_under_dust"]
