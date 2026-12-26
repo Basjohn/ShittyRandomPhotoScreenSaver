@@ -428,7 +428,7 @@ from core.visualizer_engine.native_schema import (  # noqa: E402
 from core.visualizer_engine.packet_abi import MODE_CODES  # noqa: E402
 
 MODE_ID = "extruded_bubble"
-VERSION = 16
+VERSION = 17
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 #: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
 INT_LIMIT = 2147483647

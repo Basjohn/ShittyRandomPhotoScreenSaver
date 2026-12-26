@@ -105,7 +105,7 @@ LAYOUT = Layout(PREFIX, (
     Page("ice", "Ice", "snowflake",
          "Frost on the bubbles, on the side away from the light, growing with the music; the ice on the water above, and the lumps that drift by.", (
         Panel("Frost", "snowflake", "Rime on the glass", (
-            "ice", "frost", "freeze_speed", "rime_sparkle", "rime_colour")),
+            "ice", "frost", "frost_grows", "freeze_speed", "rime_sparkle", "rime_colour")),
         Panel("Floating Ice", "cloud", "Floes on the surface, lumps in the water", (
             "ice_sheet", "ice_chunks", "chunk_rotation", "ice_dust")))),
     Page("camera", "Camera & Lens", "camera",

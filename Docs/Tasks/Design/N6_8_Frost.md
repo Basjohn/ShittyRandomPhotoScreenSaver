@@ -655,10 +655,17 @@ gets its control, works live and in every preset, and the preset only holds the 
       - *Left as it is:* the strings of beads have their own share, Free Microbubble Drift, which is 0 in every preset
         that never raised it, this one too. With Drift high they go straight on while all else drifts.
       - *Cost:* none to be measured at 4K, and none for a step of the simulation. Other presets are the same to the bit.
-- [ ] **The ice grows as a bubble travels.** *As built:* all bubbles share one level that follows the passage
-      (`IceClock`): it climbs in the first eight seconds or so of a song and then hardly moves, and a new bubble arrives
-      as frozen as the old ones, so nobody sees it grow. *Wanted:* a bubble sets out nearly clear and freezes on its
-      way, with a setting of its own; the music's part stays. The look of the ice stays; only when it is there changes.
+- [~] **The ice grows as a bubble travels** (built 27 Dec; film and stills in the same folder).
+      - *The control:* Grows On The Way (`frost_grows`), on the Ice page under Frost, from 0 (every bubble arrives as
+        frozen as the rest, the default) to 1 (it sets out as bare glass); .85 here.
+      - *How:* `IceClock.shells` gives a fourth number a bubble: how far it has frozen, by the way it has come down the
+        stream. It is whole after .6 of the way it had before it, at any speed of the stream, and it never thaws by
+        this. Freeze Speed scales it. A bubble that is there from the first is as old as its place. The front of its
+        frost comes on by that number (`frostSettle`), so the same twigs grow on; the level itself is not scaled, for
+        below .04 the bowl would come at once. A join has no more ice than the younger of its two shells.
+      - *The music's part* is as it was: how much a passage opens, the surges with each hit, drawing back in quiet.
+      - *Left as it is:* a bubble that is still bare sheds as much ice dust as a frozen one.
+      - *Cost:* none to be measured. Other presets are the same to the bit.
 - [ ] **A bubble dissolves from its least frozen point when it meets the surface.** *As built:* the whole bubble fades
       evenly in 0.9 s once its middle is at the surface. [Box 13](../VisualImprovements.md#the-boxes) has the way; where
       there is ice, the start is the least frozen point, and the most frozen goes last.

@@ -708,7 +708,7 @@ def away_from_light(state: Any, knobs: dict):
     if not _positional(knobs):
         away = np.broadcast_to(-np.asarray(knobs["spec_dir"], dtype=np.float64), (len(records), 3))
     else:
-        ways = np.asarray(state.ice_ways, dtype=np.float64).reshape(-1, 3) if state.ice_ways else records[:, :3]
+        ways = np.asarray(state.ice_ways, dtype=np.float64).reshape(-1, 4)[:, :3] if state.ice_ways else records[:, :3]
         spot = np.asarray(knobs["light_source"], dtype=np.float64)
         up, away = (1.0 if spot[1] >= 0.0 else -1.0), ways - spot
         aside = np.hypot(away[:, 0], away[:, 2])
@@ -716,6 +716,18 @@ def away_from_light(state: Any, knobs: dict):
         away *= (np.sin(lean) / np.maximum(aside, 1e-6))[:, None]
         away[:, 1] = -up * np.cos(lean)
     return (away / np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-6)).astype(np.float32)
+
+
+def grown_on_the_way(state: Any, parameters):
+    """How much of the frost the passage opens each bubble has by now (0 to 1): all of it with Grows On The Way at 0; with it at
+    1 none where the bubble set out, and more the farther it has come (``IceClock.shells``)."""
+    import numpy as np
+
+    count = len(state.bubbles) // 8
+    if not state.ice_ways:
+        return np.ones(count, dtype=np.float32)
+    grown = np.asarray(state.ice_ways, dtype=np.float64).reshape(-1, 4)[:, 3]
+    return (1.0 - float(_own(parameters, "frost_grows")) * (1.0 - grown)).astype(np.float32)
 
 
 def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, bytes]]:
@@ -741,9 +753,10 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     scene = _scene(parameters)
     knobs = scene["knobs"]
     floats = eb._floats
-    # Where frost is drawn a row says which way its shells are turned from the light, and how far their joins have frozen.
+    # Where frost is drawn a row says which way its shells are turned from the light, how much of their frost they have by now, and
+    # how far their joins have frozen.
     iced = set(ice_parts(parameters))
-    away = away_from_light(state, knobs) if "frost" in iced else None
+    away = np.column_stack((away_from_light(state, knobs), grown_on_the_way(state, parameters))) if "frost" in iced else None
     shells = bubble_instances(state.bubbles, away)
     clusters = cluster_instances(state.bubbles, state.clusters, away, state.ice_joins)
     pose, view_pose, speck_pose, tan = _pose_values(parameters, scene, geometry)

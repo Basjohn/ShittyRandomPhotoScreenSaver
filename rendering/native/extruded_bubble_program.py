@@ -39,7 +39,7 @@ INSTANCE_STREAMS = {
     "proxies": (("aPoint", 4), ("aLook", 4)),
 }
 #: What their rows have at the end where frost is drawn (``extruded_bubble_scene.SHELL_ICE``, ``CLUSTER_ICE``).
-ICE_COLUMNS = {"shells": (("aAway", 3),), "clusters": (("aAway0", 3), ("aAway1", 3), ("aAway2", 3), ("aJoins", 3))}
+ICE_COLUMNS = {"shells": (("aAway", 4),), "clusters": (("aAway0", 4), ("aAway1", 4), ("aAway2", 4), ("aJoins", 3))}
 #: The record's storage streams (bound by block name).
 STORAGE_STREAMS = ("wakes", "drift_steps")
 #: Each drift family's geometry family id in the D3 key (``DriftRecordProjector``: ``FAMILIES``' order).

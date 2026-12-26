@@ -185,7 +185,7 @@ class ExtrudedBubbleSnapshot:
     microbubble_travel: float = 0.0        # the microbubbles' own travel (Microbubble Reactivity x the stream)
     lanterns: tuple[float, ...] = ()       # Abyssal Lanterns' clock, put here by the frame runtime; empty while off
     ice: tuple[float, ...] = ()            # the ice's, the same way,
-    ice_ways: tuple[float, ...] = ()       # with each bubble's place on its way
+    ice_ways: tuple[float, ...] = ()       # with each bubble's place on its way and how far it has frozen there
     ice_joins: tuple[float, ...] = ()      # and how far a formation's joins have frozen
     ice_course: bytes = b""                # what Drift has done to the lumps and the finest bubbles (``DriftCourse.rows``)
     leans: tuple[float, ...] = ()          # each bubble's lean by Drift, those just gone too: who, and three numbers

@@ -2264,6 +2264,8 @@ _EXTRUDED_BUBBLE = ModeSettings(
               tooltip='Set how much of the bubbles is frozen: the lower handle in quiet passages, the upper one in loud ones. It grows on the side turned away from the light, so moving the light moves it; the side that faces the light stays clear. No two bubbles freeze alike. Both at 0 leave the glass bare.'),
         Slider("extruded_bubble_freeze_speed", "Freeze Speed:", 0.2, 4.0, bucket="ice", suffix="x", when=_EB_ICE,
                tooltip='Set how fast the frost creeps over the glass and draws back. Every drum hit gives it a small push.'),
+        Slider("extruded_bubble_frost_grows", "Grows On The Way:", 0.0, 1.0, bucket="ice", when=_EB_ICE,
+               tooltip='Set how clear a bubble sets out: at 1 it starts as bare glass and freezes as it travels, at 0 it arrives as frozen as the rest. Frost still decides how much of it is frozen in the end, with the music, and Freeze Speed how soon that is.'),
         Slider("extruded_bubble_rime_sparkle", "Rime Sparkle:", 0.0, 2.0, bucket="ice", suffix="x", when=_EB_ICE,
                tooltip='Set how brightly single grains in the frost catch the light. High notes wake more of them. 0 leaves the frost still.'),
         Colour("extruded_bubble_rime_colour", "Rime Colour:", "Rime Colour", bucket="ice", alpha=False, when=_EB_ICE,

@@ -272,6 +272,7 @@
           0.75
         ],
         "extruded_bubble_freeze_speed": 1.0,
+        "extruded_bubble_frost_grows": 0.85,
         "extruded_bubble_rime_sparkle": 1.0,
         "extruded_bubble_rime_colour": [
           214,

@@ -13,6 +13,7 @@ from dataclasses import replace
 from core.abyssal_lanterns import LanternClock, LanternControls
 from core.extruded_ice import IceClock, IceControls
 from core.settings.visualizer_paths import admit_path, direction_of
+from widgets.spotify_visualizer.extruded_bubble_geometry import scene_track_length
 from widgets.spotify_visualizer.extruded_bubble_simulation import (
     ExtrudedBubbleControls,
     ExtrudedBubbleSimulation,
@@ -241,7 +242,7 @@ class ExtrudedBubbleFrameRuntime(RetirableFrameRuntime):
         if controls.ice is not None:
             latest = self._latest
             numbers = self._ice.advance(dt, controls.ice, live, latest.passage, music.body_bands, music.onsets)
-            ways, joins = self._ice.shells(latest.bubbles, latest.clusters, latest.stream)
+            ways, joins = self._ice.shells(latest.bubbles, latest.clusters, latest.stream, scene_track_length)
             self._latest = replace(latest, ice=numbers, ice_ways=ways, ice_joins=joins)
         else:
             self._ice.off()

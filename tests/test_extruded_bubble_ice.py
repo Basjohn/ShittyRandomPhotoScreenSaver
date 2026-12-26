@@ -90,6 +90,57 @@ def _shells(made, rows, *formations, stream=(0.0, 1.0, 0.0)):
     return made.shells(bubbles, clusters, stream)
 
 
+def _rising(rate: int, pace: float, *, seconds: float = 40.0, speed=1.0, seen=0.0, start=-8.0, controls=None):
+    """How far a bubble that rises ``pace`` units a second has frozen at each height, from ``start`` until it leaves at 8."""
+    made, controls = clock.IceClock(), controls or clock.IceControls(speed)
+    track = lambda point, way: max(0.0, (8.0 * (1.0 if way[1] > 0.0 else -1.0) - point[1]) / way[1])
+    said = []
+    for n in range(round(seconds * rate)):
+        y = start + pace * n / rate
+        if y > 8.0:
+            break
+        made.advance(1.0 / rate, controls, True, 0.8, (0.5, 0.5, 0.5))
+        ways, _joins = made.shells((1.0, y, 0.0, 0.6, min(1.0, seen + n / rate), 0.0, 7.0, -1.0), (), (0.0, 1.0, 0.0), track)
+        said.append((y, ways[3]))
+    return said
+
+
+def test_a_bubble_sets_out_clear_and_freezes_by_the_way_it_has_come():
+    slow, fast = _rising(60, 1.0), _rising(60, 4.0)
+    at = lambda said, height: min(said, key=lambda pair: abs(pair[0] - height))[1]
+    for said in (slow, fast):
+        far = [grown for _y, grown in said]
+        assert far[0] == 0.0 and far == sorted(far) and max(b - a for a, b in zip(far, far[1:])) < 0.02
+        assert at(said, 4.0) == 1.0 and 0.2 < at(said, -4.0) < 0.8                      # whole well before the surface, and seen to grow
+    assert all(at(slow, y) == pytest.approx(at(fast, y), abs=0.02) for y in (-6.0, -3.0, 0.0))        # whatever the stream's speed
+    assert at(_rising(30, 1.0), -3.0) == pytest.approx(at(slow, -3.0), abs=0.02)                        # and the step's length
+    assert at(_rising(60, 1.0, speed=2.0), -6.0) == pytest.approx(2.0 * at(slow, -6.0), rel=0.05)      # Freeze Speed has its part
+    # One that was there from the first is as old as its place; one that sets out half-way up starts clear and is whole too.
+    assert _rising(60, 1.0, seen=1.0, start=-3.0)[0][1] == pytest.approx(at(slow, -3.0), abs=0.02)
+    late = _rising(60, 1.0, start=0.0)
+    assert late[0][1] == 0.0 and late[-1][1] == 1.0
+
+
+def test_a_bubble_that_is_carried_back_never_thaws():
+    made, controls = clock.IceClock(), clock.IceControls()
+    said = []
+    for y in (-8.0, -6.0, -4.0, -5.5, -7.0, -7.0, -5.0):
+        made.advance(0.1, controls, True, 0.8, (0.5, 0.5, 0.5))
+        said.append(made.shells((0.0, y, 0.0, 0.6, 0.5, 0.0, 7.0, -1.0), (), (0.0, 1.0, 0.0), lambda _p, _w: 16.0)[0][3])
+    assert said == sorted(said) and said[2] == said[3] == said[5] < said[6]
+
+
+def test_grows_on_the_way_says_how_much_of_the_frost_a_bubble_has_yet():
+    from types import SimpleNamespace
+
+    from rendering.native.extruded_bubble_values import grown_on_the_way
+
+    state = SimpleNamespace(bubbles=(0.0,) * 24, ice_ways=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 1.0))
+    has = lambda share: list(grown_on_the_way(state, _parameters(ice=True, frost_grows=share)))
+    assert has(0.0) == [1.0, 1.0, 1.0]                                             # as all the others, however young
+    assert has(1.0) == [0.0, 0.5, 1.0] and has(0.5) == [0.5, 0.75, 1.0]
+
+
 def _joined(rate: int, seconds: float, *, hits=(), speed=1.0):
     """How far the join of two that meet has frozen at each step after they met."""
     made, controls, waiting, said = clock.IceClock(), clock.IceControls(speed), sorted(hits), []
@@ -295,9 +346,9 @@ def _drawing(size=_SIZE):
     fixture = evaluator.fixtures()[0].id
     base = {**dict(require_canonical_default("widgets.spotify_visualizer")), _P + "ice": True, _P + "bead_chains": (0, 0), _P + "wake_trails": 0.0}
 
-    def draw(music: float, identity: int | None = 3, steps: int = clock.FROST_STEPS, sphere=(0.0, 0.0, 6.0, 1.3), shells=None, joined=None, turned=0.0, travel=None, beads=None, wakes=b"", course=b"", **changes):
+    def draw(music: float, identity: int | None = 3, steps: int = clock.FROST_STEPS, sphere=(0.0, 0.0, 6.0, 1.3), shells=None, joined=None, grown=None, turned=0.0, travel=None, beads=None, wakes=b"", course=b"", **changes):
         """``shells``: (x, y, z, radius, identity) of several instead of the one; ``joined``: they are one body, and so far have
-        its joins frozen."""
+        its joins frozen; ``grown``: how far each has frozen on its way."""
         revision = next(counter)
         evaluator.select(fixture)
         frame = evaluator.evaluate(4.0, {**base, **{_P + key: value for key, value in changes.items()}}, revision=revision)
@@ -306,7 +357,7 @@ def _drawing(size=_SIZE):
         rows = tuple(float(v) for x, y, z, r, who in held for v in (x, y, z, r, 1.0, 0.0, who, -1.0 if joined is None else 1.0))
         clusters = () if joined is None else (float(len(held)), *(float(k) if k < len(held) else -1.0 for k in range(3)))
         state = replace(shown.logical.mode_state, bubbles=rows, clusters=clusters, wakes=wakes, ice=(music, 0.0, 0.0, 1.0, float(steps), turned),
-                        ice_ways=(), ice_joins=() if joined is None else (float(joined),) * 3)
+                        ice_ways=() if grown is None else tuple(float(v) for (x, y, z, *_), far in zip(held, grown) for v in (x, 0.0, z, far)), ice_joins=() if joined is None else (float(joined),) * 3)
         if beads is not None:                                     # how far the chains of beads have, all of them there
             state = replace(state, microbubble_travel=float(beads), chain_activity=1.0)
         if travel is not None:                                    # how far the stream has come, and what Drift has done until then
@@ -324,6 +375,22 @@ def _disc(with_, without):
     radius = 0.25 * (right - left + bottom - top + 2)
     y, x = np.mgrid[:with_.shape[0], :with_.shape[1]]
     return (x - 0.5 * (left + right)) / radius, (y - 0.5 * (top + bottom)) / radius, radius
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_a_bubble_freezes_on_its_way_from_bare_glass_to_what_the_passage_gives(drawn):
+    """Alone and as one body: more ice the farther it has come, no bowl that comes at once, nothing of it with the setting at 0."""
+    pair = [(-0.8, 0.0, 6.0, 1.0, 3), (0.8, 0.0, 6.0, 1.0, 11)]
+    for shape in ({}, {"shells": pair, "joined": 1.0}):
+        many = len(shape.get("shells", (0,)))
+        scene = {"frost": (0.0, 0.8), "light_type": "Sunlit Surface", "light_fixed": True, **({} if shape else {"shells": [(0.0, 0.0, 6.0, 1.3, 3)]}), **shape}
+        at = lambda far, share=1.0: drawn(1.0, grown=(far,) * many, frost_grows=share, **scene)
+        whole, bare = at(1.0), at(0.0)
+        assert np.array_equal(at(0.0, 0.0), whole) and np.array_equal(drawn(1.0, **scene), whole)
+        ice = [int((np.abs(at(far) - bare).sum(-1) > 30).sum()) for far in (0.2, 0.4, 0.6, 0.8, 1.0)]
+        assert ice[0] < 0.2 * ice[-1] and ice[-1] > 2000, ice
+        assert all(0.0 <= b - a < 0.55 * ice[-1] for a, b in zip(ice, ice[1:])), ice
 
 
 @pytest.mark.qt
