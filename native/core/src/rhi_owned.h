@@ -28,6 +28,7 @@
 
 #include <cstddef>
 #include <memory> // kept: every includer of this header had std::unique_ptr and std::shared_ptr through it
+#include <type_traits>
 
 namespace srpss_core {
 
@@ -49,6 +50,8 @@ void rhiOwnedAdopted(const QRhi *rhi);
 void rhiOwnedRetired(const QRhi *rhi);
 int rhiOwnedLive(const QRhi *rhi); // the wrappers live on `rhi`
 int rhiOwnedLiveTotal();           // on every QRhi
+
+void pipelineGone(const void *pipeline) noexcept; // pipeline_door.h: it holds this pipeline's key no more
 
 template <typename Resource>
 class RhiOwned
@@ -99,8 +102,10 @@ public:
     Resource *release() noexcept
     {
         Resource *resource = m_resource;
-        if (resource)
+        if (resource) {
             rhiOwnedRetired(m_rhi);
+            tellGone(resource);
+        }
         m_resource = nullptr;
         m_rhi = nullptr;
         return resource;
@@ -137,7 +142,15 @@ private:
         m_resource = nullptr;
         m_rhi = nullptr;
         rhiOwnedRetired(rhi);
+        tellGone(resource);
         resource->deleteLater();
+    }
+    static void tellGone(const Resource *resource) noexcept
+    {
+        if constexpr (std::is_same_v<Resource, QRhiGraphicsPipeline> || std::is_same_v<Resource, QRhiComputePipeline>)
+            pipelineGone(resource);
+        else
+            Q_UNUSED(resource);
     }
 
     Resource *m_resource = nullptr;

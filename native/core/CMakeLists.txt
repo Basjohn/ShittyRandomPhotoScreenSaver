@@ -61,6 +61,7 @@ set(_product_shader_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/../../widgets/spotify_visualizer/shaders/spectrum.frag")
 set(_shader_headers)
 set(_shader_includes "#pragma once\n")
+set(_shader_rows)
 foreach(_src ${_shader_sources} ${_product_shader_sources})
     get_filename_component(_file "${_src}" NAME)
     string(MAKE_C_IDENTIFIER "${_file}_qsb" _symbol)
@@ -80,8 +81,10 @@ foreach(_src ${_shader_sources} ${_product_shader_sources})
         VERBATIM)
     list(APPEND _shader_headers "${_hdr}")
     string(APPEND _shader_includes "#include \"${_symbol}.h\"\n")
+    string(APPEND _shader_rows "    { \"${_file}\", ${_symbol}, ${_symbol}_size },\n")
 endforeach()
-file(WRITE "${_gen}/core_shaders.h.in" "${_shader_includes}")
+# The table (src/core_shader_files.h): the core's shaders are in no pack, so a list of recipes finds them here (ABI 92).
+file(WRITE "${_gen}/core_shaders.h.in" "${_shader_includes}\nnamespace srpss_core {\n\nstruct CoreShaderFile\n{\n    const char *name;\n    const unsigned char *data;\n    unsigned int size;\n};\ninline constexpr CoreShaderFile kCoreShaderFiles[] = {\n${_shader_rows}};\n\n} // namespace srpss_core\n")
 configure_file("${_gen}/core_shaders.h.in" "${_gen}/core_shaders.h" COPYONLY)
 
 set(_sources
@@ -110,7 +113,10 @@ set(_sources
     src/post_stages.cpp
     src/job_service.cpp
     src/pipeline_cache.cpp
+    src/pipeline_door.cpp
+    src/pipeline_prepare.cpp
     src/pipeline_prime.cpp
+    src/pipeline_recipe.cpp
     src/rhi_owned.cpp
     src/item_notifier.cpp
     src/program_blocks.cpp

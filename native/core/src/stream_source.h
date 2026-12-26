@@ -150,6 +150,10 @@ public:
     void unbind();                                    // the current stream retires (never waits)
     void retireCurrent();                             // any thread: Retiring at once (D1); unbind releases it
     void dropRetainedFrame();                         // R-184's edge, applied by the next read
+    // ABI 92: what the app calls whatever it hands over from here on (a mode, a preset, a transition; empty: nothing).
+    // The pipelines the item draws with are told under it (pipeline_door.h). Its own call and not a program's, because a
+    // preset may draw with the program that stands, and a transition's fields go before its program.
+    void setLabel(const QByteArray &label);
     bool readHead(SlotHead *out);                     // D2's head read of the current stream (consumes nothing)
     // The D1 hook (the pause_in_copy control only): wait until the current reader is paused inside a copy; resume it.
     // The caller holds a shared owner of the source for the wait (audit L8).
@@ -159,8 +163,9 @@ public:
     // Render thread: every retired reader released (the retire job; also the node's destruction).
     void releaseRetired();
 
-    // Render thread, while recording. `streamBound`: the last sync had a stream (an unbound source keeps its last frame
-    // for the card's fade, L3).
+    // Render thread, while recording. `label`: setLabel's at the last sync. `streamBound`: the last sync had a stream (an
+    // unbound source keeps its last frame for the card's fade, L3).
+    const QByteArray &label() const { return m_drawnLabel; }
     bool hasFrame() const { return m_hasFrame; }
     bool streamBound() const { return m_streamBound; }
     const QByteArray &frameRecord() const { return m_record; }
@@ -209,6 +214,7 @@ protected:
     QList<PacketReader *> m_retiring;       // retired, waiting for the render thread's release
     int m_waiters = 0;                      // waitPaused calls in progress: no retired reader is deleted under them
     QString m_mapping;
+    QByteArray m_label;
     qint64 m_binds = 0;
     qint64 m_retired = 0;
     qint64 m_released = 0;
@@ -220,6 +226,7 @@ protected:
 
 private:
     // Render thread.
+    QByteArray m_drawnLabel;
     QByteArray m_record;
     quint64 m_frameSerial = 0;              // N3.3
     bool m_framePlaying = false;            // ABI 53 (H1): the accepted frame's playing bit

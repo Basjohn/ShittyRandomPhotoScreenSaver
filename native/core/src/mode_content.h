@@ -1306,6 +1306,7 @@ private:
     std::shared_ptr<WindowSurfaces> m_registry;
     std::unique_ptr<Resources> m_res;
     ContentLatch m_latch;
+    QByteArray m_toldLabel;                  // ABI 92: the label the pipelines held were last told under
     GpuTexture m_textures[kMaxModeTextures];
     MipChainKernel m_textureChains;          // ABI 35: the item textures' box kernel (mip_chain.h)
     FieldRecorder m_fieldRecorder;           // ABI 43: the in-frame form of the item's field recipes (field_recipe.h)

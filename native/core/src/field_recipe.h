@@ -146,6 +146,7 @@ private:
         quint64 key = 0;
         RhiOwned<QRhiComputePipeline> pipeline;
         RhiOwned<QRhiShaderResourceBindings> layout;
+        QByteArray toldLabel;                // pipelineUsed's
     };
     bool ensurePlaceholders(QRhi *rhi, QString *error);
     QRhiComputePipeline *pipelineFor(QRhi *rhi, const FieldRecipe &recipe, const FieldDispatch &d, QString *error);

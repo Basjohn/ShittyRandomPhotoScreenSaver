@@ -147,12 +147,13 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] **A graphics chip with one queue in all still compiles in the frame (23 Dec).** ABI 88 needs a second queue for
       its background compiles; some old integrated chips have none. Owner: the lead, with [shaders that prepare
       themselves](QoL.md), whose separate process covers those chips too.
-- [ ] **The pipeline of the Waveform's stones is compiled in the window's frame (24 Dec, found with R-314).** A mesh
-      pipeline is no recipe for the core's compile threads (`native/core/src/mode_content.cpp`, `queuePrimes`), and it
-      is created without a pipeline cache (`mesh_shader_pass.cpp:546`). With a shader the driver had never seen, one
-      frame took 378 ms; with a known one, 1.5 ms. So the first start of the Waveform with stones after a new driver or
-      a new version may hold its window that long once. Cure in C++: prime it beside the others and hand it the core's
-      cache. Owner: the core's next build ([its plan](NativeCoreOneBuild.md)).
+- [x] **The pipeline of the Waveform's stones is compiled in the window's frame (24 Dec, found with R-314).** A mesh
+      pipeline was no recipe for the core's compile threads. With a shader the driver had never seen, one frame took
+      378 ms; with a known one, 1.5 ms. So the first start of the Waveform with stones after a new driver or a new
+      version could hold its window that long once. Mended with [step
+      7](NativeCoreOneBuild.md#step-7-mesh-pipelines-are-made-ahead-and-the-core-notes-and-remakes-its-pipelines) of the
+      core's small changes (ABI 92): it is made ahead like the others. In main since 26 Dec: a cold first
+      start holds the window 49 ms instead of 335.
 - [~] **A pipeline the driver refuses was tried again every four seconds for the rest of the run (26 Dec, found in the
       code).** The user sees the mode's card faded out, as after any failure, and a hitch at each try. A failed build is
       tried three times and then once a minute, but a build counted as good before its pipelines were made
