@@ -15,7 +15,8 @@ SCENE, LIGHT = "scene", "light"
 #: The lit street before its thick water, and that water's field.
 UNDER, FIELD = "under", "liquid"
 #: The street with its water before anything falls or lies in it, and beside it what falling rain shows. Under an upscaler
-#: (Render Method, ``variant``) it is drawn at ``SCALE`` of the card with its ``MOTION``, and ``UNDER`` is made of it.
+#: (Render Method, ``variant``) it is drawn at ``SCALE`` of the card, ``UNDER`` is made of it, and ``MOTION`` is all that the
+#: upscaler reads of it, written pixel by pixel whatever rate the water is shaded at: its light, its depth and how it moved.
 WET, MOTION, SCALE = "wet", "motion", (2, 3)
 #: The record's u32 fields: one more step; the groups of a band, the street's and the picture's under the road (``_x``: across;
 #: ``_whole``: down the whole of it), and of both.
@@ -105,7 +106,7 @@ def program(packs: dict[str, bytes], size: tuple[int, int], rows: int, upscaler:
     that marches ``rows`` of them a step.
     ``upscaler``: "dlss" or "fsr", what brings the street and its water to the card's size (None: drawn at it). What moves by
     itself, the leaves and all that falls or is thrown, is drawn after it at the card's size either way.
-    ``vrs``: the street and its water shaded ``WATER_SHADING_RATE`` at the card's size (an upscaler's picture is small already)."""
+    ``vrs``: the street and its water shaded ``WATER_SHADING_RATE``, at the card's size and in an upscaler's picture alike."""
     from rendering.gl_programs import concrete_leaves as leaves, concrete_liquid as liquid, concrete_past as past, concrete_rain as rain, concrete_sparks as sparks, concrete_thrown as thrown
     from rendering.gl_programs import liquid_body
     from rendering.gl_programs.concrete_street import FAR, HITS, NEAR, NOISE_DEEP, NOISE_FLAT
@@ -131,11 +132,12 @@ def program(packs: dict[str, bytes], size: tuple[int, int], rows: int, upscaler:
     pours = "liquid.vert" in packs
     raised, lit = [], WET            # where the leaves lie: the water's own picture, or what an upscaler made of it
     if upscaler:
-        lit = UNDER
-        raised = [ModePass("motion", packs["motion.frag"], "replace", target=MOTION, samplers=(PassSampler("uSkin", "skin"),)),
-                  ModePass("lift", packs["lift.frag"], "replace", target=UNDER, samplers=(PassSampler("uWet", wet),)),
-                  UpscaleStep("upscale", wet, f"{WET}.depth", f"{MOTION}.motion", f"{UNDER}.colour", method=upscaler, camera="motion.u_street_lens"),
-                  ModePass("open", packs["open.frag"], "replace", target=UNDER, samplers=(PassSampler("uWet", wet), PassSampler("uMotion", f"{MOTION}.motion")))]
+        lit, own = UNDER, f"{MOTION}.colour"
+        raised = [ModePass("motion", packs["motion.frag"], "replace", target=MOTION, depth_test="always", depth_write=True,
+                           samplers=(PassSampler("uSkin", "skin"), PassSampler("uWet", wet), PassSampler("uStreet", "street"), PassSampler("uRain", f"{WET}.rain"))),
+                  ModePass("lift", packs["lift.frag"], "replace", target=UNDER, samplers=(PassSampler("uWet", own),)),
+                  UpscaleStep("upscale", own, f"{MOTION}.depth", f"{MOTION}.motion", f"{UNDER}.colour", method=upscaler, camera="motion.u_street_lens"),
+                  ModePass("open", packs["open.frag"], "replace", target=UNDER, samplers=(PassSampler("uWet", own), PassSampler("uMotion", f"{MOTION}.motion")))]
     read = {"uUnder": f"{lit}.colour", "uLiquid": f"{FIELD}.field", "uRain": f"{WET}.rain", "uSkin": "skin", "uStreet": "street"}
     passes = [
         *(ComputePass(name, packs[f"{name}.comp"], over=name, trigger="once", bindings=(kept("uVolume", name, "write"),)) for name in ("near", "far", "noise", "noise_deep")),
@@ -158,8 +160,7 @@ def program(packs: dict[str, bytes], size: tuple[int, int], rows: int, upscaler:
         ComputePass("carry", packs["carry.comp"], groups=(whole, f"{STREET_GROUPS}_whole", 1), trigger=STEP,
                     samplers=(PassSampler("uPast", "past"), PassSampler("uSmall", "small")),
                     bindings=(*(kept(name, image, "write") for name, image in full), kept("uProgress", "progress", "read"))),
-        ModePass("water", packs["small.frag" if upscaler else "water.frag"], "replace", target=WET, **({"depth_test": "always", "depth_write": True} if upscaler else {}),
-                 shading_rate=WATER_SHADING_RATE if vrs and not upscaler else None,
+        ModePass("water", packs["small.frag" if upscaler else "water.frag"], "replace", target=WET, shading_rate=WATER_SHADING_RATE if vrs else None,
                  samplers=tuple(PassSampler(name, image) for name, image in zip(SAMPLERS, ("street", "skin", "reach_a", "reach_b", "mirror", "progress", "noise", "noise_deep")))),
         ModePass("sparks", packs["sparks.frag"], "additive", target=WET, samplers=tuple(PassSampler(name, image) for name, image in zip(sparks.SAMPLERS, ("skin", "progress"))),
                  geometry=PassGeometry(packs["sparks.vert"], topology="triangle_strip", vertices=4, instances=sparks.LAMPS)),
@@ -182,9 +183,8 @@ def program(packs: dict[str, bytes], size: tuple[int, int], rows: int, upscaler:
         ModePass("show", packs["show.frag"], "replace", target=SCENE,
                  samplers=(PassSampler("uLight", f"{LIGHT}.colour"), PassSampler("uGlow", "bloom.glow"))),
         CompositeStep("composite", "overlay", f"{SCENE}.colour", scene_frame="oriented")]
-    small = {"scale": SCALE, "depth": True} if upscaler else {}
-    targets = [ModeTarget(WET, (TargetAttachment("colour", "rgba16f"), TargetAttachment("rain", "rgba16f")), **small),
-               *((ModeTarget(MOTION, (TargetAttachment("motion", "rgba16f"),), scale=SCALE), ModeTarget(UNDER, (TargetAttachment("colour", "rgba16f"),)))
+    targets = [ModeTarget(WET, (TargetAttachment("colour", "rgba16f"), TargetAttachment("rain", "rgba16f")), scale=SCALE if upscaler else None),
+               *((ModeTarget(MOTION, (TargetAttachment("motion", "rgba16f"), TargetAttachment("colour", "rgba16f")), scale=SCALE, depth=True), ModeTarget(UNDER, (TargetAttachment("colour", "rgba16f"),)))
                  if upscaler else ()),
                *((ModeTarget(FIELD, (TargetAttachment("field", liquid_body.FORMAT),)),) if pours else ()),
                ModeTarget(LIGHT, (TargetAttachment("colour", "rgba16f"),)), ModeTarget(SCENE, (TargetAttachment("colour", "rgba8"),))]

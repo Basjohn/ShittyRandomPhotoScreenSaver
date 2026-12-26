@@ -80,6 +80,94 @@ def test_an_activation_hands_the_mode_its_resolved_feature(tmp_path):
     assert host._scene3d_vrs is False
 
 
+def _coarse(mode: str, state) -> dict:
+    """The passes shaded at a rate in the program the route builds for a frame of the mode (``state``), by name."""
+    from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
+
+    choose, build = GENERIC_MODE_PROGRAM_VARIANTS[mode]
+    made = build(choose(SimpleNamespace(logical=SimpleNamespace(mode_state=state))))
+    return {one.name: one.shading_rate for one in made["passes"] if getattr(one, "shading_rate", None)}
+
+
+def _methods(mode: str) -> tuple[str, ...]:
+    """The Render Methods ``mode`` offers (one that offers none draws natively)."""
+    return QUALITY_FEATURES["render_method"].choices if (mode, "render_method") in _members() else ("Native",)
+
+
+def _store(manager, mode: str, method: str, vrs: str) -> None:
+    manager.set(f"scene3d.{scene3d_feature_key(mode, 'vrs')}", vrs)
+    if method != "Native":
+        manager.set(f"scene3d.{scene3d_feature_key(mode, 'render_method')}", method)
+
+
+def _drawn_live(mode: str, manager):
+    """The mode's frame as the display gets it: the stored values resolved as an activation does, given to the presentation of
+    a running controller, and one of the mode's own captures of it, at rest."""
+    from core.settings.models import VisualizerSettings
+    from engine.display_manager import DisplayManager
+    from rendering.quick.visualizer.framed_view import resolve_framed_view
+    from tests._visualizer_frozen_settings import frozen_visualizer_settings
+    from ui.studio.native_viewport import studio_presentation
+    from ui.studio.replay_engine import offline_controller
+    from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
+    from widgets.spotify_visualizer.feature_replay import ReplayBeatEngine, deterministic_clock
+    from widgets.spotify_visualizer.logical_frame_capture import capture_visualizer_logical_frame
+
+    settings = {**frozen_visualizer_settings(mode), "mode": mode}
+    with deterministic_clock():
+        controller = offline_controller(ReplayBeatEngine(32), mode, settings)
+        try:
+            model = VisualizerSettings.for_activation(settings)
+            values = DisplayManager._visualizer_presentation_kwargs(SimpleNamespace(settings_manager=manager), model, mode)
+            apply_presentation_vis_mode_kwargs(controller.presentation_state, values)
+            controller.set_framed_view(resolve_framed_view(studio_presentation(mode, (640.0, 360.0), None, (), dpr=1.0)))
+            controller.playing, controller.engine = False, None           # nothing plays, and no music was analysed
+            for step in range(1, 9):
+                frame = capture_visualizer_logical_frame(controller.logical_tick_state, now_ts=step / 90.0, changed=True, mode_reveal_ready=True)
+        finally:
+            controller.close_render_admission()
+    assert frame is not None and frame.mode_id == mode
+    return frame.mode_state
+
+
+def _drawn_in_the_studio(mode: str, manager):
+    """The mode's frame as its Studio draws it under the same stored values, before its music is analysed."""
+    from tests._visualizer_frozen_settings import frozen_visualizer_settings
+    from ui.studio.registry import create_adapter
+    from ui.studio.settings_link import VisualizerSettingsStore
+
+    evaluator = create_adapter(mode).create_evaluator()
+    if hasattr(evaluator, "_loader"):
+        evaluator._loader = lambda *_args: None
+    store = VisualizerSettingsStore(SimpleNamespace(_settings=manager), mode)
+    try:
+        frame = evaluator.evaluate(0.1, {**frozen_visualizer_settings(mode), "scene3d_detail": store._scene3d_detail(), **store._scene3d_features()})
+        return getattr(frame, "mode_state", frame)              # some Studios hand on the mode's part alone
+    finally:
+        evaluator.release()
+
+
+@pytest.mark.parametrize("drawn", (_drawn_live, _drawn_in_the_studio))
+@pytest.mark.parametrize("mode, method", [(mode, method) for mode, feature in _members() if feature == "vrs" for method in _methods(mode)])
+def test_a_mode_that_declares_vrs_draws_with_it_whatever_its_render_method_is(qt_app, tmp_path, monkeypatch, mode, method, drawn):
+    """From the stored switch to the program that is drawn, on the display and in the Studio. Concrete Rain offered the switch
+    and never drew with it: its captures left it behind, and its program dropped it under DLSS and FSR."""
+    from core.settings import graphics_abilities
+    from engine import display_manager
+
+    monkeypatch.setattr(graphics_abilities, "ability_unmet_reason", lambda *_args, **_kwargs: "")     # this run's card has both upscalers
+    monkeypatch.setattr(display_manager, "_prepare_upscalers", lambda _section: None)
+    manager = _manager(tmp_path, "drawn")
+    _store(manager, mode, method, "Off")
+    off = drawn(mode, manager)
+    assert _coarse(mode, off) == {}
+    _store(manager, mode, method, "On")
+    on = drawn(mode, manager)
+    assert _coarse(mode, on)
+    for state in (off, on):                              # and it is that method's program, not Native's three times
+        assert str(state.parameters.get("scene3d_render_method", "Native")) == method
+
+
 def test_a_features_default_lives_in_the_registry_and_no_tier_reads_custom():
     """Retired (Q-page): a feature never rewrites or relabels the tier, and a stored Auto reads as the default."""
     import core.settings.scene3d_quality_features as features

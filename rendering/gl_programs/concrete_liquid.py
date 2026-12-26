@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from rendering.gl_programs import liquid_body as liquid
 from rendering.gl_programs.concrete_rain import FRAGMENT_HEAD, HEAD, LIT_GLSL, VERTEX_HEAD
-from rendering.gl_programs.concrete_water import FALL_GLSL
+from rendering.gl_programs.concrete_water import FALL_GLSL, TINT_GLSL
 
 #: The pour's pieces, the mound's, the kerb's.
 POUR, MOUND, KERB = 1670, 760, 4200
@@ -82,7 +82,7 @@ layout(location = 0) out vec4 colour;
 void main() {
     ivec2 px = ivec2(gl_FragCoord.xy), seen = clamp(ivec2(v_uv * u_street_size.xy), ivec2(0), ivec2(u_street_size.xy) - 1), least = px - seen, most = least + ivec2(u_street_size.xy) - 1; vec4 under = texelFetch(uUnder, px, 0); bool small_ = textureSize(uRain, 0).x < textureSize(uUnder, 0).x;      // a target may be larger than what it shows
     if (!small_ && under.a < 1.0 && (px.x & 1) == 1 && seen.x > 0) {      // the street was shaded two pixels wide and this is the right one: its own light for the left one's, so that a thin bright line keeps its slant
-        ivec2 left = seen - ivec2(1, 0); vec4 own = texelFetch(uStreet, seen, 0); if (liveOf(own.a) <= 0.0 && texelFetch(uSkin, seen, 0).w < 16.0) under.rgb = max(under.rgb + (1.0 - under.a) * (own.rgb - texelFetch(uStreet, left, 0).rgb), vec3(0.0)); }
+        ivec2 left = seen - ivec2(1, 0); vec4 own = texelFetch(uStreet, seen, 0); if (liveOf(own.a) <= 0.0 && texelFetch(uSkin, seen, 0).w < 16.0) under.rgb = max(under.rgb + (1.0 - under.a) * tintOf(texelFetch(uRain, px, 0).a) * (own.rgb - texelFetch(uStreet, left, 0).rgb), vec3(0.0)); }
     vec2 ray = (vec2(seen) + 0.5 - 0.5 * u_street_size.xy) / u_street_size.x; vec3 clear_ = under.rgb + falls(seen, ray, texelFetch(uSkin, seen, 0).w, small_ ? textureLod(uRain, v_uv, 0.0) : texelFetch(uRain, px, 0));      // the rain's picture may be the smaller one; one as large lies as this one does
     colour = vec4(clear_, 1.0); if (texelFetch(uLiquid, px, 0).x < 0.02) return;
     vec3 v = viewRay(ray), across = normalize(cross(vec3(0, 1, 0), v)), up = cross(v, across); if (dot(across, viewRay(vec2(0.1, 0.0)) - viewRay(vec2(0.0))) < 0.0) across = -across; if (up.y < 0.0) up = -up; float focal = u_street_eye.w * u_street_size.x;
@@ -121,8 +121,8 @@ def surface_text(pours: bool = True) -> str:
     only the rain where nothing ``pours``."""
     samplers = "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};\n" for n, name in enumerate(SURFACE_SAMPLERS if pours else DRY_SAMPLERS))
     if not pours:
-        return HEAD + samplers + LIT_GLSL + FALL_GLSL + _SURFACE[:_SURFACE.index(_THICK)] + "\n}\n"
-    return HEAD + samplers + LIT_GLSL + _CONSTANTS + liquid.SURFACE_GLSL + FALL_GLSL + _SURFACE
+        return HEAD + samplers + LIT_GLSL + TINT_GLSL + FALL_GLSL + _SURFACE[:_SURFACE.index(_THICK)] + "\n}\n"
+    return HEAD + samplers + LIT_GLSL + TINT_GLSL + _CONSTANTS + liquid.SURFACE_GLSL + FALL_GLSL + _SURFACE
 
 
 __all__ = ["DRY_SAMPLERS", "PIECES", "REF", "SURFACE_SAMPLERS", "piece_text", "surface_text", "vertex_text"]
