@@ -347,6 +347,17 @@ The operator caught five of these. Prose rules did not hold, so these are gates 
 An audit agent is scaled to risk: core, lifecycle and concurrency changes get one; small slices are batched into
 one audit; docs, tests and tooling merges get none (the lead's own check below suffices).
 
+**The effort fits the job (operator, 26 Dec: "The GPU system stats task was tiny. All of these small tasks taking
+mammoth effort").** A row on a card had a builder, an audit with nine findings, a round of repairs, sixteen controls and
+hours in the queue. Before a dispatch the lead writes down what the task is worth in time and holds to it:
+- **A small task** (one card, one page, one control, one line) is one builder and one commit, the tests of its own
+  behaviour and the files it touches, one picture, and the lead's own read before the merge. No audit, no wide run, no
+  second round for what a user would never meet; that becomes a line on the list.
+- **The brief says the few things that can really go wrong** (a saved size, a slow start, a machine without the part),
+  so they are built right at once and not found by an audit afterwards.
+- **An audit is for what can lose settings, crash, or cost every frame:** the core, lifecycle, stored settings.
+- **What is finished lands before anything new starts,** and its runs go to the front of the queue (`--ahead`).
+
 - The report against the owning checklist named in the brief, bullet by bullet (each layer, each reaction mode,
   each tool the list names): a bullet with no figure in the report is not done, whatever the verdict line says.
   Check against the checklist for the change's kind even when the brief named none. Read each figure, and frames
