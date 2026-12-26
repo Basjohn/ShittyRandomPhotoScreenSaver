@@ -2264,6 +2264,8 @@ _EXTRUDED_BUBBLE = ModeSettings(
               tooltip='Set how many worn lumps of ice drift along with the bubbles: the lower handle in quiet passages, the upper one in loud ones. They melt on their way and are gone before the stream ends. Both at 0 leave none.'),
         Slider("extruded_bubble_chunk_rotation", "Chunk Rotation:", 0.0, 3.0, bucket="ice", suffix="x", when=_EB_ICE,
                tooltip='Set how fast the lumps turn as they drift, the large ones slowest. 0 stops them turning.'),
+        Slider("extruded_bubble_ice_dust", "Ice Dust:", 0.0, 1.0, bucket="ice", when=_EB_ICE,
+               tooltip='Set how dense a trail of ice dust and tiny bubbles each lump and each bubble leaves in the water behind it, apart from Particles, which strew specks through all of the water. 0 leaves none.'),
         # The live view pose (set by orbiting, scrolling and panning inside the card, not from the body).
         Slider("extruded_bubble_turn", "", -1.0, 1.0, bucket=""),
         Slider("extruded_bubble_tilt", "", -0.5, 0.5, bucket=""),

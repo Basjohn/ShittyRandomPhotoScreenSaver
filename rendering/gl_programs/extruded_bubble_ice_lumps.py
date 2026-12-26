@@ -6,16 +6,18 @@ sets out, and how far it has come from the stream's own travel. So it goes where
 Many are small and few large, the large ones slower, and none grows by coming near the eye. ``lumpPath`` is the way it goes, a
 line along the stream with a slow sway across it.
 
-**The trail.** A grain of dust is shed on the lee side and stays in the water where it was left, on ``lumpPath`` as the lump
-went it; when the trail has left it behind it is shed anew. A few are drawn out along the way: water the lump has stirred.
+**The trails** (Ice Dust). A grain of dust is shed on the lee side and stays in the water where it was left, on ``lumpPath`` as
+the lump went it; when the trail has left it behind it is shed anew. They stand close behind the lump and thin out down the way.
+Every bubble has the same trail behind it, on the way the stream carried it (``WAKE_VERTEX``).
 
-**The shape** is a ball worn uneven: broad lobes, some hollows, no flat face and no point (``lumpReach``). It is whole where it
-sets out. On its way the hollows deepen and it shrinks, and it is gone before the stream ends, each at a place of its own. It
+**The shape** is a broken block whose planes have worn into one another, no edge sharp and no point (``lumpReach``). It is whole
+where it sets out. On its way the hollows deepen and it shrinks, and it is gone before the stream ends, each at a place of its own. It
 turns about one axis of its own, the large ones slowest, by an angle that is summed step by step (Chunk Rotation), so a
 change of the setting never makes one jump.
 
 They are drawn into the scene before the glass, so the bubbles bend them, and they hide and are hidden as solid things are.
-The body is clear (``extruded_bubble_ice_body``): the dark water seen through it, a few healed cracks, a wet rim.
+The body is lighter than the water (``extruded_bubble_ice_body`` for how light goes through it): a cloudy white core, worn
+planes in the light, a healed crack or two, a pale rim.
 """
 from __future__ import annotations
 
@@ -26,14 +28,14 @@ from rendering.gl_programs.scene3d_optics import SCENE3D_OPTICS_GLSL
 from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL
 
 #: The most lumps under way at once (half of them stand out of the picture), the sides and rings of one's mesh, and the
-#: grains of one's trail, the last of them drawn out into streaks.
+#: grains of one's trail.
 LUMPS, SIDES, RINGS = 72, 40, 22
-GRAINS, STREAKS = 120, 10
+GRAINS = 900
 LUMP_VERTICES, DUST_INSTANCES = 6 * SIDES * RINGS, LUMPS * GRAINS
 
 #: The block: the camera and the water by the names the record and the settings already give the other programs, and its own
 #: (``ice_drift``: how far the stream has come and how long the lumps have turned, each a steady clock; ``ice_chunks``: how
-#: many, quiet and loud).
+#: many, quiet and loud; ``ice_dust``: how dense the trails).
 _BLOCK = """
 layout(std140, binding = 14) uniform EbLumps {
     mat4 specks_u_projection;
@@ -62,6 +64,7 @@ layout(std140, binding = 14) uniform EbLumps {
     vec4 ice_now;
     vec4 ice_drift;
     vec4 ice_chunks;
+    vec4 ice_dust;
     vec2 u_target_px;
 };
 #define uEye specks_u_eye
@@ -77,7 +80,7 @@ layout(std140, binding = 14) uniform EbLumps {
 
 _LIGHT_GLSL = """
 // The sun in the water round a place: the most under the gap.
-vec3 lumpSun(vec3 at) {
+vec3 iceSun(vec3 at) {
     vec3 off = at - vec3(uLightPlace.x, backdrop_u_surface_y, uLightPlace.z);
     return mix(backdrop_u_sky_tint, vec3(1.0), 0.86) * (uLightPlace.w > 0.0 ? 0.34 + 0.95 * exp(-dot(off, off) / 260.0) : 0.80);
 }
@@ -87,36 +90,44 @@ _SHAPE_GLSL = """
 vec4 chances(int lump, int life, uint salt) {
     return vec4(skyLattice2(ivec2(lump, life), salt), skyLattice2(ivec2(lump, life), salt + 1u), skyLattice2(ivec2(lump, life), salt + 2u), skyLattice2(ivec2(lump, life), salt + 3u));
 }
-// How far a lump reaches along a unit direction in it.
+// How far a lump reaches along a unit direction in it: a broken block, its planes worn into one another, the more the further
+// it has come. The planes stand all round it, each a little out of its place, so it is never long and never comes to a point.
+const int PLANES = 10;
 float lumpReach(vec3 q, int shape, float worn) {
-    vec3 off = vec3(float(shape) * 3.7, float(shape) * 1.9, 5.3);
-    float reach = 0.84 + 0.46 * (skyNoise3(q * 1.15 + off, 811u) - 0.5) + 0.20 * (skyNoise3(q * 2.3 + off, 812u) - 0.5);
-    for (int k = 0; k < 5; ++k) {
-        vec4 dent = chances(shape, k, 871u);
-        float down = 6.2831853 * dent.x, up = dent.y * 2.0 - 1.0, flat_ = sqrt(max(1.0 - up * up, 0.0));
-        reach -= mix(0.06, 0.24, dent.z) * mix(0.8, 1.7, worn) * exp(-(1.0 - dot(q, vec3(flat_ * cos(down), up, flat_ * sin(down)))) * mix(3.0, 9.0, dent.w));
+    float hard = mix(15.0, 6.5, worn), sum = 0.0;
+    for (int k = 0; k < PLANES; ++k) {
+        vec4 own = chances(shape, k, 871u);
+        float up = 1.0 - (2.0 * float(k) + 1.0) / float(PLANES), round_ = 2.3999632 * float(k) + 1.1 * own.x;
+        vec3 faces = normalize(vec3(sqrt(max(1.0 - up * up, 0.0)) * vec2(cos(round_), sin(round_)), up).xzy + 0.62 * (own.yzw - 0.5));
+        sum += pow(max(dot(q, faces), 0.0) / mix(0.62, 1.0, fract(own.x * 7.0 + own.w)), hard);
     }
-    return max(reach + 0.085 * (skyNoise3(q * 4.6 + off, 813u) - 0.5), 0.26);
+    vec3 off = vec3(float(shape) * 3.7, float(shape) * 1.9, 5.3);
+    float reach = min(pow(max(sum, 1e-6), -1.0 / hard), 1.35);
+    // Hollows melt into it on its way, and its skin is never quite even.
+    reach *= 1.0 - mix(0.05, 0.42, worn) * smoothstep(0.50, 0.85, skyNoise3(q * 1.5 + off, 811u)) + 0.10 * (skyNoise3(q * 3.1 + off, 813u) - 0.5);
+    return max(reach, 0.28);
 }
 """
 
 _PATH_GLSL = f"""
-const int LUMPS = {LUMPS}, SIDES = {SIDES}, RINGS = {RINGS}, GRAINS = {GRAINS}, STREAKS = {STREAKS};
+const int LUMPS = {LUMPS}, SIDES = {SIDES}, RINGS = {RINGS}, GRAINS = {GRAINS};
 """ + """
 struct Lump { vec3 entry; vec3 stream; vec3 side; vec3 deep; vec4 sway; float whole; float gone; float pace; float full; float size; float worn; float large; int life; };
 // Where a lump is when it has come ``s`` units from where the stream comes in.
 vec3 lumpPath(Lump one, float s) {
     return one.entry + one.stream * s + one.side * one.sway.x * sin(0.43 * s + one.sway.z) + one.deep * one.sway.y * sin(0.31 * s + one.sway.w);
 }
+// Many are small and few large.
+float lumpLarge(int lump) { return pow(chances(lump, 0, 861u).x, 2.4); }
 // A lump under way (``size`` 0: none), and how far it has come.
 Lump lumpUnderWay(int lump, out float come) {
     Lump one;
     // How many there are goes with the passage; one more or less grows or shrinks, it never appears.
     float share = (float(lump) + 0.5) / float(LUMPS), there = smoothstep(share - 0.10, share + 0.02, mix(ice_chunks.x, ice_chunks.y, ice_now.x) * 1.02) * ice_now.w;
     vec4 own = chances(lump, 0, 821u), kind = chances(lump, 0, 861u);
-    // Many are small and few large, and the large ones are slower.
-    one.large = pow(kind.x, 2.4);
-    one.full = mix(0.20, 1.10, one.large);
+    // The large ones are slower.
+    one.large = lumpLarge(lump);
+    one.full = mix(0.20, 1.30, one.large);
     one.pace = mix(1.0, 0.70, sqrt(one.large)) * mix(0.92, 1.08, own.x);
     one.stream = normalize(specks_u_stream_world);
     one.side = normalize(cross(one.stream, abs(one.stream.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0)));
@@ -137,7 +148,7 @@ Lump lumpUnderWay(int lump, out float come) {
     vec3 now = lumpPath(one, come);
     one.size *= smoothstep(backdrop_u_surface_y - 1.2, backdrop_u_surface_y - 2.6, now.y);      // none stands in the sheet
     float far = -(specks_u_world_to_view * (now - specks_u_eye)).z;
-    one.size = min(one.size, 0.052 * far) * smoothstep(3.0, 6.0, far);
+    one.size = min(one.size, 0.062 * far) * smoothstep(3.0, 6.0, far);
     if (there <= 0.0 || one.size < 0.01) one.size = 0.0;
     return one;
 }
@@ -158,7 +169,7 @@ void main() {
     if (one.size <= 0.0) return;
     vec3 at = lumpPath(one, come);
     vec4 two = chances(gl_InstanceIndex, one.life, 841u), three = chances(gl_InstanceIndex, one.life, 851u);
-    vec3 halfs = one.size * vec3(1.12, mix(0.62, 0.95, two.y), mix(0.70, 1.05, two.z));
+    vec3 halfs = one.size * vec3(1.18, mix(0.74, 1.0, two.y), mix(0.76, 1.05, two.z));
     // Its own axis, once round in 20 to 60 seconds, the large ones slowest.
     vec3 axis = normalize(three.xyz * 2.0 - 1.0 + vec3(0.01, 0.02, 0.0));
     float pace = 6.2831853 / mix(20.0, 60.0, clamp(sqrt(one.large) + 0.35 * (two.w - 0.5), 0.0, 1.0)), angle = 0.5 * (clockAngle(ice_drift.zw, pace) + 6.2831853 * three.w);
@@ -199,33 +210,33 @@ void main() {
     vec3 bent = refract(ray, n, 1.0 / 1.12), through = normalize(turned(back, bent) / vLump.xyz);
     float chord = clamp(-2.0 * dot(here, through), 0.0, 2.2), thick = mix(0.55, 1.0, clamp(vLump.x, 0.0, 1.0));
     vec3 toLight = uLightPlace.w > 0.0 ? normalize(uLightPlace.xyz - vKind.xyz) : uSunBelow, light = normalize(turned(back, toLight) / vLump.xyz);
-    vec3 toSun = uLightPlace.w > 0.0 ? normalize(vec3(uLightPlace.x, backdrop_u_surface_y, uLightPlace.z) - uEye) : uSunBelow, sun = lumpSun(vKind.xyz);
-    // Clear: the water behind it, darker and bluer for the ice before it.
-    vec3 colour = basinMedium(bent, 0.0) * (0.55 + 0.45 * iceThrough(0.8 * chord * thick));
-    // The light that came in on the sun's side gathers on the far one.
-    float gathered = pow(max(dot(normalize(here + chord * through), -light), 0.0), 4.0);
-    colour += sun * iceThrough(0.6 + 0.5 * chord) * (0.13 + 0.62 * gathered) * thick;
-    // Its worn hollows, in the light that falls on them.
-    float lit = 0.5 + 0.5 * dot(n, toLight);
-    colour += sun * iceThrough(0.55) * 0.17 * lit * lit;
-    // Cracks that have healed: sheets right through it. Each is faint, and bright in the threads where others cross it.
-    vec4 lies[5];
-    for (int k = 0; k < 5; ++k) { vec4 one = chances(shape, k, 881u) * 2.0 - 1.0; lies[k] = vec4(normalize(one.xyz + 0.01), sign(one.w) * mix(0.24, 0.64, abs(one.w))); }
-    for (int k = 0; k < 5; ++k) {
-        float meets = dot(through, lies[k].xyz), gone = (lies[k].w - dot(here, lies[k].xyz)) / (abs(meets) < 0.05 ? (meets < 0.0 ? -0.05 : 0.05) : meets);
+    vec3 toSun = uLightPlace.w > 0.0 ? normalize(vec3(uLightPlace.x, backdrop_u_surface_y, uLightPlace.z) - uEye) : uSunBelow, sun = iceSun(vKind.xyz);
+    // The water behind it, a little of it; most of what is seen is its own light, for ice is lighter than the water it is in.
+    vec3 colour = basinMedium(bent, 0.0) * (0.35 + 0.45 * iceThrough(0.8 * chord * thick)), pale = vec3(0.66, 0.87, 1.0);
+    // A cloudy core, white with the air frozen into it, that thins out toward the clear skin.
+    vec3 nearest = here - dot(here, through) * through;
+    float deepIn = exp(-3.0 * dot(nearest, nearest)) * smoothstep(0.1, 1.1, chord), cloud = 0.45 + 1.1 * smoothstep(0.25, 0.80, 0.65 * skyNoise3(nearest * 2.7 + float(shape), 815u) + 0.35 * skyNoise3(nearest * 7.0 + float(shape), 816u));
+    float lit = clamp(0.5 + 0.5 * dot(n, toLight), 0.0, 1.0);
+    colour += sun * mix(pale, vec3(1.0), 0.6) * 0.40 * deepIn * cloud * (0.55 + 0.45 * lit);
+    // Its planes, each in the light that falls on it, and the light that came through to the far side.
+    float gathered = pow(max(dot(normalize(here + chord * through), -light), 0.0), 3.0);
+    colour += sun * pale * (0.05 + 0.34 * lit * lit * lit) + sun * iceThrough(0.5 + 0.4 * chord) * 0.34 * gathered;
+    // Two cracks that have healed, right through it: a faint sheet, bright in threads.
+    for (int k = 0; k < 2; ++k) {
+        vec4 one = chances(shape, k, 881u) * 2.0 - 1.0;
+        vec3 lies = normalize(one.xyz + 0.01);
+        float meets = dot(through, lies), gone = (one.w * 0.45 - dot(here, lies)) / (abs(meets) < 0.05 ? (meets < 0.0 ? -0.05 : 0.05) : meets);
         if (gone < 0.02 || gone > chord) continue;
         vec3 at = here + gone * through;
-        float bend = 0.34 * (skyNoise3(at * 2.6 + float(shape), 819u) - 0.5), off = 9.0;
-        for (int j = 0; j < 5; ++j) if (j != k) off = min(off, abs(dot(at, lies[j].xyz) - lies[j].w + bend * (j % 2 == 0 ? 1.0 : -1.0)));
-        float shown = smoothstep(0.30, 0.62, skyNoise3(at * 1.9 + float(shape), 820u)) * smoothstep(0.04, 0.22, abs(meets));    // edge on it is no sheet but dots
-        colour += sun * iceThrough(0.7 * gone * thick) * (iceThread(off, 0.040) * (0.25 * smoothstep(0.04, 0.22, abs(meets)) + 0.75 * shown) * 1.4 + 0.07 * shown);
+        float torn = skyNoise3(at * 3.4 + float(shape), 819u), shown = smoothstep(0.42, 0.66, skyNoise3(at * 1.9 + float(shape), 820u)) * smoothstep(0.10, 0.35, abs(meets));
+        colour += sun * iceThrough(0.5 * gone * thick) * shown * (0.10 + 0.5 * exp(-pow((torn - 0.5) / 0.035, 2.0)));
     }
     // The skin, wet: the sun sent on by what is turned to it, and a thin rim, the brightest toward the light.
     float facing = clamp(-dot(ray, n), 0.0, 1.0);
     vec3 aside = n + ray * facing;
     colour += sun * iceThrough(0.15) * iceGlint(ray, 0.95 * aside, toSun) * 0.9;
-    float rim = pow(1.0 - facing, 3.0), toward = 0.5 + 0.5 * dot(aside, toLight) / max(length(aside), 1e-3);
-    colour += (sun * iceThrough(0.2) * (0.45 + 2.2 * toward * toward) + basinMedium(reflect(ray, n), 0.0) * 0.5) * rim;
+    float rim = pow(1.0 - facing, 2.4), toward = 0.5 + 0.5 * dot(aside, toLight) / max(length(aside), 1e-3);
+    colour += (sun * iceThrough(0.12) * (0.55 + 0.75 * toward * toward) + basinMedium(reflect(ray, n), 0.0) * 0.5) * rim;
     colour *= uLightStrength;
     // The water before it, with the light that stands in it.
     vec2 pixel = fragPixel(u_target_px) - shaftContentOrigin(u_target_px, backdrop_u_frame_size), allocation = vec2(textureSize(uShafts, 0));
@@ -239,43 +250,82 @@ void main() {
 }
 """
 
-DUST_VERTEX = "#version 460 core\n" + _BLOCK + SCENE3D_WATER_GLSL + _LIGHT_GLSL + _SHAPE_GLSL + _PATH_GLSL + """
+#: What a grain of dust shares, a lump's and a bubble's: its size and light, and where its four corners stand.
+_GRAIN_GLSL = """
 layout(location = 0) out vec2 vCorner;
 layout(location = 1) flat out vec4 vLook;           // its light, how much of a bubble it is (0: a grain)
+// A grain at ``at``, ``age`` down its trail (0 .. 1), of a body as large as ``large`` (units), so much of it there.
+void grainDrawn(vec3 at, vec4 own, float age, float large, float there) {
+    vec3 seen = specks_u_world_to_view * (at - specks_u_eye);
+    float far = -seen.z, pixel = specks_u_pixel * max(far, 0.1);
+    if (far < 0.5 || at.y > backdrop_u_surface_y - 0.1 || there <= 0.0) return;
+    // Mostly grains a pixel or two wide; one in sixteen a tiny bubble, larger beside a larger body, smaller down the trail.
+    float bubble = own.x > 0.94 ? 1.0 : 0.0, coarse = mix(0.75, 1.5, clamp(large, 0.0, 1.0));
+    float radius = (bubble > 0.5 ? mix(0.016, 0.046, own.y * own.y) : mix(0.007, 0.022, own.y * own.y)) * coarse * mix(1.15, 0.7, age);
+    radius = min(radius, (bubble > 0.5 ? 0.0030 : 0.0010) * far);           // near the eye a grain stays a grain
+    float drawn = max(radius, 0.75 * pixel), kept = min(radius * radius / (drawn * drawn), 1.0);
+    vec3 dim = exp(-backdrop_u_absorb * far * (0.03 + 0.005 * far));
+    vCorner = vec2(float(gl_VertexIndex & 1), float((gl_VertexIndex >> 1) & 1)) * 2.0 - 1.0;
+    vLook = vec4(iceSun(at) * dim * there * kept * smoothstep(1.5, 4.0, far) * (bubble > 0.5 ? 0.62 : mix(1.3, 4.2, own.w * own.w)) * backdrop_u_light_strength, bubble);
+    gl_Position = specks_u_projection * vec4(seen + vec3(vCorner * drawn * (bubble > 0.5 ? 1.0 : 2.0), 0.0), 1.0);
+}
+// How wide a trail stands ``age`` down it, a share of its body's half width: broad behind the body, drawn together after it.
+float trailWide(float age) { return mix(0.52, 0.12, smoothstep(0.0, 0.6, age)); }
+// How long a grain lasts, a share of the trail: many are soon gone, a few go all the way, so the trail thins as it goes.
+float grainLasts(float chance) { return mix(0.10, 1.0, chance * chance * chance); }
+"""
+
+DUST_VERTEX = "#version 460 core\n" + _BLOCK + SCENE3D_WATER_GLSL + _LIGHT_GLSL + _SHAPE_GLSL + _PATH_GLSL + _GRAIN_GLSL + """
 void main() {
     int lump = gl_InstanceIndex / GRAINS, grain = gl_InstanceIndex - lump * GRAINS;
-    vCorner = vec2(float(gl_VertexIndex & 1), float((gl_VertexIndex >> 1) & 1)) * 2.0 - 1.0; vLook = vec4(0.0);
+    vCorner = vec2(0.0); vLook = vec4(0.0);
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    // A small lump leaves a thin trail.
+    if (float(grain) > float(GRAINS) * ice_dust.x * mix(0.16, 1.0, lumpLarge(lump))) return;
     float come;
     Lump one = lumpUnderWay(lump, come);
     if (one.size <= 0.0) return;
     vec4 a = chances(gl_InstanceIndex, 3, 901u), b = chances(gl_InstanceIndex, 5, 911u);
-    bool streak = grain >= GRAINS - STREAKS;
     // How far behind the lump: a grain stays where it was left while the lump goes on, and is shed anew past the trail's end.
-    float reach = 1.8 + 5.2 * one.full, behind = fract(a.x + clockFract(ice_drift.xy, one.pace / reach)) * reach, s = come - behind - (streak ? -0.5 : 0.45) * one.full;
-    if (s < 0.2) return;
-    float age = behind / reach, angle = 6.2831853 * a.y, wide = streak ? one.full * mix(0.65, 1.15, a.z) : one.full * (0.30 + 0.70 * age) * sqrt(-2.0 * log(max(a.z, 1e-4))) * 0.50;
-    vec3 at = lumpPath(one, s) + (one.side * cos(angle) + one.deep * sin(angle)) * wide + vec3(0.0, 0.05 * behind, 0.0);
-    vec3 seen = specks_u_world_to_view * (at - specks_u_eye);
-    float far = -seen.z, pixel = specks_u_pixel * max(far, 0.1);
-    if (far < 0.5 || at.y > backdrop_u_surface_y - 0.1) return;
-    float bubble = !streak && b.x > 0.90 ? 1.0 : 0.0, radius = (streak ? 0.012 : bubble > 0.5 ? mix(0.018, 0.040, b.y) : mix(0.006, 0.018, b.y * b.y)) * mix(0.8, 1.7, one.large);     // a large lump's trail is the coarser
-    radius = min(radius, (bubble > 0.5 ? 0.0038 : 0.0013) * far);          // near the eye a grain stays a grain
-    float drawn = max(radius, 0.75 * pixel), kept = min(radius * radius / (drawn * drawn), 1.0);
-    vec2 across = vCorner * drawn * (bubble > 0.5 ? 1.0 : 2.0);
-    vec3 place = seen + vec3(across, 0.0);
-    if (streak) {
-        vec3 along = specks_u_world_to_view * (lumpPath(one, s + 0.1) - lumpPath(one, s - 0.1));
-        vec2 way = normalize(along.xy + vec2(1e-5, 0.0));
-        float half_ = one.full * mix(0.6, 1.3, b.z);
-        place = seen + vec3(way * vCorner.x * half_ + vec2(-way.y, way.x) * vCorner.y * drawn * 2.0, 0.0);
-        kept = min(radius / drawn, 1.0);
-    }
-    // Shed as the lump passes, gone toward the trail's end; a lump all but melted sheds little.
-    float shown = smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.35, 1.0, age)) * smoothstep(0.0, 0.35, one.size / one.full) * smoothstep(3.0, 6.0, far);
-    vec3 dim = exp(-backdrop_u_absorb * far * (0.03 + 0.005 * far));
-    vLook = vec4(lumpSun(at) * dim * shown * kept * (streak ? 0.30 : bubble > 0.5 ? 0.75 : mix(1.0, 2.8, b.w)) * uLightStrength, bubble);
-    gl_Position = specks_u_projection * vec4(place, 1.0);
+    float reach = 1.4 + 4.6 * one.full, behind = fract(a.x + clockFract(ice_drift.xy, one.pace / reach)) * reach, s = come - behind - 0.55 * one.size;
+    float age = behind / reach / grainLasts(a.w);
+    if (s < 0.2 || age >= 1.0) return;
+    float angle = 6.2831853 * a.y, wide = one.full * trailWide(behind / reach) * sqrt(-2.0 * log(max(a.z, 1e-4))) * 0.62;
+    vec3 at = lumpPath(one, s) + (one.side * cos(angle) + one.deep * sin(angle)) * wide + vec3(0.0, 0.03 * behind, 0.0);
+    grainDrawn(at, b, behind / reach, one.full, (1.0 - smoothstep(0.55, 1.0, age)) * smoothstep(0.0, 0.35, one.size / one.full) * ice_now.w);
+}
+"""
+
+#: The bubbles' own trails: the same grains, behind each bubble along the way the stream carried it. A row a bubble in the
+#: record's ``ice_wakes``: its place and radius at rest; its seed, how much of it is there, its radius as drawn.
+WAKE_GRAINS = 520
+WAKE_VERTEX = "#version 460 core\n" + _BLOCK + """
+layout(std430, binding = 7) readonly buffer EbIceWakes { vec4 iceWake[]; };
+""" + SCENE3D_WATER_GLSL + _LIGHT_GLSL + _GRAIN_GLSL + f"const int WAKE_GRAINS = {WAKE_GRAINS};" + """
+vec4 chances(int body, int grain, uint salt) {
+    return vec4(skyLattice2(ivec2(body, grain), salt), skyLattice2(ivec2(body, grain), salt + 1u), skyLattice2(ivec2(body, grain), salt + 2u), skyLattice2(ivec2(body, grain), salt + 3u));
+}
+void main() {
+    int nth = gl_InstanceIndex / WAKE_GRAINS, grain = gl_InstanceIndex - nth * WAKE_GRAINS;
+    vCorner = vec2(0.0); vLook = vec4(0.0);
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    vec4 body = iceWake[2 * nth], more = iceWake[2 * nth + 1];
+    float many = ice_dust.x * clamp(0.10 + 1.0 * body.w, 0.0, 1.0);
+    if (body.w <= 0.0 || float(grain) > float(WAKE_GRAINS) * many) return;
+    int who = int(more.x);
+    vec4 a = chances(who, grain, 921u), b = chances(who, grain, 931u);
+    float reach = 1.0 + 4.6 * body.w, behind = fract(a.x + clockFract(ice_drift.xy, 1.0 / reach)) * reach, age = behind / reach / grainLasts(a.w);
+    if (age >= 1.0) return;
+    vec3 along = normalize(specks_u_stream_world), side = normalize(cross(along, abs(along.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0))), deep = cross(along, side);
+    float angle = 6.2831853 * a.y, out_ = sqrt(-2.0 * log(max(a.z, 1e-4))) * 0.62 * trailWide(behind / reach);
+    // From the bubble's own lee side on, never from inside it.
+    float skin = sqrt(max(1.0 - out_ * out_, 0.0));
+    vec3 at = body.xyz - along * (body.w * skin + behind) + (side * cos(angle) + deep * sin(angle)) * out_ * body.w + vec3(0.0, 0.03 * behind, 0.0);
+    if (distance(at, body.xyz) < more.z) return;            // the bubble has swelled over it
+    // The water there was already on its way somewhere: a slow bend that belongs to the place, not to the bubble.
+    float bend = smoothstep(0.0, 1.0, behind / reach) * 0.35 * min(body.w, 0.6);
+    at += side * bend * (skyNoise2(vec2(dot(at, along) * 0.8, float(who) * 7.3), 941u) - 0.5) * 2.0;
+    grainDrawn(at, b, behind / reach, body.w, (1.0 - smoothstep(0.55, 1.0, age)) * more.y * ice_now.w);
 }
 """
 
@@ -293,4 +343,4 @@ void main() {
 }
 """
 
-__all__ = ["DUST_FRAGMENT", "DUST_INSTANCES", "DUST_VERTEX", "LUMPS", "LUMP_FRAGMENT", "LUMP_VERTEX", "LUMP_VERTICES"]
+__all__ = ["DUST_FRAGMENT", "DUST_INSTANCES", "DUST_VERTEX", "LUMPS", "LUMP_FRAGMENT", "LUMP_VERTEX", "LUMP_VERTICES", "WAKE_GRAINS", "WAKE_VERTEX"]

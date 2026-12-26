@@ -100,6 +100,7 @@
           0.0,
           0.0
         ],
+        "extruded_bubble_ice_dust": 0.0,
         "extruded_bubble_ice_sheet": 0.0,
         "extruded_bubble_idle": 0.5,
         "extruded_bubble_input_gain": 1.0,

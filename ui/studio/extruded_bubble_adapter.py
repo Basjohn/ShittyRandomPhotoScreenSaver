@@ -106,7 +106,7 @@ LAYOUT = Layout(PREFIX, (
         Panel("Frost", "sparkle", "Rime on the glass", (
             "ice", "frost", "freeze_speed", "rime_sparkle", "rime_colour")),
         Panel("Floating Ice", "cloud", "Floes on the surface, lumps in the water", (
-            "ice_sheet", "ice_chunks", "chunk_rotation")))),
+            "ice_sheet", "ice_chunks", "chunk_rotation", "ice_dust")))),
     Page("camera", "Camera & Lens", "camera",
          "Focus, exposure, the framed camera, its view and its own rotation.", (
         Panel("Lens", "lens", "Focus and exposure", ("focus", "aperture", "exposure")),
