@@ -9,7 +9,8 @@ started by hand (``.github/workflows/audio-search.yml``); a short one runs on an
 
 ``KEPT`` is the smallest set of files that reaches everything that was ever reached, and where the next search goes on.
 ``FAILING`` gets one folder for each cause: the smallest file with it, and in words what was wrong. A file begins with the
-few bytes of ``tests/search/input.h`` that say what was done with it. The exit code is 1 when anything was found.
+few bytes of ``tests/search/input.h`` that say what was done with it. The exit code is 1 when anything was found, and when
+there was no search: the program did not start or stopped by itself, it tried no file, or there is nothing to keep.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -34,8 +36,11 @@ TESTS = (
 SECONDS_OF_A_FILE = 60
 #: One allocation, and the whole program with what the checker itself keeps.
 MB_AT_ONCE, MB_IN_ALL = 512, 3000
-#: One fault may stop at thousands of files. So many of the smallest are looked at.
+#: One fault may stop at thousands of files. So many of the smallest are looked at, and only as long as there is time. The
+#: minutes are for making the kept files fewer and for sorting the failing ones, each: the machine is not given for ever.
 LOOKED_AT = 400
+MINUTES_AFTER = 8
+NOT_ASKED = "not looked at any more"
 
 
 def _environment() -> dict[str, str]:
@@ -70,8 +75,11 @@ def said(text: str) -> tuple[str, str]:
 
 
 def _ask(program: Path, file: Path) -> tuple[str, str]:
-    done = subprocess.run([str(program), f"-timeout={SECONDS_OF_A_FILE}", f"-malloc_limit_mb={MB_AT_ONCE}", f"-rss_limit_mb={MB_IN_ALL}", str(file)],
-                          capture_output=True, text=True, errors="replace", env=_environment())
+    try:
+        done = subprocess.run([str(program), f"-timeout={SECONDS_OF_A_FILE}", f"-malloc_limit_mb={MB_AT_ONCE}", f"-rss_limit_mb={MB_IN_ALL}", str(file)],
+                              capture_output=True, text=True, errors="replace", env=_environment(), timeout=2 * SECONDS_OF_A_FILE)
+    except subprocess.TimeoutExpired:
+        return "it did not even stop when its own time was over", ""
     return said(done.stderr) if done.returncode else ("", "")
 
 
@@ -84,13 +92,19 @@ def again(program: Path, files: list[Path]) -> int:
     return 1 if wrong else 0
 
 
-def sort_out(program: Path, found: list[Path], failing: Path, jobs: int) -> list[str]:
+def sort_out(program: Path, found: list[Path], failing: Path, jobs: int, minutes: float = MINUTES_AFTER) -> list[str]:
     """One folder for each cause, with the smallest file that has it. In words, what there is."""
-    found = sorted(found, key=lambda file: file.stat().st_size)
+    # Those on which it never ended come last, by the name libFuzzer gives them: each takes a whole minute once more.
+    found = sorted(found, key=lambda file: (file.name.startswith("timeout-"), file.stat().st_size))
+    until = time.monotonic() + minutes * 60
+
+    def ask(file: Path) -> tuple[str, str]:
+        return _ask(program, file) if time.monotonic() < until else (NOT_ASKED, "")
+
     with ThreadPoolExecutor(jobs) as pool:
-        asked = list(pool.map(lambda file: _ask(program, file), found[:LOOKED_AT]))
+        asked = list(pool.map(ask, found[:LOOKED_AT])) + [(NOT_ASKED, "")] * len(found[LOOKED_AT:])
     causes: dict[str, list[tuple[Path, str]]] = {}
-    for file, (cause, text) in zip(found, asked):
+    for file, (cause, text) in zip(found, asked, strict=True):
         causes.setdefault(cause or "nothing when it is asked alone", []).append((file, text))
     told = []
     for number, (cause, files) in enumerate(sorted(causes.items(), key=lambda one: -len(one[1])), 1):
@@ -100,41 +114,62 @@ def sort_out(program: Path, found: list[Path], failing: Path, jobs: int) -> list
         shutil.copy(file, folder / "file")
         told.append(f"{number:02}: {len(files)} files: {cause}")
         (folder / "what.txt").write_text(f"{cause}\n{len(files)} files, the smallest of {file.stat().st_size} bytes ({file.name})\n\n{text}\n", encoding="utf-8")
-    if len(found) > LOOKED_AT:
-        told.append(f"{len(found) - LOOKED_AT} larger files were not looked at")
     return told
 
 
+def _search(command: list[str]) -> tuple[int, int]:
+    """Runs the search and shows what it says. Its exit code, and how many files it has tried by its own count."""
+    tried = 0
+    with subprocess.Popen(command, env=_environment(), stderr=subprocess.PIPE, text=True, errors="replace") as search:
+        for line in search.stderr:
+            print(line, end="", flush=True)
+            if count := re.match(r"#(\d+): cov: ", line):
+                tried = max(tried, int(count[1]))
+    return search.returncode, tried
+
+
 def run(program: Path, name: str, starts_in: Path, kept: Path, failing: Path, minutes: float, jobs: int) -> int:
-    begin, work = starts_in / name, kept.with_name(kept.name + "_work")
-    for folder in (work, failing):
+    # Both folders are of use at any moment, should the machine be taken away: what is new goes straight into the kept ones,
+    # and what fails lies where it is handed out from.
+    begin, smallest, found_in = starts_in / name, kept.with_name(kept.name + "_smallest"), failing / "found"
+    for folder in (smallest, failing):
         shutil.rmtree(folder, ignore_errors=True)
-    kept.mkdir(parents=True, exist_ok=True)
-    (work / "found").mkdir(parents=True)
-    corpus, smallest = work / "corpus", work / "smallest"
-    shutil.copytree(kept, corpus)
+    for folder in (kept, smallest, found_in):
+        folder.mkdir(parents=True, exist_ok=True)
     limits = [f"-timeout={SECONDS_OF_A_FILE}", f"-malloc_limit_mb={MB_AT_ONCE}", f"-rss_limit_mb={MB_IN_ALL}"]
-    longest = max(file.stat().st_size for folder in (begin, corpus) for file in folder.iterdir())
+    longest = max(file.stat().st_size for folder in (begin, kept) for file in folder.iterdir())
     # Each job tries on its own and tells the others what is new; a file that fails stops none.
-    subprocess.run([str(program), f"-fork={jobs}", "-ignore_crashes=1", "-ignore_timeouts=1", "-ignore_ooms=1",
-                    f"-max_total_time={int(minutes * 60)}", f"-max_len={longest}", *limits, f"-artifact_prefix={work / 'found'}/",
-                    str(corpus), str(begin)], env=_environment())
-    found = list((work / "found").iterdir())
-    smallest.mkdir()
-    merged = subprocess.run([str(program), "-merge=1", *limits, f"-artifact_prefix={work / 'merge'}-", str(smallest), str(corpus)], env=_environment(),
-                            capture_output=True, text=True, errors="replace")
-    if merged.returncode == 0 and any(smallest.iterdir()):
-        shutil.rmtree(kept)
-        shutil.copytree(smallest, kept)
+    code, tried = _search([str(program), f"-fork={jobs}", "-ignore_crashes=1", "-ignore_timeouts=1", "-ignore_ooms=1",
+                           f"-max_total_time={int(minutes * 60)}", f"-max_len={longest}", *limits, f"-artifact_prefix={found_in}/",
+                           str(kept), str(begin)])
+    wrong = []
+    if not tried:
+        wrong.append("it has tried no file")
+    try:
+        merged = subprocess.run([str(program), "-merge=1", *limits, f"-artifact_prefix={found_in}/", str(smallest), str(kept)],
+                                env=_environment(), capture_output=True, text=True, errors="replace", timeout=MINUTES_AFTER * 60)
+        problem = f"code {merged.returncode}\n{merged.stderr[-3000:]}" if merged.returncode or not any(smallest.iterdir()) else ""
+    except subprocess.TimeoutExpired:
+        problem = f"not done after {MINUTES_AFTER} minutes"
+    if problem:
+        wrong.append(f"the kept files could not be made fewer, so all of them stay: {problem}")
     else:
-        print(f"[SEARCH] the files were not made fewer, so nothing new is kept:\n{merged.stderr[-3000:]}", flush=True)
+        shutil.rmtree(kept)
+        smallest.rename(kept)
+    shutil.rmtree(smallest, ignore_errors=True)
     files = list(kept.iterdir())
-    print(f"[SEARCH] {name}: {len(files)} files are kept, {sum(f.stat().st_size for f in files) // 1024} KB", flush=True)
-    told = sort_out(program, found, failing, jobs) if found else []
-    for line in told:
+    print(f"[SEARCH] {name}: {tried} files were tried, {len(files)} are kept, {sum(f.stat().st_size for f in files) // 1024} KB", flush=True)
+    if not files:
+        wrong.append("nothing is kept")
+    found = list(found_in.iterdir())
+    if found:
+        wrong += sort_out(program, found, failing, jobs)
+    elif code:  # which is otherwise that of a file that fails
+        wrong.append(f"the search stopped with {code}, and no file says why")
+    shutil.rmtree(found_in)
+    for line in wrong:
         print(f"[SEARCH] {name} {line}", flush=True)
-    shutil.rmtree(work, ignore_errors=True)
-    return 1 if told or merged.returncode else 0
+    return 1 if wrong else 0
 
 
 def main() -> int:

@@ -51,6 +51,11 @@ jobs:
         id: inputs
         run: |
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo 'commit must be a full SHA' >&2; exit 1; }
+          # Whoever copies this repository can bring a commit to GitHub that is found by its number here too. Only one that
+          # lies on a branch of this repository is built. Commits alone are fetched for that.
+          git clone --quiet --bare --filter=tree:0 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$RUNNER_TEMP/branches"
+          [[ -n "$(git -C "$RUNNER_TEMP/branches" for-each-ref --contains "$COMMIT" refs/heads)" ]] \
+            || { echo 'the commit lies on no branch of this repository' >&2; exit 1; }
           [[ "$MINUTES" =~ ^[0-9]{1,2}$ ]] && (( 10#$MINUTES >= 1 && 10#$MINUTES <= 45 )) || { echo 'minutes must lie between 1 and 45' >&2; exit 1; }
           if [[ "$KIND" == all ]]; then
             echo 'kinds=["pcm","flac","mp3","opus","vorbis","alac","wavpack","aac","ape"]' >> "$GITHUB_OUTPUT"
@@ -113,7 +118,7 @@ jobs:
   search:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 85 # the steps before and behind the search have what its own limit leaves
     strategy:
       fail-fast: false # what one kind of file shows says nothing of the others
       matrix:
@@ -152,8 +157,11 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends llvm-18
 
+      # search.py keeps to its minutes, and has some more for what it does with the files afterwards. Should it hang all the
+      # same, this ends it, and the steps behind it still save what is there.
       - name: Search
         id: search
+        timeout-minutes: 70
         env:
           ASAN_SYMBOLIZER_PATH: /usr/lib/llvm-18/bin/llvm-symbolizer
         run: |
@@ -163,13 +171,13 @@ jobs:
             --failing build/failing --minutes "$MINUTES"
 
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        if: ${{ !cancelled() && (steps.search.outcome == 'success' || steps.search.outcome == 'failure') }}
+        if: ${{ always() && steps.search.outcome != 'skipped' }}
         with:
           path: build/kept
           key: audio-search-${{ matrix.kind }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Hand out what fails
-        if: ${{ !cancelled() && steps.search.outcome == 'failure' }}
+        if: ${{ always() && steps.search.outcome != 'skipped' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: failing-${{ matrix.kind }}

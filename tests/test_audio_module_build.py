@@ -336,6 +336,84 @@ def test_the_search_that_learns_knows_every_kind_of_file_and_hands_out_only_what
     assert text.count("actions/upload-artifact@") == 2
 
 
+def test_the_search_ends_before_the_machine_is_taken_away_and_saves_what_it_has(search):
+    text = SEARCH.read_text(encoding="utf-8")
+    job = text[text.index("\n  search:"):]
+    longest = int(re.search(r"10#\$MINUTES <= (\d+)", text)[1])
+    all_of_it, its_own = (int(one) for one in re.findall(r"^ +timeout-minutes: (\d+)", job, re.MULTILINE))
+    # One more file may have begun in each of the three when its time is over.
+    assert longest + 2 * search.MINUTES_AFTER + 3 * 2 * search.SECONDS_OF_A_FILE / 60 < its_own <= all_of_it - 10
+    # Saved and handed out however the search has ended: a step that is stopped counts as failed, a job as cancelled.
+    behind = job[job.index("id: search\n"):]
+    assert re.findall(r"^ +if: (.+)$", behind, re.MULTILINE) == ["${{ always() && steps.search.outcome != 'skipped' }}"] * 2
+
+
+def test_the_search_builds_only_what_lies_on_a_branch_of_this_repository():
+    """GitHub finds a commit of anybody's copy by its number here, too."""
+    build = SEARCH.read_text(encoding="utf-8").split("\n  search:")[0]
+    check = build.index('for-each-ref --contains "$COMMIT" refs/heads')
+    assert check < build.index("uses: actions/checkout@") and "exit 1" in build[check:build.index("exit 1", check) + 6]
+
+
+@pytest.mark.parametrize("what, code, tried, kept, fails, merged, wrong", [
+    ("all is well", 0, 900, True, False, 0, ""),
+    ("a file fails", 77, 900, True, True, 0, "a cause"),
+    ("the program does not start", 1, 0, True, False, 0, "no file says why"),
+    ("it stops by itself", 1, 900, True, False, 0, "no file says why"),
+    ("nothing was tried", 0, 0, True, False, 0, "tried no file"),
+    ("nothing is kept", 0, 900, False, False, 0, "nothing is kept"),
+    ("what is kept cannot be made fewer", 0, 900, True, False, 1, "could not be made fewer"),
+])
+def test_a_run_that_has_not_searched_is_no_success(search, tmp_path, monkeypatch, capsys, what, code, tried, kept, fails, merged, wrong):
+    folders = {name: tmp_path / name for name in ("starts", "kept", "failing")}
+    (folders["starts"] / "flac").mkdir(parents=True)
+    (folders["starts"] / "flac" / "one").write_bytes(b"12")
+
+    def searching(command):
+        assert command[-2:] == [str(folders["kept"]), str(folders["starts"] / "flac")]
+        if kept:
+            for name in ("new", "same"):
+                (folders["kept"] / name).write_bytes(b"123")
+        if fails:
+            found = next(word for word in command if word.startswith("-artifact_prefix=")).split("=", 1)[1]
+            Path(found + "crash-1").write_bytes(b"1")
+        return code, tried
+
+    def merging(command, **_):
+        if kept and not merged:
+            (Path(command[-2]) / "new").write_bytes((Path(command[-1]) / "new").read_bytes())
+        return search.subprocess.CompletedProcess(command, merged, "", "it stopped")
+
+    monkeypatch.setattr(search, "_search", searching)
+    monkeypatch.setattr(search, "_ask", lambda program, file: ("a cause", "all of it"))
+    monkeypatch.setattr(search.subprocess, "run", merging)
+    assert search.run(tmp_path / "program", "flac", folders["starts"], folders["kept"], folders["failing"], 1, 2) == (1 if wrong else 0), what
+    assert wrong in capsys.readouterr().out
+    # What is kept is made fewer, or all of it stays; and only what fails is left to be handed out.
+    assert {file.name for file in folders["kept"].iterdir()} == (set() if not kept else {"new"} if not merged else {"new", "same"})
+    assert [file.name for file in folders["failing"].iterdir()] == (["01"] if fails else [])
+
+
+def test_the_search_shows_what_its_program_says_and_counts_what_it_has_tried(search, capsys):
+    says = "import sys; print('#7: cov: 3 ft: 4\\nINFO: #99 of them\\n#1200: cov: 5 ft: 6\\nover', file=sys.stderr); sys.exit(3)"
+    assert search._search([sys.executable, "-c", says]) == (3, 1200)
+    assert capsys.readouterr().out.splitlines()[-1] == "over"
+
+
+def test_the_search_sorts_as_long_as_there_is_time_and_the_slow_files_last(search, tmp_path, monkeypatch):
+    files = []
+    for name, size in (("timeout-a", 1), ("crash-b", 9), ("crash-c", 5), ("oom-d", 7)):
+        files.append(tmp_path / name)
+        files[-1].write_bytes(b"1" * size)
+    asked = []
+    monkeypatch.setattr(search, "_ask", lambda program, file: asked.append(file.name) or (f"cause of {file.name}", ""))
+    assert len(search.sort_out(tmp_path, files, tmp_path / "all", 1)) == 4 and asked == ["crash-c", "oom-d", "crash-b", "timeout-a"]
+    # Without time nothing is asked any more, but what there is is told and handed out all the same.
+    asked.clear()
+    told = search.sort_out(tmp_path, files, tmp_path / "none", 1, minutes=0)
+    assert not asked and told == [f"01: 4 files: {search.NOT_ASKED}"] and (tmp_path / "none" / "01" / "file").read_bytes() == b"1" * 5
+
+
 def test_the_search_sorts_what_it_has_found_by_its_cause(search):
     """Control: other numbers are the same cause, another place in the code is another one."""
     def stopped(size: int, place: str) -> str:

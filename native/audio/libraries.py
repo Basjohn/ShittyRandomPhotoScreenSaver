@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Callable
 
 TABLE = Path(__file__).with_name("libraries.json")
+SPARED = Path(__file__).resolve().parent / "tests" / "search" / "spared.txt"  # what the search does not complain of
 STAMP = "libraries_done.json"
 #: Every library is built with these. The runtime is the module's own; no symbol of theirs is visible outside it.
 OPTIONS = (
@@ -36,7 +37,7 @@ OPTIONS = (
 C_FLAGS = "" if os.name == "nt" else "-fwrapv"
 _CHECKED = " -fsanitize=address -fno-omit-frame-pointer"
 _SEARCHED = (" -fsanitize=fuzzer-no-link,address,undefined -fno-sanitize=signed-integer-overflow,shift-base"
-             f" -fsanitize-ignorelist={Path(__file__).resolve().parent.as_posix()}/tests/search/spared.txt"
+             f" -fsanitize-ignorelist={SPARED.as_posix()}"
              " -fno-sanitize-recover=undefined -fno-omit-frame-pointer -gline-tables-only")
 
 Run = Callable[[list[str]], None]
@@ -99,7 +100,8 @@ def prepare(prefix: Path, work: Path, run: Run, generator: list[str], *, memory_
     options = [f"-D{option}" for option in OPTIONS]
     if C_FLAGS:
         options.append(f"-DCMAKE_C_FLAGS={C_FLAGS}{_SEARCHED if searched else _CHECKED if memory_checked else ''}")
-    stamp = hashlib.sha256(TABLE.read_bytes() + Path(__file__).read_bytes() + repr(options).encode()).hexdigest()
+    stamp = hashlib.sha256(TABLE.read_bytes() + Path(__file__).read_bytes() + repr(options).encode()
+                           + (SPARED.read_bytes() if searched else b"")).hexdigest()
     if (prefix / STAMP).is_file() and (prefix / STAMP).read_text(encoding="utf-8") == stamp:
         print(f"[LIBRARIES] {prefix} is whole", flush=True)
         return []
