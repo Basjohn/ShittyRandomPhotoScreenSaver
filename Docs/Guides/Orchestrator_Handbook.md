@@ -38,7 +38,7 @@ only the last column changes.
 | Role | What it needs | Today |
 | --- | --- | --- |
 | Lead | the strongest reasoning there is, and a judge of pictures | Claude Opus 5.6 |
-| Builders | the strongest reasoning, on extra effort; in the visual slot on high effort from its next successor on (operator, 24 Dec: "slightly more lean") | Claude Opus 5.6 |
+| Builders | the strongest reasoning: on extra effort for the cores only, on high effort in the visual slot (operator, 24 Dec: "slightly more lean") and for interface work, on medium effort for a [small task](#4-audit-checklist-every-merge-an-audit-agent-only-where-the-risk-pays) (26 Dec) | Claude Opus 5.6 |
 | Visual Auditor | the strongest at judging pictures, on high effort. A lighter model was tried: the operator found 80 % of its report wrong (22 Dec) | Claude Opus 5.6 |
 | Auditor | careful reading, on high effort | Claude Sonnet 5.6 |
 | Workhorse | exact work to a finished design, on medium effort | Claude Sonnet 5.6 |
