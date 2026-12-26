@@ -591,6 +591,31 @@ TEST(hurried_seeks_end_at_the_last_place)
     CHECK_SAME(state.breaches, uint64_t(0));
 }
 
+TEST(a_jump_beyond_everything_ends_a_song_whose_length_nobody_knows)
+{
+    // Without the engine's limit places run over the end of their numbers. It is the memory-checked build that stops at that.
+    const Sound sound = song(2);
+    std::vector<Mark> marks;
+    Bytes file = makeFlac(sound, marks);
+    file[21] &= 0xF0, std::fill_n(file.begin() + 22, 4, uint8_t(0)); // as a program leaves it that writes into a pipe
+    file[marks[marks.size() - 2].at] ^= 0xFF;                        // and the last frame, which would tell, is broken
+    Reason reason;
+    CHECK(openTrack(file, reason)->frames() < 0);
+    for (const int64_t place : { std::numeric_limits<int64_t>::max(), int64_t(1) << 62 }) {
+        const Case at("to " + std::to_string(place));
+        Player player;
+        player.track(file, 1);
+        player.send(Kind::Play);
+        player.run(kSecond / 2);
+        player.send(Kind::Seek, place);
+        const Bytes got = player.run(kSecond);
+        checkSilence(slice(got, kFrame, kSecond / 2, kSecond / 2), "behind the end");
+        CHECK(player.state().results.back().kind == Result::Kind::TrackEnded);
+        player.send(Kind::Seek, std::numeric_limits<int64_t>::min());
+        checkBytes(slice(player.run(kSecond), kFrame, kFade, kSecond / 2), slice(sound.stored(), kFrame, kFade, kSecond / 2), kFrame, "from its beginning");
+    }
+}
+
 TEST(what_is_no_number_leaves_the_core_as_silence)
 {
     // The render thread alone: nothing before it is known to make one.

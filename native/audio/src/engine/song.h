@@ -11,6 +11,9 @@
 
 namespace srpss_audio {
 
+// More frames than any song has: months. Whoever asks for one behind it is taken there, so that places can still be added up.
+constexpr int64_t kFarthest = int64_t(1) << 42;
+
 // Opens the bytes of a track. Called on a deck's own thread, so a sleeping disk keeps nobody else waiting.
 using Opener = std::function<std::unique_ptr<Reader>(Reason &)>;
 

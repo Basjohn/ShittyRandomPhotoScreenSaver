@@ -230,6 +230,8 @@ void Track::advance()
                 position_ = std::min(position_, reached_);
             }
             const bool all = position_ + int64_t(ready_) >= contents_.frames;
+            if (all && trouble_.failed())
+                contents_.missing = trouble_; // or the next time it would end as if nothing had been wrong
             return finish(trouble_.failed() ? trouble_ : all ? contents_.missing : cutShort());
         }
         if (step_ == Step::Packet) {

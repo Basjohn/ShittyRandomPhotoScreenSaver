@@ -51,8 +51,10 @@ protected:
             return unsupported("This kind of unpacked sound is not supported.");
         frameBytes_ = uint32_t(layout.bytes) * format.channels;
         dataAt_ = dataAt;
-        frames_ = int64_t(std::min(dataBytes / frameBytes_, kMostFrames));
-        contents = { CodecId::Pcm, layout.setup(), format, 0, frames_, {} };
+        // The head of a file that was cut off, or never finished, may claim more than there is.
+        const uint64_t there = reader_.size() - std::min(dataAt, reader_.size());
+        frames_ = int64_t(std::min(std::min(dataBytes, there) / frameBytes_, kMostFrames));
+        contents = { CodecId::Pcm, layout.setup(), format, 0, frames_, dataBytes > there ? cutShort() : Reason {} };
         contents.loudness = notes_.found();
         return {};
     }

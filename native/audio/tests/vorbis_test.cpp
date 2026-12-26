@@ -206,6 +206,29 @@ TEST(vorbis_cut_and_damaged_files_play_what_is_good_and_say_why_they_end)
     proveDamage(file, wanted, marks[0].at, mostLost(marks));
 }
 
+TEST(ogg_a_page_that_counts_to_where_no_recording_is_counts_nothing)
+{
+    const Bytes file = encode(makeSound(44100, 2, 16, 60000)), whole = unpacked(file);
+    const std::vector<size_t> pages = pagesOf(file);
+    const size_t last = pages[pages.size() - 2];
+    const int64_t before = granuleOf(file, pages[pages.size() - 3]); // so far the pages before it reach
+    CHECK(before > 480);
+    for (const int64_t count : { std::numeric_limits<int64_t>::min() + 1, -(int64_t(1) << 50), int64_t(1) << 50, std::numeric_limits<int64_t>::max() }) {
+        const Case at("a count of " + std::to_string(count));
+        Bytes broken = file;
+        const Bytes number = Writer().le(uint64_t(count), 8).data;
+        std::copy(number.begin(), number.end(), broken.begin() + ptrdiff_t(last + 6));
+        mendPages(broken);
+        Reason reason;
+        const auto track = openTrack(broken, reason);
+        CHECK(track != nullptr);
+        CHECK_SAME(track->frames(), before);
+        const Bytes got = readOn(*track);
+        CHECK_SAME(got.size(), size_t(before) * 8);
+        checkBytes(slice(got, 8, 0, before - 480), slice(whole, 8, 0, before - 480), 8, "what is counted");
+    }
+}
+
 TEST(vorbis_broken_files_harm_nobody)
 {
     survive(encode(makeSound(44100, 2, 16, 9000)), 12000, mendPages);

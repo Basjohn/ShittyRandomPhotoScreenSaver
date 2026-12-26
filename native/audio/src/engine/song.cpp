@@ -8,14 +8,13 @@ namespace srpss_audio {
 namespace {
 
 constexpr size_t kMostParts = 1000;
-constexpr int64_t kMostFrames = int64_t(1) << 42; // that are counted at another rate: more than any file has
 
 // As many frames of another rate, to the nearest one.
 int64_t convert(int64_t frames, uint32_t from, uint32_t to)
 {
     if (from == to || from == 0)
         return frames;
-    return (std::clamp<int64_t>(frames, 0, kMostFrames) * to + from / 2) / from;
+    return (std::clamp<int64_t>(frames, 0, kFarthest) * to + from / 2) / from;
 }
 
 } // namespace

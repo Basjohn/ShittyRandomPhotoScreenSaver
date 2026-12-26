@@ -510,6 +510,58 @@ TEST(flac_a_frame_header_inside_the_sound_is_not_believed)
     proveExact(file, sound.format(), sound.stored());
 }
 
+TEST(flac_a_jump_stays_in_front_of_another_kind_of_sound)
+{
+    const Sound first = makeLoud(44100, 2, 16, 30000), other = makeLoud(48000, 1, 16, 40000);
+    const Bytes one = encode(first), two = encode(other);
+    Bytes file = one;
+    append(file, two), append(file, one); // as long as the first, so nothing seems odd until the second one is reached
+    for (const int64_t jump : { int64_t(20000), int64_t(29000), int64_t(9000) }) {
+        const Case at("to frame " + std::to_string(jump));
+        Reason reason;
+        const auto track = openTrack(file, reason);
+        CHECK(track != nullptr);
+        track->seek(jump);
+        CHECK_SAME(track->position(), jump);
+        checkBytes(readOn(*track), slice(first.stored(), 4, jump, first.frames()), 4, "the first file");
+        CHECK_SAME(track->next(), uint64_t(one.size()));
+    }
+}
+
+TEST(flac_damage_in_front_of_another_kind_of_sound_costs_nothing_else)
+{
+    const Sound first = makeLoud(44100, 2, 16, 8 * 4096), other = makeLoud(48000, 1, 16, 40000);
+    const Bytes one = encode(first), two = encode(other);
+    // Files behind each other: the second one counts from its own beginning.
+    Bytes files = one;
+    append(files, two), append(files, one);
+    files[one.size() - 100] ^= 0xFF;
+    // A stream that goes on counting, with something else in it where the kind changes.
+    Bytes stream = makeChangingFlac({ first, other, first });
+    const auto place = std::search(stream.begin(), stream.end(), two.begin() + ptrdiff_t(firstFrame(two)) + 6, two.begin() + ptrdiff_t(firstFrame(two)) + 100);
+    CHECK(place != stream.end());
+    stream.insert(place - 6, 1000, 0x55);
+
+    for (const Bytes *file : { &files, &stream }) {
+        const Case at(file == &files ? "files" : "a stream");
+        const int64_t good = file == &files ? 7 * 4096 : 8 * 4096;
+        Reason reason;
+        const auto track = openTrack(*file, reason);
+        CHECK(track != nullptr);
+        const Bytes straight = readOn(*track), wanted = first.stored();
+        CHECK_SAME(int64_t(straight.size() / 4), good);
+        checkBytes(slice(straight, 4, 0, good - 441), slice(wanted, 4, 0, good - 441), 4, "what is good"); // the rest fades out
+        CHECK(track->ending().fault == Fault::Damaged);
+        CHECK_SAME(track->frames(), first.frames());
+        for (const int64_t jump : { int64_t(5000), int64_t(0), good - 1000 }) {
+            track->seek(jump);
+            CHECK_SAME(track->position(), jump);
+            checkBytes(readOn(*track), slice(straight, 4, jump, good), 4, "after a jump");
+            CHECK(track->ending().fault == Fault::Damaged);
+        }
+    }
+}
+
 TEST(flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on)
 {
     for (const uint32_t bits : { 16u, 24u }) {

@@ -309,6 +309,27 @@ TEST(aiff_every_storage_gives_every_sample_and_every_jump)
     proveExact(aiff(six, { PcmKind::Signed, 2, true }, "", true), format, six.stored());
 }
 
+TEST(a_file_that_claims_more_sound_than_it_holds_is_as_long_as_what_is_there)
+{
+    const Sound sound = makeSound(48000, 2, 16, 20000);
+    const PcmLayout plain { PcmKind::Signed, 2 };
+    for (Bytes file : { makeWav(sound), wav(sound, plain, { .longForm = true }), aiff(sound, { PcmKind::Signed, 2, true }) }) {
+        const Bytes whole = unpacked(file);
+        file.resize(file.size() - 5000 * 4 + 1); // in the middle of a frame
+        Reason reason;
+        const auto track = openTrack(file, reason);
+        CHECK(track != nullptr);
+        CHECK_SAME(track->frames(), int64_t(15000)); // so nobody can jump to where nothing is
+        track->seek(17000);
+        CHECK_SAME(track->position(), int64_t(15000));
+        track->seek(0);
+        const Bytes got = readOn(*track);
+        CHECK_SAME(got.size(), size_t(15000 * 4));
+        checkBytes(slice(got, 4, 0, 15000 - 480), slice(whole, 4, 0, 15000 - 480), 4, "what is there");
+        CHECK(track->ending().fault == Fault::CutShort);
+    }
+}
+
 TEST(broken_wav_and_aiff_files_harm_nobody)
 {
     const Sound sound = makeSound(44100, 2, 16, 3000);

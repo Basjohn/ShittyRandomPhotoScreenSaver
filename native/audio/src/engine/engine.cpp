@@ -312,6 +312,7 @@ Reason Engine::carryOut(Command &command)
     if (command.number <= last_)
         return unsupported("This command is older than one already carried out.");
     last_ = command.number;
+    command.frame = std::clamp<int64_t>(command.frame, 0, kFarthest);
     if (command.kind == Kind::Volume || command.kind == Kind::Mute) {
         if (command.kind == Kind::Volume && !isVolume(command.level))
             return unsupported("A volume lies between 0 and 1.");
