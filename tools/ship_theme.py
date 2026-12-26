@@ -31,19 +31,21 @@ from ui.appearance_projection import project_appearance  # noqa: E402
 from ui.appearance_theme import AppearanceTheme, ThemeFileError, load_appearance_file, save_appearance_file  # noqa: E402
 from ui.settings_surface_composition import SETTINGS_SHADOW_STACKS  # noqa: E402
 from ui.settings_theme_spec import Rgba, SettingsThemeSpec, material_tag, strip_material_tag  # noqa: E402
-from ui.theme_semantics import composite_over, contrast_ratio, relative_luminance, settings_theme_is_light  # noqa: E402
+from ui.theme_semantics import composite_over, relative_luminance, settings_theme_is_light  # noqa: E402
 
 STYLE_TAG = re.compile(r"\S \[(Single|Two-Tone|Three-Tone|Complex)\]$")
 #: Windows whose material decides what their text is read against, whatever the desktop shows.
 _OWN_SURFACE = ("frosted", "mica", "smoked")
-#: A control's shadow is judged over a desktop of middle grey: over a black one no shadow shows on a clear window.
-_MIDDLE_DESKTOP = Rgba(128, 128, 128, 255)
-#: The most of its panel's light a shadow's own colour may have. The sound themes of 26 Dec 2026, light and dark, stay under
-#: a quarter; the pale shadows mended then began at 46 %. It holds however dark the panel is, which a contrast does not.
-SHADOW_LIGHT = 1 / 3
-#: The least contrast of the shadow as it is drawn, at its strength, with the panel beside it: just under what the darkest
-#: panels of the pack allow with a near-black shadow.
-SHADOW_CONTRAST = 1.05
+#: A shadow is judged over a middle grey desktop and a dark one (L* 15), and the weaker counts.
+_DESKTOPS = (Rgba(128, 128, 128, 255), Rgba(38, 38, 38, 255))
+#: How much darker than its panel a shadow has to be, in steps of L* (a contrast ratio hardly moves between dark colours):
+#: just under the faintest of the light themes, whose shadows are the yardstick. A closed bucket casts less, and
+#: words much less, or they blur.
+SHADOW_STEP = 7.0
+_FAINTER_STEPS = {"bucket.closed": 5.0, "text.title": 1.5, "text.page": 1.5, "text.section": 1.5}
+#: A panel can be too dark for that. Then the shadow makes this much of what black would there at the strongest a theme uses.
+_DARK_PANEL_SHARE = 0.75
+_STRONGEST = Rgba(0, 0, 0, 235)
 
 
 class ShipRefusal(ValueError):
@@ -65,24 +67,31 @@ def legibility_faults(theme: AppearanceTheme) -> tuple[list[str], list[str]]:
     return faults, notes
 
 
-def drawn_shadow(window: SettingsThemeSpec, token: str, stack: tuple[str, ...]) -> tuple[Rgba, Rgba]:
-    """(the panel a control stands on, the same panel under that control's shadow)."""
-    panel = settings_material_base(window, _MIDDLE_DESKTOP)
-    for layer in stack:
-        panel = composite_over(window.color(layer), panel)
-    return panel, composite_over(window.shadow(token).color, panel)
+def _lightness(color: Rgba) -> float:
+    """CIE L* of an opaque colour."""
+    light = relative_luminance(color)
+    return 116.0 * light ** (1 / 3) - 16.0 if light > 0.008856 else 903.3 * light
+
+
+def shadow_step(window: SettingsThemeSpec, stack: tuple[str, ...], cast: Rgba) -> float:
+    """How many steps of L* ``cast`` darkens the surface it falls on, over the desktop where it does so least."""
+    steps = []
+    for desktop in _DESKTOPS:
+        surface = settings_material_base(window, desktop)
+        for layer in stack:
+            surface = composite_over(window.color(layer), surface)
+        steps.append(_lightness(surface) - _lightness(composite_over(cast, surface)))
+    return min(steps)
 
 
 def shadow_faults(window: SettingsThemeSpec) -> list[str]:
-    """The controls whose shadow is not clearly darker than the panel it falls on."""
+    """The shadows that are not clearly darker than what they fall on."""
     faults = []
     for token, stack in SETTINGS_SHADOW_STACKS:
-        panel, shaded = drawn_shadow(window, token, stack)
-        light = relative_luminance(window.shadow(token).color) / max(relative_luminance(panel), 1e-6)
-        contrast = contrast_ratio(shaded, panel)
-        if light > SHADOW_LIGHT or contrast < SHADOW_CONTRAST:
-            faults.append(f"the shadow {token} does not darken {stack[-1]}: its colour has {light:.0%} of the panel's light "
-                          f"({SHADOW_LIGHT:.0%} at most) and it shows at {contrast:.2f}:1 ({SHADOW_CONTRAST}:1 at least)")
+        step = shadow_step(window, stack, window.shadow(token).color)
+        least = min(_FAINTER_STEPS.get(token, SHADOW_STEP), _DARK_PANEL_SHARE * shadow_step(window, stack, _STRONGEST))
+        if step < least:
+            faults.append(f"the shadow {token} is {step:.1f} steps of L* darker than {stack[-1]}, and {least:.1f} is the least")
     return faults
 
 

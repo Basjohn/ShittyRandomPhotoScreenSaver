@@ -205,35 +205,35 @@
         "blur_radius": 0.0,
         "offset_x": 6.0,
         "offset_y": 8.0,
-        "color": [12, 8, 17, 106],
+        "color": [12, 8, 17, 235],
         "disabled_alpha_scale": 0.4
       },
       "button.pill": {
         "blur_radius": 0.0,
         "offset_x": 5.0,
         "offset_y": 6.0,
-        "color": [12, 8, 17, 84],
+        "color": [12, 8, 17, 235],
         "disabled_alpha_scale": 0.4
       },
       "navigation.tab": {
         "blur_radius": 0.0,
         "offset_x": 5.0,
         "offset_y": 6.0,
-        "color": [12, 8, 17, 97],
+        "color": [12, 8, 17, 235],
         "disabled_alpha_scale": 0.4
       },
       "bucket.closed": {
         "blur_radius": 0.0,
         "offset_x": 3.0,
         "offset_y": 4.0,
-        "color": [12, 8, 17, 55],
+        "color": [12, 8, 17, 142],
         "disabled_alpha_scale": 0.4
       },
       "bucket.open": {
         "blur_radius": 0.0,
         "offset_x": 5.0,
         "offset_y": 6.0,
-        "color": [12, 8, 17, 92],
+        "color": [12, 8, 17, 169],
         "disabled_alpha_scale": 0.4
       },
       "text.section": {
@@ -254,35 +254,35 @@
         "blur_radius": 0.0,
         "offset_x": 3.0,
         "offset_y": 4.0,
-        "color": [12, 8, 17, 123],
+        "color": [12, 8, 17, 140],
         "disabled_alpha_scale": 0.4
       },
       "shell.panel": {
         "blur_radius": 0.0,
         "offset_x": 6.0,
         "offset_y": 8.0,
-        "color": [12, 8, 17, 84],
+        "color": [12, 8, 17, 235],
         "disabled_alpha_scale": 0.4
       },
       "scrollbar": {
         "blur_radius": 0.0,
         "offset_x": 4.0,
         "offset_y": 5.0,
-        "color": [12, 8, 17, 97],
+        "color": [12, 8, 17, 235],
         "disabled_alpha_scale": 0.4
       },
       "panel.group": {
         "blur_radius": 0.0,
         "offset_x": 6.0,
         "offset_y": 8.0,
-        "color": [12, 8, 17, 79],
+        "color": [12, 8, 17, 222],
         "disabled_alpha_scale": 0.4
       },
       "popup.dialog": {
         "blur_radius": 20.0,
         "offset_x": 0.0,
         "offset_y": 4.0,
-        "color": [12, 8, 17, 132],
+        "color": [12, 8, 17, 235],
         "disabled_alpha_scale": 0.4
       }
     },
