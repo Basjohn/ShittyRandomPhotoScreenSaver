@@ -2,13 +2,15 @@
 
 Modes:
   compact  SessionStart(matcher "compact"): rebuilds the plan outline, then one line telling the lead what to reread.
-  check    PreToolUse(Agent|SendMessage|Bash|PowerShell): no model, no denial (operator, 20 Dec: "minimal and
+  check    PreToolUse(Agent|SendMessage|Bash|PowerShell|SendUserFile): no model, no denial (operator, 20 Dec: "minimal and
            helpful"; a check by a small model cost 50-70k tokens and a resend per brief). A work brief (Agent) gets the standing
            rules that bear on it appended (``BRIEF_RULES``); a command or a message gets a one-line reminder of a slip
            it commits. [rules-ok] skips it.
-           The one denial (operator, 21 Dec: agreed after a push whose tests had failed, and a batch that never ran behind
+           The first denial (operator, 21 Dec: agreed after a push whose tests had failed, and a batch that never ran behind
            a pipe): a git push while tests of this checkout stand failed, or one in the same command as pytest with
            nothing between them that stops it on a failure. [tests-ok] lets a push through, the reason said beside it.
+           The second (operator, 26 Dec: "two 'eyes' catch more"): a picture sent to the operator (SendUserFile) that the
+           Visual Auditor has not judged: no AUDIT.md in its folder, or one older than the picture.
   tested   PostToolUse(Bash|PowerShell): notes the test files a pytest run left failed, and clears those that pass.
   digest   rebuild srpss_plan_toc.md (the plan's outline).
   push     PostToolUse(Bash|PowerShell), wired only while the doc keeper is on: silent unless the keeper is
@@ -372,9 +374,36 @@ def only_waits(command):
     return not _STARTS_RE.search(re.sub(r"(?<=[\w\s(=])(\"[^\"]*\"|'[^']*')", " ", before))
 
 
+PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif")
+
+
+def unjudged_pictures(files):
+    """The pictures among ``files`` that nobody but the lead has judged: no AUDIT.md beside them, or one older than they are."""
+    left = []
+    for name in files or ():
+        path = str(name)
+        if path.lower().endswith(PICTURES) and os.path.isfile(path):
+            audit = os.path.join(os.path.dirname(os.path.abspath(path)), "AUDIT.md")
+            if not os.path.isfile(audit) or os.path.getmtime(audit) < os.path.getmtime(path):
+                left.append(os.path.basename(path))
+    return left
+
+
+def _deny(reason):
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                             "permissionDecisionReason": reason}}))
+
+
 def mode_check(payload):
     tool = payload.get("tool_name") or ""
     inp = payload.get("tool_input") or {}
+    if tool == "SendUserFile":
+        left = unjudged_pictures(inp.get("files"))
+        if left:
+            _deny(f"Not judged yet: {', '.join(left)}. The Visual Auditor sees every picture before the operator does "
+                  "(Orchestrator_Handbook.md, section 3, step 5). Its verdict and yours go into AUDIT.md beside the picture; then send it. "
+                  "A picture the operator asked to see as it is gets an AUDIT.md that says so.")
+        return
     full = ""
     if tool in ("Bash", "PowerShell"):
         raw = full = str(inp.get("command") or "")
