@@ -464,3 +464,33 @@ def test_dark_displays_and_the_end_of_the_owner_leave_no_dim_behind(qt_app, rigs
     assert root.property("quiet") is True
     owner.retire()
     assert root.property("quiet") is False
+
+
+@pytest.mark.qt
+def test_a_visualizer_without_a_card_that_dimmed_is_taken_down_whole(qt_app, pcm):  # noqa: F811
+    """Its silhouette holds the picture as a texture. Outside the window's scene that texture is freed at once, not at
+    the next sync, and the event loop crashed after the Visualizer had gone (26 Dec). So it stands in the scene, and dim,
+    wake and take-down leave the next one running."""
+    from PySide6.QtQuick import QQuickItem
+
+    from widgets.spotify_visualizer import engine_worker_link
+
+    with engine_worker_link.recorded_capture_for_testing(pcm=pcm[0], pcm_rate=pcm[1]):
+        for _generation in range(2):
+            rig, owner = _in_process_rig(pcm, "sphere")
+            try:
+                owner.pause_when_nothing_plays(True)
+                root = owner.host.scene_controller._visualizer_root
+                for _round in range(2):
+                    _shown(rig, owner)
+                    _fall_silent(rig, owner)
+                    _pump(rig, 0.8)
+                    assert float(root.property("quietShade")) > 0.0
+                    drawn = root.findChild(QQuickItem, "visualizerQuietSilhouette").property("item")
+                    effects = [item for item in (drawn, *drawn.childItems()) if item.property("colorizationColor")]
+                    assert effects and all(effect.property("source").window() is not None for effect in effects)
+                    owner.set_playing(True)
+                _shown(rig, owner)
+                _pump(rig, 0.5)                                          # the dim has gone, and its item with it
+            finally:
+                rig.close()

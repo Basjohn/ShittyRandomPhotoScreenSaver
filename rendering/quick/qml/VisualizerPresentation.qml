@@ -456,23 +456,26 @@ Item {
         objectName: "visualizerQuietSilhouette"
         z: 2.2
         active: !visualizerPresentationRoot.cardShellEnabled && visualizerPresentationRoot.quietShade > 0.0
-        sourceComponent: MultiEffect {
+        sourceComponent: Item {
             readonly property rect drawn: visualizerContentHost.childrenRect
-            x: drawn.x
-            y: drawn.y
-            width: drawn.width
-            height: drawn.height
-            source: ShaderEffectSource {
+            opacity: visualizerPresentationRoot.quietShade
+            ShaderEffectSource {
+                id: quietPicture
                 sourceItem: visualizerContentHost
-                sourceRect: quietSilhouetteLoader.item ? quietSilhouetteLoader.item.drawn : Qt.rect(0, 0, 0, 0)
-                width: sourceRect.width
-                height: sourceRect.height
+                sourceRect: parent.drawn
+                x: parent.drawn.x
+                y: parent.drawn.y
+                width: parent.drawn.width
+                height: parent.drawn.height
                 visible: false
             }
-            autoPaddingEnabled: false
-            colorization: 1.0
-            colorizationColor: "black"
-            opacity: visualizerPresentationRoot.quietShade
+            MultiEffect {
+                anchors.fill: quietPicture
+                source: quietPicture
+                autoPaddingEnabled: false
+                colorization: 1.0
+                colorizationColor: "black"
+            }
         }
     }
 

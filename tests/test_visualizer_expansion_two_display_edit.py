@@ -89,6 +89,10 @@ class _View:
         self.expanded_display_fade_half_s = 0.25
         self._mode_transition_phase = "idle"
         self.calls: list[tuple[bool, bool]] = []
+        self.kept_awake: list[tuple[str, bool]] = []
+
+    def keep_awake(self, who, on):
+        self.kept_awake.append((who, bool(on)))
 
     def set_expanded_display(self, expanded, *, animate=False, on_complete=None):
         self.calls.append((bool(expanded), bool(animate)))
