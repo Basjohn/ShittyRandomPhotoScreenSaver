@@ -407,10 +407,12 @@ Guided Setup follow-ups and a theme catalogue release question.
     measured by the lead 25 and 26 Dec. A new mode without a value fails a test; a preset swapped by the operator does
     not.
   - [x] *It follows the savings that are on* (operator, 26 Dec): one capsule less with Variable Rate Shading, one less
-        with DLSS or FSR, where this run draws with them; so a five shows four or three. An estimate for people who
-        choose, by the operator's word without further measuring. `estimated_system_load`; the pills change the moment a
-        switch is turned. The quality tier does not move it: High, Balanced and Performance lie within a fifth of each
-        other in the heavy modes, less than a capsule.
+        with FSR, where this run draws with them; so a five shows four or three. DLSS counted too until the same
+        evening: measured, it spares nothing in most scenes, and the bars should not mislead (operator). Its lighter
+        model will count when it is offered. An estimate for people who choose, by the operator's word without further
+        measuring. `estimated_system_load`; the pills change the moment a switch is turned. The quality tier does not
+        move it: High, Balanced and Performance lie within a fifth of each other in the heavy modes, less than a
+        capsule.
   - [x] *The same pill where Settings lets one choose a Visualizer* (lead, 25 Dec), the same component and field: the
     question comes up there too, and long after setup. It stands beside each mode on the Visualizers page's Setup and on
     the mode's own page.

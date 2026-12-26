@@ -26,9 +26,10 @@ from ui.widgets.load_pill import _CAPSULE, _GAP, _PAD, LOAD_WORDS, LoadPill, loa
 
 
 def _set(mode: str, *on: str) -> dict:
-    """The ``scene3d`` section with ``mode``'s features named in ``on`` turned on, its others off."""
+    """The ``scene3d`` section with ``mode``'s features named in ``on`` turned on (a method at a choice that saves), its
+    others off."""
     return {scene3d_feature_key(mode, feature): ("On" if feature in on else "Off") if QUALITY_FEATURES[feature].kind == "toggle"
-            else QUALITY_FEATURES[feature].choices[feature in on] for feature, _recipe in mode_quality_features(mode)}
+            else (QUALITY_FEATURES[feature].saving_choices if feature in on else QUALITY_FEATURES[feature].choices)[0] for feature, _recipe in mode_quality_features(mode)}
 
 
 def _one_mode_for_each_load() -> dict[int, str]:
@@ -49,6 +50,10 @@ def test_each_saving_that_is_on_takes_one_capsule_away(vulkan, monkeypatch, mode
     for feature in features:
         assert estimated_system_load(_set(mode, feature), mode) == plain - 1, feature
     assert estimated_system_load(_set(mode, *features), mode) == plain - len(features)
+    # A method's choice that spares nothing takes none away (DLSS's transformer model costs what the smaller picture spares).
+    for feature in features:
+        for choice in set(QUALITY_FEATURES[feature].choices) - set(QUALITY_FEATURES[feature].saving_choices):
+            assert estimated_system_load({**_set(mode), scene3d_feature_key(mode, feature): choice}, mode) == plain, choice
     # Where the run cannot draw with them nothing is saved.
     monkeypatch.setattr(graphics_abilities, "_run_abilities", lambda: frozenset((graphics_abilities.OPENGL,)))
     assert estimated_system_load(_set(mode, *features), mode) == plain
