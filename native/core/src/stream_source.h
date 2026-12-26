@@ -25,10 +25,13 @@
 // ContentLatch, the content's failure latch (N2.5 audit M2, N2.9 audit M2 and L10): a content whose QRhi objects cannot
 // be built records the failure once and builds nothing again for the same key: the QRhi, the target (its generation,
 // never its address: round 2 L4), the program and the settings. The card is not in the key (no pipeline depends on it,
-// so a fade's every step does not retry a build). Any of them changing re-arms it; a latch held for the same key retries
-// once per kRetryEvery held records, at most kRetries times, so a transient failure recovers with no changed input and a
-// lasting one costs nothing per frame. While latched the surface keeps what it holds (cleared once when it holds nothing
-// of the content's, round 2 M4) and reports no error per frame; the state and the status say why.
+// so a fade's every step does not retry a build). Any of them changing re-arms it. A latch held for the same key retries
+// once per kRetryEvery held records, kRetries times, and from then on once per kSlowRetryNs by the clock (26 Dec),
+// whatever failed: a build, a pipeline the driver refuses, the targets, a storage. So what passes (a lack of memory)
+// heals with no changed input, however late, and what lasts costs one try a minute and nothing per frame. A try is a
+// record's: a content at rest, which asks for none, is not woken for it. While latched the surface keeps what it holds
+// (cleared once when it holds nothing of the content's, round 2 M4) and reports no error per frame; the state and the
+// status say why.
 //
 // A refused frame (audit N29 M4): a frame the content cannot pack (a NaN in a record, a value with no defined
 // conversion) never clears the card. The target keeps the last drawn frame, the refusal is counted and its reason
@@ -270,12 +273,13 @@ struct LatchKey
 class ContentLatch
 {
 public:
-    static constexpr int kRetryEvery = 240; // held records between the retries of one key (about 4 s at 60 frames)
-    static constexpr int kRetries = 3;      // retries of one key
+    static constexpr int kRetryEvery = 240; // held records between the first retries of one key (4 s at 60 frames)
+    static constexpr int kRetries = 3;      // of them; from then on the clock decides
+    static constexpr qint64 kSlowRetryNs = qint64(60) * 1000 * 1000 * 1000;
 
-    // keepsTarget's question, once per record: whether the content may build now. Counts a held record; true for a
-    // due retry, which then holds until the build's result.
-    bool admit(const LatchKey &key);
+    // keepsTarget's question, once per record: whether the content may build now (`nowNs`: jobClockNs). Counts a held
+    // record; true for a due retry, which then holds until the result.
+    bool admit(const LatchKey &key, qint64 nowNs);
     // ensure's question (no count): the same answer admit gave this record.
     bool mayBuild(const LatchKey &key) const { return !m_latched || key != m_key || m_retryGranted; }
     // A failed build at this key: latched until it changes. Returns the failure count.
@@ -296,9 +300,15 @@ private:
     bool m_retryGranted = false;
     LatchKey m_key;
     int m_held = 0;
+    qint64 m_heldSinceNs = 0;               // the first record held since the failure
     int m_retries = 0;
     QString m_error;
     qint64 m_failures = 0;
 };
+
+// GPU-free: the latch over `seconds` of `recordsPerSecond` records with the same inputs, every try failing until
+// `failsFor` seconds have gone (< 0: for good). When it tried and when the content stood (-1: never), in seconds, beside
+// the rule's own numbers.
+QJsonObject latchSimulationJson(int recordsPerSecond, int seconds, double failsFor);
 
 } // namespace srpss_core

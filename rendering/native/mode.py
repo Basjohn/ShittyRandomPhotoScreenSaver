@@ -87,6 +87,8 @@ TARGET_ALLOCATIONS = ("bucket", "exact")
 #: ABI 33 (N5.4): the most passes a program declares (``kMaxModePasses``; Waveform's 28, ABI 42 Extruded Bubble's
 #: with its cube faces, prefilter and check: 48; ABI 65: 128, room for the planned primitives).
 MAX_PASSES = 128
+#: ABI 26, 87: the most record fields a program leaves unread (``program_json``'s ``unread``).
+MAX_UNREAD = 64
 #: ABI 33 (N5.4): an item texture's formats (``ModeTextureFormat``: RGBA8, or RGBA16F half floats).
 TEXTURE_FORMATS = ("rgba8", "rgba16f", "rgba32f", "r32f")
 #: ABI 37 (N5.2d): "rgba32f" (floats, 16 bytes a texel, never with mips: Crumble's motion table).
@@ -361,7 +363,7 @@ class TransparencyTarget:
 #: ABI 37 (N4.i): where a pass on a scene target draws (its content viewport, or the whole allocation).
 PASS_VIEWPORTS = ("content", "allocation")
 #: N3.2 (D15): a pass's topology (points are refused: instanced quads, D5.6 row 11), cull, stream kinds, blend operations
-#: and factors; the most batches a batched pass draws.
+#: and factors; the most batches a batched pass draws, attributes a mesh's layout holds and vertex inputs a pass reads.
 TOPOLOGIES = ("triangles", "triangle_strip")
 CULL_MODES = ("none", "back", "front")
 STREAM_KINDS = ("instance", "storage", "indirect")
@@ -369,6 +371,8 @@ BLEND_OPS = ("add", "subtract", "reverse_subtract", "min", "max")
 BLEND_FACTORS = ("zero", "one", "src_color", "one_minus_src_color", "dst_color", "one_minus_dst_color", "src_alpha",
                  "one_minus_src_alpha", "dst_alpha", "one_minus_dst_alpha")
 MAX_BATCHES = 64
+MAX_MESH_ATTRIBUTES = 16
+MAX_PASS_INPUTS = 16      # GL_MAX_VERTEX_ATTRIBS' guaranteed floor
 #: The built-in mesh (the item quad's vertices as the Python host's VAO holds them; attribute ``aPosition``).
 BUILTIN_QUAD_MESH = "quad"
 
@@ -1379,7 +1383,8 @@ __all__ = ["BLEND_FACTORS", "BLEND_OPS", "BUILTIN_QUAD_MESH", "BlendState", "COM
            "CapturePass", "ComputeBinding", "ComputePass", "DEPTH_TESTS", "EnvironmentStep", "GLOW_FORMS",
            "COMPUTE_TRIGGERS", "MAX_ENVIRONMENT_SIDE", "MAX_ENVIRONMENT_STEPS", "PASS_VIEWPORTS", "MAX_COMPUTE_BINDINGS", "MAX_STORAGE_BUFFERS",
            "MAX_STORAGE_IMAGES", "STORAGE_ACCESS", "STORAGE_IMAGE_FORMATS", "StorageBuffer", "StorageImage",
-           "MAX_BATCHES", "MAX_TARGETS", "MAX_TARGET_COLOUR", "MAX_TARGET_SAMPLES", "MODE_CARD_KEYS", "MODE_CORE_MEMBERS",
+           "MAX_BATCHES", "MAX_MESH_ATTRIBUTES", "MAX_PASSES", "MAX_PASS_INPUTS", "MAX_TARGETS", "MAX_TARGET_COLOUR",
+           "MAX_TARGET_SAMPLES", "MAX_UNREAD", "MODE_CARD_KEYS", "MODE_CORE_MEMBERS",
            "MeshAttribute", "MeshShader", "ModePass", "ModeStream", "ModeTarget", "NativeMode", "PASS_BLENDS", "PassGeometry",
            "PassOutput", "PassSampler", "RecordLayout", "STREAM_KINDS", "TOPOLOGIES",
            "SAMPLER_COMPARES", "SAMPLER_FILTERS", "SAMPLER_MIPS", "SAMPLER_WRAPS", "TARGET_FORMATS", "TARGET_RESOLVES", "TargetAttachment", "UpscaleStep", "mode_blocks",

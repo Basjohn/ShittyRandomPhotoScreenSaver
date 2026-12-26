@@ -153,6 +153,15 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       frame took 378 ms; with a known one, 1.5 ms. So the first start of the Waveform with stones after a new driver or
       a new version may hold its window that long once. Cure in C++: prime it beside the others and hand it the core's
       cache. Owner: the core's next build ([its plan](NativeCoreOneBuild.md)).
+- [~] **A pipeline the driver refuses was tried again every four seconds for the rest of the run (26 Dec, found in the
+      code).** The user sees the mode's card faded out, as after any failure, and a hitch at each try. A failed build is
+      tried three times and then once a minute, but a build counted as good before its pipelines were made
+      (`native/core/src/mode_content.cpp`, `ensure`, `warmStep`), which began the count anew. Mended with [step
+      6](NativeCoreOneBuild.md#step-6-the-small-ones-finding-18) of the core's small changes; closed when that module is
+      in main.
+- [~] **Where Windows gives the core no thread for its uploads, a card stayed empty for 15 s a shader (26 Dec, found in
+      the code, never seen).** The compile threads stop with the service, but what waited for them was given back to
+      nobody (`native/core/src/job_service.cpp`, `startedLocked`). Mended with the same step.
 - [ ] **The replay tools still ask for a whole build in one record (24 Dec, found with R-314).** They want it, so that
       their hashes do not follow the cache (`tools/visualizer_replay/native_stream_adapters.py`, `prepare`;
       `owner_render_parity.py`, `_ParityRoute`), but with shaders new to the driver that one frame compiles all of them

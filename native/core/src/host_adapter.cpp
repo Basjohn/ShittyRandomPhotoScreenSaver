@@ -3,7 +3,6 @@
 #include "rhi_owned.h"
 #include "surfaces.h"
 #include "targets.h"
-#include "upscalers.h" // ABI 76: DLSS's availability in the device state
 #include "vulkan_context.h"
 
 #include <rhi/qrhi.h>
@@ -386,6 +385,7 @@ QJsonObject deviceFactsJson(const VulkanDevice &device)
 {
     QJsonObject facts;
     facts.insert(QStringLiteral("vk_device"), QString::number(device.device()));
+    facts.insert(QStringLiteral("physical_device"), QString::number(device.physicalDevice())); // upscale_availability's
     facts.insert(QStringLiteral("queue_family"), qint64(device.family()));
     facts.insert(QStringLiteral("queues"), qint64(device.queues()));
     facts.insert(QStringLiteral("job_service"), device.jobService() != nullptr);
@@ -394,19 +394,6 @@ QJsonObject deviceFactsJson(const VulkanDevice &device)
     facts.insert(QStringLiteral("earlier_windows"), device.earlierWindows()); // ABI 88: > 0: a kept device
     // ABI 50 (D6 / N6.7 readiness): the device's own mesh-shader probe, so a replacement after a loss shows its reprobe.
     facts.insert(QStringLiteral("mesh_shader"), vulkanDeviceFacts(device.device()).value(QStringLiteral("mesh_shader")));
-    return facts;
-}
-
-// ABI 76, 79: a device's facts with DLSS's and FSR's availability as they stand now (the probe answers after the device
-// is made).
-QJsonObject withLiveUpscalers(QJsonObject facts)
-{
-    const quint64 device = facts.value(QStringLiteral("vk_device")).toString().toULongLong();
-    if (device) {
-        const QJsonObject methods = upscaleAvailabilityOf(device);
-        facts.insert(QStringLiteral("dlss"), methods.value(QStringLiteral("dlss")));
-        facts.insert(QStringLiteral("fsr"), methods.value(QStringLiteral("fsr")));
-    }
     return facts;
 }
 
@@ -688,7 +675,7 @@ QJsonObject WindowHost::stateJson() const
     o.insert(QStringLiteral("window_destroyed"), m_record->destroyed);
     {
         QMutexLocker lock(&m_record->mutex);
-        o.insert(QStringLiteral("device"), withLiveUpscalers(m_record->deviceFacts));
+        o.insert(QStringLiteral("device"), m_record->deviceFacts);
         o.insert(QStringLiteral("qt_pipeline_cache"), m_record->qtPipelineCache);
         o.insert(QStringLiteral("device_alive"), m_record->device != nullptr);
         o.insert(QStringLiteral("lost_device_alive"), m_record->lostDevice != nullptr);
@@ -1544,7 +1531,7 @@ QJsonObject HiddenHost::stateJson() const
     o.insert(QStringLiteral("quick_target_prime"), s.primeNote);
     o.insert(QStringLiteral("host_gui_thread"), QString::number(s.guiThread));
     o.insert(QStringLiteral("render_thread"), QString::number(s.renderThread));
-    o.insert(QStringLiteral("device"), withLiveUpscalers(s.deviceFacts));
+    o.insert(QStringLiteral("device"), s.deviceFacts);
     o.insert(QStringLiteral("device_alive"), s.device != nullptr);
     o.insert(QStringLiteral("lost_device_alive"), s.lostDevice != nullptr);
     o.insert(QStringLiteral("device_losses"), s.losses);

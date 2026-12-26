@@ -114,6 +114,20 @@ def test_a_mode_needing_mesh_shaders_is_skipped_only_where_the_device_is_known_t
     assert card and modes.mode_unmet_reason(new) not in ("", card)            # on OpenGL the backend is what is missing
 
 
+class _Core:
+    """The core's probe of a graphics card: its answers in turn, the last one kept."""
+
+    def __init__(self, *answers):
+        self.answers, self.asked = list(answers), []
+
+    def upscale_availability(self, physical_device):
+        self.asked.append(physical_device)
+        return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+
+
+_PENDING = {"available": False, "why": "", "pending": True}
+
+
 def test_the_device_is_asked_once_and_only_on_vulkan(monkeypatch):
     class Host:
         asked = 0
@@ -123,9 +137,10 @@ def test_the_device_is_asked_once_and_only_on_vulkan(monkeypatch):
 
         def state(self):
             Host.asked += 1
-            return {"device": {"mesh_shader": self.mesh, "dlss": {"available": True, "why": ""}}}
+            return {"device": {"mesh_shader": self.mesh, "physical_device": "7"}}
 
     owner = bootstrap._BackendOwner()
+    owner.core = _Core({"dlss": {"available": True, "why": ""}, "fsr": _PENDING})
     monkeypatch.setattr(bootstrap, "_owner", owner)
     owner.backend = bootstrap.QuickBackend("opengl", "opengl")
     bootstrap._learn_device_abilities(Host({"available": False}))
@@ -333,54 +348,61 @@ def test_the_owner_replay_rig_resolves_activation_as_the_product_does_so_kelp_is
     assert section["extruded_bubble_kelp"] is True                              # the stored section is not changed
 
 
-def test_an_upscaler_unanswered_when_its_display_goes_is_asked_of_the_next(monkeypatch):
-    """Every display can go within the probe's two seconds (a monitor asleep, a changed layout). The next one was never
-    asked, so a card without DLSS counted as having it for the whole run."""
+class _AskedOnce:
+    """A display's host whose whole state (everything it draws, as JSON) may be asked once."""
+
+    def __init__(self, handle=1):
+        self.handle, self.asked = handle, 0
+
+    def state(self):
+        self.asked += 1
+        assert self.asked == 1, "the host's whole state is asked for the upscalers' answer"
+        return {"device": {"mesh_shader": {"available": True}, "physical_device": "7"}}
+
+    def close(self):
+        pass
+
+
+def _vulkan_owner(monkeypatch, core):
+    owner = bootstrap._BackendOwner()
+    owner.core, owner.backend = core, bootstrap.QuickBackend("vulkan", "vulkan")
+    monkeypatch.setattr(bootstrap, "_owner", owner)
+    return owner
+
+
+def test_an_upscaler_unanswered_when_the_last_display_goes_is_still_answered(monkeypatch):
+    """Every display can go within the probe's two seconds (a monitor asleep, a changed layout). The answer is the
+    card's: it is learned with no display at all, and the next one is not asked for it."""
     from core.settings.graphics_abilities import DLSS, FSR
 
-    class Host:
-        def __init__(self, handle, answer):
-            self.handle, self.answer = handle, answer
-
-        def state(self):
-            return {"device": {"mesh_shader": {"available": True}, "dlss": self.answer, "fsr": self.answer}}
-
-        def close(self):
-            pass
-
-    owner = bootstrap._BackendOwner()
-    monkeypatch.setattr(bootstrap, "_owner", owner)
-    owner.backend = bootstrap.QuickBackend("vulkan", "vulkan")
-    displays = [Host(1, {"available": False, "why": "", "pending": True}), Host(2, {"available": False, "why": "none here"})]
-    for host in displays:
-        owner.window_hosts[host.handle] = host
-        bootstrap._learn_device_abilities(host)
-        if host is displays[0]:
-            assert {DLSS, FSR} <= bootstrap.quick_backend_abilities()          # pending: not missing
-            bootstrap._close_window_host(host.handle)
+    none_here = {"available": False, "why": "none here"}
+    core = _Core({"dlss": _PENDING, "fsr": _PENDING}, {"dlss": _PENDING, "fsr": _PENDING},
+                 {"dlss": none_here, "fsr": none_here})
+    owner = _vulkan_owner(monkeypatch, core)
+    first, second = _AskedOnce(1), _AskedOnce(2)
+    owner.window_hosts[first.handle] = first
+    bootstrap._learn_device_abilities(first)
+    assert {DLSS, FSR} <= bootstrap.quick_backend_abilities()                  # pending: not missing
+    bootstrap._close_window_host(first.handle)
     assert not {DLSS, FSR} & bootstrap.quick_backend_abilities() and not owner.upscalers_pending
+    bootstrap._learn_device_abilities(second)
+    assert set(core.asked) == {7} and first.asked == 1 and second.asked == 0
 
 
 def test_an_upscaler_pending_counts_as_present_until_its_probe_answers(monkeypatch):
-    """ABI 76, 79: the core asks NGX and FFX on a thread of its own from the device's start, so the first state may say
-    pending; an upscaler is not missing then, and the abilities ask again until it answers (here: DLSS no, FSR yes)."""
+    """ABI 76, 79: the core asks NGX and FFX on a thread of its own from the device's start, so the first answer may be
+    pending; an upscaler is not missing then, and the abilities ask again until it answers (here: DLSS no, FSR yes),
+    never through the host's whole state."""
     from core.settings.graphics_abilities import DLSS, FSR
 
-    pending = {"available": False, "why": "", "pending": True}
-    answers = [{"dlss": pending, "fsr": pending},
-               {"dlss": {"available": False, "why": "this graphics card has no DLSS (it needs an NVIDIA RTX card)"},
-                "fsr": {"available": True, "why": ""}}]
-
-    class Host:
-        def state(self):
-            methods = answers[0] if len(answers) == 1 else answers.pop(0)
-            return {"device": {"mesh_shader": {"available": True}, **methods}}
-
-    owner = bootstrap._BackendOwner()
-    monkeypatch.setattr(bootstrap, "_owner", owner)
-    owner.backend = bootstrap.QuickBackend("vulkan", "vulkan")
-    bootstrap._learn_device_abilities(Host())
+    core = _Core({"dlss": _PENDING, "fsr": _PENDING},
+                 {"dlss": {"available": False, "why": "this graphics card has no DLSS (it needs an NVIDIA RTX card)"},
+                  "fsr": {"available": True, "why": ""}})
+    owner = _vulkan_owner(monkeypatch, core)
+    bootstrap._learn_device_abilities(_AskedOnce())
     assert owner.upscalers_pending == {DLSS, FSR} and not (owner.missing_abilities or frozenset()) & {DLSS, FSR}
     abilities = bootstrap.quick_backend_abilities()                 # the probe's answers arrive with this ask
     assert DLSS not in abilities and FSR in abilities
     assert not owner.upscalers_pending and owner.missing_abilities == {DLSS}
+    asked = len(core.asked)
+    assert bootstrap.quick_backend_abilities() == abilities and len(core.asked) == asked      # answered: never again

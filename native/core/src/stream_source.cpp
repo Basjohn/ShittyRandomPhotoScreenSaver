@@ -3,6 +3,8 @@
 
 #include "pipeline_prime.h" // ABI 59: PrimeProgress
 
+#include <QtCore/QJsonArray>
+
 #include <cstring>
 
 namespace srpss_core {
@@ -408,17 +410,18 @@ QJsonObject StreamSource::stateJson() const
 
 // ------------------------------------------------------------------------------------------------ the latch
 
-bool ContentLatch::admit(const LatchKey &key)
+bool ContentLatch::admit(const LatchKey &key, qint64 nowNs)
 {
     if (!m_latched || key != m_key || m_retryGranted)
         return true;
-    if (++m_held >= kRetryEvery && m_retries < kRetries) {
-        m_held = 0;
-        ++m_retries;
-        m_retryGranted = true; // this record builds once more; its result latches again or clears the latch
-        return true;
-    }
-    return false;
+    if (++m_held == 1)
+        m_heldSinceNs = nowNs;
+    if (m_retries < kRetries ? m_held < kRetryEvery : nowNs - m_heldSinceNs < kSlowRetryNs)
+        return false;
+    m_held = 0;
+    ++m_retries;
+    m_retryGranted = true; // this record builds once more; its result latches again or clears the latch
+    return true;
 }
 
 qint64 ContentLatch::failed(const LatchKey &key, const QString &error)
@@ -431,6 +434,33 @@ qint64 ContentLatch::failed(const LatchKey &key, const QString &error)
     m_held = 0;
     m_error = error;
     return ++m_failures;
+}
+
+QJsonObject latchSimulationJson(int recordsPerSecond, int seconds, double failsFor)
+{
+    const int rate = qBound(1, recordsPerSecond, 1000);
+    const qint64 records = qint64(rate) * qBound(0, seconds, 3600);
+    const LatchKey key = {};
+    ContentLatch latch;
+    QJsonArray tries;
+    double stands = -1.0;
+    for (qint64 record = 0; record < records && stands < 0.0; ++record) {
+        const double at = double(record) / double(rate);
+        if (latch.latched() && !latch.admit(key, qint64(at * 1e9)))
+            continue;
+        tries.append(at);
+        if (failsFor >= 0.0 && at >= failsFor) {
+            latch.succeeded();
+            stands = at;
+        } else {
+            latch.failed(key, QString());
+        }
+    }
+    return QJsonObject { { QStringLiteral("tries"), tries },
+                         { QStringLiteral("stands_at"), stands },
+                         { QStringLiteral("retry_every"), ContentLatch::kRetryEvery },
+                         { QStringLiteral("retries"), ContentLatch::kRetries },
+                         { QStringLiteral("slow_retry_s"), double(ContentLatch::kSlowRetryNs) / 1e9 } };
 }
 
 } // namespace srpss_core

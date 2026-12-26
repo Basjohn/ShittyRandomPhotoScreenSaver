@@ -86,6 +86,10 @@ def test_the_hook_runs_only_for_a_new_worktree_and_never_replaces_a_foreign_hook
 def _commit(repo: Path, message: str) -> str:
     _git(repo, "add", "-A")
     _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message)
+    return _git_head(repo)
+
+
+def _git_head(repo: Path) -> str:
     return subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True,
                           text=True).stdout.strip()
 
@@ -141,14 +145,31 @@ def test_what_is_not_compiled_does_not_refuse_the_module(built, beside):
 
 def test_the_manifests_build_commit_decides_not_the_main_checkouts_head(built):
     main, tree = built
-    head = subprocess.run(["git", "-C", str(main), "rev-parse", "HEAD"], check=True, capture_output=True,
-                          text=True).stdout.strip()
+    head = _git_head(main)
     (main / wp.NATIVE_MODULE / "remote_build_manifest.json").write_text(f'{{"commit": "{head}"}}', encoding="utf-8")
     _core(main, "67")                                   # main moved on after the module was built
     other = tree.parent / "wt2"
     _git(main, "worktree", "add", "-q", "--detach", str(other))   # cut from the new head: not what was built
     assert "copied" in wp.link_native_module(tree, main)
     assert "NOT copied" in wp.link_native_module(other, main)
+
+
+def test_a_module_left_behind_by_a_merge_is_replaced_and_never_called_present(built):
+    """26 Dec: after main's merge a worktree kept the module of the core before, and was told it had one."""
+    main, tree = built
+
+    def build(commit: str, body: str) -> None:
+        (main / wp.NATIVE_MODULE / "remote_build_manifest.json").write_text(f'{{"commit": "{commit}"}}', encoding="utf-8")
+        (main / wp.NATIVE_MODULE / "core.pyd").write_text(body, encoding="utf-8")
+    build(_git_head(main), "module")
+    assert "copied" in wp.link_native_module(tree, main)
+    newer = _core(main, "67")
+    _git(tree, "checkout", "-q", "--detach", newer)
+    assert "NOT copied" in wp.link_native_module(tree, main)          # main has only the old one as well
+    build(newer, "newer")
+    assert "copied from" in wp.link_native_module(tree, main)
+    assert (tree / wp.NATIVE_MODULE / "core.pyd").read_text(encoding="utf-8") == "newer"
+    assert wp.link_native_module(tree, main) == "native module present"
 
 
 def test_a_main_checkout_without_a_module_is_reported_not_raised(built):

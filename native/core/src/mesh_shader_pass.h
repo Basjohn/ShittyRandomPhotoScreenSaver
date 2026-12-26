@@ -111,26 +111,31 @@ public:
     quint64 groupsOverLimit(const quint32 groups[3], quint64 *held) const;
     // Inside a pass begun with ExternalContent, after the pass's ordinary pipeline and bindings were set. `values` in
     // bindings()' order; `viewport` and `scissor` as QRhi takes them (rows from the bottom), `target` the pass's pixels.
+    // `objects`: a number that changes when any texture or storage buffer among the values may have been made again.
     bool draw(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshValue> &values, const quint32 groups[3],
-              const QRect &viewport, const QRect &scissor, const QSize &target, qint64 edge, QString *error);
+              const QRect &viewport, const QRect &scissor, const QSize &target, quint64 objects, qint64 edge,
+              QString *error);
     // Outside any pass, the record's uploads flushed: what was written to storage is visible to the mesh stages.
     static bool recordStorageBarrier(QRhi *rhi, QRhiCommandBuffer *cb, bool task);
     bool hasTask() const { return !m_state.task.isEmpty(); }
     void release(qint64 edge);
 
 private:
+    // `objects` is draw()'s when the view was made or the set written: a freed handle's number may be used again, for an
+    // image inside the same QRhiTexture too, while the pass draws nothing.
     struct View
     {
         quint64 image = 0;
-        quint64 resource = 0;                // the QRhiTexture's global id: a freed image's handle may be used again
         quint64 view = 0;
+        quint64 objects = 0;
     };
     struct Slot
     {
         quint64 set = 0;
         QList<quint64> holds;                // the handles its descriptors were written with, in bindings()' order
+        quint64 objects = 0;
     };
-    bool ensureView(int index, QRhiTexture *texture, qint64 edge, QString *error);
+    bool ensureView(int index, QRhiTexture *texture, quint64 objects, qint64 edge, QString *error);
     void retire(int kind, quint64 handle, qint64 edge) const;
 
     MeshPipelineState m_state;

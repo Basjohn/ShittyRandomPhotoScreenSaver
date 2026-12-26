@@ -16,16 +16,15 @@ from __future__ import annotations
 import json
 import os
 import re
-from pathlib import Path
 
 import pytest
 
 from rendering.native import extruded_spectrum_program as es
 from rendering.native import loader
+from rendering.native.mode import MAX_UNREAD
+from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR
 from tests.test_qtquick_extruded_spectrum import _snapshot, _wallpaper, _with_bar_alpha
 
-ROOT = Path(__file__).resolve().parents[1]
-from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR  # noqa: E402
 BUILT = MODULE_BUILT
 
 _INVISIBLE = dict(extruded_spectrum_colouring="Bar Colours", extruded_spectrum_reflection=0.0,
@@ -130,15 +129,9 @@ def test_control_a_pass_out_of_order_is_seen():
         _check_order(["reflection", "bars_opaque", "composite"])
 
 
-def _max_unread() -> int:
-    """The core's limit (``kMaxModeUnread`` in ``mode_content.h``), read from its header."""
-    text = (ROOT / "native" / "core" / "src" / "mode_content.h").read_text(encoding="utf-8")
-    return int(re.search(r"constexpr int kMaxModeUnread = (\d+);", text).group(1))
-
-
 def _check_unread_fit(unread) -> None:
     widest = max(len(unread(variant)) for variant in _variants())
-    assert widest <= _max_unread(), f"a variant leaves {widest} record fields unread, past the core's limit"
+    assert widest <= MAX_UNREAD, f"a variant leaves {widest} record fields unread, past the core's limit"
 
 
 def test_the_unread_fields_fit_the_cores_limit_in_every_variant():
@@ -151,7 +144,7 @@ def test_the_unread_fields_fit_the_cores_limit_in_every_variant():
 def test_control_one_more_unread_field_is_past_the_limit():
     widest = len(es.unread((4, None, False, False)))
     with pytest.raises(AssertionError, match="past the core's limit"):
-        _check_unread_fit(lambda variant: es.unread(variant) + ["more"] * (_max_unread() + 1 - widest))
+        _check_unread_fit(lambda variant: es.unread(variant) + ["more"] * (MAX_UNREAD + 1 - widest))
 
 
 # ---------------------------------------------------------------------------------------- the packs' block
