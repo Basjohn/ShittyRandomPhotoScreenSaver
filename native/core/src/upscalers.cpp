@@ -1054,6 +1054,8 @@ QAtomicInteger<qint64> g_upscaleLifted { 0 };
 QAtomicInteger<qint64> g_upscaleEvaluated { 0 };
 QAtomicInteger<qint64> g_upscaleMade { 0 };        // ABI 89: features and contexts made
 QAtomicInteger<qint64> g_upscaleRefusals { 0 };
+QAtomicInteger<quint64> g_upscaleViewObjects[kUpscaleViews]; // ABI 91: noteUpscaleView's
+QAtomicInteger<int> g_upscaleViewSameImage[kUpscaleViews];
 QMutex &g_refusedMutex = *new QMutex;
 QJsonArray &g_refused = *new QJsonArray;           // under g_refusedMutex: the last kUpscaleRefusalsKept, the newest last
 
@@ -1530,6 +1532,12 @@ void noteUpscaleFrame(bool evaluated)
 
 void noteUpscaleMade() { g_upscaleMade.fetchAndAddRelaxed(1); }
 
+void noteUpscaleView(int index, quint64 objects, bool sameImage)
+{
+    g_upscaleViewObjects[index].storeRelaxed(objects);
+    g_upscaleViewSameImage[index].fetchAndAddRelaxed(sameImage ? 1 : 0);
+}
+
 void noteUpscaleRefusal(UpscaleMethod method, const QSize &render, const QSize &card, const QString &why)
 {
     g_upscaleRefusals.fetchAndAddRelaxed(1);
@@ -1560,8 +1568,16 @@ QJsonObject upscaleStateJson()
                                              { QStringLiteral("why"), it->why } });
         }
     }
+    QJsonArray viewGenerations;
+    QJsonArray viewSameImage;
+    for (int i = 0; i < kUpscaleViews; ++i) {
+        viewGenerations.append(double(g_upscaleViewObjects[i].loadRelaxed()));
+        viewSameImage.append(g_upscaleViewSameImage[i].loadRelaxed());
+    }
     return QJsonObject { { QStringLiteral("devices"), devices },
                          { QStringLiteral("device_extension_questions"), g_deviceExtensionQuestions.loadAcquire() },
+                         { QStringLiteral("view_generations"), viewGenerations },
+                         { QStringLiteral("view_same_image"), viewSameImage },
                          { QStringLiteral("lifted"), double(g_upscaleLifted.loadRelaxed()) },
                          { QStringLiteral("evaluated"), double(g_upscaleEvaluated.loadRelaxed()) },
                          { QStringLiteral("made"), double(g_upscaleMade.loadRelaxed()) },

@@ -279,7 +279,6 @@ private:
 
     bool ensure(QRhi *rhi);
     bool ensureCounters();
-    int readEdges() const; // gpuReadEdges for this backend; the waiting control reads at the next edge
     void resolve(QRhi *rhi, QRhiCommandBuffer *cb, qint64 edge);
     bool resolveSlot(int index, qint64 edge);
     void readFrameFigure(QRhiCommandBuffer *cb, qint64 edge);
@@ -300,6 +299,7 @@ private:
     qint64 m_edge = -1;
     qint64 m_lastWriteEdge = -1;
     int m_framesInFlight = 0;
+    int m_readEdges = 0;           // gpuReadEdges for the queries made (none yet: 0); a released timer still says it
     int m_pools = 0;
     int m_queryObjects = 0;
     double m_lastFrameSeconds = 0.0;

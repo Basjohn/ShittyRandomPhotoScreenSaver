@@ -7084,7 +7084,7 @@ bool ModeContent::keepsTarget(QRhi *rhi, ColorTarget &target)
     reportTextures();
     // Latched (M2): nothing built or recorded again for the same inputs, whatever failed: a build, whose pipelines went
     // with it, or the storage (26 Dec), beside which the last program's pipelines stand.
-    if (m_latch.latched() && !m_latch.admit(latchKey(rhi, target)))
+    if (m_latch.latched() && !m_latch.admit(latchKey(rhi, target), jobClockNs()))
         return true;
     // No stream (an unbind): the frame in the target stays for the card's fade-out (round 2, L3). A still has none by
     // design (N5.7a): it records whenever its inputs changed.
@@ -7867,8 +7867,8 @@ bool ModeContent::drawMeshForm(QRhi *rhi, QRhiCommandBuffer *cb, int index, cons
         values.append(value);
     }
     QString why;
-    if (!p.mesh->draw(rhi, cb, values, groups, viewport, scissor, target->allocation, m_registry ? m_registry->edges() : 0,
-                      &why)) {
+    if (!p.mesh->draw(rhi, cb, values, groups, viewport, scissor, target->allocation, m_textureObjects,
+                      m_registry ? m_registry->edges() : 0, &why)) {
         ++m_drawsMissed;                      // ABI 60: a persistent run holds nothing
         m_reason = QStringLiteral("pass '%1' %2").arg(QString::fromLatin1(pass.name), why);
     }
@@ -9649,6 +9649,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
                 frame.motion = motion->colour[pass.upscaleMotionAttachment].get();
                 frame.out = out->colour[pass.upscaleOutAttachment].get();
             }
+            frame.objects = m_targets.objectGeneration();
             frame.render = m_upscaleRender;
             frame.card = m_upscaleCard;
             frame.jitter = m_jitterPixels;

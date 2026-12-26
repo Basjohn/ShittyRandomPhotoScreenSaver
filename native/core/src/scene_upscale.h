@@ -113,6 +113,7 @@ struct SceneUpscaleFrame
     float cameraNear = 0.1f;
     float cameraFar = 1000.0f;
     float fovY = 1.0f;              // radians
+    quint64 objects = 0;            // SceneTargets::objectGeneration() now: a target made again is another image
 };
 
 class SceneUpscale
@@ -152,9 +153,12 @@ private:
     {
         quint64 image = 0;
         quint64 view = 0;
-        quint64 resource = 0; // the texture's globalResourceId: a new image may come under an old one's number
+        // SceneUpscaleFrame::objects when it was made. A resize makes a target again inside the same QRhiTexture (its
+        // globalResourceId stays), and frames that are lifted ask for no view meanwhile: an image made since may have
+        // the number of the one this view is of.
+        quint64 objects = 0;
     };
-    bool ensureView(View &view, QRhiTexture *texture, bool depth, qint64 edge, QString *error);
+    bool ensureView(int index, QRhiTexture *texture, quint64 objects, qint64 edge, QString *error);
     // The scaled scene's content blitted onto the card's, bilinearly (no DLSS this frame).
     bool lift(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, QString *error);
     void retireView(View &view, qint64 edge);
@@ -188,7 +192,7 @@ private:
     quint64 m_ruleDevice = 0;            // another device may make what this one refused
     QElapsedTimer m_clock;
     UpscaleMethod m_method = UpscaleMethod::Dlss; // the method m_feature or m_fsr belongs to
-    View m_views[4]; // colour, depth, motion, out
+    View m_views[kUpscaleViews]; // colour, depth, motion, out
     void *m_fsr = nullptr;               // ABI 79: FSR's context, from at most m_fsrMaxRender to at most m_fsrMaxOut
     QSize m_fsrMaxRender;
     QSize m_fsrMaxOut;

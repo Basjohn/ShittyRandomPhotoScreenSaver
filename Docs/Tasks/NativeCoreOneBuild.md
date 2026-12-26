@@ -239,17 +239,25 @@ them. On the module `tests/test_quick_backend_owner.py` asks a real card. **Meas
 
 **Written on 26 December (ABI 91), [~] until the module is built and proved.**
 
-- [~] **A view kept under a number.** `SceneUpscale`'s views compare the texture's `globalResourceId()` beside the
-  image's handle, as the mesh shader's do.
+- [~] **A view kept under a number. Not as planned:** `globalResourceId()` does not help. A resize makes a target again
+  inside the same `QRhiTexture`, which keeps its id, so the mesh pass, which the audit called right, had the fault too.
+  Each view keeps the number of its owner's objects now: the targets' `objectGeneration()` for the upscaler, and for a
+  mesh pass the content's `m_textureObjects`, which also counts what stages, storage and the mode's own pictures make
+  again. A mesh pass's descriptor sets keep it too, since a view's or a buffer's number may come back as well.
+- [~] **The upscaler let go of its device's functions, found by the audit of ABI 91.** `release()` kept the pointer,
+  which the device's end frees; a new device under the old number would have been drawn on through it.
 - [~] **A timer's slot read too early.** On Vulkan a slot is read from `FramesInFlight` edges after its own on, when
   QRhi has waited for that frame's fence. Before that, a slot in use again may still answer with its round before. The
   rule is one function (`gpuReadEdges`) for the timer and its simulation, which counts such a `stale` read; the timer's
-  state names the rule's number (`read_edges`), and `timer_analysis.py` judges the reads by it: on Vulkan every read
-  finds its result, on OpenGL a late one is read again.
+  state names the rule's number (`read_edges`, once released too), and `timer_analysis.py` judges the reads by it: on
+  Vulkan every read finds its result, on OpenGL a late one is read again.
 - [~] **A storage buffer that could not be made. Not as planned.** `syncStorage` asking the latch would have held a
   failure for ever: the tries are counted in `keepsTarget`, which asked the latch only while no pipelines stood, and a
-  failed storage leaves the last program's standing. So `keepsTarget` asks it whatever failed. The storage is tried
-  again like everything else, three times, some four seconds apart, or at once with other inputs.
+  failed storage leaves the last program's standing. So `keepsTarget` asks it whatever failed.
+- [~] **When a failure is tried again (the lead, 26 Dec),** the same for a build, a refused pipeline, the targets and a
+  storage: at once with other inputs, else three times some four seconds apart, then once a minute by the clock. So a
+  passing lack of memory heals by itself, and a lasting one costs one try a minute. The rule stands at `ContentLatch`
+  in `stream_source.h`.
 - [~] **A failure's tries had no end, found beside it.** A build cleared the latch before its pipelines were made, so
   one that a driver refuses was tried every four seconds for the rest of the run. The latch is cleared now by a record
   whose storage, targets and pipelines all stand.
@@ -261,7 +269,9 @@ them. On the module `tests/test_quick_backend_owner.py` asks a real card. **Meas
   nobody, and their card waited 15 s for each. They go back at once.
 
 **Proof:** `tests/test_native_core_timer.py` (no stale read at any lag; its control reads at the next edge, as the timer
-did) and `tests/test_native_core_jobs.py` (the units given back) on the module. For the lead, on a card:
+did), `tests/test_native_core_jobs.py` (the units given back) and `tests/test_native_core_mode.py` (when a failure is
+tried again) on the module. For the lead, on a card: `tests/test_eb_whole_scene_upscale.py`, where after 25 resizes
+with the frames lifted each view must be of the targets that stand;
 `compute_pass_check.py --rounds latch`, new, where a buffer no device can make fails once in 30 records, not 30 times;
 `timer_check.py`; `pipeline_prime_check.py` and `job_service_check.py` for the threads' end. The control of the latch's
 round is a core before this step with its own tree, `compute_pass_check.py` copied into it.

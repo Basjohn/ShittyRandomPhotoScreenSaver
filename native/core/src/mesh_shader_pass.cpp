@@ -572,11 +572,11 @@ quint64 MeshShaderPass::groupsOverLimit(const quint32 groups[3], quint64 *held) 
     return all > m_maxGroupsTotal ? all : 0;
 }
 
-bool MeshShaderPass::ensureView(int index, QRhiTexture *texture, qint64 edge, QString *error)
+bool MeshShaderPass::ensureView(int index, QRhiTexture *texture, quint64 objects, qint64 edge, QString *error)
 {
     View &view = m_views[index];
     const quint64 image = quint64(texture->nativeTexture().object);
-    if (view.view && view.image == image && view.resource == texture->globalResourceId())
+    if (view.view && view.image == image && view.objects == objects)
         return true;
     retire(int(RawVulkanKind::ImageView), view.view, edge);
     view = View();
@@ -602,13 +602,14 @@ bool MeshShaderPass::ensureView(int index, QRhiTexture *texture, qint64 edge, QS
         return false;
     }
     view.image = image;
-    view.resource = texture->globalResourceId();
+    view.objects = objects;
     view.view = raw(made);
     return true;
 }
 
 bool MeshShaderPass::draw(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshValue> &values, const quint32 groups[3],
-                          const QRect &viewport, const QRect &scissor, const QSize &target, qint64 edge, QString *error)
+                          const QRect &viewport, const QRect &scissor, const QSize &target, quint64 objects,
+                          qint64 edge, QString *error)
 {
     if (!m_pipeline || values.size() != m_state.bindings.size() || m_slots.isEmpty()) {
         *error = QStringLiteral("has no mesh pipeline to draw with");
@@ -621,7 +622,7 @@ bool MeshShaderPass::draw(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshValu
         const MeshValue &value = values.at(i);
         quint64 handle = 0;
         if (m_state.bindings.at(i).kind == MeshBinding::Kind::Texture) {
-            if (value.texture && !ensureView(i, value.texture, edge, error))
+            if (value.texture && !ensureView(i, value.texture, objects, edge, error))
                 return false;
             handle = value.texture ? m_views.at(i).view : 0;
         } else if (value.buffer) {
@@ -638,7 +639,8 @@ bool MeshShaderPass::draw(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshValu
         }
         now.append(handle);
     }
-    if (slot.holds.size() != now.size() || !std::equal(now.cbegin(), now.cend(), slot.holds.cbegin())) {
+    if (slot.objects != objects || slot.holds.size() != now.size()
+        || !std::equal(now.cbegin(), now.cend(), slot.holds.cbegin())) {
         // The slot's last frame is done (QRhi waited for it at this frame's begin), so its set may be written.
         QVarLengthArray<VkDescriptorBufferInfo, 24> buffers(now.size());
         QVarLengthArray<VkDescriptorImageInfo, 24> images(now.size());
@@ -665,6 +667,7 @@ bool MeshShaderPass::draw(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshValu
         }
         m_functions->vkUpdateDescriptorSets(deviceOf(m_device), quint32(writes.size()), writes.constData(), 0, nullptr);
         slot.holds = QList<quint64>(now.cbegin(), now.cend());
+        slot.objects = objects;
     }
     cb->beginExternal();
     const auto *native = static_cast<const QRhiVulkanCommandBufferNativeHandles *>(cb->nativeHandles());

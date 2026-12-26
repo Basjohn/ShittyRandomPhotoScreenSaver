@@ -94,10 +94,12 @@ def test_latched_reads_pass_and_a_same_frame_or_waiting_read_fails():
 def test_a_fenced_timers_reads_wait_for_the_fence_and_all_find_their_result():
     """Vulkan: a slot is read once QRhi has waited for its frame (``read_edges``), so an earlier read, one that found
     nothing, or a timer that no longer says its rule fails."""
-    timer = {"blocking_reads": 0, "resolve_ns_max": 40_000, "not_ready_reads": 0, "read_edges": 2}
+    timer = {"blocking_reads": 0, "resolve_ns_max": 40_000, "not_ready_reads": 0, "read_edges": 2,
+             "backend": "Vulkan", "frames_in_flight": 2}
     assert ta.latched_verdict(timer, [2, 2, 3], require_late_read=True)["pass"] is True
     assert ta.latched_verdict(timer, [1, 2], require_late_read=True)["pass"] is False
     assert ta.latched_verdict(dict(timer, not_ready_reads=1), [2, 3], require_late_read=False)["pass"] is False
+    assert ta.latched_verdict(dict(timer, read_edges=1), [2, 2], require_late_read=False)["pass"] is False
     del timer["read_edges"]
     assert ta.latched_verdict(timer, [2, 2], require_late_read=False)["pass"] is False
 

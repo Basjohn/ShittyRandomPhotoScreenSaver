@@ -109,20 +109,30 @@ def off_verdict(driver: Mapping, live: Mapping, *, edges_before: int, samples: i
     return {"pass": all(checks.values()), "checks": checks}
 
 
+def fenced(timer: Mapping) -> bool:
+    """Vulkan: a slot is read once QRhi has waited for its frame's fence. OpenGL has none to wait for."""
+    return timer.get("backend") == "Vulkan"
+
+
+def reads_by_its_backends_rule(timer: Mapping) -> bool:
+    """The timer's state names from which edge on it reads, once released too."""
+    return int(timer.get("read_edges", 0)) == (max(1, int(timer.get("frames_in_flight", 0))) if fenced(timer) else 1)
+
+
 def latched_verdict(timer: Mapping, latencies: Sequence[int], *, require_late_read: bool) -> dict:
     """Read without stalling: every result read from the timer's own ``read_edges`` on, none waited for, the reads
-    cheap. Vulkan reads a slot once QRhi has waited for its frame's fence, so every read finds its result; OpenGL
-    reads at the next edge, and with ``require_late_read`` (a GPU-bound real window) some result was not ready then and
-    was read later."""
+    cheap. Where the reads wait for a fence every one finds its result; OpenGL reads at the next edge, and with
+    ``require_late_read`` (a GPU-bound real window) some result was not ready then and was read later."""
     # A module that stops reporting the read cost fails (-1), as one that stops reporting blocking reads does.
     resolve_ns = int(timer.get("resolve_ns_max", -1))
     resolve_ms = resolve_ns / 1e6
     read_edges, not_ready = int(timer.get("read_edges", 0)), int(timer.get("not_ready_reads", -1))
     checks = {"results_arrived": bool(latencies),
-              "never_read_too_early": bool(latencies) and min(latencies) >= read_edges >= 1,
+              "reads_by_its_backends_rule": reads_by_its_backends_rule(timer),
+              "never_read_too_early": bool(latencies) and min(latencies) >= read_edges,
               "no_read_waited": int(timer.get("blocking_reads", -1)) == 0,
               "reads_cost_little": 0 <= resolve_ns and resolve_ms <= RESOLVE_MAX_MS}
-    if read_edges > 1:
+    if fenced(timer):
         checks["every_read_found_its_result"] = not_ready == 0
     elif require_late_read:
         checks["a_result_not_ready_was_read_later"] = not_ready > 0 and max(latencies or [0]) >= 2

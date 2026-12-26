@@ -422,6 +422,7 @@ bool GpuTimer::ensure(QRhi *rhi)
             return false;
         }
         m_vk = std::move(vk);
+        m_readEdges = gpuReadEdges(m_config.waitForResults ? 0 : m_framesInFlight); // the waiting control: the next edge
         m_perPass = QStringLiteral("vulkan timestamps");
         setQueryObjects(1, kVulkanQueries);
         return true;
@@ -461,6 +462,7 @@ bool GpuTimer::ensure(QRhi *rhi)
         gl->genQueries(kGlQueries, gl->names);
         gl->generated = true;
         m_gl = std::move(gl);
+        m_readEdges = gpuReadEdges(0);
         m_perPass = QStringLiteral("opengl GL_TIME_ELAPSED");
         setQueryObjects(0, kGlQueries);
         return true;
@@ -553,18 +555,12 @@ void GpuTimer::readFrameFigure(QRhiCommandBuffer *cb, qint64 edge)
     m_queue->append(sample);
 }
 
-int GpuTimer::readEdges() const
-{
-    return gpuReadEdges(m_vk && !m_config.waitForResults ? m_framesInFlight : 0);
-}
-
 void GpuTimer::resolve(QRhi *rhi, QRhiCommandBuffer *cb, qint64 edge)
 {
     Q_UNUSED(cb);
-    const int from = readEdges();
     bool any = false;
     for (const Slot &slot : m_slots)
-        any = any || (slot.pending && gpuSlotReadable(slot.edge, edge, from));
+        any = any || (slot.pending && gpuSlotReadable(slot.edge, edge, m_readEdges));
     if (!any)
         return;
     QElapsedTimer clock;
@@ -574,7 +570,7 @@ void GpuTimer::resolve(QRhi *rhi, QRhiCommandBuffer *cb, qint64 edge)
         return;
     }
     for (int i = 0; i < kRingFrames; ++i) {
-        if (m_slots[i].pending && gpuSlotReadable(m_slots[i].edge, edge, from) && !resolveSlot(i, edge))
+        if (m_slots[i].pending && gpuSlotReadable(m_slots[i].edge, edge, m_readEdges) && !resolveSlot(i, edge))
             ++m_notReadyReads;
     }
     const qint64 ns = clock.nsecsElapsed();
@@ -863,7 +859,7 @@ QJsonObject GpuTimer::stateJson() const
     o.insert(QStringLiteral("created"), m_created);
     o.insert(QStringLiteral("stopped"), m_stopped);
     o.insert(QStringLiteral("frames_in_flight"), m_framesInFlight);
-    o.insert(QStringLiteral("read_edges"), readEdges());
+    o.insert(QStringLiteral("read_edges"), m_readEdges);
     o.insert(QStringLiteral("ring_frames"), kRingFrames);
     o.insert(QStringLiteral("max_scopes"), kMaxScopes);
     o.insert(QStringLiteral("query_pools"), m_pools);

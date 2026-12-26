@@ -1324,7 +1324,9 @@ private:
     QHash<QByteArray, QByteArray> m_lastValues;
     QSize m_upscaleRender;
     QSize m_upscaleCard;
-    quint64 m_textureObjects = 0;           // a texture object created or released: the bindings are rebuilt
+    // A texture or storage object made, made again or released, whoever owns it (this content, its targets, stages or
+    // storage): the bindings are rebuilt, and a mesh pass's own views and descriptors with them.
+    quint64 m_textureObjects = 0;
     QStringList m_textureFailures;           // "<name> could not be created ...", until a new image of that name
     QStringList m_texturesLost;
     QStringList m_lostNames;                 // the names last reported lost (the edge fires for a new one)

@@ -99,8 +99,9 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
     the render-thread retire job, the accept edge with the admission rule, the state report) under `SpectrumSource` and
     `ModeSource`. `ContentLatch`: a content whose pipelines fail to build fails closed for the same key (recorded once,
     nothing created again) and is tried again when the key changes (the QRhi, the target's generation, the program,
-    the settings and the stream; not the card, which no pipeline reads) or, bounded, after a run of held records
-    (round 2, L4). A target the content never wrote is cleared to transparent by the surface (never undefined texels);
+    the settings and the stream; not the card, which no pipeline reads), three times after a run of held records
+    (round 2, L4), and then once a minute. A target the content never wrote is cleared to transparent by the surface
+    (never undefined texels);
     a frame it did draw stays through a failure, for the route's fade (round 2, M4). A refused frame (a value with no
     defined conversion) never blanks the card: the last drawn frame stays and the refusal is counted with its reason.
     An unbound stream keeps its last frame for the fade; a new stream clears it (round 2, L3). The status

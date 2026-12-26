@@ -155,8 +155,8 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       cache. Owner: the core's next build ([its plan](NativeCoreOneBuild.md)).
 - [~] **A pipeline the driver refuses was tried again every four seconds for the rest of the run (26 Dec, found in the
       code).** The user sees the mode's card faded out, as after any failure, and a hitch at each try. A failed build is
-      tried three times, but a build counted as good before its pipelines were made (`native/core/src/mode_content.cpp`,
-      `ensure`, `warmStep`), which began the count anew. Mended with [step
+      tried three times and then once a minute, but a build counted as good before its pipelines were made
+      (`native/core/src/mode_content.cpp`, `ensure`, `warmStep`), which began the count anew. Mended with [step
       6](NativeCoreOneBuild.md#step-6-the-small-ones-finding-18) of the core's small changes; closed when that module is
       in main.
 - [~] **Where Windows gives the core no thread for its uploads, a card stayed empty for 15 s a shader (26 Dec, found in

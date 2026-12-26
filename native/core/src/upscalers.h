@@ -104,6 +104,10 @@ void setUpscaleRefuseFeature(bool refuse);
 // features and contexts made, and the refusals (the last kUpscaleRefusalsKept with their sizes and reason).
 void noteUpscaleFrame(bool evaluated);
 void noteUpscaleMade();
+// ABI 91: a view of DLSS's made (colour, depth, motion, out): the targets' generation it is of, and whether its image
+// has the number of the one its last view was of (a target made again, or one that stood while another was).
+constexpr int kUpscaleViews = 4;
+void noteUpscaleView(int index, quint64 objects, bool sameImage);
 constexpr int kUpscaleRefusalsKept = 8;
 void noteUpscaleRefusal(UpscaleMethod method, const QSize &render, const QSize &card, const QString &why);
 QJsonObject upscaleStateJson();
