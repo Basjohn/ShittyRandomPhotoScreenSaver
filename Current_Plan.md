@@ -174,10 +174,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        every preset): one place from every side since the fifth, ice with light in it since the sixth. What is missing
        is form (few thick floes that hang down, not a flat cracked field), the mock's fall of light away from the sun
        (the lead's own number flattened it), and pale clear lumps instead of blue stones. The seventh, the same
-       builder's, is one place at last, from every angle (Visual Auditor 5 of 10, before 4), but leaves open water
-       between its floes and nothing before the sun; the eighth closes the ceiling first and stops for the lead's look,
-       then the shafts from its leads, disturbed water round the lumps, currents. Verdicts, numbers and order:
-       `AUDIT.md` and `BRIEF_round_seven.md` in
+       builder's, was one place at last; the eighth closed the ice over the whole surface with the sun behind it, from
+       every angle, but it reads as rock or silk (Visual Auditor 5 of 10, the lead 7). The ninth is the material alone:
+       flat plates frozen together, scallops, rims lit from behind, thickness told by light, a pattern that moves with
+       the ice; it begins with a small study of the form. Then the shafts from the leads, disturbed water round the
+       lumps, currents. Verdicts, numbers and order: `AUDIT.md` and `BRIEF_round_seven.md` in
        `.claude/worktrees/agent-a40fcb30a7cf1f6e4/.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_six`,
        the look at the form in `20261226_whole_scene_seven` beside it; the operator's words to the builder of round
        three: `AUDIT.md` in `20261226_whole_scene_three` in
