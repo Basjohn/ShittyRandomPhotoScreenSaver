@@ -203,3 +203,22 @@ def test_retire_nothing_to_merge_refuses_a_branch_holding_commits_main_lacks(tmp
     assert agent_handover.retire(worktree, nothing_to_merge=True) == 1
     assert "commits that are not in main" in capsys.readouterr().out
     assert worktree.exists()
+
+
+def test_retire_park_puts_the_folder_away_and_keeps_the_branch_with_its_commits(tmp_path, monkeypatch):
+    repo, worktree = _make_lead_tree(tmp_path, own_commit=True)
+    monkeypatch.setattr(agent_handover, "ROOT", repo)
+    monkeypatch.setattr(agent_handover, "running_from", lambda _worktree: [])
+    tip = agent_handover.git(worktree, "rev-parse", "HEAD")
+    assert agent_handover.retire(worktree, park=True) == 0
+    assert not os.path.lexists(str(worktree))
+    assert agent_handover.git(repo, "rev-parse", "gate/day") == tip
+
+
+def test_retire_park_still_refuses_uncommitted_work(tmp_path, monkeypatch):
+    repo, worktree = _make_lead_tree(tmp_path, own_commit=True)
+    monkeypatch.setattr(agent_handover, "ROOT", repo)
+    monkeypatch.setattr(agent_handover, "running_from", lambda _worktree: [])
+    (worktree / "a.txt").write_text("changed")
+    assert agent_handover.retire(worktree, park=True) == 1
+    assert worktree.exists()

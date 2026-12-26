@@ -43,7 +43,7 @@ The Orchestrator Handbook's "where everything is" table points here. A tool nobo
 |---|---|---|---|
 | 1 | `tools/artifact_paths.py` | find or make an evidence/scratch path (`evidence_dir(area, topic, label)`); `areas` lists the vocabulary; `prune-scratch [--apply]` | ANY (`--apply`: LEAD) |
 | 2 | `tools/evidence_media.py` | publish scratch to evidence, encode a frame sequence to one animated WebP (`animated_webp`) | LIB |
-| 3 | `tools/agent_handover.py` | see every agent worktree, its journal, save an interrupted agent's work (`--commit`), retire after merge (`--retire`) | LEAD |
+| 3 | `tools/agent_handover.py` | see every agent worktree, its journal, save an interrupted agent's work (`--commit`), retire after merge (`--retire`), or put unmerged work away and keep its branch (`--retire --park`) | LEAD |
 | 4 | `tests/run_chunked.py` | `--chunks 32 --jobs 3 --log` at milestones; `--profile destination`; `--isolated` only for diagnosis; focused files otherwise | ANY (focused), LEAD (whole suite) |
 | 5 | `tools/impacted_tests.py` | which test files a change can affect (`--why FILE` explains one) | ANY |
 | 6 | `tools/build_runner.py` | the only build entry: `--run [--select screensaver dashboard ...]` (`--run` implies `--mode github`); `--smoke-test` validates routing; every batch receipt lands in `build_evidence/` (never `logs/`), cleared per job at the start of a batch | LEAD (GH) |

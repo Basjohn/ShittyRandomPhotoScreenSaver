@@ -170,6 +170,8 @@ STANDING_HEADER = "Standing rules (appended by the lead's hook; they bind unless
 CORE_RULES = (
     "No commits, git stash, checkout or reset unless the brief says so; a negative control copies the file aside, "
     "breaks it, runs, copies it back and checks with cmp.",
+    "In a worktree of your own, never end a turn without a commit on its branch (allowed for this, `git commit --allow-empty` if "
+    "nothing tracked changed): a worktree without one is deleted when you stop, .artifacts/handover with it.",
     "If this brief goes against Docs/Guardrails.md or against what it says the operator asked for, stop before any work and say "
     "which line: that is worth more than a finished wrong thing.",
     "Run only named test files (`.venv/Scripts/python.exe -m pytest <files> -q -p no:cacheprovider`), never the whole "
