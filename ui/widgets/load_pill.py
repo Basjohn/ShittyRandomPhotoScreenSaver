@@ -45,6 +45,8 @@ def load_words(mode_id: str) -> str:
 class LoadPill(QWidget):
     """How heavy the mode it was last given is; a click on it goes to what lies under it."""
 
+    WIDTH = round(2 * _PAD + MAX_SYSTEM_LOAD * _CAPSULE[0] + (MAX_SYSTEM_LOAD - 1) * _GAP)
+
     def __init__(self, mode_id: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -61,7 +63,7 @@ class LoadPill(QWidget):
         return self._load
 
     def sizeHint(self) -> QSize:  # type: ignore[override]
-        return QSize(round(2 * _PAD + MAX_SYSTEM_LOAD * _CAPSULE[0] + (MAX_SYSTEM_LOAD - 1) * _GAP), _HEIGHT)
+        return QSize(self.WIDTH, _HEIGHT)
 
     def minimumSizeHint(self) -> QSize:  # type: ignore[override]
         return self.sizeHint()

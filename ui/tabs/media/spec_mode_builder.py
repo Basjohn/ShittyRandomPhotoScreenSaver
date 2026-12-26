@@ -16,13 +16,15 @@ from copy import deepcopy
 from importlib import import_module
 from typing import Any
 
-from PySide6.QtWidgets import QLabel
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QHBoxLayout, QLabel
 
 from core.settings.framed_camera import spec_for_mode
 from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 from core.settings.visualizer_mode_settings import Colour, Custom, read_control_value, require_mode_settings
 from ui.tabs.media import framed_camera_editor as fce
 from ui.tabs.media.builder_scaffold import build_mode_body
+from ui.widgets.load_pill import LoadPill, load_words
 
 
 def resolve_spec_reference(path: str):
@@ -97,7 +99,13 @@ def build_studio_owned_mode_ui(tab, parent_layout, mode_id: str) -> None:
     text = QLabel(descriptor.settings_intro)
     text.setObjectName(f"{mode_id}_studio_intro")
     text.setWordWrap(True)
-    body.layout.addWidget(text)
+    line = QHBoxLayout()                    # what the page is for, and how heavy the mode is
+    line.setSpacing(12)
+    line.addWidget(text, 1)
+    words = QLabel(load_words(mode_id))
+    for widget in (LoadPill(mode_id), words):
+        line.addWidget(widget, 0, Qt.AlignmentFlag.AlignVCenter)
+    body.layout.addLayout(line)
     _add_studio_launcher(tab, mode_id)
 
 

@@ -395,26 +395,29 @@ Guided Setup follow-ups and a theme catalogue release question.
       start, and once more in the engine's process. Load the asked mode's alone; a later mode's then load on the pool
       with its preparation (`native_route.prepare_mode`: 160 ms Extruded Bubble, 85 Neon Lake, 10 to 50 the others; none
       of them lies on an import cycle). Measure a start before and after.
-- [ ] **Guided Setup says how heavy each Visualizer is (operator, 25 Dec):** "a 5 capsule wide (themed) small pill
-      showing the intensity of system performance each mode has instead of the blanket warnings. Users could make a
-      better decision with this." Code only; no picture of a mode is made anew.
-  - [ ] *The pill:* five small capsules in one pill beside the previewed mode's name, filled from the left, in the
+- [~] **Guided Setup says how heavy each Visualizer is (operator, 25 Dec; built 26 Dec, unaccepted):** "a 5 capsule wide
+      (themed) small pill showing the intensity of system performance each mode has instead of the blanket warnings.
+      Users could make a better decision with this." Code only; no picture of a mode is made anew.
+  - [~] *The pill:* five small capsules in one pill beside the previewed mode's name, filled from the left, in the
     theme's own roles, with a tooltip in words ("Light on your system" to "Very heavy"). Shape tells it, not colour
-    alone. The line "Resource intensive, but high fidelity." goes, with whatever decides who gets it.
-  - [ ] *Its value* is one field of the mode's registry entry, 1 to 5, from a measurement and not a guess: the column
-    Load of [what each Visualizer costs](../Reference/Benchmarks.md#what-each-visualizer-costs), measured by the lead 25
-    and 26 Dec. A new mode without a value fails a test; a preset swapped by the operator does not.
-  - [ ] *One value a mode, whatever 3D Quality says* (lead, 26 Dec, after measuring): High, Balanced and Performance lie
+    alone. The line "Resource intensive, but high fidelity." goes, with whatever decides who gets it. As built:
+    `ui/widgets/load_pill.py`; also in every row of the list, and the words stand beside the name's pill.
+  - [~] *Its value* (`system_load`) is one field of the mode's registry entry, 1 to 5, from a measurement and not a
+    guess: the column Load of [what each Visualizer costs](../Reference/Benchmarks.md#what-each-visualizer-costs),
+    measured by the lead 25 and 26 Dec. A new mode without a value fails a test; a preset swapped by the operator does
+    not.
+  - [~] *One value a mode, whatever 3D Quality says* (lead, 26 Dec, after measuring): High, Balanced and Performance lie
         within a fifth of each other in the heavy modes, less than a capsule, and [by
         intent](../Guardrails/Performance_Optimization_Contract.md). A pill that follows the choice would move for
         nothing.
-  - [ ] *The same pill where Settings lets one choose a Visualizer* (lead, 25 Dec), the same component and field: the
-    question comes up there too, and long after setup.
-  - [ ] *"Hide This From Now On" leaves Guided Setup and Quick Start* (operator: "we really do want them to use it when
+  - [~] *The same pill where Settings lets one choose a Visualizer* (lead, 25 Dec), the same component and field: the
+    question comes up there too, and long after setup. It stands beside each mode on the Visualizers page's Setup and on
+    the mode's own page.
+  - [~] *"Hide This From Now On" leaves Guided Setup and Quick Start* (operator: "we really do want them to use it when
     needed"). Then nobody can turn it back on, so the stored `sources.guided_setup_silenced` is retired with it, by the
     settings architecture's way of retiring a key: with no picture source Settings always opens Guided Setup. The guard
     at closing without a source stays.
-  - [ ] *Four choices it does not ask today* (the operator leaves the pick to the lead; each writes an existing setting,
+  - [~] *Four choices it did not ask* (the operator leaves the pick to the lead; each writes an existing setting,
     one row, no new default): how a picture fits the screen (`display.mode`); with more than one display, the same
     picture on all (`display.same_image_all_monitors`); on the same page, protection for an OLED screen
     (`accessibility.pixel_shift`), said in those words; beside the pill, 3D Quality (`scene3d.detail`), only for a mode

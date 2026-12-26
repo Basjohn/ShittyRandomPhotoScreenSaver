@@ -292,6 +292,28 @@ def test_a_modes_page_is_its_preset_row_and_its_own_sentence(qt_app, settings_ma
         tab.deleteLater()
 
 
+def test_settings_shows_how_heavy_a_mode_is_where_it_is_chosen_and_on_its_page(qt_app, settings_manager):
+    from PySide6.QtWidgets import QGridLayout
+
+    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+    from ui.widgets.load_pill import LoadPill, load_words
+
+    modes = list(_MODES)
+    tab = _make_tab(settings_manager, modes[0], enabled_modes=modes)
+    try:
+        for mode in modes:
+            checkbox = tab._mode_admission_checkboxes[mode]
+            grid = next(grid for grid in checkbox.parentWidget().findChildren(QGridLayout) if grid.indexOf(checkbox) >= 0)
+            pill = grid.itemAt(grid.indexOf(checkbox) + 1).widget()
+            assert isinstance(pill, LoadPill) and pill.load() == get_visualizer_mode_descriptor(mode).system_load, mode
+            assert checkbox.accessibleDescription() == load_words(mode)
+        tab._select_mode_page(modes[-1])
+        pills = tab._vis_body_host.body(modes[-1]).findChildren(LoadPill)
+        assert [pill.load() for pill in pills] == [get_visualizer_mode_descriptor(modes[-1]).system_load]
+    finally:
+        tab.deleteLater()
+
+
 def test_selecting_mode_pill_constructs_only_that_mode_once(
     qt_app, settings_manager, monkeypatch
 ):
