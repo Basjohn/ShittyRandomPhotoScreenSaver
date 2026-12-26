@@ -393,7 +393,7 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   keep the names a device was made without, and let the probe and the method's start answer "this graphics driver lacks
   ..." with them; "this Windows version is too old" beside it names Windows on Linux too. Six tests fail in Debian until
   then and can skip on that answer: `test_native_core_process_gpu.py` (NGX's extensions) and the five DLSS rounds of
-  `test_eb_whole_scene_upscale.py`. Owner: the next build of the core.
+  `test_eb_whole_scene_upscale.py`. Owner: the next build of the core (step 4, the mesh pass).
 - [ ] **Some tests of the core never run on Linux (26 Dec).** They name the Windows folder and the `.pyd` themselves
   (`test_neon_*`, `test_waveform_cloth_mirror`, `_puddles`, `_smoke`, `test_extruded_bubble_ice`, `_lanterns` and a few
   more: search `tests` for `"native_module"`), where `tests/_native_module.py` knows the platform's own.
