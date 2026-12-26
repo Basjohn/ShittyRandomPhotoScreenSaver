@@ -1545,6 +1545,9 @@ def _runner(args) -> int:
     if getattr(args, "showcase_session", None):
         from tools import showcase_session         # a showcase's slides, one after the other, inside this saver process
         showcase_session.install(args.showcase_session, out=out, driver=driver)
+    if getattr(args, "shader_session", None):
+        from tools import shader_recipes_session   # what the app's list of pipelines is made of, one after the other
+        shader_recipes_session.install(args.shader_session, out=out, driver=driver)
     cores: list = []
     tool_backend.take_the_core(core_files(args, out), args.salt or 0, cores)
     try:
@@ -1605,6 +1608,8 @@ def runner_command(args, out: Path) -> list[str]:
         command += [f"--studio-session={args.studio_session}"]
     if getattr(args, "showcase_session", None):
         command += [f"--showcase-session={args.showcase_session}"]
+    if getattr(args, "shader_session", None):
+        command += [f"--shader-session={args.shader_session}"]
     if getattr(args, "cpu_attribution", None):
         command += [f"--cpu-attribution={args.cpu_attribution}"]
     if getattr(args, "watch", None):
@@ -1921,6 +1926,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--showcase-session", metavar="FILE",
                         help="harness: the slides tools/showcase_core.py shows one after the other in this one run (each "
                              "a wallpaper, theme, Visualizer preset and arrangement); set by that tool, never by hand")
+    parser.add_argument("--shader-session", metavar="FILE",
+                        help="harness: the presets or transitions tools/shader_recipes.py has the app note the pipelines "
+                             "of, one after the other in this one run; set by that tool, never by hand")
     parser.add_argument("--cpu-attribution", metavar="START:END", type=parse_attribution_window,
                         help="per-thread CPU and sampled Python stacks between START and END seconds after the first "
                              "reveal, written as cpu_attribution.json/.txt (tools/cpu_attribution.py; keep the window "

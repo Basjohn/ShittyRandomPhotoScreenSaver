@@ -350,3 +350,8 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   swap`, `image_change_frames_cheaper_than_in_frame`: medians of 5 and 10 frames jump between 0.7 and 3.7 ms with the
   card's clock (ABI 92 and 93 alike, 1 of 17 runs failed). Fix: more frames of each kind in turn. Owner: the next core
   builder.
+- [ ] **Concrete Rain's Variable Rate Shading switch does nothing (26 Dec).** `config_applier.concrete_rain_parameters`
+  never carries `scene3d_vrs` (Extruded Bubble's twin does), so `concrete_rain_values.variant_of` always reads it as
+  off: seen in the noted pipelines, where neither street has one with a shading rate. One line, but the switch is on by
+  default and the picture changes with it (street and water two pixels wide), so it wants the auditor's eye. Owner: the
+  lead.

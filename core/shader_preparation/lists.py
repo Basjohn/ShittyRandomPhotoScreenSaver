@@ -115,6 +115,11 @@ def read_entries(path: Path) -> Entries:
     return entries
 
 
+def read_facts(path: Path) -> dict[str, Any]:
+    """What the list says of itself (``entries_text``'s ``facts``)."""
+    return {name: value for name, value in _document(path).items() if name not in ("form", "entries")}
+
+
 # ------------------------------------------------------------------------------------------------------- what is ready
 
 @dataclass

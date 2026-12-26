@@ -1492,7 +1492,11 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   that takes the process with it is left out after two, one call ends it in the middle of a compile, and it goes with
   who started it.
 - `tests/test_process_end.py` — a process that must not unload its libraries ends itself last, with its true exit code
-  (0 and 1 too); the app does so with a pipeline in flight; the saver tells the preparer of its lists to end.
+  (0 and 1 too); the app does so with a pipeline in flight; the preparer of its lists is
+  gone before the app takes its Vulkan instance.
+- `tests/test_shader_recipes.py` — the tool that makes the app's own list, without graphics: every pack belongs to one
+  part, what is played at which 3D Quality, what a part played again replaces, what makes a list stale (a shared file, a
+  part's own, a missing entry, a shader that is gone); its session in the saver; the proof's judgement.
 - `tests/test_native_core_pipelines.py` — ABI 92 and 93, GPU-free. Read from the source, so without the module: one file
   makes and creates every pipeline; a mesh pass's is handed to the compile threads; only a driver that was asked can
   have failed; a compile thread looks the device's functions up once, under the lock; a list never reaches a compile
