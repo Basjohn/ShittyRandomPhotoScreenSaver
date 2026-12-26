@@ -2,10 +2,9 @@
 
 Guided Setup is a lazy panel shown inside the Settings window (it replaces the sidebar and tabs while it runs, so it
 shares Settings' theme and backdrop). With no folders or wallpaper feeds, Settings opens Guided Setup once its shell is
-shown; with a source it never opens by itself. Nothing switches that off (operator, 26 Dec: "we really do want them to
-use it when needed"; the older choice is dropped at load). Leaving it without a source is allowed, but closing Settings
-without one is not: the No Image Sources popup asks. QUICK START always allows a manual rerun; there is no completion
-flag.
+shown; with a source it never opens by itself. Nothing switches that off (operator, 26 Dec: people should use it when
+they need it; the older choice is dropped at load). Leaving it without a source is allowed, but closing Settings without
+one is not: the No Image Sources popup asks. QUICK START always allows a manual rerun; there is no completion flag.
 
 ## Owners and choices
 

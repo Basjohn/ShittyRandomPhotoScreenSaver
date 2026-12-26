@@ -70,9 +70,9 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       Oscilloscope and Spline Curve were the same as their stores; Extruded Spectrum, Neon Lake and Waveform are taken
       again. Sphere and Concrete Rain have none. Owner: the lead, before the proofs of the [core's one
       build](NativeCoreOneBuild.md) and before Extruded Bubble's next acceptance.
-      - *Ruling (operator, 25 Dec):* "No modes currently react differently than expected, anything outside the
-        reactivity proofs is likely an additive need and if it isn't these states are good ones. But do not run long
-        bloated captures, the proofs are small, tight and additive for a reason." So today's states may be captured, one
+      - *Ruling (operator, 25 Dec):* no mode reacts otherwise than expected now; what lies outside the reactivity proofs
+        is most likely something to add, and if not, these states are good ones. No long, bloated captures: the proofs
+        are small, tight and additive for a reason. So today's states may be captured, one
         mode at a time, as small as the guide admits.
       - [x] *Neon Lake:* traced 25 Dec. The tree of 22 Dec (`36e94f3da`) with today's core is the same as the store; of
         the 5,455 inputs' stored values only clocks and drifts moved. The steady clock (`4d27b8d59`, `83a8f28a6`) sends
