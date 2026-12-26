@@ -584,6 +584,11 @@ Item {
                     item.heldPixelShiftY = Qt.binding(function() { return displayScene.visualizerHeldShiftY })
                     // The full-display overlays (M3b) step aside for a showing OSD: hand over its lane once.
                     item.expandedOverlayOsdHost = systemAudioOSDForegroundHost
+                    // Its quiet dim is PAUSED's, and never adds to it.
+                    item.quietDim = Qt.binding(function() { return displayScene.pausedDimOpacity })
+                    item.pausedDimOver = Qt.binding(function() {
+                        return displayScene.settingsPausedOpacity * displayScene.pausedDimOpacity
+                    })
                 }
             }
         }

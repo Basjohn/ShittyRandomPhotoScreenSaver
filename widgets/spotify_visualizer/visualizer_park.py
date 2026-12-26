@@ -40,6 +40,8 @@ SESSION_ENDING_PARK_REASONS = frozenset({PARK_REASON_DISPLAY_POWER, PARK_REASON_
 #: everyday use (10,409 states a second apart, 111 changes of song) no player said "not playing" between two songs, and
 #: the shortest stop that went on with the same song was one second.
 NOTHING_PLAYS_HOLD_MS = 2000
+#: How long the quiet dim takes to come (decision 22); it leaves with the held frame's own fade-out.
+QUIET_DIM_S = 0.6
 
 
 class ParkState(Enum):
@@ -114,6 +116,7 @@ class VisualizerPark:
     _stirred_at = float("-inf")                         # the newest ``stir``
     _kept_awake: frozenset = frozenset()                # who holds it awake (``keep_awake``)
     _on_awake: "Callable[[], None] | None" = None       # ``when_awake``
+    _quiet_drawn = False                                # the host draws the quiet dim (``_project_quiet``)
 
     @property
     def park_state(self) -> ParkState:
@@ -179,9 +182,16 @@ class VisualizerPark:
         reasons = frozenset(reasons)
         if reasons == before:
             return False
+        try:
+            return self._take_park_reasons(reasons, settings_open=(
+                active and reason == PARK_REASON_SETTINGS_SESSION and PARK_REASON_PAUSED not in reasons))
+        finally:
+            self._project_quiet()
+
+    def _take_park_reasons(self, reasons: frozenset, *, settings_open: bool) -> bool:
+        """``set_park_reason``'s change of state. ``settings_open``: Settings opened just now, under no pause."""
         self._park_reasons = reasons
         dark = PARK_REASON_DISPLAY_POWER in reasons
-        settings_open = active and reason == PARK_REASON_SETTINGS_SESSION and PARK_REASON_PAUSED not in reasons
         if self._park_frame_owed and reasons and not dark and not settings_open:
             return False                              # running: it parks for all of them at its first shown frame
         self._park_frame_owed = None
@@ -281,6 +291,16 @@ class VisualizerPark:
         self._on_awake = callback
         return True
 
+    def _project_quiet(self) -> None:
+        """The dim of a Visualizer that stands still by itself (decisions 14 and 22): from the freeze until the renewed
+        session paces the held frame's fade-out, and never on dark displays. The host draws it."""
+        quiet = (self._session_ended and PARK_REASON_NOTHING_PLAYS in self._park_reasons
+                 and PARK_REASON_DISPLAY_POWER not in self._park_reasons
+                 or self._quiet_drawn and self._renewal_waits())
+        if quiet != self._quiet_drawn and self._host is not None:
+            self._quiet_drawn = quiet
+            self._host.set_visualizer_quiet(quiet, QUIET_DIM_S if quiet else self._transition_half_duration_s)
+
     def _tell_awake(self) -> None:
         if self._on_awake is None or self._mode_transition_phase != "idle" or not self._unparked:
             return
@@ -334,6 +354,7 @@ class VisualizerPark:
             self._end_session_for_park()
         elif self._park_reasons:
             self._apply_park(False)
+        self._project_quiet()
 
     def _apply_park(self, on: bool) -> bool:
         """Park (``on`` False) or resume the logical side from the composed reasons; its session is kept

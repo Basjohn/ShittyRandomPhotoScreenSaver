@@ -826,6 +826,9 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             self._neighbour_prewarm = None
             if neighbour[0] is not host:
                 self._end_prewarm_on(neighbour[0])
+        if self._quiet_drawn:
+            previous.set_visualizer_quiet(False, 0.0)
+            host.set_visualizer_quiet(True, 0.0)
         return True
 
     def prepare_display(self, target_host: VisualizerHost | None) -> bool:
@@ -1914,6 +1917,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 callback()
             except Exception:
                 logger.exception("[SPOTIFY_VIS][PAUSE] The renewal's observer failed")
+        if self._quiet_drawn:
+            self._project_quiet()
         self._tell_awake()
         return published
 
@@ -3287,6 +3292,9 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             # The full-display overlays leave with the owner (a reload or Visualizer off; a retiring scene ignores it).
             self._expanded_overlays_drawn = False
             self._host.set_visualizer_expanded_overlays_drawn(False)
+        if self._quiet_drawn:
+            self._quiet_drawn = False
+            self._host.set_visualizer_quiet(False, 0.0)
         if self._view_bound:
             self._release_view()
             self._controller.presentation_state._backdrop = None

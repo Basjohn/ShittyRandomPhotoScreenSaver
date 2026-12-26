@@ -402,3 +402,65 @@ def test_settings_opening_during_the_owed_frame_ends_it_and_completes_nothing_be
     assert owner.park_state is ParkState.ENDED
     _pump(rig, 1.0)
     assert done == [] and owner.controller.mode_id == "spectrum"
+
+
+# ----------------------------------------------------------------------------------------------------- the quiet dim
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("mode", ("spectrum", "sphere"))                      # with a card, and without one
+def test_it_dims_by_itself_never_adds_to_paused_and_the_dim_leaves_with_the_held_frame(qt_app, rigs, mode):
+    from PySide6.QtQuick import QQuickItem
+
+    _stand_in, rig, owner = rigs(mode=mode)
+    scene = owner.host.scene_controller
+    root, display = scene._visualizer_root, scene._scene_root
+    box = root.findChild(QQuickItem, "visualizerQuietShade")
+    shade = lambda: float(root.property("quietShade"))  # noqa: E731
+    owner.set_park_reason(PARK_REASON_PAUSED, True)                           # a pause has its own dim
+    _pump(rig, 0.1)
+    assert root.property("quiet") is False and shade() == 0.0
+    owner.set_park_reason(PARK_REASON_PAUSED, False)
+    _shown(rig, owner)
+    _fall_silent(rig, owner)
+    strength = float(display.property("pausedDimOpacity"))
+    assert root.property("quiet") is True and strength > 0.0 and shade() < strength
+    _pump(rig, 5.0, until=lambda: shade() == pytest.approx(strength))
+    card = bool(root.property("cardShellEnabled"))
+    silhouette = root.findChild(QQuickItem, "visualizerQuietSilhouette")      # without a card only what is drawn dims
+    assert box.isVisible() is card and bool(silhouette.property("active")) is not card
+    for paused in (0.25, 0.6, 1.0, 0.0):                                      # PAUSED (or Settings) coming and going
+        display.setProperty("settingsPausedOpacity", paused)
+        light = (1.0 - shade()) * (1.0 - paused * strength)
+        assert light == pytest.approx(1.0 - strength)
+    fades = []
+    present = owner._apply_resolved_presentation
+
+    def recording(presentation):
+        fades.append((float(presentation.content_fade), bool(root.property("quiet"))))
+        present(presentation)
+
+    owner._apply_resolved_presentation = recording
+    owner._sync.set_presentation_route(owner._resolve_current_presentation, recording)
+    owner.set_playing(True)
+    assert root.property("quiet") is True                                     # nothing new to show yet: still dim
+    _pump(rig, 10.0, until=lambda: len(fades) >= 2)
+    assert root.property("quiet") is False and fades[1][1] is False           # it goes as the held frame goes
+    _shown(rig, owner)
+    _pump(rig, 5.0, until=lambda: shade() == 0.0)
+    assert shade() == 0.0 and not box.isVisible() and not silhouette.property("active")
+
+
+@pytest.mark.qt
+def test_dark_displays_and_the_end_of_the_owner_leave_no_dim_behind(qt_app, rigs):
+    _stand_in, rig, owner = rigs()
+    root = owner.host.scene_controller._visualizer_root
+    _fall_silent(rig, owner)
+    owner.set_display_power(False)
+    assert root.property("quiet") is False
+    owner.set_display_power(True)
+    assert root.property("quiet") is False                                    # one frame first, then it dims again
+    _stands_still(rig, owner)
+    assert root.property("quiet") is True
+    owner.retire()
+    assert root.property("quiet") is False
