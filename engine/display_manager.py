@@ -293,6 +293,20 @@ def _takeover_edit_exited(manager: Any, *, saved: bool) -> None:
         coordinator.edit_exited(saved=saved)
 
 
+def _keep_visualizer_awake_for_edit(manager: Any) -> None:
+    """An open Edit, or a direct gesture's session, works on a running Visualizer, whatever plays
+    (``VisualizerPark.keep_awake``)."""
+    owner = manager._quick_visualizer_owner
+    if owner is not None and not owner.is_retired:
+        owner.keep_awake("edit", manager._quick_custom_layout_owner.is_active)
+
+
+def _visualizer_waking(manager: Any) -> bool:
+    """It was woken from standing still and is not fully shown yet: Save and Cancel wait for that."""
+    owner = manager._quick_visualizer_owner
+    return owner is not None and not owner.is_retired and owner.returning
+
+
 def _publish_expand_glyph(unit: Any, available: bool, expanded: bool, *,
                           sides: tuple[bool, bool] = (False, False)) -> None:
     """``sides`` (plan 1B.12, relative form): whether a display lies to the left and to the right of ``unit``'s
@@ -1381,7 +1395,11 @@ class DisplayManager(QObject):
             return
         from widgets.spotify_visualizer.view_orbit import set_view_orbit_rates
 
+        owner.keep_awake("orbit keys", bool(turn_steps or tilt_steps))
         mode_id = str(owner.controller.mode_id)
+        turning = getattr(owner.controller.presentation_state, "_view_orbit_motion", None)
+        if not (turn_steps or tilt_steps) and (turning is None or turning.mode_id != mode_id):
+            return                              # let go in another mode than it was pressed in: nothing turns here
         values = set_view_orbit_rates(
             owner.controller.presentation_state, mode_id, turn_steps, tilt_steps, authored_now()
         )
@@ -1398,7 +1416,10 @@ class DisplayManager(QObject):
             return
         from core.settings.framed_camera import spec_for_mode
         mode_id = str(owner.controller.mode_id)
-        if spec_for_mode(mode_id) is None:
+        framed = spec_for_mode(mode_id) is not None
+        # Said for every mode: the mode may have changed under a held key, and its release counts all the same.
+        owner.keep_awake("flight keys", framed and bool(yaw or pitch or strafe or travel))
+        if not framed:
             return
         from widgets.spotify_visualizer.view_orbit import set_framed_flight_rates
         values = set_framed_flight_rates(owner.controller.presentation_state,
@@ -1742,6 +1763,9 @@ class DisplayManager(QObject):
             # Paused or dark: the Visualizer's session is ended (6B-1), so a gesture's Save would refuse until the
             # pause's end; the pause closes any open one (``_close_edit_for_pause``).
             return False
+        visualizer = self._quick_visualizer_owner
+        if visualizer is not None and visualizer.returning:
+            return False                        # just woken (nothing played): the gesture's next step tries again
         self._set_quick_authored_layout_enabled(False)
         try:
             began = owner.begin_direct_visualizer_gesture()
@@ -1749,7 +1773,9 @@ class DisplayManager(QObject):
             if self._authored_layout_allowed_by_settings():
                 self._set_quick_authored_layout_enabled(True)
             raise
-        if not began and self._authored_layout_allowed_by_settings():
+        if began:
+            _keep_visualizer_awake_for_edit(self)
+        elif self._authored_layout_allowed_by_settings():
             self._set_quick_authored_layout_enabled(True)
         return began
 
@@ -1879,6 +1905,7 @@ class DisplayManager(QObject):
         if not owner.is_direct:
             return
         owner.finish_direct_visualizer_gesture()
+        _keep_visualizer_awake_for_edit(self)
         if self._authored_layout_allowed_by_settings():
             self._set_quick_authored_layout_enabled(True)
 
@@ -1895,8 +1922,11 @@ class DisplayManager(QObject):
         layout = self._quick_custom_layout_owner
         if (widget_id != "spotify_visualizer" or source is not self._quick_visualizer_unit or visualizer is None
                 or visualizer.is_retired or not visualizer.is_started
-                or not visualizer.controller.presentation_policy.content_rotation_capable
-                or not layout.visualizer_activation_idle):
+                or not visualizer.controller.presentation_policy.content_rotation_capable):
+            return False
+        if visualizer.when_awake(lambda: self._rotate_quick_visualizer_outside_edit(source, widget_id)):
+            return True                         # it stood still because nothing plays: it turns once it runs
+        if not layout.visualizer_activation_idle:
             return False
         if layout.is_direct:
             self._finish_direct_visualizer_session()
@@ -1916,6 +1946,17 @@ class DisplayManager(QObject):
                 or not unit.runtime.input_controller.input_state.admission_open):
             return
         callback(*args)
+
+    def _route_quick_visualizer_touch(self, unit, callback, *args) -> None:
+        """``_route_quick_visualizer_input`` for what moves the view or the card: a Visualizer standing still because
+        nothing plays wakes for it (``VisualizerPark.stir``)."""
+        def touched(*values) -> None:
+            owner = self._quick_visualizer_owner
+            if owner is not None and not owner.is_retired:
+                owner.stir()
+            callback(*values)
+
+        self._route_quick_visualizer_input(unit, touched, *args)
 
     def _configure_quick_auxiliary(self, unit: QuickDisplayUnit) -> None:
         """Apply canonical generation-scoped auxiliary state once before show."""
@@ -2580,6 +2621,7 @@ class DisplayManager(QObject):
                 return self.cancel_custom_layout_session()
             if action == "reset_layout":
                 reset = self._quick_custom_layout_owner.reset_to_authored()
+                _keep_visualizer_awake_for_edit(self)
                 if reset:
                     self._refresh_all_quick_context_menus()
                 return reset
@@ -3073,17 +3115,17 @@ class DisplayManager(QObject):
         )
         runtime.view_orbit_rates_changed.connect(
             lambda *args, callback=self._set_quick_view_orbit_rates: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_input(display, callback, *values), *args
+                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
             )
         )
         runtime.view_framed_flight_rates_changed.connect(
             lambda *args, callback=self._set_quick_framed_flight_rates: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_input(display, callback, *values), *args
+                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
             )
         )
         runtime.view_orbit_requested.connect(
             lambda *args, callback=self._orbit_quick_visualizer_view: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_input(display, callback, *values), *args
+                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
             )
         )
         runtime.scene_controller.paused_resume_clicked.connect(lambda: live_unit_route(self._route_paused_click))
@@ -3097,37 +3139,37 @@ class DisplayManager(QObject):
         )
         runtime.view_camera_reset_requested.connect(
             lambda *args, callback=self._reset_quick_visualizer_camera: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_input(display, callback, *values), *args
+                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
             )
         )
         runtime.view_auto_rotate_toggle_requested.connect(
             lambda *args, callback=self._toggle_quick_visualizer_auto_rotate: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_input(display, callback, *values), *args
+                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
             )
         )
         runtime.view_orbit_finished.connect(
             lambda *args, callback=self._persist_quick_visualizer_view: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_input(display, callback, *values), *args
+                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
             )
         )
         runtime.visualizer_move_started.connect(
             lambda *args, callback=self._start_quick_visualizer_move: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_input(display, callback, *values), *args
+                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
             )
         )
         runtime.visualizer_move_requested.connect(
             lambda *args, callback=self._move_quick_visualizer: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_input(display, callback, *values), *args
+                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
             )
         )
         runtime.visualizer_scale_requested.connect(
             lambda *args, callback=self._scale_quick_visualizer: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_input(display, callback, *values), *args
+                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
             )
         )
         runtime.visualizer_gesture_finished.connect(
             lambda *args, callback=self._finish_quick_visualizer_gesture: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_input(display, callback, *values), *args
+                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
             )
         )
         # Held-right pan (plan 1B.13): the same press-scoped baseline and the live view pose's own save.
@@ -3136,7 +3178,7 @@ class DisplayManager(QObject):
                                  (runtime.scene_pan_finished, self._finish_quick_visualizer_gesture)):
             signal.connect(
                 lambda *args, callback=callback: live_unit_route(
-                    lambda display, *values: self._route_quick_visualizer_input(display, callback, *values), *args
+                    lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
                 )
             )
         self._configure_quick_visualizer_input_admission(unit)
@@ -3429,6 +3471,13 @@ class DisplayManager(QObject):
             or not state.always_show_glyphs
         ):
             return False
+        return self._run_hover_edit_glyph(source, action, widget_id)
+
+    def _run_hover_edit_glyph(self, source: QuickDisplayUnit, action: str, widget_id: str) -> bool:
+        """``_route_hover_edit_glyph``'s admitted click. A Visualizer that stands still because nothing plays wakes first,
+        and the click goes on from here: it was judged when it was made, so a Ctrl let go meanwhile takes nothing back."""
+        if source.is_retired or source not in self.displays:
+            return False
         if action == "studio":
             # A Studio is a separate Settings-owned lifetime, not a CUSTOM Edit
             # operation. Hand off primitive camera values while the live owner
@@ -3477,6 +3526,8 @@ class DisplayManager(QObject):
             from core.expanded_visualizer_takeover import Phase
             if coordinator is None or coordinator.phase is not Phase.EXPANDED:
                 return False
+            if visualizer.when_awake(lambda: self._run_hover_edit_glyph(source, action, widget_id)):
+                return True                     # it stood still because nothing plays: it turns once it runs
             layout = self._quick_custom_layout_owner
             # Outside Edit (plan 1D.7, operator 13-14 Nov: Rotate never drops the user into Edit) the turn is
             # committed at once: Fullscreen Edit's own card turn and Save, opened and closed inside this one call, so
@@ -3509,6 +3560,11 @@ class DisplayManager(QObject):
             options = owner.visualizer_display_transfer_options(source)
             if not options[0 if transfer_direction == "left" else 1]:
                 return False
+            visualizer = self._quick_visualizer_owner
+            if visualizer is not None and visualizer.when_awake(
+                    lambda: self._run_hover_edit_glyph(source, action, widget_id),
+                    given_up=owner.release_visualizer_display_preparation):
+                return True                     # it stood still because nothing plays: it moves once it runs
             # The click's own Edit session retires the hover chrome; the arrow's leave must not release the display it
             # prepared before the hop adopts it (1C.2). A click that does not move releases it.
             self._hover_transfer_click_active = True
@@ -3632,6 +3688,8 @@ class DisplayManager(QObject):
         layout = self._quick_custom_layout_owner
         if layout.is_direct:
             self._finish_quick_visualizer_gesture()
+            if layout.is_direct:
+                return False                    # its Save is refused (a mode is on its way): there is no Edit to show
         if layout.is_active:
             if unit is None or layout.edits_display(unit):
                 return True
@@ -3640,6 +3698,10 @@ class DisplayManager(QObject):
                             "and has unsaved changes (Save or Cancel first)", getattr(unit, "screen_index", None))
                 return False
             # Nothing to lose: end the open session through its own Cancel, then enter Edit on this display.
+            if _visualizer_waking(self):
+                logger.info("[CUSTOM_LAYOUT] Edit request from screen=%s waits: the Visualizer is waking",
+                            getattr(unit, "screen_index", None))
+                return False
             if not self.cancel_custom_layout_session() or layout.is_active:
                 return False
         # Wait for a cross-display handoff to settle so the session captures the correct retained display.
@@ -3670,6 +3732,7 @@ class DisplayManager(QObject):
                 self._set_quick_authored_layout_enabled(True)
             _takeover_edit_exited(self, saved=False)
             return False
+        _keep_visualizer_awake_for_edit(self)
         self._refresh_quick_visualizer_edit_content_envelope()
         self._refresh_all_quick_context_menus()
         return True
@@ -3695,6 +3758,7 @@ class DisplayManager(QObject):
         if not started:
             _takeover_edit_exited(self, saved=False)
             return False
+        _keep_visualizer_awake_for_edit(self)
         self._refresh_all_quick_context_menus()
         return True
 
@@ -3714,8 +3778,13 @@ class DisplayManager(QObject):
             self.cancel_custom_layout_session()
 
     def _save_quick_custom_layout(self) -> bool:
+        """Save and close the session. Asked while the Visualizer wakes (``when_awake``) it is done once that runs: True."""
+        if (self._quick_custom_layout_owner.is_active and _visualizer_waking(self)
+                and self._quick_visualizer_owner.when_awake(self._save_quick_custom_layout)):
+            return True
         fullscreen = _fullscreen_edit_open(self)
         saved = self._quick_custom_layout_owner.save()
+        _keep_visualizer_awake_for_edit(self)
         if saved:
             # A geometry-only Save stays in this generation. Keep authored
             # placement dormant now that persisted CUSTOM owns the geometry.
@@ -3729,10 +3798,17 @@ class DisplayManager(QObject):
 
     def cancel_custom_layout_session(self, *, closing: bool = False) -> bool:
         """Cancel CUSTOM and restore authored layout only when globally eligible. ``closing``: the pause's close
-        (``_close_edit_for_pause``; ``QuickCustomLayoutOwner.cancel``)."""
+        (``_close_edit_for_pause``; ``QuickCustomLayoutOwner.cancel``). Asked while the Visualizer wakes it is done once
+        that runs, or at once should anything else park it meanwhile: True."""
 
+        if (not closing and self._quick_custom_layout_owner.is_active and _visualizer_waking(self)
+                and self._quick_visualizer_owner.when_awake(
+                    self.cancel_custom_layout_session,
+                    given_up=lambda: self.cancel_custom_layout_session(closing=True))):
+            return True
         fullscreen = _fullscreen_edit_open(self)
         cancelled = self._quick_custom_layout_owner.cancel(closing=closing)
+        _keep_visualizer_awake_for_edit(self)
         if cancelled:
             # Fullscreen Edit never quiesced the authored layout, so there is nothing to restore there.
             if not fullscreen and self._authored_layout_allowed_by_settings():
@@ -3828,6 +3904,7 @@ class DisplayManager(QObject):
             return False
         finally:
             if custom_save_completed:
+                _keep_visualizer_awake_for_edit(self)
                 topology_reason = (
                     self._quick_custom_layout_owner.take_deferred_topology_reconciliation()
                 )
@@ -3863,7 +3940,8 @@ class DisplayManager(QObject):
             # An open Edit ends as its own Cancel ends it: this generation stays. The cards keep their places until
             # they have faded out; the renewal's geometry stage derives the mode (authored or CUSTOM) from the slot.
             if self._quick_custom_layout_owner.is_active:
-                self.cancel_custom_layout_session()
+                # At once, also while the Visualizer wakes: a Cancel done later would put the old places back.
+                self.cancel_custom_layout_session(closing=_visualizer_waking(self))
             settings.set_widgets_map(widgets_map, emit_change=False)
             settings.save()
             logger.info("[LAYOUT_SLOT] Loaded Quick layout slot %s", slot_id)
@@ -6893,8 +6971,10 @@ class DisplayManager(QObject):
         for display in self.displays:
             display.quiesce()
         logger.info("All displays quiesced")
+        from rendering.quick import shader_notes
         from rendering.quick.bootstrap import report_upscalers
         report_upscalers(frames=True)
+        shader_notes.quiet_moment()
     
     def hide_all(self) -> None:
         """Hide all display widgets (for showing dialogs on top)."""

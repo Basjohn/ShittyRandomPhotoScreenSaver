@@ -357,6 +357,9 @@ def test_settings_request_cancels_active_custom_layout_session_before_stop(monke
         def __init__(self, *_args, **_kwargs):
             calls.append("dialog_init")
 
+        def attach_shader_preparation(self):
+            calls.append("dialog_prepares")
+
         def exec(self):
             calls.append("dialog_exec")
             return 0
@@ -388,6 +391,7 @@ def test_settings_request_cancels_active_custom_layout_session_before_stop(monke
 
     engine_handlers.on_settings_requested(engine)
     assert "cancel_session" in calls
+    assert calls.index("dialog_init") < calls.index("dialog_prepares") < calls.index("dialog_exec")
     assert guard_calls == [(700, "settings_display_recreation")]
 
 

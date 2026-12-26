@@ -16,6 +16,7 @@ from typing import Any, Callable, ClassVar, Mapping
 from PySide6.QtCore import Property, Qt, Signal, Slot
 
 from core.logging.logger import get_logger
+from core.shader_preparation import running
 from ui.studio.adapter import PREVIEW_PENDING, RECORDED, StudioFixture, StudioModeAdapter
 from ui.studio.editor_bridge import EditorBridge, StudioValueMap, attached
 from ui.studio.editor_controller import EditorController
@@ -1414,7 +1415,7 @@ class StudioController(EditorController):
         self.session: StudioEditSession | None = None
         self.bridge: StudioBridge | None = None
         self.evaluator = None
-        self.transport = StudioTransport()
+        self.transport = StudioTransport(on_playing=running.tell)
         self.viewport = None
         self._eval_dirty = True
         self._motion_geometry_dirty = True
@@ -1619,7 +1620,7 @@ class StudioController(EditorController):
         self._hold_outgoing()               # the old window stays on screen until the next one is revealed
         self._retire(reveal=False, keep_outgoing=True)     # Settings stays concealed for the next session
         self.adapter, self.store = adapter, store
-        self.transport = StudioTransport()
+        self.transport = StudioTransport(on_playing=running.tell)
         self._pose = {}
         self._clip_errors.clear()
         self._failure_shown = ""

@@ -377,6 +377,9 @@ class _TakingRoute:
         # take at an instant of its own choosing (``qt_sync``), as Qt's sync followed the GUI hop.
         self.open = True
 
+    def renderer_prepared(self, _identity) -> bool:
+        return True
+
     def sync(self, *, bridge, identity, presentation, authority, scene_opacity=1.0) -> bool:
         if not self.open or bridge is None or identity is None or presentation is None:
             return False

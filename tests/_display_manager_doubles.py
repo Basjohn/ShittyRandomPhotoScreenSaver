@@ -172,10 +172,13 @@ def input_controller_double(**overrides: Any) -> SimpleNamespace:
 
 def visualizer_owner_double(controller: Any, *, started: bool = True, retired: bool = False,
                             **members: Any) -> SimpleNamespace:
-    """The read surface of a live ``QuickDisplayVisualizerOwner``; every name must exist on the real class."""
+    """The read surface of a live ``QuickDisplayVisualizerOwner``, awake whatever plays (Idle); every name must exist on
+    the real class."""
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
-    surface = {"controller": controller, "is_started": bool(started), "is_retired": bool(retired), **members}
+    surface = {"controller": controller, "is_started": bool(started), "is_retired": bool(retired),
+               "stir": lambda: None, "keep_awake": lambda _who, _on: None, "returning": False,
+               "when_awake": lambda _callback: False, **members}
     unknown = sorted(name for name in surface if not hasattr(QuickDisplayVisualizerOwner, name))
     if unknown:
         raise AttributeError(f"QuickDisplayVisualizerOwner has no {', '.join(unknown)}")
@@ -199,6 +202,7 @@ def visualizer_host_double(**members: Any) -> SimpleNamespace:
             presentation=None, renderer_prepared=lambda _mode, _activation: True,
             renderer_preparation_progress=lambda _mode, _activation: 0,
             renderer_preparation_running=lambda _mode, _activation: False,
+            renderer_units_left=lambda _mode, _activation: (0, 0),
             renderer_reveals_on_drawn_frame=lambda _mode: False))
     surface.update(members)
     return SimpleNamespace(**surface)

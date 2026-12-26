@@ -22,11 +22,12 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QGroupBox,
+    QHBoxLayout,
     QLabel,
     QPushButton,
     QScrollArea,
@@ -36,6 +37,8 @@ from PySide6.QtWidgets import (
 
 from core.logging.logger import get_logger
 from core.settings.defaults import get_default_settings
+from core.settings.models import normalize_when_nothing_plays
+from core.settings.prepare_ahead import PREPARE_AHEAD_KEY, read_prepare_ahead
 from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_mode_registry import (
     apply_visualizer_mode_disable,
@@ -73,16 +76,22 @@ from ui.widget_display_routes import DisplayRouteLeaveGuard
 from ui.widgets.current_page_stack import CurrentPageStack
 from ui.widgets.load_pill import LOAD_LEGEND, LoadPill, load_words
 from ui.widgets.nav_pill import ModePill
+from ui.widgets.nothing_plays_choice import LABEL as NOTHING_PLAYS_LABEL, PAUSE_NOTE, nothing_plays_choice
 
 logger = get_logger(__name__)
 
 _CHOSEN_TIP = "The chosen mode: the one the saver shows."
+#: Among the words at the page's head; it names the tick, so it is true while that is off too.
+PREPARE_AHEAD_NOTE = ("Prepare Visualizers Ahead makes each ready while Settings is open, so it starts right away the "
+                      "first time. The one you chose goes first.")
 
 
 class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
     """Top-level Settings owner for Visualizer presentation and persistence."""
 
     _SAVE_COALESCE_MS = 200
+    #: The user opened this mode's page.
+    mode_page_opened = Signal(str)
 
     def __init__(
         self,
@@ -179,8 +188,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
 
         intro = QLabel(
             "Configure Visualizer availability and appearance, then go to an enabled mode "
-            "to edit its presets and mode-specific controls. The dot marks the mode the saver "
-            "shows. To switch, close Settings on another mode's page."
+            "to edit its presets and controls. The dot marks the mode the saver "
+            "shows. To switch, close Settings on another mode's page. " + PREPARE_AHEAD_NOTE
         )
         intro.setWordWrap(True)
         shared_styles.apply_shared_label_style(intro, "INFO_LABEL_STYLE")
@@ -196,7 +205,19 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self.visualizers_enabled.stateChanged.connect(
             lambda _state: _update_visualizers_enabled_visibility(self)
         )
-        root.addWidget(self.visualizers_enabled)
+        # Not the Visualizer section's: only Settings reads it, and a saver draws the same either way. Both ticks are about
+        # all Visualizers, so they share a line: a group of its own would make Setup scroll at the window's smallest size.
+        self.prepare_ahead_checkbox = QCheckBox("Prepare Visualizers Ahead")
+        self.prepare_ahead_checkbox.setProperty("circleIndicator", True)
+        self.prepare_ahead_checkbox.setChecked(read_prepare_ahead(self._settings))
+        self.prepare_ahead_checkbox.setAccessibleDescription(PREPARE_AHEAD_NOTE)
+        self.prepare_ahead_checkbox.toggled.connect(self._on_prepare_ahead_toggled)
+        all_line = QHBoxLayout()
+        all_line.setSpacing(14)
+        all_line.addWidget(self.visualizers_enabled)
+        all_line.addStretch()
+        all_line.addWidget(self.prepare_ahead_checkbox)
+        root.addLayout(all_line)
 
         self._visualizers_controls_container = QWidget()
         detail_layout = QVBoxLayout(self._visualizers_controls_container)
@@ -282,10 +303,24 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self.vis_enabled_checkbox.stateChanged.connect(
             lambda _state: _update_spotify_vis_enabled_visibility(self)
         )
-        behavior_layout.addWidget(self.vis_enabled_checkbox)
+        # Both are about every mode, so they share a line (a line of its own would make the page scroll at the window's
+        # smallest size).
+        self._nothing_plays = nothing_plays_choice()
+        self._nothing_plays.value_changed.connect(self._save_settings)
+        self._nothing_plays_label = QLabel(f"{NOTHING_PLAYS_LABEL}:")
+        shared_styles.apply_shared_label_style(self._nothing_plays_label, "FORM_ROW_LABEL_STYLE")
+        self._nothing_plays_label.setContentsMargins(0, 0, 0, 0)    # not the role's lift: on one line with the tick's words
+        family_line = QHBoxLayout()
+        family_line.setSpacing(14)
+        family_line.addWidget(self.vis_enabled_checkbox)
+        family_line.addStretch()
+        family_line.addWidget(self._nothing_plays_label)
+        family_line.addWidget(self._nothing_plays)
+        behavior_layout.addLayout(family_line)
 
         mode_intro = QLabel(
-            "Choose the modes you want: each gets a page of its own above. At least one stays on. " + LOAD_LEGEND
+            f"{PAUSE_NOTE} Choose the modes you want: each gets a page of its own above. At least one stays on. "
+            + LOAD_LEGEND
         )
         mode_intro.setWordWrap(True)
         shared_styles.apply_shared_label_style(mode_intro, "INFO_LABEL_STYLE")
@@ -322,6 +357,10 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         layout.addWidget(behavior_group)
         layout.addStretch()
         return page
+
+    def _on_prepare_ahead_toggled(self, checked: bool) -> None:
+        if not self._loading:
+            self._settings.set(PREPARE_AHEAD_KEY, bool(checked))
 
     def _build_mode_page(self) -> QWidget:
         page = QWidget()
@@ -561,6 +600,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._reset_view_scroll()
         if not self._loading:                       # opened by the user, not a page put back
             self._stand_over_choice()
+            self.mode_page_opened.emit(target)
 
     def _prepare_mode_hydration_config(self, mode_id: str) -> dict[str, Any]:
         # The section alone, never the whole widgets root: the stored section is frozen (``SettingsManager.get``),
@@ -754,6 +794,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             result = save_visualizer_settings(self)
             # The Fullscreen Mode page's one value (a global Visualizer setting, never a preset value).
             result["fullscreen_overlays"] = self._fullscreen_page.values()
+            # Setup's one choice for every mode (never a preset value either).
+            result["when_nothing_plays"] = self._nothing_plays.value()
             # The Custom cache (written by the merge) and the section are one committed change set: one revision.
             with self._settings.change_set():
                 spotify_vis, mode_id, preset_index = self._merge_visualizer_section_save(
@@ -807,6 +849,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             section = {}
         requested_activation = section.get("mode_activation")
         self._fullscreen_page.load(section.get("fullscreen_overlays"))
+        self._nothing_plays.set_value(normalize_when_nothing_plays(section.get("when_nothing_plays")))
         # Retire newly-disabled bodies before a full loader can rehydrate them.
         self._vis_body_host.set_mode_activation(requested_activation)
         load_visualizer_settings(
@@ -822,6 +865,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._active_visualizer_mode_id = effective
         self._sync_mode_admission_controls()
         self._sync_mode_pills()
+        self.prepare_ahead_checkbox.setChecked(read_prepare_ahead(self._settings))
 
     def load_from_settings(self) -> None:
         """Explicit full reload after preset/import changes without eager bodies."""

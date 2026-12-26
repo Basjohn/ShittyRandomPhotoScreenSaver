@@ -862,6 +862,11 @@ never hides, rebinds or rebuilds anything. A generation built while off starts p
 or a helper until the displays return; under a pause a Visualizer with nothing on screen shows one frame before it parks
 (`Docs/Architecture/Compositor_Architecture.md` → Display power). Bars: `tests/test_display_power.py`.
 
+**A Visualizer that stands still by itself** ("When Nothing Plays: Pause") is one more park reason on that same path,
+`nothing_plays`, set and cleared by the owner from Media's playback alone. It stops nothing else: the pause owner never
+hears of it. Its dim is the host's `set_visualizer_quiet`
+([decision 22](Future_Work/Pause_Controls_and_Hidden_Work.md)). Bar: `tests/test_visualizer_nothing_plays.py`.
+
 **Products** (the Screensaver, the Dashboard, later the player) are described once, in `core/product.py`: a product's
 name, settings folder, earlier names, the ways it is started, and one answer for each thing it does (keeps Interaction
 Mode on, stays after a link, needs the link helper, has tool windows, pauses for the Screensaver). Code asks

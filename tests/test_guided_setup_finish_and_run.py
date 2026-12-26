@@ -120,6 +120,7 @@ def test_a_settings_only_launch_reports_the_run_request_and_releases_settings() 
     namespace = {
         "QApplication": object, "SettingsManager": lambda: object(),
         "_settings_dialog_class": lambda: Dialog, "_message_box_class": lambda: None, "QEvent": _Event,
+        "_attach_shader_preparation": lambda dialog: None,
         "logger": type("L", (), {"info": staticmethod(lambda *a, **k: None),
                                   "debug": staticmethod(lambda *a, **k: None),
                                   "exception": staticmethod(lambda *a, **k: None)})(),

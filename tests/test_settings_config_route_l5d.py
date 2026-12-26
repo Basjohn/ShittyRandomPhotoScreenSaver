@@ -57,6 +57,7 @@ def test_the_config_route_opens_settings_with_no_display_generation_no_revert_an
         def exec(self):
             dialog = seen["dialog"]
             seen["generation"] = dialog._runtime_generation
+            seen["prepares"] = dialog._preparation is not None
             seen["revert"] = (dialog.revert_changes_btn.isHidden(), dialog.revert_changes_btn.isEnabled(),
                               dialog._revert_link)
             index = dialog._tab_index_for_key("widgets")
@@ -91,6 +92,7 @@ def test_the_config_route_opens_settings_with_no_display_generation_no_revert_an
         assert main.run_config_session(Loop()) == (0, False)
         assert seen["generation"] is None                                 # no display runtime is bound
         assert seen["revert"] == (True, False, None)                      # no session: no Revert Changes
+        assert seen["prepares"]                                           # the user's own Settings: Visualizers ahead
         assert seen["undone"] and seen["restored"] and seen["redone"]
         assert store.get(f"widgets.clock.{seen['leaf']}") == seen["edited"]  # the redo stays saved
     finally:

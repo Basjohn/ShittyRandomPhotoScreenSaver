@@ -44,6 +44,7 @@ from PySide6.QtCore import QCoreApplication, QObject
 
 from core.logging.logger import get_logger, is_viz_diagnostics_enabled
 from core.performance.frame_trace import FrameTraceEvent, current_frame_trace, logical_timestamp_ns
+from rendering.quick import shader_notes
 from widgets.spotify_visualizer.quick_display_visualizer_owner import ACTIVATION_SCENE_FADE_DURATION_S
 
 logger = get_logger(__name__)
@@ -1395,6 +1396,7 @@ class NativeVisualizerRoute:
         prepared = status.binds > 0 and status.drawn_bind == status.binds
         if prepared and not self._prepared_reported:
             self._prepared_reported = True
+            shader_notes.quiet_moment()
             if is_viz_diagnostics_enabled():
                 _log_warm_up(identity, status)
         return prepared
@@ -1430,6 +1432,17 @@ class NativeVisualizerRoute:
             return False
         status = content.composite.content_status()
         return status is not None and int(status.prime_unfinished) > 0
+
+    def renderer_units_left(self, identity: Any) -> tuple[int, int]:
+        """How many of the bound content's pipelines are still to be made, and of how many: ``(0, 0)`` while nothing is
+        (not begun, all made, or ``identity`` is not the bound one)."""
+        content = self._content
+        if self.closed or content is None or identity != self._identity:
+            return 0, 0
+        status = content.composite.content_status()
+        if status is None or status.warm_pending <= 0:
+            return 0, 0
+        return int(status.warm_pending), max(int(status.build_units), int(status.warm_pending))
 
     def bound_content_status(self) -> tuple[str, Any] | None:
         """GUI thread, a reading (the live check's per-switch warm report): (the bound mode's id, its content's
@@ -1925,6 +1938,10 @@ class NativeVisualizerRoute:
                 sent_bits |= 1
             settings = self.settings(drawn, full)
             if settings != self._settings or content.program_changed(drawn):
+                if self._settings is None:
+                    # An activation's first: what the core draws with from here on is noted under it, and that is a
+                    # program that stands, too.
+                    content.composite.label(bridge.label)
                 content.settings(settings, drawn)    # by name; re-packed by the core only when they change
                 self._settings = settings
                 sent = True

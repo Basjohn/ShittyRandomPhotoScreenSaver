@@ -55,7 +55,7 @@ NEXT_START_KEYS = frozenset({
 #: ``ui`` leaves that are user settings (the Settings theme group of Live_Settings_L2_Readiness sec. 2). Every other
 #: ``ui`` leaf is the dialog's own view state (remembered tab, geometry, bucket open states): a session's revert writes
 #: it back like any journaled key, but Revert Changes does not count it as a changed setting.
-UI_USER_SETTINGS = frozenset({"ui.settings_borders", "ui.window_motion.fade",
+UI_USER_SETTINGS = frozenset({"ui.prepare_visualizers", "ui.settings_borders", "ui.window_motion.fade",
                               "ui.window_motion.slide", "ui.window_motion.slide_from"})
 
 #: ``{derived key: its source}``: the manager writes the derived key from its source in the same write, so a changed

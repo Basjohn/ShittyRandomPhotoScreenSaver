@@ -265,6 +265,9 @@ class _Composite:
     def content_status(self):
         return self.status                     # read at every sync: never logged
 
+    def label(self, label):
+        self.log.append(("label", label))
+
 
 class _Spectrum:
     """A stand-in NativeSpectrum: records what the route hands the native item."""
@@ -321,6 +324,8 @@ class _Core:
 
 
 class _Bridge:
+    label = "visualizer/spectrum/First"
+
     def __init__(self) -> None:
         self.snapshots: list = []
 
@@ -486,6 +491,31 @@ def test_the_route_publishes_new_snapshots_and_sends_an_unchanged_card_once(rout
     mark = len(core.log)
     assert _sync(route, bridge, identity, moved) is True
     assert {"place", "present_raw", "update"} <= {entry[0] for entry in core.log[mark:]}
+
+
+def test_an_activations_label_is_said_before_the_core_is_handed_anything_of_it(route_world):
+    """A preset of the same mode keeps its program: what stands is noted under the new preset too."""
+    route, core = route_world.make()
+    bridge = _Bridge()
+    first, second = _identity("spectrum"), _identity("spectrum")
+    second.activation_id = 2
+
+    def said():
+        """What was handed over since the last look, up to the first settings."""
+        names = [entry[1] if entry[0] == "label" else entry[0] for entry in core.log]
+        del core.log[:]
+        return [name for name in names if name.startswith("visualizer/") or name == "settings"]
+
+    bridge.snapshots.append(_snapshot(route_world.presentation, 0))
+    assert _sync(route, bridge, first, route_world.presentation) is True
+    assert said() == ["visualizer/spectrum/First", "settings"]
+    bridge.snapshots.append(_snapshot(route_world.presentation, 1))
+    assert _sync(route, bridge, first, route_world.presentation) is True
+    assert said() == []                                       # nothing new was handed over
+    bridge.label = "visualizer/spectrum/Second"
+    bridge.snapshots.append(_snapshot(route_world.presentation, 2))
+    assert _sync(route, bridge, second, route_world.presentation) is True
+    assert said() == ["visualizer/spectrum/Second", "settings"]
 
 
 def test_the_perf_hud_reads_the_cores_draw_count_and_the_last_published_revision(route_world):
@@ -929,6 +959,23 @@ def test_the_cores_verdict_is_read_after_the_frame_renders_with_no_new_frame(rou
     mark = len(healthy_core.log)
     assert _sync(healthy, bridge, identity, presentation) is False and healthy_core.log[mark:] == []
     assert core.log == before
+
+
+def test_the_route_tells_how_many_pipelines_the_bound_content_still_makes(route_world):
+    from rendering.native.composite import ContentStatus
+
+    route, core = route_world.make()
+    bridge, identity = _Bridge(), _identity("spectrum")
+    assert route.renderer_units_left(identity) == (0, 0)                      # nothing bound
+    bridge.snapshots = [_snapshot(route_world.presentation, 1)]
+    _sync(route, bridge, identity, route_world.presentation)
+    status = ContentStatus(draws=0, failures=0, refused_run=0, failing=False)
+    composite = core.made[0].composite
+    composite.status = status._replace(build_units=8, warm_pending=3)
+    assert route.renderer_units_left(identity) == (3, 8)
+    assert route.renderer_units_left(_identity("bubble")) == (0, 0)           # another activation's are not its own
+    composite.status = status._replace(build_units=8)
+    assert route.renderer_units_left(identity) == (0, 0)
 
 
 def test_a_lasting_run_of_refused_frames_fades_the_card_out(route_world):

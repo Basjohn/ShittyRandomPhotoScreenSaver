@@ -50,7 +50,8 @@ from widgets.spotify_visualizer.logical_edges import (
     start_logical_cadence,
 )
 from widgets.spotify_visualizer.visualizer_host import VisualizerHost
-from widgets.spotify_visualizer.visualizer_park import PARK_REASON_DISPLAY_POWER, OwedFrame, VisualizerPark
+from widgets.spotify_visualizer.visualizer_park import (
+    PARK_REASON_DISPLAY_POWER, PARK_REASON_NOTHING_PLAYS, OwedFrame, VisualizerPark)
 
 logger = get_logger(__name__)
 
@@ -71,6 +72,8 @@ ACTIVATION_SCENE_FADE_DURATION_S = _ACTIVATION_SCENE_FADE_DURATION_S
 # finishes on its first visible frame, as before (a window that renders nothing cannot strand
 # the activation or its completion).
 _PREPARED_REVEAL_DEADLINE_S = 1.5
+# So long a Visualizer may take to its first drawn frame before its card says that it is being prepared.
+_SAY_PREPARING_AFTER_S = 1.0
 # One Qt GUI-thread single-shot guard per REQUEST, not a polling/display ticker.
 # It protects all transition phases, including no logical publication at all.
 # Actual prepared-reveal deadline above is shorter and remains unchanged.
@@ -94,7 +97,7 @@ class _TakeoverFade:
     """
 
     __slots__ = ("target", "source", "started_at", "on_complete", "drawn_expanded", "done", "move",
-                 "source_style", "target_style", "drawn_target")
+                 "source_style", "target_style", "drawn_target", "renewal")
 
     def __init__(self, *, target: bool, source: bool, started_at: float,
                  on_complete: Callable[[], None] | None, source_style: str = "default",
@@ -112,6 +115,10 @@ class _TakeoverFade:
         self.source_style = source_style
         self.target_style = target_style
         self.drawn_target = False
+        #: Asked of a Visualizer that stood still because nothing plays (``VisualizerPark.stir``): "waits" for the renewed
+        #: session's first publication, then "runs" beside the renewal's own fades, one fade out and one in for both, and
+        #: completes once that has finished too. None: its own clock alone.
+        self.renewal: str | None = None
 
     @property
     def drawn_style(self) -> str:
@@ -213,6 +220,12 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     _expanded_display_style = "default"
     # Mode preparation default (none held); the activation hook and _release_preparation own the instance value.
     _preparation_held = False
+    # What ``_say_what_is_prepared`` knows: the activation whose renderer has drawn, the one that has not with the moment
+    # that was first seen, and whether the card says so.
+    _render_identity: Any = None
+    _drawn_identity: Any = None
+    _undrawn: tuple[Any, float] | None = None
+    _says_preparing = False
     _first_preparation_held = False     # plan 13.2t: the first mode's preparation, released at retire if never taken
     # Engine-worker path class defaults (in process until __init__ reads the path); the worker path owns the values.
     _engine_worker_admitted = False
@@ -681,6 +694,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if not lease.start():
             logger.error("[SPOTIFY_VIS] Nothing tells the Visualizer yet whether music plays; it stands still until "
                          "what knows it has started")
+        self._judge_silence()                         # also when it says nothing yet: nothing plays
 
     def is_media_consumer_alive(self) -> bool:
         return not (self._retired or self._retiring)
@@ -708,10 +722,14 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         *,
         observed_ts: float | None = None,
     ) -> None:
-        """Apply canonical Media playback truth to logical + source owners."""
+        """Apply canonical Media playback truth to logical + source owners, then judge the silence (decision 22)."""
 
         if self._retired:
             return
+        self._apply_playing(playing, observed_ts=observed_ts)
+        self._judge_silence()
+
+    def _apply_playing(self, playing: bool, *, observed_ts: float | None = None) -> None:
         active = bool(playing)
         controller = self._controller
         previous = bool(controller.playing)
@@ -781,6 +799,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._release_view()
         try:
             self._host = host
+            self._drawn_identity = None       # drawn there, not here yet
             self._bind_view()
             if self._worker is not None:
                 self._worker.send_view(force=True)
@@ -816,6 +835,9 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             self._neighbour_prewarm = None
             if neighbour[0] is not host:
                 self._end_prewarm_on(neighbour[0])
+        if self._quiet_drawn:
+            previous.set_visualizer_quiet(False, 0.0)
+            host.set_visualizer_quiet(True, 0.0)
         return True
 
     def prepare_display(self, target_host: VisualizerHost | None) -> bool:
@@ -957,6 +979,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if self._retired or self._sync is None:
             return False
         expanded = bool(expanded)
+        self.stir()
         drawn_style = self._drawn_expanded_style()
         self._abandon_display_move()
         self._takeover = None
@@ -971,6 +994,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             source_style=drawn_style,
             target_style=self._expanded_display_style,
         )
+        if self.returning:
+            self._takeover.renewal = "waits" if self._renewal_waits() else "runs"
         self._sync.set_presentation_route(
             self._resolve_takeover_presentation, self._commit_takeover_presentation
         )
@@ -1057,6 +1082,18 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             return False
         if target_host is None or target_host is self._host:
             return False
+
+        def not_moved() -> None:
+            if on_complete is not None:
+                on_complete(False)
+
+        def once_awake() -> None:
+            if not self.move_display(target_host, end_expanded=end_expanded, hop=hop, on_fade_out=on_fade_out,
+                                     on_fade_in=on_fade_in, on_complete=on_complete):
+                not_moved()
+
+        if self.when_awake(once_awake, given_up=not_moved, who="move"):
+            return True                               # it stood still because nothing plays: it moves once it runs
         if self._neighbour_prewarm is not None:
             if self._neighbour_prewarm[0] is target_host:
                 self._neighbour_prewarm = None        # the move's warm below continues what is prepared there
@@ -1108,6 +1145,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         return replace(record, scene_fade=_PREWARM_SCENE_FADE, content_fade=0.0)
 
     def _abandon_display_move(self) -> None:
+        self._give_up_waking("move")                  # one still waiting for the Visualizer to wake
         takeover = self._takeover
         move = None if takeover is None else takeover.move
         if move is None:
@@ -1313,11 +1351,18 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             self._controller.set_drawn_world_extent(extent)
         self._committed_layout_extent = None
 
+    def _start_waiting_takeover(self, now: float) -> None:
+        takeover = self._takeover
+        if takeover is not None and takeover.renewal == "waits":
+            takeover.renewal, takeover.started_at = "runs", now
+
     def _takeover_fade(self, takeover: _TakeoverFade) -> float:
         """Sample the fade-through and pick the side drawn now (smoothstep each half)."""
 
         if takeover.move is not None:
             return self._move_fade(takeover, takeover.move)
+        if takeover.renewal == "waits":
+            return 1.0                                # its source side, as it stands
         half = self._transition_half_duration_s
         elapsed = max(0.0, float(self._transition_clock()) - takeover.started_at)
         if half <= 0.0 or elapsed >= 2.0 * half:
@@ -1372,7 +1417,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 move.fade_in_due = False
                 if move.on_fade_in is not None:
                     move.on_fade_in(bool(move.moved))
-        if takeover is not None and takeover.done and self._takeover is takeover:
+        if (takeover is not None and takeover.done and self._takeover is takeover
+                and (takeover.renewal is None or self._mode_transition_phase == "idle")):
             # The target is on screen at full opacity: commit the steady route, then report completion.
             self._finish_takeover(takeover.target, takeover.on_complete, reapply=False,
                                   drawn_style=takeover.target_style)
@@ -1878,13 +1924,59 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
 
     def sync_present(self) -> bool:
         published = self._sync_present_owed()
+        self._say_what_is_prepared()
         if self._on_renewed is not None and not self._renewal_waits():
             callback, self._on_renewed = self._on_renewed, None
             try:
                 callback()
             except Exception:
                 logger.exception("[SPOTIFY_VIS][PAUSE] The renewal's observer failed")
+        if self._quiet_drawn:
+            self._project_quiet()
+        self._tell_awake()
         return published
+
+    def _say_what_is_prepared(self) -> None:
+        """At a presentation, until this activation's first frame is drawn: a Visualizer that takes longer than a second
+        because the driver still makes its pipelines says so on its card, how far it is, and stops with its first frame.
+        Whatever kind of beginning it is (the first of the session, another mode or preset, a renewal), and nothing
+        waits for it."""
+        identity = self._render_identity
+        if identity is None or identity == self._drawn_identity:
+            return
+        if not self._unparked:
+            return                                    # this presentation parked it: none follows that would end the line
+        host = self._host
+        if host is None or self._controller.render_identity is None:
+            return                                    # retired, or admission is closed: the place may be gone already
+        item = host.visualizer_item
+        activation = identity.mode_id, identity.activation_id
+        if item.renderer_prepared(*activation):
+            if self._says_preparing and self._undrawn is not None:
+                logger.info("[SPOTIFY_VIS] %s is drawn, after %.1f s", identity.mode_id,
+                            float(self._transition_clock()) - self._undrawn[1])
+            self._drawn_identity, self._undrawn = identity, None
+            self._stop_saying_preparing()
+            return
+        now = float(self._transition_clock())
+        if self._undrawn is None or self._undrawn[0] != identity:
+            self._undrawn = identity, now
+            self._stop_saying_preparing()             # the one before never came
+        left, units = item.renderer_units_left(*activation)
+        if left and now - self._undrawn[1] >= _SAY_PREPARING_AFTER_S:
+            from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+
+            if not self._says_preparing:
+                self._says_preparing = True
+                logger.info("[SPOTIFY_VIS] %s is not ready to be drawn; its card says so: %d of %d pipelines to be made",
+                            identity.mode_id, left, units)
+            host.show_visualizer_preparation(get_visualizer_mode_descriptor(identity.mode_id).display_name,
+                                             (units - left) / units)
+
+    def _stop_saying_preparing(self) -> None:
+        if self._says_preparing:
+            self._says_preparing = False
+            self._host.show_visualizer_preparation("", 0.0)
 
     def _sync_present_owed(self) -> bool:
         owed = self._park_frame_owed
@@ -1896,7 +1988,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         now = float(self._transition_clock())
         if (published and taken is not None and self._park_frame_owed is owed
                 and owed.settled(taken.state, now, shown=(
-                    appeared and self._mode_transition_phase == "idle" and self._paused_frame_drawn(owed, now)))):
+                    appeared and self._mode_transition_phase == "idle" and self._takeover is None
+                    and not self._awaits_waking and self._paused_frame_drawn(owed, now)))):
             self._park_on_shown_frame()
         return published
 
@@ -2163,7 +2256,11 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             target_is_valid = target == current
         else:
             raise ValueError(f"unknown visualizer activation kind: {kind}")
-        if not target_is_valid or self._mode_transition_phase != "idle":
+        # Standing still because nothing plays (or just woken from it, its held frame on screen), it takes the request
+        # and starts it when the renewed session is hidden (``_begin_kept_request``): one fade out, one fade in.
+        kept = self._mode_transition_phase == "recovering" and self._pending_mode_activation is None and (
+            self._session_ended and self._park_reasons == {PARK_REASON_NOTHING_PLAYS} or self.returning)
+        if not target_is_valid or self._mode_transition_phase != "idle" and not kept:
             return False
         self._pending_mode_activation = {
             "kind": kind,
@@ -2175,7 +2272,14 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             "presentation_kwargs": dict(presentation_kwargs),
             "on_complete": on_complete,
             "outgoing": str(current),
+            "kept": kept,
         }
+        if kept:
+            self._prepare_requested_mode(target, current)
+            logger.info("[SPOTIFY_VIS] Quick %s activation requested %s -> %s while it stands still", kind, current,
+                        target)
+            self.stir()
+            return True
         # The fade-out starts from the fade drawn now (1.0 in process, and after every completed engine-worker
         # recovery since audit 8's A8-M2; kept so a request can never flash a hidden frame back in).
         self._fade_out_from = float(self._mode_transition_fade)
@@ -2199,16 +2303,42 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             current,
             target,
         )
-        if target != current:
-            # Step 6: the incoming mode's first-entry work (imports, resource decodes) starts on a worker thread now,
-            # under the outgoing fade, instead of on this thread when its program is built.
-            try:
-                from rendering.quick.visualizer.native_route import prepare_mode
-
-                self._preparation_held = prepare_mode(target, self._thread_manager) or self._preparation_held
-            except Exception:
-                logger.exception("[SPOTIFY_VIS] Could not start %s's preparation", target)
+        self._prepare_requested_mode(target, current)
         return True
+
+    def _prepare_requested_mode(self, target: str, current: str) -> None:
+        """Step 6: the incoming mode's first-entry work (imports, resource decodes) starts on a worker thread now, under
+        the outgoing fade, instead of on this thread when its program is built."""
+        if target == current:
+            return
+        try:
+            from rendering.quick.visualizer.native_route import prepare_mode
+
+            self._preparation_held = prepare_mode(target, self._thread_manager) or self._preparation_held
+        except Exception:
+            logger.exception("[SPOTIFY_VIS] Could not start %s's preparation", target)
+
+    def _begin_kept_request(self, now: float) -> None:
+        """The held frame has faded out and the renewed session stands hidden: the request made while the Visualizer
+        stood still is committed here, as after its own fade-out, and its reveal is the renewal's. Refused, the mode
+        there was is revealed instead."""
+        self._pending_mode_activation["kept"] = False
+        self._recovery_stage = 0                      # the request's own deadline bounds the rest
+        self._transition_request_serial += 1
+        self._transition_recovery_issued = False
+        try:
+            self._arm_transition_deadline()
+            self._activate_pending_mode(now)
+        except Exception:
+            logger.exception("[SPOTIFY_VIS] The activation requested while nothing played failed")
+            self._signal_transition_failure("activation_exception")
+            return
+        if self._mode_transition_phase == "idle":
+            self._waiting_target_since = now
+            self._mode_transition_phase = "waiting_target"
+            self._mode_transition_fade = 0.0
+            self._recovery_stage = 1
+            self._rearm_recovery_deadline()
 
     def _activate_pending_mode(self, now: float) -> None:
         """Commit the hidden target with one engine transaction and one runtime."""
@@ -2391,6 +2521,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if self._worker is not None or self._session_ended and self._renew_on_worker:
             self._activation_fade_started_at = float(self._transition_clock())
             self._started = True
+            self._say_whether_it_runs()
             link = self._worker
             if link is None:
                 return              # the session ended for a park before the start (6B-1): the renewal starts its own
@@ -2413,6 +2544,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             # thread directly; there is no display-refresh polling pacer here.
             self._activation_fade_started_at = float(self._transition_clock())
             self._started = True
+            self._say_whether_it_runs()
             self._start_logical_runtime(interval_s=interval_s)
             if release_engine_started_parked(engine, display_on=self._unparked,
                                              engine_acquired=self._engine_acquired):
@@ -2422,6 +2554,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 self._engine_released_for_park = True
         except Exception:
             self._started = False
+            self._say_whether_it_runs()
             controller.stop_logical_runtime()
             if self._engine_acquired:
                 release = getattr(engine, "release", None)
@@ -3045,6 +3178,11 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             return
         if recovery["reveal"]:
             self._bind_replacement(recovery["identity"], now, reveal=True)
+            self._start_waiting_takeover(now)
+            pending = self._pending_mode_activation
+            if pending is not None and pending.get("kept"):
+                self._begin_kept_request(now)
+                return
             # The reveal has its own deadline (A8-M1): the serial moves on, so the failure's shot is inert and a slow
             # but healthy replacement gets the whole window from here, not what is left of the failure's.
             self._transition_request_serial += 1
@@ -3085,6 +3223,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             return False
         if recovery["started_at"] is None:
             recovery["started_at"] = now
+            self._start_waiting_takeover(now)
         duration = self._transition_half_duration_s
         elapsed = max(0.0, now - recovery["started_at"])
         progress = 1.0 if duration <= 0.0 else min(1.0, elapsed / duration)
@@ -3185,6 +3324,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if self._preparation_held:
             self._release_preparation()
         self._retiring = True       # the first configure's deadline is inert from here, joined or not (A9-L1)
+        self._drop_silence_deadline()
+        self._give_up_waking()
         self._leave_playback()
         # Disarm the queued one-shot before touching Qt/engine retirement roots;
         # even a failed logical join must not make a stale transition callback
@@ -3210,6 +3351,9 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             # The full-display overlays leave with the owner (a reload or Visualizer off; a retiring scene ignores it).
             self._expanded_overlays_drawn = False
             self._host.set_visualizer_expanded_overlays_drawn(False)
+        if self._quiet_drawn:
+            self._quiet_drawn = False
+            self._host.set_visualizer_quiet(False, 0.0)
         if self._view_bound:
             self._release_view()
             self._controller.presentation_state._backdrop = None
@@ -3235,6 +3379,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 release()
             self._engine_acquired = False
         self._retired = True
+        self._say_whether_it_runs()
         self._controller.close_render_admission()
         # All product/runtime routes have detached, the sole authored logical
         # runtime has joined, and the engine release fence has been applied

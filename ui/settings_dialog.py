@@ -194,7 +194,12 @@ class CustomTitleBar(QWidget):
         layout.addWidget(self.minimize_btn)
         layout.addWidget(self.maximize_btn)
         layout.addWidget(self.close_btn)
-    
+
+    def add_status(self, widget: QWidget) -> None:
+        """Into the free room left of the window's buttons, which stay where they are."""
+        layout = self.layout()
+        layout.insertWidget(layout.indexOf(self.minimize_btn), widget, 0, Qt.AlignmentFlag.AlignVCenter)
+
     def mousePressEvent(self, event):
         """Handle mouse press for window dragging."""
         if event.button() == Qt.MouseButton.LeftButton:
@@ -751,6 +756,7 @@ class SettingsDialog(QDialog):
         self._normal_geometry = None
 
         self._shadow_diagnostics_enabled = is_perf_metrics_enabled()
+        self._preparation = None                # ``attach_shader_preparation``
 
         # CONFIG mode has no runtime, so no app-shared ThreadManager: Settings
         # owns the one helper manager its tabs' background work uses, registered
@@ -1364,6 +1370,23 @@ class SettingsDialog(QDialog):
         if _completed:
             self._wallpaper_seed.schedule()
 
+    def _after_the_open(self) -> None:
+        """What waits for the open's motion: now, or at its end."""
+        self._schedule_no_sources_decision()
+        if self._preparation is not None and not self._window_motion.opening:
+            self._preparation.begin()
+
+    def attach_shader_preparation(self) -> None:
+        """Visualizers are prepared while this dialog is open, and its title bar says so. Asked for by whoever opens it
+        for a user, before it shows; a dialog made by a tool or a test prepares nothing."""
+        from ui.settings_preparation import SettingsPreparation
+
+        self._preparation = SettingsPreparation(self, self._settings)
+
+    def _on_visualizer_page_opened(self, mode_id: str) -> None:
+        if self._preparation is not None:
+            self._preparation.show_mode(mode_id)
+
     def _schedule_no_sources_decision(self) -> None:
         """The show's no-sources decision (whether Guided Setup opens), once, after the open's motion (Spec.md
         "Window Motion": the open's popups run once its motion ends)."""
@@ -1374,7 +1397,7 @@ class SettingsDialog(QDialog):
 
     def _on_window_motion_settled(self) -> None:
         if self.isVisible() and not self._closing:
-            self._schedule_no_sources_decision()
+            self._after_the_open()
 
     def _decide_no_sources_after_show(self) -> None:
         if self._closing or not self.isVisible():
@@ -2822,7 +2845,7 @@ class SettingsDialog(QDialog):
         _record_diagnostic_stage("settings_show_event_activation_enabled")
         self._start_background_tab_hydration()
         self._wallpaper_seed.schedule()
-        self._schedule_no_sources_decision()   # now, or at the open's motion end
+        self._after_the_open()
 
 
         # AccentPolicy is the native composition contract for this layered

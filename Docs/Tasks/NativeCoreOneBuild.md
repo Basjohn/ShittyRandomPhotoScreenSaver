@@ -334,7 +334,8 @@ module is not built yet, so nothing of it has run):
       list in flight, a listed compile that fails, the preparer's thread.
 - [x] `pipeline_door_check.py --rounds prepare` looked for the prepared pipelines in a program that ran before them,
       which no driver answers ([measured](Design/Shader_Preparation.md#what-was-measured-first)). It starts a new one.
-- [ ] The app's end must not wait for a list's compile: it is the app's part of the design (its end by
+- [~] The app's end must not wait for a list's compile (built 26 December, [what was
+  measured](Design/Shader_Preparation.md#as-built)): it is the app's part of the design (its end by
       `pipelines_in_flight`), and comes before the first list too.
 
 **For the lead:** `tests/test_native_core_pipelines.py` and `tests/test_native_core_jobs.py` on the new module, then on

@@ -59,6 +59,21 @@ def normalize_expanded_display_requested(value: Any) -> bool:
     return default
 
 
+#: ``widgets.spotify_visualizer.when_nothing_plays``: Idle moves gently on, Pause dims and stands still
+#: (Docs/Future_Work/Pause_Controls_and_Hidden_Work.md, decision 22).
+WHEN_NOTHING_PLAYS_IDLE = "idle"
+WHEN_NOTHING_PLAYS_PAUSE = "pause"
+
+
+def normalize_when_nothing_plays(value: Any) -> str:
+    """What the Visualizers do while no music plays: one user choice per profile, for every mode, never part of a
+    preset. Anything but the two choices is the canonical default."""
+
+    if value in (WHEN_NOTHING_PLAYS_IDLE, WHEN_NOTHING_PLAYS_PAUSE):
+        return str(value)
+    return visualizer_default("when_nothing_plays")
+
+
 # The widget's outer route (admission, display, placement): each one's canonical value is its own stored value
 # coerced, read by no migration, preset or other setting. They are shared keys: a widgets write that changes only these
 # (a display move's Save) pays the shared slice's pass, every mode slice coming from the slice memo.
@@ -89,6 +104,8 @@ SHARED_STORE_RULES: Dict[str, Callable[[Any], Any]] = {
     "preset_references": normalize_preset_references,
     "rainbow_enabled": bool,
     "rainbow_speed": float,
+    # Idle or Pause while nothing plays: one global Visualizer setting, no mode prefix (presets never carry it).
+    "when_nothing_plays": normalize_when_nothing_plays,
 }
 
 
@@ -196,6 +213,7 @@ class VisualizerSharedModel:
         default_factory=lambda: normalize_preset_references(visualizer_default(PRESET_REFERENCES_KEY)))
     rainbow_enabled: bool = field(default_factory=lambda: visualizer_default("rainbow_enabled"))
     rainbow_speed: float = field(default_factory=lambda: visualizer_default("rainbow_speed"))
+    when_nothing_plays: str = field(default_factory=lambda: visualizer_default("when_nothing_plays"))
 
     def __post_init__(self) -> None:
         type(self).normalize_fields(self)
@@ -206,6 +224,7 @@ class VisualizerSharedModel:
         target.expanded_display_requested = normalize_expanded_display_requested(target.expanded_display_requested)
         target.fullscreen_overlays = normalize_fullscreen_overlays(target.fullscreen_overlays)
         target.preset_references = normalize_preset_references(target.preset_references)
+        target.when_nothing_plays = normalize_when_nothing_plays(target.when_nothing_plays)
 
     @staticmethod
     def build_values(
@@ -227,6 +246,8 @@ class VisualizerSharedModel:
             read_value("fullscreen_overlays", visualizer_default("fullscreen_overlays")))
         values["preset_references"] = normalize_preset_references(
             read_value(PRESET_REFERENCES_KEY, visualizer_default(PRESET_REFERENCES_KEY)))
+        values["when_nothing_plays"] = normalize_when_nothing_plays(
+            read_value("when_nothing_plays", visualizer_default("when_nothing_plays")))
         values["mode"] = mode
         # The mirrors are the active mode's own members as its controls admit them (the runtime reads the mirrors).
         values.update(rainbow_mirrors(mode, read_active_mode_value))

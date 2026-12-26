@@ -564,6 +564,12 @@ class _VisualizerOwner:
         self.expanded_display_transition_active = False
         self.expanded_display_fade_half_s = 0.25
         self.calls: list[tuple[bool, bool]] = []
+        self.awake: list[tuple[str, bool]] = []
+
+    returning = False                 # awake: it was never put to rest
+
+    def keep_awake(self, who, on):
+        self.awake.append((who, on))
 
     def set_expanded_display(self, expanded, *, animate=False, on_complete=None):
         self.calls.append((bool(expanded), bool(animate)))
@@ -585,8 +591,8 @@ def _manager_host(display, settings):
     edit = _Fullscreen(display, settings)
     visualizer = _VisualizerOwner()
     host = SimpleNamespace(
-        _quick_custom_layout_owner=edit.owner, _quick_visualizer_unit=edit.unit, settings_manager=settings,
-        authored_calls=[], menu_refreshes=[], published=[], settings_emits=[],
+        _quick_custom_layout_owner=edit.owner, _quick_visualizer_unit=edit.unit, _quick_visualizer_owner=visualizer,
+        settings_manager=settings, authored_calls=[], menu_refreshes=[], published=[], settings_emits=[],
         _pause_state=PauseState(), _display_power_on=True,
         renewal_fades=SimpleNamespace(is_fading_out=False, is_revealing=False))      # running: Edit is admitted
     host._visualizer_section = lambda: settings.get("widgets.spotify_visualizer")
@@ -654,6 +660,7 @@ def test_entering_edit_on_the_expanded_view_opens_fullscreen_edit_without_a_coll
     # Edit again, then Cancel: still expanded, nothing collapsed.
     assert host._start_quick_custom_layout_session() and coordinator.fullscreen_edit
     assert host.cancel_custom_layout_session()
+    assert visualizer.awake == [("edit", True), ("edit", False)] * 2       # a silent Visualizer wakes for each Edit
     assert not coordinator.fullscreen_edit and coordinator.phase is Phase.EXPANDED
     assert visualizer.calls == [(True, True)] and host.authored_calls == []
 

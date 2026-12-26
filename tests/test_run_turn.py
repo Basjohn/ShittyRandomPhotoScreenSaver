@@ -13,6 +13,7 @@ import pytest
 from tools import run_turn
 
 ROOT = Path(__file__).resolve().parents[1]
+IN_A_TURN = run_turn.INSIDE in os.environ         # before the fixture below takes it away
 HOLD = """
 import sys, time
 sys.path.insert(0, sys.argv[1])
@@ -221,6 +222,8 @@ def test_the_command_runs_once_with_its_exit_code_and_its_temp_off_the_system_dr
 @pytest.mark.parametrize("alone, expected", [(False, 0), (True, 2)], ids=["beside others", "timing alone"])
 def test_a_helpers_programs_come_last_on_the_graphics_card(tmp_path, alone, expected):
     """0 is the lowest class and 2 the ordinary one, which a run that times the card keeps."""
+    if alone and IN_A_TURN:
+        pytest.skip("this test runs inside another's turn, whose watcher sets every program below it last")
     note = tmp_path / "note.txt"
     code = f"""
 import ctypes, time
@@ -276,6 +279,25 @@ def test_until_ends_with_the_run_it_names_and_not_before(tmp_path):
     began = time.monotonic()
     assert turns.until("ice: tests", 10.0, appear=5.0, pause=0.05)
     assert 1.0 < time.monotonic() - began < 4.0
+
+
+def test_until_sees_a_run_that_gets_its_turn_while_it_looks(tmp_path, monkeypatch):
+    """26 Dec: looked for among the runs first and in the queue after that, it was in neither, and "over" was said."""
+    turns = run_turn.Turns(tmp_path, free_gb=lambda: 99.0, busy=lambda: 0.0, settle=0.0)
+    where, looks = ["queue"], []
+
+    def look(place, found):
+        looks.append(place)
+        here = found if where[0] == place else []
+        if len(looks) == 1:
+            where[0] = "turn"                       # between the first look and the second
+        return here
+    ticket = tmp_path / "ticket"
+    ticket.write_text("ice: tests", encoding="utf-8")
+    monkeypatch.setattr(turns, "waiting", lambda: look("queue", [ticket]))
+    monkeypatch.setattr(turns, "under_way", lambda: look("turn", ["ice: tests"]))
+    monkeypatch.setattr(turns, "last", lambda *_args: "one of that name before it")
+    assert not turns.until("ice: tests", 0.2, pause=0.05)
 
 
 def test_until_says_when_the_time_is_up_and_knows_a_run_that_is_over(tmp_path):

@@ -272,6 +272,10 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   mended).** The title's box reached into the frame, and Qt leaves the border out there but not the fill. The title now
   stands above the frame, 11 px higher, and the frame is whole (`QGroupBox::title` in `ui/settings_theme.py` and
   `ui/tabs/shared_styles.py`).
+- [ ] **Ghost's own window buttons vanish over a bright wallpaper (26 Dec, seen beside the strip in Settings' title
+      bar).** Minimise, maximise and close are white strokes on clear glass with nothing behind them. Cure: the surface
+      the mode buttons have there. Pictures: `.artifacts/evidence/settings/shader_strip/20261226_strip`. Owner: the next
+      theme round.
 - [ ] **Words in Ghost's sidebar look smeared over a bright wallpaper (26 Dec, the Visual Auditor's find, older than the
   shadows' change).** The shadow of the words, not of the buttons, is strong there against a pale panel. Look at the
   text shadows of the clear-glass themes over a bright desktop (`text.*` in `SETTINGS_SHADOW_STACKS`). Owner: the lead.
@@ -363,3 +367,16 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   ended session of the engine worker; each has an owner now, and a test counts what is left over. What was found, how
   each was mended, and a proposal with numbers that would make the whole kind impossible:
   [R-318](../Historical_Bugs/R-318_A_Qt_Object_Could_End_On_A_Background_Thread.md).
+- [ ] **Concrete Rain's Variable Rate Shading switch does nothing (26 Dec).** `config_applier.concrete_rain_parameters`
+  never passes it on. Mending it changes the picture and what it costs, so it wants a look and a time at 4K, both ways.
+  Owner: the core's third item, which counts what a frame does.
+- [ ] **Light Veils costs about 3 ms at 4K (26 Dec, measured beside the ice).** Owner: the core's fourth item.
+- [ ] **Two small losses while a paused Visualizer wakes (26 Dec).** A Save that still waits when another pause comes is
+  dropped, because that pause cancels Edit; and a layout slot saved from an open Edit in the first second answers "Not
+  saved". Fix: the Save is done before the pause takes the card, and the slot waits for the card. Owner: the lead.
+- [ ] **Letters show through Guided Setup's picture of Spectrum (26 Dec, Visual Auditor).** The preview has another
+  text's lettering behind it. Owner: whoever takes those pictures next.
+- [ ] **One step of the Studio's warm-up holds Settings for 0.15 to 0.2 s (26 Dec).** `ui/studio/warm_up.py` imports
+  `rendering.quick.visualizer.native_route` with 47 modules in one idle slice, some 0.8 s after the window is there: a
+  fade that runs then jumps to its middle. Cure: its larger imports as steps of their own before it
+  (`rendering.native.extruded_spectrum_values`, 70 to 100 ms, likewise). Owner: the lead.
