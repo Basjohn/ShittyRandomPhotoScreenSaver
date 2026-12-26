@@ -53,7 +53,9 @@ def _projection(presentation):
 
 def _constant_properties(model) -> dict[str, object]:
     """The model's QML properties declared constant: QML never re-reads them, so a live apply must not move one."""
-    meta = model.metaObject()
+    # The class's own, never ``model.metaObject()``: PySide ends that one with a model its C++ parent deletes, and with
+    # it the class's ``staticMetaObject`` for every later test of the process.
+    meta = type(model).staticMetaObject
     values: dict[str, object] = {}
     for index in range(meta.propertyOffset(), meta.propertyCount()):
         prop = meta.property(index)
@@ -104,7 +106,7 @@ def _watch_notifies(presentation):
     the meta-object) connected to a recorder, for every notifying property the QML side can read."""
     watched: dict[tuple[int, str], tuple[object, object, list[int]]] = {}
     for position, (obj, only) in enumerate(_qml_facing_objects(presentation)):
-        meta = obj.metaObject()
+        meta = type(obj).staticMetaObject if only is None else obj.metaObject()      # as in ``_constant_properties``
         for index in range(meta.propertyCount()):
             prop = meta.property(index)
             name = prop.name()
