@@ -66,7 +66,8 @@ against 4.2 ms on native OpenGL. The other process's slices are counted in.
   at ABI 54 (`7aa2846d1`) and proved exact, then measured in three alternating pairs per API at 4K: OpenGL 0.85 ms
   dearer in every pair, no gain on Vulkan. Reverted. The resolve count is not where that mode's time is.
 - **Clearing scene targets at the pass's begin on Vulkan** instead of by a draw: exact, but worth nothing (1.292 against
-  1.287 ms for the whole run).
+  1.287 ms for the whole run). **Overturned on 26 Dec** for targets of one sample (ABI 96): .09 to .20 ms a whole frame
+  at 4K, the card held by nothing else, in the modes that open four to eight of them.
 - **A fixed extra cost of the Vulkan window:** withdrawn. By nvidia-smi it is under about 0.2 ms.
 - **2x instead of 4x multisampling, and cheaper per-pixel work:** lossy, and not justified by these figures.
 

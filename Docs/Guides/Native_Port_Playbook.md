@@ -296,10 +296,27 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   window's swapchain image is (`createColorTarget`'s `qtQuickTarget`). Trap: before 62 it was preserved, so under a
   transparent root a pixel an item left below alpha 1 summed its light frame after frame (Neon Lake's sky glow plus or
   minus the dither saturated to a white band and a binary colour fringe; alpha converged to 254 or 255). Stores and
-  stills from a transparent root before 62 hold that sum. The core's own targets stay preserved (rule B). Trap: a
+  stills from a transparent root before 62 hold that sum. The core's own targets stay preserved (rule B, but for
+  the run that clears them, ABI 96 below). Trap: a
   non-preserving target begins its pass from UNDEFINED with no external dependency (Qt's defect B), so 62's target
   raised a WRITE_AFTER_WRITE on every hidden-host frame under synchronisation validation until the host primed it
   before each Qt Quick pass (`primeColorForClear`, 19 Dec).
+- ABI 96 (the upscalers' cuts, 26 Dec): on Vulkan too a scene target of one sample, and the surface, is cleared as
+  its first run's pass begins, on a second render target that does not preserve, with a barrier before it against
+  defect B (`clearingRenderTarget`, `primeForClear`; `targets.h` states the rule). No draw over the whole target and no
+  load before it: .09 to .20 ms a frame at 4K in Extruded Bubble and Concrete Rain. Nothing is ever left uncleared,
+  so a pass that discards, blends, masks or draws nothing needs no declaration. A draw still clears a cube, a
+  transparency target, more than one sample (on Vulkan) and attachments whose clear colours differ or are not 0 or 1
+  (`scenePassClearColour`): give a target's attachments one clear colour where the picture allows it. The controls
+  `scene_clear_draw` and `surface_clear_draw` bring the draws back; the proof is `spared_work_check.py --rounds clears`.
+  An upscale step may be the first to write its out where that has one attachment, no depth and no levels.
+- An upscaler writes the card's pixels only. Its out is allocated in steps of 64, and what lies beyond the card is
+  the clear colour: a program whose bloom reads there lays the picture's edge itself, as Concrete Rain's `open` does,
+  or the glow of the first rows is short (up to 22 levels).
+- A pass under VRS that keeps to the scene's own pixels (`srpssItemOnly`) is asked by the middle of a block, which on a
+  card of odd size lies on the edge itself. By `>=` the last column went missing in Extruded Bubble until 26 Dec (a dark
+  line of one to three pixels); the shared rule is `>` now, and `spared_work_check.py --rounds rates` holds it. Test a
+  mode with VRS at an odd width.
 - Extruded Bubble uses depthless near shell and cluster fragments with the original hit and discard rules. The
   depth-backed variants still write fragment depth. The [near-layer
   proof](../../.artifacts/evidence/visualizers/extruded_bubble/capture/20261123_raster_near_comparison_display/report.md)

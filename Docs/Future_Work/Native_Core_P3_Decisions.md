@@ -1724,6 +1724,8 @@ to the GL limits.
     multisampled colour attachment that has a resolve unless its contents are preserved, so the run after a capture
     loaded undefined samples (NaN in the final resolve at 2x, 4x and 8x; the persist control caught it; OpenGL
     unaffected). Round 5's fix (a twin without resolves and the core's average) was never built.
+    *Taken up again for one sample (ABI 96, 26 Dec):* there the gain it already showed is the whole frame's, .09 to
+    .20 ms at 4K in the modes with several such targets; more than one sample keeps the draw, for the reason above.
 13. *Accepted at round 3's figures* (the lead, 15 Nov 2026). OpenGL's 4K 4x minus 1x 0.45 ms against Python's 0.41 is
     within run noise. Vulkan's 0.58 ms is 0.17 ms over at 4K and stays open as a plan box under N3: per-run GPU timing
     inside a content, then the capture step's four-sample cost located (the nearest pass, the depth's layout switch or

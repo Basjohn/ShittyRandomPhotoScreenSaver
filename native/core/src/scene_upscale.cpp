@@ -618,7 +618,9 @@ bool SceneUpscale::ensureScratch(QRhi *rhi, const QSize &size, QString *error)
     if (m_scratch && m_scratch->pixelSize() == size)
         return true;
     // The old one retired (deleteLater): after the frames in flight.
-    m_scratch.reset(rhi->newTexture(QRhiTexture::RGBA16F, size, 1, QRhiTexture::UsedWithLoadStore));
+    // UsedAsTransferSource: the step copies it into the program's out (Vulkan wants the usage said when it is made).
+    m_scratch.reset(rhi->newTexture(QRhiTexture::RGBA16F, size, 1,
+                                    QRhiTexture::UsedWithLoadStore | QRhiTexture::UsedAsTransferSource));
     m_scratch->setName("srpss_fsr_out");
     if (!m_scratch->create()) {
         m_scratch.reset();
