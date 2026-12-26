@@ -1,5 +1,6 @@
-"""The process's one ``NoteKeeper`` (``core/shader_preparation/notes.py``): made with the first window the native core hosts
-on Vulkan, told of the app's quiet moments. On OpenGL there is none yet: a recipe is Vulkan's.
+"""The running app's side of the prepared shaders: its one ``NoteKeeper`` (``core/shader_preparation/notes.py``), made with
+the first window the native core hosts on Vulkan and told of the app's quiet moments, and its word to a running preparer. On
+OpenGL there is no keeper yet: a recipe is Vulkan's.
 """
 from __future__ import annotations
 
@@ -21,7 +22,22 @@ def store_of(core: Any) -> Any:
     from core.shader_preparation.lists import Store
     from core.shader_preparation.program import program_name
 
-    return Store(Path(core.pipeline_cache_directory()) / FOLDER, program_name())
+    return Store(_folder(core), program_name())
+
+
+def _folder(core: Any) -> Path:
+    return Path(core.pipeline_cache_directory()) / FOLDER
+
+
+def end_the_preparer() -> None:
+    """The saver goes first: whatever compiles for it ahead ends now, and what is still missing the saver compiles itself.
+    One attempt; nothing waits for the answer."""
+    from core.shader_preparation import ending
+    from rendering.quick import bootstrap
+
+    core = bootstrap.native_core()
+    if core is not None and ending.end_preparer(_folder(core)):
+        logger.info("[SHADERS] The preparer was told to end: the saver starts")
 
 
 def follow(core: Any, device: int) -> None:

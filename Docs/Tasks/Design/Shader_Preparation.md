@@ -213,8 +213,8 @@ driver.
   core's own cache files, so a harness that gives the core another folder gets lists of its own: `noted.json`, and
   `ready-<program's file name>.json` for each program. Both programs may write at once; a lock of the system's keeps
   them apart and goes with a process that is killed.
-- **Labels** are `visualizer/<mode>/<preset's name>`, `transition/<id>` and `photo`. The name and not the number,
-  because a preset put in between renumbers the rest. The render bridge carries the Visualizer's, since the activation
+- **Labels** are `visualizer/<mode>/<preset's name>`, `transition/<id>` and `photo`; what the display draws by itself
+  has none, and goes first. The render bridge carries the Visualizer's, since the activation
   knows the preset and the route does not.
 - **The notes are taken** (`rendering/quick/shader_notes.py`) at a Visualizer's first drawn frame, at a transition's end
   and at the end of the run. The interface only hands the work to the pool; a start that asked for nothing new writes
@@ -229,6 +229,13 @@ driver.
   connection is the whole message. So one preparer runs at a time, whichever program it is for, and nothing is left to
   clear: the name is a pipe on Windows and an abstract socket on Linux, and both go with the process. An end that was
   asked for is not held against the compile it broke off. A kill is, so Settings asks before it lets the process go.
+- **The app's end** (26 December, measured with Concrete Rain and shaders the driver had never seen, the saver told to
+  end 4 to 6 seconds after its start): with one to three pipelines still being compiled, the process was gone 0.5 to 0.8
+  seconds after the app had returned, and 0.2 seconds after a program with nothing but a hidden host had. So nothing
+  waits for a compile today: the window's device rests and is not destroyed, and the process's end stops its threads.
+  What was left was the driver being unloaded under such a thread (R-314 ended that way once). With a pipeline in flight
+  the process now ends itself after its last exit handler, with its true exit code (`bootstrap.leave_compiles_behind`,
+  `core/process_end.py`, which takes 0 and 1 now).
 - **The index** (`shader_index.json`, beside the packs) is written and checked by `tools/regen_qrc.py --shaders`.
 
 ## Steps
@@ -243,7 +250,7 @@ driver.
 - [ ] The tool that makes the app's list. It says beforehand how many runs and minutes; by default only the modes whose
   packs changed. The lead runs it before a release.
 - [~] The preparer ([how](#as-built)), started by hand first, killed at random moments and started again.
-- [ ] The saver's call that ends it, and the app's end that waits for nothing.
+- [~] The saver's call that ends it, and the app's end that waits for nothing ([how](#as-built)).
 - [ ] The strip in Settings and in Guided Setup, and the one setting.
 - [ ] The saver's line and bar on the card.
 - [ ] The next transition's recipes during the photo before it.

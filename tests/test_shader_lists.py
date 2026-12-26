@@ -207,8 +207,8 @@ def test_the_open_preset_goes_first_and_a_mode_turned_off_not_at_all():
                        _entry("both", labels=(names["off"], names["transition"])))
     order = Order("sphere", "B", cycle=("bubble", "devcurve"), off=("waveform_ribbon",))
     arranged = [entry.recipe.decode().split()[1] for entry in Order.from_text(order.text()).arrange(entries)]
-    assert set(arranged[:2]) == {"open", "photo"} and arranged[2:5] == ["mode", "next", "then"]
-    assert set(arranged[5:7]) == {"transition", "both"} and set(arranged[7:]) == {"rest", "nobody"}
+    assert set(arranged[:3]) == {"open", "photo", "nobody"} and arranged[3:6] == ["mode", "next", "then"]
+    assert set(arranged[6:8]) == {"transition", "both"} and arranged[8:] == ["rest"]
 
 
 # ----------------------------------------------------------------------------------------------- the notes of a run

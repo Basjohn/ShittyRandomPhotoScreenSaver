@@ -1108,6 +1108,9 @@ def main(*, entrypoint: str = "main"):
 
         if mode == ScreensaverMode.RUN:
             logger.info("Starting screensaver in RUN mode")
+            from rendering.quick.shader_notes import end_the_preparer
+
+            end_the_preparer()
             try:
                 exit_after_seconds = _parse_exit_after_seconds(sys.argv)
             except ValueError as exc:
@@ -1234,6 +1237,9 @@ def main(*, entrypoint: str = "main"):
             int(settings_persistence.get("last_durable_revision", 0)),
         )
 
+    from rendering.quick.bootstrap import leave_compiles_behind
+
+    leave_compiles_behind(exit_code)
     logger.info("=" * 60)
     logger.info(f"ShittyRandomPhotoScreenSaver Exiting (code={exit_code})")
     logger.info("=" * 60)

@@ -1491,6 +1491,8 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   takes time (`tests/shader_preparer_child.py`): killed at random moments it repeats at most the compile in flight, one
   that takes the process with it is left out after two, one call ends it in the middle of a compile, and it goes with
   who started it.
+- `tests/test_process_end.py` — a process that must not unload its libraries ends itself last, with its true exit code
+  (0 and 1 too); the app does so with a pipeline in flight; the saver tells the preparer of its lists to end.
 - `tests/test_native_core_pipelines.py` — ABI 92 and 93, GPU-free. Read from the source, so without the module: one file
   makes and creates every pipeline; a mesh pass's is handed to the compile threads; only a driver that was asked can
   have failed; a compile thread looks the device's functions up once, under the lock; a list never reaches a compile

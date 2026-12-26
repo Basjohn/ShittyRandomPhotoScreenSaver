@@ -1026,6 +1026,17 @@ def close_native_hidden_host() -> None:
         host.close()
 
 
+def leave_compiles_behind(exit_code: int) -> None:
+    """At the process's end: a compile that still runs is the driver's, for as long as it takes, and nobody waits for it.
+    The process then ends itself with ``exit_code``, the driver still loaded (``core/process_end.py``)."""
+    running = 0 if _owner.core is None else _owner.core.pipelines.in_flight()
+    if running:
+        from core import process_end
+
+        _logger().info("[QUICK_BACKEND] %d pipelines are still being compiled: the process ends without them", running)
+        process_end.end_without_unloading("pipelines were still being compiled", exit_code)
+
+
 def _on_about_to_quit() -> None:
     # The kept hidden host goes with the process, before Qt's own teardown (its render thread is the core's).
     close_native_hidden_host()

@@ -38,6 +38,28 @@ def keep_pipelines_in_scratch(core: Any) -> None:
         core.pipeline_cache_directory(pipeline_cache_home())
 
 
+def take_the_core(folder: Path, salt: int = 0, cores: list | None = None) -> None:
+    """For a process that runs the product itself, before it loads its core: the core's files (its caches, and beside them
+    the lists of what to prepare ahead) lie in ``folder`` and not in the user's, and ``salt`` makes every shader new to the
+    driver. The core goes into ``cores`` once it is loaded."""
+    from rendering.native import loader
+
+    checked = loader.checked
+    taken = [] if cores is None else cores
+
+    def ours(*args: Any, **kwargs: Any) -> Any:
+        core = checked(*args, **kwargs)
+        if core not in taken:
+            Path(folder).mkdir(parents=True, exist_ok=True)
+            core.pipeline_cache_directory(folder)
+            if salt:
+                core.pipelines.salt(salt)
+            taken.append(core)
+        return core
+
+    loader.checked = ours
+
+
 def start_tool_backend(**start: Any) -> Any:
     """``rendering.quick.bootstrap.start_quick_backend`` for a process that is not the product."""
     from rendering.quick import bootstrap

@@ -46,10 +46,11 @@ class Order:
 
     def arrange(self, entries: Mapping[bytes, Entry]) -> list[Entry]:
         """The open preset's, its mode's, the cycle's, the transitions', the rest. An entry goes with the first of those
-        that need it; one that only turned-off modes need is left out, one nobody was named for comes last."""
+        that need it; one that only turned-off modes need is left out. One without a label is drawn by the display itself, at
+        every start."""
         ranked = []
         for entry in entries.values():
-            ranks: Iterable[int | None] = [self._rank(label) for label in entry.labels] or [len(self.cycle) + 3]
+            ranks: Iterable[int | None] = [self._rank(label) for label in entry.labels] or [0]
             needed = [rank for rank in ranks if rank is not None]
             if needed:
                 ranked.append((min(needed), entry))
