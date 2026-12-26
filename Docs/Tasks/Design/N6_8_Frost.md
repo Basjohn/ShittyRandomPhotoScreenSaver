@@ -643,6 +643,11 @@ gets its control, works live and in every preset, and the preset only holds the 
       (`ice_leads`); nothing in the Studio switches it off, sets its size (`LEADS`) or gives it to another preset.
       *Wanted:* a control for whether one leads and how large it is, off in every other preset; here the values that
       give today's picture.
+- [ ] **Atmosphere works over its whole length on frosted bubbles** (found by the lead, 26 Dec). *As built:* frost needs
+      the clear glass, and the clear glass is only whole from an Atmosphere of .4 (`EB_CLEAR_WHOLE`), so with Frost on
+      everything below that draws the same (`glass_atmosphere`). Its tooltip says so since 26 Dec. *Wanted:* which glass
+      is drawn and how much the water dims and veils it are two numbers, so the slider does what it says from 0 on. Ice
+      Passage stands at .5 and looks as it does; every preset without frost stays the same to the bit.
 - [ ] **Bubbles that turn as they move, optional** (the operator asked on 26 Dec whether they should, and at what cost;
       behind all of the above, which it must not hold up). *As built:* each bubble has a turn of its own for its ice,
       drawn once and kept for life (`frostSettle`), and its ice stays over the bottom and up the side opposite the sun

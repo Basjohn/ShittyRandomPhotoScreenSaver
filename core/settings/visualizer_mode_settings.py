@@ -2143,7 +2143,7 @@ _EXTRUDED_BUBBLE = ModeSettings(
         Slider("extruded_bubble_clarity", "Clarity:", 0.0, 1.0, bucket="glass",
                tooltip='Control the intended clearness and visibility of the bubble glass and the scene seen through it.'),
         Slider("extruded_bubble_atmosphere", "Atmosphere:", 0.0, 1.0, bucket="glass", needs=Needs(VULKAN, off=0.0, optional=True),
-               tooltip='Set how much the bubbles belong to the water where they are: dimmer away from the light and deeper down, and veiled by the haze with distance. 0 lights every bubble alike.'),
+               tooltip='Set how much the bubbles belong to the water where they are: dimmer away from the light and deeper down, and veiled by the haze with distance. 0 lights every bubble alike, but frosted bubbles always keep at least 0.4 of it.'),
         Slider("extruded_bubble_rim_glow", "Rim Glow:", 0.0, 2.0, bucket="glass",
                tooltip='Set the strength of luminous light around bubble rims.'),
         Slider("extruded_bubble_iridescence", "Iridescence:", 0.0, 1.0, bucket="glass",
