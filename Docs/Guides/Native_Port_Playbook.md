@@ -310,6 +310,13 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   (`scenePassClearColour`): give a target's attachments one clear colour where the picture allows it. The controls
   `scene_clear_draw` and `surface_clear_draw` bring the draws back; the proof is `spared_work_check.py --rounds clears`.
   An upscale step may be the first to write its out where that has one attachment, no depth and no levels.
+- ABI 97 (DLSS's model, 27 Dec): an upscale step may name DLSS's `model` by NVIDIA's letter; another model is another
+  feature. One the library does not have draws with the library's own choice, and `upscale_state()` says what was asked
+  for and what runs ([DLSS's models](Upscalers_DLSS_FSR.md#dlsss-models)). With it two breaches of Vulkan's rules are
+  gone, proven with the validation layer on Concrete Rain and Ice Passage against ABI 96, which still shows both. A
+  storage image that two stages of one run sample gets a barrier of the core's own into both, because Qt's names the
+  earlier stage only (`takeSharedReads`; the water's fragments and the sparks' vertices both read `skin`). And the
+  device asks for `VK_KHR_compute_shader_derivatives` where the driver offers it, which FSR's shaders use.
 - An upscaler writes the card's pixels only. Its out is allocated in steps of 64, and what lies beyond the card is
   the clear colour: a program whose bloom reads there lays the picture's edge itself, as Concrete Rain's `open` does,
   or the glow of the first rows is short (up to 22 levels).

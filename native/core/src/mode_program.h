@@ -500,6 +500,7 @@ struct ModePass
     QList<UpscaleJitter> upscaleJitter;
     QPointF upscaleJitterSign = QPointF(1.0, 1.0);  // ABI 79: "jitter_sign", the method's (ABI 70's "ngx_jitter_sign")
     int upscaleQuality = 2;                  // ABI 75: NVSDK_NGX_PerfQuality_Value (MaxQuality 2, Balanced 1)
+    int upscaleModel = kDlssModelDefault;    // ABI 97: "model", DLSS's by its letter ('a' is 1)
     // ABI 79 (P4): "upscale": "dlss" or "fsr"; FSR's "camera": "<pass>.<member>", an earlier pass's mat4 projection
     // (GL-style or Vulkan-corrected) the camera's near, far and vertical field are read from each frame.
     UpscaleMethod upscaleMethod = UpscaleMethod::Dlss;

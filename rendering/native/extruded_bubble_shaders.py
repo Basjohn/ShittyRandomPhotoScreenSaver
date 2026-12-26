@@ -677,10 +677,11 @@ def _current_water(ground: str, backdrop) -> dict[str, str]:
 
 
 def _motion_files() -> dict[str, str]:
-    """What an upscaler is told of the kelp's own motion (``extruded_bubble_motion``), over the camera's."""
+    """What an upscaler is told of the kelp's own motion and the drifting lumps' (``extruded_bubble_motion``), over the camera's."""
     from rendering.gl_programs import extruded_bubble_motion as motion
 
-    files: dict[str, str] = {}
+    vertex, fragment = motion.lump_texts()
+    files = {"eb_lumps_move.vert": _instanced(placed_vertex(vertex), HABITAT), "eb_lumps_move.frag": _instanced(fragment, HABITAT)}
     for ground in motion.GROUNDS:
         texts, _layout = motion.move_family(ground)
         moved = placed_fragment(texts["move"])

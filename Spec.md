@@ -1200,9 +1200,10 @@ quality-feature registry so modes expose only meaningful granular rendering cont
 after that mode proves a useful route). Mode descriptors declare feature membership; they do not duplicate feature
 semantics. Do not grow the tier object into an all-renderer-features god struct or add per-mode quality
 persistence/Settings islands. Render Method (Native, DLSS or FSR) is one such feature (`render_method` in
-`core/settings/scene3d_quality_features.py`): Native by default, stored explicitly, no Auto;
-`Docs/Guides/Upscalers_DLSS_FSR.md` owns its versions, placement and proof. Variable Rate Shading is the other one built
-(on at every tier unless switched off; operator, 18 Dec); the MSAA row is open (`Docs/Tasks/Performance.md` 8.10c).
+`core/settings/scene3d_quality_features.py`): Native by default, stored explicitly, no Auto; DLSS draws with its light
+model, without a row to choose another; `Docs/Guides/Upscalers_DLSS_FSR.md` owns its versions, placement and proof.
+Variable Rate Shading is the other one built (on at every tier unless switched off; operator, 18 Dec); the MSAA row is
+open (`Docs/Tasks/Performance.md` 8.10c).
 
 **Waveform Ribbon (`waveform_ribbon`)** is a registered, native mode with descriptor-owned capture, runtime and renderer
 and spec-driven Settings. What the product promises (how it works:

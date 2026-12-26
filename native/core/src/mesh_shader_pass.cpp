@@ -799,6 +799,8 @@ void MeshShaderPass::addReads(const QList<MeshValue> &values, QList<MeshRead> *r
     }
 }
 
+const quint32 kDrawStages = VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+
 void makeMeshReadsReady(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshRead> &reads)
 {
     const QRhiVulkanNativeHandles *handles = handlesOf(rhi);

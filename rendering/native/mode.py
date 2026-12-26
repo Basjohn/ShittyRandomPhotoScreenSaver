@@ -704,6 +704,13 @@ class PrefilterStep:
         return entry
 
 
+#: The model DLSS draws with, by NVIDIA's letter: the light one of the generation before the transformers. It takes half as long,
+#: which is what makes DLSS lighter than Native at all in most scenes, and under a moving camera it left fewer traces than the
+#: transformer and stood nearer to Native (Docs/Guides/Upscalers_DLSS_FSR.md, "DLSS's models"). A library that no longer has it
+#: draws with its own choice; the core's ``upscale_state`` says which one runs, and the log does.
+DLSS_MODEL = "e"
+
+
 @dataclass(frozen=True)
 class UpscaleStep:
     """ABI 70 (the whole-scene upscale, P2.1; Docs/Guides/Upscalers_DLSS_FSR.md): DLSS Quality from a scaled target's
@@ -714,8 +721,8 @@ class UpscaleStep:
     ``jitter_sign``: the signs the jitter reaches the method with (render pixels). ``quality`` (ABI 75): DLSS's,
     "quality" or "balanced" (the scaled target's scale is the program's: 2/3 for Quality, 4/7 the nearest to Balanced's
     0.58). ``method`` (ABI 79): "dlss" or "fsr"; FSR's ``camera`` ("<pass>.<member>": an earlier pass's mat4
-    projection, the core reading the camera's near, far and field from it each frame). One a program; Vulkan only. No
-    pack."""
+    projection, the core reading the camera's near, far and field from it each frame). ``model`` (ABI 97): the letter of
+    DLSS's model, ``DLSS_MODEL`` unless a tool names another ("": the library's own choice). One a program; Vulkan only. No pack."""
 
     name: str
     colour: str
@@ -727,6 +734,7 @@ class UpscaleStep:
     quality: str = "quality"
     method: str = "dlss"
     camera: str = ""
+    model: str | None = None
 
     def declaration(self) -> dict:
         out = {"name": self.name, "upscale": str(self.method), "colour": self.colour, "depth": self.depth,
@@ -738,6 +746,9 @@ class UpscaleStep:
             out["quality"] = str(self.quality)
         if self.camera:
             out["camera"] = str(self.camera)
+        model = DLSS_MODEL if self.model is None else self.model
+        if model and self.method == "dlss":
+            out["model"] = str(model)
         return out
 
 

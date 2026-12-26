@@ -2245,6 +2245,7 @@ void ModeContent::pack(QRhi *rhi, const ColorTarget &target)
         UpscaleAsk ask;
         ask.method = step.upscaleMethod;
         ask.quality = step.upscaleQuality;
+        ask.model = step.upscaleModel;
         ask.render = m_upscaleRender;
         ask.card = m_upscaleCard;
         // P3: a lifted frame holds still. ABI 89: a method taking over from lifted frames jitters by its share (else 1).
@@ -3096,6 +3097,39 @@ void ModeContent::takeMeshReads(int index)
     };
     take(p.meshDepth.get(), &p.meshDepthValues);
     take(p.mesh.get(), &p.meshValues);
+}
+
+// ABI 97: what the vertex and the fragment stages of one run both sample. QRhi gives one barrier for the run and names
+// the earlier stage alone, so what compute or a pass before it wrote was made ready for the vertices only.
+void ModeContent::takeSharedReads(int first, int last)
+{
+    if (m_res->rhi->backend() != QRhi::Vulkan)
+        return;                               // the barriers are Vulkan's
+    const ModeProgram &program = m_source->drawnProgram();
+    constexpr int vertex = int(QRhiShaderResourceBinding::VertexStage);
+    constexpr int fragment = int(QRhiShaderResourceBinding::FragmentStage);
+    const auto reads = [&](int k, const QByteArray &texture) {
+        int stages = 0;
+        for (const PassSampler &s : program.passes.at(k).samplers) {
+            if (s.texture == texture)
+                stages |= s.stages ? s.stages : fragment;
+        }
+        return stages;
+    };
+    for (int k = first; k <= last; ++k) {
+        if (m_res->passes[k].mesh || drawsNothing(k))
+            continue;
+        for (const PassSampler &s : program.passes.at(k).samplers) {
+            if (!(s.stages & vertex))
+                continue;
+            int stages = 0;
+            for (int other = first; other <= last; ++other)
+                stages |= drawsNothing(other) ? 0 : reads(other, s.texture);
+            QRhiTexture *texture = stages & fragment ? samplerTexture(s.texture) : nullptr;
+            if (texture)
+                m_meshReads.append({ texture, nullptr, kDrawStages });
+        }
+    }
 }
 
 bool ModeContent::drawsDepthFirst(int index) const
@@ -4960,6 +4994,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             frame.jitter = m_jitterPixels;
             frame.shift = m_jitterShift;
             frame.quality = pass.upscaleQuality;
+            frame.model = pass.upscaleModel;
             frame.method = pass.upscaleMethod;
             if (pass.upscaleCameraPass >= 0 && pass.upscaleCameraPass < int(m_blocks.size())) {
                 // ABI 79 (P4): FSR's camera from the named projection as packed this frame (GL-style, or Vulkan-corrected:
@@ -5149,6 +5184,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
                 flags |= QRhiCommandBuffer::ExternalContent;
                 takeMeshReads(k);
             }
+            takeSharedReads(i, last);
             if (!m_meshReads.isEmpty()) {
                 if (pending)
                     resourceUpdateCounted(cb, pending);

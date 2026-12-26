@@ -169,6 +169,53 @@ def test_the_motion_runs_the_scenes_own_bend(ground, name):
         moving(drawn.replace("uKelpCurrent.x", "uKelpCurrent"))
 
 
+def test_the_ice_tells_the_upscaler_its_own_motion():
+    """The camera's motion with the floes' drift in it where ice hangs under the surface, then the drifting lumps' over it,
+    before the step that reads it; without that ice, or without an upscale, neither."""
+    passes, _ = _built((4, True, False, "sheet", "lumps", "upscale"))
+    order, moved = list(passes), passes["ice_lumps_move"]
+    assert passes["scene_motion"].pack == _pack("eb_motion_floes.frag")
+    assert moved.target == "motion" and moved.geometry.instances == passes["ice_lumps"].geometry.instances
+    assert order.index("scene_motion") < order.index("ice_lumps_move") < order.index("scene_dlss")
+    bare, _ = _built((4, True, False, "upscale"))
+    assert "ice_lumps_move" not in bare and bare["scene_motion"].pack == _pack("eb_motion.frag")
+    assert "ice_lumps_move" not in _built((4, True, False, "sheet", "lumps"))[0]
+
+
+def test_a_lump_moves_by_the_scenes_own_text():
+    """Where a lump stands and how it is turned are worked out by the very text that draws it, with last frame's values and
+    with this one's: a second copy of its way could part from the picture. Each run reads nothing of the other's frame."""
+    import re
+
+    from rendering.gl_programs.extruded_bubble_ice_lumps import LUMP_VERTEX
+    from rendering.gl_programs.extruded_bubble_motion import lump_texts
+
+    vertex, fragment = lump_texts()
+    ran = vertex[vertex.index("void lumpMain() {"):vertex.index("void main() {")]
+    drawn = LUMP_VERTEX[LUMP_VERTEX.index("void main() {"):]
+    assert re.sub(r"\s+", "", ran.split("{", 1)[1].replace("held_", "")).startswith(re.sub(r"\s+", "", drawn.split("{", 1)[1])[:-1])
+    assert not re.search(r"(?<!held_)\b(?:ice_now|ice_drift|specks_u_eye|specks_u_world_to_view)\b", ran)
+    assert vertex.count("lumpMain();") == 2
+    assert vertex.index("held_ice_drift = prev_ice_drift;") < vertex.index("held_ice_drift = ice_drift;")
+    assert "prev_specks_u_projection" in fragment and "u_upscale_jitter" in fragment
+
+
+def test_the_water_behind_a_lump_bends_by_the_pixels_it_is_drawn_in():
+    """The trough bends the scene by so many pixels, and under an upscaler it stands in the scaled one: with the card's pixel
+    a bright place of the floe behind a lump showed a second time. What draws on the card keeps the card's."""
+    from rendering.native.extruded_bubble_values import settings_values
+    from tests.test_extruded_bubble_ice_scene import _parameters
+
+    parameters = {**_parameters(ice=True, ice_chunks=[0.2, 0.5]), "scene3d_detail": "High"}
+    whole = {"size": (3840, 2160), "aperture": 1.0, "allocation": (3840, 2160), "shafts": (1920, 1080)}
+    scaled = {**whole, "size": (2560, 1440), "allocation": (2560, 1440), "shafts": (1280, 720), "card_size": (3840, 2160),
+              "card_allocation": (3840, 2160)}
+    native, under = settings_values(parameters, whole), settings_values(parameters, scaled)
+    assert not [name for name in native if name.endswith("@ice_troughs")]           # Native: the one pixel there is
+    assert under["specks_u_pixel"] == native["specks_u_pixel"]
+    assert under["specks_u_pixel@ice_troughs"] == pytest.approx(native["specks_u_pixel"] * 1.5)
+
+
 def test_vrs_and_the_upscale_are_told_apart():
     passes, targets = _built((4, True, False, "upscale"))       # upscale alone: no coarse rate anywhere
     assert all(getattr(p, "shading_rate", None) is None for p in passes.values())
@@ -468,6 +515,24 @@ def test_after_a_resize_the_method_reads_the_targets_that_stand(resized_card, na
     stand = player.capture.route._content.item.state()["scene_targets"]["object_generation"]
     assert player.counts()["evaluated"] > lifted["evaluated"]
     assert state["view_generations"] == [stand] * 4, state["view_same_image"]
+
+
+def test_dlss_draws_with_the_light_model_or_with_its_own(resized_card, native_core, monkeypatch):
+    """The library names the model it made a feature with: the one the app asks for, and its own choice for a model it has no
+    more (A left it), which refuses nothing and shows the same scene."""
+    from rendering.native import mode
+
+    def drawn():
+        _player, level = resized_card("DLSS")
+        state = json.loads(native_core.module.upscale_state())
+        assert not state.get("refused"), state
+        return state["dlss_model"], level(size=CARD)
+
+    light, bright = drawn()
+    assert light == {"asked": mode.DLSS_MODEL, "runs": mode.DLSS_MODEL}
+    monkeypatch.setattr(mode, "DLSS_MODEL", "a")
+    gone, shown = drawn()
+    assert gone["asked"] == "a" and gone["runs"] not in ("", "a", light["runs"]) and abs(shown - bright) < 0.1 * bright
 
 
 @pytest.mark.parametrize("method", ["DLSS", "FSR"])

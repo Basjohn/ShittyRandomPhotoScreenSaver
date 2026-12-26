@@ -55,21 +55,31 @@ Context
 
 ## Upscalers that do not save
 
-- [ ] **DLSS and FSR do not make Extruded Bubble or Concrete Rain lighter today (lead, 26 Dec).** The operator wants no
-  more measuring for the load pill, which shows the savings that are on as an estimate; this is speed work of its own.
-  Preset 1 at 3840x2160, the card's own time of a whole picture brought to one clock (2.5 GHz), three seconds of one
-  song, two runs in opposite order:
+- [~] **DLSS and FSR both make Extruded Bubble and Concrete Rain lighter than Native in all seven moments measured** (27
+  Dec). What did it: the exact cuts below, and DLSS drawing with its light model, whose step takes .42 ms at 4K where
+  the transformer's takes .94. Whole frame at 3840x2160, one held moment each, VRS on, the four forms drawn in turn in
+  one process, the mean of the least one in fifty drawings:
 
-  | Visualizer | Native with VRS | DLSS | FSR |
-  | --- | --- | --- | --- |
-  | Concrete Rain | 3.4, 3.2 ms | 4.5, 4.5 ms | 3.8, 4.0 ms |
-  | Extruded Bubble | 6.2, 6.9 ms | 6.8, 8.3 ms | 6.5, 5.8 ms |
+  | Moment | Native | DLSS, transformer | DLSS, light (as built) | FSR | Light against Native |
+  | --- | --- | --- | --- | --- | --- |
+  | Rain, corner | 3.41 ms | 3.46 ms | 2.92 ms | 3.03 ms | -.49 ms |
+  | Rain, alley | 2.92 ms | 3.27 ms | 2.73 ms | 2.87 ms | -.20 ms |
+  | Bubble, no kelp | 2.29 ms | 2.77 ms | 2.22 ms | 2.25 ms | -.08 ms |
+  | Bubble, kelp | 3.30 ms | 2.82 ms | 2.31 ms | 2.47 ms | -.99 ms |
+  | Bubble, kelp, a large bubble close by | 3.66 ms | 3.19 ms | 2.68 ms | 2.85 ms | -.98 ms |
+  | Bubble, Ice Passage | 5.02 ms | 4.34 ms | 3.79 ms | 3.89 ms | -1.23 ms |
+  | Bubble, Canopy Cut | 4.25 ms | 3.10 ms | 2.56 ms | 2.69 ms | -1.69 ms |
 
-  So both cost Concrete Rain more, DLSS costs Extruded Bubble a little more, and FSR there is even (two runs of one kind
-  lie up to a fifth apart). At 2560x1440, one run, both lose in both modes. **Concrete Rain's rows compare nothing a
-  user gets** (26 Dec): the tool forced VRS on for Native, the program dropped it under an upscaler, and in the product
-  the switch never reached this mode at all (`config_applier.concrete_rain_parameters`). Extruded Bubble has VRS under
-  all three.
+  Without kelp the saving is small. A second run of Ice Passage agreed to .01 ms; Canopy Cut's
+  first run was spoiled by another load and is not used.
+
+  **The rule for what an upscaler can save:** at Quality the smaller picture spares about 5/9 of what is drawn small, so
+  a layer pays from about 1.7 ms with the transformer (.94 ms a step) and from about .76 ms with the light model (.42).
+  Kelp and Canopy Cut spare more than that, because a small picture also drops Native's second sample.
+
+  **The first table that stood here is withdrawn** (3.4 to 8.3 ms, DLSS slower everywhere). Its Concrete Rain rows set
+  VRS on against VRS off. Its Extruded Bubble rows are about twice what this method finds; why is not known. One
+  difference: `mode_load.py` takes the median of three seconds of a song and scales it by a clock read every .3 s.
   - [x] **VRS reaches Concrete Rain in the product, under Native, DLSS and FSR alike** (26 Dec, in main). Every mode
         that offers a quality feature is tested to follow it, also while it is drawing. Whole frame at 3840x2160, preset
         1, 420 drawings each, alone on the machine (`.artifacts/handover/upscale_cost/vrs_proof.py`):
@@ -91,10 +101,10 @@ Context
     | Bubble, no kelp | 2.50 ms | 3.04 ms | 2.53 ms | .95, .44 ms | .65 ms |
     | Bubble, kelp | 3.78 ms | 3.69 ms | 3.30 ms | 1.01, .63 ms | 1.35 ms |
 
-    **Why DLSS cannot win where Native is this cheap:** its own step takes .95 to 1.07 ms at 4K whatever the scene, and
-    with VRS the smaller picture saves about as much or less. That step is NVIDIA's; we ask nothing extra of it (no
-    exposure made for us, no sharpening, no masks). The rest it adds is ours and small: the motion .15 ms in the rain,
-    the open water .07. FSR's step costs about half and mostly pays.
+    **Why the transformer cannot win where Native is this cheap:** its own step takes .95 to 1.07 ms at 4K whatever the
+    scene, and with VRS the smaller picture saves about as much or less. That step is NVIDIA's; we ask nothing extra of
+    it (no exposure made for us, no sharpening, no masks). The rest it adds is ours and small: the motion .15 ms in the
+    rain, the open water .07. FSR's step costs about half and mostly pays.
   - [~] **Three exact cuts, for every Render Method** (26 Dec). Before and now, measured as above, the card held by
         nothing else; the pictures are equal to the pixel in all four scenes under all three, at 3840x2160 and 1531x867:
 
@@ -126,8 +136,25 @@ Context
   - [~] **Found with it and mended:** on a card of odd width Extruded Bubble's last column stayed dark wherever VRS
         shades in blocks of two, one pixel under Native and up to three under an upscaler (`conventions.py`,
         `srpssItemOnly`, by which Waveform's floor is drawn too). Held by `spared_work_check.py --rounds rates`.
-  - [ ] Waveform has no upscaler: ruled out on 19 Dec at 0.9 ms a picture at 4K. With its stones it is at 5 ms, so the
-    question is open again, after the stones' own cut.
+  - [~] **DLSS draws with its light model, and there is no row to choose another** (operator, 26 Dec: "Non-transformer
+        DLSS is much lighter on the system if less visually impressive at times"; Light is the default "unless you see
+        ghosting or distortion on renders"). Built with ABI 97. Neither was seen under the light model E in six scenes
+        at rest, on the orbit, in a quick drag and as it stops, and it stands nearer to Native than the transformer in
+        four of them and as near in the other two. The transformer was better in no scene and is slower than Native in
+        three, so a row would offer nothing. Which model, its fallback, the figures and what is worse in the picture:
+        [DLSS's models](../Guides/Upscalers_DLSS_FSR.md#dlsss-models). In the System Load bars DLSS counts as a saving,
+        as FSR does. Evidence: `.artifacts/evidence/performance/upscalers/20261227_dlss_models/`.
+  - [~] **Found with it and mended:** Ice Passage's floes and lumps drifted without the upscalers being told, and the
+        water behind a lump was bent by the card's pixel in the smaller picture ([the
+        guide](../Guides/Upscalers_DLSS_FSR.md#what-the-upscalers-are-told-of-motion-22-dec)).
+  - [ ] **Ice Passage's floes hold it back (a proposal, nothing built).** The pass `ice_masses` falls from 2.42 to 1.52
+        ms under DLSS where the rule says about 1.08. Likely cause, not proven: it works out how fine to cut and march
+        the ice with the card's pixel (`specks_u_pixel` in `extruded_bubble_ice_masses.py`), so the smaller picture is
+        worked as finely as the full one. Giving that pass the smaller picture's pixel could bring up to about .45 ms
+        and may soften the finest veins, so it wants pictures beside the figure.
+  - [ ] Waveform and Neon Lake have no upscaler and get none now: with the light model their heaviest looks come out
+        about even ([the figures](../Guides/Upscalers_DLSS_FSR.md#break-even-with-the-light-model)). Look again when one
+        of them grows.
   - [x] Settings' words on Render Method say what it does and promise no speed (26 Dec).
 
 ## 8.W Waveform reference

@@ -72,20 +72,21 @@ def summary(ms: list[float]) -> dict:
 
 
 class Player:
-    """One method's route and evaluator on the kept hidden host."""
+    """One method's route and evaluator on the kept hidden host. ``settings`` go over the product's of ``mode``, one that
+    offers a Render Method."""
 
-    def __init__(self, name: str, core) -> None:
+    def __init__(self, name: str, core, mode: str = MODE, settings: dict | None = None) -> None:
         from core.settings.visualizer_presets import resolve_visualizer_activation_payload
         from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
         from ui.studio.registry import create_adapter
 
-        self.name, self.core = name, core
+        self.name, self.core, self.mode = name, core, mode
         self.method, self.lift_only = METHODS[name]
-        self.values = {**resolve_visualizer_activation_payload({"mode": MODE}, mode=MODE).resolved_config,
+        self.values = {**resolve_visualizer_activation_payload({"mode": mode}, mode=mode).resolved_config, **(settings or {}),
                        "scene3d_render_method": self.method}
-        self.identity = CaptureIdentity(MODE)
+        self.identity = CaptureIdentity(mode)
         self.capture = NativeFrameCapture()
-        self.evaluator = create_adapter(MODE).create_evaluator()
+        self.evaluator = create_adapter(mode).create_evaluator()
         self.evaluator.select(self.evaluator.fixtures()[0].id)
         self.count = 0
 
@@ -100,7 +101,7 @@ class Player:
 
         self.count += 1
         extent = fill_extent(CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE, size[0] / size[1])
-        presentation = studio_presentation(MODE, tuple(map(float, size)), extent, (), dpr=1.0)
+        presentation = studio_presentation(self.mode, tuple(map(float, size)), extent, (), dpr=1.0)
         snapshot = studio_snapshot(self.evaluator.evaluate(2.0 + self.count / 90.0, self.values), presentation, self.count)
         capture = self.capture
         capture.begin(snapshot, self.identity, size, dpr=1.0)
@@ -162,15 +163,17 @@ class Player:
         return {"parts": parts, "clocks": clocks, "reason": self.reason()}
 
     def picture(self, size: tuple[int, int]) -> dict:
-        """That the timed frames show the scene: one frame's mean brightness and how much the next one differs (0..255)."""
+        """That the timed frames show the scene: one frame's mean brightness and how much the frames after it differ (0..255,
+        the larger of two: the evaluator steps more slowly than these frames come, so now and then two are the same)."""
         import numpy
 
         shown: list = []
-        for _ in range(2):
+        for _ in range(3):
             self.frame(size, shown)
-        first, second = (numpy.frombuffer(read.rgba, dtype=numpy.uint8).reshape(read.height, read.width, 4)[..., :3]
-                         .astype(numpy.int16) for read in shown)
-        return {"mean": round(float(first.mean()), 3), "moved": round(float(numpy.abs(second - first).mean()), 4)}
+        first, second, third = (numpy.frombuffer(read.rgba, dtype=numpy.uint8).reshape(read.height, read.width, 4)[..., :3]
+                                .astype(numpy.int16) for read in shown)
+        moved = max(float(numpy.abs(after - before).mean()) for before, after in ((first, second), (second, third)))
+        return {"mean": round(float(first.mean()), 3), "moved": round(moved, 4)}
 
     def close(self) -> None:
         self.capture.close()

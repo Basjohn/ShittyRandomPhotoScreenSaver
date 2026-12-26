@@ -23,7 +23,7 @@ extern "C" {
 #  define SRPSS_NGX_EXPORT __attribute__((visibility("default")))
 #endif
 
-#define SRPSS_NGX_BRIDGE_VERSION 4
+#define SRPSS_NGX_BRIDGE_VERSION 5
 #define SRPSS_NGX_MAX_NAMES 32
 #define SRPSS_NGX_NAME_LENGTH 256
 
@@ -77,7 +77,8 @@ typedef int (*SrpssNgxInitFn)(void *instance, void *physicalDevice, void *device
 typedef int (*SrpssNgxOptimalFn)(void *device, unsigned outWidth, unsigned outHeight, int quality,
                                  SrpssNgxOptimal *out);
 typedef void *(*SrpssNgxCreateFn)(void *device, void *commandBuffer, unsigned renderWidth, unsigned renderHeight,
-                                  unsigned outWidth, unsigned outHeight, int quality, int flags, unsigned *result);
+                                  unsigned outWidth, unsigned outHeight, int quality, int flags, int model,
+                                  char *ran, unsigned *result);
 typedef unsigned (*SrpssNgxEvaluateFn)(void *device, void *commandBuffer, void *feature, const SrpssNgxImage *color,
                                        const SrpssNgxImage *depth, const SrpssNgxImage *motion,
                                        const SrpssNgxImage *output, unsigned renderWidth, unsigned renderHeight,
@@ -117,7 +118,10 @@ SRPSS_NGX_EXPORT int srpss_ngx_facts(void *instance, void *physicalDevice, void 
  * (0 Performance, 1 Balanced, 2 Quality, 3 Ultra Performance, 5 DLAA); flags NVSDK_NGX_DLSS_Feature_Flags. The
  * feature is created and evaluated into the caller's command buffer; results are NVSDK_NGX_Result (1: success).
  * Version 3 (19 Dec, the frame's evaluate): the evaluate takes the subrects' bases, the inputs' (colour, depth and motion
- * in one layout) and the output's, in pixels from each image's first row. */
+ * in one layout) and the output's, in pixels from each image's first row.
+ * Version 5 (ABI 97): the create takes the model, NVSDK_NGX_DLSS_Hint_Render_Preset's number (0: the library's own
+ * choice), and answers in `ran` the letter of the one the library says it made the feature with (0: it did not say).
+ * A model the library does not have, or refuses, draws with its own choice: the create fails for no model's sake. */
 SRPSS_NGX_EXPORT int srpss_ngx_init(void *instance, void *physicalDevice, void *device, void *getInstanceProcAddr,
                                     void *getDeviceProcAddr, const wchar_t *moduleDir, const wchar_t *dataPath,
                                     unsigned *result);
@@ -125,7 +129,7 @@ SRPSS_NGX_EXPORT int srpss_ngx_optimal(void *device, unsigned outWidth, unsigned
                                        SrpssNgxOptimal *out);
 SRPSS_NGX_EXPORT void *srpss_ngx_create(void *device, void *commandBuffer, unsigned renderWidth,
                                         unsigned renderHeight, unsigned outWidth, unsigned outHeight, int quality,
-                                        int flags, unsigned *result);
+                                        int flags, int model, char *ran, unsigned *result);
 SRPSS_NGX_EXPORT unsigned srpss_ngx_evaluate(void *device, void *commandBuffer, void *feature,
                                              const SrpssNgxImage *color, const SrpssNgxImage *depth,
                                              const SrpssNgxImage *motion, const SrpssNgxImage *output,

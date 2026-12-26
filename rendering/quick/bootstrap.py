@@ -530,6 +530,7 @@ class _BackendOwner:
         self.upscalers_pending: frozenset[str] = frozenset()  # upscaler abilities still to come from the core's probe
         self.upscalers_reported: dict[str, tuple[str, str]] = {}   # method -> (state, why) last logged
         self.upscaler_refusals: set[tuple] = set()        # (method, render size, card size) logged as refused
+        self.dlss_model_reported = ("", "")              # the model asked for and the one that runs, as last logged
         self.upscalers_card = 0                           # the physical device the probe answers for
 
 
@@ -630,7 +631,8 @@ def report_upscalers(*, frames: bool = False) -> None:
     mode then draws Native from the next activation on, instead of its two-thirds-size frame enlarged plainly (what the
     core shows until an upscaler is ready). Called where the app already stops to look (an activation, a finished
     reveal, the displays' quiesce); ``frames`` adds the run's own count of upscaled and plainly enlarged frames. A
-    size an upscaler refused (ABI 89) is logged once and takes nothing away: another card may still have it. A report
+    size an upscaler refused (ABI 89) is logged once and takes nothing away: another card may still have it. The model DLSS
+    draws with (ABI 97) is logged as it changes, in the library's own word for it, with the one it has not. A report
     that cannot be made is logged and never reaches the reveal or the teardown it was called from."""
     state_of = getattr(getattr(_owner.core, "module", None), "upscale_state", None)
     if not _owner.upscalers_prepared or state_of is None:
@@ -669,6 +671,15 @@ def _report_upscaler_state(state: dict[str, Any], frames: bool) -> None:
         _owner.upscaler_refusals.add((method, render, card))
         _logger().warning("[UPSCALER] %s refused a card of %d x %d from %d x %d, which is shown enlarged plainly: %s",
                           method.upper(), *card, *render, refused.get("why") or "no reason given")
+    model = state.get("dlss_model") or {}
+    asked, runs = str(model.get("asked") or ""), str(model.get("runs") or "")
+    if runs and _owner.dlss_model_reported != (asked, runs):
+        _owner.dlss_model_reported = (asked, runs)
+        if asked and asked != runs:
+            _logger().warning("[UPSCALER] DLSS draws with model %s: this library or its driver does not give model %s",
+                              runs.upper(), asked.upper())
+        else:
+            _logger().info("[UPSCALER] DLSS draws with model %s", runs.upper())
     if frames:
         _logger().info("[UPSCALER] This run's upscaled frames: %d drawn by %s, %d enlarged plainly while it started or a "
                        "card's size changed",

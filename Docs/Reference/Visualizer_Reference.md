@@ -1281,7 +1281,7 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
 | Studio | `ui/studio/concrete_rain_adapter.py`; worker `concrete_rain_recorded_inputs.py` |
 
 - **One program a street, a Render Method and VRS.** The settings pick it (`variant_of`); VRS (3D Quality) shades the
-  street and its water two pixels wide at full size, never under DLSS or FSR, whose picture is small already; a street's
+  street and its water two pixels wide, at full size and in an upscaler's smaller picture alike; a street's
   packs are baked under its name, those whose text every street shares once (`concrete_rain_program.SHARED`). The record
   is the same for all.
 - **The kept street.** Each record asks for one more step until the view has all its samples (and 900 more, for records

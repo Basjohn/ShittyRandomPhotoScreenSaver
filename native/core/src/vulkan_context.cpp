@@ -1173,6 +1173,7 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admiss
     if (!wanted.contains(QByteArrayLiteral("VK_KHR_swapchain")))
         wanted.append(QByteArrayLiteral("VK_KHR_swapchain"));
     wanted.append(QByteArrayLiteral("VK_EXT_device_fault")); // Qt's own device enables it; QRhi claims it on import
+    wanted.append(QByteArrayLiteral("VK_KHR_compute_shader_derivatives")); // ABI 97: FSR's compute shaders use it
     QByteArrayList extensions;
     for (const QByteArray &w : wanted) {
         if (!extensions.contains(w) && available.contains(w))
@@ -1234,6 +1235,8 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admiss
     divisor.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_ATTRIBUTE_DIVISOR_FEATURES_EXT;
     VkPhysicalDeviceFaultFeaturesEXT fault = {};
     fault.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT;
+    VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR derivatives = {};
+    derivatives.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR;
     VkPhysicalDeviceFeatures2 f2 = {};
     f2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     f2.pNext = &f11;
@@ -1250,6 +1253,10 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admiss
     if (extensions.contains(QByteArrayLiteral("VK_EXT_device_fault"))) {
         *tail = &fault;
         tail = &fault.pNext;
+    }
+    if (extensions.contains(QByteArrayLiteral("VK_KHR_compute_shader_derivatives"))) {
+        *tail = &derivatives;
+        tail = &derivatives.pNext;
     }
     void **meshLink = nullptr; // where the mesh structure hangs in the chain (unhooked when it is not enabled)
     if (meshProbed) {

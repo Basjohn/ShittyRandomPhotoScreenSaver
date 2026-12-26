@@ -25,10 +25,46 @@ constexpr int kMessageLength = 400;
 char g_messages[kMessages][kMessageLength] = {};
 std::atomic<unsigned> g_messageCount { 0 };
 
+// The model a feature is made with, by each quality's name in NGX's messages. NGX says it as the feature is made,
+// whatever chose it: "(Quality) Using App hint Preset E", "... App hint Preset A is not available, using title default
+// Preset K", or the driver's own setting for this program. Nothing else tells it.
+struct Quality
+{
+    int value;             // NVSDK_NGX_PerfQuality_Value
+    const char *said;
+    const char *hint;
+};
+const Quality kQualities[] = {
+    { NVSDK_NGX_PerfQuality_Value_MaxPerf, "(Perf)", NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Performance },
+    { NVSDK_NGX_PerfQuality_Value_Balanced, "(Balanced)", NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Balanced },
+    { NVSDK_NGX_PerfQuality_Value_MaxQuality, "(Quality)", NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Quality },
+    { NVSDK_NGX_PerfQuality_Value_UltraPerformance, "(UltraPerf)",
+      NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_UltraPerformance },
+    { NVSDK_NGX_PerfQuality_Value_DLAA, "(DLAA)", NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_DLAA },
+};
+constexpr int kQualityCount = int(sizeof(kQualities) / sizeof(kQualities[0]));
+std::atomic<char> g_ran[kQualityCount] = {};
+
+void keepModel(const char *message)
+{
+    if (strstr(message, "RayReconstruction"))     // its messages name its own models in the same words
+        return;
+    const char *last = nullptr;
+    for (const char *at = strstr(message, "Preset "); at; at = strstr(at + 1, "Preset "))
+        last = at;
+    if (!last || last[7] < 'A' || last[7] > 'Z' || (last[8] >= 'a' && last[8] <= 'z'))
+        return;
+    for (int i = 0; i < kQualityCount; ++i) {
+        if (strstr(message, kQualities[i].said))
+            g_ran[i].store(char(last[7] - 'A' + 'a'));
+    }
+}
+
 void NVSDK_CONV keepMessage(const char *message, NVSDK_NGX_Logging_Level, NVSDK_NGX_Feature)
 {
     if (!message)
         return;
+    keepModel(message);
     const unsigned slot = g_messageCount.fetch_add(1) % unsigned(kMessages);
     strncpy(g_messages[slot], message, kMessageLength - 1);
     g_messages[slot][kMessageLength - 1] = 0;
@@ -263,8 +299,10 @@ SRPSS_NGX_EXPORT int srpss_ngx_optimal(void *device, unsigned outWidth, unsigned
 
 SRPSS_NGX_EXPORT void *srpss_ngx_create(void *device, void *commandBuffer, unsigned renderWidth,
                                         unsigned renderHeight, unsigned outWidth, unsigned outHeight, int quality,
-                                        int flags, unsigned *result)
+                                        int flags, int model, char *ran, unsigned *result)
 {
+    if (ran)
+        *ran = 0;
     Held *h = held(static_cast<VkDevice>(device));
     if (!h) {
         if (result)
@@ -281,10 +319,27 @@ SRPSS_NGX_EXPORT void *srpss_ngx_create(void *device, void *commandBuffer, unsig
     // The frame's out sits at its allocation's bottom left (a base the evaluate gives): NGX refuses a non-zero output
     // base unless output subrects are enabled here (19 Dec, its verbose log).
     create.InEnableOutputSubrects = true;
+    int row = -1;
+    for (int i = 0; i < kQualityCount; ++i) {
+        if (kQualities[i].value == quality)
+            row = i;
+    }
     NVSDK_NGX_Handle *feature = nullptr;
-    const NVSDK_NGX_Result created = NGX_VULKAN_CREATE_DLSS_EXT1(static_cast<VkDevice>(device),
-                                                                 static_cast<VkCommandBuffer>(commandBuffer), 1, 1,
-                                                                 &feature, h->parameters, &create);
+    const auto made = [&](int with) {
+        if (row >= 0) {
+            // The parameters are the device's and stay: said at every create, or the next one would keep this one's.
+            NVSDK_NGX_Parameter_SetUI(h->parameters, kQualities[row].hint, unsigned(with));
+            g_ran[row].store(0);
+        }
+        feature = nullptr;
+        return NGX_VULKAN_CREATE_DLSS_EXT1(static_cast<VkDevice>(device), static_cast<VkCommandBuffer>(commandBuffer),
+                                           1, 1, &feature, h->parameters, &create);
+    };
+    NVSDK_NGX_Result created = made(model > 0 ? model : NVSDK_NGX_DLSS_Hint_Render_Preset_Default);
+    if (NVSDK_NGX_FAILED(created) && model > 0)
+        created = made(NVSDK_NGX_DLSS_Hint_Render_Preset_Default);
+    if (ran && row >= 0)
+        *ran = g_ran[row].load();
     if (result)
         *result = unsigned(created);
     return NVSDK_NGX_SUCCEED(created) ? feature : nullptr;
