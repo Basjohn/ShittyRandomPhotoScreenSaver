@@ -19,18 +19,26 @@ logger = get_logger(__name__)
 
 #: Why the Visualizer's logical side may be parked (``set_park_reason``): the console displays are off, the saver is
 #: paused by the user, AUTO-PAUSE or Minimize (``paused``: the pause owner's reasons other than the Settings session's,
-#: ``engine.pause_owner``), a Settings session is open (``settings_session``), or the display is covered (named for the
-#: design's third reason; nothing sets it yet). It is parked while any is present.
+#: ``engine.pause_owner``), a Settings session is open (``settings_session``), nothing plays and the user chose Pause for
+#: that (``nothing_plays``, decision 22: this owner's own, ``VisualizerPark._judge_silence``; the pause owner never hears
+#: of it), or the display is covered (named for the design's third reason; nothing sets it yet). It is parked while any
+#: is present.
 PARK_REASON_DISPLAY_POWER = "display_power"
 PARK_REASON_PAUSED = "paused"
 PARK_REASON_SETTINGS_SESSION = "settings_session"
 PARK_REASON_COVERED = "covered"
-PARK_REASONS = (PARK_REASON_DISPLAY_POWER, PARK_REASON_PAUSED, PARK_REASON_SETTINGS_SESSION, PARK_REASON_COVERED)
+PARK_REASON_NOTHING_PLAYS = "nothing_plays"
+PARK_REASONS = (PARK_REASON_DISPLAY_POWER, PARK_REASON_PAUSED, PARK_REASON_SETTINGS_SESSION, PARK_REASON_COVERED,
+                PARK_REASON_NOTHING_PLAYS)
 #: The park reasons that also end the Visualizer's session (Pause_Controls_and_Hidden_Work.md decision 2, 6B-1, operator
 #: 14 Dec): its frame stays on screen, frozen, and its session ends (``_end_session_for_park``), so it holds no capture,
 #: analysis or helper process while parked; the last one's end renews it with a gentle handover (``_renew_session``).
 #: The Settings session's park stays warm: the session's close renews the Visualizer with everything else.
-SESSION_ENDING_PARK_REASONS = frozenset({PARK_REASON_DISPLAY_POWER, PARK_REASON_PAUSED})
+SESSION_ENDING_PARK_REASONS = frozenset({PARK_REASON_DISPLAY_POWER, PARK_REASON_PAUSED, PARK_REASON_NOTHING_PLAYS})
+#: How long nothing plays before ``nothing_plays`` is there, so a change of song or a seek never freezes. Over 41 logs of
+#: everyday use (10,409 states a second apart, 111 changes of song) no player said "not playing" between two songs, and
+#: the shortest stop that went on with the same song was one second.
+NOTHING_PLAYS_HOLD_MS = 2000
 
 
 class ParkState(Enum):
@@ -99,6 +107,9 @@ class VisualizerPark:
     _park_frame_owed: "OwedFrame | None" = None
     _on_renewed: "Callable[[], None] | None" = None     # ``call_when_renewed``
     _park_edges = 0                                     # the newest warm park edge sent to the engine worker
+    # Decision 22, "When Nothing Plays": Pause chosen, and the one deadline running while the hold lasts.
+    _pauses_in_silence = False
+    _silence_deadline: Any = None
 
     @property
     def park_state(self) -> ParkState:
@@ -186,6 +197,37 @@ class VisualizerPark:
         if reasons & SESSION_ENDING_PARK_REASONS:
             return self._end_session_for_park()
         return self._apply_park(not reasons)
+
+    # When nothing plays (decision 22) ---------------------------------------------------------------------------
+
+    def pause_when_nothing_plays(self, on: bool) -> None:
+        """What the user chose for "When Nothing Plays": Pause (``on``) or Idle. Said before the owner follows playback;
+        Idle leaves everything here untouched."""
+        self._pauses_in_silence = bool(on)
+        self._judge_silence()
+
+    def _judge_silence(self) -> None:
+        """After every word from Media (``set_playing``, ``follow_playback``): playing takes ``nothing_plays`` away at
+        once, silence adds it when it has lasted ``NOTHING_PLAYS_HOLD_MS``. One single-shot while that hold runs, and
+        nothing at all while music plays or the reason is there."""
+        if self._retired or self._controller.playing or not self._pauses_in_silence:
+            self._drop_silence_deadline()
+            self.set_park_reason(PARK_REASON_NOTHING_PLAYS, False)
+        elif self._silence_deadline is None and PARK_REASON_NOTHING_PLAYS not in self._park_reasons:
+            from core.threading.manager import ThreadManager
+
+            self._silence_deadline = ThreadManager.single_shot(NOTHING_PLAYS_HOLD_MS, self._on_silence)
+
+    def _on_silence(self) -> None:
+        self._silence_deadline = None
+        if self._retired or self._retiring or self._controller.playing or not self._pauses_in_silence:
+            return
+        self.set_park_reason(PARK_REASON_NOTHING_PLAYS, True)
+
+    def _drop_silence_deadline(self) -> None:
+        deadline, self._silence_deadline = self._silence_deadline, None
+        if deadline is not None:
+            deadline.cancel()
 
     def call_when_renewed(self, callback: Callable[[], None]) -> bool:
         """Run ``callback`` once at the first presentation the renewed session paces (its held frame begins to fade out,

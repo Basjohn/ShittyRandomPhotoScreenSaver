@@ -681,6 +681,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if not lease.start():
             logger.error("[SPOTIFY_VIS] Nothing tells the Visualizer yet whether music plays; it stands still until "
                          "what knows it has started")
+        self._judge_silence()                         # also when it says nothing yet: nothing plays
 
     def is_media_consumer_alive(self) -> bool:
         return not (self._retired or self._retiring)
@@ -708,10 +709,14 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         *,
         observed_ts: float | None = None,
     ) -> None:
-        """Apply canonical Media playback truth to logical + source owners."""
+        """Apply canonical Media playback truth to logical + source owners, then judge the silence (decision 22)."""
 
         if self._retired:
             return
+        self._apply_playing(playing, observed_ts=observed_ts)
+        self._judge_silence()
+
+    def _apply_playing(self, playing: bool, *, observed_ts: float | None = None) -> None:
         active = bool(playing)
         controller = self._controller
         previous = bool(controller.playing)
@@ -3185,6 +3190,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if self._preparation_held:
             self._release_preparation()
         self._retiring = True       # the first configure's deadline is inert from here, joined or not (A9-L1)
+        self._drop_silence_deadline()
         self._leave_playback()
         # Disarm the queued one-shot before touching Qt/engine retirement roots;
         # even a failed logical join must not make a stale transition callback
