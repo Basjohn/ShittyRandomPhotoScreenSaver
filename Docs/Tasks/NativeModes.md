@@ -124,7 +124,8 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
     first consumer.
   - [ ] <a id="sphere-proof"></a>**Sphere gets its stored proof (operator, 25 Dec: some night, in the background, by the
     same rules as the others).** This lifts the deferral of 1 December.
-    1. First the [round spots](VisualImprovements.md) (box 14), for they move its pictures; then the material is frozen.
+    1. The [gloss in lines](VisualImprovements.md) (box 14) is in main since 26 Dec; once the operator has judged it,
+       the material is frozen.
     2. By day, about as long as another Tier 2 mode took: a frozen fixture `sphere_tier2_fixture.json`; the windows and
        sentinels chosen once from Sphere's own responses (its zones, the voice's places, the hits' lights, the
        fragments), as the [guide](../Guides/Fast_Reactivity_Baselines.md) says in 4 to 9 and shows for the others in
