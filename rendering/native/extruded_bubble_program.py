@@ -178,13 +178,11 @@ def _frost(pack) -> tuple[list, list, list, tuple]:
 def _sheet(pack) -> tuple:
     """The ice sheet (``rendering.gl_programs.extruded_bubble_ice_sheet``): the entries that lay out its map, its skin and then the
     light that comes through it, a part a step with the frost's; their images; and what every water text with the sheet reads them by."""
-    from rendering.gl_programs import extruded_bubble_ice_plates as plates, extruded_bubble_ice_sheet as sheet
+    from rendering.gl_programs import extruded_bubble_ice_sheet as sheet
     from rendering.native.mode import ComputeBinding, ComputePass, PassSampler, StorageImage
 
     (name, size, texels), (light, light_size, light_texels), (skin, skin_size, skin_texels) = sheet.SHEET_IMAGE, sheet.LIGHT_IMAGE, sheet.SKIN_IMAGE
-    entries = [ComputePass("ice_bodies", pack("eb_ice_bodies.comp"), groups=(plates.CELLS * plates.CELLS, 1, 1), trigger="frost_step",
-                           bindings=(ComputeBinding("EbIceBodies", plates.BODIES, "buffer", "write"),)),
-               ComputePass("sheet_map", pack("eb_sheet_map.comp"), groups=(size[0] // 8, size[1] // 8 // sheet.SHEET_PARTS, 1), trigger="frost_step",
+    entries = [ComputePass("sheet_map", pack("eb_sheet_map.comp"), groups=(size[0] // 8, size[1] // 8 // sheet.SHEET_PARTS, 1), trigger="frost_step",
                            bindings=(ComputeBinding("uSheetOut", name, "image", "write"),)),
                ComputePass("sheet_skin", pack("eb_sheet_skin.comp"), groups=(skin_size[0] // 8, skin_size[1] // 8 // sheet.SKIN_PARTS, 1), trigger="frost_step",
                            bindings=(ComputeBinding("uSheetSkinOut", skin, "image", "write"),)),
@@ -428,20 +426,15 @@ def program(variant: tuple) -> dict:
     ice = ""                                                 # the packs that have the ice sheet over their water
     if "sheet" in flags:
         entries, own_images, sheeted = _sheet(qsb)
-        from rendering.gl_programs import extruded_bubble_ice_masses as masses, extruded_bubble_ice_plates as plates
+        from rendering.gl_programs import extruded_bubble_ice_masses as masses
         from rendering.native.extruded_bubble_shaders import stage
-        from rendering.native.mode import MeshShader, StorageBuffer
+        from rendering.native.mode import MeshShader
 
         passes, images, ice = passes + entries, images + own_images, "sheet_"
-        buffers = buffers + [StorageBuffer(plates.BODIES, plates.BODIES_BYTES)]
         bodies = [ModePass("ice_masses", qsb("eb_ice_masses.frag"), "replace", target=SCENE, samplers=(shafts, *sheeted),
                            outputs=(PassOutput(True, replace), PassOutput(True, light)), depth_test="less", depth_write=True,
                            geometry=PassGeometry(qsb("eb_ice_masses.vert"), vertices=3, instances=1,
-                                                 mesh_shader=MeshShader(stage("eb_ice_masses.mesh"), (masses.GROUPS, 1, 1), stage("eb_ice_masses.task")))),
-                  ModePass("ice_plates", qsb("eb_ice_plates.frag"), "replace", target=SCENE, samplers=(shafts, *sheeted),
-                           outputs=(PassOutput(True, replace), PassOutput(True, light)), depth_test="less", depth_write=True,
-                           geometry=PassGeometry(qsb("eb_ice_plates.vert"), vertices=3, instances=1, storage=(("EbIceBodies", plates.BODIES),), cull="back",
-                                                 mesh_shader=MeshShader(stage("eb_ice_plates.mesh"), (plates.GROUPS, 1, 1), stage("eb_ice_plates.task"))))]
+                                                 mesh_shader=MeshShader(stage("eb_ice_masses.mesh"), (masses.GROUPS, 1, 1), stage("eb_ice_masses.task"))))]
     for face in range(6):
         passes += [ModePass(f"probe_backdrop_f{face}", qsb(f"eb_{ice}{water}probe_backdrop.frag"),
                             "replace", target=PROBE, samplers=sheeted,

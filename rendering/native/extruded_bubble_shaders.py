@@ -520,19 +520,17 @@ def _sheet_files() -> dict[str, str]:
 
 def _plate_files(files: dict[str, str]) -> dict[str, str]:
     """The bodies of the ice ceiling, drawn with mesh shaders, and the sheet's map that lies behind them."""
-    from rendering.gl_programs import extruded_bubble_ice_masses as masses, extruded_bubble_ice_plates as plates
+    from rendering.gl_programs import extruded_bubble_ice_masses as masses
 
     text = files["eb_sheet_map.comp"]
     for old, new in (("// All of it goes round with the square", masses.MASS_GLSL + "// All of it goes round with the square"),
-                     ("    float clouds = 0.55 * sway", "    lead = 6.9; thick = max(massesHang(at), 0.06);\n    float clouds = 0.55 * sway")):
+                     ("    float clouds = 0.55 * sway", "    thick = max(massesHang(at), 0.06); lead = 2.5 * min(thick, 0.6) - 0.5 - 2.0 * floe.y;\n    float clouds = 0.55 * sway")):
         if text.count(old) != 1:
             raise ValueError(old)
         text = text.replace(old, new)
     return {"eb_ice_masses.vert": _instanced(placed_vertex(masses.MASSES_VERTEX), HABITAT), "eb_ice_masses.frag": _instanced(placed_fragment(masses.MASSES_FRAGMENT), HABITAT),
             "eb_ice_masses.task": _instanced(masses.MASSES_TASK, HABITAT), "eb_ice_masses.mesh": _instanced(masses.MASSES_MESH, HABITAT),
-            "eb_ice_bodies.comp": plates.BODIES_COMPUTE.replace("const float CELL =", masses.MASS_GLSL + "const float CELL =", 1), "eb_sheet_map.comp": text,
-            "eb_ice_plates.vert": _instanced(placed_vertex(plates.PLATES_VERTEX), HABITAT), "eb_ice_plates.frag": _instanced(placed_fragment(plates.PLATES_FRAGMENT), HABITAT),
-            "eb_ice_plates.task": _instanced(plates.PLATES_TASK, HABITAT), "eb_ice_plates.mesh": _instanced(plates.PLATES_MESH, HABITAT)}
+            "eb_sheet_map.comp": text}
 
 
 def _lantern_files() -> dict[str, str]:
