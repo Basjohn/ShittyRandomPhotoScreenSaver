@@ -1029,9 +1029,11 @@ def main(*, entrypoint: str = "main"):
     follow_screens(app)         # before anything else listens to the screens: they ask it whose monitor each one is
     # The backend owner's second step, before any Qt Quick window (D6 point 1): on Vulkan the native core's instance
     # (or the OpenGL fallback with the reason logged); on OpenGL the core alone (N5.2h).
-    start_quick_backend()
-    app.setApplicationName(APP_EXE_NAME)
+    app.setApplicationName(APP_EXE_NAME)                    # the two name the folder of the core's files
     app.setOrganizationName("ShittyRandomPhotoScreenSaver")
+    from rendering.quick.shader_notes import end_the_preparer
+
+    start_quick_backend(before_instance=end_the_preparer)
     try:
         app.setApplicationVersion(APP_VERSION)
     except Exception:
@@ -1108,9 +1110,6 @@ def main(*, entrypoint: str = "main"):
 
         if mode == ScreensaverMode.RUN:
             logger.info("Starting screensaver in RUN mode")
-            from rendering.quick.shader_notes import end_the_preparer
-
-            end_the_preparer()
             try:
                 exit_after_seconds = _parse_exit_after_seconds(sys.argv)
             except ValueError as exc:

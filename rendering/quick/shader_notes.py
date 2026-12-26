@@ -29,15 +29,17 @@ def _folder(core: Any) -> Path:
     return Path(core.pipeline_cache_directory()) / FOLDER
 
 
-def end_the_preparer() -> None:
-    """The saver goes first: whatever compiles for it ahead ends now, and what is still missing the saver compiles itself.
-    One attempt; nothing waits for the answer."""
+def end_the_preparer(core: Any) -> None:
+    """The app goes first: whatever compiles for it ahead ends now, and what is still missing the app compiles itself.
+    Before the app's Vulkan instance: NVIDIA's driver gives a program's store to one process at a time, and a second one of
+    its name another, in which nothing is ready (Shader_Preparation.md, "Two of one name")."""
     from core.shader_preparation import ending
-    from rendering.quick import bootstrap
 
-    core = bootstrap.native_core()
-    if core is not None and ending.end_preparer(_folder(core)):
-        logger.info("[SHADERS] The preparer was told to end: the saver starts")
+    try:
+        if ending.end_preparer(_folder(core)):
+            logger.info("[SHADERS] The preparer was told to end: the app starts")
+    except Exception:
+        logger.warning("[SHADERS] A preparer could not be told to end", exc_info=True)
 
 
 def follow(core: Any, device: int) -> None:

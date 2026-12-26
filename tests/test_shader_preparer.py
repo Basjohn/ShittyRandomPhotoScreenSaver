@@ -129,12 +129,15 @@ def test_a_compile_that_takes_the_process_with_it_is_left_out_after_two(store):
 def test_one_call_ends_it_in_the_middle_of_a_compile_and_is_not_held_against_it(store):
     for _time in range(3):                                          # more often than a kill would be forgiven
         run = _start(store, "compile", 60_000, 2)
-        assert _compiled(run.stdout.readline())[1] == "recipe 0"
+        pid, recipe = _compiled(run.stdout.readline())
+        assert recipe == "recipe 0"
         second = _start(store, "compile", 10, 2)                    # one preparer at a time for these lists
         assert second.wait(timeout=60) == 7
         began = time.perf_counter()
         assert ending.end_preparer(store.folder) is True
         told = time.perf_counter() - began
+        # Gone by now: who asked opens the driver's store next, and it is one process's at a time.
+        assert not psutil.pid_exists(pid) or psutil.Process(pid).wait(timeout=0.2) is not None or run.poll() == 0
         assert run.wait(timeout=20) == 0 and told < 1.0
     assert store.begin(store.head(DEVICE), entries(1)[0].key) is True
     assert store.ready(store.head(DEVICE)).marks == {}

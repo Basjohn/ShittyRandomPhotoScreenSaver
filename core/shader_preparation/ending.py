@@ -1,6 +1,6 @@
 """How a running preparer is told to end: whoever wants it gone connects once to the local socket it listens on.
 
-The connection is the whole message. Its name goes by the folder of the lists, so there is one preparer for them at a time,
+The connection is the whole message, and its end the answer: it breaks when the process is gone. Its name goes by the folder of the lists, so there is one preparer for them at a time,
 whichever program it prepares for, and a harness with a folder of its own talks to its own. The name goes with the process:
 a killed preparer leaves nothing to clear.
 """
@@ -10,12 +10,15 @@ import hashlib
 import os
 import sys
 from collections.abc import Callable
-from contextlib import suppress
 from pathlib import Path
 
 from core.logging.logger import get_logger
 
 logger = get_logger(__name__)
+
+#: How long the preparer may take to be gone. It ends in the middle of whatever it does, so this is never used up.
+GONE_WITHIN_S = 1.0
+_FAMILY = "AF_PIPE" if sys.platform == "win32" else "AF_UNIX"
 
 
 def address(folder: Path) -> str:
@@ -31,35 +34,36 @@ def listen(folder: Path, told: Callable[[], None]) -> bool:
     from core.threading.listener_threads import start_listener
 
     try:
-        listener = Listener(address(folder), family="AF_PIPE" if sys.platform == "win32" else "AF_UNIX")
+        listener = Listener(address(folder), family=_FAMILY)
     except OSError:
         return False
 
     def wait() -> None:
-        with suppress(OSError, EOFError):           # who connects goes again at once
-            listener.accept()
+        try:
+            line = listener.accept()
+        except (OSError, EOFError):                 # who connected is gone again
+            line = None
         told()
+        del line                                    # held until here: who told waits for its end
 
     start_listener(wait, name="SRPSS_prepare_shaders_end", category="shader_preparation")
     return True
 
 
 def end_preparer(folder: Path) -> bool:
-    """One attempt, answered at once, also when nobody listens. Whether a preparer was told; it is gone in a moment, and
-    nobody waits for that."""
-    where = address(folder)
-    try:
-        if sys.platform == "win32":
-            os.close(os.open(where, os.O_RDWR))
-        else:
-            import socket
+    """Tells the preparer to end and returns when it is gone; at once when nobody listens. Whether there was one."""
+    from multiprocessing.connection import Client
 
-            with socket.socket(socket.AF_UNIX) as line:
-                line.setblocking(False)
-                line.connect(where)
-    except FileNotFoundError:
+    try:
+        line = Client(address(folder), family=_FAMILY)
+    except OSError as error:
+        logger.debug("[SHADERS] No preparer to end: %s", error)
         return False
-    except OSError as error:                        # nobody there (Linux), or somebody else is telling it now
-        logger.debug("[SHADERS] No preparer was told to end: %s", error)
-        return False
+    with line:
+        try:
+            gone = line.poll(GONE_WITHIN_S)         # nothing is ever said on it: this waits for its end
+        except OSError:
+            gone = True
+        if not gone:
+            logger.warning("[SHADERS] The preparer is told to end and still runs after %g s", GONE_WITHIN_S)
     return True

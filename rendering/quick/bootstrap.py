@@ -955,10 +955,12 @@ def _refuse_linux_start(api: str, reason: str, *, window_failure: bool = False) 
     raise RuntimeError(f"Linux {api} start refused: {reason}")
 
 
-def start_quick_backend(*, load_core: Any = None) -> QuickBackend:
+def start_quick_backend(*, load_core: Any = None, before_instance: Any = None) -> QuickBackend:
     """After the application and before any Qt Quick window: on Vulkan, load the native core and create the process
     instance (D6 point 1). A failure falls back to OpenGL here, before any window exists, for this process alone.
     ``load_core`` returns the ``rendering.native.NativeCore`` to use (tests and tools; the product loads its own).
+    ``before_instance`` is called with the core just before its Vulkan instance is made, from which on the driver reads
+    and writes its store for this process.
     N5.2h: on OpenGL the core is loaded too (the background family is native on both APIs); a Vulkan start that fails
     falls back to native OpenGL with the core it loaded. A module that loads on neither leaves the process on the
     degraded display (``native_core()`` None: the photos through Qt's own image node, hard cuts, one logged error).
@@ -987,6 +989,8 @@ def start_quick_backend(*, load_core: Any = None) -> QuickBackend:
     core = None
     try:
         core = loader()
+        if before_instance is not None:
+            before_instance(core)
         created = core.vulkan_instance()
         if not created.get("ok"):
             detail = created.get("error") or dict(created.get("instance") or {}).get("error") or "no reason given"

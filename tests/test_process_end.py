@@ -41,15 +41,35 @@ def test_the_app_waits_for_no_compile_at_its_end(monkeypatch, in_flight):
     assert ends == ([0] if in_flight else [])
 
 
-def test_the_saver_ends_the_preparer_of_its_own_lists(monkeypatch, tmp_path):
+def test_the_preparer_is_gone_before_the_app_takes_its_instance(monkeypatch, tmp_path, qapp):
+    """The driver's store is one process's at a time, from its Vulkan instance on: a later end leaves the whole run without
+    what was prepared."""
     from core.shader_preparation import ending
     from rendering.quick import bootstrap, shader_notes
 
-    told: list = []
-    monkeypatch.setattr(ending, "end_preparer", lambda folder: told.append(folder) or True)
-    monkeypatch.setattr(bootstrap._owner, "core", SimpleNamespace(pipeline_cache_directory=lambda: str(tmp_path)))
-    shader_notes.end_the_preparer()
-    assert told == [tmp_path / shader_notes.FOLDER]
-    monkeypatch.setattr(bootstrap._owner, "core", None)         # the degraded display has none
-    shader_notes.end_the_preparer()
-    assert len(told) == 1
+    order: list = []
+    monkeypatch.setattr(ending, "end_preparer", lambda folder: order.append(folder) or True)
+
+    def vulkan_instance():
+        order.append("instance")
+        return {"ok": False, "error": "far enough"}
+
+    core = SimpleNamespace(pipeline_cache_directory=lambda: str(tmp_path), vulkan_instance=vulkan_instance)
+    owner = SimpleNamespace(**vars(bootstrap._owner))
+    owner.backend, owner.started, owner.quit_edge_connected = bootstrap.QuickBackend("vulkan", "vulkan", ""), False, True
+    monkeypatch.setattr(bootstrap, "_owner", owner)
+    monkeypatch.setattr(bootstrap, "_fall_back_before_any_window", lambda reason: None)
+    monkeypatch.setattr(bootstrap, "_refuse_linux_start", lambda *args: None)
+    bootstrap.start_quick_backend(load_core=lambda: core, before_instance=shader_notes.end_the_preparer)
+    assert order == [tmp_path / shader_notes.FOLDER, "instance"]
+
+
+def test_a_preparer_that_cannot_be_told_never_costs_the_start(monkeypatch, tmp_path):
+    from core.shader_preparation import ending
+    from rendering.quick import shader_notes
+
+    def refuses(_folder):
+        raise PermissionError
+
+    monkeypatch.setattr(ending, "end_preparer", refuses)
+    shader_notes.end_the_preparer(SimpleNamespace(pipeline_cache_directory=lambda: str(tmp_path)))
