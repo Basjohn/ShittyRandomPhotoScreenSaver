@@ -65,10 +65,11 @@ Context
   | Extruded Bubble | 6.2, 6.9 ms | 6.8, 8.3 ms | 6.5, 5.8 ms |
 
   So both cost Concrete Rain more, DLSS costs Extruded Bubble a little more, and FSR there is even (two runs of one kind
-  lie up to a fifth apart). At 2560x1440, one run, both lose in both modes. What explains Concrete Rain: VRS shades the
-  street two pixels wide, so half of its cost is gone before; under an upscaler VRS is off, and the upscaler asks 0.5 to
-  0.9 ms of its own and what moves for it.
-  - [ ] VRS under an upscaler too, judged by eye; the passes that only feed the upscaler made as cheap as they can be.
+  lie up to a fifth apart). At 2560x1440, one run, both lose in both modes. What explains Concrete Rain: the comparison
+  was not even. VRS halves the street's cost, and `concrete_rain_program.py` dropped it under an upscaler, which nobody
+  had asked for; the upscaler then asks 0.5 to 0.9 ms of its own. Extruded Bubble keeps VRS under both.
+  - [ ] **First: Concrete Rain keeps VRS under DLSS and FSR** (operator, 26 Dec; at work). Then the table above is
+        measured anew, and the passes that only feed the upscaler are made as cheap as they can be.
   - [ ] Waveform has no upscaler: ruled out on 19 Dec at 0.9 ms a picture at 4K. With its stones it is at 5 ms, so the
     question is open again, after the stones' own cut.
   - [x] Settings' words on Render Method say what it does and promise no speed (26 Dec).

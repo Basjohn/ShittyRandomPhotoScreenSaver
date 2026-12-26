@@ -212,8 +212,9 @@ offscreen tests beside it):**
 
 - **Two pixels wide is the rate** because this water's glints and rings lie along the rows: at 3x it is told from full
   rate only at slanted edges. Two pixels tall or two by two visibly step the water
-  (`.artifacts/evidence/visualizers/concrete_rain/vrs/20261222_4k/`). DLSS costs more and is softer, so the native
-  size with VRS is the default, and VRS stays off under an upscaler.
+  (`.artifacts/evidence/visualizers/concrete_rain/vrs/20261222_4k/`). DLSS costs more and is softer, so the native size
+  with VRS is the default. The code still drops VRS under an upscaler: an agent's own choice of 22 Dec, never asked for,
+  being taken out ([box](../Performance.md#upscalers-that-do-not-save)).
 - **What is near and dry keeps its own pixels under VRS (24 Dec).** The pass two pixels wide reads the left pixel of
   each pair of the kept street; thin bright lines on the alley's dumpster and bags became staircases (operator: "very
   aliased"). It now says in its alpha how much of a dry place's own light ends in the picture, and the full-width pass

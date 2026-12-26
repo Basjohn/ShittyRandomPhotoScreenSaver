@@ -33,7 +33,7 @@ implementation order Q0 to Q5, tests and non-goals. The plan owns the live seque
   path](#6-render-method-one-mutually-exclusive-reconstructionaa-path)
   - [6.1 Native MSAA is the first implementation](#61-native-msaa-is-the-first-implementation)
   - [6.2 Reconstruction owns anti-aliasing for that path](#62-reconstruction-owns-anti-aliasing-for-that-path)
-  - [6.3 VRS interaction is admitted per combination](#63-vrs-interaction-is-admitted-per-combination)
+  - [6.3 VRS works with every Render Method](#63-vrs-works-with-every-render-method)
   - [6.4 Frame Generation is not part of 3D Quality](#64-frame-generation-is-not-part-of-3d-quality)
 - [7. Other granular features: admit only with a real
   consumer](#7-other-granular-features-admit-only-with-a-real-consumer)
@@ -440,22 +440,15 @@ When DLSS/FSR reconstruction is active for a scene input:
 This is an architecture rule, not a UI convenience. A future specialized renderer may challenge it only with new
 measured evidence and an explicit operator decision.
 
-### 6.3 VRS interaction is admitted per combination
+### 6.3 VRS works with every Render Method
 
-VRS attacks fragment shading density and is therefore not inherently the same job as reconstruction. It may coexist
-with Native, DLSS or FSR **only when that exact combination has been admitted for that mode**.
+VRS shades fewer fragments, which is another job than reconstruction, so the two add up. **Where a mode has VRS and it
+is on, it is on under Native, DLSS and FSR alike** (operator, 26 Dec). The operator set it on for every level on 18 and
+19 Dec. The rule that stood here from 4 Dec, no VRS under an upscaler until each pair had its own proof, was never asked
+for and is withdrawn; an agent had built it into Concrete Rain without a word in Settings.
 
-A mode's quality-feature declaration therefore needs combination policy, not three independent booleans:
-
-- Native + admitted VRS recipe: allowed when tested;
-- DLSS + VRS: unavailable until that exact combination passes visual/performance proof;
-- FSR + VRS: same;
-- reduced-resolution soft layer + VRS: same;
-- any other pair of lossy mechanisms: no Auto stacking without combination proof.
-
-The UI remains simple. It does not expose a matrix. If the current Render Method has no admitted VRS combination,
-the mode's VRS row is temporarily unavailable with a concise reason such as `Unavailable with DLSS for this mode`.
-Its stored VRS choice is preserved and returns when a compatible Render Method is selected.
+A switch that is on is never ignored in silence: a mode that cannot do what a switch says shows that at the switch. A
+pair that visibly harms a picture is reported with pictures, and the operator decides.
 
 ### 6.4 Frame Generation is not part of 3D Quality
 
