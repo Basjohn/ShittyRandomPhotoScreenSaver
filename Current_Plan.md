@@ -132,12 +132,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
-- **Until the operator is back (26 Dec, night; their displays are off):** "I am going to trust the judgement of the both
-  of you and when I return simply show me a comparison series of panels for theme shadows. You can freely merge and push
-  in that time". So the lead and the Visual Auditor decide together, the dark themes' shadows and the near-black panels
-  included; everything that passes both looks and its tests is merged and pushed. Still their word alone: what is closed
-  (the ice on the bubbles, the glass), reactivity, sound, a product build. Kept ready for their return: the shadows
-  before and after, four pages (`.artifacts/evidence/settings/20261226_dark_shadows_series/`).
+- **While the operator was away (26 Dec, night; back since noon):** the lead and the Visual Auditor judged for them,
+  could merge and push, and owed them one comparison of the theme shadows. So the lead and the Visual Auditor decide
+  together, the dark themes' shadows and the near-black panels included; everything that passes both looks and its tests
+  is merged and pushed. Still their word alone: what is closed (the ice on the bubbles, the glass), reactivity, sound, a
+  product build. Kept ready for their return: the shadows before and after, four pages
+  (`.artifacts/evidence/settings/20261226_dark_shadows_series/`).
 - **What waits for an answer from the operator (never nag):** whether each bubble also starts clear and freezes as it
   rises (on a yes: an own Studio setting, old ice never regrown); a page of general lessons from Concrete Rain, offered;
   pictures without a reaction yet (Crescent Gap, the slots' previews, the Settings pages' alignment, the alley's smooth
@@ -215,7 +215,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        stones gain by it too.
     5. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones first (2.1 of 5 ms at 4K, worked out anew in
        every frame), then [the candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and
-       after; the picture stays the same.
+       after; the picture stays the same. With them [the upscalers that do not
+       save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): DLSS and FSR do not make Extruded Bubble or Concrete
+       Rain lighter, DLSS makes them heavier (measured twice, 26 Dec).
     6. [ ] What is left of a [resize](Docs/Tasks/NativeCoreOneBuild.md#beside-step-1): a slow drag that costs 1.1 to 1.6
            ms a frame more (1d), and the one long frame that makes the settled feature (35 to 45 ms with DLSS).
     7. [ ] A transition is seen from its first frame (the audit's 3: its clock with the shaders' lists, then the photos
@@ -258,7 +260,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     6. [ ] HE-AAC, last of the formats.
   - *Beside them, now:* [ ] [the GPU on the System Stats card, and a GPU figure for any clock](Docs/Tasks/QoL.md). Moved
     up 25 Dec (operator: useful to every user, and to them in place of the Task Manager's). In main since 26 Dec: the
-    card's row, and the figure in the performance text and the usage log. Left: the fullscreen overlay, AMD and Intel.
+    card's row, and the figure in the performance text and the usage log. In work: the same rows over a fullscreen
+    Visualizer, fading in at the top right, a user's choice. Left: AMD and Intel.
   - *Workhorse, between the visual slot's heavy runs:* Voxel Sphere's round spots
     ([box 14](Docs/Tasks/VisualImprovements.md#the-boxes)); then [Sphere's stored
     proof](Docs/Tasks/NativeModes.md#sphere-proof), some night. After the ice film is merged: all shader packs baked

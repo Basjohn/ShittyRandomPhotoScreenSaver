@@ -77,10 +77,10 @@ ledger) was deleted at N5.2h with the Python renderers; the native core's own ch
 Measured 25 and 26 Dec 2026 on the RTX 4090 with nothing beside it (`python -m tools.visualizer_replay.mode_load`):
 Preset 1, 2560x1440, no upscaler, a recorded song. The card's time is brought to one clock (2.5 GHz), because a light
 load leaves a card at its idle clocks where milliseconds say nothing. The step is one thread's work a frame. Two runs of
-the same mode lie up to 17 % apart. **Load** is the pill's value in Guided Setup and Settings (`system_load` in the mode
-registry; a new mode is measured here first): 1 to 5, whichever of card and step asks for more. For the card it is the
-share of a 90 Hz frame on one a fifth as fast (below .11 ms, .33, .78, 1.55, above); for the step below 2 ms, 3, 4.5,
-6.5, above.
+the same mode lie up to 17 % apart. **Load** is where the pill in Guided Setup and Settings starts from (`system_load`
+in the mode registry; a new mode is measured here first; it shows one less for each of VRS and DLSS or FSR that is on):
+1 to 5, whichever of card and step asks for more. For the card it is the share of a 90 Hz frame on one a fifth as fast
+(below .11 ms, .33, .78, 1.55, above); for the step below 2 ms, 3, 4.5, 6.5, above.
 
 | Visualizer | Card, High | Balanced | Performance | Step | Load |
 | --- | --- | --- | --- | --- | --- |

@@ -252,18 +252,21 @@ def test_visualizer_guided_setup_prioritizes_bubble(qapp, settings) -> None:
 
 
 def test_every_mode_shows_how_heavy_it_is_in_its_row_and_beside_its_name(qapp, settings) -> None:
+    from core.settings.scene3d_quality import read_scene3d_section
+    from core.settings.scene3d_quality_features import estimated_system_load
     from ui.widgets.load_pill import LoadPill, load_words
 
     page = VisualizerPage(settings)
+    scene3d = read_scene3d_section(settings.get)
     try:
         page.refresh()
         for row in range(page.rows.count()):
             item = page.rows.item(row)
             mode_id = item.data(Qt.ItemDataRole.UserRole)
-            load = get_visualizer_mode_descriptor(mode_id).system_load
+            load = estimated_system_load(scene3d, mode_id)
             check = page.rows.itemWidget(item)
             assert [pill.load() for pill in check.findChildren(LoadPill)] == [load], mode_id
-            assert check.accessibleDescription() == load_words(mode_id)      # the row is what a screen reader reads
+            assert check.accessibleDescription() == load_words(mode_id, scene3d)      # the row is what a screen reader reads
             page.rows.setCurrentRow(row)
             assert page.preview_load.load() == load, mode_id
             assert page.preview_load.parentWidget() is page.preview_title.parentWidget()

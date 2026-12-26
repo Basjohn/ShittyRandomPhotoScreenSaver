@@ -414,9 +414,9 @@ not by multiplying every full-song run.
 
 ## 9. Pixels: compared before against after, never stored
 
-Decided by the operator on 26 Dec 2026: a pixel proof "only really matters when we're optimizing and thus risking said
-pixels"; stored captures "are almost always out of date" and cost far too much for something that ages that fast,
-"because we keep improving visuals/performance when we can". So the repository holds no pixel references any more (the
+Decided by the operator on 26 Dec 2026: a pixel proof matters only where an optimisation puts the
+pixels at risk; stored captures are almost always out of date, because looks and speed keep improving, and cost far too
+much for that. So the repository holds no pixel references any more (the
 eight files of layer P went that day), nothing captures or compares them, and a P that differs from an old one is no
 finding.
 

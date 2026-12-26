@@ -2,10 +2,9 @@
 
 Guided Setup is a lazy panel shown inside the Settings window (it replaces the sidebar and tabs while it runs, so it
 shares Settings' theme and backdrop). With no folders or wallpaper feeds, Settings opens Guided Setup once its shell is
-shown; with a source it never opens by itself. Nothing switches that off (operator, 26 Dec: "we really do want them to
-use it when needed"; the older choice is dropped at load). Leaving it without a source is allowed, but closing Settings
-without one is not: the No Image Sources popup asks. QUICK START always allows a manual rerun; there is no completion
-flag.
+shown; with a source it never opens by itself. Nothing switches that off (operator, 26 Dec: people should use it when
+they need it; the older choice is dropped at load). Leaving it without a source is allowed, but closing Settings without
+one is not: the No Image Sources popup asks. QUICK START always allows a manual rerun; there is no completion flag.
 
 ## Owners and choices
 
@@ -83,16 +82,17 @@ remain on the Sources page. See [Reddit acquisition and setup](Reddit.md).
 
 Visualizer mode choices use the mode registry and retain at least one mode. How heavy a mode is stands in its row and
 beside the previewed name as one pill of five bars, `ui/widgets/load_pill.py`: the mode's `system_load` in the registry,
-the column Load of [what each Visualizer costs](Benchmarks.md#what-each-visualizer-costs), one value whatever quality or
-preset is chosen. The words are its tooltip and the row's description for a screen reader. Settings shows the same pill
-on the Visualizers page, beside each mode in Setup and on the mode's own page. A mode with a quality of its own also
-shows 3D Quality, which writes the General tier (`scene3d.detail`); where the mode or the 3D Visualizers have chosen
-their own, the row shows that one, greyed, and says where to change it. Sphere is offered only if already admitted.
-"When Nothing Plays: Idle / Pause" (`widgets.spotify_visualizer.when_nothing_plays`) stands on the line of Enable
-Visualizer at the start of the right-hand column, the same control as in Settings
-(`ui/widgets/nothing_plays_choice.py`), with a few words behind it on what Pause looks like; the last page says a Pause.
-Transition choices edit activation and pool through the existing normalizer, preserving Random behavior. Advanced
-widget, mode and transition controls remain in their full Settings pages.
+the column Load of [what each Visualizer costs](Benchmarks.md#what-each-visualizer-costs), one bar less with Variable
+Rate Shading on and one less with DLSS or FSR (`estimated_system_load`), whatever tier or preset is chosen. The words
+are its tooltip and the row's description for a screen reader. Settings shows the same pill on the Visualizers page,
+beside each mode in Setup and on the mode's own page. A mode with a quality of its own also shows 3D Quality, which
+writes the General tier (`scene3d.detail`); where the mode or the 3D Visualizers have chosen their own, the row shows
+that one, greyed, and says where to change it. Sphere is offered only if already admitted. "When Nothing Plays: Idle /
+Pause" (`widgets.spotify_visualizer.when_nothing_plays`) stands on the line of Enable Visualizer at the start of the
+right-hand column, the same control as in Settings (`ui/widgets/nothing_plays_choice.py`), with a few words behind it on
+what Pause looks like; the last page says a Pause. Transition choices edit activation and pool through the existing
+normalizer, preserving Random behavior. Advanced widget, mode and transition controls remain in their full Settings
+pages.
 
 ## Accounts and retirement
 

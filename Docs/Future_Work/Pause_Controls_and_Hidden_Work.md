@@ -614,11 +614,11 @@ frame-time jitter never flips it. The frames between return at once. A working t
       behind the Settings that follow.
     - Not done: a real saver with a password, and a Dashboard started as administrator beside a normal saver.
 
-22. **Idle or Pause: what a Visualizer does while nothing plays (operator, 26 Dec):** "an option [...] between behaviour
-    of Visualizers when not playing audio: Idle or Pause. Idle is our current path and Pause is what SMP will use when
-    it has its settings open [...] The important part is checking recovery follows the same as a normal pause. And a
-    purely paused visualizer will just dim and freeze, fade out and fade in on restart. No need for PAUSED text in the
-    card." `[~]` Built 26 Dec; the operator has not seen it yet.
+22. **Idle or Pause: what a Visualizer does while nothing plays (operator, 26 Dec):** a choice between two behaviours
+    while no audio plays. Idle is how it was before; Pause is what the music player will use while its settings are
+    open. What matters is that the way back is the one of an ordinary pause. A Visualizer that is only paused dims and
+    stands still, fades out and fades in when it starts again, and its card needs no PAUSED text. `[~]` Built 26 Dec;
+    the operator has not seen it yet.
     - **One more park reason, no second pause.** `nothing_plays` is in `PARK_REASONS` and `SESSION_ENDING_PARK_REASONS`
       (`widgets/spotify_visualizer/visualizer_park.py`): the last frame stays, the session ends, and the last reason's
       end goes through `_renew_session`, as after a pause. The pause owner (`engine/pause_owner.py`) hears nothing of

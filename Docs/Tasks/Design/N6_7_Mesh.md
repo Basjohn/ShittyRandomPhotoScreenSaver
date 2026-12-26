@@ -102,7 +102,7 @@ it.
 
 ## The ice, its second use
 
-Operator, 26 Dec: "The ice surface was *always* supposed to use mesh shaders and enhance our mesh shader work." So the
+The operator always meant the ice surface to use mesh shaders and to improve our mesh shader work by it (26 Dec). So the
 ceiling of [Extruded Bubble's ice](N6_8_Frost.md#whole-scene-first) is judged on two things: its picture, and what every
 later mesh gets from it.
 

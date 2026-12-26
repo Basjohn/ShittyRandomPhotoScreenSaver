@@ -75,8 +75,8 @@ class VisualizerModeDescriptor:
     frame_runtime_module: str
     frame_runtime_class: str
     # How hard the mode works the computer, 1 (light) to ``MAX_SYSTEM_LOAD`` (very heavy): what the pill beside its name
-    # shows (``ui/widgets/load_pill.py``). The column Load of Docs/Reference/Benchmarks.md, "What each Visualizer costs":
-    # measured there first, never guessed. One value whatever 3D Quality and preset are chosen.
+    # shows (``ui/widgets/load_pill.py``), less one for each saving that is on (``estimated_system_load``). The column Load
+    # of Docs/Reference/Benchmarks.md, "What each Visualizer costs": measured there first, never guessed.
     system_load: int
     # What the mode does while playback is paused (``widgets/spotify_visualizer/mode_capabilities.py``): True, its
     # motion comes from engine ticks; False, presentation gives it a resting scene that needs no source, and in playback

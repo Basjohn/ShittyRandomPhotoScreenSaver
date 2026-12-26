@@ -39,6 +39,7 @@ from core.logging.logger import get_logger
 from core.settings.defaults import get_default_settings
 from core.settings.models import normalize_when_nothing_plays
 from core.settings.prepare_ahead import PREPARE_AHEAD_KEY, read_prepare_ahead
+from core.settings.scene3d_quality import is_scene3d_key, read_scene3d_section
 from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_mode_registry import (
     apply_visualizer_mode_disable,
@@ -130,6 +131,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._stand_over_choice()
         self._select_setup_page()
         self._loading = False
+        settings.settings_changed.connect(self._on_store_changed)
 
         logger.debug("VisualizersTab created")
 
@@ -335,6 +337,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             behavior_layout.addWidget(greyed)
 
         modes = shared_styles.add_check_columns(behavior_layout, columns=3, mark_width=LoadPill.WIDTH)
+        scene3d = read_scene3d_section(self._settings.get)
         for descriptor in iter_all_visualizer_mode_descriptors():
             if not is_mode_active(descriptor.mode_id):
                 continue
@@ -347,10 +350,11 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
                     mode, checked
                 )
             )
-            checkbox.setAccessibleDescription(load_words(descriptor.mode_id))
+            checkbox.setAccessibleDescription(load_words(descriptor.mode_id, scene3d))
             self._mode_admission_checkboxes[descriptor.mode_id] = checkbox
             modes.addWidget(checkbox)
-            pill = LoadPill(descriptor.mode_id)
+            pill = LoadPill(descriptor.mode_id, scene3d)
+            pill.words_changed.connect(checkbox.setAccessibleDescription)
             modes.addWidget(pill)
             modes.setAlignment(pill, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
@@ -685,6 +689,13 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
                 pill.setToolTip(tip)
                 pill.setAccessibleDescription(tip)
         return chosen
+
+    def _on_store_changed(self, key, _value) -> None:
+        """Variable Rate Shading, DLSS and FSR make a Visualizer lighter: its load pills follow them."""
+        if is_scene3d_key(key):
+            scene3d = read_scene3d_section(self._settings.get)
+            for pill in self.findChildren(LoadPill):
+                pill.set_scene3d(scene3d)
 
     def showEvent(self, event) -> None:  # noqa: N802
         """Another tab can choose a Visualizer (a layout slot applied in Arrange): the mark is read at each entry."""
