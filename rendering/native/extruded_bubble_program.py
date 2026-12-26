@@ -142,7 +142,7 @@ def ice_fields() -> list[str]:
 def _unread_ice(frost: bool, sheet: bool, lumps: bool, dust: bool) -> list[str]:
     """Those of them no part of the ice that is drawn reads."""
     read = ({"ice_now"} if frost or sheet or lumps or dust else set()) | ({"frost_step"} if frost or sheet else set())
-    read |= ({"ice_drift"} if lumps or dust else set()) | ({"ice_wakes", used_field("ice_wakes"), "ice_wake_grains"} if dust else set())
+    read |= ({"ice_drift"} if sheet or lumps or dust else set()) | ({"ice_wakes", used_field("ice_wakes"), "ice_wake_grains"} if dust else set())
     return [name for name in ice_fields() if name not in read]
 
 

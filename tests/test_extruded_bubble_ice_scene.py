@@ -62,7 +62,7 @@ def test_the_sheet_and_the_lumps_leave_a_scene_without_them_alone():
         assert {entry.name for entry in iced["passes"] if entry.name not in own and entry != before[entry.name] and "probe" not in entry.name} == changed
         # A field the program reads is not named as unread, and the other way round.
         assert set(plain["unread"]) >= set(iced["unread"]) and "ice_now" not in iced["unread"]
-        assert ("ice_drift" in iced["unread"]) == (part == "sheet")
+        assert "ice_drift" not in iced["unread"]                                 # each of them goes with the stream
         assert ("ice_wakes" in iced["unread"]) == (part != "dust")
     assert "ice_dust" in {entry.name for entry in program((4, False, True, "lumps", "dust"))["passes"]}
 
@@ -218,6 +218,40 @@ def test_drawn_the_sheet_lies_on_the_water_and_its_size_is_the_settings(drawn):
     assert much.sum() > 1.3 * little.sum() > 0
     # It is over the water, never below the eye's own level.
     assert much[-_SIZE[1] // 8:].mean() < 0.02 < much[:_SIZE[1] // 2].mean()
+
+
+_CEILING = {"identity": None, "frost": (0.0, 0.0), "ice_sheet": 1.0, "light_type": "Sunlit Surface", "light_fixed": True, "surface_style": "Wavelets",
+            "rays_enabled": False, "stream_direction": [-1.0, -0.78, 0.0, 1.0, 0.78, 0.0]}
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_the_sun_is_seen_through_the_ice_and_keeps_its_place_while_the_ice_goes_by(drawn):
+    hearts, pictures = [], []
+    for travel in (0.0, 1.0, 9.0):
+        picture = drawn(1.0, tilt=0.0, travel=travel, **_CEILING).sum(-1).astype(float)
+        rows, columns = np.nonzero(picture >= np.percentile(picture, 99.8))
+        hearts.append((np.median(columns), np.median(rows)))
+        pictures.append(picture)
+        assert picture.max() > 700                                          # white: no slab stands before it
+    assert np.ptp(np.array(hearts), axis=0).max() < 0.10 * _SIZE[0]
+    assert (np.abs(pictures[1] - pictures[0])[:_SIZE[1] // 3] > 24).mean() > 0.10
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_the_ice_goes_round_its_map_without_a_jump(drawn):
+    from rendering.gl_programs.extruded_bubble_ice_sheet import SHEET_ALONG, SHEET_SPAN
+    from rendering.gl_programs.steady_clock import PACES
+    from rendering.native.extruded_bubble_values import ice_look
+
+    x, z = ice_look(_parameters(ice=True, **{key: value for key, value in _CEILING.items() if key != "identity"}))["ice_sheet_way"][:2]
+    along, across = SHEET_ALONG
+    change = lambda at: np.abs(drawn(1.0, tilt=0.0, travel=at + 0.02, **_CEILING) - drawn(1.0, tilt=0.0, travel=at - 0.02, **_CEILING)).sum(-1).mean()
+    usual = max(change(at) for at in (3.0, 11.0))
+    assert usual > 0.0
+    for pace in (x * along - z * across, x * across + z * along):              # along the map's two sides
+        assert change(PACES / round(abs(pace) / SHEET_SPAN * PACES)) < 1.5 * usual      # exactly once round
 
 
 @pytest.mark.qt

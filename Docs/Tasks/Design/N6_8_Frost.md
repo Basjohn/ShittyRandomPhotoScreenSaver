@@ -321,15 +321,19 @@ than complimenting them. It is messy. The surface ice is low quality and low lig
 - **Depth.** The water is dark and clear, and only the rays and the gaps near the sun are bright. Measured as the median
   luma of 4 by 3 parts beside the mock, and from six orbit angles.
 - **The rays** (`iceColumns`) stand under every lead and thin place as many fine shafts with dark water between them.
-- **The sheet** covers all of the water: one map of 48 by 48 units, 2048 a side, that goes on past its edge. A few very
-  large slabs, more of a third of their size and whole small pieces of brash between them, one slab always before the
-  sun. Light passes by thickness: thin edges and small pieces are bright, thick middles dark, the open water near the
-  sun the brightest. No two neighbours have the same side, whiteness or breaks (`floeKind`). Far off slabs and water run
-  together into one soft ceiling.
-- **The defects of round three** had three causes. Torn sides (teeth, the notch): a slab's side was steeper than the
-  march through it looked for, so rays stepped over it; now `SHEET_STEEP` bounds both. Slivers: what was left of a small
-  piece between two slabs was drawn; now a piece is there only whole. Ghost outlines: the depth changed inside the ice,
-  where one slab took over from another; now it changes only in open water.
+- **The sheet** is one cover over all of the water: a map of 48 by 48 units, 2048 a side, that goes on past its edge
+  (`SHEET_COMPUTE`). Large crooked plates of about six units lie close together, a third of them broken again into
+  smaller ones. The leads between them are a tenth to a third of a unit wide, and young ice, thin and clear, has closed
+  most of them. Only near the sun have some plates melted back, so there the leads are wide. The ice hangs a fifth to a
+  third of a unit deep, with narrow worn sides; plates that lie tilted push one side deeper. Some are white with trapped
+  air and pitted, most are clear. Far off all of it runs together into one soft ceiling.
+- **It travels** with the stream at half its pace (`SHEET_PACE`, member `ice_sheet_way`): map, skin and light go
+  together, the sun keeps its place, and the map goes round without a jump. Measured over 8 s without bubbles: no area
+  of a hundredth of the picture changes by more than 5 % in a tenth of a second, and no point goes dark and light again
+  more than 0.6 times a second.
+- **What a side must hold to.** A plate's side is never steeper than the march through it looks for (`SHEET_STEEP`
+  bounds both), and in open water the march goes less than half as far as the map says the next edge is, for the map's
+  edges are bent. How deep a plate lies changes only in open water.
 - **Order** (`led` in the simulation, only with a sheet or lumps and bubbles all through the water). One bubble leads:
   always of the same size, through the middle of the water, so in the middle distance from every side, about a sixth of
   the picture's width; the next one is under way before it leaves. A smaller bubble may be seen only so much smaller,

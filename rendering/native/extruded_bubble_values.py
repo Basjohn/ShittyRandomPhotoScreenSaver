@@ -515,7 +515,8 @@ FROST_UNLIKE = 1.0
 def ice_look(parameters) -> dict[str, Any]:
     """What the Settings decide of the ice (its programs' members, by name): each part's own, for the parts that are drawn (the
     core refuses a value no pass reads)."""
-    from rendering.gl_programs.extruded_bubble_ice_sheet import SHEET_DEEP, SHEET_INNER
+    from rendering.gl_programs.extruded_bubble_ice_sheet import SHEET_DEEP, SHEET_INNER, SHEET_PACE
+    from core.settings.visualizer_paths import admit_path, direction_of
 
     parts, look = ice_parts(parameters), {}
     if "frost" in parts:
@@ -528,6 +529,8 @@ def ice_look(parameters) -> dict[str, Any]:
         below = [float(v) for v in scene_knobs(parameters)["sun_below"]]         # the light's own way, not the eye's to it
         look["ice_sheet"] = (SHEET_INNER * (1.0 - float(_own(parameters, "ice_sheet"))) ** 1.5, SHEET_DEEP,
                              below[0] / max(below[1], 0.35), below[2] / max(below[1], 0.35))
+        goes = direction_of(admit_path(_own(parameters, "stream_direction"), [0.0, 0.0], "stream"))             # it goes with the stream
+        look["ice_sheet_way"] = (SHEET_PACE * goes[0], SHEET_PACE * goes[2], 0.0, 0.0)
     if {*parts} & {"lumps", "dust"}:                          # one block, theirs
         look["ice_chunks"] = (*(float(v) for v in _own(parameters, "ice_chunks")), 0.0, 0.0)
         look["ice_dust"] = (float(_own(parameters, "ice_dust")), 0.0, 0.0, 0.0)
