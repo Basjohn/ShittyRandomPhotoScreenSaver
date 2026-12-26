@@ -309,6 +309,67 @@ TEST(aiff_every_storage_gives_every_sample_and_every_jump)
     proveExact(aiff(six, { PcmKind::Signed, 2, true }, "", true), format, six.stored());
 }
 
+TEST(a_file_that_claims_more_sound_than_it_holds_is_as_long_as_what_is_there)
+{
+    const Sound sound = makeSound(48000, 2, 16, 20000);
+    const PcmLayout plain { PcmKind::Signed, 2 };
+    for (Bytes file : { makeWav(sound), wav(sound, plain, { .longForm = true }), aiff(sound, { PcmKind::Signed, 2, true }) }) {
+        const Bytes whole = unpacked(file);
+        file.resize(file.size() - 5000 * 4 + 1); // in the middle of a frame
+        Reason reason;
+        const auto track = openTrack(file, reason);
+        CHECK(track != nullptr);
+        CHECK_SAME(track->frames(), int64_t(15000)); // so nobody can jump to where nothing is
+        track->seek(17000);
+        CHECK_SAME(track->position(), int64_t(15000));
+        track->seek(0);
+        const Bytes got = readOn(*track);
+        CHECK_SAME(got.size(), size_t(15000 * 4));
+        checkBytes(slice(got, 4, 0, 15000 - 480), slice(whole, 4, 0, 15000 - 480), 4, "what is there");
+        CHECK(track->ending().fault == Fault::CutShort);
+    }
+}
+
+TEST(a_wav_file_whose_length_counts_a_byte_that_belongs_to_no_frame_is_whole)
+{
+    // An odd number of bytes is followed by one more. Some programs count it, and some of those leave it out all the same.
+    const Sound sound = makeLoud(44100, 1, 24, 20001);
+    Bytes file = makeWav(sound);
+    const size_t length = file.size() - size_t(sound.frames()) * 3 - 4;
+    const Bytes counted = Writer().le(uint64_t(sound.frames()) * 3 + 1, 4).data;
+    std::copy(counted.begin(), counted.end(), file.begin() + ptrdiff_t(length));
+    proveExact(file, sound.format(), sound.stored());
+}
+
+TEST(a_wav_file_that_was_never_finished_plays_to_its_end)
+{
+    // Its length was to be filled in at the end, and so was the whole file's: that one ends where the sound begins.
+    const Sound sound = makeSound(48000, 2, 16, 20000);
+    const Bytes whole = makeWav(sound);
+    const size_t begins = whole.size() - sound.stored().size();
+    for (const uint32_t said : { 0u, uint32_t(begins - 8) }) {
+        const Case at("the file says " + std::to_string(said));
+        Bytes file = whole;
+        const Bytes length = Writer().le(said, 4).data;
+        std::copy(length.begin(), length.end(), file.begin() + 4);
+        std::fill_n(file.begin() + ptrdiff_t(begins - 4), 4, uint8_t(0));
+        proveExact(file, sound.format(), sound.stored());
+    }
+    // One that is finished and has no sound in it: what stands behind that is none either.
+    Bytes empty(whole.begin(), whole.begin() + ptrdiff_t(begins));
+    for (size_t at = begins - 4; at < begins; ++at)
+        empty[at] = 0;
+    const Bytes note = Writer().text("LIST").le(400, 4).bytes(Bytes(400, 0x55)).data;
+    empty.insert(empty.end(), note.begin(), note.end());
+    const Bytes length = Writer().le(empty.size() - 8, 4).data;
+    std::copy(length.begin(), length.end(), empty.begin() + 4);
+    Reason reason;
+    const auto track = openTrack(empty, reason);
+    CHECK(track != nullptr);
+    CHECK_SAME(track->frames(), int64_t(0));
+    CHECK(readOn(*track).empty() && !track->ending().failed());
+}
+
 TEST(broken_wav_and_aiff_files_harm_nobody)
 {
     const Sound sound = makeSound(44100, 2, 16, 3000);

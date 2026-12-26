@@ -133,7 +133,23 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       is refused although its frames could say all of it (the lead's decision, 23 Dec). A change of rate inside one song
       leaves a small tick (22 dB below the music from 44.1 to 48 kHz, louder where the rate halves or triples). Read in
       the code, not met in a file: a FLAC cut off exactly behind a whole frame ends without a word; two FLACs without
-      lengths put together, the longer one first, end too early; an odd FLAC is read through once when it is opened.
+      lengths put together, the longer one first, end too early; an odd FLAC is read through once when it is opened; in
+      two FLACs of one kind and exactly the same length put together, a jump before the first one has been played
+      through may land in the second; so it may in two Ogg recordings that carry the same number, when the second is
+      over 128 KB.
+- [ ] **An AIFF file whose program never came to fill in its length (26 Dec, read in the code).** A WAV of that kind
+      plays to its end since 26 December; an AIFF is called damaged, or plays nothing and counts as played
+      (`native/audio/src/containers/pcm_file.cpp`, `AiffFile::open`). Rare: such programs mostly write WAV. Owner:
+      whoever touches that reader next.
+- [ ] **The module's workflow builds any commit that GitHub finds by its number (26 Dec, read).** That is also one of a
+      stranger's copy of the repository, if its number is given by mistake (`audio-module.yml`, "Validate inputs", and
+      the product workflows). `audio-search.yml` asks since 26 December whether the commit lies on a branch of ours;
+      the same four lines would do there. Only the lead starts them. Owner: whoever touches those workflows next.
+- [ ] **The audio core's tests do not compile with GCC 13 and newer (26 Dec, found in WSL).** Two of its new warnings
+      are wrong about older lines (`Writer::text` in `native/audio/tests/support.h`, called by `makeWav`: "writing 1
+      byte into a region of size 0"; `loudness_test.cpp` 94 and 198: "possibly dangling reference"), and warnings are
+      errors there. The runner has Ubuntu 22.04 with GCC 11, so nothing is broken today. Owner: whoever moves the audio
+      module to a newer Ubuntu.
 - [ ] **The bars hear other frequencies on a device that does not run at 48 kHz (23 Dec, SMP audio core, read in the
       code, not measured).** The capture opens at the device's own rate (`utils/audio_capture.py`), but
       `widgets/spotify_visualizer/bar_computation.py` spreads the bars over the transform's bins by number, so for one

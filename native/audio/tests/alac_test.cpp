@@ -390,6 +390,10 @@ TEST(mp4_what_cannot_be_played_is_refused_with_a_reason)
     const Bytes type = box("ftyp", Writer().text("M4A ").be(0, 4).data);
     refused(joined({ type, box("moov", box("mvhd", Bytes(100, 0))) }), Fault::Unsupported);
     refused(joined({ type, box("mdat", Bytes(5000, 1)) }), Fault::Damaged);
+    // A rate that nobody plays, and an edit whose length cannot even be counted at it.
+    Packed wild = packed;
+    std::fill_n(wild.config.end() - 4, 4, uint8_t(0xFF));
+    refused(makeMp4(wild, sound, { .units = 1, .kept = int64_t(0xFFFFFFFF) * 44100, .clock = 1 }), Fault::Unsupported);
     // Made for streaming: the list is empty, and the packets are told with each piece.
     Bytes movie = makeMovie({ packed.config, {}, {} }, sound, {}, 0);
     movie = box("moov", joined({ Bytes(movie.begin() + 8, movie.end()), box("mvex", Bytes(8, 0)) }));

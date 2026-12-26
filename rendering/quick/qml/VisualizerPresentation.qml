@@ -75,7 +75,7 @@ Item {
         ctx.stroke()
         ctx.restore()
     }
-    // Full-display overlays (plan 01 §G, M3b): the preset toast and Now Playing. The owner sets
+    // Full-display overlays (plan 01 §G, M3b): the preset toast, Now Playing and System Stats. The owner sets
     // expandedOverlaysDrawn exactly while the display-wide card is drawn (and the displays are on); otherwise the
     // overlay Loader below is inactive and nothing of them exists. The rest are retained inputs the display manager
     // publishes at its edges (options per generation, the preset's name at activations, the Media model the
@@ -85,6 +85,9 @@ Item {
     property string expandedOverlayPresetName: ""
     property int expandedOverlayPresetSerial: 0
     property var expandedOverlayMediaModel: null
+    property var expandedOverlayStatsModel: null
+    // The display's pixels to one of ours, of the record that is drawn.
+    property real pixelRatio: 1.0
     property Item expandedOverlayOsdHost: null
     signal expandedOverlayTransportRequested(string key)
     signal expandedOverlaySeekRequested(real fraction)
@@ -562,6 +565,8 @@ Item {
             presetName: visualizerPresentationRoot.expandedOverlayPresetName
             presetSerial: visualizerPresentationRoot.expandedOverlayPresetSerial
             mediaModel: visualizerPresentationRoot.expandedOverlayMediaModel
+            statsModel: visualizerPresentationRoot.expandedOverlayStatsModel
+            pixelRatio: visualizerPresentationRoot.pixelRatio
             osdHost: visualizerPresentationRoot.expandedOverlayOsdHost
             revealOpen: visualizerPresentationRoot.startupRevealOpacity > 0.0
             inputAdmitted: visualizerPresentationRoot.widgetGlowAdmitted

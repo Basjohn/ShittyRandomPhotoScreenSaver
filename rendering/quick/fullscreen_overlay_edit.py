@@ -9,7 +9,8 @@ There is no second editor. Edit entered while the Visualizer is expanded opens t
 retained Edit layer (frames, corner handles, the wheel, Restore Size, snapping guides, undo, Save/Cancel, Enter/Esc).
 This module is what differs about those items:
 
-* **Items.** The preset toast and Now Playing's block (its whole overlay: artwork, text and Media Controls when shown).
+* **Items.** The preset toast and Now Playing's block (its whole overlay: artwork, text and Media Controls when shown),
+  and System Stats' rows while they are shown (its switch and its widget on).
   On a display with a Volume OSD, the OSD too (operator, 8 Nov: it shows during Fullscreen Edit, so it must be
   editable there): its placement over the expanded card, ``volume_osd`` (offset and scale from where its ordinary
   layout puts it), moved and scaled like the toast; it has no single-axis extents (no side strips). Its ordinary
@@ -87,15 +88,16 @@ PARTS: dict[str, tuple[str, tuple[str, ...]]] = {
     "preset": ("preset", ("offset_x", "offset_y", "scale", "text_width", "text_height")),
     "now_playing": ("now_playing", ("offset_x", "offset_y", "scale", "text_width", "text_height", BASE_WIDTH_KEY,
                                     CHILD_GEOMETRY_KEY)),
+    "system_stats": ("system_stats", ("offset_x", "offset_y", "scale", "text_width", "text_height")),
     "volume_osd": ("volume_osd", ("offset_x", "offset_y", "scale")),
 }
 #: The size factor the item's ``resize_scale`` (corner handles and the wheel) projects into.
-SCALE_KEY = {"preset": "scale", "now_playing": "scale", "volume_osd": "scale"}
+SCALE_KEY = {"preset": "scale", "now_playing": "scale", "system_stats": "scale", "volume_osd": "scale"}
 #: The (horizontal, vertical) extents the item's content box (side and diagonal handles) projects into: the toast's
 #: text box; Now Playing's block (its width beyond the natural artwork column, its height; plan 1C.3: the artwork and
-#: the text reflow inside it by the Media card's artwork rule).
+#: the text reflow inside it by the Media card's artwork rule); System Stats' stack of rows.
 EXTENT_KEYS = {"preset": ("text_width", "text_height"), "now_playing": ("text_width", "text_height"),
-               "volume_osd": ()}
+               "system_stats": ("text_width", "text_height"), "volume_osd": ()}
 #: The parts whose box has a base (plan 1C.3, lead 12 Nov): the block's width and height are stored at the first size
 #: gesture on it (a side handle, a corner, the wheel), and its width there as ``base_width``, the Media artwork rule's
 #: reference, so that first sample moves nothing.
@@ -178,8 +180,18 @@ def extent_value(size: float, *, font_size: float, inset: float = 0.0) -> float:
     return round(max(0.01, min(TEXT_EXTENT_MAX, box / max(1.0, float(font_size)))), 4)
 
 
-def _clamp_scale(value: float) -> float:
-    return round(max(SCALE_MIN, min(SCALE_MAX, float(value))), 4)
+def _clamp_scale(value: float, bounds: tuple[float, float] = (SCALE_MIN, SCALE_MAX)) -> float:
+    """``value`` within the admitted scales and, for a part that has them, those between which a change shows."""
+
+    low, high = max(SCALE_MIN, min(SCALE_MAX, bounds[0])), max(SCALE_MIN, min(SCALE_MAX, bounds[1]))
+    return round(max(low, min(max(low, high), float(value))), 4)
+
+
+def _scale_range(snapshot: Mapping[str, Any] | None, overlay: str) -> tuple[float, float]:
+    """The scales between which ``overlay`` changes on this display (System Stats' rows have bounds of their own)."""
+
+    slot = snapshot["slots"].get(overlay, {}) if snapshot is not None else {}
+    return slot.get("scale_range", (SCALE_MIN, SCALE_MAX))
 
 
 def _kept_edge(requested: float, requested_extent: float, previous: float, previous_extent: float,
@@ -268,7 +280,7 @@ class FullscreenOverlayEdit:
         canonical = canonical_fullscreen_overlays()
         for part, (overlay, keys) in PARTS.items():
             if part not in snapshot["parts"]:
-                continue        # the Volume OSD on a display without one
+                continue        # the Volume OSD on a display without one, System Stats while it is not shown
             payload = {key: deepcopy(self._committed[overlay][key]) for key in keys}
             roles = CHILD_ROLES.get(part, ())
             children = normalize_child_geometry(payload.get(CHILD_GEOMETRY_KEY), roles) if roles else {}
@@ -276,7 +288,9 @@ class FullscreenOverlayEdit:
                 # Ordinary Edit's carrier holds no key while every child is authored: Cancel/undo compare alike.
                 payload.pop(CHILD_GEOMETRY_KEY, None)
             rect = _qrect(snapshot["parts"][part], self._origin)
-            scale = float(payload[SCALE_KEY[part]])
+            # The scale it is drawn at: a stored one beyond what this display draws stays stored, but a resize starts
+            # from the frame on screen.
+            scale = _clamp_scale(payload[SCALE_KEY[part]], _scale_range(snapshot, overlay))
             # Restore Size's authored payload: the canonical size members (scale, extents, artwork factors), no
             # children's records; the offsets are re-derived from the frame the ordinary reset keeps.
             authored = {key: deepcopy(canonical[overlay][key]) for key in keys if key != CHILD_GEOMETRY_KEY}
@@ -412,6 +426,18 @@ class FullscreenOverlayEdit:
             self._projecting = False
         self._notify(changed, skip=_item)
 
+    def restored(self, item: CustomLayoutSessionItem) -> None:
+        """An undo put an earlier state back: the scale it was drawn at then was no resize, so it is drawn anew.
+
+        What can be drawn may have changed since (a row came or went). The stored scale is the state that returned.
+        """
+
+        part = edit_part(item)
+        if part is None:
+            return
+        stored = item.current_size_payload.get(SCALE_KEY[part], item.resize_scale)
+        item.resize_scale = _clamp_scale(stored, _scale_range(self._geometry(), PARTS[part][0]))
+
     def _apply_edit(self, item: CustomLayoutSessionItem) -> None:
         """Turn ``item``'s edited generic state (frame, ``resize_scale``, content box) into its placement members.
 
@@ -427,16 +453,23 @@ class FullscreenOverlayEdit:
         previous = QRect(self._drawn.get(key, requested))
         payload = {name: deepcopy(item.current_size_payload[name]) for name in keys
                    if name in item.current_size_payload}
-        scale = _clamp_scale(item.resize_scale)
+        snapshot = self._geometry()
+        if snapshot is not None and part not in snapshot["parts"]:
+            return              # it left while Edit is open (a last row without its reading, a Volume OSD gone)
+        stored = float(payload.get(SCALE_KEY[part], item.resize_scale))
+        bounds = _scale_range(snapshot, overlay)
+        scale = _clamp_scale(item.resize_scale, bounds)
+        # A move, a side handle, or a resize the display cannot show: the stored scale stays as it is.
+        rescaled = scale != _clamp_scale(stored, bounds)
+        kept_scale = scale if rescaled else _clamp_scale(stored)
         item.resize_scale = scale
         box = item.current_content_extent
-        snapshot = self._geometry()
         if snapshot is None:
-            payload[SCALE_KEY[part]] = scale
+            payload[SCALE_KEY[part]] = kept_scale
             item.current_size_payload = payload
             return
         base_key = BASE_KEYS.get(part)
-        sizing = scale != float(payload.get(SCALE_KEY[part], scale)) or box is not None
+        sizing = rescaled or box is not None
         if base_key is not None and sizing and float(payload.get(base_key) or 0.0) <= 0.0:
             # The first size gesture on the block: store the block as drawn now (its box on both axes, read before
             # this sample changes anything, in ems of the font it is drawn at) and its width as the base. The gesture
@@ -446,7 +479,7 @@ class FullscreenOverlayEdit:
                 if float(payload.get(name) or 0.0) <= 0.0:
                     payload[name] = value
             payload[base_key] = drawn_now[EXTENT_KEYS[part][0]]
-        payload[SCALE_KEY[part]] = scale
+        payload[SCALE_KEY[part]] = kept_scale
         if box is not None and EXTENT_KEYS[part]:
             last = self._boxes.get(key)
             reference = last if last is not None else (previous.width() / scale, previous.height() / scale)
@@ -507,7 +540,12 @@ class FullscreenOverlayEdit:
         for item in self.items():
             values = snapshot["parts"].get(edit_part(item))
             if values is None:
-                continue        # the Volume OSD left this display mid-session: its frame stays where it was
+                continue        # the Volume OSD or System Stats went mid-session: its frame stays where it was
+            overlay = PARTS[edit_part(item)][0]
+            if "scale_range" in snapshot["slots"][overlay]:
+                # What can be drawn moved (a row came or went): the resize goes on from what is drawn now.
+                item.resize_scale = _clamp_scale(item.current_size_payload[SCALE_KEY[edit_part(item)]],
+                                                 _scale_range(snapshot, overlay))
             rect = _qrect(values, self._origin)
             self._drawn[item.source_key] = QRect(rect)
             if rect != item.current_global_rect:

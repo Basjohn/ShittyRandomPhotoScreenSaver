@@ -173,11 +173,12 @@ Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, af
     ice goes with the glass under it, last of all, for it hangs below.
   - All twelve presets share this glass, so the operator sees a film of before and after first (Night Water, Canopy Cut
     and one with ice), and the even fade stays until they have chosen. Cost against main at 4K, on both backends.
-- [ ] **14. Voxel Sphere: no round spots on the cubes** (operator, 24 Dec, with a picture: "sometimes its gloss gives us
-  circles but sphere is not really a circle"; small). Cause, read in the source: `glintHere` in
-  `rendering/quick/visualizer/implementations/sphere_voxel.py` lights every direction within one angle of the key light,
-  and such a cone is a disc on a face that is only a little domed. Give the mirrored light the shape of a window, as the
-  two strips beside it are: its two axes across the light, straight sides, slightly soft corners, the same area and
-  brightness, each tile askew as now. No new control, no change to how the music lights it, nothing on a matt finish.
-  Both backends' packs are baked again. Before and after at 3x in every preset with gloss; the operator sees them, for
-  the look is approved.
+- [~] **14. Voxel Sphere: no round spots on the cubes, and single blocks for tracer and voice** (asked for on 24 and
+  26 Dec; built 26 Dec, the operator has yet to judge it). The gloss is lines of light over a face and triangles at its
+  corners: a wide line with a narrow one beside it, which may fade out partway over the face. The operator chose this
+  first version over two later ones: every cube mirrors one light, so all lines run the same way, and a place, lean or
+  width of its own for each cube looked contradictory. Nothing on a matt finish, no new control.
+  - The tracer is three single blocks at most, which part outward when they come close. The voice is three surface
+    blocks that touch, one of them in full light, and walks to its next place block by block ([as
+    built](../Reference/Sphere_Visualizer.md)). How the music drives and lights both is unchanged.
+  - Pictures and verdicts: `.artifacts/evidence/visualizers/sphere/20261226_line_gloss` (`round_3` is what stands).

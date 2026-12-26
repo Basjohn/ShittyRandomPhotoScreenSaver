@@ -121,11 +121,46 @@ def test_canonical_default_has_the_schema_every_consumer_reads(profile):
     assert get_default_settings(profile)["widgets"]["spotify_visualizer"][KEY] == value
 
 
-def test_the_two_overlays_default_to_different_corners():
-    # The operator's placements (preset top left, Now Playing bottom left) are defaults, not pinned here; the bar is
-    # only that the two do not start stacked in one corner.
+def test_the_overlays_default_to_different_corners():
+    # The operator's placements (preset top left, Now Playing bottom left, System Stats top right) are defaults, not
+    # pinned here; the bar is only that none start stacked in one corner.
     value = canonical_fullscreen_overlays()
-    assert value["preset"]["corner"] != value["now_playing"]["corner"]
+    assert len({value[overlay]["corner"] for overlay in OVERLAY_IDS}) == len(OVERLAY_IDS)
+
+
+def test_system_stats_over_the_fullscreen_visualizer_is_off_until_asked_and_needs_its_widget():
+    from core.settings.fullscreen_overlays import SYSTEM_STATS_SWITCH_KEY, system_stats_overlay_wanted
+
+    canonical = require_canonical_default("widgets.system_stats")
+    assert canonical[SYSTEM_STATS_SWITCH_KEY] is False
+    assert not system_stats_overlay_wanted({"enabled": True})
+    for enabled in (False, True):
+        for switch in (False, True):
+            section = {"enabled": enabled, SYSTEM_STATS_SWITCH_KEY: switch}
+            assert system_stats_overlay_wanted(section) is (enabled and switch)
+    for junk in (None, "on", [], {}):
+        assert system_stats_overlay_wanted(junk) is False
+
+
+def test_a_layout_slot_leaves_the_overlays_and_the_switch_as_they_are(tmp_path):
+    """A slot holds the layout of the desk. What stands over the fullscreen Visualizer, and where, is no part of it:
+    saving and loading one changes none of it, for System Stats as for the other overlays."""
+    from core.settings import layout_slots
+    from core.settings.stored_values import thaw
+
+    manager = _manager(tmp_path)
+    widgets = thaw(manager.get("widgets", {}))
+    widgets["system_stats"].update(enabled=True, show_over_fullscreen=True)
+    widgets["spotify_visualizer"][KEY] = _flipped()
+    saved = layout_slots.save_layout_slot(widgets, 1)
+    changed = thaw(saved)
+    changed["system_stats"].update(show_over_fullscreen=False)
+    changed["spotify_visualizer"][KEY] = canonical_fullscreen_overlays()
+    changed["system_stats"].update(position="Bottom Right")
+    applied = layout_slots.apply_layout_slot(changed, 1)
+    assert applied["system_stats"]["position"] == widgets["system_stats"]["position"]      # the slot was applied
+    assert applied["system_stats"]["show_over_fullscreen"] is False
+    assert applied["spotify_visualizer"][KEY] == canonical_fullscreen_overlays()
 
 
 def test_a_well_formed_value_round_trips_and_unknown_members_are_dropped():
@@ -484,7 +519,9 @@ def test_the_qml_projection_carries_every_option():
     value = _flipped()
     projected = resolve_expanded_overlay_config({KEY: value})
     assert projected["fontFamily"] == value["font_family"] and projected["fontSize"] == value["font_size"]
-    for overlay, name in (("preset", "preset"), ("now_playing", "nowPlaying")):
+    names = {"preset": "preset", "now_playing": "nowPlaying", "system_stats": "systemStats"}
+    assert set(names) == set(OVERLAY_IDS)
+    for overlay, name in names.items():
         options = value[overlay]
         assert projected[name]["corner"] == options["corner"]
         assert projected[name]["alwaysShow"] is options["always_show"]

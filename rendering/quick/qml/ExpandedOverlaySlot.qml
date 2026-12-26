@@ -53,6 +53,11 @@ Item {
     readonly property color adjustedCardColor: stage ? Qt.rgba(
         stage.cardColor.r, stage.cardColor.g, stage.cardColor.b,
         SurfaceContrast.adjustedDensity(stage.cardColor.a, cardFillOpacityAdjust)) : "transparent"
+    // The card's fill, edge and corners: the widget cards'; System Stats' rows bring their own card's.
+    property color cardFill: adjustedCardColor
+    property color cardEdge: stage ? stage.borderColor : "transparent"
+    property vector4d cardCorners: stage ? Qt.vector4d(stage.cornerRadius, stage.cornerRadius, stage.cornerRadius,
+                                                       stage.cornerRadius) : Qt.vector4d(0, 0, 0, 0)
     readonly property real unit: {
         const value = Number(options.scale)
         return isFinite(value) && value > 0 ? Math.max(0.5, Math.min(3.0, value)) : 1.0
@@ -65,7 +70,8 @@ Item {
     // Text on the overlay's own card reads like a widget card's (the theme's card text); on the bare Visualizer it is
     // white (operator, 8 Nov).
     readonly property color textColor: cardOn && stage ? stage.cardTextColor : "#ffffffff"
-    readonly property real padding: cardOn && stage ? Math.round(fontSize * 0.5) + stage.cardBorderWidth : 0.0
+    property real contentPadding: Math.round(fontSize * 0.5)
+    readonly property real padding: cardOn && stage ? contentPadding + stage.cardBorderWidth : 0.0
     // The widest an overlay grows: under half the safe area, so a left and a right overlay never meet and a left one
     // never reaches the right-hand controls.
     readonly property real maxContentWidth: stage ? Math.max(48.0, stage.safeWidth * 0.45 - 2.0 * padding) : 48.0
@@ -116,8 +122,11 @@ Item {
     readonly property real anchoredY: stage ? (bottomSide ? stage.height - cornerBottom - height - stackShift
                                                           : cornerTop + stackShift) : 0.0
     function clamp(value, low, high) { return Math.max(low, Math.min(Math.max(low, high), value)) }
-    x: stage ? clamp(anchoredX + offsetX * stage.safeWidth, stage.safeInset,
-                     stage.width - stage.safeInset - width) : 0.0
+    // An overlay whose lines must end on whole pixels gives the display's pixels to one of ours (0: placed freely).
+    property real pixelGrid: 0.0
+    function onGrid(value) { return pixelGrid > 0.0 ? Math.round(value * pixelGrid) / pixelGrid : value }
+    x: stage ? onGrid(clamp(anchoredX + offsetX * stage.safeWidth, stage.safeInset,
+                            stage.width - stage.safeInset - width)) : 0.0
     // Wherever an overlay reaches into the column of the card's right-hand controls (from any corner), it keeps
     // clear of them vertically: no overlay ever sits under the collapse glyph, Reset Camera or the preset steps.
     readonly property bool reachesControls: stage ? x + width > stage.rightControlsLeft : false
@@ -125,8 +134,8 @@ Item {
                                                               : stage.safeInset) : 0.0
     readonly property real bottomBound: stage ? (reachesControls ? Math.max(stage.safeInset, stage.bottomRightReserve)
                                                                  : stage.safeInset) : 0.0
-    y: stage ? clamp(anchoredY + offsetY * stage.safeHeight, topBound,
-                     stage.height - bottomBound - height) : 0.0
+    y: stage ? onGrid(clamp(anchoredY + offsetY * stage.safeHeight, topBound,
+                            stage.height - bottomBound - height)) : 0.0
     onXChanged: if (editing) stage.noteEditGeometry()
     onYChanged: if (editing) stage.noteEditGeometry()
     onWidthChanged: if (editing) stage.noteEditGeometry()
@@ -349,10 +358,11 @@ Item {
         sourceComponent: OverlayCard {
             shellEnabled: true
             padding: 0.0
-            backgroundColor: slot.adjustedCardColor
-            borderColor: slot.stage.borderColor
+            backgroundColor: slot.cardFill
+            borderColor: slot.cardEdge
             borderWidth: slot.stage.cardBorderWidth
-            cornerRadius: slot.stage.cornerRadius
+            cornerRadius: Math.max(slot.cardCorners.x, slot.cardCorners.y, slot.cardCorners.z, slot.cardCorners.w)
+            cornerRadii: slot.cardCorners
             surfaceMaterial: slot.cardSurfaceMode === "inherit" ? slot.stage.surfaceMaterial : slot.cardSurfaceMode
             surfaceBackdrop: slot.cardSurfaceMode === "normal" ? null : slot.stage.surfaceBackdrop
             surfaceTextColor: slot.textColor

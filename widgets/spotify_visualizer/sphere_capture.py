@@ -165,6 +165,8 @@ def capture_sphere(widget: Any, engine: Any, context: Any):
         tracer_phase=resolved.tracer_phase,
         section_drives=resolved.section_drives,
         voice_places=resolved.voice_places,
+        voice_blocks=resolved.voice_blocks,
+        tracer_blocks=resolved.tracer_blocks,
         zone_lights=resolved.zone_lights,
         incoming_drive=resolved.incoming_drive,
         incoming_density=resolved.incoming_density,

@@ -104,6 +104,17 @@ public:
         }
     }
 
+    // Where a longer recording with the same number stands behind this one, the file's end is that one's, and only the page
+    // that says it is the last shows where this one has ended.
+    void correct(Contents &contents) override
+    {
+        Page page;
+        if (at_ >= end_ || !(page_.flags & kLast) || !readPage(at_, page) || !(page.flags & kFirst))
+            return;
+        contents.next = end_ = at_;
+        contents.frames = std::max<int64_t>(position_ - contents.delay, 0);
+    }
+
     bool skip(uint64_t reach) override
     {
         if (!lost_)
@@ -403,7 +414,7 @@ private:
         if (!found) {
             // The end of the file belongs to somebody else: another recording was put behind this one.
             uint64_t low = firstPage_, high = end_;
-            while (high - low > kMostPage) {
+            while (high - low > kReadThrough) {
                 const uint64_t middle = low + (high - low) / 2;
                 if (searchPage(middle, high, page) && page.serial == serial_)
                     low = page.at + page.size();
@@ -412,9 +423,10 @@ private:
             }
             found = follow(low > 2 * kMostPage + firstPage_ ? low - 2 * kMostPage : firstPage_, last);
         }
-        if (found && readPage(last.at + last.size(), page) && (page.flags & kFirst))
+        const bool follows = found && readPage(last.at + last.size(), page);
+        if (follows && (page.flags & kFirst))
             contents.next = page.at; // another recording in a row
-        else if (found && !(last.flags & kLast))
+        else if (found && (!(last.flags & kLast) || (follows && page.serial == serial_)))
             contents.missing = isBroken(last.at + last.size()) ? damaged("The end of the file is damaged.") : cutShort();
         if (found)
             end_ = last.at + last.size(); // what follows is not this recording
@@ -438,16 +450,17 @@ private:
         return p && size <= end_ - at;
     }
 
-    // From `at` on, page by page: the last one of the stream on which a packet ends.
+    // From `at` on, page by page: the last one of the stream on which a packet ends. Behind the page that says so, or in front
+    // of one that begins, lies another recording. It may even have the same number.
     bool follow(uint64_t at, Page &last)
     {
         bool found = false;
         Page page;
         for (; searchPage(at, end_, page); at = page.at + page.size()) {
-            if (page.serial == serial_ && page.granule >= 0)
-                last = page, found = true;
-            else if (found && (page.flags & kFirst))
+            if (found && ((last.flags & kLast) || (page.flags & kFirst)))
                 break;
+            if (page.serial == serial_ && page.granule >= 0 && !(page.flags & kFirst))
+                last = page, found = true;
         }
         return found;
     }
@@ -459,7 +472,7 @@ private:
         bool found = false;
         uint64_t low = firstPage_, high = end_;
         Page page;
-        while (high - low > 2 * kMostPage) {
+        while (high - low > kReadThrough) {
             const uint64_t middle = low + (high - low) / 2;
             uint64_t at = middle;
             bool there = false;

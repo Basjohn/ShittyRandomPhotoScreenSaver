@@ -1,9 +1,11 @@
 import QtQuick
 import QtQuick.Effects
 import "MediaArtworkRule.js" as ArtworkRule
+import "SystemStatsRowOrder.js" as RowOrder
 
-// The Expanded Visualizer's full-display overlays (plan 01 §G, milestone M3b): the preset's name and Now Playing
-// (Artist, Song and Artwork), each fading in and out gently on its own event.
+// The Expanded Visualizer's full-display overlays (plan 01 §G, milestone M3b): the preset's name, Now Playing
+// (Artist, Song and Artwork) and, where the user asks for it, the rows of the System Stats card, each fading in and out
+// gently on its own event.
 //
 // VisualizerPresentation.qml loads this only while the display-wide card is drawn (and the displays are on), so on
 // every other display, and at any other time, none of it exists: no item, binding, animation or Media subscription.
@@ -12,15 +14,18 @@ import "MediaArtworkRule.js" as ArtworkRule
 //
 // Sources, never a second one: the preset's display name (title-cased by Python at the activation edge), and the
 // Media model the Visualizer's playback truth already binds (MediaPresentationModel: one coherent snapshot of
-// title, artist and artwork, and the one artwork image provider). Media Controls emit transportRequested; Python
+// title, artist and artwork, and the one artwork image provider), and the System Stats card's own model, which reads on
+// under the cover exactly while systemStatsShown says its rows are up. Media Controls emit transportRequested; Python
 // routes it to the Media card's own transport owner.
 //
 // Events: entering the full display (once the startup reveal has opened), a preset announcement, a change of the
 // track's identity, and playback resuming (paused -> playing: Now Playing shows again, as on a track change; operator,
 // 8 Nov), and with Now Playing's Show On Hover the pointer arriving where it is placed (a HoverHandler edge; it holds
-// while the pointer rests and fades after it leaves). Nothing else reveals an overlay; nothing runs at rest.
+// while the pointer rests and fades after it leaves). System Stats has no event of its own: it stands (its Always Show is
+// on until the user says otherwise), and without it comes with each of the others' events. Nothing else reveals an
+// overlay; nothing runs at rest.
 //
-// Fullscreen Edit (M3c): while ``editing`` (the Edit session is open on this display's overlays) both overlays show
+// Fullscreen Edit (M3c): while ``editing`` (the Edit session is open on this display's overlays) the overlays show
 // and hold, with a quiet placeholder where there is no preset name or track yet, so each can be grabbed; their
 // geometry changes are reported through editGeometryChanged (Python re-reads the Edit frames: the preset toast and
 // Now Playing's block, whose parts are its children for ordinary Edit's child editor). When Edit ends they return to
@@ -34,6 +39,8 @@ Item {
     property string presetName: ""
     property int presetSerial: 0
     property var mediaModel: null
+    // The System Stats card's model while its rows are wanted here, else null.
+    property var statsModel: null
     // The OSD's foreground lane: a showing OSD keeps priority over an overlay beneath it.
     property Item osdHost: null
     // The generation's startup reveal has opened (a restore before reveal waits for it).
@@ -63,6 +70,8 @@ Item {
     property real cardShadowOffsetY: 4.0
     // How far down (top right) and up (bottom right) the card's own controls reach from its edges.
     property real topRightReserve: 0.0
+    // The display's pixels to one of ours.
+    property real pixelRatio: 1.0
     property real bottomRightReserve: 0.0
 
     signal transportRequested(string key)
@@ -117,8 +126,11 @@ Item {
     // ---- options (Settings: Visualizers -> Fullscreen Mode; widgets.spotify_visualizer.fullscreen_overlays)
     readonly property var presetOptions: config && config.preset ? config.preset : ({})
     readonly property var nowPlayingOptions: config && config.nowPlaying ? config.nowPlaying : ({})
+    readonly property var systemStatsOptions: config && config.systemStats ? config.systemStats : ({})
     readonly property string fontFamily: config && config.fontFamily ? String(config.fontFamily) : "Inter"
     readonly property real fontSize: config && Number(config.fontSize) > 0 ? Number(config.fontSize) : 30.0
+    // The size a new user has. A name set larger is drawn as large as its room allows, but no smaller than this.
+    readonly property real usualFontSize: config && Number(config.usualFontSize) > 0 ? Number(config.usualFontSize) : 30.0
     readonly property color cardTextColor: config && config.cardTextColor ? config.cardTextColor : "#ffffffff"
 
     // ---- the safe area: the card's interior, inset by its border and a margin that grows with the display
@@ -139,7 +151,7 @@ Item {
 
     // A showing overlay in the same corner as ``slot`` (it would have to make room).
     function cornerPeerShowing(slot) {
-        const peers = [presetSlot, nowPlayingSlot]
+        const peers = [presetSlot, nowPlayingSlot, systemStatsSlot]
         for (let i = 0; i < peers.length; ++i) {
             const peer = peers[i]
             if (peer !== slot && peer.corner === slot.corner && peer.shown && peer.presence > 0.001)
@@ -167,9 +179,15 @@ Item {
         return false
     }
 
-    // Stacking: two overlays in one corner stack without overlapping, the newer nearer the corner's edge.
-    function stackShiftFor(slot, peer) {
-        return peer.corner === slot.corner && peer.shown && peer.order > slot.order ? peer.height + stackGap : 0.0
+    // Stacking: overlays in one corner stack without overlapping, the newer nearer the corner's edge.
+    function stackShiftFor(slot, peers) {
+        let shift = 0.0
+        for (let i = 0; i < peers.length; ++i) {
+            const peer = peers[i]
+            if (peer.corner === slot.corner && peer.shown && peer.order > slot.order)
+                shift += peer.height + stackGap
+        }
+        return shift
     }
 
     // ---- events
@@ -189,6 +207,25 @@ Item {
             presetSlot.reveal()
         if (liveTrackKey.length > 0 || editing)
             nowPlayingSlot.reveal()
+        if (statsWanted)
+            systemStatsSlot.reveal()
+    }
+
+    // System Stats: there is a card whose rows are wanted here, and it has rows.
+    readonly property bool statsWanted: !!statsModel
+        && (statsModel.enabledMetricCount > 0 || statsModel.gpuPlaceKept === true)
+    readonly property bool systemStatsShown: systemStatsSlot.shown
+    onStatsWantedChanged: {
+        if (!entered)
+            return
+        if (statsWanted)
+            systemStatsSlot.reveal()
+        else
+            systemStatsSlot.conceal()
+    }
+    function showStatsAgain() {
+        if (entered && statsWanted)
+            systemStatsSlot.resume()
     }
 
     Component.onCompleted: {
@@ -202,11 +239,14 @@ Item {
         // same bounded window as a track change). Already up (Always Show, or still showing) it stays as it is.
         if (entered && previous === "paused" && livePlaybackState === "playing" && liveTrackKey.length > 0)
             nowPlayingSlot.resume()
+        if (previous === "paused" && livePlaybackState === "playing")
+            showStatsAgain()
     }
     onRevealOpenChanged: enter()
     onPresetSerialChanged: {
         if (entered && (presetName.length > 0 || editing))
             presetSlot.reveal()
+        showStatsAgain()
     }
     onLiveTrackKeyChanged: {
         if (!entered)
@@ -215,6 +255,8 @@ Item {
             nowPlayingSlot.reveal()
         else
             nowPlayingSlot.conceal()
+        if (liveTrackKey.length > 0)
+            showStatsAgain()
     }
     onEditingChanged: {
         if (!entered)
@@ -224,10 +266,13 @@ Item {
                 ? presetName : editPresetPlaceholder))
             nowPlayingSlot.holdForEdit(nowPlayingSlot.contentKey !== liveTrackKey
                 || (liveTrackKey.length === 0 && nowPlayingSlot.contentTitle !== editTitlePlaceholder))
+            if (statsWanted)
+                systemStatsSlot.holdForEdit(false)
             noteEditGeometry()
         } else {
             presetSlot.endEdit(presetName.length > 0)
             nowPlayingSlot.endEdit(liveTrackKey.length > 0)
+            systemStatsSlot.endEdit(statsWanted)
         }
     }
 
@@ -248,7 +293,7 @@ Item {
         fadeOutMs: 1400
         swapOutMs: 420
         swapInMs: 560
-        stackShift: overlays.stackShiftFor(presetSlot, nowPlayingSlot)
+        stackShift: overlays.stackShiftFor(presetSlot, [nowPlayingSlot, systemStatsSlot])
         // A set text width replaces the natural one (the name elides in it); a set height is at least one line and
         // gives the name as many lines as fit (it wraps, then elides). Unset, it is one line at its natural width.
         readonly property real lineHeight: Math.max(1.0, Math.ceil(presetMetrics.height))
@@ -256,9 +301,13 @@ Item {
             ? Math.round(Math.min(maxBoxWidth, Math.max(minimumTextWidth, setTextWidth))) : 0.0
         readonly property real boxHeight: setTextHeight > 0.0
             ? Math.round(Math.min(maxBoxHeight, Math.max(lineHeight, setTextHeight))) : 0.0
-        readonly property int lineCount: boxHeight > 0.0 ? Math.max(1, Math.floor((boxHeight + 0.5) / lineHeight)) : 1
+        // A name set larger than the usual size shrinks until it fits its room (its width, and a set height with as many
+        // lines as that takes), down to the usual size; only then is it cut.
+        readonly property real smallestSize: Math.min(fontSize, overlays.usualFontSize)
+        readonly property int lineCount: boxHeight > 0.0
+            ? Math.max(1, Math.floor((boxHeight + 0.5) / (lineHeight * smallestSize / fontSize))) : 1
         naturalWidth: boxWidth > 0.0 ? boxWidth : Math.min(Math.ceil(presetText.implicitWidth), maxContentWidth)
-        naturalHeight: boxHeight > 0.0 ? boxHeight : Math.ceil(presetText.implicitHeight)
+        naturalHeight: boxHeight > 0.0 ? boxHeight : presetText.height
         property string contentText: ""
         onSwapContent: contentText = overlays.presetName.length > 0 || !overlays.editing
             ? overlays.presetName : overlays.editPresetPlaceholder
@@ -271,18 +320,27 @@ Item {
             id: presetText
             objectName: "expandedOverlayPresetText"
             width: presetSlot.naturalWidth
-            height: presetSlot.boxHeight > 0.0 ? presetSlot.boxHeight : implicitHeight
+            height: presetSlot.boxHeight > 0.0 ? presetSlot.boxHeight : Math.ceil(implicitHeight
+                * Math.min(1.0, glyphs.fontInfo.pixelSize / Math.max(1.0, effectiveFont.pixelSize)))
             text: presetSlot.contentText
+            fontSizeMode: presetSlot.lineCount > 1 ? Text.Fit : Text.HorizontalFit
+            minimumPixelSize: Math.round(presetSlot.smallestSize)
             font.family: overlays.fontFamily
             font.pixelSize: Math.max(1, Math.round(presetSlot.fontSize))
             font.weight: Font.DemiBold
             color: presetSlot.textColor
             elide: Text.ElideRight
             wrap: presetSlot.lineCount > 1
-            breakLongWords: true
+            breakLongWords: presetSlot.smallestSize >= presetSlot.fontSize
             maximumLineCount: presetSlot.lineCount
             verticalAlignment: Text.AlignVCenter
             horizontalAlignment: presetSlot.rightSide ? Text.AlignRight : Text.AlignLeft
+            TextHalo {
+                glyphs: presetText.glyphs
+                pixelSize: presetText.glyphs.fontInfo.pixelSize
+                active: !presetSlot.cardOn && presetText.text.length > 0
+            }
+            shadowEnabled: presetSlot.cardOn
             shadowSoft: true
             shadowColor: overlays.textShadowColor
             shadowOffsetX: 0.0
@@ -311,7 +369,7 @@ Item {
         fadeOutMs: 2000
         swapOutMs: 700
         swapInMs: 900
-        stackShift: overlays.stackShiftFor(nowPlayingSlot, presetSlot)
+        stackShift: overlays.stackShiftFor(nowPlayingSlot, [presetSlot, systemStatsSlot])
         // The block is its content box: the artwork beside the text group (plan 1C.3).
         naturalWidth: blockWidth
         naturalHeight: blockHeight
@@ -369,17 +427,22 @@ Item {
         readonly property bool seekShown: options.seekBar === true
         readonly property real seekHeight: Math.max(2.0, Math.round(Number(overlays.seekLook("height", 6.0))
                                                                      * controlsFactor))
-        // The natural artwork: a square as tall as the natural block (at least 3.1 ems, at least the text stack).
-        readonly property real artBase: Math.max(Math.round(fontSize * 3.1), Math.ceil(stackHeight))
-        readonly property real gap: Math.round(fontSize * 0.55)
+        // The natural artwork: a square as tall as the natural block (at least 3.1 ems, at least the text stack), and at
+        // most half of what an overlay may take of the display's width: the text beside it has the other half, so at
+        // the largest sizes the block never reaches the other side.
+        readonly property real artBase: Math.min(Math.max(Math.round(fontSize * 3.1), Math.ceil(stackHeight)),
+                                                 Math.floor(Math.max(48.0, (maxContentWidth - gap) / 2.0)))
+        readonly property real gap: Math.round(Math.min(fontSize * 0.55, Math.max(24.0, maxContentWidth * 0.05)))
         // The natural metadata width: the half-screen cap applies to the unedited layout; the screen's capacity is the
         // final constraint, so long titles fit instead of crossing the edge.
         // (Whole pixels, so a block stored at its first edit draws exactly the natural block it was.)
         readonly property real textWidthLimit: Math.max(48.0, Math.floor(
             Math.min(maxBoxWidth - artBase - gap, maxContentWidth - artBase - gap)))
         readonly property real naturalTextWidth: Math.min(textWidthLimit,
-            Math.ceil(Math.max(titleText.implicitWidth, artistText.implicitWidth,
-                              albumShown ? albumText.implicitWidth : 0.0, controlsShown ? controlsWidth : 0.0)))
+            Math.ceil(Math.max(titleText.implicitWidth, artistWidth, albumWidth, controlsShown ? controlsWidth : 0.0)))
+        // As wide as the lines under the song are at their own size, not at the one the song's fit leaves them.
+        readonly property real artistWidth: Math.ceil(artistMetrics.advanceWidth(contentArtist))
+        readonly property real albumWidth: albumShown ? Math.ceil(albumMetrics.advanceWidth(contentAlbum)) : 0.0
         // ---- The block's content box (plan 1C.3; the operator: "X/Y artwork should adjust, media does this well").
         // Its side handles are ordinary Edit's content box, as the Media card's content extent: they give or take the
         // block's width and height, and the artwork reflows inside it by the Media card's one artwork rule
@@ -414,7 +477,7 @@ Item {
             : 0.0
         readonly property real boxHeight: setTextHeight > 0.0
             ? Math.round(Math.min(maxBoxHeight, Math.max(stackHeight, setTextHeight))) : 0.0
-        readonly property real blockHeight: boxHeight > 0.0 ? boxHeight : artBase
+        readonly property real blockHeight: boxHeight > 0.0 ? boxHeight : Math.max(artBase, Math.ceil(stackHeight))
         // The width given since the base (none without a stored width and base).
         readonly property real artExtraWidth: boxWidth > 0.0 && setBaseWidth > 0.0
             ? boxWidth - (setBaseWidth + artBase + gap) : 0.0
@@ -423,7 +486,7 @@ Item {
                                          (boxWidth > 0.0 ? boxWidth : artBase + gap + artRoom) - gap, artRoom, artFloor,
                                          blockHeight, 1.0, artTextKeep),
             blockHeight, artMaxAspect))
-        readonly property real artHeight: Math.round(blockHeight)
+        readonly property real artHeight: Math.round(boxHeight > 0.0 ? blockHeight : artBase)
         readonly property real naturalBlockWidth: artWidth + gap + naturalTextWidth
         readonly property real blockWidth: boxWidth > 0.0 ? boxWidth : naturalBlockWidth
         // The text group's column: the block's width beside the artwork.
@@ -433,7 +496,13 @@ Item {
         readonly property int metadataLines: boxHeight > 0.0
             ? 1 + Math.max(0, Math.floor((boxHeight - stackHeight + 0.5)
                                        / (titleLineHeight + artistMetrics.height + (albumShown ? albumMetrics.height : 0)))) : 1
-        readonly property int titleLines: metadataLines
+        // A block larger than usual keeps for the title all the height its other rows leave: the title takes the largest
+        // size, on as many lines as that needs, that fits there, but no smaller than the usual one.
+        readonly property real smallestTitle: Math.min(fontSize, overlays.usualFontSize)
+        readonly property bool titleFills: fontSize > smallestTitle
+        readonly property real titleRoom: Math.max(titleLineHeight, Math.floor(blockHeight - stackHeight + titleLineHeight))
+        readonly property int titleLines: titleFills
+            ? Math.max(1, Math.floor(titleRoom / (titleLineHeight * smallestTitle / fontSize))) : metadataLines
         readonly property bool albumShown: !!overlays.mediaModel && overlays.mediaModel.showAlbum === true
             && contentAlbum.length > 0
         readonly property bool playing: !!overlays.mediaModel
@@ -650,8 +719,10 @@ Item {
                 y: (parent.height - height) / 2.0
                 width: textBlock.width
                 readonly property real spacing: Math.round(nowPlayingSlot.fontSize * 0.12)
-                readonly property real naturalHeight: titleText.height + spacing + artistText.height
-                    + (nowPlayingSlot.albumShown ? spacing + albumText.height : 0.0)
+                // Between the lines, in proportion to the size they are drawn at.
+                readonly property real lineSpacing: Math.round(spacing * titleText.fitted)
+                readonly property real naturalHeight: titleText.drawnHeight + lineSpacing + artistText.height
+                    + (nowPlayingSlot.albumShown ? lineSpacing + albumText.height : 0.0)
                     + (nowPlayingSlot.seekShown ? 2.0 * spacing + nowPlayingSlot.seekHeight : 0.0)
                     + (nowPlayingSlot.controlsShown ? 2.0 * spacing + controlsSpacer.height + nowPlayingSlot.controlsHeight
                        : 0.0)
@@ -677,8 +748,7 @@ Item {
                     id: textGroup
                     objectName: "expandedOverlayNowPlayingMetadata"
                     width: Math.min(textColumn.width, Math.ceil(Math.max(
-                        titleText.implicitWidth, artistText.implicitWidth,
-                        nowPlayingSlot.albumShown ? albumText.implicitWidth : 0.0, 1.0)))
+                        titleText.implicitWidth, nowPlayingSlot.artistWidth, nowPlayingSlot.albumWidth, 1.0)))
                     height: textColumn.metadataBottom
                     x: nowPlayingSlot.contentRightSide ? textColumn.width - width : 0.0
                     // Where the group's origin sits in the block's coordinates before its own record moves it.
@@ -752,6 +822,15 @@ Item {
                         objectName: "expandedOverlayTitle"
                         // As wide as its text draws (up to the column, where it elides or wraps), on the group's side.
                         width: Math.min(Math.ceil(implicitWidth), textGroup.width)
+                        readonly property real fitted: nowPlayingSlot.titleFills || maximumLineCount === 1
+                            ? Math.min(1.0, glyphs.fontInfo.pixelSize / Math.max(1.0, effectiveFont.pixelSize)) : 1.0
+                        // What it is fitted into, and how high its lines then are: the artist stays close under them.
+                        height: nowPlayingSlot.titleFills ? nowPlayingSlot.titleRoom : drawnHeight
+                        readonly property real drawnHeight: Math.ceil(
+                            nowPlayingSlot.titleFills ? glyphs.contentHeight : implicitHeight * fitted)
+                        fontSizeMode: nowPlayingSlot.titleFills ? Text.Fit : Text.HorizontalFit
+                        minimumPixelSize: nowPlayingSlot.titleFills ? Math.round(nowPlayingSlot.smallestTitle) : 12
+                        breakLongWords: !nowPlayingSlot.titleFills
                         x: nowPlayingSlot.textRight("metadata") ? textGroup.width - width : 0.0
                         text: nowPlayingSlot.contentTitle
                         font.family: overlays.fontFamily
@@ -760,6 +839,12 @@ Item {
                         color: nowPlayingSlot.textColor
                         maximumLineCount: nowPlayingSlot.titleLines
                         horizontalAlignment: nowPlayingSlot.textRight("metadata") ? Text.AlignRight : Text.AlignLeft
+                        TextHalo {
+                            glyphs: titleText.glyphs
+                            pixelSize: titleText.glyphs.fontInfo.pixelSize
+                            active: !nowPlayingSlot.cardOn && nowPlayingSlot.contentTitle.length > 0
+                        }
+                        shadowEnabled: nowPlayingSlot.cardOn
                         shadowSoft: true
                         shadowColor: overlays.textShadowColor
                         shadowOffsetX: 0.0
@@ -768,7 +853,7 @@ Item {
                     MediaMetadataText {
                         id: artistText
                         objectName: "expandedOverlayArtist"
-                        y: titleText.height + textColumn.spacing
+                        y: titleText.drawnHeight + textColumn.lineSpacing
                         // A part inside the group (``artist``, the Media card's role): scaled whole and moved from its
                         // row, on top of the group's own transform; kept inside the block.
                         readonly property real partScale: nowPlayingSlot.childWidthScale("artist")
@@ -794,10 +879,20 @@ Item {
                         maximumLineCount: nowPlayingSlot.metadataLines
                         font.family: overlays.fontFamily
                         font.pixelSize: Math.max(1, Math.round(nowPlayingSlot.fontSize * 0.74))
+                        // The song is fitted to the column; the lines under it keep their proportion to it, so it is
+                        // never the smaller one.
+                        largestPixelSize: Math.round(titleText.glyphs.fontInfo.pixelSize * 0.74)
                         color: nowPlayingSlot.textColor
                         opacity: 0.88
                         elide: Text.ElideRight
                         horizontalAlignment: nowPlayingSlot.textRight("artist") ? Text.AlignRight : Text.AlignLeft
+                        TextHalo {
+                            glyphs: artistText.glyphs
+                            pixelSize: artistText.glyphs.fontInfo.pixelSize
+                            density: 12
+                            active: !nowPlayingSlot.cardOn && nowPlayingSlot.contentArtist.length > 0
+                        }
+                        shadowEnabled: nowPlayingSlot.cardOn
                         shadowSoft: true
                         shadowColor: overlays.textShadowColor
                         shadowOffsetX: 0.0
@@ -808,17 +903,25 @@ Item {
                         objectName: "expandedOverlayAlbum"
                         visible: nowPlayingSlot.albumShown
                         x: nowPlayingSlot.textRight("metadata") ? textGroup.width - width : 0.0
-                        y: artistText.y + artistText.height + textColumn.spacing
+                        y: artistText.y + artistText.height + textColumn.lineSpacing
                         width: Math.min(Math.ceil(implicitWidth), textGroup.width)
                         height: visible ? implicitHeight : 0.0
                         text: nowPlayingSlot.contentAlbum
                         font.family: overlays.fontFamily
                         font.pixelSize: Math.max(1, Math.round(nowPlayingSlot.fontSize * 0.74 * 0.82))
+                        largestPixelSize: Math.round(titleText.glyphs.fontInfo.pixelSize * 0.74 * 0.82)
                         font.italic: true
                         maximumLineCount: nowPlayingSlot.metadataLines
                         color: nowPlayingSlot.textColor
                         opacity: 0.75
                         horizontalAlignment: nowPlayingSlot.textRight("metadata") ? Text.AlignRight : Text.AlignLeft
+                        TextHalo {
+                            glyphs: albumText.glyphs
+                            pixelSize: albumText.glyphs.fontInfo.pixelSize
+                            density: 12
+                            active: !nowPlayingSlot.cardOn && nowPlayingSlot.albumShown
+                        }
+                        shadowEnabled: nowPlayingSlot.cardOn
                         shadowSoft: true
                         shadowColor: overlays.textShadowColor
                         shadowOffsetX: 0.0
@@ -945,6 +1048,91 @@ Item {
                     nextObjectName: "expandedOverlayTransport_next"
                     onTransportRequested: function(key) { overlays.transportRequested(key) }
                 }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------ System Stats
+    ExpandedOverlaySlot {
+        id: systemStatsSlot
+        objectName: "expandedOverlaySystemStats"
+        stage: overlays
+        options: overlays.systemStatsOptions
+        defaultCorner: "top_right"
+        // Never the wallpaper's backdrop over a live Visualizer, as Now Playing.
+        cardSurfaceMode: "normal"
+        cardShadowBlur: overlays.cardBorderWidth > 0.0 ? overlays.cardShadowBlur : 0.0
+        fadeInMs: 1300
+        holdMs: 5200
+        fadeOutMs: 2000
+        stackShift: overlays.stackShiftFor(systemStatsSlot, [presetSlot, nowPlayingSlot])
+        // Always Show turned on or off while it is here: it comes to stand, or goes as after an event.
+        onAlwaysShowChanged: if (overlays.entered && overlays.statsWanted && !overlays.editing) _showAgain()
+
+        // The model whose rows are drawn: kept until the fade-out ends, so switched-off rows fade as they stand.
+        property var rowsModel: null
+        readonly property var liveModel: overlays.statsModel
+        onLiveModelChanged: if (liveModel) rowsModel = liveModel
+        onShownChanged: if (!shown) rowsModel = liveModel
+        Component.onCompleted: rowsModel = liveModel
+
+        cardFill: rowsModel ? rowsModel.cardFillColor : adjustedCardColor
+        cardEdge: rowsModel ? rowsModel.cardEdgeColor : overlays.borderColor
+        cardCorners: rowsModel ? rowsModel.cardCorners : Qt.vector4d(0, 0, 0, 0)
+
+        // The GPU's row comes and goes with its reading, as on the card.
+        property real gpuPlace: rowsModel && rowsModel.gpuPlaceKept ? 1.0 : 0.0
+        property real gpuPresence: rowsModel && rowsModel.gpuShown ? 1.0 : 0.0
+        Behavior on gpuPlace { enabled: systemStatsSlot.visible
+            NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+        Behavior on gpuPresence { enabled: systemStatsSlot.visible
+            NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+
+        // ---- size: rows at the card's own type sizes, scaled so that a number of the card (32 px) is as tall as the
+        // overlays' text, three quarters as wide as the card's. They stop growing where they would take more than a
+        // third of the display's width or reach the card's own controls, and stop shrinking where their small print
+        // could not be read (9 px; it is 14 px on the card).
+        readonly property real pixelRatio: overlays.pixelRatio
+        pixelGrid: pixelRatio
+        function px(length) { return Math.round(length * pixelRatio) / pixelRatio }
+        readonly property real rowWidth: 0.75 * (rowsModel ? rowsModel.baseAuthoredWidth - 32.0 : 488.0)
+        readonly property real margin: cardOn ? 14.0 : 0.0
+        readonly property real edge: cardOn ? overlays.cardBorderWidth : 0.0
+        readonly property real widest: overlays.width / 3.0
+        readonly property real clearHeight: Math.max(1.0, overlays.height
+            - Math.max(overlays.safeInset, overlays.topRightReserve)
+            - Math.max(overlays.safeInset, overlays.bottomRightReserve))
+        // The rows' height at one card unit a pixel; it grows with the scale (each row rounds to a pixel on its own).
+        readonly property real unitHeight: rowsModel ? RowOrder.compactHeight(rowsModel.rowOrder, gpuPlace) : 300.0
+        readonly property real largestScale: Math.max(0.05, Math.min(
+            (widest - 2.0 * edge) / (rowWidth + 2.0 * margin),
+            (clearHeight - 2.0 * edge - 6.0) / (unitHeight + 2.0 * margin)))
+        readonly property real smallestScale: Math.min(largestScale, 9.0 / 14.0)
+        readonly property real rowScale: Math.max(smallestScale, Math.min(largestScale, fontSize / 32.0))
+        // The same two bounds as this overlay's own scale (Fullscreen Edit stops there).
+        readonly property real scaleFloor: smallestScale * 32.0 / Math.max(1.0, overlays.fontSize)
+        readonly property real scaleCeiling: largestScale * 32.0 / Math.max(1.0, overlays.fontSize)
+        contentPadding: cardOn ? px(margin * rowScale + edge) - edge : 0.0
+        // A set box (Fullscreen Edit's side handles) widens or narrows the rows and gives them height, never less than
+        // their own, so no row is cut or lost.
+        naturalWidth: Math.floor(Math.min(widest - 2.0 * padding, setTextWidth > 0.0
+            ? Math.max(300.0 * rowScale, setTextWidth) : rowWidth * rowScale) * pixelRatio) / pixelRatio
+        readonly property real rowsHeight: rowsLoader.item ? rowsLoader.item.implicitHeight : 1.0
+        naturalHeight: setTextHeight > 0.0
+            ? px(Math.min(clearHeight - 2.0 * padding, Math.max(rowsHeight, setTextHeight))) : rowsHeight
+
+        Loader {
+            id: rowsLoader
+            active: !!systemStatsSlot.rowsModel
+            sourceComponent: SystemStatsRows {
+                systemStatsModel: systemStatsSlot.rowsModel
+                onCard: systemStatsSlot.cardOn
+                gpuPlace: systemStatsSlot.gpuPlace
+                gpuPresence: systemStatsSlot.gpuPresence
+                unit: systemStatsSlot.rowScale
+                pixelRatio: systemStatsSlot.pixelRatio
+                width: systemStatsSlot.naturalWidth
+                setHeight: systemStatsSlot.setTextHeight > 0.0 ? systemStatsSlot.naturalHeight : 0.0
             }
         }
     }

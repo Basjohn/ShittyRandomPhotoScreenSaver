@@ -171,10 +171,13 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     2. [ ] [The ice's whole scene, rough](Docs/Tasks/Design/N6_8_Frost.md#whole-scene-first): the sheet with its gap and
        rays, the [lumps](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards) and the preset's water, each in its simplest
        form. The operator sees it at that point. Six rounds built (branch `worktree-agent-a40fcb30a7cf1f6e4`, off in
-       every preset): one place from every side since the fifth, ice with light in it since the sixth. The seventh gave
-       it weight, the mock's fall of light and pale lumps; the eighth closed the ice over the whole surface with the sun
-       behind it, from every angle, but it reads as rock or silk (Visual Auditor 5 of 10, the lead 7). The ninth draws
-       the plates and ridges as real bodies with mesh shaders and [makes the shared mesh work better on the
+       every preset; the minimum bar is `20261226_light_everywhere` in
+       `.artifacts/evidence/visualizers/extruded_bubble/ice`, the operator's words on it: a big step the right way, not
+       the finish. Its rule for all light here: the sun lies on the whole surface, everywhere, and is only brighter
+       where it stands): one place from every side since the fifth, ice with light in it since the sixth. The seventh
+       gave it weight, the mock's fall of light and pale lumps; the eighth closed the ice over the whole surface with
+       the sun behind it, from every angle, but it reads as rock or silk (Visual Auditor 5 of 10, the lead 7). The ninth
+       draws the plates and ridges as real bodies with mesh shaders and [makes the shared mesh work better on the
        way](Docs/Tasks/Design/N6_7_Mesh.md#the-ice-its-second-use), core changes included (operator, 26 Dec: it was
        always meant so; the height map gave folds and stays only as the thin ice behind them), first in a small study
        (26 Dec: the first round that reads as sea ice; lead 6, Visual Auditor 3.5, who is right: flat cards with
@@ -260,12 +263,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     6. [ ] HE-AAC, last of the formats.
   - *Beside them, now:* [ ] [the GPU on the System Stats card, and a GPU figure for any clock](Docs/Tasks/QoL.md). Moved
     up 25 Dec (operator: useful to every user, and to them in place of the Task Manager's). In main since 26 Dec: the
-    card's row, and the figure in the performance text and the usage log. In work: the same rows over a fullscreen
-    Visualizer, fading in at the top right, a user's choice. Left: AMD and Intel.
-  - *Workhorse, between the visual slot's heavy runs:* Voxel Sphere's round spots
-    ([box 14](Docs/Tasks/VisualImprovements.md#the-boxes)); then [Sphere's stored
-    proof](Docs/Tasks/NativeModes.md#sphere-proof), some night. After the ice film is merged: all shader packs baked
-    without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`).
+    card's row, and the figure in the performance text and the usage log. The same rows over a
+    fullscreen Visualizer, a user's choice, are in main `[~]` and wait for the operator's look. Left: AMD and Intel.
+  - *Workhorse, between the visual slot's heavy runs:* Voxel Sphere's gloss in lines and its single blocks for tracer
+    and voice are in main, to be judged by the operator ([box 14](Docs/Tasks/VisualImprovements.md#the-boxes)); then
+    [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night. After the ice film is merged: all
+    shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`).
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.

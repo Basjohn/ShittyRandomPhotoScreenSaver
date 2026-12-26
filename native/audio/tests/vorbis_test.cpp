@@ -10,7 +10,7 @@
 using namespace srpss_audio;
 using namespace test;
 
-#ifdef __SANITIZE_ADDRESS__
+#ifdef SRPSS_AUDIO_CHECKER
 // libvorbis's encoder loses one description of itself when it is set up for six channels (vorbisenc.c writes a second one
 // over it). It is only in the tests, so the memory checker is told to let this one function pass.
 extern "C" __attribute__((visibility("default"))) const char *__lsan_default_suppressions()
@@ -25,6 +25,7 @@ struct VorbisOptions {
     float quality = 0.4f;
     int64_t moved = 0; // added to every page's count: below 0, the beginning is to be dropped
     std::vector<std::string> notes = {};
+    size_t title = 70000; // letters: longer than a page
 };
 
 Bytes encode(const Sound &sound, const VorbisOptions &options = {})
@@ -36,7 +37,7 @@ Bytes encode(const Sound &sound, const VorbisOptions &options = {})
     vorbis_info_init(&info);
     CHECK_SAME(vorbis_encode_init_vbr(&info, long(sound.channels), long(sound.rate), options.quality), 0);
     vorbis_comment_init(&comment);
-    vorbis_comment_add_tag(&comment, "TITLE", std::string(70000, 't').c_str()); // longer than a page
+    vorbis_comment_add_tag(&comment, "TITLE", std::string(options.title, 't').c_str());
     for (const std::string &note : options.notes)
         vorbis_comment_add(&comment, note.c_str());
     CHECK_SAME(vorbis_analysis_init(&dsp, &info), 0);
@@ -85,7 +86,7 @@ Bytes encode(const Sound &sound, const VorbisOptions &options = {})
 }
 
 const AddFileKind vorbisFiles({ "Vorbis", [](const Sound &sound, const std::vector<std::string> &notes) {
-    return encode(sound, { .notes = notes });
+    return encode(sound, { .notes = notes, .title = 10 });
 }, false });
 
 struct Source {
@@ -206,8 +207,31 @@ TEST(vorbis_cut_and_damaged_files_play_what_is_good_and_say_why_they_end)
     proveDamage(file, wanted, marks[0].at, mostLost(marks));
 }
 
+TEST(ogg_a_page_that_counts_to_where_no_recording_is_counts_nothing)
+{
+    const Bytes file = encode(makeSound(44100, 2, 16, 60000)), whole = unpacked(file);
+    const std::vector<size_t> pages = pagesOf(file);
+    const size_t last = pages[pages.size() - 2];
+    const int64_t before = granuleOf(file, pages[pages.size() - 3]); // so far the pages before it reach
+    CHECK(before > 480);
+    for (const int64_t count : { std::numeric_limits<int64_t>::min() + 1, -(int64_t(1) << 50), int64_t(1) << 50, std::numeric_limits<int64_t>::max() }) {
+        const Case at("a count of " + std::to_string(count));
+        Bytes broken = file;
+        const Bytes number = Writer().le(uint64_t(count), 8).data;
+        std::copy(number.begin(), number.end(), broken.begin() + ptrdiff_t(last + 6));
+        mendPages(broken);
+        Reason reason;
+        const auto track = openTrack(broken, reason);
+        CHECK(track != nullptr);
+        CHECK_SAME(track->frames(), before);
+        const Bytes got = readOn(*track);
+        CHECK_SAME(got.size(), size_t(before) * 8);
+        checkBytes(slice(got, 8, 0, before - 480), slice(whole, 8, 0, before - 480), 8, "what is counted");
+    }
+}
+
 TEST(vorbis_broken_files_harm_nobody)
 {
     survive(encode(makeSound(44100, 2, 16, 9000)), 12000, mendPages);
-    survive(encode(makeSound(48000, 6, 16, 5000), { .quality = 0.1f }), 8000, mendPages);
+    survive(encode(makeSound(48000, 6, 16, 5000), { .quality = 0.1f, .title = 10 }), 8000, mendPages);
 }

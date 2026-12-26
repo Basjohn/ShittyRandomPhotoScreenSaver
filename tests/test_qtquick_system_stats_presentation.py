@@ -247,7 +247,9 @@ def test_system_stats_registry_icon_and_qml_are_presentation_only() -> None:
     from ui.resources.assets import resource_path
 
     assert QFile.exists(resource_path("widgets/system/system_stats_tools.svg"))
-    qml = (QML_ROOT / descriptor.qml_filename).read_text(encoding="utf-8")
+    # The card and its row (one file, the fullscreen overlay's too).
+    qml = "".join((QML_ROOT / name).read_text(encoding="utf-8")
+                  for name in (descriptor.qml_filename, "SystemStatsRow.qml"))
     for forbidden in (
         "Timer {",
         "psutil",
@@ -994,20 +996,52 @@ def card(qt_app):
 
 
 @pytest.mark.qt
-def test_the_gpu_row_comes_with_its_first_reading_and_moves_no_other_row(card) -> None:
+def test_the_gpu_row_comes_second_and_the_rows_after_it_make_room(card) -> None:
     stats = card()
     before, height = stats.boxes(), stats.height
     assert not stats.panel("Gpu").isVisible()
 
     stats.feed(_gpu_sample())
-    stats.until(lambda: stats.panel("Gpu").opacity() == 1.0)
+    stats.until(lambda: stats.panel("Gpu").opacity() == 1.0 and stats.item.property("gpuPlace") == 1.0)
     stats.fit()
-    gpu, network = stats.panel("Gpu"), stats.panel("Network")
+    after, gpu = stats.boxes(), stats.panel("Gpu")
     assert gpu.isVisible() and stats.height > height
-    for name, (y, tall) in stats.boxes().items():
-        assert (y, tall) == pytest.approx(before[name], abs=0.25), name
-    assert gpu.y() > network.y() + network.height() and gpu.height() == pytest.approx(network.height())
-    assert gpu.mapToItem(stats.item, 0.0, gpu.height()).y() <= float(stats.item.property("metricPaintBottom")) + 0.02
+    assert after["Cpu"] == pytest.approx(before["Cpu"], abs=0.25)
+    assert gpu.y() == pytest.approx(before["Ram"][0], abs=0.25)                       # the second place
+    step = before["Ram"][0] - before["Cpu"][0]
+    for name in ("Ram", "Uptime", "Network"):
+        assert after[name] == pytest.approx((before[name][0] + step, before[name][1]), abs=0.5), name
+    last = stats.panel("Network")
+    assert last.mapToItem(stats.item, 0.0, last.height()).y() <= float(stats.item.property("metricPaintBottom")) + 0.02
+
+
+@pytest.mark.qt
+def test_a_row_without_a_bar_has_its_text_in_its_middle(card) -> None:
+    stats = card()
+    stats.feed(_gpu_sample())
+    stats.until(lambda: stats.item.property("gpuPlace") == 1.0)
+    for name in ("Uptime", "Network"):
+        panel = stats.panel(name)
+        found = {item.objectName(): item for item in panel.childItems()}
+        prefix = panel.property("objectPrefix")
+        label, detail, value = (found[prefix + part] for part in ("Label", "Detail", "Value"))
+        assert (label.y() + detail.y() + detail.height()) / 2.0 == pytest.approx(panel.height() / 2.0, abs=0.5)
+        assert value.y() + value.height() / 2.0 == pytest.approx(panel.height() / 2.0, abs=0.5)
+
+
+def test_one_order_for_the_card_and_the_rows_over_the_visualizer() -> None:
+    """The model says it, and neither QML file places a row by a count of its own."""
+    def order(**settings):
+        config = SystemStatsPresentationConfig.from_widgets_mapping({"system_stats": settings})
+        model = SystemStatsPresentationModel(config, SystemStatsPresentationStyle.project(
+            config, dict(require_canonical_default("widgets.shadows"))))
+        return list(model.rowOrder)
+
+    assert order()[:2] == ["cpu", "gpu"] and len(order()) == 5
+    assert order(show_cpu=False)[0] == "gpu" and "gpu" not in order(show_gpu=False)
+    for name in ("SystemStatsPresentation.qml", "SystemStatsRows.qml"):
+        source = (QML_ROOT / name).read_text(encoding="utf-8")
+        assert "RowOrder.before(" in source and "showMemory" not in source and "showUptime" not in source
 
 
 @pytest.mark.qt
@@ -1036,7 +1070,8 @@ def test_a_driver_that_cannot_be_read_gives_the_place_back(card, driver) -> None
 
 @pytest.mark.qt
 @pytest.mark.parametrize("extra", (0, 30, 60))
-def test_a_height_too_low_for_the_gpu_row_is_the_other_rows_alone(card, driver, extra) -> None:
+def test_a_card_too_low_for_every_row_drops_the_last_and_keeps_the_gpus(card, driver, extra) -> None:
+    """A box saved with four rows keeps its size and the rows their height: CPU and GPU stay, the last one goes."""
     driver(False)
     without = card()
     driver(True)
@@ -1045,9 +1080,25 @@ def test_a_height_too_low_for_the_gpu_row_is_the_other_rows_alone(card, driver, 
         each.model.set_content_extent(each.model.authoredWidth, each.model.baseAuthoredHeight + extra)
         each.fit()
     stats.feed(_gpu_sample())
-    stats.until(lambda: stats.boxes() == without.boxes())
-    assert not stats.panel("Gpu").isVisible()
-    assert stats.item.property("visibleMetricStackHeight") == without.item.property("visibleMetricStackHeight")
+    stats.until(lambda: stats.panel("Gpu").opacity() == 1.0 and stats.item.property("gpuPlace") == 1.0)
+    assert stats.height == without.height
+    assert [stats.panel(name).isVisible() for name in ("Cpu", "Gpu", "Ram", "Uptime", "Network")] == [True] * 4 + [False]
+    assert stats.panel("Cpu").height() >= 58.0
+
+    # Its driver stops answering: the last row comes back, in a glide and not at a jump.
+    seen = []
+
+    def back() -> bool:
+        network = stats.panel("Network")
+        seen.append(network.opacity() if network.isVisible() else 0.0)
+        assert not network.isVisible() or network.y() + network.height() <= float(
+            stats.item.property("metricContentPaintBottom")) + 0.02
+        return stats.item.property("gpuPlace") == 0.0
+
+    stats.feed(_gpu_sample("unavailable", None, None, None))
+    stats.until(back)
+    assert stats.boxes() == without.boxes() and stats.panel("Network").opacity() == 1.0
+    assert seen == sorted(seen) and any(0.02 < share < 0.98 for share in seen)
 
 
 @pytest.mark.qt
@@ -1062,7 +1113,7 @@ def test_the_others_take_the_place_of_a_gpu_row_as_it_fades_and_never_at_a_jump(
     stats.feed(_gpu_sample())
     stats.until(lambda: stats.panel("Gpu").opacity() == 1.0 and stats.item.property("gpuPlace") == 1.0)
     five = stats.panel("Ram").y()
-    assert five < alone and stats.height == height
+    assert five != alone and stats.height == height
 
     passed = []
 
@@ -1070,8 +1121,9 @@ def test_the_others_take_the_place_of_a_gpu_row_as_it_fades_and_never_at_a_jump(
         gpu, ram = stats.panel("Gpu"), stats.panel("Ram")
         if gpu.isVisible():
             # Where it stands and how much of it there is go together: nothing overlaps, nothing is left empty.
-            assert gpu.y() + gpu.height() == pytest.approx(
-                float(stats.item.property("representativePanelY")) + float(stats.item.property("authoredMetricStackHeight")))
+            assert gpu.y() + float(stats.item.property("gpuPlace")) * float(stats.item.property("metricStep")) == \
+                pytest.approx(ram.y())
+            assert gpu.height() == pytest.approx(stats.panel("Cpu").height() * float(stats.item.property("gpuPlace")))
             passed.append((ram.y() - five) / (alone - five))
         return not gpu.isVisible()
 
@@ -1146,19 +1198,17 @@ def test_a_restart_keeps_the_row_while_its_reading_is_awaited(card) -> None:
 
 
 @pytest.mark.qt
-def test_a_height_the_user_chose_stays_and_keeps_the_rows_it_had(card) -> None:
+def test_a_height_the_user_chose_stays_and_a_taller_one_shows_every_row(card) -> None:
     stats = card()
     stats.model.set_content_extent(stats.model.authoredWidth, stats.model.baseAuthoredHeight)
     stats.fit()
     height = stats.height
     stats.feed(_gpu_sample())
-    stats.fit()
-    assert stats.model.gpuShown and stats.height == height
-    assert all(stats.panel(name).isVisible() for name in ("Cpu", "Ram", "Uptime", "Network"))
-    assert not stats.panel("Gpu").isVisible()
+    stats.until(lambda: stats.panel("Gpu").opacity() == 1.0 and stats.item.property("gpuPlace") == 1.0)
+    assert stats.height == height and not stats.panel("Network").isVisible()
     stats.model.set_content_extent(stats.model.authoredWidth, height + 2 * stats.model.extraRowHeight)
     stats.fit()
-    stats.until(lambda: stats.panel("Gpu").isVisible() and stats.panel("Gpu").opacity() == 1.0)    # taller: it is there
+    assert all(stats.panel(name).isVisible() for name in ("Cpu", "Gpu", "Ram", "Uptime", "Network"))
 
 
 @pytest.mark.qt

@@ -275,31 +275,37 @@ its tree just because another 10-second sample arrived.
 
 ## 9. Product UI
 
-The card is deliberately quiet and readable, with four fixed metric panels and the GPU's below them:
+The card is deliberately quiet and readable, with four fixed metric panels and the GPU's second among them:
 
 ```text
 SYSTEM STATS
 CPU LOAD                         63%
 Across all logical processors
+GPU LOAD                         22%
+Of the card's full speed
 MEMORY                           71%
 22.7 GB of 32.0 GB used
 UPTIME                           3d 14h
 Since system boot
 NETWORK                          ↓ 6.20 MB/s
                                  ↑ 340 KB/s
-GPU LOAD                         22%
-Of the card's full speed
 ```
 
+The rows' order has one owner, `ROW_ORDER` in `rendering/quick/widgets/system_stats.py` (the model's `rowOrder`), for
+the card and for the rows over the fullscreen Visualizer. The GPU stands second, so that it is seen: a card too low for
+every row drops them from the end, and the GPU's is among the last to go.
+
 The GPU row is built like the others (operator, 26 Dec). Its tooltip has the clock, the watts and in plain words how the
-number comes about; it shows while the pointer is the card's to use, as the card's glow does. The row is the last one,
-so no other row moves when it comes or goes. Where a driver is installed its place is kept from the start, so the card
-does not grow while it fades in and Arrange shows the size the saver has. The authored height holds four rows; a fifth
-adds 83, which keeps the four where they were. A card with fewer other rows, or with a box of its own (CUSTOM), keeps
-its height: the others take the row's place as it fades, and give it back as it comes. A box too low for one row more
-never counts it. A CUSTOM size saved without a logical box (corner, wheel, a moved part) holds the height of its saved
-shape, in the saver, in Edit and in Arrange (`entry_with_its_box`), so it is drawn at the scale it was given. The
-tooltip stands over the rows above, or under the number where there are none, in the theme's tooltip colours.
+number comes about; it shows while the pointer is the card's to use, as the card's glow does. Where a driver is
+installed its place is kept from the start, so no row moves when the first reading comes, the card does not grow while
+it fades in and Arrange shows the size the saver has. When it leaves for good, the rows after it close up in one glide.
+The authored height holds four rows; a fifth adds 83, which keeps every row's height. A card with fewer other rows
+shares its height anew. A box of its own (CUSTOM) keeps its place, size and scale: one that was made for four rows shows
+CPU, GPU, Memory and Uptime on a machine with a GPU reading, and Network again without one or in a taller box. A CUSTOM
+size saved without a logical box (corner, wheel, a moved part) holds the height of its saved shape, in the saver, in
+Edit and in Arrange (`entry_with_its_box`), so it is drawn at the scale it was given. The tooltip stands under the GPU's
+row, or over it where there is no room, in the theme's tooltip colours. UPTIME and NETWORK have no bar: their text
+stands in the middle of the row.
 
 No cadence/rejection/architecture commentary belongs on the user-facing card.
 
@@ -315,6 +321,33 @@ Exact labels/layout are eyes-on work, but principles are binding:
   vertically without mutating those settings;
 - the admitted metrics do not collapse into a different card architecture when one value is warming or unavailable; only
   the GPU's row leaves, whole.
+
+### 9.1 Over the fullscreen Visualizer
+
+By choice: a switch on the System Stats page (Show Over Fullscreen Visualizer,
+`widgets.system_stats.show_over_fullscreen`), off by default and only with the widget on. It is the third overlay of
+`core/settings/fullscreen_overlays.py`, `system_stats`, top right; corner, Always Show and Show On Card stand on the
+Fullscreen page, place and size in Fullscreen Edit.
+
+- **Rows of their own for this place** (`SystemStatsRows.qml`, `SystemStatsCompactRow.qml`; lead, 26 Dec): the card's
+  readings, order and choice of rows, a quarter narrower at the same type size, each a section of its own. The small
+  print that never changes stays on the card; memory used stays here, and download and upload are a pair. A row without
+  a bar is lower. Bars and sections start and end on whole pixels.
+- **Without the card** (the default) each row is a dark section of its own in every theme, dense enough (0.85 black)
+  that the card's accent colours, names and bars, read at 4.5:1 over pure white. An ink that still falls short there,
+  as a light theme's, gives way to white. The theme's outline stands round each section, a pale one where the theme's
+  is too dark to be seen on black, and none in a theme without outlines. **With the card** the rows stand on its fill,
+  edge, corners and inks, and the fill is opaque, so that a bright picture never tints it.
+- **The reader is the card's.** The covered card's own lease goes on while the rows are on screen
+  (`SystemStatsPresentationModel.set_overlay_shown`) and stops when they are gone, when the saver is paused or the
+  displays are off. No second lease, reader or timer. Another display's card is used when this one has none.
+- **When it shows.** Always Show is on by default, since the card has no event of its own. Off: it comes with entering,
+  a new preset, a new track and playback going on, as its siblings do together, and goes again.
+- **Size.** The overlays' font size and its own scale, at most a third of the display's width, no taller than what the
+  controls leave, and no smaller than its small print can be read (9 px). Edit resizes from the frame on screen and
+  stops at the same two bounds; a stored scale beyond them stays stored until a resize changes what is seen.
+- **Place.** The sections, not their text, stand on the margin: with the text on it they crowd the display's side.
+- **Edit** has a part for it only while it is shown.
 
 ## 10. Icon contract
 
@@ -399,7 +432,8 @@ Canonical Settings/default state is landed and limited to:
 - Position / Monitor;
 - ordinary font family/size controls consistent with other families;
 - default-on CPU, Memory, Uptime, Network and GPU Load metric checkboxes;
-- one user-facing Update Interval in seconds, canonical default/minimum 10 and maximum one hour.
+- one user-facing Update Interval in seconds, canonical default/minimum 10 and maximum one hour;
+- Show Over Fullscreen Visualizer, off by default (9.1).
 
 Do not expose worker priority, counter backend, diagnostic process fields, history length or rejected hardware-provider
 strategy. The interval control changes the one existing shared fixed-delay owner; it does not create another timer.

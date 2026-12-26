@@ -1,7 +1,7 @@
 """Expanded Visualizer overlays (plan 01 §G, M3b): their one canonical setting and its normaliser.
 
-``widgets.spotify_visualizer.fullscreen_overlays`` holds every option of the two full-display overlays (the preset
-toast and Now Playing) and their shared font. It is a **global Visualizer setting with a canonical default**, one
+``widgets.spotify_visualizer.fullscreen_overlays`` holds every option of the full-display overlays (the preset
+toast, Now Playing and System Stats) and their shared font. It is a **global Visualizer setting with a canonical default**, one
 value per settings profile, like ``expanded_display_requested``: it has no mode prefix, so mode presets and the Custom
 snapshot exclude it by construction (no preset repair fill; the completeness guard is unaffected), and preset
 application or the runtime preset transaction never touches it. Settings' Visualizers → Fullscreen Mode pill edits it.
@@ -41,6 +41,11 @@ in fractions of :data:`CHILD_NORMALIZATION_EMS` ems of the overlay's font); ``{}
 layout, so a value stored before it reads as it always drew (no bridge). It is parsed by ordinary Edit's own
 ``normalize_child_geometry`` against the declared roles.
 
+System Stats (``system_stats``) is the rows of the user's System Stats card. Whether it is shown at all is that widget's
+own setting (``widgets.system_stats.show_over_fullscreen``, on its page, and only with the widget on): one page writes one
+value. Here it has the members the preset toast has. One default differs from the others': it has no event of its own (no
+preset, no track), so it stands (``always_show``). Without the card (``card``) each row keeps a dark section of its own.
+
 The Volume OSD's placement over the expanded card (``volume_osd``; Fullscreen Edit, operator 8 Nov) mirrors the
 overlays' model: ``offset_x``/``offset_y`` in fractions of the safe area and ``scale``, both relative to where the OSD's
 ordinary layout puts it (zero offset and unit scale: exactly there). It applies only while the display-wide card is
@@ -75,8 +80,10 @@ from rendering.custom_child_geometry import (
 )
 
 FULLSCREEN_OVERLAYS_KEY = "widgets.spotify_visualizer.fullscreen_overlays"
-#: The two overlays, in their canonical order.
-OVERLAY_IDS = ("preset", "now_playing")
+#: The overlays, in their canonical order.
+OVERLAY_IDS = ("preset", "now_playing", "system_stats")
+#: Whether the System Stats overlay is shown (the System Stats page's own setting; it needs the widget on).
+SYSTEM_STATS_SWITCH_KEY = "show_over_fullscreen"
 #: The Volume OSD's placement over the expanded card (placement members only; not an overlay of its own).
 VOLUME_OSD_ID = "volume_osd"
 #: Anchor corners, in Settings' order.
@@ -106,7 +113,8 @@ SCALE_KEYS = ("scale",)
 #: that still has them loads through :func:`_bridge_artwork_factors` (Docs/Architecture/Persisted_Input_Compatibility.md).
 LEGACY_ARTWORK_FACTOR_KEYS = ("artwork_scale", "artwork_width", "artwork_height")
 #: Box extents in ems (0 = natural): each overlay's parent side handles edit them (ordinary Edit's content box): the
-#: preset toast's text box, Now Playing's block (its height; its width beyond the natural artwork column).
+#: preset toast's text box, Now Playing's block (its height; its width beyond the natural artwork column), System
+#: Stats' stack of rows.
 TEXT_EXTENT_KEYS = ("text_width", "text_height")
 TEXT_EXTENT_MAX = 60.0
 #: Now Playing's block width at its first edit (ems beyond its natural artwork column; 0 = never edited): the Media
@@ -144,6 +152,7 @@ CHILD_NORMALIZATION_EMS = 10.0
 PLACEMENT_KEYS = {"preset": ("offset_x", "offset_y", "scale", "text_width", "text_height"),
                   "now_playing": ("offset_x", "offset_y", "scale", "text_width", "text_height", BASE_WIDTH_KEY,
                                   CHILD_GEOMETRY_KEY),
+                  "system_stats": ("offset_x", "offset_y", "scale", "text_width", "text_height"),
                   VOLUME_OSD_ID: ("offset_x", "offset_y", "scale")}
 #: Each overlay's stored custom position (plan 1D.14): where Fullscreen Edit had moved it (its anchor corner and
 #: offset) when Settings' Corner choice sent it to a corner, so that choosing CUSTOM restores it. ``{}`` (the canonical
@@ -241,6 +250,16 @@ def normalize_fullscreen_overlays(value: Any, application: str | None = None) ->
             _bridge_artwork_factors(raw, target)
             _bridge_base_width(raw, target, float(result["font_size"]))
     return result
+
+
+def system_stats_overlay_wanted(section: Any) -> bool:
+    """Whether the stored ``widgets.system_stats`` section asks for its rows over the fullscreen Visualizer: the widget
+    is on and its switch too."""
+
+    canonical = require_canonical_default("widgets.system_stats")
+    values = section if isinstance(section, Mapping) else {}
+    return all(_bool(values.get(key, canonical[key]), bool(canonical[key]))
+               for key in ("enabled", SYSTEM_STATS_SWITCH_KEY))
 
 
 def normalize_display_style(value: Any, default: Any = DISPLAY_STYLE_DEFAULT) -> str:
@@ -502,6 +521,7 @@ __all__ = [
     "SCALE_KEYS",
     "SCALE_MAX",
     "SCALE_MIN",
+    "SYSTEM_STATS_SWITCH_KEY",
     "TEXT_EXTENT_KEYS",
     "TEXT_EXTENT_MAX",
     "NOW_PLAYING_CHILD_ROLES",
@@ -520,6 +540,7 @@ __all__ = [
     "now_playing_text_room",
     "rebase_offset_for_corner",
     "resolve_display_style",
+    "system_stats_overlay_wanted",
     "volume_osd_anchor",
     "volume_osd_rect",
 ]

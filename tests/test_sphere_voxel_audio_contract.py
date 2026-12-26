@@ -122,7 +122,7 @@ def test_voxel_renderer_is_sectional_audio_geometry_not_time_motion() -> None:
     from rendering.quick.visualizer.implementations.sphere_voxel import _VERTEX_SOURCE
     from widgets.spotify_visualizer.sphere_zones import ZONE_COUNT
     assert f"uSectionDrives[{ZONE_COUNT}]" in _VERTEX_SOURCE
-    assert "moundField(direction, whole)" in vertex
+    assert "moundField(direction, whole, voiceShare)" in vertex
     assert "mound.x * raises()" in vertex
     assert "uBars[64]" not in source.split("_FRAGMENT_SOURCE", 1)[0]
     assert "direction * (stands" in vertex
@@ -959,7 +959,7 @@ def test_toon_finish_colors_remain_sphere_owned_and_rejected_rainbow_ghosting_is
     assert "specLobe" in source
 
 
-def test_light_tracer_is_optional_event_owned_and_uses_connected_ribbon() -> None:
+def test_light_tracer_is_optional_event_owned_and_lights_single_blocks() -> None:
     source = (ROOT / "rendering/quick/visualizer/implementations/sphere_voxel.py").read_text(encoding="utf-8")
     runtime_source = (ROOT / "widgets/spotify_visualizer/sphere_frame_runtime.py").read_text(encoding="utf-8")
     from core.settings.visualizer_mode_settings import require_mode_settings
@@ -974,9 +974,7 @@ def test_light_tracer_is_optional_event_owned_and_uses_connected_ribbon() -> Non
     assert "vScreenCenter" not in spec_chunk
     assert "sourceEdge" in source and "towardLight" in source
     assert "def _trigger_tracer" in runtime_source
-    assert "wrappedAngle" in source
-    assert "ribbonWidth" in source and "tailLength" in source
-    assert "tracerHead" not in source
+    assert "uTracerBlocks" in source and "uTracerPhase" not in source
 
 def test_a_cohorts_blocks_are_chosen_once_and_travel_on_their_own() -> None:
     source = (ROOT / "rendering/quick/visualizer/implementations/sphere_voxel.py").read_text(encoding="utf-8")
@@ -1551,9 +1549,7 @@ def test_tracer_has_no_free_running_or_shape_sustained_floor() -> None:
     trigger_chunk = runtime_source.split("def _trigger_tracer", 1)[1].split("@retirement_fenced", 1)[0]
     assert "shape_change" not in trigger_chunk
     assert "crest_score" not in trigger_chunk
-    assert "ribbonWidth" in renderer
-    assert "tailLength" in renderer
-    assert "smoothstep(0.05, 0.18, drive)" in renderer
+    assert "smoothstep({TRACER_OUT:.9f}, 0.18, clamp(uTracerDrive, 0.0, 1.0))" in renderer
 
 
 def test_small_spectrum_chatter_does_not_peak_pick_false_fragment_events() -> None:

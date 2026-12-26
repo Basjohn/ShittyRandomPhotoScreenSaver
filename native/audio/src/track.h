@@ -64,6 +64,7 @@ public:
 private:
     explicit Track(std::unique_ptr<Reader> reader) : reader_(std::move(reader)) { }
     int64_t mostLost() const;
+    void bound();
     void take();
     void advance();
     Reason weigh();

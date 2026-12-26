@@ -16,12 +16,13 @@ from rendering.gl_programs.scene3d import (
     Scene3DBlockLayout, scene3d_detail, scene_samples, scene3d_sphere_projected_radius,
 )
 from rendering.quick.scene3d.frame import reach_item_frame
+from widgets.spotify_visualizer.sphere_blocks import BLOCKS, TRACER_BLOCK_FLOATS, TRACER_OUT, VOICE_BLOCK_FLOATS
 from widgets.spotify_visualizer.sphere_voxel_geometry import VOXEL_HALF_EXTENT, VOXEL_SHELL_RADIUS
 from widgets.spotify_visualizer.sphere_zones import (
     BLOCK_GROWTH, FILL_STANDS, FILL_WIDTH, FLOW_CLEAR, FLOW_CORNER, FLOW_CRUMB, FLOW_HOLE, FLOW_HOMEWARD, FLOW_LATE, FLOW_LIT, FLOW_OUT, FLOW_OWN, FLOW_REACH, FLOW_SHARE, FLOW_SHRINKS, FLOW_TURNS,
     FLOW_SHADE, FLOW_STRAY, FLOW_TUMBLE, GLINT_BLOCKS,
     HIT_LIGHT, HIT_REACH, HIT_RIM, HIT_SPILL, MOUND_FOLLOW, MOUND_GROWTH, PATCH_HEIGHT, PATCH_REACH, PATCH_RISE, PATCH_TOP,
-    REST_LIGHT, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN, SHELL_ZONES, STRENGTH_ROOM, STRENGTH_WHOLE, TRACER_COURSE, VOICE_ACROSS, VOICE_CLEARER, VOICE_COOL, VOICE_HEIGHT, VOICE_PALE_ACROSS, VOICE_STANDS, VOICE_SURE, VOICE_LIGHTER, VOICE_PALE_EDGE,
+    REST_LIGHT, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN, SHELL_ZONES, STRENGTH_ROOM, STRENGTH_WHOLE, VOICE_ACROSS, VOICE_CLEARER, VOICE_COOL, VOICE_HEIGHT, VOICE_PALE_ACROSS, VOICE_STANDS, VOICE_SURE, VOICE_LIGHTER, VOICE_PALE_EDGE,
     VOICE_PALE_FACE, VOICE_PALE_RAINBOW, VOICE_PLACES, VOICE_QUIETS, VOICE_REACH, VOICE_RIM, VOICE_SHOWN, VOICE_TURN, VOICE_WARM, VOICE_WHITE, VOICE_WHOLE, ZONE_COUNT,
     zone_table_glsl,
 )
@@ -146,6 +147,11 @@ def sphere_samples(parameters) -> int:
     return scene_samples(scene3d_detail(parameter(parameters, "scene3d_detail")))
 
 
+#: Two directions this close (the cosine) are one and the same block: no two blocks lie nearer than 0.14 radians.
+SAME_BLOCK = 0.9995
+#: A block of the voice shows its colour by its share of the light to this power: the dimmer two some three quarters.
+VOICE_SHARE_SHOWN = 0.4
+
 _SPHERE_FRAME_BLOCK = Scene3DBlockLayout.of("SphereFrameBlock", (
     ('uMatrix', 'mat4'),
     ('uGeometry', 'vec3'),
@@ -166,6 +172,7 @@ _SPHERE_FRAME_BLOCK = Scene3DBlockLayout.of("SphereFrameBlock", (
     ('uVoxelScale', 'float'),
     ('uFadeIncoming', 'int'),
     ('uVoicePlaces', f'float[{3 * VOICE_PLACES}]'),
+    ('uVoiceBlocks', f'float[{VOICE_BLOCK_FLOATS * BLOCKS}]'),
     ('uZoneLights', f'float[{ZONE_COUNT}]'),
     ('uCohortCount', 'int'),
     ('uCohortProgress', 'float[4]'),
@@ -178,7 +185,7 @@ _SPHERE_FRAME_BLOCK = Scene3DBlockLayout.of("SphereFrameBlock", (
     ('uCohortOuttake', 'int[4]'),
     ('uRenderPass', 'int'),
     ('uTracerDrive', 'float'),
-    ('uTracerPhase', 'float'),
+    ('uTracerBlocks', f'float[{TRACER_BLOCK_FLOATS * BLOCKS}]'),
     ('uLight', 'vec3'),
     ('uGloss', 'float'),
     ('uSpecular', 'float'),
@@ -227,6 +234,7 @@ flat out float vRainbowCoordinate;
 flat out float vDepthCoordinate;
 flat out vec4 vMusicLight;      // the voice here, the voice everywhere, the highs' glint, how far this block is out
 flat out vec4 vCrest;           // the voice's own blocks, how loud it sings there, a hit's light, a block under another
+flat out float vVoiceShare;      // how much of the voice's colour this block has: all on its bright one
 flat out vec3 vOutward;         // away from the ball's middle, in the picture
 flat out float vFlies;          // 1 on a block that flies off the ball, 0 as soon as it nears its place
 
@@ -257,15 +265,14 @@ mat3 axisAngle(vec3 axis, float angle) {{
 
 {zone_table_glsl()}
 
-vec4 moundField(vec3 direction, out float whole) {{
+vec4 moundField(vec3 direction, out float whole, out float voiceShare) {{
     // x: how high the shell stands here, in shell radii at the accepted Fragment Strength. Each patch is a small hill,
     // and where hills meet the higher one leads (a 4-norm: no seam between them, no sum of them). y: how much of this
     // block is seen as the voice's. z: how much a hit lights it, its own or a neighbour's (it gives way to the voice's
     // light). w: how bright the voice sings here. These three come and go with the places' lights (uZoneLights),
     // the heights with the music itself. whole: how much of this block the voice's hill raises, which
     // stands alone, whatever else sounds.
-    float height = 0.0, voice = 0.0, own = 0.0, lit = 0.0, sings = 0.0, quiets = 0.0;
-    whole = 0.0;
+    float height = 0.0, lit = 0.0, quiets = 0.0, voiceDrive = 0.0, voiceLight = 0.0;
     for (int i = 0; i < {SHELL_ZONES}; ++i) {{
         float drive = clamp(uSectionDrives[i], 0.0, 1.0), light = clamp(uZoneLights[i], 0.0, 1.0);
         if (max(drive, light) <= 0.0) continue;
@@ -282,20 +289,30 @@ vec4 moundField(vec3 direction, out float whole) {{
     for (int i = 0; i < {VOICE_PLACES}; ++i) {{
         float drive = clamp(uSectionDrives[{SHELL_ZONES} + i], 0.0, 1.0);
         float light = clamp(uZoneLights[{SHELL_ZONES} + i], 0.0, 1.0);
-        if (max(drive, light) <= 0.0) continue;
+        voiceDrive = max(voiceDrive, drive);
+        voiceLight = max(voiceLight, light);
+        if (drive <= 0.0) continue;
         vec3 apart = (direction - vec3(uVoicePlaces[3 * i], uVoicePlaces[3 * i + 1], uVoicePlaces[3 * i + 2]))
                    / mix({VOICE_REACH[0]:.9f}, {VOICE_REACH[1]:.9f}, drive);
         float dome = 1.0 - dot(apart, apart);
         if (dome <= 0.0) continue;
         float middle = smoothstep({VOICE_RIM[0]:.9f}, {VOICE_RIM[1]:.9f}, dome);
-        own = max(own, middle * smoothstep({VOICE_SHOWN[0]:.9f}, {VOICE_SHOWN[1]:.9f}, light));
-        whole = max(whole, middle * smoothstep({VOICE_WHOLE[0]:.9f}, {VOICE_WHOLE[1]:.9f}, drive));
         quiets = max(quiets, middle * smoothstep(0.0, {VOICE_QUIETS:.9f}, drive));
-        sings = max(sings, light * middle);
-        float stands = dome * drive;
-        stands *= stands;
-        voice += stands * stands;
     }}
+    // The voice itself stands on three blocks at most, one of them in its full light (``sphere_blocks.VoiceBlocks``).
+    float share = 0.0, tall = 0.0;
+    for (int i = 0; i < {BLOCKS}; ++i) {{
+        vec3 stands = vec3(uVoiceBlocks[5 * i], uVoiceBlocks[5 * i + 1], uVoiceBlocks[5 * i + 2]);
+        if (dot(direction, stands) <= {SAME_BLOCK:.9f}) continue;
+        share = max(share, uVoiceBlocks[5 * i + 3]);
+        tall = max(tall, uVoiceBlocks[5 * i + 4]);
+    }}
+    float own = share * smoothstep({VOICE_SHOWN[0]:.9f}, {VOICE_SHOWN[1]:.9f}, voiceLight), sings = share * voiceLight;
+    whole = min(1.0, 2.0 * tall) * smoothstep({VOICE_WHOLE[0]:.9f}, {VOICE_WHOLE[1]:.9f}, voiceDrive);
+    float voice = tall * voiceDrive;
+    voice *= voice;
+    voice *= voice;
+    voiceShare = pow(share, {VOICE_SHARE_SHOWN:.9f});      // the dimmer ones are the voice's colour, too, only not as light
     float left = 1.0 - quiets, low = left * left;
     float patches = height * low * low * {PATCH_HEIGHT ** 4:.12f};
     return vec4(sqrt(sqrt(patches + voice * {VOICE_HEIGHT ** 4:.12f})), own, lit * (1.0 - own), sings);
@@ -392,39 +409,15 @@ float particleFlow(vec3 direction, out float size) {{
     return away;
 }}
 
-float wrappedAngle(float angle) {{
-    return atan(sin(angle), cos(angle));
-}}
-
 float tracerField(vec3 direction) {{
-    float drive = clamp(uTracerDrive, 0.0, 1.0);
-    if (drive <= 0.002) return 0.0;
-
-    // One connected spherical ribbon segment rather than several tiny moving
-    // point heads. The old point sampling crossed gaps between discrete voxels
-    // and looked like stationary flicker even while phase was advancing.
-    float longitude = atan(direction.z, direction.x);
-    float latitude = asin(clamp(direction.y, -1.0, 1.0));
-    // The course goes by how far the head has come, not by the longitude: it never breaks where the longitude starts
-    // again, and every lap takes another way over the ball. Its distance is taken across it, however steep it runs.
-    float longitudinal = wrappedAngle(longitude - uTracerPhase);
-    float course = {TRACER_COURSE[1]:.9f} * (uTracerPhase + longitudinal) + 0.55;
-    float slope = {TRACER_COURSE[0] * TRACER_COURSE[1]:.9f} * cos(course) / max(cos(latitude), 0.35);
-    float lateral = abs(latitude - {TRACER_COURSE[0]:.9f} * sin(course)) / sqrt(1.0 + slope * slope);
-    // Long and narrow: keep enough soft cross-fade that discrete voxels hand the
-    // highlight to neighbours rather than blinking one block on/off in place.
-    // Keep geometry nearly constant while intensity changes. Earlier versions
-    // resized the ribbon as drive decayed, causing one voxel to blink even when
-    // phase movement was numerically correct.
-    float ribbonWidth = 0.102;
-    float crossGate = 1.0 - smoothstep(ribbonWidth, ribbonWidth + 0.135, lateral);
-
-    float tailLength = 0.82 + 0.16 * drive;
-    float frontGate = 1.0 - smoothstep(0.0, 0.50, longitudinal);      // a block lights up as gently as it goes out
-    float rearGate = smoothstep(-tailLength - 0.24, -tailLength + 0.10, longitudinal);
-    float tailTaper = mix(0.34, 1.0, smoothstep(-tailLength, 0.08, longitudinal));
-    float driveGate = smoothstep(0.05, 0.18, drive);
-    return clamp(crossGate * frontGate * rearGate * tailTaper * driveGate, 0.0, 1.0);
+    // Three blocks at most, each with its own share of the light (``sphere_blocks.TracerBlocks``): one comes up as
+    // another goes out.
+    float share = 0.0;
+    for (int i = 0; i < {BLOCKS}; ++i) {{
+        vec3 stands = vec3(uTracerBlocks[4 * i], uTracerBlocks[4 * i + 1], uTracerBlocks[4 * i + 2]);
+        if (dot(direction, stands) > {SAME_BLOCK:.9f}) share = max(share, uTracerBlocks[4 * i + 3]);
+    }}
+    return share * smoothstep({TRACER_OUT:.9f}, 0.18, clamp(uTracerDrive, 0.0, 1.0));
 }}
 
 float easedInto(float travel, float room) {{
@@ -470,8 +463,8 @@ void main() {{
     mat3 turn = rotation();
     vec4 lens = vec4(1.0, 1.0, 0.0, 0.0), pose = vec4(uViewPose.y, uViewPose.x, 0.0, 0.0);
     vec3 toward = sceneCameraSpace(turn * direction, lens, pose);
-    float whole;
-    vec4 mound = moundField(direction, whole);
+    float whole, voiceShare;
+    vec4 mound = moundField(direction, whole, voiceShare);
     bool fills = aInstanceFill > 0.5;
     // Two blocks stand under this one (1: halfway down, 2: near its foot on the ball), so a raised place is a solid heap
     // and what a travelling block leaves behind is no hole. On a calm ball only the foot is drawn: it closes the gaps
@@ -479,6 +472,12 @@ void main() {{
     bool lowest = aInstanceFill > 1.5, next = fills && !lowest;
     float grown;
     float gone = particleFlow(direction, grown);
+    // The voice's blocks are at home, whatever flies round them, and the copies that leave carry none of its colour: it is
+    // three blocks side by side, never one adrift.
+    if (uRenderPass == 1) {{
+        mound.yw = vec2(0.0);
+        voiceShare = 0.0;
+    }} else gone *= max(0.0, 1.0 - 2.0 * voiceShare);       // the two dimmer ones, too
     if (uRenderPass == 1 ? fills || gone <= 0.0 : next && mound.x * raises() < 0.02) {{
         gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
         vScreenCenter = vLocalPosition = vWorldLocalPosition = vec3(0.0);
@@ -487,6 +486,7 @@ void main() {{
         vRainbowCoordinate = vDepthCoordinate = 0.0;
         vMusicLight = vec4(0.0);
         vCrest = vec4(0.0);
+        vVoiceShare = 0.0;
         vOutward = vec3(0.0, 0.0, 1.0);
         vFlies = 0.0;
         return;
@@ -540,7 +540,6 @@ void main() {{
     // around deterministic local axes before the rigid shell rotation.
     float tracer = uRenderPass == 1 || fills ? 0.0 : tracerField(direction);
     float localAngle = tracer * mix(0.008, 0.050, clamp(uTracerDrive, 0.0, 1.0));
-    localAngle *= 0.94 + 0.06 * sin(aInstanceSeed * 23.17 + uTracerPhase * 0.61);
     mat3 localTurn = axisAngle(localAxis, localAngle + tumble);
 
     vec3 turnedCenter = turn * center;
@@ -569,6 +568,7 @@ void main() {{
     // reaction/travel distance so the cue follows front/back orientation rather
     // than becoming an accidental second reactivity multiplier.
     vCrest = vec4(mound.y, mound.w, mound.z, standsIn ? 2.0 * sunk : fills ? 1.0 : 0.0);
+    vVoiceShare = voiceShare;
     vOutward = turn * direction;
     vFlies = fills ? 0.0 : flies;
     vMusicLight = vec4(0.0);
@@ -618,6 +618,7 @@ flat in float vRainbowCoordinate;
 flat in float vDepthCoordinate;
 flat in vec4 vMusicLight;
 flat in vec4 vCrest;
+flat in float vVoiceShare;
 flat in vec3 vOutward;
 flat in float vFlies;
 out vec4 fragColor;
@@ -788,10 +789,23 @@ void main() {
         // A face is a little domed, so its reflection runs from dark to bright across it.
         // Every tile sits a little askew, its own way, so no two carry the same glint.
         vec3 askew = fract(vRainbowCoordinate * vec3(417.31, 733.97, 951.73)) - 0.5;
-        vec3 mirrors = reflect(-viewDir, normalize(worldNormal + 0.42 * outward + 0.30 * faceOffset + 0.55 * askew));
+        vec3 stands = worldNormal + 0.42 * outward + 0.55 * askew;
+        vec3 mirrors = reflect(-viewDir, normalize(stands + 0.30 * faceOffset));
         float sky = smoothstep(-0.15, 0.85, mirrors.y - 0.35 * mirrors.x);
-        float strips = smoothstep(0.86, 0.95, sin(6.0 * mirrors.y - 5.0 * mirrors.x + 0.6));
-        float glintHere = smoothstep(0.976, 0.993, dot(mirrors, light)) * (0.35 + 1.3 * fract(askew.x * 7.0 + askew.y * 5.0));
+        // What is seen in it has straight sides, for a block has: the mirrored direction as it changes from the face's
+        // middle on, evenly across it, so a line of light is a line on the block and never bends into an arc or a disc.
+        vec3 middle = normalize(stands), bends = 0.30 / length(stands) * (faceOffset - middle * dot(middle, faceOffset));
+        vec3 straight = reflect(-viewDir, middle) + 2.0 * (dot(bends, viewDir) * middle + dot(middle, viewDir) * bends);
+        float strips = smoothstep(0.86, 0.95, sin(6.0 * straight.y - 5.0 * straight.x + 0.6));
+        // The key light is a long pane and a narrow one beside it, across the way it comes from: a line over the face, and
+        // where only a corner catches it a bright triangle there. All blocks mirror the one light, so its lines run the
+        // same way on all of them, and they fade out toward the light's ends, partway over a face too: the operator chose
+        // this over lines that always reach the edge and over a line of each block's own place and lean (26 Dec).
+        vec2 fromLight = straight.xy - light.xy;
+        float pane = dot(fromLight, lightXY);
+        float glintHere = max(1.0 - smoothstep(0.065, 0.085, abs(pane)), 0.6 * (1.0 - smoothstep(0.014, 0.030, abs(pane + 0.150))))
+                        * (1.0 - smoothstep(0.25, 0.60, abs(dot(fromLight, lightPerp)))) * smoothstep(0.0, 0.5, dot(straight, light))
+                        * (0.35 + 1.3 * fract(askew.x * 7.0 + askew.y * 5.0));
         float shows = min(1.0, polished);
         // Metal goes dark where the room is; tinted glass keeps the light that comes through it.
         float tinted = 1.0 - min(base.r, min(base.g, base.b)) / max(base.r, max(base.g, base.b));
@@ -916,7 +930,10 @@ void main() {
         color = mix(color, mirrored, faceMirror);
     }
 
-    color = mix(color, sungColour(clamp(color, 0.0, 1.0), edgeDefinition, clamp(vCrest.y, 0.0, 1.0), sung), 1.0 - tracerMix / 0.76);
+    // One block has all of the voice's colour at its full light, the two beside it most of it and less light.
+    float share = max(vVoiceShare, 0.001);
+    vec3 voiced = sungColour(clamp(color, 0.0, 1.0), edgeDefinition, clamp(vCrest.y / share, 0.0, 1.0), clamp(sung / share, 0.0, 1.0));
+    color = mix(color, voiced, vVoiceShare * (1.0 - tracerMix / 0.76));
 
     // Fill and edge alpha are independent authored channels. Fully opaque
     // edges remain opaque around a translucent fill interior.

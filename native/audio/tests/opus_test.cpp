@@ -283,6 +283,35 @@ TEST(opus_beside_a_stream_of_another_kind_and_before_another_recording)
     }
 }
 
+TEST(opus_two_recordings_with_the_same_number_are_two_parts)
+{
+    // Each should have its own, but some programs always take the same one. The last file is so long that nothing of the
+    // first recording lies in what is read of its end.
+    const Packed first = encode(makeLoud(48000, 2, 16, 40000));
+    for (const int64_t length : { int64_t(3000), int64_t(60000), int64_t(1500000) }) {
+        const Case at("a second recording of " + std::to_string(length));
+        const Packed second = encode(makeLoud(48000, 2, 16, length, 9));
+        CHECK(second.file.size() > 200000 || length < 100000);
+        Bytes joined = first.file;
+        append(joined, second.file);
+        Reason reason;
+        const auto track = openTrack(joined, reason);
+        CHECK(track != nullptr);
+        checkBytes(slice(readOn(*track), 8, 0, 40000), bytesOf(first.wanted), 8, "the first recording");
+        CHECK(!track->ending().failed());
+        CHECK_SAME(track->next(), uint64_t(first.file.size()));
+        CHECK(track->frames() >= 40000 && track->frames() < 41000); // what fills up its last packet may be known too late
+        for (const int64_t jump : { int64_t(30000), int64_t(9000) }) {
+            track->seek(jump);
+            const Bytes got = readOn(*track);
+            CHECK_SAME(int64_t(got.size() / 8), track->frames() - jump);
+        }
+        const auto part = openTrack(joined, reason, track->next()), alone = openTrack(second.file, reason);
+        CHECK(part != nullptr && alone != nullptr);
+        checkBytes(readOn(*part), readOn(*alone), 8, "the second recording");
+    }
+}
+
 TEST(opus_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on)
 {
     const Sound sound = makeLoud(48000, 2, 16, 200000);

@@ -6,6 +6,15 @@
 
 // The audio core's tests, a program of its own: it computes its sounds, makes its files, plays into memory and opens no
 // device. Every check is one of behaviour; controls.json names the code each of the important ones guards.
+// Whether a checker of memory or threads is built in. The compilers say so in two ways.
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+#define SRPSS_AUDIO_CHECKER
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer)
+#define SRPSS_AUDIO_CHECKER
+#endif
+#endif
+
 namespace test {
 
 struct Registration {
@@ -20,6 +29,9 @@ struct Case {
     Case &operator=(const Case &) = delete;
 };
 
+struct Failure { // what fail() throws
+    std::string text;
+};
 [[noreturn]] void fail(const char *file, int line, const std::string &text);
 
 template <typename A, typename B>
@@ -40,6 +52,7 @@ int effort();          // how many rounds of random damage: more in the memory-c
 // fixed word. A failure says which word and which round it was: `--only TEST --seed WORD --round N` does that one alone again.
 const std::string &wordOfRun();
 int onlyRound(); // -1: all of them
+const std::string &startsFolder(); // where files that are to be damaged go instead of being damaged. Empty: nowhere
 uint64_t seedOf(const std::string &text);
 
 int program(int argc, char **argv); // everything main() does

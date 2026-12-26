@@ -3,6 +3,7 @@
 
 #include "../src/containers/container.h"
 #include "flac_frames.h"
+#include "search/stopped.h"
 
 using namespace srpss_audio;
 using namespace test;
@@ -32,9 +33,9 @@ TEST(damage_in_a_mended_flac_file_gets_through_to_the_decoder)
         }
     };
     CHECK(handedOut(whole) == std::make_pair(kPackets, 0u));
-    const size_t at = 42 + 100 * 11; // here one begins
+    constexpr size_t at = 42 + 100 * 11; // here one begins
     CHECK_SAME(int(whole[at]), 0xFF);
-    const auto headAt = [at](const Bytes &file, FlacFrame &frame) {
+    const auto headAt = [](const Bytes &file, FlacFrame &frame) {
         return readFlacFrame(file.data() + at, kFlacHeaderBytes, FlacInfo { 16, 65535, 44100, 1, 16, 0 }, frame);
     };
 
@@ -95,4 +96,60 @@ TEST(a_damaged_file_that_costs_too_much_or_is_too_loud_is_told)
     CHECK(good.together > good.atOnce && good.atOnce > 0);
     CHECK(!played({ .atOnce = good.atOnce / 2 }).wrong.empty());
     CHECK(!played({ .together = good.atOnce }).wrong.empty());
+}
+
+TEST(a_jump_that_gives_another_sound_than_the_straight_way_is_told)
+{
+    // What is read once more is another number.
+    struct Forgetful final : MemoryReader {
+        using MemoryReader::MemoryReader;
+        size_t read(uint64_t at, void *to, size_t n) override
+        {
+            const size_t got = MemoryReader::read(at, to, n);
+            for (size_t i = 0; at >= 1000 && i < got && at + i < furthest; ++i)
+                static_cast<uint8_t *>(to)[i] ^= 1;
+            furthest = std::max(furthest, at + got);
+            return got;
+        }
+        uint64_t furthest = 0;
+    };
+    const Bytes file = makeWav(makeLoud(48000, 2, 16, 20000));
+    const std::array<int64_t, 4> places { 19000, 15000, 3000, 7000 };
+    CHECK_SAME(endure(std::make_unique<MemoryReader>(file), places, 30000, { .alike = true }).wrong, std::string());
+    CHECK_SAME(endure(std::make_unique<Forgetful>(file), places, 30000).wrong, std::string());
+    const std::string wrong = endure(std::make_unique<Forgetful>(file), places, 30000, { .alike = true }).wrong;
+    CHECK(wrong.find("behind a jump to frame 19000 ") == 0);
+}
+
+TEST(a_file_the_search_begins_with_is_measured_to_its_end)
+{
+    const Bytes file = makeWav(makeLoud(48000, 2, 16, 30000)), packed = Input::packed(file, { 1, 0xFF00, 3, 0x1234 }, 5);
+    const Input input(packed.data(), packed.size());
+    CHECK(input.file == file && input.reads == 5);
+    CHECK(input.places == (std::array<int64_t, 4> { 1, std::numeric_limits<int64_t>::max(), 3, 0x1234 }));
+    CHECK(input.patience >= 1000); // milliseconds: many times what a small file takes, under the checkers, too
+}
+
+TEST(a_song_that_goes_on_when_nobody_wants_it_any_more_is_told)
+{
+    // A disk on which each reading takes the processor 60 ms.
+    struct Heavy final : MemoryReader {
+        using MemoryReader::MemoryReader;
+        size_t read(uint64_t at, void *to, size_t n) override
+        {
+            for (const std::clock_t began = std::clock(); std::clock() - began < 6 * CLOCKS_PER_SEC / 100;)
+                ;
+            return MemoryReader::read(at, to, n);
+        }
+    };
+    const Bytes file = makeWav(makeLoud(48000, 2, 16, 30000));
+    MemoryReader easy(file);
+    for (const uint32_t reads : { 0u, 1u, 3u }) {
+        Stop stop;
+        CHECK_SAME(stopped(easy, reads, stop, 1.0), std::string());
+        CHECK_SAME(stop.is.load(), reads > 0);
+    }
+    Heavy heavy(file);
+    Stop stop;
+    CHECK(stopped(heavy, 3, stop, 0.02).find("it went on for ") == 0);
 }
