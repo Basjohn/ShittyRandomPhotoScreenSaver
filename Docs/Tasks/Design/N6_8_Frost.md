@@ -620,6 +620,13 @@ not danced over. Their list, in the order it is worked:
 - [ ] **Lumps fall apart as they travel,** with settings in the Studio for how much and how often. *As built:* they wear
       away and shrink, none breaks, and there is no setting. Pieces are lumps by the same rule, never splinters; they
       inherit the travel and shed dust.
+- [ ] **Bubbles that turn as they move, optional** (the operator asked on 26 Dec whether they should, and at what cost;
+      behind all of the above, which it must not hold up). *As built:* each bubble has a turn of its own for its ice,
+      drawn once and kept for life (`frostSettle`), and its ice stays over the bottom and up the side opposite the sun
+      (`away_from_light`). So a turn that changes with time asks for one more angle a bubble and no new pass; the cost
+      is to be measured. *Lead's proposal, to be shown first:* a slow turn about the upright axis with a little rocking,
+      so that the ice stays low; beside it a full tumble like the lumps', which carries the ice off the bottom. A
+      setting of its own, 0 in every other preset, where clear glass hardly shows it.
 
 - [~] **The preset: Ice Passage, slot 13** (26 Dec, round two; in main as a checkpoint the operator calls generally
   good), made of values. It began from the test look (`.artifacts/handover/ice_tools/ice_passage.json`, local). Haze
