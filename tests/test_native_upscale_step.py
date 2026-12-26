@@ -73,6 +73,10 @@ def test_the_on_variant_parses_with_its_step(core, on_variant):
     {"jitter_sign": [1, 0]},
     {"ngx_jitter_sign": [1, 1]},                      # renamed jitter_sign (ABI 79)
     {"quality": "performance"},                       # Quality or Balanced (ABI 75)
+    {"model": "K"},                                   # DLSS's model by its small letter (ABI 97)
+    {"model": "light"},
+    {"model": ""},                                    # the library's own choice is not named at all
+    {"upscale": "fsr", "camera": "scene_motion.shells_u_projection", "model": "e"},
     {"surprise": 1},                                  # an unknown key
 ])
 def test_a_malformed_step_is_refused(core, on_variant, edit):
@@ -96,6 +100,20 @@ def test_the_fsr_variant_parses_with_its_camera(core):
     assert step["jitter_sign"] == [1, 1]                  # the camera's offset in render pixels, rows down, as DLSS's
     assert (step["colour"], step["depth"], step["motion"], step["out"]) == (
         "scene.colour", "scene.depth", "motion.colour", "upscaled.colour")
+
+
+def test_a_model_is_named_by_its_letter_and_another_one_is_made_at_once(core, on_variant):
+    """Any letter is admitted: whether the library still has that model is its own matter, and one it lacks refuses nothing. A
+    change of it waits for no settling, as a resize's does: the card's size is what it was."""
+    declared, packs = on_variant
+    assert "model" not in _step(declared)
+    for letter in ("", "a", "e", "k", "z"):
+        copy = json.loads(json.dumps(declared))
+        _step(copy).update({"model": letter} if letter else {})
+        layout = _layout(core, copy, packs)
+        assert next(p for p in layout["passes"] if p["name"] == "scene_dlss")["upscale"]["model"] == letter
+    steps = _steps(core, [_record(11 * k, model=1 if k < 20 else 11) for k in range(40)])
+    assert [k for k, step in enumerate(steps) if step["makes"]] == [0, 20], steps
 
 
 def test_balanced_is_the_steps_own_choice(core, on_variant):

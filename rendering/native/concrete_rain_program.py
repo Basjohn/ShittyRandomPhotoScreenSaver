@@ -101,12 +101,13 @@ def steps_wanted(size: tuple[int, int], rows: int, samples: int = SAMPLES) -> in
     return ((-(-int(size[1]) // rows) * samples + FIRST) * 3 + 1) // 2
 
 
-def program(packs: dict[str, bytes], size: tuple[int, int], rows: int, upscaler: str | None = None, vrs: bool = False) -> dict:
+def program(packs: dict[str, bytes], size: tuple[int, int], rows: int, upscaler: str | None = None, vrs: bool = False, model: str = "") -> dict:
     """The program over ``packs`` (a street's ``pack_names``: without the thick water's there is no pour and no image for it) for a surface of ``size`` pixels (later sizes: ``NativeMode.image_size``)
     that marches ``rows`` of them a step.
     ``upscaler``: "dlss" or "fsr", what brings the street and its water to the card's size (None: drawn at it). What moves by
     itself, the leaves and all that falls or is thrown, is drawn after it at the card's size either way.
-    ``vrs``: the street and its water shaded ``WATER_SHADING_RATE``, at the card's size and in an upscaler's picture alike."""
+    ``vrs``: the street and its water shaded ``WATER_SHADING_RATE``, at the card's size and in an upscaler's picture alike.
+    ``model``: DLSS's, by its letter (``UpscaleStep.model``)."""
     from rendering.gl_programs import concrete_leaves as leaves, concrete_liquid as liquid, concrete_past as past, concrete_rain as rain, concrete_sparks as sparks, concrete_thrown as thrown
     from rendering.gl_programs import liquid_body
     from rendering.gl_programs.concrete_street import FAR, HITS, NEAR, NOISE_DEEP, NOISE_FLAT
@@ -135,7 +136,7 @@ def program(packs: dict[str, bytes], size: tuple[int, int], rows: int, upscaler:
         lit, own = UNDER, f"{MOTION}.colour"
         raised = [ModePass("motion", packs["motion.frag"], "replace", target=MOTION, depth_test="always", depth_write=True,
                            samplers=(PassSampler("uSkin", "skin"), PassSampler("uWet", wet), PassSampler("uStreet", "street"), PassSampler("uRain", f"{WET}.rain"))),
-                  UpscaleStep("upscale", own, f"{MOTION}.depth", f"{MOTION}.motion", f"{UNDER}.colour", method=upscaler, camera="motion.u_street_lens"),
+                  UpscaleStep("upscale", own, f"{MOTION}.depth", f"{MOTION}.motion", f"{UNDER}.colour", method=upscaler, camera="motion.u_street_lens", model=model),
                   ModePass("open", packs["open.frag"], "replace", target=UNDER, samplers=(PassSampler("uWet", own), PassSampler("uMotion", f"{MOTION}.motion")))]
     read = {"uUnder": f"{lit}.colour", "uLiquid": f"{FIELD}.field", "uRain": f"{WET}.rain", "uSkin": "skin", "uStreet": "street"}
     passes = [

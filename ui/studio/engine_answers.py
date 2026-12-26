@@ -61,7 +61,7 @@ START = 1.0                      # first synthetic frame time (production captur
 SEED = 1729
 LABEL_MODE = "spectrum"          # the synthetic audio's feature-frame label (the audio, not the mode drawing it)
 # Presentation context the store resolves for the display (not a mode key): a change re-presents, never re-analyses.
-CONTEXT_KEYS = ("scene3d_detail", "scene3d_vrs", "scene3d_render_method")
+CONTEXT_KEYS = ("scene3d_detail", "scene3d_vrs", "scene3d_render_method", "scene3d_dlss_model")
 
 
 def frame_digest(frame) -> str:

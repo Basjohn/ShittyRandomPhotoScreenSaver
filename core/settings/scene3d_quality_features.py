@@ -21,6 +21,9 @@ it) upscales it. FSR is the third choice (AMD FidelityFX 3.1.6, built into the c
 source). Stored explicitly (``Native`` by default; this row has no Auto, though the tier and feature rows keep
 theirs: Scene3D_Quality_Architecture 8.2, superseded); the run carries the resolved choice as
 ``scene3d_render_method``.
+
+DLSS Model (27 Dec 2026, the guide's "DLSS's models"): which of DLSS's models draws. It stands ``within`` Render
+Method's DLSS: under another method it is neither shown nor resolved, and its stored choice waits for DLSS.
 """
 from __future__ import annotations
 
@@ -50,6 +53,7 @@ class QualityFeature:
     backend: str = ""          # the graphics backend the feature draws on ("vulkan"); "" = any
     note: str = ""             # what the page says while the feature is on but the active backend is not ``backend``
     saving_choices: tuple[str, ...] = ()   # the ``method``'s choices that spare the card enough to count as a saving
+    within: tuple[str, str] | tuple[()] = ()   # (feature id, choice): shown and resolved only while that one draws so
 
     def __post_init__(self) -> None:
         if self.kind not in FEATURE_KINDS:
@@ -96,7 +100,17 @@ RENDER_METHOD = _render_method()
 #: ``"upscale"``); Native is none.
 RENDER_METHOD_UPSCALERS = {"DLSS": "dlss", "FSR": "fsr"}
 
-QUALITY_FEATURES: dict[str, QualityFeature] = {VRS.feature_id: VRS, RENDER_METHOD.feature_id: RENDER_METHOD}
+DLSS_MODEL = QualityFeature(
+    "dlss_model", "DLSS Model", "DLSS Model",
+    "Light is about half the work of Transformer and saves the most. Transformer is NVIDIA's newer model, and in many "
+    "scenes as much work as drawing at full size.",
+    False, kind="method", choices=("Light", "Transformer"), backend="vulkan", saving_choices=("Light",),
+    within=("render_method", "DLSS"))
+#: The letter of NVIDIA's model each choice asks for (the step's ``"model"``; "": the library's own choice, a transformer).
+#: A library that has no such model draws with its own choice, and the core's ``upscale_state`` says which one runs.
+DLSS_MODEL_LETTERS = {"Light": "e", "Transformer": ""}
+
+QUALITY_FEATURES: dict[str, QualityFeature] = {feature.feature_id: feature for feature in (VRS, RENDER_METHOD, DLSS_MODEL)}
 
 
 def scene3d_feature_key(mode: str, feature_id: str) -> str:
@@ -131,11 +145,18 @@ def method_choice_unmet_reason(feature_id: str, choice: str) -> str:
     return ability_unmet_reason(needs)
 
 
+def feature_applies(section: Mapping[str, Any] | None, mode: str, feature_id: str) -> bool:
+    """Whether ``feature_id`` means anything as ``mode`` is set: the feature it stands ``within`` draws with its choice."""
+    within = QUALITY_FEATURES[feature_id].within
+    return not within or resolve_method_feature(section, mode, within[0]) == within[1]
+
+
 def resolve_method_feature(section: Mapping[str, Any] | None, mode: str, feature_id: str) -> str:
     """The choice ``mode`` draws with for the method ``feature_id``: its stored choice, else the first; a choice this
-    run cannot draw (its device ability missing) draws as the first. The tier plays no part."""
+    run cannot draw (its device ability missing) draws as the first, and so does one that does not apply. The tier plays
+    no part."""
     feature = QUALITY_FEATURES[feature_id]
-    if feature_id not in dict(mode_quality_features(mode)):
+    if feature_id not in dict(mode_quality_features(mode)) or not feature_applies(section, mode, feature_id):
         return feature.choices[0]
     stored = section.get(scene3d_feature_key(mode, feature_id)) if isinstance(section, Mapping) else None
     choice = str(stored) if stored in feature.choices else feature.choices[0]
@@ -166,19 +187,23 @@ def resolved_quality_features(section: Mapping[str, Any] | None, mode: str) -> d
 
 def estimated_system_load(section: Mapping[str, Any] | None, mode: str) -> int:
     """How heavy ``mode`` is as it is set, 1 to ``MAX_SYSTEM_LOAD``: its descriptor's ``system_load``, one less for each
-    saving it draws with in this run (Variable Rate Shading; FSR). DLSS is none: its transformer model takes as long as the
-    smaller picture spares in most scenes (Docs/Tasks/Performance.md). An estimate (operator, 26 Dec 2026)."""
+    saving it draws with in this run (Variable Rate Shading; FSR, or DLSS with its light model). DLSS's transformer is none:
+    it takes as long as the smaller picture spares in most scenes (Docs/Tasks/Performance.md). An estimate (operator, 26 Dec
+    2026)."""
     from core.settings.graphics_abilities import backend_unmet_reason
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 
     values = resolved_quality_features(section, mode)
-    savings = sum(QUALITY_FEATURES[feature_id].saves(values[f"{SCENE3D_SECTION}_{feature_id}"])
+    savings = sum(feature_applies(section, mode, feature_id)
+                  and QUALITY_FEATURES[feature_id].saves(values[f"{SCENE3D_SECTION}_{feature_id}"])
                   and not backend_unmet_reason((QUALITY_FEATURES[feature_id].backend,))
                   for feature_id, _recipe in mode_quality_features(mode))
     return max(1, get_visualizer_mode_descriptor(mode).system_load - savings)
 
 
 __all__ = [
+    "DLSS_MODEL",
+    "DLSS_MODEL_LETTERS",
     "FEATURE_CHOICES",
     "FEATURE_KINDS",
     "QUALITY_FEATURES",
@@ -187,6 +212,7 @@ __all__ = [
     "RENDER_METHOD",
     "VRS",
     "estimated_system_load",
+    "feature_applies",
     "method_choice_unmet_reason",
     "resolve_method_feature",
     "mode_quality_features",

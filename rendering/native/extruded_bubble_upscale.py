@@ -8,7 +8,8 @@ Dec): what moves on its own (the specks, the bubbles) lost its grain and ghosted
 ignore the current-colour bias mask (the SDK guide 3.15; measured bit-identical), so it never goes through DLSS. Its switch is the
 3D quality method ``render_method`` (``core.settings.scene3d_quality_features``: Native, DLSS or FSR), carried as
 ``scene3d_render_method`` only while not Native, so the program, settings and records without it are today's to the byte.
-P4 (ABI 79): FSR is the same scaled program with FSR's step (``"fsr"`` after ``"upscale"`` in the variant).
+P4 (ABI 79): FSR is the same scaled program with FSR's step (``"fsr"`` after ``"upscale"`` in the variant). ABI 97: DLSS's
+step names its model (``dlss_model``, Light by default).
 
 P1 (19 Dec): the lift is bilinear (colour and emission), the path whose cost and placement are proven first; P2 hands
 the colour to DLSS Quality's evaluate and keeps the lift for the emission (the glow is soft). Native only: the Python
@@ -27,6 +28,7 @@ UPSCALED = "upscaled"
 MOTION = "motion"
 #: The presentation value of the feature (``resolved_quality_features``' ``scene3d_<feature>``).
 FEATURE_KEY = "scene3d_render_method"
+MODEL_KEY = "scene3d_dlss_model"
 
 
 #: FSR's camera: the motion pass's projection (this frame's, jittered only in its column 2's x and y).
@@ -40,6 +42,13 @@ def upscale_method(parameters: Any) -> str | None:
 
     getter = getattr(parameters, "get", None)
     return RENDER_METHOD_UPSCALERS.get(getter(FEATURE_KEY, "Native")) if callable(getter) else None
+
+
+def upscale_model(parameters: Any) -> str:
+    """The letter of the DLSS model the drawn snapshot's step names ("": the library's own choice, or no DLSS)."""
+    from core.settings.scene3d_quality_features import DLSS_MODEL, DLSS_MODEL_LETTERS
+
+    return DLSS_MODEL_LETTERS[parameters.get(MODEL_KEY, DLSS_MODEL.off)] if upscale_method(parameters) == "dlss" else ""
 
 
 def upscale_on(parameters: Any) -> bool:

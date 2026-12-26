@@ -714,8 +714,8 @@ class UpscaleStep:
     ``jitter_sign``: the signs the jitter reaches the method with (render pixels). ``quality`` (ABI 75): DLSS's,
     "quality" or "balanced" (the scaled target's scale is the program's: 2/3 for Quality, 4/7 the nearest to Balanced's
     0.58). ``method`` (ABI 79): "dlss" or "fsr"; FSR's ``camera`` ("<pass>.<member>": an earlier pass's mat4
-    projection, the core reading the camera's near, far and field from it each frame). One a program; Vulkan only. No
-    pack."""
+    projection, the core reading the camera's near, far and field from it each frame). ``model`` (ABI 97): the letter of
+    DLSS's model ("": the library's own choice, as for one it does not have). One a program; Vulkan only. No pack."""
 
     name: str
     colour: str
@@ -727,6 +727,7 @@ class UpscaleStep:
     quality: str = "quality"
     method: str = "dlss"
     camera: str = ""
+    model: str = ""
 
     def declaration(self) -> dict:
         out = {"name": self.name, "upscale": str(self.method), "colour": self.colour, "depth": self.depth,
@@ -738,6 +739,8 @@ class UpscaleStep:
             out["quality"] = str(self.quality)
         if self.camera:
             out["camera"] = str(self.camera)
+        if self.model:
+            out["model"] = str(self.model)
         return out
 
 

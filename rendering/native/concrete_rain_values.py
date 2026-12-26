@@ -191,19 +191,21 @@ def settings(snapshot: Any, card: dict) -> dict:
 
 
 def variant_of(snapshot: Any) -> tuple:
-    """What a program is made for: the street's name, "dlss" or "fsr" (None: the Render Method is Native), and VRS."""
-    from rendering.native.extruded_bubble_upscale import upscale_method
+    """What a program is made for: the street's name, "dlss" or "fsr" (None: the Render Method is Native), VRS, and the
+    letter of DLSS's model ("": none is named)."""
+    from rendering.native.extruded_bubble_upscale import upscale_method, upscale_model
 
     parameters = snapshot.logical.mode_state.parameters
-    return str(parameters["concrete_rain_street"]), upscale_method(parameters), bool(parameters.get("scene3d_vrs", False))
+    return (str(parameters["concrete_rain_street"]), upscale_method(parameters), bool(parameters.get("scene3d_vrs", False)),
+            upscale_model(parameters))
 
 
 def program(variant: tuple) -> dict:
     from rendering.native.concrete_rain_program import band_rows, program as built
     from rendering.native.concrete_rain_shaders import packs
 
-    street, upscaler, vrs = variant
-    return {"streams": (), **built(packs(street), IDLE_SIZE, band_rows(IDLE_SIZE, DETAIL["High"][0]), upscaler, vrs)}
+    street, upscaler, vrs, model = variant
+    return {"streams": (), **built(packs(street), IDLE_SIZE, band_rows(IDLE_SIZE, DETAIL["High"][0]), upscaler, vrs, model)}
 
 
 def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
