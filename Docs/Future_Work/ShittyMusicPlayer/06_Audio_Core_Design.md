@@ -857,7 +857,7 @@ zero, with a control that breaks the rule on purpose.
   from -60 dB on. A fall is at once. So a slip of the hand, a media key or a program's mistake is no blow to the ear,
   and no host has to see to it. The time also passes while nothing is heard, so a volume that is set before Play is
   there by then, and what is muted comes back at once as loud as it would be. Where every start begins (the test
-  player: -40 dB) nothing has to rise first.
+  player: -20 dB) nothing has to rise first.
 - **The end fades, too** (24 Dec 2026 `[~]`). An engine that is closed while it plays lets the sound fade as at a pause
   and be heard to its end, but waits for a device no longer than 250 ms.
 - **A pause is heard to its end.** The stream is stopped or let go only when the clock says that the fade has reached
@@ -1076,7 +1076,8 @@ The user has one of two wishes: "follow the system" or "this device".
     read. The press is a mark on the play command, and one place in the repository sends it: the slot of that window's
     Play button. After it the next song, a pause and another device need no new one.
   - *Shared use only.* The door never lets a stream through that wants a device alone, pressed or not.
-  - *Soft at every start.* The engine begins at -40 dB, not only the slider. From there the volume rises slowly, as in
+  - *Soft at every start.* The engine begins at -20 dB, not only the slider (-40 until 27 Dec: far too soft to judge
+    anything by). From there the volume rises slowly, as in
     every engine ([threads](#6-threads)), and the limiter stands behind it.
   - *In memory for us.* `--memory` gives it the memory output, and without that argument it does not even load its
     module on a desktop that is not the user's, where every test runs. `tests/test_smp_no_sound_here.py` holds the three
@@ -1564,6 +1565,9 @@ Tech 3342: the last three seconds each, from the tenth to the 95th of a hundred.
   Switched on in the middle it is within 1 dB as soon as it is there.
 - **What it takes** of one core of GitHub's Windows machine: 0.03 % for stereo at 48 kHz, 0.12 % at 192 kHz, 0.36 %
   for eight channels at 192 kHz. That is 0.3, 1.2 and 3.6 ms for a second of music.
+- **Six of the operator's songs** with much between quiet and loud (27 Dec, `tools/smp_sound_picture.py`): their range
+  goes from 11.6 to 17.5 LU down to 6.9 to 9.8. Where a loud part follows a quiet one, its first moment stands out above
+  the rest of it; the ear has to say whether that is a beat that lives or a fault.
 - *Keeps open:* another strength, if somebody has a use for it; a way that follows the volume and not a switch.
 
 ## 14. For the next builder

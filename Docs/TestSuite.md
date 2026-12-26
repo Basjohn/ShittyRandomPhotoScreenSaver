@@ -2046,7 +2046,8 @@ High-value permanent guards include:
   the file is read once, that others run beside it and that it stops, and that its numbers count as a tag does.
   `tests/test_admin_drops.py` posts the message Windows sends an administrator's program for a drop and expects it as
   Qt's own drop at its place. `tests/test_smp_no_sound_here.py` reads the sources: no script consents to a device, and
-  one button presses. `tests/test_smp_visualizer_sound.py`: the Visualizers hear the player's ring block by block, at
+  one button presses. `tests/test_smp_sound_picture.py`: the picture of a sound setting measures as the standard does
+  and shows both forms. `tests/test_smp_visualizer_sound.py`: the Visualizers hear the player's ring block by block, at
   one level whatever the song's loudness is, at 48 kHz from any rate, within 6 ms of the ear, with silence for a player
   that stands or is gone; a running session changes over and back; the ring's name reaches every later session and the
   engine in this process; and a real engine worker shows what the real core plays into memory. The audio core's own
