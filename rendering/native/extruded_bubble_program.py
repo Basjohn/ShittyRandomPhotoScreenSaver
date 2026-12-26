@@ -468,7 +468,8 @@ def program(variant: tuple) -> dict:
                         samplers=(shafts, *sheeted), depth_test="less" if habitat or bodies else None, shading_rate=rate("backdrop")),
                *lumps,
                *(_upscale_passes(qsb, replace, linear, "fsr" if "fsr" in flags else "dlss",
-                                 None if not habitat else "kelp" if shelf is None else "shelf", named("model:") or "") if upscale else ()),
+                                 None if not habitat else "kelp" if shelf is None else "shelf", named("model:") or "",
+                                 floes=bool(bodies), lumps=bool(lumps)) if upscale else ()),
                ModePass("specks", qsb("eb_specks.frag"), light, target=card,
                         outputs=(PassOutput(True, light), PassOutput(True, light)),
                         depth_test="less" if solid else None,
@@ -644,19 +645,32 @@ def _kelp_motion(qsb, replace, ground: str, target: str) -> tuple:
                  for name, vertices, instances in (("leaf", leaves, "kelp_leaves"), ("stem", kelp.stem_vertices(), "kelp_stems")))
 
 
-def _upscale_passes(qsb, replace, linear, method: str, ground: str | None = None, model: str = "") -> tuple:
+def _lump_motion(qsb, replace, target: str) -> ModePass:
+    """The drifting lumps' own motion over the camera's (``rendering.gl_programs.extruded_bubble_motion.lump_texts``)."""
+    from rendering.gl_programs.extruded_bubble_ice_lumps import LUMPS
+    from rendering.native.mode import ModePass, PassGeometry, PassOutput, PassSampler
+
+    return ModePass("ice_lumps_move", qsb("eb_lumps_move.frag"), "replace", target=target, outputs=(PassOutput(True, replace),),
+                    samplers=(PassSampler("uSceneDepth", f"{SCENE}.depth", filter="nearest"),),
+                    geometry=PassGeometry(qsb("eb_lumps_move.vert"), topology="triangle_strip", vertices=4, instances=LUMPS))
+
+
+def _upscale_passes(qsb, replace, linear, method: str, ground: str | None = None, model: str = "", *, floes: bool = False, lumps: bool = False) -> tuple:
     """The whole-scene upscale's steps after the opaque scene (P2.2, P2.3): the camera's motion from the scene's depth,
     the lift (the glow's emission bilinearly, it is soft, and the card's depth from the scene's at its unjittered
     places, so the specks and the glass test against the kelp), then DLSS Quality (or FSR Quality, P4: ``method``)
     writes the card's colour. ``ground``: the kelp that stands in the scene ("kelp", "shelf"), whose own motion goes over
-    the camera's; None without it. ``model``: DLSS's, by its letter."""
+    the camera's; None without it. ``floes``, ``lumps``: whether ice hangs under the surface and drifts in the water, each
+    with a motion of its own. ``model``: DLSS's, by its letter."""
     from rendering.native.extruded_bubble_upscale import CAMERA, MOTION, UPSCALED, jitter_members
     from rendering.native.mode import ModePass, PassGeometry, PassOutput, PassSampler, UpscaleStep
 
     depth = PassSampler("uDepth", f"{SCENE}.depth", filter="nearest")
-    return (ModePass("scene_motion", qsb("eb_motion.frag"), "replace", target=MOTION,
-                     outputs=(PassOutput(True, replace),), geometry=PassGeometry(qsb("eb_motion.vert"), vertices=3),
+    camera = "eb_motion_floes" if floes else "eb_motion"
+    return (ModePass("scene_motion", qsb(f"{camera}.frag"), "replace", target=MOTION,
+                     outputs=(PassOutput(True, replace),), geometry=PassGeometry(qsb(f"{camera}.vert"), vertices=3),
                      samplers=(depth,)),
+            *((_lump_motion(qsb, replace, MOTION),) if lumps else ()),
             *(_kelp_motion(qsb, replace, ground, MOTION) if ground else ()),
             ModePass("scene_lift", qsb("eb_lift.frag"), "replace", target=UPSCALED,
                      outputs=(PassOutput(False), PassOutput(True, replace)),

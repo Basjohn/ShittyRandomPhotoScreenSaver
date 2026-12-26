@@ -89,18 +89,30 @@ _MOTION_BLOCK = """layout(std140, binding = 0) uniform EbMotion {
 """
 #: Per render pixel p (rows up, its centre): the point the scene's depth puts on p's ray (jittered, as drawn), then
 #: its pixel last frame (the previous pose and lens, unjittered) less its pixel now unjittered, in render pixels as
-#: NGX and FFX read them (x right, y down). The kelp's own motion is drawn over it (``extruded_bubble_motion``).
+#: NGX and FFX read them (x right, y down). The kelp's own motion and the drifting lumps' are drawn over it
+#: (``extruded_bubble_motion``).
 #: Depth 1 is the water (the backdrop). Its waves and rays change shape where they are, which no motion says, and what an
 #: upscaler kept of them lay as streaks in FSR's picture and a softer surface in DLSS's. Said to come from outside the frame,
 #: each pixel of it is made from this frame alone, which soft water bears. The core hands neither upscaler a reactive mask,
 #: whose work this is. Within three pixels of anything solid the water turns with the camera like the rest: an outline is
 #: smoothed over frames from both its sides, and without the water's a thin stalk came out notched.
-_MOTION_BODY = """
-layout(binding = 1) uniform sampler2D uDepth;
-layout(location = 0) out vec4 FragColor;
+MOVED_GLSL = """
 vec2 projected(mat4 P, vec3 v) {            // NDC of a view-space point or direction (ndc = P0 x / -z - P8)
     return vec2(P[0][0] * v.x, P[1][1] * v.y) / -v.z - vec2(P[2][0], P[2][1]);
 }
+vec3 rayOf(mat4 P, vec2 ndc) { return vec3((ndc.x + P[2][0]) / P[0][0], (ndc.y + P[2][1]) / P[1][1], -1.0); }
+float awayOf(mat4 P, float d) { return P[3][2] / (2.0 * d - 1.0 + P[2][2]); }            // how far ahead of the eye a depth lies
+// What ``p`` shows was at ``was`` for the last frame's eye: how far it has moved, in render pixels, y down.
+vec4 movedFrom(mat4 before, vec3 was, vec2 p, vec2 frame, vec2 jitter) {
+    vec2 then = (projected(before, was) * 0.5 + 0.5) * frame;
+    vec2 now = p - jitter * 0.5 * frame;
+    vec2 moved = then - now;
+    return vec4(moved.x, -moved.y, 0.0, 0.0);
+}
+"""
+_MOTION_BODY = MOVED_GLSL + """
+layout(binding = 1) uniform sampler2D uDepth;
+layout(location = 0) out vec4 FragColor;
 bool openWater(vec2 at, vec2 held) {
     for (int i = 0; i < 9; ++i) {
         vec2 four = at + vec2(float(i % 3), float(i / 3)) * 2.0 - 2.0;
@@ -116,8 +128,7 @@ void main() {
     vec2 at = floor(srpssSceneUv(p / held) * held);
     float d = texelFetch(uDepth, ivec2(at), 0).r;
     mat4 P = blk_EbMotion.shells_u_projection;          // this frame's, jittered as the scene was drawn
-    vec2 ndc = p / frame * 2.0 - 1.0;
-    vec3 dir = vec3((ndc.x + P[2][0]) / P[0][0], (ndc.y + P[2][1]) / P[1][1], -1.0);
+    vec3 dir = rayOf(P, p / frame * 2.0 - 1.0);
     mat3 toView = blk_EbMotion.shells_u_world_to_view;
     mat3 before = blk_EbMotion.prev_shells_u_world_to_view;
     vec3 was;
@@ -128,16 +139,31 @@ void main() {
         }
         was = before * (transpose(toView) * dir);
     } else {
-        float z = -P[3][2] / (2.0 * d - 1.0 + P[2][2]);
-        vec3 world = blk_EbMotion.shells_u_eye + transpose(toView) * (dir * -z);
+        vec3 world = blk_EbMotion.shells_u_eye + transpose(toView) * (dir * awayOf(P, d));
+        FLOES
         was = before * (world - blk_EbMotion.prev_shells_u_eye);
     }
-    vec2 then = (projected(blk_EbMotion.prev_shells_u_projection, was) * 0.5 + 0.5) * frame;
-    vec2 now = p - blk_EbMotion.u_upscale_jitter * 0.5 * frame;
-    vec2 moved = then - now;
-    FragColor = vec4(moved.x, -moved.y, 0.0, 0.0);
+    FragColor = movedFrom(blk_EbMotion.prev_shells_u_projection, was, p, frame, blk_EbMotion.u_upscale_jitter);
 }
 """
+#: Under a ceiling of ice (the packs ``eb_motion_floes``): the floes go with the stream and the camera's motion says nothing of
+#: it, so their fine veins washed out and what lay under them stood in the picture for a while (26 Dec). What is solid that near
+#: the surface is ice, or is drawn over this with a motion of its own.
+_FLOES_MEMBERS = """    vec4 ice_drift;
+    vec4 prev_ice_drift;
+    vec4 ice_sheet_way;
+    float backdrop_u_surface_y;
+"""
+
+
+def _floes_drift() -> str:
+    """Where a point of the floes was: as far back along the stream as they have come since."""
+    from rendering.gl_programs.extruded_bubble_ice_sheet import SHEET_DEEP
+
+    return f"""if (world.y > blk_EbMotion.backdrop_u_surface_y - {SHEET_DEEP:.2f}) {{
+            vec2 pace = blk_EbMotion.ice_sheet_way.xy, come = clockRuns(blk_EbMotion.ice_drift.xy, pace) - clockRuns(blk_EbMotion.prev_ice_drift.xy, pace);
+            world.xz -= vec2(clockRound(come.x), clockRound(come.y));
+        }}"""
 
 
 def content_rule() -> str:
@@ -207,19 +233,24 @@ void main() {
 }
 """)
     fragment = fragment.replace("CONTENT_RULE", content_rule())
-    motion = (version + SRPSS_TARGET_CLIP_FRAGMENT_GLSL + _MOTION_BLOCK + _MOTION_BODY).replace(
-        "CONTENT_RULE", content_rule())
+    from rendering.gl_programs.steady_clock import STEADY_CLOCK_GLSL
+
     # The motion pass's own vertex: the same placed triangle over its block (a pass has one block in both stages).
-    motion_vertex = (version + SRPSS_TARGET_CLIP_VERTEX_GLSL + _MOTION_BLOCK + """
+    motion_vertex = """
 void main() {
     vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);
     gl_Position = srpssTargetClip(vec4(p * 2.0 - 1.0, 0.0, 1.0), blk_EbMotion.u_scene_item.zw,
                                   blk_EbMotion.u_target_px);
 }
-""")
-    return {"eb_lift.vert": vertex, "eb_lift.frag": fragment, "eb_motion.vert": motion_vertex,
-            "eb_motion.frag": motion}
+"""
+    files = {"eb_lift.vert": vertex, "eb_lift.frag": fragment}
+    floes_block = _MOTION_BLOCK.replace("    vec2 u_upscale_jitter;\n", _FLOES_MEMBERS + "    vec2 u_upscale_jitter;\n")
+    for name, block, drift in (("eb_motion", _MOTION_BLOCK, ""), ("eb_motion_floes", floes_block, _floes_drift())):
+        files[f"{name}.vert"] = version + SRPSS_TARGET_CLIP_VERTEX_GLSL + block + motion_vertex
+        files[f"{name}.frag"] = (version + SRPSS_TARGET_CLIP_FRAGMENT_GLSL + (STEADY_CLOCK_GLSL if drift else "") + block
+                                 + _MOTION_BODY.replace("        FLOES\n", f"        {drift}\n" if drift else ""))
+    return files
 
 
-__all__ = ["CAMERA", "FEATURE_KEY", "MOTION", "SCALE", "UPSCALED", "content_rule", "jitter_members", "scaled_size",
+__all__ = ["CAMERA", "FEATURE_KEY", "MOTION", "MOVED_GLSL", "SCALE", "UPSCALED", "content_rule", "jitter_members", "scaled_size",
            "shader_files", "upscale_method", "upscale_on"]

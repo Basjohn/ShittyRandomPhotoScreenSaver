@@ -150,7 +150,7 @@ def test_a_step_may_be_the_first_to_write_its_out_only_where_it_writes_all_of_it
     from rendering.native.concrete_rain_values import program
     from rendering.native.mode import program_json
 
-    built = program((NAMES[0], "dlss", True))
+    built = program((NAMES[0], "dlss", True, "e"))
     text, packs = program_json(built["passes"], built["targets"], images=built["images"])
     declared = json.loads(text)
     step = _step(declared)
