@@ -72,7 +72,9 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
     growing properly forward").** Mesh shaders, variable rate shading and whatever else the core uses count as present:
     every card that matters has them. No effect or mode gets a second, simpler form; no design, brief, proof or report
     weighs a card that lacks one. A missing ability is only declared, as above, so that the feature is greyed and never
-    crashes.
+    crashes. **What exists stays:** "Don't remove existing work/functionality unless it is debt/useless, don't make
+    opengl worse, simply do not waste time making it better. It is only maintained at functional level" (operator, the
+    same day).
   - A Python-driven Vulkan or D3D renderer stays forbidden. Variable rate shading, DLSS and FSR, and what counts as a
     loss, follow the [performance contract](Guardrails/Performance_Optimization_Contract.md).
 - **Native core first (operator, 16 Dec 2026: "We moved to the core for a reason, we built it for a reason, to avoid

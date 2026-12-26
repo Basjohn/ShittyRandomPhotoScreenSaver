@@ -64,9 +64,9 @@ Lead, 22 Dec, before code.
   it with the `shaderc` of an installed Blender or Vulkan SDK and commits the SPIR-V, with its source's hash, beside the
   `.qsb` files. No build and no user needs the compiler, and Linux ships the same bytes.
 - **Refusals.** The core reads the SPIR-V before a pipeline is made: its stage, workgroup size and outputs against the
-  device's limits, its bindings against the fragment's. A mesh pass has no second, vertex-drawn form ([one version of
-  everything](../../Guardrails.md#non-negotiable-boundaries), operator, 26 Dec); the stones' one stays only because it
-  is there.
+  device's limits, its bindings against the fragment's. A new mesh pass gets no second, vertex-drawn form ([one version
+  of everything](../../Guardrails.md#non-negotiable-boundaries), operator, 26 Dec). The stones have one, which OpenGL
+  draws: it stays and keeps working.
 
 ## Stones, its first use
 
@@ -111,7 +111,8 @@ later mesh gets from it.
 - [ ] **The core learns what the ice asks for.** Its builder lists what a mesh pass cannot do today with what each would
   bring in picture or time (first candidates: a texture read in the task or mesh stage, tiles hidden by nearer ones
   dropped, a depth-only first run). What is worth it goes into the core's line of the plan at once.
-- [ ] **A mesh pass stands alone:** the core still asks for a vertex form beside it (`MeshShader`, ABI 86). That goes.
+- [ ] **A new mesh pass may stand alone:** today the core demands a vertex form beside each (`MeshShader`, ABI 86). The
+      demand goes; a pass that has one, as the stones do, keeps it.
 - [ ] **The gain goes back to the stones,** whose fragment is still over its ceiling of 1 ms.
 
 ## Proofs owed with a mode
