@@ -401,6 +401,9 @@ Use the later section-tree direction below for Full mode at every window size.
   (play/seek/volume), the search/filter bar, the status/audio-path readout, toasts (placement only, SMP profile). The
   browse-mode sidebar (All / Artists / Genres / Favourites / Groups) is a region of the library pane, not a separate
   identity.
+- [ ] **What stands inside a panel can be shown, hidden and moved as well** (operator, 26 Dec):
+  [A10](04_Full_Player_Mock_2026-11-11.md#4-the-leads-ux-adjustments-proposals-kept-apart-from-the-operators-requirements),
+  with the buttons and lamps of the transport as its first case. Kept in the same layout record and slots.
 - [ ] **In Dashboard:** the two workspace panes are ordinary CUSTOM widgets (M1): move, resize, per-display route, saved
   layout slots, Arrange, Edit-only keyboard controls, reset, exactly like every other family. Expanded Media (M6)
   collapses to the saved layout.
