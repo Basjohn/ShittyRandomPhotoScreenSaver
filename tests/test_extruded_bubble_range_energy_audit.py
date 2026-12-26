@@ -26,8 +26,8 @@ DRIFT_FAMILIES = {
 }
 # Each layer's quiet-to-loud multiple of the stream's speed (1B.10a), riding the same passage follower.
 LAYER_SPEEDS = {"extruded_bubble_particle_reactivity", "extruded_bubble_microbubble_reactivity"}
-# The parts a look adds, quiet to loud: how brightly the lanterns glow, how much of the glass is frozen.
-ADDED_PARTS = {"extruded_bubble_lanterns_glow", "extruded_bubble_frost"}
+# The parts a look adds, quiet to loud: how brightly the lanterns glow, how much of the glass is frozen, how many lumps of ice.
+ADDED_PARTS = {"extruded_bubble_lanterns_glow", "extruded_bubble_frost", "extruded_bubble_ice_chunks"}
 
 
 def test_all_eb_music_ranges_have_two_admitted_ends():
