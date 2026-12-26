@@ -166,15 +166,16 @@ Each is a proposal for the operator to accept or strike; none changes plan 02's 
   Repeat, volume, favourite, queue, time, artwork, NM, VB and what comes later. Every part can be shown or hidden, and
   moved to another place in its section, by drag in SMP Edit and as a plain list in Arrange. Hidden means not drawn, and
   the others close up without a gap. The first layout shows few parts; "Reset Layout" brings it back.
-- A11. **Tabs for a panel with several purposes come only near the pointer and fade in gently** (operator, 26 December,
+- A11. **Tabs for a panel with several purposes come only with the pointer and fade in gently** (operator, 26 December,
   from a demo of three looks: "No one wants to read the word visualizer for half their lives"). The first such panel is
   the mock's Visualizer, Lyrics and Artist Collage.
-  - At rest there is nothing, no name and no mark. When the pointer comes near the panel's upper edge all names fade in,
-    in about a quarter of a second, the one that is shown marked, and a little later than it leaves they fade out as
-    softly.
-  - *The lead's part of it:* no strip is kept free for them, since it would stand empty; they lie over the upper edge of
-    what is shown, and nothing moves. The keyboard brings them out as well, and in SMP Edit they are always there. So
-    that they are found at all, they show themselves once for a few seconds when the panel is first opened.
+  - *They are the hover controls the app already has* (operator, 26 December: "Most of our existing layout follows those
+    principals"), so they behave as those do and use the same part, `rendering/quick/qml/HoverGlyphReveal.qml`: nothing
+    at rest; when the pointer comes onto the panel all names fade in within .8 s, the one that is shown marked; after 3
+    s without the pointer on one of them they fade out in 1.4 s; on one of them they stay. No second timing is made for
+    the player.
+  - They lie over the upper edge of what is shown, so no strip stands empty and nothing moves. The keyboard brings them
+    out as well, and in SMP Edit they are always there.
   - A panel with one purpose has no tabs. What is not shown does no work: a hidden Visualizer draws nothing, and comes
     back where the music is.
   - This makes a section hold one content or several, of which one is shown ([the
