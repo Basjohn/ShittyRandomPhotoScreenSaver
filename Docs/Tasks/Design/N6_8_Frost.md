@@ -590,10 +590,14 @@ was to them not perfect and the right direction.
 - **Judged whole, never by parts:** each round is one look at the scene, still and in motion with music, loud and quiet,
   beside the round before and the target. A change that helps one thing and hurts another goes out. Two rounds without a
   clear win end it.
-- **Where the music shows** (from fixed scales, up from a rest and never under it): *drums:* the bubbles breathe, each
-  size in its own way, and a burst of fine dust leaves bubble and lump. *The passage:* the frost climbs and draws back,
-  the stream runs faster. *The voice:* the shafts in the water. *High notes:* single grains of the rime glint. *Idle:*
-  everything drifts slowly and nothing stands still. The floes' light is closed and does not take part.
+- **The music: Extruded Bubble's own reaction, nothing beside it** (operator, 26 Dec: a table of one instrument for each
+  effect was not how this mode works). No new reaction is built and none is changed. Every range has a quiet and a loud
+  handle; how loud the passage is places it between them, and beats swing it from there. Large bubbles carry the body of
+  a phrase, small ones the changes within it; stream, drift, rays and emission ride the passage and surge on accents; at
+  idle everything settles slowly into its small resting state and keeps travelling. The ice has its part already
+  (`core/extruded_ice.py`): frost gains ground in small surges with the hits of a loud passage and draws back in quiet,
+  Rime Sparkle wakes its grains with the highs. The preset sets these handles and the routing, as every preset does.
+  What does not show enough at its handles is reported, not rebuilt. The floes' light takes no part.
 - **Not in it:** the chunks' break-up and standing crystals; they may follow when the preset stands.
 
 - [ ] **There is no ice preset yet** (26 Dec): none of the twelve shipped ones uses the ice. Every picture so far is a
