@@ -202,9 +202,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            What its audit asked before the first list is in main too (ABI 93, 26 Dec).
     3. [~] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
        6), and what it proves: a transition's frame no longer checks its whole program (7, with 14's first cut). Built
-       26 Dec (ABI 94, `worktree-agent-acb7001e9227d3ad9`), its proof is running. The compile threads keep their usual
-       priority: at the lowest one a list made as many frames late beside a playing Visualizer (68 and 68 of some 3,300,
-       before 68 and 85).
+       26 Dec (ABI 94, `worktree-agent-acb7001e9227d3ad9`); audited, its four mends accepted. The same build also cures
+       a hang it found in NVIDIA's driver: DLSS starting on one window's device while the next display's is being made
+       can stop both for good, on any NVIDIA card with two displays ([side defects](Docs/Tasks/SideDefects.md)). Then
+       one proof on the final module, and the merge. The compile threads keep their usual priority: at the lowest one a
+       list made as many frames late beside a playing Visualizer (68 and 68 of some 3,300, before 68 and 85).
     4. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones first (2.1 of 5 ms at 4K, worked out anew in
        every frame), then [the candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and
        after; the picture stays the same.
