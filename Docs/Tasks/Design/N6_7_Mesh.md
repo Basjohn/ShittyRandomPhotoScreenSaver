@@ -12,6 +12,7 @@ ceiling's plates are next (26 Dec), and Concrete Rain may.
 - [Scope and status](#scope-and-status)
 - [How the core draws one](#how-the-core-draws-one)
 - [Stones, its first use](#stones-its-first-use)
+- [The ice, its second use](#the-ice-its-second-use)
 - [Proofs owed with a mode](#proofs-owed-with-a-mode)
 - [New-mode views after harness admission](#new-mode-views-after-harness-admission)
 
@@ -97,6 +98,20 @@ it.
 - [ ] **Still over the ceiling of 1 ms.** What is left is the fragment itself: twelve noise reads and five looks into
   the mirror for each pixel. Next to try: the noise from the floor's own maps, and one mirror read for the three soft
   ones.
+
+## The ice, its second use
+
+Operator, 26 Dec: "The ice surface was *always* supposed to use mesh shaders and enhance our mesh shader work." So the
+ceiling of [Extruded Bubble's ice](N6_8_Frost.md#whole-scene-first) is judged on two things: its picture, and what every
+later mesh gets from it.
+
+- [ ] **The ceiling's plates and ridges are mesh shader bodies.** The height map stays as the thin ice behind them.
+- [ ] **One shared body.** Cutting by planes, worn edges, tiles with their culling, fineness by size on screen and
+  nearest-first order become one text without a mode's name. Stones and ice both use it; the stones' picture stays.
+- [ ] **The core learns what the ice asks for.** Its builder lists what a mesh pass cannot do today with what each would
+  bring in picture or time (first candidates: a texture read in the task or mesh stage, tiles hidden by nearer ones
+  dropped, a depth-only first run). What is worth it goes into the core's line of the plan at once.
+- [ ] **The gain goes back to the stones,** whose fragment is still over its ceiling of 1 ms.
 
 ## Proofs owed with a mode
 
