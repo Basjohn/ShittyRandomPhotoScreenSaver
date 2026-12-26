@@ -360,7 +360,7 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   swap`, `image_change_frames_cheaper_than_in_frame`: medians of 5 and 10 frames jump between 0.7 and 3.7 ms with the
   card's clock (ABI 92 and 93 alike, 1 of 17 runs failed). Fix: more frames of each kind in turn. Owner: the next core
   builder.
-- [~] <a id="qt-ends-on-a-worker"></a>**A Qt object could be ended by a background thread, and the program dies of it
+- [x] <a id="qt-ends-on-a-worker"></a>**A Qt object could be ended by a background thread, and the program dies of it
   (26 Dec, seen once, in a test process; mended the same day).** Python's garbage collection runs on whichever thread
   allocates, and it destroys a Qt object that has no owner right there. A census of the real owners found such objects
   in the product at every replaced display generation, every closed Studio, every retired Visualizer route and every
