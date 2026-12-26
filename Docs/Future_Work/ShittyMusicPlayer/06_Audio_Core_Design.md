@@ -203,7 +203,7 @@ packet takes long, `prepare(packet, block)` does it in small parts ([Monkey's Au
 | Ogg | Several recordings behind each other in one file are [parts of one song](#a-song-of-several-parts) |
 | MP4 | The length of the last packet comes from the packet itself, or from the file's table where that says less. What an edit list leaves out at the beginning and at the end is left out; new versions of FFmpeg tell the true end only there. Its units are coarse, so an end that differs from the table's by less than one unit is not believed: it would cost a lossless song its last frames. For AAC iTunes' note (`iTunSMPB`) tells the encoder's delay and the exact length, and wins over the edit list |
 | AAC in a file of its own | Nothing tells the encoder's delay, so all that is there is played. FAAC's files are the exception, in MP4 too: that encoder writes its name into the first packet, and its delay is one packet. It is read through once for its length |
-| WavPack | A lossy file with a correction file beside it plays as the lossy one |
+| WavPack | A lossy file with a correction file beside it plays as the lossy one. Of two files put together only the first one plays |
 | Monkey's Audio | Its packets last from 1.7 to 27 seconds, and nothing of a packet is heard before its checksum is known to be right. Everything from version 3.93 on plays, up to 32 channels, 32 bit and floats |
 
 **Refused for now, each with a plain sentence:** FLAC without any description of its sound, and with blocks of 65,536
@@ -1301,6 +1301,7 @@ FLAC, and its mend `[~]` led to the same thing in Ogg:
 | --- | --- | --- |
 | FLAC in which the frames' numbers begin anew without a sign of it: streams put together, or a piece that is there twice | Playing on takes frame after frame as they lie and passes over what counts back. A jump halved the file by the numbers, as if they only rose, and found another frame of the same number | A jump into what was heard goes the way that playing on has gone, from a place that was remembered there. Farther ahead it halves only as long as the numbers rise and no more bytes lie between two of them than their sound can have; else it goes on from the end of what was heard, frame by frame |
 | Ogg with a page that is wrong about its place, its checksum right | Playing on counts the packets, a jump believed the page and gave the sound beside the wanted one | A jump into what was heard goes to a page that was passed there, and counts from where it stood then |
+| WavPack, two files put together (read in the code, then tried with made ones) | Only the first one plays, but of two equally long ones every jump landed in the second | FLAC's rule. All three containers keep it in one place, `src/containers/way.h` |
 
 What stays: a jump farther ahead than the song was heard has only the file's own numbers to go by. In an Ogg file with
 such a page it lands beside the wanted place, and in a FLAC whose numbers begin anew it may land in the later stream

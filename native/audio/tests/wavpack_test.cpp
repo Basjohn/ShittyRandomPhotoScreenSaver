@@ -205,6 +205,27 @@ TEST(wavpack_a_length_not_known_and_tags_and_notes_behind_the_sound)
     }
 }
 
+TEST(wavpack_a_jump_in_files_put_together_takes_the_same_of_two_blocks_for_one_place_as_playing_on)
+{
+    // Only the first of them plays, and nothing says that there are two. The second one may fill more bytes.
+    const int64_t frames = 60 * 4096;
+    const Sound loud = makeLoud(44100, 2, 16, frames), alike = makeLoud(44100, 2, 16, frames, 2), mixed = makeSound(44100, 2, 16, frames);
+    for (const auto &[first, second] : { std::pair { &loud, &alike }, std::pair { &loud, &mixed }, std::pair { &mixed, &loud } }) {
+        const Case at(first == &mixed ? "the first one is smaller" : second == &mixed ? "the second one is smaller" : "as large");
+        Bytes file = encode(*first, { .blockFrames = 4096 });
+        const Bytes behind = encode(*second, { .blockFrames = 4096 });
+        file.insert(file.end(), behind.begin(), behind.end());
+        proveSameFrames(file, first->stored(), 4);
+    }
+    // Neither says how long it is: once the first one has ended, the second one is heard from where that was.
+    const Sound shorter = makeLoud(44100, 2, 16, 20 * 4096, 3);
+    Bytes file = encode(shorter, { .blockFrames = 4096, .lengthKnown = false }), wanted = shorter.stored();
+    const Bytes behind = encode(loud, { .blockFrames = 4096, .lengthKnown = false }), rest = slice(loud.stored(), 4, shorter.frames(), frames);
+    file.insert(file.end(), behind.begin(), behind.end());
+    wanted.insert(wanted.end(), rest.begin(), rest.end());
+    proveSameFrames(file, wanted, 4);
+}
+
 TEST(wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on)
 {
     for (const uint32_t channels : { 2u, 6u })
