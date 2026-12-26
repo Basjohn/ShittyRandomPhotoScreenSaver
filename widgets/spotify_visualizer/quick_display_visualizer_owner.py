@@ -71,6 +71,8 @@ ACTIVATION_SCENE_FADE_DURATION_S = _ACTIVATION_SCENE_FADE_DURATION_S
 # finishes on its first visible frame, as before (a window that renders nothing cannot strand
 # the activation or its completion).
 _PREPARED_REVEAL_DEADLINE_S = 1.5
+# So long a Visualizer may take to its first drawn frame before its card says that it is being prepared.
+_SAY_PREPARING_AFTER_S = 1.0
 # One Qt GUI-thread single-shot guard per REQUEST, not a polling/display ticker.
 # It protects all transition phases, including no logical publication at all.
 # Actual prepared-reveal deadline above is shorter and remains unchanged.
@@ -213,6 +215,12 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     _expanded_display_style = "default"
     # Mode preparation default (none held); the activation hook and _release_preparation own the instance value.
     _preparation_held = False
+    # What ``_say_what_is_prepared`` knows: the activation whose renderer has drawn, the one that has not with the moment
+    # that was first seen, and whether the card says so.
+    _render_identity: Any = None
+    _drawn_identity: Any = None
+    _undrawn: tuple[Any, float] | None = None
+    _says_preparing = False
     _first_preparation_held = False     # plan 13.2t: the first mode's preparation, released at retire if never taken
     # Engine-worker path class defaults (in process until __init__ reads the path); the worker path owns the values.
     _engine_worker_admitted = False
@@ -781,6 +789,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._release_view()
         try:
             self._host = host
+            self._drawn_identity = None       # drawn there, not here yet
             self._bind_view()
             if self._worker is not None:
                 self._worker.send_view(force=True)
@@ -1878,6 +1887,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
 
     def sync_present(self) -> bool:
         published = self._sync_present_owed()
+        self._say_what_is_prepared()
         if self._on_renewed is not None and not self._renewal_waits():
             callback, self._on_renewed = self._on_renewed, None
             try:
@@ -1885,6 +1895,46 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             except Exception:
                 logger.exception("[SPOTIFY_VIS][PAUSE] The renewal's observer failed")
         return published
+
+    def _say_what_is_prepared(self) -> None:
+        """At a presentation, until this activation's first frame is drawn: a Visualizer that takes longer than a second
+        because the driver still makes its pipelines says so on its card, how far it is, and stops with its first frame.
+        Whatever kind of beginning it is (the first of the session, another mode or preset, a renewal), and nothing
+        waits for it."""
+        identity = self._render_identity
+        if identity is None or identity == self._drawn_identity:
+            return
+        host = self._host
+        if host is None or self._controller.render_identity is None:
+            return                                    # retired, or admission is closed: the place may be gone already
+        item = host.visualizer_item
+        activation = identity.mode_id, identity.activation_id
+        if item.renderer_prepared(*activation):
+            if self._says_preparing and self._undrawn is not None:
+                logger.info("[SPOTIFY_VIS] %s is drawn, after %.1f s", identity.mode_id,
+                            float(self._transition_clock()) - self._undrawn[1])
+            self._drawn_identity, self._undrawn = identity, None
+            self._stop_saying_preparing()
+            return
+        now = float(self._transition_clock())
+        if self._undrawn is None or self._undrawn[0] != identity:
+            self._undrawn = identity, now
+            self._stop_saying_preparing()             # the one before never came
+        left, units = item.renderer_units_left(*activation)
+        if left and now - self._undrawn[1] >= _SAY_PREPARING_AFTER_S:
+            from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+
+            if not self._says_preparing:
+                self._says_preparing = True
+                logger.info("[SPOTIFY_VIS] %s is not ready to be drawn; its card says so: %d of %d pipelines to be made",
+                            identity.mode_id, left, units)
+            host.show_visualizer_preparation(get_visualizer_mode_descriptor(identity.mode_id).display_name,
+                                             (units - left) / units)
+
+    def _stop_saying_preparing(self) -> None:
+        if self._says_preparing:
+            self._says_preparing = False
+            self._host.show_visualizer_preparation("", 0.0)
 
     def _sync_present_owed(self) -> bool:
         owed = self._park_frame_owed

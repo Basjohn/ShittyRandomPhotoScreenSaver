@@ -239,6 +239,8 @@ class VisualizerPark:
         controller = self._controller
         self._unparked = on
         self._say_whether_it_runs()
+        if not on:
+            self._stop_saying_preparing()              # no presentation would end it
         self._project_expanded_overlays()
         if self._recovery_stage:
             # An engine-worker recovery in flight (on the worker, or after its fallback in process): no held frame
@@ -337,6 +339,7 @@ class VisualizerPark:
                 end_session()
         self._unparked = False
         self._say_whether_it_runs()
+        self._stop_saying_preparing()
         self._project_expanded_overlays()
         if self._first_preparation_held:
             self._release_first_preparation()          # nothing draws while parked: no maps held for a draw

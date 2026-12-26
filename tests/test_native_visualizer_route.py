@@ -961,6 +961,23 @@ def test_the_cores_verdict_is_read_after_the_frame_renders_with_no_new_frame(rou
     assert core.log == before
 
 
+def test_the_route_tells_how_many_pipelines_the_bound_content_still_makes(route_world):
+    from rendering.native.composite import ContentStatus
+
+    route, core = route_world.make()
+    bridge, identity = _Bridge(), _identity("spectrum")
+    assert route.renderer_units_left(identity) == (0, 0)                      # nothing bound
+    bridge.snapshots = [_snapshot(route_world.presentation, 1)]
+    _sync(route, bridge, identity, route_world.presentation)
+    status = ContentStatus(draws=0, failures=0, refused_run=0, failing=False)
+    composite = core.made[0].composite
+    composite.status = status._replace(build_units=8, warm_pending=3)
+    assert route.renderer_units_left(identity) == (3, 8)
+    assert route.renderer_units_left(_identity("bubble")) == (0, 0)           # another activation's are not its own
+    composite.status = status._replace(build_units=8)
+    assert route.renderer_units_left(identity) == (0, 0)
+
+
 def test_a_lasting_run_of_refused_frames_fades_the_card_out(route_world):
     # M5: a frame the core refuses keeps the last drawn one; a run of them past REFUSED_RUN_FADE (a value that stays
     # non-finite) fades the card out instead of freezing it, and the next drawn frame fades it back in.

@@ -12,7 +12,6 @@ under each other at 3x, nearest sampling. Nothing is compiled, and nothing of th
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 import time
@@ -33,6 +32,16 @@ def main(argv=None) -> int:
     parser.add_argument("--wallpapers", type=Path, nargs="+", default=list(DEFAULT_WALLPAPERS))
     args = parser.parse_args(argv)
     sys.path.insert(0, str(ROOT))
+    from tools import artifact_paths, evidence_media
+
+    evidence = artifact_paths.evidence_dir("settings", "shader_strip", args.label)
+    with evidence_media.evidence_workspace("settings_preparation_pictures", evidence) as out:
+        out.mkdir(parents=True)
+        capture(parser, args, out)
+    return 0
+
+
+def capture(parser: argparse.ArgumentParser, args: argparse.Namespace, out: Path) -> None:
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     os.environ.setdefault("QT_QPA_FONTDIR", "C:/Windows/Fonts")
     os.chdir(ROOT)
@@ -71,8 +80,6 @@ def main(argv=None) -> int:
         def close(self) -> None: ...
 
     settings_preparation._power_source = lambda parent: Mains(parent)
-    out = artifact_paths.evidence_dir("settings", "shader_strip", args.label)
-    out.mkdir(parents=True, exist_ok=True)
     work = artifact_paths.run_scratch("settings_preparation_capture", args.label)
     states = {"preparing": (0.35, frozenset()), "paused": (0.35, frozenset({PAUSE})),
               "battery": (0.35, frozenset({ON_BATTERY})), "playing": (0.8, frozenset({A_VISUALIZER_RUNS}))}
@@ -175,8 +182,6 @@ def main(argv=None) -> int:
             pump(0.2)
             settings.flush(timeout=5.0)
     artifact_paths.discard_run_scratch("settings_preparation_capture")
-    print(json.dumps({"out": str(out), "files": len(list(out.glob("*.png")))}))
-    return 0
 
 
 if __name__ == "__main__":

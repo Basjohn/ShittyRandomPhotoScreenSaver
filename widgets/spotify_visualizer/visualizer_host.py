@@ -128,6 +128,10 @@ class VisualizerHost(Protocol):
     def set_visualizer_expanded_overlays_drawn(self, drawn: bool) -> None:
         """The view fills the place and may carry its overlays, or no longer."""
 
+    def show_visualizer_preparation(self, name: str, share: float) -> None:
+        """Nothing of ``name`` can be drawn yet, ``share`` of it is ready: say so where it will stand, fading in; an
+        empty name when it is over, fading out."""
+
     def discard_unowned_visualizer_admission(self) -> None:
         """Nobody owns what the item still draws: drop it."""
 

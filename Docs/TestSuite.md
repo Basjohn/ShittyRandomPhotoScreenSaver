@@ -1501,6 +1501,9 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   is off, the close) and the strip in its title bar: Pause, Go On, the battery, the bar by time, its fades, that it
   moves and covers nothing at the smallest window; the one setting, on its page and off. The battery itself is in
   `tests/test_display_power.py`, with the mechanism it shares.
+- `tests/test_visualizer_preparing_notice.py` — the line and bar on a Visualizer's card: only past a second, only for
+  pipelines, until the first drawn frame, gone with a park; its fades, its place at every size, and that nothing of it
+  stays.
 - `tests/test_process_end.py` — a process that must not unload its libraries ends itself last, with its true exit code
   (0 and 1 too); the app does so with a pipeline in flight; the preparer of its lists is
   gone before the app takes its Vulkan instance.

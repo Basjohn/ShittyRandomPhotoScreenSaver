@@ -137,9 +137,11 @@ today. That is the measure of the proof, not nothing.
   starts it all the same. The first design had it at the window's foot. There is no free room there: a row would have
   moved every page, at the smallest window too. The title bar has the room at every size, and Guided Setup keeps that
   bar, so one strip serves both, on every page of it.
-- *The saver:* if the chosen Visualizer takes longer than about a second, its card shows one line, "Preparing Concrete
-  Rain", and a thin bar. Wallpaper, widgets and transitions never wait for it.
-- The bar counts time from the lists, not pipelines, so it does not stand still at the heavy ones. The app's list
+- *The saver:* if the chosen Visualizer takes longer than a second because pipelines are still made, its card shows one
+  line, "Preparing Concrete Rain", and a thin bar, on the card itself in its text's colour; a Visualizer without a card
+  gets a small one behind them. Both fade in and out, also from half-way. Wallpaper, widgets and transitions never wait
+  for it. This bar counts pipelines: there may be no list that knows their times.
+- Settings' bar counts time from the lists, not pipelines, so it does not stand still at the heavy ones. The app's list
   carries the times of the lead's machine; only their ratio matters.
 
 **Settings.** One choice, "Prepare Visualizers ahead", on by default, on the Visualizers' own page. Pause is of the
@@ -260,6 +262,14 @@ driver.
   that already told the display's power; told, never asked for. Held back from the start, it is only counted once how
   much is left (`--count`, or the app's lists without a helping), so that the strip says it waits and does not stand
   there when all is ready. That count makes a Vulkan device for a moment where Settings runs by itself.
+- **The card's line** is said by the Visualizer's owner (`_say_what_is_prepared`), at the presentations it has anyway:
+  an activation whose renderer has drawn nothing for a second while the core still counts pipelines to be made
+  (`warm_pending` of `build_units`). It ends with the first drawn frame, and a park takes it away; a wait for anything
+  else is not said. `rendering/quick/qml/VisualizerPreparingNotice.qml` draws it and exists only from its fade in to its
+  fade out. The first way had a card inside the card: too heavy, and its shadow made a light card dip darker during the
+  fade. In a hidden saver with shaders new to the driver, Extruded Bubble said it at the start and after a preset
+  switch, and drew after 2.6 and 4.4 seconds
+  (`.artifacts/evidence/visualizers/shared/preparing_on_the_card/20261226_card`, with the pictures).
 - **The name's lock** is `holding.py`, a file beside the lists, `running-<program>.lock`. The preparer listens before it
   takes the name, and the app calls before it does, so neither can miss the other.
 - **What the app compiled for itself** is ready for its next start like anything a list compiled, and is marked with it.
@@ -341,7 +351,7 @@ Other makers' drivers and Linux are not measured, as [above](#what-was-measured-
 - [~] Who compiles and who judges ([how](#as-built)), with the audit's eleven points on the first part. Its
   [first proof](#proof) did not hold, so nothing is compiled while a Visualizer runs; beside Settings it holds.
 - [~] The strip in Settings and in Guided Setup, and the one setting ([how](#as-built)).
-- [ ] The saver's line and bar on the card.
+- [~] The saver's line and bar on the card ([how](#as-built)).
 - [x] The next transition's recipes during the photo before it: [not built](#left-out-on-purpose).
 - [ ] OpenGL.
 - [ ] An audit by someone who did not build it, before the merge.
