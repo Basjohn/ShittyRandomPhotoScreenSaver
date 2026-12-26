@@ -634,8 +634,8 @@ gets its control, works live and in every preset, and the preset only holds the 
         also fades from 6 units before the eye to 3, as the lumps do.
       - *Beads near the eye* are held small in the ice scene (`uBeadsUnderIce`, `beadHeld`), a string's and a trail's.
         The ring left of the leader was a bead in its own trail, so that also settles Bead Size 1.3 inside the trails.
-      - *Cost at 4K:* 6.65 to 6.69 ms (6.63 to 6.66 before), and 6.6 with main's cuts of ABI 96. Every other preset is
-        the same to the bit.
+      - *Cost at 4K:* 6.65 to 6.69 ms (6.63 to 6.66 before), and 6.6 with main's cuts of ABI 96; the soft tails beside
+        them take .06 ms more. Every other preset is the same to the bit.
 - [ ] **Everything follows the drift controls.** *As built:* the lumps go with the stream's speed and direction, but
       their sway is a fixed one of their own (`one.sway`): neither Drift, Drift Direction nor any drift share reaches
       them, and there is no slider for them. The fine free bubbles of Ice Dust and the lumps' trails follow none either.
