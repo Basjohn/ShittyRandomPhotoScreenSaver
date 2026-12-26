@@ -606,14 +606,21 @@ not danced over. Their list, in the order it is worked:
       below). The choice of a place is the same to the bit, written out and held against what a step keeps; the first
       water is chosen over several steps. Night Water and Kelp make the same bubbles to the bit as before the ice's
       order.
-- [~] **Two pictures to look at, neither of them a decided direction** (made, not judged; the preset is unchanged): the
-      bubbles with the proper wake tails of the other presets beside none at all (Wake Trails; today's is a tail of its
-      own under the dust), and with our microbubbles thinly placed in the scene (Bead Chains, 0 today). *Pictures and
-      films:* `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_ice_tails_and_microbubbles/`. *Found:* the
-      other presets' tail in this scene needs a choice of its own beside the dust's, for today the dust alone decides
-      which is drawn; at Bead Size .5 the chains cannot be seen, from about 1.2 they read as fine bubbles; Bead Size
-      makes the bubbles in the tails larger too; a bead that passes close to the eye is a large faint ring, for nothing
-      holds the beads small as it does the bubbles.
+- [x] **Tails and microbubbles, side by side** (26 Dec; pictures and films:
+      `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_ice_tails_and_microbubbles/`).
+- [ ] **Microbubbles go in, and the usual wake trails at 15 % opacity** (operator, 26 Dec, after the comparison: the
+      microbubbles make the preset look much better; the trails are mixed, "I'd put them on at 15% opacity").
+      - *Microbubbles:* the thin strings of the comparison (Bead Chains 2 to 3, Bead Size 1.3, Bead Scatter .08, Stream
+        Wander .4).
+      - *Trails, as built:* one slider, Wake Trails, says both how many bubbles have a trail and how strong it is
+        (`vStrength`, up to `uTrails * 1.5`), so there is no opacity to set; and with Ice Dust a tail of its own is
+        drawn in place of the usual one (`tail_under_dust`, `eb_trails_ice`). *Wanted:* an opacity of its own, 1 in
+        every other preset and the same there to the bit, .15 here over the trails the operator saw (Wake Trails .4),
+        and the usual trail in this scene; the dust's own tail is then not needed any more.
+      - *One string climbs into the ice floes* (operator). *As built:* a bubble leaves at the surface, but a chain fades
+        only at the top of the world's box, and the floes hang down into it. A string has faded before it reaches them.
+      - *A bead close to the eye is a large faint ring:* nothing holds the beads small there as it does the bubbles.
+      - *Bead Size makes the beads inside the trails larger too:* to be looked at once both are on.
 - [ ] **Everything follows the drift controls.** *As built:* the lumps go with the stream's speed and direction, but
       their sway is a fixed one of their own (`one.sway`): neither Drift, Drift Direction nor any drift share reaches
       them, and there is no slider for them. The fine free bubbles of Ice Dust and the lumps' trails follow none either.
