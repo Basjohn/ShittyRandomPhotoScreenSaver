@@ -26,6 +26,7 @@ from types import SimpleNamespace
 import pytest
 
 from rendering.quick.image_state import PresentationImage
+from tests.native_core_sources import mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS = ROOT / "native" / "core" / "python"
@@ -261,7 +262,7 @@ def test_every_on_demand_core_shader_is_a_warmer_built_in():
 
 
 def _pairs_by_the_cores_answer(warm_source: str) -> bool:
-    """Whether the warmer picks a lone fragment's triangle by the core's own function (mode_content.h ``fragmentUv``,
+    """Whether the warmer picks a lone fragment's triangle by the core's own function (mode_program.h ``fragmentUv``,
     which the core's pass check sets ``pass.uv`` from and ``vertexFor`` reads), with no uv name of its own to drift."""
     return ("fragmentUv(" in warm_source and '"vUv"' not in warm_source and '"v_uv"' not in warm_source)
 
@@ -271,7 +272,7 @@ def test_the_warmers_vertex_pairing_is_the_cores_own_answer():
     the program the warmer links is the one a record later loads (Qt's cache key is the stages' text). Control: the
     warmer of switch fix 7 (its own ``readsUp`` over a copied name) fails it."""
     warm = (_CORE_SRC / "gl_warm.cpp").read_text(encoding="utf-8")
-    content = (_CORE_SRC / "mode_content.cpp").read_text(encoding="utf-8")
+    content = mode_source()
     assert _pairs_by_the_cores_answer(warm)
     assert "pass.uv = fragmentUv(" in content                           # the core's pass check sets the uv from it
     assert re.search(r"vertexFor = .*PassUv::Up \? vsUp : vs", content)  # and its build reads it

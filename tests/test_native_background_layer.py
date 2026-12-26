@@ -19,6 +19,7 @@ import pytest
 from rendering.quick import background_placement as placement_module
 from rendering.quick.background_placement import background_placement
 from rendering.quick.image_state import PresentationImage
+from tests.native_core_sources import mode_source
 
 
 def _image(identity: str, size: tuple[int, int] = (8, 4), value: int = 40) -> PresentationImage:
@@ -853,7 +854,7 @@ def test_a_content_waiting_for_its_textures_keeps_its_frame_instead_of_a_black_o
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
-    source = (root / "native" / "core" / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    source = mode_source()
     assert _keeps_the_frame_while_waiting(source)
     assert '"waiting_kept"' in source                     # counted in the content's state
     # Control: the old record (no keep while waiting) is caught.
@@ -887,7 +888,7 @@ def test_a_record_that_keeps_its_frame_still_reports_why():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
-    source = (root / "native" / "core" / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    source = mode_source()
     assert _kept_records_note_their_reason(source)
     # Control: the 22 Nov record (the waiting return with no note) is caught.
     skipped = source.replace("        m_source->noteRecorded(false, m_reason, m_facts);\n        return true;", "        return true;", 1)

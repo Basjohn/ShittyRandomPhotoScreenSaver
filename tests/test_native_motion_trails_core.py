@@ -24,6 +24,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.native_core_sources import body, mode_source
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
 
@@ -56,7 +58,7 @@ def draw_trigger_wired(compute_cpp: str, mode_cpp: str) -> bool:
 
 
 def test_a_draw_trigger_dispatches_at_every_drawn_record_and_is_a_stills_compute():
-    compute_cpp, mode_cpp = _source("compute_passes.cpp"), _source("mode_content.cpp")
+    compute_cpp, mode_cpp = _source("compute_passes.cpp"), mode_source()
     assert draw_trigger_wired(compute_cpp, mode_cpp)
     assert "enum class Kind { Frame = 0, Field = 1, Draw = 2" in _source("compute_passes.h")   # ABI 42 adds Once = 3
     # Negative controls: the ABI 36 forms (no "draw" in the parse; a draw entry due only on new work; a still refusing
@@ -111,10 +113,10 @@ def masked_outputs_admitted(mode_cpp: str) -> bool:
 
 
 def test_a_masked_attachment_may_be_left_unwritten_and_its_mask_is_empty():
-    mode_cpp = _source("mode_content.cpp")
+    mode_cpp = mode_source()
     assert masked_outputs_admitted(mode_cpp)
     # The masked attachment's pipeline state writes nothing (outputBlend), so the unwritten output reaches nothing.
-    blend = _function(mode_cpp, "QRhiGraphicsPipeline::TargetBlend outputBlend(", "bool sameBlendState(")
+    blend = body("QRhiGraphicsPipeline::TargetBlend outputBlend(")
     assert "b.colorWrite = QRhiGraphicsPipeline::ColorMask();" in blend
     # Negative control: the ABI 36 check (every attachment written) fails.
     assert not masked_outputs_admitted(mode_cpp.replace("if (!seen[i] && !masked) {", "if (!seen[i]) {"))
@@ -132,7 +134,7 @@ def scoped_settings_wired(mode_cpp: str) -> bool:
 
 
 def test_a_setting_scoped_to_one_pass_fills_that_pass_over_the_unscoped_one():
-    mode_cpp = _source("mode_content.cpp")
+    mode_cpp = mode_source()
     assert scoped_settings_wired(mode_cpp)
     # A pass name and a member name are identifiers, so the scope's '@' is never part of either (passName).
     assert "c == '_'" in _function(_source("scene_targets.cpp"), "bool identifier(", "int textureBytesPerSample(")
@@ -155,7 +157,7 @@ def allocation_viewport_wired(mode_cpp: str) -> bool:
 def test_a_pass_may_draw_over_its_targets_whole_allocation():
     from rendering.native.mode import PASS_VIEWPORTS, ModePass, PassGeometry
 
-    assert allocation_viewport_wired(_source("mode_content.cpp"))
+    assert allocation_viewport_wired(mode_source())
     assert PASS_VIEWPORTS == ("content", "allocation")
     edges = ModePass("trail_edges", b"", "alpha", target="scene", viewport="allocation")
     assert edges.declaration()["viewport"] == "allocation"
@@ -168,7 +170,7 @@ def test_a_pass_may_draw_over_its_targets_whole_allocation():
     with pytest.raises(ValueError, match="unknown viewport"):
         ModePass("edges", b"", "alpha", target="scene", viewport="window")
     # Negative control: the ABI 36 run loop (every pass over the content viewport) fails.
-    assert not allocation_viewport_wired(_source("mode_content.cpp").replace(
+    assert not allocation_viewport_wired(mode_source().replace(
         "if (program.passes.at(k).allocationViewport)", "if (false)"))
 
 
@@ -177,7 +179,7 @@ def test_a_pass_may_draw_over_its_targets_whole_allocation():
 def test_an_rgba32f_item_texture_is_sixteen_bytes_a_texel_without_mips():
     from rendering.native.mode import TEXTURE_FORMATS, NativeMode
 
-    mode_cpp = _source("mode_content.cpp")
+    mode_cpp = mode_source()
     assert "rgba32f" in TEXTURE_FORMATS
     texel = _function(mode_cpp, "int modeTextureTexelBytes(", "qint64 modeTextureBytes(")
     assert "case ModeTextureFormat::RGBA32F:\n        return 16;" in texel
@@ -204,7 +206,7 @@ def test_a_mesh_layout_holds_the_glass_shards_sixteen_attributes():
     assert max(len(GLASS_ATTRIBUTES), len(CRUMBLE_CHUNK_ATTRIBUTES)) <= MAX_MESH_ATTRIBUTES
     assert MAX_PASS_INPUTS == 16                              # GL_MAX_VERTEX_ATTRIBS' guaranteed floor, as before
     assert 4 * sum(GLASS_ATTRIBUTES) <= 256                   # the layout's stride bound (mesh_buffers.cpp)
-    assert "pass.inputs.size() > kMaxPassInputs" in _source("mode_content.cpp")
+    assert "pass.inputs.size() > kMaxPassInputs" in mode_source()
     # Negative control: the ABI 36 bound (8) refuses both meshes.
     assert len(GLASS_ATTRIBUTES) > 8 and len(CRUMBLE_CHUNK_ATTRIBUTES) > 8
 

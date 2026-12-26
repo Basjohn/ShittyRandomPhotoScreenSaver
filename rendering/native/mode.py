@@ -1,4 +1,4 @@
-"""A generic mode's Python face (Current_Plan.md item 8b, N2.9; ``native/core/src/mode_content.h``).
+"""A generic mode's Python face (Current_Plan.md item 8b, N2.9; ``native/core/src/mode_program.h``).
 
 A Visualizer mode drawn by the native core from data alone, so a new mode, or a port of a 2D mode, needs no per-mode
 C++ and no module build; the Python renderer and the core draw the same shader file:
@@ -70,7 +70,7 @@ from typing import Any, Callable, Mapping, Sequence
 from rendering.native.composite import CompositeItem
 from rendering.native.packet_reader import reader_config
 
-#: How a pass's colour meets the target (``PassBlend`` in ``mode_content.h``).
+#: How a pass's colour meets the target (``PassBlend`` in ``mode_program.h``).
 PASS_BLENDS = ("replace", "alpha", "premultiplied", "add", "additive")  # N3.1: "additive" is ONE, ONE
 #: N3.1: a scene target's attachment formats (``TargetFormat`` in ``scene_targets.h``) and a pass's depth tests.
 #: ABI 37 (N4.i): "r8", the motion trails' ghost buffer (Python's GL_R8).
@@ -93,7 +93,7 @@ MAX_UNREAD = 64
 TEXTURE_FORMATS = ("rgba8", "rgba16f", "rgba32f", "r32f")
 #: ABI 37 (N5.2d): "rgba32f" (floats, 16 bytes a texel, never with mips: Crumble's motion table).
 #: ABI 48 (N5.5): "r32f" (one float, 4 bytes a texel, never with mips: Neon Lake's one-channel heightfield).
-#: The core's conventions (``kModeCoreMembers`` in ``mode_content.cpp``; a test holds the two equal): name ->
+#: The core's conventions (``kModeCoreMembers`` in ``mode_program.cpp``; a test holds the two equal): name ->
 #: (components, read from the card). Every other member of a pass's block is a setting or a record field.
 MODE_CORE_MEMBERS = {
     "uMatrix": (16, False),
@@ -164,7 +164,7 @@ def mode_card(presentation: Any, geometry: Any, *, window_size: tuple[float, flo
     return values
 
 
-#: A sampler's state (``PassSampler`` in ``mode_content.h``): its filter, its wrap and its mip filter.
+#: A sampler's state (``PassSampler`` in ``mode_program.h``): its filter, its wrap and its mip filter.
 SAMPLER_FILTERS = ("nearest", "linear")
 SAMPLER_WRAPS = ("clamp", "repeat", "mirror")
 SAMPLER_MIPS = ("none", "nearest", "linear")

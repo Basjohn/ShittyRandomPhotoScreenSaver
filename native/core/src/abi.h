@@ -287,7 +287,7 @@
 // families) no longer waits the frame: the buffer binds a 16-byte zero placeholder (compute_passes.cpp emptyGeometry,
 // never a residency) and the entries that bind it hold as before, so the first frame draws and fades in. Backward
 // compatible (a record naming its keys is unchanged). And a pass writing an attachment with blending off beside one
-// with it on is refused with a named error ("mixed blend", mode_content.cpp mixedBlendRefusal; R-256: OpenGL draws the
+// with it on is refused with a named error ("mixed blend", mode_program.cpp mixedBlendRefusal; R-256: OpenGL draws the
 // unblended one with stale factors), on its own outputs and on its sorted pack's; a replace there is an enabled ONE,
 // ZERO blend. Not backward compatible for such a program (none ships: the harness's two moved to ONE, ZERO).
 // And defocusReadLevelCap is the layer's chain (its last level less two), no longer the even-built levels: Python reads

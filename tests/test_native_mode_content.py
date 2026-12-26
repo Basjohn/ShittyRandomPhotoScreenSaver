@@ -26,6 +26,9 @@ from pathlib import Path
 
 import pytest
 
+from tests import native_core_sources
+from tests.native_core_sources import mode_source
+
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core"
 SRC = CORE / "src"
@@ -145,7 +148,21 @@ def test_every_entry_the_mode_face_calls_is_registered_and_the_sources_are_built
     assert not mode_calls <= _module_entries(trimmed)                      # negative control
     cmake = (CORE / "CMakeLists.txt").read_text(encoding="utf-8")
     sources = re.search(r"set\(_sources\n(.*?)\)", cmake, re.S).group(1).split()
-    assert {"src/mode_schema.cpp", "src/mode_content.cpp"} <= set(sources)
+    assert {"src/mode_schema.cpp", "src/mode_program.cpp", "src/mode_content.cpp"} <= set(sources)
+
+
+def test_the_cores_functions_are_read_by_name_wherever_they_stand():
+    """``native_core_sources``: a cut through a source changes no test. A name nobody defines, and one that two
+    sources define, is refused by name: a test that reads nothing proves nothing."""
+    for name in ("ModeProgram::packFrame", "ModeSource::setSettings", "ModeContent::record"):
+        held = native_core_sources.body(f"bool {name}(")
+        assert held.endswith("\n}") and held in mode_source()
+    with pytest.raises(AssertionError, match="0 times"):
+        native_core_sources.body("bool ModeProgram::noSuchThing(")
+    twice = "bool once()\n{\n}\nbool once();\n"                 # a declaration is no second definition
+    assert native_core_sources.body("bool once()", twice) == "bool once()\n{\n}"
+    with pytest.raises(AssertionError, match="2 times"):
+        native_core_sources.body("bool once()", twice + twice)
 
 
 def _function_body(text: str, signature: str) -> str:
@@ -226,7 +243,7 @@ def own_blocks(text: str) -> list[tuple[str, int]]:
 
 
 def _sources(texts) -> dict[str, set[str]]:
-    """Each pass's own block's members by the source that fills them (mode_content.h's one rule)."""
+    """Each pass's own block's members by the source that fills them (mode_program.h's one rule)."""
     from rendering.native.mode import MODE_CORE_MEMBERS
 
     by_source: dict[str, set[str]] = {"core": set(), "record": set(), "settings": set()}
@@ -343,7 +360,7 @@ def test_the_cores_conventions_cover_what_the_python_2d_renderers_take_from_the_
 def test_the_cores_conventions_table_is_the_faces():
     from rendering.native.mode import MODE_CORE_MEMBERS
 
-    text = (SRC / "mode_content.cpp").read_text(encoding="utf-8")
+    text = mode_source()
     table = text.split("const ModeCoreMember kModeCoreMembers[] = {", 1)[1].split("};", 1)[0]
     rows = re.findall(r'\{\s*"(\w+)",\s*(\d+),\s*(true|false)\s*,\s*\w+\s*\}', table)   # each with its values (L6)
     assert {name: (int(n), flag == "true") for name, n, flag in rows} == MODE_CORE_MEMBERS

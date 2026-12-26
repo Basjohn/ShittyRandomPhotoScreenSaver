@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from rendering.native import loader
+from tests.native_core_sources import mode_header, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
@@ -92,9 +93,9 @@ def _fade_problems(cpp: str) -> list[str]:
 
 
 def test_the_core_parses_packs_and_describes_the_declared_fade():
-    cpp = _source("mode_content.cpp")
+    cpp = mode_source()
     assert _fade_problems(cpp) == []
-    assert "bool compositeFadeNone = false;" in _source("mode_content.h")
+    assert "bool compositeFadeNone = false;" in mode_header()
     # Controls: the option admitted on an opaque form; packFrame filling every pass's u_fade with 1; no description.
     assert _fade_problems(cpp.replace("(form != CompositeForm::Overlay && form != CompositeForm::OverlayGlow)",
                                       "false"))
@@ -271,7 +272,7 @@ def _clear_problems(cpp: str, header: str, targets: str) -> list[str]:
 
 
 def test_the_core_parses_records_and_describes_the_depth_clear():
-    cpp, header, targets = _source("mode_content.cpp"), _source("mode_content.h"), _source("scene_targets.cpp")
+    cpp, header, targets = mode_source(), mode_header(), _source("scene_targets.cpp")
     assert _clear_problems(cpp, header, targets) == []
     # Controls: the clear admitted on a transparency target, its pending mark dropped, its run begun on the plain render
     # target, the clearing target made with the depth preserved (no clear), the step joining a run.
@@ -288,7 +289,7 @@ def test_the_core_parses_records_and_describes_the_depth_clear():
 def test_the_audits_four_mutations_are_caught():
     """The N5.3 audit's mutations (each in memory, on the source text): the record's two ``cleared`` guards inverted,
     the return after the undrawn-target refusal dropped, the cube refusal inverted."""
-    cpp, header, targets = _source("mode_content.cpp"), _source("mode_content.h"), _source("scene_targets.cpp")
+    cpp, header, targets = mode_source(), mode_header(), _source("scene_targets.cpp")
     mutations = {
         "the entry's guard": ("&& cleared[pass.target])", "&& !cleared[pass.target])"),
         "the begin's guard": ("&& cleared[runTarget] && depthClearPending", "&& !cleared[runTarget] && depthClearPending"),
@@ -471,7 +472,7 @@ def _clear_prime_problems(cpp: str, targets: str) -> list[str]:
 
 
 def test_the_depth_clearing_run_is_primed_against_defect_b():
-    cpp, targets = _source("mode_content.cpp"), _source("targets.cpp")
+    cpp, targets = mode_source(), _source("targets.cpp")
     assert _clear_prime_problems(cpp, targets) == []
     # Controls: the barrier only when the layout differs (the old primeDepthForLoad's rule), into the fragment tests
     # alone, the call dropped, the call moved after the begin.

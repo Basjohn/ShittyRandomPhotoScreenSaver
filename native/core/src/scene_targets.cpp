@@ -607,7 +607,7 @@ bool parseTargetDeclaration(const QJsonValue &value, TargetDeclaration *out, QSt
         // N3.4 (D17 point 6): single-sampled (its chains are generated from the texture drawn), no nearest attachment,
         // no previous_frame. ABI 33: a depth and an explicit size are allowed (a drawable mipped target: Waveform's
         // reflection); the defocus step still takes only a surface-sized, bucketed layer without depth
-        // (mode_content.cpp parseStageStep).
+        // (mode_program.cpp parseStageStep).
         bool nearest = false;
         for (const TargetAttachment &a : d.colour)
             nearest = nearest || a.nearest;

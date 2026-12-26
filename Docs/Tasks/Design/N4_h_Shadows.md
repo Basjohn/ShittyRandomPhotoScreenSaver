@@ -42,7 +42,7 @@ storage buffers. Raised in one ABI step (65, 18 Dec), sized for the planned work
 half-resolution target, 3 volume images; built on 22 Dec as sheets: 2 draws, 2 compute entries, 2 buffers, no target),
 N6.8's frost and chunks (about 4 passes, 2 buffers) and N4.k (1 or 2 passes) take the fullest Extruded Bubble scene to
 about 71 passes, 21 buffers, 9 targets and 12 storage images (6 of 9 today). So passes went to 128 (the missing-mesh
-mask, one 64-bit word in `mode_content.h`, is now a bit set of the pass limit, `PassMask`), buffers to 32, targets to 12
+mask, one 64-bit word in `mode_program.h`, is now a bit set of the pass limit, `PassMask`), buffers to 32, targets to 12
 and storage images to 16; streams stay at 8 (5 used). These are caps: a program pays only for what it declares, and the
 per-pass limits (8 compute bindings, 16 samplers) do not move. Its shafts march through world space (`worldShafts`), so
 the one shadow map can darken the rays behind the leaves as well as the rocks under them: judge that before any second

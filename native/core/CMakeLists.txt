@@ -102,6 +102,7 @@ set(_sources
     src/stream_source.cpp
     src/mode_schema.cpp
     src/mode_content.cpp
+    src/mode_program.cpp
     src/scene_targets.cpp
     src/mip_chain.cpp
     src/cube_prefilter.cpp

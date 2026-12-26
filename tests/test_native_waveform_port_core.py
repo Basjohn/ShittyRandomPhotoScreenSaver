@@ -19,6 +19,8 @@ import pytest
 
 from pathlib import Path
 
+from tests.native_core_sources import mode_header, mode_source
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
 SHADERS = ROOT / "native" / "core" / "shaders"
@@ -54,7 +56,7 @@ def item_chains_are_wired(mode_cpp: str, jobs_cpp: str) -> bool:
 
 
 def test_an_item_textures_chain_is_the_box_kernels_on_both_routes():
-    mode_cpp, jobs_cpp = _source("mode_content.cpp"), _source("job_service.cpp")
+    mode_cpp, jobs_cpp = mode_source(), _source("job_service.cpp")
     assert item_chains_are_wired(mode_cpp, jobs_cpp)
     # A device without compute refuses the texture with its reason; a chain that cannot be made releases the front.
     assert "which need QRhi::Compute (the core's box kernel)" in mode_cpp
@@ -110,7 +112,7 @@ def test_the_kernel_owner_is_one_and_its_levels_are_the_full_chain():
 
     owner = _source("mip_chain.cpp")
     assert "QRhiTexture::RGBA8" in owner and "QRhiTexture::RGBA16F" in owner
-    assert "m_chainKernel" in _source("scene_targets.h") and "MipChainKernel m_textureChains;" in _source("mode_content.h")
+    assert "m_chainKernel" in _source("scene_targets.h") and "MipChainKernel m_textureChains;" in mode_header()
     assert "src/mip_chain.cpp" in (ROOT / "native" / "core" / "CMakeLists.txt").read_text(encoding="utf-8")
 
     def core_levels(width: int, height: int) -> int:                   # mipChainLevels, line for line
@@ -308,9 +310,9 @@ def oriented_frame_is_wired(mode_cpp: str) -> bool:
 
 
 def test_the_core_anchors_an_oriented_scene_and_maps_its_composite():
-    mode_cpp = _source("mode_content.cpp")
+    mode_cpp = mode_source()
     assert oriented_frame_is_wired(mode_cpp)
-    assert "bool hasSceneOriented = false;" in _source("mode_content.h")
+    assert "bool hasSceneOriented = false;" in mode_header()
     # Negative controls: without the packed surface card's frame the composite keeps the window's map; without the
     # anchor's branch the turned card is refused (ABI 33's M3).
     assert not oriented_frame_is_wired(mode_cpp.replace("surfaceCard.orientedFrame = sceneFrameOriented();", ""))
@@ -368,7 +370,7 @@ def test_an_oriented_scenes_item_lies_on_its_scene_target():
     xs, ys = [p[0] for p in points], [p[1] for p in points]
     assert max(xs) - min(xs) == pytest.approx(282.0 * 1.5, abs=1e-3)
     assert max(ys) - min(ys) == pytest.approx(422.0 * 1.5, abs=1e-3)
-    anchor = _function(_source("mode_content.cpp"), "bool sceneAnchor(", "const ModeCoreMember kModeCoreMembers[] =")
+    anchor = _function(mode_source(), "bool sceneAnchor(", "const ModeCoreMember kModeCoreMembers[] =")
     assert "const double *s = card.sceneFromWindow;" in anchor
     assert "sceneCard->itemFromWindow[3 * row + 2] = m[0] * back[2] + m[1] * back[5] + m[2];" in anchor
 

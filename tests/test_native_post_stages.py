@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.native_core_sources import mode_source
+
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core"
 SHADERS = CORE / "shaders"
@@ -70,7 +72,7 @@ def test_the_core_resolve_is_pythons_with_the_coverage_read_as_stored(python_nam
 def test_the_transparent_pass_blends_store_coverage_inverted_and_equal_the_textbook_revealage() -> None:
     """D17 choice B: ONE, ONE_MINUS_SRC_COLOR from a clear of 0 is c' = a + c (1 - a), so 1 - c is Python's revealage
     (ZERO, ONE_MINUS_SRC_COLOR from a clear of 1) on any stack, in exact arithmetic."""
-    source = (CORE / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    source = mode_source()
     state = source[source.index("bool transparentPassState("):source.index("bool checkSortedPack(")]
     assert ("pass.outputs[1] = customOutput(blendOf(QRhiGraphicsPipeline::One, QRhiGraphicsPipeline::OneMinusSrcColor,"
             in state)
@@ -233,7 +235,7 @@ def test_the_defocus_layer_alone_takes_generate_mips() -> None:
     adds one other scene-target chain, a self-mipped target's read attachments after its run, made by the core's box
     kernel (shaders/mip_box.comp, the Python reference's text too), not generateMips: never a bloom or HDR chain.
     ABI 35: the item textures' chains are the box kernel's too (the lead's decision of 21 Nov), on both upload routes."""
-    content = (CORE / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    content = mode_source()
     record = content[content.index("void ModeContent::recordDefocus("):content.index("bool ModeContent::syncTargets(")]
     assert record.count("->generateMips(") == 2
     # ABI 35: no other generateMips: an item texture's chain (in the frame, or after a job's import) is the kernel's.
@@ -351,7 +353,7 @@ def test_the_defocus_run_chains_its_two_stage_reads() -> None:
     """Qt 6.12.0's pass tracker keeps the earlier stage of a texture read in two stages of one pass, so the defocus
     run (the gather reads the layer in the fragment stage, the sprites in the vertex stage) is followed by the core's
     execution dependency from both stages (targets.cpp chainShaderReads), unless the harness's control skips it."""
-    content = (CORE / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    content = mode_source()
     defocus = content[content.index("void ModeContent::recordDefocus("):content.index("bool ModeContent::syncTargets(")]
     end = defocus.index("cb->endPass();")
     assert "if (!skipReadChain())\n        chainShaderReads(rhi, cb);" in defocus[end:]
@@ -468,7 +470,7 @@ def test_the_core_reads_every_stage_shader_it_bakes() -> None:
 
 
 def test_n31_per_attachment_check_reads_the_core_device_facts() -> None:
-    content = (CORE / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    content = mode_source()
     build = content[content.index("bool ModeContent::build("):]
     start = build.index("N3.1: differing attachment states")
     check = build[start:build.index("if (!ok)", start)]
@@ -670,7 +672,7 @@ def test_a_pass_mixing_blended_and_unblended_attachments_is_refused_and_no_harne
     import waveform_primitives as wp
     from rendering.native.mode import ModePass, PassOutput, program_json
 
-    content = (CORE / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    content = mode_source()
     assert mixed_blend_is_refused(content)
     packs = defaultdict(lambda: b"X")
     for variant in post_stages.EB_VARIANTS:

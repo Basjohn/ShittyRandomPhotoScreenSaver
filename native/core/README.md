@@ -79,8 +79,10 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
     non-overlapping fields inside the record, range rules on u32 scalars only), its fingerprint recomputed, never
     replacing a compiled schema. The packet reader admits it beside `frame_abi_generated.h`'s table, which keeps only
     the schemas a hand-written consumer reads.
-  - `mode_content.*` (N2.9, widened by N4.a): **generic mode content**, a mode or a fullscreen pass drawn from data
-    alone, in the product fullscreen shaders' shape. `ModeProgram`: one to eight full-target passes, each a fragment
+  - `mode_program.*` and `mode_content.*` (N2.9, widened by N4.a): **generic mode content**, a mode or a fullscreen
+    pass drawn from data alone, in the product fullscreen shaders' shape. `mode_program.*` is the declaration, with no
+    device: parsed, checked, packed and planned; its header is the contract. `mode_content.*` draws it: the item's
+    source on the GUI thread, the content on the render thread. `ModeProgram`: full-target passes, each a fragment
     pack, a blend (replace, alpha, premultiplied, add) and its samplers, drawn in order after a clearing draw with the
     core's triangle (`shaders/mode.vert`). A pass declares one std140 block of its own (any name, any binding but 17),
     optionally the conventions block, a vec2 at location 0 named `v_uv` (the Visualizer quad's uv, y down: the ITEM's

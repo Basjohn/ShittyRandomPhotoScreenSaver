@@ -312,7 +312,7 @@ Extruded Bubble's P1-P2.3 found:
      (step 4) the bubbles', specks' and kelp's own motion or DLSS's bias-current-colour mask where the sheets ghost.
    - **P1 as built (19 Dec, ABI 69; the scaled scene with a bilinear lift, DLSS next):** the core's target `"scale"`
      ([n, d], one a program; a transparency target takes its owner's) draws a surface-sized target under
-     `scaledSceneCard` (`native/core/src/mode_content.cpp`: round(item * n / d) a side, half up, the allocation that
+     `scaledSceneCard` (`native/core/src/mode_program.cpp`: round(item * n / d) a side, half up, the allocation that
      exact size since ABI 85 (below), the window map taking the scaled content exactly onto the scene's), its passes
      packed with that card and drawn with its own triangle; the targets' sync sizes it from the scaled scene. Python:
      the quality feature `upscale` (`core/settings/scene3d_quality_features.py`, Auto Off, `shown=False` until accepted:

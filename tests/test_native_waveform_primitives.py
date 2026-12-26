@@ -25,6 +25,7 @@ from pathlib import Path
 import pytest
 
 from rendering.native import loader
+from tests.native_core_sources import mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
@@ -153,7 +154,7 @@ def self_mips_are_wired(mode_cpp: str) -> bool:
 
 
 def test_a_self_mipped_target_makes_its_chain_after_its_run_and_the_defocus_layer_keeps_d17():
-    mode_cpp = _source("mode_content.cpp")
+    mode_cpp = mode_source()
     assert self_mips_are_wired(mode_cpp)
     stage = _function(mode_cpp, "bool parseStageStep(", "bool ModeProgram::fromJson(")
     assert "!layer.surfaceSized() || layer.exact || layer.depth" in stage
@@ -186,13 +187,13 @@ def box_chain_is_wired(targets_cpp: str, mode_cpp: str, kernel: str, chain_cpp: 
 
 def test_a_self_mipped_targets_chain_is_the_shared_box_kernel():
     kernel = (ROOT / "native" / "core" / "shaders" / "mip_box.comp").read_text(encoding="utf-8")
-    assert box_chain_is_wired(_source("scene_targets.cpp"), _source("mode_content.cpp"), kernel)
+    assert box_chain_is_wired(_source("scene_targets.cpp"), mode_source(), kernel)
     # The odd-size weights: three taps (d - i, d, i + 1) / (2d + 1), symmetric under a flip of the source.
     assert "vec3(float(d - i), float(d), float(i + 1)) / float(s)" in kernel
     # Negative controls: the kernel's text drifting from the reference's, and QRhi's chain in its place, are caught.
-    assert not box_chain_is_wired(_source("scene_targets.cpp"), _source("mode_content.cpp"),
+    assert not box_chain_is_wired(_source("scene_targets.cpp"), mode_source(),
                                   kernel.replace("precise vec4 sum", "vec4 sum"))
-    assert not box_chain_is_wired(_source("scene_targets.cpp"), _source("mode_content.cpp"), kernel,
+    assert not box_chain_is_wired(_source("scene_targets.cpp"), mode_source(), kernel,
                                   _source("mip_chain.cpp").replace(
                                       "        cb->beginComputePass();\n",
                                       "        cb->resourceUpdate(nullptr); // generateMips(\n"
@@ -208,11 +209,11 @@ def half_float_is_wired(mode_cpp: str, jobs_cpp: str) -> bool:
 
 
 def test_a_half_float_texture_takes_its_format_on_both_upload_routes():
-    assert half_float_is_wired(_source("mode_content.cpp"), _source("job_service.cpp"))
-    setter = _function(_source("mode_content.cpp"), "bool ModeSource::setTexture(", "bool ModeSource::removeTexture(")
+    assert half_float_is_wired(mode_source(), _source("job_service.cpp"))
+    setter = _function(mode_source(), "bool ModeSource::setTexture(", "bool ModeSource::removeTexture(")
     assert "modeTextureTexelBytes(format)" in setter               # 8 bytes a texel for RGBA16F, refused otherwise
     # Negative control: the job route left at RGBA8 is caught.
-    assert not half_float_is_wired(_source("mode_content.cpp"), _source("job_service.cpp").replace(
+    assert not half_float_is_wired(mode_source(), _source("job_service.cpp").replace(
         "modeTextureRhiFormat(job.format)", "QRhiTexture::RGBA8"))
 
 
@@ -224,13 +225,13 @@ def linear_filter_is_checked(mode_cpp: str, vulkan_cpp: str) -> bool:
 
 
 def test_a_linear_sampler_over_a_storage_image_is_checked_against_the_device():
-    assert linear_filter_is_checked(_source("mode_content.cpp"), _source("vulkan_context.cpp"))
+    assert linear_filter_is_checked(mode_source(), _source("vulkan_context.cpp"))
     compute = _source("compute_passes.cpp")
     check = _function(compute, "bool storageImageLinearFilter(", "QJsonObject computeDeviceFacts(")
     assert "computeNoFloat32Linear()" in check and "QRhiTexture::RGBA32F" in check and "QRhiTexture::R32F" in check
     assert '"no_float32_linear"' in _source("module.cpp")
     # Negative control: the build without its check is caught.
-    assert not linear_filter_is_checked(_source("mode_content.cpp").replace(
+    assert not linear_filter_is_checked(mode_source().replace(
         "storageImageLinearFilter(rhi, image->format, &why)", "true"), _source("vulkan_context.cpp"))
 
 

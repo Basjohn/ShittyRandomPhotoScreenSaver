@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.native_core_sources import mode_source
+
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core"
 HARNESS = CORE / "python"
@@ -89,7 +91,7 @@ def test_the_cores_triangle_gives_each_fragment_its_uv_by_the_fragments_names():
     down = {in_name(load_fragment_shader(mode)) for mode in ("spectrum", "bubble", "devcurve", "oscilloscope")}
     assert len(down) == 1
     (visualizer,), item = tuple(down), out_name(item_quad_vertex_source(""))
-    cpp = (CORE / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    cpp = mode_source()
     assert re.search(r'kUvDownName\[\]\s*=\s*"(\w+)"', cpp).group(1) == visualizer
     assert re.search(r'kUvUpName\[\]\s*=\s*"(\w+)"', cpp).group(1) == item
     # The item quad's convention: its uv flips y.
@@ -117,7 +119,7 @@ def vertex_names_match(up_vert: str, mode_cpp: str) -> bool:
 
 def test_a_vuv_fragment_is_drawn_by_a_triangle_that_outputs_vuv():
     up = (CORE / "shaders" / "mode_up.vert").read_text(encoding="utf-8")
-    cpp = (CORE / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    cpp = mode_source()
     assert vertex_names_match(up, cpp)
     # The post steps' fragments all read vUv (or no uv), so the up triangle is the one they need.
     for name in ("composite_opaque", "composite_overlay", "composite_opaque_glow", "composite_overlay_glow",

@@ -44,7 +44,7 @@ MEMBER_SOURCES = {("beads", "uBackdrop"): ("floor", "uBackdrop"),
                   **{("smoke_mirror", member): ("smoke", member) for member in _SMOKE_LOOK},
                   **{("bead_glow_mirror", member): ("beads", member) for member in _BEAD_LOOK}}
 
-#: The members the core fills itself under their own names (``mode_content.cpp``'s table), never the record or the
+#: The members the core fills itself under their own names (``mode_program.cpp``'s table), never the record or the
 #: settings: ``u_srpss_compute``, a compute entry's step counts, and ``u_target_px``, the drawn target's pixels (``conventions.SRPSS_TARGET_CLIP_GLSL``). The Python renderer
 #: leaves them zero; the programs read them only on the core's targets (the conventions block's z).
 CORE_MEMBERS = frozenset({"u_target_px", "u_srpss_compute"})

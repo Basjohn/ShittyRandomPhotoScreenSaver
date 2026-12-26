@@ -9,14 +9,13 @@ UsesShadingRate, and its draws set the rate and return to 1x1. The device's half
 from __future__ import annotations
 
 from dataclasses import replace
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from tests.test_native_waveform_route import _snapshot
+from tests.native_core_sources import mode_source
 
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def _rate(entry):
@@ -76,7 +75,7 @@ def test_the_frames_resolved_toggle_is_the_programs_variant():
 
 
 def test_the_core_admits_the_rate_per_device_and_returns_to_full_rate_after_the_pass():
-    source = (ROOT / "native/core/src/mode_content.cpp").read_text(encoding="utf-8")
+    source = mode_source()
     assert 'QStringLiteral("shading_rate")' in source                 # the parse admits the key
     from rendering.native.mode import SHADING_RATES
 

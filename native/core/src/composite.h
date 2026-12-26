@@ -46,7 +46,7 @@ namespace srpss_core {
 class WindowSurfaces;
 class SpectrumSource;
 class ModeSource;
-class UnpackedShaders; // mode_content.h (19 Dec)
+class UnpackedShaders; // mode_program.h (19 Dec)
 class TexturesLostListener;
 struct CompositeStats;
 struct FieldRecipe; // ABI 43 (field_recipe.h)
@@ -152,7 +152,7 @@ public:
     // ABI 43: the owner's listener of the ready edge (null: none), likewise.
     bool texturesReadyListener(const std::shared_ptr<TexturesLostListener> &listener, QString *error);
     ModeSource *mode() const { return m_mode.get(); }
-    // The shader packs this item's programs unpacked (mode_content.h): its programs' parse takes from and keeps them.
+    // The shader packs this item's programs unpacked (mode_program.h): its programs' parse takes from and keeps them.
     UnpackedShaders &unpackedShaders();
 
     // Any thread: composite items alive in the process.

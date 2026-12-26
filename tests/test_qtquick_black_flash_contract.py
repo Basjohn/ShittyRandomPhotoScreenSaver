@@ -10,14 +10,14 @@ rule they read.
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from tests.native_core_sources import mode_source
+
 pytest.importorskip("PySide6")
 
-ROOT = Path(__file__).resolve().parents[1]
 
 
 class _Composite:
@@ -103,7 +103,7 @@ def test_the_core_counts_a_draw_only_with_every_texture_in():
     """``ModeContent::record``: the drawn flag noted for the content's report is ``m_draw && withPasses`` (and, ABI 53,
     no pipeline of the build still to make), and ``withPasses`` needs every texture (and mesh) in, so a still waiting
     for its photo's upload job counts no draw."""
-    source = (ROOT / "native" / "core" / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    source = mode_source()
     assert "const bool withPasses = texturesReady() && meshesReady() && !m_geometryWaiting;" in source
     assert "const bool draw = m_draw && withPasses && !warming;" in source
     assert "m_source->noteRecorded(draw, m_reason, m_facts);" in source

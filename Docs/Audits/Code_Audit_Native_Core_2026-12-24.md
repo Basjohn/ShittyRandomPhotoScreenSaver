@@ -362,6 +362,10 @@ deleted rather than taught to import `tools/gl_reference`.
   4](../Tasks/NativeCoreOneBuild.md#step-4-the-core-names-the-limits-python-repeats) of the small changes, proved on 26
   December (ABI 91).
 - **Size:** M for the cut, S for the constants. **Risk:** low. **Collides:** any core change under way.
+- **The first cut is made, 26 Dec:** `mode_program.h` and `.cpp` hold the program's description, 5,600 lines moved and
+  none rewritten; six small functions both halves read are declared in the header. The helper is
+  `tests/native_core_sources.py`: 24 test files ask it for a generic mode's sources by what they define. The second
+  cut, `mode_source.cpp`, waits for a change that needs it.
 
 ### 15. The stones' pipeline is compiled in the frame and never kept
 
