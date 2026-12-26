@@ -419,15 +419,15 @@ class DriftStream:
 # frost is drawn the bubbles' rows say which way each is turned from the light and how far its joins have frozen. Version 9:
 # how far the beads, the snow and the specks have come is a ``steady_clock``'s two numbers. Version 10: so is how far the
 # surface has gone and the kelp's sway, whose phase is a field of its own. Version 11: so are the scene's time, the
-# wakes' and the shimmer. Version 12: so is how far the lanterns' chains have swum. A change to the fields or the layout
-# is a new version.
+# wakes' and the shimmer. Version 12: so is how far the lanterns' chains have swum. Version 13 (N6.8): how far the drifting ice
+# has come and turned. Version 14 (N6.8): the bubbles that leave a trail of ice dust. A change to the fields or the layout is a new version.
 
 from core.visualizer_engine.native_schema import (  # noqa: E402
     NativeLayout, NativeSchema, native_schema_id, validate_record_head)
 from core.visualizer_engine.packet_abi import MODE_CODES  # noqa: E402
 
 MODE_ID = "extruded_bubble"
-VERSION = 12
+VERSION = 14
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 #: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
 INT_LIMIT = 2147483647
@@ -443,17 +443,18 @@ def _rows_of_either(count: int, own: int, ice: int) -> int:
 def _capacities() -> dict[str, int]:
     from core.constants.extruded_bubble_world import WAKE_STRIDE
     from rendering.gl_programs.extruded_bubble_scene import CLUSTER_FLOATS, CLUSTER_ICE, PROXY_FLOATS, SHELL_FLOATS, SHELL_ICE
-    from rendering.native.extruded_bubble_values import LANTERN_GLASS
+    from rendering.native.extruded_bubble_values import ICE_WAKE_FLOATS, LANTERN_GLASS
     from widgets.spotify_visualizer.extruded_bubble_simulation import MAX_BUBBLES
 
     return {"shells": _rows_of_either(MAX_BUBBLES, SHELL_FLOATS, SHELL_ICE), "clusters": _rows_of_either(MAX_BUBBLES // 2, CLUSTER_FLOATS, CLUSTER_ICE),
-            "proxies": MAX_BUBBLES * PROXY_FLOATS, "wakes": MAX_BUBBLES * 2 * WAKE_STRIDE, "lantern_glass": 4 * LANTERN_GLASS}
+            "proxies": MAX_BUBBLES * PROXY_FLOATS, "wakes": MAX_BUBBLES * 2 * WAKE_STRIDE, "lantern_glass": 4 * LANTERN_GLASS,
+            "ice_wakes": MAX_BUBBLES * ICE_WAKE_FLOATS}
 
 
 CAPACITIES = _capacities()
-#: The float streams, in the program's order (``extruded_bubble_program.INSTANCE_STREAMS``, ``wakes`` and the bubbles the
-#: lanterns go round).
-INSTANCE_STREAM_NAMES = ("shells", "clusters", "proxies", "wakes", "lantern_glass")
+#: The float streams, in the program's order (``extruded_bubble_program.INSTANCE_STREAMS``, ``wakes``, the bubbles the
+#: lanterns go round and those that leave ice dust).
+INSTANCE_STREAM_NAMES = ("shells", "clusters", "proxies", "wakes", "lantern_glass", "ice_wakes")
 
 
 def field_kind(glsl_type: str, numbers: int) -> tuple[str, int]:
@@ -490,7 +491,7 @@ STREAM_ENTRIES: tuple[tuple[str, str, int], ...] = tuple(
 COUNT_ENTRIES: tuple[tuple[str, str, int], ...] = (
     *((f"{name}_floats", "u32", 1) for name in INSTANCE_STREAM_NAMES),
     ("speck_count", "u32", 1), ("bead_instances", "u32", 1), ("trail_instances", "u32", 1), ("near_layer", "u32", 1),
-    ("kelp_layout", "u32", 1), ("frost_step", "u32", 1), *((name, "f64x4", 1) for name in _scene_fields()),
+    ("kelp_layout", "u32", 1), ("frost_step", "u32", 1), ("ice_wake_grains", "u32", 1), *((name, "f64x4", 1) for name in _scene_fields()),
     *((f"{family}_{member}", kind, 1) for family in FAMILIES
       for member, kind in (("capacity", "u32"), ("out_offset", "u32"), ("carry", "f64"), ("groups", "u32"))),
 )
@@ -511,7 +512,7 @@ _LIMITS = _drift_limits()
 FIELD_CHECKS: tuple[tuple[str, str, int], ...] = (
     *((name, "at_most", INT_LIMIT) for name, kind, _count in MEMBER_ENTRIES if kind == "u32"),
     *((f"{name}_floats", "at_most", CAPACITIES[name]) for name in INSTANCE_STREAM_NAMES),
-    ("kelp_layout", "at_most", INT_LIMIT), ("frost_step", "at_most", INT_LIMIT),
+    ("kelp_layout", "at_most", INT_LIMIT), ("frost_step", "at_most", INT_LIMIT), ("ice_wake_grains", "at_most", INT_LIMIT),
     ("drift_stream_used", "at_most", DRIFT_STREAM_FLOATS),
     ("drift_serial_base", "at_most", DRIFT_STREAM_FLOATS),
     ("drift_step_count", "at_most", STEP_HISTORY),

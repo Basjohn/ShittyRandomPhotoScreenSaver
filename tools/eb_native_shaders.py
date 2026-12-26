@@ -40,6 +40,21 @@ def statuses(*, bake: bool, only: tuple[str, ...] = ()) -> list[tuple[str, bool,
         for name, text in sorted(shader_files().items()):
             if only and name not in only:
                 continue
+            if name.endswith((".mesh", ".task")):              # qsb knows neither stage
+                from tools.mesh_shader_bake import MeshShaderError, compile_stage
+
+                try:
+                    data = compile_stage(text, name)
+                except MeshShaderError as exc:
+                    found.append((name, False, f"bake failed: {exc}"))
+                    continue
+                pack = folder / f"{name}.spv"
+                current = pack.is_file() and pack.read_bytes() == data
+                if not current and bake:
+                    pack.write_bytes(data)
+                    current = True
+                found.append((name, current, "current" if current else "stale"))
+                continue
             source = Path(work) / name
             source.write_bytes(text.encode("utf-8"))
             fresh = Path(work) / f"{name}.qsb"

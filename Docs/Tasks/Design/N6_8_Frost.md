@@ -15,6 +15,7 @@ mock, with any remaining gap kept explicit.
 - [Research and isolated proofs](#research-and-isolated-proofs)
 - [Shell frost as built](#shell-frost-as-built)
 - [For the builder of the crystals](#for-the-builder-of-the-crystals)
+- [The scene as built, rough](#the-scene-as-built-rough)
 - [Demonstration 7 · Ice chunks below the surface](#demonstration-7--ice-chunks-below-the-surface)
   - [Lumps, not shards](#lumps-not-shards)
   - [The work](#the-work)
@@ -43,7 +44,52 @@ between; idle is slow.
 ## Handover
 
 For a builder who has never seen this work. The first part, frost on the bubbles, is built and sits behind the Ice
-switch, off in every preset; nothing else of the ice exists. How it works: [as built](#shell-frost-as-built).
+switch, off in every preset. How it works: [as built](#shell-frost-as-built). The sheet, the lumps and their dust stand
+as a candidate: [the scene as built](#the-scene-as-built-rough).
+
+**The ice ceiling, where it stands (26 Dec, ninth round).** It is floes drawn with mesh shaders, no longer a closed
+cover in the water's own text. How it works: [the scene as built](#the-scene-as-built-rough). The operator on the way
+there: "Ice lacks translucency and proper light diffusion, is not broken up in any areas, is too patterned and does not
+feel like genuine geometry floating on the surface"; then "Yes the sun does not just suddenly stop existing, it exists
+on the whole surface, just brighter at points"; then of a later look "is already a positive improvement". Not accepted
+yet: `[~]`, off in every preset. The operator on this round's pictures: generally the right direction; the light on the
+surface and the floating pieces are good and stay as they are; the film on the bubbles lay on wrong sides, mended since
+(the side that freezes, below).
+
+- **The bar** is the state called f6 (`8143258de`), home view at 12 s. Every later change is laid beside it at the same
+  view and moment.
+- **The rule of the light**: the sun lights the whole surface, floes and water, in every view, also with the sun behind.
+  Where it stands it is only brighter. No falloff ends it. If the far left of the surface or the view from the back gets
+  darker, the change does not go in. `test_drawn_the_sun_lights_the_whole_ceiling_and_is_only_brighter_where_it_stands`
+  holds it.
+- **Words that stay in force**: the plates have no second, simpler form for a device without mesh shaders, and nothing
+  that exists is taken away for it: the stones' vertex form, which OpenGL draws, stays.
+- **What did not work**: a closed cover marched in the water's text (great folds, like rock); lens bodies with a plain
+  light (plastic); one repeated lobe or cup size (a pattern at once); white ice without pits (porcelain); glints that
+  the small waves bend strongly (their edges flicker); a daylight that ends away from the sun (refused).
+- **Tools**, local, in `.artifacts/handover/ice_tools/`: `lay_masses.py` lays the floes (its output is `MASSES`);
+  `study.py LABEL AT` draws home, left and back; `beside_f6.py LABEL` compares its light with f6; `page.py LABEL OUT`
+  makes the page with the mock and f6; `ice_rig.py` is under both, `--steady S` gives the cost by pass, `--birth N` what
+  making the maps takes, `--film S` the film that `strobe.py` reads; `ice_off.py` and `same.py` compare everything
+  without ice with another checkout. Pictures:
+  `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_ice_clear_nine/`.
+
+**Next, in this order.** Nothing of the second point begins before the lead says so.
+
+1. The faults of the ceiling, [worst first](#the-scene-as-built-rough).
+2. The water (part B): the shafts start at the open places by the sun and carry its light down, no glow stands alone and
+   no upright beam has a hard side at the right; the water round a lump is disturbed; lumps never stand in one another;
+   faint slanted currents; trails finer and denser at the head.
+3. **Owed before the merge counts as finished**:
+   - [ ] What the floes and the [stones](N6_7_Mesh.md) share (what is seen, how finely a body is divided, how patches
+     are laid) becomes one text without a mode's name.
+   - [ ] The [proofs owed with a mode](N6_7_Mesh.md#proofs-owed-with-a-mode), now for the ceiling too.
+   - [ ] When Ice Sheet leaves 0 the shafts and Light Veils change from the open water's to the ice's in one step, a
+     quite different picture (45 of 255 apart on average). The water, the sun and the floes no longer do. It belongs to
+     part B, which makes the shafts anew.
+   - [ ] On the beat at 28.4 s of the song the large bubble's swelling changes a hundredth of the picture by up to 82 %
+     within a tenth of a second, once. The ceiling does not take part (11 %). Known since the eighth round; reactivity
+     is not touched without the operator's word.
 
 **The ice on the bubbles and in their joins is the one of 23 Dec 2026** (`98ae1a2e9`; operator, 26 Dec, before the four
 rounds side by side: "The first image is better than all the work any of you have done"). It is the bar, and it stands:
@@ -57,10 +103,11 @@ and by scores the builders gave themselves, never against the picture that was a
 their guards and their figures; branches `worktree-agent-aa33b6eefd6bf4bb4` and `worktree-agent-a895027f0e4436cca` keep
 them.
 
-**So from here on:** nobody changes the look of the ice on the bubbles without the operator's word. A change that has to
-touch it (cost, a defect) is shown beside the pictures of 23 Dec at the same places, and if it is not plainly as good it
-does not go in. Checked when it came back (26 Dec, on core ABI 91): the four joins and the song's scene at 9.5 s are the
-pictures of 23 Dec again, .03 to .15 of 255 apart on average.
+**So from here on:** nobody changes the look of the ice on the bubbles without the operator's word. On their word of 26
+Dec its *place* changed (the side that freezes, below); the crystals are the same. A change that has to touch it (cost,
+a defect) is shown beside the pictures of 23 Dec at the same places, and if it is not plainly as good it does not go in.
+Checked when it came back (26 Dec, on core ABI 91): the four joins and the song's scene at 9.5 s are the pictures of 23
+Dec again, .03 to .15 of 255 apart on average.
 
 **What went out with the milky ice** (checked change by change, 26 Dec, because the operator warned that a blanket
 reversion can lose planned work). Only the frost's shader text went back. How the ice grows, draws back, keeps its side
@@ -68,10 +115,6 @@ for life, is kept when bubbles fuse and freezes at a join is in `core/extruded_i
 pass. The scene's whole-tick clocks, the sheet and the lumps are untouched too. Still wanted, each shown beside the
 pictures of 23 Dec before it goes in:
 
-- [ ] **Bubbles between the eye and the light look bare.** Their cap is on the far wall, where the ice of 23 Dec is a
-  stain of at most .17; at 9.5 s of the song that is nearly half of them. The milky version drew it as rime
-  (`frostFar`, `3507b1363`). Wanted: the rime of 23 Dec itself, the same crystals and gaps, seen through the clear
-  glass. Nothing on the near wall changes.
 - [ ] **A full cap under a high sun ends level,** like water in a glass, because it ends on the plane that keeps the lit
   half clear. The milky version's bays hardly helped (.53 of the cap's width to .42). Look first how often the ice of
   23 Dec shows it in the song's scene; no work if it does not.
@@ -164,6 +207,20 @@ hoping these conditions don't kill performance." This stands above the mock, who
 is the one turned from the scene's own light, in the world; the half that faces it stays clear at any Frost value;
 moving the light moves the frost; nothing slides over a bubble while it travels. There is no Freeze Direction.
 
+*Made exact by the operator (26 Dec 2026), and this is what counts:*
+
+- The [whole surface](#handover) is the light, so the film lies over the whole round bottom of every ball. From every
+  orbit angle it looks so, on the wall near the eye and on the far one.
+- The sun is the brightest spot of that surface and shines from its side, so from the bottom the ice climbs up the side
+  opposite the sun. With the sun at the upper left it stands higher on the right.
+- Never toward the sun above the bottom bowl, never on top. No bubble stands bare beside the others.
+
+How it is made: `away_from_light` gives each bubble the side opposite the sun, at most 60 degrees from the bottom
+(`FROST_LEAN`); `frostSettle` finds the bottom from there, and `frostReach` lays one bowl from the bottom to that side.
+What did not work: turned from the sun's place alone, the ice came out toward the eye or on top; a bowl at the bottom
+alone looked as if the sun shone from nowhere; the sun averaged with the surface (36 degrees) was lost in the noise of
+the bowl's own edge.
+
 **When bubbles fuse** *(operator, 23 Dec 2026)*. "For that one at least we need to keep the ice not regrow it. When they
 fuse the fuse point should freeze a little bit too and connect to an already frozen part." So each shell keeps its own
 rime for life, also when a third joins. The join freezes from the contact on as a narrow, uneven collar, a tenth to a
@@ -183,8 +240,8 @@ rime. The voice moves the light in the sheet, up from its rest and never under i
 **Settings**, in one Ice group under its own switch: Frost (quiet to loud), Freeze Speed, Rime Sparkle, Rime Colour
 *(lead)*; Ice Sheet, Sheet Openings, Sheet Thickness, Trapped Light (quiet to loud, *lead*); Ice Chunks (quiet to loud),
 Chunk Size (smallest to largest), Chunk Speed (quiet to loud), Chunk Melt, Chunk Rotation (0: they do not turn), Chunk
-Break-up, Chill Glow, Ice Dust; Ice Colour. At 0 (Frost, Ice Sheet, Ice Chunks) a part is not in the program. Each joins
-the settings with its part.
+Break-up, Chill Glow, Ice Dust; Ice Colour. At 0 (Frost, Ice Sheet, Ice Chunks, Ice Dust) a part is not in the program.
+Each joins the settings with its part.
 
 **Judged** *(lead)*: each part still and in 40 consecutive frames, from the side, below and above.
 
@@ -221,13 +278,15 @@ holds how the music moves it, `rendering/gl_programs/extruded_bubble_frost.py` t
 - **The rime's look** is that of 23 Dec, the operator's choice (see the [handover](#handover)): twigs that branch and
   stand apart, white where they are lit, hollows and water between them, torn tips at the edge; pale and thick only
   where it is oldest and at the rim. It is never closed to a smooth sheet.
-- **Each bubble** has its own turn of the map, amount, bays and tongues, and its middle leans up to fifteen degrees from
-  the way straight away from the light. When it is loudest the cap fills its half (`frostReach`); single tongues
-  reach up to a fifth of the radius past the middle, none a quarter. One in ten shows faint plates in its rime.
-- **On the far wall** the rime is only a faint stain (at most .17 of what lies behind), so a bubble that turns its cap
-  away from the eye looks nearly clear. Known, and part of the ice the operator chose.
+- **Each bubble** has its own turn of the map, amount, bays and tongues, and its climb leans up to five degrees its own
+  way. The noise shapes the fringe alone: a bowl of about four fifths of the front is always whole, so none is bare
+  while Frost is above 0. When it is loudest the cap fills its half (`frostReach`); nothing stands more than 17 degrees
+  above the ball's middle. One in ten shows faint plates in its rime.
+- **On the far wall** it is the same rime, its ridges, hollows and gaps, seen through the glass, a little dimmer
+  (`FAR_RIME`; lead, 26 Dec). As a stain of at most .17 it stood in the glass like dirt.
 - **Its side for life.** `IceClock.shells` keeps where each bubble's way passes the middle of the water, and
-  `away_from_light` takes the side from there. A bubble that passes the light does not drag its frost round itself.
+  `away_from_light` takes the side from there. A bubble that
+  passes the light does not drag its frost round itself.
 - **Fused bubbles** keep each its own rime (`frostOf`, `_FUSED`). `IceClock.shells` counts how far each join has frozen
   since the contact, 2.4 s at Freeze Speed 1 and sooner with hits; `frostJoin` turns that into the collar and, where the
   cap is near, a tongue to it. How wide the collar is, is told by the way round the join and by who the two are, so both
@@ -292,6 +351,96 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
   film's map as it is. And the film is read with a small wobble, so its line lies that much beside its twig.
 - **The rig** is `tools/labs/extruded_bubble_ice_stage.py`: bubbles where one wants them in a real song's water.
 
+## The scene as built, rough
+
+**[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first), ninth round (the ceiling; the shafts, the
+water round the lumps and the trails follow), not accepted: off in every preset. The operator during the
+third: "more ice on surface should be blocking [the sun] and letting the light diffuse through it"; "Surface ice should
+be across the whole surface, chunks need more turbulence showing they actually move water, bubbles need more size
+variations and microbubble particles spread throughout the scene at different distances. Scene needs to be check from
+different orbit angles"; and of the version after that: "The light is uneven, it does not feel like a real scene, most
+orbit angles look poor and isolate the light, the objects interfere with each other rather than complimenting them. It
+is messy. The surface ice is low quality and low light diffusion quality."
+
+- **The ceiling is floes** (`MASSES` in `extruded_bubble_ice_masses.py`): 95 bodies in a square of 48 by 48 units that
+  repeats, 8 great, 15 middle and 72 small, over .55 of the water. The great and middle ones run one way, from home a
+  diagonal, each of its own length and bend; round each is open water. One pass, `ice_masses`: the task stage leaves out
+  floes that are not seen and picks how finely each is divided by its size on the picture, the mesh stage builds it.
+- **A floe's shape**: a rim in lobes with bites (`rimAt`), a wall worn round below the water line, a belly thin at the
+  edge (`bellyAt`), and cups the water has worn that meet in sharp ridges (`cupsAt`). These are real corners of the
+  mesh; only the finest cups are drawn on.
+- **Clear and white ice.** Each floe is of its own kind, and has places of the other (`milk`). In clear ice the sight
+  bends at the wet face and goes on to the floe's top, out into the day, or to its side, out into the water; the way
+  through takes red first. The light that came in above lies in it in threads. White ice glows blue where it is far to
+  the open, and its skin is pitted. Ridges, the rim and faces turned to the sun carry the hard light.
+- **The day lies over the whole surface** (`farDay`, and `day`, `sun` and `lies_in` in the floes' text); round the sun
+  there is more. The open water has glints everywhere, large near the sun, small sparks farther off (`sunBlaze`).
+- **Ice Sheet** is how much ice there is (`iceCover`). With less, floes shrink one after the other, and the water goes
+  back to what it is without ice (`iceComes`); at 0 none of it is in the program.
+- **The map** (`SHEET_COMPUTE` in `extruded_bubble_ice_masses.py`), 2048 a side, asks the floes' own shape how thick the
+  ice is at each place. The light and the shafts read it. It is made once, in 32 steps.
+- **One light for all of it** (`SHEET_LIGHT_COMPUTE` in `extruded_bubble_ice_sheet.py`). The day comes down through the
+  whole sheet. How much of it passes each place is made once from the map and spread at three widths, 512 a side, in the
+  eight steps after the map. The far ceiling and the rays read it.
+- **The shafts** (`iceShafts`). One stands under each open place of a loose grid that goes with the ice: how open the
+  ice is there (`sheetLight`) says how strong it is. Width, strength and reach are its own, fine fibres run along it,
+  and it loses itself in the depth. Each is measured exactly along the sight, not marched, so there is no weave (its
+  strongest single wave .006 of 255; the march had .18). Where many overlap they do not add up to a wall. A faint mist
+  from the wide light lies between them.
+- **It travels** with the stream at half its pace (`SHEET_PACE`, member `ice_sheet_way`): floes, map and light go
+  together, the sun keeps its place, and the map goes round without a jump. 
+- **Order** (`led` in the simulation, only with a sheet or lumps and bubbles all through the water). One bubble leads:
+  always of the same size, through the middle of the water, so in the middle distance from every side, about a sixth of
+  the picture's width; the next one is under way before it leaves. A smaller bubble may be seen only so much smaller,
+  also near the eye (`held_small`, `leads`). Bubbles and lumps go on ways of their own round the stream (`own_way`),
+  each at the roomiest place.
+- **The lumps** (`extruded_bubble_ice_lumps.py`), up to 72, are melting ice from a grain to nearly the size of the
+  bubble that leads, worn round and uneven, so no outline runs straight. They are pale and clear: a piece as small as
+  this takes hardly any light away (`PALE`), so it is lighter than the water behind it. The heart is milk, the sides
+  show the water, the ridges of the few wide cups and the rim are thin and white, and all of it is brighter toward the
+  sun. A quarter turn takes 3 to 7 seconds.
+- **The water a lump moves** (`ice_troughs`) is a trough behind it that winds and closes. It bends the water, its rays
+  and its surface, read from a copy taken before any lump or dust is drawn (`ice_water`), so it never shows a lump or a
+  grain a second time, and it darkens nothing.
+- **Ice Dust** (0 by default) is the trail behind each lump and each bubble: dense fine streams (`streamAt`, eleven for
+  a lump, seven for a bubble) that begin round the body's lee side, curl and cross, and are rolled up by eddies. They
+  stay in the water where they were left. A grain is a flake that lies any way, the largest are little bubbles. Breaths
+  of mist go with them (`mist`). None of a lump's own dust lies on its face; a bubble's trail may pass before a lump.
+  The tiny bubbles all through the water come with it (stream `ice_wakes`, schema 14): points in clouds, dense here and
+  rare there, with few that shine, and near the eye a few soft ones.
+- **Light Veils under ice** are the water's own long currents (`currents`): the open water's net of light costs some 3
+  ms at 4K.
+- **Gaps** straight overhead show the sky, broken by the waves in them, as far as Ice Sheet closes the water. Their
+  tint ends well above the horizon: below it the water is as it is without ice.
+
+**Measured** (26 Dec, ninth round, at 4K, the card at 2,760 to 2,775 MHz, the least fifth of the draws, for other work
+ran beside it).
+
+| | With ice | Without | |
+| --- | --- | --- | --- |
+| The song's scene, all passes, ms | 6.2 | 4.0 | all ice 2.2, limit 2.5 |
+| The run of the water and the floes, ms | 3.1 | 2.3 | |
+| Shafts, ms | 1.7 | 0.9 | |
+
+- The map takes 2.3 ms once, spread over its steps, at most .33 in a frame; its light 1.9 once, at most .44.
+- Over 235: .2 to 1.6 % of the picture. By fifths of the surface, in three views at two moments, it is as bright as f6
+  within 3 of 255.
+- Strobe, a film of 8 s at 30 pictures a second from 20 s, without bubbles: an area of a hundredth changes by at most
+  11 % in a tenth of a second, none over a fifth. 4 of 69,120 points of the ceiling turn more than twice a second, at
+  most 2.12 times. With bubbles, lumps and music (8 s from 24 s) the ceiling's areas stay at 11 %; .04 % of its points,
+  which now have bubbles and grains passing before them, turn more than twice, at most 2.88 times.
+- With the ice off all 82 programs and 12 presets are the same as on the main branch.
+
+**Open, worst first.** Round the sun the floes are pale and hazy; the mock's stay dark with hard white lines, and have
+deep water between them. The far floes under the sun are flat, faint patches. The mock's floes are cut finer, with
+thinner edges that glow. The strongest glints on the water are still flat, like scraps of paper. Some floes' lines are a
+little like a web, and one end at the left at 28 s has upright stripes. Edges are ragged by a pixel at 1080. The shafts
+begin under the ceiling and not at the openings by the sun. The lumps carry their net at one strength all over; a trail
+that passes before another lump lies on that one's face. Under the whole-scene upscale neither the lumps' nor the floes'
+own motion is told to it, so both may smear with DLSS or FSR (read by the code's auditor, not seen). One lump grows a
+stretched, glassy neck (back view at 28 s, 1470-1540 x 760-835). Two values go to the card and nobody reads them:
+`SHEET_DEEP` in `ice_sheet` and the snow in the light map's last channel. Break-up and the preset are still to come.
+
 ## Demonstration 7 · Ice chunks below the surface
 
 ### Lumps, not shards
@@ -303,20 +452,25 @@ drifts under the sheet: its nine long crystals and its two spiky clumps, at (697
 with its broken floes, stays as the mock shows it. From the mock the lumps keep their light, their glassiness and their
 trails.
 
+**The operator, 26 Dec 2026:** "And the Ice Lumps need a sense of travelling in the water around them, not to simply
+exist."
+
+- [~] In motion one sees where each larger lump came from and where it is going: it goes with the bubbles' stream at a
+      pace of its own by its size, sways a little, turns slowly, and leaves fine bubbles, dust and thin streaks behind
+      it along the way it really went. Built 26 Dec, not yet seen by the operator.
+
 How it is built *(lead, 25 Dec)*:
 
 - **Shape.** An uneven lump with worn edges, no point anywhere, at most about 1.6 times as long as wide; no two
-  neighbours alike. The body exists: `STONE_SHAPE_GLSL` in `rendering/gl_programs/stones.py` is a ball cut by flat
-  planes whose edges are worn by one number, as mesh and in the pixel. It becomes a text of its own that stones and
-  lumps share, never a copy; the lumps bring a table with cuts all round, and Waveform's stones stay the same to the
-  pixel.
+  neighbours alike. The stones' cut ball was tried for it and dropped: its flat faces read as chips of stone, so a lump
+  has a shape of its own and Waveform's stones are untouched.
 - **Size.** Many small ones and few large, between the two ends of Chunk Size. None grows by coming near the eye
   ([no near bubble](#how-the-mock-is-built) holds here too).
 - **Dissolving** goes with the way a lump has come, not with time alone: whole at the stream's source, then its edges
   round off, hollows and thin places open, it shrinks, and it is gone before the stream ends, each at its own point. So
   no lump ever pops in or out, louder music melts it sooner because the stream runs faster, and nothing else has to
   retire it. Chunk Melt says how early; at its lowest they last to the end of the stream.
-- **Turning.** Each about an axis of its own, once in 20 to 60 seconds, large ones slowest, never on a beat. Chunk
+- **Turning.** Each about an axis of its own, once in 12 to 30 seconds, large ones slowest, never on a beat. Chunk
   Rotation scales it. The angle is summed up step by step, so moving the slider changes the speed and never makes a lump
   jump.
 - **Travel** is the bubbles' own stream, Stream Source to End; turning the stream round turns them round.

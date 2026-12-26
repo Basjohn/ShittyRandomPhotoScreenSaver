@@ -77,9 +77,9 @@ def test_the_frost_is_made_a_step_at_a_time_and_shown_only_when_it_is_whole():
     assert 0.0 < max(b - a for a, b in zip(shown, shown[1:])) < 0.05                # it comes into sight, it does not appear
     # Another song starts the frost over, not what was made for it; ice that comes on again finds nothing made.
     made.reset()
-    assert step()[3:] == (1.0, float(clock.FROST_STEPS))
+    assert step()[3:5] == (1.0, float(clock.FROST_STEPS))
     made.off()
-    assert step()[3:] == (0.0, 1.0)
+    assert step()[3:5] == (0.0, 1.0)
 
 
 def _shells(made, rows, *formations, stream=(0.0, 1.0, 0.0)):
@@ -139,9 +139,9 @@ def test_the_clock_refuses_time_that_goes_back_and_sound_that_is_no_number(dt, p
 def test_the_record_refuses_a_clock_of_another_length():
     from rendering.native.extruded_bubble_values import ice_values
 
-    assert not any(np.any(value) for value in ice_values(()).values())
+    assert not any(np.any(value) for value in ice_values((), 25.0).values())
     with pytest.raises(ValueError):
-        ice_values((0.0,) * (clock.NUMBERS + 1))
+        ice_values((0.0,) * (clock.NUMBERS + 1), 25.0)
 
 
 def test_the_music_reaches_the_frost_through_the_products_own_frames():
@@ -181,6 +181,12 @@ def _turned(sphere, ways=(), stream=(0.0, 1.0, 0.0), **changes):
     return np.asarray(away_from_light(SimpleNamespace(bubbles=(*sphere, 1.0, 0.0, 7.0, -1.0), stream=stream, ice_ways=ways), _scene(read)["knobs"])[0], float)
 
 
+def _spot(**changes):
+    from rendering.native.extruded_bubble_values import _scene
+
+    return np.asarray(_scene({**_parameters(ice=True, light_fixed=True, **changes), "scene3d_detail": "High"})["knobs"]["light_source"], float)
+
+
 def test_a_bubble_keeps_the_side_it_froze_on_while_it_passes_the_light_and_moving_the_light_moves_it():
     stream, made = (0.0, 1.0, 0.0), clock.IceClock()
 
@@ -190,10 +196,24 @@ def test_a_bubble_keeps_the_side_it_froze_on_while_it_passes_the_light_and_movin
 
     right, left = [0.9, 1.0, 0.0, -0.9, -1.0, 0.0], [-0.9, 1.0, 0.0, 0.9, -1.0, 0.0]
     first = side(-6.0, light_direction=right)
-    assert np.linalg.norm(first) == pytest.approx(1.0, abs=1e-5) and first[1] < -0.3                  # under a lit surface it is the bottom
+    assert np.linalg.norm(first) == pytest.approx(1.0, abs=1e-5)
     assert all(np.allclose(side(y, light_direction=right), first, atol=1e-6) for y in (-2.0, 0.5, 4.0, 7.5))
     other = side(0.5, light_direction=left)
-    assert first[0] < -0.1 and other[0] > first[0] + 0.3
+    assert first[0] < 0.0 < other[0]
+
+
+def test_the_ice_climbs_the_side_opposite_the_sun_and_never_the_top():
+    """Also beside the sun and over it, in front of it and behind: the surface lights every bubble from above."""
+    from rendering.gl_programs.extruded_bubble_frost import FROST_LEAN
+
+    light = [0.9, 1.0, 0.0, -0.9, -1.0, 0.0]
+    spot = _spot(light_direction=light)
+    for x in (-6.0, 0.0, 6.0):
+        for y in (-6.0, 0.0, 6.0, 12.0):
+            for z in (-20.0, -5.0, 5.0):
+                away, past = _turned((x, y, z, 0.6), light_direction=light), np.array([x, 0.0, z]) - spot * (1.0, 0.0, 1.0)
+                assert away[1] <= -math.cos(FROST_LEAN) + 1e-5, (x, y, z)
+                assert away[[0, 2]] @ past[[0, 2]] == pytest.approx(np.linalg.norm(away[[0, 2]]) * np.linalg.norm(past), rel=1e-4)
 
 
 def test_the_record_holds_whole_rows_of_every_program_with_the_ice_and_without():
@@ -275,7 +295,7 @@ def _drawing():
     fixture = evaluator.fixtures()[0].id
     base = {**dict(require_canonical_default("widgets.spotify_visualizer")), _P + "ice": True, _P + "bead_chains": (0, 0), _P + "wake_trails": 0.0}
 
-    def draw(music: float, identity: int | None = 3, steps: int = clock.FROST_STEPS, sphere=(0.0, 0.0, 6.0, 1.3), shells=None, joined=None, **changes):
+    def draw(music: float, identity: int | None = 3, steps: int = clock.FROST_STEPS, sphere=(0.0, 0.0, 6.0, 1.3), shells=None, joined=None, turned=0.0, travel=None, **changes):
         """``shells``: (x, y, z, radius, identity) of several instead of the one; ``joined``: they are one body, and so far have
         its joins frozen."""
         revision = next(counter)
@@ -285,8 +305,10 @@ def _drawing():
         held = shells if shells is not None else () if identity is None else ((*sphere, identity),)
         rows = tuple(float(v) for x, y, z, r, who in held for v in (x, y, z, r, 1.0, 0.0, who, -1.0 if joined is None else 1.0))
         clusters = () if joined is None else (float(len(held)), *(float(k) if k < len(held) else -1.0 for k in range(3)))
-        state = replace(shown.logical.mode_state, bubbles=rows, clusters=clusters, wakes=b"", ice=(music, 0.0, 0.0, 1.0, float(steps)),
+        state = replace(shown.logical.mode_state, bubbles=rows, clusters=clusters, wakes=b"", ice=(music, 0.0, 0.0, 1.0, float(steps), turned),
                         ice_ways=(), ice_joins=() if joined is None else (float(joined),) * 3)
+        if travel is not None:                                    # how far the stream has come
+            state = replace(state, travel=float(travel))
         shown = replace(shown, logical=replace(shown.logical, mode_state=state))
         return np.asarray(capture.capture(shown, CaptureIdentity("extruded_bubble"), _SIZE, dpr=1.0))[..., :3].astype(int)
 
@@ -305,7 +327,7 @@ def _disc(with_, without):
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_the_rime_grows_on_the_side_turned_from_the_light_and_never_past_it(drawn):
-    """The half that faces the light stays clear however much there is; moving the light moves the frost."""
+    """What faces the sun or the surface over it stays clear however much there is; moving the light moves the frost."""
     lights = {"right": [1.0, 0.6, 0.0, -1.0, -0.6, 0.0], "left": [-1.0, 0.6, 0.0, 1.0, -0.6, 0.0]}
     sphere, scene = (0.0, 0.0, 6.0, 1.3), {"frost": (0.0, 1.0), "light_type": "Sunlit Surface", "light_fixed": True}
     shown = lambda music, light: drawn(music, sphere=sphere, light_direction=lights[light], **scene)
@@ -317,7 +339,7 @@ def test_drawn_the_rime_grows_on_the_side_turned_from_the_light_and_never_past_i
     sides = {light: _turned(sphere, light_direction=lights[light]) for light in lights}
     assert sides["right"][0] < -0.2 < 0.2 < sides["left"][0]
     for light, side in sides.items():
-        shade, some = ball @ side, []                                        # 1 where it is turned from the light, -1 where it faces it
+        shade, some = np.maximum(ball @ side, ball @ (0.0, -1.0, 0.0)), []   # 1 where it is turned from sun or surface, -1 where it faces both
         for music in (0.3, 0.5, 0.7, 1.0):
             rime = shown(music, light)[..., 0] - bare[light][..., 0] > 30       # what is white is rime, the threads of light are blue
             some.append(rime[inside & (shade > 0.25)].mean())
