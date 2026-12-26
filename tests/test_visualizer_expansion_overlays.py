@@ -753,8 +753,9 @@ def test_the_song_is_never_smaller_than_the_artist_and_the_block_stays_in_its_ha
         sizes = [next(child.property("pixelSize") for child in item.childItems()
                       if child.property("reach") is not None) for item in (song, artist)]
         assert sizes[0] >= sizes[1] > 0, (font, scale, sizes)
+        assert font <= 30 or sizes[0] >= 30, (font, scale, sizes)              # a larger block never shrinks its song
         assert _rect(slot, root).right() <= root.width() / 2.0, (font, scale)
-        under = _rect(artist, root).top() - _rect(song, root).bottom()
+        under = _rect(artist, root).top() - _rect(song, root).top() - song.property("drawnHeight")
         assert -1.0 <= under <= sizes[0], (font, scale, under)
 
 
@@ -766,7 +767,32 @@ def test_the_names_have_a_halo_on_the_bare_visualizer_and_not_on_a_card(display)
         _settle(display, lambda: all(_shown(display, name) for name in SLOTS))
         for name in ("expandedOverlayPresetText", "expandedOverlayTitle", "expandedOverlayArtist"):
             halo = next(item for item in _slot(display, name).childItems() if item.property("reach") is not None)
-            assert halo.isVisible() is not card, name
+            effects = [item for item in _visual(halo) if item.objectName() == "textHaloEffect"]
+            assert len(effects) == (0 if card else 1), name                    # one blur a line, or none
+        album = next(item for item in _slot(display, "expandedOverlayAlbum").childItems()
+                     if item.property("reach") is not None)
+        assert not album.childItems()                                          # a line that is not shown has none
+
+
+@pytest.mark.qt
+def test_a_long_name_set_large_shrinks_before_it_is_cut(display):
+    from core.settings.fullscreen_overlays import FONT_SIZE_MAX, SCALE_MAX
+
+    def drawn(name, scale, font):
+        config = {**_config(preset={"always_show": True, "scale": scale}), "fontSize": font}
+        _draw(display, preset=name, config=config, gate_closed=False)
+        display.scene.announce_visualizer_preset(name, reveal=True)
+        _settle(display, lambda: _shown(display, "expandedOverlayPreset")
+                and _prop(_slot(display, "expandedOverlayPreset"), "contentText") == name)
+        item = _slot(display, "expandedOverlayPresetText")
+        halo = next(child for child in item.childItems() if child.property("reach") is not None)
+        return halo.property("pixelSize")
+
+    usual = drawn("A Name Of Some Length", 1.0, 30)
+    long = drawn("A Name Of Some Length", SCALE_MAX, FONT_SIZE_MAX)
+    short = drawn("Tide", SCALE_MAX, FONT_SIZE_MAX)
+    longest = drawn("A Name " * 40, SCALE_MAX, FONT_SIZE_MAX)
+    assert usual == longest == 30 < long < short
 
 
 @pytest.mark.qt

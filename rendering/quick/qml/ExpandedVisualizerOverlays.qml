@@ -129,6 +129,8 @@ Item {
     readonly property var systemStatsOptions: config && config.systemStats ? config.systemStats : ({})
     readonly property string fontFamily: config && config.fontFamily ? String(config.fontFamily) : "Inter"
     readonly property real fontSize: config && Number(config.fontSize) > 0 ? Number(config.fontSize) : 30.0
+    // The size a new user has. A name set larger is drawn as large as its room allows, but no smaller than this.
+    readonly property real usualFontSize: config && Number(config.usualFontSize) > 0 ? Number(config.usualFontSize) : 30.0
     readonly property color cardTextColor: config && config.cardTextColor ? config.cardTextColor : "#ffffffff"
 
     // ---- the safe area: the card's interior, inset by its border and a margin that grows with the display
@@ -299,9 +301,13 @@ Item {
             ? Math.round(Math.min(maxBoxWidth, Math.max(minimumTextWidth, setTextWidth))) : 0.0
         readonly property real boxHeight: setTextHeight > 0.0
             ? Math.round(Math.min(maxBoxHeight, Math.max(lineHeight, setTextHeight))) : 0.0
-        readonly property int lineCount: boxHeight > 0.0 ? Math.max(1, Math.floor((boxHeight + 0.5) / lineHeight)) : 1
+        // A name set larger than the usual size shrinks until it fits its room (its width, and a set height with as many
+        // lines as that takes), down to the usual size; only then is it cut.
+        readonly property real smallestSize: Math.min(fontSize, overlays.usualFontSize)
+        readonly property int lineCount: boxHeight > 0.0
+            ? Math.max(1, Math.floor((boxHeight + 0.5) / (lineHeight * smallestSize / fontSize))) : 1
         naturalWidth: boxWidth > 0.0 ? boxWidth : Math.min(Math.ceil(presetText.implicitWidth), maxContentWidth)
-        naturalHeight: boxHeight > 0.0 ? boxHeight : Math.ceil(presetText.implicitHeight)
+        naturalHeight: boxHeight > 0.0 ? boxHeight : presetText.height
         property string contentText: ""
         onSwapContent: contentText = overlays.presetName.length > 0 || !overlays.editing
             ? overlays.presetName : overlays.editPresetPlaceholder
@@ -314,19 +320,26 @@ Item {
             id: presetText
             objectName: "expandedOverlayPresetText"
             width: presetSlot.naturalWidth
-            height: presetSlot.boxHeight > 0.0 ? presetSlot.boxHeight : implicitHeight
+            height: presetSlot.boxHeight > 0.0 ? presetSlot.boxHeight : Math.ceil(implicitHeight
+                * Math.min(1.0, glyphs.fontInfo.pixelSize / Math.max(1.0, effectiveFont.pixelSize)))
             text: presetSlot.contentText
+            fontSizeMode: presetSlot.lineCount > 1 ? Text.Fit : Text.HorizontalFit
+            minimumPixelSize: Math.round(presetSlot.smallestSize)
             font.family: overlays.fontFamily
             font.pixelSize: Math.max(1, Math.round(presetSlot.fontSize))
             font.weight: Font.DemiBold
             color: presetSlot.textColor
             elide: Text.ElideRight
             wrap: presetSlot.lineCount > 1
-            breakLongWords: true
+            breakLongWords: presetSlot.smallestSize >= presetSlot.fontSize
             maximumLineCount: presetSlot.lineCount
             verticalAlignment: Text.AlignVCenter
             horizontalAlignment: presetSlot.rightSide ? Text.AlignRight : Text.AlignLeft
-            TextHalo { glyphs: presetText.glyphs; pixelSize: presetSlot.fontSize; active: !presetSlot.cardOn }
+            TextHalo {
+                glyphs: presetText.glyphs
+                pixelSize: presetText.glyphs.fontInfo.pixelSize
+                active: !presetSlot.cardOn && presetText.text.length > 0
+            }
             shadowEnabled: presetSlot.cardOn
             shadowSoft: true
             shadowColor: overlays.textShadowColor
@@ -483,7 +496,13 @@ Item {
         readonly property int metadataLines: boxHeight > 0.0
             ? 1 + Math.max(0, Math.floor((boxHeight - stackHeight + 0.5)
                                        / (titleLineHeight + artistMetrics.height + (albumShown ? albumMetrics.height : 0)))) : 1
-        readonly property int titleLines: metadataLines
+        // A block larger than usual keeps for the title all the height its other rows leave: the title takes the largest
+        // size, on as many lines as that needs, that fits there, but no smaller than the usual one.
+        readonly property real smallestTitle: Math.min(fontSize, overlays.usualFontSize)
+        readonly property bool titleFills: fontSize > smallestTitle
+        readonly property real titleRoom: Math.max(titleLineHeight, Math.floor(blockHeight - stackHeight + titleLineHeight))
+        readonly property int titleLines: titleFills
+            ? Math.max(1, Math.floor(titleRoom / (titleLineHeight * smallestTitle / fontSize))) : metadataLines
         readonly property bool albumShown: !!overlays.mediaModel && overlays.mediaModel.showAlbum === true
             && contentAlbum.length > 0
         readonly property bool playing: !!overlays.mediaModel
@@ -702,7 +721,7 @@ Item {
                 readonly property real spacing: Math.round(nowPlayingSlot.fontSize * 0.12)
                 // Between the lines, in proportion to the size they are drawn at.
                 readonly property real lineSpacing: Math.round(spacing * titleText.fitted)
-                readonly property real naturalHeight: titleText.height + lineSpacing + artistText.height
+                readonly property real naturalHeight: titleText.drawnHeight + lineSpacing + artistText.height
                     + (nowPlayingSlot.albumShown ? lineSpacing + albumText.height : 0.0)
                     + (nowPlayingSlot.seekShown ? 2.0 * spacing + nowPlayingSlot.seekHeight : 0.0)
                     + (nowPlayingSlot.controlsShown ? 2.0 * spacing + controlsSpacer.height + nowPlayingSlot.controlsHeight
@@ -803,10 +822,15 @@ Item {
                         objectName: "expandedOverlayTitle"
                         // As wide as its text draws (up to the column, where it elides or wraps), on the group's side.
                         width: Math.min(Math.ceil(implicitWidth), textGroup.width)
-                        // A line fitted to the column is as high as it is drawn, so the artist stays close under it.
-                        readonly property real fitted: maximumLineCount > 1 ? 1.0
-                            : Math.min(1.0, glyphs.fontInfo.pixelSize / Math.max(1.0, effectiveFont.pixelSize))
-                        height: Math.ceil(implicitHeight * fitted)
+                        readonly property real fitted: nowPlayingSlot.titleFills || maximumLineCount === 1
+                            ? Math.min(1.0, glyphs.fontInfo.pixelSize / Math.max(1.0, effectiveFont.pixelSize)) : 1.0
+                        // What it is fitted into, and how high its lines then are: the artist stays close under them.
+                        height: nowPlayingSlot.titleFills ? nowPlayingSlot.titleRoom : drawnHeight
+                        readonly property real drawnHeight: Math.ceil(
+                            nowPlayingSlot.titleFills ? glyphs.contentHeight : implicitHeight * fitted)
+                        fontSizeMode: nowPlayingSlot.titleFills ? Text.Fit : Text.HorizontalFit
+                        minimumPixelSize: nowPlayingSlot.titleFills ? Math.round(nowPlayingSlot.smallestTitle) : 12
+                        breakLongWords: !nowPlayingSlot.titleFills
                         x: nowPlayingSlot.textRight("metadata") ? textGroup.width - width : 0.0
                         text: nowPlayingSlot.contentTitle
                         font.family: overlays.fontFamily
@@ -818,7 +842,7 @@ Item {
                         TextHalo {
                             glyphs: titleText.glyphs
                             pixelSize: titleText.glyphs.fontInfo.pixelSize
-                            active: !nowPlayingSlot.cardOn
+                            active: !nowPlayingSlot.cardOn && nowPlayingSlot.contentTitle.length > 0
                         }
                         shadowEnabled: nowPlayingSlot.cardOn
                         shadowSoft: true
@@ -829,7 +853,7 @@ Item {
                     MediaMetadataText {
                         id: artistText
                         objectName: "expandedOverlayArtist"
-                        y: titleText.height + textColumn.lineSpacing
+                        y: titleText.drawnHeight + textColumn.lineSpacing
                         // A part inside the group (``artist``, the Media card's role): scaled whole and moved from its
                         // row, on top of the group's own transform; kept inside the block.
                         readonly property real partScale: nowPlayingSlot.childWidthScale("artist")
@@ -865,8 +889,8 @@ Item {
                         TextHalo {
                             glyphs: artistText.glyphs
                             pixelSize: artistText.glyphs.fontInfo.pixelSize
-                            density: 24
-                            active: !nowPlayingSlot.cardOn
+                            density: 6
+                            active: !nowPlayingSlot.cardOn && nowPlayingSlot.contentArtist.length > 0
                         }
                         shadowEnabled: nowPlayingSlot.cardOn
                         shadowSoft: true
@@ -894,8 +918,8 @@ Item {
                         TextHalo {
                             glyphs: albumText.glyphs
                             pixelSize: albumText.glyphs.fontInfo.pixelSize
-                            density: 24
-                            active: !nowPlayingSlot.cardOn
+                            density: 6
+                            active: !nowPlayingSlot.cardOn && nowPlayingSlot.albumShown
                         }
                         shadowEnabled: nowPlayingSlot.cardOn
                         shadowSoft: true

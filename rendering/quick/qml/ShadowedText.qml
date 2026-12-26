@@ -40,7 +40,9 @@ Item {
     property bool breakLongWords: false
     property int elide: Text.ElideNone
     property int fontSizeMode: Text.FixedSize
+    // The smallest it is fitted to, for a font given in points or in pixels.
     property real minimumPointSize: 6.0
+    property int minimumPixelSize: 12
     property int maximumLineCount: 2147483647
     // Room kept free inside the box at either side, for a neighbour that stands in the text's lane (the game's cover
     // over an achievement's title). The box itself, its alignment and what Edit maps stay the caller's.
@@ -164,6 +166,7 @@ Item {
         elide: shadowedText.elide
         fontSizeMode: shadowedText.fontSizeMode
         minimumPointSize: shadowedText.minimumPointSize
+        minimumPixelSize: shadowedText.minimumPixelSize
         maximumLineCount: shadowedText.maximumLineCount
         z: 0
     }
@@ -227,6 +230,7 @@ Item {
         elide: shadowedText.elide
         fontSizeMode: shadowedText.fontSizeMode
         minimumPointSize: shadowedText.minimumPointSize
+        minimumPixelSize: shadowedText.minimumPixelSize
         maximumLineCount: shadowedText.maximumLineCount
         z: 1
     }

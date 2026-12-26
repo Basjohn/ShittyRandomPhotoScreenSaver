@@ -26,7 +26,7 @@ def resolve_expanded_overlay_config(section: Mapping[str, Any] | None, *, card_t
     Edit projects a draft per gesture sample and resolves the theme once per session).
     """
 
-    from core.settings.fullscreen_overlays import normalize_fullscreen_overlays
+    from core.settings.fullscreen_overlays import canonical_fullscreen_overlays, normalize_fullscreen_overlays
     from rendering.quick.widgets.surface_material import surface_text_color
 
     values = normalize_fullscreen_overlays(section.get("fullscreen_overlays") if isinstance(section, Mapping) else None)
@@ -69,6 +69,8 @@ def resolve_expanded_overlay_config(section: Mapping[str, Any] | None, *, card_t
     return {
         "fontFamily": str(values["font_family"]),
         "fontSize": int(values["font_size"]),
+        # The size without a choice of the user's: a name set larger may shrink to it, never below.
+        "usualFontSize": int(canonical_fullscreen_overlays()["font_size"]),
         "cardTextColor": surface_text_color() if card_text_color is None else card_text_color,
         "preset": overlay("preset"),
         "nowPlaying": overlay("now_playing"),
