@@ -115,7 +115,10 @@ class _SharedSystemStatsOwner(SharedRuntimeOwner):
         self._skipped_edges = 0
         self._card_shown = False
         self._sample_soon = False
-        self._first_pair = False
+        #: A rate that is still warming gets its second reading soon: whether that one is owed, and whether it is the
+        #: one-shot now pending.
+        self._second_owed = False
+        self._second_pending = False
 
     def current_snapshot(self) -> SystemStatsRuntimeSnapshot | None:
         return self._snapshot
@@ -156,7 +159,7 @@ class _SharedSystemStatsOwner(SharedRuntimeOwner):
             self._owner_generation += 1
             self._token += 1
             self._sample_soon = False
-            self._first_pair = True
+            self._second_owed, self._second_pending = True, False
             if self._card_shown:
                 self._admit_gpu()
             self._schedule_sample(0)
@@ -186,8 +189,9 @@ class _SharedSystemStatsOwner(SharedRuntimeOwner):
         if self._in_flight:
             self._sample_soon = True
             return
-        self._token += 1                # the pending one-shot stands down
+        self._token += 1                # the pending one-shot stands down, and what it was for stays owed
         self._scheduled = False
+        self._second_owed, self._second_pending = self._second_owed or self._second_pending, False
         self._schedule_sample(0)
 
     def deactivate(self, lease: "SystemStatsRuntimeService") -> None:
@@ -358,11 +362,12 @@ class _SharedSystemStatsOwner(SharedRuntimeOwner):
         self._in_flight = False
         soon, self._sample_soon = self._sample_soon, False
         next_delay_ms = 0 if soon else self._sample_interval_ms
-        if self._first_pair and not soon:
-            self._first_pair = False
+        self._second_pending = False
+        if self._second_owed and not soon:
+            self._second_owed = False
             sample = getattr(result, "result", None)
             if "warming" in (getattr(sample, "cpu_status", None), getattr(sample, "network_status", None)):
-                next_delay_ms = SECOND_SAMPLE_MS
+                next_delay_ms, self._second_pending = SECOND_SAMPLE_MS, True
         if not bool(getattr(result, "success", False)) or not isinstance(
             getattr(result, "result", None), CpuRamSample
         ):

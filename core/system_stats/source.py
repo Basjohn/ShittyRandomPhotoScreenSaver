@@ -44,6 +44,11 @@ class CpuRamSample:
     gpu_power_w: float | None = None
 
 
+#: A rate over less than this says nothing (a few milliseconds of CPU time read as invalid or as anything): a sample that
+#: comes so soon after the last keeps its baseline and its result.
+SHORTEST_RATE_SECONDS = 0.9
+
+
 def _driver_gpu_reader() -> Any:
     from core.gpu_load import GpuLoadReader
 
@@ -93,11 +98,13 @@ class WholeSystemCpuRamSource:
         self._sample_memory = bool(sample_memory)
         self._sample_uptime = bool(sample_uptime)
         self._sample_network = bool(sample_network)
+        self._rates_at: float | None = None
+        self._cpu: tuple[str, float | None] = ("warming", None)
+        self._network: tuple[str, float | None, float | None] = ("warming", None, None)
         self._previous_total: float | None = None
         self._previous_idle: float | None = None
         self._previous_net_rx: int | None = None
         self._previous_net_tx: int | None = None
-        self._previous_net_monotonic: float | None = None
         if self._sample_uptime:
             try:
                 boot = float(boot_time())
@@ -162,23 +169,31 @@ class WholeSystemCpuRamSource:
             return "invalid", None
         return "ok", seconds
 
-    def _read_network(self) -> tuple[str, float | None, float | None]:
+    def _read_rates(self) -> None:
+        """CPU and network: what they did since their last reading, over a stretch long enough to say it."""
+        now = float(self._monotonic())
+        elapsed = None if self._rates_at is None else now - self._rates_at
+        if elapsed is not None and 0.0 <= elapsed < SHORTEST_RATE_SECONDS:
+            return
+        self._rates_at = now
+        if self._sample_cpu:
+            self._cpu = self._read_cpu()
+        if self._sample_network:
+            self._network = self._read_network(elapsed)
+
+    def _read_network(self, elapsed: float | None) -> tuple[str, float | None, float | None]:
         try:
             counters = self._net_io_counters()
             rx = int(getattr(counters, "bytes_recv"))
             tx = int(getattr(counters, "bytes_sent"))
-            now = float(self._monotonic())
         except (TypeError, ValueError, AttributeError, OSError):
             return "unavailable", None, None
         previous_rx = self._previous_net_rx
         previous_tx = self._previous_net_tx
-        previous_now = self._previous_net_monotonic
         self._previous_net_rx = rx
         self._previous_net_tx = tx
-        self._previous_net_monotonic = now
-        if rx < 0 or tx < 0 or previous_rx is None or previous_tx is None or previous_now is None:
+        if rx < 0 or tx < 0 or previous_rx is None or previous_tx is None or elapsed is None:
             return "warming", None, None
-        elapsed = now - previous_now
         delta_rx = rx - previous_rx
         delta_tx = tx - previous_tx
         if elapsed <= 0.0 or delta_rx < 0 or delta_tx < 0:
@@ -197,14 +212,15 @@ class WholeSystemCpuRamSource:
             if self._gpu is None:
                 self._gpu = self._make_gpu_reader()
             reading = self._gpu.read()
-        if reading is None:
-            return "unavailable", None, None, None
+            ended = self._gpu.ended
+        if reading is None:                     # a reader with a fresh start left may still bring one
+            return "unavailable" if ended else "warming", None, None, None
         return "ok", reading.load_pct, reading.clock_mhz, reading.power_w
 
     def holds_gpu(self) -> bool:
-        """Whether ``close`` may take the driver's time (its library to give back, or a reading under way): not for the
-        GUI thread."""
-        return self._gpu is not None or self._gpu_lock.locked()
+        """Whether ``close`` may take the driver's time: not for the GUI thread. From the admission on: a sample under way
+        may open the library at any moment, and ``close`` would wait for it."""
+        return self._sample_gpu and self._gpu_admitted and not self._closed
 
     def close(self) -> None:
         with self._gpu_lock:
@@ -221,8 +237,10 @@ class WholeSystemCpuRamSource:
         ``disabled`` state that the presentation already omits.
         """
 
+        if self._sample_cpu or self._sample_network:
+            self._read_rates()
         cpu_status, cpu_pct = (
-            self._read_cpu() if self._sample_cpu else ("disabled", None)
+            self._cpu if self._sample_cpu else ("disabled", None)
         )
         ram_status, ram_used, ram_total = (
             self._read_ram()
@@ -233,7 +251,7 @@ class WholeSystemCpuRamSource:
             self._read_uptime() if self._sample_uptime else ("disabled", None)
         )
         network_status, network_rx_bps, network_tx_bps = (
-            self._read_network()
+            self._network
             if self._sample_network
             else ("disabled", None, None)
         )

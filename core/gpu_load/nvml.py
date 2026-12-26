@@ -43,6 +43,8 @@ class _NvmlUtilization(ctypes.Structure):
 class CardFigures:
     """What one card's driver says at one moment."""
 
+    #: The driver's own number of the card: it stays the card's when another one does not answer.
+    index: int
     busy_pct: int
     clock_mhz: int
     #: The highest clock the driver names; a card under full load may stay well below it.
@@ -84,7 +86,7 @@ class NvmlGpu:
         self._loader = loader or ctypes.CDLL
         self._log_tag = log_tag
         self._lib: Any | None = None
-        self._devices: list[ctypes.c_void_p] = []
+        self._devices: dict[int, ctypes.c_void_p] = {}
         self._named_highest: dict[int, int] = {}
         self._state = "new"                 # new -> ok | unavailable; close() returns ok to new
         self._read_failure_logged = False
@@ -101,7 +103,7 @@ class NvmlGpu:
     def _unavailable(self, reason: str) -> None:
         self._state = "unavailable"
         self._lib = None
-        self._devices = []
+        self._devices = {}
         self.reason = reason
         self._log("unavailable reason=%s (gpu_clock_mhz=na for this session)", reason)
 
@@ -128,12 +130,12 @@ class NvmlGpu:
             get_count = getattr(lib, "nvmlDeviceGetCount_v2", None) or lib.nvmlDeviceGetCount
             code = int(get_count(ctypes.byref(count)))
             get_handle = getattr(lib, "nvmlDeviceGetHandleByIndex_v2", None) or lib.nvmlDeviceGetHandleByIndex
-            devices = []
+            devices = {}
             if code == _NVML_SUCCESS:
                 for index in range(min(int(count.value), _MAX_DEVICES)):
                     handle = ctypes.c_void_p()
                     if int(get_handle(ctypes.c_uint(index), ctypes.byref(handle))) == _NVML_SUCCESS:
-                        devices.append(handle)
+                        devices[index] = handle
             if not devices:
                 self._shutdown(lib)
                 self._unavailable(f"no_devices_{code}")
@@ -182,7 +184,7 @@ class NvmlGpu:
             return None
         best: int | None = None
         failed_code = None
-        for device in self._devices:
+        for device in self._devices.values():
             code, clock = self._read_clock(device)
             if code == _NVML_SUCCESS:
                 best = clock if best is None else max(best, clock)
@@ -204,7 +206,7 @@ class NvmlGpu:
         if self._state != "ok" or self._lib is None:
             return None, None
         best: tuple[int | None, float | None] = (None, None)
-        for device in self._devices:
+        for device in self._devices.values():
             use = _NvmlUtilization()
             if self._call("nvmlDeviceGetUtilizationRates", device, use) != _NVML_SUCCESS:
                 continue
@@ -217,7 +219,7 @@ class NvmlGpu:
         if not self._ready():
             return ()
         cards = []
-        for index, device in enumerate(self._devices):
+        for index, device in self._devices.items():
             use, why, highest = _NvmlUtilization(), ctypes.c_ulonglong(0), ctypes.c_uint(0)
             code, clock = self._read_clock(device)
             if code != _NVML_SUCCESS:
@@ -237,7 +239,7 @@ class NvmlGpu:
                     self._read_failed("highest_clock", code)
                     continue
                 self._named_highest[index] = int(highest.value)
-            cards.append(CardFigures(int(use.gpu), clock, self._named_highest[index],
+            cards.append(CardFigures(index, int(use.gpu), clock, self._named_highest[index],
                                      bool(int(why.value) & _HELD_FOR_LACK_OF_WORK), int(why.value) == 0,
                                      self._read_power(device)))
         return tuple(cards)
@@ -246,7 +248,7 @@ class NvmlGpu:
         """Give NVML back. A reader that had started may start again on a later read (a restarted service); one
         found unavailable stays so."""
         lib = self._lib
-        self._lib, self._devices = None, []
+        self._lib, self._devices = None, {}
         if lib is not None:
             self._shutdown(lib)
         if self._state == "ok":

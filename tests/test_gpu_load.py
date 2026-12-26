@@ -7,7 +7,7 @@ import pytest
 
 from core.gpu_load import nvml
 from core.gpu_load.number import load_at_full_clock
-from core.gpu_load.reader import GpuLoadReader
+from core.gpu_load.reader import CardMemory, GpuLoadReader
 
 IDLE, POWER_LIMIT, HEAT_LIMIT = 0x1, 0x4, 0x20
 #: Readings of an RTX 4090 on 25 and 26 Dec 2026: busy %, clock, the driver's reasons. It names 3135 MHz.
@@ -81,7 +81,7 @@ class _Library:
 
     def nvmlDeviceGetHandleByIndex_v2(self, index, handle):
         handle._obj.value = index.value + 1
-        return 0
+        return 15 if self.cards[index.value].get("gone") else 0
 
     def nvmlDeviceGetClockInfo(self, device, _kind, out):
         return self._answer("clock", device, out, self.cards[device.value - 1]["clock"])
@@ -103,13 +103,14 @@ class _Library:
         return 0
 
 
-def _reader(library, seen=None):
+def _reader(library, memory=None):
     def load(_path):
         if library is None:
             raise OSError("no such library")
         return library
 
-    return GpuLoadReader(lambda: nvml.NvmlGpu(("nvml.dll",), load, log_tag=None), seen_unheld={} if seen is None else seen)
+    return GpuLoadReader(lambda: nvml.NvmlGpu(("nvml.dll",), load, log_tag=None),
+                         memory=memory or CardMemory())
 
 
 @pytest.fixture
@@ -132,32 +133,69 @@ def test_a_good_card_gives_load_clock_and_watts_and_says_nothing(lines):
 
 
 def test_once_the_card_showed_its_full_clock_the_same_load_reads_alike_on_both_sides_of_the_edge():
-    seen = {}
+    memory = CardMemory()
     library = _Library(dict(busy=100, clock=FULL, reasons=0))
-    assert _reader(library, seen).read().load_pct == 100
+    reader = _reader(library, memory)
+    assert [reader.read().load_pct for _ in range(2)] == [100, 100]
     library.cards[0].update(busy=60, clock=2595, reasons=IDLE)
-    held = _reader(library, seen).read().load_pct                 # another reader: the figure left the screen and is back
+    held = _reader(library, memory).read().load_pct               # another reader: the figure left the screen and is back
     library.cards[0].update(busy=round(60 * 2595 / FULL), clock=FULL, reasons=0)
-    assert abs(_reader(library, seen).read().load_pct - held) < 1
+    assert abs(_reader(library, memory).read().load_pct - held) < 1
 
 
 def test_a_clock_under_a_power_or_heat_limit_is_not_taken_for_the_cards_full_clock():
-    seen = {}
-    library = _Library(dict(busy=100, clock=1200, reasons=POWER_LIMIT))
-    assert _reader(library, seen).read().load_pct == 100
-    library.cards[0].update(busy=50, clock=1200, reasons=IDLE)
-    assert _reader(library, seen).read().load_pct < 25
+    library = _Library(dict(busy=100, clock=1900, reasons=POWER_LIMIT))
+    reader = _reader(library)
+    assert [reader.read().load_pct for _ in range(3)] == [100] * 3
+    library.cards[0].update(busy=50, clock=1900, reasons=IDLE)
+    assert reader.read().load_pct == pytest.approx(_load(50, 1900, IDLE, None))
 
 
-def test_a_clock_caught_while_the_card_sped_up_is_forgotten_for_a_faster_one(lines):
-    seen = {}
-    library = _Library(dict(busy=20, clock=600, reasons=0))
-    reader = _reader(library, seen)
-    assert reader.read() is not None
-    library.cards[0].update(busy=40, clock=2595, reasons=IDLE)
-    assert reader.read() is not None and lines() == []            # no nonsense: the row stays
+@pytest.mark.parametrize("rising", ((600, 600, 600), (2100,), (600, 2100)))
+def test_a_clock_caught_while_the_card_speeds_up_is_no_measure(rising):
+    library = _Library()
+    reader = _reader(library)
+    for clock in rising:
+        library.cards[0].update(busy=20, clock=clock, reasons=0)
+        assert reader.read() is not None
     library.cards[0].update(busy=40, clock=600, reasons=IDLE)
-    assert reader.read().load_pct < 15
+    assert reader.read().load_pct == pytest.approx(_load(40, 600, IDLE, None))
+
+
+def test_a_measure_that_was_too_low_gives_way_to_the_first_faster_clock(lines):
+    library = _Library()
+    reader = _reader(library)
+    for clock, reasons in ((2100, 0), (2100, 0), (2595, IDLE)):
+        library.cards[0].update(busy=40, clock=clock, reasons=reasons)
+        assert reader.read() is not None and lines() == []        # no nonsense: the row stays
+    library.cards[0].update(busy=40, clock=600, reasons=IDLE)
+    assert reader.read().load_pct == pytest.approx(_load(40, 600, IDLE, 2595))
+
+
+@pytest.mark.parametrize("silent", ("gone", "clock"))
+def test_a_cards_full_clock_stays_its_own_when_another_card_falls_silent(silent):
+    memory = CardMemory()
+    small, large = dict(busy=5, clock=1700, highest=1800, reasons=0), dict(busy=100, clock=FULL, reasons=0)
+    library = _Library(small, large)
+    reader = _reader(library, memory)
+    assert [reader.read().load_pct for _ in range(2)] == [100, 100]
+    library.cards[0].update({"gone": True} if silent == "gone" else {"clock": 0})
+    library.cards[1].update(busy=60, clock=1500, reasons=IDLE)
+    assert _reader(library, memory).read().load_pct == pytest.approx(_load(60, 1500, IDLE, FULL))
+
+
+def test_a_driver_no_card_answers_is_remembered_until_one_does(monkeypatch):
+    from core import gpu_load
+
+    memory = CardMemory()
+    monkeypatch.setattr(gpu_load, "process_memory", memory)
+    monkeypatch.setattr(gpu_load, "_installed", lambda: True)
+    library = _Library(failing={"clock"})
+    reader = _reader(library, memory)
+    assert reader.read() is None and not reader.ended and gpu_load.driver_present()      # one fresh start is owed
+    assert reader.read() is None and reader.ended and not gpu_load.driver_present()
+    library.failing = set()
+    assert _reader(library, memory).read() is not None and gpu_load.driver_present()
 
 
 def test_with_two_cards_the_one_that_works_harder_is_shown():

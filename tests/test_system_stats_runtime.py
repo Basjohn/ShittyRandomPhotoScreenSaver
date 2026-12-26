@@ -407,6 +407,27 @@ def test_no_driver_is_opened_before_a_card_shows_and_then_the_reading_comes_at_o
     assert len(harness.scheduled) == pending == 1
 
 
+@pytest.mark.parametrize("while_it_runs", (False, True))
+def test_a_card_that_shows_before_the_second_reading_still_gets_it_soon(while_it_runs):
+    """The sample taken as it shows comes too soon to make a rate of: the one that does must not wait for the pulse."""
+    harness, sources = _Harness(), []
+    service = _gpu_lease(harness, sources, _Consumer(object(), 74))
+    service.start()
+    sources[0].sample = lambda: CpuRamSample("warming", None, "ok", 4, 8)
+    harness.fire_next_timer()
+    if while_it_runs:
+        service.card_shown()
+    harness.finish_next()
+    if not while_it_runs:
+        service.card_shown()
+    assert _live_delays(harness) == 1
+    harness.finish_next()
+    assert [delay for delay, _ in harness.scheduled] == [SECOND_SAMPLE_MS]
+    harness.fire_next_timer()
+    harness.finish_next()
+    assert [delay for delay, _ in harness.scheduled] == [SAMPLE_INTERVAL_MS]
+
+
 def test_a_card_that_shows_while_a_sample_runs_is_read_right_after_it():
     harness, sources = _Harness(), []
     service = _gpu_lease(harness, sources, _Consumer(object(), 71))
@@ -423,7 +444,7 @@ def test_the_driver_is_given_back_by_a_worker_and_opened_again_only_for_the_next
     service = _gpu_lease(harness, sources, _Consumer(object(), 72))
     service.start()
     service.card_shown()
-    harness.fire_timer(0) if len(harness.scheduled) == 1 else _live_delays(harness)
+    assert _live_delays(harness) == 1
     harness.finish_next()
     assert sources[0].opened is True
 

@@ -3847,10 +3847,14 @@ class QuickCustomLayoutOwner:
                     item.model_identity,
                     geometry_variant=item.source_key.geometry_variant,
                 )
+            size_payload = dict(item.current_size_payload)
+            box = None if committed_entry is None else committed_entry.size_payload.get("content_extent")
+            if box is not None and size_payload.get("content_extent") is None:
+                size_payload["content_extent"] = box        # as the next start will read it (``entry_with_its_box``)
             binding.unit.presenter.commit_live_custom_layout_item(
                 item.model_identity,
                 local,
-                item.current_size_payload,
+                size_payload,
                 committed_entry=committed_entry,
             )
 

@@ -104,7 +104,9 @@ No QML polling timer. No timer per monitor. No sampler when lease count is zero.
 - **10 seconds is the canonical minimum/default interval.** Settings may make the shared sampler slower, up to one hour.
 - **One reading comes early after a start:** CPU and network are rates and need two readings, so the second follows the
   first by one second, once per start. Without it the card says nothing for ten seconds each time it comes back. The
-  GPU's first reading is likewise taken when the card begins to show, not at the next pulse.
+  GPU's first reading is likewise taken when the card begins to show, not at the next pulse. That one samples
+  everything, so a CPU or network reading that comes less than 0.9 s after the last keeps its baseline and its result,
+  and the early second reading stays owed until it was taken.
 - Faster-than-10-second product sampling is forbidden; the UI enforces the same minimum.
 - There is still exactly one fixed-delay owner. Changing the interval alters only its next completion-relative one-shot;
   Uptime and Network never create their own timers.
@@ -157,8 +159,10 @@ network request, per-process enumeration or adapter rediscovery and owns no seco
 the card can do: busy % x clock / full clock while the driver says the clock is low for lack of work, and busy % as it
 is while the card runs at the clock it can hold (nothing holds it, or a power or heat limit does). A card that is busy
 all the time reads 100; the same work reads the same at every clock. The full clock is the one the card showed when
-nothing held it, since the named highest is never reached under load (RTX 4090: 3135 named, 2775 run); until one was
-seen the named one stands in and the figure reads an eighth low. One owner: `core/gpu_load/number.py`.
+nothing held it, since the named highest is never reached under load (RTX 4090: 3135 named, 2775 run). A card on its
+way up is not held either, so the first such clock counts only at two readings in a row and at half the named highest or
+more; a faster one replaces it. Until one was seen the named one stands in and the figure reads an eighth low. One
+owner: `core/gpu_load/number.py`.
 
 **The cost** (26 Dec, RTX 4090, driver 610.88, the machine under other load): a reading as the card takes it 0.08 ms in
 the middle, 95 of 100 under 0.17, longest 0.45; the driver's four calls are 0.045 of it. Its start is 14 to 39 ms, once.
@@ -171,8 +175,9 @@ eight of ten lay between 23 and 41 (998 readings), where the busy % said 72.
 
 **The row shows only while load and clock both read well**; watts may be missing. Otherwise it fades, the card closes
 up, and the log has one `[GPU_LOAD]` line with the reason. Never a zero or a guess. One failed reading is answered by
-one fresh start at the next pulse (a driver reset); a second is final for that start of the sampler, so the row does not
-flap. A machine without the driver never sees the row.
+one fresh start at the next pulse (a driver reset) while the row stays as it is; a second is final for that start of the
+sampler, so the row does not flap. A driver that gave no reading is remembered for the process until one comes, so no
+place is kept for the row the next time. A machine without the driver never sees the row.
 
 ## 5. Sampler owner
 
@@ -290,8 +295,11 @@ The GPU row is built like the others (operator, 26 Dec). Its tooltip has the clo
 number comes about; it shows while the pointer is the card's to use, as the card's glow does. The row is the last one,
 so no other row moves when it comes or goes. Where a driver is installed its place is kept from the start, so the card
 does not grow while it fades in and Arrange shows the size the saver has. The authored height holds four rows; a fifth
-adds 83, which keeps the four where they were. A card with a box of its own (CUSTOM) keeps its height, and the row shows
-if it fits.
+adds 83, which keeps the four where they were. A card with fewer other rows, or with a box of its own (CUSTOM), keeps
+its height: the others take the row's place as it fades, and give it back as it comes. A box too low for one row more
+never counts it. A CUSTOM size saved without a logical box (corner, wheel, a moved part) holds the height of its saved
+shape, in the saver, in Edit and in Arrange (`entry_with_its_box`), so it is drawn at the scale it was given. The
+tooltip stands over the rows above, or under the number where there are none, in the theme's tooltip colours.
 
 No cadence/rejection/architecture commentary belongs on the user-facing card.
 

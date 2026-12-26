@@ -9,7 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 from core.gpu_load import nvml
-from core.gpu_load.reader import GpuLoadReader, GpuReading
+from core.gpu_load.reader import GpuLoadReader, GpuReading, process_memory
 
 #: How the number comes about, for the tooltips.
 GPU_LOAD_EXPLAINED = (
@@ -18,10 +18,13 @@ GPU_LOAD_EXPLAINED = (
 )
 
 
-@lru_cache(maxsize=1)
+_installed = lru_cache(maxsize=1)(nvml.installed)
+
+
 def driver_present() -> bool:
-    """Whether a GPU figure can be expected here, for a layout that must know it before anything is read."""
-    return nvml.installed()
+    """Whether a GPU figure can be expected here, for a layout that must know it before anything is read: a driver is
+    installed, and no reader of this process has given it up."""
+    return _installed() and not process_memory.unreadable
 
 
 __all__ = ["GPU_LOAD_EXPLAINED", "GpuLoadReader", "GpuReading", "driver_present"]

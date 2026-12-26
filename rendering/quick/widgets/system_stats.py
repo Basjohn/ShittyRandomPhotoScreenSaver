@@ -72,6 +72,9 @@ class SystemStatsPresentationConfig:
     ram_accent_color: tuple[int, int, int, int]
     metric_border_color: tuple[int, int, int, int]
     track_color: tuple[int, int, int, int]
+    tip_surface_color: tuple[int, int, int, int]
+    tip_border_color: tuple[int, int, int, int]
+    tip_text_color: tuple[int, int, int, int]
     show_cpu: bool
     show_memory: bool
     show_uptime: bool
@@ -135,6 +138,9 @@ class SystemStatsPresentationConfig:
             ),
             metric_border_color=(151, 187, 214, 128),
             track_color=(8, 14, 22, 176),
+            tip_surface_color=(43, 43, 43, 255),
+            tip_border_color=(154, 154, 154, 200),
+            tip_text_color=(255, 255, 255, 255),
             show_cpu=as_bool(merged.get("show_cpu"), bool(_DEFAULTS["show_cpu"])),
             show_memory=as_bool(merged.get("show_memory"), bool(_DEFAULTS["show_memory"])),
             show_uptime=as_bool(merged.get("show_uptime"), bool(_DEFAULTS["show_uptime"])),
@@ -194,8 +200,16 @@ class SystemStatsPresentationConfig:
             local_roles={"local.surface": config.track_color},
             fallback=config.track_color,
         )
+        # The one tooltip look the cards' themes know (the Steam cards' info tips wear it too).
+        tip = {part: resolve_rgba_role(f"steam.tooltip.{part}", local_roles={local: colour}, fallback=colour)
+               for part, local, colour in (("surface", "local.surface", config.tip_surface_color),
+                                           ("border", "local.border", config.tip_border_color),
+                                           ("text", "local.text", config.tip_text_color))}
         return replace(
             config,
+            tip_surface_color=tip["surface"],
+            tip_border_color=tip["border"],
+            tip_text_color=tip["text"],
             text_color=text_color,
             background_color=card_background,
             background_opacity=1.0,
@@ -214,6 +228,23 @@ class SystemStatsPresentationConfig:
     def authored_height(self) -> int:
         """The height for up to ``metric_capacity`` rows; the card's QML adds ``EXTRA_ROW_HEIGHT`` for one more."""
         return 110 + self.metric_capacity * 80
+
+
+def saved_box_extent(widgets: Mapping[str, object], width: float, height: float) -> tuple[float, float]:
+    """The logical box of a card the user placed as ``width`` x ``height`` on the display and never gave one of its own
+    (only its corner, the wheel or its parts were used): the authored width, and the height of the saved shape.
+
+    Without it the card would take its height from the rows of today, and a box saved with four rows would draw a card of
+    five smaller to fit. The shape is whole pixels, so a height within their rounding of a card of four or five rows is
+    that card.
+    """
+    config = SystemStatsPresentationConfig.from_widgets_mapping(widgets)
+    logical = config.authored_width * height / width
+    rounding = logical * (1.0 / width + 1.0 / height)
+    for rows in (config.authored_height, config.authored_height + EXTRA_ROW_HEIGHT):
+        if abs(logical - rows) <= rounding:
+            logical = float(rows)
+    return float(config.authored_width), logical
 
 
 @dataclass(frozen=True)
@@ -693,6 +724,18 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     @Property(QColor, notify=stateChanged)
     def trackColor(self) -> QColor:
         return QColor(*self.config.track_color)
+
+    @Property(QColor, notify=stateChanged)
+    def tipSurfaceColor(self) -> QColor:
+        return QColor(*self.config.tip_surface_color)
+
+    @Property(QColor, notify=stateChanged)
+    def tipBorderColor(self) -> QColor:
+        return QColor(*self.config.tip_border_color)
+
+    @Property(QColor, notify=stateChanged)
+    def tipTextColor(self) -> QColor:
+        return QColor(*self.config.tip_text_color)
 
     @Property(QColor, notify=stateChanged)
     def headerFillColor(self) -> QColor:

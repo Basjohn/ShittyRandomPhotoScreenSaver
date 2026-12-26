@@ -1030,7 +1030,95 @@ def test_a_driver_that_cannot_be_read_gives_the_place_back(card, driver) -> None
     stats = card()
     height = stats.height
     stats.feed(_gpu_sample("unavailable", None, None, None))
-    assert stats.height < height and not stats.panel("Gpu").isVisible()
+    stats.until(lambda: stats.height < height)
+    assert not stats.panel("Gpu").isVisible()
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("extra", (0, 30, 60))
+def test_a_height_too_low_for_the_gpu_row_is_the_other_rows_alone(card, driver, extra) -> None:
+    driver(False)
+    without = card()
+    driver(True)
+    stats = card()
+    for each in (without, stats):
+        each.model.set_content_extent(each.model.authoredWidth, each.model.baseAuthoredHeight + extra)
+        each.fit()
+    stats.feed(_gpu_sample())
+    stats.until(lambda: stats.boxes() == without.boxes())
+    assert not stats.panel("Gpu").isVisible()
+    assert stats.item.property("visibleMetricStackHeight") == without.item.property("visibleMetricStackHeight")
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("settings, held", (({"show_uptime": False}, 0), ({"show_uptime": False, "show_network": False}, 0),
+                                            ({}, 83), ({}, 170)))
+def test_the_others_take_the_place_of_a_gpu_row_as_it_fades_and_never_at_a_jump(card, settings, held) -> None:
+    stats = card(**settings)
+    if held:
+        stats.model.set_content_extent(stats.model.authoredWidth, stats.model.baseAuthoredHeight + held)
+    stats.fit()
+    alone, height = stats.panel("Ram").y(), stats.height
+    stats.feed(_gpu_sample())
+    stats.until(lambda: stats.panel("Gpu").opacity() == 1.0 and stats.item.property("gpuPlace") == 1.0)
+    five = stats.panel("Ram").y()
+    assert five < alone and stats.height == height
+
+    passed = []
+
+    def gone() -> bool:
+        gpu, ram = stats.panel("Gpu"), stats.panel("Ram")
+        if gpu.isVisible():
+            # Where it stands and how much of it there is go together: nothing overlaps, nothing is left empty.
+            assert gpu.y() + gpu.height() == pytest.approx(
+                float(stats.item.property("representativePanelY")) + float(stats.item.property("authoredMetricStackHeight")))
+            passed.append((ram.y() - five) / (alone - five))
+        return not gpu.isVisible()
+
+    stats.feed(_gpu_sample("unavailable", None, None, None))
+    assert stats.panel("Ram").y() == pytest.approx(five, abs=0.5)               # at that moment nothing has moved
+    stats.until(gone)
+    assert stats.panel("Ram").y() == pytest.approx(alone)
+    assert passed == sorted(passed) and any(0.02 < share < 0.98 for share in passed)
+
+
+def test_a_box_saved_before_the_gpu_row_draws_the_card_it_was_saved_as(qt_app) -> None:
+    """The saver's, Edit's and Arrange's one way to a saved layout: from the shape of the saved rectangle."""
+    from PySide6.QtCore import QRect, QSize
+    from rendering.custom_layout_contract import CONTENT_SIZED_PAYLOAD_KEY, CustomLayoutEntry, normalize_local_rect
+    from rendering.quick.custom_layout_hydration import entry_with_its_box
+
+    screen = QSize(2560, 1440)
+
+    def logical(width, height, payload):
+        entry = CustomLayoutEntry(widget_id="system_stats", geometry_variant="default", size_payload=payload,
+                                  rect=normalize_local_rect(QRect(40, 60, width, height), screen))
+        return entry_with_its_box(entry, {}, screen).size_payload.get("content_extent")
+
+    config = SystemStatsPresentationConfig.from_widgets_mapping({})
+    tall, wide = config.authored_height, config.authored_width
+    for scale in (0.61, 0.837, 1.0, 1.373):
+        for rows in (tall, tall + 83):
+            assert logical(round(wide * scale), round(rows * scale), {}) == [wide, rows], (scale, rows)
+    assert logical(wide, 600, {}) == [wide, pytest.approx(600, abs=1)]
+    assert logical(wide, tall, {CONTENT_SIZED_PAYLOAD_KEY: True}) is None                  # such a card follows its rows
+    assert logical(wide, tall, {"content_extent": [700, 500]}) == [700, 500]
+
+
+@pytest.mark.qt
+def test_the_tooltip_leaves_the_number_free_and_wears_the_tooltips_colours(card) -> None:
+    for settings in ({}, {"show_cpu": False, "show_memory": False, "show_uptime": False, "show_network": False}):
+        stats = card(**settings)
+        stats.feed(_gpu_sample())
+        stats.until(lambda: stats.panel("Gpu").opacity() == 1.0)
+        stats.fit()
+        tip, gpu = stats.item.findChild(QQuickItem, "systemStatsGpuTip"), stats.panel("Gpu")
+        value = gpu.findChild(QQuickItem, "systemStatsGpuValue")
+        top, bottom = gpu.y() + value.y(), gpu.y() + value.y() + value.height()
+        assert tip.y() >= bottom or tip.y() + tip.height() <= top
+        assert tip.y() >= 0 and tip.y() + tip.height() <= stats.height
+        assert tip.property("color").rgb() == stats.model.tipSurfaceColor.rgb()
+        assert gpu.findChild(QQuickItem, "systemStatsGpuDetail") is not None
 
 
 @pytest.mark.qt
@@ -1064,13 +1152,13 @@ def test_a_height_the_user_chose_stays_and_keeps_the_rows_it_had(card) -> None:
     stats.fit()
     height = stats.height
     stats.feed(_gpu_sample())
-    stats.until(lambda: stats.panel("Gpu").opacity() == 1.0)
-    assert stats.height == height
+    stats.fit()
+    assert stats.model.gpuShown and stats.height == height
     assert all(stats.panel(name).isVisible() for name in ("Cpu", "Ram", "Uptime", "Network"))
     assert not stats.panel("Gpu").isVisible()
     stats.model.set_content_extent(stats.model.authoredWidth, height + 2 * stats.model.extraRowHeight)
     stats.fit()
-    assert stats.panel("Gpu").isVisible()                                    # made taller, the row is there
+    stats.until(lambda: stats.panel("Gpu").isVisible() and stats.panel("Gpu").opacity() == 1.0)    # taller: it is there
 
 
 @pytest.mark.qt

@@ -13,8 +13,9 @@ would never read over 88. The driver also says why the clock is what it is, and 
 * not held, or held by a power or heat limit: this is what the card can run at now, so busy time is the load as it is.
   Busy all the time reads 100.
 
-A clock nothing held is remembered by the reader and is the measure from then on (``seen_unheld_mhz``). Until one was
-seen the named one stands in, which reads low by the same share each time (an eighth on that card).
+A clock nothing held is remembered by the reader and is the measure from then on (``seen_unheld_mhz``), once it was seen
+at two readings in a row and is no mere fraction of the named one: a card that is just speeding up is not held either.
+Until then the named one stands in, which reads low by the same share each time (an eighth on that card).
 """
 from __future__ import annotations
 
