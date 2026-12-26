@@ -205,8 +205,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        in main. The next public release waits for it.
     6. [ ] The Python audit's C5, D3 and B5.
   - *The player's audio core:*
-    1. [ ] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), branch
-       `worktree-agent-a3066dd13e6bf2f6e` (`1b222798f`).
+    1. [x] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md): in main since 26 Dec.
     2. [ ] The searching job for damaged files (the same page, E1): before the core ships in every product with step 5.
     3. [ ] Quiet evenings.
     4. [ ] One fixed level of every song for the Visualizers.

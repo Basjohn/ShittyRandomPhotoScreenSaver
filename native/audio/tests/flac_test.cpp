@@ -3,6 +3,7 @@
 #include <FLAC/stream_encoder.h>
 
 #include "../src/containers/flac_header.h"
+#include "flac_frames.h"
 #include "ogg.h"
 #include "tags.h"
 
@@ -577,6 +578,6 @@ TEST(flac_inside_ogg)
 TEST(flac_broken_files_harm_nobody)
 {
     const Sound sound = makeSound(44100, 2, 16, 12000);
-    survive(encode(sound, { .blockSize = 1152, .seekEvery = 2000 }), 14000);
-    survive(encode(makeSound(48000, 3, 24, 9000)), 10000);
+    survive(encode(sound, { .blockSize = 1152, .seekEvery = 2000 }), 14000, mendFlac);
+    survive(encode(makeSound(48000, 3, 24, 9000)), 10000, mendFlac);
 }

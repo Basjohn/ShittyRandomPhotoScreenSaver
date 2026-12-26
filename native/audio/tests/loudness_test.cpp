@@ -197,9 +197,8 @@ TEST(damaged_tags_never_keep_a_song_from_being_played_as_it_is)
         const FileKind &kind = kindOf(name);
         const Bytes file = kind.make(sound, notes), whole = unpacked(file);
         const size_t from = kind.name == "WAV" ? makeWav(sound).size() + 8 : kind.make(sound, {}).size();
-        Random random(from);
-        for (int i = 0; i < 4 * effort(); ++i) {
-            const Case at(kind.name + " round " + std::to_string(i));
+        const Case at(kind.name);
+        rounds(from, 4 * effort(), [&](Random &random, int) {
             Bytes broken = file;
             for (int64_t k = 0; k <= random.below(4); ++k)
                 broken[from + size_t(random.below(int64_t(file.size() - from)))] = uint8_t(random.next());
@@ -208,7 +207,7 @@ TEST(damaged_tags_never_keep_a_song_from_being_played_as_it_is)
             checkBytes(unpacked(broken), whole, 1, "the sound");
             const Loudness loudness = loudnessOf(broken);
             CHECK(std::abs(loudness.track.gain) <= 64.0 && std::abs(loudness.album.gain) <= 64.0);
-        }
+        });
     }
     for (const FileKind &kind : fileKinds()) {
         const Case at(kind.name);

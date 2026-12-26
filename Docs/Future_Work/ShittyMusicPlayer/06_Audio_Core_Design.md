@@ -39,6 +39,7 @@ do.
 - [10. Versions](#10-versions)
 - [11. Both systems](#11-both-systems)
 - [12. Proof and licences](#12-proof-and-licences)
+  - [Damaged files made by chance](#damaged-files-made-by-chance)
 - [13. The resampler and the filters' memory](#13-the-resampler-and-the-filters-memory)
   - [The equalizer](#the-equalizer)
   - [The speakers: one stage, behind the ring](#the-speakers-one-stage-behind-the-ring)
@@ -1094,6 +1095,7 @@ The user has one of two wishes: "follow the system" or "this device".
 - **Every build proves itself on the runner,** Windows and Linux, into memory: exact samples at neutral, exact joins and
   jumps, delay and padding, broken files, a stalled decoder, a stopped reader, a stopped Python, the render thread's
   count at zero. The report comes back with the module.
+- **Damaged files are others at every build** `[~]`: [damaged files made by chance](#damaged-files-made-by-chance).
 - **Test files are made on the runner** from signals we compute. Lossless formats must match every sample. Lossy ones
   are held to a stated bound against a second decoder that exists only in the tests.
 - **FFmpeg is the second judge of every format** (operator, 23 Dec: "a matching bar for known formats"), in the tests
@@ -1159,6 +1161,51 @@ How far two correct decoders may be apart, full scale being 1 (one step of 16 bi
   decoder choose how speech is turned into 48 kHz, and FFmpeg chose another filter, so its samples differ there and both
   are right. It is asked for files without speech packets, by the format's own conformance tool (6.1).
 - **FFmpeg cannot read MP3 of free format,** so mpg123 judges that alone.
+
+### Damaged files made by chance
+
+Built `[~]` (audit,
+[E1](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#e1-the-damaged-files-are-the-same-ones-at-every-build), its first
+step). The tests of every format end with `survive`: a good file is damaged in one to twelve places, opened, played, and
+played on after four jumps. Until 24 December 2026 the damage was the same at every build, and nobody asked what it cost
+or how loud it was.
+
+- **Others at every build, and each can be made again.** The damage is drawn from the build's token and the number of
+  the round. A failure names both, and so do a crash, a bad access under the memory checker and a loop without an end:
+  `srpss_audio_tests --only TEST --seed WORD --round N` does that one file alone. On our own machines and for the
+  controls the word is fixed, so what passed once passes again.
+- **They end by count and by time.** For each kind of file 200 are damaged, in 4 s at most; under the memory checker
+  1,500 in 30 s at most. Whichever comes first ends them, and the report says when it was the time. One file takes
+  about a millisecond, about four under the checker.
+- **The damage gets through.** In every second file the checksums of FLAC, Ogg and WavPack are made right again behind
+  it. Otherwise most of it would end there and never reach a decoder. Monkey's Audio needs that not: its checksum is
+  the one of the finished sound, so everything has seen the damage by then.
+- **The drive fails too.** Of every tenth file it never gives the rest, or gives it only when it is asked again. In the
+  second case nothing of it may be heard. It fails at one of its first six reads, by chance: the very first look at so
+  small a file reads all of it, and nothing is heard of that one.
+- **Damage has something to spoil.** The good file must open and play first, and the report says how many of the damaged
+  ones still open.
+- **What it found at once** (26 December 2026), both mended `[~]`: 32 bit numbers in [Monkey's
+  Audio](#monkeys-audio-how-it-is-built) that one wrong bit called floats; and a jump in an Ogg file (Opus, Vorbis,
+  FLAC) that crashed the core when the file could not be read any more in the middle of it. It read one page twice and
+  took the second time for granted. A stick that is pulled out could do that, and so could stopping a song during a
+  jump, because nothing can be read of a stopped one. A test now takes the file away at each read of a jump, in every
+  format.
+
+What no file may do, however it is damaged:
+
+| | At most | The worst of 444,000 files |
+| --- | --- | --- |
+| Time, for opening it, five stretches of sound and four jumps | 10 s; 60 s under a checker | 0.8 s, beside other work |
+| Memory in one piece | 256 MB; under the memory checker 512 MB, the libraries' own pieces too | 2.8 MB |
+| Memory in all pieces it asks for, also those it gives back | 1 GB | 48 MB |
+| Loudness in a lossy format | [16 times full scale](#damage-inside-a-song) | |
+| Loudness where a file holds floats | 256 times, or it is told as a gap at just that frame. Not asked of Monkey's Audio: there they are what went in, and the mixer makes silent what is no sound | |
+| A refusal | says why | |
+
+- [ ] **The search that learns** is the audit's next box: a fuzzer in a workflow of its own, started by hand. The pieces
+  for it stand in `tests/`. `endure` (`support.h`) is the trial of one file: it takes a reader and four places and says
+  in words what was wrong. `mendFlac`, `mendPages` and `withoutChecksums` make checksums right again or take them away.
 
 ## 13. The resampler and the filters' memory
 
@@ -1381,7 +1428,7 @@ half used up, raise the number of parts in the workflow; nothing else has to cha
 | 3. The codec | a folder in `src/codecs/`, its maker in `makeCodec` of `src/track.cpp`. Delay, run-up, padding, gaps and fades are the track's work, never the codec's |
 | 4. Outside code | pinned in `libraries.json` with its hash and that of its licence; `"ships": false` if only the tests use it. Its headers stay in the codec's folder (`LIBRARY_HEADERS` in `tests/test_audio_module_build.py`) |
 | 5. The build | the new files in `CMakeLists.txt`; libraries of the tests beside `alac` and `lame` there |
-| 6. Its own tests | `tests/<format>_test.cpp`; `alac_test.cpp` and `wavpack_test.cpp` are the pattern. An encoder makes the file from `makeSound`, then `proveExact` (every sample, the length, forty jumps), `proveGaps`, `proveDamage`, `proveCuts`, `proveLimit` and `survive` from `tests/support.h`. `AddFileKind` puts the format into every test that holds for all of them; how many there are stands in `join_test.cpp`. The end of `makeSound` is silence in 8 bit, so a last packet of it is hardly longer than its head: where a packet must have a body, take `makeLoud` |
+| 6. Its own tests | `tests/<format>_test.cpp`; `alac_test.cpp` and `wavpack_test.cpp` are the pattern. An encoder makes the file from `makeSound`, then `proveExact` (every sample, the length, forty jumps), `proveGaps`, `proveDamage`, `proveCuts`, `proveLimit` and [`survive`](#damaged-files-made-by-chance) from `tests/support.h`; a container with checksums gives `survive` a function that makes them right again. `AddFileKind` puts the format into every test that holds for all of them; how many there are stands in `join_test.cpp`. The end of `makeSound` is silence in 8 bit, so a last packet of it is hardly longer than its head: where a packet must have a body, take `makeLoud` |
 | 7. The second judge | a file per encoder and kind in `judge_files.py`: `"same"` (as FFmpeg and as the original), `"like"` (as FFmpeg, the original is not known), `"cut"` (as FFmpeg up to where the file breaks off), `"published"` (the hash that FFmpeg's project gives, where the pinned FFmpeg is older than what is known), `"frames"` and `"vectors"` (`judge_outside.py`), `"refused"` with the sentence word for word, or a lossy format with its figure in `TOLERANCES`. Files of others are pinned in `tests/outside.json`. `judge.py` unpacks each with the core and with FFmpeg and first proves that it would notice a spoiled one |
 | 8. Controls | one in `controls.json` for each piece whose loss should be noticed: the code word for word, once in its file, and the test that must fail |
 | 9. The pages | the tables in [2](#2-the-decoder-interface) and [12](#12-proof-and-licences), the format table on [page 03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest) |
@@ -1474,7 +1521,12 @@ mended only lately. Its arithmetic was read there; no line of it was taken.
   nothing of each other.
 - **Pairs among many channels** are front, back and side speakers, in 16 and 24 bit only, and none at all in five
   channels. Two channels are a pair at every depth.
-- **Floats** are stored as whole numbers of the same order, so they come back bit for bit, "no number" included.
+- **Floats** are stored as whole numbers of the same order, so they come back bit for bit, "no number" included. One bit
+  in the file's head says that they are floats, and no checksum we could ask covers it: 32 bit whole numbers taken for
+  floats were loud noise from start to end, found by [damage made by chance](#damaged-files-made-by-chance) on 26
+  December 2026. Most files also hold the head of the WAV file they were made from. If that one names the other kind of
+  number, the file is refused in plain words `[~]`. A file without such a head is believed: the noise stays below the
+  limit of [no sound](#damage-inside-a-song), and only a sum over the whole file (it has one) could tell.
 - **The likeliest number still takes 1.74 bits,** so a packet that promises more frames than it has room for is refused
   before memory is taken for it.
 - **Behind 4 GB** the places in the table begin again from 0.

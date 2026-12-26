@@ -405,7 +405,9 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
 - **The outside libraries** are listed with address and hash in `native/audio/libraries.json`; `libraries.py` fetches,
   checks and compiles them on the runner, and a cache keeps the result.
 - **Every build runs the core's own tests** (`native/audio/tests`), on both systems. Linux then runs them again under a
-  memory checker with many more broken files. No output device is opened anywhere.
+  memory checker with many more broken files. No output device is opened anywhere. The broken files are drawn from the
+  run's token, so each build tries others; a failure names the word and the round that
+  [make its file again](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#damaged-files-made-by-chance).
 - **Four more Linux machines prove beside it that the tests can fail:** the code of every control
   (`native/audio/controls.json`) is taken out in turn, and the named test must fail. Each machine takes every fourth
   one; more of them are more numbers in the workflow's `matrix`. The last job, `finish`, makes one list of their
