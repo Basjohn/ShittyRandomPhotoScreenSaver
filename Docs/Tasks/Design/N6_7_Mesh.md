@@ -235,9 +235,9 @@ way.
 
 ## New-mode views after harness admission
 
-The shared camera and Settings owners already exist. Neither new mode supplies a current production
-control set. Register the following mode-specific controls through the typed route in
-[shared proof](README.md#shared-proof-for-primitive-sheets) when its mode is admitted.
+The shared camera and Settings owners already exist. Concrete Rain has its control set; Melt Pool has none. Register a
+new mode's controls through the typed route in [shared proof](README.md#shared-proof-for-primitive-sheets) when its mode
+is admitted.
 
 - **Deferred with its mode: [Molten Crown · Melt Pool](Plates/Melt_Pool.jpg).** Build the circular rim, pillars and
   chamber as [retained geometry](N6_2_Geometry.md). Frame the liquid low enough for a distinct front lip. Use [surface

@@ -302,10 +302,12 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
 - [~] 6. **The music**, over seven recorded songs, voices first, in both streets (22 Dec). Pictures, both presets at the
   same moments: `.artifacts/evidence/visualizers/concrete_rain/music/20261222_ten_songs/` (a calm and a strong moment of
   each of ten songs).
-  - **Voice.** The lamps follow it at r .67 to .83 over all ten songs, some 50 ms behind. Its curve is steep in the
-    middle (`VOICE_STEEP`): a quiet song and a held passage stay well under a loud voice (the middle of a song .4 to .7
-    of the way up), and within four seconds the light moves by .38 to .65 of its range (.21 to .44 before the lamps were
-    made quicker). No song reaches the top; the longest any song holds a light within .08 is 2.1 s.
+  - **Voice** (as of 22 Dec, replaced since: the voice now bends the lamps' reflections, Voice Bends, and changes no
+    lamp's light; `VOICE_STEEP` is gone). The lamps followed it at r .67 to .83 over all ten songs, some 50 ms behind.
+    Its curve is steep in the middle (`VOICE_STEEP`): a quiet song and a held passage stay well under a loud voice (the
+    middle of a song .4 to .7 of the way up), and within four seconds the light moves by .38 to .65 of its range (.21 to
+    .44 before the lamps were made quicker). No song reaches the top; the longest any song holds a light within .08 is
+    2.1 s.
   - **Hits** throw the heavy drop's crown (`great` in `concrete_splash.py`) and up to seven small ones about it; the old
     mesh crown and its ring of dots are gone, 13 thousand pieces a frame less. A kick throws .40 to 1.75, a snare's drop
     .24 to .60, and an equally strong kick always more; only a kick over `KICK_LEAST` stands up as a tall crown, so a
@@ -326,9 +328,9 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     20 s, .84 from 20 to 30 s and .90 after; the strong snares sit on the song's .375 s grid (r .75); from 45 to 58 s
     the voice's lamp moves between .38 and .82, r .43 with the voice and .05 with the beat's lamp. What is left is the
     song's: its kicks are syncopated, and soft bass notes are heard as kicks.
-  - **Every reaction has its own row in Studio** (22 Dec): Rain Reactivity, Stir, Kick and Snare Splashes, Voice
-    Ripples, Hi-Hat Glitter, Pipe Surge (the corner), Voice, Kick and Snare Light. Strike Size and Hit Light, which
-    moved kicks and snares together, hand their value to both (`SPLIT_VISUALIZER_KEYS`).
+  - **Every reaction has its own row in Studio** (22 Dec): Rain Reactivity, Stir, Kick and Snare Splashes, Voice Ripples
+    (now Voice Bends), Hi-Hat Glitter, Pipe Surge (the corner). The rows of light are today Lamp Pulse, Lamp Brightness
+    and Window Beat; Voice, Kick and Snare Light are gone.
 - [~] 6h. **A few more controls, nothing else changes** (operator, 25 Dec). At their base values, which are what we have
   now, every picture is the same to the bit, but for the pipe. Kept small on purpose, because Concrete Rain's tasks take
   exceptionally long.
@@ -513,8 +515,8 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
     checked: the frame rate live.
   - **The operator's live test** (23 Dec): "Waves and splashes are very good", and six corrections, all built `[~]`: the
     view that turned dark (6d), softer sparks, waves with a line of their own and leaves that pass (each above), and the
-    [windows that follow the voice](#what-the-music-does). Evidence: `live_faults/20261223_turned_camera`,
-    `music/20261223_samesea_b`, `music/20261223_windows_depth`.
+    [windows that follow the voice](#what-the-music-does) (the drums since 24 Dec). Evidence:
+    `live_faults/20261223_turned_camera`, `music/20261223_samesea_b`, `music/20261223_windows_depth`.
   - Left: the operator's own eyes on those, the live check, and [what the audit left
     open](Concrete_Rain_Handover.md#left-open).
 - [ ] 7. **All round and above**, then more presets (neon side street, blue hour), the live check. Registration,

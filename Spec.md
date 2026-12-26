@@ -1147,15 +1147,16 @@ retire through the normal render-context lifecycle. Canonical `sphere_*` state o
 technical inputs and selected frequency splits. Missing old values are promoted once from the former RAW Spectrum
 profile before defaults, including Custom-cache and SST inputs; there is no live Spectrum dependency. Only Spectrum
 (`spectrum`), Extruded Spectrum and Neon Lake (`shockwave_grid`) enter the Spectrum-authored bar-shaping pipeline; Neon
-Lake preserves that frequency profile for terrain lighting and its separate growth response; the terrain editor owns
-spatial height authoring. Bubble (`bubble`) and Voxel Sphere consume shared FFT/zone/control/transient analysis without
-Spectrum shape nodes or lane interpolation. Spline Curve (`devcurve`) gets pre-AGC musical energy independently of bar
-shapes and owns its separate layer editor. Activation fencing carries the policy across the existing shared BeatEngine
-and detached compute snapshots. The original Sphere isolation was operator-accepted in R150, expanded here to all mode
-capabilities. Direct fill/edge/tracer RGBA and Sphere-local Rainbow speed/extent retain their renderer consumers without
-opting into unused shared Rainbow/bar-appearance controls. Product admission is standard: Settings and Guided Setup
-expose Voxel Sphere normally, while renderer/runtime imports and heavy resources remain lazy and dormant whenever the
-mode is disabled or inactive. `Docs/Reference/Sphere_Visualizer.md` owns the detailed settings contract.
+Lake preserves that frequency profile for its midband light, while Growth and Indents read the passage and the hits,
+never the bars; the terrain editor owns spatial height authoring. Bubble (`bubble`) and Voxel Sphere consume shared
+FFT/zone/control/transient analysis without Spectrum shape nodes or lane interpolation. Spline Curve (`devcurve`) gets
+pre-AGC musical energy independently of bar shapes and owns its separate layer editor. Activation fencing carries the
+policy across the existing shared BeatEngine and detached compute snapshots. The original Sphere isolation was
+operator-accepted in R150, expanded here to all mode capabilities. Direct fill/edge/tracer RGBA and Sphere-local Rainbow
+speed/extent retain their renderer consumers without opting into unused shared Rainbow/bar-appearance controls. Product
+admission is standard: Settings and Guided Setup expose Voxel Sphere normally, while renderer/runtime imports and heavy
+resources remain lazy and dormant whenever the mode is disabled or inactive. `Docs/Reference/Sphere_Visualizer.md` owns
+the detailed settings contract.
 
 The reusable architectural asset is the **experimental host/isolation seam**—descriptor-driven lazy wiring, independent
 dormancy/retirement, private setting prefix and explicit shared-family opt-outs. It is suitable for future experimental

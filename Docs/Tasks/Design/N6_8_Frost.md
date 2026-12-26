@@ -519,20 +519,21 @@ How it is built *(lead, 25 Dec)*:
 - **Shape.** An uneven lump with worn edges, no point anywhere, at most about 1.6 times as long as wide; no two
   neighbours alike. The stones' cut ball was tried for it and dropped: its flat faces read as chips of stone, so a lump
   has a shape of its own and Waveform's stones are untouched.
-- **Size.** Many small ones and few large, between the two ends of Chunk Size. None grows by coming near the eye
-  ([no near bubble](#how-the-mock-is-built) holds here too).
+- **Size.** Many small ones and few large, fixed by the lump's number (`lumpLarge`); there is no setting for it. None
+  grows by coming near the eye ([no near bubble](#how-the-mock-is-built) holds here too).
 - **Dissolving** goes with the way a lump has come, not with time alone: whole at the stream's source, then its edges
   round off, hollows and thin places open, it shrinks, and it is gone before the stream ends, each at its own point. So
   no lump ever pops in or out, louder music melts it sooner because the stream runs faster, and nothing else has to
-  retire it. Chunk Melt says how early; at its lowest they last to the end of the stream.
+  retire it. Each is gone at 62 to 97 % of its way; there is no setting for it.
 - **Turning.** Each about an axis of its own, once in 12 to 30 seconds, large ones slowest, never on a beat. Chunk
   Rotation scales it. The angle is summed up step by step, so moving the slider changes the speed and never makes a lump
   jump.
 - **Travel** is the bubbles' own stream, Stream Source to End; turning the stream round turns them round.
 - **Material.** Milky in the middle, clear where it is thin, brightest at the side toward the sun, light through the
   thin places. Broad soft sheen only: a turning lump must not glint on and off.
-- **The music** still loosens one with a strong hit ([Music](#how-the-mock-is-built)), into smaller lumps. The
-  operator's words do not touch the break-up; the pieces follow the same rule and are never splinters.
+- **The music** changes how many lumps there are (Ice Chunks, by the frost's level) and how fast the stream carries
+  them, nothing else. A hit that loosens one into smaller lumps is planned, not built; its pieces would follow the same
+  rule and never be splinters.
 
 Proved in this order, each alone before the next:
 
@@ -592,7 +593,9 @@ was to them not perfect and the right direction.
   idle everything settles slowly into its small resting state and keeps travelling. The ice has its part already
   (`core/extruded_ice.py`): frost gains ground in small surges with the hits of a loud passage and draws back in quiet,
   Rime Sparkle wakes its grains with the highs. The preset sets these handles and the routing, as every preset does.
-  What does not show enough at its handles is reported, not rebuilt. The floes' light takes no part.
+  What does not show enough at its handles is reported, not rebuilt. The floes' light brightens a little with the
+  frost's level (.86 to 1.02) and the highs (.08 more), as it did in every picture shown
+  (`extruded_bubble_ice_masses.py`); that stays as it is.
 - **Not in it:** the chunks' break-up and standing crystals; they may follow when the preset stands.
 
 - [ ] **There is no ice preset yet** (26 Dec): none of the twelve shipped ones uses the ice. Every picture so far is a

@@ -126,10 +126,8 @@ the 2D DSP implementation or mutate operator-authored presets. Require synchroni
 approval; all existing EB reactivity failures remain open.
 
 The simulation's current reaction strength spans contracted rest and musical expansion; nominal size is not a
-lower bound. Quiet strength owns contracted rest independently of the loud handle. At quiet strength .15,
-large rest is .13× nominal and small rest is .7825×; large/small full-drive crests at high .6/.8 are 3.4×/4.2×.
-Zero strength disables size reaction. Large quiet strengths above about .15 already reach the .13 minimum;
-meaningful full-slider authority remains open. These are candidate calibrations, not accepted 2D parity.
+lower bound. Quiet strength owns contracted rest independently of the loud handle. At quiet strength .15, large rest is about .52× nominal and small rest about .64×; large/small full-drive crests at high .6/.8 are 3.4×/4.2×.
+Zero strength disables size reaction. The deepest rests (.13× large, .35× small) come at .5 (`reaction_scale` in `large_body_breathing.py`). These are candidate calibrations, not accepted 2D parity.
 Minimum size and maximum excursion are separate acceptance measures. Compare mature,
 nonpopping stable identities against accepted 2D, including the big population and projected/visible size at fixed
 depth. Do not count entry fade, pop shrinkage, changed perspective or a departing identity as musical contraction.
@@ -164,8 +162,7 @@ to particles and ordinary/fused bubbles, not free bead chains, which fade out at
 The existing ray-strength and particle-amount followers have the operator-requested modest extra release:
 min(150ms, 20% of their previous release); attacks, bubble motion and other modes retain their existing timing.
 
-Each population resolves its authored Range once. Bead Chains uses normalized musical level independently of
-Particles; snow and attached fizz use already-resolved emission. Continuous budgets fade the fractional final
+Each population resolves its authored Range once. Bead Chains follows the slow passage, swung a little by the beat, independently of Particles; snow and attached fizz use already-resolved emission. Continuous budgets fade the fractional final
 mote, including the snow fragment; quality thins each stable wake instead of dropping entire owners. The
 existing 12-chains-per-displayed-step scale remains authored behavior pending the preset/density audit.
 Changing allocations does not establish acceptable musical birth/lifetime or visual density.
@@ -392,6 +389,8 @@ start | now):**
   busyness ("their default positions must not lose fidelity/activity/busyness").
 
 ## 9. Settings and presets (EB2 design, operator 2026-10-18)
+
+**This is the design of 18 Oct, not what exists.** Ray Style, Ray Reaction, Swirl, Stream Reactivity, Contraction and Fuse Variety were never built under these names. What exists stands in `core/settings/visualizer_mode_settings.py`.
 
 **Principles.** Extruded Bubble has its own control set (original Bubble's is a guideline only). Controls are
 extensive but friendly: nested buckets closed by default (one open per level), short

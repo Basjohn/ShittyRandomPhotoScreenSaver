@@ -988,13 +988,13 @@ framed mode its CUSTOM geometry is the shared `planar` profile used by 2D framed
 remains mode-owned and the scene always stays inside the rounded interior. The old overflow setting and flat-grid
 fit/reach path are retired.
 
-The existing musical source remains authoritative: the mode projects its owned technical and Spectrum frequency
-profile onto the shared source implementation. Its bounded onset ring consumes each serial once, spaces admission
-by passage intensity, preserves deterministic origins and onset strength, and ages/drops events on the logical
-capture clock. Water retains that travelling crest/trough/echo response. Terrain growth uses separate eight-region
-attack/release envelopes from the resolved bars; paused Spectrum idle bars never become musical growth. The renderer
-consumes immutable events and growth rather than owning another simulation or clock. Current visual acceptance and
-cost work remain in the live plan, not the retired flat-grid acceptance description.
+The existing musical source remains authoritative: the mode projects its owned technical and Spectrum frequency profile
+onto the shared source implementation. Its bounded onset ring consumes each serial once, spaces admission by passage
+intensity, preserves deterministic origins and onset strength, and ages/drops events on the logical capture clock. Water
+retains that travelling crest/trough/echo response. The land's reaction uses five lanes of the pre-AGC analysis
+spectrum; Growth and Indents follow the passage's intensity and the hits on fixed scales, never the bars. The renderer
+consumes immutable events and growth rather than owning another simulation or clock. Current visual acceptance and cost
+work remain in the live plan, not the retired flat-grid acceptance description.
 
 **Water Lines** (`shockwave_grid_water_lines`, Water bucket, 0..1, 1 as authored; 12 Nov 2026) fades the water's face
 lines (Water Reaction's whole net included) and its shoreline, with the glow that belongs to them, and at 0
@@ -1240,7 +1240,7 @@ default leaves an older preset as it was. Keys carry the prefix `waveform_ribbon
 | Floor | `floor_texture` | Surface Texture: the concrete's grain and relief, 0% a smooth, even floor. |
 | Puddles | `floor_puddles`, `floor_puddle_size`, `floor_puddle_edge` (Shore Roughness), `floor_ripples` | Water in fixed, seeded hollows of the floor (`rendering/gl_programs/wet_ground.py`). Puddles raises its level: 0% is the floor without any, and the other three then draw nothing. Water shows the Reflection Style whole and hides the ground's grain; damp ground is darker; dry ground stands up in stones that glint in the ribbons' colours and holds next to no reflection, so a reflected ribbon breaks at the shore. Ripples bend what the water shows, quiet to beat (the Sparkle target drives them); nothing else about the puddles moves with the music. |
 | Stones | `floor_stones`, `floor_stone_size` | Loose wet rock as real geometry (`rendering/gl_programs/stones.py`, lit in `waveform_stones.py`): grit, pebbles and a few large stones, fixed and seeded, on the ground the puddles leave dry, so a shore is stones coming out of the water. 0% draws none, at no cost. Mesh shaders where the device has them; else a plain form without the grit. Vulkan only. Nothing about them moves with the music but the light they mirror. |
-| Smoke | `smoke_enabled`, `_amount`, `_rise`, `_wind`, `_curl`, `_whirls`, `_place`, `_length`, `_life`, `_strands`, `_body`, `_light`, `_cooling`, `_colour` | Silk smoke that rises from the ribbons in their light, carried by a flow kept on the GPU (`core/smoke_flow.py`, `rendering/gl_programs/smoke_flow.py`, `waveform_smoke.py`; design: `Docs/Tasks/Design/N6_3_Smoke.md`). Amount, Rise and Curl run from quiet to loud; a hit writes a line in the shape the ribbon has then, as strong as its own jump on the fixed scale, and a strong one lets a whirl go. Its clock is the frame's (`SmokeClock`, logical) and the picture is the same at any frame rate; a still means something only with the frames before it drawn. Off it runs, stores and draws nothing. Vulkan only. |
+| Smoke | `smoke_enabled`, `_amount`, `_rise`, `_wind`, `_curl`, `_whirls`, `_place`, `_length`, `_life`, `_strands`, `_body`, `_light`, `_cooling`, `_colour` | Sheets of smoke that wicks on the ribbons let go, in the ribbons' light (`core/smoke_sheets.py`, `rendering/gl_programs/smoke_sheets.py`, `waveform_smoke.py`; design: `Docs/Tasks/Design/N6_3_Smoke.md`). Amount, Rise and Curl run from quiet to loud; a hit of a quarter of the scale or more lets a whirl go, at most one every 2 s. Its clock is the frame's (`SmokeClock`, logical) and the picture is the same at any frame rate; a still means something only with the frames before it drawn. Off it runs, stores and draws nothing. Vulkan only. |
 | Reflection Style | `floor_style`, with Reflectivity, Reflection Spread, Wetness (`floor_reflection`, `_streak`, `_wetness`) | How the floor shows the ribbons, light or cloth (`rendering/gl_programs/waveform_cloth_mirror.py`). **Streaks**: their light drawn out into columns; Reflection Spread is the columns' length. **Mirror**: a crisp picture; Spread does nothing. **Soft Mirror**: the picture under a clean Gaussian, softer the higher a sheet hangs. **Light Pools**: round out-of-focus lamps, each smearing toward the viewer, over faint columns; Spread is their size, and with the music they swell in place. On a dark floor a mirror keeps hot light and lets dim light sink, and its hot light glows in the scene's bloom. Vulkan only; OpenGL draws Streaks. Off at Reflectivity 0, at no cost. Beside a mirror picture the mist and sparks reflect at a fixed share (`LIGHT_SHARE`). |
 
 The program has two forms (`native_route.waveform_variant`): with a shadow (Key Light on, Light Strength and Shadow
@@ -1369,7 +1369,7 @@ renderer `rendering/quick/visualizer/implementations/oscilloscope.py`.
   transient clamp), since the onsets and loudness it reacts to come from that analysis. It owns no Rainbow or shared bar
   colours. Every pre-rework key is retired (`core/settings/visualizer_retired_modes.py`).
 - **Curated presets:** Phosphor (green Trace on a grid), Neon Halo (Ring, spectral tint), Lissajous (Phase, gold, long
-  afterglow), Amber Terminal (dense amber Trace, analog beam). Authored content: never test fixtures.
+  afterglow), Amber Terminal (dense amber Trace, analog beam), Cobalt Terminal. Authored content: never test fixtures.
 - **Regression reference (accepted, not an open gate):** the look and the presets on real music on both displays (card
   and wallpaper behind it), trigger steadiness on sustained notes, afterglow pace, flare and loudness-glow feel through
   quiet and loud passages, Settings body UX, and cost against the other modes

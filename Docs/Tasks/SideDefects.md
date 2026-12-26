@@ -445,3 +445,10 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   more: search `tests` for `"native_module"`), where `tests/_native_module.py` knows the platform's own.
   `test_native_gl_warm.py` is mended; its nine live tests pass in Debian at the first try. Owner: the next builder with
   a Linux run.
+- [ ] **Statements on visualizers nobody has held against the code yet (26 Dec).** An audit read the visualizer pages
+  against the code; 13 passages were wrong and are mended. Not settled: `Target.md` of Extruded Bubble, the rays at 3 %
+  at zero drive, the beads' ±10 % and a radiance of 2.4; `Spec.md` on Extruded Bubble, which mixes demands with what is
+  built; `Concrete_Rain.md`, whether the alley's air still breathes with lamps that are constant now;
+  `Sphere_Visualizer.md` ("three times as bright"); Bubble's runtime caps in `Visualizer_Reference.md`. Searched but not
+  read line by line: the rest of that page, the later parts of the reactivity guide, the dated parts of `Target.md`.
+  Until then nobody briefs from these without reading the code. Owner: whoever next works on the mode.

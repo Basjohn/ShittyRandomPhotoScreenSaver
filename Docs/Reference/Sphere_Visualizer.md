@@ -231,9 +231,9 @@ retain migration.
 | Consumer | Controls that reach it | Meaningful boundary |
 | --- | --- | --- |
 | Logical event admission | `fragment_energy_floor`, `particle_energy_floor` | Acoustic gates after typed/event-spectrum qualification; quiet/inactive sources cannot author cohorts |
-| Logical fragment/flow response | `fragment_interpolation_enabled`, `incoming_density_response_enabled`, `incoming_transient_velocity_enabled`, `particle_outtake_enabled`, `vocal_response` | Section easing and immutable cohort density, event velocity, intake/outtake direction and vocal recoil |
+| Logical fragment/flow response | `fragment_interpolation_enabled`, `incoming_density_response_enabled`, `incoming_transient_velocity_enabled`, `particle_outtake_enabled`, `vocal_response` | Section easing and immutable cohort density, event velocity, intake/outtake direction; `vocal_response` is how high the voice's place stands, and at 0 no vocal event is heard, so none recoils |
 | Logical body/tracer motion | `size_response`, `light_tracer_enabled`, `base_rotation_speed`, `rotation_speed` | Body growth, event-stepped tracer travel, continuous base rotation and musical velocity reaction |
-| Voxel transform | `fragment_strength`, `particle_distance`, `particle_amount`, `perspective_strength`, `voxel_size_variation`, `fade_incoming_blocks` | The same hero/shadow vertex transform; bounded section displacement, travel/population, projection, cube size and replacement fade |
+| Voxel transform | `fragment_strength`, `particle_distance`, `particle_amount`, `perspective_strength`, `voxel_size_variation`, `fade_incoming_blocks` | The same hero/shadow vertex transform; bounded section displacement, travel/population, projection, cube size, and Particle Flow on or off (`fade_incoming_blocks`) |
 | Surface material | `fill_color`, `edge_color`, `tracer_color`, `edge_weight`, `gloss`, `specular`, `light_direction`, `cel_shading`, `depth_shading_enabled`, `depth_shading_strength` | Literal independent RGBA, face lighting, edge thresholds, tracer colour, cel quantization and rear-depth luminance; of the music only the voice's places recolour blocks |
 | Music lights | `inner_glow`, `edge_glints`, `body_light` | Light added by the voice, the highs and the loudness, from the zone drives and the body's growth; each 0 leaves the material alone |
 | Rainbow | `taste_the_rainbow_enabled`, `taste_the_rainbow_surfaces`, `taste_the_rainbow_edges`, `taste_the_rainbow_speed`, `taste_the_rainbow_extent` | Independent surface/edge switches, phase speed and spatial hue extent; canonical `0.05` / `0.22` preserve the accepted field |
@@ -338,18 +338,19 @@ faded while it travelled (pinned ~1.0); the body grew from the pinned lane. Now 
 is on the fixed real-music scale, 0..1, 0.65 at the usual loudness 8.5, 0 in near-silence; 2026-10-04: every version
 that learned a level from the track, a falling peak and then a 20 s usual level, made Sphere overreact after a Settings
 rebuild or preset hotswap and fade inside a sustained chorus; a hit's standout is likewise its own loudness on that
-scale): how often fragments, particle cohorts and tracer steps may fire (`_ramp_interval`: 0.9 / 1.6 / 0.8 s at the
-quietest down to the accepted 0.16 / 0.26 / 0.09 s at the loudest), what each earns (`_ramp_reward`: the shared
-near-silence rule x a convex ramp from 0.2 x how far the event stands above the track's usual level), tracer light and
-speed, spin velocity and the slow body growth. Measured (`python -m tools.visualizer_replay.sphere_ramp`, Glass Current,
-quiet / usual / loud passages, four songs): fragment bursts 3-4/s flat -> 0.1-0.75 / ~1.5 / ~3 per s, fragment size 0.10
-/ 0.15 / 0.31, particle launches inverted (Human quiet 11/s, loud 4/s) -> 0.6-1.9 / 2-3 / 4-4.7 per s with strength 0.15
-/ 0.3 / 0.5, tracer 1.0 flat -> 0.45 / 0.6 / 0.7, spin 0.6 flat -> 0.25 / 0.39 / 0.53, body 0.19-0.25 / 0.24-0.29 /
-0.27-0.31. Loud passages keep the accepted cadence and strength. Event qualification, sources, the hysteretic gate and
-the live-lane real-silence floor are unchanged.
+scale): how often fragments, particle cohorts and tracer steps may fire (`_ramp_interval`: fragments by lane .45 to .90
+s at the quietest down to .11 or .12 s from intensity .6, particles 1.6 s down to .26 s), what each earns
+(`_ramp_reward`: the shared near-silence rule x a convex ramp from 0.2 x the event's own loudness on the fixed scale),
+tracer light and speed, and spin velocity. The body follows absolute loudness instead (`_BODY_CURVE`). Measured then
+(`python -m tools.visualizer_replay.sphere_ramp`, Glass Current, quiet / usual / loud passages, four songs): fragment
+bursts 3-4/s flat -> 0.1-0.75 / ~1.5 / ~3 per s, fragment size 0.10 / 0.15 / 0.31, particle launches inverted (Human
+quiet 11/s, loud 4/s) -> 0.6-1.9 / 2-3 / 4-4.7 per s with strength 0.15 / 0.3 / 0.5, tracer 1.0 flat -> 0.45 / 0.6 /
+0.7, spin 0.6 flat -> 0.25 / 0.39 / 0.53, body 0.19-0.25 / 0.24-0.29 / 0.27-0.31. Loud passages keep the accepted
+cadence and strength. Event qualification, sources, the hysteretic gate and the live-lane real-silence floor are
+unchanged.
 
 **Independent acoustic-floor controls:** The fragment Energy Floor and particle Energy Floor are Sphere-only thresholds
-on the 0..1 passage intensity (0 the track's quiet passages, 1 its loud ones), evaluated after the existing typed/onset
+on the 0..1 passage intensity (a fixed scale: 0 near-silence, 1 loud), evaluated after the existing typed/onset
 candidate qualifications. (They used to compare the saturated live lane and so never bit.) The fragment floor defaults
 to `0.000`, applying no extra admission filter; the particle floor defaults to `0.075`. Both controls use `0.001` steps
 across `0.000..1.000` and have separate persisted `sphere_fragment_energy_floor` / `sphere_particle_energy_floor` keys
