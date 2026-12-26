@@ -661,7 +661,7 @@ def _lump_motion(qsb, replace, target: str) -> ModePass:
 
     return ModePass("ice_lumps_move", qsb("eb_lumps_move.frag"), "replace", target=target, outputs=(PassOutput(True, replace),),
                     samplers=(PassSampler("uSceneDepth", f"{SCENE}.depth", filter="nearest"),),
-                    geometry=PassGeometry(qsb("eb_lumps_move.vert"), topology="triangle_strip", vertices=4, instances=LUMPS))
+                    geometry=PassGeometry(qsb("eb_lumps_move.vert"), topology="triangle_strip", vertices=4, instances=LUMPS, storage=(_COURSE,)))
 
 
 def _upscale_passes(qsb, replace, linear, method: str, ground: str | None = None, *, floes: bool = False, lumps: bool = False) -> tuple:
