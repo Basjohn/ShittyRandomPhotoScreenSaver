@@ -130,7 +130,7 @@ void main() {
     size *= smoothstep(backdrop_u_surface_y - 1.6, backdrop_u_surface_y - 3.4, at.y);          // none stands in the sheet
     vec3 seen = specks_u_world_to_view * (at - specks_u_eye);
     float deep = -seen.z;
-    size = min(size, 0.075 * deep) * smoothstep(3.0, 6.0, deep);
+    size = min(size, 0.052 * deep) * smoothstep(3.0, 6.0, deep);
     if (size < 0.01) return;
     vec3 halfs = size * vec3(1.0, mix(0.62, 0.95, two.y), mix(0.66, 1.0, two.z));
     // Its own axis, once round in 20 to 60 seconds, the large ones slowest.
@@ -176,18 +176,18 @@ void main() {
     vec3 toLight = uLightPlace.w > 0.0 ? normalize(uLightPlace.xyz - vKind.xyz) : uSunBelow, light = normalize(turned(back, toLight) / vLump.xyz);
     // How brightly the water round it is lit: the most under the gap.
     vec3 off = vKind.xyz - vec3(uLightPlace.x, backdrop_u_surface_y, uLightPlace.z);
-    float bright = uLightPlace.w > 0.0 ? 0.55 + 0.85 * exp(-dot(off, off) / 260.0) : 0.90;
+    float bright = uLightPlace.w > 0.0 ? 0.42 + 0.95 * exp(-dot(off, off) / 260.0) : 0.80;
     vec3 white = mix(backdrop_u_sky_tint, vec3(1.0), 0.86), sun = white * bright;
     // Light that came in on the sun's side, met what is frozen into the ice, milk in the middle and veins all through it, and
     // goes on to the eye. A large lump keeps more of it than a small one.
-    float thick = mix(0.70, 1.35, clamp(vLump.x, 0.0, 1.0));
+    float thick = mix(0.85, 1.7, clamp(vLump.x, 0.0, 1.0));
     vec3 colour = vec3(0.0);
     float kept = 1.0;
     for (int i = 0; i < 4; ++i) {
         float gone = (float(i) + 0.5) / 4.0 * chord;
         vec3 inside = here + gone * through;
         float along = dot(inside, light), in_ = max(-along + sqrt(max(along * along + 0.72 - dot(inside, inside), 0.0)), 0.0);
-        float cloud = skyNoise3(inside * 2.4 + seed, 817u), milk = 0.25 + 2.1 * smoothstep(0.35, 0.75, cloud) * (1.0 - 0.6 * worn);
+        float cloud = skyNoise3(inside * 2.4 + seed, 817u), milk = 0.10 + 1.15 * smoothstep(0.38, 0.75, cloud) * (1.0 - 0.6 * worn);
         // Cracks that have healed: a few flat sheets right through it, which catch the light.
         float vein = 0.0;
         for (int k = 0; k < 3; ++k) {
@@ -195,18 +195,18 @@ void main() {
             vein += exp(-26.0 * abs(dot(inside, normalize(sheet.xyz + 0.01)) - 0.45 * sheet.w + 0.10 * (cloud - 0.5)));
         }
         float held = 1.0 - exp(-(milk + 2.6 * vein) * chord * 0.25);
-        colour += iceGlows(sun, in_ * thick, gone * thick, kept * held) * 2.3;
+        colour += iceGlows(sun, in_ * thick, gone * thick, kept * held) * 2.1;
         kept *= 1.0 - held;
     }
     // Through the clear parts the water behind it, bent, and the sun itself where the sight leads near it.
     vec3 clear = basinMedium(bent, 0.0) + sun * 0.9 * pow(max(dot(bent, toLight), 0.0), 6.0);
-    colour += clear * iceThrough(chord * thick * 0.6) * kept;
+    colour += clear * iceThrough(chord * thick * 0.8) * kept;
     // Its skin only helps: the water mirrored along its rim, a broad soft sheen toward the sun.
     vec3 mirrored = reflect(ray, n);
     float rim = 0.03 + 0.97 * pow(1.0 - clamp(-dot(ray, n), 0.0, 1.0), 5.0);
     colour = mix(colour, basinMedium(mirrored, 0.0) * 1.2 + sun * smoothstep(-0.2, 1.0, dot(mirrored, toLight)) * 0.7, 0.8 * rim);
     float faces = clamp(0.25 + 0.75 * dot(n, toLight), 0.0, 1.0);
-    colour += sun * (0.34 * faces * faces + 0.30 * pow(max(dot(mirrored, toLight), 0.0), 9.0));
+    colour += sun * (0.16 * faces * faces + 0.26 * pow(max(dot(mirrored, toLight), 0.0), 9.0));
     colour *= backdrop_u_surface_gain * uLightStrength;
     // The water before it, with the light that stands in it.
     vec2 pixel = fragPixel(u_target_px) - shaftContentOrigin(u_target_px, backdrop_u_frame_size), allocation = vec2(textureSize(uShafts, 0));

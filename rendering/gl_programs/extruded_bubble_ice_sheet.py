@@ -28,7 +28,7 @@ SHEET_SAMPLER, SHEET_BINDING = "uSheetMap", 26
 #: back, how far the deepest ice hangs, nothing, nothing).
 SHEET_MEMBERS = ("vec4 ice_now;", "vec4 ice_sheet;")
 #: How far the thickest floe hangs into the water, and how far inside a floe the innermost place is (units).
-SHEET_DEEP, SHEET_INNER = 3.0, 3.6
+SHEET_DEEP, SHEET_INNER = 2.1, 3.6
 
 SHEET_COMPUTE = f"""#version 460 core
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -73,7 +73,7 @@ vec2 floes(vec2 at) {
         off -= SPAN * round(off / SPAN);
         cells[k] = ((c % PLATES) + PLATES) % PLATES;
         // The farther from the gap, the more open water.
-        here[k] = length(off) > 6.0 && chance(c, PLATES, 613u) > 0.05 + 0.80 * smoothstep(9.0, 19.0, length(off));
+        here[k] = length(off) > 6.0 && chance(c, PLATES, 613u) > 0.05 + 0.95 * smoothstep(9.0, 18.0, length(off));
     }
     vec2 best = vec2(-9.0, 0.0);
     for (int i = 0; i < 25; ++i) {
@@ -134,21 +134,22 @@ vec4 sheetAt(vec2 place) {
 _SHEET_SEEN_GLSL = """
 // How far the ice hangs down at a place: a worn lip at a floe's edge, its scalloped underside further in.
 float sheetHangs(vec4 map) {
-    return map.x <= 0.0 ? 0.0 : ice_sheet.y * map.w * (0.40 + 0.60 * map.y) * (1.0 - exp(-3.2 * map.x)) * smoothstep(0.0, 0.10, map.x);
+    return map.x <= 0.0 ? 0.0 : ice_sheet.y * map.w * (0.40 + 0.60 * map.y) * (1.0 - exp(-1.7 * map.x));
 }
 // The ice a view ray meets before the surface (its light, how much of the pixel it takes).
 vec4 sheetSeen(vec3 ray, vec3 from, float whole, float footprint, vec3 medium) {
     float level = length(ray.xz), s = max((uSurfaceY - ice_sheet.y - from.y) / ray.y, 0.05), before = s;
     if (whole > 90.0) return vec4(0.0);
-    float finest = max((whole - s) / 15.0, 0.02);
+    float finest = max((whole - s) / 60.0, 0.015);
     vec4 map = vec4(0.0);
     bool met = false;
     for (int i = 0; i < 26 && s < whole; ++i) {
         map = sheetAt(from.xz + ray.xz * s);
-        if (uSurfaceY - (from.y + ray.y * s) < sheetHangs(map)) { met = true; break; }
+        float clear = uSurfaceY - (from.y + ray.y * s) - sheetHangs(map);
+        if (clear < 0.0) { met = true; break; }
         before = s;
-        // Out in open water nothing is nearer than the edge of the next floe.
-        s += max(finest, -map.x * 0.75 / max(level, 0.05));
+        // As far as no ice can be: the underside is only so steep, and in open water none is nearer than the next floe's edge.
+        s += max(max(finest, clear / (ray.y + 1.6 * level)), -map.x * 0.75 / max(level, 0.05));
     }
     if (!met) {
         s = whole;
@@ -178,19 +179,20 @@ vec4 sheetSeen(vec3 ray, vec3 from, float whole, float footprint, vec3 medium) {
     for (int i = 0; i < 4; ++i) {
         float gone = (float(i) + 0.4) / 4.0 * min(rest, 2.6), over = max(hangs - inside.y * gone, 0.0);
         vec4 there = sheetAt(at + inside.xz * gone);
-        float held = 1.0 - exp(-(0.30 + 0.75 * there.y + 9.0 * there.z * there.z * (0.65 + 0.25 * ice_now.x + 0.10 * ice_now.y)) * min(rest, 2.6) * 0.25);
-        light += (iceGlows(sun, over * 1.15, gone * 0.8, kept * held) + 0.8 * iceGlows(sun, max(aside, 0.0) * 1.0 + 0.1, gone * 0.8, kept * held)) * 1.30;
+        float held = 1.0 - exp(-(0.16 + 0.50 * there.y + 14.0 * there.z * there.z * (0.65 + 0.25 * ice_now.x + 0.10 * ice_now.y)) * min(rest, 2.6) * 0.25);
+        light += (iceGlows(sun, over * 1.9, gone * 1.0, kept * held) + 0.8 * iceGlows(sun, max(aside, 0.0) * 1.3 + 0.1, gone * 1.0, kept * held)) * 1.25;
         kept *= 1.0 - held;
     }
     // What is thin lets the bright sky itself through.
-    light += sun * 1.5 * iceThrough(rest * 0.85) * kept * smoothstep(-0.05, 0.4, ray.y);
+    light += sun * 1.35 * iceThrough(rest * 1.3) * kept * smoothstep(-0.05, 0.4, ray.y);
     // Worn cusps stand in the light, the hollows between them in their own dark; and the threads the waves have gathered.
-    light *= mix(0.42, 1.45, smoothstep(0.08, 0.70, map.y));
+    light *= mix(0.30, 1.45, smoothstep(0.08, 0.75, map.y));
     float threads = sheetAt(at + inside.xz * 0.12).z;
-    light += sun * iceThrough(0.35 + 0.35 * hangs) * threads * threads * (0.50 + 0.25 * ice_now.x + 0.10 * ice_now.y);
+    light += sun * iceThrough(0.35 + 0.35 * hangs) * threads * threads * (1.05 + 0.25 * ice_now.x + 0.10 * ice_now.y);
     // Its skin only helps: what faces the gap, and the water mirrored where it is seen along it.
     light += sun * iceThrough(0.25) * 0.42 * clamp(dot(n, normalize(vec3(gapWay.x, -0.10, gapWay.y))), 0.0, 1.0);
-    light += medium * (0.10 + 0.6 * pow(1.0 - clamp(-dot(ray, n), 0.0, 1.0), 4.0));
+    // Ice without sun of its own is no darker than the water round it.
+    light += medium * (0.75 * exp(-2.0 * sunlit) + 0.10 + 0.6 * pow(1.0 - clamp(-dot(ray, n), 0.0, 1.0), 4.0));
     float distance_ = uLightPlace.w > 0.0 ? s * (0.09 + 0.024 * s) : s;
     return vec4(waterMedium(light * uSurfaceGain, distance_, mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), uLightPlace.w > 0.0 ? 0.65 : 0.0), medium), clamp(map.x / (1.5 * footprint), 0.0, 1.0));
 }
