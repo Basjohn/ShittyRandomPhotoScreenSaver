@@ -611,14 +611,15 @@ gets its control, works live and in every preset, and the preset only holds the 
       order.
 - [x] **Tails and microbubbles, side by side** (26 Dec; pictures and films:
       `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_ice_tails_and_microbubbles/`).
-- [~] **Microbubbles are in, and the usual wake trails at 15 % opacity** (operator, 26 Dec, after the comparison: the
+- [~] **Microbubbles are in, and the usual wake trails, at 25 % opacity** (operator, 26 Dec, after the comparison: the
       microbubbles make the preset look much better; the trails are mixed, "I'd put them on at 15% opacity"; and "Give
-      it that slider!"). Pictures and film:
+      it that slider!". Then 25 %, once the soft tails were back beside them; they tune it further in the Studio).
+      Pictures and film, at .15:
       `.artifacts/evidence/visualizers/extruded_bubble/ice/20261227_microbubbles_and_trails/`.
       - *Microbubbles:* the thin strings of the comparison (Bead Chains 2 to 3, Bead Size 1.3, Bead Scatter .08, Stream
         Wander .4).
       - *Trails:* the usual ones, Wake Trails .4, with a setting of their own, Trail Opacity (`trail_opacity`, 1 by
-        default, .15 here), under Wake Trails in the Studio. It acts on the sheet of water and its strands, never on the
+        default, .25 here), under Wake Trails in the Studio. It acts on the sheet of water and its strands, never on the
         beads in them. Wake Trails keeps its part in the strength.
       - *Soft tails, beside them:* the scene's soft tail had been taken out for the wake trails; nobody had asked for
         that, and it is back, a draw of its own (`soft_tails`, packs `eb_soft_tails`) with a slider of its own, Soft
@@ -626,7 +627,7 @@ gets its control, works live and in every preset, and the preset only holds the 
         bubbles a tail, and as strong a one, as before. It hangs neither on Wake Trails nor on Ice Dust. Pictures and
         film of each alone and both:
         `.artifacts/evidence/visualizers/extruded_bubble/ice/20261227_soft_tail_beside_trails/`.
-      - *The trails at .15, to be seen:* only the leader's and a long one now and then show, as fine lines; a small
+      - *How the trails show:* at .15 only the leader's and a long one now and then show, as fine lines; a small
         bubble's shows from about .35 (the picture beside it). The value is the operator's.
       - *Strings and floes:* two causes. The string that crossed the floes in the picture was not among them: it passed
         three units before the eye, its beads up to 80 pixels wide. Eight far ones did rise into the ice. In a scene
