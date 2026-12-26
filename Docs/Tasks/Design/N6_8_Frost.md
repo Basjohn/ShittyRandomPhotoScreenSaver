@@ -296,8 +296,8 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
 
 ## The scene as built, rough
 
-**[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first), seventh round, part A (the ceiling's form),
-not accepted: off in every preset. The operator during the third: "more ice on surface should be blocking [the sun] and
+**[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first), seventh round, whole, not accepted: off in
+every preset. The operator during the third: "more ice on surface should be blocking [the sun] and
 letting the light diffuse through it"; "Surface ice should be across the whole surface, chunks need more turbulence
 showing they actually move water, bubbles need more size variations and microbubble particles spread throughout the
 scene at different distances. Scene needs to be check from different orbit angles"; and of the version after that: "The
@@ -305,11 +305,10 @@ light is uneven, it does not feel like a real scene, most orbit angles look poor
 interfere with each other rather than complimenting them. It is messy. The surface ice is low quality and low light
 diffusion quality."
 
-- **Light spreads in the ice** (`iceSpreads` in `extruded_bubble_ice_body.py`, sixth round, for the ceiling and the
-  lumps alike). It is the main part and does not depend on where one looks: day from above, coloured by the thickness,
-  more of it where the ice is milky, thin ice pale cyan and thick ice deep blue. Toward the sun a part goes straight on,
-  narrow through thin ice and wide through thick. The ice thins toward its edge over an uneven way, so an edge is
-  bright by itself.
+- **Light spreads in the ice** (`iceSpreads` in `extruded_bubble_ice_body.py`). It is the main part of the ceiling and
+  does not depend on where one looks: day from above, coloured by the thickness, more of it where the ice is milky, thin
+  ice pale cyan and thick ice blue. Toward the sun a part goes straight on, narrow through thin ice and wide through
+  thick.
 - **What one sees through it** lies over that, the more the clearer the ice is (`sheetSeen`): the day over the water
   (`dayThrough`), bent by the cups of its skin and of its upper side (`SKIN_COMPUTE`: a square of 12 units, 1024 a side,
   laid on twice in two sizes). What a face lets through is averaged over many slopes (`iceOpens`), so at the critical
@@ -320,23 +319,25 @@ diffusion quality."
   is lit through the water beside it, ridges and lips are pale. Thick ice is deep and dark, edges and thin ice bright.
 - **The light falls off from the sun** (`FALLS`, and the same for the day over thin ice and gaps). Far off a gap is as
   dark as the water.
-- **The sun stands behind ice**: a soft round light, as uneven as the ice before it, with its own sharp disc only while
-  a lead goes by. Between the eye and the ceiling stands less water than
-  without ice (`SHEET_FAR`), for gaps and ice alike.
+- **The sun blazes** (`sunBlaze`): white beside dark, from the gaps and the thin ice round it, broken by the waves and
+  the cells of the ice, never one oval. 1.5 to 1.7 % of the picture is over 235, nearly all of it in the ceiling.
+  Between the eye and the ceiling stands less water than without ice (`SHEET_FAR`), for gaps and ice alike, and the ice
+  ends softly in the water far off, not at a line.
 - **One light for all of it** (`SHEET_LIGHT_COMPUTE` in `extruded_bubble_ice_sheet.py`). The day comes down through the
   whole sheet. How much of it passes each place is made once from the map and spread at three widths, 512 a side, in the
   eight steps after the map. The ice's glow, the light on its edges and the rays all read it; the sun only adds to it
   round its own direction.
-- **The rays** (`iceColumns`) stand under every lead and thin place as many fine shafts with dark water between them.
-  They fade slowly, so they reach the bottom of the picture, and begin softly under the ceiling. The current's long
-  folds are lit where shafts stand among them. The dark between stays dark: the lower half has a mean of 64 to 70, its
-  darkest twentieth 32 to 35 of 255.
+- **The shafts** (`iceShafts`). One stands under each open place of a loose grid that goes with the ice: how open the
+  ice is there (`sheetLight`) says how strong it is. Width, strength and reach are its own, fine fibres run along it,
+  and it loses itself in the depth. Each is measured exactly along the sight, not marched, so there is no weave (its
+  strongest single wave .006 of 255; the march had .18). Where many overlap they do not add up to a wall. A faint mist
+  from the wide light lies between them.
 - **The sheet** is one cover over all of the water: a map of 48 by 48 units, 2048 a side, that goes on past its edge
-  (`SHEET_COMPUTE`). Twelve floes carry it, laid by hand (`FLOES`), no two of a size: eight great ones, 13 to 23 units
-  long, that hang 1.9 to 3 units deep, and four small ones. Each is broken to seven sides, its edge torn into bays and
-  round noses; its underside bulges and is pitted in two scales. They lie along the way from the upper left to the sun.
-  Small pieces, a tenth to two thirds of a unit deep, lie along their edges only. Thin clear young ice with holes in it
-  closes the rest. Far off all of it runs together into one soft ceiling.
+  (`SHEET_COMPUTE`). Ten floes carry it, laid by hand (`FLOES`), no two of a
+  size or direction, some end on: eight great ones that hang 1.9 to 3 units deep, and two small ones. Each is broken to
+  seven sides, its edge torn into bays and round noses; how its side slopes changes along the edge, here steep, there a
+  thin lip, the deepest never steep. Its underside swells wide and smooth, with pits in patches. Small pieces lie along
+  their edges only. Thin clear young ice in patches, with holes, closes the rest.
 - **It travels** with the stream at half its pace (`SHEET_PACE`, member `ice_sheet_way`): map, skin and light go
   together, the sun keeps its place, and the map goes round without a jump. Measured over 8 s without bubbles: no area
   of a hundredth of the picture changes by more than 5 % in a tenth of a second, and no point goes dark and light again
@@ -350,17 +351,19 @@ diffusion quality."
   also near the eye (`held_small`, `leads`). Bubbles and lumps go on ways of their own round the stream (`own_way`),
   each at the roomiest place.
 - **The lumps** (`extruded_bubble_ice_lumps.py`), up to 72, are melting ice from a grain to nearly the size of the
-  bubble that leads, worn round and uneven, so no outline runs straight. The ceiling's light spreads in them
-  (`iceSpreads`), more on the side toward the sun and in clouds that turn with them; a net and a healed crack hang in
-  it, and over that one sees through them, bent by the cups of both skins. A quarter turn takes 3 to 7 seconds.
+  bubble that leads, worn round and uneven, so no outline runs straight. They are pale and clear: a piece as small as
+  this takes hardly any light away (`PALE`), so it is lighter than the water behind it. The heart is milk, the sides
+  show the water, the ridges of the few wide cups and the rim are thin and white, and all of it is brighter toward the
+  sun. A quarter turn takes 3 to 7 seconds.
 - **The water a lump moves** (`ice_troughs`) is a trough behind it that winds and closes. It bends the water, its rays
   and its surface, read from a copy taken before any lump or dust is drawn (`ice_water`), so it never shows a lump or a
   grain a second time, and it darkens nothing.
-- **Ice Dust** (0 by default) is the trail behind each lump and each bubble: a broad stream of fine grains, rolled up by
-  eddies that stay in the water where they were left, with faint breaths of mist in it (`mist`). Its grains are of every
-  size, few of them large, the largest little bubbles with a rim. None lies on the lump's own face. The tiny bubbles
-  all through the water come with it (stream `ice_wakes`, schema 14): soft points far off, rings between, and near the
-  eye a few large soft ones.
+- **Ice Dust** (0 by default) is the trail behind each lump and each bubble: dense fine streams (`streamAt`, eleven for
+  a lump, seven for a bubble) that begin round the body's lee side, curl and cross, and are rolled up by eddies. They
+  stay in the water where they were left. A grain is a flake that lies any way, the largest are little bubbles. Breaths
+  of mist go with them (`mist`). None of a lump's own dust lies on its face; a bubble's trail may pass before a lump.
+  The tiny bubbles all through the water come with it (stream `ice_wakes`, schema 14): points in clouds, dense here and
+  rare there, with few that shine, and near the eye a few soft ones.
 - **Light Veils under ice** are the water's own long currents (`currents`): the open water's net of light costs some 3
   ms at 4K.
 - **Gaps** straight overhead show the sky, broken by the waves in them, as far as Ice Sheet closes the water. Their
@@ -376,6 +379,17 @@ diffusion quality."
   the mock's calm ice; seen from the side a floe's near edge shows soft upright folds, for the map gives a side one
   height a place. Trails are thinner than the mock's; a lump's trail shows on another lump behind it. Under the
   whole-scene upscale the lumps' own motion is not told to it. Break-up and the preset are still to come.
+
+**Measured** (seventh round, 4K, the card at 2,775 MHz): the scene 6.2 ms with ice, 4.7 without; the ice's own part 1.5
+ms whole, 1.9 added up by pass, for the glass costs less beside it (limit 2.5). Film of 8 s without bubbles: an area of
+a hundredth changes by at most 14 % in a tenth of a second, in the ceiling 3 %. With bubbles one area goes over a fifth,
+the frosted bubble that grows on the beat, and by the same amount without lumps. No point of the ceiling turns more than
+1.75 times a second.
+
+**Open, worst first.** The great floes' faces are still ribbed like leaves where the pits are, and the small thin pieces
+are flat and even, like cut glass. The water at the right and far from the sun is empty and dark, and a shaft can end
+there with a hard side. The lumps carry their net at one strength all over, so some look like crumpled foil, and a trail
+that passes before another lump lies on that one's face.
 
 ## Demonstration 7 · Ice chunks below the surface
 

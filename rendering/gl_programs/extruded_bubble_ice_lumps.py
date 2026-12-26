@@ -329,13 +329,16 @@ void grainDrawn(vec3 at, vec4 own, float age, float large, float there) {
     // Of every size: most are hardly there, fewer and fewer are larger, and the largest are little bubbles with a rim. Larger
     // beside a larger body, finer down the trail.
     float radius = 0.0034 * pow(1.0 - 0.998 * own.x, -0.40) * mix(0.50, 1.40, smoothstep(0.0, 0.8, large)) * mix(1.15, 0.65, age);
-    radius = min(radius, min(0.0014 * far, 0.004 + 0.045 * large));                                     // near the eye a grain stays a grain
-    float bubble = smoothstep(2.2, 4.0, radius / pixel);                     // too small to show a rim: a point of light
+    radius = min(radius, min((own.x > 0.93 ? 0.0016 : 0.0012) * far, 0.004 + 0.045 * large));                                     // near the eye a grain stays a grain
+    float bubble = own.x > 0.93 ? smoothstep(2.2, 4.0, radius / pixel) : 0.0;                     // too small to show a rim: a point of light
     float drawn = max(radius, 0.75 * pixel), kept = min(radius * radius / (drawn * drawn), 1.0);
     vec3 dim = exp(-backdrop_u_absorb * far * (0.03 + 0.005 * far));
     vCorner = vec2(float(gl_VertexIndex & 1), float((gl_VertexIndex >> 1) & 1)) * 2.0 - 1.0;
-    vLook = vec4(iceSun(at) * dim * there * kept * smoothstep(1.5, 4.0, far) * mix(mix(2.2, 8.0, own.w * own.w * own.w), 0.62, bubble) * backdrop_u_light_strength, bubble);
+    vLook = vec4(iceSun(at) * dim * there * kept * smoothstep(1.5, 4.0, far) * mix(mix(3.0, 9.0, own.w * own.w * own.w), 0.50, bubble) * backdrop_u_light_strength, bubble);
+    // A grain is a flake: longer than wide, lying any way, where a pixel can show it. Only a little bubble is round.
+    float lies = 6.2831853 * fract(own.y * 13.0 + own.w), flat_ = mix(1.0, mix(0.35, 0.85, own.z), smoothstep(1.0, 2.2, radius / pixel));
     vec2 corner = vCorner * drawn * mix(2.0, 1.0, bubble);
+    if (own.x <= 0.93) corner = mat2(cos(lies), sin(lies), -sin(lies), cos(lies)) * (corner * vec2(1.0, flat_));
     gl_Position = specks_u_projection * vec4(seen + vec3(corner, 0.0), 1.0);
 }
 // One in ``MISTY`` is no grain but a breath of mist: the finest dust, soft, broad and faint, the broader the older.
