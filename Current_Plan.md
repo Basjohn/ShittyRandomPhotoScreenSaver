@@ -133,10 +133,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
-- **At work now (operator, 26 Dec, evening):** the ice and the core, one builder each. The player's Night Mode and the
-  code-only line wait: 27 % of the week was used 18 hours into it, and the player's slot pauses first. They go on, in
-  their order, once the use is back on the week's pace. The operator was offered the player itself earlier and kept the
-  order: Night Mode, the fixed level, FFmpeg out, HE-AAC, then the player.
+- **At work now (operator, 26 Dec, evening):** the ice, the core and the player's audio core, one builder each. The
+  player's goes on in its order: the FLAC jump first, then Night Mode. The code-only line waits until the use is back on
+  the week's pace. The operator was offered the player itself earlier and kept the order: Night Mode, the fixed level,
+  FFmpeg out, HE-AAC, then the player.
 - **Shown to the operator, no reaction yet (never nag):** Sphere's line gloss and single blocks; the dark themes'
   shadows (`.artifacts/evidence/settings/20261226_dark_shadows_series/`); System Stats over the fullscreen Visualizer;
   Idle or Pause with a real player running; the strip that tells shaders are being prepared, and the line on the card;
