@@ -518,7 +518,7 @@
 "66495b8ab8b71095235a19ff6175e0bed7d92855c2a82ba49a706f0e7bf72d41": "widgets/spotify_visualizer/shaders/waveform_smoke_mirror.frag.qsb",
 "0b77fae2e50e37986d3376f474acdbdcbe184cb790bf85bb2a3729bd57d5e90d": "widgets/spotify_visualizer/shaders/waveform_smoke_mirror.vert.qsb",
 "8d10016ad01bee6f934a4080b690e4d42a86ed944dc5d6c9a63bd85c000a78b3": "widgets/spotify_visualizer/shaders/waveform_smoke_source.comp.qsb",
-"cb92d6679fa608b4846b9a8673d9ae4961e174633872c314cccf935d03bc1776": "widgets/spotify_visualizer/shaders/waveform_stones.frag.qsb",
+"22e68b7d7ce168db312db26a3862bb1fa69c422791f367b9080f5c00d2e1ed7e": "widgets/spotify_visualizer/shaders/waveform_stones.frag.qsb",
 "f78d2daeab7aec3d3f26b4bea5911ca889b780a8967d3479affbd52ad6c2a1ad": "widgets/spotify_visualizer/shaders/waveform_stones.mesh.spv",
 "6ec2be3632437556e0b72304e6700e30e74d2acea1cddcd75f8cee75fef0d6fe": "widgets/spotify_visualizer/shaders/waveform_stones.task.spv",
 "2d46b68caab9200b58d1e223d084610578a9707a6c3cf4619d4dda95dd684ea2": "widgets/spotify_visualizer/shaders/waveform_stones.vert.qsb",
