@@ -321,9 +321,10 @@ than complimenting them. It is messy. The surface ice is low quality and low lig
   whole sheet. How much of it passes each place is made once from the map and spread at three widths, 512 a side, in the
   eight steps after the map. The ice's glow, the light on its edges and the rays all read it; the sun only adds to it
   round its own direction.
-- **Depth.** The water is dark and clear, and only the rays and the gaps near the sun are bright. Measured as the median
-  luma of 4 by 3 parts beside the mock, and from six orbit angles.
 - **The rays** (`iceColumns`) stand under every lead and thin place as many fine shafts with dark water between them.
+  They fade slowly, so they reach the bottom of the picture, and begin softly under the ceiling. The current's long
+  folds are lit where shafts stand among them. The dark between stays dark: the lower half has a mean of 64 to 70, its
+  darkest twentieth 32 to 35 of 255.
 - **The sheet** is one cover over all of the water: a map of 48 by 48 units, 2048 a side, that goes on past its edge
   (`SHEET_COMPUTE`). Large crooked plates of about six units lie close together, a third of them broken again into
   smaller ones. The leads between them are a tenth to a third of a unit wide, and young ice, thin and clear, has closed
@@ -343,17 +344,17 @@ than complimenting them. It is messy. The surface ice is low quality and low lig
   also near the eye (`held_small`, `leads`). Bubbles and lumps go on ways of their own round the stream (`own_way`),
   each at the roomiest place.
 - **The lumps** (`extruded_bubble_ice_lumps.py`), up to 72, are melting ice from a grain to nearly the size of the
-  bubble that leads, worn round, with no straight facets. They are drawn as the sheet is: cups in the skin bend the
-  sight in and out of the far side, into the same water, day and sun, dimmed and made blue by the way through. The side
-  toward the sun is milky and lit, and a thin net of light hangs in them. They turn once in 12 to 30 seconds, so that
-  it is seen.
+  bubble that leads, worn round and uneven, so no outline runs straight. The ceiling's light spreads in them
+  (`iceSpreads`), more on the side toward the sun and in clouds that turn with them; a net and a healed crack hang in
+  it, and over that one sees through them, bent by the cups of both skins. A quarter turn takes 3 to 7 seconds.
 - **The water a lump moves** (`ice_troughs`) is a trough behind it that winds and closes. It bends the water, its rays
   and its surface, read from a copy taken before any lump or dust is drawn (`ice_water`), so it never shows a lump or a
   grain a second time, and it darkens nothing.
-- **Ice Dust** (0 by default) is the trail behind each lump and each bubble: dense and fine at the source, rolled up by
-  eddies that stay in the water where they were left, drawn together after three to four lengths of the body. Its grains
-  are of every size, few of them large, and the largest are little bubbles with a rim. The microbubbles all through the
-  water come with it (stream `ice_wakes`, schema 14).
+- **Ice Dust** (0 by default) is the trail behind each lump and each bubble: a broad stream of fine grains, rolled up by
+  eddies that stay in the water where they were left, with faint breaths of mist in it (`mist`). Its grains are of every
+  size, few of them large, the largest little bubbles with a rim. None lies on the lump's own face. The tiny bubbles
+  all through the water come with it (stream `ice_wakes`, schema 14): soft points far off, rings between, and near the
+  eye a few large soft ones.
 - **Light Veils under ice** are the water's own long currents (`currents`): the open water's net of light costs some 3
   ms at 4K.
 - **Gaps** straight overhead show the sky, broken by the waves in them, as far as Ice Sheet closes the water. Their
