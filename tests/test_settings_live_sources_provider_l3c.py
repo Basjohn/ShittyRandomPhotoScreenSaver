@@ -159,8 +159,7 @@ def test_stopped_session_preserves_or_serves_the_source_flag_set_before_open(sri
 
 
 def test_a_dialog_only_source_key_settles_the_deferral_and_rebuilds_nothing(srig, tmp_path):
-    current = srig.manager.get("sources.guided_setup_silenced")
-    _source_session(srig, tmp_path, key="sources.guided_setup_silenced", value=not bool(current))
+    _source_session(srig, tmp_path, key="sources.mode", value=f"{srig.manager.get('sources.mode')}_synth")
     assert srig.stops == [] and "sources" not in srig.order
     assert srig.engine._sources_changed_during_settings is False   # the running sources are what the store names
 

@@ -303,3 +303,7 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       like the two profile folders, so a process that a test starts keeps to it too; each test process has one of its
       own that begins empty and goes with it, so nothing carries over; and no test starts a helper (bar:
       `tests/test_storage_root_isolation.py`).
+- [ ] **A screen reader hears a segmented choice's name and never which one is chosen (26 Dec).** `SegmentedChoice`
+      (`ui/widgets/segmented_choice.py`) is one painted widget without a value for assistive tools: every quality row in
+      Settings, and Guided Setup's picture fit and 3D Quality since. Cure: an accessible interface with one radio button
+      per segment. Owner: the lead.

@@ -196,7 +196,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        [guide's](Docs/Guides/Fast_Reactivity_Baselines.md) sections 10, 14.2, 17 D and 18.
   - *Code only, interface and Python:*
     1. [x] [Looking at a Visualizer's page in Settings](Docs/Tasks/QoL.md) does not choose it (26 Dec).
-    2. [ ] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25
+    2. [x] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25
        Dec).
     3. [ ] [Concrete Rain's small controls](Docs/Tasks/Design/Concrete_Rain.md) and its darker pipe (6h; operator, 25
        Dec). Moved here from the visual slot (26 Dec), so that it neither waits for the ice nor holds it up; the lead

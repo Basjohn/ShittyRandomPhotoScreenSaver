@@ -15,13 +15,16 @@ from core.settings.surface_borders import (
 from core.sources.folder_paths import contains_folder, display_folder_path, without_folder
 from core.sources.readiness import has_image_sources
 from sources.rss.pools import read_pool_selection, write_pool_selection, WallpaperPoolSelection, online_source_count
-from ui.onboarding.common import Page, ImagePanel, action, asset_path, checkbox, silence_check, text_label, SILENCE_TEXT, font_with_point_delta
+from ui.onboarding.common import Page, ImagePanel, action, asset_path, checkbox, text_label, font_with_point_delta
 from ui.tabs.online_source_rows import (
     LIST_HEADING, LIST_TOOLTIP, NAME_ROLE, bind_to_choice, build_online_source_list, refresh_online_source_list, remove_source,
     selected_source,
 )
+from core.settings.settings_manager import SettingsManager
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.styled_popup import StyledPopup
+from ui.tabs.display_tab import PICTURE_FITS
+from ui.widgets.segmented_choice import SegmentedChoice
 
 
 MC_INTERACTION_TOOLTIP = "Dashboard builds keep Interaction Mode always enabled."
@@ -53,8 +56,6 @@ class WelcomePage(Page):
         copy.addStretch()
         row.addLayout(copy, 3)
         self.body.addLayout(row, 1)
-        self.body.addWidget(silence_check(settings))
-        self.body.addWidget(text_label(SILENCE_TEXT))
 
     def import_settings(self):
         """Import is an explicit save; success finishes Guided Setup."""
@@ -303,6 +304,8 @@ class DisplayDiagram(QWidget):
 
 
 class DisplaysPage(Page):
+    """Which displays the saver uses, and how pictures look on them."""
+
     readinessChanged = Signal()
 
     def __init__(self, settings, parent=None):
@@ -314,7 +317,13 @@ class DisplaysPage(Page):
         self.diagram.displayClicked.connect(self.toggle_display)
         self.body.addWidget(self.diagram)
         self.all = checkbox("All displays, including displays connected later")
-        self.body.addWidget(self.all)
+        columns = QHBoxLayout(); columns.setSpacing(40)          # which displays, and beside it what they show
+        which, pictures = QVBoxLayout(), QVBoxLayout()
+        for column in (which, pictures):
+            column.setSpacing(12)                # both columns fit the window's smallest size
+            columns.addLayout(column, 1)
+        self.body.addLayout(columns)
+        which.addWidget(self.all)
         self.checks = []
         from core.windows.monitor_resolution import describe_screen_resolution
 
@@ -322,13 +331,56 @@ class DisplaysPage(Page):
             # The resolution Windows shows (device pixels) and its scale.
             check = checkbox(f"{index} · {screen_labels(screen).name} · {describe_screen_resolution(screen)}")
             check.toggled.connect(self.save_selection)
-            self.body.addWidget(check)
+            which.addWidget(check)
             self.checks.append(check)
         self.all.toggled.connect(self.save_selection)
         self.reason = text_label("")
-        self.body.addWidget(self.reason)
+        which.addWidget(self.reason)
+        which.addStretch()
+        self._add_picture_choices(pictures)
+        pictures.addStretch()
         self.body.addStretch()
         self.refresh()
+
+    def _add_picture_choices(self, column):
+        """How a picture fits, the same picture everywhere, and care for an OLED screen: the Display and Accessibility
+        pages' own settings, one row each."""
+        column.addWidget(text_label("How should your pictures look?", heading=True))
+        self.fit = SegmentedChoice([(value, name) for value, name, _short, _sentence in PICTURE_FITS])
+        self.fit.setAccessibleName("Picture Fit")
+        self.fit.value_changed.connect(self._set_fit)
+        self.fit_note = text_label("")
+        column.addWidget(self.fit)
+        column.addWidget(self.fit_note)
+        self.same_picture = checkbox("Show the same picture on every display")
+        self.same_picture.setToolTip("Off, each display shows a picture of its own.")
+        self.same_picture.toggled.connect(self._set_same_picture)
+        self.same_picture.setVisible(len(self.screens) > 1)
+        column.addWidget(self.same_picture)
+        self.oled = checkbox("Protect an OLED screen")
+        self.oled.setToolTip("An OLED screen can keep a faint mark of what stands still on it for good.")
+        self.oled.toggled.connect(self._set_oled)
+        column.addWidget(self.oled)
+        column.addWidget(text_label("Moves your widgets by a pixel now and then, so that nothing burns into the screen."))
+
+    def _set_fit(self, value):
+        self.settings.set("display.mode", value)
+        self._show_picture_choices()
+
+    def _set_same_picture(self, on):
+        self.settings.set("display.same_image_all_monitors", on)
+
+    def _set_oled(self, on):
+        self.settings.set("accessibility.pixel_shift.enabled", on)
+
+    def _show_picture_choices(self):
+        self.fit.set_value(str(self.settings.get("display.mode")))
+        self.fit_note.setText(next(sentence for value, _name, _short, sentence in PICTURE_FITS if value == self.fit.value()))
+        for check, key in ((self.same_picture, "display.same_image_all_monitors"),
+                           (self.oled, "accessibility.pixel_shift.enabled")):
+            with QSignalBlocker(check):
+                check.setChecked(SettingsManager.to_bool(self.settings.get(key)))
+        self.same_picture.setEnabled(sum(check.isChecked() for check in self.checks) > 1)
 
     def refresh(self):
         from core.settings.display_selection import normalize_selection, resolve_monitor_numbers
@@ -341,6 +393,7 @@ class DisplaysPage(Page):
                 check.setChecked(index in active)
                 check.setEnabled(selected != "ALL")
         self.diagram.set_active(i for i, check in enumerate(self.checks, 1) if check.isChecked())
+        self._show_picture_choices()
         self.reason.setText("" if self.can_continue() else "Select at least one connected display to continue.")
         self.readinessChanged.emit()
 

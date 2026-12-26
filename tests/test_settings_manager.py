@@ -364,6 +364,30 @@ class TestSettingsManagerCacheInvalidation:
         assert reloaded._settings.contains("workers.rss.enabled") is False
         assert reloaded._settings.contains("workers.fft.enabled") is False
 
+    def test_a_hidden_guided_setup_leaves_saved_profiles_and_imports(self, tmp_path: Path) -> None:
+        """Nothing can turn it back on, so an older profile's or export's choice is dropped where it is loaded."""
+        key = "sources.guided_setup_silenced"
+
+        def _open() -> SettingsManager:
+            return SettingsManager(organization="TestOrg", application="HiddenGuidedSetup",
+                                   storage_base_dir=tmp_path / "profile")
+
+        manager = _open()
+        manager.set("sources.folders", ["C:/Pictures"])
+        manager._settings.setValue(key, True)
+        assert manager._settings.flush(timeout=5.0)
+        del manager
+
+        reloaded = _open()
+        assert reloaded._settings.contains(key) is False
+        assert reloaded.get("sources.folders") == ["C:/Pictures"]
+        snapshot_path = tmp_path / "old_export.sst"
+        snapshot_path.write_text(json.dumps({"snapshot": {"sources": {
+            "guided_setup_silenced": True, "folders": ["C:/Other"]}}}), encoding="utf-8")
+        assert reloaded.import_from_sst(str(snapshot_path), merge=True) is True
+        assert reloaded._settings.contains(key) is False
+        assert reloaded.get("sources.folders") == ["C:/Other"]
+
     def test_import_from_sst_marks_visualizer_schema_current_after_widget_normalization(
         self,
         tmp_path: Path,

@@ -1365,7 +1365,7 @@ class SettingsDialog(QDialog):
             self._wallpaper_seed.schedule()
 
     def _schedule_no_sources_decision(self) -> None:
-        """The show's no-sources decision (Guided Setup or its prompt), once, after the open's motion (Spec.md
+        """The show's no-sources decision (whether Guided Setup opens), once, after the open's motion (Spec.md
         "Window Motion": the open's popups run once its motion ends)."""
         if not self._no_sources_decision_pending or self._window_motion.opening:
             return
@@ -1382,10 +1382,7 @@ class SettingsDialog(QDialog):
         self._show_visualizer_quarantine_notice()
         if self._closing or not self.isVisible() or self._has_image_sources():
             return
-        if self._settings.get('sources.guided_setup_silenced'):
-            self._show_no_sources_popup()
-        else:
-            self.run_guided_setup()
+        self.run_guided_setup()
 
     def _create_about_tab(self) -> QWidget:
         """Create about tab. Delegates to ui.settings_about_tab."""

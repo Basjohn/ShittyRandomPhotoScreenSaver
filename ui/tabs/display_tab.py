@@ -45,6 +45,14 @@ from utils.monitors import get_screen_count
 
 logger = get_logger(__name__)
 
+#: How a picture fits the screen: (stored ``display.mode``, name, a few words for this page's list, a sentence for Guided
+#: Setup, which offers the same three).
+PICTURE_FITS = (
+    ("fill", "Fill", "Crop to fill", "Covers the whole screen. Edges that do not fit are cut off."),
+    ("fit", "Fit", "Show all (may letterbox)", "Shows the whole picture. Black bars fill what is left."),
+    ("shrink", "Shrink", "Never enlarge", "Like Fit, but a small picture keeps its size and stays sharp."),
+)
+
 
 class DisplayTab(SectionPills, QWidget):
     """Display configuration tab."""
@@ -188,11 +196,8 @@ class DisplayTab(SectionPills, QWidget):
             "Mode:",
         )
         self.mode_combo = StyledComboBox()
-        self.mode_combo.addItems([
-            "Fill — Crop to fill",
-            "Fit — Show all (may letterbox)",
-            "Shrink — Never enlarge",
-        ])
+        for value, name, short, _sentence in PICTURE_FITS:
+            self.mode_combo.addItem(f"{name} — {short}", value)
         self.mode_combo.currentIndexChanged.connect(self._save_settings)
         mode_row.addWidget(self.mode_combo)
         mode_row.addStretch()
@@ -655,13 +660,9 @@ class DisplayTab(SectionPills, QWidget):
             self.same_image_check.setChecked(same_image)
             
             # Display mode
-            mode = self._settings.get('display.mode')
-            if mode == 'fill':
-                self.mode_combo.setCurrentIndex(0)
-            elif mode == 'fit':
-                self.mode_combo.setCurrentIndex(1)
-            elif mode == 'shrink':
-                self.mode_combo.setCurrentIndex(2)
+            mode_index = self.mode_combo.findData(self._settings.get('display.mode'))
+            if mode_index >= 0:
+                self.mode_combo.setCurrentIndex(mode_index)
             
             # Timing – malformed/missing persisted state repairs through canonical defaults.
             interval = self._settings.get('timing.interval')
@@ -832,10 +833,7 @@ class DisplayTab(SectionPills, QWidget):
         self._settings.set('display.same_image_all_monitors', self.same_image_check.isChecked())
         
         # Display mode
-        mode_index = self.mode_combo.currentIndex()
-        mode_map = {0: 'fill', 1: 'fit', 2: 'shrink'}
-        default_mode = str(self._canonical_default('display.mode'))
-        selected_mode = mode_map.get(mode_index, default_mode)
+        selected_mode = self.mode_combo.currentData() or str(self._canonical_default('display.mode'))
         self._settings.set('display.mode', selected_mode)
         
         # Timing

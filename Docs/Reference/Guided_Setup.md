@@ -1,11 +1,11 @@
 # Guided Setup and Quick Start
 
 Guided Setup is a lazy panel shown inside the Settings window (it replaces the sidebar and tabs while it runs, so it
-shares Settings' theme and backdrop). With no folders or wallpaper feeds, Settings makes one deferred decision after its
-shell is shown: open Guided Setup, or show the existing No Image Sources popup when `sources.guided_setup_silenced` is
-true. Sources present means no automatic prompt. The Settings close guard still requires an image source. QUICK START
-always allows a manual rerun, regardless of Hide This From Now On (Quick Start: Hide Guided Setup From Now On); there is
-no completion flag.
+shares Settings' theme and backdrop). With no folders or wallpaper feeds, Settings opens Guided Setup once its shell is
+shown; with a source it never opens by itself. Nothing switches that off (operator, 26 Dec: "we really do want them to
+use it when needed"; the older choice is dropped at load). Leaving it without a source is allowed, but closing Settings
+without one is not: the No Image Sources popup asks. QUICK START always allows a manual rerun; there is no completion
+flag.
 
 ## Owners and choices
 
@@ -29,11 +29,15 @@ prepositions lowercase, short tags in ALL CAPS, user data (paths, URLs, addresse
   store directly (explicit), and success drops the wizard draft and finishes Guided Setup.
 - Sources is two large buckets, Folders and Online Wallpaper Feeds (feeds need internet). Custom feed addresses are
   added there through the same autocorrect as the Sources tab (`ui/tabs/sources_tab.py:autocorrect_feed_url`).
-- Displays: clicking a display in the diagram switches it on or off (filled when on); one display always stays on.
-  Each is listed with the resolution Windows shows and its scale (`2560 × 1440 · 150%`), read from the monitor
+- Displays: clicking a display in the diagram switches it on or off (filled when on); one display always stays on. Each
+  is listed with the resolution Windows shows and its scale (`2560 × 1440 · 150%`), read from the monitor
   (`core/windows/monitor_resolution.py`), never Qt's rounded logical size. Leaving the page (and Finish) with exactly
-  one display selected routes every widget the saver could not show onto it (`route_widgets_to_single_monitor`:
-  numbered routes elsewhere move; `ALL` stays; authored restore routes follow).
+  one display selected routes every widget the saver could not show onto it (`route_widgets_to_single_monitor`: numbered
+  routes elsewhere move; `ALL` stays; authored restore routes follow). Below, one row each (26 Dec): how a picture fits
+  (`display.mode`; the three names and their words are the Display page's own table,
+  `ui/tabs/display_tab.py:PICTURE_FITS`), the same picture on every display (`display.same_image_all_monitors`; asked
+  only with more than one display connected, greyed while only one is on) and Protect an OLED Screen
+  (`accessibility.pixel_shift.enabled`; its rate stays on the Accessibility page).
 - Interaction: Dashboard builds keep interaction on, so the screensaver-only choice is greyed with a tooltip.
 - Pause (17 Dec, `ui/onboarding/pause_page.py`): Auto-Pause and Auto-Resume side by side, under a strip that draws the
   result (Playing, what pauses it, PAUSED, what resumes it, Playing; by hand where nothing is chosen). The rows are the
@@ -77,9 +81,15 @@ the page. All changes stay in the wizard draft until Finish/Keep Changes; disabl
 cards retain their settings. These are widget feeds; wallpaper feed addresses
 remain on the Sources page. See [Reddit acquisition and setup](Reddit.md).
 
-Visualizer mode choices use the mode registry and retain at least one mode. Sphere is offered only if already
-admitted. Transition choices edit activation and pool through the existing normalizer, preserving Random behavior.
-Advanced widget, mode and transition controls remain in their full Settings pages.
+Visualizer mode choices use the mode registry and retain at least one mode. How heavy a mode is stands in its row and
+beside the previewed name as one pill of five bars, `ui/widgets/load_pill.py`: the mode's `system_load` in the registry,
+the column Load of [what each Visualizer costs](Benchmarks.md#what-each-visualizer-costs), one value whatever quality or
+preset is chosen. The words are its tooltip and the row's description for a screen reader. Settings shows the same pill
+on the Visualizers page, beside each mode in Setup and on the mode's own page. A mode with a quality of its own also
+shows 3D Quality, which writes the General tier (`scene3d.detail`); where the mode or the 3D Visualizers have chosen
+their own, the row shows that one, greyed, and says where to change it. Sphere is offered only if already admitted.
+Transition choices edit activation and pool through the existing normalizer, preserving Random behavior. Advanced
+widget, mode and transition controls remain in their full Settings pages.
 
 ## Accounts and retirement
 
@@ -285,7 +295,6 @@ Setup/Quick Start concern or when requesting fresh installed proof:
 - [ ] Sources buckets, a custom feed address, clicking displays in the diagram, Interaction greyed on Dashboard;
 - [ ] Widget Setup: Clocks face/timezones, Weather location and Show 5-Day Forecast, Steam shows a saved connection,
   Gmail notification sound + Test;
-- [ ] Hide This From Now On (wizard) / Hide Guided Setup From Now On (Quick Start) → old no-source popup;
 - [ ] live Theme switch; monitor selection; Interaction demo; Pause choices and their strip;
 - [ ] widget previews and selections;
 - [ ] one Steam/Gmail/Weather/Reddit/FEEDS setup path, including the D1 message when started by Windows as the

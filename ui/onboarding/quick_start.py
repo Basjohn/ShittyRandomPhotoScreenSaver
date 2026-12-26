@@ -1,7 +1,7 @@
 """Permanent lazy Settings entry point to Guided Setup; arranging widgets lives on the Layout tab."""
 from PySide6.QtCore import Qt
 
-from ui.onboarding.common import Page, action, silence_check, text_label, SILENCE_TEXT
+from ui.onboarding.common import Page, action, text_label
 from ui.onboarding.state import current_setup_summary
 
 
@@ -14,9 +14,6 @@ class QuickStartPage(Page):
         launch = action("Run Guided Setup Again", launch_wizard)
         launch.setMinimumWidth(240)
         self.body.addWidget(launch, alignment=Qt.AlignmentFlag.AlignLeft)
-        # Quick Start is not Guided Setup itself, so name what the box hides.
-        self.body.addWidget(silence_check(settings, "Hide Guided Setup From Now On"))
-        self.body.addWidget(text_label(SILENCE_TEXT))
         self.body.addStretch()
         self.refresh()
 

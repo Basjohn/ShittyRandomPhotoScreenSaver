@@ -86,10 +86,8 @@ def auto_pause_choice(settings, *, master: bool | None = None) -> tuple[tuple[st
     """What pauses the saver by itself and what resumes it, in a few words each; empty where nothing does. The same
     gates as the runtime's (``engine.auto_pause``): nothing without Auto-Pause, no resume without Auto-Resume.
     ``master`` answers as if Auto-Pause were on or off."""
-    from core.settings.settings_manager import SettingsManager
-
     def on(leaf: str) -> bool:
-        return SettingsManager.to_bool(settings.get(PAUSE_PREFIX + leaf))
+        return _on(settings, PAUSE_PREFIX + leaf)
 
     def minutes(leaf: str) -> str:
         value = int(settings.get(PAUSE_PREFIX + leaf))
@@ -105,6 +103,12 @@ def auto_pause_choice(settings, *, master: bool | None = None) -> tuple[tuple[st
         ("auto_resume_activity_enabled", "You are back"),
         ("auto_resume_display_enabled", "Your displays are back")) if on("auto_resume_enabled") and on(leaf)]
     return tuple(pauses), tuple(resumes)
+
+
+def _on(settings, key: str) -> bool:
+    from core.settings.settings_manager import SettingsManager
+
+    return SettingsManager.to_bool(settings.get(key))
 
 
 def current_setup_summary(settings) -> dict[str, object]:
@@ -132,4 +136,4 @@ def current_setup_summary(settings) -> dict[str, object]:
         and is_widget_family_effective(widgets, "visualizers")
     )
     from core.settings.surface_borders import widgets_border_choice
-    return {"sources": sources, "borders": widgets_border_choice(widgets), "folders": len(settings.get("sources.folders") or ()), "feeds": online_source_count(settings), "displays": display, "unavailable_displays": unavailable_displays, "interaction": effective_interaction_mode(settings.get("input.interaction_mode")), "auto_pause": auto_pause_choice(settings), "families": enabled, "accounts": saved_account_states(settings), "visualizer_modes": modes if visualizer_active else (), "transitions": sum(bool(value) for value in activation.values()) if isinstance(activation, Mapping) else 0}
+    return {"sources": sources, "borders": widgets_border_choice(widgets), "folders": len(settings.get("sources.folders") or ()), "feeds": online_source_count(settings), "displays": display, "picture_fit": str(settings.get("display.mode")), "same_picture": _on(settings, "display.same_image_all_monitors"), "oled": _on(settings, "accessibility.pixel_shift.enabled"), "quality_3d": str(settings.get("scene3d.detail")), "unavailable_displays": unavailable_displays, "interaction": effective_interaction_mode(settings.get("input.interaction_mode")), "auto_pause": auto_pause_choice(settings), "families": enabled, "accounts": saved_account_states(settings), "visualizer_modes": modes if visualizer_active else (), "transitions": sum(bool(value) for value in activation.values()) if isinstance(activation, Mapping) else 0}

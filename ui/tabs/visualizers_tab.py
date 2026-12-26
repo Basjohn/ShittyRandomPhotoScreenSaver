@@ -71,6 +71,7 @@ from ui.tabs.widgets_tab_media import (
 from ui.tabs.shared_styles import style_group_box
 from ui.widget_display_routes import DisplayRouteLeaveGuard
 from ui.widgets.current_page_stack import CurrentPageStack
+from ui.widgets.load_pill import LOAD_LEGEND, LoadPill, load_words
 from ui.widgets.nav_pill import ModePill
 
 logger = get_logger(__name__)
@@ -284,8 +285,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         behavior_layout.addWidget(self.vis_enabled_checkbox)
 
         mode_intro = QLabel(
-            "Enabled modes receive navigation pills. At least one mode remains enabled "
-            "while the Visualizer family is available."
+            "Choose the modes you want: each gets a page of its own above. At least one stays on. " + LOAD_LEGEND
         )
         mode_intro.setWordWrap(True)
         shared_styles.apply_shared_label_style(mode_intro, "INFO_LABEL_STYLE")
@@ -299,7 +299,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             shared_styles.apply_shared_label_style(greyed, "INFO_LABEL_STYLE")
             behavior_layout.addWidget(greyed)
 
-        modes = shared_styles.add_check_columns(behavior_layout, columns=3)
+        modes = shared_styles.add_check_columns(behavior_layout, columns=3, mark_width=LoadPill.WIDTH)
         for descriptor in iter_all_visualizer_mode_descriptors():
             if not is_mode_active(descriptor.mode_id):
                 continue
@@ -312,8 +312,12 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
                     mode, checked
                 )
             )
+            checkbox.setAccessibleDescription(load_words(descriptor.mode_id))
             self._mode_admission_checkboxes[descriptor.mode_id] = checkbox
             modes.addWidget(checkbox)
+            pill = LoadPill(descriptor.mode_id)
+            modes.addWidget(pill)
+            modes.setAlignment(pill, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
         layout.addWidget(behavior_group)
         layout.addStretch()
