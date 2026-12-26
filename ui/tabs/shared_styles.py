@@ -1334,8 +1334,8 @@ def style_group_box(box) -> None:
             "QGroupBox::title {"
             "  subcontrol-origin: margin;"
             "  subcontrol-position: top left;"
-            "  padding: 2px 10px;"
-            "  margin-top: 5px;"
+            "  padding: 0px 10px;"
+            "  top: -4px;"                 # it ends above the frame (ui/settings_theme.py, ``QGroupBox::title``)
             f"  color: {_theme_qss_color('text.primary')};"
             "  font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif';"
             "  font-weight: 800;"

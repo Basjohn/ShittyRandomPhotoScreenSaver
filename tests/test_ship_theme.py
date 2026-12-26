@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.ship_theme import legibility_faults, main, pack_faults
+from tools.ship_theme import falls_on_clear_glass, legibility_faults, main, pack_faults, shadow_faults
 from tools.shipped_themes import shipped_themes
 from ui.appearance_catalog import AppearanceFolders, appearance_filename, build_appearance_catalog, shipped_appearance_id
 from ui.appearance_projection import project_appearance
@@ -44,6 +44,11 @@ def test_every_shipped_theme_is_fit_to_ship_and_in_the_file_of_its_name(shipped)
             assert entry.theme_id == shipped_appearance_id(entry.name), entry.name
             assert entry.source_path.name == appearance_filename(entry.theme_id)
             assert pack_faults(entry.theme) == [], entry.name
+
+
+def test_the_compiled_theme_holds_the_rule_for_shadows():
+    [compiled] = [theme for theme in shipped_themes(THEMES, builtin=True) if theme.source_path is None]
+    assert shadow_faults(compiled.theme) == []
 
 
 def test_a_theme_exported_from_the_studio_becomes_a_shipped_one(shipped, tmp_path):
@@ -85,6 +90,28 @@ def _weak_card(shipped):
     return _painted(theme, cards={"card.text": theme.widgets.colors["card.background"]})
 
 
+def _shadow(theme, token, colour):
+    shadows = theme.settings.shadows
+    return _painted(theme, shadows={**shadows, token: replace(shadows[token], color=colour)})
+
+
+def _pale_shadow(shipped):
+    """As strong as it was, in the colour of what it falls on: drawn, and not to be seen."""
+    theme = _on(shipped, "mica")
+    panel, strength = theme.settings.colors["panel.group.surface"], theme.settings.shadows["button.pill"].color.a
+    return _shadow(theme, "button.pill", replace(panel, a=strength))
+
+
+def _faint_shadow(shipped):
+    return _shadow(_on(shipped, "mica"), "bucket.open", Rgba(0, 0, 0, 2))
+
+
+def _heavy_shadow(shipped):
+    """Near-solid black, which is what a dark desktop asks for, on a window that shows a bright one."""
+    return _shadow(next(theme for theme in shipped if falls_on_clear_glass(project_appearance(theme)[0], "button.pill")),
+                   "button.pill", Rgba(0, 0, 0, 235))
+
+
 def _material(theme, window, cards):
     return replace(theme, settings=replace(theme.settings, backdrop=replace(theme.settings.backdrop, mode=window)),
                    widgets=replace(theme.widgets, roles={**theme.widgets.roles, "card.material": cards}))
@@ -100,6 +127,8 @@ def _light_on_clear_glass(shipped):
 
 @pytest.mark.parametrize("damage, says", [
     (_unreadable, "does not read"), (_weak_window, "window text"), (_weak_card, "card text"),
+    (_pale_shadow, "shadow button.pill"), (_faint_shadow, "shadow bucket.open"),
+    (_heavy_shadow, "over a bright desktop"),
     (_two_materials, "one material"), (_light_on_clear_glass, "tinted material"),
 ])
 def test_a_theme_that_is_not_fit_is_refused_and_nothing_is_written(shipped, tmp_path, capsys, damage, says):

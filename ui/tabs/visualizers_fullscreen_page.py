@@ -86,7 +86,7 @@ class FullscreenModePage(QWidget):
         group_layout.addWidget(intro)
 
         # The expanded card's display style (1D.2): built from its one spec declaration (DISPLAY_STYLE_CONTROL).
-        _host, display_layout = build_collapsible_bucket(
+        display_layout = build_collapsible_bucket(
             tab, group_layout, mode_key=FULLSCREEN_BUCKET_SCOPE, bucket_key=FULLSCREEN_BUCKETS[0], title="Display",
             helper_text="How the Visualizer meets the edges of the display.")
         style_row = add_aligned_row(display_layout, f"{DISPLAY_STYLE_CONTROL.label}:")[0]
@@ -100,7 +100,7 @@ class FullscreenModePage(QWidget):
         style_row.addWidget(self.display_style)
         style_row.addStretch()
 
-        _host, preset_layout = build_collapsible_bucket(
+        preset_layout = build_collapsible_bucket(
             tab, group_layout, mode_key=FULLSCREEN_BUCKET_SCOPE, bucket_key=FULLSCREEN_BUCKETS[1], title="Preset Name",
             helper_text="The preset's name, shown for a moment when the preset changes.")
         self.preset_corner = self._corner_row(preset_layout, "preset")
@@ -112,7 +112,7 @@ class FullscreenModePage(QWidget):
             shown, "Card", "preset", "card",
             "Show the name on a card with the theme's border and surface, like the widgets.")
 
-        _host, now_playing_layout = build_collapsible_bucket(
+        now_playing_layout = build_collapsible_bucket(
             tab, group_layout, mode_key=FULLSCREEN_BUCKET_SCOPE, bucket_key=FULLSCREEN_BUCKETS[2], title="Now Playing",
             helper_text="Artist, song and artwork, shown for a moment when the track changes.")
         self.now_playing_corner = self._corner_row(now_playing_layout, "now_playing")
@@ -158,7 +158,7 @@ class FullscreenModePage(QWidget):
             "Adjust only the fullscreen Now Playing card's Normal surface fill. "
             "Zero uses the theme's current Normal-card opacity; text, artwork, border and shadow are unaffected.")
 
-        _host, text_layout = build_collapsible_bucket(
+        text_layout = build_collapsible_bucket(
             tab, group_layout, mode_key=FULLSCREEN_BUCKET_SCOPE, bucket_key=FULLSCREEN_BUCKETS[3], title="Text",
             helper_text="The font both overlays use.")
         self.font_combo = StyledFontComboBox()
