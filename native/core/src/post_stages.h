@@ -161,11 +161,11 @@ bool sceneFrameSurface();
 void setCardTriangle(bool triangle);
 bool cardTriangle();
 // N5.2h's negative control: the mode's surface cleared at its first run by the full-triangle clearing draw again (as
-// before N5.2h) on OpenGL too, not by the pass's own clear (targets.h clearingRenderTarget; read per record).
+// before N5.2h and, on Vulkan, ABI 96), not by the pass's own clear (targets.h clearingRenderTarget; read per record).
 void setSurfaceClearDraw(bool draw);
 bool surfaceClearDraw();
-// N5.2h's scene negative control: a scene target's first run cleared by its clearing draw (scene_clear<n>) again on
-// OpenGL too, not by its pass's own clear (scene_targets.h clearingTarget; read per record).
+// N5.2h's scene negative control: a scene target's first run cleared by its clearing draw (scene_clear<n>) again, not by
+// its pass's own clear (scene_targets.h clearingTarget; read per record).
 void setSceneClearDraw(bool draw);
 bool sceneClearDraw();
 void setSkipStageRelease(bool skip);            // the stages' objects left behind at a release (counted)

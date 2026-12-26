@@ -142,7 +142,6 @@
 "a6394a13da6aa867ae3cfc296e1aae84b348fd4d0d7fa6340494fd2b67d679c8": "widgets/spotify_visualizer/shaders/concrete_rain/concrete_rain_keep.comp.qsb",
 "d7f1ee20db3bfcf8a5b1d5fd16687d8dcb6011488128bd95ee2611794cbfcc8e": "widgets/spotify_visualizer/shaders/concrete_rain/concrete_rain_leaves.frag.qsb",
 "4702a4ea74bd981bdb334e6d43b97f96c4cdad5def207b76a46a42a3413bdcfd": "widgets/spotify_visualizer/shaders/concrete_rain/concrete_rain_leaves.vert.qsb",
-"0add9d443a49c4a37a8b8806a3d7685a085cfead4eeb53d39bdc5064b7347876": "widgets/spotify_visualizer/shaders/concrete_rain/concrete_rain_lift.frag.qsb",
 "8a876fd3b15297aeab6bdd5d22a30043a5be4109659f16f6ad1d8cbe8948c167": "widgets/spotify_visualizer/shaders/concrete_rain/concrete_rain_liquid.frag.qsb",
 "5efc8351e1fdb22c5bd0c90f272dbf2f63da5ee1b60fff076a18159acfe009cc": "widgets/spotify_visualizer/shaders/concrete_rain/concrete_rain_liquid.vert.qsb",
 "bf5886cb6d51f8ba58ccf560ed2b877c12f0c5b4837802bcd8be0dbd3d98b30b": "widgets/spotify_visualizer/shaders/concrete_rain/concrete_rain_mirror.comp.qsb",

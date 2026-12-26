@@ -632,17 +632,6 @@ void main() {
 """)
 
 
-def lift_text() -> str:
-    """The small picture at the card's size: what stands where the upscaler writes, for a card it cannot run on."""
-    return """#version 440
-layout(location = 0) in vec2 v_uv;
-layout(location = 0) out vec4 colour;
-layout(binding = 1) uniform sampler2D uWet;
-void main() { colour = textureLod(uWet, v_uv, 0.0); }
-"""
-
-
-
 def open_text() -> str:
     """Open water at the card's size, laid over what an upscaler made of it. It has no history there (``motion_text``), so
     both only enlarge, and their filters turn a glint of one bright pixel into a round bead (FSR) or a dim one (DLSS). Here
@@ -693,5 +682,5 @@ void main() {
 """
 
 
-__all__ = ["BREATH_GLSL", "CLOCKS_GLSL", "FALL_GLSL", "PLACES_GLSL", "RINGS_GLSL", "SAMPLERS", "STRIKES", "TINT_GLSL", "WATER_MEMBERS", "lens", "lift_text", "motion_text",
+__all__ = ["BREATH_GLSL", "CLOCKS_GLSL", "FALL_GLSL", "PLACES_GLSL", "RINGS_GLSL", "SAMPLERS", "STRIKES", "TINT_GLSL", "WATER_MEMBERS", "lens", "motion_text",
            "open_text", "show_text", "water_text"]

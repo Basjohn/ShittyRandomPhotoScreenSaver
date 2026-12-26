@@ -221,7 +221,7 @@ def _one_state_per_texture(samplers: tuple[PassSampler, ...], what: str) -> None
 
 @dataclass(frozen=True)
 class TargetAttachment:
-    """N3.1: one colour attachment of a scene target: its name, its format, the value its clearing draw writes and,
+    """N3.1: one colour attachment of a scene target: its name, its format, the value it is cleared to and,
     when the target is multisampled, how a sampler's single-sampled copy is made (D14 points 8 and 10): ``average``
     (QRhi's resolve) or ``nearest`` (the core's minimum over the samples; an ``r32f`` attachment past the first, e.g. a
     linear depth written beside the colour)."""

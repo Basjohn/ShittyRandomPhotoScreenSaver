@@ -40,11 +40,11 @@ RECORDS = 6
 
 def cube_work(bench: Bench) -> dict:
     """One record of :func:`cube_program`: its faces, every level below them face by face, the surface; a level's faces
-    are drawn beside the cube and copied into it. A cleared target costs a draw of its own: each face, and the surface on
-    Vulkan (OpenGL's pass clears it as it begins; mode_content.cpp's passClears)."""
+    are drawn beside the cube and copied into it. A face costs a clearing draw of its own; the surface's pass clears it as
+    it begins (mode_content.cpp's passClears)."""
     filtered = FACES * (LEVELS - 1)
     passes = FACES + filtered + 1
-    return {"render_passes": passes, "draws": passes + FACES + (1 if bench.vulkan else 0), "copies": filtered}
+    return {"render_passes": passes, "draws": passes + FACES, "copies": filtered}
 
 
 def bake(folder: Path, _rounds: tuple[str, ...]) -> dict:

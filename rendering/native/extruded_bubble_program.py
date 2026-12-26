@@ -542,7 +542,9 @@ def program(variant: tuple) -> dict:
         ModeTarget(SHAFTS_B, (TargetAttachment("colour", "r16f"),), size=one, allocation="exact"),
         ModeTarget(FRAME_EDGE, (TargetAttachment("colour", "rgba16f"),), size=EB_FRAME_EDGE_SIZE, allocation="exact"),
         ModeTarget(GLOW, (TargetAttachment("colour", "rgba16f"),)),
-        ModeTarget(SCENE, (TargetAttachment("colour", "rgba16f"),
+        # One clear colour for both, so that one pass can clear them (``scenePassClearColour``): the backdrop writes every
+        # pixel of the colour that nothing solid stands before.
+        ModeTarget(SCENE, (TargetAttachment("colour", "rgba16f", clear=(0.0, 0.0, 0.0, 1.0)),
                            TargetAttachment("emission", "rgba16f", clear=(0.0, 0.0, 0.0, 1.0))),
                    depth=True, samples=int(samples), scale=SCALE if upscale else None),
     ]
