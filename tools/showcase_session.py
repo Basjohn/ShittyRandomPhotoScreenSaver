@@ -50,7 +50,7 @@ REVEAL_LIMIT_S = 75.0
 READY_LIMIT_S = 30.0                    # from the scene's return to its first sound and its own wallpaper, fully shown
 FRESH_WALLPAPER_S = 2.0                 # what the cards take from the wallpaper behind them follows it within this
 #: Texts a card shows instead of its content.
-EMPTY_CARD = re.compile(r"^\s*(loading|connecting|warming)\b|not connected|unavailable|tap to "
+EMPTY_CARD = re.compile(r"^\s*(loading|connecting|measuring)\b|not connected|unavailable|tap to "
                         r"|no (?:items|stories|unread|posts|data)\b", re.IGNORECASE)
 
 
@@ -459,7 +459,9 @@ def calm_machine(seed: int, slide: int) -> dict:
     return {"cpu_status": "ok", "cpu_pct": chance.uniform(6.0, 20.0),
             "ram_status": "ok", "ram_used_bytes": round(total * chance.uniform(0.35, 0.50)), "ram_total_bytes": total,
             "uptime_status": "ok", "uptime_seconds": chance.uniform(1.0, 6.0) * 3600.0,
-            "network_status": "ok", "network_rx_bps": chance.uniform(40e3, 900e3), "network_tx_bps": chance.uniform(4e3, 60e3)}
+            "network_status": "ok", "network_rx_bps": chance.uniform(40e3, 900e3), "network_tx_bps": chance.uniform(4e3, 60e3),
+            "gpu_status": "ok", "gpu_load_pct": chance.uniform(8.0, 24.0), "gpu_clock_mhz": round(chance.uniform(1200, 2100)),
+            "gpu_power_w": chance.uniform(60.0, 120.0)}
 
 
 def lay_out_texts(texts: Path, shared: Path) -> None:

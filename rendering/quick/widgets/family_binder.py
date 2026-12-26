@@ -81,7 +81,7 @@ THEME_APPLY_COMPONENTS = LIVE_APPLY_COMPONENTS | {"abandonment_issues", "steam_p
 #: component with no entry has no such limit (its family leaves are classified field by field).
 LIVE_MOVABLE_FIELDS: dict[str, frozenset[str]] = {
     "feeds": frozenset({"border_color", "header_border_color"}),
-    "system_stats": frozenset({"border_color", "header_border_color", "metric_border_color"}),
+    "system_stats": frozenset({"border_color", "header_border_color", "metric_border_color", "tip_border_color"}),
     "achievement_pulse": frozenset({"border_color", "header_border_color", "capsule_border_color", "semantic_palette"}),
     "friend_pulse": frozenset({"border_color", "header_border_color", "semantic_palette"}),
     "system_audio_osd": frozenset({"card_style"}),

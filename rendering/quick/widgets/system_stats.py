@@ -1,4 +1,4 @@
-"""Retained whole-system CPU/RAM/Uptime/Network card presentation.
+"""Retained whole-system CPU/RAM/Uptime/Network/GPU card presentation.
 
 The model consumes one generation-shared immutable sample. It owns no timer,
 worker, source handle or history and exposes only stable fixed-capacity card
@@ -19,6 +19,7 @@ from core.settings.shadow_direction import (
     resolve_directional_extensions,
     resolve_signed_offset,
 )
+from core import gpu_load
 from core.system_stats.source import CpuRamSample
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 
@@ -49,6 +50,11 @@ if not isinstance(_DEFAULTS, Mapping):
     raise TypeError("Canonical System Stats defaults must be a mapping")
 
 
+#: What a row over the authored four adds to the card: a panel and its gap as they stand with four, so that no other row
+#: moves when it comes.
+EXTRA_ROW_HEIGHT = 83
+
+
 @dataclass(frozen=True)
 class SystemStatsPresentationConfig:
     font_family: str
@@ -66,10 +72,14 @@ class SystemStatsPresentationConfig:
     ram_accent_color: tuple[int, int, int, int]
     metric_border_color: tuple[int, int, int, int]
     track_color: tuple[int, int, int, int]
+    tip_surface_color: tuple[int, int, int, int]
+    tip_border_color: tuple[int, int, int, int]
+    tip_text_color: tuple[int, int, int, int]
     show_cpu: bool
     show_memory: bool
     show_uptime: bool
     show_network: bool
+    show_gpu: bool
     metric_capacity: int
     authored_width: int
 
@@ -128,10 +138,14 @@ class SystemStatsPresentationConfig:
             ),
             metric_border_color=(151, 187, 214, 128),
             track_color=(8, 14, 22, 176),
+            tip_surface_color=(43, 43, 43, 255),
+            tip_border_color=(154, 154, 154, 200),
+            tip_text_color=(255, 255, 255, 255),
             show_cpu=as_bool(merged.get("show_cpu"), bool(_DEFAULTS["show_cpu"])),
             show_memory=as_bool(merged.get("show_memory"), bool(_DEFAULTS["show_memory"])),
             show_uptime=as_bool(merged.get("show_uptime"), bool(_DEFAULTS["show_uptime"])),
             show_network=as_bool(merged.get("show_network"), bool(_DEFAULTS["show_network"])),
+            show_gpu=as_bool(merged.get("show_gpu"), bool(_DEFAULTS["show_gpu"])),
             metric_capacity=bounded_int(
                 merged.get("metric_capacity"),
                 int(_DEFAULTS["metric_capacity"]),
@@ -186,8 +200,16 @@ class SystemStatsPresentationConfig:
             local_roles={"local.surface": config.track_color},
             fallback=config.track_color,
         )
+        # The one tooltip look the cards' themes know (the Steam cards' info tips wear it too).
+        tip = {part: resolve_rgba_role(f"steam.tooltip.{part}", local_roles={local: colour}, fallback=colour)
+               for part, local, colour in (("surface", "local.surface", config.tip_surface_color),
+                                           ("border", "local.border", config.tip_border_color),
+                                           ("text", "local.text", config.tip_text_color))}
         return replace(
             config,
+            tip_surface_color=tip["surface"],
+            tip_border_color=tip["border"],
+            tip_text_color=tip["text"],
             text_color=text_color,
             background_color=card_background,
             background_opacity=1.0,
@@ -204,7 +226,25 @@ class SystemStatsPresentationConfig:
 
     @property
     def authored_height(self) -> int:
+        """The height for up to ``metric_capacity`` rows; the card's QML adds ``EXTRA_ROW_HEIGHT`` for one more."""
         return 110 + self.metric_capacity * 80
+
+
+def saved_box_extent(widgets: Mapping[str, object], width: float, height: float) -> tuple[float, float]:
+    """The logical box of a card the user placed as ``width`` x ``height`` on the display and never gave one of its own
+    (only its corner, the wheel or its parts were used): the authored width, and the height of the saved shape.
+
+    Without it the card would take its height from the rows of today, and a box saved with four rows would draw a card of
+    five smaller to fit. The shape is whole pixels, so a height within their rounding of a card of four or five rows is
+    that card.
+    """
+    config = SystemStatsPresentationConfig.from_widgets_mapping(widgets)
+    logical = config.authored_width * height / width
+    rounding = logical * (1.0 / width + 1.0 / height)
+    for rows in (config.authored_height, config.authored_height + EXTRA_ROW_HEIGHT):
+        if abs(logical - rows) <= rounding:
+            logical = float(rows)
+    return float(config.authored_width), logical
 
 
 @dataclass(frozen=True)
@@ -314,6 +354,8 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     # invalidate the immutable colours, labels and metric-selection properties.
     contentExtentChanged = Signal()
     sampleChanged = Signal()
+    #: The GPU row comes or goes. Its going is the only change of a sample that moves the card's geometry.
+    gpuShownChanged = Signal()
     customGeometryChanged = Signal()
     customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)
 
@@ -333,6 +375,13 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
         self._runtime_attached = False
         self._thread_manager: Any | None = None
         self._sample = CpuRamSample("warming", None, "warming", None, None)
+        self._gpu_shown = False
+        #: Its place is kept from the start where a driver is installed, so the card does not grow as it fades in and
+        #: Arrange measures it as the saver shows it. A reading that says there is none gives the place back.
+        self._gpu_awaited = config.show_gpu and gpu_load.driver_present()
+        #: The last good reading, kept while the row fades out.
+        self._gpu_reading: tuple[float, int, float | None] = (0.0, 0, None)
+        self._card_shown = False
         self._content_extent: tuple[int, int] | None = None
         self._admit_custom_children("system_stats")
         self._revision = 0
@@ -384,11 +433,38 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
             service.detach_consumer(self)
             self._runtime_attached = False
             raise RuntimeError("System Stats shared service failed to start")
+        if self._card_shown:
+            self._tell_card_shown()
         self._work_suspension.admitted(
             self._runtime_service, self.sampleChanged, active=lambda: self._active and not self._retired,
             settled=self._admission_settled,
         )
         return True
+
+    def card_shown(self) -> None:
+        """The card begins to fade in on its display: from here on a reading may cost the driver's library."""
+        if self._card_shown or self._retired:
+            return
+        self._card_shown = True
+        if self._active:
+            self._tell_card_shown()
+
+    def _tell_card_shown(self) -> None:
+        told = getattr(self._runtime_service, "card_shown", None)
+        if callable(told):
+            told()
+
+    def _accept_gpu(self, sample: CpuRamSample) -> None:
+        """Only a whole reading shows the row; while one is awaited (a restart) the row stays as it is."""
+        if sample.gpu_status == "warming":
+            return
+        shown = (self.config.show_gpu and sample.gpu_status == "ok"
+                 and sample.gpu_load_pct is not None and sample.gpu_clock_mhz is not None)
+        if shown:
+            self._gpu_reading = (float(sample.gpu_load_pct), int(sample.gpu_clock_mhz), sample.gpu_power_w)
+        if (shown, False) != (self._gpu_shown, self._gpu_awaited):
+            self._gpu_shown, self._gpu_awaited = shown, False
+            self.gpuShownChanged.emit()
 
     def apply_config(self, config: SystemStatsPresentationConfig) -> bool:
         """Live appearance entry (the family binder limits which fields may move)."""
@@ -414,6 +490,7 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
             return
         self._revision = revision
         self._sample = sample
+        self._accept_gpu(sample)
         self.sampleChanged.emit()
 
     def set_content_extent(
@@ -485,7 +562,7 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     @Property(str, notify=sampleChanged)
     def cpuDetail(self) -> str:
         if self._sample.cpu_status == "warming":
-            return "Warming the independent CPU baseline"
+            return "Measuring"
         if self._sample.cpu_status != "ok":
             return "Whole-system CPU unavailable"
         return "Across all logical processors"
@@ -540,13 +617,41 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     @Property(str, notify=sampleChanged)
     def networkDetail(self) -> str:
         if self._sample.network_status == "warming":
-            return "Warming network baseline"
+            return "Measuring"
         if self._sample.network_status != "ok":
             return "Network throughput unavailable"
         return f"↑ {_format_rate(self._sample.network_tx_bps)}"
 
+    @Property(bool, notify=gpuShownChanged)
+    def gpuShown(self) -> bool:
+        return self._gpu_shown
+
+    @Property(bool, notify=gpuShownChanged)
+    def gpuPlaceKept(self) -> bool:
+        return self._gpu_shown or self._gpu_awaited
+
+    @Property(str, notify=sampleChanged)
+    def gpuValue(self) -> str:
+        return f"{round(self._gpu_reading[0])}%"
+
+    @Property(float, notify=sampleChanged)
+    def gpuPercent(self) -> float:
+        return max(0.0, min(100.0, self._gpu_reading[0]))
+
+    @Property(str, constant=True)
+    def gpuDetail(self) -> str:
+        return "Of the card's full speed"
+
+    @Property(str, notify=sampleChanged)
+    def gpuTip(self) -> str:
+        """The row's tooltip: what the card does now, then how its number comes about."""
+        _load, clock, power = self._gpu_reading
+        now = f"Right now: {clock} MHz" + (f", {power:.0f} W" if power is not None else "")
+        return f"{now}.\n{gpu_load.GPU_LOAD_EXPLAINED}"
+
     @property
     def enabled_metric_count(self) -> int:
+        """The rows that are there whatever is read; the GPU's comes and goes with its reading (``gpuShown``)."""
         return sum((self.config.show_cpu, self.config.show_memory, self.config.show_uptime, self.config.show_network))
 
     @Property(int, notify=stateChanged)
@@ -604,6 +709,10 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
         return QColor(*self.config.cpu_accent_color)
 
     @Property(QColor, notify=stateChanged)
+    def gpuAccentColor(self) -> QColor:
+        return QColor(*self.config.ram_accent_color)
+
+    @Property(QColor, notify=stateChanged)
     def tileColor(self) -> QColor:
         # The Feed tile's fill: a faint wash of the body ink, not an opaque slab.
         return QColor(*tile_wash(self.config.text_color))
@@ -615,6 +724,18 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     @Property(QColor, notify=stateChanged)
     def trackColor(self) -> QColor:
         return QColor(*self.config.track_color)
+
+    @Property(QColor, notify=stateChanged)
+    def tipSurfaceColor(self) -> QColor:
+        return QColor(*self.config.tip_surface_color)
+
+    @Property(QColor, notify=stateChanged)
+    def tipBorderColor(self) -> QColor:
+        return QColor(*self.config.tip_border_color)
+
+    @Property(QColor, notify=stateChanged)
+    def tipTextColor(self) -> QColor:
+        return QColor(*self.config.tip_text_color)
 
     @Property(QColor, notify=stateChanged)
     def headerFillColor(self) -> QColor:
@@ -672,6 +793,20 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     def baseAuthoredHeight(self) -> float:
         return float(self.config.authored_height)
 
+    @Property(int, constant=True)
+    def metricCapacity(self) -> int:
+        """How many rows ``baseAuthoredHeight`` holds."""
+        return self.config.metric_capacity
+
+    @Property(float, constant=True)
+    def extraRowHeight(self) -> float:
+        return float(EXTRA_ROW_HEIGHT)
+
+    @Property(bool, notify=contentExtentChanged)
+    def contentExtentHeld(self) -> bool:
+        """The user gave the card a box of its own (CUSTOM): it keeps that height whatever rows there are."""
+        return self._content_extent is not None
+
 
 class RetainedSystemStatsPresentation(RetainedCard[SystemStatsPresentationModel]):
     def __init__(
@@ -685,6 +820,13 @@ class RetainedSystemStatsPresentation(RetainedCard[SystemStatsPresentationModel]
             host, model, "system_stats", qml_property="systemStatsModel", widget_id="system_stats",
             geometry=geometry, card_style=model.style.card_style, fade_opacity=1.0,
         )
+        self._connect("startupRevealOpacityChanged", self._tell_shown)
+        self._tell_shown()
+
+    def _tell_shown(self) -> None:
+        """The display's shared reveal begins (after its first picture), or was over when the card was built."""
+        if float(self._retained.item.property("startupRevealOpacity") or 0.0) > 0.0:
+            self._model.card_shown()
 
     def activate(self, thread_manager: Any | None = None) -> bool:
         return self._model.activate(thread_manager)

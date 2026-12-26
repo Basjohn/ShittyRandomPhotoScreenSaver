@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from core.gpu_load import GPU_LOAD_EXPLAINED
 from rendering.widget_descriptors import get_widget_position_option_labels
 from ui.tabs.shared_styles import (
     STATUS_LABEL_STYLE,
@@ -56,7 +57,7 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     tab.system_stats_enabled.setProperty("circleIndicator", True)
     tab.system_stats_enabled.setChecked(tab._default_bool("system_stats", "enabled"))
     tab.system_stats_enabled.setToolTip(
-        "Show CPU, memory, uptime and network throughput."
+        "Show CPU, memory, uptime, network throughput and GPU load."
     )
     tab.system_stats_enabled.stateChanged.connect(tab._save_settings)
     tab.system_stats_enabled.stateChanged.connect(tab._update_stack_status)
@@ -108,11 +109,14 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     tab.system_stats_show_memory = QCheckBox("Memory")
     tab.system_stats_show_uptime = QCheckBox("Uptime")
     tab.system_stats_show_network = QCheckBox("Network Throughput")
+    tab.system_stats_show_gpu = QCheckBox("GPU Load")
+    tab.system_stats_show_gpu.setToolTip(f"{GPU_LOAD_EXPLAINED}\nShown on NVIDIA cards. On others the row stays away.")
     for checkbox, key in (
         (tab.system_stats_show_cpu, "show_cpu"),
         (tab.system_stats_show_memory, "show_memory"),
         (tab.system_stats_show_uptime, "show_uptime"),
         (tab.system_stats_show_network, "show_network"),
+        (tab.system_stats_show_gpu, "show_gpu"),
     ):
         checkbox.setProperty("circleIndicator", True)
         checkbox.setChecked(tab._default_bool("system_stats", key))
@@ -232,6 +236,9 @@ def load_system_stats_settings(tab: "WidgetsTab", widgets: Mapping[str, Any]) ->
     tab.system_stats_show_network.setChecked(
         tab._config_bool("system_stats", values, "show_network")
     )
+    tab.system_stats_show_gpu.setChecked(
+        tab._config_bool("system_stats", values, "show_gpu")
+    )
     _set_controls_visible(tab)
 
 
@@ -253,6 +260,7 @@ def save_system_stats_settings(tab: "WidgetsTab") -> dict[str, Any]:
             "show_memory": bool(tab.system_stats_show_memory.isChecked()),
             "show_uptime": bool(tab.system_stats_show_uptime.isChecked()),
             "show_network": bool(tab.system_stats_show_network.isChecked()),
+            "show_gpu": bool(tab.system_stats_show_gpu.isChecked()),
         }
     )
     return payload

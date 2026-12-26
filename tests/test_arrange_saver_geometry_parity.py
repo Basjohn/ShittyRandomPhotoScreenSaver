@@ -10,6 +10,7 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import asdict
 import re
+import time
 
 import pytest
 from PySide6.QtCore import QPoint, QRect, QSize
@@ -626,6 +627,87 @@ def test_runtime_edit_and_arrange_agree_back_and_forth(qt_app, monkeypatch) -> N
         # Both editors keep the top-centre when scaling, so the card comes back
         # to where it was, not just to its size (rounding: 1 px).
         _assert_same({"weather": rebuilt["weather"]}, {"weather": start["weather"]})
+    finally:
+        if owner is not None:
+            owner.retire()
+        unit.retire()
+        factory.deleteLater()
+        meter.close()
+        qt_app.processEvents()
+
+
+@pytest.mark.qt
+def test_a_system_stats_card_scaled_before_the_gpu_row_keeps_its_drawn_size(qt_app, monkeypatch) -> None:
+    """The wheel saves a rectangle and no logical box. The GPU row makes the card's own height another one: the saved
+    card must still be drawn at the scale it was given, in this session, at the next start, in Edit and in Arrange."""
+    import rendering.quick.widgets.family_binder as binder
+    from rendering.custom_layout_contract import get_screen_signature, get_screen_signature_aliases
+    from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
+
+    monkeypatch.setattr(binder, "_attach_runtime_service", lambda *_args, **_kwargs: True)  # no services
+    driver = [False]
+    monkeypatch.setattr("core.gpu_load.driver_present", lambda: driver[0])
+    widgets = deepcopy(DEFAULT_SETTINGS["widgets"])
+    widgets["family_activation"] = _families("system_stats")
+    widgets["system_stats"].update(enabled=True, position="Middle Left", monitor="ALL")
+    screen = qt_app.primaryScreen()
+    factory = QuickSceneFactory()
+    meter = OrdinaryPreferredSizeMeter()
+
+    def edit(unit, settings):
+        return QuickCustomLayoutOwner(settings_manager=settings, participants_provider=lambda: (unit,),
+                                      visualizer_provider=lambda: (None, None), reload_request=lambda _k: None,
+                                      live_config_commit=lambda _w: None)
+
+    def drawn(unit) -> tuple[float, float]:
+        """The scale the card is drawn at, and the share of its rectangle it fills."""
+        item = unit.presenter.presentation_for_widget_id("system_stats").item
+        qt_app.processEvents()
+        scale = float(item.property("presentationScale"))
+        return scale, scale * float(item.property("preferredContentHeight")) / item.height()
+
+    unit, owner = _edit_unit(qt_app, widgets, 612, factory), None
+    try:
+        before = drawn(unit)
+        settings = _EditSettings(widgets)
+        owner = edit(unit, settings)
+        assert owner.start() is True
+        stats = owner.session.items()[0]
+        for _notch in range(3):
+            owner.resize_wheel(stats, 120)
+        assert owner.save() is True
+        owner.retire()
+        owner = None
+        scaled = drawn(unit)
+        assert scaled[0] > before[0]
+        widgets = deepcopy(settings.widgets)
+        payload = get_widget_layout_variant_payload(
+            load_custom_layout_map(widgets)["displays"][get_screen_signature(screen)], "system_stats", "default")
+        assert payload["size_payload"].get("content_extent") is None          # what older versions saved, too
+
+        driver[0] = True
+        live = unit.presenter.presentation_for_widget_id("system_stats")
+        live.model._gpu_awaited = True                                        # a driver is there, in this session
+        live.model.gpuShownChanged.emit()
+        deadline = time.monotonic() + 20.0
+        while live.item.property("gpuFits") and live.item.property("gpuPlace") < 1.0:       # it comes in a fade
+            assert time.monotonic() < deadline
+            qt_app.processEvents()
+        assert drawn(unit) == pytest.approx(scaled, rel=0.01)
+        unit.retire()
+        qt_app.processEvents()
+
+        unit = _edit_unit(qt_app, widgets, 613, factory)
+        assert drawn(unit) == pytest.approx(scaled, rel=0.01)
+        extent = tuple(unit.presenter.presentation_for_widget_id("system_stats").model._content_extent)
+        owner = edit(unit, _EditSettings(widgets))
+        assert owner.start() is True
+        assert tuple(owner.session.items()[0].current_content_extent) == pytest.approx(extent, abs=1)
+        owner.cancel()
+        display = ArrangeDisplay(get_screen_signature(screen), get_screen_signature_aliases(screen),
+                                 QRect(screen.geometry()), "1")
+        arranged = ArrangeModel(widgets, (display,), meter=meter).session.items()[0]
+        assert tuple(arranged.current_content_extent) == pytest.approx(extent, abs=1)
     finally:
         if owner is not None:
             owner.retire()

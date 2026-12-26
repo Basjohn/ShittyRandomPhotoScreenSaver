@@ -9,6 +9,7 @@ import pytest
 from core.system_stats.source import CpuRamSample
 from widgets.system_stats_runtime import (
     SAMPLE_INTERVAL_MS,
+    SECOND_SAMPLE_MS,
     MIN_SAMPLE_INTERVAL_SECONDS,
     SystemStatsRuntimeService,
     reset_shared_system_stats_runtime_for_tests,
@@ -115,8 +116,25 @@ def test_dormant_until_first_lease_then_one_source_and_immediate_warm_sample():
     assert len(harness.submissions) == 1
     harness.finish_next()
     assert consumer.snapshots[-1].sample.cpu_status == "warming"
-    assert [delay for delay, _ in harness.scheduled] == [SAMPLE_INTERVAL_MS]
+    # A rate needs a second reading: it comes soon, once, and then the pulse is the user's.
+    assert [delay for delay, _ in harness.scheduled] == [SECOND_SAMPLE_MS] and SECOND_SAMPLE_MS < SAMPLE_INTERVAL_MS
     assert owner.cardinality()["in_flight"] is False
+    for _ in range(3):
+        harness.fire_next_timer()
+        harness.finish_next()
+        assert consumer.snapshots[-1].sample.cpu_status == "ok"
+        assert [delay for delay, _ in harness.scheduled] == [SAMPLE_INTERVAL_MS]
+
+
+def test_a_source_that_goes_on_warming_never_quickens_the_pulse():
+    harness, sources = _Harness(), []
+    service = _lease(_Consumer(object(), 10), harness, sources)
+    service.start()
+    sources[0].sample = lambda: CpuRamSample("warming", None, "ok", 4, 8)
+    for expected in (SECOND_SAMPLE_MS, SAMPLE_INTERVAL_MS, SAMPLE_INTERVAL_MS):
+        harness.fire_next_timer()
+        harness.finish_next()
+        assert [delay for delay, _ in harness.scheduled] == [expected]
 
 
 def test_sample_interval_is_configurable_upward_but_never_below_ten_seconds():
@@ -133,8 +151,9 @@ def test_sample_interval_is_configurable_upward_but_never_below_ten_seconds():
     service.attach_consumer(consumer)
     assert service.sample_interval_ms == 25_000
     service.start()
-    harness.fire_next_timer()
-    harness.finish_next()
+    for _ in range(2):
+        harness.fire_next_timer()
+        harness.finish_next()
     assert [delay for delay, _ in harness.scheduled] == [25_000]
 
     service.retire()
@@ -308,7 +327,7 @@ def test_a_card_that_fails_does_not_end_the_sampling_for_the_others():
     queued.pop()()
 
     assert len(told) == 2
-    assert [delay for delay, _ in harness.scheduled] == [SAMPLE_INTERVAL_MS]
+    assert len(harness.scheduled) == 1
     assert all(service.is_running() for service in services)
 
 
@@ -331,3 +350,121 @@ def test_after_a_refused_delivery_the_last_display_that_shows_it_still_ends_the_
 
     assert not shown.shared_owner.is_running()
     assert [source.closed for source in sources] == [1, 1]
+
+
+class _GpuSource(_Source):
+    """A source whose GPU is admitted by the first card that shows, and closed by whoever is given that work."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.admitted, self.opened = False, False
+
+    def admit_gpu(self) -> bool:
+        first, self.admitted = not self.admitted, True
+        return first
+
+    def holds_gpu(self) -> bool:
+        return self.opened
+
+    def sample(self) -> CpuRamSample:
+        self.opened = self.opened or self.admitted
+        return super().sample()
+
+
+def _gpu_lease(harness, sources, consumer):
+    service = SystemStatsRuntimeService(
+        source_factory=lambda: sources.append(_GpuSource()) or sources[-1], schedule=harness.schedule,
+        submit_factory=harness.submit_factory, ui_dispatch=harness.ui_dispatch)
+    service.set_thread_manager(consumer._thread_manager)
+    service.attach_consumer(consumer)
+    return service
+
+
+def _live_delays(harness) -> int:
+    """Fire every pending one-shot that is due at once; how many of them asked for a sample."""
+    due, harness.scheduled = harness.scheduled, []
+    before = len(harness.submissions)
+    for _delay, callback in due:
+        callback()
+    return len(harness.submissions) - before
+
+
+def test_no_driver_is_opened_before_a_card_shows_and_then_the_reading_comes_at_once():
+    harness, sources = _Harness(), []
+    service = _gpu_lease(harness, sources, _Consumer(object(), 70))
+    service.start()
+    harness.fire_next_timer()
+    harness.finish_next()
+    assert sources[0].opened is False                       # bound behind the first picture: nothing loaded yet
+
+    service.card_shown()
+    assert harness.scheduled[-1][0] == 0                    # now, not at the next pulse
+    assert _live_delays(harness) == 1                       # the pulse it replaces stands down: one sample, not two
+    harness.finish_next()
+    assert sources[0].opened is True
+    pending = len(harness.scheduled)
+    service.card_shown()                                    # another display's card: nothing more
+    assert len(harness.scheduled) == pending == 1
+
+
+@pytest.mark.parametrize("while_it_runs", (False, True))
+def test_a_card_that_shows_before_the_second_reading_still_gets_it_soon(while_it_runs):
+    """The sample taken as it shows comes too soon to make a rate of: the one that does must not wait for the pulse."""
+    harness, sources = _Harness(), []
+    service = _gpu_lease(harness, sources, _Consumer(object(), 74))
+    service.start()
+    sources[0].sample = lambda: CpuRamSample("warming", None, "ok", 4, 8)
+    harness.fire_next_timer()
+    if while_it_runs:
+        service.card_shown()
+    harness.finish_next()
+    if not while_it_runs:
+        service.card_shown()
+    assert _live_delays(harness) == 1
+    harness.finish_next()
+    assert [delay for delay, _ in harness.scheduled] == [SECOND_SAMPLE_MS]
+    harness.fire_next_timer()
+    harness.finish_next()
+    assert [delay for delay, _ in harness.scheduled] == [SAMPLE_INTERVAL_MS]
+
+
+def test_a_card_that_shows_while_a_sample_runs_is_read_right_after_it():
+    harness, sources = _Harness(), []
+    service = _gpu_lease(harness, sources, _Consumer(object(), 71))
+    service.start()
+    harness.fire_next_timer()
+    service.card_shown()
+    assert len(harness.submissions) == 1
+    harness.finish_next()
+    assert [delay for delay, _ in harness.scheduled] == [0]
+
+
+def test_the_driver_is_given_back_by_a_worker_and_opened_again_only_for_the_next_card():
+    harness, sources = _Harness(), []
+    service = _gpu_lease(harness, sources, _Consumer(object(), 72))
+    service.start()
+    service.card_shown()
+    assert _live_delays(harness) == 1
+    harness.finish_next()
+    assert sources[0].opened is True
+
+    service.stop()                                          # covered, or the last card gone
+    assert sources[0].closed == 0 and len(harness.submissions) == 1
+    work, complete, _task = harness.submissions.pop(0)
+    work()
+    complete(SimpleNamespace(success=True, result=None))
+    assert sources[0].closed == 1
+    assert _live_delays(harness) == 0                       # dormant: nothing reads any more
+
+    service.start()                                         # uncovered: the card shows already, so it is read at once
+    assert sources[1].admitted is True
+
+
+def test_a_worker_that_takes_nothing_more_does_not_keep_the_driver():
+    harness, sources = _Harness(), []
+    service = _gpu_lease(harness, sources, _Consumer(object(), 73))
+    service.start()
+    sources[0].opened = True
+    service.shared_owner._submit = lambda *_args: (_ for _ in ()).throw(RuntimeError("shut down"))
+    service.stop()
+    assert sources[0].closed == 1

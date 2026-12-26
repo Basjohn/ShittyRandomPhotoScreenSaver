@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import sys
 
+import pytest
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QToolButton
 
 from core.settings.defaults import get_default_settings
+from rendering.quick.widgets.system_stats import EXTRA_ROW_HEIGHT
 from rendering.widget_descriptors import collect_widget_section_save_result
 from ui.tabs.widgets_tab import WidgetsTab
 from ui.widget_stack_predictor import WidgetType, build_widget_estimates
@@ -71,6 +73,8 @@ def test_system_stats_settings_roundtrip_preserves_canonical_product_scope(
         tab.system_stats_show_memory.setChecked(False)
         tab.system_stats_show_uptime.setChecked(True)
         tab.system_stats_show_network.setChecked(False)
+        assert tab.system_stats_show_gpu.isChecked() is defaults["show_gpu"]
+        tab.system_stats_show_gpu.setChecked(not defaults["show_gpu"])
 
         payload = collect_widget_section_save_result(tab, "system_stats")
         assert payload["enabled"] is True
@@ -84,6 +88,7 @@ def test_system_stats_settings_roundtrip_preserves_canonical_product_scope(
         assert payload["show_memory"] is False
         assert payload["show_uptime"] is True
         assert payload["show_network"] is False
+        assert payload["show_gpu"] is not defaults["show_gpu"]
         assert "cadence" not in payload
         assert "gpu" not in payload
         assert "process" not in payload
@@ -93,13 +98,20 @@ def test_system_stats_settings_roundtrip_preserves_canonical_product_scope(
         qt_app.processEvents()
 
 
-def test_system_stats_participates_in_the_shared_stack_predictor() -> None:
+@pytest.mark.parametrize("gpu_can_be_read, show_gpu, show_uptime, extra", (
+    (False, True, True, 0), (True, True, True, EXTRA_ROW_HEIGHT), (True, False, True, 0),
+    (True, True, False, 0)))                 # the authored height holds four rows, whichever they are
+def test_system_stats_participates_in_the_shared_stack_predictor(
+        monkeypatch, gpu_can_be_read, show_gpu, show_uptime, extra) -> None:
+    monkeypatch.setattr("core.gpu_load.driver_present", lambda: gpu_can_be_read)
     defaults = get_default_settings()["widgets"]
     settings = {
         "system_stats": {
             "enabled": True,
             "position": "Middle Left",
             "monitor": "1",
+            "show_gpu": show_gpu,
+            "show_uptime": show_uptime,
         }
     }
 
@@ -114,4 +126,4 @@ def test_system_stats_participates_in_the_shared_stack_predictor() -> None:
     assert stats.monitor == "1"
     system_defaults = defaults["system_stats"]
     assert stats.estimated_width == int(system_defaults["preferred_width"])
-    assert stats.estimated_height == int(system_defaults["preferred_height"])
+    assert stats.estimated_height == int(system_defaults["preferred_height"]) + extra
