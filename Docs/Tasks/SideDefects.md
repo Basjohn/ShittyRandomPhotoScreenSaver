@@ -272,6 +272,12 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   mended).** The title's box reached into the frame, and Qt leaves the border out there but not the fill. The title now
   stands above the frame, 11 px higher, and the frame is whole (`QGroupBox::title` in `ui/settings_theme.py` and
   `ui/tabs/shared_styles.py`).
+- [ ] **Words in Ghost's sidebar look smeared over a bright wallpaper (26 Dec, the Visual Auditor's find, older than the
+  shadows' change).** The shadow of the words, not of the buttons, is strong there against a pale panel. Look at the
+  text shadows of the clear-glass themes over a bright desktop (`text.*` in `SETTINGS_SHADOW_STACKS`). Owner: the lead.
+- [x] **Most native check scripts, and the harness the new ones share, ended with 0 also after a failed round (26 Dec,
+  mended the same night).** A chain of them could not be trusted. All of `native/core/python/*_check.py` now end with 1
+  for FAIL.
 - [~] **The lowest 10 px of a Studio panel took no clicks (23 Dec, found and mended with the alignment).** The scroll
   view's horizontal bar, unseen and with nothing to scroll, lay over them; a row scrolled to the panel's lower edge
   could be missed. `C.ScrollBar.horizontal.policy` is off in every scroll view of the Studio (`StudioShell.qml`,
