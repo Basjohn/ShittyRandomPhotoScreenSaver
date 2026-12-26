@@ -147,8 +147,10 @@ today. That is the measure of the proof, not nothing.
 - Settings' bar counts time from the lists, not pipelines, so it does not stand still at the heavy ones. The app's list
   carries the times of the lead's machine; only their ratio matters.
 
-**Settings.** One choice, "Prepare Visualizers ahead", on by default, on the Visualizers' own page. Pause is of the
-session and is not stored. Both follow [Settings architecture](../../Architecture/Settings_Architecture.md).
+**Settings.** One choice, "Prepare Visualizers Ahead", on by default, at the head of the Visualizers' own page beside
+"Enable Visualizers", its words with the page's: a group of its own made Setup scroll at the smallest window, once "When
+Nothing Plays" stood there. Pause is of the session and is not stored. Both follow [Settings
+architecture](../../Architecture/Settings_Architecture.md).
 
 **Linux** gets the same process and the same lists; the lifetime binding there is the parent's death signal. If the
 preparer finds another card than the head names, it prepares nothing.

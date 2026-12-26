@@ -81,6 +81,9 @@ from ui.widgets.nothing_plays_choice import LABEL as NOTHING_PLAYS_LABEL, PAUSE_
 logger = get_logger(__name__)
 
 _CHOSEN_TIP = "The chosen mode: the one the saver shows."
+#: What the tick of that name does, said in the page's own words at its head.
+PREPARE_AHEAD_NOTE = ("While Settings is open, your Visualizers are made ready, so each starts right away the first time. "
+                      "The one you chose goes first.")
 
 
 class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
@@ -185,8 +188,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
 
         intro = QLabel(
             "Configure Visualizer availability and appearance, then go to an enabled mode "
-            "to edit its presets and mode-specific controls. The dot marks the mode the saver "
-            "shows. To switch, close Settings on another mode's page."
+            "to edit its presets and controls. The dot marks the mode the saver "
+            "shows. To switch, close Settings on another mode's page. " + PREPARE_AHEAD_NOTE
         )
         intro.setWordWrap(True)
         shared_styles.apply_shared_label_style(intro, "INFO_LABEL_STYLE")
@@ -202,7 +205,19 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self.visualizers_enabled.stateChanged.connect(
             lambda _state: _update_visualizers_enabled_visibility(self)
         )
-        root.addWidget(self.visualizers_enabled)
+        # Not the Visualizer section's: only Settings reads it, and a saver draws the same either way. Both ticks are about
+        # all Visualizers, so they share a line: a group of its own would make Setup scroll at the window's smallest size.
+        self.prepare_ahead_checkbox = QCheckBox("Prepare Visualizers Ahead")
+        self.prepare_ahead_checkbox.setProperty("circleIndicator", True)
+        self.prepare_ahead_checkbox.setChecked(read_prepare_ahead(self._settings))
+        self.prepare_ahead_checkbox.setAccessibleDescription(PREPARE_AHEAD_NOTE)
+        self.prepare_ahead_checkbox.toggled.connect(self._on_prepare_ahead_toggled)
+        all_line = QHBoxLayout()
+        all_line.setSpacing(14)
+        all_line.addWidget(self.visualizers_enabled)
+        all_line.addStretch()
+        all_line.addWidget(self.prepare_ahead_checkbox)
+        root.addLayout(all_line)
 
         self._visualizers_controls_container = QWidget()
         detail_layout = QVBoxLayout(self._visualizers_controls_container)
@@ -340,23 +355,6 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             modes.setAlignment(pill, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
         layout.addWidget(behavior_group)
-
-        # Not the Visualizer section's: only Settings reads it, and a saver draws the same either way.
-        starting_group = QGroupBox("Starting Quickly")
-        style_group_box(starting_group)
-        starting_layout = shared_styles.fit_group_layout(
-            QVBoxLayout(starting_group), spacing=shared_styles.BUCKET_ROW_SPACING)
-        self.prepare_ahead_checkbox = QCheckBox("Prepare Visualizers Ahead")
-        self.prepare_ahead_checkbox.setProperty("circleIndicator", True)
-        self.prepare_ahead_checkbox.setChecked(read_prepare_ahead(self._settings))
-        self.prepare_ahead_checkbox.toggled.connect(self._on_prepare_ahead_toggled)
-        starting_layout.addWidget(self.prepare_ahead_checkbox)
-        starting_note = QLabel("While Settings is open, your Visualizers are made ready, so each starts right away the "
-                               "first time. The one you chose goes first.")
-        starting_note.setWordWrap(True)
-        shared_styles.apply_shared_label_style(starting_note, "INFO_LABEL_STYLE")
-        starting_layout.addWidget(starting_note)
-        layout.addWidget(starting_group)
         layout.addStretch()
         return page
 
