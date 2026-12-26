@@ -258,7 +258,18 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   the pictures:** the first try changed only the colour in 47 documents and stayed invisible in half of them. Now all
   103 dark documents have every shadow as many steps of L* darker than its panel as the light themes have in the median,
   or what a very dark panel allows at a strength of 235 (then 1 or 2 px more offset), and `tools/ship_theme.py`
-  (`shadow_faults`) refuses less. Left: the compiled Default Dark (`ui/settings_theme_spec.py`) keeps its old shadows.
+  (`shadow_faults`) refuses less. **Finished the same day after two looks:** on clear glass (55 documents, and the
+  compiled Default Dark by the same rule) a hard shadow is at most 18 steps over a bright desktop, which leaves 6 to 8
+  under a pill over a dark one; the check holds both limits. Left for the operator: eight near-black themes whose pill
+  or page button stays at 6 or less (Smoked Neon Orchard, Smoked Violet Jade, Smoked Absinthe, Magenta Ash, Electric
+  Violet Gold, Obsidian Orchid, CRT Amber Terminal, Nocturne Split); only a lifted panel helps, drawn as a choice.
+- [~] **A closed bucket on the Fullscreen Mode page had no shadow below it, in every theme (26 Dec, mended).** Each
+  bucket stood in a widget only as high as itself, and Qt cuts what a widget draws at its parent's edge. The rows now
+  stand in the group itself (`build_collapsible_bucket`, `ui/tabs/media/builder_scaffold.py`); nothing else moved.
+- [~] **A group's fill lay under the lower edge of its title and began above its border at the top left (26 Dec,
+  mended).** The title's box reached into the frame, and Qt leaves the border out there but not the fill. The title now
+  stands above the frame, 11 px higher, and the frame is whole (`QGroupBox::title` in `ui/settings_theme.py` and
+  `ui/tabs/shared_styles.py`).
 - [~] **The lowest 10 px of a Studio panel took no clicks (23 Dec, found and mended with the alignment).** The scroll
   view's horizontal bar, unseen and with nothing to scroll, lay over them; a row scrolled to the panel's lower edge
   could be missed. `C.ScrollBar.horizontal.policy` is off in every scroll view of the Studio (`StudioShell.qml`,

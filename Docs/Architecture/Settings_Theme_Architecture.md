@@ -224,7 +224,8 @@ refuses one that breaks a rule the shipped themes hold: its card text, its windo
 Mica or Smoked, one material for the window and the cards, a tinted material under a light theme, and shadows clearly
 darker than what they fall on (`shadow_faults`: 7 steps of L* or more, 5 under a closed bucket, 1.5 behind words, over a
 middle grey and a dark desktop, the weaker counting; on a panel too dark for that, three quarters of what near-solid
-black would give; which shadow falls on which surface is `SETTINGS_SHADOW_STACKS` in
+black would give; and on a page that lets more than half of the desktop through, no hard shadow over 18 steps on a
+bright desktop, which there sets the strength; which shadow falls on which surface is `SETTINGS_SHADOW_STACKS` in
 `ui/settings_surface_composition.py`). To take a theme out, delete its file. The pack includes genuinely
 light/white-adjacent and silver/metal themes; the folder owns membership and count.
 

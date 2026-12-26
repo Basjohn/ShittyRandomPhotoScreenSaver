@@ -46,6 +46,13 @@ _FAINTER_STEPS = {"bucket.closed": 5.0, "text.title": 1.5, "text.page": 1.5, "te
 #: A panel can be too dark for that. Then the shadow makes this much of what black would there at the strongest a theme uses.
 _DARK_PANEL_SHARE = 0.75
 _STRONGEST = Rgba(0, 0, 0, 235)
+#: Through clear glass a bright desktop is the panel, and a shadow made for a dark one is a black slab there, like a second
+#: border. This many steps are the most, over a grey as light as a sunlit photograph is behind the window (L* 62).
+BRIGHT_SHADOW_STEP = 18.0
+_BRIGHT = Rgba(150, 150, 150, 255)
+#: The hard shadows, of controls and panels; words and the blurred one of a popup are thinner than their strength says.
+_HARD_SHADOWS = ("button.pill", "input.spin_combo", "navigation.tab", "bucket.closed", "bucket.open", "panel.group", "shell.panel")
+_PAGE = ("window.dialog_glass", "content.surface")
 
 
 class ShipRefusal(ValueError):
@@ -73,25 +80,48 @@ def _lightness(color: Rgba) -> float:
     return 116.0 * light ** (1 / 3) - 16.0 if light > 0.008856 else 903.3 * light
 
 
-def shadow_step(window: SettingsThemeSpec, stack: tuple[str, ...], cast: Rgba) -> float:
-    """How many steps of L* ``cast`` darkens the surface it falls on, over the desktop where it does so least."""
-    steps = []
-    for desktop in _DESKTOPS:
-        surface = settings_material_base(window, desktop)
-        for layer in stack:
-            surface = composite_over(window.color(layer), surface)
-        steps.append(_lightness(surface) - _lightness(composite_over(cast, surface)))
-    return min(steps)
+def _surface(window: SettingsThemeSpec, stack: tuple[str, ...], desktop: Rgba) -> Rgba:
+    surface = settings_material_base(window, desktop)
+    for layer in stack:
+        surface = composite_over(window.color(layer), surface)
+    return surface
+
+
+def shadow_step(window: SettingsThemeSpec, stack: tuple[str, ...], cast: Rgba, desktop: Rgba) -> float:
+    """How many steps of L* ``cast`` darkens the surface it falls on over ``desktop``."""
+    surface = _surface(window, stack, desktop)
+    return _lightness(surface) - _lightness(composite_over(cast, surface))
+
+
+def falls_on_clear_glass(window: SettingsThemeSpec, token: str) -> bool:
+    """Whether the page, or what this shadow falls on, lets more than half of the desktop through."""
+    stacks = [_PAGE, *(stack for name, stack in SETTINGS_SHADOW_STACKS if name == token)]
+    return any(_surface(window, stack, Rgba(255, 255, 255, 255)).g - _surface(window, stack, Rgba(0, 0, 0, 255)).g > 255 / 2
+               for stack in stacks)
+
+
+def strongest_shadow(window: SettingsThemeSpec, token: str) -> Rgba:
+    """The strongest black this shadow may be: on clear glass a bright desktop sets the limit."""
+    if token not in _HARD_SHADOWS or not falls_on_clear_glass(window, token):
+        return _STRONGEST
+    stacks = [stack for name, stack in SETTINGS_SHADOW_STACKS if name == token]
+    return next(cast for cast in (Rgba(0, 0, 0, alpha) for alpha in range(_STRONGEST.a, -1, -1))
+                if all(shadow_step(window, stack, cast, _BRIGHT) <= BRIGHT_SHADOW_STEP for stack in stacks))
 
 
 def shadow_faults(window: SettingsThemeSpec) -> list[str]:
-    """The shadows that are not clearly darker than what they fall on."""
+    """The shadows that are not clearly darker than what they fall on, and those too heavy on clear glass."""
     faults = []
     for token, stack in SETTINGS_SHADOW_STACKS:
-        step = shadow_step(window, stack, window.shadow(token).color)
-        least = min(_FAINTER_STEPS.get(token, SHADOW_STEP), _DARK_PANEL_SHARE * shadow_step(window, stack, _STRONGEST))
+        cast, strongest = window.shadow(token).color, strongest_shadow(window, token)
+        step, most = (min(shadow_step(window, stack, color, desktop) for desktop in _DESKTOPS) for color in (cast, strongest))
+        least = min(_FAINTER_STEPS.get(token, SHADOW_STEP), _DARK_PANEL_SHARE * most)
         if step < least:
             faults.append(f"the shadow {token} is {step:.1f} steps of L* darker than {stack[-1]}, and {least:.1f} is the least")
+        bright = shadow_step(window, stack, cast, _BRIGHT)
+        if token in _HARD_SHADOWS and bright > BRIGHT_SHADOW_STEP and falls_on_clear_glass(window, token):
+            faults.append(f"the shadow {token} is {bright:.1f} steps of L* darker than {stack[-1]} over a bright desktop, and "
+                          f"{BRIGHT_SHADOW_STEP:.0f} is the most on clear glass")
     return faults
 
 

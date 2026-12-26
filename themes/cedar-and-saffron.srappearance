@@ -212,7 +212,7 @@
         "blur_radius": 0.0,
         "offset_x": 5.0,
         "offset_y": 6.0,
-        "color": [7, 9, 6, 225],
+        "color": [0, 0, 0, 90],
         "disabled_alpha_scale": 0.4
       },
       "navigation.tab": {
@@ -261,7 +261,7 @@
         "blur_radius": 0.0,
         "offset_x": 6.0,
         "offset_y": 8.0,
-        "color": [7, 9, 6, 234],
+        "color": [0, 0, 0, 90],
         "disabled_alpha_scale": 0.4
       },
       "scrollbar": {
@@ -275,7 +275,7 @@
         "blur_radius": 0.0,
         "offset_x": 6.0,
         "offset_y": 8.0,
-        "color": [7, 9, 6, 216],
+        "color": [0, 0, 0, 90],
         "disabled_alpha_scale": 0.4
       },
       "popup.dialog": {

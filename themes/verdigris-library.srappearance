@@ -205,21 +205,21 @@
         "blur_radius": 0.0,
         "offset_x": 6.0,
         "offset_y": 8.0,
-        "color": [4, 9, 8, 206],
+        "color": [0, 0, 0, 146],
         "disabled_alpha_scale": 0.4
       },
       "button.pill": {
         "blur_radius": 0.0,
         "offset_x": 5.0,
         "offset_y": 6.0,
-        "color": [4, 9, 8, 226],
+        "color": [0, 0, 0, 100],
         "disabled_alpha_scale": 0.4
       },
       "navigation.tab": {
         "blur_radius": 0.0,
         "offset_x": 5.0,
         "offset_y": 6.0,
-        "color": [4, 9, 8, 213],
+        "color": [0, 0, 0, 166],
         "disabled_alpha_scale": 0.4
       },
       "bucket.closed": {
@@ -233,7 +233,7 @@
         "blur_radius": 0.0,
         "offset_x": 5.0,
         "offset_y": 6.0,
-        "color": [4, 9, 8, 177],
+        "color": [0, 0, 0, 153],
         "disabled_alpha_scale": 0.4
       },
       "text.section": {
@@ -261,7 +261,7 @@
         "blur_radius": 0.0,
         "offset_x": 6.0,
         "offset_y": 8.0,
-        "color": [4, 9, 8, 234],
+        "color": [0, 0, 0, 100],
         "disabled_alpha_scale": 0.4
       },
       "scrollbar": {
@@ -275,7 +275,7 @@
         "blur_radius": 0.0,
         "offset_x": 6.0,
         "offset_y": 8.0,
-        "color": [4, 9, 8, 217],
+        "color": [0, 0, 0, 100],
         "disabled_alpha_scale": 0.4
       },
       "popup.dialog": {

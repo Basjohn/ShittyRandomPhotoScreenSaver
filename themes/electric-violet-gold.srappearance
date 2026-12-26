@@ -261,7 +261,7 @@
         "blur_radius": 0.0,
         "offset_x": 6.0,
         "offset_y": 8.0,
-        "color": [6, 3, 12, 235],
+        "color": [0, 0, 0, 93],
         "disabled_alpha_scale": 0.4
       },
       "scrollbar": {

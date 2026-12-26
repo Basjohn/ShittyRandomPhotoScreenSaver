@@ -720,31 +720,31 @@ _DEFAULT_DARK_SHADOWS: dict[str, ShadowStyle] = {
         blur_radius=0.0,
         offset_x=6.0,
         offset_y=8.0,
-        color=Rgba(0, 0, 0, 120),
+        color=Rgba(0, 0, 0, 113),
     ),
     "button.pill": ShadowStyle(
         blur_radius=0.0,
         offset_x=5.0,
         offset_y=6.0,
-        color=Rgba(0, 0, 0, 95),
+        color=Rgba(0, 0, 0, 98),
     ),
     "navigation.tab": ShadowStyle(
         blur_radius=0.0,
         offset_x=5.0,
         offset_y=6.0,
-        color=Rgba(0, 0, 0, 110),
+        color=Rgba(0, 0, 0, 105),
     ),
     "bucket.closed": ShadowStyle(
         blur_radius=0.0,
         offset_x=3.0,
         offset_y=4.0,
-        color=Rgba(0, 0, 0, 60),
+        color=Rgba(0, 0, 0, 93),
     ),
     "bucket.open": ShadowStyle(
         blur_radius=0.0,
         offset_x=5.0,
         offset_y=6.0,
-        color=Rgba(0, 0, 0, 105),
+        color=Rgba(0, 0, 0, 116),
     ),
     "text.section": ShadowStyle(
         blur_radius=0.0,
@@ -768,7 +768,7 @@ _DEFAULT_DARK_SHADOWS: dict[str, ShadowStyle] = {
         blur_radius=0.0,
         offset_x=6.0,
         offset_y=8.0,
-        color=Rgba(0, 0, 0, 96),
+        color=Rgba(0, 0, 0, 98),
     ),
     "scrollbar": ShadowStyle(
         blur_radius=0.0,
@@ -780,7 +780,7 @@ _DEFAULT_DARK_SHADOWS: dict[str, ShadowStyle] = {
         blur_radius=0.0,
         offset_x=6.0,
         offset_y=8.0,
-        color=Rgba(0, 0, 0, 90),
+        color=Rgba(0, 0, 0, 98),
     ),
     # Existing StyledPopup container cast. Its rendering mechanism stays local
     # to the separate frameless popup surface.
