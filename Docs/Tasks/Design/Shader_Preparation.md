@@ -158,10 +158,7 @@ architecture](../../Architecture/Settings_Architecture.md).
 **Linux** gets the same process and the same lists; the lifetime binding there is the parent's death signal. If the
 preparer finds another card than the head names, it prepares nothing.
 
-**OpenGL** comes after Vulkan holds, as a step of its own: its first Waveform start stands for half a minute ([side
-defects](../SideDefects.md)). A recipe is Vulkan's (its render pass is a list of Vulkan formats), but it names its
-packs, by the pack's Vulkan code on either backend; the packs then go to `gl_shader_warm`, which exists. It needs
-nothing more of the core.
+**OpenGL** is prepared for nothing: it is kept working and no time goes into making it better (operator, 26 Dec).
 
 ## What the core gives
 
@@ -451,7 +448,6 @@ This is what the code does; only the NVIDIA card here has been seen doing it.
 - [~] The strip in Settings and in Guided Setup, and the one setting ([how](#as-built)).
 - [~] The saver's line and bar on the card ([how](#as-built)).
 - [x] The next transition's recipes during the photo before it: [not built](#left-out-on-purpose).
-- [ ] OpenGL.
 - [ ] An audit by someone who did not build it, before the merge.
 
 ## Proof

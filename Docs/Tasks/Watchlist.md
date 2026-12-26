@@ -137,8 +137,8 @@ it, and the frozen release gate is the only box.
   display-transfer return and ordinary restore checks are complete (expanded plan §0.6 owns the evidence).
 - Actual covered-wallpaper Crossfade and full-shell appearance have no reported failure and are observations during
   normal use, not active Awaiting Validation debt.
-- Reopen only on a concrete recurrence or failing automated control; do not request an operator run or bypass the
-  existing live-run hold merely to close this completed slice.
+- Reopen only on a concrete recurrence or failing automated control; do not request an operator run merely to close this
+  completed slice.
 
 #### Intermittent freeform cursor/Visualizer trapping (operator, 1–2 Dec; ES / Sphere)
 
@@ -377,9 +377,9 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 - [ ] `release/gitpack` and receipt replacement; the installers' v3 reset lines (downgrade to an older executable stays
   unsupported without the documented reverse tool; injected fault tests do not certify real power loss).
 - [ ] L5-j: the promoted live-Settings profiles, once.
-- [ ] `README.md` before anything is published: it does not know Concrete Rain (ten modes now), the layout keys' second
-  press with its preview, or the Theme Studio. It is the operator's own page and voice, so the words are shown to them
-  first.
+- [ ] `README.md`, **overdue: 5.2.1 went out on 24 Dec without it.** It does not know Concrete Rain (ten modes now), the
+  layout keys' second press with its preview, or the Theme Studio. It is the operator's own page and voice, so the words
+  are shown to them first.
 - Watch, not a task (operator, 11 Dec: "a watchlist for the next build we deem worthy of a build"): both Windows
   installers carry `third_party_notices/` (the Dashboard's onedir payload, the Screensaver installer's `{app}` line).
   Linux is proved; `Docs/Guides/Third_Party_Notices.md` owns the proof.

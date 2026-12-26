@@ -7,8 +7,7 @@
 Nine improvements the operator asked for on 22 Dec 2026, in the order they are built: the Voxel Sphere's flicker first,
 because it can hurt, then its tracer and its fragments, the Pause glyph, a shadow for Extruded Spectrum, three Waveform
 looks and Neon Lake's Crescent Gap. Each has one box, `[~]` until the operator has accepted it. **On 23 Dec all are
-built and in main but three:** Smoke Signals' new design (8), one size for the menu's glyphs (C, partly done with 10)
-and the digital clock's distance from its frame (12).
+built and in main but two:** Smoke Signals' new design (8) and the digital clock's distance from its frame (12).
 
 ## Index
 
@@ -123,8 +122,8 @@ order:
   block is away, which closes as it lands. Left as it is: with Outtake the pieces are copies over a whole ball; a gap
   there would sink the very patch the hit raised and needs its own way to close. Pictures:
   `sphere/fragments/20261223_home/`.
-- [ ] **C. Menu glyphs: one optical size and weight** (with box 10, *whose builder has it since 23 Dec*): Resume as high
-  as Pause, a flat white gear, Images and the two switches' icons larger, the circular arrows heavier.
+- [~] **C. Menu glyphs: one optical size and weight** (built with box 10, `rendering/quick/menu_icons.py`): Resume as
+  high as Pause, a flat white gear, Images and the two switches' icons larger, the circular arrows heavier.
 - [~] **D. Extruded Spectrum's shadow shows itself:** see-through tops cast a lighter shadow than the solid bars, or
   none; from behind it shows on the glossy floor where the mirror image hides its foot; a preset of its own with a
   turned view and Distant. Check whether it is cut at the card's edge or only at the test picture's. *Built 23 Dec:* a
@@ -159,8 +158,8 @@ Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, af
       text stands 8-11 px from the frame, far closer than any other card's.
 - [ ] **13. Extruded Bubble: a bubble dissolves into the surface from its top down** (operator, 24 Dec: "I do like our
   default fade but I'm wondering if there's a cheap dissolve style fade that looks better and basically fades from the
-  part reaching the surface down? If this is expensive don't worry about getting it"). In the visual slot after the
-  ice's correction round, before the crystals, by a fresh builder.
+  part reaching the surface down? If this is expensive don't worry about getting it"). Its place is the live plan's
+  visual line, item 4, by a fresh builder.
   - *Today:* a bubble rises until its middle reaches the water's surface (`WATER_SURFACE_Y`), then all of it fades
     evenly in 0.9 s (`FADE_OUT_SECONDS`) while it goes on rising. Its upper half stands above the surface until then.
   - *Wanted:* what is above the surface is gone, and once the bubble leaves, the edge runs on down to its bottom. The

@@ -426,22 +426,21 @@ Guided Setup follow-ups and a theme catalogue release question.
   - *Before it is sent off* (the lead's gate): named onboarding tests, minutes; pictures of the Visualizer and Displays
     pages in a light and a dark theme at the narrowest window. The likeliest waste is a second preview renderer or a
     pill of its own style: the house's pill is reused.
-- [ ] **Shaders prepare themselves ahead (operator, 23 Dec):** "That could be accomplished in the background or a
-      visible small themed Shader Compilation step which is increasingly common nowadays. Could even compile in the
-      settings menu but would need interupption and resume resilience." Before the next public release (5.2.1 went out
-      on 24 Dec without it); does not hold the operator's own builds. Built in the code-only slot after the core's one
-      build, which carries what it needs of the core; the lead's design comes first. Concrete Rain's 6e
-      ([page](Design/Concrete_Rain.md)) has split its two compiles of 20 s (24 Dec; the longest now takes about 5): one
-      shader is the smallest piece that can be stopped or resumed.
+- [~] **Shaders prepare themselves ahead (operator, 23 Dec):** either in the background or as a small, themed, visible
+      step of compiling shaders, as is ever more common; it could even run in the Settings menu, but must then survive
+      being interrupted and go on where it was. Before the next public release (5.2.1 went out on 24 Dec without it);
+      does not hold the operator's own builds. Built in the code-only slot after the core's one build, which carries
+      what it needs of the core; the lead's design comes first. Concrete Rain's 6e ([page](Design/Concrete_Rain.md)) has
+      split its two compiles of 20 s (24 Dec; the longest now takes about 5): one shader is the smallest piece that can
+      be stopped or resumed.
   - **[The design](Design/Shader_Preparation.md)** (the lead, 25 Dec) holds what was measured, how it works, what the
     core gives, the steps and the proof. In short: the app notes every pipeline it asks the driver for, a finished list
     ships with it, and a small process compiles both ahead while Settings is open; it can be killed at any moment and
     goes on where it was. If the saver must wait, its card says so.
-  - **Today:** a mode's shaders compile when it is first shown, up to three at once on the core's own threads, while the
-    old picture plays on ([as built, ABI 59](../Future_Work/Native_Core_P3_Decisions.md)). Nothing is prepared ahead,
-    nothing says why a mode is late, and leaving the app waits for the compiles in flight. Concrete Rain's first start
-    took about 40 s on this PC with other work beside it; in the lab its first picture comes after 5 to 11 s since 24
-    Dec (20 to 25 before).
+  - **In main since 26 Dec** (`rendering/quick/shaders_ahead.py`): both parts, the strip in Settings and the line on the
+    card; the operator has yet to see them. Left: the whole list of pipelines, and its check in the release build ([the
+    design](Design/Shader_Preparation.md)). Before: Concrete Rain's first start took about 40 s on this PC with other
+    work beside it.
 
 - [~] A shipped preset more moves a stored Custom choice (side defect, 17 Dec). The choice is stored by the preset's
   name since 12 Nov (R-190), so on 5.1.4 and later Custom and every preset already survive presets added, moved or

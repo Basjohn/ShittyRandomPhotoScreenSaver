@@ -8,9 +8,9 @@ start at the root.
 The operator, 23 Dec: "should also check for alignment issues and wasted space (where two related settings could sit
 side by side instead of making the boxes even longer)". Every Settings page with every bucket opened (189 pictures), the
 twelve steps of Guided Setup and every page of the ten modes' Studios (98 pictures) were gone through. This is the list;
-the lead's decisions (23 Dec) are in section 9, and it is being built in the order of section 7. Most of it has few
-causes: one tree rail, one combo margin, one check box padding, and rows each page builds by hand. Drawn on 47 long
-pages, the proposals take 9446 of 54985 px away (17 %).
+the lead's decisions (23 Dec) are in section 9. Built since 23 Dec, waiting for the operator's look ([section
+10](#10-how-far-it-is-built-23-dec)). Most of it has few causes: one tree rail, one combo margin, one check box padding,
+and rows each page builds by hand. Drawn on 47 long pages, the proposals take 9446 of 54985 px away (17 %).
 
 ## Index
 
@@ -45,22 +45,22 @@ Pictures: `.artifacts/evidence/settings/alignment/20261223_proposals/`. All figu
 window (1280x760), where a page shows about 634 px at once. "Now" and "proposed" stand side by side in each drawing; the
 drawings are the real pictures with rows moved, not a build.
 
-- [ ] **1. The tree's rail strikes through words** (2.1). Guided Setup → Clocks, Gmail, Steam; Widgets → General → Cache
+- [~] **1. The tree's rail strikes through words** (2.1). Guided Setup → Clocks, Gmail, Steam; Widgets → General → Cache
   Maintenance. `a1_rail_gmail.png`, `a1_rail_cache.png`.
-- [ ] **2. "Conflicts with ..." makes the page wider than the window** (2.2). It never wraps; the end is cut off and
+- [~] **2. "Conflicts with ..." makes the page wider than the window** (2.2). It never wraps; the end is cut off and
   nothing scrolls sideways. `a3_conflict.png`; goes below the row in `feeds_layout.png`.
-- [ ] **3. Every drop-down's label sits 5 px too low, and its row is 10 px too tall** (2.3). `a2_combo_label.png`.
-- [ ] **4. Long lists of check boxes in columns** (3.1). `vis_setup.png` (999 → 681: nearly one window),
+- [~] **3. Every drop-down's label sits 5 px too low, and its row is 10 px too tall** (2.3). `a2_combo_label.png`.
+- [~] **4. Long lists of check boxes in columns** (3.1). `vis_setup.png` (999 → 681: nearly one window),
   `abandonment_content.png`, `gmail_appearance.png`.
-- [ ] **5. A colour and its strength on one row** (3.2). Background, Border, Paused Text, Glow. `clocks_appearance.png`,
+- [~] **5. A colour and its strength on one row** (3.2). Background, Border, Paused Text, Glow. `clocks_appearance.png`,
   `reddit_appearance.png`, `pause_indicator.png`.
-- [ ] **6. The Layout block in pairs** (3.3). Position + Display, Font + Font Size, Width + Height; on every widget.
+- [~] **6. The Layout block in pairs** (3.3). Position + Display, Font + Font Size, Width + Height; on every widget.
   `feeds_layout.png`, `osd.png`.
-- [ ] **7. Timing and Direction in one box** (3.4) on every transition with a direction; the boxes then also end at the
+- [~] **7. Timing and Direction in one box** (3.4) on every transition with a direction; the boxes then also end at the
   same place (2.6). `tr_glass.png`, `tr_beam.png`, `a7_boxes.png`.
-- [ ] **8. A switch with how much of it on one row** (3.5). `tr_burn.png`, `pause_indicator.png`, `media_seek.png`.
-- [ ] **9. 3D Quality's captions in a column left of the bars** (4.1), about 296 of 1334.
-- [ ] **10. The Studio: a colour with its opacity** (3.7), 37 pairs in ten modes. `studio_sphere_colours.png`.
+- [~] **8. A switch with how much of it on one row** (3.5). `tr_burn.png`, `pause_indicator.png`, `media_seek.png`.
+- [~] **9. 3D Quality's captions in a column left of the bars** (4.1), about 296 of 1334.
+- [~] **10. The Studio: a colour with its opacity** (3.7), 37 pairs in ten modes. `studio_sphere_colours.png`.
 
 ## 2. Out of line, by cause
 
@@ -283,15 +283,15 @@ about 850 (4.3); every other transition with a direction about 98 to 130 less.
 
 ## 7. How it would be built
 
-- [ ] **Step 1, the causes (2.1 to 2.4, 2.6).** Bucket tree, combo style, check box padding, conflict line, box edges.
+- [~] **Step 1, the causes (2.1 to 2.4, 2.6).** Bucket tree, combo style, check box padding, conflict line, box edges.
   No page file changes except where the conflict line goes.
-- [ ] **Step 2, one shared builder.** `add_aligned_pair_row` and `add_colour_strength_row` beside
+- [~] **Step 2, one shared builder.** `add_pair_row` and `add_colour_strength_row` beside
   `add_aligned_row_widget` in `ui/tabs/shared_styles.py`, and a check list in columns on the existing `FlowContainer`
   (`uniform_cells`). A hidden partner leaves its half empty and keeps the other in place; a row with both hidden takes
   no height.
-- [ ] **Step 3, the pages,** in the order of section 1. Each control stays the same object with the same signal; only
+- [~] **Step 3, the pages,** in the order of section 1. Each control stays the same object with the same signal; only
   the layout it is put into changes, so what is stored and when stays as it is. Page opening is timed before and after.
-- [ ] **Step 4, the Studio** (3.7), then the leftovers in [Quality of life](QoL.md).
+- [~] **Step 4, the Studio** (3.7), then the leftovers in [Quality of life](QoL.md).
 
 Behaviour tests, no numbers of pixels: the rail never crosses a word; no page is wider than its window, with a conflict
 shown; a pair's halves start at the same place on every page; a hidden partner moves nothing.

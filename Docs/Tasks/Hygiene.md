@@ -48,10 +48,10 @@ load session. The boxes own the status.
 - [ ] Cleaning, when the machine is idle (list of 25 Dec; look first, then delete). *Agents' worktrees:* all merged ones
   are gone (26 Dec); the pictures the operator has not seen lie in main's `.artifacts/evidence/settings/alignment` and
   `.artifacts/evidence/display/slot_preview/20261223_last`. Left: the two of the dropped ice, `aa33b6eefd6bf4bb4` and
-  `a895027f0e4436cca` with `aeed89f1f1092a800`, until the ice stands, and `ab4dd8d14db3d1e3c` until the scene is in
-  main. *Remote branches:* the eight `origin/worktree-agent-*` of 24 Dec hold nothing main lacks (counted 25 Dec);
-  deleting them waits for the operator's word. *Kept:* `smoke-signals-sheets-draft`, `worktree-agent-ac1e7ff3132d7c9ce`
-  and its `-smoke`. *Folders:*
+  `a895027f0e4436cca` with `aeed89f1f1092a800`, until the ice stands (their branches; the worktrees are gone). *Remote
+  branches:* the eight `origin/worktree-agent-*` of 24 Dec hold nothing main lacks (counted 25 Dec); deleting them waits
+  for the operator's word. *Kept:* `smoke-signals-sheets-draft`, `worktree-agent-ac1e7ff3132d7c9ce` and its `-smoke`.
+  *Folders:*
   `D:/Temp/Scratch/SRPSS/worktrees/{oldtree,lanterns,agent-a12b4da89f70dccd8,agent-a20ea0d05e62b460b,agent-ac48b7722e77ba154}`,
   `D:/Temp/Scratch/SRPSS/audio_core`, `release/native_spike`, on Debian `~/SRPSS-testing/{health,vulkan}-20261220`. What
   went on 25 Dec, 323 GB, stands in `.artifacts/cleanup/20261225_receipt.json` and `20261225_fast_proof_receipt.json`: a
@@ -78,10 +78,10 @@ load session. The boxes own the status.
 - [ ] Re-baseline after Qt 6.12.1 (admitted: doc sweep decision 9, 12 Nov): `tools/overhead_baseline.py`'s stored
   baselines and the figures in `Docs/Reference/Benchmarks.md` predate the bump (its `surfaces` and `node_path` cases
   went with the Python draw at N5.2h, and so did its Visualizer modes, GPU queries and call counts: it measures native
-  transitions only, and names the stored files' cases as not comparable; what the core records a frame is counted by
-  the core itself since 26 Dec, `Host.work_counts()`). Run it once on main (lead or Workhorse; no
-  load), record new baselines with system usage before the next shared-path comparison. N2.3's Spectrum per-frame reads
-  and N1.6's GL-call cuts were measured without a 6.12 baseline: compare Spectrum against the new one.
+  transitions only, and names the stored files' cases as not comparable; what the core records a frame is counted by the
+  core itself since 26 Dec, `Host.work_counts()`). Run it once on main (lead or Workhorse; no load), record new
+  baselines with system usage before the next shared-path comparison. A Visualizer's cost comes from
+  `tools/visualizer_replay/native_stream_cost.py`, not from this tool.
 - [ ] **Replace legacy preset-dependent tests with synthetic fixtures (operator, 23 Nov; cross-suite cleanup,
   independent of the artistic work):** audit existing `tests/`, harnesses and CI for any test that reads
   `presets/visualizer_modes/`, invokes `--preset N`, imports an operator preset for schema/roundtrip/preservation or
@@ -115,8 +115,6 @@ load session. The boxes own the status.
 
 **Open work**
 
-- [ ] Waveform Preset 4 is still over the 8 ms render budget under game60 on the worker (10.4 ms median, `reflection`
-  1.7 and `ribbons` 1.9 ms the largest stages): an input to Waveform's native drawing (N5.4), not a fault of the worker.
 - [ ] Side defect, `tools/visualizer_live_check.py`: on the worker run with a Settings round trip the age chain's
   medians are nonsense (`publish_to_swap_ms` and `consumed_age_at_sync_ms` medians about -48,500 ms, p90 sane):
   records from before and after the round trip (a new worker generation, a different clock origin) are mixed.

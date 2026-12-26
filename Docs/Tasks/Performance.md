@@ -44,9 +44,10 @@ Context
   rate under a game's load is measured with `--load game60`.
 - Fidelity (operator, 7 Dec: "everything eventually gets addressed and ideally with no fidelity loss. Fidelity uplifts
   are accepted if they ever happen"): exact cuts first; a lossy one only when no exact cut is left and with stills to
-  the operator. Gates for every box: touched layers' stored digests and the reactivity store compare unchanged; GPU ms,
-  GPU %, clock and fps before and after on D1, under whatever load runs. The full reactivity check runs once per mode,
-  after all its optimisations pass (operator, 29 Nov: fast checks, never several 60 s songs redrawn pixel by pixel).
+  the operator. Gates for every box: the touched layers' pixels before against after (never stored) and layer L against
+  its store, unchanged; GPU ms, GPU %, clock and fps before and after on D1, under whatever load runs. The full
+  reactivity check runs once per mode, after all its optimisations pass (operator, 29 Nov: fast checks, never several 60
+  s songs redrawn pixel by pixel).
 - Reactivity references: `Docs/Guides/Fast_Reactivity_Baselines.md` (1.1 and 9.2). Sphere stays unprotected until its
   [proof](NativeModes.md#sphere-proof) is made.
 - The other step 8 items stay in their boxes: the Vulkan path's CPU cost (Performance), the Studio's screen-sized hidden
@@ -65,11 +66,13 @@ Context
   | Extruded Bubble | 6.2, 6.9 ms | 6.8, 8.3 ms | 6.5, 5.8 ms |
 
   So both cost Concrete Rain more, DLSS costs Extruded Bubble a little more, and FSR there is even (two runs of one kind
-  lie up to a fifth apart). At 2560x1440, one run, both lose in both modes. What explains Concrete Rain: the comparison
-  was not even. VRS halves the street's cost, and `concrete_rain_program.py` dropped it under an upscaler, which nobody
-  had asked for; the upscaler then asks 0.5 to 0.9 ms of its own. Extruded Bubble keeps VRS under both.
-  - [ ] **First: Concrete Rain keeps VRS under DLSS and FSR** (operator, 26 Dec; at work). Then the table above is
-        measured anew, and the passes that only feed the upscaler are made as cheap as they can be.
+  lie up to a fifth apart). At 2560x1440, one run, both lose in both modes. **Concrete Rain's rows compare nothing a
+  user gets** (26 Dec): the tool forced VRS on for Native, the program dropped it under an upscaler, and in the product
+  the switch never reached this mode at all (`config_applier.concrete_rain_parameters`). Extruded Bubble has VRS under
+  all three.
+  - [ ] **First: VRS reaches Concrete Rain in the product, under Native, DLSS and FSR alike** (operator, 26 Dec; at
+        work), and a test holds that no mode can offer the switch and not get it. Then the table above is measured anew,
+        and the passes that only feed the upscaler are made as cheap as they can be.
   - [ ] Waveform has no upscaler: ruled out on 19 Dec at 0.9 ms a picture at 4K. With its stones it is at 5 ms, so the
     question is open again, after the stones' own cut.
   - [x] Settings' words on Render Method say what it does and promise no speed (26 Dec).
@@ -308,7 +311,7 @@ is historical. Separate runs do not establish the cause of the difference.
     has it (operator, 19 Dec): one card a mode, each control showing its own value, `Now:` only where a device decides.
   - [ ] **8.10c One Render Method path; Native/MSAA first.** The Render Method row `Native | DLSS | FSR` is built and
     accepted (no Auto on that row; [Upscalers guide](../Guides/Upscalers_DLSS_FSR.md) owns it). Open: Native's
-    subordinate row (Anti-aliasing Auto / Off / 2x / 4x MSAA); never Native MSAA and temporal reconstruction at once;
+    subordinate row (Anti-aliasing Off / 2x); never Native MSAA and temporal reconstruction at once;
     exact old Auto behaviour preserved before any default change.
     - [~] 2x is the visualizers' most (the operator, 8 Dec: "even just going to 2x MSAA maximum would be a gain if
       nothing breaks"; rule: `Docs/Future_Work/Native_Core_P3_Decisions.md` D14 point 7's amendment):
@@ -324,16 +327,17 @@ is historical. Separate runs do not establish the cause of the difference.
       antialiasing there, inside 8.3.
   - [x] **8.10d VRS user-controllable only after renderer admission under 8.9:** per admitted mode one switch, on by
     default at every tier (operator, 18 Dec: "even on high unless I say otherwise"; on is the mode's accepted recipe,
-    never blanket 2x2). Built for Extruded Bubble, Waveform Ribbon and Concrete Rain. The stored choice is kept and an
-    unavailable reason shown on OpenGL or unsupported hardware; never an OpenGL VRS twin.
+    never blanket 2x2). Built for Extruded Bubble and Waveform Ribbon; in Concrete Rain the switch does nothing yet ([at
+    work](#upscalers-that-do-not-save)). The stored choice is kept and an unavailable reason shown on OpenGL or
+    unsupported hardware; never an OpenGL VRS twin.
   - [ ] **8.10e Later quality controls** (reflection, shadow, atmosphere, soft-layer resolution, surface quality) use
-    the same registry only when they matter. Frame Generation is not part of it; 3D Transitions gain no DLSS/FSR
-    controls without a measured problem and operator approval; mesh shaders, subgroups, raw Vulkan and the like are
+    the same registry only when they matter. Frame Generation is open as an option, not built (quality design, 6.4); 3D
+    Transitions gain no DLSS/FSR controls without a measured need; mesh shaders, subgroups, raw Vulkan and the like are
     never user controls.
 
 ## 8.3 Neon Lake
 
-- [ ] 8.3 Neon Lake's scene run (seven passes into one 4x MSAA 4K target with three colour outputs and depth): the
+- [ ] 8.3 Neon Lake's scene run (seven passes into one 2x MSAA 4K target with three colour outputs and depth): the
   surface is 3.78 ms a frame at 4K expanded and boost clocks (7 Dec attribution above; 6.60 in the 29 Nov survey). Split
   it, then drop what no pixel needs (unused outputs, samples where no edge needs them, resolve cost). Its draw rate is
   89.6 a second at idle (63 on 29 Nov); use game60 if a load run is needed.
@@ -341,8 +345,9 @@ is historical. Separate runs do not establish the cause of the difference.
 
 ## 8.4 Extruded Bubble
 
-- [ ] 8.4 Extruded Bubble: its GPU load is no longer a concern (operator, 7 Dec: "EB and Bubble no longer use that many
-  resources"). Left: the fused near-lens fade defect below and the near-defocus residual above.
+- [ ] 8.4 Extruded Bubble: its load is work again since it is among the heaviest modes (26 Dec: the plan's core line,
+      item 5; on 7 Dec it was no concern). Left: the fused near-lens fade defect below and the near-defocus residual
+      above.
   - [ ] Defect (operator, 30 Nov, Vulkan, E1's D1 run): a bubble near the lens should blur and fade out, but when it has
     fused with another only part of the fusion vanished, leaving half a fused formation cut off (the cluster shader
     faded and blurred each member by its own lens factor while the fragment blended the members by the union's
@@ -362,18 +367,15 @@ is historical. Separate runs do not establish the cause of the difference.
   mode-specific admission is still required before claiming all-nine-mode accepted stream cost
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs). The usage log records the GPU
   clock; a per-pass split inside one Vulkan target's run; the card backdrop's GPU time reaches the timer readout.
-  - [ ] The exact-optimisation proof on Vulkan : `owner_render_parity --native --api vulkan`
-    refuses; native before/after pixel hashes on Vulkan offscreen, the OpenGL path's code and storage reused.
+  - [x] The exact-optimisation proof on Vulkan: `owner_render_parity --native --api vulkan` runs (display placement).
 - [ ] 8.8 Once a mode's boxes pass: its full reactivity check (the store compare against stored hashes), once (guide
       1.1).
-- [ ] 8.9 Lossy levers last, each with stills for the operator. **First Vulkan-specific candidate: Variable Rate Shading
-  (VRS)**, after exact attachment/pass waste is removed and before temporal upscaling or blanket scene render-scaling.
-  Follow `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6 exactly: start with one measured smooth
+- [ ] 8.9 Lossy levers last, each with stills for the operator. VRS, DLSS and FSR are built (8.10). Left: the heavy
+  scenes below full 4K when expanded (N4.f2's reduced-resolution layers), and fewer samples. For a further pass under
+  VRS follow `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6 exactly: start with one measured smooth
   expensive pass at 1x1 vs 2x2, query the legal rate for that target's MSAA count, and never blanket coarse-shade
-  lines/dots/particles/silhouettes/UI. Image-based VRS is phase two only if the simple per-draw A/B wins. A mode's
-  VRS row is added only through the quality-feature registry once its experiment passed (8.10d), never as a setting of
-  its own. The same research section
-  owns the exact attachment load/store/resolve audit (folded into 8.0/8.3/8.4) and keeps subgroup operations
-  consumer-specific until a compute/mesh kernel profiles as a real reduction/scan/compaction bottleneck. After VRS: the
-  heavy scenes below full 4K when expanded (N4.f2's reduced-resolution layers), fewer samples, then separately admitted
-  temporal upscaling where a mode's content passes its fidelity/latency bar.
+  lines/dots/particles/silhouettes/UI. Image-based VRS is phase two only if the simple per-draw A/B wins. A mode's VRS
+  row is added only through the quality-feature registry once its experiment passed (8.10d), never as a setting of its
+  own. The same research section owns the exact attachment load/store/resolve audit (folded into 8.0/8.3/8.4) and keeps
+  subgroup operations consumer-specific until a compute/mesh kernel profiles as a real reduction/scan/compaction
+  bottleneck.

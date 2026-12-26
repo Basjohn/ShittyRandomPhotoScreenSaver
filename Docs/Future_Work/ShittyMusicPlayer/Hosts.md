@@ -285,9 +285,10 @@ How the switch goes:
   It edits the same record through the same owner as SMP Edit, under the Edit / Arrange parity rule (document 04
   section 8.6); Arrange's existing sections are unchanged.
 - [ ] **Three builds from profiles (operator, 11 Nov 2026):** the screensaver build, the Dashboard build and the SMP
-  build come from profiles as the first two do today. The screensaver and Dashboard builds have full SMP functionality
-  together with the compositor; only the SMP profile build has no compositor (no transitions, no image presenter, no
-  widgets that are not the Visualizer or media related), as §8.1 already requires of its runtime imports.
+  build come from profiles as the first two do today. The Dashboard build has full SMP functionality together with the
+  compositor; the screensaver build is a remote control only (operator, 23 Dec; `Reentry.md` 2B); only the SMP profile
+  build has no compositor (no transitions, no image presenter, no widgets that are not the Visualizer or media related),
+  as §8.1 already requires of its runtime imports.
 - [ ] **Left pane edges (full-player mock R4):** the left pane's edges are adjustable in X, Y and XY (a corner moves
   both), within the per-content minimums of §16A.
 - [ ] **Backgrounds and colours (full-player mock R15, R16):** every pane and bar background inherits the surface
@@ -329,8 +330,8 @@ The appearance portions of this host contract live in [§8.2A–B](05_Theme_Skin
 Operator, 23 Dec 2026: Now Playing is **always** a toast. Outside SMP that is the toast on the full-display Visualizer,
 as today. With SMP on it is the toast below, optional, on the active display.
 
-- [ ] Track/playback notifications from player events, not media polling. Only SMP desktop product admits them;
-      SRPSS/Dashboard inherit no new toast window.
+- [ ] Track/playback notifications from player events, not media polling. Wherever SMP Mode is on, the Dashboard
+      included; with it off nothing new appears.
 - [ ] For exact *active display* placement, use one bounded monitor-aware non-activating application overlay with native
       Windows work-area/foreground resolution. OS toasts are not guaranteed display-selectable. Fallback/quiet-mode if
       foreground monitor unavailable. No permanent overlays over games, no focus theft, no more than one bounded toast

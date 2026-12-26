@@ -28,8 +28,8 @@ Bubble evidence media.
   `--allow-primary`, never in a test, recipe or automated run; agents never take it); builds run only through GitHub's
   workflows.
 - Agents build harnesses and prove them hidden; each visible run is short, bounded, fails closed and tears down.
-- Every check in this plan that needs a visible native window, Display 1 or the real product is a box here; visible
-  runs wait for the existing hold (section 0) to lift, and none holds a step open.
+- Every check in this plan that needs a visible native window, Display 1 or the real product is a box here, and none
+  holds a step open.
 
 D1 session (the lead's: bounded, Display 1, recorded music, the operator's wallpapers):
 

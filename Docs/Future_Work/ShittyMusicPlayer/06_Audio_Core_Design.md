@@ -67,13 +67,14 @@ that are worked in; `[~]` until it is built.
 Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format, volume, mute),
 the containers and codecs of the table below, HE-AAC excepted, what a running stream needs (our own resampler, speaker
 maps and dither), [ReplayGain](#loudness), the [one pass that measures a song](#measuring-a-song), [gapless joins and
-fades](#from-one-track-to-the-next), the
-[equalizer](#the-equalizer), the [speakers with upmixing and crossfeed](#the-speakers-one-stage-behind-the-ring), the
-[limiter](#the-limiter), the [ring for the Visualizers](#5-the-ring-for-the-visualizers) with its Python reader, the
-[event that wakes Python](#how-python-is-woken), and the outputs of Windows and Linux: everything they decide is proven
-on devices that are only pretended, and [no real one has been opened](#owed-on-a-real-device). To listen to it there is
-a [small test player](#11-both-systems), `tools/smp_player.py`. Still to come: Night Mode, and the Visualizers' own
-side of the ring. Whoever builds one of them begins at [For the next builder](#14-for-the-next-builder).
+fades](#from-one-track-to-the-next), the [equalizer](#the-equalizer), the [speakers with upmixing and
+crossfeed](#the-speakers-one-stage-behind-the-ring), the [limiter](#the-limiter), the [ring for the
+Visualizers](#5-the-ring-for-the-visualizers) with its Python reader, the [event that wakes
+Python](#how-python-is-woken), and the outputs of Windows and Linux: everything they decide is proven on devices that
+are only pretended, and nothing is [measured on a real one](#owed-on-a-real-device) yet, though the operator has
+listened to it since 23 Dec. To listen to it there is a [small test player](#11-both-systems), `tools/smp_player.py`.
+The Visualizers' own side of the ring is built too ([what they hear](#what-the-visualizers-hear)). Still to come: Night
+Mode. Whoever builds one of them begins at [For the next builder](#14-for-the-next-builder).
 
 ## The path of a sample
 

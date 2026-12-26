@@ -175,15 +175,6 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       7](NativeCoreOneBuild.md#step-7-mesh-pipelines-are-made-ahead-and-the-core-notes-and-remakes-its-pipelines) of the
       core's small changes (ABI 92): it is made ahead like the others. In main since 26 Dec: a cold first
       start holds the window 49 ms instead of 335.
-- [~] **A pipeline the driver refuses was tried again every four seconds for the rest of the run (26 Dec, found in the
-      code).** The user sees the mode's card faded out, as after any failure, and a hitch at each try. A failed build is
-      tried three times and then once a minute, but a build counted as good before its pipelines were made
-      (`native/core/src/mode_content.cpp`, `ensure`, `warmStep`), which began the count anew. Mended with [step
-      6](NativeCoreOneBuild.md#step-6-the-small-ones-finding-18) of the core's small changes; closed when that module is
-      in main.
-- [~] **Where Windows gives the core no thread for its uploads, a card stayed empty for 15 s a shader (26 Dec, found in
-      the code, never seen).** The compile threads stop with the service, but what waited for them was given back to
-      nobody (`native/core/src/job_service.cpp`, `startedLocked`). Mended with the same step.
 - [ ] **The replay tools still ask for a whole build in one record (24 Dec, found with R-314).** They want it, so that
       their hashes do not follow the cache (`tools/visualizer_replay/native_stream_adapters.py`, `prepare`;
       `owner_render_parity.py`, `_ParityRoute`), but with shaders new to the driver that one frame compiles all of them
@@ -388,9 +379,10 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   ended session of the engine worker; each has an owner now, and a test counts what is left over. What was found and how
   each was mended: [R-318](../Historical_Bugs/R-318_A_Qt_Object_Could_End_On_A_Background_Thread.md).
 - [ ] **Concrete Rain's Variable Rate Shading switch does nothing (26 Dec).** `config_applier.concrete_rain_parameters`
-  never passes it on. Mending it changes the picture and what it costs, so it wants a look and a time at 4K, both ways.
-  Owner: the core's third item, which counts what a frame does.
-- [ ] **Light Veils costs about 3 ms at 4K (26 Dec, measured beside the ice).** Owner: the core's fourth item.
+  never passes it on. At work since the evening of 26 Dec, with VRS under DLSS and FSR
+  ([box](Performance.md#upscalers-that-do-not-save)).
+- [ ] **Light Veils costs about 3 ms at 4K (26 Dec, measured beside the ice).** Owner: the core's item 5, the exact
+      cuts.
 - [ ] **Two small losses while a paused Visualizer wakes (26 Dec).** A Save that still waits when another pause comes is
   dropped, because that pause cancels Edit; and a layout slot saved from an open Edit in the first second answers "Not
   saved". Fix: the Save is done before the pause takes the card, and the slot waits for the card. Owner: the lead.

@@ -64,4 +64,5 @@ be the basis for this. No reason to go backwards"). Its [brief](../Future_Work/M
 - No Blender asset requirement and no legacy OpenGL twin for Vulkan-only geometry; the existing visual/physics contracts
   still bind.
 
-- [ ] The seven steps of [the construction plan](Design/Concrete_Rain.md#order-of-work).
+- [~] In the product since 5.2.1 (24 Dec). What is left of [the construction
+      plan](Design/Concrete_Rain.md#order-of-work): 6c, the alley, and step 7.

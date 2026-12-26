@@ -111,9 +111,9 @@ and features must be very gentle on SSDs but still get the job done."
   fade-in rather than a pop, no stale frame, the beat engine re-admitted. Exactly one Visualizer and one beat engine may
   exist at every instant, including across the open/close edges; never a second instance for a Settings preview. The
   parking, the dimmed look and the return are [Idle or
-  Pause's](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec) (decision 22), built before the player needs
-  them. A setting changed in Settings that the Visualizer reads applies on resume through the normal reapply path.
-  Acceptance:
+  Pause's](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec) (decision 22, in main since 26 Dec), except
+  that a Settings session keeps the Visualizer's session warm (`visualizer_park.py`). A setting changed in Settings that
+  the Visualizer reads applies on resume through the normal reapply path. Acceptance:
   - repeated open/close cycles with music playing (Visualizer on, every mode family 2D and 3D) keep the media state;
   - a dormancy proof while Settings is open (overhead benchmark: Visualizer rendering/Python calls 0);
   - a resume-parity capture (the first frames after close match an uninterrupted run, within the mode's own replay

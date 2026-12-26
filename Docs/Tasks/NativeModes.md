@@ -56,11 +56,12 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
   statistics and eliminated suspicions `Docs/Future_Work/Native_Bubble_Parity_Investigation.md`; tools
   `Docs/Guides/Native_Bubble_Diagnostics.md`; no further tolerance widening). Layer T and the current-source replay of
   the tracked scene-fade inputs remain open.
-  - [ ] Layer T on Vulkan (lead, Display 1): median and p90 and tick-to-publish match the Python OpenGL control; the
-    tail is heavier (frames over 16.7 ms 27, 39, 27 against 11, 16, 18), all of it after rendering ends, not sync or
-    recording. Evidence `.artifacts/evidence/visualizers/{bubble,spectrum}/live_check/20261120_*`,
-    `.../bubble/live_check/20261121_layer_t_root_cause/figures.txt`. Lead, 28 Nov: a post-port optimisation item, not
-    a parity gate; it waits behind the ports with the rest of this box's timing and cost rows.
+  - [ ] Layer T on Vulkan (lead, Display 1): median and p90 and tick-to-publish matched the Python OpenGL control of
+    that day (deleted since; its figures stand); the tail is heavier (frames over 16.7 ms 27, 39, 27 against 11, 16,
+    18), all of it after rendering ends, not sync or recording. Evidence
+    `.artifacts/evidence/visualizers/{bubble,spectrum}/live_check/20261120_*`,
+    `.../bubble/live_check/20261121_layer_t_root_cause/figures.txt`. Lead, 28 Nov: a post-port optimisation item, not a
+    parity gate; it waits behind the ports with the rest of this box's timing and cost rows.
     - [ ] Attribute the residual Vulkan late frames at the Qt request and frame boundaries (paired HUD suppression
       showed no consistent reduction). Compare the request-to-frame gap with recorded GPU clocks when the residual
       repeats. Measure GUI sync before considering changes there. Timing receipt in
@@ -131,7 +132,7 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
        fragments), as the [guide](../Guides/Fast_Reactivity_Baselines.md) says in 4 to 9 and shows for the others in
        18.6 to 18.12. The inventory has a proposal already: `reactivity_plan --mode sphere`.
     3. At night, in the background, silent and with no window: capture, then compare, High and Vulkan only. The
-       set is a few hundred KB (`sphere_L.json.xz`, `sphere_P_vulkan.json.xz`); no frames are kept.
+       set is a few hundred KB (`sphere_L.json.xz`); no pixels are stored (operator, 26 Dec).
     4. Done when the compare is identical, a deliberately wrong control fails, `sphere` leaves the deferred list in
        `reactivity_store.py`, and the guide's table (1.1), section 8 and `Performance.md` say it is protected.
   - [ ] Sphere's three outtake overlay draws run every frame with every fragment discarded unless the record u32
@@ -158,7 +159,7 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
     render time median/p90, swap gap, late %, hitches a minute, saver CPU % of a core, GPU ms per frame, RSS and private
     memory, first-2-seconds frames. Since 26 Dec each row also holds the core's work a frame (passes, draws,
     dispatches, bytes: `Host.work_counts()`), so two tables can say whether the same was drawn.
-  - [ ] Step 8 reruns only the rows of the mode being optimised, on Vulkan and on native OpenGL, as its optimisations
+  - [ ] Step 8 reruns only the rows of the mode being optimised, on Vulkan, as its optimisations
     land, and reports the gain per row in `Docs/Reference/Benchmarks.md`. Loaded rows (game60 only with the operator's
     yes on the day, 10 minutes at most, lead only) are taken for that mode alone.
 - [ ] N5.2h The background family on OpenGL (D10 point 4; route cost at its owner): native in production, the Python

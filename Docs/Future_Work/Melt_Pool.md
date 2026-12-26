@@ -8,7 +8,7 @@
 The operator's concept and acceptance brief for Reactive Liquid / Audio Melt Pool: one heavy viscous molten body in a
 real 3D concrete chamber, built on the shared framed camera and kept distinct from Neon Lake's water. It carries the
 scene identity, the low/high behaviour table, the audio mapping, hard gates H01 to H14 and staged stop points. A later
-addendum makes it a Vulkan-native mode and the preferred first consumer of mesh shaders.
+addendum makes it a Vulkan-native mode that uses mesh shaders, which Waveform's stones were first to use.
 
 ## Index
 

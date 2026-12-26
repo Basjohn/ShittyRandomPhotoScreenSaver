@@ -29,12 +29,12 @@ is extended for an admitted Visualizer. Parked examples grant no implementation 
 | Author at integration | Host and principal capability | What the preset must reveal |
 | --- | --- | --- |
 | [x] [Kelp Cathedral](Mockups.md#kelp-cathedral) | Extruded Bubble · N6.2 habitat (done 18 Dec) | Dark open corridor framed by rooted, rim-lit kelp over silhouetted stands. Orbit to separate near leaves from far stalks. |
-| [ ] [Canopy Cut](Mockups.md#extruded-bubble-studies) | Extruded Bubble · N4.h shadows | Raking light across a sparse kelp stand. Shadows move with the leaves while the receiver stays fixed. |
+| [~] [Canopy Cut](Mockups.md#extruded-bubble-studies) | Extruded Bubble · N4.h shadows | Raking light across a sparse kelp stand. Shadows move with the leaves while the receiver stays fixed. |
 | [~] [Abyssal Lanterns](Mockups.md#abyssal-lanterns) | Extruded Bubble · N4.m local lights (preset 12, 22 Dec) | Deep water and isolated coloured sources. A passing source illuminates the near side of adjacent glass. |
 | [~] [Smoke Signals](Mockups.md#smoke-signals) | Waveform Ribbon · N6.3 advection | Sparse sources trace rolling wisps. Move the ribbon away and watch older smoke continue independently. |
 | [ ] [Veil Study](Mockups.md#veil-study) | Waveform Ribbon · N4.f2 reduced volume | Fine bright edges crossing deep haze. Compare full and reduced layers during orbit for halos and leaks. |
-| [ ] [Shadow Theatre](Mockups.md#shadow-theatre) | Waveform Ribbon · N4.h directional shadows | Bold, sculptural folds against a pale matte receiver. Read the gap between a caster and its moving shadow. |
-| [ ] [Rain-Slick Floor](Mockups.md#rain-slick-floor) | Waveform Ribbon · N4.d rough receiver | Low view across discontinuous puddles. A moving reflection breaks up at rough patches without sliding. |
+| [~] [Shadow Theatre](Mockups.md#shadow-theatre) | Waveform Ribbon · N4.h directional shadows | Bold, sculptural folds against a pale matte receiver. Read the gap between a caster and its moving shadow. |
+| [~] [Rain-Slick Floor](Mockups.md#rain-slick-floor) | Waveform Ribbon · N4.d rough receiver | Low view across discontinuous puddles. A moving reflection breaks up at rough patches without sliding. |
 | [~] [Rainfall Echo](Mockups.md#rainfall-echo) | Neon Lake · N6.1 dynamic surface | Close overlapping impacts against quiet water and an asymmetric shore. Inspect reflected light across wave intersections. |
 | [ ] [Ice Passage](Mockups.md#frost-and-ice) | Extruded Bubble only · N6.8 | Match the [original target](../../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png). Show shell frost, fractured sheet, [dissolving lumps](N6_8_Frost.md#lumps-not-shards) in place of its shards, break-up and trailing dust together. |
 | Deferred: [Molten Crown](Mockups.md#melt-pool) | Melt Pool · N6.7 | A low chamber rim silhouettes thin crests and airborne droplets. Maintain continuity through a peak. |
