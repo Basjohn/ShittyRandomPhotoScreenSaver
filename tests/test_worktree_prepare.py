@@ -83,11 +83,15 @@ def test_the_hook_runs_only_for_a_new_worktree_and_never_replaces_a_foreign_hook
 # ------------------------------------------------------------------------------------------------ the native module
 
 
+def _head(repo: Path) -> str:
+    return subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True,
+                          text=True).stdout.strip()
+
+
 def _commit(repo: Path, message: str) -> str:
     _git(repo, "add", "-A")
     _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message)
-    return subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True,
-                          text=True).stdout.strip()
+    return _head(repo)
 
 
 def _core(repo: Path, abi: str) -> str:
@@ -141,14 +145,35 @@ def test_what_is_not_compiled_does_not_refuse_the_module(built, beside):
 
 def test_the_manifests_build_commit_decides_not_the_main_checkouts_head(built):
     main, tree = built
-    head = subprocess.run(["git", "-C", str(main), "rev-parse", "HEAD"], check=True, capture_output=True,
-                          text=True).stdout.strip()
+    head = _head(main)
     (main / wp.NATIVE_MODULE / "remote_build_manifest.json").write_text(f'{{"commit": "{head}"}}', encoding="utf-8")
     _core(main, "67")                                   # main moved on after the module was built
     other = tree.parent / "wt2"
     _git(main, "worktree", "add", "-q", "--detach", str(other))   # cut from the new head: not what was built
     assert "copied" in wp.link_native_module(tree, main)
     assert "NOT copied" in wp.link_native_module(other, main)
+
+
+def test_a_module_from_before_a_merge_of_another_core_is_replaced(built):
+    main, tree = built
+
+    def build(abi: str) -> None:
+        commit = _core(main, abi)
+        (main / wp.NATIVE_MODULE / "core.pyd").write_text(f"module {abi}", encoding="utf-8")
+        (main / wp.NATIVE_MODULE / "remote_build_manifest.json").write_text(f'{{"commit": "{commit}"}}', encoding="utf-8")
+
+    def here() -> str:
+        return (tree / wp.NATIVE_MODULE / "core.pyd").read_text(encoding="utf-8")
+
+    build("67")
+    _git(tree, "checkout", "-q", "--detach", _head(main))
+    assert "copied" in wp.link_native_module(tree, main) and here() == "module 67"
+    build("68")
+    assert wp.link_native_module(tree, main) == "native module present" and here() == "module 67"      # not merged yet
+    _git(tree, "checkout", "-q", "--detach", _head(main))
+    assert "copied" in wp.link_native_module(tree, main) and here() == "module 68"
+    _core(tree, "69")                                       # nobody has built this one: said, and nothing is thrown away
+    assert "NOT copied" in wp.link_native_module(tree, main) and here() == "module 68"
 
 
 def test_a_main_checkout_without_a_module_is_reported_not_raised(built):

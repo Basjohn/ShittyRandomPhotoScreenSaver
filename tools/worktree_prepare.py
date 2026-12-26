@@ -179,9 +179,15 @@ def link_native_module(root: Path, main: Path) -> str:
     ``root`` while ``root``'s committed ``native/core`` tree is the one the module was built from: the module's ABI
     follows that tree, and a worktree cut from an older commit met ``NativeCoreUnavailable`` (67 against 66, 19 Dec).
     Otherwise nothing is copied and the answer names the way: the GitHub build of the worktree's own commit, which the
-    lead runs (no local build, ever). A module already in ``root`` is left as it is. Never raises."""
-    if (root / NATIVE_MODULE).is_dir():
-        return "native module present"
+    lead runs (no local build, ever). A module already in ``root`` stays while its manifest fits ``root``'s tree; one from
+    before a merge of another ``native/core`` is replaced under the same condition. Never raises."""
+    present = root / NATIVE_MODULE
+    if present.is_dir():
+        try:
+            if _built_tree(root) == _native_tree(root):
+                return "native module present"
+        except (subprocess.CalledProcessError, OSError):
+            return "native module present"
     source = main / NATIVE_MODULE
     if not source.is_dir():
         return f"no native module in the main checkout ({source}); the lead fetches the GitHub build of its commit"
@@ -192,7 +198,11 @@ def link_native_module(root: Path, main: Path) -> str:
                     f"checkout's module was built from ({built[:12]}), so it speaks another ABI; the way is the GitHub "
                     f"build of this worktree's own commit {_git(root, 'rev-parse', 'HEAD')[:12]} (the lead runs "
                     "builds; agents start none), until then the Studio-opening tests cannot run here")
-        shutil.copytree(source, root / NATIVE_MODULE)
+        if present.is_dir():
+            old = present.with_name(present.name + ".old")
+            present.rename(old)                     # refused as a whole while a process has the module loaded
+            shutil.rmtree(old, ignore_errors=True)
+        shutil.copytree(source, present)
     except (subprocess.CalledProcessError, OSError) as exc:
         return f"native module not copied ({exc.__class__.__name__}: {exc})"
     return f"native module copied from {source} (the same {NATIVE_TREE} tree {mine[:12]})"
