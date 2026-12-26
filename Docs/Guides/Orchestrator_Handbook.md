@@ -210,7 +210,17 @@ section records why. The rules check and the compaction line spend no model toke
 - **Plan outline.** `srpss_plan_toc.md` sits beside the script, generated, never edited by hand: the plan's headings
   with line numbers, rebuilt at each compaction (`digest` rebuilds it by hand).
 - **Rules check (12 Dec, the operator: "remind you of relevant memories/rules you are leaving out"; rebuilt 20 Dec).**
-  The PreToolUse `check` uses no model and denies nothing but an untested push (section 1).
+  The PreToolUse `check` uses no model. It denies an untested push (section 1), a picture nobody judged (section 3) and,
+  since 26 Dec, a brief that breaks the operator's word (next line).
+  - **A brief that breaks the operator's word does not go out** (operator, 26 Dec: "how do I ensure you don't go on a
+    confusing rampage again? ... I don't want to nanny you on every single piece of work"; the rule on OpenGL had stood
+    in Guardrails for nine days while briefs broke it). Refused: a sentence in a brief or message that asks for OpenGL
+    work, for a second version or for care of lesser cards; a shape made from a height map with no word of mesh
+    shaders; a builder's brief without a line `Operator's words: "..."` (each quotation is looked up in what they typed
+    and in the pages that quote them, so a retelling is refused; `none` needs its reason) or, when it draws, without a
+    line `Drawn with: ...`. `[operator-ok: <their words>]` lets one through. Every builder is also told to stop, before
+    any work, at a brief that goes against Guardrails or the words it quotes. A new ruling the lead breaks once becomes
+    a line in `RULED_OUT`, the same day.
   - An Agent work brief gets the standing rules appended (`CORE_RULES` for every brief, then each `TOPIC_RULES` line
     whose words the brief uses: presets, cadence, reactivity, saver runs, windows, pictures, proof presets and uplift,
     Extruded Bubble, docs, media, worktrees, Linux, `--isolated`), through the hook's `updatedInput`. The helper reads

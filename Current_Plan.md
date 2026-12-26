@@ -176,9 +176,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        behind it, from every angle, but it reads as rock or silk (Visual Auditor 5 of 10, the lead 7). The ninth draws
        the plates and ridges as real bodies with mesh shaders and [makes the shared mesh work better on the
        way](Docs/Tasks/Design/N6_7_Mesh.md#the-ice-its-second-use), core changes included (operator, 26 Dec: it was
-       always meant so; the height map gave folds and stays only as the thin ice behind them), first in a small study;
-       then thickness told by light and a pattern that moves with the ice. Then the shafts from the leads, disturbed
-       water round the lumps, currents. Verdicts, numbers and order: `AUDIT.md` and `BRIEF_round_seven.md` in
+       always meant so; the height map gave folds and stays only as the thin ice behind them), first in a small study
+       (26 Dec: the first round that reads as sea ice; lead 6, Visual Auditor 3.5, who is right: flat cards with
+       knife-cut edges). Now a few great, thick, overlapping masses with melted rims, their relief made in the mesh
+       stage and looked at before any light; then clear ice by the light bent through each body, gaps that glow, and a
+       ceiling that goes on into the haze. Then the shafts from the leads, disturbed water round the lumps, currents.
+       Verdicts, numbers and order: `AUDIT.md` and `BRIEF_round_seven.md` in
        `.claude/worktrees/agent-a40fcb30a7cf1f6e4/.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_six`,
        the look at the form in `20261226_whole_scene_seven` beside it; the operator's words to the builder of round
        three: `AUDIT.md` in `20261226_whole_scene_three` in
@@ -202,17 +205,22 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            What its audit asked before the first list is in main too (ABI 93, 26 Dec).
     3. [~] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
        6), and what it proves: a transition's frame no longer checks its whole program (7, with 14's first cut). Built
-       26 Dec (ABI 94, `worktree-agent-acb7001e9227d3ad9`), its proof is running. The compile threads keep their usual
-       priority: at the lowest one a list made as many frames late beside a playing Visualizer (68 and 68 of some 3,300,
-       before 68 and 85).
-    4. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones first (2.1 of 5 ms at 4K, worked out anew in
+       26 Dec (ABI 94, `worktree-agent-acb7001e9227d3ad9`); audited, its four mends accepted. The same build also cures
+       a hang it found in NVIDIA's driver: DLSS starting on one window's device while the next display's is being made
+       can stop both for good, on any NVIDIA card with two displays ([side defects](Docs/Tasks/SideDefects.md)). Then
+       one proof on the final module, and the merge. The compile threads keep their usual priority: at the lowest one a
+       list made as many frames late beside a playing Visualizer (68 and 68 of some 3,300, before 68 and 85).
+    4. [ ] [What the ice asks of the mesh pass](Docs/Tasks/Design/N6_7_Mesh.md#what-the-core-learns-next), one build: it
+       stands alone, its time is told for each pass, a depth-only first run, a texture and values for each triangle. The
+       stones gain by it too.
+    5. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones first (2.1 of 5 ms at 4K, worked out anew in
        every frame), then [the candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and
        after; the picture stays the same.
-    5. [ ] What is left of a [resize](Docs/Tasks/NativeCoreOneBuild.md#beside-step-1): a slow drag that costs 1.1 to 1.6
+    6. [ ] What is left of a [resize](Docs/Tasks/NativeCoreOneBuild.md#beside-step-1): a slow drag that costs 1.1 to 1.6
            ms a frame more (1d), and the one long frame that makes the settled feature (35 to 45 ms with DLSS).
-    6. [ ] A transition is seen from its first frame (the audit's 3: its clock with the shaders' lists, then the photos
+    7. [ ] A transition is seen from its first frame (the audit's 3: its clock with the shaders' lists, then the photos
        that are copied whole).
-    7. [ ] The native checks' halves that compare with the old stage (12, about 1,500 lines), with `tools/gl_reference/`
+    8. [ ] The native checks' halves that compare with the old stage (12, about 1,500 lines), with `tools/gl_reference/`
        (27 files, 5,700 lines) and their tests, after the ice is merged, because two labs are its builder's (the [Python
        audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4). With them the code that stored pixels:
        `--store` in `native_stream_player.py`, `--layers P` in `native_record_identity.py`, `reactivity_plan.py` and

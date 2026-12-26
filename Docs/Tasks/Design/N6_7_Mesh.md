@@ -13,6 +13,7 @@ ceiling's plates are next (26 Dec), and Concrete Rain may.
 - [How the core draws one](#how-the-core-draws-one)
 - [Stones, its first use](#stones-its-first-use)
 - [The ice, its second use](#the-ice-its-second-use)
+  - [What the core learns next](#what-the-core-learns-next)
 - [Proofs owed with a mode](#proofs-owed-with-a-mode)
 - [New-mode views after harness admission](#new-mode-views-after-harness-admission)
 
@@ -105,7 +106,11 @@ Operator, 26 Dec: "The ice surface was *always* supposed to use mesh shaders and
 ceiling of [Extruded Bubble's ice](N6_8_Frost.md#whole-scene-first) is judged on two things: its picture, and what every
 later mesh gets from it.
 
-- [ ] **The ceiling's plates and ridges are mesh shader bodies.** The height map stays as the thin ice behind them.
+- [~] **The ceiling's plates and ridges are mesh shader bodies.** The height map stays as the thin ice behind them. The
+      means hold (26 Dec, round nine): every plate and block is a body cut by 22 planes with worn edges, all made once
+      into a buffer that the map, the stages and the pixels read. Planes give knife edges, so they stay for broken
+      blocks; the great masses become finely divided bodies whose underside and rim are moved in the mesh stage, divided
+      by size on screen. Then the light.
 - [ ] **One shared body.** Cutting by planes, worn edges, tiles with their culling, fineness by size on screen and
   nearest-first order become one text without a mode's name. Stones and ice both use it; the stones' picture stays.
 - [ ] **The core learns what the ice asks for.** Its builder lists what a mesh pass cannot do today with what each would
@@ -114,6 +119,24 @@ later mesh gets from it.
 - [ ] **A new mesh pass may stand alone:** today the core demands a vertex form beside each (`MeshShader`, ABI 86). The
       demand goes; a pass that has one, as the stones do, keeps it.
 - [ ] **The gain goes back to the stones,** whose fragment is still over its ceiling of 1 ms.
+
+### What the core learns next
+
+The list of the ice's builder, weighed by the lead (26 Dec). One job and one build, after the count of a frame's work
+(ABI 94) is in main:
+
+- [ ] **A mesh pass without a vertex form.** A dead shader and its pipeline go; the stones keep theirs.
+- [ ] **The GPU's time for each pass inside a scene run.** Today the timer names the whole run by its first pass, so
+  plates and water cannot be told apart. First in the job: the next two are judged by it.
+- [ ] **A depth-only first run of the same mesh,** so that hidden ice and hidden stones are never shaded.
+- [ ] **A texture read in the task and mesh stages** (made ready for them, not only for fragments): outlines from a
+  stored pattern in place of noise, and the Ice Sheet setting draws the plates back by the map.
+- [ ] **Values for each triangle to the pixels:** a body's number goes once, not with every corner.
+
+These wait until the timer shows that they pay:
+
+- [ ] Bodies hidden by nearer ones are dropped before they are made, by an earlier depth picture.
+- [ ] The number of groups comes from the GPU (475 cells start a task group today, also those out of view).
 
 ## Proofs owed with a mode
 
