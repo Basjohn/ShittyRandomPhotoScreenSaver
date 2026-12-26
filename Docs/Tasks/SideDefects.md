@@ -384,7 +384,7 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   is no graphics device being made, which holds every frame about as long: each run makes its one before the first
   frame. Evidence: `.artifacts/evidence/native_core/core_count/20261226_live_bubble_*`. Fix: find it with the trace and
   let that work wait for the transition's end. Owner: whoever takes the start next.
-- [ ] **DLSS is on offer where the graphics driver cannot run it, and the card then stays enlarged (26 Dec, seen in
+- [~] **DLSS is on offer where the graphics driver cannot run it, and the card then stays enlarged (26 Dec, seen in
   Debian under WSL2).** The core switches on what NGX asks of a device only where the driver has it
   (`vulkan_context.cpp:1181`: "absent, DLSS is only unavailable"), but `probeDlss` (`upscalers.cpp:1224`) asks NGX
   alone, which judges the card and says yes, and its start says ready. Each size's feature is then refused
@@ -393,7 +393,9 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   keep the names a device was made without, and let the probe and the method's start answer "this graphics driver lacks
   ..." with them; "this Windows version is too old" beside it names Windows on Linux too. Six tests fail in Debian until
   then and can skip on that answer: `test_native_core_process_gpu.py` (NGX's extensions) and the five DLSS rounds of
-  `test_eb_whole_scene_upscale.py`. Owner: the next build of the core (step 4, the mesh pass).
+  `test_eb_whole_scene_upscale.py`. **Written 26 Dec (ABI 95), to be proved on the build:** the names are kept with the
+  device, and the probe and DLSS's start both answer with them; the operating system is named as that; the six tests
+  skip on that answer and on no other. Owner: the core's step 4.
 - [ ] **Some tests of the core never run on Linux (26 Dec).** They name the Windows folder and the `.pyd` themselves
   (`test_neon_*`, `test_waveform_cloth_mirror`, `_puddles`, `_smoke`, `test_extruded_bubble_ice`, `_lanterns` and a few
   more: search `tests` for `"native_module"`), where `tests/_native_module.py` knows the platform's own.

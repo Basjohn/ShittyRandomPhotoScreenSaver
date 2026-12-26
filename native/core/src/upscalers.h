@@ -20,11 +20,12 @@ namespace srpss_core {
 QByteArrayList upscalerInstanceExtensions();
 
 // Before a device is created on (instance, physical device): the device extensions NGX asks for (empty without DLSS, and on
-// a card that is not NVIDIA's). The caller enables those the device offers. NGX loads itself to answer: about 0.6 s on the
-// RTX 4090, and about 0.4 s again after its requirements were asked (the probe below). The answer never changes for a
-// physical device, so it is asked once, on a thread of its own from the instance's creation (upscalerAskDevice), and
-// kept until the instance goes (upscalerForgetDevices, before vkDestroyInstance: a question still running ends first). A
-// device wanted before the answer waits for the rest of it: without these extensions it would have no DLSS for its life.
+// a card that is not NVIDIA's). The caller enables those the device offers and tells which it has not
+// (upscaleDeviceKnown). NGX loads itself to answer: about 0.6 s on the RTX 4090, and about 0.4 s again after its
+// requirements were asked (the probe below). The answer never changes for a physical device, so it is asked once, on a
+// thread of its own from the instance's creation (upscalerAskDevice), and kept until the instance goes
+// (upscalerForgetDevices, before vkDestroyInstance: a question still running ends first). A device wanted before the
+// answer waits for the rest of it: without these extensions it would have no DLSS for its life.
 void upscalerAskDevice(quint64 instance, quint64 physicalDevice, quint32 vendorId);
 QByteArrayList upscalerDeviceExtensions(quint64 instance, quint64 physicalDevice, quint32 vendorId);
 void upscalerForgetDevices();
@@ -97,8 +98,10 @@ public:
 // one after the other in one turn of it, and the core learns of a window by giving it its device, so nothing else says
 // that one is still to come. A window whose frame asks for the method is past that (a harness without an event loop).
 enum class UpscaleHold { Pending, Ready, Failed };
+// `lacks`: the extensions NGX asked for and the driver has not. NGX judges the card alone and would say yes, and then
+// refuse every feature: with one missing, DLSS's start fails and its availability is no, both with the names (ABI 95).
 void upscaleDeviceKnown(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
-                        void *getDeviceProcAddr, quint32 vendorId);
+                        void *getDeviceProcAddr, quint32 vendorId, const QByteArrayList &lacks);
 void upscalePrepare(UpscaleMethod method);
 // ABI 76, 79: each method's availability on a physical device, asked on a thread of its own from the first device the
 // core makes on it and kept for the process: DLSS's NGX requirements (no initialisation; not NVIDIA: unavailable with no

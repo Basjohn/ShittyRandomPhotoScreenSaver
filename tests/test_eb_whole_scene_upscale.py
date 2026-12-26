@@ -311,6 +311,24 @@ def test_what_draws_on_the_card_reads_the_cards_pixels_and_the_scene_its_own():
     assert scaled["u_defocus_radius"] == plain["u_defocus_radius"] if "u_defocus_radius" in plain else True
 
 
+def _skip_where_the_driver_has_no_dlss(core) -> None:
+    """The core's own answer: an NVIDIA card on a driver without what NGX asks for (WSL2's) has no DLSS to draw with."""
+    import time
+
+    from PySide6.QtCore import QCoreApplication
+
+    from rendering.quick.visualizer.native_capture import product_capture_extent, reserve_hidden_host
+
+    card = int(reserve_hidden_host(*product_capture_extent()).state()["device"]["physical_device"])
+    deadline = time.monotonic() + 30.0
+    while (answer := core.upscale_availability(card)["dlss"]).get("pending"):
+        assert time.monotonic() < deadline, "the core never said whether the card has DLSS"
+        QCoreApplication.processEvents()             # the probe starts from the event loop
+        time.sleep(0.01)
+    if "driver lacks" in answer["why"]:
+        pytest.skip(answer["why"])
+
+
 def test_each_upscaler_draws_the_whole_scene_at_a_size_off_the_bucket(native_core):
     """Real frames at 1000 x 600 (two thirds: 667 x 400, no multiple of 64): what the upscaler reads is allocated at
     that size, the step refuses nothing, and the card shows the native frame's scene. On 22 Dec the step refused every
@@ -328,6 +346,7 @@ def test_each_upscaler_draws_the_whole_scene_at_a_size_off_the_bucket(native_cor
     from ui.studio.registry import create_adapter
     from widgets.spotify_visualizer.presentation_geometry import CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
 
+    _skip_where_the_driver_has_no_dlss(native_core)
     mode, size = "extruded_bubble", (1000, 600)
     values = dict(resolve_visualizer_activation_payload({"mode": mode}, mode=mode).resolved_config)
     extent = fill_extent(CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE, size[0] / size[1])
@@ -373,6 +392,8 @@ def resized_card(native_core):
     players = []
 
     def make(method):
+        if method == "DLSS":
+            _skip_where_the_driver_has_no_dlss(native_core)
         player = Player(method, native_core)
         players.append(player)
         player.make_ready(CARD)
