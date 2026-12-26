@@ -457,7 +457,11 @@ Item {
         z: 2.2
         active: !visualizerPresentationRoot.cardShellEnabled && visualizerPresentationRoot.quietShade > 0.0
         sourceComponent: Item {
-            readonly property rect drawn: visualizerContentHost.childrenRect
+            property rect drawn: Qt.rect(0, 0, 0, 0)
+            Component.onCompleted: {
+                visualizerContentHost.childrenRect          // the first reading makes it, and says so: before the binding
+                drawn = Qt.binding(function() { return visualizerContentHost.childrenRect })
+            }
             opacity: visualizerPresentationRoot.quietShade
             ShaderEffectSource {
                 id: quietPicture

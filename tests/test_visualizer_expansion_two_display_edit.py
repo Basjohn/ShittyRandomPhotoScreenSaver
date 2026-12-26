@@ -91,6 +91,8 @@ class _View:
         self.calls: list[tuple[bool, bool]] = []
         self.kept_awake: list[tuple[str, bool]] = []
 
+    returning = False                 # awake: it was never put to rest
+
     def keep_awake(self, who, on):
         self.kept_awake.append((who, bool(on)))
 

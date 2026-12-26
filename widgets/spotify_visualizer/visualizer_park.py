@@ -115,7 +115,7 @@ class VisualizerPark:
     _silence_deadline: Any = None
     _stirred_at = float("-inf")                         # the newest ``stir``
     _kept_awake: frozenset = frozenset()                # who holds it awake (``keep_awake``)
-    _on_awake: "Callable[[], None] | None" = None       # ``when_awake``
+    _awaits_waking: tuple = ()                          # ``when_awake``: (who, do, given up), in the order asked
     _quiet_drawn = False                                # the host draws the quiet dim (``_project_quiet``)
 
     @property
@@ -187,6 +187,8 @@ class VisualizerPark:
                 active and reason == PARK_REASON_SETTINGS_SESSION and PARK_REASON_PAUSED not in reasons))
         finally:
             self._project_quiet()
+            if reasons - {PARK_REASON_NOTHING_PLAYS}:
+                self._give_up_waking()                # a waking cut short: nothing of it is done at a later one
 
     def _take_park_reasons(self, reasons: frozenset, *, settings_open: bool) -> bool:
         """``set_park_reason``'s change of state. ``settings_open``: Settings opened just now, under no pause."""
@@ -282,14 +284,40 @@ class VisualizerPark:
         return (self._pauses_in_silence and self._unparked and self._renewing and self._recovery_stage > 0
                 and self._mode_transition_phase in ("recovering", "waiting_target", "fading_in"))
 
-    def when_awake(self, callback: Callable[[], None]) -> bool:
-        """``stir``, and ``callback`` once the picture is fully shown again: for what only a resting Visualizer admits.
-        False, and nothing kept, when it is awake already: the caller goes on at once. The newest caller wins."""
+    # What waits for the waking: one way in (``when_awake``), two ways out, done (``_tell_awake``) or given up with its
+    # asker told (``_give_up_waking``: another reason parks it, or it retires). It never freezes while something waits.
+
+    def when_awake(self, do: Callable[[], object], *, given_up: Callable[[], object] | None = None,
+                   who: str = "") -> bool:
+        """``stir``, and ``do`` once the picture is fully shown again: for what only a resting Visualizer admits. False,
+        and nothing kept, when it is awake already: the caller goes on at once. What waits is done in the order asked,
+        as it would have been awake; ``given_up`` runs instead when the waking is cut short."""
         self.stir()
-        if not self.returning:
+        if not self.returning or self._park_reasons - {PARK_REASON_NOTHING_PLAYS}:
             return False
-        self._on_awake = callback
+        self._awaits_waking += ((who, do, given_up),)
         return True
+
+    def _tell_awake(self) -> None:
+        while self._awaits_waking and self._mode_transition_phase == "idle" and self._unparked:
+            (_who, do, _given_up), *rest = self._awaits_waking
+            self._awaits_waking = tuple(rest)
+            self._answer_waking(do)
+
+    def _give_up_waking(self, who: str | None = None) -> None:
+        """Nothing that waits (or nothing of ``who``'s) will be done: each asker is told."""
+        dropped = [entry for entry in self._awaits_waking if who is None or entry[0] == who]
+        self._awaits_waking = tuple(entry for entry in self._awaits_waking if entry not in dropped)
+        for _who, _do, given_up in dropped:
+            if given_up is not None:
+                self._answer_waking(given_up)
+
+    @staticmethod
+    def _answer_waking(answer: Callable[[], object]) -> None:
+        try:
+            answer()
+        except Exception:
+            logger.exception("[SPOTIFY_VIS][PAUSE] What waited for the Visualizer to wake failed")
 
     def _project_quiet(self) -> None:
         """The dim of a Visualizer that stands still by itself (decisions 14 and 22): from the freeze until the renewed
@@ -300,15 +328,6 @@ class VisualizerPark:
         if quiet != self._quiet_drawn and self._host is not None:
             self._quiet_drawn = quiet
             self._host.set_visualizer_quiet(quiet, QUIET_DIM_S if quiet else self._transition_half_duration_s)
-
-    def _tell_awake(self) -> None:
-        if self._on_awake is None or self._mode_transition_phase != "idle" or not self._unparked:
-            return
-        callback, self._on_awake = self._on_awake, None
-        try:
-            callback()
-        except Exception:
-            logger.exception("[SPOTIFY_VIS][PAUSE] What waited for the Visualizer to wake failed")
 
     def call_when_renewed(self, callback: Callable[[], None]) -> bool:
         """Run ``callback`` once at the first presentation the renewed session paces (its held frame begins to fade out,

@@ -566,6 +566,8 @@ class _VisualizerOwner:
         self.calls: list[tuple[bool, bool]] = []
         self.awake: list[tuple[str, bool]] = []
 
+    returning = False                 # awake: it was never put to rest
+
     def keep_awake(self, who, on):
         self.awake.append((who, on))
 

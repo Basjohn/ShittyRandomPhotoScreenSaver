@@ -1074,12 +1074,16 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if target_host is None or target_host is self._host:
             return False
 
-        def once_awake() -> None:
-            if not self.move_display(target_host, end_expanded=end_expanded, hop=hop, on_fade_out=on_fade_out,
-                                     on_fade_in=on_fade_in, on_complete=on_complete) and on_complete is not None:
+        def not_moved() -> None:
+            if on_complete is not None:
                 on_complete(False)
 
-        if self.when_awake(once_awake):
+        def once_awake() -> None:
+            if not self.move_display(target_host, end_expanded=end_expanded, hop=hop, on_fade_out=on_fade_out,
+                                     on_fade_in=on_fade_in, on_complete=on_complete):
+                not_moved()
+
+        if self.when_awake(once_awake, given_up=not_moved, who="move"):
             return True                               # it stood still because nothing plays: it moves once it runs
         if self._neighbour_prewarm is not None:
             if self._neighbour_prewarm[0] is target_host:
@@ -1132,7 +1136,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         return replace(record, scene_fade=_PREWARM_SCENE_FADE, content_fade=0.0)
 
     def _abandon_display_move(self) -> None:
-        self._on_awake = None                         # a move still waiting for the Visualizer to wake
+        self._give_up_waking("move")                  # one still waiting for the Visualizer to wake
         takeover = self._takeover
         move = None if takeover is None else takeover.move
         if move is None:
@@ -1933,7 +1937,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if (published and taken is not None and self._park_frame_owed is owed
                 and owed.settled(taken.state, now, shown=(
                     appeared and self._mode_transition_phase == "idle" and self._takeover is None
-                    and self._paused_frame_drawn(owed, now)))):
+                    and not self._awaits_waking and self._paused_frame_drawn(owed, now)))):
             self._park_on_shown_frame()
         return published
 
@@ -3266,7 +3270,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             self._release_preparation()
         self._retiring = True       # the first configure's deadline is inert from here, joined or not (A9-L1)
         self._drop_silence_deadline()
-        self._on_awake = None
+        self._give_up_waking()
         self._leave_playback()
         # Disarm the queued one-shot before touching Qt/engine retirement roots;
         # even a failed logical join must not make a stale transition callback

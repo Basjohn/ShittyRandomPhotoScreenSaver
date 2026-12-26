@@ -517,3 +517,74 @@ def test_a_visualizer_without_a_card_that_dimmed_is_taken_down_whole(qt_app, pcm
                 _pump(rig, 0.5)                                          # the dim has gone, and its item with it
             finally:
                 rig.close()
+
+
+@pytest.mark.qt
+def test_without_a_card_what_is_drawn_darkens_and_nothing_around_it_does(qt_app, native_core):
+    """The picture itself, read back from the hidden host: a flat wallpaper, a shape on it, and then the dim."""
+    import time
+
+    import numpy as np
+
+    from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
+    from tests._visualizer_frozen_settings import frozen_visualizer_settings
+    from tools.expanded_display_styles_evidence import CARD, native_item_fading
+    from tools.expanded_visualizer_evidence import HiddenDisplayHost, shipped_clip
+    from tools.visualizer_replay.engine import ReplayBeatEngine
+    from widgets.spotify_visualizer.feature_replay import configure_offline_controller, deterministic_clock
+    from widgets.spotify_visualizer.presentation_geometry import resolve_visualizer_presentation
+    from widgets.spotify_visualizer.quick_presentation_sync import QuickVisualizerPresentationSync
+    from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
+    from widgets.spotify_visualizer.tick_pipeline import logical_tick
+
+    mode, wallpaper, size = "sphere", (150, 190, 230, 255), (640, 360)
+    host = HiddenDisplayHost(*size, dpr=1.0)
+
+    def picture(done) -> np.ndarray:
+        end = time.perf_counter() + 20.0
+        while not done() or native_item_fading(host.scene):
+            assert time.perf_counter() < end
+            host.render()
+        return host.read()[..., :3].astype(int)
+
+    try:
+        scene = host.scene
+        host.set_wallpaper(wallpaper)
+        record = resolve_visualizer_presentation(
+            policy=get_visualizer_presentation_policy(mode), display_size=size, outer_origin=(120.0, 60.0), dpr=1.0,
+            **dict(CARD))
+        with deterministic_clock() as clock:
+            engine = ReplayBeatEngine(32)
+            controller = VisualizerRuntimeController(runtime_generation=1, initial_mode=mode,
+                                                     engine_factory=lambda _count: engine)
+            controller.engine = engine
+            configure_offline_controller(controller, mode, settings=frozen_visualizer_settings(mode))
+            identity = controller.begin_render_activation(engine_generation=engine.get_generation_id(),
+                                                          activation_id=engine.get_activation_id())
+            scene.set_visualizer_render_source(controller.render_bridge, identity)
+            sync = QuickVisualizerPresentationSync(
+                controller, resolve_presentation=lambda: record,
+                commit_presentation=lambda drawn: scene.apply_visualizer_presentation(drawn, active=True),
+                request_present=scene.request_visualizer_present)
+            for frame in shipped_clip(1.0).frames[:60]:
+                clock[0] = frame.timestamp_us / 1e6
+                controller.playing = frame.playing
+                engine.set_playback_state(frame.playing)
+                engine.accept_feature_frame(frame)
+                logical_tick(controller.logical_tick_state)
+                sync.sync_latest()
+                host.render()
+            root = scene._visualizer_root
+            assert not root.property("cardShellEnabled")
+            playing = picture(lambda: True)
+            scene.set_visualizer_quiet(True, 0.0)
+            quiet = picture(lambda: float(root.property("quietShade")) >= float(root.property("quietDim")) - 1e-3)
+            controller.close_render_admission()
+    finally:
+        host.close()
+    away = np.abs(playing - np.array(wallpaper[:3])).max(axis=2)
+    around, shape = away == 0, away > 60
+    assert around.sum() > 10_000 and shape.sum() > 5_000                     # there is a wallpaper, and a shape on it
+    assert np.abs(quiet - playing)[around].max() <= 1                        # the wallpaper is as it was
+    assert (quiet <= playing + 1).all()
+    assert quiet[shape].sum() < 0.8 * playing[shape].sum()                   # and the shape is plainly darker
