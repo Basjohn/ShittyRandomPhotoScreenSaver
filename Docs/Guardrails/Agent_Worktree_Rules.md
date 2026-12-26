@@ -9,6 +9,11 @@ own side of the workflow (dispatch, audit, merge, handover after a usage cut-off
 your plan item's name and the line "started". The lead's tooling treats a worktree without a journal as an agent
 that never started.
 
+**Never end a turn without a commit of your own on the branch,** an empty one if nothing tracked has changed (`git
+commit --allow-empty -m "Work so far lies in .artifacts"`). A worktree without one counts as unused and is deleted the
+moment you stop, `.artifacts/handover` with it. (26 Dec: a builder's scripts went that way and had to be put together
+again from its transcript.)
+
 ## Environment (binding; calls outside these shapes are refused and waste a turn)
 - You are in a git worktree of the SRPSS repository (PySide6/Qt Quick screensaver with music visualizers, Windows 11).
   Your cwd is the worktree. One simple command per Bash call: no `&&`, `;`, `||`, pipes, subshells, `$(...)`, heredocs
