@@ -44,17 +44,17 @@ between; idle is slow.
 ## Handover
 
 For a builder who has never seen this work. The first part, frost on the bubbles, is built and sits behind the Ice
-switch, on in Ice Passage alone. How it works: [as built](#shell-frost-as-built). The sheet, the lumps and their dust stand
-as a candidate: [the scene as built](#the-scene-as-built-rough).
+switch, on in Ice Passage alone. How it works: [as built](#shell-frost-as-built). The sheet, the lumps and their dust
+stand as a candidate: [the scene as built](#the-scene-as-built-rough).
 
 **The ice ceiling, where it stands (26 Dec, ninth round).** It is floes drawn with mesh shaders, no longer a closed
 cover in the water's own text. How it works: [the scene as built](#the-scene-as-built-rough). The operator on the way
 there: "Ice lacks translucency and proper light diffusion, is not broken up in any areas, is too patterned and does not
 feel like genuine geometry floating on the surface"; then "Yes the sun does not just suddenly stop existing, it exists
 on the whole surface, just brighter at points"; then of a later look "is already a positive improvement". Not accepted
-yet: `[~]`, on in Ice Passage alone. The operator on this round's pictures: generally the right direction; the light on the
-surface and the floating pieces are good and stay as they are; the film on the bubbles lay on wrong sides, mended since
-(the side that freezes, below).
+yet: `[~]`, on in Ice Passage alone. The operator on this round's pictures: generally the right direction; the light on
+the surface and the floating pieces are good and stay as they are; the film on the bubbles lay on wrong sides, mended
+since (the side that freezes, below).
 
 - **The bar** is the state called f6 (`8143258de`), home view at 12 s. Every later change is laid beside it at the same
   view and moment.
@@ -590,37 +590,55 @@ was to them not perfect and the right direction.
 - **Judged whole, never by parts:** each round is one look at the scene, still and in motion with music, loud and quiet,
   beside the round before and the target. A change that helps one thing and hurts another goes out. Two rounds without a
   clear win end it.
-- **Where the music shows** (from fixed scales, up from a rest and never under it): *drums:* the bubbles breathe, each
-  size in its own way, and a burst of fine dust leaves bubble and lump. *The passage:* the frost climbs and draws back,
-  the stream runs faster. *The voice:* the shafts in the water. *High notes:* single grains of the rime glint. *Idle:*
-  everything drifts slowly and nothing stands still. The floes' light is closed and does not take part.
+- **Where the music shows,** as built and as `3_reactions.png` has it (from fixed scales, up from a rest and never under
+  it). *Each beat:* the bubbles swell and fall back, the large ones by their own, slower way, the small ones quicker and
+  further. *The passage:* the stream runs faster and sways a little more, the shafts in the water grow stronger, the ice
+  in the bubbles climbs and draws back over seconds. *Idle:* everything drifts slowly and nothing stands still. The
+  floes brighten a little with the music, and that is as built; their light is closed. There is no burst of dust and no
+  glint on high notes: neither is built, and none is to be added.
 - **Not in it:** the chunks' break-up and standing crystals; they may follow when the preset stands.
 
-- [~] **The preset: Ice Passage, slot 13** (26 Dec, round one, not yet judged), made of values. It began from the test
-  look (`.artifacts/handover/ice_tools/ice_passage.json`, local). More and smaller bubbles in the middle distance, a
-  slower stream, softer beats, thin tails. Haze stays 0 and Light Rays at .05 to .25: more of either whitens the
-  surface.
-  - *The surface is the test look's:* floes without bubbles in five views at 12 and 28 s, no fifth of it more than .9 of
-    255 apart, the share over 235 within .01 %.
+- [~] **The preset: Ice Passage, slot 13** (26 Dec, round two, by plan the last; not yet judged), made of values. It
+  began from the test look (`.artifacts/handover/ice_tools/ice_passage.json`, local). Haze stays 0 and Light Rays at .05
+  to .25: more of either whitens the surface. Round two changed only how many bubbles there are and how large (Large
+  Bubbles 14 to 19, Mid Bubbles 28 to 50, Large Size 1.8, Small Size 1.25, Size Variety 1); every strength of a reaction
+  is round one's.
+  - *One bubble leads* in 89 % of 153 moments of three songs (round one 73 %), the next one 2.9 times smaller (median).
+    Between the leader and the tiny ones there are now middle sizes: 3.9 of 30 to 55 pixels in the picture (2.3).
   - *What the music shows,* on recorded songs, rest to loud: the stream .23 to 1.71 of its pace; a large bubble .54 to
     1.39 of its size, a small one .67 to 1.63; the shafts .05 to .18; the ice from bare to about two thirds of its range
     within some 8 s, and slowly back after the player stops. *Not to be seen:* Particles (.03 to .12), and the number of
     bubbles, which follows the passage only over tens of seconds since they live long. Once it plays, a soft song and a
-    loud one lie close together (passage about .56 and .64), for the level is evened out: the plain steps are silence,
-    the song's start and the stop.
-  - *Strobe,* the loudest 10 s at 30 pictures a second: no area of a hundredth turns by more than a fifth more than
-    once; the ceiling changes by at most 10 % and none of its points turns more than twice a second. A song that sets in
-    after silence changes one area by 79 %, once: the large bubble's swell.
-  - *Cost* at 4K, 2,775 MHz: 6.1 ms with ice, 3.9 without, so all ice 2.2 (limit 2.5); the tails about .1.
-  - *Short, worst first:* two large bubbles can lie over one another before the sun, and then neither leads; behind some
-    large bubbles the dust runs along the stream and the tail along the bubble's own past way, a little apart; the water
-    is paler and the shafts softer than the mock's.
-  - *Pictures:* `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_ice_passage_one/`, `1_beside.png` first.
+    loud one lie close together, for the level is evened out: the plain steps are silence, the song's start and the
+    stop.
+  - *Strobe,* the loudest 10 s at 30 pictures a second, home and toward the sun: an area of a hundredth turns by more
+    than a fifth at most four times in the ten seconds, always where the bubble that leads swells on a beat; the ceiling
+    changes by at most 10 %.
+  - *Cost* at 4K, 2,775 MHz: 6.05 ms with ice, 4.37 without, so all ice 1.7 (limit 2.5). A step of the simulation costs
+    .1 ms more on average and at most some 4 ms (steps in which a bubble sets out), its first one 32 ms instead of 15.
+  - *Short, worst first:* toward the sun bubbles and lumps still pass before one another for some seconds, since places
+    are chosen for the home view alone; there two that lead can be in sight at once; for a few seconds between two
+    leaders (home, 12 s) none is much larger than the rest. The water is paler and the shafts softer than the mock's.
+  - *Pictures:* `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_ice_passage_two/`, `1_beside.png` first.
+- [~] **Nothing large stands in anything else,** as the home view sees it. Two causes lay behind it. Some large bubbles
+  were one body: they set out side by side with the room they need at rest, and the first loud beat fused them. The
+  others, and the lump that rode on a bubble, only covered each other in the picture, two to eight units apart in the
+  water, and went on together at nearly one pace. Night Water does nothing about it (clear glass may overlap); the shelf
+  refuses such places. The ice scene now does its own (`_led_place`, `_led_rooms`): each bubble takes the roomiest of
+  fourteen places, by how large it and all others, lumps too, are seen on their whole way at their fullest, or waits.
+  `lumps_under_way` is the lumps' path on the CPU, held to the shader's by a drawn test. What is much smaller may still
+  pass before or behind a large one. Fused pairs of large ones: none in 153 moments (.24 a moment before); a bubble and
+  a lump before one another .12 a moment, by a stricter measure than round one's .88.
 - [~] **A bubble's trail has its tail under the dust.** Wake Trails sets both how many bubbles have one and how strong
   it is, so no value gives many faint ones, and the usual tail is a sheet of glass with hard walls. In a scene with Ice
   Dust it is drawn from the same text without walls (`tail_under_dust`, packs `eb_trails_ice`): brightest at the bubble,
   soon gone. Two in five of a trail's grains are the finest and stay in its first third, so it is finer and denser at
-  the head.
+  the head. *Round two:* a tail followed the way its bubble had come, sway and drifting water with it, while the dust
+  lies straight down the stream; it now lies where the dust does (`tails_along`). Its fine lines are a pixel wide at any
+  size, so behind a large bubble they were scratches: only narrow tails keep them.
+- [~] **A trail is as long as its lump is large:** 9.2 of its half widths. Before, every lump had 2.4 units of trail and
+  some more for its size, so a tiny one dragged a loose worm of dust. As a lump wears away its trail ends sooner and is
+  gone before it is. A tiny bubble's trail is shorter in the same way.
 - [~] **A bubble that comes near is held small whole,** in the ice scene: its tail and beads with it, and a fused one by
   its largest body. By a small first body the large one outgrew the hold on a beat, and the lens let it vanish until the
   next.

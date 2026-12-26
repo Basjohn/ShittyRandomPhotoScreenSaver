@@ -629,7 +629,9 @@ void main() {
 _TAIL_UNDER_DUST = (
     ("    float body = 1.0 - smoothstep(1.0 - 1.5 * pixel - blur, 1.0, abs(x));\n", "    float body = 1.0 - smoothstep(0.05, 0.95, abs(x));\n"),
     ("    float rim = exp(", "    float rim = 0.0 * exp("),
-    ("    fine *= body * smoothstep(0.85, 0.55, abs(x)) * sharp;\n", "    fine *= 0.55 * body * sharp * (1.0 - 0.8 * s) * (1.0 - smoothstep(0.008, 0.022, vWidthPx / max(uTargetSize.y, 1.0)));\n"),   # as wide as a pixel at any size: of a wide one, scratches
+    # Its lines are as wide as a pixel at any size: a small one's fill it, across a wide one they were scratches.
+    ("    float strands = pow(web, 5.0) * body * sharp;\n", "    float strands = pow(web, 5.0) * body * sharp * (1.0 - smoothstep(0.008, 0.022, vWidthPx / max(uTargetSize.y, 1.0)));\n"),
+    ("    fine *= body * smoothstep(0.85, 0.55, abs(x)) * sharp;\n", "    fine *= 0.55 * body * sharp * (1.0 - 0.8 * s) * (1.0 - smoothstep(0.008, 0.022, vWidthPx / max(uTargetSize.y, 1.0)));\n"),
     ("(1.0 - smoothstep(TRAIL_FADE, 1.0, s));\n", "pow(1.0 - s, 1.6);\n"),
     ("smoothstep(0.06, 0.16, vWidthPx / ", "smoothstep(0.14, 0.26, vWidthPx / "),                     # as wide as the bubble that leads
     ("    float fill = body * (0.03 + 0.14 * ", "    float fill = body * (0.05 + 0.10 * "),

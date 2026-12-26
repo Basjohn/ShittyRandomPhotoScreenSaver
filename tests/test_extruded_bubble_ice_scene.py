@@ -325,30 +325,65 @@ def test_drawn_the_sheet_draws_no_line_across_the_water_at_the_horizon(drawn):
     assert alone.max() < 3.0, alone
 
 
+_LUMPS_SCENE = {"frost": (0.0, 0.0), "stream_direction": [-1.0, 0.0, 0.0, 1.0, 0.0, 0.0], "emission_geometry": "SCENE"}
+
+
+def _lumps_seen(travel, much, size=_SIZE):
+    """Each lump of that scene in the picture: column, row, half width (pixels), how far behind the eye it is (units) and how much
+    of its full width is left of it."""
+    from rendering.gl_programs.extruded_bubble_ice_lumps import lumps_under_way
+    from rendering.gl_programs.extruded_bubble_scene import parameter_camera
+    from rendering.native.extruded_bubble_values import card_geometry
+    from ui.studio.native_viewport import studio_presentation
+
+    extent = tuple(map(float, size))
+    aperture = card_geometry(studio_presentation("extruded_bubble", extent, extent, (), dpr=1.0))["aperture"]
+    to_world, _to_view, eye, tan, _projection = parameter_camera(_parameters(ice=True, ice_dust=0.0, **_LUMPS_SCENE), size[0] / size[1], aperture)
+    places, half, most = lumps_under_way(travel, (1.0, 0.0, 0.0), much)
+    below = places[0][:, 1] < 6.0                                  # close under the surface the shader has none
+    seen = (places[0][below] - np.asarray(eye, float)) @ np.asarray(to_world, float).reshape(3, 3).T
+    unit = 0.5 * size[1] / (np.maximum(-seen[:, 2], 0.1) * tan[1])
+    return np.stack([0.5 * size[0] + seen[:, 0] * unit, 0.5 * size[1] - seen[:, 1] * unit, np.minimum(half[0][below], -most[below] * seen[:, 2]) * unit, seen[:, 2],
+                     half[0][below] / (0.12 + 1.98 * (most[below] - 0.030) / 0.115)], 1)
+
+
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_the_lumps_are_where_the_bubbles_take_them_to_be(drawn):
     """The bubbles set out clear of the lumps by ``lumps_under_way``: the same places and sizes as the shader's."""
-    from rendering.gl_programs.extruded_bubble_ice_lumps import lumps_under_way
-    from rendering.gl_programs.extruded_bubble_scene import parameter_camera
-
-    scene = {"frost": (0.0, 0.0), "ice_dust": 0.0, "stream_direction": [-1.0, 0.0, 0.0, 1.0, 0.0, 0.0], "emission_geometry": "SCENE"}
-    to_world, _to_view, eye, tan, _projection = parameter_camera(_parameters(ice=True, **scene), _SIZE[0] / _SIZE[1], 1.0)
     here = []
     for travel in (3.0, 40.0, 95.0):
-        there, none = (drawn(1.0, None, ice_chunks=(much, much), travel=travel, **scene) for much in (1.0, 0.0))
+        there, none = (drawn(1.0, None, ice_chunks=(much, much), ice_dust=0.0, travel=travel, **_LUMPS_SCENE) for much in (1.0, 0.0))
         lumps = np.abs(there - none).sum(-1) > 24
-        places, half, most = lumps_under_way(travel, (1.0, 0.0, 0.0), 1.0)
-        seen = (places[0] - np.asarray(eye, float)) @ np.asarray(to_world, float).reshape(3, 3).T
-        below = places[0][:, 1] < 6.0                              # close under the surface the shader has none
-        for (x, y, back), wide, widest in zip(seen[below], half[0][below], most[below]):
-            unit = 0.5 * _SIZE[1] / (max(-back, 0.1) * tan[1])
-            column, row, across = 0.5 * _SIZE[0] + x * unit, 0.5 * _SIZE[1] - y * unit, min(wide, -widest * back) * unit
+        for column, row, across, back, _left in _lumps_seen(travel, 1.0):
             if back > -7.0 or across < 5.0 or not (across < column < _SIZE[0] - across and across < row < _SIZE[1] - across):
                 continue
             r, c, w = round(row), round(column), round(0.4 * across)
             here.append(lumps[r - w:r + w + 1, c - w:c + w + 1].mean())
     assert len(here) >= 6 and np.median(here) > 0.95 and np.mean(np.array(here) > 0.4) > 0.9, here     # none is round
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_a_small_lumps_trail_is_no_longer_than_so_many_of_its_widths(drawings):
+    """A small lump that trailed as far as a large one was a loose worm of dust with no head."""
+    size, much, close, far, alone = (1920, 1080), 0.6, 0, 0, 0
+    draw = drawings(size)
+    for travel in (3.0, 14.0, 24.0, 40.0, 51.0, 62.0, 78.0, 95.0):
+        dust = [draw(1.0, None, ice_chunks=(there, there), ice_dust=by, travel=travel, **_LUMPS_SCENE) for there in (much, 0.0) for by in (1.0, 0.0)]
+        lit = np.abs(dust[0] - dust[1] - dust[2] + dust[3]).sum(-1) > 5
+        lumps = [lump for lump in _lumps_seen(travel, much, size) if lump[3] < -1.0 and lump[2] > 0.5]
+        for column, row, across, _back, whole in lumps:            # it goes to the right: its trail is on its left
+            left, high = column - 24.0 * across, 3.0 * across + 3.0
+            if whole < 0.8 or not 3.0 < across < 16.0 or left < 0 or column > size[0] or not high < row < size[1] - high:
+                continue
+            if any(o[0] != column and left - 3.0 * o[2] < o[0] < column + 16.0 * o[2] / max(o[4], 0.1) and abs(o[1] - row) < high + 4.0 * o[2] for o in lumps):
+                continue                                           # another's dust may lie there
+            band = lit[round(row - high):round(row + high) + 1]
+            close, far = close + band[:, round(column - 9.0 * across):round(column - 1.5 * across)].sum(), far + band[:, round(left):round(column - 11.0 * across)].sum()
+            alone += 1
+    # Free specks drift through both windows; with a length of its own for the small ones it was a third.
+    assert alone >= 8 and close > 2000 and far < 0.2 * close, (alone, close, far)
 
 
 @pytest.mark.qt

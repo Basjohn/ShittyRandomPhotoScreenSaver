@@ -258,19 +258,20 @@ _FLOCK_FROM, _FLOCK, _FLOCK_STEP, _FLOCK_EVERY = 0.45, (4, 6), (0.03, 0.13), 1.1
 
 # The ice scene's order (``led``). One bubble leads: its radius (world units, at Large Size 1), its way through the middle of
 # the water, so it is in the middle distance from every side, how far along the next one may set out behind it, and how far it
-# waits for a way that is free. The other
-# large ones are at most a share of it and go so far beside its way, near enough to be seen and never in it.
+# waits for a way that is free. The other large ones are any share of it between two (less varied: the larger) and go so far
+# beside its way, near enough to be seen and never in it.
 LEADS = 0.216 * WORLD_UNIT
-_LED_MIDDLE, _LED_PAST, _LED_LATE, _LED_NEXT, _LED_WITHIN = (1.8, 2.2), -2.0, 1.0, 0.46, (6.4, 12.0)
+_LED_MIDDLE, _LED_PAST, _LED_LATE, _LED_NEXT, _LED_WITHIN = (2.4, 2.6), -4.0, 4.0, (0.24, 0.56), (6.4, 12.0)
 # Ice is not clear as glass is, so no two of a like size cover each other, a bubble and a lump no more than two bubbles, as the
 # scene's home view sees them (its eye) and at their fullest, now and on their way: each new one takes the roomiest of a few
 # places, seen at so many steps so far apart, and waits where even that is less than so much room (1: they touch). What is less
-# than a share of the other's size may pass before it, and two that are both seen narrower than so much of their distance pass
+# than a share of the other's size may pass before it (a lump a far smaller one: it goes nearly the bubbles' pace, and hung on
+# the one that leads), and two that are both seen narrower than so much of their distance pass
 # as they like. None is seen wider than the last (the hold near the eye). At their fullest is as a loud song swells them (the
 # drive it reaches), and what is wider than so much then passes the eye no nearer than so far: the middle sizes stand in the
 # middle distance too.
 _LED_EYE, _LED_PLACES, _LED_STEPS, _LED_ROOM = (0.0, -0.18, 15.0), 14, (7, 5.5), 0.95
-_LED_LIKE, _LED_FREE, _LED_SEEN, _LED_DRIVE, _LED_NEAR = 0.30, 0.028, 0.20, 0.75, (0.40, 8.0)
+_LED_LIKE, _LED_FREE, _LED_SEEN, _LED_DRIVE, _LED_NEAR = (0.30, 0.12), 0.028, 0.20, 0.75, (0.40, 8.0)
 
 
 def under_floor(point, radius: float, floor) -> float:
@@ -608,8 +609,8 @@ class ExtrudedBubbleSimulation:
                 self._led_lumps = asked, (ice, np.minimum(ice_wide, most))
             to, wide = (np.concatenate(pair, 1) for pair in zip((to, wide), self._led_lumps[1]))
         apart = np.sqrt(np.maximum(2.0 - 2.0 * own @ to.swapaxes(1, 2), 0.0))
-        mine, theirs = width[:, :, None], wide[:, None]
-        like = ((mine > _LED_LIKE * theirs) & (theirs > _LED_LIKE * mine) & ((mine > _LED_FREE) | (theirs > _LED_FREE)) & shown[:, :, None])
+        mine, theirs, least = width[:, :, None], wide[:, None], np.where(np.arange(wide.shape[1]) < bubbles, *_LED_LIKE)
+        like = ((mine > least * theirs) & (theirs > least * mine) & ((mine > _LED_FREE) | (theirs > _LED_FREE)) & shown[:, :, None])
         room = np.where(like, apart / (mine + theirs), 9.0)
         return room.min((0, 2), initial=9.0), apart[..., :bubbles].min((0, 2), initial=9.0), shown.any(0)
 
@@ -664,7 +665,7 @@ class ExtrudedBubbleSimulation:
         led = controls.led and controls.emission_geometry == "SCENE" and controls.stream_path is not None
         leads = led and large and not self._led_on(direction)
         if led and large:
-            radius = LEADS * self._applied_sizes[large] if leads else min(radius, _LED_NEXT * LEADS * self._applied_sizes[large])
+            radius = LEADS * self._applied_sizes[large] * (1.0 if leads else _LED_NEXT[1] - (_LED_NEXT[1] - _LED_NEXT[0]) * controls.size_variety * rng.random())
         envelope = self._breath.envelope if large else self._body_small_envelope
         strength = controls.breathing if large else controls.small_pulse
         prospective = radius * _reaction_scale(strength, envelope, *(_LARGE_REACTION if large else _SMALL_REACTION))
