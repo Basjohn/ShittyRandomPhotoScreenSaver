@@ -47,12 +47,12 @@
         "extruded_bubble_ray_modulation": 1.0,
         "extruded_bubble_ray_shimmer": 0.5,
         "extruded_bubble_large_bubbles": [
-          14,
-          19
+          10,
+          15
         ],
         "extruded_bubble_mid_bubbles": [
-          28,
-          50
+          29,
+          31
         ],
         "extruded_bubble_bead_chains": [
           2,
@@ -70,9 +70,9 @@
         "extruded_bubble_soft_tails": 0.65,
         "extruded_bubble_wake_tint": 1.0,
         "extruded_bubble_dissolve": true,
-        "extruded_bubble_doublets": 0.0,
+        "extruded_bubble_doublets": 0.09752747252747249,
         "extruded_bubble_size_variety": 1.0,
-        "extruded_bubble_leader": true,
+        "extruded_bubble_leader": false,
         "extruded_bubble_columns": 0.0,
         "extruded_bubble_bubble_spread": 1.0,
         "extruded_bubble_stream_direction": [
@@ -132,14 +132,14 @@
         "extruded_bubble_sway": 0.4,
         "extruded_bubble_breathing": [
           0.14,
-          0.22
+          0.6
         ],
         "extruded_bubble_small_pulse": [
           0.12,
-          0.18
+          0.4503831417624522
         ],
         "extruded_bubble_sustained": 0.6,
-        "extruded_bubble_smoothing": 0.5,
+        "extruded_bubble_smoothing": 0.5478615071283096,
         "extruded_bubble_extra_calm": 1.0,
         "extruded_bubble_decay": 0.8,
         "extruded_bubble_idle": 0.5,
