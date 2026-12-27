@@ -332,7 +332,8 @@ void main() {
     } else {
     float surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,uHot.w).r;
     vec2 broad=broadSlope*uFloorTone.y;
-    vec2 micro=slopeAt(vWorldPos.xz,dWorldXz,uFloor.y,0.0)*uFloorTone.z;
+    vec2 micro=vec2(0.0);           // it shows only where it moves the reflection
+    if(uRipple.y!=0.0 || uRipple.z!=0.0) micro=slopeAt(vWorldPos.xz,dWorldXz,uFloor.y,0.0)*uFloorTone.z;
     vec2 axes=vec2(dot(vec3(broad.x,0,broad.y),groundRight),dot(vec3(broad.x,0,broad.y),groundForward));
     vec2 fine=vec2(dot(vec3(micro.x,0,micro.y),groundRight),dot(vec3(micro.x,0,micro.y),groundForward));
     vec2 offset=axes*uRipple.x+fine*vec2(uRipple.y,uRipple.z);
@@ -410,8 +411,12 @@ void main() {
     if(puddled) {
         // Water hides the ground's relief. Dry ground beside it is dark and stands up in stones: what shows them is the
         // glint of their wet faces, in the ribbons' colours near them and faintly in the night's far off.
-        vec2 stones=slopeAt(vWorldPos.xz,dWorldXz,STONE_TILE,0.0)*STONE_TILE;
-        vec2 gravel=slopeAt(vWorldPos.zx,mat2(dWorldXz[0].yx,dWorldXz[1].yx),0.31*STONE_TILE,0.0).yx*0.31*STONE_TILE;
+        // Where the water lies flat over them, out of reach of its edge's light, they show in nothing below.
+        vec2 stones=vec2(0.0), gravel=vec2(0.0);
+        if(wet.water<1.0 || wet.shore>1e-12) {
+            stones=slopeAt(vWorldPos.xz,dWorldXz,STONE_TILE,0.0)*STONE_TILE;
+            gravel=slopeAt(vWorldPos.zx,mat2(dWorldXz[0].yx,dWorldXz[1].yx),0.31*STONE_TILE,0.0).yx*0.31*STONE_TILE;
+        }
         float facing=-dot(vec3(stones.x,0,stones.y)+0.6*vec3(gravel.x,0,gravel.y),groundForward);
         // Where real stones lie (stones.py) the ground between them is only a dark gap; where they are too far to draw it
         // stands in for them.
@@ -424,7 +429,7 @@ void main() {
         vec2 tilt=STONE_TILT*(stones+gravel);
         caught=clamp(screenUv+bentReflection(vWorldPos,normalize(vec3(-tilt.x,1.0,-tilt.y)),screenUv,STONE_REACH),
                      vec2(0.0),vec2(1.0));
-        if(uSpecMode!=3 && uFloor.z>0.0)
+        if(glint>0.0 && uSpecMode!=3 && uFloor.z>0.0)
             specular+=min(textureLod(uReflection,caught,STONE_BLUR).rgb,vec3(6.0))*STONE_GLINT*glint;
         specular+=(pool+uAmbient*uFloorTone.x)*NIGHT_GLINT*glint;
         // The water's edge catches the light where the grain turns it that way, so it comes and goes along the shore.
@@ -459,7 +464,8 @@ void main() {
         if(uMirror.z>0.0) {
             // The floor's relief breaks the pools' edges, as it does the reflected light's.
             vec2 wide=slopeAt(materialXz,dMaterialXz,uFloor.x,uMaterialShape.y)*uFloorTone.y;
-            vec2 small=slopeAt(vWorldPos.xz,dWorldXz,uFloor.y,0.0)*uFloorTone.z;
+            vec2 small=vec2(0.0);
+            if(uRipple.y!=0.0 || uRipple.z!=0.0) small=slopeAt(vWorldPos.xz,dWorldXz,uFloor.y,0.0)*uFloorTone.z;
             there+=vec2(dot(vec3(wide.x,0,wide.y),groundRight),dot(vec3(wide.x,0,wide.y),groundForward))*0.4*uRipple.x
                   +vec2(dot(vec3(small.x,0,small.y),groundRight),dot(vec3(small.x,0,small.y),groundForward))*0.4*uRipple.yz;
             image=mirrorPools(there,uMirror.z,uMirror.y,max(1.0-2.0*uMaterial.z*rise,0.0));
@@ -468,9 +474,12 @@ void main() {
             // from whichever side of the ribbons the eye looks.
             float along=seen.z<0.0?min(seen.z,-1e-3):max(seen.z,1e-3);
             float hangs=max(-seen.y*(RIBBON_AXIS_Z-vWorldPos.z)/along,0.0);
-            vec4 at=uMvp*vec4(vWorldPos,1.0), way=uMvp*vec4(groundRight,0.0);
-            image=mirrorSoft(there,max(uMirror.y,0.0)*hangs*length(0.5*(way.xy*at.w-at.xy*way.w))/(at.w*at.w));
-            if(puddled && wet.water>0.0) {
+            if(!puddled) {
+                vec4 at=uMvp*vec4(vWorldPos,1.0), way=uMvp*vec4(groundRight,0.0);
+                image=mirrorSoft(there,max(uMirror.y,0.0)*hangs*length(0.5*(way.xy*at.w-at.xy*way.w))/(at.w*at.w));
+            } else if(wet.water<=0.0) {
+                image=vec4(0.0);                              // dry ground holds no picture: its share below is none
+            } else {
                 float far=length(seen)*abs(RIBBON_AXIS_Z-vWorldPos.z)/abs(along), lean=uMirror.y>=0.0?WATER_LEAN:0.4*WATER_LEAN;
                 lean*=2.0/sqrt(1.0+lean*lean*far*far/(WATER_DRAWN*WATER_DRAWN));
                 // The waves the eye does see slide the light along itself far more than across.
@@ -504,8 +513,10 @@ void main() {
         mirrored=image.rgb*smoothstep(0.25,1.2,dot(image.rgb,vec3(0.2126,0.7152,0.0722)));
     }
 #endif
-    float clear=mistTransmittance(vWorldPos);
-    colour=mistOver(colour,uBackdrop,vWorldPos);
+    // The mist read once (``mistOver`` and how much of the floor's light comes through it).
+    float clear;
+    if(uFogRange.w>0.5) { vec4 fog=fogVolumeAt(vWorldPos); clear=fog.a; colour=colour*fog.a+fog.rgb; }
+    else { clear=mistTransmittance(vWorldPos); colour=mix(mistColour(uBackdrop,vWorldPos),colour,clear); }
     FragColor=vec4(colour,1.0);
     vec3 glowing=(specular+mirrored)*clear;
     Emission=vec4(glowing,dot(glowing,vec3(0.2126,0.7152,0.0722)));
