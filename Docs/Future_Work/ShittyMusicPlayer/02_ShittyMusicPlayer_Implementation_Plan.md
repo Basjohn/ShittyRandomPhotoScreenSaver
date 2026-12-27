@@ -297,7 +297,11 @@ Files" or was typed. It then lists what the core plays.
       and `linux-build.yml`, whose native core comes from a run before it (97 to 112). Measured on 27 December: Windows
       then waits for it, 13 minutes instead of the native core's 3, so a product takes 30 minutes instead of 20. Linux
       takes 35 minutes, because there the 615 controls run, so a product takes 53 instead of 18. A shorter way is built
-      only if the lead asks for it.
+      only if the lead asks for it. **The order of the jobs is proven without a product** (27 December, three throwaway
+      workflows made out of these two by a script and gone again): both ran to their end with the module standing in the
+      release tree (runs 52083145806 and 52083145723), and behind an audio build that was refused nothing began
+      (52083145704). Not shown by it: that the products compile with the module in them, that they carry and play it,
+      and the Linux build's native core from an earlier run. The next ordered product build shows these.
 - [~] **The gate stays shut for the player** (`tools/frozen_build_audit.py:29` to 43, `tools/build_layout.ps1:482`,
       read by `tools/linux_build.py:206` to 212, `tools/built_product_run.py:95`): `_srpss_app_sound` is required in
       every product; `smp`, `_srpss_audio_core` and `_srpss_audio_listener` are refused as before.
