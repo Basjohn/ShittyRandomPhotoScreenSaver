@@ -261,6 +261,7 @@ void main() {
 #endif
     float speck = 1.0 - smoothstep(1.0, 2.5, pixels);
     // A bead of a pixel or less is all speck light below: its trace would be thrown away.
+    glassWhole = vSphere.w / (uPixelSize * framedPixelDepth(max(-vSphere.z, 0.1)));
     vec4 shaded = speck < 1.0 ? shadeBubble(rayOrigin, ray, vSphere, pixels, soft, front) : vec4(0.0);
     if (uDiag == 5) shaded = vec4(vec3(coverage), 1.0);
     float centreness = clamp(dot(-ray, normalize(front - vSphere.xyz)), 0.0, 1.0);
@@ -463,6 +464,7 @@ void main() {
         coverage *= dissolveKeeps(mix(0.5 - 0.5 * body_.y, dissolveLast(world_), 0.4), 1.4 * body_, vInfo.z, localPixels, film);
         if (coverage <= 0.0) discard;
     }
+    glassWhole = vBound.w / (uPixelSize * framedPixelDepth(max(-vBound.z, 0.1)));
     vec4 shaded = shadeBubble(rayOrigin, ray, tangent, localPixels, 0.0, rayOrigin + point);
 #ifdef EB_CLEAR_GLASS
     shaded.rgb = mix(glassHaze(shaded.rgb, point), shaded.rgb, glassVeiled);

@@ -66,6 +66,15 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       leaves, stems, rock and shelf solids (`extruded_bubble_program.py`, `extruded_bubble_shelf.py`) are drawn that
       way. Cure: `layout(early_fragment_tests) in;` in each such fragment that neither writes its own depth nor cuts a
       shape out by throwing pixels away; measure before and after. Owner: Extruded Bubble's builder.
+- [ ] **The inner ring of a big, out-of-focus bubble near the eye is stepped (27 Dec, the lead, Night Water at 4K,
+      native): a question to the operator, nobody works on it before their yes** ([the
+      rule](../Guardrails.md#accepted-looks)). Looked at in normal size: the steps show there too, on the bubble at the
+      upper right of picture 2168 of `cindarellaman_heavy2`, and the glass of before the cuts has them as well. The
+      picture is `near_bubble_stepped_ring.png` in
+      `.artifacts/evidence/visualizers/shared/held_faults/20261227_lead_look/for_operator/`. Likely cause, not proven:
+      the near layer's blur is read from a smaller copy, chosen by the widest blur of the layer (`DefocusStep`,
+      `u_defocus_level`), so a bubble that is only a little out of focus comes back up in blocks. Owner: Extruded
+      Bubble's glass.
 - [ ] **Stair-stepped sheet edges on Waveform's ribbons (22 Dec, Visual Auditor, seen on Bead Me Up at 1600x900): a
       question to the operator since 27 Dec, nobody works on it before their yes** ([the
       rule](../Guardrails.md#accepted-looks)). The lead looked: visible in normal size at 1920x1080, hard to see at 4K;
@@ -78,8 +87,11 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] <a id="stored-proofs"></a>**One of the eight stored reactivity checks can judge nothing yet: Extruded Bubble's
       (four on 25 Dec, each mode's 60 s take `nightsolong_acousticsoft1`, layer L, on main).** Bubble, Spectrum,
       Oscilloscope and Spline Curve were the same as their stores; Extruded Spectrum, Neon Lake and Waveform are taken
-      again. Sphere and Concrete Rain have none. Owner: the lead, before the proofs of the [core's one
-      build](NativeCoreOneBuild.md) and before Extruded Bubble's next acceptance.
+      again. Sphere and Concrete Rain have none. Its thirteen stored runs differ from today in the settings identity
+      only. Owner: the lead, **once, before the merge of the glass builder's last piece (Ice Passage), which closes the
+      mode's pass** ([the guide's rule for a full set](../Guides/Fast_Reactivity_Baselines.md)); about 19 minutes on one
+      processor thread:
+      `python tools/visualizer_replay/native_record_identity.py --mode extruded_bubble --store compare --stored --readmit-provenance --full --milestone-reason "..." --out .artifacts/evidence/visualizers/extruded_bubble/reactivity/<date>_readmission`.
       - *Ruling (operator, 25 Dec):* no mode reacts otherwise than expected now; what lies outside the reactivity proofs
         is most likely something to add, and if not, these states are good ones. No long, bloated captures: the proofs
         are small, tight and additive for a reason. So today's states may be captured, one
