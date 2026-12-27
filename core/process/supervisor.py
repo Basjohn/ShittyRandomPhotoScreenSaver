@@ -1801,4 +1801,3 @@ class ProcessSupervisor:
                     self.restart(worker_type, judged=process)
             except Exception as e:
                 logger.exception("Failed to restart %s worker: %s", worker_type.value, e)
-    
