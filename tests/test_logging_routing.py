@@ -93,14 +93,14 @@ def test_non_perf_filter_blocks_perf_records():
     assert filter_obj.filter(perf_warning_record) is True
 
 
-def test_cache_filter_accepts_gl_cache_family():
+def test_cache_filter_accepts_its_words_from_any_logger():
     filter_obj = CacheLogFilter()
     record = logging.LogRecord(
         name="transitions.texture_manager",
         level=logging.INFO,
         pathname="",
         lineno=0,
-        msg="[GL CACHE] old_cached_before=true",
+        msg="[CACHE] old_cached_before=true",
         args=(),
         exc_info=None,
     )

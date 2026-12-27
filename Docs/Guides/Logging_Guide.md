@@ -303,7 +303,7 @@ Valid explicit metadata is authoritative over logger-name and visible-token heur
 Absent or wholly unknown metadata falls back to existing name/tag routing so third-party
 and unmigrated records remain compatible.
 
-Human-readable tags such as `[PERF]`, `[CACHE]` and `[GL CACHE]` remain useful for people
+Human-readable tags such as `[PERF]` and `[CACHE]` remain useful for people
 and existing parsers, but new or touched producers must not depend on them for delivery.
 
 When touching a high-volume logging producer, prefer explicit family metadata and simplify routing so delivery does not

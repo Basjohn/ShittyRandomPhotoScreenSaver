@@ -115,10 +115,10 @@ def test_setup_logging_cli_families_enable_sidecar_logs(tmp_path, monkeypatch):
     logging.getLogger("core.process.supervisor").info("ProcessSupervisor initialized")
     logging.getLogger("engine.image_pipeline").info("[CACHE] cache authority trace")
     logging.getLogger("transitions.texture_manager").info(
-        "[GL CACHE] retained texture trace"
+        "[CACHE] retained texture trace"
     )
     logging.getLogger("transitions.texture_manager").warning(
-        "[GL CACHE] upload warning trace"
+        "[CACHE] upload warning trace"
     )
     logging.getLogger("utils.image_cache").info("[CACHE] Cache hit: image-a.jpg")
     logging.getLogger("engine.engine_lifecycle").info(
@@ -177,8 +177,8 @@ def test_setup_logging_cli_families_enable_sidecar_logs(tmp_path, monkeypatch):
     assert "[USAGE] sample seq=1" not in main_log
     assert "ProcessSupervisor initialized" not in main_log
     assert "[CACHE] cache authority trace" not in main_log
-    assert "[GL CACHE] retained texture trace" not in main_log
-    assert "[GL CACHE] upload warning trace" in main_log
+    assert "[CACHE] retained texture trace" not in main_log
+    assert "[CACHE] upload warning trace" in main_log
     assert "[CACHE] Cache hit: image-a.jpg" not in main_log
     assert "[PERF] [CACHE] ImageCacheFlow: raw_hits=1 raw_misses=0" not in main_log
     assert "[CACHE] [FALLBACK] Cache entry recovery failed" in main_log
@@ -203,8 +203,8 @@ def test_setup_logging_cli_families_enable_sidecar_logs(tmp_path, monkeypatch):
     assert "ProcessSupervisor initialized" in (tmp_path / "screensaver_lifecycle.log").read_text(encoding="utf-8")
     assert "[CACHE] cache authority trace" in (tmp_path / "screensaver_cache.log").read_text(encoding="utf-8")
     cache_log = (tmp_path / "screensaver_cache.log").read_text(encoding="utf-8")
-    assert "[GL CACHE] retained texture trace" in cache_log
-    assert "[GL CACHE] upload warning trace" in cache_log
+    assert "[CACHE] retained texture trace" in cache_log
+    assert "[CACHE] upload warning trace" in cache_log
     assert "[CACHE] Cache hit: image-a.jpg" in cache_log
     assert "[PERF] [CACHE] ImageCacheFlow: raw_hits=1 raw_misses=0" in cache_log
     assert "[CACHE] [FALLBACK] Cache entry recovery failed" in cache_log

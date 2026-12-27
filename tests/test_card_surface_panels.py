@@ -141,7 +141,6 @@ def test_visualizer_card_binds_the_material_and_normal_adds_nothing(material_sce
     normal = numpy.asarray(scene.read(), numpy.int16)
 
     scene.ensure_owner()
-    scene.owner.set_materials(frozenset({"glass"}))
     root.setProperty("cardSurfaceMaterial", "glass")
     root.setProperty("cardSurfaceBackdrop", scene.owner.item)
     scene.render(6)

@@ -12,7 +12,7 @@ It speaks the owner's side of the backdrop source (``request_refresh``, ``set_co
   hands the core the dimming over the wallpaper (DisplayScene's ``backgroundDimming``; the core builds once when it
   changed). A new photo, a resize and a transition frame reach the pyramid through the layer itself, in the frame the
   layer draws them, never earlier from the GUI's edge (the photo's upload job may still be running then).
-- ``set_continuous`` keeps no rate: the pyramid follows every frame the layer draws (D7 point 3, measured against its
+- ``set_continuous``: a transition runs. There is no rate: the pyramid follows every frame the layer draws (D7 point 3, measured against its
   budget by ``native/core/python/backdrop_pyramid_check.py``).
 
 GUI thread only. No timer, no frame request of its own.
@@ -89,8 +89,7 @@ class NativeSurfaceBackdropSource:
             self._dimming = dimming
             self._backdrop.set_dimming(dimming)
 
-    def set_continuous(self, active: bool, min_interval_s: float) -> None:
-        del min_interval_s   # D7 point 3: every layer frame, no rate on the native core
+    def set_continuous(self, active: bool) -> None:
         self._continuous = bool(active)
 
     def set_parked(self, parked: bool) -> None:

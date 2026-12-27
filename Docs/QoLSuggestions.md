@@ -19,4 +19,16 @@ Area: where it lives.
 Comment (optional):
 ```
 
-(None waiting. The last ones were decided on 24 Dec 2026; the next number is 11.)
+(Numbers 1 to 10 were decided by 24 Dec 2026; the next number is 12.)
+
+### 11. Put only the Visualizers back to their defaults
+
+Suggestion: Settings can only reset everything at once. Until April there was a button for the Visualizers alone; now
+somebody who has tuned a mode into a corner loses their feeds and folders with it, or repairs it setting by setting. One
+line on the Visualizers page: this mode, or all modes, back to the default; Custom presets stay.
+Area: `ui/tabs/visualizers_tab.py`, `core/settings/settings_manager.py`.
+
+- [ ] Accept
+- [ ] Reject
+
+Comment (optional):

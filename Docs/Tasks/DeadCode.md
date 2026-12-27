@@ -39,11 +39,10 @@ look at what the player will touch, then what is already known, one subject to a
   - **The shaders' maths a second time, in Python, for tests alone** (about 900 lines: `scene3d*.py`, `slide.py`,
     `heightfield.py`, several `*_program.py` in `rendering/gl_programs/`). What a test needs moves to the tests, the
     rest goes. Last, and with `pixel_keys.py check`.
+  - **`VisualizerSettings.from_settings` and `to_dict`** (`core/settings/models/visualizer/composite.py`): only tests
+    ask them since the fifth cut, some forty places; a helper of the tests can do both.
   - Not dead, though named once in QML: a `ShaderEffect`'s properties (`TextLegibilityPlate.qml`) are its shader's
     uniforms.
-- [ ] **2. The leftovers the document audit found** ([side defects](SideDefects.md), "Leftovers of what is gone"): the
-  backdrop's refresh spacing, the `[GL CACHE]` word, "GL" and "NoStage" in the idle warm-up, the drift geometry's share
-  of the frame slot.
 - [ ] **3. The native checks' halves that compare with the old stage** (about 1,500 lines), with the old stage's classes
   in `tools/gl_reference/`, their tests, and what stored whole takes of pixels: **only layer P**, in
   `native_stream_player.py` (`--store`), `native_record_identity.py`, `reactivity_plan.py`, `reactivity_store.py`,

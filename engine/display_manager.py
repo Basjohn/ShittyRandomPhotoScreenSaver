@@ -100,7 +100,7 @@ MONITOR_TOPOLOGY_SCREEN_SIGNAL_NAMES = (
 
 
 class _IdleTransitionWarmReporter(QObject):
-    """Qt-queued result ferry from a NoStage render job to its GUI owner."""
+    """Brings a warm-up step's result from the render thread to its GUI owner, queued by Qt."""
 
     finished = Signal(int, bool)
 
@@ -6118,8 +6118,8 @@ class DisplayManager(QObject):
     def prepare_next_transition(self, random_selection: RandomTransitionSelection | None) -> None:
         """Reserve and prepare the next run only once the whole batch is idle.
 
-        CPU geometry uses the existing COMPUTE owner. GPU preparation uses
-        serial Qt NoStage render jobs, which do NOT request scene repaints.
+        Geometry is made on the pool, what the graphics card needs one step after the other on the render thread;
+        neither asks for a frame.
         """
 
         if self.has_transition_work_pending() or not self._authoritative_first_frame_emitted:
@@ -6243,13 +6243,13 @@ class DisplayManager(QObject):
                 own = self._display_transition_spec(display, self._idle_warm_spec, self._idle_warm_seed)
                 admitted = bool(request(own, self._idle_warm_reporter, ticket))
         except Exception:
-            logger.debug("[TRANSITION] Idle GL warm-up step not admitted", exc_info=True)
+            logger.debug("[TRANSITION] Idle warm-up step not admitted", exc_info=True)
         if not admitted:
             self._on_idle_warm_step_finished(ticket, True)
 
     @Slot(int, bool)
     def _on_idle_warm_step_finished(self, ticket: int, done: bool) -> None:
-        """GUI-thread completion; only now may another display touch GL."""
+        """GUI-thread completion; only now may another display begin a step."""
         if ticket != self._idle_warm_ticket or not self._idle_warm_valid(ticket):
             return
         self._idle_warm_steps += 1
@@ -6259,7 +6259,7 @@ class DisplayManager(QObject):
             self._idle_warm_steps = 0
             advanced = True
         if self._idle_warm_index >= len(self._idle_warm_order):
-            logger.debug("[TRANSITION] Idle NoStage preparation completed for all displays")
+            logger.debug("[TRANSITION] Idle preparation completed for all displays")
             self._cancel_idle_transition_warmup()
         else:
             if advanced:

@@ -381,12 +381,14 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] The small core changes of 24-26 Dec were merged without their closing gate: run the native core build, module,
   host, timer, upscale-step and run-drawable test files on the current module, draw one frame of each mode and look, and
   mark the core audit findings 1, 8, 9, 16, 17 and 18 built.
-- [ ] Leftovers of what is gone (goes with [Dead code](DeadCode.md), 2): the backdrop's refresh spacing
-      for each material (`TRANSITION_REFRESH_INTERVAL_S` in `rendering/quick/widgets/surface_material.py`, handed on by
-      `surface_backdrop_owner.py`), which the core's backdrop does not keep; the `[GL CACHE]` log token nothing writes
-      (`core/logging/logger.py`, its three test lines); "GL" and "NoStage" in the idle warm-up's log lines and comments
-      (`engine/display_manager.py`); the drift geometry's share of the frame slot
-      (`core/visualizer_engine/frame_capacity.py`).
+- [ ] Very many drifting specks weigh on the engine: a frame of Extruded Bubble carries every drift family's geometry,
+      which the shared arena already holds (`geometry_arena.py`). The shipped presets carry 0 to 78 KB a step, but the
+      most specks a user can set, drifting, are 6.8 MB: 6.5 ms to write and 2 ms to read, 90 times a second (28 Dec).
+      Cure: across processes the frame names a family's key without its bytes; the slot (`frame_capacity.py`) then
+      shrinks from 8 MB to 1.
+- [ ] Importing a settings file saves its theme before the settings themselves are known to fit
+      (`ui/appearance_transport.py`, called in `core/settings/sst_io.py`). If that then fails, the import says so but
+      the theme stays in the user's list. Cure: save and admit it once the settings are in.
 - [ ] `tools/ordinary_widget_resize_capture.py` shows a real window on the main screen and writes "OpenGL" into its
       ledger whatever drew: it takes a hidden host and records the backend in use. Until then only the lead runs it.
 - [ ] `native/core/python/transition_references.py` finds its references only in a scratch folder on D:. They move to

@@ -7,11 +7,9 @@ transitions), the real ``SurfaceBackdropOwner`` and real family presentations (W
 Media, Reddit, System Stats, a digital Clock) with fixture data. Each material is drawn
 beside Normal under a dark and a light Widget Theme, on still wallpapers and mid-transition.
 
-    python tools/surface_material_capture.py --wallpapers DIR --output DIR [--sheets] [--cadence] [--cost]
+    python tools/surface_material_capture.py --wallpapers DIR --output DIR [--sheets] [--cost]
 
-``--cadence`` measures how far a backdrop refreshed every Nth frame drifts from one
-refreshed every frame through whole transitions (the refresh-rate decision); ``--cost``
-times the whole frame per material with the native host's QRhi frame GPU timer.
+``--cost`` times the whole frame per material with the native host's QRhi frame GPU timer.
 ``--style`` writes full frames per theme/wallpaper/material plus one mid-transition frame and the
 scene rectangles of named items (``regions.json``) for before/after crops; ``--card-set lists`` swaps
 in Gmail, a news Feed, Friend Pulse and System Stats; ``--themes DARK LIGHT`` picks the themes.
@@ -280,7 +278,6 @@ class MaterialScene:
             self.drop_owner()
         else:
             self.ensure_owner()
-            self.owner.set_materials(frozenset({material}))
 
     def start_transition(self, identity: str, source, destination, progress: float):
         """A production-resolved run of ``identity`` placed at ``progress`` of its timeline now."""
@@ -299,16 +296,10 @@ class MaterialScene:
             self.owner.set_transition_active(True)
         return run
 
-    def frame_at(self, identity: str, source, destination, progress: float, *, refresh: bool = True):
-        """The scene at ``progress`` of ``identity``; ``refresh`` False keeps the previous backdrop.
-
-        Offscreen frames come faster than real time, so the bounded continuous refresh is
-        driven explicitly: interval 0 refreshes this frame, a huge interval keeps the last one.
-        """
+    def frame_at(self, identity: str, source, destination, progress: float):
+        """The scene at ``progress`` of ``identity``: the backdrop follows the frame the layer draws."""
 
         self.start_transition(identity, source, destination, progress)
-        if self.owner is not None:
-            self.owner.item.set_continuous(True, 0.0 if refresh else 1e9)
         self.render(1)
         return self.read()
 
@@ -502,56 +493,6 @@ def contact(frames: dict, path: Path, title: str) -> None:
     full.mkdir(exist_ok=True)
     for material, frame in frames.items():
         frame.save(full / f"{material}.png")
-
-
-# --------------------------------------------------------------------------- cadence
-
-CADENCE_HZ = (165.0, 120.0, 60.0, 30.0, 20.0, 15.0)
-CADENCE_MATERIALS = ("glass", "acrylic", "mica")
-CADENCE_POINTS = (0.2, 0.35, 0.5, 0.65, 0.8)
-
-
-def measure_cadence(scene: MaterialScene, wallpapers: list[Path]) -> dict:
-    """Worst-case staleness error inside the cards for each refresh rate.
-
-    For refresh rate R the backdrop is at most one interval old: the card is drawn at
-    progress p over a backdrop refreshed at p - (1/R)/duration. The error is the 8-bit
-    difference against a backdrop refreshed at p, inside the card rectangles only.
-    """
-
-    import numpy
-    from tools.transition_contact_sheet import production_transition_spec
-
-    images = [presentation_image(path, SCENE, f"cad-{index}") for index, path in enumerate(wallpapers[:2])]
-    boxes = scene.card_boxes()
-    mask = numpy.zeros((SCENE[1], SCENE[0]), dtype=bool)
-    for left, top, right, bottom in boxes:
-        mask[max(0, top):bottom, max(0, left):right] = True
-    results: dict = {}
-    for material in CADENCE_MATERIALS:
-        scene.set_material(material)
-        for identity in TRANSITIONS:
-            duration_s = production_transition_spec(identity).duration_ms / 1000.0
-            scene.set_wallpaper(images[0])
-            scene.render(4)
-            scene.start_transition(identity, images[0], images[1], 0.0)
-            scene.render(3)
-            row = {}
-            for hz in CADENCE_HZ:
-                step = (1.0 / hz) / duration_s
-                means, p99s = [], []
-                for point in CADENCE_POINTS:
-                    fresh = numpy.asarray(scene.frame_at(identity, images[0], images[1], point), numpy.int16)
-                    scene.frame_at(identity, images[0], images[1], max(0.0, point - step))
-                    stale = numpy.asarray(scene.frame_at(identity, images[0], images[1], point, refresh=False),
-                                          numpy.int16)
-                    diff = numpy.abs(fresh - stale).max(axis=2)[mask]
-                    means.append(float(diff.mean()))
-                    p99s.append(float(numpy.percentile(diff, 99)))
-                row[f"{hz:g}"] = {"mean": round(max(means), 3), "p99": round(max(p99s), 1)}
-            results.setdefault(material, {})[identity] = {"duration_s": duration_s, "rates": row}
-            print(material, identity, {k: v["p99"] for k, v in row.items()}, flush=True)
-    return results
 
 
 # --------------------------------------------------------------------------- cost
@@ -924,7 +865,6 @@ def main(argv: list[str] | None = None) -> int:
                         default=artifact_paths.default_evidence("widgets", "surface_material"))
     parser.add_argument("--sheets", action="store_true")
     parser.add_argument("--smoke", action="store_true", help="one still per material, for a quick look")
-    parser.add_argument("--cadence", action="store_true", help="staleness error per backdrop refresh rate")
     parser.add_argument("--cost", action="store_true", help="steady whole-frame GPU per material vs Normal")
     parser.add_argument("--legibility", action="store_true",
                         help="per text run contrast against its local backdrop, light and dark themes")
@@ -990,8 +930,6 @@ def main(argv: list[str] | None = None) -> int:
                                                       themes=args.legibility_themes)
         if args.cost:
             report["cost"] = measure_cost(scene, list(args.wallpapers))
-        if args.cadence:
-            report["cadence"] = measure_cadence(scene, list(args.wallpapers))
         if args.sheets:
             report["sheets"] = capture_sheets(scene, list(args.wallpapers), args.output)
         if args.theme_sheet:

@@ -525,15 +525,4 @@ not prove game-load cost or the Settings and Studio transparency cost. **All Nor
 material or row exists and nothing runs in Python per frame (`tests/test_surface_materials.py`,
 `tests/test_surface_material_style.py`).
 
-**Staleness (6 Nov 2026, the Python backdrop).** A card drawn over a backdrop one refresh interval old, six transitions,
-five points each; p99 of the per-pixel 8-bit difference inside the cards (`tools/surface_material_capture.py
---cadence`), judged at about 12 levels. The per-material intervals in `surface_material.py`
-(`TRANSITION_REFRESH_INTERVAL_S`) come from it; the native backdrop follows every frame the layer draws instead.
-
-| Material | 165 Hz | 120 Hz | 60 Hz | 30 Hz | 20 Hz | Chosen |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Glass | 7-11 | 9-15 | 17-28 | 33-52 | 45-67 | every rendered frame (never stale) |
-| Acrylic | 1-3 | 2-4 | 3-8 | 6-17 | 9-23 | 60 Hz |
-| Frosted | 1-4 | 1-6 | 2-12 | 4-24 | 6-29 | 60 Hz |
-| Smoked | 2-4 | 3-5 | 5-10 | 10-18 | 14-25 | 60 Hz |
-| Mica | 1-2 | 1-2 | 1-3 | 2-6 | 3-9 | 20 Hz |
+**The backdrop is never stale:** the native one follows every frame the layer draws.

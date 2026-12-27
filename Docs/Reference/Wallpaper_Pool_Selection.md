@@ -100,7 +100,7 @@ a place stands first, an active pool without one last in the catalogue's order; 
 unknown entry is ignored.
 
 Reset preserves pool choices and the order like custom URLs/folders. SST supports the existing flat projection and
-natural nested `sources.wallpaper_pools` through one import/preview projection; conflicting flat/nested values are
+natural nested `sources.wallpaper_pools` through one projection at the import; conflicting flat/nested values are
 rejected.
 
 One compatibility bridge recognizes **exact** retired URLs in `LEGACY_CURATED_RSS_FEEDS`, including partial/custom

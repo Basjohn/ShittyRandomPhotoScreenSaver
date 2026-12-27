@@ -18,7 +18,6 @@ from typing import Any
 
 from PySide6.QtQuick import QQuickItem
 
-from .widgets.surface_material import transition_refresh_interval_s
 
 # Above backgroundDimming (z 1), below the CUSTOM guide underlay (z 4) and the
 # pixel-shift layer that holds every card (z 5).
@@ -69,7 +68,6 @@ class SurfaceBackdropOwner:
         root.heightChanged.connect(self._on_geometry_changed)
         self._source: Any = source
         self._item: QQuickItem | None = item
-        self._materials: frozenset[str] = frozenset()
         self._transition_active = False
         source.request_refresh()
 
@@ -115,13 +113,6 @@ class SurfaceBackdropOwner:
             return
         self._source.set_parked(False)
 
-    def set_materials(self, materials: frozenset[str]) -> None:
-        """The non-Normal materials in use; they set the transition refresh spacing."""
-
-        self._materials = frozenset(materials)
-        if self._transition_active and self._item is not None:
-            self._source.set_continuous(True, transition_refresh_interval_s(self._materials))
-
     def note_background_changed(self) -> None:
         """A new presentation image, dimming change or similar one-off edge."""
 
@@ -133,7 +124,7 @@ class SurfaceBackdropOwner:
         if self._item is None or self._source.parked or active == self._transition_active:
             return
         self._transition_active = active
-        self._source.set_continuous(active, transition_refresh_interval_s(self._materials))
+        self._source.set_continuous(active)
         if not active:
             # The run's final frame and the adopted wallpaper that follows it.
             self._source.request_refresh()
