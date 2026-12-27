@@ -120,7 +120,7 @@ class VisualizerModeDescriptor:
     # metadata only: it never supplies values. Canonical defaults remain the sole
     # authority for persisted product values, and tests require descriptor/key
     # ownership to agree exactly.
-    shared_bar_appearance: bool = True
+    shared_bar_appearance: bool = False
     # Modes that do not own shared bar-appearance settings may explicitly
     # consume another canonical mode's persisted profile for internal runtime
     # mirrors. This is routing metadata only; it never supplies values.
@@ -259,6 +259,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         # N2.5: the native core draws it on Vulkan (rendering.quick.visualizer.native_route), at parity with the
         # Python renderer (rules (a), (b), (c), (e)).
         renderer_backends=("opengl", "vulkan"),
+        shared_bar_appearance=True,
     ),
     VisualizerModeDescriptor(
         "oscilloscope",
@@ -280,7 +281,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
             "dynamic_floor", "manual_floor", "input_gain",
         ),
         rainbow_controls=False,
-        shared_bar_appearance=False,
         prepared_reveal=True,
         supports_expanded_display=True,                # Expanded Visualizer (operator, 7 Nov)
         # N5.1: the native core draws it on Vulkan as generic mode content, its Glow a program variant
@@ -307,7 +307,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         # No authored Spectrum shaping runs for Bubble, so the AGC and Output Lift stage after it is never reached; the
         # Spectrum-family kick lane is not its transient path.
         technical_hidden_suffixes=("agc_strength", "dynamic_range_enabled", "kick_lane_gain"),
-        shared_bar_appearance=False,
         supports_expanded_display=True,                # Expanded Visualizer (operator, 7 Nov)
         # N5.1: the native core draws it on Vulkan as generic mode content with its ambient target and streams
         # (rendering.quick.visualizer.native_route, D12).
@@ -329,7 +328,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         # Same stage as Bubble: it reads the pre-AGC control lanes, never shaped bars, and neither the kick lane nor
         # Bubble's pulse.
         technical_hidden_suffixes=("agc_strength", "dynamic_range_enabled", "kick_lane_gain", "transient_pulse_gain"),
-        shared_bar_appearance=False,
         supports_expanded_display=True,                # Expanded Visualizer (operator, 7 Nov)
         # N5.1: the native core draws it on Vulkan as generic mode content (rendering.quick.visualizer.native_route,
         # D12).
@@ -360,7 +358,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         analysis_notch_setting="sphere_analysis_notch_positions",
         rainbow_controls=False,
-        shared_bar_appearance=False,
         profile_migration_source_mode="spectrum",
         lender_preset_resolved=False,
         renderer_overflow_setting="sphere_allow_overflow",
@@ -450,7 +447,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         # Its kick-lane onset waves read Kick Lane Gain (offered); Transient Pulse feeds only Bubble.
         technical_hidden_suffixes=("transient_pulse_gain",),
         rainbow_controls=False,
-        shared_bar_appearance=False,
         spectrum_shape_controls=True,
         profile_migration_source_mode="spectrum",
         raw_band_settings=("shockwave_grid_water_swell",),
@@ -502,7 +498,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
             "dynamic_floor", "manual_floor", "input_gain",
         ),
         rainbow_controls=False,
-        shared_bar_appearance=False,
         view_orbit_settings=("extruded_bubble_turn", "extruded_bubble_tilt"),
         view_orbit_steps=(2.0 / 180.0, 2.0 / 90.0),
         view_auto_rotate_settings=("extruded_bubble_auto_rotate", "extruded_bubble_auto_rotate_after",
@@ -543,7 +538,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         # on PCM through the production DSP): retired 8 Nov 2026 (visualizer_retired_modes), not hidden. Input Gain
         # is what scales what the ribbon hears.
         technical_setting_suffixes=('bar_count','audio_block_size','input_gain'),
-        rainbow_controls=False,shared_bar_appearance=False,
+        rainbow_controls=False,
         raw_musical_signals=True,
         # VRS (Native_Core_Vulkan_Performance_Research 6.2): the floor's ripples run along the rows, so it shades two pixels wide.
         quality_features=(('vrs', 'the floor shaded two pixels wide; ribbons, beads and sparks at full rate'),),
@@ -581,7 +576,6 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         # noise-floor stage, as Waveform does.
         technical_setting_suffixes=("bar_count", "audio_block_size", "input_gain"),
         rainbow_controls=False,
-        shared_bar_appearance=False,
         raw_musical_signals=True,
         view_orbit_settings=("concrete_rain_turn", "concrete_rain_tilt"),
         view_orbit_steps=(0.1, 0.05),          # a degree and half a degree (``concrete_rain_camera.UNIT_DEG``)

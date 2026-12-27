@@ -25,9 +25,8 @@ What a user would feel most, first. Each line leads to its box.
 4. [The engine moves Extruded Bubble without reading its shaders](#numbers-without-shaders).
 5. [Presets by picture, in one's own order](#presets-by-picture).
 6. [A run on OpenGL says so where one sees it](#opengl-says-so).
-7. [Spline Curve's ghost switch does nothing](SideDefects.md#spline-ghost) (the lead's, with the dead settings).
-8. [About lists every key](SideDefects.md#about-keys).
-9. [Steam: last seen, players now, release and discount](#steam-lines).
+7. [About lists every key](SideDefects.md#about-keys).
+8. [Steam: last seen, players now, release and discount](#steam-lines).
 
 ## Rules of this round
 
