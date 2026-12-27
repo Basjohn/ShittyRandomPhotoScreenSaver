@@ -470,3 +470,19 @@ def test_a_slider_that_lets_the_scroll_view_steal_drops_the_drag_negative_contro
     _drag_area(_slider(controller, surface)).setProperty("preventStealing", False)
     lost, _slider_item = _wobbling_drag(controller, surface)
     assert lost is not None and lost <= 2
+
+
+def test_a_recommended_value_stands_as_a_mark_where_the_handle_would_be(studio):
+    """The tooltip of AGC Strength promises it. Only a slider with such a value has the mark."""
+    from core.settings.visualizer_mode_settings import require_mode_settings
+
+    controller, surface, _store = studio("shockwave_grid")
+    control, = (c for c in require_mode_settings("shockwave_grid").technical_controls()
+                if getattr(c, "recommended", None) is not None)
+    slider = _slider(controller, surface, control.key)
+    mark, = _named(slider, "recommendedMark")
+    assert mark.isVisible()
+    share = (control.recommended - control.low) / (control.high - control.low)
+    assert mark.x() + mark.width() / 2 == pytest.approx(7 + (slider.width() - 14) * share)
+    others = [s for s in _named(surface.host.root, "valueSlider") if s.property("propId") != control.key]
+    assert others and not any(m.isVisible() for s in others for m in _named(s, "recommendedMark"))

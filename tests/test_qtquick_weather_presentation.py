@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from core.settings.default_contract import require_canonical_default
 from PySide6.QtCore import QFile, QObject
-from PySide6.QtQml import QQmlEngine
+from PySide6.QtQml import qmlEngine
 from PySide6.QtQuick import QQuickItem
 
 from rendering.quick.scene_controller import QuickSceneController, QuickSceneFactory
@@ -388,7 +388,7 @@ def test_weather_real_runtime_owner_injects_model_through_current_scene_host(
             geometry=OverlayWidgetGeometry(25.0, 30.0, 460.0, 300.0),
         )
         item = presentation.item
-        engine = QQmlEngine.contextForObject(item).engine()
+        engine = qmlEngine(item)
 
         presentation.activate(object())
         item.refreshRequested.emit()
@@ -400,7 +400,7 @@ def test_weather_real_runtime_owner_injects_model_through_current_scene_host(
         assert model.viewState == "ready"
         assert model.conditionText == "22°C - Partly Cloudy"
         assert presentation.item is item
-        assert QQmlEngine.contextForObject(item).engine() is engine
+        assert qmlEngine(item) is engine
         assert fetches == ["fetch"]
 
         controller.quiesce_for_retirement()
@@ -472,7 +472,7 @@ def test_weather_family_uses_current_scene_host_and_mutates_without_recreation(q
             on_settings_requested=settings_targets.append,
         )
         item = presentation.item
-        engine = QQmlEngine.contextForObject(item).engine()
+        engine = qmlEngine(item)
         presentation.activate(object())
         runtime.publish(_sample())
         qt_app.processEvents()
@@ -564,7 +564,7 @@ def test_weather_family_uses_current_scene_host_and_mutates_without_recreation(q
 
         assert presentation.item is item
         assert presentation.model is model
-        assert QQmlEngine.contextForObject(item).engine() is engine
+        assert qmlEngine(item) is engine
         assert runtime.consumer is model
         assert model.fontSize == 34.0
         assert model.iconAlignment == "LEFT"

@@ -602,14 +602,20 @@ def run_screensaver(
             logger.error("Failed to initialize screensaver engine")
             engine.kernel.retire_running_apps()     # nothing shows: no Dashboard waits for this Settings to close
             logger.warning("Opening settings after engine initialization failed")
+            title, text, target = ("Initialization Failed",
+                                   "Failed to initialize screensaver.\n\n"
+                                   "The application could not finish initializing.\n"
+                                   "Settings will open so you can review the configuration.", None)
+            if engine.no_pictures:
+                from core.sources.readiness import no_pictures_text
+
+                title, target = "No Pictures To Show", "picture_sources"
+                text = f"{no_pictures_text(settings)}\n\nSettings will open so you can choose where pictures come from."
             MessageBox = _message_box_class()
             msg2 = MessageBox(
                 MessageBox.Icon.Warning,
-                "Initialization Failed",
-                "Failed to initialize screensaver.\n\n"
-                "The application could not finish initializing.\n"
-                "Settings will open so you can review the configuration.\n\n"
-                "This dialog will close automatically in 10 seconds.",
+                title,
+                f"{text}\n\nThis dialog will close automatically in 10 seconds.",
             )
             msg2.setWindowFlags(msg2.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
             msg2.raise_()
@@ -617,7 +623,7 @@ def run_screensaver(
             from PySide6.QtCore import QTimer
             QTimer.singleShot(10_000, msg2.accept)
             msg2.exec()
-            return run_config(app)
+            return run_config(app, target)
         
         if not engine.start():
             logger.error("Failed to start screensaver engine")
@@ -720,12 +726,12 @@ def run_screensaver(
         return 1
 
 
-def run_config(app: QApplication) -> int:
-    """Run the configuration dialog and return its exit code."""
-    return run_config_session(app)[0]
+def run_config(app: QApplication, target: str | None = None) -> int:
+    """Run the configuration dialog, on the page ``target`` names, and return its exit code."""
+    return run_config_session(app, target)[0]
 
 
-def run_config_session(app: QApplication) -> tuple[int, bool]:
+def run_config_session(app: QApplication, target: str | None = None) -> tuple[int, bool]:
     """Run the Settings-only session; also report whether it asked to run.
 
     Guided Setup's Finish & Run saves and closes Settings with
@@ -735,7 +741,7 @@ def run_config_session(app: QApplication) -> tuple[int, bool]:
     logger.info("Opening configuration dialog")
     settings = SettingsManager()
     try:
-        dialog = _settings_dialog_class()(settings)
+        dialog = _settings_dialog_class()(settings, initial_target=target)
         _attach_shader_preparation(dialog)
         dialog.show()
         logger.info("Configuration dialog opened - entering event loop")

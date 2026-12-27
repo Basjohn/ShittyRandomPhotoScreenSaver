@@ -27,6 +27,12 @@ class SettingsLaunchTarget:
 
 
 _TARGETS = {
+    "picture_sources": SettingsLaunchTarget(
+        target_id="picture_sources",
+        tab_key="sources",
+        view_state=MappingProxyType({}),
+        focus_attr="add_folder_btn",
+    ),
     "weather_location": SettingsLaunchTarget(
         target_id="weather_location",
         tab_key="widgets",

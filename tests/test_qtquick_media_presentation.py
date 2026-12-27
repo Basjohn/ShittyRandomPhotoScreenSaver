@@ -11,7 +11,7 @@ import pytest
 from core.settings.default_contract import require_canonical_default
 from PySide6.QtCore import QPointF, QSize
 from PySide6.QtGui import QColor, QImage
-from PySide6.QtQml import QQmlEngine
+from PySide6.QtQml import qmlEngine
 from PySide6.QtQuick import QQuickItem
 
 from core.media.media_controller import MediaPlaybackState, MediaTrackInfo
@@ -854,12 +854,12 @@ def test_media_real_runtime_owner_activates_through_current_scene_host(qt_app) -
             geometry=OverlayWidgetGeometry(25.0, 30.0, 520.0, 280.0),
         )
         item = presentation.item
-        engine = QQmlEngine.contextForObject(item).engine()
+        engine = qmlEngine(item)
         presentation.activate(thread_manager)
         qt_app.processEvents()
 
         assert item.parentItem() is not None
-        assert QQmlEngine.contextForObject(item).engine() is engine
+        assert qmlEngine(item) is engine
         assert service.shared_owner is not None
         assert service.shared_owner.controller is not None
         assert service.shared_owner.controller.runtime_generation == 93
@@ -909,7 +909,7 @@ def test_media_family_uses_current_scene_host_and_mutates_without_recreation(
             geometry=OverlayWidgetGeometry(35.0, 40.0, 620.0, 330.0),
         )
         item = presentation.item
-        engine = QQmlEngine.contextForObject(item).engine()
+        engine = qmlEngine(item)
         presentation.activate(object())
         runtime.publish(_snapshot(1, image=_image()))
         qt_app.processEvents()
@@ -1007,7 +1007,7 @@ def test_media_family_uses_current_scene_host_and_mutates_without_recreation(
         assert presentation.model is model
         assert item.findChild(QQuickItem, "mediaProgressGlow") is progress_glow
         assert item.findChild(QQuickItem, "mediaProgressSeekArea") is progress_seek_area
-        assert QQmlEngine.contextForObject(item).engine() is engine
+        assert qmlEngine(item) is engine
         assert model.fontSize == 27.0
         assert model.artworkSize == 140.0
         assert model.textShadowOffsetX == pytest.approx(-4.0)

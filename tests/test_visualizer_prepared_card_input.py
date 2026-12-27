@@ -11,7 +11,7 @@ from dataclasses import replace
 import pytest
 from PySide6.QtCore import QCoreApplication, QPoint, QPointF, Qt, QUrl
 from PySide6.QtGui import QWheelEvent
-from PySide6.QtQml import QQmlComponent, QQmlEngine
+from PySide6.QtQml import QQmlComponent, qmlEngine
 from PySide6.QtQuick import QQuickItem
 
 from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
@@ -52,7 +52,7 @@ def test_a_preparing_card_takes_no_input_and_a_wheel_there_reaches_what_is_below
                                             mode_id="spectrum")
         # What lies below the card: a plain item under it in the cards' own layer.
         layer = scene.scene_root.findChild(QQuickItem, "pixelShiftLayer")
-        engine = QQmlEngine.contextForObject(scene.scene_root).engine()
+        engine = qmlEngine(scene.scene_root)
         component = QQmlComponent(engine)
         component.setData(_BELOW, QUrl())
         below = component.create()
