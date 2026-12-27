@@ -7,7 +7,8 @@ Each ``MODE:PRESET`` is drawn from the middle of a recorded song (``visualizer_r
 eight seconds run through the mode undrawn, then two are drawn on a hidden host at 4K), so its bubbles, trails and light
 are there from the first picture and every run sees the same moment. The card is held at its working clocks meanwhile, by a
 known load of our own between the pictures, so the same scene reads the same within a point; the clocks it was read at stand
-beside the figure. A game may run beside it: what it held up is taken out.
+beside the figure. A game may run beside it: what it held up is taken out. *Its heaviest moment* is the ninth of a second
+that costs most: a scene that swells with the music is weighed by that too.
 
 ``--app`` plays it in the real app instead, unseen (``tools/visualizer_live_check.py``: Display 1, no sound), for what a
 clip cannot tell: the processor's whole part, and whether the app keeps its rate. That can be missed with a small load:
@@ -57,16 +58,17 @@ def clip_row_of(scene: str, result: dict) -> dict:
 
     if not result.get("gpu_megacycles"):
         raise ValueError(f"{scene}: the run has no reading of the card")
-    card = 100.0 * result["gpu_megacycles"] / (FULL_CLOCK_MHZ / RATE)
-    return {"scene": scene, "card_pct": round(card, 1), "slower_card_pct": round(card * SLOWER),
+    whole = FULL_CLOCK_MHZ / RATE
+    card, heavy = (100.0 * result.get(k, result["gpu_megacycles"]) / whole for k in ("gpu_megacycles", "heaviest_megacycles"))
+    return {"scene": scene, "card_pct": round(card, 1), "heavy_pct": round(heavy, 1), "slower_card_pct": round(card * SLOWER),
             "of_one_thread_pct": round(result["step_ms"] * RATE / 10.0, 1), "pictures": result["frames"],
             "clock_mhz": result["clock_mhz"], "memory_mhz": result.get("memory_lowest_mhz"), "held_up": result.get("held_up")}
 
 
 def clip_table(rows: list[dict]) -> str:
-    lines = ["| Scene | Whole card | A card a fifth as fast | Its music work, of one processor thread | Read at, core and memory |",
-             "| --- | --- | --- | --- | --- |"]
-    lines += [f"| {r['scene']} | {r['card_pct']:.0f} % | {r['slower_card_pct']} % | {r['of_one_thread_pct']:.0f} % | "
+    lines = ["| Scene | Whole card | Its heaviest moment | A card a fifth as fast | Its music work, of one processor thread | Read at, core and memory |",
+             "| --- | --- | --- | --- | --- | --- |"]
+    lines += [f"| {r['scene']} | {r['card_pct']:.0f} % | {r['heavy_pct']:.0f} % | {r['slower_card_pct']} % | {r['of_one_thread_pct']:.0f} % | "
               f"{r['clock_mhz']:.0f}, {r['memory_mhz'] or 0:.0f} MHz |"
               for r in sorted(rows, key=lambda r: -r["card_pct"])]
     return "\n".join(lines)

@@ -39,6 +39,7 @@ START_SECONDS = 8.0      # into the song: its passage is heard, trails and histo
 WHOLE_RECORD = 2         # the timer's kind for a whole record (native_stream_cost.py)
 KNOWN_LOAD = 3           # and for the core's known-cost pass
 COMMON_GHZ = 2.5
+IN_A_MOMENT = 10         # pictures on end that make a scene's heaviest moment
 
 
 def clocks() -> Callable[[], tuple[int, int] | None]:
@@ -107,6 +108,13 @@ def work_of(pictures: list, known: list) -> tuple[float, float]:
     cycles, costs = [ms * mhz / 1000.0 for ms, mhz in pictures], sorted(ms * mhz / 1000.0 for ms, mhz in known)
     held_up = max(1.0, statistics.fmean(costs) / min(Waker.ALONE, costs[len(costs) // 10])) if costs else 1.0
     return statistics.fmean(cycles) / held_up, held_up
+
+
+def heaviest_of(pictures: list, held_up: float) -> float:
+    """Megacycles of the mean picture in the heaviest ninth of a second, ten pictures on end. A scene that swells with the
+    music is far dearer there than its mean says: Night Water 71 % of the card for 46, and 20 before the bass set in."""
+    cycles = [ms * mhz / 1000.0 / held_up for ms, mhz in pictures]
+    return max((statistics.fmean(cycles[i:i + IN_A_MOMENT]) for i in range(max(1, len(cycles) - IN_A_MOMENT + 1))), default=0.0) if cycles else 0.0
 
 
 def child(args) -> dict:
@@ -180,7 +188,7 @@ def child(args) -> dict:
         return {"mode": mode, "detail": args.details[0], "method": method, "coarse": coarse, "frames": len(samples), "gpu_ms": round(gpu, 3), "clock_mhz": clock,
                 "memory_mhz": memory, "memory_lowest_mhz": min((m for _core, m in seen), default=0), "held_up": round(held_up, 3),
                 "known_megacycles": round(statistics.median(ms * mhz for ms, mhz in known) / 1000.0, 3) if known else 0.0,
-                "gpu_megacycles": round(work, 3), "step_ms": round(step, 3)}
+                "gpu_megacycles": round(work, 3), "heaviest_megacycles": round(heaviest_of(samples, held_up), 3), "step_ms": round(step, 3)}
 
 
 def main(argv=None) -> int:

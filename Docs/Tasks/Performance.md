@@ -150,28 +150,42 @@ Context
   - [ ] **A big bubble's glass near the eye (found 27 Dec; before the ceiling below).** In Night Water at 4K the step
         `shells` goes from 1.2 to 23 ms within 70 pictures of a loud passage, as the bass bubble grows to four fifths of
         the picture's height; all other steps together stay at 5 to 6 (beside a game, so the times hold against each
-        other only). So Extruded Bubble is dearest exactly when the music hits. First find what a glass pixel pays for:
-        the parts of the shader this preset has off, the back wall and the front one, the pixels of the quad round the
-        circle, whether the coarse rate reaches it. The picture stays the same to the bit; the bubble's size and its
-        answer to the music are not touched. Its condition (operator, 27 Dec): "It better examine every bubble in night
-        water and kelp when it does, especially that it does not degrade them when they line up against the surface of
-        the water behind them." So every bubble is compared by itself before and after, those before the surface
-        counted, and the lead compares other moments with a script of their own before the merge. Evidence and the
-        script that times the step: `.artifacts/evidence/performance/scene_load/20261227_night_water_glass/`.
+        other only). So Extruded Bubble is dearest exactly when the music hits: read with the card awake, 20 % of it
+        before the bass and 71 with it, and 68 with DLSS or FSR, as the glass is drawn after them at the card's size. No
+        other preset comes near that. First find what a glass pixel pays for: the parts of the shader this preset has
+        off, the back wall and the front one, the pixels of the quad round the circle, whether the coarse rate reaches
+        it. The picture stays the same to the bit; the bubble's size and its answer to the music are not touched. Its
+        condition (operator, 27 Dec): "It better examine every bubble in night water and kelp when it does, especially
+        that it does not degrade them when they line up against the surface of the water behind them." So every bubble
+        is compared by itself before and after, those before the surface counted, and the lead compares other moments
+        with a script of their own before the merge. Evidence and the script that times the step:
+        `.artifacts/evidence/performance/scene_load/20261227_night_water_glass/`.
+  - [ ] **Concrete Rain's water for less, with the same picture to the bit (lead, 27 Dec; with the builder of the cores,
+        after Waveform).** The water is 80 % of the corner's cost and 73 % of the alley's; all the rest of the finished
+        street is under 1 ms (`.artifacts/evidence/performance/concrete_rain_passes/20261227_now/times.txt`, the shares;
+        the times were read with the card's memory asleep). First find what a pixel of it pays for: take one part of
+        `concrete_water.py` out at a time and time the pass (rain rings, the hits' rings, the music's waves, the run at
+        the kerb, the lamps' halos, mist and steam, the soft edges). Then spare a pixel what comes out as nothing there:
+        a part whose share is 0 for dry stone, for the far road or for a street without that thing need not be worked
+        out. No part gets coarser and none answers the music less. Proof: the street's eleven pixel keys
+        (`tools/visualizer_replay/pixel_keys.py check`), and moments of the lead's own.
   - [ ] **Ice Passage's ceiling drawn depth first (lead, 27 Dec; not tried; after Rain Slick's rate and the glass).**
-        The dearest preset there is, and `ice_masses` is 2.42 of its 5.02 ms. 95 floes overlap, and each pixel of a floe
-        that a nearer one hides is shaded all the same. The core can draw such a pass's depth alone first ([a depth-only
-        first run](Design/N6_7_Mesh.md#what-the-core-learns-next)), and the ceiling does not use it; the stones lost by
-        it, for there the bodies are the cost and not their pixels. The picture stays the same to the bit, or it is not
-        done. First count how many pixels are shaded twice, then time it beside main in turns.
+        The dearest preset that costs the same all the time (45 %), and `ice_masses` is 2.42 of its 5.02 ms. 95 floes
+        overlap, and each pixel of a floe that a nearer one hides is shaded all the same. The core can draw such a
+        pass's depth alone first ([a depth-only first run](Design/N6_7_Mesh.md#what-the-core-learns-next)), and the
+        ceiling does not use it; the stones lost by it, for there the bodies are the cost and not their pixels. The
+        picture stays the same to the bit, or it is not done. First count how many pixels are shaded twice, then time it
+        beside main in turns.
   - [ ] **Ice Passage's floes hold it back (a proposal, nothing built).** The pass `ice_masses` falls from 2.42 to 1.52
         ms under DLSS where the rule says about 1.08. Likely cause, not proven: it works out how fine to cut and march
         the ice with the card's pixel (`specks_u_pixel` in `extruded_bubble_ice_masses.py`), so the smaller picture is
         worked as finely as the full one. Giving that pass the smaller picture's pixel could bring up to about .45 ms
-        and may soften the finest veins, so it wants pictures beside the figure.
-  - [ ] Waveform and Neon Lake have no upscaler and get none now: with the light model their heaviest looks come out
-        about even ([the figures](../Guides/Upscalers_DLSS_FSR.md#break-even-with-the-light-model)). Look again when one
-        of them grows.
+        and may soften the finest veins, so it wants pictures beside the figure. *It shows without an upscaler, too* (27
+        Dec, the card held at its clocks): 4.96 ms at 4K, 2.23 at 1080p, 1.29 at 960x540, so about 1 ms hangs on no
+        size. Canopy Cut keeps .62 of 4.15 in the same way, Rain Slick .33 of 4.19.
+  - [ ] Waveform and Neon Lake have no upscaler. Their heaviest looks came out about even; they have grown, and Rain
+        Slick and Neon Lake's heaviest would gain now ([the
+        figures](../Guides/Upscalers_DLSS_FSR.md#break-even-with-the-light-model)). After Waveform's exact cuts.
   - [x] Settings' words on Render Method say what it does and promise no speed (26 Dec).
 
 ## 8.W Waveform reference

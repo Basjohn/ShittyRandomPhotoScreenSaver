@@ -147,8 +147,15 @@ What drawing at two thirds would save in the other modes at 4K, before that cost
 | Sphere | .07 ms |
 | Extruded Spectrum | .04 ms |
 
-So Neon Lake and Waveform's heaviest look come out about even and the others lose. None gets an upscaler now; look again
-when one of them grows.
+So Neon Lake and Waveform's heaviest look came out about even and the others lost, and none got an upscaler.
+
+**They have grown since** (27 Dec, the card held at its clocks, `scene_load/20261227_all_presets_awake/more.jsonl`). Two
+thirds would now save, before the .6 to .7 ms: Rain Slick 1.69 ms of 4.19, Spire Garden 1.36 of 2.85, Crescent Gap 1.26
+of 2.84, Bead Me Up .90 of 2.71, Night Drive .80 of 3.36. So at best Rain Slick goes from 38 to about 29 % of the card
+and Neon Lake's heaviest from 26 to about 20; Waveform's others gain next to nothing.
+
+- [ ] DLSS and FSR for Neon Lake and Rain Slick: after Waveform's exact cuts, which may take that gain away. Each needs
+  true motion of all it draws (ribbons, stones, rain, reflections), as the ice did, and is judged in motion first.
 
 Timing them against each other: draw the forms in turn in short rounds of one process, take each round's own difference
 from Native and the middle of those. Another load on the machine then falls on all of them alike. Drop a single round

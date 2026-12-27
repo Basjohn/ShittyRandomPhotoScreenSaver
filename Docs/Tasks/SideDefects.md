@@ -28,16 +28,11 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       mend taken out, Sphere, Extruded Spectrum and Waveform Ribbon pass `test_visualizer_owner_render_parity.py` all
       the same. Either the native route drops that frame by itself now, and the mend in the owner can go, or the test no
       longer reaches the moment. Only the item's own test still holds it. To find out which, then mend one of them.
-- [ ] **The figures for how much of the card a scene takes are wrong when the card saves power (27 Dec, the lead).** The
-      tool counts the core's clock and not the memory's, which runs at 405 to 10,501 MHz while a light scene is read:
-      Aurora Lake read 7.3 to 19.1 megacycles for the same pictures, Violet Ice 2.7 to 10.4. In doubt until it is
-      mended: the table in [Benchmarks](../Reference/Benchmarks.md#how-much-of-the-computer-a-scene-takes), that Ice
-      Passage hardly shrinks with its card, and the list of all 79 presets, which is therefore on no page. To look at
-      again with the mended tool: whether Waveform and Neon Lake would gain by DLSS and FSR now, as both have grown
-      since they were ruled out on 21 Dec
-      ([Upscalers](../Guides/Upscalers_DLSS_FSR.md#break-even-with-the-light-model)). Evidence:
-      `.artifacts/evidence/performance/scene_load/20261227_all_presets/` (`repeat.txt`, `memory_clock.txt`). With the
-      builder of the cores.
+- [ ] **The real app's share of the card reads too high for a light scene (27 Dec, the lead).**
+      `tools/scene_load.py --app` counts the core's clock and not the memory's, which sleeps under a light scene, and
+      goes by Windows' count of a process, which said 50 to 69 % of a card that was full. A clip's reading is mended
+      ([Benchmarks](../Reference/Benchmarks.md#how-much-of-the-computer-a-scene-takes)): until this one is, scenes are
+      weighed by clips and `--app` is for the processor and the pictures a second.
 - [ ] **Onboarding media disagree with their generator (20 Dec, box 4 batch 4).** The committed source PNGs are smaller
       than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
