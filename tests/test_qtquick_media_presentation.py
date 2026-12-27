@@ -675,13 +675,6 @@ def test_media_model_handles_empty_provider_change_and_f4_state() -> (
     assert model.progressAvailable is False
     assert model.providerName == "MUSICBEE"
 
-    targets = []
-    model.volumeTargetChanged.connect(
-        lambda provider, source: targets.append((provider, source))
-    )
-    model.on_media_runtime_volume_target("musicbee", "session-7")
-    assert targets == [("musicbee", "session-7")]
-
     runtime.publish(_snapshot(3, image=_image(), info=_info()))
     model.on_media_runtime_provider_changed(
         "musicbee", "spotify", source="settings", persist=False

@@ -14,13 +14,6 @@ import time
 class TestRedditRateLimiter:
     """Tests for RedditRateLimiter class."""
 
-    def test_can_make_request_when_empty(self):
-        """Verify requests allowed when no recent requests."""
-        from core.reddit_rate_limiter import RedditRateLimiter
-        
-        RedditRateLimiter.reset()
-        assert RedditRateLimiter.can_make_request() is True
-
     def test_record_request_increments_count(self):
         """Verify recording a request increments the count."""
         from core.reddit_rate_limiter import RedditRateLimiter
@@ -34,57 +27,24 @@ class TestRedditRateLimiter:
         RedditRateLimiter.record_request()
         assert RedditRateLimiter.get_request_count() == 2
 
-    def test_rate_limit_enforced(self):
-        """Verify rate limit is enforced after max requests."""
+    def test_a_full_minute_and_the_least_interval_make_the_next_request_wait(self):
+        """The waits are read from the event the wait ends by."""
         from core.reddit_rate_limiter import RedditRateLimiter
-        
+
+        class Ends:
+            def wait(self, seconds):
+                waits.append(seconds)
+                return True
+
+        waits = []
         RedditRateLimiter.reset()
-        
-        # Make max requests
-        for _ in range(RedditRateLimiter.MAX_REQUESTS_PER_MINUTE):
+        assert RedditRateLimiter.acquire_request_slot(shutdown_event=Ends()) == "acquired" and waits == []
+        assert RedditRateLimiter.acquire_request_slot(shutdown_event=Ends()) == "shutdown"
+        assert 0.0 < waits[0] <= RedditRateLimiter.MIN_REQUEST_INTERVAL
+        while RedditRateLimiter.get_request_count() < RedditRateLimiter.MAX_REQUESTS_PER_MINUTE:
             RedditRateLimiter.record_request()
-        
-        # Should not be able to make more requests
-        assert RedditRateLimiter.can_make_request() is False
-
-    def test_wait_if_needed_returns_zero_when_allowed(self):
-        """Verify wait_if_needed returns 0 when request is allowed."""
-        from core.reddit_rate_limiter import RedditRateLimiter
-        
-        RedditRateLimiter.reset()
-        
-        # First request should have no wait (after min interval)
-        time.sleep(RedditRateLimiter.MIN_REQUEST_INTERVAL + 0.1)
-        wait_time = RedditRateLimiter.wait_if_needed()
-        assert wait_time == 0.0
-
-    def test_wait_if_needed_returns_positive_when_rate_limited(self):
-        """Verify wait_if_needed returns positive value when rate limited."""
-        from core.reddit_rate_limiter import RedditRateLimiter
-        
-        RedditRateLimiter.reset()
-        
-        # Make max requests quickly
-        for _ in range(RedditRateLimiter.MAX_REQUESTS_PER_MINUTE):
-            RedditRateLimiter.record_request()
-        
-        # Should need to wait
-        wait_time = RedditRateLimiter.wait_if_needed()
-        assert wait_time > 0
-
-    def test_min_request_interval_enforced(self):
-        """Verify minimum interval between requests is enforced."""
-        from core.reddit_rate_limiter import RedditRateLimiter
-        
-        RedditRateLimiter.reset()
-        
-        # Record a request
-        RedditRateLimiter.record_request()
-        
-        # Immediately check wait time - should need to wait
-        wait_time = RedditRateLimiter.wait_if_needed()
-        assert wait_time > 0
-        assert wait_time <= RedditRateLimiter.MIN_REQUEST_INTERVAL
+        assert RedditRateLimiter.acquire_request_slot(shutdown_event=Ends()) == "shutdown"
+        assert waits[1] > RedditRateLimiter.MIN_REQUEST_INTERVAL
 
     def test_old_requests_expire(self):
         """Verify old requests are removed from the window."""
@@ -127,9 +87,6 @@ class TestRedditRateLimiter:
         RedditRateLimiter.reset()
         RedditRateLimiter.record_blocked_response(reason="403")
 
-        wait_time = RedditRateLimiter.wait_if_needed()
-
-        assert wait_time > 0
         assert RedditRateLimiter.get_blocked_cooldown_remaining() > 0
 
     def test_acquire_request_slot_records_request_when_available(self):
@@ -199,8 +156,7 @@ class TestRedditRateLimiterThreadSafety:
             try:
                 for _ in range(10):
                     RedditRateLimiter.record_request()
-                    RedditRateLimiter.can_make_request()
-                    RedditRateLimiter.wait_if_needed()
+                    RedditRateLimiter.get_request_count()
             except Exception as e:
                 errors.append(e)
         

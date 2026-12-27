@@ -19,7 +19,6 @@ from widgets.spotify_visualizer.presentation_geometry import (
     CANONICAL_VISUALIZER_BASELINE_ASPECT_RATIO,
     CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE,
     resize_visualizer_presentation,
-    resize_visualizer_presentation_uniformly,
 )
 
 # The resolver takes explicit card/border/shadow inputs (assembled from the
@@ -108,11 +107,12 @@ def test_retained_uniform_resize_preserves_viewport_and_rescales_authored_chrome
         shadow_offset=(2.0, 4.0),
     )
 
-    resized = resize_visualizer_presentation_uniformly(
+    resized = resize_visualizer_presentation(
         baseline,
         display_size=(2560.0, 1440.0),
         outer_origin=(120.0, 90.0),
         relative_scale=target_scale,
+        viewport_extent=None,
     )
 
     assert resized.uniform_visual_scale == pytest.approx(target_scale)
@@ -247,11 +247,12 @@ def test_uniform_reproject_preserves_a_previously_committed_custom_extent() -> N
         viewport_extent=(420.0, 560.0),
     )
 
-    resized = resize_visualizer_presentation_uniformly(
+    resized = resize_visualizer_presentation(
         tall_baseline,
         display_size=(2560.0, 1440.0),
         outer_origin=(80.0, 80.0),
         relative_scale=1.5,
+        viewport_extent=None,
     )
 
     assert resized.viewport_extent == (420.0, 560.0)
@@ -287,11 +288,12 @@ def test_repeated_screen_fit_and_reproject_never_compound_visualizer_border_thin
         ((2560.0, 1440.0), 1.6),
         ((300.0, 200.0), 1.0),
     ):
-        state = resize_visualizer_presentation_uniformly(
+        state = resize_visualizer_presentation(
             state,
             display_size=display,
             outer_origin=(0.0, 0.0),
             relative_scale=factor,
+            viewport_extent=None,
         )
         assert state.border_width == pytest.approx(4.0)
         assert state.shell_style["corner_radius"] == pytest.approx(8.0)

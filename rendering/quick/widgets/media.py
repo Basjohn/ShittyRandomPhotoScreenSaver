@@ -514,7 +514,6 @@ class MediaPresentationModel(CustomChildren, QObject):
     stateChanged = Signal()
     customGeometryChanged = Signal()
     customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)
-    volumeTargetChanged = Signal(str, str)
 
     def __init__(
         self,
@@ -971,7 +970,6 @@ class MediaPresentationModel(CustomChildren, QObject):
             service = self._volume_runtime_service
             if service is not None and self._volume_runtime_attached:
                 service.set_runtime_volume_source(provider, source_id)
-            self.volumeTargetChanged.emit(str(provider), str(source_id))
 
     def on_media_volume_runtime_snapshot(
         self, snapshot: MediaVolumeRuntimeSnapshot

@@ -294,7 +294,7 @@ def _engine(manager, *, same_image, queue):
         image_queue=SimpleNamespace(next=next_meta), pulled=pulled,
         _process_supervisor=SimpleNamespace(is_running=lambda _worker: True),
         _runtime_generation=1, _shutting_down=False, _loading_in_progress=True,
-        _display_image_history=[], image_changed=SimpleNamespace(emit=lambda _path: None),
+        _display_image_history=[],
     )
 
 

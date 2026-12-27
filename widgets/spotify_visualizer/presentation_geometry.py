@@ -634,24 +634,6 @@ def framed_aperture_scale(presentation: ResolvedVisualizerPresentation, *, conte
     return presentation.content_rect[3]/max(1e-6,reference_height-reference_inset)
 
 
-def resize_visualizer_presentation_uniformly(
-    baseline: ResolvedVisualizerPresentation,
-    *,
-    display_size: Sequence[object],
-    outer_origin: Sequence[object],
-    relative_scale: float,
-) -> ResolvedVisualizerPresentation:
-    """Resize one resolved presentation uniformly (baseline extent preserved)."""
-
-    return resize_visualizer_presentation(
-        baseline,
-        display_size=display_size,
-        outer_origin=outer_origin,
-        relative_scale=relative_scale,
-        viewport_extent=None,
-    )
-
-
 __all__ = [
     "CANONICAL_VISUALIZER_BASELINE_ASPECT_RATIO",
     "CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE",
@@ -662,7 +644,6 @@ __all__ = [
     "snap_to_device_pixels",
     "resize_visualizer_presentation",
     "resolve_expanded_visualizer_presentation",
-    "resize_visualizer_presentation_uniformly",
     "resolve_visualizer_presentation",
     "framed_aperture_scale",
     "renderer_overflow_held",

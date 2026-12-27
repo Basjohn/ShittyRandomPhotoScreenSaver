@@ -741,7 +741,7 @@ def test_foreground_image_batch_cannot_publish_from_a_replaced_source_queue(monk
     from engine.screensaver_engine import ScreensaverEngine
 
     display = SimpleNamespace(get_target_size=lambda: QSize(4, 4), display_mode=DisplayMode.FILL)
-    published, pending, signals, scheduled, tasks = [], [], [], [], []
+    published, pending, scheduled, tasks = [], [], [], []
     manager = SimpleNamespace(
         snapshot_processing_descriptors=lambda: _processing_targets(display, display),
         set_transition_work_pending=lambda value, **kw: pending.append((value, kw)),
@@ -757,7 +757,7 @@ def test_foreground_image_batch_cannot_publish_from_a_replaced_source_queue(monk
         image_queue=SimpleNamespace(next=lambda: None), _runtime_generation=1, _shutting_down=False,
         _loading_in_progress=True, _loading_lock=threading.Lock(), _refresh_transition_gate=None,
         _process_supervisor=SimpleNamespace(is_running=lambda _: True),
-        image_changed=SimpleNamespace(emit=signals.append), _display_image_history=[],
+        _display_image_history=[],
     )
     engine._clear_unaccepted_image_change_work = lambda: ScreensaverEngine._clear_unaccepted_image_change_work(engine)
     meta = SimpleNamespace(local_path=r"C:\removed\image.jpg", url=None)
@@ -789,7 +789,7 @@ def test_foreground_image_batch_cannot_publish_from_a_replaced_source_queue(monk
         result = {"processed": processed, "same_image": False}
     complete(SimpleNamespace(success=True, result=result))
     if boundary in ("worker_start", "completion"):
-        assert published == [] and signals == [] and engine._display_image_history == []
+        assert published == [] and engine._display_image_history == []
         assert engine._loading_in_progress is False and pending == [(False, {})]
     else:
         assert published == [0] and len(scheduled) == 1
