@@ -46,6 +46,8 @@ look at what the player will touch, then what is already known, one subject to a
     everything of layer L and its stores; the frozen settings, from which the pixel keys are drawn too; `gl_resources`,
     `gl_query` and `offscreen_target`, on which the `game60` load, labs and 33 GPU test files stand.
   - After it: `pixel_keys.py check`, one L compare, and `visualizer_live_check.py --load game60` starts.
+  - `tools/labs/extruded_bubble_lab.py` goes too: the core draws its scenes now, and it feeds the bubbles' programs
+    neither opacity nor lens radii, so it no longer shows what the product draws.
 - [ ] **4. Stored settings that steer nothing** ([C5](../Audits/Code_Audit_Python_2026-12-24.md) and
   [Hygiene](Hygiene.md)): 79 of the 83 folder states, Bubble's and Spline Curve's bar colours,
   `devcurve_active_layer`. They leave the way every earlier key left, saved values dropped quietly, presets through
