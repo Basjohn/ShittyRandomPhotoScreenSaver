@@ -283,15 +283,11 @@ Item {
         _showAgain(true)
     }
 
-    // Fullscreen Edit ended: back to the authored visibility. Always Show (with content) stays; under a resting
-    // pointer (Show On Hover) it holds as hovered; anything else fades.
+    // Fullscreen Edit ended: back to the authored visibility. Always Show (with content) stays; anything else fades,
+    // unless the pointer rests on it: then the stage's region holds it again in the same step.
     function endEdit(hasContent) {
         if (alwaysShow && hasContent)
             return
-        if (hoverHeld && hasContent) {
-            _showAgain()
-            return
-        }
         conceal()
     }
 

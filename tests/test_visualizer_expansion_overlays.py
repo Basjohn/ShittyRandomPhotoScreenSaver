@@ -767,6 +767,31 @@ def test_a_place_partly_taken_brings_the_faded_one_back_beside_what_stands(displ
 
 
 @pytest.mark.qt
+def test_one_that_grew_while_it_was_away_goes_beyond_what_stands_and_holds_from_where_it_was_found(
+        display, stats_card):
+    """The rows' old place at the edge became too small for them: the track above it does not make room."""
+    _two_in_one_corner(display, stats_card)
+    _settle(display, lambda: _up(display, NOW_PLAYING, STATS))
+    _settle(display, lambda: _hidden(display, NOW_PLAYING) and _hidden(display, STATS))
+    root, rows, track = _root(display), _slot(display, STATS), _slot(display, NOW_PLAYING)
+    _pointer(display, _centre(track))
+    _settle(display, lambda: _up(display, NOW_PLAYING))
+    options = {"corner": "bottom_left", "always_show": False, "hover_reveal": True}
+    display.scene.set_visualizer_expanded_overlay_config(
+        {**_config(now_playing=options, system_stats={**options, "text_height": 17.0}), "fontSize": 16})
+    _render(display)
+    still, old = _rect(track, root), _rect(_region(display, STATS), root)
+    assert old.intersects(still) and old.bottom() > still.bottom()
+    _pointer(display, _on(display, QRectF(old.x(), still.bottom(), old.width(), old.bottom() - still.bottom())))
+    _settle(display, lambda: _up(display, STATS))
+    assert _rect(track, root) == still and not _rect(rows, root).intersects(still)
+    _stand_past_a_reveal(display)
+    assert _up(display, STATS)
+    _pointer(display, AWAY)
+    _settle(display, lambda: _hidden(display, STATS))
+
+
+@pytest.mark.qt
 @pytest.mark.parametrize("change", [{"card": True}, {"border": False}], ids=["card", "border"])
 def test_an_option_changed_under_the_resting_pointer_leaves_the_overlay_there(display, stats_card, change):
     _two_in_one_corner(display, stats_card)
@@ -877,6 +902,7 @@ def test_two_that_faded_at_the_same_place_come_back_together_and_both_stay(displ
     _pointer(display, _on(display, QRectF(tall.x(), tall.y(), tall.width(), shared.top() - tall.top())))
     _settle(display, lambda: _up(display, STATS))
     assert _hidden(display, NOW_PLAYING)
+    assert _rect(_region(display, NOW_PLAYING), root).intersects(_rect(rows, root))      # found where it was, not aside
     _pointer(display, AWAY)
     _settle(display, lambda: _hidden(display, STATS))
 
