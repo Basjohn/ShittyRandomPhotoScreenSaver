@@ -69,7 +69,7 @@ def _repaired_input(mode):
     active mode's Rainbow pair (its stored pair then comes from the shared mirrors) and one key of every mode."""
     section = _frozen(mode)
     section.update({"enabled": 1, "monitor": 2, "expanded_display_requested": "off", "preset_spectrum": "1",
-                    "rainbow_enabled": 1, "rainbow_speed": "0.7", "devcurve_active_layer": " MIDS ",
+                    "rainbow_enabled": 1, "rainbow_speed": "0.7",
                     "devcurve_layer_vocals_shape_nodes": [], "devcurve_layer_bass_alpha": "0.5",
                     "sphere_analysis_notch_positions": [[0.0, "a"], [0.6, "b"], [0.2, "c"], [0.9, "d"], [1.0, "e"]],
                     "shockwave_grid_terrain_shaper": {"nodes": [[0.5, 2.0]], "lanes": {"x": 3}},
@@ -146,12 +146,12 @@ def test_the_control_a_rule_or_key_given_to_another_mode_is_refused_where_the_mo
     ranks = DevCurveModel.hand_rules[-1]                                   # DevCurve's layer ranks
     with pytest.raises(ValueError, match="devcurve_layer_bass_order"):
         mode_model("sphere", "MisownedSphereModel", module=__name__, hand_rules=(ranks,))
-    with pytest.raises(ValueError, match="devcurve_active_layer"):
+    with pytest.raises(ValueError, match="devcurve_layer_bass_enabled"):
         mode_model("sphere", "MisownedSphereModel", module=__name__,
-                   own_rules={"devcurve_active_layer": DevCurveModel.own_rules["devcurve_active_layer"]})
+                   own_rules={"devcurve_layer_bass_enabled": DevCurveModel.own_rules["devcurve_layer_bass_enabled"]})
     with pytest.raises(ValueError, match="sphere_turn"):                   # a control's key is the control's
         mode_model("sphere", "DoubledSphereModel", module=__name__,
-                   own_rules={"sphere_turn": DevCurveModel.own_rules["devcurve_active_layer"]})
+                   own_rules={"sphere_turn": DevCurveModel.own_rules["devcurve_layer_bass_enabled"]})
 
 
 def test_the_control_a_hand_rule_taken_from_its_owner_changes_what_its_slice_normaliser_gives(monkeypatch):

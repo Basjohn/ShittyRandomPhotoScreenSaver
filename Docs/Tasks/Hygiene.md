@@ -64,10 +64,6 @@ load session. The boxes own the status.
   went on 25 Dec, 323 GB, stands in `.artifacts/cleanup/20261225_receipt.json` and `20261225_fast_proof_receipt.json`: a
   path in an older note may lead nowhere.
 
-- [ ] Retire the stored `devcurve_active_layer`: it marked the layer Spline Curve's old Settings page edited, nothing
-  reads it and its Studio row is gone (16 Dec). It is still in the defaults, the settings model, the config applier, the
-  mode's spec and the preset files (through the preset repair tool); then drop `NO_ROW` from
-  `tests/test_visualizer_studio_parity.py`.
 - [ ] Make Linux smoke GL diagnostics readable: `tools/linux_smoke_dist.py` prints only the last 800 characters of
   `glxinfo -B`, cutting off the renderer and sometimes the middle of a line. Both Xvfb builds on 23 Nov passed; their
   logs show implausible virtual VRAM figures (4294848057 MB and 914948 MB). Report the renderer and GL version directly,
@@ -105,11 +101,6 @@ load session. The boxes own the status.
   A late single-shot from a closed Settings generation is admitted unless parented to the dialog
   (`_schedule_runtime_single_shot` does that); its retired service leases still cannot reach a service (`Spec.md`,
   Lifecycle).
-- [ ] **Retired builder buckets in the defaults** (goes with [Dead code](DeadCode.md), 4).
-  `default_settings.py` still declares `ui.visualizer_bucket_states` leaves for retired buckets, read only as an
-  existence check (`normalize_single_open_bucket_states` keeps old profiles loading; read
-  `Docs/Architecture/Persisted_Input_Compatibility.md` first). Bar: the canonical keys equal the buckets a live builder
-  constructs, derived from the registry.
 - [ ] The Reddit helper's third-party notices (side defect, 9 Dec): its PyInstaller build writes no Nuitka report, so it
   ships Python, requests, urllib3, certifi (MPL-2.0), idna and charset-normalizer with no notices. Give
   `tools/third_party_notices.py` the helper's own owner source (PyInstaller's analysis TOC), with a refusal test for an

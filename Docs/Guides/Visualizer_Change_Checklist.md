@@ -56,9 +56,10 @@ Recipes and guards: [Settings architecture](../Architecture/Settings_Architectur
 - [ ] A control the renderer reads from the frame is presentation-owned: `logical=True` keeps it out of the frame, and
       the renderer then raises a missing-parameter `KeyError`, which is right; never default it there. A logical control
       needs its entry in the tick-dispatch mapping (`tick_pipeline.py`), or the simulation silently runs on a fallback.
-- [ ] A new Settings bucket changes its builder, canonical defaults and schema, the mode's bucket state map and the
-      reset and save paths together. A bucket missing from `ui.visualizer_bucket_states` raises `KeyError` on first
-      open (`tests/test_visualizer_bucket_spec_schema.py`).
+- [ ] A mode's buckets (`Bucket` in its spec) name its Studio's pages and store no open or shut state: a mode page in
+      Settings has no folders. Only Fullscreen Mode's do; a new one there joins `FULLSCREEN_BUCKETS` and
+      `ui.visualizer_bucket_states` together, or the first open raises `KeyError`
+      (`tests/test_settings_bucket_single_open_contract.py`).
 - [ ] Audio-analysis controls are spec entries too: `audio_analysis_entries(mode, ...)` adds one per key the registry
       says the mode owns. The registry holds the membership, `technical_hidden_suffixes` is the only way to hide one,
       and a key the mode's frame never reads is retired (`visualizer_retired_modes`), not hidden. No surface restates a

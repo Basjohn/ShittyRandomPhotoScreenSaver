@@ -36,8 +36,6 @@ def test_one_glow_bucket_has_canonical_closed_default_and_distinct_controls():
     }
     defaults=DEFAULT_SETTINGS['widgets']['spotify_visualizer']
     assert {b.key for b in spec.buckets if b.key=='glow'}=={'glow'}
-    bucket_states=DEFAULT_SETTINGS['ui']['visualizer_bucket_states']
-    assert isinstance(bucket_states['shockwave_grid:glow'], bool)
     for key, bucket in keys.items():
         assert key in controls and controls[key].bucket==bucket, key
         assert key in defaults

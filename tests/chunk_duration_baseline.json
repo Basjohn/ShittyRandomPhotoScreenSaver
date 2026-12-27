@@ -1035,7 +1035,6 @@
  "test_visualizer_audio_source_freshness.py": 7.06,
  "test_visualizer_authored_clock.py": 22.78,
  "test_visualizer_border_material_and_transport_ink.py": 1.55,
- "test_visualizer_bucket_spec_schema.py": 1.47,
  "test_visualizer_camera_activation.py": 3.99,
  "test_visualizer_camera_contract.py": 4.15,
  "test_visualizer_card_clip_contract.py": 160.06,

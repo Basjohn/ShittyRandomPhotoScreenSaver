@@ -117,9 +117,6 @@ def apply_logical_vis_mode_kwargs(host: Any, kwargs: Dict[str, Any]) -> None:
     # The DevCurve field solve runs on the authored logical clock and consumes
     # its full parameter snapshot (including per-layer colour/outline), so these
     # are logical-owned even though some read as styling.
-    if 'devcurve_active_layer' in kwargs:
-        active = str(kwargs['devcurve_active_layer']).strip().lower()
-        host._devcurve_active_layer = active if active in {'bass', 'vocals', 'mids', 'transients'} else 'bass'
     for src in ('bass', 'vocals', 'mids', 'transients'):
         en_key = f'devcurve_layer_{src}_enabled'
         color_key = f'devcurve_layer_{src}_color'

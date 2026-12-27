@@ -270,6 +270,12 @@ without the safe path below.
   (`tests/test_camera_projection_retired.py`).
   *Blocked:* resurrecting a one-option Projection control, or mapping an old
   Orthographic look onto a different FOV/pose.
+  Settings that steered nothing went the same way on 28 Dec 2026: Spline Curve's `devcurve_ghosting_enabled`,
+  `devcurve_ghost_alpha` and `devcurve_ghost_decay`, `devcurve_active_layer`, the layer its old Settings page edited,
+  and Bubble's and Spline Curve's three bar colours (`*_bar_fill_color`, `*_bar_border_color`, `*_bar_border_opacity`):
+  only Spectrum and Extruded Spectrum have bars. Tests, for a profile, a Custom preset, a settings file and a preset
+  file: `tests/test_dead_visualizer_settings_retired.py`.
+  *Blocked:* a ghost for Spline Curve that wakes an old value.
   **Sine Waves** (retired 2026-11-05) uses the same seam: `sine_wave` is in
   `RETIRED_VISUALIZER_MODE_IDS`, so a saved Sine `mode` becomes the canonical
   default mode, its `mode_activation` leaf and `preset_sine_wave` are dropped,
@@ -417,6 +423,10 @@ without the safe path below.
   `project_settings_bucket_context` removes the three retired maps once, a second projection writing nothing.
   Old-input fixture: `tests/fixtures/settings_bucket_state_full_map_profile.json`; bar:
   `tests/test_settings_ac01_residue_retired.py`.
+  Since 28 Dec 2026 `ui.visualizer_bucket_states` holds Fullscreen Mode's buckets (`fullscreen:*`) alone: a mode page
+  has no folders since its Studio edits it. An old profile's mode members drop by the same rule and its open
+  Fullscreen Mode bucket stays open (`tests/test_settings_active_bucket_path.py`,
+  `tests/test_visualizers_fullscreen_mode_pill.py`).
 
 ## Removing a bridge safely (only when the operator closes its horizon)
 

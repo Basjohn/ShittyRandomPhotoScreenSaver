@@ -368,7 +368,7 @@ never takes the live preview's arena or history, and a replay starts the stream 
   one moves DevCurve's frame here as live (`Docs/Reference/Visualizer_Reference.md` → Audio Analysis controls per mode);
   the split is proven both ways (`tests/test_devcurve_studio.py`). Its pages: Layers (one panel per layer with its
   Custom-row values, and Settings' stack re-ranking as `follow`), Contours (each layer's shape nodes, Add / Remove
-  Node), Motion & Swell (with the analysis) and Foreground & Ghost (with the rainbow). Each layer group traces that
+  Node), Motion & Swell (with the analysis) and Foreground & Rainbow. Each layer group traces that
   layer's **Body** (over its body top), **Accent** (over its reserved accent room) and **Swell**; Motion traces Passage,
   Reaction and the strongest Swell; Audio Analysis the served band shares and loudness. All are reads of the evaluator's
   own runtime and served answers (`DevCurveStudioEvaluator.measurements`), never saver work. Instruments: no DevCurve

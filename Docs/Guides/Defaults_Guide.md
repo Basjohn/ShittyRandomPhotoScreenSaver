@@ -55,12 +55,12 @@ or cadence; if it could be mistaken for a product default, label it `TEST INPUT,
 later expectations from the fixture value.
 
 Settings bucket identity is canonical under `ui.gmail_bucket_states`, `ui.widget_bucket_states` and
-`ui.visualizer_bucket_states`, and every bucket starts closed. The maps are **sparse persisted state**: the canonical
-defaults enumerate valid identities, storage holds only what is open (one editing path, the current one:
-[Settings bucket persistence](../Architecture/Settings_Bucket_Persistence_Contract.md)), a missing entry means closed,
-and `SettingsManager` must not deep-fill these subtrees. Fresh projection, Reset and SST replace-import omit all-closed
-maps. Old full boolean maps and retired disclosure maps are input only
-([Persisted input](../Architecture/Persisted_Input_Compatibility.md)).
+`ui.visualizer_bucket_states` (Fullscreen Mode's alone: a mode page has none), and every bucket starts closed. The maps
+are **sparse persisted state**: the canonical defaults enumerate valid identities, storage holds only what is open (one
+editing path, the current one: [Settings bucket persistence](../Architecture/Settings_Bucket_Persistence_Contract.md)),
+a missing entry means closed, and `SettingsManager` must not deep-fill these subtrees. Fresh projection, Reset and SST
+replace-import omit all-closed maps. Old full boolean maps and retired disclosure maps are input only ([Persisted
+input](../Architecture/Persisted_Input_Compatibility.md)).
 
 ### Schema admission is not runtime initialization
 
