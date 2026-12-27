@@ -1792,6 +1792,8 @@ class SettingsDialog(QDialog):
             except Exception:
                 logger.debug("Failed to choose the entry view for tab %s", key, exc_info=True)
         if not visited and self._launch_target is not None and self._launch_target.tab_key == key:
+            if self._launch_target.studio_mode:
+                return                              # the Studio's own opening builds the page (``open_initial_studio``)
             view_state = dict(self._launch_target.view_state)
         if not view_state:
             return
