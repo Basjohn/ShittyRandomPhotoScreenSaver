@@ -98,8 +98,8 @@ builders' next tasks always comes from the second line. If the week's usage runs
      there.
   3. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
 - **Interface, side defects and quality of life:**
-  1. [ ] [System Stats comes back on hover](Docs/Tasks/SideDefects.md#stats-hover) over the fullscreen Visualizer, as
-         Now Playing does (operator, 27 Dec): quick, to the next free builder.
+  1. [~] [System Stats comes back on hover](Docs/Tasks/SideDefects.md#stats-hover) over the fullscreen Visualizer
+         (operator, 27 Dec). Built, waiting for the operator's eye.
   2. [ ] The improvements a user would feel most, in the order at the top of [QoL](Docs/Tasks/QoL.md). The [first
          Visualizer's load](Docs/Tasks/QoL.md#first-visualizer) is being built.
   3. [ ] [The GPU's row on the System Stats card](Docs/Tasks/QoL.md) for AMD and Intel.

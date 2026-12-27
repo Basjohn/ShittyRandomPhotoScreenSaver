@@ -20,9 +20,9 @@ import "SystemStatsRowOrder.js" as RowOrder
 //
 // Events: entering the full display (once the startup reveal has opened), a preset announcement, a change of the
 // track's identity, and playback resuming (paused -> playing: Now Playing shows again, as on a track change; operator,
-// 8 Nov), and with Now Playing's Show On Hover the pointer arriving where it is placed (a HoverHandler edge; it holds
-// while the pointer rests and fades after it leaves). System Stats has no event of its own: it comes
-// and goes with each of the others' events. Nothing else reveals an overlay; nothing runs at rest.
+// 8 Nov), and with Show On Hover (Now Playing, System Stats) the pointer arriving where the overlay is placed (a
+// HoverHandler edge; it holds while the pointer rests and fades after it leaves). Beside that System Stats has no event
+// of its own: it comes and goes with each of the others' events. Nothing else reveals an overlay; nothing runs at rest.
 //
 // Fullscreen Edit (M3c): while ``editing`` (the Edit session is open on this display's overlays) the overlays show
 // and hold, with a quiet placeholder where there is no preset name or track yet, so each can be grabbed; their
@@ -151,18 +151,53 @@ Item {
     readonly property color textShadowColor: "#d9000000"
     readonly property real textShadowOffset: 5.0
 
+    // An event makes ``slot`` appear: its corner stacks afresh, without the places kept for Show On Hover.
     property int revealCounter: 0
-    function nextRevealOrder() {
+    function nextRevealOrder(slot) {
+        slot.keptPlace = 0.0
+        for (const peer of [presetSlot, nowPlayingSlot, systemStatsSlot]) {
+            if (peer.shown && peer.corner === slot.corner)
+                peer.keptPlace = 0.0
+        }
         revealCounter += 1
         return revealCounter
     }
+    // The pointer brings ``slot`` back: what stands keeps its ground, so it takes its old place or, where that is
+    // taken, the next free one beyond.
+    function takePlace(slot) {
+        const standing = [presetSlot, nowPlayingSlot, systemStatsSlot].filter(
+            peer => peer !== slot && peer.shown && peer.corner === slot.corner)
+        for (const peer of standing)
+            peer.keptPlace = stackPlace(peer)
+        standing.sort((a, b) => a.keptPlace - b.keptPlace)
+        let place = slot.keptPlace
+        for (const peer of standing) {
+            if (place < peer.keptPlace + peer.height + stackGap && peer.keptPlace < place + slot.height + stackGap)
+                place = peer.keptPlace + peer.height + stackGap
+        }
+        slot.keptPlace = place
+        // The order says the same: the nearer the edge, the newer.
+        const stack = standing.concat(slot).sort((a, b) => a.keptPlace - b.keptPlace)
+        revealCounter += stack.length
+        stack.forEach((peer, index) => { peer.order = revealCounter - index })
+    }
+    // ``all``: also the one the pointer rests on, which otherwise stays where the pointer has it.
+    function forgetPlaces(all) {
+        for (const slot of [presetSlot, nowPlayingSlot, systemStatsSlot]) {
+            if (all || !slot.hoverHeld)
+                slot.keptPlace = 0.0
+        }
+    }
+    onConfigChanged: forgetPlaces(false)
 
-    // A showing overlay in the same corner as ``slot`` (it would have to make room).
+    // A showing older overlay in the same corner stands where ``slot`` comes (it has to make room).
     function cornerPeerShowing(slot) {
         const peers = [presetSlot, nowPlayingSlot, systemStatsSlot]
         for (let i = 0; i < peers.length; ++i) {
             const peer = peers[i]
-            if (peer !== slot && peer.corner === slot.corner && peer.shown && peer.presence > 0.001)
+            if (peer !== slot && peer.corner === slot.corner && peer.shown && peer.presence > 0.001
+                    && peer.order < slot.order
+                    && peer.stackShift < stackPlace(slot) + slot.height + stackGap - 0.5)
                 return true
         }
         return false
@@ -187,15 +222,17 @@ Item {
         return false
     }
 
-    // Stacking: overlays in one corner stack without overlapping, the newer nearer the corner's edge.
-    function stackShiftFor(slot, peers) {
-        let shift = 0.0
-        for (let i = 0; i < peers.length; ++i) {
-            const peer = peers[i]
+    // Stacking: overlays in one corner stack without overlapping, the newer nearer the corner's edge. One that faded
+    // out keeps the place it had (``keptPlace``); one that shows goes beyond it where a newer one reaches there.
+    function stackPlace(slot) {
+        let place = slot.keptPlace
+        if (!slot.shown)
+            return place
+        for (const peer of [presetSlot, nowPlayingSlot, systemStatsSlot]) {
             if (peer.corner === slot.corner && peer.shown && peer.order > slot.order)
-                shift += peer.height + stackGap
+                place = Math.max(place, stackPlace(peer) + peer.height + stackGap)
         }
-        return shift
+        return place
     }
 
     // ---- events
@@ -270,6 +307,7 @@ Item {
         if (!entered)
             return
         if (editing) {
+            forgetPlaces(true)
             presetSlot.holdForEdit(presetSlot.contentText !== (presetName.length > 0
                 ? presetName : editPresetPlaceholder))
             nowPlayingSlot.holdForEdit(nowPlayingSlot.contentKey !== liveTrackKey
@@ -301,7 +339,7 @@ Item {
         fadeOutMs: 1400
         swapOutMs: 420
         swapInMs: 560
-        stackShift: overlays.stackShiftFor(presetSlot, [nowPlayingSlot, systemStatsSlot])
+        stackShift: overlays.stackPlace(presetSlot)
         // A set text width replaces the natural one (the name elides in it); a set height is at least one line and
         // gives the name as many lines as fit (it wraps, then elides). Unset, it is one line at its natural width.
         readonly property real lineHeight: Math.max(1.0, Math.ceil(presetMetrics.height))
@@ -377,7 +415,7 @@ Item {
         fadeOutMs: 2000
         swapOutMs: 700
         swapInMs: 900
-        stackShift: overlays.stackShiftFor(nowPlayingSlot, [presetSlot, systemStatsSlot])
+        stackShift: overlays.stackPlace(nowPlayingSlot)
         // The block is its content box: the artwork beside the text group (plan 1C.3).
         naturalWidth: blockWidth
         naturalHeight: blockHeight
@@ -1070,7 +1108,7 @@ Item {
         fadeInMs: 1300
         holdMs: 5200
         fadeOutMs: 2000
-        stackShift: overlays.stackShiftFor(systemStatsSlot, [presetSlot, nowPlayingSlot])
+        stackShift: overlays.stackPlace(systemStatsSlot)
         // Always Show turned on or off while it is here: it comes to stand, or goes as after an event.
         onAlwaysShowChanged: if (overlays.entered && overlays.statsWanted && !overlays.editing) _showAgain()
 
@@ -1140,36 +1178,76 @@ Item {
         }
     }
 
-    // ------------------------------------------------------------------------------- Show On Hover (Now Playing)
+    // --------------------------------------------------------------------------------------------- Show On Hover
     // Operator, 8 Nov: "the media section should optionally refade in if hovered over where it was positioned.
-    // Without timers or polling." With the option on, the pointer arriving where Now Playing is placed (its slot's
-    // rectangle, kept while it is faded out) fades it back in and holds it; leaving starts the reveal's own hold and
-    // fade-out. Driven by this HoverHandler's hovered edges only: no Timer, no polling, nothing per frame. The region
-    // is an empty item above the slots: its handler is passive (blocking: false) and nothing here takes a press, so
-    // clicks, the wheel, the Media Controls' own hover and every gesture reach what lies under it. Off (the
-    // default), while Fullscreen Edit is open (Edit holds the overlays itself) or with no track, it does nothing.
-    readonly property bool nowPlayingHoverReveal: nowPlayingOptions.hoverReveal === true
-    Item {
-        id: nowPlayingHoverRegion
-        objectName: "expandedOverlayNowPlayingHoverRegion"
-        x: nowPlayingSlot.x
-        y: nowPlayingSlot.y
-        width: nowPlayingSlot.width
-        height: nowPlayingSlot.height
-        z: 2
+    // Without timers or polling."; 27 Dec: System Stats too. With an overlay's option on, the pointer arriving where it
+    // is placed (its slot's rectangle, kept while it is faded out) fades it back in and holds it; leaving starts the
+    // reveal's own hold and fade-out. Driven by the HoverHandlers' hovered edges only: no Timer, no polling, nothing per
+    // frame, and nothing here takes a press or the wheel. Option off, while Fullscreen Edit is open (Edit holds the
+    // overlays itself) or with nothing to show, it does nothing.
+    //
+    // What stands keeps its ground: the region is an empty item below the slots, and Qt gives a hover to the topmost of
+    // two items only, so over a standing overlay only its own hover counts (the slot's ``pointerOn``), and a faded one
+    // can be found where nothing stands. Two that faded at the same place both come back from where the pointer is on
+    // both (``joined``).
+    component HoverRegion: Item {
+        id: region
+        required property Item stage
+        required property Item slot
+        required property bool hasContent
+        property string handlerName: ""
+        property HoverRegion peer: null
+        readonly property bool wanted: slot.options.hoverReveal === true && hasContent
+        readonly property bool admitted: wanted && !stage.editing && stage.entered
+        readonly property bool resting: admitted && (hover.hovered || slot.pointerOn)
+        property bool joined: false
+        // Where the pointer found it: the region stays there while the pointer rests, wherever the overlay goes.
+        property var found: null
+        function follow() {
+            if (resting || joined)
+                slot.hoverEnter()
+            else
+                slot.hoverExit(hasContent)
+        }
+        function holds(point) {
+            return admitted && !slot.shown && contains(mapFromItem(stage, point))
+        }
+        onAdmittedChanged: if (!admitted) joined = false
+        onJoinedChanged: follow()
+        onRestingChanged: {
+            const both = resting && !slot.shown && peer.holds(mapToItem(stage, hover.point.position))
+            found = resting ? Qt.rect(slot.x, slot.y, slot.width, slot.height) : null
+            follow()
+            peer.joined = both
+        }
+        x: found ? found.x : slot.x
+        y: found ? found.y : slot.y
+        width: found ? found.width : slot.width
+        height: found ? found.height : slot.height
+        z: -1
         HoverHandler {
-            id: nowPlayingHover
-            objectName: "expandedOverlayNowPlayingHover"
-            enabled: overlays.nowPlayingHoverReveal && !overlays.editing
+            id: hover
+            objectName: region.handlerName
+            enabled: region.wanted
             blocking: false
         }
     }
-    readonly property bool nowPlayingHoverActive: nowPlayingHover.hovered && nowPlayingHoverReveal && !editing
-        && entered && liveTrackKey.length > 0
-    onNowPlayingHoverActiveChanged: {
-        if (nowPlayingHoverActive)
-            nowPlayingSlot.hoverEnter()
-        else
-            nowPlayingSlot.hoverExit(liveTrackKey.length > 0)
+    HoverRegion {
+        id: nowPlayingRegion
+        objectName: "expandedOverlayNowPlayingHoverRegion"
+        handlerName: "expandedOverlayNowPlayingHover"
+        stage: overlays
+        slot: nowPlayingSlot
+        peer: systemStatsRegion
+        hasContent: overlays.liveTrackKey.length > 0
+    }
+    HoverRegion {
+        id: systemStatsRegion
+        objectName: "expandedOverlaySystemStatsHoverRegion"
+        handlerName: "expandedOverlaySystemStatsHover"
+        stage: overlays
+        slot: systemStatsSlot
+        peer: nowPlayingRegion
+        hasContent: overlays.statsWanted
     }
 }

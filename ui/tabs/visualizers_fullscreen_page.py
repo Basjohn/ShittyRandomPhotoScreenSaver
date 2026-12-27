@@ -170,6 +170,10 @@ class FullscreenModePage(QWidget):
             stats_shown, "Always Show", "system_stats", "always_show",
             "Keep the rows on screen. Off, they show for a moment when the Visualizer fills the display, a preset or "
             "track changes, or playback resumes.")
+        self.system_stats_hover_reveal = self._check(
+            stats_shown, "Show On Hover", "system_stats", "hover_reveal",
+            "Once the rows have faded, pointing at where they sit fades them back in; they fade again after the pointer "
+            "leaves.")
         self.system_stats_card = self._check(
             stats_shown, "Card", "system_stats", "card",
             "Show the rows together on one card. Off, each stands on a small card of its own.")
@@ -319,6 +323,7 @@ class FullscreenModePage(QWidget):
                 (self.now_playing_seek_bar, "now_playing", "seek_bar"),
                 (self.now_playing_card, "now_playing", "card"),
                 (self.system_stats_always_show, "system_stats", "always_show"),
+                (self.system_stats_hover_reveal, "system_stats", "hover_reveal"),
                 (self.system_stats_card, "system_stats", "card"),
                 (self.system_stats_border, "system_stats", "border"),
             ):
