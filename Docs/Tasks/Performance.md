@@ -435,8 +435,15 @@ is historical. Separate runs do not establish the cause of the difference.
     Ice Passage draw the clear look (one ray, 48 frame reads, half to two thirds of the step): nothing exact was found.
     **Not exact, so not built:** a quarter of the reads for each of the eight rays (Night Water's glass x.56 big, x.68
     small; up to 35 of 255 levels in 1.5 % of the pixels); one ray as far as three quarters of the disc for bubbles over
-    100 px (x.83, x.88; 21 levels, .9 %); both (x.51, x.67); the eight rays' reads taken in turns (x.76 big but x1.10
-    small; one level in .004 %).
+    100 px (x.83, x.88; 21 levels, .9 %); both (x.51, x.67).
+    **Built after it, one level apart at most: the eight rays' reads of the frame behind taken in turns** (all their
+    first reads, then all their second), so that neighbours in time are neighbours in the picture. Only a bubble whose
+    radius is over 60 px does it, chosen by one figure for the whole bubble; a smaller one keeps its order to the bit
+    and pays nothing for the choice. A great bubble's glass costs x.76 of what the exact cut left, middling ones x.89
+    to .93. Night Water: 64 to 53 % of the card in its loudest moment, 42 to 35 on average. At 4K 15,733 cut-outs of
+    bubbles (250 pictures in a row, 3,256 of the cut-outs before the water's surface or on its rim) and 12,659 drawn in
+    both orders whatever their size: never more than one level, so a bubble that grows over 60 px does not jump. Kelp,
+    Abyssal Lanterns and Ice Passage are the same to the bit, Kelp under DLSS and FSR too.
 - [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
   as a bubble decays which breaks the feeling of smoothness"; the earlier ease + aim attempt was reverted, "you ruined
   EB reactivity"). **Later work: after the QoL round (section 1's Order step 11), before the new modes (step 12).** Any

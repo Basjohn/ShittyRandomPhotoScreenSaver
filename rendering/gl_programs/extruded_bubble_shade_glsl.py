@@ -123,6 +123,39 @@ vec4 behindAt(vec3 viewPoint, float blurPx) {
     }
     return vec4(sum / 32.0, trust);
 }
+// A big bubble's rays read the frame in turns: every ray's first point of the disc, then every ray's second. The points of
+// a disc lie far apart and the rays' own close together, so each read finds the texels of the one before at hand (27 Dec:
+// a quarter less for a big bubble's glass, a twentieth more for a small one's).
+float glassWhole = 0.0;          // radius px of the whole bubble, one figure for all its pixels: no line inside it
+const float kGlassTurnsFrom = 60.0;
+struct GlassThrough {
+    vec2 px;                     // where on the frame a ray looks
+    float share;                 // what counts of that in the pixel
+};
+float glassFramed(vec3 viewPoint, out vec2 px) {
+    px = vec2(0.0);
+    vec4 clip = uProjection * vec4(viewPoint, 1.0);
+    if (clip.w <= 0.0) return 0.0;
+    px = ndcToUv(clip.xy / clip.w) * uFrameSize;
+    vec2 inside = min(px, uFrameSize - px);
+    px = clamp(px, vec2(0.5), uFrameSize - 0.5);
+    return smoothstep(0.0, 60.0, min(inside.x, inside.y));
+}
+vec3 behindInTurns(GlassThrough through[8], float blurPx) {
+    vec3 sum = vec3(0.0);
+    float tap = max(blurPx / 4.0, 0.5);
+    for (int i = 0; i < 16; ++i) {
+        float r = sqrt((float(i) + 0.5) / 16.0) * blurPx;
+        float a = float(i) * 2.39996323;
+        vec2 way = vec2(cos(a), sin(a)) * r;
+        for (int k = 0; k < 8; ++k) {
+            vec2 at = clamp(through[k].px + way, vec2(0.5 + 0.5 * tap), uFrameSize - 0.5 - 0.5 * tap);
+            sum += through[k].share * (textureLod(uBackground, (at + vec2(-0.5, -0.5) * tap) / uTargetSize, 0.0).rgb
+                                     + textureLod(uBackground, (at + vec2(0.5, 0.5) * tap) / uTargetSize, 0.0).rgb);
+        }
+    }
+    return sum / 32.0;
+}
 uniform float uShell;            // the glass wall's thickness, a share of the radius (0: a solid sphere)
 uniform vec3 uIors;              // outside, wall, core
 uniform float uRough;            // the surface's own blur (softly focused scenes)
@@ -311,7 +344,10 @@ vec3 pastLight = vec3(0.0);
 // frame where it lands on screen). Highlights, rims, the guided light in the wall and colour all come from what the
 // scene holds.
 // One shading ray through the bubble (premultiplied light, owned alpha).
-vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, float soft, float blur) {
+// ``inTurns``: what it sees of the frame behind is left out and handed on in ``through``.
+vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, float soft, float blur, bool inTurns,
+                    out GlassThrough through) {
+    through = GlassThrough(vec2(0.0), 0.0);
     vec3 relative = sphere.xyz;
     float eyeDistance = length(relative);
     bool inside = eyeDistance < sphere.w;
@@ -390,7 +426,13 @@ vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, flo
             vec3 lensExit;
             vec3 lensDir = inside ? path.xyz : sceneSphereRefraction(rayView, facingNormal, 1.0 / uIors.x, lensExit);
             vec3 toView = frontView + lensDir * uBehind;
-            vec4 behind = behindAt(toView, max(soft * pixels * 0.35, pixels * uInnerBlur));
+            vec4 behind = vec4(0.0);
+            if (inTurns) {
+                behind.a = glassFramed(toView, through.px);
+                through.share = path.w * uLens * behind.a * uFrameShare;
+            } else {
+                behind = behindAt(toView, max(soft * pixels * 0.35, pixels * uInnerBlur));
+            }
             // Off the frame's edge the bent view falls back to the frame's own light there (``pastFrame``), never to the
             // probe (its scattered fill lit every bubble at the frame's edge) nor to the scene straight behind this pixel
             // (a straight cut through the bubble, sharp and unbent past it).
@@ -655,16 +697,29 @@ vec4 shadeBubble(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, float 
     // A shell under kSmallShellRays px is all rim: one ray per pixel made it shimmer as it drifted sub-pixel
     // (20% at 3 px), most of all the deepest-contracted bubbles at rest. Its few pixels take the four rays too.
     if (facing > 0.8 && pixels >= kSmallShellRays) {
-        sum = shadeBubbleRay(rayOrigin, rayView, sphere, pixels, soft, blur);
+        GlassThrough through;
+        sum = shadeBubbleRay(rayOrigin, rayView, sphere, pixels, soft, blur, false, through);
     } else {
         sum = vec4(0.0);
         // Points spread over the pixel (a rotated-grid pattern), never beyond it: eight, or four on a bead, whose
         // rim is a pixel or two wide (the trace through every point was the beads' cost).
         int rays = pixels < kRimRaysFull ? 4 : 8;
-        for (int i = 0; i < rays; ++i) {
-            vec2 o = vec2(fract(float(i) * 0.618034 + 0.5 / float(rays)), (float(i) + 0.5) / float(rays)) - 0.5;
-            sum += shadeBubbleRay(rayOrigin, normalize(rayView + dx * o.x + dy * o.y), sphere, pixels, soft, blur)
-                 / float(rays);
+        // Each order has the ray's text to itself: a choice inside it cost every bubble a fifteenth.
+        if (rays == 8 && glassWhole > kGlassTurnsFrom) {
+            GlassThrough through[8];
+            for (int i = 0; i < 8; ++i) {
+                vec2 o = vec2(fract(float(i) * 0.618034 + 0.5 / 8.0), (float(i) + 0.5) / 8.0) - 0.5;
+                sum += shadeBubbleRay(rayOrigin, normalize(rayView + dx * o.x + dy * o.y), sphere, pixels, soft, blur,
+                                      true, through[i]) / 8.0;
+            }
+            sum.rgb += behindInTurns(through, max(soft * pixels * 0.35, pixels * uInnerBlur)) / 8.0;
+        } else {
+            GlassThrough none;
+            for (int i = 0; i < rays; ++i) {
+                vec2 o = vec2(fract(float(i) * 0.618034 + 0.5 / float(rays)), (float(i) + 0.5) / float(rays)) - 0.5;
+                sum += shadeBubbleRay(rayOrigin, normalize(rayView + dx * o.x + dy * o.y), sphere, pixels, soft, blur,
+                                      false, none) / float(rays);
+            }
         }
     }
     if (uDiag > 0) return vec4(sum.rgb / max(sum.a, 1e-4), 1.0);
