@@ -15,7 +15,7 @@ into each item's content area.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from PySide6.QtCore import (
@@ -1256,15 +1256,16 @@ class OrdinaryWidgetPresentationHost:
                 return True
         return False
 
+    def _top_first(self, widgets: Iterable[RetainedOverlayWidget]) -> list[RetainedOverlayWidget]:
+        """As they are painted, the top one first: the volume display's lane above the cards', then higher z, then the
+        later child."""
+        return sorted(reversed(list(widgets)), key=lambda w: (not self._in_cover_lane(w), w.item.z()), reverse=True)
+
     def diagnostic_widget_at(self, scene_position: QPointF) -> RetainedOverlayWidget | None:
-        """One-shot top visible ordinary card hit (the volume display's lane is above the cards'); no hover polling or
-        new owner."""
+        """One-shot top visible ordinary card hit; no hover polling or new owner."""
         if self._retired:
             return None
-        for widget in sorted(reversed(self._live),
-                             key=lambda w: (not self._in_cover_lane(w), w.item.z()), reverse=True):
-            if not widget.is_qt_alive:
-                continue
+        for widget in self._top_first(w for w in self._live if w.is_qt_alive):
             item = widget.item
             if item.isVisible() and item.contains(item.mapFromScene(scene_position)):
                 return widget
@@ -1277,10 +1278,7 @@ class OrdinaryWidgetPresentationHost:
 
         if self._retired or input_state != self._input_state:
             return None
-        # Match retained sibling stacking: higher z first, later child on ties.
-        for widget in sorted(
-            reversed(self._live), key=lambda w: w.item.z(), reverse=True
-        ):
+        for widget in self._top_first(self._live):
             item = widget.item
             if not item.isVisible() or not item.isEnabled():
                 continue

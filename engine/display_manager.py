@@ -2452,11 +2452,12 @@ class DisplayManager(QObject):
         # Select Layout Slot: a load rebuilds the runtime, so Fullscreen Edit refuses it (``_load_layout_slot``).
         from core.settings.widget_family_catalog import get_widget_member_label, given_widget_names
 
+        given_names = given_widget_names(settings.get("widgets")) if settings is not None else {}
         slot_rows = vars(self).setdefault("_quick_layout_slot_menu_rows", QuickLayoutSlotMenuRows())
         layout_slot_entries = slot_rows.rows(
             settings.get("widgets.layout_slots") if settings is not None
             else require_canonical_default("widgets.layout_slots"),
-            names=given_widget_names(settings.get("widgets")) if settings is not None else None,
+            names=given_names,
             enabled=not fullscreen_edit)
         pause_available, pause_resumes = _pause_menu_row(self)
         entries = build_quick_context_menu_entries(
@@ -2488,7 +2489,10 @@ class DisplayManager(QObject):
         model = unit.runtime.context_menu_model
         if opens_at is not None or model.menuVisible:
             card = unit.card_at(opens_at) if opens_at is not None else model.card_id
-            model.set_card(card, f"{get_widget_member_label(card)} Settings" if self._card_settings_target(card) else "")
+            # A feed or a subreddit by the name its header shows; the player's page is Media's, whatever plays.
+            name = given_names.get(card) if card != "media" else None
+            model.set_card(card, f"{name or get_widget_member_label(card)} Settings"
+                           if self._card_settings_target(card) else "")
 
     def _card_settings_target(self, card: str) -> str:
         """The Settings page of a card as things stand now ("" without one): the Visualizer's is the running mode's."""
@@ -5678,8 +5682,8 @@ class DisplayManager(QObject):
         target = str(target_id or "").strip()
         if not target or self._fullscreen_edit_holds_draft("Settings"):
             return False
-        if self._quick_custom_layout_owner.is_active:
-            self.cancel_custom_layout_session()
+        if self._quick_custom_layout_owner.is_active and not self.cancel_custom_layout_session():
+            return False
         self.settings_target_requested.emit(target)
         return True
 

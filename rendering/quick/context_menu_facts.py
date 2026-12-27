@@ -116,8 +116,8 @@ def _stored_visualizer_facts(settings: Any, preset_rows: QuickPresetMenuRows) ->
 
 class StoredContextMenu:
     """The menu a start from this store would open: running, nothing being edited, not paused (the Settings preview).
-    ``read`` composes it; ``entries`` are its rows and ``absent`` the rows left on that have nothing to show. It stands over no card, so the
-    card's own row is in neither."""
+    ``read`` composes it; ``entries`` are its rows and ``absent`` the rows left on that have nothing to show. It stands
+    over no card, so the card's own row is in neither."""
 
     entries: tuple[QuickContextMenuEntry, ...] = ()
     absent: tuple[ContextMenuRow, ...] = ()

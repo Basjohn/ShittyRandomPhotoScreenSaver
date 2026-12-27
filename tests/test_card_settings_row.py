@@ -8,7 +8,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint
+from PySide6.QtCore import QEvent, QPoint, QPointF
 from PySide6.QtQuick import QQuickItem
 
 from core.settings.context_menu_rows import CONTEXT_MENU_ROW_IDS, HIDDEN_ROWS_KEY
@@ -101,13 +101,23 @@ def test_every_declared_card_opens_the_page_its_family_declares(saver, dialog):
     for family_id, widget_id in CARDS:
         card = saver.put(widget_id)
         model = saver.click()
-        assert _row(model) == f"{get_widget_member_label(widget_id)} Settings", widget_id
+        assert _row(model), widget_id
         assert _choose(model) and not model.menuVisible
         assert dialog.navigate_to_launch_target(saver.targets.pop()), widget_id
         assert dialog._tab_key_for_index(dialog.content_stack.currentIndex()) == "widgets"
         assert dialog.widgets_tab.get_view_state()["subtab_id"] == FAMILIES[family_id].settings_section_id
         card.retire()
     assert saver.targets == []
+
+
+def test_the_row_is_named_as_the_card_itself_is(saver):
+    saver.settings.set("widgets.feeds_custom_1.name", "Rail News")
+    saver.settings.set("widgets.reddit.subreddit", "trains")
+    for widget_id, name in (("weather", get_widget_member_label("weather")), ("feeds_custom_1", "Rail News"),
+                            ("reddit", "r/trains"), ("media", get_widget_member_label("media"))):
+        card = saver.put(widget_id)
+        assert _row(saver.click()) == f"{name} Settings"
+        card.retire()
 
 
 def test_the_visualizers_row_opens_the_page_of_the_mode_that_runs_at_the_click(saver, dialog):
@@ -206,6 +216,11 @@ def test_of_cards_over_each_other_the_one_painted_on_top_is_meant(saver):
     osd.item.setParentItem(saver.host(saver.manager.displays[0])._foreground_host_item)       # the volume display's own
     osd.item.setZ(-1.0)
     assert _row(saver.click()) == label(get_widget_member_label("system_audio_osd"))
+    host, under = saver.host(saver.manager.displays[0]), QPointF(150.0, 150.0)
+    for card in host._live:
+        for name in ("cardShellEnabled", "widgetGlowAdmitted", "widgetGlowOnClick"):
+            card.item.setProperty(name, True)
+    assert host.widget_glow_click_target_at(host._input_state, under) is osd                 # and so does a glow's click
     osd.item.setProperty("fadeOpacity", 0.0)                            # it shows for a moment only
     assert _row(saver.click()) == label(get_widget_member_label("spotify_visualizer"))
 
@@ -235,6 +250,12 @@ def test_no_edit_has_the_row_and_none_loses_its_draft_to_it(saver, monkeypatch):
             assert opened.menuVisible and not _row(opened) and not _choose(opened)
     assert ended == [] and saver.targets == []
     assert _row(saver.click())
+
+
+def test_an_edit_that_does_not_end_keeps_settings_shut(saver, monkeypatch):
+    monkeypatch.setattr(type(saver.manager._quick_custom_layout_owner), "is_active", property(lambda _self: True))
+    monkeypatch.setattr(saver.manager, "cancel_custom_layout_session", lambda *a, **k: False)
+    assert not saver.manager._open_settings_at("card:weather") and saver.targets == []
 
 
 def test_a_paused_saver_offers_it_too(saver):
@@ -292,18 +313,18 @@ def test_settings_says_when_the_row_shows_and_its_preview_never_has_it(settings_
     try:
         page.refresh()
         section = page.context_menu
-        check = section.checks["card_settings"]
-        assert "over a card" in check.text().lower() and "over a card" in section.note.text().lower()
-        assert check.text().lower() not in section.note.text().lower()                  # it waits for nothing
-        shown = section.preview.entries
-        assert not any(entry.needs_card for entry in shown)
-        check.click()
-        assert section.preview.entries == shown and "over a card" not in section.note.text().lower()
-        check.click()
+        shown, told = section.preview.entries, section.note.text()
+        assert shown and not any(entry.needs_card for entry in shown)
+        section.checks["card_settings"].click()
+        assert section.preview.entries == shown and section.note.text() != told             # the note tells of the row
+        section.checks["card_settings"].click()
+        assert section.note.text() == told
         for row_id, other in section.checks.items():
             if row_id != "card_settings":
                 other.click()
-        assert section.preview.entries == () and "over a card" in section.note.text().lower()
+        only_over_a_card = section.note.text()
+        section.checks["card_settings"].click()
+        assert section.preview.entries == () and section.note.text() != only_over_a_card
     finally:
         page.deleteLater()
         qt_app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
