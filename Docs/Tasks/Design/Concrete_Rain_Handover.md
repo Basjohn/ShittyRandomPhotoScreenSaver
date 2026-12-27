@@ -316,10 +316,6 @@ From the auditor's last list and my own eyes, places at 1920x1080.
 - [ ] The one that is real, and tiny: beside the corner's far orange lamps stand dashes of 1 to 4 pixels in fixed
       places, and the upper one's core has stepped edges ([side defect](../SideDefects.md), with the place in the code).
       It goes along when the water's text is next opened.
-- [ ] In a turn the corner's far pavement breaks into dark dashes, and two orange glows hang above it that the finished
-      view does not have (1920x1080, some (440 to 640, 360 to 440), at the end of the turn to the right). Seen 24 Dec in
-      the state before 6e as well; expected: the small picture's own light for far lamps, one sample a record. The lead
-      wants nothing more spent on it (24 Dec).
 - Settled, not open: in the alley the rain's own crowns are flat and faint beside the render of 22 Dec. They stay (lead,
   23 Dec; a brighter rim and more heavy drops were tried). Only the operator reopens it.
 - [ ] **The finished street kept on the disk, so that a start does not march it again** (lead, 27 Dec, from the
