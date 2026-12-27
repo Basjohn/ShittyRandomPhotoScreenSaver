@@ -47,19 +47,19 @@
         "extruded_bubble_ray_modulation": 1.0,
         "extruded_bubble_ray_shimmer": 0.5,
         "extruded_bubble_large_bubbles": [
-          10,
-          15
+          9,
+          13
         ],
         "extruded_bubble_mid_bubbles": [
-          29,
-          31
+          21,
+          27
         ],
         "extruded_bubble_bead_chains": [
           2,
           4
         ],
-        "extruded_bubble_large_size": 1.6929945054945055,
-        "extruded_bubble_small_size": 1.25,
+        "extruded_bubble_large_size": 1.610576923076923,
+        "extruded_bubble_small_size": 1.1201923076923075,
         "extruded_bubble_bead_size": 1.3,
         "extruded_bubble_bead_scatter": 0.08,
         "extruded_bubble_stream_lanes": 0.0,
@@ -70,7 +70,7 @@
         "extruded_bubble_soft_tails": 0.65,
         "extruded_bubble_wake_tint": 1.0,
         "extruded_bubble_doublets": 0.09752747252747249,
-        "extruded_bubble_size_variety": 1.0,
+        "extruded_bubble_size_variety": 0.90521978021978,
         "extruded_bubble_leader": false,
         "extruded_bubble_columns": 0.0,
         "extruded_bubble_bubble_spread": 1.0,
@@ -99,7 +99,7 @@
           0.3,
           0.8571428571428572
         ],
-        "extruded_bubble_drift_direction": "Swish (Across)",
+        "extruded_bubble_drift_direction": "Diagonal",
         "extruded_bubble_drift_large": [
           1.0,
           1.3624999999999963
@@ -138,11 +138,11 @@
           0.4227969348659005
         ],
         "extruded_bubble_sustained": 0.6,
-        "extruded_bubble_smoothing": 0.5084860828241683,
+        "extruded_bubble_smoothing": 0.6008146639511202,
         "extruded_bubble_extra_calm": 1.0,
         "extruded_bubble_decay": 0.8,
-        "extruded_bubble_swell_push": 1.0,
-        "extruded_bubble_swell_pace": 0.5,
+        "extruded_bubble_swell_push": 0.1805838424983027,
+        "extruded_bubble_swell_pace": 0.1425661914460285,
         "extruded_bubble_idle": 0.5,
         "extruded_bubble_collision": [
           0.3173,
@@ -295,7 +295,7 @@
         "extruded_bubble_chunk_rotation": 1.0,
         "extruded_bubble_ice_dust": 0.85,
         "extruded_bubble_bar_count": 32,
-        "extruded_bubble_audio_block_size": 256,
+        "extruded_bubble_audio_block_size": 512,
         "extruded_bubble_adaptive_sensitivity": true,
         "extruded_bubble_sensitivity": 0.4,
         "extruded_bubble_input_gain": 1.0,
