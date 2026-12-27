@@ -142,14 +142,14 @@ ninth of a second that costs most. Another song has other moments. Evidence:
 | Abyssal Lanterns | Extruded Bubble | 24 | 34 |
 | Abyss | Extruded Bubble | 29 | 33 |
 | Looking Down | Extruded Bubble | 23 | 29 |
-| Amber Night | Concrete Rain | 26 | 28 |
 | Soft Rays | Extruded Bubble | 21 | 28 |
 | Night Drive | Waveform | 27 (30) | 28 (32) |
 | Spire Garden | Neon Lake | 26 | 26 |
+| Amber Night | Concrete Rain | 22 (26 before its water's cuts) | 25 (30) |
 | Deep Water | Extruded Bubble | 19 | 25 |
-| Back Alley | Concrete Rain | 22 | 24 |
 | Silk Bands | Waveform | 23 (30) | 24 (31) |
 | Bead Me Up | Waveform | 20 (25) | 21 (26) |
+| Back Alley | Concrete Rain | 17 (22) | 20 (25) |
 
 Read for .9 s before the bass only: Neon Lake: Crescent Gap 26, Synthwave Dawn 24, Signal Shore 20, Synthwave Smooth 20,
 Synthwave 19, Cloud Haven 19, Rainfall Echo 15; Waveform, after [its
@@ -173,7 +173,7 @@ The rest was read before the bass, .9 s each:
 | Canopy Cut | 37 | 23 | 24 | 15 | 8 |
 | Kelp Cathedral Soft Focus | 30 | 23 | 23 | | |
 | Night Drive | 27 | none | none | 12 | |
-| Amber Night, street finished | 25 | 21 | 22 | | |
+| Amber Night, street finished, before its water's cuts | 25 | 21 | 22 | | |
 
 - **Ice Passage does not shrink as it should:** at a sixteenth of the pixels it still takes a quarter. About 1 ms of its
   5 does not hang on the size ([its cure](../Tasks/Performance.md)).
@@ -186,7 +186,7 @@ held at its clocks; the processor and the pictures a second stand:
 | Ice Passage | 42 % | 40 % | 2.8 % | 89 |
 | Canopy Cut | 40 % | 36 % | 3.0 % | 87 |
 | Rain Slick | 36 % | 35 % | 3.0 % (5.3 before R-320) | 89 (49 before) |
-| Amber Night | 26 %, street finished | 35 %, street being built | 1.7 % | 89 |
+| Amber Night, before its water's cuts | 26 %, street finished | 35 %, street being built | 1.7 % | 89 |
 
 ## Recorded sessions
 

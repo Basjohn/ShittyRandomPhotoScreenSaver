@@ -181,7 +181,8 @@ while the camera turns; 350 MB of images at most. A lower 3D Quality keeps fewer
 scene.
 
 Measured (4K, card held near 2750 MHz; `tools/labs/concrete_rain/cost.py`, whole frame, VRS on, rest / loudest):
-corner 1.90 / 2.37 ms, alley 1.84 / 2.28 ms. With DLSS or FSR at Quality the frame is near the same.
+corner 1.90 / 2.37 ms, alley 1.84 / 2.28 ms; since the water's cuts (27 Dec) .45 and .50 less. With DLSS or FSR at
+Quality the frame is near the same.
 
 - **Two pixels wide is the VRS rate** (the default) because this water's glints and rings lie along the rows: at 3x it
   is told from full rate only at slanted edges; two pixels tall or two by two visibly step the water. DLSS is softer, so
@@ -195,6 +196,10 @@ corner 1.90 / 2.37 ms, alley 1.84 / 2.28 ms. With DLSS or FSR at Quality the fra
 - **What a big fragment carries costs every pixel, asked for or not.** The sparks' text in the water's fragment made it
   .3 ms dearer while no lamp sparked; rare things get a pass of their own.
 - **Measure with real strikes.** Without them the water looks a millisecond cheaper than it is.
+- **The water's price moves in steps of up to a third of a millisecond** (27 Dec) with how its text is put, and neither
+  its length nor its registers say when: time every change of it. The driver writes out each loop whose end it can read;
+  `LOOPED(n)` in `concrete_water.py` hides the end, so the loop stays one, and for the far places' and the shafts' that
+  won the step. What the driver worked out ahead must then be told in the same rounding (`_far_places`, `CONES`).
 - **A step of the street** on top of the frame (32 rows at 4K) lasts as long as its longest ray; its figures and the
   first compile's are in the handover's
   [6e](Concrete_Rain_Handover.md#1-a-frame-while-the-street-is-built-or-the-view-moves). The first seconds after a
