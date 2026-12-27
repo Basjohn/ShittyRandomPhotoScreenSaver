@@ -55,9 +55,10 @@
     "licence_sha256": "6a1ee543e5282cd9061881edf462e6fdab181f328da71fc2c9a6950a80e94d01"
   },
   "libxaac": {
-    "version": "0.1.14, of which only the tables in src/codecs/aac/aac_tables.h are used, no code",
+    "version": "0.1.14, of which only the tables in src/codecs/aac/aac_tables.h and sbr_tables.h are used, no code",
     "ships": true,
     "only_licence": true,
+    "program": "xaacenc",
     "git": "https://github.com/ittiam-systems/libxaac",
     "commit": "2fbadd57bca46693b7a077bcf1513131106d960c",
     "licence": ["LICENSE", "NOTICE"],

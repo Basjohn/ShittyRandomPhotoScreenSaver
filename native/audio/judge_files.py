@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import http.client
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -41,15 +42,17 @@ class File:
     encoder: str
     judge: str        # "same": as FFmpeg and as the original; "like": as FFmpeg; "cut": as FFmpeg up to where the file breaks
                       # off, which is told; "published": as FFmpeg's project says of its newest version; "frames" and
-                      # "vectors": see judge_outside.py; "long": only how long the pass takes that measures it; or the lossy
-                      # format, see TOLERANCES there; or what is refused, see REFUSED there
+                      # "vectors": see judge_outside.py; "drawn": see judge_drawn.py; "long": only how long the pass takes that
+                      # measures it; or the lossy format, see TOLERANCES there; or what is refused, see REFUSED there
     sha256: str = ""  # of what a lossless file must give, as the core holds it
     frames: int = -1  # the original's length, where a lossy file tells it
     rate: int = 0     # of the original, where the encoder may have chosen another one
     md5: str = ""     # published: of the samples as 32 bit numbers
     says: str = ""    # what the core must say of it, word by word
     gaps: list[list[int]] = field(default_factory=list)   # vectors: where the core must be silent because a frame is broken
-    references: list[Path] = field(default_factory=list)  # vectors: the reference's own sound of each part
+    references: list[Path] = field(default_factory=list)  # vectors: the reference's own sound of each part; drawn: the core's sound,
+                                                          # how far roundings move it, and spoiled ones that must be refused
+    packet: int = 0   # drawn: frames in a packet
 
 
 @dataclass
@@ -199,14 +202,15 @@ class Maker:
         self.add(name, f"FFmpeg, {codec}", judge, sound, lambda path: with_ffmpeg(path, codec, sound, **settings))
 
     def program(self, name: str, judge: str, sound: Music, *command: str) -> None:
-        """``command`` with IN and OUT in it."""
+        """``command`` with IN and OUT in it, each alone or at the end of an option."""
         def make(path: Path) -> None:
             source = write_wav(self.folder / "source.wav", sound)
-            line = [str(source) if part == "IN" else str(path) if part == "OUT" else part for part in command]
+            line = [re.sub(r"(^|:)(IN|OUT)$", lambda hit: hit[1] + str(source if hit[2] == "IN" else path).replace("\\", "/"), part)
+                    for part in command]
             subprocess.run(line, check=True, capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL)
             if not path.is_file():
                 raise OSError("it wrote nothing")
-        self.add(name, " ".join(part for part in command if part not in ("IN", "OUT")), judge, sound, make)
+        self.add(name, " ".join(part for part in command if not re.search(r"(^|:)(IN|OUT)$", part)), judge, sound, make)
 
     def version(self, program: str, *command: str) -> None:
         if not shutil.which(program):
@@ -314,7 +318,7 @@ def make_everywhere(maker: Maker) -> None:
 def make_with_programs(maker: Maker) -> None:
     """The formats' usual programs, from Ubuntu's packages; the workflow installs them on Linux."""
     for program, *command in (("flac", "--version"), ("lame", "--version"), ("oggenc", "--version"), ("opusenc", "--version"),
-                              ("wavpack", "--version"), ("ffmpeg", "-version"), ("fdkaac", "-h"), ("faac", "-h")):
+                              ("wavpack", "--version"), ("ffmpeg", "-version"), ("fdkaac", "-h"), ("faac", "-h"), ("xaacenc", "-h")):
         maker.version(program, *command)
     cd, mono, deep = music(44100, 2, 16), music(22050, 1, 16), music(96000, 2, 24, 2.0)
     round_, deep_round, high = music(48000, 6, 16, 3.0), music(48000, 6, 24, 2.0), music(192000, 2, 24, 1.0)
@@ -363,9 +367,7 @@ def make_with_programs(maker: Maker) -> None:
             ("edits.m4a", cd, ["-b", "160", "-G", "1"]), ("both.m4a", cd, ["-b", "160", "-G", "2", "--moov-before-mdat"]),
             ("adts.aac", cd, ["-b", "160", "-f", "2"])):
         maker.program(f"fdk_{name}", "aac", sound, "fdkaac", "-S", *options, "-o", "OUT", "IN")
-    for name, kind in (("he", "5"), ("he2", "29")):
-        maker.program(f"fdk_{name}.m4a", "he_aac", cd, "fdkaac", "-S", "-p", kind, "-b", "48", "-o", "OUT", "IN")
-        maker.program(f"fdk_{name}.aac", "he_aac", cd, "fdkaac", "-S", "-p", kind, "-b", "48", "-f", "2", "-o", "OUT", "IN")
+    make_high_efficiency(maker, cd, music(48000, 2, 16), round_)
     exact = ["--pns", "0"]  # left alone, it turns into noise what sounds like it
     for name, sound, options in (
             ("usual.m4a", cd, []), ("low.m4a", cd, ["-q", "30", *exact]), ("high.m4a", cd, ["-q", "400", *exact]),
@@ -394,6 +396,29 @@ def make_with_programs(maker: Maker) -> None:
         maker.program(f"ffmpeg4_{name}", judge, sound, *old, *options, "OUT")
 
 
+def make_high_efficiency(maker: Maker, cd: Music, whole: Music, round_: Music) -> None:
+    """HE-AAC by Fraunhofer's encoder and libxaac's. Apple's files are kept (apple_files.py). A file says in one of three
+    ways that it is HE-AAC, or not at all, and an ADTS file never does."""
+    one, low, slow = music(44100, 1, 16), music(32000, 2, 16), music(22050, 1, 16)
+    for name, judge, sound, options in (
+            ("he_24.m4a", "he_aac", low, ["-b", "24"]), ("he_48.m4a", "he_aac", cd, ["-b", "48"]),
+            ("he_64.m4a", "he_aac", whole, ["-b", "64"]), ("he_80.aac", "he_aac", cd, ["-b", "80", "-f", "2"]),
+            ("he_vbr.m4a", "he_aac", cd, ["-m", "2"]), ("he_48.aac", "he_aac", cd, ["-b", "48", "-f", "2"]),
+            ("he_silent.m4a", "he_aac", cd, ["-b", "48", "-s", "0"]), ("he_behind.m4a", "he_aac", cd, ["-b", "48", "-s", "1"]),
+            ("he_in_front.m4a", "he_aac", cd, ["-b", "48", "-s", "2"]), ("he_edits.m4a", "he_aac", cd, ["-b", "48", "-G", "1"]),
+            ("he_round.m4a", "he_aac", round_, ["-b", "160"]), ("he_round.aac", "he_aac", round_, ["-b", "160", "-f", "2"]),
+            ("he_mono.m4a", "he_aac_mono", one, ["-b", "24"]), ("he_mono.aac", "he_aac_mono", one, ["-b", "32", "-f", "2"]),
+            ("he_mono_22k.m4a", "he_aac_mono", slow, ["-b", "16"]),
+            ("he2_24.m4a", "he_aac_v2", cd, ["-b", "24"]), ("he2_32.aac", "he_aac_v2", whole, ["-b", "32", "-f", "2"])):
+        kind = "29" if judge == "he_aac_v2" else "5"
+        maker.program(f"fdk_{name}", judge, sound, "fdkaac", "-S", "-p", kind, *options, "-o", "OUT", "IN")
+    for name, judge, sound, bits in (
+            ("he_48", "he_aac", cd, 48000), ("he_64", "he_aac", whole, 64000), ("he_32", "he_aac", low, 32000),
+            ("he_round", "he_aac", round_, 192000), ("he_mono", "he_aac_mono", one, 32000), ("he2_32", "he_aac_v2", cd, 32000)):
+        maker.program(f"xaac_{name}.aac", judge, sound, "xaacenc", "-ifile:IN", "-ofile:OUT",
+                      f"-br:{bits}", f"-aot:{29 if judge == 'he_aac_v2' else 5}", "-adts:1")
+
+
 def make_monkeys(maker: Maker, program: Path) -> None:
     """Monkey's Audio by its own SDK, which is compiled into the core's test program (tests/ape_sdk.cpp)."""
     cd, mono, deep = music(44100, 2, 16), music(22050, 1, 16), music(96000, 2, 24, 2.0)
@@ -410,6 +435,23 @@ def make_monkeys(maker: Maker, program: Path) -> None:
         for name, sound in (("cd", cd), ("mono", mono), ("8bit", eight), ("deep", deep), ("deep_mono", deep_mono)):
             add(f"monkeys_{level}_{name}.ape", level, sound)
     add("monkeys_long.ape", 5000, music(44100, 1, 16, 30.0))  # longer than the longest packet
+
+
+def make_drawn(maker: Maker, program: Path) -> None:
+    """Songs in HE-AAC whose packets the core's test program draws at random (tests/sbr_test.cpp)."""
+    if maker.only and "drawn" not in maker.only:
+        return
+    try:
+        told = subprocess.run([str(program), "--draw", str(maker.folder)], check=True, capture_output=True, text=True, errors="replace")
+        songs = json.loads(told.stdout)
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        maker.problems.append(f"the drawn songs: {exc} {str(getattr(exc, 'stdout', ''))[-300:]}")
+        return
+    for name, about in songs.items():
+        sounds = [name.split(".")[0], name.split(".")[0] + "_rounded", *about.get("spoiled", [])]
+        if maker.only in name:
+            maker.files.append(File(name, maker.folder / name, "drawn at random", "drawn", rate=about["rate"], packet=about["packet"],
+                                    references=[maker.folder / f"{one}.raw" for one in sounds]))
 
 
 def make_long(maker: Maker, program: Path) -> None:
@@ -479,6 +521,7 @@ def make(folder: Path, only: str, program: Path) -> Maker:
     maker = Maker(folder, only)
     make_everywhere(maker)
     make_monkeys(maker, program)
+    make_drawn(maker, program)
     make_long(maker, program)
     fetch_outside(maker)
     if sys.platform == "linux":

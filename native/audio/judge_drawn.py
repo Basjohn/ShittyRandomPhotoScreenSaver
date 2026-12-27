@@ -1,0 +1,63 @@
+"""The second judge of the upper half of HE-AAC's sound, by songs whose packets were drawn at random (``judge.py``).
+
+Such packets use what no encoder does, and FFmpeg is the one judge of them that shares nothing with the core. The core's test
+program draws them (``--draw``, tests/sbr_test.cpp). Beside each song lie its sound as the core makes it and, eight times over, how far
+the format's plain formulas are from themselves when they are rounded as FFmpeg rounds.
+
+A wrong level in a quiet band drowns in the whole. So each of the filterbank's bands is judged by itself, packet by packet. What may
+differ there, and why: Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md, "How far two decoders may be apart".
+"""
+from __future__ import annotations
+
+import numpy as np
+
+LINES = 16        # of the spectrum, in one band of the filterbank
+ROUNDS = 8        # so often each song was made with roundings
+BELOW_BAND, BELOW_LOUDEST, ABOVE_ROUNDING = 1e-6, 1e-12, 1e2  # powers: 60, 120 and 20 dB
+JUDGED = 10 ** -2.5     # what may differ must be 25 dB softer than the band, or the place proves nothing
+SOUNDING = 10 ** -9.5   # a band 95 dB softer than the packet's loudest one is empty
+UNJUDGED = 0.05         # the largest part of all places with sound in them that may prove nothing
+
+
+def energies(data: np.ndarray, packet: int) -> np.ndarray:
+    """By packets, bands and channels. ``packet``: frames in one, which are 64 bands at twice the lower half's rate, else 32."""
+    window = np.hanning(packet)[:, None]
+    blocks = np.stack([np.abs(np.fft.rfft(data[at:at + packet] * window, axis=0)) ** 2
+                       for at in range(0, len(data) - packet + 1, packet // 2)])
+    bands = np.add.reduceat(blocks[:, :-1], np.arange(0, packet // 2, LINES), axis=1)
+    return np.add.reduceat(bands, np.arange(0, len(blocks), 2), axis=0)
+
+
+def agrees(mine: np.ndarray, other: np.ndarray, rounded: np.ndarray, packet: int) -> dict:
+    """How far the core's sound is from FFmpeg's. ``rounded``: the formulas' own differences, one round behind the other."""
+    bands = energies(other, packet)
+    apart = energies(mine - other, packet)
+    made = sum(energies(one, packet) for one in np.split(rounded, ROUNDS)) / ROUNDS
+    loudest = bands.max(axis=(1, 2), keepdims=True)
+    room = np.maximum(np.maximum(bands * BELOW_BAND, loudest * BELOW_LOUDEST), made * ABOVE_ROUNDING)
+    sounding = bands > loudest * SOUNDING
+    judged = ~sounding | (room <= bands * JUDGED)
+    over = 10 * np.log10(np.maximum(apart, 1e-300) / np.maximum(room, 1e-300))[judged]
+    return {"places": int(sounding.sum()), "unjudged": int((sounding & ~judged).sum()), "missed": int((over > 0).sum()),
+            "over": float(over.max())}
+
+
+def judged(mine: np.ndarray, other: np.ndarray, rounded: np.ndarray, packet: int, spoiled: dict[str, np.ndarray]) -> dict:
+    """The figures, and under "wrong" everything that is. ``spoiled``: sounds that must be refused."""
+    figures = agrees(mine, other, rounded, packet)
+    figures["wrong"] = [f"{figures['missed']} places further from FFmpeg's than its rounding explains, by up to {figures['over']:.1f} dB"] \
+        if figures["missed"] else []
+    figures["refused"] = {}
+    for name, sound in {**spoiled, "a frame late": np.concatenate([mine[:1], mine[:-1]])}.items():
+        bad = agrees(sound, other, rounded, packet)
+        figures["refused"][name] = {"missed": bad["missed"], "over": bad["over"]}
+        if not bad["missed"]:
+            figures["wrong"].append(f"the judge would not notice: {name}")
+    return figures
+
+
+def too_few(results: list[dict]) -> str:
+    """What is wrong with all songs together: whether they prove enough."""
+    places, unjudged = (sum(one[name] for one in results if name in one) for name in ("places", "unjudged"))
+    print(f"{places} places of {len(results)} drawn songs have sound in them; {unjudged} prove nothing ({unjudged / max(places, 1):.2%})")
+    return f"{unjudged} of {places} places of the drawn songs prove nothing" if unjudged > UNJUDGED * places else ""

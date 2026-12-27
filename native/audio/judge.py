@@ -19,6 +19,9 @@ from the core's as the core's two are from each other, and must be as loud. Ever
 Files that change on the way or are wrong about themselves are judged in ``judge_outside.py``, part by part. How loud and
 how high every whole file is, by the core's one pass over it, is judged in ``judge_loudness.py``.
 
+The core does not play HE-AAC yet and must say so. But what makes its sound is built and tested already, and ``judge_drawn.py`` holds it
+to FFmpeg's: the core's test program brings the songs, and beside each what the core would make of it.
+
     python native/audio/judge.py --program FILE --opus-compare FILE --work DIR --json FILE [--only WORD]
 """
 from __future__ import annotations
@@ -35,6 +38,7 @@ from pathlib import Path
 import av
 import numpy as np
 
+import judge_drawn
 import judge_files
 import judge_loudness
 import judge_outside
@@ -45,7 +49,7 @@ SPEAKERS = {"FL": 0x1, "FR": 0x2, "FC": 0x4, "LFE": 0x8, "BL": 0x10, "BR": 0x20,
 #: Files of encoders these runners do not have (apple_files.py).
 KEPT = Path(__file__).resolve().parent / "tests" / "apple"
 #: What the core does not play. It must say so in plain words, and not play half of what is there.
-REFUSED = {"he_aac", "old_ape", "refused"}
+REFUSED = {"he_aac", "he_aac_mono", "he_aac_v2", "old_ape", "refused"}
 #: The largest mean error and the largest single one, full scale being 1. MP3: ISO 11172-4 and 13818-4, for a decoder of
 #: full accuracy. Nobody publishes one for Vorbis, and the one for Opus is made for the ear. But decoders that all compute
 #: in 32 bit floats or finer, AAC's too, differ by their rounding only: one step of 24 bit sound in the mean, eight at the
@@ -159,6 +163,32 @@ def odd(program: Path, file: judge_files.File, scratch: Path, spoiled: dict[str,
         figures["wrong"] += [f"the judge would not notice: {name}" for name in spoiled[file.judge]]
     return {"encoder": file.encoder, "ours": " and ".join(dict.fromkeys(one.said for one in parts)),
             "parts": [[one.rate, one.data.shape[1], len(one.data)] for one in parts], "says": file.says, **figures}
+
+
+def drawn(program: Path, file: judge_files.File, scratch: Path, spoiled: dict[str, list[str]]) -> dict:
+    """A song that the core's test program has drawn: the core must refuse the file, and its sound must be FFmpeg's."""
+    told = asked(program, file.path, scratch)
+    other = theirs(file.path)
+    channels = file.references[0].stat().st_size // 4 // len(other.data)
+    mine, rounded, *bad = (np.fromfile(path, "<f4").astype(np.float64).reshape(-1, channels) for path in file.references)
+    names = [path.stem.replace("_", " ") for path in file.references[2:]]
+    wrong = [] if "rate" not in told and told["reason"] else [f"must be refused in plain words, but: {told}"]
+    if other.rate != file.rate:
+        wrong.append(f"rate {file.rate}, FFmpeg {other.rate}")
+    data = other.data.astype(np.float64)
+    if channels == 1 and data.shape[1] == 2:  # FFmpeg keeps room for a second side, which is not in the file
+        if not np.array_equal(data[:, 0], data[:, 1]):
+            wrong.append("FFmpeg's two sides are not the same")
+        data = data[:, :1]
+    if mine.shape != data.shape:
+        return {"encoder": file.encoder, "wrong": [*wrong, f"{mine.shape} frames and channels, FFmpeg {data.shape}"]}
+    figures = judge_drawn.judged(mine, data, rounded, file.packet, dict(zip(names, bad)))
+    if bad:
+        spoiled["drawn"] = [name for name, one in figures["refused"].items() if not one["missed"]]
+    for path in file.references:
+        path.unlink()
+    return {"encoder": file.encoder, "says": told["reason"], "rate": file.rate, "channels": channels, "frames": len(mine),
+            **figures, "wrong": wrong + figures["wrong"]}
 
 
 def theirs(file: Path, decoder: str = "", is_cut: bool = False) -> Unpacked:
@@ -371,6 +401,15 @@ def main() -> int:
                       f"four minutes, {file.path.stat().st_size / 1e6:.1f} MB", flush=True)
                 file.path.unlink()
                 continue
+            if file.judge == "drawn":
+                results[file.name] = figures = drawn(program, file, scratch, spoiled)
+                told = f"  at worst {-figures['over']:.1f} dB below what may differ" if "over" in figures else ""
+                print(f"{'WRONG ' if figures['wrong'] else 'agrees'}  {file.name}  [{file.encoder}]{told}", flush=True)
+                for name, one in figures.get("refused", {}).items() if len(file.references) > 2 else ():
+                    print(f"        with {name}: wrong at {one['missed']} places, by up to {one['over']:.1f} dB", flush=True)
+                for problem in figures["wrong"]:
+                    print(f"        {problem}", flush=True)
+                continue
             if file.judge in ("frames", "vectors"):
                 results[file.name] = figures = odd(program, file, scratch, spoiled)
                 told = "".join(f"  {name} {figures[name]:.3g}" for name in ("mean", "furthest") if name in figures)
@@ -424,6 +463,10 @@ def main() -> int:
         unproven.add("loudness")
     if unproven:
         print(f"NOT SHOWN  that the judge notices faults in {sorted(unproven)}")
+    songs = [figures for figures in results.values() if "places" in figures]
+    if songs and (weak := judge_drawn.too_few(songs)):
+        maker.problems.append(weak)
+        print(f"TOO WEAK  {weak}")
     ok = (bool(results) and good == len(results) and not maker.problems and not unproven
           and (args.absent_allowed or not maker.absent))
     args.json.write_text(json.dumps({"ok": ok, "versions": maker.versions, "problems": maker.problems,
