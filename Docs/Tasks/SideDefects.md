@@ -87,8 +87,11 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] <a id="stored-proofs"></a>**One of the eight stored reactivity checks can judge nothing yet: Extruded Bubble's
       (four on 25 Dec, each mode's 60 s take `nightsolong_acousticsoft1`, layer L, on main).** Bubble, Spectrum,
       Oscilloscope and Spline Curve were the same as their stores; Extruded Spectrum, Neon Lake and Waveform are taken
-      again. Sphere and Concrete Rain have none. Owner: the lead, before the proofs of the [core's one
-      build](NativeCoreOneBuild.md) and before Extruded Bubble's next acceptance.
+      again. Sphere and Concrete Rain have none. Its thirteen stored runs differ from today in the settings identity
+      only. Owner: the lead, **once, before the merge of the glass builder's last piece (Ice Passage), which closes the
+      mode's pass** ([the guide's rule for a full set](../Guides/Fast_Reactivity_Baselines.md)); about 19 minutes on one
+      processor thread:
+      `python tools/visualizer_replay/native_record_identity.py --mode extruded_bubble --store compare --stored --readmit-provenance --full --milestone-reason "..." --out .artifacts/evidence/visualizers/extruded_bubble/reactivity/<date>_readmission`.
       - *Ruling (operator, 25 Dec):* no mode reacts otherwise than expected now; what lies outside the reactivity proofs
         is most likely something to add, and if not, these states are good ones. No long, bloated captures: the proofs
         are small, tight and additive for a reason. So today's states may be captured, one
