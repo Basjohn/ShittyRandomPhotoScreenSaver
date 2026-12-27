@@ -66,6 +66,15 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       leaves, stems, rock and shelf solids (`extruded_bubble_program.py`, `extruded_bubble_shelf.py`) are drawn that
       way. Cure: `layout(early_fragment_tests) in;` in each such fragment that neither writes its own depth nor cuts a
       shape out by throwing pixels away; measure before and after. Owner: Extruded Bubble's builder.
+- [ ] **The inner ring of a big, out-of-focus bubble near the eye is stepped (27 Dec, the lead, Night Water at 4K,
+      native): a question to the operator, nobody works on it before their yes** ([the
+      rule](../Guardrails.md#accepted-looks)). Looked at in normal size: the steps show there too, on the bubble at the
+      upper right of picture 2168 of `cindarellaman_heavy2`, and the glass of before the cuts has them as well. The
+      picture is `near_bubble_stepped_ring.png` in
+      `.artifacts/evidence/visualizers/shared/held_faults/20261227_lead_look/for_operator/`. Likely cause, not proven:
+      the near layer's blur is read from a smaller copy, chosen by the widest blur of the layer (`DefocusStep`,
+      `u_defocus_level`), so a bubble that is only a little out of focus comes back up in blocks. Owner: Extruded
+      Bubble's glass.
 - [ ] **Stair-stepped sheet edges on Waveform's ribbons (22 Dec, Visual Auditor, seen on Bead Me Up at 1600x900): a
       question to the operator since 27 Dec, nobody works on it before their yes** ([the
       rule](../Guardrails.md#accepted-looks)). The lead looked: visible in normal size at 1920x1080, hard to see at 4K;
