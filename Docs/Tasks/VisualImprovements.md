@@ -156,27 +156,19 @@ Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, af
   moving one and is drawn whole.
 - [ ] **12. The digital clock's distance from its frame** (Visual Auditor, 23 Dec): on a card as large as a feed its
       text stands 8-11 px from the frame, far closer than any other card's.
-- [~] **13. Extruded Bubble: a bubble dissolves into the surface from its top down** (operator, 24 Dec: "I do like our
+- [~] **13. Extruded Bubble: a bubble goes into the surface from its top down** (operator, 24 Dec: "I do like our
   default fade but I'm wondering if there's a cheap dissolve style fade that looks better and basically fades from the
   part reaching the surface down? If this is expensive don't worry about getting it"). Built with the ice (the live
   plan's visual line, item 4).
-  - *Built (27 Dec), off by default and on in Ice Passage alone:* Dissolve At The Surface, in the Studio under Water &
-    Glass. Films of fade beside dissolve on Night Water, Canopy Cut and Ice Passage are in
-    `.artifacts/evidence/visualizers/extruded_bubble/ice/20261227_drift_growth_dissolve/`. As wanted below but for one
-    thing: what stands above the surface is not cut before the bubble leaves, only from then on. Where it is on beside
-    Ice Passage is the operator's to choose.
-  - *Before:* a bubble rises until its middle reaches the water's surface (`WATER_SURFACE_Y`), then all of it fades
-    evenly in 0.9 s (`FADE_OUT_SECONDS`) while it goes on rising. Its upper half stands above the surface until then.
-  - *Wanted:* what is above the surface is gone, and once the bubble leaves, the edge runs on down to its bottom. The
-    glass shader knows the height of each place already, so this is a comparison for each pixel of the glass and no
-    pass, texture, buffer or number from the simulation: `edge = mix(bottom, min(top, surface), alpha)`. When a bubble
-    leaves, how long it takes and every reaction stay as they are. Fading in, popping and leaving at a side or an end
-    plane keep the even fade; so do the scenes without a surface.
+  - *Built (27 Dec):* Dissolve At The Surface and, softer, Fade From The Top, with Leaves Below Surface and Surface Fade
+    for both and for the even fade ([how it works](../Reference/Extruded_Bubble/README.md#contracts-that-hold)). Ice
+    Passage has the soft one, 12 % below and 0.63 s (operator: they "stand out for too long"); Dissolve is off there
+    until they have tried it again. Every other preset keeps the even fade; where else is the lead's choice by the
+    Visual Auditor's comparison. Films: `.artifacts/evidence/visualizers/extruded_bubble/ice/20261227_swell_and_surface/`.
+  - Fading in, popping and leaving at a side or an end plane keep the even fade; so do the scenes without a surface.
   - The edge is uneven by the noise the shader has, with a thin bright line of wet film on it that thins as it runs. A
     formation has one edge for all its members (its highest top, its lowest bottom), because it leaves as one body. The
     ice goes with the glass under it, last of all, for it hangs below.
-  - All twelve presets share this glass, so the operator sees a film of before and after first (Night Water, Canopy Cut
-    and one with ice), and the even fade stays until they have chosen. Cost against main at 4K, on both backends.
 - [~] **14. Voxel Sphere: no round spots on the cubes, and single blocks for tracer and voice** (asked for on 24 and
   26 Dec; built 26 Dec, the operator has yet to judge it). The gloss is lines of light over a face and triangles at its
   corners: a wide line with a narrow one beside it, which may fade out partway over the face. The operator chose this

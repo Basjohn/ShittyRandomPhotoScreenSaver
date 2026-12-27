@@ -43,6 +43,8 @@
         "extruded_bubble_collision_scope": "All",
         "extruded_bubble_columns": 0.0,
         "extruded_bubble_decay": 0.8,
+        "extruded_bubble_swell_push": 0.0,
+        "extruded_bubble_swell_pace": 0.0,
         "extruded_bubble_depth_colour": [
           2,
           9,
@@ -143,6 +145,9 @@
         "extruded_bubble_lighting_coverage": "SCENE",
         "extruded_bubble_lit_glass": 0.1,
         "extruded_bubble_dissolve": false,
+        "extruded_bubble_fade_down": false,
+        "extruded_bubble_surface_below": 0.0,
+        "extruded_bubble_surface_seconds": 0.9,
         "extruded_bubble_manual_floor": 0.12,
         "extruded_bubble_microbubble_reactivity": [
           1.0,

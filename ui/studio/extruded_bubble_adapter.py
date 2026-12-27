@@ -69,7 +69,7 @@ LAYOUT = Layout(PREFIX, (
     Page("reactivity", "Reactivity", "bolt",
          "How the music moves the bubbles: breathing, pulse and calm, and the audio analysis feeding them.", (
         Panel("Reaction", "bolt", "Breathing and pulse", (
-            "breathing", "small_pulse", "sustained", "smoothing", "extra_calm", "decay", "idle")),
+            "breathing", "small_pulse", "sustained", "swell_push", "swell_pace", "smoothing", "extra_calm", "decay", "idle")),
         Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding the bubbles"))),
     Page("look", "Water & Glass", "drop",
          "The water's colours, surface and haze, the grain in it and the bubbles' glass.", (
@@ -77,8 +77,9 @@ LAYOUT = Layout(PREFIX, (
             "water_colour", "depth_colour", "haze", "murk", "floor", "veils", "surface_style", "surface_brightness")),
         Panel("Grain", "sparkle", "Dust and embers", ("dust", "ember_grain", "ember_band")),
         Panel("Glass", "material", "Bubble glass", (
-            "clarity", "atmosphere", "rim_glow", "iridescence", "softness", "sparkle", "lit_glass",
-            "dissolve")))),
+            "clarity", "atmosphere", "rim_glow", "iridescence", "softness", "sparkle", "lit_glass")),
+        Panel("At The Surface", "wave", "How bubbles leave", (
+            "surface_below", "surface_seconds", "dissolve", "fade_down")))),
     Page("life", "Particles & Kelp", "strand",
          "The specks drifting in the water, and the kelp habitat: its growth, how it sways and the rocks or the sunlit "
          "ledge it stands on.", (

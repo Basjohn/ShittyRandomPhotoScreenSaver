@@ -15,26 +15,42 @@ from rendering.gl_programs.scene3d_spheres import SCENE3D_SPHERES_GLSL, SCENE3D_
 from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL
 
 
-#: A bubble that dissolves at the surface (``surface_opacity``): its row's opacity carries in whole pairs how much of it is gone.
+#: A bubble that goes at the surface (``surface_opacity``): its row's opacity carries in whole pairs how much of it is gone; more
+#: pairs than these say that it fades softly from its top down, and does not dissolve.
 DISSOLVE_STEPS = 1023
 _GONE_GLSL = f"""
 const float DISSOLVE_STEPS = {float(DISSOLVE_STEPS)};
 """ + """
-flat out float vGone;      // how far it has dissolved at the surface: 0 not at all
+flat out float vGone;      // how far it has gone at the surface: 0 not at all, above it dissolves, below it fades
+float goneOf(float pairs) { return pairs > DISSOLVE_STEPS ? -(pairs - DISSOLVE_STEPS) / DISSOLVE_STEPS : pairs / DISSOLVE_STEPS; }
 """
 #: Glass that meets the surface opens at its top and is gone last at its bottom; with frost on it, from its least frozen point to
 #: its most frozen (``frosted_glass`` says that). The edge is a film's: uneven, each bubble's its own, and wet.
 DISSOLVE_GLSL = """
 flat in float vGone;
-// 0 at the place that goes first, 1 at the last. ``world``: the way from its middle.
-float dissolveLast(vec3 world) { return 0.5 - 0.5 * world.y; }
+// The highest and the lowest place of a ball that are seen, of its radius, over its middle (``centre``: from the eye). From below
+// its very top is hidden, and an edge that set out there was late to be seen (operator, 27 Dec): it runs over what is seen.
+vec2 seenEnds(vec3 centre) {
+    float under = dot(uViewToWorld * normalize(centre), vec3(0.0, 1.0, 0.0)), side = sqrt(max(1.0 - under * under, 0.0));
+    return vec2(under > 0.0 ? side : 1.0, under < 0.0 ? -side : -1.0);
+}
+float seenDown(float height, vec2 ends) { return clamp((ends.x - height) / max(ends.x - ends.y, 1e-3), 0.0, 1.0); }
+// 0 at the place that goes first, 1 at the last. ``world``: the way from its middle; ``down``: 0 at its top as it is seen, 1 at its bottom.
+float dissolveLast(vec3 world, float down) { return down; }
 // How much of the glass still stands at a place that goes ``last``, and the ``film`` that runs along the edge and thins on its way.
 float dissolveKeeps(float last, vec3 world, float seed, float pixels, out float film) {
     vec3 q = 2.3 * world + 41.0 * fract(seed * vec3(7.31, 13.7, 29.9));
     float uneven = 0.30 * (skyNoise3(q, 881u) - 0.5) + 0.13 * (skyNoise3(3.1 * q, 883u) - 0.5) + 0.05 * (skyNoise3(9.0 * q, 887u) - 0.5) * smoothstep(20.0, 60.0, pixels);
+    uneven *= mix(0.3, 1.0, smoothstep(0.0, 0.4, last));                       // it opens at its top at once, wherever its waves lie
     float soft = clamp(1.1 / max(pixels, 1.0), 0.004, 0.30), past = last + uneven - mix(-0.02 - soft, 1.10 + soft, vGone);
     film = exp(-pow((past - soft) / (1.2 * soft + 0.012), 2.0)) * smoothstep(3.0, 10.0, pixels) * (1.0 - 0.75 * vGone) * smoothstep(0.0, 0.12, vGone);
     return smoothstep(-soft, soft, past) * smoothstep(1.0, 0.88, vGone);        // the last of it never goes at once
+}
+// The same as a soft fade: no edge to be seen, its upper part only paler than its lower. By its square, for the picture's own
+// curve keeps bright ice at three quarters of its light where half of it is left: the fade was late to be seen.
+float fadeKeeps(float down) {
+    float t = smoothstep(-0.36, 0.36, down - mix(-0.36, 1.36, 1.0 - pow(1.0 + vGone, 1.25)));
+    return t * t * smoothstep(1.0, 0.80, -vGone);
 }
 // The light in that film: what stands behind it, gathered, and a little of the light above.
 vec3 dissolveFilm() { return 1.8 * textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb + 0.34 * uShaftColour GLASS_LIT; }
@@ -67,7 +83,7 @@ void main() {
     vOpacity = aOpacity;
     vGone = floor(0.5 * vOpacity);
     vOpacity -= 2.0 * vGone;
-    vGone /= DISSOLVE_STEPS;
+    vGone = goneOf(vGone);
     vec2 corner = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
     vec3 centre = uWorldToView * (aSphere.xyz - uEye);
     float depth = -centre.z;
@@ -140,9 +156,10 @@ void main() {
     glassSoft = vBlur / (uPixelSize * framedPixelDepth(max(-vSphere.z, 0.1)));
 #endif
     float film = 0.0;
-    if (vGone > 0.0) {
+    if (vGone != 0.0) {
         vec3 world_ = uViewToWorld * normalize(front - vSphere.xyz);
-        coverage *= dissolveKeeps(dissolveLast(world_), world_, vExtra.x, pixels, film);
+        float down_ = seenDown(world_.y, seenEnds(vSphere.xyz));
+        coverage *= vGone < 0.0 ? fadeKeeps(down_) : dissolveKeeps(dissolveLast(world_, down_), world_, vExtra.x, pixels, film);
         if (coverage <= 0.0) discard;
     }
     if (vExtra.y > 0.5 && vExtra.y < 1.5) {
@@ -344,7 +361,7 @@ void main() {
     float bound = 0.0;
     vec3 gone = floor(0.5 * aAlphas);
     vAlphas = aAlphas - 2.0 * gone;
-    vGone = gone.x / DISSOLVE_STEPS;           // a formation leaves as one body
+    vGone = goneOf(gone.x);                    // a formation leaves as one body
     vec3 circles = vec3(0.0);
     float coc = 0.0;
     // A fused formation is one body at the lens (operator's defect, 30 Nov; 8 Dec): one near-lens factor, its members'
@@ -459,10 +476,18 @@ void main() {
     glassSoft = min(0.5 * vLensCircle, 0.3 * localPixels);
 #endif
     float film = 0.0;
-    if (vGone > 0.0) {
+    if (vGone != 0.0) {
         // One edge runs over all its members, the highest first; each shell's own order only bends it.
         vec3 world_ = uViewToWorld * normal, body_ = uViewToWorld * (point - bound.xyz) / bound.w;
-        coverage *= dissolveKeeps(mix(0.5 - 0.5 * body_.y, dissolveLast(world_), 0.4), 1.4 * body_, vInfo.z, localPixels, film);
+        vec2 ends_ = seenEnds(bound.xyz), whole_ = vec2(-1e9, 1e9);
+        for (int i = 0; i < 3; ++i) {
+            if (i >= int(vInfo.x)) break;
+            float high_ = (uViewToWorld * (s[i].xyz - bound.xyz)).y;
+            whole_ = vec2(max(whole_.x, high_ + s[i].w * ends_.x), min(whole_.y, high_ + s[i].w * ends_.y));
+        }
+        float down_ = seenDown(body_.y * bound.w, whole_);
+        coverage *= vGone < 0.0 ? fadeKeeps(down_)
+                                : dissolveKeeps(mix(down_, dissolveLast(world_, seenDown(world_.y, ends_)), 0.4), 1.4 * body_, vInfo.z, localPixels, film);
         if (coverage <= 0.0) discard;
     }
     glassWhole = vBound.w / (uPixelSize * framedPixelDepth(max(-vBound.z, 0.1)));

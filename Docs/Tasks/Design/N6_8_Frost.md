@@ -540,16 +540,16 @@ one preset. A change to the look of the ice on the bubbles or to the floes' ligh
       - *The music's part* is as it was: how much a passage opens, the surges with each hit, drawing back in quiet.
       - *Left as it is:* a bubble that is still bare sheds as much ice dust as a frozen one.
       - *Cost:* none to be measured. Other presets are the same to the bit.
-- [~] **A bubble dissolves from its least frozen point when it meets the surface** (built 27 Dec; films and stills in
-      the same folder).
-      - *The control:* Dissolve At The Surface (`dissolve`), in Water & Glass under Glass, off by default and on here.
-        It works in every scene with a Sunlit Surface; [Box 13](../VisualImprovements.md#the-boxes) is about the others.
-      - *How:* the simulation says how much of a bubble is gone (`dissolved`), which is what its fade was, so when it
-        leaves and how long it takes are as before. The glass's row carries it in its opacity (`surface_opacity`), and
-        the glass cuts itself there (`DISSOLVE_GLSL`), with a wet edge. Bare glass goes from its top down. Frosted glass
-        starts where it is least frozen, at the side of the surface and the sun; its bowl follows over the whole time,
-        and the deepest ice is last (`_THAWS`). One that froze little goes nearly as bare glass does. A formation has
-        one edge.
+- [~] **A bubble goes from its top down when it meets the surface** (built 27 Dec; first films and stills in the same
+      folder, those of the evening in `20261227_swell_and_surface/` beside it).
+      - *The controls:* Water & Glass, At The Surface: Leaves Below Surface, Surface Fade, Dissolve At The Surface and
+        Fade From The Top. Here the soft fade is on. They work in every scene with a Sunlit Surface; [Box
+        13](../VisualImprovements.md#the-boxes) is about the others.
+      - *How:* the simulation says when a bubble leaves and how much of it is gone (`dissolved`; [the
+        rule](../../Reference/Extruded_Bubble/README.md#contracts-that-hold)). The glass's row carries it in its opacity
+        (`surface_opacity`), and the glass cuts itself there (`DISSOLVE_GLSL`). Frosted glass dissolves from its top as
+        bare glass does (operator, 27 Dec evening), a little sooner on its side to the sun, and the deepest ice is last
+        (`_THAWS`). A formation has one edge.
       - *Left as it is:* fading in, popping, and leaving at a side keep the even fade. In this preset most bubbles, the
         one that leads among them, leave at the right side, so few dissolve in sight.
       - *Cost:* none to be measured. Of 24 pictures of the other presets 22 are the same to the bit; in Night Water's

@@ -738,22 +738,25 @@ def grown_on_the_way(state: Any, parameters):
 
 
 def surface_opacity(state: Any, shells, clusters) -> tuple:
-    """The rows as the glass's draws read them: a bubble that dissolves at the surface stands whole, but for what the drawing
-    itself takes from it, and its opacity carries in whole pairs how much of it is gone (``DISSOLVE_STEPS``); every other row
-    is as it is. All else that asks a bubble's opacity (its tail, its dust, its glint in others) has the fade."""
+    """The rows as the glass's draws read them: a bubble that goes from its top down at the surface stands whole, but for what the
+    drawing itself takes from it, and its opacity carries in whole pairs how much of it is gone (``DISSOLVE_STEPS``: so many
+    more where it fades there and does not dissolve); every other row is as it is. All else that asks a bubble's opacity (its
+    tail, its dust, its glint in others) has the fade."""
     import numpy as np
 
     from rendering.gl_programs.extruded_bubble_glass_glsl import DISSOLVE_STEPS
 
     if not state.dissolved or not any(state.dissolved):
         return shells, clusters
-    records, gone = np.asarray(state.bubbles, dtype=np.float64).reshape(-1, 8), np.asarray(state.dissolved, dtype=np.float64)
+    records, (gone, whole) = np.asarray(state.bubbles, dtype=np.float64).reshape(-1, 8), np.asarray(state.dissolved, dtype=np.float64).reshape(-1, 2).T
+    softly = 0 if _own(state.parameters, "dissolve") else DISSOLVE_STEPS
 
     def held(opacity, slots):
         """``opacity``: a row's own; ``slots``: whose it is."""
         fades, far = records[slots, 4], gone[slots]
-        steps = np.clip(np.rint(far * DISSOLVE_STEPS), 1, DISSOLVE_STEPS)
-        return np.where((far > 0.0) & (fades > 0.0), np.minimum(opacity / np.maximum(fades, 1e-6), 1.0) + 2.0 * steps, opacity)
+        steps = np.clip(np.rint(far * DISSOLVE_STEPS), 1, DISSOLVE_STEPS) + softly
+        stands = np.where(whole[slots] > 0.0, np.minimum(opacity / np.maximum(fades, 1e-6), 1.0), opacity)
+        return np.where((far > 0.0) & (fades > 0.0), stands + 2.0 * steps, opacity)
 
     alone = np.flatnonzero((records[:, 7] < 0.0) & (records[:, 4] > 0.0))[:len(shells)]
     shells, clusters = shells.copy(), clusters.copy()

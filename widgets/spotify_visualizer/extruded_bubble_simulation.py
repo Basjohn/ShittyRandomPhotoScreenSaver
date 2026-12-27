@@ -73,6 +73,7 @@ _CHAIN_DRIVE_ATTACK, _CHAIN_DRIVE_RELEASE = 1.5, 3.0  # the chain drive follows 
 _STREAM_DRIVE_MIDPOINT = 0.68  # fixed midpoint of the combined stream body signal
 _STREAM_SPEED_ATTACK = 0.22    # seconds, with a continuous rise even on a full-energy step
 _POP_SECONDS = 2.4         # extremely gentle opacity retirement, never geometric implosion
+_PUSH_EASES = 0.10         # seconds over which a swell's push reaches the bubble: a push, never a step in its speed
 # Contact separation: a bounced (or popped) pair moves apart along its contact normal with a decaying
 # separation velocity, and any remaining overlap is corrected within about a tenth of a second.
 _SEPARATION_SPEED = (0.15, 0.6)   # x WORLD_UNIT per second, scaled by overlap
@@ -151,7 +152,12 @@ class ExtrudedBubbleControls:
     ice: IceControls | None = None           # the ice's, the same way
     led: bool = False                        # the ice scene's order: one bubble leads, the rest keep ways of their own
     drift_ice: tuple[float, float] | None = None   # Drift's share for the ice's lumps and its finest bubbles; None: there are none
+    swell_push: float = 0.0                 # how much of a big bubble's swell carries it on: at 1 its rear edge stays where it is
+    swell_pace: float = 0.0                 # how much faster it goes the larger the music makes it: at 1 as much as it grows
     dissolves: bool = False                  # a bubble that meets the surface dissolves there and does not fade
+    fades_down: bool = False                 # or it fades there from its top down, and not all of it alike
+    leaves_below: float = 0.0                # how far under the surface it goes, by its top (0: when its middle is there), world units
+    surface_seconds: float = FADE_OUT_SECONDS    # and how long it takes, by either way
     leans: bool = False                      # something straight lies behind the bubbles (dust, soft tails): how Drift leans it
     lumps: float = 0.0                       # with that order, the loud handle of Ice Chunks: the bubbles set out clear of the lumps
 
@@ -196,7 +202,7 @@ class ExtrudedBubbleSnapshot:
     ice_ways: tuple[float, ...] = ()       # with each bubble's place on its way and how far it has frozen there
     ice_joins: tuple[float, ...] = ()      # and how far a formation's joins have frozen
     ice_course: bytes = b""                # what Drift has done to the lumps and the finest bubbles (``DriftCourse.rows``)
-    dissolved: tuple[float, ...] = ()      # how much of each bubble has dissolved at the surface, a number each; none while none does
+    dissolved: tuple[float, ...] = ()      # of each bubble how much is gone at the surface, from its top, and 1 where its fade is that; none while none goes
     leans: tuple[float, ...] = ()          # each bubble's lean by Drift, those just gone too: who, and three numbers
     surface: tuple[float, ...] = ()        # over a floor: the surface's own travel, its swells' height, its glints (0..1)
 
@@ -228,6 +234,9 @@ class _Bubble:
     lean: tuple[float, float, float] | None = None   # how far aside Drift takes it a unit of the stream, of late
     leaving: bool = False
     dissolves: bool = False     # it leaves at the surface and was whole then: its fade is how much of it still stands
+    cut: float = 0.0            # how much of it stood above the surface as it began to
+    pace: float = 1.0           # how much faster than the water its swell carries it (``swell_push``, ``swell_pace``)
+    owed: float = 0.0           # how far a swell has still to push it, world units
     popping: float = -1.0       # seconds into its pop, -1 when not popping
     pop_alpha: float = 1.0
     hold: float = 1.0           # the share of its radius it is drawn with, held small near the camera (extruded_bubble_lens)
@@ -386,6 +395,8 @@ class _Cluster:
     # Connected tree: stable member IDs, admitted world direction and distance / summed radii.
     edges: list[tuple[int, int, tuple[float, float, float], float]] = field(default_factory=list)
     push: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    pace: float = 1.0           # as a bubble's own
+    owed: float = 0.0
 
 
 #: Over how much of the stream a bubble's lean settles (units), and the most it leans: what lies behind it swings, never snaps.
@@ -403,6 +414,23 @@ def _leant(lean, drift, leaning) -> tuple[float, float, float]:
                (lean[0] * keep + drift[0] * more, lean[1] * keep + drift[1] * more, lean[2] * keep + drift[2] * more))
     long = math.sqrt(x * x + y * y + z * z)
     return (x, y, z) if long <= _LEANS_MOST else (x * _LEANS_MOST / long, y * _LEANS_MOST / long, z * _LEANS_MOST / long)
+
+
+def _carried(body, way, swell: float, grew: float, controls, dt: float) -> tuple[float, float, float]:
+    """How much farther than the water a big body goes in a step because the music swells it. A swell grows it to all sides
+    alike, so its rear edge came back as fast as the stream took it on, and held large it went slowly for its size: it seemed
+    to stand (operator, 27 Dec). ``way``: its own velocity, stream and drift; ``swell``: how large it is drawn, of its nominal
+    radius; ``grew``: by how much more than the step before, world units."""
+    body.owed += controls.swell_push * grew
+    given = body.owed * (1.0 - math.exp(-dt / _PUSH_EASES))
+    body.owed -= given
+    fast = math.sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2])
+    if fast < 1e-6 or dt <= 0.0:
+        body.pace = 1.0
+        return 0.0, 0.0, 0.0
+    more = controls.swell_pace * max(0.0, swell - 1.0) + given / (fast * dt)
+    body.pace = 1.0 + more
+    return way[0] * more * dt, way[1] * more * dt, way[2] * more * dt
 
 
 def stream_vector(around: float, height: float) -> tuple[float, float, float]:
@@ -1145,6 +1173,7 @@ class ExtrudedBubbleSimulation:
         limits = {True: min(MAX_BUBBLES, round(max(controls.large_count))),
                   False: min(MAX_BUBBLES, round(max(controls.mid_count)))}
         ledge = _rises_from_all_of_it(controls, direction)
+        carries = controls.swell_push > 0.0 or controls.swell_pace > 0.0
         self._led_seen, self._led_asked = None, 0
         if controls.led and not self._filled and controls.emission_geometry == "SCENE":
             self._led_fill = dict(targets)
@@ -1204,7 +1233,10 @@ class ExtrudedBubbleSimulation:
                     passage = max(WORLD_UNIT, math.dist(source, end))
                 else:
                     passage = 2.0 * WORLD_HALF[1]
-                inlet_per_second = min(12.0, 0.4 + max(0.0, speed) * targets[large] / passage)
+                # Big ones that their swell carries on are through sooner, so the next come sooner too.
+                paces = [b.pace for b in live[large]] if large and carries else ()
+                goes = max(0.0, speed) * (sum(paces) / len(paces) if paces else 1.0)
+                inlet_per_second = min(12.0, 0.4 + goes * targets[large] / passage)
                 self._spawn_credit[large] = min(1.0, self._spawn_credit[large] + dt * inlet_per_second)
                 # At most one birth per logical capture; never accumulate a
                 # multi-birth burst while Source is blocked.
@@ -1252,6 +1284,7 @@ class ExtrudedBubbleSimulation:
                    for large, (low, high), (amplitude, spread), (class_scale, rest, top) in (
                        (True, _LARGE_RADIUS, _PER_ID_LARGE, (big_scale, big_rest, big_top)),
                        (False, _MID_RADIUS, _PER_ID_SMALL, (small_scale, small_rest, small_top)))}
+        drawn_before = {b.ident: b.visual_radius for b in self._bubbles if b.large} if carries else {}
         for b in self._bubbles:
             # Per-identity response, as accepted 2D sizes each bubble's sensitivity and
             # timing by its own size: within its class a smaller bubble swings a little
@@ -1338,12 +1371,19 @@ class ExtrudedBubbleSimulation:
             b.z += dt * (stream[2] + a2 * swing + push[2] + (a2 * wander + e2 * deep + heading[2]))
             if push != (0.0, 0.0, 0.0):
                 b.push = _decayed(push, dt)
+            if carries and b.large:
+                x, y, z = _carried(b, tuple(stream[k] + across[k] * swing + (across[k] * wander + depth_axis[k] * deep + heading[k])
+                                            for k in range(3)),
+                                   b.visual_radius / b.radius, max(0.0, b.visual_radius - drawn_before[b.ident]) * b.hold, controls, dt)
+                b.x += x
+                b.y += y
+                b.z += z
             if leaning is not None:
                 b.lean = _leant(b.lean, (a0 * wander + e0 * deep + heading[0], a1 * wander + e1 * deep + heading[1],
                                          a2 * wander + e2 * deep + heading[2]), leaning)
         if self._clusters:
             self._advance_clusters(steering, meander, group_drift, t, direction, across, depth_axis, axis_origin,
-                                   speed, dt, leaning)
+                                   speed, dt, leaning, (controls, drawn_before) if carries else None)
 
         self._collide(controls, dt)
         if controls.floor is not None:
@@ -1356,16 +1396,7 @@ class ExtrudedBubbleSimulation:
         # End plane (including horizontal / descending streams) exactly as before.
         # Neither camera pose nor musical occupancy can trigger retirement.
         if controls.surface_scene and direction[1] > 0.1:
-            for b in self._bubbles:
-                if b.popping < 0.0 and not b.leaving:
-                    if b.y >= WATER_SURFACE_Y:
-                        b.leaving = True
-                        if controls.dissolves:
-                            body = [m for m in self._bubbles if m.cluster == b.cluster] if b.cluster >= 0 else (b,)
-                            # A body that is still coming into sight fades as it is, and one that already leaves goes on as it does.
-                            if all(m.alpha >= 1.0 and m.popping < 0.0 for m in body):
-                                for m in body:
-                                    m.dissolves = True
+            self._meet_surface(controls)
         elif controls.emission_geometry == "SCENE":
             # SCENE's exit is the far physical box face for each individual
             # track, not the global End dot acting as a sink. The ordinary
@@ -1383,7 +1414,7 @@ class ExtrudedBubbleSimulation:
                     b.leaving = True
 
         if eye is not None:
-            self._let_go(eye, stream)
+            self._let_go(eye, stream, controls)
 
         # Fades, pops and leaving.
         kept: list[_Bubble] = []
@@ -1444,24 +1475,78 @@ class ExtrudedBubbleSimulation:
         for b, share in zip(self._bubbles, held.tolist()):
             b.hold = share
 
-    def _let_go(self, eye: Eye, stream: tuple[float, float, float]) -> None:
+    def _let_go(self, eye: Eye, stream: tuple[float, float, float], controls: ExtrudedBubbleControls) -> None:
         """A bubble that the lens would blur into a smear, now or a moment on, fades out for good: it leaves, as one at the end
         of its way does. A formation is one body and goes as one. A third of the bubbles is asked each step: it is early enough."""
         ex, ey, ez = eye.at
-        ahead = tuple(FAREWELL_AHEAD * v for v in stream)
-        on, widest = eye.focus + math.hypot(*ahead), 1.0 + 1.0 / (LENS_COVERS[0] * min(eye.wide, eye.high))
+        far = tuple(FAREWELL_AHEAD * v for v in stream)
+        reach, widest = math.hypot(*far), 1.0 + 1.0 / (LENS_COVERS[0] * min(eye.wide, eye.high))
+
+        def farther(b) -> float:
+            """How many times as far as the water a swell takes it until then: by the pace it holds and by what is left of a push,
+            never by a push's own speed, which is over long before: a beat would decide who goes."""
+            more = controls.swell_pace * max(0.0, b.visual_radius / b.radius - 1.0) if b.large else 0.0
+            owed = (self._clusters[b.cluster] if b.cluster >= 0 else b).owed if controls.swell_push > 0.0 else 0.0
+            return 1.0 + more + (owed / reach if reach > 0.0 else 0.0)
+
+        on = eye.focus + reach * max(map(farther, self._bubbles), default=1.0)
         self._asked = (self._asked + 1) % 3
         for b in self._bubbles[self._asked::3]:
             x, y, z, near = b.x - ex, b.y - ey, b.z - ez, on + widest * b.radius
             if b.leaving or x * x + y * y + z * z > near * near:      # farther off the lens leaves all of it
                 continue
-            place, own, held = (b.x, b.y, b.z), b.radius, b.radius * b.hold
+            place, own, held, ahead = (b.x, b.y, b.z), b.radius, b.radius * b.hold, tuple(v * farther(b) for v in far)
             if (lets_go(eye, place, own, held) >= FAREWELL_FROM
                     and lets_go(eye, tuple(p + a for p, a in zip(place, ahead)), own, held) >= 0.5):
                 continue
             for m in self._bubbles if b.cluster >= 0 else (b,):
                 if m is b or m.cluster == b.cluster:
                     m.leaving, m.popping, m.fades = True, -1.0, FAREWELL
+
+    def _meet_surface(self, controls: ExtrudedBubbleControls) -> None:
+        """Which bubbles begin to go at the surface. From below it looks as if a bubble were there long before it is, and a
+        large one stood half out of the water for seconds (operator, 27 Dec): ``leaves_below`` lets it go that much sooner, by its
+        top, which is where it goes first (a large one fully so from a third of its radius on: 0 is its middle, with no step
+        between). By its steady radius, so no beat decides it."""
+        below = controls.leaves_below
+        for b in self._bubbles:
+            if b.popping >= 0.0 or b.leaving or b.y + below + min(3.0 * below, b.radius * b.hold) < WATER_SURFACE_Y:
+                continue
+            b.leaving = True
+            body = [m for m in self._bubbles if m.cluster == b.cluster] if b.cluster >= 0 else (b,)
+            cut = 0.0
+            if controls.dissolves or controls.fades_down:
+                # A body that is still coming into sight fades as it is, and one that already leaves goes on as it does.
+                if all(m.alpha >= 1.0 and m.popping < 0.0 for m in body):
+                    cut = self._above_surface(body)
+                    for m in body:
+                        m.dissolves, m.cut = True, cut
+            for m in body:
+                m.fades = max(controls.surface_seconds * (1.0 - cut), 1e-3)     # the edge goes on at its pace from where the water has it
+
+    @staticmethod
+    def _above_surface(body) -> float:
+        """How much of a body's height, as it is drawn, stands above the surface."""
+        top = max(m.y + _shown_radius(m) for m in body)
+        if top <= WATER_SURFACE_Y:
+            return 0.0
+        return min(1.0, (top - WATER_SURFACE_Y) / max(top - min(m.y - _shown_radius(m) for m in body), 1e-6))
+
+    def _gone_at_surface(self, controls: ExtrudedBubbleControls) -> tuple[float, ...]:
+        """Of each bubble how much is gone, from its top down, and 1 where its fade is that alone. What stands above the surface
+        is gone, and once it leaves the edge runs on from there. A formation has one edge."""
+        if not controls.surface_scene or not (controls.dissolves or controls.fades_down):
+            return ()
+        bodies: dict[int, list[_Bubble]] = {}
+        for b in self._bubbles:
+            if b.cluster >= 0:
+                bodies.setdefault(b.cluster, []).append(b)
+        above = {who: self._above_surface(body) for who, body in bodies.items()}
+        gone = []
+        for b in self._bubbles:
+            cut = above[b.cluster] if b.cluster >= 0 else self._above_surface((b,))
+            gone.append((b.cut + (1.0 - b.cut) * (1.0 - b.alpha), 1.0) if b.dissolves else (cut, 0.0))     # going, it only goes
+        return tuple(chain.from_iterable(gone)) if any(share > 0.0 for share, _whole in gone) else ()
 
     def _advance_surface(self, dt: float, idle_rate: float) -> None:
         """The surface over a floor: its travel by its own slow clock, its swells' height after the level, its glints after
@@ -1475,9 +1560,10 @@ class ExtrudedBubbleSimulation:
                          _follow(glints, min(1.0, self._flash) * (0.4 + 0.6 * self._passage), dt, _SURFACE_GLINTS, _SURFACE_DIMS))
 
     def _advance_clusters(self, steering, meander, group_drift, t, direction, across, depth_axis, axis_origin,
-                          speed, dt, leaning=None) -> None:
+                          speed, dt, leaning=None, carries=None) -> None:
         """Fused clusters move as one body (stream, group wander and steer, decaying push), their edges draw in to
-        the merged ratio and their members are laid out around the moved centre."""
+        the merged ratio and their members are laid out around the moved centre. ``carries``: the controls and how large each
+        big bubble was drawn before, where a swell carries them on: a formation goes by its largest."""
         by_ident = {b.ident: b for b in self._bubbles}
         # The per-cluster expressions below, with their per-tick left-to-right heads computed once (same values).
         wander_head = meander * group_drift * WORLD_UNIT * 0.04
@@ -1497,6 +1583,15 @@ class ExtrudedBubbleSimulation:
             c.y += dt * (forward1 + across[1] * wander + push[1] + steer[1])
             c.z += dt * (forward2 + across[2] * wander + push[2] + steer[2])
             c.push = _decayed(push, dt)
+            if carries is not None and (big := max(members, key=lambda m: m.radius)).large:
+                x, y, z = _carried(c, (forward0 + across[0] * wander + steer[0], forward1 + across[1] * wander + steer[1],
+                                       forward2 + across[2] * wander + steer[2]), big.visual_radius / big.radius,
+                                   max(0.0, big.visual_radius - carries[1][big.ident]) * big.hold, carries[0], dt)
+                c.x += x
+                c.y += y
+                c.z += z
+                for m in members:
+                    m.pace = c.pace
             if leaning is not None:
                 goes = tuple(across[k] * wander + steer[k] for k in range(3))
                 for m in members:
@@ -1633,15 +1728,17 @@ class ExtrudedBubbleSimulation:
         # The joined body keeps its members' mass-weighted separation velocity.
         pushes = [self._clusters[m.cluster].push if m.cluster >= 0 else m.push for m in bubbles]
         push = tuple(sum(v[i] * m.radius ** 3 for v, m in zip(pushes, bubbles)) / weight for i in range(3))
+        still_owed = {old: self._clusters[old].owed for old in {a.cluster, b.cluster} - {-1}}
         for old in {a.cluster, b.cluster} - {-1}:
             self._clusters.pop(old, None)
         ident = min(m.ident for m in bubbles)
-        cluster = _Cluster(ident, cx, cy, cz, [m.ident for m in bubbles], edges, push)
+        owed = sum((still_owed[m.cluster] if m.cluster >= 0 else m.owed) * m.radius ** 3 for m in bubbles) / weight
+        cluster = _Cluster(ident, cx, cy, cz, [m.ident for m in bubbles], edges, push, owed=owed)
         self._clusters[ident] = cluster
         for m in bubbles:
             m.cluster = ident
             m.offset = (m.x - cx, m.y - cy, m.z - cz)
-            m.push = (0.0, 0.0, 0.0)
+            m.push, m.owed = (0.0, 0.0, 0.0), 0.0
         return True
 
     def _place_cluster(self, cluster: _Cluster, members: list[_Bubble]) -> None:
@@ -1896,8 +1993,7 @@ class ExtrudedBubbleSimulation:
                                       particle_travel=self._particle_travel,
                                       microbubble_travel=self._microbubble_travel,
                                       ice_course=b"" if controls.drift_ice is None else self._course.rows(),
-                                      dissolved=tuple(1.0 - b.alpha if b.dissolves else 0.0 for b in self._bubbles)
-                                      if any(b.dissolves for b in self._bubbles) else (),
+                                      dissolved=self._gone_at_surface(controls),
                                       leans=self._leans_now() if controls.leans else (),
                                       surface=self._surface if controls.floor is not None else ())
 

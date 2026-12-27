@@ -358,7 +358,7 @@ def _drawing(size=_SIZE):
         rows = tuple(float(v) for x, y, z, r, who in held for v in (x, y, z, r, 1.0 - gone, 0.0, who, -1.0 if joined is None else 1.0))
         clusters = () if joined is None else (float(len(held)), *(float(k) if k < len(held) else -1.0 for k in range(3)))
         state = replace(shown.logical.mode_state, bubbles=rows, clusters=clusters, wakes=wakes, ice=(music, 0.0, 0.0, 1.0, float(steps), turned),
-                        ice_ways=() if grown is None else tuple(float(v) for (x, y, z, *_), far in zip(held, grown) for v in (x, 0.0, z, far)), dissolved=(float(gone),) * len(held) if gone else (), ice_joins=() if joined is None else (float(joined),) * 3)
+                        ice_ways=() if grown is None else tuple(float(v) for (x, y, z, *_), far in zip(held, grown) for v in (x, 0.0, z, far)), dissolved=(float(gone), 1.0) * len(held) if gone else (), ice_joins=() if joined is None else (float(joined),) * 3)
         if beads is not None:                                     # how far the chains of beads have, all of them there
             state = replace(state, microbubble_travel=float(beads), chain_activity=1.0)
         if travel is not None:                                    # how far the stream has come, and what Drift has done until then

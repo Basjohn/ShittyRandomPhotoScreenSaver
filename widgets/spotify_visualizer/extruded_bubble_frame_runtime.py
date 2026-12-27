@@ -13,6 +13,7 @@ from operator import is_, itemgetter
 
 from core.abyssal_lanterns import LanternClock, LanternControls
 from core.extruded_ice import IceClock, IceControls
+from core.constants.extruded_bubble_world import WATER_SURFACE_Y, WORLD_CENTER, WORLD_HALF
 from core.settings.visualizer_paths import admit_path, direction_of
 from widgets.spotify_visualizer.extruded_bubble_geometry import scene_track_length
 from widgets.spotify_visualizer.extruded_bubble_lens import Eye
@@ -31,6 +32,8 @@ MAX_STEP_SECONDS = 0.1
 # Settings units -> simulation units: speed (authored normalized length/s; simulation converts once to physical world units); breathing/pulse are authored reaction strengths.
 # EB's existing fixed-scale body feed supplies both breathing and passage; no new DSP.
 STREAM_SPEED_FULL = 0.25
+# How far below the surface a bubble goes is a share of the water's depth.
+WATER_DEPTH = WATER_SURFACE_Y - (WORLD_CENTER[1] - WORLD_HALF[1])
 _SCOPES = {"All": "all", "Big": "big", "Small": "small", "Off": "off"}
 _DRIFT_DIRECTIONS = {"Wander": "wander", "Left": "left", "Right": "right", "Diagonal": "diagonal",
                      "Swish (Across)": "swish_across", "Swish (Depth)": "swish_depth", "Random": "random",
@@ -116,7 +119,12 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
         led=ice_leads(parameters),
         drift_ice=pair("extruded_bubble_drift_ice") if parameters["extruded_bubble_ice"] and max(
             *pair("extruded_bubble_ice_chunks"), float(parameters["extruded_bubble_ice_dust"])) > 0.0 else None,
+        swell_push=float(parameters["extruded_bubble_swell_push"]),
+        swell_pace=float(parameters["extruded_bubble_swell_pace"]),
         dissolves=bool(parameters["extruded_bubble_dissolve"]),
+        fades_down=bool(parameters["extruded_bubble_fade_down"]),
+        leaves_below=float(parameters["extruded_bubble_surface_below"]) * WATER_DEPTH,
+        surface_seconds=float(parameters["extruded_bubble_surface_seconds"]),
         leans=float(parameters["extruded_bubble_soft_tails"]) > 0.0 or bool(
             parameters["extruded_bubble_ice"] and float(parameters["extruded_bubble_ice_dust"]) > 0.0),
         lumps=max(pair("extruded_bubble_ice_chunks")) if parameters["extruded_bubble_ice"] else 0.0,

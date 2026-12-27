@@ -45,6 +45,17 @@ the snapshot's numbers: no per-bead CPU work. No renderer-owned clock or simulat
   - *Let go* (every look): one in the picture that the lens would dissolve, now or .45 s on, fades out within .55 s and
     never comes back; another sets out at the inlet. One that only softens stays. All of it, and the glass's own fade
     there, reads the steady radius, a fused bubble's too, so no beat switches it.
+- **At the surface** (a Sunlit Surface with a rising stream; `_meet_surface`): Leaves Below Surface says how far under it
+  a bubble starts to go, by its top and its steady radius, as a share of the water's depth; at 0 when its middle is
+  there. Surface Fade is how long it takes. Both hold for all three ways: an even fade, Fade From The Top (soft) and
+  Dissolve At The Surface (a wet edge). In the last two what stands above the surface is gone already, and the edge runs
+  over what is *seen* of the bubble: from below its very top is hidden, and an edge that set out there came late. Which
+  bubbles leave is decided in the world, never by the camera, so one near the eye is drawn before the ceiling long
+  before it is there: a larger Leaves Below Surface shortens that and lets far ones go lower.
+- **A swell carries a big bubble on** (`_carried`; 0 leaves the stream's pace): grown to all sides alike its rear edge
+  came back on every beat, and held large it went slowly for its size, so it seemed to stand. Swell Push moves its middle
+  on by what it grew, eased over a tenth of a second; Swell Pace quickens stream and drift by as much as it is larger
+  than its nominal size. A formation goes by its largest; births and the farewell at the lens reckon with the pace.
 - **Motion, framing, rays.** The Motion section and per-layer speed (1.2a), the framed viewport (1.3) and the ray
   control model (1.5) of the [motion plan](Motion_Reactivity_Viewport_Plan.md).
 - **BEAM and SCENE** (Emission Geometry and Lighting Coverage, independent choices). BEAM is the default and keeps the

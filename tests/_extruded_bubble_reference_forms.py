@@ -115,7 +115,7 @@ def place_cluster(self, cluster, members):
         m.x, m.y, m.z = (c + d for c, d in zip((cluster.x, cluster.y, cluster.z), m.offset))
 
 
-def advance_clusters(self, steering, meander, group_drift, t, direction, across, depth_axis, axis_origin, speed, dt, leaning=None):
+def advance_clusters(self, steering, meander, group_drift, t, direction, across, depth_axis, axis_origin, speed, dt, leaning=None, carries=None):
     by_ident = {b.ident: b for b in self._bubbles} if self._clusters else {}
     for c in self._clusters.values():
         members = [by_ident.get(i) for i in c.members]
@@ -207,8 +207,7 @@ def snapshot(self, direction, speed, controls, dt):
                                       self._drift_log.families, self._drift_log.steps,
                                       chain_drive=self._chain_drive, particle_travel=self._particle_travel,
                                       microbubble_travel=self._microbubble_travel,
-                                      dissolved=tuple(1.0 - b.alpha if b.dissolves else 0.0 for b in self._bubbles)
-                                      if any(b.dissolves for b in self._bubbles) else (),
+                                      dissolved=self._gone_at_surface(controls),
                                       leans=self._leans_now() if controls.leans else ())
 
 

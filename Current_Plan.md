@@ -93,8 +93,8 @@ builders' next tasks always comes from the second line. If the week's usage runs
      [stones](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use) (two small faults), Shadow Theatre's shadow edges and
      brown slab, Canopy Cut's stand, Rainfall Echo in orbit and in long silences, and what older presets can take from
      newer ones.
-  3. [ ] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13) is on in Ice
-     Passage; where else is the lead's choice by the Visual Auditor's comparison. With it the [bubble before the
+  3. [ ] A bubble's [way into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13) stands in Ice Passage;
+     where else is the lead's choice by the Visual Auditor's comparison. With it the [bubble before the
      lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat, and the highlight one leaves behind
      there.
   4. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).

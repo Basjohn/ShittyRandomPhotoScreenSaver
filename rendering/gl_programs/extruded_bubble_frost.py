@@ -1019,18 +1019,18 @@ void frostGrooves() {
 """
 
 
-#: Where frosted glass that dissolves at the surface goes first: where it is least frozen, the side of it that looks at the surface and
-#: the sun; the bowl after that, and of the ice what lies deepest in it last. A bubble that froze little goes as clear glass does.
-_THAWS = """float frostLast(FrostShell shell) {
+#: Where frosted glass that dissolves at the surface goes first: at its top, as clear glass does (operator, 27 Dec), a little sooner
+#: on the side of it that looks at the sun, where it is least frozen; the bowl after that, and of the ice what lies deepest in it last.
+_THAWS = """float frostLast(FrostShell shell, float down) {
     FrostOwn own = frostSettle(shell.who, shell.away);
     vec3 world = uViewToWorld * shell.from;
-    float side = clamp(0.5 + 0.5 * frostMost(dot(world, own.low), dot(world, own.away), 0.30), 0.0, 1.0);
+    float side = clamp(mix(down, 0.5 + 0.5 * frostMost(dot(world, own.low), dot(world, own.away), 0.30), 0.25), 0.0, 1.0);
     // Most of a frozen ball lies in its bowl: drawn apart, so that it goes over the whole time and not all at its end.
     float ice = smoothstep(-0.30, 0.50, own.front);
     ice *= ice * ice;                          // one that froze little is glass, and has the whole time too
     return pow(mix(side, 0.72 * side + 0.28 * smoothstep(0.0, 0.50, frostReach(own, world)), ice), 1.0 + 2.2 * ice);
 }
-float dissolveLast(vec3 world) { return frostShare < 1.0 ? mix(frostLast(frostNext), frostLast(frostMine), frostShare) : frostLast(frostMine); }
+float dissolveLast(vec3 world, float down) { return frostShare < 1.0 ? mix(frostLast(frostNext, down), frostLast(frostMine, down), frostShare) : frostLast(frostMine, down); }
 """
 
 
@@ -1075,7 +1075,7 @@ def frosted_glass(fragment: str) -> str:
         fragment = _put(fragment, alone, alone + "    vec3 place_ = normalize(front - vSphere.xyz);\n    frostMine = FrostShell(floor(vExtra.x * 256.0), vAway, place_, pixels, "
                         "vec4[2](NO_JOIN, NO_JOIN), vec3[2](vec3(0.0), vec3(0.0)));\n")
         fragment = _put(fragment, "flat in vec3 vExtra;\n", "flat in vec3 vExtra;\nflat in vec4 vAway;\n")
-    fragment = _put(fragment, "float dissolveLast(vec3 world) { return 0.5 - 0.5 * world.y; }\n", _THAWS)
+    fragment = _put(fragment, "float dissolveLast(vec3 world, float down) { return down; }\n", _THAWS)
     if "(1.0 - frostDulls) * coverage" not in fragment:
         raise ValueError("Lit Glass is held back where the glass is iced")
     line = "    glow = glow * mix(0.6, 1.0, sqrt(glassLight)) + spark * (0.30 + 0.70 * glassLight);\n"

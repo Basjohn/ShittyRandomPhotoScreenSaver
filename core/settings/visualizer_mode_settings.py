@@ -1942,6 +1942,7 @@ _EB_RAYS = ("extruded_bubble_rays_enabled", True)
 _EB_BEAM_RAYS = (_EB_RAYS, ("extruded_bubble_lighting_coverage", "BEAM"))
 _EB_SURFACE = ("extruded_bubble_light_type", "Sunlit Surface")
 _EB_SURFACE_RAYS = (_EB_RAYS, _EB_SURFACE)
+_EB_EVEN_FADE = (_EB_SURFACE, ("extruded_bubble_dissolve", False))
 _EB_BANDS = ("extruded_bubble_particle_bands", True)
 _EB_BEAM_EMISSION = ("extruded_bubble_emission_geometry", "BEAM")   # greyed under SCENE (whole inlet faces)
 _EB_AUTO_ROTATE = ("extruded_bubble_auto_rotate", True)
@@ -2068,7 +2069,9 @@ _EXTRUDED_BUBBLE = ModeSettings(
         Choice("extruded_bubble_drift_direction", "Drift Direction:",
                ("Wander", "Left", "Right", "Diagonal", "Swish (Across)", "Swish (Depth)", "Random",
                 "Clockwise", "Counter-Clockwise"), bucket="motion",
-               tooltip='Choose how Drift moves bubbles around the stream. Wander meanders each bubble; Left, Right and Diagonal steer the field across the stream; Swish sways it together; Random gives each bubble its own heading; Clockwise and Counter-Clockwise spiral bubbles outward around the stream (seen from its end).'),
+               labels=("Wander", "Left", "Right", "Diagonal", "Swish (Across)", "Swish (Near And Far)", "Random",
+                       "Clockwise", "Counter-Clockwise"),
+               tooltip='Choose how Drift moves bubbles around the stream. Wander meanders each bubble; Left, Right and Diagonal steer the field across the stream; Swish sways it together, Across it (up and down where the stream runs sideways, side to side where it rises) or Near And Far, toward you and away; Random gives each bubble its own heading; Clockwise and Counter-Clockwise spiral bubbles outward around the stream (seen from its end).'),
         Range("extruded_bubble_drift_large", "Large Bubble Drift:", -1.0, 2.0, bucket="drift", suffix="x",
               tooltip="Large bubbles' share of Drift: 1 follows it fully, 2 doubles it, 0 stays with the stream, below "
                       "0 goes the other way. Quiet passages use the left handle, loud ones the right."),
@@ -2110,6 +2113,10 @@ _EXTRUDED_BUBBLE = ModeSettings(
                tooltip='How slowly a bubble’s drawn size falls back after a swell: swells still arrive at once, and the '
                        'quick shrink-and-grow between beats becomes a gentle sag. 0% = falls as fast as the music. '
                        'Display-only. Works only where Smoothing is above 0%.'),
+        Slider("extruded_bubble_swell_push", "Swell Push:", 0.0, 2.0, bucket="reaction", suffix="x",
+               tooltip='How far a swell carries a large bubble on, the way it already goes. 0 grows it to all sides alike, so its rear edge comes back on every beat and it seems to stand; 1x keeps the rear edge in place while the front goes on; above that each swell is a stroke forward.'),
+        Slider("extruded_bubble_swell_pace", "Swell Pace:", 0.0, 2.0, bucket="reaction", suffix="x",
+               tooltip='How much faster a large bubble goes while the music holds it large, stream and drift alike. 0 moves it as fast as the small ones, which looks slow for its size; 1x quickens it as much as it has grown. For sustained passages; Swell Push is for the beats.'),
         Slider("extruded_bubble_idle", "Idle Energy:", 0.0, 1.0, bucket="reaction",
                tooltip='Set gentle baseline movement while music is quiet or stopped; it is not an audio sensitivity or gain control. Excludes surface-water animation.'),
         Triangle("extruded_bubble_collision", "Collision:", ("Fuse", "Pop", "Bounce"), bucket="collision",
@@ -2168,7 +2175,13 @@ _EXTRUDED_BUBBLE = ModeSettings(
         Slider("extruded_bubble_lit_glass", "Lit Glass:", 0.0, 1.0, bucket="glass",
                tooltip="Light the bubbles' glass in the Light Colour: burning rims brightest on the side facing the light, an inset hot spot, a warm crescent inside and a faint inner glow, on bubbles and beads alike. 0 keeps the traced glass alone."),
         Toggle("extruded_bubble_dissolve", "", "Dissolve At The Surface", bucket="glass", when=_EB_SURFACE,
-               tooltip='Let a bubble that reaches the surface open at its top and dissolve down to its bottom, with a wet edge running over it. Frosted bubbles start where they are least frozen, and their thickest ice goes last. Off, the whole bubble fades evenly.'),
+               tooltip='Let a bubble that reaches the surface open at its top and dissolve down to its bottom, with a wet edge running over it. The thickest ice of a frosted one goes last. Off, it fades.'),
+        Toggle("extruded_bubble_fade_down", "", "Fade From The Top", bucket="glass", when=_EB_EVEN_FADE,
+               tooltip='Let a bubble at the surface fade softly from its top down to its bottom. Off, all of it fades alike.'),
+        Slider("extruded_bubble_surface_below", "Leaves Below Surface:", 0.0, 0.5, percent=True, bucket="glass", when=_EB_SURFACE,
+               tooltip="How far under the surface a bubble starts to go, by its top, as a share of the water's depth. Seen from below, a bubble looks as if it were at the surface long before it is: raise this when bubbles stand out there for too long. 0% waits until its middle is at the surface."),
+        Slider("extruded_bubble_surface_seconds", "Surface Fade:", 0.2, 3.0, bucket="glass", suffix=" s", when=_EB_SURFACE,
+               tooltip='How long a bubble takes to go at the surface, whether it fades or dissolves.'),
         Range("extruded_bubble_particles", "Particles:", 0.0, 1.0, percent=True, bucket="particles",
                tooltip='Set quiet-to-loud particle density: quiet passages sit near the left handle, loud ones near the right. Individual speck radiance stays constant while size and glow release separately.'),
         Slider("extruded_bubble_particle_spread", "Particle Spread:", 0.0, 4.0, bucket="particles",

@@ -99,7 +99,7 @@
           0.3,
           0.8571428571428572
         ],
-        "extruded_bubble_drift_direction": "Swish (Depth)",
+        "extruded_bubble_drift_direction": "Swish (Across)",
         "extruded_bubble_drift_large": [
           1.0,
           1.3624999999999963
@@ -141,6 +141,8 @@
         "extruded_bubble_smoothing": 0.5084860828241683,
         "extruded_bubble_extra_calm": 1.0,
         "extruded_bubble_decay": 0.8,
+        "extruded_bubble_swell_push": 1.0,
+        "extruded_bubble_swell_pace": 0.5,
         "extruded_bubble_idle": 0.5,
         "extruded_bubble_collision": [
           0.3173,
@@ -186,6 +188,9 @@
         "extruded_bubble_sparkle": 1.0,
         "extruded_bubble_lit_glass": 0.4,
         "extruded_bubble_dissolve": false,
+        "extruded_bubble_fade_down": true,
+        "extruded_bubble_surface_below": 0.12,
+        "extruded_bubble_surface_seconds": 0.63,
         "extruded_bubble_particles": [
           0.03,
           0.13
