@@ -694,7 +694,8 @@ Shared memory, one writer (the mixer), any number of readers. The layout is plai
 - **Room for more lanes:** the header lists lanes, each with its format and place. Version 1 has one. This replaces the
   audit's F2 format, not its other rules. The reader's own conversion keeps today's reaction, so
   [no second lane at 48 kHz is needed](#what-the-visualizers-hear).
-- **The fixed level constant** of audit F2 belongs to the reader, and it is one number for ever.
+- **The fixed level constant** of audit F2 belongs to the reader, and it is one number for ever: `LEVEL`, 0.8, in
+  `smp/audio/visualizer_sound.py` ([why](#what-the-visualizers-hear)).
 - **The name is random** and handed out by the media host. Only the same user can open it, readers read-only. It is
   written only while somebody wants it.
 - **Another stream** counts its frames from 0 again, and a number says so (`epoch`). It stays in the same memory if its
@@ -820,6 +821,7 @@ analysis behind it is today's, unchanged.
 | Every other source | 61 186 frames of the running engine in every mode, with pauses, re-entries and changes of mode, are the same bit for bit before and after |
 | A song of exactly -18 LUFS that was measured | the same as one nobody knows, bit for bit |
 | The same recordings mastered at -8.5 LUFS and measured | at 48 kHz the samples are at most 0.00000006 apart, and every bar, band and onset is the same; at the other rates as far apart as above |
+| 60 songs from the operator's disk, -15 to -7 LUFS, from 30 s to 75 s, against the ten recordings (27 Dec) | a block's highest value, the middle of each song: 0.12 to 0.19 for eight of ten songs, 0.16 for the middle one; the recordings 0.12 to 0.21 and 0.16. How loud the analysis takes them to be: 14.7 and 15.0. Control: the same songs by their own tags alone, without our measurement: up to 0.62 |
 
 `tools/visualizer_replay/player_sound_gate.py` measures all of it on the recordings;
 `tests/test_smp_visualizer_sound.py` holds it with a control for each promise.
@@ -1555,6 +1557,9 @@ and before the limiter. It hears nothing and follows nothing: what it does is se
     same one, to the bit: a beat, a phrase and a fade stay as they were mixed.
   - **Neighbours whose levels lie less than 1.5 dB apart become one section,** the nearest two first. Nobody would
     notice the difference, but the way between them is a movement.
+  - **A place that would move for longer than it holds its level gets none of its own** (lead, 27 Dec). It goes to the
+    neighbour whose level is nearer, the worst such place first. Only ways that are heard count: next to silence there
+    are none, and silence itself always stays apart from the music beside it.
   - **Between two sections the level goes in a straight line, 3 dB a second,** and always in the quieter one: down
     before the loud one begins, up once the quiet one has begun.
   - **A lift ends where the section's highest value would be 1 dB below full scale,** with everything counted that
@@ -1582,7 +1587,8 @@ and before the limiter. It hears nothing and follows nothing: what it does is se
 middle range that is left alone, because we know the song's own loudness and the gain is nothing there anyway. MPEG-D
 DRC has a "late night" effect for just this use, and leaves its figures to the encoder; that one is computed before the
 song is heard, too, and travels with it. The price of a section and the 1.5 dB are tried on the six songs below and on
-60 others: with them 60 songs got four sections each on average, and their level moves in 2.5 % of the time.
+360 others, chosen by chance from the operator's disk: with them those got four sections each on average, and their
+level moves in 2.5 % of the time.
 
 **Measured, not heard yet.** Six of the operator's songs with much between quiet and loud, through the real core in
 memory. The range is that of EBU Tech 3342 (the last three seconds each, from the tenth to the 95th of a hundred) in LU.
@@ -1593,7 +1599,7 @@ minute. The hand that is gone is there to compare. Evidence: `.artifacts/evidenc
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 14.8 | 9.7 | 10.5 | 37 %, 21 dB | 5 %, 5 dB | 9 |
 | 2 | 17.5 | 9.4 | 10.0 | 17 %, 15 dB | 5 %, 6 dB | 8 |
-| 3 | 15.2 | 9.8 | 11.6 | 54 %, 39 dB | 6 %, 8 dB | 4 |
+| 3 | 15.2 | 9.8 | 11.1 | 54 %, 39 dB | 3 %, 4 dB | 3 |
 | 4 | 12.9 | 7.0 | 8.0 | 30 %, 19 dB | 4 %, 4 dB | 7 |
 | 5 | 11.6 | 6.9 | 7.7 | 31 %, 20 dB | 2 %, 3 dB | 5 |
 | 6 | 13.4 | 7.8 | 7.4 | 48 %, 30 dB | 9 %, 10 dB | 8 |
@@ -1608,14 +1614,12 @@ minute. The hand that is gone is there to compare. Evidence: `.artifacts/evidenc
 - **The follower's first listening** (27 Dec, 80 s of one song): "it went randomly soft a few times", "it adjusted
   softer on its own over time". Something of the PC's own levelled the sound a second time then, also with Night Mode
   off; [the way past it](#past-the-pcs-sound-effects) is built since.
+- **A place that only slid** stood in song 3 until 27 December: up by 12.6 dB in 4 s, 2 s at that level, down again by
+  5. Now it has the level of the quiet ending behind it. None of the 360 other songs has such a place. In one of them
+  silence at its end is no longer counted to the loud part before it, which nobody can hear.
 - **Judged by** the operator's ear, with the PC's effects skipped. Three pairs of 40 s lie there for that, without and
   with Night Mode, equally loud, each round the greatest change of level in its song: up into a quiet ending (1), down
-  before a loud part (2), and up by 12.6 dB within 4 s into a quiet place of 8 s, which holds that level for only 2 s
-  (3). The third is the hardest place in the six songs.
-- [ ] **A section that moves longer than it holds is no section** (lead, 27 Dec, at the merge). In song 3 the level
-  climbs 12.6 dB in 4 s, holds for 2 s and falls again by 5: heard, that is one more slide and not a level. Such a
-  section goes to the neighbour whose level is nearer, and the WAV pair 3 is made again. With the builder of the audio
-  core.
+  before a loud part (2), and up by 7.7 dB within 2.6 s into a quiet ending (3).
 - *Keeps open:* another strength, if somebody has a use for it; a way that follows the volume and not a switch.
 
 ### Past the PC's sound effects
