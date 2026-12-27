@@ -4,7 +4,7 @@
 Menu uses a non-Normal material. The owner creates the backdrop item above the
 wallpaper and dimming (z 2) and below every widget, binds it to the widget host and
 the Context Menu, and forwards the controller's existing edges (image published,
-transition started/cleared, geometry changed, dimming changed) as backdrop refreshes.
+geometry changed, dimming changed) as backdrop refreshes; a transition reaches it through the layer it draws.
 It has no timer, no frame request and no per-frame work of its own.
 
 Its source (N5.7b, N5.2h): on every backend the core's pyramid built from
@@ -68,7 +68,6 @@ class SurfaceBackdropOwner:
         root.heightChanged.connect(self._on_geometry_changed)
         self._source: Any = source
         self._item: QQuickItem | None = item
-        self._transition_active = False
         source.request_refresh()
 
     @property
@@ -105,7 +104,6 @@ class SurfaceBackdropOwner:
 
         if self._item is None:
             return
-        self._transition_active = False
         self._source.set_parked(True)
 
     def wake(self) -> None:
@@ -117,16 +115,6 @@ class SurfaceBackdropOwner:
         """A new presentation image, dimming change or similar one-off edge."""
 
         if self._item is not None and not self._source.parked:
-            self._source.request_refresh()
-
-    def set_transition_active(self, active: bool) -> None:
-        active = bool(active)
-        if self._item is None or self._source.parked or active == self._transition_active:
-            return
-        self._transition_active = active
-        self._source.set_continuous(active)
-        if not active:
-            # The run's final frame and the adopted wallpaper that follows it.
             self._source.request_refresh()
 
     def _on_geometry_changed(self, *_args) -> None:

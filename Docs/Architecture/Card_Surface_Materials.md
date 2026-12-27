@@ -441,7 +441,7 @@ theme's resolved card surface colour; its alpha moves the tint opacity within ea
 | Acrylic | heavy blur | blur, saturation lift, luminosity layer, theme tint, fine static grain | backdrop refresh + one textured quad per card |
 | Glass | light blur | clear, faint tint, bright edge highlight, slight refraction near the rim | same |
 | Frosted | heavy blur | milky haze toward white, stronger grain | same |
-| Mica | heaviest (level 1) | wallpaper-tinted, near-solid theme surface; refreshes at a lower rate | same quad; backdrop refresh only |
+| Mica | heaviest (level 1) | wallpaper-tinted, near-solid theme surface | same quad; backdrop refresh only |
 | Smoked | light-heavy mix | dark, desaturated tinted translucent | same |
 
 ## 4. Settings model and themes

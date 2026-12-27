@@ -80,7 +80,7 @@ from core.authored_clock import authored_now
 
 logger = get_logger(__name__)
 MONITOR_RECONCILE_DELAY_MS = 250
-# Bound each off-frame GL preparation to one program/target operation, then
+# Bound each off-frame preparation to one program/target operation, then
 # space the next job through the already-owned one-shot scheduler. No redraw.
 IDLE_TRANSITION_WARM_STEP_SPACING_MS = 200
 IDLE_TRANSITION_WARM_MAX_STEPS_PER_DISPLAY = 96
@@ -714,7 +714,7 @@ class DisplayManager(QObject):
         self._quick_transition_paths: dict[int, str] = {}
         self._quick_batch_expected_screens: set[int] = set()
         self._quick_batch_published_screens: set[int] = set()
-        # One owner across *all* displays: idle GL jobs never overlap and never
+        # One owner across *all* displays: idle warm-up jobs never overlap and never
         # begin before the last selected display completes its transition.
         self._idle_warm_reporter = _IdleTransitionWarmReporter(self)
         self._idle_warm_shot = None
@@ -6145,7 +6145,7 @@ class DisplayManager(QObject):
                 and self._idle_warm_transition_id == spec.transition_id
                 and self._idle_warm_parameters == parameters
                 and self._idle_warm_order == tuple(self.displays)):
-            return  # no duplicate geometry submission, module import or GL job
+            return  # no duplicate geometry submission, module import or warm-up job
         # Geometry is per display now (its own seed): the first display's here, each next one's when the spaced chain
         # reaches it (_on_idle_warm_step_finished), so the idle gap never builds more than one set at a time.
         self._prepare_transition_run_geometry(spec, reserved_seed, self.displays[:1])
@@ -6161,7 +6161,7 @@ class DisplayManager(QObject):
         self._arm_next_idle_warm_step()
 
     def _cancel_idle_transition_warmup(self) -> None:
-        """Cancel the owned delay and invalidate results without touching active GL work."""
+        """Cancel the owned delay and invalidate results without touching a step that runs."""
         shot, self._idle_warm_shot = self._idle_warm_shot, None
         if shot is not None:
             cancel = getattr(shot, "cancel", None)
@@ -6218,7 +6218,7 @@ class DisplayManager(QObject):
             else:
                 self._idle_warm_shot = handle
         except Exception:
-            logger.exception("[TRANSITION] Idle GL preparation scheduling failed")
+            logger.exception("[TRANSITION] Idle preparation could not be scheduled")
             self._cancel_idle_transition_warmup()
 
     @Slot(int)

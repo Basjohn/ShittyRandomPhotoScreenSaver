@@ -24,9 +24,10 @@ Comment (optional):
 ### 11. Put only the Visualizers back to their defaults
 
 Suggestion: Settings can only reset everything at once. Until April there was a button for the Visualizers alone; now
-somebody who has tuned a mode into a corner loses their feeds and folders with it, or repairs it setting by setting. One
-line on the Visualizers page: this mode, or all modes, back to the default; Custom presets stay.
-Area: `ui/tabs/visualizers_tab.py`, `core/settings/settings_manager.py`.
+somebody who has tuned a mode into a corner loses the rest of their settings with it (themes, layout, transitions;
+folders, feeds and Custom presets are kept), or repairs it setting by setting. One line on the Visualizers page: this
+mode, or all modes, back to the default; Custom presets stay. Area: `ui/tabs/visualizers_tab.py`,
+`core/settings/settings_manager.py`.
 
 - [ ] Accept
 - [ ] Reject

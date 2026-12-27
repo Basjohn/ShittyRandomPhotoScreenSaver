@@ -218,7 +218,6 @@ class MaterialScene:
         self.background.set_transition_run(None)
         self.background.set_presentation_image(image)
         if self.owner is not None:
-            self.owner.set_transition_active(False)
             self.owner.note_background_changed()
         self.settle_background()
 
@@ -292,8 +291,6 @@ class MaterialScene:
         start = time.monotonic_ns() - int(progress * duration_ns)
         run = TransitionRun.start(run_id=self.run_id, request=request, start_ns=start)
         self.background.set_transition_run(run)
-        if self.owner is not None:
-            self.owner.set_transition_active(True)
         return run
 
     def frame_at(self, identity: str, source, destination, progress: float):

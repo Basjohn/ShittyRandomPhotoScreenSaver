@@ -385,7 +385,9 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       which the shared arena already holds (`geometry_arena.py`). The shipped presets carry 0 to 78 KB a step, but the
       most specks a user can set, drifting, are 6.8 MB: 6.5 ms to write and 2 ms to read, 90 times a second (28 Dec).
       Cure: across processes the frame names a family's key without its bytes; the slot (`frame_capacity.py`) then
-      shrinks from 8 MB to 1.
+      shrinks from 8 MB to some 1.4 (the chains' knot decisions stay). It ends the codec's promise that a decoded frame
+      is the encoded one to the letter, on which `owner_worker_gate`'s comparison rests: that must allow for the missing
+      bytes.
 - [ ] Importing a settings file saves its theme before the settings themselves are known to fit
       (`ui/appearance_transport.py`, called in `core/settings/sst_io.py`). If that then fails, the import says so but
       the theme stays in the user's list. Cure: save and admit it once the settings are in.
