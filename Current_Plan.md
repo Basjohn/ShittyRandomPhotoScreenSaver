@@ -68,8 +68,8 @@ builders' next tasks always comes from the second line. If the week's usage runs
   1. [ ] **[Dead code](Docs/Tasks/DeadCode.md)** (operator, 27 Dec: "much more valuable than the plan had it"): it
      clears the ground for the player. It fills all the time the lead has beside orders, audits and merges, and holds up
      no builder.
-  2. [ ] [Ice Passage's bubbles](Docs/Tasks/SideDefects.md#ice-passage-breath) (operator, 27 Dec): they react worse than
-     Preset 1's, the new push is over too soon and the breath judders on the way down. After the dead code's first cut.
+  2. [~] [Ice Passage's bubbles](Docs/Tasks/SideDefects.md#ice-passage-breath) (operator, 27 Dec): the judder on the way
+     down and the push that was over too soon are cured; it waits for the operator's eye.
   3. [ ] Every `[~]` that only waited for the operator's look is judged by the Visual Auditor and the lead: what passes
      is closed, what does not becomes a box. Among them: [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md), [Crescent
      Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the [Theme Studio](Docs/Tasks/Design/Theme_Studio.md),
