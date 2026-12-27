@@ -176,6 +176,7 @@ class Maker:
         self.folder, self.only = folder, only
         self.files: list[File] = []
         self.problems: list[str] = []
+        self.absent: list[str] = []         # files of others whose server did not answer
         self.versions = {"FFmpeg package": f"av {av.__version__}, FFmpeg {getattr(av, 'ffmpeg_version_info', 'of a version it does not tell')}"}
 
     def add(self, name: str, encoder: str, judge: str, sound: Music, make) -> None:
@@ -464,7 +465,7 @@ def fetch_outside(maker: Maker) -> None:
             paths[source, name].write_bytes(data)
         if not missing:
             break
-    maker.problems += [f"{name}: {problems[source, name]}" for source, name in missing]
+    maker.absent += [f"{name}: {problems[source, name]}" for source, name in missing]
     for source, name, about in wanted:
         found = [paths.get((source, one)) for one in (name, *about.get("references", {}))]
         if all(found):

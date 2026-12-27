@@ -344,7 +344,8 @@ std::string players(const Server &server)
     return asked.told;
 }
 
-// An app's short sound: its own road, its own name, and no music in the system's eyes.
+// An app's short sound: its own road, its own name, and no music in the system's eyes. Its engine is ended as the app does it,
+// as soon as the sound is told to be over, and with the time that a real one has for it (python_engine.cpp).
 TEST(an_apps_sound_goes_to_a_real_server_at_its_volume_and_under_the_apps_name)
 {
     const Server server;
@@ -352,7 +353,7 @@ TEST(an_apps_sound_goes_to_a_real_server_at_its_volume_and_under_the_apps_name)
     const Sound song = makeLoud(48000, 2, 16, 2 * kSecond);
     {
         Road road = appsRoad(std::make_unique<Nowhere>(server.name(), Program { "SRPSS", false }), 0.5);
-        PlayerOf<DeviceOutput> player(std::move(road.devices), std::nullopt, road.volume);
+        PlayerOf<DeviceOutput, 250> player(std::move(road.devices), std::nullopt, road.volume);
         player.track(makeWav(song), 1);
         player.send(Kind::Play);
         CHECK(within(5, [&] { return player.state().phase == Phase::Playing; }));

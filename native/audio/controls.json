@@ -168,6 +168,13 @@
     "test": "what_is_heard_fades_before_the_engine_ends_if_the_device_still_answers"
   },
   {
+    "name": "engine: its end waits until the last sound has left the device",
+    "file": "src/engine/engine.cpp",
+    "code": "while (!render_.parked() && std::chrono::steady_clock::now() < until)",
+    "without": "while (false && std::chrono::steady_clock::now() < until)",
+    "test": "a_sound_whose_engine_is_ended_as_soon_as_it_is_over_is_heard_to_its_last_frame"
+  },
+  {
     "name": "render: no old sound comes back after a seek and a pause",
     "file": "src/engine/render.cpp",
     "code": " && !(coming_->after && position >= silentFrom())) {",

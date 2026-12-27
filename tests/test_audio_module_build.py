@@ -163,11 +163,13 @@ def test_a_file_the_judge_cannot_fetch_is_asked_for_again_and_another_one_is_ref
     monkeypatch.setattr(judge_files, "OUTSIDE", outside)
     monkeypatch.setattr(judge_files.time, "sleep", lambda seconds: None)
     monkeypatch.setattr(judge_files.urllib.request, "urlopen", answer)
-    maker = types.SimpleNamespace(folder=tmp_path, only="", files=[], problems=[])
+    maker = types.SimpleNamespace(folder=tmp_path, only="", files=[], problems=[], absent=[])
     judge_files.fetch_outside(maker)
     assert sorted(file.name for file in maker.files) == ["busy", "there"]
     assert [file.references for file in maker.files if file.name == "there"] == [[tmp_path / "its sound"]]
-    assert sorted(problem.split(":")[0] for problem in maker.problems) == ["changed", "gone"]
+    # Another file than the pinned one is always a failure. A server that says nothing is one in this core's own builds only.
+    assert [problem.split(":")[0] for problem in maker.problems] == ["changed"]
+    assert [problem.split(":")[0] for problem in maker.absent] == ["gone"]
     assert (asked.count("there"), asked.count("changed"), asked.count("busy")) == (1, 1, 5)
 
 
@@ -292,8 +294,10 @@ def test_the_targets_are_their_own_and_place_the_module_where_the_loader_looks()
     assert not set(remote.AUDIO_TARGETS) & (set(remote.TARGETS) | set(remote.MODULE_TARGETS))
     offered = {job.key for mode in ("github", "venv", "normal") for job in build_runner.jobs_for_mode(mode, ROOT)}
     assert not offered & set(remote.AUDIO_TARGETS)
-    carried = {remote.MODULE_TARGETS[target.native].source for target in remote.TARGETS.values() if target.native}
-    assert audio.SOURCE not in carried
+    # Of the three only the app's own sounds are in a product.
+    for target in remote.TARGETS.values():
+        assert not {Path(name).name for name in target.artifacts} & {f"{name}.pyd" for name in loader.FOLDERS}
+        assert f"app_sound/{core_module.APP_SOUND}.pyd" in target.artifacts
     looked = {**loader.FOLDERS, core_module.APP_SOUND: core_module.app_sound_folder().relative_to(ROOT).as_posix()}
     assert set(audio.MODULES.values()) == set(looked)
     placed = {f"release/{file}" for target in remote.AUDIO_TARGETS.values() for file in audio.modules(target).values()}
@@ -302,6 +306,27 @@ def test_the_targets_are_their_own_and_place_the_module_where_the_loader_looks()
     for target in remote.AUDIO_TARGETS.values():
         assert {str(Path(file).parent.as_posix()) for file in audio.modules(target).values()} == set(target.payload_dirs)
         assert f"target={target.key}" in target.dispatch_inputs(COMMIT, TOKEN)
+
+
+@pytest.mark.parametrize("damage", ["none", "another run", "another commit", "another file"])
+def test_a_product_gets_the_one_module_of_this_runs_audio_build_and_never_the_players(built, tmp_path, monkeypatch, damage):
+    monkeypatch.setattr(remote, "audio_contract_at_commit", lambda *_args: built.contract)
+    checkout = tmp_path / "checkout"
+    (checkout / "release/linux/app_sound").mkdir(parents=True)
+    (checkout / "release/linux/app_sound/stale.so").write_bytes(b"x")
+    (checkout / "versioning.py").write_text('APP_VERSION = "1.2.3"\n', encoding="utf-8")
+    if damage == "another file":
+        built.files["app"].write_bytes(b"planted")
+    wanted = ("b" * 40 if damage == "another commit" else COMMIT, TOKEN, "43" if damage == "another run" else "42")
+    if damage != "none":
+        with pytest.raises(remote.RemoteBuildError):
+            remote.place_app_sound(checkout, built.root, *wanted, LINUX.key)
+        assert (checkout / "release/linux/app_sound/stale.so").is_file()
+        return
+    placed = remote.place_app_sound(checkout, built.root, *wanted, LINUX.key)
+    names = {path.relative_to(checkout / "release/linux").as_posix() for path in placed}
+    assert names == {"app_sound/_srpss_app_sound.abi3.so", "app_sound/licences/codec.txt", f"app_sound/{remote.MANIFEST_NAME}"}
+    assert [path.name for path in (checkout / "release/linux").iterdir()] == ["app_sound"]
 
 
 def _block(text: str, head: str) -> str:
@@ -316,8 +341,8 @@ def _block(text: str, head: str) -> str:
     return "\n".join(inside)
 
 
-def _by_hand_and_pinned(text: str) -> None:
-    assert re.findall(r"^  (\w+):", _block(text, "on:"), re.MULTILINE) == ["workflow_dispatch"]
+def _by_hand_and_pinned(text: str, *others: str) -> None:
+    assert re.findall(r"^  (\w+):", _block(text, "on:"), re.MULTILINE) == ["workflow_dispatch", *others]
     assert _block(text, "permissions:").strip() == "contents: read"
     # A workflow input reaches a script only through the environment, never as text inside it; every action is pinned.
     scripts = re.findall(r"^        run: .*\n(?:(?: {9,}.*)?\n)*", text, re.MULTILINE)
@@ -326,17 +351,26 @@ def _by_hand_and_pinned(text: str) -> None:
     assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", name) for name in uses)
 
 
-def test_the_workflow_is_started_by_hand_only_and_builds_exactly_the_targets():
+def test_the_workflow_is_started_by_hand_or_by_a_product_and_builds_exactly_the_targets():
     text = WORKFLOW.read_text(encoding="utf-8")
-    _by_hand_and_pinned(text)
+    _by_hand_and_pinned(text, "workflow_call")
     options = re.search(r"options: \[(.+)\]", text)[1]
     assert {name.strip() for name in options.split(",")} == {*remote.AUDIO_TARGETS, "apple_files"}
     title = re.search(r"^run-name: (.+)$", text, re.MULTILINE)[1]
     for target in remote.AUDIO_TARGETS.values():
         assert (title.replace("${{ inputs.target }}", target.key).replace("${{ inputs.token }}", TOKEN)
                 == f"SRPSS native {target.source} ({target.key}-{TOKEN})")
-    others = [path for path in WORKFLOW.parent.glob("*.yml") if path not in (WORKFLOW, SEARCH)]
-    assert others and not any("native/audio" in path.read_text(encoding="utf-8") for path in others)
+    others = {path.name: path.read_text(encoding="utf-8") for path in WORKFLOW.parent.glob("*.yml") if path not in (WORKFLOW, SEARCH)}
+    assert others and not any("native/audio" in other for other in others.values())
+    # A product calls all of it, for its own system. A foreign server that does not answer stops the core's own builds, which
+    # have no such input, and no product.
+    callers = {name: re.search(rf"uses: \./\.github/workflows/{WORKFLOW.name}\n    with:\n(?:      .+\n)*?      target: (\w+)\n", other)
+               for name, other in others.items() if WORKFLOW.name in other}
+    assert {name: found and found[1] for name, found in callers.items()} == {
+        "windows-build.yml": "audio_module", "linux-build.yml": "audio_module_linux"}
+    called, by_hand = text.split("  workflow_call:\n")[1].split("\npermissions:")[0], text.split("  workflow_call:\n")[0]
+    assert "      product:\n" in called and "        default: true" in called and "product:" not in by_hand
+    assert "ABSENT: ${{ inputs.product && '--absent-allowed' || '' }}" in text and text.count("--absent-allowed") == 1
     # What is downloaded comes from the last job, which waits for both of the others and fails with them.
     last = _block(text, "  finish:")
     assert "needs: [build, controls]" in last and "needs.build.result == 'success'" in last

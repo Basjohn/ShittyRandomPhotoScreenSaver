@@ -1380,6 +1380,24 @@ TEST(the_last_guard_holds_whatever_is_wrong_above_it)
     }
 }
 
+// Ends an engine while its device plays on by itself, no faster than one does: the engine may need a while to begin with it.
+static void close(std::unique_ptr<Engine> &engine, World &world, bool plays = true)
+{
+    std::atomic<bool> over { false };
+    std::thread somebody([&] {
+        engine.reset();
+        over.store(true);
+    });
+    while (!over.load()) {
+        if (plays && world.streaming() && world.calm())
+            world.tick();
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    somebody.join();
+    CHECK(!world.streaming());
+    CHECK_SAME(world.wrong(), std::string());
+}
+
 TEST(what_is_heard_fades_before_the_engine_ends_if_the_device_still_answers)
 {
     // One steady value at half of full scale, so that every step in the sound is a crackle.
@@ -1401,19 +1419,7 @@ TEST(what_is_heard_fades_before_the_engine_ends_if_the_device_still_answers)
         }
         settle();
         world->units.at("a").stalled = !answers;
-        std::atomic<bool> over { false };
-        std::thread somebody([&] {
-            engine.reset();
-            over.store(true);
-        });
-        while (!over.load()) { // the device plays on by itself, and no faster than one does: the engine may need a while to begin
-            if (answers && world->streaming() && world->calm())
-                world->tick();
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        }
-        somebody.join();
-        CHECK(!world->streaming());
-        CHECK_SAME(world->wrong(), std::string());
+        close(engine, *world, answers);
         if (!answers)
             continue; // that it ends at all is what counts
         const Numbers got = heardFrom(world->units.at("a"));
@@ -1422,6 +1428,32 @@ TEST(what_is_heard_fades_before_the_engine_ends_if_the_device_still_answers)
         for (size_t i = 2; i < got.size(); ++i)
             CHECK(std::abs(got[i] - got[i - 2]) <= 0.5 / double(kFade) + kClose);
     }
+}
+
+TEST(a_sound_whose_engine_is_ended_as_soon_as_it_is_over_is_heard_to_its_last_frame)
+{
+    // Told to be over it is when the device has been given everything, and that still lies between it and the ear. An app ends
+    // the engine of its short sound right then.
+    const Sound song = makeLoud(48000, 2, 16, kSecond / 2);
+    const auto world = computer();
+    world->real = true;
+    Road road = appsRoad(pretended(world), 1.0);
+    DeviceOutput output(std::move(road.devices));
+    auto engine = std::make_unique<Engine>(output, std::chrono::milliseconds(3000));
+    engine->command({ 1, Kind::Track, 1, 0, DevicePlayer::reading(makeWav(song)), 1.0, false, {} });
+    engine->command({ 2, Kind::Play, 0, 0, nullptr, 1.0, false, {} });
+    for (int i = 0; engine->state().phase != Phase::Ended; ++i) {
+        CHECK(i < 200);
+        while (!(world->calm() && engine->settled() && world->calm()))
+            std::this_thread::yield();
+        if (engine->state().phase != Phase::Ended)
+            world->tick();
+    }
+    CHECK(!world->held().empty());
+    close(engine, *world);
+    const Numbers got = heardFrom(world->units.at("a")), whole = numbersOf(song);
+    CHECK(got.size() >= whole.size());
+    CHECK(std::equal(whole.begin(), whole.end(), got.begin()));
 }
 
 TEST(a_player_can_be_closed_whatever_its_devices_do)

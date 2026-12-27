@@ -88,7 +88,7 @@ public:
     void want(Want wish); // Halt: fade out, let it be heard to its end, then park
     void first(double level); // the volume before anybody has asked for one. Before the first start
     bool idle() const { return idle_.load(); } // it has stood for three seconds
-    uint32_t over() const { return over_.load(); } // the plan whose take was heard to its end
+    uint32_t over() const { return over_.load(); } // the plan whose take the output has whole, if not yet the ear
     uint64_t last() const { return last_.load(); } // and the deck it ended with
 
     // Anyone's. The next period begins to follow them.
