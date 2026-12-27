@@ -327,6 +327,10 @@ def analyse_trace(path: Path, *, steady_stop_ns: int | None = None, worker_path:
     }
 
 
+#: The clock this machine's card holds at full load (MHz): what a share of its whole capacity is counted against.
+FULL_CLOCK_MHZ = 2775.0
+
+
 def summarise_process_samples(samples: list[dict], window_ns: tuple[int, int] | None, fps: float | None) -> dict | None:
     """The saver tree's own cost from the parent's once-a-second samples (``--process-samples``), steady window only.
 
@@ -334,7 +338,9 @@ def summarise_process_samples(samples: list[dict], window_ns: tuple[int, int] | 
     GPU engine utilisation (Windows ``GPU Engine`` counters, summed over engines and processes), ``rss_mb`` and
     ``private_mb`` the tree's totals. ``gpu_ms_per_frame`` is derived, not measured per frame: the median utilisation
     over the median frame period; None where the counters are unavailable (it is a share of wall time summed over
-    engines, an estimate to compare runs by, never an exact frame cost)."""
+    engines, an estimate to compare runs by, never an exact frame cost). ``card_share_pct`` is the tree's part of all the
+    card can do at ``FULL_CLOCK_MHZ``: a utilisation alone reads three times too high while the card saves power at a low
+    clock. ``processor_share_pct`` is its part of all the processor's threads together."""
     chosen = [s for s in samples if window_ns is None or window_ns[0] <= s["perf_ns"] < window_ns[1]]
     if not chosen:
         return None
@@ -346,8 +352,12 @@ def summarise_process_samples(samples: list[dict], window_ns: tuple[int, int] | 
         values = column(name)
         return round(statistics.median(values), 2) if values else None
 
-    gpu = median("gpu_pct")
-    return {"samples": len(chosen), "cpu_core_pct": median("cpu_core_pct"), "gpu_pct": gpu,
+    gpu, cpu = median("gpu_pct"), median("cpu_core_pct")
+    shares = [s["tree_3d_pct"] * s["gpu_clock_mhz"] / FULL_CLOCK_MHZ for s in chosen
+              if s.get("tree_3d_pct") is not None and s.get("gpu_clock_mhz")]
+    return {"samples": len(chosen), "cpu_core_pct": cpu, "gpu_pct": gpu,
+            "card_share_pct": round(statistics.median(shares), 1) if shares else None,
+            "processor_share_pct": round(cpu / (os.cpu_count() or 1), 1) if cpu is not None else None,
             "gpu_ms_per_frame": round(gpu / 100.0 * 1000.0 / fps, 3) if gpu is not None and fps else None,
             # The 3D engine alone: the saver tree's, the compositor's and every process's (Task Manager's 3D graph),
             # with the GPU clock each sample ran at (a low clock inflates a %).
