@@ -495,7 +495,7 @@ here and not there is history, unless it is reproduced.
 
 ## Bounded packaging follow-ups
 
-- [ ] Classify Qt FFmpeg optional PipeWire symbol warnings observed during the isolated direct loader probe;
-  retain diagnostics and test the intended optional-feature policy. Proven Pulse/parec behavior is separate.
+- [x] Classify Qt FFmpeg optional PipeWire symbol warnings observed during the isolated direct loader probe: they went
+  with Qt Multimedia and FFmpeg, which no product has any more (27 Dec).
 - [ ] Investigate the nonfatal GitHub Screensaver cache-save failure on run `47136801008` at the next Runner
   maintenance slice; the product build and smoke succeeded. Do not rebuild solely for this annotation.

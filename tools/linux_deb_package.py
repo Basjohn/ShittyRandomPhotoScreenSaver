@@ -20,8 +20,9 @@ from tools.linux_build import BINARY, PRODUCT
 from tools.linux_deb_dependencies import _verified_stage, parse_depends
 from tools.linux_package_stage import file_inventory
 
-# Linux monitor capture uses parec and pactl; Pulse volume controls use pactl.
-REQUIRED_RUNTIME_PACKAGES = ("pulseaudio-utils",)
+# Linux monitor capture uses parec and pactl; Pulse volume controls use pactl. The app's own sounds go to the sound server
+# through libpulse, which their module opens by name when the first one is played: no linked library tells of it.
+REQUIRED_RUNTIME_PACKAGES = ("pulseaudio-utils", "libpulse0")
 
 
 def package(stage: Path, receipt_path: Path, output: Path, *, maintainer: str,

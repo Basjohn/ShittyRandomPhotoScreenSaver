@@ -120,7 +120,7 @@ def _private_inputs(payload: Path, files: list[dict], package: str) -> tuple[str
         if not matches or any(item["sha256"] != provider["sha256"] for item in matches):
             raise ValueError(f"bundled SONAME lacks an unambiguous matching loader filename: {soname}")
     # Some portable consumers request a loader alias different from the
-    # provider's DT_SONAME (Qt FFmpeg libbz2.so.1 vs Ubuntu's libbz2.so.1.0).
+    # provider's DT_SONAME (one that asks for libbz2.so.1 vs Ubuntu's libbz2.so.1.0).
     # Attribute only a real, needed, bundled filename with identical ELF bytes;
     # never create an alias from a host package or SONAME spelling alone.
     for alias in sorted({name for entry in files for name in entry["needed"]} - providers.keys()):

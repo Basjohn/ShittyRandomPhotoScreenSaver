@@ -28,6 +28,8 @@ _SOURCE_SUFFIXES = frozenset({
 _ROOT_SOURCES = ("main.py", "main_dashboard.py", "main_diagnostic.py", "versioning.py", "SRPSS.ico")
 _REQUIRED_MODULES = frozenset({
     "rendering.native._srpss_native_core",
+    "core.audio._srpss_app_sound",
+    "core.audio.app_sounds",
     "rendering.quick.context_menu",
     "engine.display_manager",
     "engine.screensaver_engine",
@@ -38,7 +40,8 @@ _REQUIRED_MODULES = frozenset({
 })
 
 #: The music player in development (``core/smp.py``): its package, its audio core and its test player's module are in no
-#: Screensaver and no Dashboard until it is released. ``core.smp`` is only the gate and may ship.
+#: Screensaver and no Dashboard until it is released. ``core.smp`` is only the gate and may ship, and the app's own sounds
+#: have a module of their own (``SOUND_*``), which every product must contain.
 PLAYER_PACKAGE = "smp"
 PLAYER_MODULES = ("_srpss_audio_core", "_srpss_audio_listener")
 
@@ -52,6 +55,11 @@ NATIVE_BUILD_COPY = "rendering/native/_srpss_native_core.pyd"
 #: build-tree core (``Get-SRPSSNativeCoreNuitkaArguments``), where Nuitka's data-file include ships it.
 NATIVE_STAGED_DIR = "release/native_module"
 NATIVE_BUILD_DIR = "rendering/native"
+
+#: The same three of the module that plays the app's own sounds (``Get-SRPSSAppSoundNuitkaArguments``).
+SOUND_SIBLING = "release/app_sound/_srpss_app_sound.pyd"
+SOUND_SIBLING_MANIFEST = "release/app_sound/remote_build_manifest.json"
+SOUND_BUILD_COPY = "core/audio/_srpss_app_sound.pyd"
 
 #: The Nuitka trigger modules a compiled process runs when it imports ``PySide6.QtCore`` (the package's and QtCore's
 #: own pre/post-load code). None may import another Qt module: the engine worker imports QtCore only and the image
@@ -83,11 +91,10 @@ def _tracked_sources(root: Path) -> list[Path]:
             root / "tools" / "nuitka_worker_qt_plugin.py",
         ) if p.is_file()
     )
-    # Required product-build inputs, not arbitrary developer DLL/PYD debris: the core and the runtimes its manifest lists.
-    result.extend(p for p in (
-        root / "release/native_module/_srpss_native_core.pyd",
-        root / "rendering/native/_srpss_native_core.pyd",
-    ) if p.is_file())
+    # Required product-build inputs, not arbitrary developer DLL/PYD debris: the core and the runtimes its manifest lists,
+    # and the module that plays the app's own sounds.
+    result.extend(p for p in (root / NATIVE_SIBLING, root / NATIVE_BUILD_COPY, root / SOUND_SIBLING, root / SOUND_BUILD_COPY)
+                  if p.is_file())
     for name in native_runtime_names(root):
         result.extend(p for p in (root / NATIVE_STAGED_DIR / name, root / NATIVE_BUILD_DIR / name) if p.is_file())
     return sorted(set(result), key=lambda p: p.relative_to(root).as_posix())
@@ -120,25 +127,34 @@ def native_runtime_names(root: Path) -> list[str]:
         return []
 
 
-def native_core_identity(root: Path) -> dict[str, object]:
-    """The native core a product build is about to embed: the staged core must match its own manifest and the
+def staged_module_identity(root: Path, staged: str, manifest: str, built: str) -> dict[str, object]:
+    """A native module that a product build is about to embed: the staged one must match its own manifest and the
     derived build-tree copy must be byte-identical to it. A planted, stale or unmatched copy is refused."""
-    sibling, manifest, copy = root / NATIVE_SIBLING, root / NATIVE_SIBLING_MANIFEST, root / NATIVE_BUILD_COPY
-    if not sibling.is_file():
-        raise ValueError(f"the validated native core is missing: {NATIVE_SIBLING}")
-    sibling_hash = _sha256_file(sibling)
+    if not (root / staged).is_file():
+        raise ValueError(f"the validated module is missing: {staged}")
+    staged_hash = _sha256_file(root / staged)
     try:
-        listed = json.loads(manifest.read_text(encoding="utf-8"))["files"][NATIVE_SIBLING]["sha256"]
+        listed = json.loads((root / manifest).read_text(encoding="utf-8"))["files"][staged]["sha256"]
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise ValueError(f"{NATIVE_SIBLING_MANIFEST} does not list the staged core: {exc!r}") from exc
-    if listed != sibling_hash:
-        raise ValueError(f"{NATIVE_SIBLING} is not the build its manifest lists")
-    if not copy.is_file():
-        raise ValueError(f"the build-tree native core is missing (refresh it from the staged core): {NATIVE_BUILD_COPY}")
-    copy_hash = _sha256_file(copy)
-    if copy_hash != sibling_hash:
-        raise ValueError(f"{NATIVE_BUILD_COPY} is not the staged core (stale or planted); refresh it from "
-                         f"{NATIVE_SIBLING}")
+        raise ValueError(f"{manifest} does not list the staged module: {exc!r}") from exc
+    if listed != staged_hash:
+        raise ValueError(f"{staged} is not the build its manifest lists")
+    if not (root / built).is_file():
+        raise ValueError(f"the build-tree module is missing (refresh it from the staged one): {built}")
+    built_hash = _sha256_file(root / built)
+    if built_hash != staged_hash:
+        raise ValueError(f"{built} is not the staged module (stale or planted); refresh it from {staged}")
+    return {"sha256": staged_hash, "build_copy_sha256": built_hash, "staged_path": staged, "build_copy_path": built}
+
+
+def app_sound_identity(root: Path) -> dict[str, object]:
+    return staged_module_identity(root, SOUND_SIBLING, SOUND_SIBLING_MANIFEST, SOUND_BUILD_COPY)
+
+
+def native_core_identity(root: Path) -> dict[str, object]:
+    """The native core's module, and with it the runtimes that its manifest lists."""
+    core = staged_module_identity(root, NATIVE_SIBLING, NATIVE_SIBLING_MANIFEST, NATIVE_BUILD_COPY)
+    manifest = root / NATIVE_SIBLING_MANIFEST
     runtimes: dict[str, dict[str, str]] = {}
     for name in native_runtime_names(root):
         staged_path, build_path = f"{NATIVE_STAGED_DIR}/{name}", f"{NATIVE_BUILD_DIR}/{name}"
@@ -157,8 +173,7 @@ def native_core_identity(root: Path) -> dict[str, object]:
     stray = sorted(p.name for p in (root / NATIVE_BUILD_DIR).glob("*.dll") if p.name not in runtimes)
     if stray:
         raise ValueError(f"{NATIVE_BUILD_DIR} holds runtimes the manifest does not list: {', '.join(stray)}")
-    return {"sha256": sibling_hash, "build_copy_sha256": copy_hash, "staged_path": NATIVE_SIBLING,
-            "build_copy_path": NATIVE_BUILD_COPY, "runtimes": runtimes}
+    return {**core, "runtimes": runtimes}
 
 
 def included_modules(report: Path) -> set[str]:
@@ -242,6 +257,8 @@ def verify_report(root: Path, report: Path, expected: str) -> dict[str, object]:
     absent = sorted(_REQUIRED_MODULES - present)
     if absent:
         raise ValueError("Nuitka omitted critical SRPSS runtime modules: " + ", ".join(absent))
+    if "PySide6.QtMultimedia" in present:
+        raise ValueError("the build contains PySide6.QtMultimedia, and with it FFmpeg: the app's sounds have their own module")
     triggers, gui = qt_gui_imports_on_qtcore_import(report)
     if not triggers:
         raise ValueError("The report shows no PySide6/QtCore load trigger (" + ", ".join(sorted(QTCORE_IMPORT_TRIGGERS))
@@ -289,14 +306,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.root is None:
             parser.error(f"{args.command} requires --root")
         root = args.root.resolve(strict=True)
-        native = native_core_identity(root)
+        native, sound = native_core_identity(root), app_sound_identity(root)
         if args.command == "fingerprint":
             print(source_fingerprint(root)[0][:20])
             return 0
         if not args.report or not args.expected or not args.artifact or not args.receipt:
             parser.error("verify requires --report, --expected, --artifact and --receipt")
         proof = verify_report(root, args.report, args.expected)
-        proof["native_core"] = native
+        proof["native_core"], proof["app_sound"] = native, sound
         proof["artifact_path"] = str(args.artifact.resolve(strict=True))
         proof["artifact_sha256"] = _sha256_file(args.artifact)
         proof["artifact_bytes"] = args.artifact.stat().st_size

@@ -171,10 +171,7 @@ def qt_prune_arguments(script: Path = WINDOWS_LAYOUT_SCRIPT) -> list[str]:
         arguments += [f"--noinclude-data-files=PySide6/qml/{family}/**", f"--noinclude-dlls=PySide6/qml/{family}/**"]
     for pattern in dll_patterns:
         if pattern.endswith(".dll"):
-            # The Linux wheel's retained QtMultimedia directly needs Concurrent;
-            # Windows QtMultimedia does not. Let Nuitka collect that private provider.
-            if pattern != "*Qt6Concurrent.dll":
-                arguments.append(f"--noinclude-dlls={pattern[:-4]}.so*")
+            arguments.append(f"--noinclude-dlls={pattern[:-4]}.so*")
     for literal in re.findall(r"\$arguments\.Add\('([^']+)'\)", function):
         if literal.startswith("--noinclude-dlls=") and literal.endswith(".dll"):
             arguments.append(literal[:-4] + ".so*")
@@ -204,8 +201,6 @@ def assert_payload_contract(dist: Path, proof: Path) -> None:
     """Refuse shared forbidden debris and unresolved private Qt before probe/archive."""
     text = _strip_ps1_comments(WINDOWS_LAYOUT_SCRIPT.read_text(encoding="utf-8"))
     tokens = _ps1_quoted(_ps1_array(text, "$forbiddenTokens = @("))
-    # Windows excludes Concurrent; the Linux wheel's retained Multimedia needs it.
-    tokens = [token for token in tokens if token != "qt6concurrent"]
     for path in dist.rglob("*"):
         relative = path.relative_to(dist).as_posix().lower()
         if any(token in relative for token in tokens):
@@ -711,7 +706,7 @@ def bundle_bzip_runtime(dist: Path, *, runner=subprocess.run,
                "source_library": str(library), "sha256": digest, "package_md5_verified": True,
                "previous_canonical_sha256": hashlib.sha256(previous).hexdigest() if refresh else None,
                "elf": facts_record(facts), "maximum_glibc": "2.35",
-               "bundled_files": {name: digest for name in ("libbz2.so.1.0", "libbz2.so.1")},
+               "bundled_files": {"libbz2.so.1.0": digest},
                "copyright_source": str(copyright_path),
                "copyright_sha256": hashlib.sha256(copyright_bytes).hexdigest(), "commands": commands}
     outputs = {dist / name: data for name in receipt["bundled_files"]}
@@ -795,6 +790,35 @@ def stage_native_payload(native_artifact: Path, native_dest: Path) -> list[Path]
     return placed
 
 
+def app_sound_payload(repo: Path, product_commit: str) -> Path:
+    """The placed module that plays the app's own sounds (``github_remote_build.py place-sound`` has validated the audio
+    workflow's artifact), refused unless its manifest beside it is of this commit and lists these bytes."""
+    from tools.linux_product_proof import APP_SOUND_PREFIX
+
+    source = repo / APP_SOUND_PREFIX
+    try:
+        manifest = json.loads((source / "remote_build_manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"[LINUX-BUILD] The module for the app's own sounds is not placed in {source}: {exc}") from exc
+    if manifest.get("target") != "audio_module_linux" or manifest.get("commit") != product_commit:
+        raise SystemExit(f"[LINUX-BUILD] {source} holds {manifest.get('target')} of {manifest.get('commit')}, "
+                         f"not this commit's module ({product_commit})")
+    module = source / "_srpss_app_sound.abi3.so"
+    listed = manifest.get("files", {}).get(APP_SOUND_PREFIX + module.name, {}).get("sha256")
+    if not module.is_file() or hashlib.sha256(module.read_bytes()).hexdigest() != listed:
+        raise SystemExit(f"[LINUX-BUILD] {module} is not the build its manifest lists")
+    return source
+
+
+def stage_app_sound(source: Path, dist: Path) -> None:
+    """Placed where ``core/audio/core_module.py`` looks in a product, with the manifest that ``linux_product_proof``
+    compares it with. Its licence texts are the notices' part."""
+    destination = dist / "core" / "audio"
+    destination.mkdir(parents=True, exist_ok=True)
+    for name in ("_srpss_app_sound.abi3.so", "remote_build_manifest.json"):
+        shutil.copy2(source / name, destination / name)
+
+
 def build(output: Path, jobs: int, dry_run: bool, *,
           native_artifact: Path | None = None, native_run_id: str = "", native_run_attempt: str = "", native_run_receipt: Path | None = None,
           product_commit: str = "") -> Path:
@@ -810,6 +834,7 @@ def build(output: Path, jobs: int, dry_run: bool, *,
         raise SystemExit("[LINUX-BUILD] Explicit validated native artifact is required")
     from tools.github_remote_build import validate_linux_product_native
     identity = validate_linux_product_native(REPO, native_artifact, product_commit, native_run_id, native_run_attempt, native_run_receipt)
+    app_sound = app_sound_payload(REPO, product_commit)
     subprocess.run([sys.executable, str(REPO / "tools" / "regen_qrc.py"), "--python", sys.executable], cwd=REPO, check=True)
     subprocess.run([sys.executable, *args], cwd=REPO, check=True)
     from tools.frozen_build_audit import refuse_player
@@ -827,6 +852,7 @@ def build(output: Path, jobs: int, dry_run: bool, *,
     stage_native_payload(native_artifact, native_dest)
     shutil.copy2(native_artifact / "remote_build_manifest.json", native_dest)
     (native_dest / "product_native_identity.json").write_text(json.dumps(identity, indent=2) + "\n", encoding="utf-8")
+    stage_app_sound(app_sound, dist)
     _write_payload_extras(dist)
     bundle_bzip_runtime(dist)
     write_product_notices(dist, build_dir, version)

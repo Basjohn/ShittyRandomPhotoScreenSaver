@@ -187,8 +187,9 @@ build-layout authority checks both QML trees and rejects any other external QML 
 deliberately reviewed. Nuitka's broad QML scan is therefore pruned for source-proven unused families, including
 WebEngine, QML PDF and the `qpdf` image plugin, VirtualKeyboard, Qt3D/Quick3D, the non-Basic Controls styles (the Basic
 closure the Studio imports is kept), Charts/Graphs/DataVisualization and Location/Positioning. Screensaver, Dashboard
-and their Venv workers use the same exclusion authority; the diagnostic file is the Screensaver binary itself. Native Qt
-Multimedia remains packaged because notification/Jedi playback uses `QMediaPlayer`/`QAudioOutput`; QtQuick/Qml/Effects,
+and their Venv workers use the same exclusion authority; the diagnostic file is the Screensaver binary itself. Qt
+Multimedia and the FFmpeg it needs are in no product: the two sounds of the app (a new mail, Jedi Mode) play through its
+own audio core, `core/audio/app_sounds.py` with the module `_srpss_app_sound`. QtQuick/Qml/Effects,
 QtGui's OpenGL context surface, NumPy/OpenBLAS and other currently owned runtime dependencies are not removed merely for
 size. The PySide6 QtQuick binding has a binding-level dependency on `PySide6.QtOpenGL`, even though SRPSS application
 source obtains `QOpenGLContext`/`QSurfaceFormat` from QtGui and queries the current context through Qt-resolved function

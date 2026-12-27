@@ -116,8 +116,8 @@ def test_nuitka_builds_include_ui_tabs_package_for_descriptor_loaded_sections():
         assert "--include-package=ui.tabs" in text
 
 
-def test_builds_package_gmail_notification_sound_and_qt_multimedia():
-    """Frozen builds need the default sound file and Qt multimedia plugins."""
+def test_builds_package_gmail_notification_sound_and_what_plays_it():
+    """Frozen builds need the default sound file and the app's own module that plays it."""
     scripts = (
         ROOT / "scripts" / "venv" / "build_nuitka.ps1",
         ROOT / "scripts" / "venv" / "build_nuitka_dashboard_onedir.ps1",
@@ -128,8 +128,7 @@ def test_builds_package_gmail_notification_sound_and_qt_multimedia():
         assert "--include-data-files=resources/tutuogg.ogg=resources/tutuogg.ogg" in text
         assert "--include-data-dir=resources=resources" not in text
         assert "client_secrets.json" not in text
-        assert "--include-qt-plugins=multimedia" in text
-        assert "--include-module=PySide6.QtMultimedia" in text
+        assert "Get-SRPSSAppSoundNuitkaArguments" in text
 
 
 def test_installers_ship_default_gmail_notification_sound_to_programdata():

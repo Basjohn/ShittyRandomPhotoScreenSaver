@@ -18,6 +18,7 @@ def fixture_stage(tmp_path, monkeypatch):
     for relative in (BINARY, "install.sh", "srpss.png", "resources/tutuogg.ogg",
                      "resources/jedimodeyall.mp3", "rendering/native/_srpss_native_core.abi3.so",
                      "rendering/native/remote_build_manifest.json", "rendering/native/product_native_identity.json",
+                     "core/audio/_srpss_app_sound.abi3.so", "core/audio/remote_build_manifest.json",
                      "third_party_notices/README.txt", "third_party_notices/SRPSS/LICENSE.txt",
                      "PySide6/libQt6Core.so.6", "numpy.libs/libopenblas.so", "libpyside6.abi3.so.6.12"):
         path = source / relative
@@ -61,7 +62,7 @@ class DebianOwner:
         assert local.read_text() == "libQt6Core 6 srpss-dashboard\n"
         assert "-xsrpss-dashboard" in command
         assert not any("ignore-missing-info" in arg for arg in command)
-        assert len([arg for arg in command if arg.startswith("-e")]) == 5
+        assert len([arg for arg in command if arg.startswith("-e")]) == 6
         assert any(arg.startswith("-l") and "PySide6" in arg for arg in command)
         if self.failure:
             raise subprocess.CalledProcessError(2, command, output="", stderr="no dependency information found for libhost.so.1")

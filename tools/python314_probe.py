@@ -38,7 +38,7 @@ def main() -> int:
         assert metadata.version(name) == version, (name, metadata.version(name), version)
     modules = (
         "PySide6.QtCore", "PySide6.QtGui", "PySide6.QtQuick",
-        "PySide6.QtQml", "PySide6.QtMultimedia", "shiboken6",
+        "PySide6.QtQml", "shiboken6",
         "numpy", "PIL", "OpenGL", "pyaudiowpatch", "sounddevice",
         "winrt.windows.media.control", "winrt.windows.storage.streams",
         "pycaw", "comtypes", "win32api", "pythoncom", "psutil",

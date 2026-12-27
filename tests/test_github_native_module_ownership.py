@@ -1,4 +1,5 @@
-"""``release/native_module`` belongs to the native target alone (Current_Plan.md, build output box 1).
+"""``release/native_module`` belongs to the native target alone (Current_Plan.md, build output box 1), and
+``release/app_sound`` to the audio core's.
 
 A product job carries its own compile of the core in its artifact and manifest (the validator checks it there); a
 product retrieval must never publish it, or the folder is last-writer-wins and can disagree with the product beside
@@ -33,6 +34,7 @@ def test_a_product_retrieval_leaves_the_native_targets_folder_alone(tmp_path, ke
     folder = _native_tree(release, b"the native target's own build")
     before = {path.name: path.read_bytes() for path in folder.iterdir()}
     published = remote.publish_payload(staging, release, key)
+    assert (staging / "release" / remote.CARRIED_SOUND.module).is_file() and not (release / remote.CARRIED_SOUND.folder).exists()
     assert {path.name: path.read_bytes() for path in folder.iterdir()} == before
     assert folder not in published
     assert (release / remote.TARGETS[key].payload_dirs[0]).is_dir()
@@ -51,5 +53,6 @@ def test_a_product_retrieval_publishes_no_native_folder_of_its_own(tmp_path):
 def test_the_native_target_still_publishes_its_folder(tmp_path):
     assert remote.MODULE_TARGETS[NATIVE.key].published_dirs == NATIVE.payload_dirs
     for target in remote.TARGETS.values():
-        assert set(target.published_dirs) == set(target.payload_dirs) - set(NATIVE.payload_dirs)
+        assert set(target.published_dirs) == set(target.payload_dirs) - {one.folder for one in remote.CARRIED}
+        assert set(NATIVE.payload_dirs) == {remote.CARRIED[0].folder}
         assert target.payload_dirs[0] in target.published_dirs

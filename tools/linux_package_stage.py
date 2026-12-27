@@ -85,7 +85,7 @@ def _deb_copyright(notices: str, licence: Path) -> str:
     return ("ShittyRandomPhotoScreenSaver (SRPSS)\n"
             "Source: https://github.com/Basjohn/ShittyRandomPhotoScreenSaver\n\n"
             f"SRPSS itself is MIT-licensed:\n\n{licence.read_text(encoding='utf-8').rstrip()}\n\n"
-            "This package also contains third-party software (Python, Qt for Python, FFmpeg and others).\n"
+            "This package also contains third-party software (Python, Qt for Python and others).\n"
             f"Their licences and notices are in {notices}/ (start with README.txt).\n")
 
 
@@ -124,7 +124,8 @@ def stage(payload: Path, layout: str, output: Path, *,
         raise ValueError("payload must retain its canonical version/product directory name")
     for relative in (binary, "install.sh", "srpss.png", "resources/tutuogg.ogg", "resources/jedimodeyall.mp3",
                      "rendering/native/_srpss_native_core.abi3.so", "rendering/native/remote_build_manifest.json",
-                     "rendering/native/product_native_identity.json", "third_party_notices/README.txt",
+                     "rendering/native/product_native_identity.json", "core/audio/_srpss_app_sound.abi3.so",
+                     "core/audio/remote_build_manifest.json", "third_party_notices/README.txt",
                      "third_party_notices/SRPSS/LICENSE.txt"):
         path = payload / relative
         if not path.is_file() or path.stat().st_size == 0:

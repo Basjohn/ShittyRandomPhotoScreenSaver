@@ -135,7 +135,7 @@ def test_one_payload_fans_out_to_the_deb_and_appimage_and_all_three_arrive_toget
     workflow = (ROOT / ".github/workflows/linux-build.yml").read_text(encoding="utf-8")
     dispatcher = (ROOT / "scripts/linux/build_from_windows.ps1").read_text(encoding="utf-8")
     graph = _workflow_jobs(workflow)
-    assert list(graph) == ["build", "deb", "deb-install"]
+    assert list(graph) == ["start", "audio", "build", "deb", "deb-install"]
     build, deb, install = (graph[name]["text"] for name in ("build", "deb", "deb-install"))
     assert workflow.count("tools/linux_build.py") == 1 and "tools/linux_build.py" in build    # compiled once
     assert "for layout in deb appdir" in build and "tools/linux_package_stage.py" in build
@@ -145,7 +145,13 @@ def test_one_payload_fans_out_to_the_deb_and_appimage_and_all_three_arrive_toget
     assert graph["deb"]["needs"] == "build" and graph["deb"]["container"] == "debian:trixie"
     assert "tools/linux_deb_dependencies.py" in deb and "tools/linux_deb_package.py" in deb
     assert graph["deb-install"]["needs"] == "deb" and graph["deb-install"]["container"] == "debian:trixie"
-    assert "needs" not in graph["build"]
+    # The app's own sounds: the whole audio workflow of the same commit, placed before the one compile. It leaves jobs out,
+    # which would keep back everything behind it: every job from there on says in full when it runs.
+    assert graph["build"]["needs"] == "[start, audio]" and graph["audio"]["needs"] == "start"
+    assert "uses: ./.github/workflows/audio-module.yml" in graph["audio"]["text"]
+    assert build.index("place-sound --target audio_module_linux") < build.index("tools/linux_build.py")
+    for name, waits_for in (("build", "audio"), ("deb", "build"), ("deb-install", "deb")):
+        assert f"if: ${{{{ !cancelled() && needs.{waits_for}.result == 'success' }}}}" in graph[name]["text"]
     assert "Read the linked dependencies and assemble the DEB" in graph["deb"]["steps"]
     for name in ("Install the DEB on a clean Debian 13", "Install the probe's checker (after the package, so it cannot "
                  "satisfy the DEB's Depends)", "Probe the installed launcher"):
@@ -248,6 +254,33 @@ def test_linux_build_refuses_a_product_without_an_explicit_native_artifact(tmp_p
     assert ran == [] and not list(tmp_path.glob("SRPSS-*"))
 
 
+def _app_sound(repo: Path, commit: str, data: bytes = b"sound module stand-in") -> Path:
+    """What ``place-sound`` leaves in the release tree of the runner."""
+    import hashlib
+
+    folder = repo / "release/linux/app_sound"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "_srpss_app_sound.abi3.so").write_bytes(data)
+    (folder / "remote_build_manifest.json").write_text(json.dumps({
+        "target": "audio_module_linux", "commit": commit, "files": {
+            "release/linux/app_sound/_srpss_app_sound.abi3.so": {"sha256": hashlib.sha256(data).hexdigest()}}}), encoding="utf-8")
+    return folder
+
+
+@pytest.mark.parametrize("damage", ["none", "not placed", "another commit", "another file"])
+def test_linux_compiles_only_with_this_commits_module_for_the_apps_sounds(tmp_path, damage):
+    commit = "a" * 40
+    if damage != "not placed":
+        folder = _app_sound(tmp_path, "b" * 40 if damage == "another commit" else commit)
+        if damage == "another file":
+            (folder / "_srpss_app_sound.abi3.so").write_bytes(b"planted")
+    if damage == "none":
+        assert linux_build.app_sound_payload(tmp_path, commit) == folder
+    else:
+        with pytest.raises(SystemExit, match="LINUX-BUILD"):
+            linux_build.app_sound_payload(tmp_path, commit)
+
+
 def test_linux_build_publishes_the_dashboard_tarball(tmp_path: Path, monkeypatch) -> None:
     """Exercise the real build folder/native placement/publish/tar logic with deterministic stand-ins for Nuitka,
     the native run's validation, the BZip runtime and the packaged probe (each has its own tests). The validated
@@ -274,6 +307,9 @@ def test_linux_build_publishes_the_dashboard_tarball(tmp_path: Path, monkeypatch
         (folder / "install.sh").write_text(linux_build.install_script(), encoding="utf-8")
 
     artifact = _native_artifact(tmp_path / "native_artifact")
+    app_sound = _app_sound(tmp_path / "placed", "a" * 40)
+    checked_sound = linux_build.app_sound_payload
+    monkeypatch.setattr(linux_build, "app_sound_payload", lambda _repo, commit: checked_sound(tmp_path / "placed", commit))
     receipt = tmp_path / "native-run-identity.json"
     receipt.write_text("{}", encoding="utf-8")
     commit = "a" * 40
@@ -289,6 +325,8 @@ def test_linux_build_publishes_the_dashboard_tarball(tmp_path: Path, monkeypatch
         assert (native / "shaders" / "scene.spv").is_file()
         assert (native / "remote_build_manifest.json").is_file()
         assert '"native_run_id": "4242"' in (native / "product_native_identity.json").read_text(encoding="utf-8")
+        for name in ("_srpss_app_sound.abi3.so", "remote_build_manifest.json"):
+            assert (dist / "core/audio" / name).read_bytes() == (app_sound / name).read_bytes()
         assert (dist / "install.sh").is_file()
         assert not dist.with_name(dist.name + ".tar.gz").exists()        # checked before anything is published
 

@@ -350,6 +350,8 @@ def test_every_product_carries_the_native_core_and_requires_its_frozen_probe():
         assert target.native == remote.CARRIED_NATIVE.key == NATIVE.key
         assert set(NATIVE.payload_dirs) <= set(target.payload_dirs) and NATIVE.primary in target.artifacts
         assert target.payload_dirs[0] != NATIVE.payload_dirs[0]               # the product's own folder comes first
+        assert {one.folder for one in remote.CARRIED} <= set(target.payload_dirs)
+        assert {one.module for one in remote.CARRIED} <= set(target.artifacts)
         assert remote.NATIVE_PROBE_REPORT in target.reports
 
 
@@ -361,11 +363,16 @@ def test_the_product_workflow_calls_the_native_workflow_then_places_and_probes_i
     assert "commit: ${{ inputs.commit }}" in native and "token: ${{ inputs.token }}" in native
     assert f"source: {NATIVE.source}" in native
     build = jobs.split("\n  build:\n", 1)[1]
-    assert "needs: native" in build
+    assert "needs: [native, audio]" in build
+    # The audio workflow leaves jobs out, which by default would keep this one back: it says in full when it runs.
+    assert "if: ${{ !cancelled() && needs.native.result == 'success' && needs.audio.result == 'success' }}" in build
+    audio = jobs[jobs.index("\n  audio:\n"):]
+    assert f"uses: ./.github/workflows/{remote.AUDIO_WORKFLOW_FILE}" in audio and "target: audio_module\n" in audio
     # The candidate b73c0c9b3 moved the native placement before the compile: the sibling is the build input, the
     # product executables (not a separate probe build) are what the proof runs.
     steps = [build.index(marker) for marker in (
-        f"name: {NATIVE.artifact}\n", "place-native --artifact-dir", "Build with the canonical worker",
+        f"name: {NATIVE.artifact}\n", "place-native --artifact-dir", "name: srpss-audio_module\n",
+        "place-sound --target audio_module ", "Build with the canonical worker",
         "tools\\windows_product_native_probe.py", "Record the build manifest")]
     assert steps == sorted(steps)                                            # place, worker, product probe, manifest
     assert remote.NATIVE_PROBE_REPORT.format(key="$($env:TARGET)", token="$($env:SRPSS_BUILD_RUN_ID)") in build
@@ -416,22 +423,33 @@ def _probe_report_name() -> str:
     return remote.NATIVE_PROBE_REPORT.format(key="screensaver", token=TOKEN)
 
 
+def _place_sounds(root: Path, sha: str) -> None:
+    """The run's other module, as place_app_sound leaves it."""
+    module = root / "release" / remote.CARRIED_SOUND.module
+    module.parent.mkdir(parents=True)
+    module.write_bytes(b"MZ sounds")
+    files = {f"release/{remote.CARRIED_SOUND.module}": {"bytes": module.stat().st_size, "sha256": remote.sha256_file(module)}}
+    (module.parent / remote.MANIFEST_NAME).write_text(json.dumps(
+        {"schema": remote.MANIFEST_SCHEMA, "target": "audio_module", "commit": sha, "version": "9.8.7", "token": TOKEN,
+         "files": files}), encoding="utf-8")
+
+
 def _probe_report(root: Path, target) -> dict:
     """What tools/windows_product_native_probe.py writes for the published Screensaver and its companion."""
-    module_hash = remote.sha256_file(root / "release" / NATIVE.primary)
     runtime = "C:/Users/runneradmin/AppData/Local/SRPSS/onefile/abc"
     products = [{"artifact": "release/" + relative, "artifact_sha256": remote.sha256_file(root / "release" / relative),
-                 "probe": {"ok": True, "frozen": True, "module_sha256": module_hash, "runtime_root": runtime,
-                           "module_path": runtime + "/rendering/native/_srpss_native_core.pyd",
-                           "checks": {"load": "ok", "module inside the build": True}}}
+                 **{one.field: {"ok": True, "frozen": True, "module_sha256": remote.sha256_file(root / "release" / one.module),
+                                "runtime_root": runtime, "module_path": f"{runtime}/{one.packaged}",
+                                "checks": {"load": "ok", "module inside the build": True}} for one in remote.CARRIED}}
                 for relative in (target.primary, *target.companions)]
-    return {"ok": True, "frozen": True, "module_sha256": module_hash, "products": products,
-            "isolation": {"hidden": ["release/native_module"], "restored": True}}
+    return {"ok": True, "frozen": True, "products": products,
+            "isolation": {"hidden": ["release/" + one.folder for one in remote.CARRIED], "restored": True}}
 
 
 def _product_with_core(root: Path, tmp_path: Path, *, probe: dict | None = None) -> Path:
-    """A Screensaver build of the fixture commit carrying the placed core, uploaded as the product workflow does."""
+    """A Screensaver build of the fixture commit carrying the placed modules, uploaded as the product workflow does."""
     sha = _placed(root, tmp_path)
+    _place_sounds(root, sha)
     target = remote.TARGETS["screensaver"]
     for relative in (target.primary, *target.companions):
         path = root / "release" / relative

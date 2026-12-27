@@ -1,8 +1,8 @@
-"""Acceptance of the packaged Linux native probe against its carried build identity.
+"""Acceptance of the packaged Linux native probes against their carried build identities: the native core's, and that of the
+module that plays the app's own sounds.
 
-The build and installed-product smoke use this same gate. The original native
-manifest remains unchanged; product/native source compatibility is admitted by
-github_remote_build before freezing, not reconstructed from runtime claims.
+The build and installed-product smoke use this same gate. The original manifests remain unchanged; product/native source
+compatibility is admitted by github_remote_build before freezing, not reconstructed from runtime claims.
 """
 from __future__ import annotations
 
@@ -11,6 +11,32 @@ import json
 import re
 import subprocess
 from pathlib import Path
+
+
+#: Where the audio workflow's build is placed and how its manifest names it; and where a product has it.
+APP_SOUND_PREFIX, APP_SOUND_FOLDER = "release/linux/app_sound/", "core/audio"
+
+
+def validate_sound_probe(binary: Path, report: dict, product_commit: str) -> dict:
+    """The product carries this commit's module for its own sounds, unchanged, loads that one, and it plays both sounds
+    (into memory: ``core/audio/probe.py``)."""
+    binary = binary.resolve()
+    module = binary.parent / APP_SOUND_FOLDER / "_srpss_app_sound.abi3.so"
+    manifest = json.loads((module.parent / "remote_build_manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("target") != "audio_module_linux" or manifest.get("commit") != product_commit:
+        raise ValueError("the packaged module for the app's sounds is of another commit than the product")
+    listed = manifest.get("files", {}).get(APP_SOUND_PREFIX + module.name, {}).get("sha256")
+    if hashlib.sha256(module.read_bytes()).hexdigest() != listed:
+        raise ValueError("the packaged module for the app's sounds has other bytes than its manifest")
+    if report.get("ok") is not True or report.get("frozen") is not True:
+        raise ValueError(f"the packaged sounds did not play as a compiled executable: {report.get('checks')}")
+    if (Path(report.get("executable", "")).resolve() != binary
+            or Path(report.get("module_path", "")).resolve() != module.resolve() or report.get("module_sha256") != listed):
+        raise ValueError("the probe of the app's sounds came from another executable or module")
+    runtime = report.get("runtime_info") or {}
+    if runtime.get("abi") != manifest.get("native_abi") or runtime.get("module") != "_srpss_app_sound":
+        raise ValueError("the packaged module for the app's sounds differs from the admitted one")
+    return {"app_sound_sha256": listed, "app_sound_abi": runtime["abi"]}
 
 
 def validate_probe(binary: Path, report: dict) -> dict:
@@ -66,14 +92,20 @@ def validate_probe(binary: Path, report: dict) -> dict:
             "abi": runtime["abi"], "qt": runtime["qt_runtime"]}
 
 
-def run_probe(binary: Path, report_path: Path, *, env: dict | None = None,
-              launch_path: Path | None = None) -> dict:
-    report_path = report_path.resolve()
-    report_path.parent.mkdir(parents=True, exist_ok=True)
+def _probe(launch: Path, arguments: list[str], report_path: Path, env: dict | None) -> dict:
     report_path.unlink(missing_ok=True)  # A failed child must never accept an older receipt.
-    result = subprocess.run([str((launch_path or binary).resolve()), "--native-core-probe", str(report_path),
-                             "--platform", "offscreen"], env=env, capture_output=True, timeout=45)
+    result = subprocess.run([str(launch), arguments[0], str(report_path), *arguments[1:]], env=env, capture_output=True, timeout=45)
     report_path.with_suffix(".stdout.txt").write_bytes(result.stdout + result.stderr)
     if result.returncode:
-        raise ValueError(f"packaged native probe exited {result.returncode}; see {report_path}")
-    return validate_probe(binary, json.loads(report_path.read_text(encoding="utf-8")))
+        raise ValueError(f"packaged {arguments[0]} exited {result.returncode}; see {report_path}")
+    return json.loads(report_path.read_text(encoding="utf-8"))
+
+
+def run_probe(binary: Path, report_path: Path, *, env: dict | None = None,
+              launch_path: Path | None = None) -> dict:
+    """Both probes of a finished product; the sounds' report lies beside the native core's."""
+    report_path, launch = report_path.resolve(), (launch_path or binary).resolve()
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    identity = validate_probe(binary, _probe(launch, ["--native-core-probe", "--platform", "offscreen"], report_path, env))
+    sounds = report_path.with_name(f"{report_path.stem}_sounds.json")
+    return {**identity, **validate_sound_probe(binary, _probe(launch, ["--app-sound-probe"], sounds, env), identity["product_commit"])}

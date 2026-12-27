@@ -386,18 +386,34 @@ configure files remain in the run's `srpss-native_module_linux-failure-logs` art
 Compilation and GPU-free import establish the source/venv linked baseline. They do not establish native drawing,
 Linux desktop behavior, frozen product support or package installation; `Linux_Plan.md` §2 owns those gates.
 
-## The player's audio core
+## The audio core
 
-`_srpss_audio_core` (`native/audio`) is the coming player's sound engine
-([design](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md)). It is a module of its own with two targets and one
-workflow, `.github/workflows/audio-module.yml`:
+`native/audio` is our own sound engine ([design](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md)). Three
+modules are built from it, by one workflow for two targets, `.github/workflows/audio-module.yml`:
+
+| Module | Who loads it | What opens a sound device in it |
+| --- | --- | --- |
+| `_srpss_app_sound` | every product, for its own two sounds | an app that somebody has started |
+| `_srpss_audio_core` | the coming player, every test and tool | a consent for one run |
+| `_srpss_audio_listener` | the test player, `tools/smp_player.py` | its listener's press on Play |
+
+A build of its own, for tests and for the app from source:
 
 ```
 python tools/github_remote_build.py run --target audio_module --target audio_module_linux --branch BRANCH
 ```
 
-- **Build Runner does not list it and no product carries it.** The targets live in `AUDIO_TARGETS`, apart from
-  `MODULE_TARGETS`, so the products, the installers and the gitpack never see them.
+- **Every product carries the first of them,** for a new mail's sound and Jedi Mode's, and calls this whole workflow
+  for it: `windows-build.yml` beside the native core's, `linux-build.yml` in front of everything. `place-sound` checks
+  the artifact against the run and the commit and places `_srpss_app_sound` alone, with its licences. The finished
+  product then proves it (`--app-sound-probe`): with the staged copies out of sight it loads the module from its own
+  folder and plays both sounds into memory. So a product waits for the core's tests: 13 to 16 minutes on Windows, 35
+  on Linux.
+- **A foreign server stops no product.** Some of the judge's files are fetched from their makers. If one does not
+  answer within four minutes, a build by hand fails and a product's build goes on without that file. Another file than
+  the pinned one fails both.
+- **Build Runner does not list it.** Its targets live in `AUDIO_TARGETS`, apart from `MODULE_TARGETS`, and a product's
+  retrieval never touches their folders.
 - **It has no Qt.** To compile, the runner installs only ninja. `native/audio/build.py` compiles it on Windows
   (`windows-2025`, its own C++ runtime built in) and Linux (Ubuntu 22.04), `native/audio/check.py --smp` loads and
   checks it there. The check looks into the ring as a Visualizer does, so the runner gets numpy for it, pinned with its
@@ -413,10 +429,10 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
   one; more of them are more numbers in the workflow's `matrix`. The last job, `finish`, makes one list of their
   reports (`controls.py --merge`), refuses it unless every control was tried on exactly one machine and caught, and puts
   the artifact and its manifest together.
-- **Beside it the test player's module is built,** `_srpss_audio_listener` for `tools/smp_player.py`, from the same
-  object files with a CMake switch only this workflow sets. In it alone a listener's press on Play opens a device. The
-  check loads it too, lets it play into memory, and sees that without a press it opens nothing. A build without it, or
-  with one that failed, is not accepted.
+- **Beside it the other two modules are built,** the test player's and the products', from the same object files, each
+  with one source file more and a CMake switch only this workflow sets. The check loads each, lets it play into memory,
+  and sees that it opens nothing before it is told to, and that it has no other module's way to a device. A build
+  without one of them, or with one that failed, is not accepted.
 - **On Windows the module is also asked for the list of sound devices** (`native/audio/tests/listing`): a program of
   its own that only this workflow builds, that opens nothing and refuses every computer but GitHub's own machines.
 - **On Linux the player also plays on a sound server that leads nowhere** (`native/audio/tests/null_sink`): a program
@@ -444,10 +460,10 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
   the run's identity with GitHub, the checked file with the published one, and refuses a file that needs anything beyond
   Windows' own kernel, COM, `advapi32.dll` and `avrt.dll` and `python3.dll`, or beyond glibc 2.35, libstdc++ and libgcc.
 - **It lands in** `release/audio_module/` and `release/linux/audio_module/`, with its licence texts and its manifest,
-  the test player's in `audio_listener/` beside each. Reports are `build_evidence/<target>_build_<token>.log` and
-  `<target>_{check,listener,tests,judge}_<token>.json`, on Linux also `_null_sink_`, `_tests_checked_` and `_controls_`,
-  Windows also `_listing_`. A failed run places no module and keeps the same reports in its artifact
-  `srpss-<target>-failure-logs`.
+  the test player's in `audio_listener/` and the products' in `app_sound/` beside each. Reports are
+  `build_evidence/<target>_build_<token>.log` and `<target>_{check,listener,app,tests,judge}_<token>.json`, on Linux
+  also `_null_sink_`, `_tests_checked_` and `_controls_`, Windows also `_listing_`. A failed run places no module and
+  keeps the same reports in its artifact `srpss-<target>-failure-logs`.
 - **A Screensaver or Dashboard that contains the player is refused,** twice: from Nuitka's report
   (`frozen_build_audit.refuse_player`, both Windows products and the Linux Dashboard) and by name on disk
   (`build_layout.ps1`, both Dashboards).

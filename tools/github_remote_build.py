@@ -27,10 +27,11 @@ product's download is refused unless its carried core is exactly that run's vali
 says it loaded frozen. A product retrieval does not publish that folder (``RemoteTarget.published_dirs``): only the
 native target writes ``release/native_module`` locally, so it can never disagree by last writer with a product.
 
-The music player's audio core (``native/audio``, ``_srpss_audio_core``) is a module of its own beside it: targets
-``audio_module`` and ``audio_module_linux``, workflow ``audio-module.yml``. It has no Qt, no product carries it and
-Build Runner does not list it; what its build has to be is ``tools/audio_module_build.py``'s. The same run builds the test
-player's own module and publishes it into a folder of its own.
+It carries the audio core's module for the app's own sounds (``_srpss_app_sound``) in the same way: ``place-sound`` and
+``release/app_sound`` (``CARRIED`` names both). The audio core (``native/audio``) has targets of its own, ``audio_module``
+and ``audio_module_linux``, and one workflow, ``audio-module.yml``. It has no Qt and Build Runner does not list it; what
+its build has to be is ``tools/audio_module_build.py``'s. The same run builds the coming player's module and the test
+player's, each into a folder of its own, and no product carries either.
 
 After a whole batch succeeded, ``collect_gitpack`` moves the items the operator normally publishes into the flat
 ``release/gitpack`` (``GITPACK_KINDS``): its last stage, run by Build Runner once every compile, validation, probe and
@@ -118,7 +119,8 @@ class RemoteTarget:
     # A native module's source folder in the repository (the native workflow's ``source`` input).
     source: str = ""
     # A product: the module target whose build it carries in its release tree (its payload dirs include that
-    # target's), compiled by the same run through the native workflow and checked by a frozen probe.
+    # target's), compiled by the same run through the native workflow and checked by a frozen probe. Every product also
+    # carries the module for its own sounds (``CARRIED``), of the audio workflow's build in the same run.
     native: str = ""
     platform: str = "windows-x86_64"
     import_name: str = ""
@@ -131,15 +133,14 @@ class RemoteTarget:
 
     @property
     def artifacts(self) -> tuple[str, ...]:
-        carried = (MODULE_TARGETS[self.native].primary,) if self.native else ()
-        return (self.primary, *self.companions, *carried)
+        return (self.primary, *self.companions, *(one.module for one in CARRIED if self.native))
 
     @property
     def published_dirs(self) -> tuple[str, ...]:
-        """The release directories a retrieval of this target publishes locally. A product's carried native core is
-        validated in its staging artifact and manifest but never published: ``release/native_module`` belongs to the
-        native target alone (last-writer-wins otherwise: each product job compiles its own copy of the core)."""
-        carried = MODULE_TARGETS[self.native].payload_dirs if self.native else ()
+        """The release directories a retrieval of this target publishes locally. What a product carries is validated in
+        its staging artifact and manifest but never published: ``release/native_module`` and ``release/app_sound`` belong
+        to their own targets alone (last-writer-wins otherwise: each product job compiles its own copies)."""
+        carried = {one.folder for one in CARRIED if self.native}
         return tuple(directory for directory in self.payload_dirs if directory not in carried)
 
     @property
@@ -198,8 +199,8 @@ def _audio_target(key: str, payload: str, filename: str, platform: str) -> Remot
     )
 
 
-# The music player's audio core. Its own table: Build Runner, the products and the graphics core's rules go by
-# MODULE_TARGETS and never see it.
+# The audio core: the music player's modules, and the one with which the products play their own sounds. Its own table:
+# Build Runner and the graphics core's rules go by MODULE_TARGETS and never see it.
 AUDIO_TARGETS: dict[str, RemoteTarget] = {
     "audio_module": _audio_target("audio_module", "audio_module", "_srpss_audio_core.pyd", "windows-x86_64"),
     "audio_module_linux": _audio_target("audio_module_linux", "linux/audio_module", "_srpss_audio_core.abi3.so",
@@ -209,12 +210,31 @@ AUDIO_TARGETS: dict[str, RemoteTarget] = {
 # in release/native_module (``place-native``) and freezes and runs the probe of it (scripts/venv/
 # windows_product_native_probe.py), whose actual-product report is required for publication.
 CARRIED_NATIVE = MODULE_TARGETS[DEFAULT_NATIVE_TARGET]
+
+
+@dataclass(frozen=True)
+class CarriedModule:
+    """What every product carries and other workflows compile, by where its validated build lies."""
+
+    module: str      # its file, below ``release/``
+    probe: str       # the product's own argument that takes it from the product's folder and tries it (``main.main()``)
+    field: str       # the probe's answer in the product's report
+    packaged: str    # where the build tree and a finished Dashboard have it
+
+    @property
+    def folder(self) -> str:
+        return str(PurePosixPath(self.module).parent)
+
+
+CARRIED_SOUND = CarriedModule("app_sound/_srpss_app_sound.pyd", "--app-sound-probe", "sound", "core/audio/_srpss_app_sound.pyd")
+CARRIED = (CarriedModule(CARRIED_NATIVE.primary, "--native-core-probe", "probe", "rendering/native/_srpss_native_core.pyd"),
+           CARRIED_SOUND)
 # One report per product and token: the products' reports share a retrieved ``logs/`` folder (and ``release/native_module``).
 NATIVE_PROBE_REPORT = "native_core_frozen_probe_{key}_{token}.json"
 
 
 def _product(key: str, own_dirs: tuple[str, ...], primary: str, companions: tuple[str, ...] = ()) -> RemoteTarget:
-    return RemoteTarget(key, (*own_dirs, *CARRIED_NATIVE.payload_dirs), primary, companions,
+    return RemoteTarget(key, (*own_dirs, *(one.folder for one in CARRIED)), primary, companions,
                         reports=(NATIVE_PROBE_REPORT,), native=CARRIED_NATIVE.key)
 
 
@@ -836,40 +856,41 @@ def _validate_linux_module(root: Path, manifest: dict, target: RemoteTarget, tok
 
 def loaded_from_own_payload(probe: dict, forbidden: Sequence[Path] = ()) -> bool:
     """A product's own probe report names the runtime root it runs from and the core it loaded (Windows paths): the
-    core lies inside that root and is neither a ``native_module`` staging folder nor any ``forbidden`` path."""
+    module lies inside that root and in no staging folder (``CARRIED``) nor below any ``forbidden`` path."""
     runtime, module = probe.get("runtime_root"), probe.get("module_path")
     if not isinstance(runtime, str) or not isinstance(module, str) or not runtime or not module:
         return False
     runtime_path, module_path = PureWindowsPath(runtime), PureWindowsPath(module)
-    if not module_path.is_relative_to(runtime_path) or "native_module" in (part.lower() for part in module_path.parts):
+    if (not module_path.is_relative_to(runtime_path)
+            or {one.folder for one in CARRIED} & {part.lower() for part in module_path.parts}):
         return False
     return not any(module_path.is_relative_to(PureWindowsPath(str(path))) for path in forbidden)
 
 
 def _validate_carried_module(staging: Path, manifest: dict[str, Any], target: RemoteTarget, *, commit: str,
                              version: str, token: str, qt_version: str, shaders: tuple[str, ...]) -> None:
-    """A product's carried native core is the native workflow's validated build of the same commit and run (its own
-    manifest, kept beside it, says so and names exactly the files the product publishes there), and its frozen probe
-    loaded it in a frozen build."""
+    """The modules a product carries are their own workflows' validated builds of the same commit and run (each one's
+    own manifest, kept beside it, says so and names exactly the files the product publishes there), and the product's
+    frozen probes loaded them in a frozen build."""
 
-    module = MODULE_TARGETS[target.native]
-    folder = f"release/{module.payload_dirs[0]}/"
-    try:
-        carried = json.loads((staging / folder / MANIFEST_NAME).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise RemoteBuildError(f"the product carries no readable {folder}{MANIFEST_NAME}: {exc}") from exc
-    expected = {"schema": MANIFEST_SCHEMA, "target": module.key, "commit": commit, "version": version, "token": token}
-    for name, value in expected.items():
-        if carried.get(name) != value:
-            raise RemoteBuildError(f"the carried native core's manifest {name} is {carried.get(name)!r}, "
-                                   f"expected {value!r}")
-    _validate_module(carried, module, qt_version, shaders)
-    built = {name: entry for name, entry in (carried.get("files") or {}).items() if name.startswith(folder)}
-    published = {name: entry for name, entry in manifest["files"].items()
-                 if name.startswith(folder) and name != folder + MANIFEST_NAME}
-    if not built or built != published:
-        raise RemoteBuildError(f"the product's {folder} is not the native workflow's build: "
-                               f"{sorted(set(built) ^ set(published)) or 'different bytes'}")
+    for one, module in zip(CARRIED, (MODULE_TARGETS[target.native], AUDIO_TARGETS["audio_module"]), strict=True):
+        folder = f"release/{one.folder}/"
+        try:
+            carried = json.loads((staging / folder / MANIFEST_NAME).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise RemoteBuildError(f"the product carries no readable {folder}{MANIFEST_NAME}: {exc}") from exc
+        expected = {"schema": MANIFEST_SCHEMA, "target": module.key, "commit": commit, "version": version, "token": token}
+        for name, value in expected.items():
+            if carried.get(name) != value:
+                raise RemoteBuildError(f"the manifest {name} of {one.module} is {carried.get(name)!r}, expected {value!r}")
+        if not module.audio:
+            _validate_module(carried, module, qt_version, shaders)
+        built = {name: entry for name, entry in (carried.get("files") or {}).items() if name.startswith(folder)}
+        published = {name: entry for name, entry in manifest["files"].items()
+                     if name.startswith(folder) and name != folder + MANIFEST_NAME}
+        if not built or built != published:
+            raise RemoteBuildError(f"the product's {folder} is not its own workflow's build: "
+                                   f"{sorted(set(built) ^ set(published)) or 'different bytes'}")
     probe = REPORTS_PREFIX + NATIVE_PROBE_REPORT.format(key=target.key, token=token)
     if probe not in manifest["files"]:
         raise RemoteBuildError(f"the product lists no frozen probe report {probe}")
@@ -878,8 +899,7 @@ def _validate_carried_module(staging: Path, manifest: dict[str, Any], target: Re
     except (OSError, ValueError) as exc:
         raise RemoteBuildError(f"the frozen probe report {probe} is unreadable: {exc}") from exc
     if report.get("ok") is not True or report.get("frozen") is not True:
-        raise RemoteBuildError(f"the frozen probe did not load the native core: {report.get('checks')}")
-    module_hash = manifest["files"]["release/" + module.primary]["sha256"]
+        raise RemoteBuildError(f"the frozen probe did not load the product's modules: {report.get('checks')}")
     products = report.get("products")
     expected = {"release/" + path for path in (target.primary, *target.companions)}
     if (not isinstance(products, list) or len(products) != len(expected)
@@ -887,23 +907,25 @@ def _validate_carried_module(staging: Path, manifest: dict[str, Any], target: Re
         raise RemoteBuildError("native proof must cover the actual product and every companion executable")
     isolation = report.get("isolation")
     hidden = isolation.get("hidden") if isinstance(isolation, dict) else None
-    if not isinstance(hidden, list) or "release/" + module.payload_dirs[0] not in hidden or isolation.get("restored") is not True:
-        raise RemoteBuildError("actual-product native proof was not taken with the staging native_module tree out of "
-                               "sight; the sibling may have supplied the core")
-    for item in products:
-        evidence = item.get("probe", {})
-        if (item.get("artifact_sha256") != manifest["files"][item["artifact"]]["sha256"]
-                or not isinstance(evidence, dict)
-                or evidence.get("ok") is not True or evidence.get("frozen") is not True
-                or evidence.get("module_sha256") != module_hash):
-            raise RemoteBuildError("actual-product native proof does not match the shipped executable/module bytes")
-        if not loaded_from_own_payload(evidence):
-            raise RemoteBuildError("actual-product native proof did not load the core from the product's own payload: "
-                                   f"{evidence.get('module_path')!r} under {evidence.get('runtime_root')!r}")
-    if target.key == "dashboard":
-        packaged = "release/dashboard/rendering/native/_srpss_native_core.pyd"
-        if manifest["files"].get(packaged, {}).get("sha256") != module_hash:
-            raise RemoteBuildError("Dashboard omits the validated native module from its installed payload")
+    if (not isinstance(hidden, list) or not {"release/" + one.folder for one in CARRIED} <= set(hidden)
+            or isolation.get("restored") is not True):
+        raise RemoteBuildError("actual-product native proof was not taken with the staging trees of its modules out of "
+                               "sight; one of them may have supplied a module")
+    for one in CARRIED:
+        module_hash = manifest["files"]["release/" + one.module]["sha256"]
+        for item in products:
+            evidence = item.get(one.field)
+            if (item.get("artifact_sha256") != manifest["files"][item["artifact"]]["sha256"]
+                    or not isinstance(evidence, dict)
+                    or evidence.get("ok") is not True or evidence.get("frozen") is not True
+                    or evidence.get("module_sha256") != module_hash):
+                raise RemoteBuildError(f"actual-product proof of {one.module} does not match the shipped executable/module bytes")
+            if not loaded_from_own_payload(evidence):
+                raise RemoteBuildError(f"actual-product proof did not load {one.module} from the product's own payload: "
+                                       f"{evidence.get('module_path')!r} under {evidence.get('runtime_root')!r}")
+        if target.key == "dashboard" and manifest["files"].get(
+                "release/dashboard/" + one.packaged, {}).get("sha256") != module_hash:
+            raise RemoteBuildError(f"Dashboard omits the validated {one.module} from its installed payload")
 
 
 # Inputs actually compiled or used to bake the Linux native artifact; proof harnesses are excluded.
@@ -1029,12 +1051,32 @@ def place_native_module(root: Path, artifact_dir: Path, commit: str, token: str)
     return tuple(placed)
 
 
+def place_app_sound(root: Path, artifact_dir: Path, commit: str, token: str, run_id: str,
+                    target_key: str = "audio_module") -> tuple[Path, ...]:
+    """(Runner, product build) Of the audio workflow's artifact of this run, validated against the checkout, the one
+    module that a product carries: placed in its folder below ``release/``, with its licence texts and the manifest beside
+    it. The player's two stay in the artifact."""
+
+    target = AUDIO_TARGETS[target_key]
+    # The artifact is this run's own. A repeated attempt of the product takes what an earlier one has built.
+    attempt = str(_read_report(artifact_dir / MANIFEST_NAME).get("github_run_attempt") or "")
+    validate_staging(artifact_dir, target_key, commit=commit, token=token,
+                     version=parse_app_version((root / "versioning.py").read_text(encoding="utf-8")),
+                     audio_contract=audio_contract_at_commit(root, commit), expected_run_id=run_id, expected_run_attempt=attempt)
+    folder = next(one for one in target.payload_dirs if PurePosixPath(one).name == CARRIED_SOUND.folder)
+    payload = root / "release" / folder
+    shutil.rmtree(payload, ignore_errors=True)
+    shutil.copytree(artifact_dir / "release" / folder, payload)
+    shutil.copy2(artifact_dir / MANIFEST_NAME, payload / MANIFEST_NAME)
+    return tuple(path for path in payload.rglob("*") if path.is_file())
+
+
 # --------------------------------------------------------------------------------------------- publish (local)
 
 
 def publish_payload(staging: Path, release_dir: Path, target_key: str) -> tuple[Path, ...]:
     """Swap the validated payload directories into ``release_dir``; on any failure restore the previous ones. A
-    product's carried native core is not among them (``RemoteTarget.published_dirs``)."""
+    product's carried modules are not among them (``RemoteTarget.published_dirs``)."""
 
     target = ALL_TARGETS[target_key]
     release_dir.mkdir(parents=True, exist_ok=True)
@@ -1800,7 +1842,8 @@ def _retrieve(repo_root, cli, key, run_id, url, commit, version, token, log_dir,
         log.write(f"Validated {len(manifest['files'])} files against the manifest (commit {commit.sha}, {version})")
         if target.module:
             # A module keeps its validated manifest beside it: what it was built from and against (Qt, MSVC).
-            shutil.copy2(staging / MANIFEST_NAME, staging / "release" / target.payload_dirs[0] / MANIFEST_NAME)
+            for directory in target.payload_dirs:
+                shutil.copy2(staging / MANIFEST_NAME, staging / "release" / directory / MANIFEST_NAME)
             if target.audio:
                 log.write(f"Built from {manifest['native_source']}: ABI {manifest['native_abi']}, "
                           f"{manifest['compiler']['id']} {manifest['compiler']['version']}")
@@ -1912,6 +1955,12 @@ def _place_native_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _place_sound_command(args: argparse.Namespace) -> int:
+    placed = place_app_sound(REPO_ROOT, Path(args.artifact_dir).resolve(), args.commit, args.token, args.run_id, args.target)
+    print(f"[REMOTE-BUILD] Placed the validated module for the app's own sounds ({len(placed)} files) in {placed[0].parent}")
+    return 0
+
+
 def _native_target_command(args: argparse.Namespace) -> int:
     print(module_target_for_source(args.source, args.platform).key)
     return 0
@@ -1935,6 +1984,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     place.add_argument("--artifact-dir", required=True)
     place.add_argument("--commit", required=True)
     place.add_argument("--token", required=True)
+    sound = sub.add_parser("place-sound", help="(product workflow step) validate this run's audio build and place the "
+                                                "products' own module of it in release/")
+    sound.add_argument("--target", choices=sorted(AUDIO_TARGETS), required=True)
+    sound.add_argument("--artifact-dir", required=True)
+    sound.add_argument("--commit", required=True)
+    sound.add_argument("--token", required=True)
+    sound.add_argument("--run-id", required=True)
     native_target = sub.add_parser("native-target", help="(workflow step) print the module target a source builds")
     native_target.add_argument("--source", required=True)
     native_target.add_argument("--platform", choices=("windows-x86_64", "linux-x86_64"), default="windows-x86_64")
@@ -1949,6 +2005,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     commands = {"manifest": _manifest_command, "stage-native": _stage_native_command,
                 "native-target": _native_target_command, "place-native": _place_native_command,
+                "place-sound": _place_sound_command,
                 "run": _run_command, "recover": _run_command}
     try:
         return commands[args.command](args)

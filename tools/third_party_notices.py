@@ -12,19 +12,20 @@ says was copied or compiled in. Each shipped file is traced to its owner:
 
 The folder holds, per owner, its own license files (Qt's commercial-licence placeholder is
 skipped: the Qt wheels are used under the LGPL, whose texts are vendored under
-``resources/licenses``), and an FFmpeg notice whenever FFmpeg's libraries ship, with the
-licence string, version and configure line read from those binaries. Nothing here runs in
-the product: it is a plain folder beside the program, shown by no installer page and no UI.
+``resources/licenses``), and those of the libraries compiled into the module that plays the
+app's own sounds. Nothing here runs in the product: it is a plain folder beside the program,
+shown by no installer page and no UI.
 
 The build is refused, never padded, when the report and the environment disagree: a report
 from another interpreter, a shipped file with no owner, an owner at another version than the
-report names, an owner with no licence at all, FFmpeg built with GPL or non-free parts, or a
-missing vendored licence text.
+report names, an owner with no licence at all, a library of FFmpeg (nothing of the app needs
+one), or a missing vendored licence text.
 """
 from __future__ import annotations
 
 import argparse
 import importlib.metadata as metadata
+import json
 import os
 import platform
 import re
@@ -49,10 +50,21 @@ LICENSE_NAME = re.compile(r"^(licen[cs]e|copying|notice|authors)", re.IGNORECASE
 FFMPEG_LIBRARY = re.compile(
     r"^(?:lib)?(avcodec|avformat|avutil|avfilter|avdevice|swresample|swscale|postproc)"
     r"(?:-\d+\.dll|\.so(?:\.\d+)*)$", re.IGNORECASE)
-FFMPEG_LICENSE = re.compile(rb"lib(?:av|sw|postproc)\w* license: ([\x20-\x7e]+)")
-FFMPEG_VERSION = re.compile(rb"FFmpeg version ([0-9][0-9A-Za-z.\-]*)")
-FFMPEG_CONFIGURE = re.compile(rb"[\x20-\x7e]*--prefix=[\x20-\x7e]*")
-FFMPEG_FORBIDDEN = ("--enable-gpl", "--enable-nonfree")
+#: The module that plays the app's own sounds: SRPSS's code with other libraries compiled in, so no file of the product tells
+#: of them. The table they are built from names them and their versions; the build places their licences beside the module.
+APP_SOUND_MODULE = re.compile(r"^_srpss_app_sound\.(?:pyd|abi3\.so)$")
+APP_SOUND_DIR = "core/audio"                            # in a product
+APP_SOUND_LIBRARIES = "native/audio/libraries.json"
+APP_SOUND_LICENCES = ("release/app_sound/licences", "release/linux/app_sound/licences")     # Windows, Linux
+APP_SOUND_OWNERS = {
+    "flac": ("FLAC", "BSD-3-Clause", "https://xiph.org/flac/"),
+    "ogg": ("libogg", "BSD-3-Clause", "https://xiph.org/ogg/"),
+    "vorbis": ("libvorbis", "BSD-3-Clause", "https://xiph.org/vorbis/"),
+    "opus": ("Opus", "BSD-3-Clause", "https://opus-codec.org/"),
+    "wavpack": ("WavPack", "BSD-3-Clause", "https://www.wavpack.com/"),
+    "minimp3": ("minimp3", "CC0-1.0", "https://github.com/lieff/minimp3"),
+    "libxaac": ("libxaac", "Apache-2.0", "https://github.com/ittiam-systems/libxaac"),
+}
 
 
 #: The upscaler runtimes the native core loads from ``rendering/native/`` at run time (Upscalers_DLSS_FSR.md, "Current
@@ -231,6 +243,26 @@ def _distribution_owner(distribution: metadata.Distribution, shipped: Iterable[s
     return owner
 
 
+def app_sound_owners(repo: Path, module: str, *, linux: bool) -> list[Owner]:
+    """The libraries inside the module ``module`` that plays the app's sounds, each with the licence it was built with."""
+    table = {name: entry for name, entry in json.loads((repo / APP_SOUND_LIBRARIES).read_text(encoding="utf-8")).items()
+             if entry["ships"]}
+    if table.keys() != APP_SOUND_OWNERS.keys():
+        raise NoticeError(f"{APP_SOUND_LIBRARIES} and the notices do not name the same libraries: "
+                          f"{sorted(table.keys() ^ APP_SOUND_OWNERS.keys())}")
+    owners = []
+    for key, (name, licence, homepage) in APP_SOUND_OWNERS.items():
+        text = repo / APP_SOUND_LICENCES[linux] / f"{key}.txt"
+        if not text.is_file():
+            raise NoticeError(f"{Path(module).name} ships {name} without its licence: {text}")
+        version = table[key]["version"]
+        short = table[key]["commit"][:12] if version.startswith("of ") else version.split(",")[0]
+        owners.append(Owner(f"app-sound:{key}", name, short, licence, homepage, [(text, "LICENSE.txt")],
+                            note=f"{name} {version}. Compiled into {Path(module).name}, which plays the app's own sounds.",
+                            shipped={module}))
+    return owners
+
+
 def _python_owner() -> Owner:
     version = platform.python_version()
     candidates = [Path(sys.base_prefix) / "LICENSE.txt",
@@ -296,40 +328,6 @@ def default_system_owner(path: str, *, runner=subprocess.run,
     return package, version, copyright_file
 
 
-def ffmpeg_notice(libraries: list[Path]) -> tuple[str, list[str]]:
-    """The FFmpeg notice text and the vendored licence texts it relies on."""
-    licences, versions, configures = set(), set(), set()
-    for library in libraries:
-        data = library.read_bytes()
-        licences.update(m.decode() for m in FFMPEG_LICENSE.findall(data))
-        versions.update(m.decode() for m in FFMPEG_VERSION.findall(data))
-        configures.update(m.decode().strip() for m in FFMPEG_CONFIGURE.findall(data))
-    names = ", ".join(sorted(path.name for path in libraries))
-    if not licences or not versions or not configures:
-        raise NoticeError(f"FFmpeg's licence, version or configure line was not found in {names}")
-    if len(licences) != 1 or len(versions) != 1:
-        raise NoticeError(f"FFmpeg libraries disagree: licences {sorted(licences)}, versions {sorted(versions)}")
-    licence, version = licences.pop(), versions.pop()
-    texts = {"LGPL version 2.1 or later": ["LGPL-2.1.txt"],
-             "LGPL version 3 or later": ["LGPL-3.0.txt", "GPL-3.0.txt"]}.get(licence)
-    if texts is None:
-        raise NoticeError(f"FFmpeg in this build is licensed '{licence}', not the LGPL")
-    for configure in configures:
-        bad = [flag for flag in FFMPEG_FORBIDDEN if flag in configure.split()]
-        if bad:
-            raise NoticeError(f"FFmpeg in this build was configured with {bad}")
-    lines = [f"FFmpeg {version}", "",
-             "This product ships FFmpeg's libraries unmodified, as separate shared libraries loaded by Qt",
-             f"Multimedia: {names}.",
-             "FFmpeg is copyright the FFmpeg developers (https://ffmpeg.org/) and licensed under the GNU Lesser",
-             f"General Public License, {licence.removeprefix('LGPL ')}: see "
-             + " and ".join(f"../licenses/{text}" for text in texts) + ".", "",
-             f"Source: https://ffmpeg.org/releases/ffmpeg-{version}.tar.xz", "",
-             "These libraries were built by the Qt Project for Qt for Python with this configure line:"]
-    lines += [f"  {configure}" for configure in sorted(configures)]
-    return "\n".join(lines) + "\n", texts
-
-
 # Qt imports these app-local release DLLs. Never claim an arbitrary DLL by basename.
 _MSVC_CRT = re.compile(
     r"/microsoft visual studio/18/(?:enterprise|professional|community|buildtools)/vc/redist/msvc/"
@@ -338,9 +336,10 @@ _MSVC_CRT = re.compile(
 
 def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.startswith("linux"),
                  system_owner: Callable[[str], tuple[str, str, Path]] | None = None,
-                 shipped_root: Path | None = None) -> tuple[list[Owner], list[Path]]:
+                 shipped_root: Path | None = None) -> list[Owner]:
     """Every owner of what the build ships: the files the report names, plus the upscaler runtimes already in
-    ``<shipped_root>/rendering/native`` (Linux places them there after Nuitka, so its report never names them)."""
+    ``<shipped_root>/rendering/native`` and the module for the app's sounds in ``<shipped_root>/core/audio`` (Linux places
+    them there after Nuitka, so its report never names them)."""
     root = read_report(report)
     reported = {_canonical(d.get("name", "")): d.get("version", "") for d in root.iter("distribution")}
     sources = shipped_sources(root, cwd)
@@ -354,12 +353,12 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
     systems: dict[str, tuple[str, str, Path]] = {}
     runtimes: dict[str, set[str]] = {}
     upscalers: dict[str, set[str]] = {}
-    ffmpeg: list[Path] = []
     unowned: list[str] = []  # every refusal of this kind at once, not one per build
     attributed = attribute_shared({source: records[source] for source in sources if source in records})
     for source in sources:
         if FFMPEG_LIBRARY.match(os.path.basename(source)):
-            ffmpeg.append(Path(source))
+            unowned.append(f"{source}: a library of FFmpeg, which nothing of the app needs")
+            continue
         distribution = attributed.get(source)
         if distribution is not None:
             key = _canonical(distribution.metadata["Name"])
@@ -390,6 +389,8 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
         for path in sorted(placed.iterdir()):
             if path.is_file() and (row := upscaler_owner(path.name)) is not None:
                 upscalers.setdefault(row[0], set()).add(str(path))
+    placed_sound = sorted((shipped_root / APP_SOUND_DIR).glob("*")) if shipped_root is not None else []
+    app_sound = next((str(path) for path in (*sources, *placed_sound) if APP_SOUND_MODULE.match(os.path.basename(path))), None)
 
     # Every Nuitka product embeds the Python runtime and links Nuitka's runtime library.
     owners = [_python_owner(), _nuitka_owner(root.get("mode") == "onefile")]
@@ -410,6 +411,8 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
             raise NoticeError(f"{name} ships ({shipped}) without its licence: {candidates[-1]}")
         owners.append(Owner(key, name, version, summary, homepage, [(licence_path, Path(licence).name)],
                             note=f"{note}\nShipped in this build: {shipped}", shipped=upscalers[key]))
+    if app_sound is not None:
+        owners += app_sound_owners(cwd, app_sound, linux=linux)
     for key in sorted(distributions):
         distribution = distributions[key]
         expected = reported.get(key)
@@ -422,7 +425,7 @@ def build_owners(report: Path, *, cwd: Path = REPO, linux: bool = sys.platform.s
         owners.append(Owner(f"deb:{package}", package, version, "see copyright", "",
                             [(copyright_file, "copyright")],
                             note=f"System library from the Debian/Ubuntu package {package} {version}."))
-    return owners, sorted(ffmpeg)
+    return owners
 
 
 def app_version() -> str:
@@ -444,7 +447,7 @@ def write_notices(product_root: Path, report: Path, *, version: str | None = Non
     srpss_licence = cwd / "LICENSE"
     if not srpss_licence.is_file():
         raise NoticeError(f"SRPSS's own LICENSE was not found at {srpss_licence}")
-    owners, ffmpeg = build_owners(report, cwd=cwd, linux=linux, system_owner=system_owner, shipped_root=product_root)
+    owners = build_owners(report, cwd=cwd, linux=linux, system_owner=system_owner, shipped_root=product_root)
 
     staging = destination.with_name(destination.name + ".partial")
     if staging.exists():
@@ -474,12 +477,6 @@ def write_notices(product_root: Path, report: Path, *, version: str | None = Non
                     + (f"Home page: {owner.homepage}\n" if owner.homepage else ""), encoding="utf-8", newline="\n")
             line = f"- {owner.name} {owner.version}: {owner.license_summary or 'see folder'} ({owner.folder}/)"
             index.append(line + (f" {owner.homepage}" if owner.homepage else ""))
-        if ffmpeg:
-            text, _shared_texts = ffmpeg_notice(ffmpeg)
-            version = text.split("\n", 1)[0].removeprefix("FFmpeg ").strip()
-            (staging / f"FFmpeg-{version}").mkdir()
-            (staging / f"FFmpeg-{version}" / "NOTICE.txt").write_text(text, encoding="utf-8", newline="\n")
-            index.append(f"- FFmpeg {version}: LGPL (FFmpeg-{version}/NOTICE.txt) https://ffmpeg.org/")
         for name, source in sorted((extra or {}).items()):
             if not source.is_file():
                 raise NoticeError(f"extra notice {name} is missing: {source}")
@@ -504,8 +501,12 @@ def assert_notices(product_root: Path) -> None:
         if not (notices / "licenses" / name).is_file():
             raise NoticeError(f"{notices} lacks licenses/{name}")
     shipped = [p for p in product_root.rglob("*") if p.is_file() and FFMPEG_LIBRARY.match(p.name)]
-    if shipped and not list(notices.glob("FFmpeg-*/NOTICE.txt")):
-        raise NoticeError(f"{product_root} ships FFmpeg ({shipped[0].name}) without its notice")
+    if shipped:
+        raise NoticeError(f"{product_root} ships FFmpeg ({shipped[0].name}), which nothing of the app needs")
+    if any(p.is_file() and APP_SOUND_MODULE.match(p.name) for p in product_root.rglob("*")):
+        for name, _licence, _homepage in APP_SOUND_OWNERS.values():
+            if not list(notices.glob(f"{name}-*/LICENSE.txt")):
+                raise NoticeError(f"{product_root} plays its sounds with {name} but lacks its licence")
     for key, name, _version, *_rest in UPSCALER_OWNERS:
         runtime = [p for p in product_root.rglob("*") if p.is_file() and p.parent.name == "native"
                    and (upscaler_owner(p.name) or ("",))[0] == key]

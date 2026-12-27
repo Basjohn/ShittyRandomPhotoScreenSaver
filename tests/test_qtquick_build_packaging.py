@@ -37,7 +37,6 @@ def test_every_product_nuitka_worker_packages_the_quick_qml_contract():
         ), worker
         assert '"--include-package=rendering.quick"' in source, worker
         assert '"--include-qt-plugins=qml"' in source, worker
-        assert '"--include-qt-plugins=multimedia"' in source, worker
         assert '"--include-module=PySide6.QtQuick"' in source, worker
         assert '"--include-module=PySide6.QtQml"' in source, worker
         assert "--include-qt-plugins=all" not in source, worker

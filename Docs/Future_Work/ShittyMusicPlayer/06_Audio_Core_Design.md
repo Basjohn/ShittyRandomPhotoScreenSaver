@@ -942,7 +942,7 @@ the reel joins it. Built `[~]`.
 
 Built `[~]`. `Engine.event()` is the number of an event the system knows. **It is set while `state()` has something to
 say that it has not said yet, and asking for the state clears it.** So nothing can be missed between the two, many
-changes at once wake a host once, and the rule is the same on both systems. In `smp/audio/news.py`, `wait` sleeps
+changes at once wake a host once, and the rule is the same on both systems. In `core/audio/news.py`, `wait` sleeps
 on it, and `notifier` makes the Qt object that calls a function in the event loop. It is for one host per engine:
 whoever sleeps on it is the one who asks.
 
@@ -1087,6 +1087,15 @@ The user has one of two wishes: "follow the system" or "this device".
   - *In memory for us.* `--memory` gives it the memory output, and without that argument it does not even load its
     module on a desktop that is not the user's, where every test runs. `tests/test_smp_no_sound_here.py` holds the three
     rules above, fitted to this tool.
+- **The app's own short sounds have the third road,** built `[~]` ([step
+  2b](02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss)). Every product carries `_srpss_app_sound`: the
+  same object files with `device/app_sound.cpp`, which only the workflow compiles in. Its `Engine(app=NAME,
+  volume=LEVEL)` plays on the system's standard device at the volume it is made with, shared, never alone. There is no
+  press, because nobody presses for a new mail. Whether the process may at all is decided once, by the app that somebody
+  has started (`core/audio/admission.py`), and never for a worker, a run of ours or a test. The system is told the app's
+  name, and that it is no music.
+  - *Over is not heard.* `ended` says that the output has everything; its last 20 to 60 ms are still on their way to the
+    ear. The engine's end waits for them, a quarter of a second at most, so the app may end it at once.
 - **On GitHub's own Linux machines the whole player also plays on a real sound server that leads nowhere** (the lead, 23
   Dec): a program of its own (`native/audio/tests/null_sink`) that only the workflow builds. It starts a PulseAudio
   server in a folder of its own whose only sink is a null sink, speaks to that one, asks before every stream whether it
@@ -1716,12 +1725,12 @@ half used up, raise the number of parts in the workflow; nothing else has to cha
 | 9. The pages | the tables in [2](#2-the-decoder-interface) and [12](#12-proof-and-licences), the format table on [page 03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest) |
 
 **The build runs on GitHub only,** from a pushed commit
-([how](../../Guides/GitHub_Remote_Build.md#the-players-audio-core)): about 7 minutes for Windows, 12 for
+([how](../../Guides/GitHub_Remote_Build.md#the-audio-core)): about 7 minutes for Windows, 12 for
 Linux with all controls. No module lands unless the whole run is green. Before a push
 `tests/test_audio_module_build.py` finds a control whose code is not there. The engine, the joins, the equalizer, the
 speakers and the FLAC container can be tried in WSL within a minute, without any library and under a thread checker,
 too: `.artifacts/handover/engine_trial/` (not in Git, the lead has it). What Python calls or reads decides
-`SRPSS_AUDIO_CORE_ABI` (`src/abi.h` and `smp/audio/loader.py`).
+`SRPSS_AUDIO_CORE_ABI` (`src/abi.h` and `core/audio/core_module.py`).
 
 ### Sound and devices
 

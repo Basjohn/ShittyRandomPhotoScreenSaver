@@ -815,6 +815,8 @@ No reference baseline was changed and no other mode was replayed.
 
 ## QtMultimedia runtime dependency (3 Dec)
 
+*Over since 27 December: nothing of SRPSS uses Qt Multimedia any more, and `libva-drm2` left the list with it.*
+
 The isolated Debian Settings test could not import `PySide6.QtMultimedia` because
 `libva-drm.so.2` was absent. Debian's `libva-drm2` supplies that library; the
 Linux setup runtime package list omitted it. Add it to that list and recheck
