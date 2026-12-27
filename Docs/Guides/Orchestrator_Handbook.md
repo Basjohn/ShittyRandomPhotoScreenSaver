@@ -283,11 +283,12 @@ section records why. The rules check and the compaction line spend no model toke
    anything the operator said that day). Never restate the environment rules. Never narrow or rewrite a proof in the
    brief from memory: before writing one, open the owning checklist for the change's kind (a port:
    `Native_Port_Playbook.md` sections 1, 2 and each section 3 primitive it uses, and `Native_Parity_And_Timing_Proof.md`
-   section 3's "A port" list (or "A transition port") and its section 5 row; an optimisation or core change: section 3's
-   table and regression-guard rule) and name it in the brief ("its proof is that list, every bullet"), so the agent
-   reads the documented list, not the lead's summary of it. The plan box (or the brief, where the box cannot) must also
-   carry these, because the agent never sees the lead's memory (22 Nov: all four were missing from the N5.2f hitch brief
-   and the Extruded Bubble defect briefs):
+   section 3's "A port" list (or "A transition port") and its section 5 row; an optimisation or core change: the [proof
+   guide's section 0](Fast_Reactivity_Baselines.md#0-start-here-proving-a-change) and section 3's regression-guard rule)
+   and name it in the brief ("its proof is that list, every bullet"), so the agent reads the documented list, not the
+   lead's summary of it. The plan box (or the brief, where the box cannot) must also carry these, because the agent
+   never sees the lead's memory (22 Nov: all four were missing from the N5.2f hitch brief and the Extruded Bubble defect
+   briefs):
    - **The operator's defect, restated plainly** (no need to quote exactly; operator, 28 Nov), keeping its key nouns,
      how they see it (preset, camera, music, what they do: "orbit Preset 9 with music", the flickering starfish of
      emission) and how much it matters. Never reduce it to a search the agent can satisfy without seeing it.

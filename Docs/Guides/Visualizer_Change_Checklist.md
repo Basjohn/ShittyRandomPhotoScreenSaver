@@ -50,8 +50,8 @@ Use this before changing visualizer runtime, geometry, rendering, CUSTOM behavio
       a clock and a pace (`rendering/gl_programs/steady_clock.py` says how; `tests/test_steady_clock.py` reads the
       texts).
 - [ ] A feature with a switch gets its key in `tools/visualizer_replay/pixel_keys.py`; a change of a look takes that
-      feature's keys again in the same commit, and no other key may move
-      ([the guide's 9](Fast_Reactivity_Baselines.md#9-pixels-a-few-keyed-sums-and-before-against-after)).
+      feature's keys again in the same commit, and no other key may move ([how to prove a
+      change](Fast_Reactivity_Baselines.md#0-start-here-proving-a-change)).
 - [ ] A new mode says on its registry entry what it does while paused, which source its frame answers for and the
       sentence of its Settings page (`core/settings/visualizer_mode_registry.py`); `mode_capabilities.py` reads them,
       and no list of mode names is kept elsewhere for it. It also lists its slice model

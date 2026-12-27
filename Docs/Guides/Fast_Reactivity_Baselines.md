@@ -1,5 +1,7 @@
 # Reactivity Baselines: Fast, Durable Proof (native Vulkan only)
 
+**To prove a change, read section 0.** The rest holds the rules behind it.
+
 Decided by the operator on 30 Nov 2026 after the original local recording corpus was lost, the replacement corpus was
 recorded, and `samesea_sustainedchallenge` exposed a large sustained-response / visual-smoothing gap that the existing
 material had not exposed. This document owns the fast long-term reactivity baseline method. It deliberately keeps the
@@ -16,6 +18,142 @@ Visualizer recording corpus, warm windows, render branches and proof budgets are
 
 ---
 
+## 0. Start here: proving a change
+
+Which proof answers which question, the commands, and how to read the answer. The sections after it hold the rules.
+
+### 0.1 Which proof
+
+| Your change | Prove it with | Time |
+| --- | --- | --- |
+| Faster or tidier drawing, the look unchanged: a shader, a pass, culling, a new core module | The mode's pixel keys (0.2). Then before against after (0.3), where the keys do not show the case | 3 to 50 s a mode, all ten in 165 s; 1 to 2 minutes a passage |
+| Logic, reactivity, settings, packing | One stored stretch that your change can break (0.4) | .5 to 2 minutes |
+| A look changed on purpose, as the operator asked | Look at before and after; then take that feature's own keys again (0.2) | a minute |
+| A mode's pass ends | Every stored stretch, once, by the lead (0.4, 1.1) | 1 to 20 minutes |
+| Interface, tools, reports | Their tests. None of these | |
+
+A picture proof says nothing about the reactions, a reaction proof nothing about the picture, and neither says anything
+about speed or smoothness.
+
+Every run that draws or replays goes through `python tools/run_turn.py --what "who: what" <command>`.
+
+### 0.2 Pixel keys: is the picture still the picture?
+
+Two pictures for each feature of each mode are stored as sums in `tools/baselines/pixels/<mode>.json`. The keys are
+`bare` (all features off), one per feature (only that one on) and `all`.
+
+```powershell
+python tools/visualizer_replay/pixel_keys.py check extruded_bubble
+python tools/visualizer_replay/pixel_keys.py check extruded_bubble --pictures DIR
+python tools/visualizer_replay/pixel_keys.py take extruded_bubble --feature lanterns all --why "what the operator asked for"
+```
+
+| What changes | What is done, in the same commit |
+| --- | --- |
+| Nothing in the look: an optimisation, a new core module, a tidier shader | `check MODE` (3 to 15 s a mode, Waveform and Extruded Bubble 35, Concrete Rain 50; all ten in 165). It must say SAME |
+| One feature's look, as asked for | `take MODE --feature NAME all --why "..."`, with the keys that stand under it; then `check MODE`: every other key must be as it was |
+| A new feature | Its key in `FEATURES`, then `take` that key. The older ones hold it at its off value (11.2) and are not taken again |
+| A feature goes | Its key out of `FEATURES`, `drop MODE --feature NAME`, then `take` of `all` |
+
+| It says | It means | Do |
+| --- | --- | --- |
+| SAME | Those pictures are equal to the bit | Go on. Ask yourself whether your case is in them at all; if not, 0.3 |
+| Only the key of the feature you were asked to change moved, with those under it and `all` | As wanted | Look at the pictures, take those keys, `check` again: every other one SAME |
+| Any other key moved | Damage, until it is explained | Find it. Never take a key to make the check pass |
+| Another card or driver | Rounding may differ | Draw the tree before your change on this card too (0.3) |
+
+### 0.3 Before against after: a preset, any view, full size
+
+```powershell
+git worktree add --detach D:/Temp/Scratch/SRPSS/<name> <commit before the change>
+python tools/visualizer_replay/same_pictures.py draw D:/Temp/Scratch/SRPSS/<label>/before --mode extruded_bubble --preset 1 --passage 20:50:36 --recording cindarellaman_heavy2 --tree D:/Temp/Scratch/SRPSS/<name>
+python tools/visualizer_replay/same_pictures.py draw D:/Temp/Scratch/SRPSS/<label>/after  --mode extruded_bubble --preset 1 --passage 20:50:36 --recording cindarellaman_heavy2
+python tools/visualizer_replay/same_pictures.py compare D:/Temp/Scratch/SRPSS/<label>/before D:/Temp/Scratch/SRPSS/<label>/after
+```
+
+1. **Choose the passage in which your change can show**, and a loud one beside a calm one.
+2. **Open `sheet.jpg`** and see the thing you changed in it. SAME proves only what is in the pictures.
+3. **Turn the view by its settings**: `<mode>_turn` (-1 to 1), `_tilt`, `_camera_fov`, `_camera_position`. The automatic
+   turning does nothing here: two checks of 27 Dec believed in it and had looked from one side only.
+4. **Make it fail once.** Break the thing on purpose, or switch it off, and see NOT THE SAME. A comparison that has
+   never differed has proven nothing.
+5. **A difference is read, not waved through.** `compare` names the place, the number of pixels and the size. Without an
+   upscaler two runs of one tree are equal to the bit (but for Waveform's accepted speckle, 9), so any other
+difference is yours. One level in a few pixels can come
+   from sums added in another order; say so with the figure, and the lead decides.
+6. **Under DLSS or FSR one start is not like the next.** Two starts of the same tree differ too, by more than most
+   changes. Judge under `Native`; for an upscaler draw each side four times and see whether the new ones fall among the
+   old ones.
+7. The pictures are scratch (about 10 MB each at 4K): delete them, keep the commands and what `compare` said.
+
+### 0.4 Stored reactions: does the music still do the same?
+
+`tools/baselines/reactivity/<mode>_L.json.xz` holds a sum for every input of a few recorded stretches, in five columns:
+
+| Column | What it is |
+| --- | --- |
+| `record` | What the music made of the mode in this picture: places, sizes, light, clocks, how much is drawn |
+| `settings`, `card` | What the preset and the card give the shaders |
+| `blocks` | The same numbers as the shaders receive them |
+| `geometry` | What drifts from picture to picture |
+
+```powershell
+python -m tools.visualizer_replay.reactivity_plan --mode extruded_bubble
+python -m tools.visualizer_replay.reactivity_plan --mode extruded_bubble --case eb_shell_sustained_large_radius --execute
+```
+
+The first lists the mode's cases, the second replays one. IDENTICAL: the reaction is as stored. CHANGED: it stops at the
+first input that differs and names the column. NOTHING JUDGED or a refusal is no pass.
+
+**CHANGED does not yet say that the reaction changed.** It says that a number is not what it was. Find out which:
+
+1. **Which member.** Compare the names and sizes the store holds with today's, then the values at the first differing
+   input. A name that is gone, a member of another size and another value are three different findings.
+2. **Which commit, and what for.** `git log -S"<member>"`, and read it. Was it meant? Was it an improvement?
+3. **Is it only the form?** A clock that counts whole ticks where seconds stood, wider rows for a new feature, a draw
+   that is left out while it would draw nothing: the reaction is the same, its writing is not.
+4. **Prove that, by putting the old form back in the replay alone** (never in the product) and replaying against the old
+   store. IDENTICAL then proves that nothing else moved. One leftover difference means the explanation is not complete.
+   The worked example is [below](#05-a-worked-example).
+5. **For a draw that is left out:** 0.3, with it always on against as it is now. Equal pictures prove that it was empty.
+
+What happens then:
+
+| Found | Then |
+| --- | --- |
+| The reaction changed and nobody asked for it | The change is mended. The store stays |
+| The reaction changed as the operator asked | On the operator's word the lead takes that mode again, naming the decision (9.2, 11.1) |
+| Only the form changed, proven by step 4, and the change is worth having | The same, naming each form |
+| The replay refuses: provenance, a newer feature | Read the reason; `--readmit-provenance` re-admits a store whose values are all identical |
+
+A builder never takes a store again. They report the column, the member, the commit and the proof of step 4.
+
+### 0.5 A worked example
+
+Extruded Bubble, 27 Dec 2026: thirteen stretches, CHANGED at the first input in three columns.
+
+| What had moved since 22 Dec | Commit | Reaction? |
+| --- | --- | --- |
+| Seven clocks are two numbers instead of one, so that they stay exact for days | `567146fe4`, `05f567bad`, `2a5317d9e` | No: the same moment |
+| The kelp's sway stands beside its current, not in it | `05f567bad` | No: the same sway |
+| The bubbles' rows have more room, for the ice; it is empty without ice | the ice, 23 to 27 Dec | No |
+| A fused bubble's row names its members, for the frost | `0dc300d25` | No: only frost reads it |
+| The near layer is drawn only while a bubble stands in it | `bed972133` | No: an empty layer is left out |
+
+With these five put back in the replay the old store was IDENTICAL. Drawn with the near layer always on and as it is
+now, Night Water gave the same pictures to the bit. Only then was the store taken again.
+
+### 0.6 Mistakes already made here
+
+- A check was believed that never showed the case: the view had not turned, the exit code was hidden by a pipe
+  (`| tail`; use `set -o pipefail`), the wrong tool had been started. Read the first lines of what a run says it is
+  doing.
+- A stored proof was called broken because it said CHANGED. It was right each time: something had moved.
+- A key or store was wanted again to get past a red line. That deletes the only witness.
+- A long run was split to get under a time limit, or a whole mode was replayed where one stretch would have told.
+
+---
+
 ## 1. The four proof layers stay separate
 
 A baseline is a stored fingerprint of accepted behavior. A later run of the same admitted input, settings and runtime
@@ -28,7 +166,7 @@ routine Vulkan baseline set.
 | Layer | Question | Fast-baseline rule |
 | --- | --- | --- |
 | **L, logic/reactivity** | Did the music drive a different native state? | Per-input digests of record, settings, card, packed blocks and geometry. No rendering. Exact identity. |
-| **P, pixels/fidelity** | Did a change that should leave the picture alone draw something different? | Nothing is stored. The tree before against the tree after, one mode, at most 30 s, only for such a change (9). |
+| **P, pixels/fidelity** | Did a change that should leave the picture alone draw something different? | A few keyed sums a feature are stored (9). Where they do not reach, the tree before against the tree after, one mode, at most 30 s. |
 | **T, timing/smoothness** | Was accepted state delivered and presented at the authored cadence? | Live-process cadence/freshness proof. Hashes do not substitute for it. |
 | **C, cost** | Did the change alter GPU/CPU cost or headroom? | Targeted timing/cost runs only when the change can affect cost. |
 
@@ -426,12 +564,7 @@ music, over a mid grey, on which a shadow shows. Of a picture only the sums of i
 says where it is. The keys: `bare` (every feature off), one per feature (that one on, with what it stands under: clouds
 need a sky) and `all` (the frozen settings as they are).
 
-| What changes | What is done, in the same commit |
-| --- | --- |
-| Nothing in the look: an optimisation, a new core module, a tidier shader | `check MODE` (3 to 15 s a mode, Waveform and Extruded Bubble 35, Concrete Rain 50; all ten in 165). It must say SAME |
-| One feature's look, as asked for | `take MODE --feature NAME all --why "..."`, with the keys that stand under it; then `check MODE`: every other key must be as it was |
-| A new feature | Its key in `FEATURES`, then `take` that key. The older ones hold it at its off value (11.2) and are not taken again |
-| A feature goes | Its key out of `FEATURES`, `drop MODE --feature NAME`, then `take` of `all` |
+What is done when something changes: [0.2](#02-pixel-keys-is-the-picture-still-the-picture).
 
 - **A key that moved though its feature was not touched is damage** until it is explained. It is never taken again to
   make the check pass.
@@ -467,10 +600,12 @@ a buffer, culling, the order of drawing, in a mode or in the core. Everything el
 - interface, tools, reports, a core change that draws nothing: their tests;
 - a new core module: the lead draws real frames and looks at them. That is no comparison.
 
-**How.** The tree before the change draws the frames and keeps their hashes, the changed tree draws the same and is
-compared, on one machine in one sitting: `owner_render_parity.py --native --native-only --api vulkan --mode M
---recording TAKE --seconds 30 --runs M [--against BEFORE/native_render_parity.json] --out DIR`
-([how much](Native_Parity_And_Timing_Proof.md#3-how-much-to-run)). About 80 s a run on Neon Lake.
+**How.** Both trees draw the same passages of recorded music, on one machine in one sitting, and are compared piece by
+piece: `same_pictures.py`, for any preset, view and size ([the
+steps](#03-before-against-after-a-preset-any-view-full-size)). A change in the core that needs its stage controls uses
+`owner_render_parity.py --native --native-only --api vulkan --mode M --recording TAKE --seconds 30 --runs M [--against
+BEFORE/native_render_parity.json] --out DIR` ([how much](Native_Parity_And_Timing_Proof.md#3-how-much-to-run)); about 80
+s a run on Neon Lake.
 - One mode, the one the change can reach; one take of at most 30 s, the part where the changed thing is on the screen.
 - Once when the change is finished, not after every edit. While working, one still is enough.
 - Every frame is equal, or the difference is explained and shown. Accepted speckle (Waveform: one level at two pixels of
@@ -490,7 +625,9 @@ the product was right. It is fixed at its owner first, and the first difference 
 
 **The second ground** is that what is recorded has changed while the reaction has not, or has changed as the operator
 wanted. The store is replayed on the tree it was captured from, the columns that moved are named, and the operator rules
-that today's state is the good one (25 Dec: clocks in whole ticks, a ribbon divided finer, a cast shadow). Then that
+that today's state is the good one (25 Dec: clocks in whole ticks, a ribbon divided finer, a cast shadow; 27 Dec, of a
+layer that is left out while empty: "stored proofs do get changed on genuinely valuable changes that do not not destroy
+reactivity of the whole scene and it sounds like this is the case"). Then that
 mode alone is captured, as small as its admitted material.
 
 Nothing else is a ground: not a moved hash from a change meant to be faster; not a failure nobody has attributed; not a
