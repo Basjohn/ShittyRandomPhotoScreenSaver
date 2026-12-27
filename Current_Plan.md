@@ -69,7 +69,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   still need a request.
 - What a mode draws is held by its [pixel
   keys](Docs/Guides/Fast_Reactivity_Baselines.md#9-pixels-a-few-keyed-sums-and-before-against-after) (operator, 27 Dec):
-  nine modes have them; Extruded Bubble follows after its glass.
+  all ten modes have them.
 - Visual work is judged on rendered pixels against its target (`Docs/Guides/Visualizer_Visual_Tuning.md`), and any claim
   of "fixed" needs the failure reproduced first.
 
@@ -219,13 +219,13 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        they may give ([Rain Slick keeps its rate at 4K](Docs/Tasks/Performance.md#8w-waveform-reference) since 27 Dec;
        it was not the card): first [a big bubble's glass near the
        eye](Docs/Tasks/Performance.md#upscalers-that-do-not-save), which costs Night Water three quarters of a picture
-       on a loud beat (65 % of the card since 27 Dec, 71 before; its last piece is at work), then [Concrete Rain's
-       water](Docs/Tasks/Performance.md#upscalers-that-do-not-save), at work, what a new size costs there, then its
-       [finished street kept on the disk](Docs/Tasks/Design/Concrete_Rain_Handover.md#left-open), then what Ice Passage
-       costs at any size (19 % of the card at 1080p for 43 at 4K, where Night Water goes from 38 to 8) and its ceiling
-       drawn depth first (2.4 of the dearest preset's 5.0 ms), Extruded Bubble's shafts where no light falls and kelp
-       behind rock ([the candidates](Docs/Tasks/Performance.md#8v-vulkan-path)). The lead times each before and after;
-       the picture stays the same. Waveform's are in main ([8 to 26 % less on every
+       on a loud beat ([~] both cuts are in main since 27 Dec: its loudest moment takes 54 % of the card, 71 before),
+       then [Concrete Rain's water](Docs/Tasks/Performance.md#upscalers-that-do-not-save), at work, what a new size
+       costs there, then its [finished street kept on the disk](Docs/Tasks/Design/Concrete_Rain_Handover.md#left-open),
+       then what Ice Passage costs at any size (19 % of the card at 1080p for 43 at 4K, where Night Water goes from 38
+       to 8) and its ceiling drawn depth first (2.4 of the dearest preset's 5.0 ms), Extruded Bubble's shafts where no
+       light falls and kelp behind rock ([the candidates](Docs/Tasks/Performance.md#8v-vulkan-path)). The lead times
+       each before and after; the picture stays the same. Waveform's are in main ([8 to 26 % less on every
        preset](Docs/Tasks/Performance.md#8w-waveform-reference), 27 Dec). With them [the upscalers that do not
        save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): since 27 Dec both make Extruded Bubble and Concrete
        Rain lighter, DLSS with its light model.
