@@ -44,3 +44,27 @@ def test_a_swinging_scene_reads_its_mean_and_its_heavy_moments():
     process = summarise_process_samples(readings, None, 90.0)
     row = scene_load.row_of("a:1", {"process": process, "frames_per_s": 90.0})
     assert (row["card_pct"], row["heavy_pct"]) == (36.0, 60.0)
+
+
+def test_a_clip_that_fills_the_time_of_a_picture_is_the_whole_card():
+    whole = FULL_CLOCK_MHZ / scene_load.RATE                     # megacycles in one picture's time at the full clock
+    row = scene_load.clip_row_of("a:1", {"gpu_megacycles": whole, "step_ms": 1000.0 / scene_load.RATE, "frames": 120, "clock_mhz": 900})
+    assert (row["card_pct"], row["slower_card_pct"], row["of_one_thread_pct"]) == (100.0, 500, 100.0)
+    with pytest.raises(ValueError, match="no reading"):
+        scene_load.clip_row_of("a:1", {"gpu_megacycles": 0.0, "step_ms": 1.0, "frames": 0, "clock_mhz": 0})
+
+
+def test_a_clip_beside_a_game_gives_no_figure():
+    result = {"gpu_megacycles": 10.0, "step_ms": 1.0, "frames": 120, "clock_mhz": 900, "others_pct": 21.0}
+    with pytest.raises(ValueError, match="other programs took 21 %"):
+        scene_load.clip_row_of("a:1", result)
+    assert scene_load.clip_row_of("a:1", {**result, "others_pct": 0.3})["card_pct"] > 0
+
+
+def test_each_picture_counts_at_the_clock_it_was_drawn_at():
+    from tools.visualizer_replay.mode_load import work_of
+
+    slow, fast = [(t, 20.0) for t in (0.0, 0.1, 0.2)], [(t, 5.0) for t in (1.0, 1.1, 1.2, 1.3)]
+    _ms, _mhz, work = work_of(slow + fast, [(0.1, 500), (1.1, 2000)])
+    assert work == 10.0                                          # the same work at either clock
+    assert work_of([], [(0.0, 500)]) == (0.0, 0.0, 0.0)

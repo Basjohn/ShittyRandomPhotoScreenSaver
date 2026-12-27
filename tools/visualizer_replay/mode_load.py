@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -35,19 +36,39 @@ WARM = 60                # frames drawn before the first is timed: a mode's once
 START_SECONDS = 8.0      # into the song: its passage is heard, trails and histories are full
 WHOLE_RECORD = 2         # the timer's kind for a whole record (native_stream_cost.py)
 COMMON_GHZ = 2.5
+OTHERS_PCT = 5.0         # beyond this the core's timer has counted time the card gave to another program
 
 
-def watch_clock(stop: threading.Event, seen: list) -> None:
+def watch_clock(stop: threading.Event, seen: list, others: list) -> None:
+    """The card's clock, and what other programs took of it meanwhile (percent, this process's own work left out)."""
+    from tools.visualizer_live_check import _ProcessGpu
+
+    use = _ProcessGpu()
     while not stop.is_set():
         line = subprocess.run(["nvidia-smi", "--query-gpu=clocks.gr", "--format=csv,noheader,nounits"],
                               capture_output=True, text=True).stdout.strip().splitlines()
         if line and line[0].strip().isdigit():
-            seen.append(int(line[0]))
-        stop.wait(0.3)
+            seen.append((time.perf_counter(), int(line[0])))
+        split = use.split({os.getpid()}, set())
+        if split.get("all_3d_pct") is not None:
+            others.append(split["all_3d_pct"] - split["tree_3d_pct"])
+        stop.wait(0.1)
+
+
+def work_of(samples: list, clocks: list) -> tuple[float, float, float]:
+    """(ms, MHz, megacycles) of the usual picture. ``samples`` are (when, ms), ``clocks`` (when, MHz): each picture counts
+    at the clock read nearest to it, for a card changes its clock within the two seconds of a run, and the middle of the
+    times with the middle of the clocks is no picture that was drawn."""
+    import statistics
+
+    if not samples or not clocks:
+        return 0.0, 0.0, 0.0
+    paired = [(ms, min(clocks, key=lambda c: abs(c[0] - when))[1]) for when, ms in samples]
+    return (statistics.median(ms for ms, _ in paired), statistics.median(mhz for _, mhz in paired),
+            statistics.median(ms * mhz / 1000.0 for ms, mhz in paired))
 
 
 def child(args) -> dict:
-    import statistics
     import tempfile
 
     from tools.visualizer_live_check import isolate_profile_paths
@@ -70,8 +91,8 @@ def child(args) -> dict:
         quality = {"scene3d_detail": args.details[0], **({"scene3d_vrs": True} if coarse else {}),
                    **({"scene3d_render_method": method} if method != "Native" else {})}
         clip = load_jsonl(ROOT / "logs" / "visualizer_recordings" / f"{args.recording}.jsonl")
-        samples, clocks, count, upscaled, stop = [], [], [0], [0], threading.Event()
-        eyes = threading.Thread(target=watch_clock, args=(stop, clocks), daemon=True)
+        samples, clocks, others, count, upscaled, stop = [], [], [], [0], [0], threading.Event()
+        eyes = threading.Thread(target=watch_clock, args=(stop, clocks, others), daemon=True)
 
         def on_frame(_index, _seconds, _rows) -> None:
             from rendering.quick import bootstrap
@@ -86,7 +107,7 @@ def child(args) -> dict:
                 host.gpu_samples()
                 eyes.start()
             elif count[0] > WARM:
-                samples.extend(s.nanoseconds / 1e6 for s in host.gpu_samples() if s.kind == WHOLE_RECORD)
+                samples.extend((time.perf_counter(), s.nanoseconds / 1e6) for s in host.gpu_samples() if s.kind == WHOLE_RECORD)
                 upscaled[0] = int(json.loads(module.upscale_state()).get("evaluated") or 0)
 
         draw_clip(clip, mode, settings, start=START_SECONDS, seconds=args.seconds, size=size, on_frame=on_frame,
@@ -97,12 +118,13 @@ def child(args) -> dict:
         before = time.process_time()
         replay_clip(short, mode, settings=settings, snapshots_at=(), on_snapshot=lambda *_: None, engine_class=ProductionLaneEngine)
         step = (time.process_time() - before) * 1000.0 / len(short.frames)
-        clock = statistics.median(clocks) if clocks else 0
         if method != "Native" and upscaled[0] < len(samples):
             samples = []                                 # it was not the upscaler that drew them
-        gpu = statistics.median(samples) if samples else 0.0
+        gpu, clock, work = work_of(samples, clocks)
+        beside = sorted(others)[len(others) // 2] if others else None
         return {"mode": mode, "detail": args.details[0], "method": method, "coarse": coarse, "frames": len(samples), "gpu_ms": round(gpu, 3), "clock_mhz": clock,
-                "gpu_megacycles": round(gpu * clock / 1000.0, 3), "step_ms": round(step, 3)}
+                "gpu_megacycles": round(work, 3), "others_pct": beside if beside is None else round(beside, 1),
+                "step_ms": round(step, 3)}
 
 
 def main(argv=None) -> int:
@@ -144,6 +166,8 @@ def main(argv=None) -> int:
             continue
         row = json.loads(line)
         rows.append(row)
+        if (row["others_pct"] or 0.0) > OTHERS_PCT:
+            print(f"{mode}: other programs took {row['others_pct']:.0f} % of the card meanwhile, so its figure is too high", flush=True)
         print(f"{mode:18} {detail:11} {method:6} {'coarse' if row['coarse'] else 'full  '} card {row['gpu_ms']:7.3f} ms at {row['clock_mhz']:4.0f} MHz = {row['gpu_megacycles']:7.3f} megacycles, "
               f"{row['gpu_megacycles'] / COMMON_GHZ:6.3f} ms at {COMMON_GHZ} GHz | step {row['step_ms']:6.3f} ms | {row['frames']} frames", flush=True)
     if rows:

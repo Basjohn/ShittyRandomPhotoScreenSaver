@@ -1,14 +1,22 @@
 """How much of this computer a scene takes, in shares a person can weigh: the whole graphics card, the whole processor.
 
     .venv/Scripts/python tools/run_turn.py --alone --what "scene load" -- .venv/Scripts/python tools/scene_load.py \\
-        extruded_bubble:13 concrete_rain:1 [--card] [--set KEY=JSON] [--seconds 40] [--after 0] [--label NAME]
+        extruded_bubble:13 concrete_rain:1 [--app] [--size 3840x2160] [--set KEY=JSON] [--seconds N] [--label NAME]
 
-Each ``MODE:PRESET`` plays in the real app, unseen (``tools/visualizer_live_check.py``: Display 1, recorded music, no
-sound), over the whole display or, with ``--card``, in the size it has as a card. A share of the card counts its clock:
-Task Manager's figure reads several times too high while a lightly loaded card saves power at a low clock. *A fifth as
-fast* is that share on such a card, over 100 % when it cannot keep the picture's rate: what the load pill's five steps
-are made for (``Docs/Reference/Benchmarks.md``). The processor's part is every thread of the app together. ``--after``
-leaves out that many seconds of the steady part: Concrete Rain works on its street for some 100 s after a start."""
+Each ``MODE:PRESET`` is drawn from the middle of a recorded song (``visualizer_replay/mode_load.py``: the song's first
+eight seconds run through the mode undrawn, then two are drawn on a hidden host at 4K), so its bubbles, trails and light
+are there from the first picture and every run sees the same moment. Two and four drawn seconds agree within a point.
+While another program uses the card (a game: 20 points too many, 27 Dec) no figure is given.
+
+``--app`` plays it in the real app instead, unseen (``tools/visualizer_live_check.py``: Display 1, no sound), for what a
+clip cannot tell: the processor's whole part, and whether the app keeps its rate. A card left at a low clock can miss it
+with a load that looks small (Rain Slick, 27 Dec). Of its 16 seconds some ten are read; their mean lies within two points
+of a longer run's. ``--card`` leaves the scene in its card, ``--after`` leaves out the first seconds (Concrete Rain works
+on its street for some 100 s after a start; a clip has it finished).
+
+A share of the card counts its clock: Task Manager's figure reads several times too high while a lightly loaded card
+saves power. *A fifth as fast* is that share on such a card, over 100 % when it cannot keep the picture's rate: what the
+load pill's five steps are made for (``Docs/Reference/Benchmarks.md``)."""
 from __future__ import annotations
 
 import argparse
@@ -40,6 +48,28 @@ def row_of(scene: str, summary: dict) -> dict:
             "shown_by_task_manager_pct": process.get("tree_3d_pct"), "clock_mhz": process.get("gpu_clock_mhz")}
 
 
+def clip_row_of(scene: str, result: dict) -> dict:
+    """What a clip run's result says: the card's work for one picture against all it can do in the time of one."""
+    from tools.visualizer_live_check import FULL_CLOCK_MHZ
+    from tools.visualizer_replay.mode_load import OTHERS_PCT
+
+    if not result.get("gpu_megacycles"):
+        raise ValueError(f"{scene}: the run has no reading of the card")
+    if (result.get("others_pct") or 0.0) > OTHERS_PCT:
+        raise ValueError(f"{scene}: no figure, other programs took {result['others_pct']:.0f} % of the card meanwhile")
+    card = 100.0 * result["gpu_megacycles"] / (FULL_CLOCK_MHZ / RATE)
+    return {"scene": scene, "card_pct": round(card, 1), "slower_card_pct": round(card * SLOWER),
+            "of_one_thread_pct": round(result["step_ms"] * RATE / 10.0, 1), "pictures": result["frames"],
+            "clock_mhz": result["clock_mhz"]}
+
+
+def clip_table(rows: list[dict]) -> str:
+    lines = ["| Scene | Whole card | A card a fifth as fast | Its music work, of one processor thread |", "| --- | --- | --- | --- |"]
+    lines += [f"| {r['scene']} | {r['card_pct']:.0f} % | {r['slower_card_pct']} % | {r['of_one_thread_pct']:.0f} % |"
+              for r in sorted(rows, key=lambda r: -r["card_pct"])]
+    return "\n".join(lines)
+
+
 def table(rows: list[dict]) -> str:
     lines = ["| Scene | Whole card | Its heaviest moments | A card a fifth as fast | Whole processor | Pictures a second |",
              "| --- | --- | --- | --- | --- | --- |"]
@@ -48,13 +78,24 @@ def table(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def run_clip(scene: str, args) -> dict:
+    mode, _, preset = scene.partition(":")
+    command = [sys.executable, "-m", "tools.visualizer_replay.mode_load", "--child", "--modes", mode, "--preset", preset or "1",
+               "--size", args.size, "--seconds", str(args.seconds or 2.0), *(part for item in args.set for part in ("--set", item))]
+    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    line = next((x[7:] for x in done.stdout.splitlines() if x.startswith("RESULT ")), None)
+    if line is None:
+        raise ValueError(f"{scene}: no result (exit {done.returncode}) {(done.stdout + done.stderr)[-400:]}")
+    return clip_row_of(scene, json.loads(line))
+
+
 def run(scene: str, args) -> dict:
     from tools.artifact_paths import evidence_dir
 
     mode, _, preset = scene.partition(":")
     out = evidence_dir("performance", "scene_load", args.label) / f"{mode}_{preset or 1}{'_card' if args.card else ''}"
     command = [sys.executable, str(ROOT / "tools" / "visualizer_live_check.py"), "--mode", mode, "--preset", preset or "1",
-               "--display", "1", "--seconds", str(args.seconds), "--process-samples", "--no-updates", "--out", str(out),
+               "--display", "1", "--seconds", str(args.seconds or 16.0), "--process-samples", "--no-updates", "--out", str(out),
                *([] if args.card else ["--setting", DISPLAY_WIDE]), *(part for item in args.set for part in ("--set", item))]
     done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     summary = out / "summary.json"
@@ -73,21 +114,23 @@ def run(scene: str, args) -> dict:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("scenes", nargs="+", metavar="MODE:PRESET")
-    parser.add_argument("--card", action="store_true", help="in the size of the card, not over the whole display")
+    parser.add_argument("--app", action="store_true", help="in the real app, not from a clip")
+    parser.add_argument("--size", default="3840x2160", help="of a clip's picture")
+    parser.add_argument("--card", action="store_true", help="--app: in the size of the card, not over the whole display")
     parser.add_argument("--set", action="append", default=[], metavar="KEY=JSON", help="a stored setting of the mode")
-    parser.add_argument("--seconds", type=float, default=40.0)
-    parser.add_argument("--after", type=float, default=0.0, help="seconds of the steady part to leave out")
+    parser.add_argument("--seconds", type=float, help="2 for a clip, 16 for the app")
+    parser.add_argument("--after", type=float, default=0.0, help="--app: seconds of the steady part to leave out")
     parser.add_argument("--label", default="scenes")
     args = parser.parse_args(argv)
     rows, failed = [], 0
     for scene in args.scenes:
         try:
-            rows.append(run(scene, args))
+            rows.append((run if args.app else run_clip)(scene, args))
             print(json.dumps(rows[-1]), flush=True)
         except ValueError as exc:
             failed += 1
             print(exc, flush=True)
-    print(table(rows))
+    print((table if args.app else clip_table)(rows))
     return 1 if failed else 0
 
 
