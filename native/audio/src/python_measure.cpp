@@ -67,9 +67,10 @@ PyObject *run(PyObject *self, PyObject *)
         Py_RETURN_NONE;
     const Measurement &is = *found;
     static_assert(sizeof(LoudnessCounts) == 4000);
-    return Py_BuildValue("{s:N,s:d,s:d,s:N,s:N,s:N,s:L,s:N,s:s,s:N,s:s,s:s}", "loudness", numberOrNone(is.loudness), "peak", is.peak,
+    return Py_BuildValue("{s:N,s:d,s:d,s:N,s:N,s:N,s:N,s:L,s:N,s:s,s:N,s:s,s:s}", "loudness", numberOrNone(is.loudness), "peak", is.peak,
                          "mixture", is.mixture, "blocks", bytesOf(is.counts.data(), sizeof(is.counts)), "waveform",
-                         bytesOf(is.waveform.data(), is.waveform.size()), "hash", hexOf(is.packets), "frames",
+                         bytesOf(is.waveform.data(), is.waveform.size()), "line",
+                         bytesOf(is.line.data(), is.line.size()), "hash", hexOf(is.packets), "frames",
                          static_cast<long long>(is.frames), "format", formatOf(is.format), "codec",
                          is.format.rate ? codecName(is.codec) : "", "gaps", listOf(is.gaps, gapOf), "fault",
                          faultName(is.trouble.fault), "reason", is.trouble.text.c_str());
@@ -124,10 +125,12 @@ PyMethodDef methods[] = {
       "run() -> dict or None: goes through the song, on this thread and without Python's lock. None: it was stopped.\n"
       "- loudness: of the whole song in LUFS (EBU R 128). None: no part of it is loud enough to have one;\n"
       "- peak: its highest value, between the samples too, full scale being 1; mixture: the same when it is played on two\n"
-      "  speakers. These three are what command() takes as `measured`;\n"
+      "  speakers. command() takes these three and the line as `measured`;\n"
       "- blocks: 4000 bytes for album_loudness(). Most of them are 0, so they pack well;\n"
       "- waveform: for every place, from the beginning to the end, the lowest and the highest value: two signed bytes, in\n"
       "  127ths of `peak`. A song that breaks off is silent behind that;\n"
+      "- line: two bytes for every half second, how loud it is and how high it goes: -70 LUFS, or dB of full scale, and 0.3\n"
+      "  for each step. 0 is silence. Night Mode is planned from it;\n"
       "- hash: of its packets, 32 letters. Another name or other tags change nothing of it;\n"
       "- frames, format, codec, gaps: as state() of an engine has them;\n"
       "- fault and reason: why this is not all of the song, or, with a rate of 0, nothing of it. Else both are ''." },

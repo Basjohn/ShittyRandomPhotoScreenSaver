@@ -428,7 +428,7 @@ need a sky) and `all` (the frozen settings as they are).
 
 | What changes | What is done, in the same commit |
 | --- | --- |
-| Nothing in the look: an optimisation, a new core module, a tidier shader | `check MODE` (3 to 15 s a mode, all seven in 45 s). It must say SAME |
+| Nothing in the look: an optimisation, a new core module, a tidier shader | `check MODE` (3 to 15 s a mode, Concrete Rain 50; all eight in 95). It must say SAME |
 | One feature's look, as asked for | `take MODE --feature NAME all --why "..."`, with the keys that stand under it; then `check MODE`: every other key must be as it was |
 | A new feature | Its key in `FEATURES`, then `take` that key. The older ones hold it at its off value (11.2) and are not taken again |
 | A feature goes | Its key out of `FEATURES`, `drop MODE --feature NAME`, then `take` of `all` |
@@ -441,10 +441,12 @@ need a sky) and `all` (the frozen settings as they are).
 - The pictures are looked at before a key is taken (`--pictures DIR`): a sum protects whatever is in the picture.
 - Another card or driver may round otherwise. The check then names both, and the tree before the change is drawn on the
   new one to tell them apart.
-- **Not in yet:** Extruded Bubble (its glass is being worked on), Concrete Rain (its cables are
-  mended since 27 Dec: its keys are next) and Waveform (Rain Slick's held entries in [the side
-  defects](../Tasks/SideDefects.md)).
-  Few pixels show Neon Lake's nebula and star glow, so those two keys are the weakest.
+- Concrete Rain has no frozen settings of a reactivity proof, so its store keeps its own (`own`), and a new default
+  moves nothing. Each of its keys waits for a finished street, hence the 50 s. Its keys stand still: a view that moves
+  is held by its tests.
+- **Not in yet:** Extruded Bubble (its glass is being worked on) and Waveform (its cost is being worked on, and the
+  stepped edge of a ribbon's sheet is a question to the operator in [the side defects](../Tasks/SideDefects.md)). Few
+  pixels show Neon Lake's nebula and star glow, so those two keys are the weakest.
 
 **Before against after** is the closer look for a change that puts pixels at risk where the keys do not reach: another
 size, a longer passage, a mode without keys. A P that differs from an older run is no finding.

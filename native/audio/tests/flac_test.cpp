@@ -153,9 +153,8 @@ Bytes renumbered(const Piece &piece, uint64_t number, bool variable)
         for (int i = more - 1; i >= 0; --i)
             number8.le(0x80 | ((number >> (6 * i)) & 0x3F), 1);
     }
-    size_t rest = 5; // behind the old number
-    while ((piece.data[rest] & 0xC0) == 0x80 && (piece.data[4] & 0x80))
-        ++rest;
+    // Behind the old number, whose first byte says how long it is.
+    const auto rest = size_t(4 + std::max(std::countl_one(piece.data[4]), 1));
     Writer out;
     out.le(0xFF, 1).le(variable ? 0xF9 : 0xF8, 1).le(piece.data[2], 1).le(piece.data[3], 1).bytes(number8.data);
     out.bytes(Bytes(piece.data.begin() + ptrdiff_t(rest), piece.data.begin() + ptrdiff_t(piece.head.bytes) - 1));

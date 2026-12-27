@@ -5,6 +5,7 @@
 #include <optional>
 #include <vector>
 
+#include "../sound/night.h"
 #include "../sound/resampler.h"
 #include "../sound/speakers.h"
 #include "deck.h"
@@ -42,9 +43,9 @@ struct Cue {
     double level = 1.0;                       // what the map's numbers are multiplied by
     Join join {};                             // to the track before it
     Seen seen {};
-    double whole = -14.0;                     // how loud all of the music is that it belongs to, in LUFS and as its file has
-                                              // it: an album, or the track. If nobody knows, it is as loud as most
     bool goesOn = false;                      // the music of the track before it goes on in it
+    double since = 0.0;                       // so many seconds of its song lie before it
+    std::shared_ptr<const NightPlan> night {}; // of its song. Null: there is no Night Mode
 
     double gain() const { return level / map.quieter(); } // what is done to the song itself
 
@@ -53,7 +54,11 @@ struct Cue {
     {
         return deck == other.deck && map == other.map && level == other.level && join == other.join;
     }
-    bool operator==(const Cue &other) const { return soundsAs(other) && seen == other.seen && whole == other.whole; }
+    bool operator==(const Cue &other) const
+    {
+        return soundsAs(other) && seen == other.seen && goesOn == other.goesOn && since == other.since
+            && (night == other.night || (night && other.night && *night == *other.night));
+    }
 };
 
 // Tracks one behind the other as one signal at the stream's rate and for its speakers. Tracks of one rate that are joined
@@ -86,24 +91,25 @@ public:
         uint64_t deck = 0;
         Seen seen {};
         double quieter = 1.0; // what its map has divided by
-        double gain = 1.0, whole = -14.0; // the other two are its cue's, too
-        bool goesOn = false;
     };
     Name nameOf(int64_t place) const;
+    // What Night Mode does there, up to as far back.
+    NightAim night(int64_t place) const;
     bool enough(int64_t wanted); // that many frames are there, or all that will come of the track that is read
     bool over() const;           // everything has come out
     int64_t left();              // frames until the last track of the row ends, -1: nobody knows
     size_t holds() const;        // so many tracks have begun and may be gone back to
 
     // Another row. It begins with a track of the old one that is heard now. True: it changes what has come out already, and
-    // back() has to follow. Otherwise it is simply gone on with. For another Seen alone, or for how loud all of it is, nothing
-    // is mixed again: the next frames go over to it.
+    // back() has to follow. Otherwise it is simply gone on with. For another Seen alone nothing is mixed again: the next
+    // frames go over to it. What Night Mode does is not in the reel's sound, so another plan is only noted.
     bool change(std::vector<Cue> row);
     // The next frame is this one again, at most a second back, and from there on it is as the newest row says.
     void back(int64_t place);
 
 private:
     static constexpr int64_t kLongAgo = -kNever / 2;
+    static constexpr size_t kVoices = 8;
 
     struct Part {
         Cue cue;
@@ -164,11 +170,13 @@ private:
     bool goOn(Strand &strand);
     int64_t endOf(const Strand &strand) const;
     int64_t placeOf(const Strand &strand, int64_t frame) const;
+    int64_t nearestOf(const Strand &strand, int64_t frame) const;
     Neighbours neighbours(const Strand &strand, size_t part) const;
     static Yield yields(const Part &part, double before, double behind);
     Yield yields(const Strand &strand) const;
     int64_t alike(const Strand &strand, int64_t held, bool all, bool &own) const;
     double seenAt(const Part &part, int64_t place) const;
+    size_t voices(int64_t place, const Strand *(&found)[kVoices]) const;
     void turn(Part &part, const Cue &cue);
     void share(double *to, int64_t count) const;
     int64_t ready(Strand &strand, int64_t wanted);

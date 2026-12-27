@@ -59,7 +59,7 @@ def _play(module: Any, song: Path, found: dict[str, Any], wish: dict[str, Any]) 
     try:
         engine.command(1, "sound", gain="track", **wish)
         engine.command(2, "volume", level=1.0)
-        engine.command(3, "track", track=1, path=str(song), measured={key: found[key] for key in ("loudness", "peak", "mixture")})
+        engine.command(3, "track", track=1, path=str(song), measured={key: found[key] for key in ("loudness", "peak", "mixture", "line")})
         engine.command(4, "play")
         limit = time.monotonic() + 20
         while engine.state()["phase"] != "playing":
@@ -167,6 +167,7 @@ def picture(seen: list[dict[str, Any]], wish: str, path: Path) -> None:
 
 def main() -> int:
     from tools.artifact_paths import evidence_dir
+    from tools.evidence_media import evidence_workspace
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("wish", choices=WISHES)
@@ -180,12 +181,14 @@ def main() -> int:
         print(f"{Path(one['song']).stem}: {told}")
     good = [one for one in seen if not one["reason"]]
     if good:
-        path = evidence_dir("media", f"sound_{args.wish}", args.label) / f"{args.wish}_off_and_on.png"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        picture(good, args.wish, path)
-        print(path)
+        folder, name = evidence_dir("media", f"sound_{args.wish}", args.label), f"{args.wish}_off_and_on.png"
+        with evidence_workspace("sound_picture", folder) as work:
+            work.mkdir(parents=True)
+            picture(good, args.wish, work / name)
+        print(folder / name)
     return 0 if len(good) == len(seen) else 1
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")       # into a file or a pipe Windows would write its old code page, which lacks many names
     raise SystemExit(main())

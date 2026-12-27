@@ -259,7 +259,7 @@ Oscilloscope's GL calls from 17 to 110 with its rework. Later steps compare agai
   as the mocks show them, and chains that vary like the mocks'.
 
 - Lab shading rebuilt on real optics (2026-10-17): bubbles traced through a hollow glass shell
-  (`sceneHollowSphereTrace`), every path looked up in a `SceneProbe` of the scene and the captured frame; HDR scene
+  (`sceneHollowSphereNext`), every path looked up in a `SceneProbe` of the scene and the captured frame; HDR scene
   (`hdr=`), near giants in a `DefocusLayer`, 3D particulate drawn into frame and probe, spheres round on screen.
   Cost: the lab captures a 512 px probe every frame (~6 ms GPU at 1672x941 in total); a renderer would capture it
   smaller or every few frames. Still far from parity on every mock: shells lack the mocks' busy reflected detail and
@@ -484,7 +484,7 @@ thousands of instances with no per-bead CPU work and no GIL-held numpy on the lo
 
 **Renderer (EB3).** `rendering/quick/visualizer/implementations/extruded_bubble.py` ports the lab's proven passes onto
 the shared owners: `SceneTarget` (depth texture, OIT, HDR, bloom), `SceneProbe`, sphere impostors shaded by
-`sceneHollowSphereTrace`, the cluster pass, `DefocusLayer` for near giants, the light (sun fan / deep beams), the water
+`sceneHollowSphereNext`, the cluster pass, `DefocusLayer` for near giants, the light (sun fan / deep beams), the water
 backdrop (Snell's window or the abyss), veils and particulate bloom. Detail tiers (`scene3d_detail`) bound probe size,
 rim sub-rays, bead density and defocus taps; the small-bead model (G0) is the main budget lever.
 

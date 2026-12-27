@@ -48,7 +48,7 @@ follows from them.
 | `core/media/audio_shared_source.py::SharedCoreAudioSource` relays endpoint state, volume and mute through a shared session. | A volume event contains no decoded samples. It selects neither stream nor output clock. |
 | `core/visualizer_engine/engine_worker.py::EngineSession` drives one worker lane through `widgets/spotify_visualizer/beat_engine.py` and `audio_worker.py`. Production capture uses `utils/audio_capture.py`. | Windows system loopback can include other applications. A selected external Media provider does not isolate that application's samples. |
 | `recorded_capture.py::RecordedCaptureBackend` and `PacedPcmSource` exercise PCM in the worker. Since 24 Dec `SpotifyVisualizerAudioWorker.set_sound_source` changes the source also while it runs, and the player's ring is one of them. | [Built](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`. Nothing in a product offers the player's sound yet, and nobody has compared it with an ear. |
-| `widgets/spotify_visualizer/bar_computation.py` maps bars to fixed FFT bins and transforms the newest 2048 samples, whatever the rate. Its gains are tuned to loopback peaks of 0.14 to 0.30, after volume (read 22 Dec). | A source with another sample rate or level changes every mode's reaction. Decoded music peaks near 1.0. So the ring's reader hands over 48 kHz at one fixed level ([figures](06_Audio_Core_Design.md#what-the-visualizers-hear)). |
+| `widgets/spotify_visualizer/bar_computation.py` maps bars to fixed FFT bins and transforms the newest 2048 samples, whatever the rate. Its gains are tuned to loopback peaks of 0.14 to 0.30, after volume (read 22 Dec). | A source with another sample rate or level changes every mode's reaction. Decoded music peaks near 1.0. So the ring's reader hands over 48 kHz at one fixed level, where 60 songs peak as the ten recordings do ([figures](06_Audio_Core_Design.md#what-the-visualizers-hear)). |
 | `core/application_services.py` provides generation-fenced leases. `core/visualizer_engine/packet_mailbox.py` carries Visualizer frame publications to the native reader. | An empty service catalogue supplies no player. Reusing a frame mailbox as the audio output queue would couple playback to rendering. |
 
 Recheck these paths at admission with [P2–P4](Reentry.md). Do not widen the frame ABI now. At M3 identify
@@ -451,7 +451,8 @@ host's and still open.
 - [~] **Small ones:** left and right balance, swapped sides, everything in mono (for one ear), and for headphones a
   little of each side on the other one (crossfeed), all off by default.
 - [~] **Night Mode** (loud places down, quiet ones up), off by default and behind the Visualizers' tap: the picture
-  keeps the music's own dynamics. Built in the core ([how](06_Audio_Core_Design.md#night-mode)) and not listened to yet.
+  keeps the music's own dynamics. Built in the core, planned from the whole song before it is heard
+  ([how](06_Audio_Core_Design.md#night-mode)), and not listened to yet.
 - [~] Each is neutral to the last bit when it is off, warms up as the page on [the filters'
   memory](06_Audio_Core_Design.md#13-the-resampler-and-the-filters-memory) says, and has one row in Settings.
 - [ ] **Vocal Boost, small, off by default** (operator, 26 Dec: "A small boost will be interesting if it is reliable";
