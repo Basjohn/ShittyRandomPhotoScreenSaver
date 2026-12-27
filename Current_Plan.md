@@ -153,7 +153,6 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   PulseAudio sink on GitHub's Linux machine; with both displays on, one hidden run that moves the Visualizer between
   them. Each measured run on their real sound device needs a yes of its own, at -40 dB or less.
 - **The lead's own work now (order agreed with the operator, 25 Dec):**
-  - [ ] [The stored reactivity proofs](Docs/Tasks/SideDefects.md#stored-proofs): seven of eight judge again (26 Dec).
         Extruded Bubble's is taken once, when the ice preset is in main.
   - [x] [What each Visualizer costs](Docs/Reference/Benchmarks.md#what-each-visualizer-costs), for Guided Setup's pill
         (26 Dec).
