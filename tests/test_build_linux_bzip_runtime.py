@@ -60,16 +60,16 @@ def source_fixture(tmp_path, monkeypatch, *, issue=None):
             "checksum_root": package_root}, calls, facts
 
 
-def test_bundle_owned_bytes_alias_license_and_separate_identity_receipt(tmp_path, monkeypatch):
+def test_bundle_owned_bytes_license_and_separate_identity_receipt(tmp_path, monkeypatch):
     kwargs, calls, facts = source_fixture(tmp_path, monkeypatch)
     dist = tmp_path / "payload"
     dist.mkdir()
     identity = dist / "product_native_identity.json"
     identity.write_bytes(b"immutable compiled/native identity")
     receipt = build.bundle_bzip_runtime(dist, **kwargs)
-    canonical, alias = dist / "libbz2.so.1.0", dist / "libbz2.so.1"
-    assert canonical.read_bytes() == alias.read_bytes() == b"verified package library"
-    assert not canonical.is_symlink() and not alias.is_symlink()
+    canonical = dist / "libbz2.so.1.0"
+    assert canonical.read_bytes() == b"verified package library" and not canonical.is_symlink()
+    assert not (dist / "libbz2.so.1").exists()          # only Qt's FFmpeg asked for that name
     assert (dist / "runtime_inputs/bzip2/copyright").read_bytes().startswith(b"BZip2")
     assert json.loads((dist / "runtime_inputs/bzip2/receipt.json").read_text()) == receipt
     assert receipt["source_package"] == "bzip2" and receipt["source_version"] == "1.0.8-6"
@@ -85,14 +85,15 @@ def test_unproven_runtime_input_refuses_before_payload_changes(tmp_path, monkeyp
     dist = tmp_path / "payload"
     dist.mkdir()
     if issue == "conflict":
-        (dist / "libbz2.so.1").write_bytes(b"other existing provider")
-    before = {path.name: path.read_bytes() for path in dist.iterdir()}
+        (dist / "runtime_inputs/bzip2").mkdir(parents=True)
+        (dist / "runtime_inputs/bzip2/copyright").write_bytes(b"other existing file")
+    before = {path.name: path.read_bytes() for path in dist.rglob("*") if path.is_file()}
     with pytest.raises(ValueError):
         build.bundle_bzip_runtime(dist, **kwargs)
-    assert {path.name: path.read_bytes() for path in dist.iterdir()} == before
+    assert {path.name: path.read_bytes() for path in dist.rglob("*") if path.is_file()} == before
 
 
-@pytest.mark.parametrize("case", ["refresh", "foreign", "replace_failure", "alias_conflict"])
+@pytest.mark.parametrize("case", ["refresh", "foreign", "replace_failure", "conflict"])
 def test_existing_canonical_refresh_is_validated_atomic_and_last(tmp_path, monkeypatch, case):
     kwargs, _, facts = source_fixture(tmp_path, monkeypatch)
     previous = b"Nuitka transformed canonical BZip bytes"
@@ -100,10 +101,11 @@ def test_existing_canonical_refresh_is_validated_atomic_and_last(tmp_path, monke
     dist.mkdir()
     canonical = dist / "libbz2.so.1.0"
     canonical.write_bytes(previous)
-    alias = dist / "libbz2.so.1"
     receipt_path = dist / "runtime_inputs/bzip2/receipt.json"
-    if case == "alias_conflict":
-        alias.write_bytes(b"other alias bytes")
+    copyright_path = receipt_path.with_name("copyright")
+    if case == "conflict":
+        copyright_path.parent.mkdir(parents=True)
+        copyright_path.write_bytes(b"other bytes")
     def parse(content):
         if content == previous and case == "foreign":
             return elf_check.ElfFacts(facts.needed, "libforeign.so.1", None, None, {}, frozenset())
@@ -113,9 +115,8 @@ def test_existing_canonical_refresh_is_validated_atomic_and_last(tmp_path, monke
     replaced = []
     def atomic_replace(source, destination):
         assert destination == canonical and canonical.read_bytes() == previous
-        assert alias.read_bytes() == b"verified package library"
-        assert receipt_path.is_file() and (receipt_path.parent / "copyright").is_file()
-        assert Path(source).read_bytes() == alias.read_bytes()
+        assert receipt_path.is_file() and copyright_path.is_file()
+        assert Path(source).read_bytes() == b"verified package library"
         replaced.append(destination)
         if case == "replace_failure":
             raise OSError("injected atomic replacement failure")
@@ -124,17 +125,16 @@ def test_existing_canonical_refresh_is_validated_atomic_and_last(tmp_path, monke
     if case == "refresh":
         receipt = build.bundle_bzip_runtime(dist, **kwargs)
         assert receipt["previous_canonical_sha256"] == hashlib.sha256(previous).hexdigest()
-        assert canonical.read_bytes() == alias.read_bytes() == b"verified package library"
+        assert canonical.read_bytes() == b"verified package library"
         assert replaced == [canonical]
     else:
         with pytest.raises((ValueError, OSError)):
             build.bundle_bzip_runtime(dist, **kwargs)
         assert canonical.read_bytes() == previous and not receipt_path.exists()
-        if case == "alias_conflict":
-            assert alias.read_bytes() == b"other alias bytes"
+        if case == "conflict":
+            assert copyright_path.read_bytes() == b"other bytes"
         else:
-            assert not alias.exists()
-        assert not (dist / "runtime_inputs").exists()
+            assert not (dist / "runtime_inputs").exists()
         assert replaced == ([canonical] if case == "replace_failure" else [])
     assert not list(dist.glob(".libbz2-refresh-*"))
 
@@ -147,7 +147,7 @@ def test_private_shlibs_alias_requires_needed_same_bytes_canonical_provider(tmp_
         return {"path": path, "soname": soname, "sha256": digest, "needed": list(needed),
                 "rpath": "$ORIGIN", "runpath": None}
     files = [record("libbz2.so.1.0", "libbz2.so.1.0"),
-             record("libavformat.so.63", "libavformat.so.63", needed=() if case == "not_needed" else ("libbz2.so.1",))]
+             record("libasks.so.63", "libasks.so.63", needed=() if case == "not_needed" else ("libbz2.so.1",))]
     if case != "absent_alias":
         files.append(record("libbz2.so.1", "libbz2.so.1.0", digest="b" * 64 if case == "changed_alias" else "a" * 64))
     if case == "changed_alias":

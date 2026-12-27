@@ -27,10 +27,13 @@ product's download is refused unless its carried core is exactly that run's vali
 says it loaded frozen. A product retrieval does not publish that folder (``RemoteTarget.published_dirs``): only the
 native target writes ``release/native_module`` locally, so it can never disagree by last writer with a product.
 
-The music player's audio core (``native/audio``, ``_srpss_audio_core``) is a module of its own beside it: targets
-``audio_module`` and ``audio_module_linux``, workflow ``audio-module.yml``. It has no Qt, no product carries it and
-Build Runner does not list it; what its build has to be is ``tools/audio_module_build.py``'s. The same run builds the test
-player's own module and publishes it into a folder of its own.
+It carries the audio core's module for the app's own sounds (``_srpss_app_sound``) in the same way: ``place-sound`` and
+``release/app_sound`` (``CARRIED`` names both). That module, like the Linux product's native core, may be of an earlier run
+whose inputs were the same (``EARLIER``): ``find-build`` names it, ``admit_build`` compares the two commits and refuses what
+is not what it says it is, and the identity it writes beside the manifest is what the product is checked by. The audio core (``native/audio``) has targets of its own, ``audio_module``
+and ``audio_module_linux``, and one workflow, ``audio-module.yml``. It has no Qt and Build Runner does not list it; what
+its build has to be is ``tools/audio_module_build.py``'s. The same run builds the coming player's module and the test
+player's, each into a folder of its own, and no product carries either.
 
 After a whole batch succeeded, ``collect_gitpack`` moves the items the operator normally publishes into the flat
 ``release/gitpack`` (``GITPACK_KINDS``): its last stage, run by Build Runner once every compile, validation, probe and
@@ -56,6 +59,7 @@ import subprocess
 import sys
 import time
 import uuid
+import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -68,6 +72,7 @@ if str(REPO_ROOT) not in sys.path:
 from tools.build_evidence import (  # noqa: E402
     RUN_TOKEN, build_evidence_dir, clear_job_receipts, evidence_files, sha256_file, write_build_evidence,
 )
+from tools.carried_build import IDENTITY_NAME, MANIFEST_NAME, read_identity  # noqa: E402
 from tools.native_sdk_fetch import SdkFetchError, pinned_qt_version, qt_version_from_requirements  # noqa: E402
 
 WORKFLOW_FILE = "windows-build.yml"
@@ -82,7 +87,6 @@ NATIVE_BUILD_LOG = "{key}_build_{{token}}.log"
 NATIVE_IMPORT_REPORT = "{key}_import_{{token}}.json"
 # A native source's shaders: every file of these kinds in ``<source>/shaders/`` is baked to ``<file>.qsb``.
 SHADER_SUFFIXES = (".vert", ".frag", ".comp")
-MANIFEST_NAME = "remote_build_manifest.json"
 MANIFEST_SCHEMA = 1
 POLL_SECONDS = 15.0
 RUN_APPEAR_SECONDS = 120.0
@@ -91,6 +95,7 @@ RUN_APPEAR_SECONDS = 120.0
 IDENTITY_QUERY_SECONDS = 20.0
 FAILED_LOG_LINES = 200
 STAGING_DIR = Path("build") / "github_remote"
+EARLIER_DIR = REPO_ROOT / "build" / "earlier_build"      # (runner) what is fetched of another run
 # The worker's reports in the manifest and the artifact: checkout-relative ``logs/<report>`` keys (the workflow
 # uploads ``logs/``). Locally they are copied into the build evidence folder (``log_dir``,
 # ``tools.build_evidence.build_evidence_dir``), which the product's fresh-start clear of ``logs/`` never touches.
@@ -118,7 +123,8 @@ class RemoteTarget:
     # A native module's source folder in the repository (the native workflow's ``source`` input).
     source: str = ""
     # A product: the module target whose build it carries in its release tree (its payload dirs include that
-    # target's), compiled by the same run through the native workflow and checked by a frozen probe.
+    # target's), compiled by the same run through the native workflow and checked by a frozen probe. Every product also
+    # carries the module for its own sounds (``CARRIED``), of the audio workflow's build in the same run.
     native: str = ""
     platform: str = "windows-x86_64"
     import_name: str = ""
@@ -131,15 +137,14 @@ class RemoteTarget:
 
     @property
     def artifacts(self) -> tuple[str, ...]:
-        carried = (MODULE_TARGETS[self.native].primary,) if self.native else ()
-        return (self.primary, *self.companions, *carried)
+        return (self.primary, *self.companions, *(one.module for one in CARRIED if self.native))
 
     @property
     def published_dirs(self) -> tuple[str, ...]:
-        """The release directories a retrieval of this target publishes locally. A product's carried native core is
-        validated in its staging artifact and manifest but never published: ``release/native_module`` belongs to the
-        native target alone (last-writer-wins otherwise: each product job compiles its own copy of the core)."""
-        carried = MODULE_TARGETS[self.native].payload_dirs if self.native else ()
+        """The release directories a retrieval of this target publishes locally. What a product carries is validated in
+        its staging artifact and manifest but never published: ``release/native_module`` and ``release/app_sound`` belong
+        to their own targets alone (last-writer-wins otherwise: each product job compiles its own copies)."""
+        carried = {one.folder for one in CARRIED if self.native}
         return tuple(directory for directory in self.payload_dirs if directory not in carried)
 
     @property
@@ -189,17 +194,17 @@ DEFAULT_NATIVE_TARGET = "native_module"
 
 
 def _audio_target(key: str, payload: str, filename: str, platform: str) -> RemoteTarget:
-    from tools.audio_module_build import listener_folder, report_names
+    from tools.audio_module_build import folders, report_names
 
     return RemoteTarget(
-        key, (payload, listener_folder(payload)), f"{payload}/{filename}", workflow=AUDIO_WORKFLOW_FILE, module=True, audio=True,
+        key, folders(payload), f"{payload}/{filename}", workflow=AUDIO_WORKFLOW_FILE, module=True, audio=True,
         source="native/audio", platform=platform, import_name="_srpss_audio_core",
         reports=(NATIVE_BUILD_LOG.format(key=key), *report_names(key, platform)),
     )
 
 
-# The music player's audio core. Its own table: Build Runner, the products and the graphics core's rules go by
-# MODULE_TARGETS and never see it.
+# The audio core: the music player's modules, and the one with which the products play their own sounds. Its own table:
+# Build Runner and the graphics core's rules go by MODULE_TARGETS and never see it.
 AUDIO_TARGETS: dict[str, RemoteTarget] = {
     "audio_module": _audio_target("audio_module", "audio_module", "_srpss_audio_core.pyd", "windows-x86_64"),
     "audio_module_linux": _audio_target("audio_module_linux", "linux/audio_module", "_srpss_audio_core.abi3.so",
@@ -209,12 +214,31 @@ AUDIO_TARGETS: dict[str, RemoteTarget] = {
 # in release/native_module (``place-native``) and freezes and runs the probe of it (scripts/venv/
 # windows_product_native_probe.py), whose actual-product report is required for publication.
 CARRIED_NATIVE = MODULE_TARGETS[DEFAULT_NATIVE_TARGET]
+
+
+@dataclass(frozen=True)
+class CarriedModule:
+    """What every product carries and other workflows compile, by where its validated build lies."""
+
+    module: str      # its file, below ``release/``
+    probe: str       # the product's own argument that takes it from the product's folder and tries it (``main.main()``)
+    field: str       # the probe's answer in the product's report
+    packaged: str    # where the build tree and a finished Dashboard have it
+
+    @property
+    def folder(self) -> str:
+        return str(PurePosixPath(self.module).parent)
+
+
+CARRIED_SOUND = CarriedModule("app_sound/_srpss_app_sound.pyd", "--app-sound-probe", "sound", "core/audio/_srpss_app_sound.pyd")
+CARRIED = (CarriedModule(CARRIED_NATIVE.primary, "--native-core-probe", "probe", "rendering/native/_srpss_native_core.pyd"),
+           CARRIED_SOUND)
 # One report per product and token: the products' reports share a retrieved ``logs/`` folder (and ``release/native_module``).
 NATIVE_PROBE_REPORT = "native_core_frozen_probe_{key}_{token}.json"
 
 
 def _product(key: str, own_dirs: tuple[str, ...], primary: str, companions: tuple[str, ...] = ()) -> RemoteTarget:
-    return RemoteTarget(key, (*own_dirs, *CARRIED_NATIVE.payload_dirs), primary, companions,
+    return RemoteTarget(key, (*own_dirs, *(one.folder for one in CARRIED)), primary, companions,
                         reports=(NATIVE_PROBE_REPORT,), native=CARRIED_NATIVE.key)
 
 
@@ -836,40 +860,45 @@ def _validate_linux_module(root: Path, manifest: dict, target: RemoteTarget, tok
 
 def loaded_from_own_payload(probe: dict, forbidden: Sequence[Path] = ()) -> bool:
     """A product's own probe report names the runtime root it runs from and the core it loaded (Windows paths): the
-    core lies inside that root and is neither a ``native_module`` staging folder nor any ``forbidden`` path."""
+    module lies inside that root and in no staging folder (``CARRIED``) nor below any ``forbidden`` path."""
     runtime, module = probe.get("runtime_root"), probe.get("module_path")
     if not isinstance(runtime, str) or not isinstance(module, str) or not runtime or not module:
         return False
     runtime_path, module_path = PureWindowsPath(runtime), PureWindowsPath(module)
-    if not module_path.is_relative_to(runtime_path) or "native_module" in (part.lower() for part in module_path.parts):
+    if (not module_path.is_relative_to(runtime_path)
+            or {one.folder for one in CARRIED} & {part.lower() for part in module_path.parts}):
         return False
     return not any(module_path.is_relative_to(PureWindowsPath(str(path))) for path in forbidden)
 
 
 def _validate_carried_module(staging: Path, manifest: dict[str, Any], target: RemoteTarget, *, commit: str,
                              version: str, token: str, qt_version: str, shaders: tuple[str, ...]) -> None:
-    """A product's carried native core is the native workflow's validated build of the same commit and run (its own
-    manifest, kept beside it, says so and names exactly the files the product publishes there), and its frozen probe
-    loaded it in a frozen build."""
+    """The modules a product carries are their own workflows' validated builds (each one's own manifest, kept beside it, says
+    so and names exactly the files the product publishes there): the native core's of the same commit and run, the audio
+    core's the one the runner admitted for this commit. And the product's frozen probes loaded them in a frozen build."""
 
-    module = MODULE_TARGETS[target.native]
-    folder = f"release/{module.payload_dirs[0]}/"
-    try:
-        carried = json.loads((staging / folder / MANIFEST_NAME).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise RemoteBuildError(f"the product carries no readable {folder}{MANIFEST_NAME}: {exc}") from exc
-    expected = {"schema": MANIFEST_SCHEMA, "target": module.key, "commit": commit, "version": version, "token": token}
-    for name, value in expected.items():
-        if carried.get(name) != value:
-            raise RemoteBuildError(f"the carried native core's manifest {name} is {carried.get(name)!r}, "
-                                   f"expected {value!r}")
-    _validate_module(carried, module, qt_version, shaders)
-    built = {name: entry for name, entry in (carried.get("files") or {}).items() if name.startswith(folder)}
-    published = {name: entry for name, entry in manifest["files"].items()
-                 if name.startswith(folder) and name != folder + MANIFEST_NAME}
-    if not built or built != published:
-        raise RemoteBuildError(f"the product's {folder} is not the native workflow's build: "
-                               f"{sorted(set(built) ^ set(published)) or 'different bytes'}")
+    for one, module in zip(CARRIED, (MODULE_TARGETS[target.native], AUDIO_TARGETS["audio_module"]), strict=True):
+        folder = f"release/{one.folder}/"
+        expected = {"schema": MANIFEST_SCHEMA, "target": module.key}
+        try:
+            if module.audio:
+                carried, _identity = read_identity(staging / folder, module.key, commit)
+            else:
+                carried = json.loads((staging / folder / MANIFEST_NAME).read_text(encoding="utf-8"))
+                expected.update(commit=commit, version=version, token=token)
+        except (OSError, ValueError) as exc:
+            raise RemoteBuildError(f"the product carries no readable {folder}{MANIFEST_NAME}: {exc}") from exc
+        for name, value in expected.items():
+            if carried.get(name) != value:
+                raise RemoteBuildError(f"the manifest {name} of {one.module} is {carried.get(name)!r}, expected {value!r}")
+        if not module.audio:
+            _validate_module(carried, module, qt_version, shaders)
+        built = {name: entry for name, entry in (carried.get("files") or {}).items() if name.startswith(folder)}
+        published = {name: entry for name, entry in manifest["files"].items()
+                     if name.startswith(folder) and name not in (folder + MANIFEST_NAME, folder + IDENTITY_NAME)}
+        if not built or built != published:
+            raise RemoteBuildError(f"the product's {folder} is not its own workflow's build: "
+                                   f"{sorted(set(built) ^ set(published)) or 'different bytes'}")
     probe = REPORTS_PREFIX + NATIVE_PROBE_REPORT.format(key=target.key, token=token)
     if probe not in manifest["files"]:
         raise RemoteBuildError(f"the product lists no frozen probe report {probe}")
@@ -878,8 +907,7 @@ def _validate_carried_module(staging: Path, manifest: dict[str, Any], target: Re
     except (OSError, ValueError) as exc:
         raise RemoteBuildError(f"the frozen probe report {probe} is unreadable: {exc}") from exc
     if report.get("ok") is not True or report.get("frozen") is not True:
-        raise RemoteBuildError(f"the frozen probe did not load the native core: {report.get('checks')}")
-    module_hash = manifest["files"]["release/" + module.primary]["sha256"]
+        raise RemoteBuildError(f"the frozen probe did not load the product's modules: {report.get('checks')}")
     products = report.get("products")
     expected = {"release/" + path for path in (target.primary, *target.companions)}
     if (not isinstance(products, list) or len(products) != len(expected)
@@ -887,23 +915,25 @@ def _validate_carried_module(staging: Path, manifest: dict[str, Any], target: Re
         raise RemoteBuildError("native proof must cover the actual product and every companion executable")
     isolation = report.get("isolation")
     hidden = isolation.get("hidden") if isinstance(isolation, dict) else None
-    if not isinstance(hidden, list) or "release/" + module.payload_dirs[0] not in hidden or isolation.get("restored") is not True:
-        raise RemoteBuildError("actual-product native proof was not taken with the staging native_module tree out of "
-                               "sight; the sibling may have supplied the core")
-    for item in products:
-        evidence = item.get("probe", {})
-        if (item.get("artifact_sha256") != manifest["files"][item["artifact"]]["sha256"]
-                or not isinstance(evidence, dict)
-                or evidence.get("ok") is not True or evidence.get("frozen") is not True
-                or evidence.get("module_sha256") != module_hash):
-            raise RemoteBuildError("actual-product native proof does not match the shipped executable/module bytes")
-        if not loaded_from_own_payload(evidence):
-            raise RemoteBuildError("actual-product native proof did not load the core from the product's own payload: "
-                                   f"{evidence.get('module_path')!r} under {evidence.get('runtime_root')!r}")
-    if target.key == "dashboard":
-        packaged = "release/dashboard/rendering/native/_srpss_native_core.pyd"
-        if manifest["files"].get(packaged, {}).get("sha256") != module_hash:
-            raise RemoteBuildError("Dashboard omits the validated native module from its installed payload")
+    if (not isinstance(hidden, list) or not {"release/" + one.folder for one in CARRIED} <= set(hidden)
+            or isolation.get("restored") is not True):
+        raise RemoteBuildError("actual-product native proof was not taken with the staging trees of its modules out of "
+                               "sight; one of them may have supplied a module")
+    for one in CARRIED:
+        module_hash = manifest["files"]["release/" + one.module]["sha256"]
+        for item in products:
+            evidence = item.get(one.field)
+            if (item.get("artifact_sha256") != manifest["files"][item["artifact"]]["sha256"]
+                    or not isinstance(evidence, dict)
+                    or evidence.get("ok") is not True or evidence.get("frozen") is not True
+                    or evidence.get("module_sha256") != module_hash):
+                raise RemoteBuildError(f"actual-product proof of {one.module} does not match the shipped executable/module bytes")
+            if not loaded_from_own_payload(evidence):
+                raise RemoteBuildError(f"actual-product proof did not load {one.module} from the product's own payload: "
+                                       f"{evidence.get('module_path')!r} under {evidence.get('runtime_root')!r}")
+        if target.key == "dashboard" and manifest["files"].get(
+                "release/dashboard/" + one.packaged, {}).get("sha256") != module_hash:
+            raise RemoteBuildError(f"Dashboard omits the validated {one.module} from its installed payload")
 
 
 # Inputs actually compiled or used to bake the Linux native artifact; proof harnesses are excluded.
@@ -912,6 +942,31 @@ LINUX_NATIVE_INPUTS = (
     "native/core/build_linux.py", "widgets/spotify_visualizer/shaders/spectrum.frag",
     "native/tool_requirements.txt", "tools/native_sdk_fetch.py", ".github/workflows/native-module-linux.yml",
 )
+# All that makes the audio core and its proof: its sources, tests and controls, the pinned libraries, the workflow (which
+# names the systems it runs on), and what its check and its judge load from elsewhere. This file is not among them: all it
+# adds is the manifest, and today's rules look at that again when a build is taken.
+AUDIO_INPUTS = (
+    "native/audio", f".github/workflows/{AUDIO_WORKFLOW_FILE}", "tools/audio_module_build.py", "tools/linux_native_inventory.py",
+    "rendering/native/elf_check.py", "rendering/native/linux_runtime.py", "rendering/native/runtime_check.py",
+    "core/audio/core_module.py", "core/audio/news.py", "core/build_profile.py", "core/smp.py",
+    "smp/audio/loader.py", "smp/audio/ring.py", "smp/audio/ring_layout.py",
+)
+
+
+@dataclass(frozen=True)
+class EarlierBuild:
+    """What lets a product take a module that another run has built, instead of building the same thing again."""
+
+    inputs: tuple[str, ...]       # what must not differ between the two commits
+    workflows: tuple[str, ...]    # the runs that build it: its own, and those of the products
+    job: str = ""                 # their last job, which puts it up when all others are green ("": the run is only that)
+
+
+# The Linux native core by the run ID Build Runner passes, the audio core by looking for one (``find_build``).
+EARLIER: dict[str, EarlierBuild] = {
+    "native_module_linux": EarlierBuild(LINUX_NATIVE_INPUTS, ("native-module-linux.yml",)),
+    **dict.fromkeys(AUDIO_TARGETS, EarlierBuild(AUDIO_INPUTS, (AUDIO_WORKFLOW_FILE, WORKFLOW_FILE, "linux-build.yml"), "finish")),
+}
 
 
 def _later_main_head(root: Path, sha: str, head: object) -> bool:
@@ -956,22 +1011,59 @@ def _validate_run_identity(data: dict, target: RemoteTarget, sha: str, token: st
         raise RemoteBuildError(f"Recovery run {run_id} identity mismatch: {', '.join(mismatched)}")
 
 
-def validate_linux_product_native(root: Path, artifact: Path, product_commit: str, run_id: str, run_attempt: str, run_receipt: Path) -> dict:
-    """Admit one explicit native run against its own evidence and the product's compiled inputs."""
-    if not re.fullmatch(r"[1-9][0-9]*", str(run_id)) or not re.fullmatch(r"[0-9a-f]{40}", product_commit):
-        raise RemoteBuildError("explicit native run ID and product commit are required")
+def _need_commit(root: Path, sha: str) -> None:
+    """A product's checkout holds its own commit alone; that of an earlier build is fetched when it is asked for."""
+    try:
+        _git(root, "cat-file", "-e", f"{sha}^{{commit}}")
+    except RemoteBuildError:
+        shallow = _git(root, "rev-parse", "--is-shallow-repository").strip() == "true"
+        _git(root, "fetch", "--quiet", "--no-tags", *(("--depth=1",) if shallow else ()), "origin", sha)
+
+
+def _need_clean(root: Path, key: str, product_commit: str) -> None:
     if _git(root, "rev-parse", "HEAD").strip() != product_commit:
         raise RemoteBuildError("product commit is not the current checkout")
-    work_inputs = (*LINUX_NATIVE_INPUTS, "requirements.txt")
+    work_inputs = (*EARLIER[key].inputs, "requirements.txt")
     if (_git(root, "diff", "--name-only", "HEAD", "--", *work_inputs).strip()
             or _git(root, "ls-files", "--others", "--exclude-standard", "--", *work_inputs).strip()):
         raise RemoteBuildError("uncommitted native build inputs cannot be admitted")
+
+
+def _changed(root: Path, one: str, other: str, paths: Sequence[str]) -> list[str]:
+    """What differs, by its names alone: a runner's clone may hold the folders of every commit and no files of the others."""
+    return _git(root, "diff", "--name-only", "--no-renames", one, other, "--", *paths).splitlines()
+
+
+def _validate_maker(run: dict, earlier: EarlierBuild, run_id: int) -> None:
+    """GitHub's word on a run that left a module: one of our own workflows, started by hand or by Build Runner in this very
+    repository, and the job that puts the module up, last of all, was green in the attempt that did it."""
+    def of(name: str) -> Any:
+        return (run.get(name) or {}).get("id")
+
+    if (run.get("id") != run_id or run.get("event") != "workflow_dispatch" or of("repository") is None
+            or of("head_repository") != of("repository")
+            or run.get("path") not in {f".github/workflows/{name}" for name in earlier.workflows}):
+        raise RemoteBuildError(f"run {run_id} is no build of ours: {run.get('path')}, started by {run.get('event')}")
+    if not any(str(job.get("name", "")).rpartition(" / ")[2] == earlier.job and job.get("conclusion") == "success"
+               for job in run.get("jobs") or ()):
+        raise RemoteBuildError(f"run {run_id} was not green to its end: no job {earlier.job!r} of it succeeded")
+
+
+def admit_build(root: Path, key: str, artifact: Path, product_commit: str, run_id: str, run_attempt: str,
+                run_receipt: Path, *, own_run: str = "") -> dict:
+    """Admit one build of a module by the run that made it, for a product of another commit: on its own evidence, on
+    GitHub's word about the run (``run_receipt``, see ``fetch_build``), and because nothing it was made from differs
+    between the two commits. ``own_run`` is the run that asks: what it has built itself needs no word on who made it."""
+    earlier, target = EARLIER[key], ALL_TARGETS[key]
+    if not re.fullmatch(r"[1-9][0-9]*", str(run_id)) or not _SHA.fullmatch(product_commit):
+        raise RemoteBuildError("explicit native run ID and product commit are required")
+    _need_clean(root, key, product_commit)
     manifest = _read_report(artifact / MANIFEST_NAME)
     native_commit = manifest.get("commit")
     token = manifest.get("token")
-    if not isinstance(native_commit, str) or not re.fullmatch(r"[0-9a-f]{40}", native_commit):
+    if not isinstance(native_commit, str) or not _SHA.fullmatch(native_commit):
         raise RemoteBuildError("native artifact has no valid source commit")
-    if not isinstance(token, str) or not re.fullmatch(r"[0-9]{8}_[0-9]{6}_[0-9]{6}", token):
+    if not isinstance(token, str) or not RUN_TOKEN.fullmatch(token):
         raise RemoteBuildError("native artifact has no valid token")
     if (not re.fullmatch(r"[1-9][0-9]*", str(run_attempt))
             or manifest.get("github_run_attempt") != str(run_attempt)):
@@ -979,26 +1071,134 @@ def validate_linux_product_native(root: Path, artifact: Path, product_commit: st
     if manifest.get("github_run_id") != str(run_id):
         raise RemoteBuildError("native artifact run ID does not match requested run")
     run = _read_report(run_receipt)
-    _validate_run_identity(run, ALL_TARGETS["native_module_linux"], native_commit, token, int(run_id), root)
-    if (run.get("status") != "completed" or run.get("conclusion") != "success"
-            or type(run.get("run_attempt")) is not int or str(run["run_attempt"]) != str(run_attempt)):
-        raise RemoteBuildError("native workflow run is not the verified successful attempt")
-    for path in LINUX_NATIVE_INPUTS:
-        for commit in (native_commit, product_commit):
-            _git(root, "cat-file", "-e", f"{commit}:{path}")
-    changed = _git(root, "diff", "--name-only", native_commit, product_commit, "--", *LINUX_NATIVE_INPUTS)
-    if changed.strip():
-        raise RemoteBuildError(f"native compiled inputs changed: {changed.strip()}")
-    native_contract = linux_contract_at_commit(root, native_commit)
-    if native_contract != linux_contract_at_commit(root, product_commit):
-        raise RemoteBuildError("native ABI, stable API or PySide pin differs from product")
-    qt = qt_version_at_commit(root, native_commit)
-    validate_staging(artifact, "native_module_linux", commit=native_commit,
-                     version=version_at_commit(root, native_commit), token=token, qt_version=qt,
-                     shaders=shaders_at_commit(root, native_commit, "native/core"),
-                     linux_contract=native_contract, expected_run_id=str(run_id),
-                     expected_run_attempt=str(run_attempt))
+    if earlier.job:
+        if str(run_id) != own_run:
+            _validate_maker(run, earlier, int(run_id))
+    else:
+        _validate_run_identity(run, target, native_commit, token, int(run_id), root)
+        if (run.get("status") != "completed" or run.get("conclusion") != "success"
+                or type(run.get("run_attempt")) is not int or str(run["run_attempt"]) != str(run_attempt)):
+            raise RemoteBuildError("native workflow run is not the verified successful attempt")
+    for commit in (native_commit, product_commit):
+        _need_commit(root, commit)
+        missing = set(earlier.inputs) - set(_git(root, "ls-tree", "--name-only", commit, "--", *earlier.inputs).splitlines())
+        if missing:
+            raise RemoteBuildError(f"{commit} has no {', '.join(sorted(missing))}: its native inputs cannot be compared")
+    changed = _changed(root, native_commit, product_commit, earlier.inputs)
+    # A run executes the workflow of the head it was started on, which may be later than the commit it was told to build.
+    head = run.get("head_sha")
+    if str(run_id) != own_run and head != native_commit:
+        _need_commit(root, str(head))
+        changed += _changed(root, str(head), product_commit, (f".github/workflows/{target.workflow}",))
+    if changed:
+        raise RemoteBuildError(f"native compiled inputs changed: {', '.join(changed)}")
+    checks: dict[str, Any] = {}
+    if target.audio:
+        checks["audio_contract"] = audio_contract_at_commit(root, native_commit)
+    else:
+        checks["linux_contract"] = linux_contract_at_commit(root, native_commit)
+        if checks["linux_contract"] != linux_contract_at_commit(root, product_commit):
+            raise RemoteBuildError("native ABI, stable API or PySide pin differs from product")
+        checks["qt_version"] = qt_version_at_commit(root, native_commit)
+        checks["shaders"] = shaders_at_commit(root, native_commit, target.source)
+    validate_staging(artifact, key, commit=native_commit, version=version_at_commit(root, native_commit), token=token,
+                     expected_run_id=str(run_id), expected_run_attempt=str(run_attempt), **checks)
     return {"native_commit": native_commit, "product_commit": product_commit, "native_run_id": str(run_id), "native_run_attempt": str(run_attempt)}
+
+
+def _digest(text: object) -> str:
+    """GitHub's record says ``sha256:`` before it, the action that uploads does not."""
+    return str(text or "").removeprefix("sha256:")
+
+
+def fetch_build(cli: GitHubCli, key: str, run_id: str, to: Path, receipt: Path, *, digest: str = "") -> dict:
+    """(Runner) What run ``run_id`` has left of ``key``, unpacked into ``to``, only if it is byte for byte what GitHub has on
+    record for it, and what ``digest`` says where the caller was told one. ``receipt`` gets GitHub's word about the run."""
+    artifact = ALL_TARGETS[key].artifact
+    stored = cli.run_artifact(int(run_id), artifact)
+    if stored is None:
+        raise RemoteBuildError(f"run {run_id} holds no {artifact}, or none any more")
+    shutil.rmtree(to, ignore_errors=True)
+    to.mkdir(parents=True)
+    packed = to.with_name(to.name + ".zip")
+    try:
+        cli.artifact_zip(int(stored["id"]), packed)
+        found = sha256_file(packed)
+        for whose, said in (("GitHub's record", _digest(stored.get("digest"))), ("the job that chose it", _digest(digest) or found)):
+            if found != said:
+                raise RemoteBuildError(f"{artifact} of run {run_id} is not what {whose} says: its digest is {found}, not "
+                                       f"{said or 'on record'}")
+        with zipfile.ZipFile(packed) as archive:
+            archive.extractall(to)
+    finally:
+        packed.unlink(missing_ok=True)
+    run = cli.run_record(int(run_id))
+    attempt = str(_read_report(to / MANIFEST_NAME).get("github_run_attempt") or "")
+    run["jobs"] = cli.attempt_jobs(int(run_id), int(attempt)) if re.fullmatch(r"[1-9][0-9]*", attempt) else []
+    run["artifact"] = stored
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    receipt.write_text(json.dumps(run), encoding="utf-8")
+    print(f"[REMOTE-BUILD] {artifact} of run {run_id} ({run.get('html_url')}), attempt {attempt}: sha256 {found}", flush=True)
+    return {**stored, "digest": found, "attempt": attempt}
+
+
+def _unfit(root: Path, key: str, commit: str, product_commit: str) -> str:
+    """Why a build of ``commit`` cannot stand in for one of ``product_commit`` ("": it can)."""
+    try:
+        _git(root, "cat-file", "-e", f"{commit}^{{commit}}")
+    except RemoteBuildError:
+        return "its commit is no longer in the repository"
+    changed = _changed(root, commit, product_commit, EARLIER[key].inputs)
+    return f"other inputs: {changed[0]}{f' and {len(changed) - 1} more' if len(changed) > 1 else ''}" if changed else ""
+
+
+def find_build(root: Path, cli: GitHubCli, key: str, product_commit: str, compiler: dict, work: Path) -> dict | None:
+    """(Runner) The newest green build whose inputs are those of ``product_commit``, admitted, with the digest of what it
+    left. None when there is none: the caller builds. A build that has the inputs and is not what it says it is raises:
+    that is no reason to build anew in silence."""
+    _need_clean(root, key, product_commit)
+    earlier, target = EARLIER[key], ALL_TARGETS[key]
+    tomorrow = (datetime.now(timezone.utc) + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    print(f"[REMOTE-BUILD] Looking for a green {target.artifact} with the inputs of {product_commit}", flush=True)
+    looked: dict[str, str] = {}
+    for stored in cli.artifacts(target.artifact):
+        maker = stored.get("workflow_run") or {}
+        run_id, head = maker.get("id"), str(maker.get("head_sha"))
+        if (stored.get("expired") or str(stored.get("expires_at")) < tomorrow
+                or maker.get("head_repository_id") != maker.get("repository_id")):
+            continue
+        if head not in looked:
+            looked[head] = _unfit(root, key, head, product_commit)
+        reason = looked[head]
+        if not reason:
+            path = str(cli.run_record(int(run_id)).get("path"))
+            reason = "" if PurePosixPath(path).name in earlier.workflows else f"made by {path}"
+        if not reason:
+            folder, receipt = work / "module", work / "run.json"
+            fetched = fetch_build(cli, key, str(run_id), folder, receipt)
+            manifest = _read_report(folder / MANIFEST_NAME)
+            built, token = str(manifest.get("commit")), manifest.get("token")
+            # Some honestly say themselves that they are something else: another commit than the run's head was asked for, the
+            # machine had another compiler, or a product went on without a file that its maker's server did not give out.
+            reason = "" if built == head else _unfit(root, key, built, product_commit)
+            if not reason and manifest.get("compiler") != compiler:
+                reason = f"compiled by {manifest.get('compiler')}, this machine has {compiler}"
+            if not reason and _read_report(folder / REPORTS_DIR / f"{key}_judge_{token}.json").get("absent"):
+                reason = "its judge had to do without some of its files"
+        if reason:
+            print(f"[REMOTE-BUILD]   run {run_id} of {head[:8]}: {reason}", flush=True)
+            continue
+        try:
+            identity = admit_build(root, key, folder, product_commit, str(run_id), fetched["attempt"], receipt)
+        except RemoteBuildError as exc:
+            raise RemoteBuildError(f"run {run_id} has the inputs of {product_commit} but is not what it says it is: {exc}. "
+                                   f"The newest fitting build is taken: build one by hand to pass this one by "
+                                   f"(run --target {key})") from exc
+        print(f"[REMOTE-BUILD] TAKEN: {target.artifact} of run {run_id}, built from {identity['native_commit']} on "
+              f"{stored.get('created_at')} with the same inputs; sha256 {fetched['digest']}", flush=True)
+        return {**identity, "digest": fetched["digest"]}
+    print(f"[REMOTE-BUILD] No build fits: {target.artifact} is built and proven now", flush=True)
+    return None
 
 
 def place_native_module(root: Path, artifact_dir: Path, commit: str, token: str) -> tuple[Path, ...]:
@@ -1029,12 +1229,30 @@ def place_native_module(root: Path, artifact_dir: Path, commit: str, token: str)
     return tuple(placed)
 
 
+def place_app_sound(root: Path, artifact_dir: Path, commit: str, run_id: str, receipt: Path, target_key: str,
+                    own_run: str) -> tuple[Path, ...]:
+    """(Runner, product build) Of the audio workflow's artifact, this run's or an earlier one's (``admit_build``), the one
+    module that a product carries: placed in its folder below ``release/``, with its licence texts, the manifest and the
+    identity beside it. The player's two stay in the artifact."""
+
+    target = AUDIO_TARGETS[target_key]
+    attempt = str(_read_report(artifact_dir / MANIFEST_NAME).get("github_run_attempt") or "")
+    identity = admit_build(root, target_key, artifact_dir, commit, run_id, attempt, receipt, own_run=own_run)
+    folder = next(one for one in target.payload_dirs if PurePosixPath(one).name == CARRIED_SOUND.folder)
+    payload = root / "release" / folder
+    shutil.rmtree(payload, ignore_errors=True)
+    shutil.copytree(artifact_dir / "release" / folder, payload)
+    shutil.copy2(artifact_dir / MANIFEST_NAME, payload / MANIFEST_NAME)
+    (payload / IDENTITY_NAME).write_text(json.dumps(identity, indent=2) + "\n", encoding="utf-8")
+    return tuple(path for path in payload.rglob("*") if path.is_file())
+
+
 # --------------------------------------------------------------------------------------------- publish (local)
 
 
 def publish_payload(staging: Path, release_dir: Path, target_key: str) -> tuple[Path, ...]:
     """Swap the validated payload directories into ``release_dir``; on any failure restore the previous ones. A
-    product's carried native core is not among them (``RemoteTarget.published_dirs``)."""
+    product's carried modules are not among them (``RemoteTarget.published_dirs``)."""
 
     target = ALL_TARGETS[target_key]
     release_dir.mkdir(parents=True, exist_ok=True)
@@ -1337,6 +1555,35 @@ class GitHubCli:
 
     def download(self, run_id: int, artifact: str, destination: Path) -> None:
         self._call("run", "download", str(run_id), "--name", artifact, "--dir", str(destination), timeout=None)
+
+    def _ask(self, path: str, *more: str) -> str:
+        return self._call("api", f"repos/{{owner}}/{{repo}}/actions/{path}", *more) or ""
+
+    def artifacts(self, name: str) -> list[dict]:
+        """Every stored artifact of that name, the newest first."""
+        listed = self._ask(f"artifacts?name={name}&per_page=100", "--paginate", "--jq", ".artifacts[] | tojson").splitlines()
+        return sorted((json.loads(line) for line in listed if line), key=lambda one: str(one.get("created_at")), reverse=True)
+
+    def run_artifact(self, run_id: int, name: str) -> dict | None:
+        """What a run still holds under that name; of a repeated run the last one."""
+        held = json.loads(self._ask(f"runs/{run_id}/artifacts?name={name}&per_page=100") or "{}").get("artifacts") or []
+        return max((one for one in held if not one.get("expired")), key=lambda one: str(one.get("created_at")), default=None)
+
+    def run_record(self, run_id: int) -> dict:
+        return json.loads(self._ask(f"runs/{run_id}") or "{}")
+
+    def attempt_jobs(self, run_id: int, attempt: int) -> list[dict]:
+        listed = json.loads(self._ask(f"runs/{run_id}/attempts/{attempt}/jobs?per_page=100") or "{}")
+        return [{name: job.get(name) for name in ("name", "conclusion")} for job in listed.get("jobs") or ()]
+
+    def artifact_zip(self, artifact_id: int, destination: Path) -> None:
+        """An artifact as it is stored: ``gh run download`` unpacks it and says nothing about its digest."""
+        with destination.open("wb") as stream:
+            completed = subprocess.run(
+                ["gh", "api", f"repos/{{owner}}/{{repo}}/actions/artifacts/{artifact_id}/zip"], cwd=REPO_ROOT, stdout=stream,
+                stderr=subprocess.PIPE, timeout=600, env=cli_environment(), **_no_window())
+        if completed.returncode:
+            raise RemoteBuildError(f"artifact {artifact_id} could not be fetched: {completed.stderr.decode(errors='replace').strip()}")
 
     def failed_log(self, run_id: int) -> str:
         completed = self._run(["gh", "run", "view", str(run_id), "--log-failed"], 120.0)
@@ -1798,9 +2045,13 @@ def _retrieve(repo_root, cli, key, run_id, url, commit, version, token, log_dir,
         manifest = validate_staging(staging, key, commit=commit.sha, version=version, token=token,
                                     qt_version=qt_version, shaders=shaders, **run_checks)
         log.write(f"Validated {len(manifest['files'])} files against the manifest (commit {commit.sha}, {version})")
+        if target.native:
+            _carried, sounds = read_identity(staging / "release" / CARRIED_SOUND.folder, "audio_module", commit.sha)
+            log.write(f"Its module for the app's sounds was built by run {sounds['native_run_id']} from {sounds['native_commit']}")
         if target.module:
             # A module keeps its validated manifest beside it: what it was built from and against (Qt, MSVC).
-            shutil.copy2(staging / MANIFEST_NAME, staging / "release" / target.payload_dirs[0] / MANIFEST_NAME)
+            for directory in target.payload_dirs:
+                shutil.copy2(staging / MANIFEST_NAME, staging / "release" / directory / MANIFEST_NAME)
             if target.audio:
                 log.write(f"Built from {manifest['native_source']}: ABI {manifest['native_abi']}, "
                           f"{manifest['compiler']['id']} {manifest['compiler']['version']}")
@@ -1912,6 +2163,35 @@ def _place_native_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _tell(output: str, values: dict[str, str]) -> None:
+    """For the workflow's next steps (``$GITHUB_OUTPUT``)."""
+    if output:
+        with Path(output).open("a", encoding="utf-8", newline="\n") as stream:
+            stream.writelines(f"{name}={value}\n" for name, value in values.items())
+
+
+def _fetch_build_command(args: argparse.Namespace) -> int:
+    fetched = fetch_build(GitHubCli(), args.target, args.run_id, Path(args.to).resolve(), Path(args.receipt).resolve())
+    _tell(args.output, {"attempt": fetched["attempt"]})
+    return 0
+
+
+def _find_build_command(args: argparse.Namespace) -> int:
+    compiler = _read_report(Path(args.compiler))
+    found = find_build(REPO_ROOT, GitHubCli(), args.target, args.commit, compiler, EARLIER_DIR / args.target) or {}
+    _tell(args.output, {"run_id": found.get("native_run_id", ""), "digest": found.get("digest", "")})
+    return 0
+
+
+def _place_sound_command(args: argparse.Namespace) -> int:
+    folder = EARLIER_DIR / args.target
+    fetch_build(GitHubCli(), args.target, args.run_id, folder / "module", folder / "run.json", digest=args.digest)
+    placed = place_app_sound(REPO_ROOT, folder / "module", args.commit, args.run_id, folder / "run.json", args.target,
+                             os.environ.get("GITHUB_RUN_ID", ""))
+    print(f"[REMOTE-BUILD] Placed the validated module for the app's own sounds ({len(placed)} files) in {placed[0].parent}")
+    return 0
+
+
 def _native_target_command(args: argparse.Namespace) -> int:
     print(module_target_for_source(args.source, args.platform).key)
     return 0
@@ -1935,6 +2215,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     place.add_argument("--artifact-dir", required=True)
     place.add_argument("--commit", required=True)
     place.add_argument("--token", required=True)
+    find = sub.add_parser("find-build", help="(audio workflow step) name the newest green build with this commit's inputs")
+    find.add_argument("--target", choices=sorted(AUDIO_TARGETS), required=True)
+    find.add_argument("--commit", required=True)
+    find.add_argument("--compiler", required=True, help="what native/audio/build.py --compiler has written")
+    find.add_argument("--output", default="")
+    fetch = sub.add_parser("fetch-build", help="(Linux product workflow step) fetch the native core of the run it was given")
+    fetch.add_argument("--target", choices=sorted(EARLIER), required=True)
+    fetch.add_argument("--run-id", required=True)
+    fetch.add_argument("--to", required=True)
+    fetch.add_argument("--receipt", required=True)
+    fetch.add_argument("--output", default="")
+    sound = sub.add_parser("place-sound", help="(product workflow step) fetch and admit the audio build of a run and place "
+                                                "the products' own module of it in release/")
+    sound.add_argument("--target", choices=sorted(AUDIO_TARGETS), required=True)
+    sound.add_argument("--commit", required=True)
+    sound.add_argument("--run-id", required=True)
+    sound.add_argument("--digest", required=True)
     native_target = sub.add_parser("native-target", help="(workflow step) print the module target a source builds")
     native_target.add_argument("--source", required=True)
     native_target.add_argument("--platform", choices=("windows-x86_64", "linux-x86_64"), default="windows-x86_64")
@@ -1949,6 +2246,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     commands = {"manifest": _manifest_command, "stage-native": _stage_native_command,
                 "native-target": _native_target_command, "place-native": _place_native_command,
+                "place-sound": _place_sound_command, "find-build": _find_build_command, "fetch-build": _fetch_build_command,
                 "run": _run_command, "recover": _run_command}
     try:
         return commands[args.command](args)

@@ -37,7 +37,8 @@ forbidden = {
     "core.gmail.gmail_client",
     "core.gmail.gmail_imap",
     "core.gmail.gmail_oauth",
-    "core.audio.notification_sound",
+    "core.audio.app_sounds",
+    "core.audio.core_module",
 }
 print(json.dumps(sorted(forbidden & set(sys.modules))))
 """
@@ -932,21 +933,10 @@ def test_notification_decision_runs_once_for_all_displays(
 ) -> None:
     backend, _tmp_path = _isolated_runtime
     manager = _QueuedIoManager()
-    player = SimpleNamespace(
-        file_path=None,
-        volume_percent=0,
-        plays=0,
-        set_file_path=lambda path: setattr(player, "file_path", path),
-        set_volume=lambda value: setattr(player, "volume_percent", value),
-        play=lambda: setattr(player, "plays", player.plays + 1),
-    )
-    import core.audio.notification_sound as notification_sound
+    asked = []
+    import core.audio.app_sounds as app_sounds
 
-    monkeypatch.setattr(
-        notification_sound.NotificationSoundPlayer,
-        "instance",
-        classmethod(lambda _cls: player),
-    )
+    monkeypatch.setattr(app_sounds, "app_sounds", lambda: SimpleNamespace(mail=lambda *wish: asked.append(wish)))
     monkeypatch.setattr(gmail_runtime, "automatic_service_updates_enabled", lambda: False)
     config = GmailRuntimeConfig(
         play_sound_on_new_mail=True,
@@ -967,9 +957,7 @@ def test_notification_decision_runs_once_for_all_displays(
     second.refresh()
     _run_task(manager.pop("gmail_fetch"))
 
-    assert player.plays == 1
-    assert player.file_path == "sound.wav"
-    assert player.volume_percent == 37
+    assert asked == [("sound.wav", 37)]
 
 
 def test_gmail_refresh_waits_for_transition_and_gui_publication(_isolated_runtime, monkeypatch):

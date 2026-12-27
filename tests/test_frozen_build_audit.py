@@ -14,6 +14,7 @@ from tools.frozen_build_audit import (
 
 REQUIRED = {
     "rendering.native._srpss_native_core",
+    "core.audio._srpss_app_sound", "core.audio.app_sounds",
     "rendering.quick.context_menu", "core.sources.image_bans",
     "engine.display_manager", "engine.screensaver_engine", "engine.image_queue",
     # The engine worker's spawn target, imported by name in the frozen child (native core P2b slice 5.7).
@@ -51,6 +52,20 @@ def _native(root: Path, data: bytes = b"native A", *, copy: bytes | None = b"nat
     if copy is not None:
         (root / "rendering/native").mkdir(parents=True, exist_ok=True)
         (root / "rendering/native/_srpss_native_core.pyd").write_bytes(copy)
+    _sound(root)
+
+
+def _sound(root: Path, data: bytes = b"sounds", *, copy: bytes | None = b"sounds", listed: bytes = b"sounds") -> None:
+    """The same of the module that plays the app's own sounds."""
+    folder = root / "release/app_sound"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "_srpss_app_sound.pyd").write_bytes(data)
+    (folder / "remote_build_manifest.json").write_text(json.dumps({"files": {
+        "release/app_sound/_srpss_app_sound.pyd": {"sha256": hashlib.sha256(listed).hexdigest()}}}), encoding="utf-8")
+    (root / "core/audio").mkdir(parents=True, exist_ok=True)
+    (root / "core/audio/_srpss_app_sound.pyd").unlink(missing_ok=True)
+    if copy is not None:
+        (root / "core/audio/_srpss_app_sound.pyd").write_bytes(copy)
 
 
 def _repo(tmp_path: Path) -> Path:
@@ -174,6 +189,26 @@ def test_verify_receipt_identifies_specific_compiled_file(tmp_path):
     assert "core.sources.image_bans" in saved["required_compiled_modules"]
     assert saved["native_core"]["sha256"] == hashlib.sha256(b"native A").hexdigest()      # the receipt names the bytes
     assert saved["native_core"]["build_copy_sha256"] == saved["native_core"]["sha256"]
+    assert saved["app_sound"]["sha256"] == saved["app_sound"]["build_copy_sha256"] == hashlib.sha256(b"sounds").hexdigest()
+
+
+@pytest.mark.parametrize("damage", [{"copy": b"planted"}, {"copy": None}, {"data": b"another build", "copy": b"another build"}])
+def test_a_stale_or_wrong_module_for_the_apps_sounds_is_refused_and_a_changed_one_is_another_build(tmp_path, damage, capsys):
+    root = _repo(tmp_path)
+    _native(root)
+    assert main(["fingerprint", "--root", str(root)]) == 0
+    before = source_fingerprint(root)[0]
+    _sound(root, **damage)
+    assert source_fingerprint(root)[0] != before
+    assert main(["fingerprint", "--root", str(root)]) == 1
+    assert "app_sound" in capsys.readouterr().err
+
+
+def test_a_product_with_qt_multimedia_is_refused(tmp_path):
+    root = _repo(tmp_path)
+    report = _report(tmp_path, triggers=_POST_LOAD_QTCORE_ONLY + '<module name="PySide6.QtMultimedia" kind="Extension" />')
+    with pytest.raises(ValueError, match="QtMultimedia"):
+        verify_report(root, report, source_fingerprint(root)[0][:20])
 
 
 def test_workers_fail_closed_and_onefile_cache_does_not_reuse_stale_snapshot():

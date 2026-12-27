@@ -12,7 +12,9 @@
 # Each product also carries the native core (N2.1): the job "native" runs the reusable
 # native-module.yml for the same commit and token; the build job validates its artifact, places it in
 # release/native_module before compilation, embeds it through the canonical workers, and runs the actual
-# product/companion native-import probes. The sibling module alone is not product inclusion evidence.
+# product/companion native-import probes. The sibling module alone is not product inclusion evidence. The job "audio"
+# does the same with the audio workflow, for the one module of it that plays the product's own sounds; where an earlier
+# green build had the same inputs, the workflow names that one and builds nothing.
 #
 # Trigger: manual dispatch only (Build Runner, or `gh workflow run windows-build.yml -f target=... -f commit=...
 # -f token=...`). Ordinary pushes never start a run.
@@ -40,6 +42,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # the audio core of an earlier run
 
 concurrency:
   group: windows-build-${{ inputs.target }}-${{ inputs.token }}
@@ -55,8 +58,20 @@ jobs:
       token: ${{ inputs.token }}
       source: native/core
 
+  # The module that plays the product's own sounds: the audio workflow, whole, with all its tests, or its build of the same
+  # inputs that has passed them before. The music player's two modules in the same artifact are never placed.
+  audio:
+    uses: ./.github/workflows/audio-module.yml
+    with:
+      commit: ${{ inputs.commit }}
+      token: ${{ inputs.token }}
+      target: audio_module
+
   build:
-    needs: native
+    needs: [native, audio]
+    # In full: the audio workflow leaves out the jobs that are the other system's, and by default a job that was left out
+    # keeps back everything behind it.
+    if: ${{ !cancelled() && needs.native.result == 'success' && needs.audio.result == 'success' }}
     runs-on: windows-2025
     timeout-minutes: 180
     defaults:
@@ -116,17 +131,29 @@ jobs:
             --commit $env:COMMIT --token $env:SRPSS_BUILD_RUN_ID
           if ($LASTEXITCODE -ne 0) { throw 'The native core failed its validation' }
 
+      # Of this run or of the earlier one that the audio workflow has named: fetched, held against its digest, and compared
+      # with this commit's inputs.
+      - name: Place the module for the app's own sounds in the release tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUDIO_RUN: ${{ needs.audio.outputs.run_id }}
+          AUDIO_DIGEST: ${{ needs.audio.outputs.digest }}
+        run: |
+          .venv\Scripts\python.exe tools\github_remote_build.py place-sound --target audio_module `
+            --commit $env:COMMIT --run-id $env:AUDIO_RUN --digest $env:AUDIO_DIGEST
+          if ($LASTEXITCODE -ne 0) { throw "The module for the app's own sounds failed its validation" }
+
       - name: Build with the canonical worker
         run: |
           $worker = if ($env:TARGET -eq 'screensaver') { 'scripts/venv/build_nuitka.ps1' } else { 'scripts/venv/build_nuitka_dashboard_onedir.ps1' }
           pwsh -NoProfile -ExecutionPolicy Bypass -File $worker
           if ($LASTEXITCODE -ne 0) { throw "$worker failed with exit code $LASTEXITCODE" }
 
-      - name: Prove native import through the actual products
+      - name: Prove the native modules through the actual products
         run: |
           .venv\Scripts\python.exe tools\windows_product_native_probe.py --target $env:TARGET `
             --report "logs\native_core_frozen_probe_$($env:TARGET)_$($env:SRPSS_BUILD_RUN_ID).json"
-          if ($LASTEXITCODE -ne 0) { throw 'Actual product native import failed' }
+          if ($LASTEXITCODE -ne 0) { throw 'An actual product could not use its native modules' }
 
       - name: Record the build manifest
         run: |

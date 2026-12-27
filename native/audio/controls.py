@@ -3,11 +3,12 @@
 ``controls.json`` names pieces of code and, for each, a test that must notice when it is gone. Each is taken out of a copy
 of the sources, the copy is compiled, and the test has to fail; then the piece goes back in.
 
-    python native/audio/controls.py --work DIR --libraries DIR --json FILE [--only WORD] [--part 2/4]
+    python native/audio/controls.py --work DIR --libraries DIR --json FILE [--only WORD] [--part 2/4] [--first]
     python native/audio/controls.py --merge FILE... --json FILE
 
 That takes seconds for each, so several machines share the table: part 2/4 is every fourth one from the second on. Their
 reports become one list again, which is only good if every control of the table is in exactly one of them and was caught.
+With --first a machine stops at the first that is not: a product that is refused anyway need not wait for the rest.
 """
 from __future__ import annotations
 
@@ -90,6 +91,7 @@ def main() -> int:
     parser.add_argument("--json", type=Path, required=True)
     parser.add_argument("--only", default="", help="controls whose name or test contains this")
     parser.add_argument("--part", type=part_of, default=(1, 1), metavar="2/4")
+    parser.add_argument("--first", action="store_true", help="stop at the first that is not caught")
     parser.add_argument("--merge", type=Path, nargs="+", metavar="FILE", help="the reports of all parts")
     args = parser.parse_args()
     if args.merge:
@@ -116,6 +118,8 @@ def main() -> int:
 
     results: dict[str, dict] = {}
     for entry in table:
+        if args.first and not all(result["caught"] for result in results.values()):
+            break
         result = results[entry["name"]] = {"file": entry["file"], "test": entry["test"], "caught": False}
         code, said = run_test(program, entry["test"], args.work)
         if code != 0:

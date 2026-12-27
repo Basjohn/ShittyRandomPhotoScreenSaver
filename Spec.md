@@ -216,6 +216,10 @@ Python QRC modules are retired rather than retained as fallback. Themes, presets
 replaceable notification/Jedi sounds retain filesystem ownership. Installer artwork is a compile-time Inno Setup input,
 not loose runtime imagery.
 
+Qt Multimedia and the FFmpeg it needs are in no product: the app's two sounds (a new mail, Jedi Mode) play through its
+own audio core, `core/audio/app_sounds.py` with the module `_srpss_app_sound`, and only in an app that somebody has
+started ([who may open a device](Docs/Future_Work/ShittyMusicPlayer/08_FFmpeg_Leaves.md#who-may-open-a-device)).
+
 Clock named-zone authority is `PySide6.QtCore.QTimeZone`, already present through QtCore. SRPSS must not bundle
 `pytz`, `tzdata`, or a loose world `zoneinfo` tree merely for Clock display. Local detection uses Qt's system timezone
 identity rather than offset matching; the bounded Settings/Onboarding catalogue, explicitly persisted SRPSS aliases,

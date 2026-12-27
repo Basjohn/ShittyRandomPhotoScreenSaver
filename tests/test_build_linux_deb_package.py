@@ -41,7 +41,7 @@ def test_assembles_runtime_only_and_refuses_existing_output(tmp_path, monkeypatc
             assert (root / "usr/bin/srpss-dashboard").read_bytes() == b"runtime"
             assert not (root / "proof").exists()
             assert "Installed-Size: 1\n" in (root / "DEBIAN/control").read_text()
-            assert "Depends: libc6 (>= 2.35), pulseaudio-utils\n" in (root / "DEBIAN/control").read_text()
+            assert "Depends: libc6 (>= 2.35), pulseaudio-utils, libpulse0\n" in (root / "DEBIAN/control").read_text()
             assert "usr/bin/srpss-dashboard" in (root / "DEBIAN/md5sums").read_text()
             Path(args[-1]).write_bytes(b"deb")
     tool.package(stage, receipt, output, maintainer="Test <test@example.org>", runner=run)
@@ -73,8 +73,9 @@ def test_rejects_tampered_or_host_qt_dependencies(tmp_path, monkeypatch, depends
 
 
 @pytest.mark.parametrize("linked, expected", [
-    ("libc6, pulseaudio-utils (>= 1)", "libc6, pulseaudio-utils (>= 1)"),
-    ("libc6, pulseaudio-utils | other", "libc6, pulseaudio-utils | other, pulseaudio-utils"),
+    ("libc6, pulseaudio-utils (>= 1)", "libc6, pulseaudio-utils (>= 1), libpulse0"),
+    ("libc6, pulseaudio-utils | other", "libc6, pulseaudio-utils | other, pulseaudio-utils, libpulse0"),
+    ("libc6, libpulse0", "libc6, libpulse0, pulseaudio-utils"),
 ])
 def test_audio_requirement_deduplicates_only_an_unconditional_dependency(tmp_path, monkeypatch, linked, expected):
     stage, path, receipt = fixture(tmp_path, monkeypatch)
@@ -96,7 +97,7 @@ def test_real_dpkg_deb_builds_verified_stage_fixture(tmp_path, monkeypatch):
     tool.package(stage, receipt, output, maintainer="Test <test@example.org>")
     control = subprocess.run(["dpkg-deb", "-f", str(output)], check=True, capture_output=True, text=True).stdout
     assert "Package: srpss-dashboard\n" in control and "Architecture: amd64\n" in control
-    assert "Depends: libc6 (>= 2.35), pulseaudio-utils\n" in control
+    assert "Depends: libc6 (>= 2.35), pulseaudio-utils, libpulse0\n" in control
     listing = subprocess.run(["dpkg-deb", "--contents", str(output)], check=True, capture_output=True, text=True).stdout
     assert "root/root" in listing and "usr/bin/srpss-dashboard" in listing and "proof/" not in listing
     extracted = tmp_path / "extracted"

@@ -102,7 +102,6 @@ for name in (
     "PySide6.QtWidgets",
     "PySide6.QtQuick",
     "PySide6.QtQml",
-    "PySide6.QtMultimedia",
     "numpy",
     "PIL",
     "winrt.windows.media.control",

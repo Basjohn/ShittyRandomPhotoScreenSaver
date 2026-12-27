@@ -960,10 +960,12 @@ def test_widget_setup_gmail_bucket_offers_the_notification_sound(qapp, settings,
     from core.gmail import gmail_backend
     monkeypatch.setattr(gmail_backend.GmailBackend, "instance", classmethod(lambda _cls: _SignedOutGmail()))
     played = []
-    import core.audio.notification_sound as sound
-    monkeypatch.setattr(sound.NotificationSoundPlayer, "instance", classmethod(lambda _cls: type("P", (), {
-        "set_file_path": lambda self, path: played.append(path), "set_volume": lambda self, v: played.append(v),
-        "play": lambda self: played.append("play")})()))
+    import core.audio.app_sounds as sound
+    monkeypatch.setattr(sound, "app_sounds", lambda: type("Sounds", (), {
+        "mail": lambda self, path, percent, failed: played.append((path, percent, failed))})())
+    warned = []
+    from ui.styled_popup import StyledPopup
+    monkeypatch.setattr(StyledPopup, "show_warning", staticmethod(lambda _parent, _title, message: warned.append(message)))
     page = module.SetupPage(settings)
     try:
         page.findChildren(QToolButton)[0].setChecked(True)
@@ -973,9 +975,16 @@ def test_widget_setup_gmail_bucket_offers_the_notification_sound(qapp, settings,
         assert settings.get("widgets.gmail.play_sound_on_new_mail") is True
         assert settings.get("widgets.gmail.sound_volume_percent") == 40
         next(b for b in page.findChildren(QPushButton) if b.text() == "Test").click()
-        assert played[-1] == "play" and 40 in played
+        (path, percent, failed), = played
+        assert path == page.gmail_sound_file.text() and percent == 40
+        failed("WMA files are not supported.")
+        assert warned == ["WMA files are not supported."]
     finally:
         page.retire(); page.deleteLater()
+    from shiboken6 import Shiboken
+    Shiboken.delete(page)
+    failed("The file does not answer.")         # its disk woke up seconds later: the page is gone
+    assert len(warned) == 1
 
 
 # --- 1D.4: the default Visualizer mode and the image-time row, through the real wizard ---------------

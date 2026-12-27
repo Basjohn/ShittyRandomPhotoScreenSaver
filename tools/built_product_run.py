@@ -104,9 +104,11 @@ FACTS = {
 AUTOMATION_NOISE = "0x8001010d"
 QML_MODULES = ("QtQuick", "QtQuick/Effects", "QtQuick/Shapes", "QtQuick/Controls/Basic", "QtQml")
 PLUGINS = ("platforms/qwindows.dll", "imageformats/qsvg.dll", "iconengines/qsvgicon.dll", "imageformats/qjpeg.dll",
-           "imageformats/qwebp.dll", "multimedia/ffmpegmediaplugin.dll", "tls/qschannelbackend.dll")
-#: What no product may hold: the music player's modules, codec test files, secrets and somebody's settings.
+           "imageformats/qwebp.dll", "tls/qschannelbackend.dll")
+#: What no product may hold: the music player's modules, Qt Multimedia and its FFmpeg (the app's sounds have a module of
+#: their own), codec test files, secrets and somebody's settings.
 UNWANTED = re.compile(r"_srpss_audio|audio_(?:core|listener|module)|client_secrets|settings_v\d"
+                      r"|Qt6?Multimedia|ffmpeg|mediaplugin|(?:avcodec|avformat|avutil|swresample|swscale)-"
                       r"|\.(?:ape|apl|wv|flac|opus|m4a|aac|wav)$", re.I)
 #: What NVIDIA's driver starts inside any program that asks for DLSS, and what ends by itself: not the product's own.
 DRIVERS_OWN = frozenset({"nvngx_update.exe", "conhost.exe"})
@@ -300,7 +302,7 @@ def check_ready_to_start(sandbox: Path) -> None:
 def product_command(exe: Path, scene: str, sandbox: Path, seconds: float, display: int, backend: str = "") -> list[str]:
     if scene == "probe":
         return [str(exe), "--native-core-probe", str(sandbox / "logs" / "native_core_probe.json"), "--platform", "offscreen"]
-    common = ["--noupdates", f"--log-dir={sandbox / 'logs'}", "--viz", "--life", "--studio", "--perf"]
+    common = ["--noupdates", "--app-sounds=off", f"--log-dir={sandbox / 'logs'}", "--viz", "--life", "--studio", "--perf"]
     if backend:
         common.append(f"--graphics-backend={backend}")
     if scene not in SAVER_SCENES:

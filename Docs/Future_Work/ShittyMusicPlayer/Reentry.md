@@ -126,9 +126,11 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 - [~] **Ordinary builds stay shippable all the way (operator, 23 Dec 2026):** "gate the development (to the smp profile)
   so that builds can continue to be produced until this is production ready". So the gate starts with the audio core,
   not at M1: `_srpss_audio_core` and its decoder files are a build target of their own, in no Screensaver or Dashboard
-  payload, and those builds [refuse to finish](../../Guides/GitHub_Remote_Build.md#the-players-audio-core) if one of
+  payload, and those builds [refuse to finish](../../Guides/GitHub_Remote_Build.md#the-audio-core) if one of
   them is found inside. No setting, menu row, tab, default or startup cost of theirs changes. Only the SMP profile, or a
-  source run with `--smp`, loads the player.
+  source run with `--smp`, loads the player. From [step
+  2b](08_FFmpeg_Leaves.md) on the products carry the core once, for the
+  app's own two sounds, as a module of its own (`_srpss_app_sound`), and still nothing of the player.
 - [ ] **What it gates:** the `music_workspace` family's availability in `core/settings/widget_family_catalog.py`
   (absent from the catalog's available set, so no Settings row, no capability activation, no CUSTOM slot, no
   import); the `available()` of the player's Settings tabs (§14); the internal `smp` Media provider; the SMTC

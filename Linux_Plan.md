@@ -264,8 +264,6 @@ live/load and build holds apply; deferred physical proof is labelled, not silent
 
 ## Bounded packaging follow-ups
 
-- [ ] Classify Qt FFmpeg's optional PipeWire symbol warnings seen in the isolated direct loader probe; keep the
-  diagnostics and test the optional-feature policy. Pulse/parec behaviour is separate and proven.
 - [ ] Investigate the nonfatal GitHub Screensaver cache-save failure on run `47136801008` at the next Runner maintenance
   slice; the build and smoke succeeded. Do not rebuild for the annotation alone.
 - [ ] Sign the Linux release files (GPG signing is not configured; the images and DEBs proved so far are unsigned).

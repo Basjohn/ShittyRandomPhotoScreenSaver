@@ -1,9 +1,10 @@
 """The built audio core's check, on GitHub's runner and on any machine that has the module: it loads through its one
-importer, behind the gate, is refused where it must be, and plays a computed sound into memory, number for number. It
-opens no device and makes no sound.
+importer, the player's two behind the gate, is refused where it must be, and plays a computed sound into memory, number for
+number. It opens no device and makes no sound.
 
     python native/audio/check.py --smp --module-dir DIR --json FILE
     python native/audio/check.py --smp --module-dir DIR --json FILE --module _srpss_audio_listener     (the test player's)
+    python native/audio/check.py --module-dir DIR --json FILE --module _srpss_app_sound                (the products')
 
 Exit 0 when every check passes. The build's manifest is written from the JSON (``tools/audio_module_build.py``).
 """
@@ -413,7 +414,7 @@ def measured(core, folder: Path) -> dict[str, bool]:
 
 def told(core, folder: Path) -> bool:
     """A host that sleeps on the engine's event is woken by what changes, and by nothing while a song plays or stands."""
-    from smp.audio.news import wait
+    from core.audio.news import wait
 
     rate, file = 48000, folder / "audio_check_told.wav"
     with wave.open(str(file), "wb") as song:
@@ -460,14 +461,18 @@ def hosted() -> bool:
     return (os.environ.get("GITHUB_ACTIONS"), os.environ.get("RUNNER_ENVIRONMENT")) == ("true", "github-hosted")
 
 
-def shut(core, folder: Path) -> bool:
-    """The listener's engine on this computer's own devices: soft, and as nobody has pressed Play, it opens none."""
-    file = folder / "audio_check_shut.wav"
+def silence(file: Path) -> None:
     with wave.open(str(file), "wb") as song:
         song.setnchannels(1)
         song.setsampwidth(2)
         song.setframerate(48000)
         song.writeframes(bytes(2 * 48000))
+
+
+def shut(core, folder: Path) -> bool:
+    """The listener's engine on this computer's own devices: soft, and as nobody has pressed Play, it opens none."""
+    file = folder / "audio_check_shut.wav"
+    silence(file)
     engine = core.module.Engine(listener=True)
     try:
         first = engine.state()["volume"]
@@ -484,42 +489,67 @@ def shut(core, folder: Path) -> bool:
             and last["reason"].startswith("No device is opened") and not state["open"] and state["phase"] == "paused")
 
 
-def no_listener(core) -> bool:
-    """The module that tests, tools and scripts load has no such engine."""
+def only_read(core, folder: Path) -> bool:
+    """An app's engine on this computer's own devices: at the volume it was given, and before its host says play it has read
+    the file and opened nothing."""
+    file = folder / "audio_check_read.wav"
+    silence(file)
+    engine = core.module.Engine(app="SRPSS check", volume=0.25)
     try:
-        core.module.Engine(listener=True).close()
+        engine.command(1, "track", track=3, path=str(file))
+        until = time.monotonic() + 10
+        while (state := engine.state())["phase"] != "paused" and time.monotonic() < until:
+            time.sleep(0.01)
+    finally:
+        engine.close()
+        file.unlink()
+    return (state["volume"], state["codec"], state["phase"], state["open"]) == (0.25, "pcm", "paused", False)
+
+
+#: The ways to a device that ask for no consent, and the module that has each.
+ROADS = {"_srpss_audio_listener": dict(listener=True), "_srpss_app_sound": dict(app="SRPSS check", volume=0.0)}
+
+
+def refused(core, **asked) -> bool:
+    try:
+        core.module.Engine(**asked).close()
     except ValueError:
         return True
     return False
 
 
 def check(module_dir: Path, folder: Path, name: str) -> dict:
+    from core.audio import core_module
     from core.smp import SMP_FLAG
     from smp.audio import loader
 
     checks: dict[str, bool] = {}
     report: dict = {"python": sys.version, "checks": checks, "ok": False}
 
-    argv, sys.argv = sys.argv, [arg for arg in sys.argv if arg != SMP_FLAG]
-    try:
-        loader.load(module_dir, name)
-        checks["closed gate refuses"] = False
-    except loader.AudioCoreUnavailable:
-        checks["closed gate refuses"] = name not in sys.modules
-    finally:
-        sys.argv = argv
+    def load():
+        return core_module.load(name, module_dir) if name == core_module.APP_SOUND else loader.load(module_dir, name)
+
+    if name in loader.FOLDERS:
+        argv, sys.argv = sys.argv, [arg for arg in sys.argv if arg != SMP_FLAG]
+        try:
+            load()
+            checks["closed gate refuses"] = False
+        except core_module.AudioCoreUnavailable:
+            checks["closed gate refuses"] = name not in sys.modules
+        finally:
+            sys.argv = argv
 
     try:
-        core = loader.load(module_dir, name)
-    except loader.AudioCoreUnavailable as exc:
+        core = load()
+    except core_module.AudioCoreUnavailable as exc:
         checks["loads"] = False
         report["reason"] = exc.reason
         return report
     checks["loads"] = True
-    checks["loads once"] = loader.load(module_dir, name).module is core.module
-    file = loader.module_file(module_dir, name)
-    checks["another ABI is refused"] = (loader.refusal(core.info, file, name=name) is None
-                                        and loader.refusal(core.info, file, loader.EXPECTED_ABI + 1, name) is not None)
+    checks["loads once"] = load().module is core.module
+    file = core_module.module_file(module_dir, name)
+    checks["another ABI is refused"] = (core_module.refusal(core.info, file, name) is None
+                                        and core_module.refusal(core.info, file, name, core_module.EXPECTED_ABI + 1) is not None)
     checks["no Qt in the process"] = not any(name.split(".")[0] in ("PySide6", "shiboken6") for name in sys.modules)
     checks.update(play(core, folder))
     checks["a damaged place is told"] = gaps(core, folder)
@@ -533,10 +563,13 @@ def check(module_dir: Path, folder: Path, name: str) -> dict:
     checks.update(measured(core, folder))
     checks["a host is woken by what changes and by nothing else"] = told(core, folder)
     checks["in memory there is no device to choose"] = nowhere_else(core)
-    if name == loader.MODULE_NAME:
-        checks["nobody's press opens a device"] = no_listener(core)
-    elif hosted():
-        checks["without a press nothing is opened"] = shut(core, folder)
+    checks["it has no other module's way to a device"] = all(refused(core, **asked) for owner, asked in ROADS.items() if owner != name)
+    if name == core_module.APP_SOUND:
+        checks["an app has a name and a volume"] = all(refused(core, **asked) for asked in (
+            dict(app=""), dict(app="SRPSS check"), dict(app="", volume=0.5), dict(app="SRPSS check", volume=1.1)))
+    if name in ROADS and hosted():
+        opens_none = {"_srpss_audio_listener": shut, "_srpss_app_sound": only_read}[name]
+        checks["it opens nothing before it is told to"] = opens_none(core, folder)
     report["runtime_info"] = dict(core.info)
     report["module_sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()
     report["ok"] = all(checks.values())
@@ -545,10 +578,10 @@ def check(module_dir: Path, folder: Path, name: str) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--smp", action="store_true", required=True, help="open the player's gate for this process")
+    parser.add_argument("--smp", action="store_true", help="open the player's gate for this process: its two modules need it")
     parser.add_argument("--module-dir", type=Path, required=True)
     parser.add_argument("--json", type=Path, required=True)
-    parser.add_argument("--module", default="_srpss_audio_core", choices=("_srpss_audio_core", "_srpss_audio_listener"))
+    parser.add_argument("--module", default="_srpss_audio_core", choices=("_srpss_audio_core", *ROADS))
     args = parser.parse_args()
     args.json.parent.mkdir(parents=True, exist_ok=True)
     report = check(args.module_dir.resolve(), args.json.resolve().parent, args.module)

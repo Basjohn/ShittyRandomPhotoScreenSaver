@@ -78,6 +78,8 @@ NOT_EVIDENCE = {
 # PNG writers whose PNGs are fixtures or temporary inputs, not evidence (rule 3 only).
 PNG_NOT_EVIDENCE = {
     "tools/usu_scenes.py": "reads the operator's Usu scenes (assets/usu/scenes) for transition media; writes nothing",
+    "tools/visualizer_replay/same_pictures.py": "scratch that its own compare step reads; it imports tools from the tree "
+                                                "that is drawn, never this checkout's publisher",
     "tools/visualizer_replay/sphere_golden.py": "test goldens (tests/goldens/visualizer_replay/sphere_visual)",
     "tools/image_worker_shm_lifecycle_harness.py": "a synthetic input PNG inside a TemporaryDirectory",
     "tools/linux_headless.py": "synthetic input images for a Linux run, in that run's scratch",

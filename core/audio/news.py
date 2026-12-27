@@ -1,4 +1,4 @@
-"""Sleeping until the player's engine has something to say. Its ``event()`` is one of the system's own: set while ``state()``
+"""Sleeping until an engine of the audio core has something to say. Its ``event()`` is one of the system's own: set while ``state()``
 has anything it has not said yet, and cleared by asking for the state. While a song simply plays, or stands, it stays quiet.
 
     while wait(engine.event()):

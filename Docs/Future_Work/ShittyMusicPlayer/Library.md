@@ -108,7 +108,8 @@ TagLib is the writer, linked into the same core.
   plan](06_Audio_Core_Design.md#night-mode-planned-ahead) is made from it), the histogram for an album's loudness (4000
   bytes, nearly all zeros, so it packs to a few hundred) and the hash of the sound's packets. The hash is the identity
   of a moved, renamed or retagged file: its groups, plays and measured numbers go with it. It is not that of another
-  encoding of the same song.
+  encoding of the same song. With the numbers stands the number of the way they were measured, which the core gives: a
+  song that has an older one is measured again.
 - [ ] Optional duplicate discovery distinguishes identical bytes, probable recording matches/different encodes and
       similar names; background hashes/fingerprints bounded, no automatic delete, never conflate live/remaster versions.
       User can retain, ignore or explicitly remove after confirmation.

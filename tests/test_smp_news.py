@@ -1,4 +1,4 @@
-"""How the player's engine wakes its host: ``smp/audio/news.py`` on an event of the system's, and the engine's own event in a
+"""How the player's engine wakes its host: ``core/audio/news.py`` on an event of the system's, and the engine's own event in a
 Qt program and in a thread that sleeps. What sets it and what does not is ``native/audio/tests/event_test.cpp``'s. In memory
 only: no device is opened."""
 from __future__ import annotations
@@ -14,8 +14,8 @@ import pytest
 from PySide6.QtCore import QEventLoop, QTimer
 
 from core import smp as gate
+from core.audio.news import notifier, wait
 from smp.audio import loader
-from smp.audio.news import notifier, wait
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALLED = ROOT / loader.FOLDERS[loader.MODULE_NAME]

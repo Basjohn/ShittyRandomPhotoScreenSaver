@@ -1,0 +1,283 @@
+# 07 · HE-AAC: report and plan
+
+## Summary
+
+Written 27 Dec 2026, before any of it was built. Audited the same day: twelve findings, all taken, none refuted; what
+each changed stands where it belongs, with its number (`.artifacts/evidence/audits/plans/20261227_he_aac/REPORT.md`).
+The words of the operator it follows: "FFmpeg out, HE-AAC, then the player"; "could we still potentially only list radio
+and podcasts that are supported eventually?"; and of v2's stereo: "But if we simply use our own methodology instead? We
+already have upmixing which is the same concept no?"
+
+**The result.**
+
+- **v1 can be built.** Nothing that was read stands in its way any more, in the United States or in Europe.
+- **A v2 file plays in mono with all its frequencies,** as the format itself provides for a v1 decoder, and says so.
+- **v2's stereo in the format's own way waits until 10 December 2028,** when the last of three United States patents
+  ends.
+- **A way of our own has room, but only for the places:** how much louder one side is, for each band of frequencies. The
+  width of the sound has none until then. Whether that half is worth hearing is a question for the ear, after v1.
+- **Radio can list only what plays.** The open directory names each station's codec, and 85 % need no HE-AAC.
+
+## Index
+
+- [The patents](#the-patents)
+- [What could be worked from](#what-could-be-worked-from)
+  - [Which of libxaac's files are read](#which-of-libxaacs-files-are-read)
+- [What it stands on, and what is new](#what-it-stands-on-and-what-is-new)
+- [The order of commits](#the-order-of-commits)
+- [The proof](#the-proof)
+  - [How far two decoders may be apart](#how-far-two-decoders-may-be-apart)
+- [What the app gains](#what-the-app-gains)
+
+## The patents
+
+Not legal advice. A patent covers the method, whoever writes the code; our own code settles only copyright.
+
+**In Europe the time is over by rule.** A patent ends 20 years after it was filed ([EPC, Article
+63](https://www.epo.org/en/legal/epc/2020/a63.html)), and what is already published cannot be patented. v1 was published
+in 2003 (ISO/IEC 14496-3:2001, Amendment 1), v2 in 2004 (Amendment 2), and an application may follow its first one by a
+year. So what describes them ended by 2025. The 20 years are the rule nearly everywhere; whether a country adds time for
+slow offices, as the United States do, was looked up for none but them.
+
+**In the United States** the 20 years grow by every day the office was late ([35 USC
+154](https://www.law.cornell.edu/uscode/text/35/154)), so old patents live on one by one. [The
+pool](https://www.via-la.com/licensing-2/aac/) asks a licence of every finished product with a decoder. [Its list of the
+third quarter of 2026](https://www.via-la.com/wp-content/uploads/2026/09/26Q3-AAC-Patent-List-website.pdf) names 645
+United States patents, without saying which part of the family each covers; most are for xHE-AAC, which is not ours.
+
+| Patent | Ends | What every independent claim asks for | Does it meet us? |
+| --- | --- | --- | --- |
+| **v1, the upper frequencies** | | | |
+| 6680972, the basic one; 6708145, 7003451, 7469206, 7483758, 7447631 around it | the last 26 Dec 2024 | | ended |
+| 7577570, against aliasing in the simpler filterbank | 10 Aug 2026 | | ended, and we take the full one |
+| 7756711 (Panasonic) | 27 Dec 2026 | an upper part whose width follows from two sampling rates | ends before a line is written |
+| 7949057 (Panasonic) | 18 Jul 2028 | the file holds the setting of a filter that guesses the upper part out of the lower one | no: v1's file holds no such setting, the lower part is copied upwards |
+| **v2, one channel made into two** | | | |
+| 7382886, the basic one | 23 Feb 2024 | | ended |
+| 8340302 (Philips) | 1 Aug 2027 | the sides are made with the file's measure of how alike they are | the format's way: yes. Places alone: no, that measure is not used |
+| 7933415 (Philips) | 27 Dec 2027 | a filtered copy of the sound is mixed in, by that measure and by the level | the same |
+| 8311809 (Philips) | 9 Dec 2028 | a delayed copy of every band is mixed into both sides, with narrower bands at the bottom | the same |
+| 7583805 (Agere; not in the pool's list) | 30 Jan 2027 | a diffuse sound made by filters is added | the same |
+| 7725324 (Philips; not in the pool's list) | 17 Jul 2028 | the file holds the best settings of two filters, one for each side | places alone come nearest here. A level for each band is, taken widely, a filter; but the file holds differences of level and no such settings |
+| 8170882, 8983834 (Dolby) | Aug 2027, Feb 2032 | several decorrelators; two packed channels or more | no: v2 has one |
+
+- **How it was read.** The dates and claims are Google Patents' copy of the office's text. For the three that decide v2
+  the office's own front page was read, too: it grants 1562, 1710 and 1700 days, and with them the dates above are
+  right.
+- **Not read:** 501 of the 645, for the site refuses after about a hundred pages and the office shows pictures only. Of
+  the 154 granted up to March 2015 18 are missing, most of them Samsung's and VoiceAge's. Of the 491 granted later only
+  eight of Philips' nine were read, because v2's three are Philips'. A late one can go back to 2004 all the same:
+  Dolby's 8983834 and Philips' 9992599 do and run until 2032 and 2031; both ask for more than one packed channel. The
+  office's files, where an owner may have given up a part of the time, were not read, nor what was declared to ISO and
+  ETSI, nor who is in no pool, but for 28 patents that were looked up by name.
+- **Owed before step 6:** the dates of the rest, a hundred a day as the site allows, and the claims of any that goes
+  back to 2005 or earlier.
+- **What follows for the code.** Only what the text of 2003 itself says: the full filterbank, and not the later ways to
+  save work in it (7711552, 7917561 and their family run until 2027 to 2030). An audit holds the built code against this
+  table before step 6 is merged (audit, 2). What a newer encoder puts into the same
+  place for xHE-AAC's tools is skipped. **A way of our own has less cover than the format's:** what was published in
+  2004 cannot be patented later, but a new idea can meet a new patent. 9591425 and its family (Philips, filed 2009) hold
+  one that is near: to foretell the difference of the two sides from the one channel.
+
+## What could be worked from
+
+| Source | Its terms | So |
+| --- | --- | --- |
+| 3GPP's code for the same codec (TS 26.410, 26.411) | [the specification's notice](https://www.etsi.org/deliver/etsi_ts/126400_126499/126410/17.00.00_60/ts_126410v170000p.pdf) allows no use without written permission; it is given case by case, after a form. The code came without another licence that we could find | **it stays closed,** and was not opened |
+| The standard, ISO/IEC 14496-3 | sold. ISO's pages refuse an automated reader, so its terms were not read; a search says that they bind it to one reader and restrict its use by machines | not bought. FFmpeg and Apple judge, not the text |
+| libxaac, whose tables AAC-LC already has | Apache 2.0, in our notices already | **its code is read for the rules,** none is taken over, and [only part of it](#which-of-libxaacs-files-are-read) is opened. Its tables for v1 and v2 come like AAC-LC's |
+| FFmpeg's and Fraunhofer's decoders | LGPL; a licence of its own | FFmpeg judges as a program, neither source is read |
+| ISO's test files, as FFmpeg keeps them ([list](https://fate-suite.ffmpeg.org/aac/)) | none stands there, ISO's could not be read | a wish, below |
+| Coding Technologies' files for finding out how a decoder takes v2 ([there](https://fate-suite.ffmpeg.org/aac/CT_DecoderCheck/), 16 of 32 KB) | copying allowed, whole and not for money, no change | not needed: Apple's and Fraunhofer's encoders announce v2 in the same ways |
+
+### Which of libxaac's files are read
+
+It serves xHE-AAC too and holds ways that are younger than 2003 (audit, 2). Its files under `decoder/` tell most of them
+apart by name:
+
+| Read, for the plain way of v1 | Not opened |
+| --- | --- |
+| `ixheaacd_env_extr.c`, `ixheaacd_env_dec.c`, `ixheaacd_sbr_crc.c`: the bits and the levels | `ixheaacd_esbr_*`, `ixheaacd_hbe_*`, `ixheaacd_pvc_*`: enhanced SBR |
+| `ixheaacd_freq_sca.c`: the borders of the bands | `ixheaacd_qmf_dec.c`, `ixheaacd_qmf_poly.h`, `ixheaacd_sbrqmftrans.h`, `ixheaacd_sbr_dec.c`, `ixheaacd_sbrdec_lpfuncs.c`, `ixheaacd_esbr_polyphase.c`: its filterbanks, the low-power ones among them |
+| `ixheaacd_lpp_tran.c`, `ixheaacd_env_calc.c`: the upper half | `ixheaacd_mps_*`, `ixheaacd_ld_mps_*`, `ixheaacd_ps_*`: more channels out of fewer |
+| `ixheaacd_sbr_rom.c`: tables | everything under `armv7`, `armv8`, `x86`, `x86_64`, `generic` |
+
+- **The read files hold later ways, too:** `lpp_tran` and `env_calc` each have a low-power one beside the full one, and
+  `env_extr` and `env_dec` branches for xHE-AAC. Those branches are not followed: ours has complex bands only and one
+  kind of file.
+- **The filterbank comes from its definition,** sums of cosines and sines under a window, which the test computes just
+  so. Of libxaac only the window's 640 numbers come, since no formula gives them. Its speed comes from the FFT that
+  AAC-LC's filterbank has already, our own.
+
+**A wish for the operator's yes,** as for the files of Monkey's Audio: fetched by GitHub's machines for the judge, never
+kept, never published. Each comes with the sound of the format's own decoder, which is a judge that leans on nobody:
+
+| File on fate-suite.ffmpeg.org/aac | Size | Its sound | For |
+| --- | --- | --- | --- |
+| `al_sbr_cm_48_2.mp4` | 195 KB | `al_sbr_hq_cm_48_2.s16`, 5.9 MB | v1, stereo |
+| `al_sbr_cm_48_5.1.mp4` | 509 KB | `al_sbr_hq_cm_48_5.1_reorder.s16`, 18 MB | v1, six channels |
+| `al_sbr_sr_48_2_fsaac48.mp4` | 159 KB | `al_sbr_hq_sr_48_2_fsaac48.s16`, 4.5 MB | the upper part without a doubled rate |
+| `al_sbr_ps_04_new.mp4`, `al_sbr_ps_06_new.mp4` | 28 and 55 KB | `al_sbr_ps_04_ur.s16`, `al_sbr_ps_06_ur.s16`, 0.8 and 1.7 MB | v2: our mono, and later the loudness of each side |
+
+Without them v1 is still judged: by FFmpeg, on the files of three encoders.
+
+## What it stands on, and what is new
+
+The lower half of the sound is an AAC-LC song at half the rate. All of [our
+decoder](06_Audio_Core_Design.md#aac-a-decoder-of-our-own) stays as it is; the upper half lies in the fill element
+behind it, which today only tells us to refuse. New are, for each channel:
+
+| Part | What it does | Where |
+| --- | --- | --- |
+| Reading | the header, where in time and in which bands the levels stand, the levels themselves by ten code books, the noise, single tones, and a checksum where the file has one | `sbr_data` |
+| Bands | the borders of the bands, by the format's formulas from the header | `sbr_bands` |
+| Filterbank | 32 bands out of the finished lower half, 64 bands back into sound at twice the rate | `sbr_filterbank` |
+| Upper half | copies lower bands upwards, takes their own tone out where the file says so, brings each to its level, adds noise and tones | `sbr_upper` |
+| v2's part | read far enough to know it is there and where it ends; later the level for each band | `sbr_data` |
+
+- **The noise is a table and no chance,** so the upper half can be compared sample by sample. Only where the lower half
+  itself holds noise that the decoder draws is that not so, and what is copied upwards from there is as free as it is
+  (audit, 9): those places are judged [as AAC-LC's are](06_Audio_Core_Design.md#12-proof-and-licences).
+- **A packet leans on more than the one before it** (audit, 4). What is carried, and what a jump does about it:
+
+  | Carried | How long | A jump |
+  | --- | --- | --- |
+  | the overlap of the lower half, the memory of both filterbanks, the last bands to copy from, the last four steps of the smoothed gains | less than two packets | the run-up brings it back |
+  | the strength of the filter that takes out the lower half's own tone | each packet keeps a quarter of the older one, or a tenth | gone behind sixteen packets, as far as a 32 bit float can tell |
+  | levels told as differences in time | until some stand alone; the format sets no limit | the same behind the first that stand alone. Until then the upper half is empty |
+  | the place in the noise's table | from the last change of the header on | counted from the packet's place, which is the same |
+  | the phase of the added tones | four steps, and a packet has 32 | the same in every packet |
+  | the header | until another one comes | the codec keeps each header with the packet it came in; there are one or two in a song |
+
+- **So a jump is exact** where the header has not changed and the levels stand alone within the run-up. How long that
+  must be is measured on the encoders' files, and so is what it costs: sixteen packets are some 5 ms. Elsewhere the
+  upper half may differ for a moment. It never leaves a gap and never calls a sound file damaged, because the lower half
+  stands by itself. The search compares exactly this and nothing more.
+- **Both readers take the run-up from the codec.** Today only the MP4 reader does; the ADTS reader goes back two
+  packets, whatever the codec asks for (`frame_file.cpp`, `seek`; audit, 3). A test jumps in an ADTS file whose header
+  is rare.
+- **What is damaged costs only itself** (audit, 5). A packet is damaged where its lower half is, by AAC-LC's rules. An
+  upper half that makes no sense, ends beyond its element or leaves more of it than the fill to a byte is left empty,
+  and the lower half plays. A header counts only when it comes in a packet that was read to its very end. It is never
+  dropped: another one takes its place.
+- **Who doubles the rate** (audit, 6). A description that says so decides alone. Where it does not, the readers hand
+  over the first five packets instead of two, and two of them must have an upper half that was read to its end; of a
+  file with one packet, that one. So one damaged packet decides in neither direction. Before the first header the upper
+  half is empty, and the rate is the full one from the start.
+- **An upper half that appears in a stream already playing,** as when a radio station goes over from a talk to music:
+  two packets in a row must have one. Then the part ends before the first of them, and a new one opens there at twice
+  the rate, [as in every song of several parts](06_Audio_Core_Design.md#a-song-of-several-parts). It is opened one
+  packet early, so that nothing is missing at the join. An ADTS file can begin anywhere, so it goes there; an MP4 file
+  has one description for all of its packets, and there the state says that the upper half is not played. The other way
+  round nothing needs to change: the upper half is empty. If this costs more at step 6 than it is worth before there is
+  radio, the state says it for both, and the rest is written down for radio.
+- **Which unit a file counts in** (audit, 10) is seen from the track's own units beside the rate that is heard. Equal:
+  all of its counts are full ones. Half: Apple's way, table, last packet and iTunes' note count in the lower half's rate
+  (the kept `he_aac.m4a`: 57 packets of 1024, and the note says 2112 + 55,125 + 1131, together the same 58,368), and all
+  of them are scaled. The table's times are kept in both cases. Today the reader throws them away where the units are
+  not the rate, and with them the short last packet. The new filterbank delays the sound as well; whether an encoder's
+  note already counts that is measured. A fault here would be heard as a click or a gap at a join.
+- **Where the rate is not to be doubled** (a lower half above 24 kHz that says so), the same filterbank gives 32 bands
+  back.
+- **Refused as before:** packets of 960 frames (digital radio), coupled channels, xHE-AAC, each with its name.
+
+## The order of commits
+
+Each stands behind the app's sounds and touches the AAC decoder, its readers and its tests only, so that it can go to
+main without them.
+
+- [ ] **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
+      FFmpeg may give two equal sides, and `he_aac_v2` (audit, 1 and 8). Beside Apple's and Fraunhofer's encoders comes
+      libxaac's, pinned as its tables are, if its program builds on the runner: v1, v2, mono and six channels. Its
+      decoder is no judge, because the rules were read in it. All these files are still refused at that point, and the
+      judge must say so.
+- [ ] **2. The filterbank alone.** Both halves behind each other must give the sound back, as well as the format's own
+      window allows; the figure is computed from the window first. Each half is held to the plain sums. No packet is
+      read yet.
+- [ ] **3. The reading.** Packets are drawn at random with every tool in every mixture, as for AAC-LC, and read back; a
+      wrong checksum, a border outside the band and a code that does not exist leave the upper half empty and nothing
+      else.
+- [ ] **4. The upper half.** The same random packets against the formulas written down plainly in the test, slow and in
+      float64. And the test program writes them as ADTS files, which FFmpeg unpacks: the one judge that shares nothing
+      with us (audit, 9). The limit is computed and written down before our decoder is measured. Still nothing reaches
+      the player.
+- [ ] **5 and 6, one commit: v1 plays** (audit, 1). The two counts of time in both readers, with the length, the join,
+      the jump and the first five packets, and the refusal goes. The judge compares samples, in stereo, mono and six
+      channels. **v2 stays refused,** announced or found in its packets, with a sentence of its own. Before it is
+      merged, the code is held against the patents' table, and the dates that were not read are there.
+- [ ] **7. v2 in mono.** The state and the measurement get the field `not_played`, `"stereo"` here and empty elsewhere
+      (audit, 11). It is known from the opening on and is never a fault nor how a song ends; Settings' check of a mail
+      sound can say it, too. The ABI rises. The mail sound and every speaker get such a song like any mono one. **The
+      next release waits for this step,** not for 6, because a mail sound in v2 is heard today.
+- [ ] **8. For the lead and the operator, after hearing 7:** the places, or mono until 10 December 2028.
+
+**v2's places, if they are wanted.** The operator's thought is right in one half: the file says for each band how much
+louder one side is, and splitting a sound by frequency is what [our
+upmixing](06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) does. The other half does not carry over. Our
+upmixing finds the room in what the two sides do **not** share, and here both come from one channel, so there is nothing
+to find. The format makes that room with a delayed copy, which is what the three patents hold. Places alone take equal
+steps of frequency, one level for each side and band, no copy, no delay, and do not use the measure of likeness. A
+guitar then stands on its side and a voice in the middle, but wide sounds are narrow. The levels are multiplied straight
+on; no difference of the sides is worked out first (9591425). Before step 8 is built somebody who may say so reads the
+claims, 7725324 first.
+
+## The proof
+
+| What | How |
+| --- | --- |
+| Samples | against FFmpeg: Apple's files that are here and the ones Fraunhofer's and libxaac's encoders make, each at several rates and strengths, and the random packets of step 4, which use what no encoder does. The limit comes [from arithmetic](#how-far-two-decoders-may-be-apart), before ours is measured |
+| Mono | against either side of FFmpeg's two, after both were seen to be equal (audit, 8) |
+| v2 in mono | band by band and moment by moment the mean power of FFmpeg's two sides, √((l² + r²) / 2), against ours. The format's stereo keeps that, and not the sum of the sides, which is 3 dB off for a band on one side (audit, 7). And sample by sample: the test program crosses out the mark of v2's part in a copy of the file, which changes two bits a packet and no length, and FFmpeg then has a v1 file in mono |
+| Places (step 8) | the loudness of each side, for each band and moment, against FFmpeg's stereo |
+| A jump | to every kind of place, against the uninterrupted song: the same samples, noise included, where that is promised; elsewhere the same lower half and no gap. In MP4 and in ADTS |
+| Joins | a song cut in two by each encoder joins without a gap; what lies before the song is found from the files' computed music, not believed |
+| Damage | [by chance](06_Audio_Core_Design.md#damaged-files-made-by-chance) and by [the search that learns](06_Audio_Core_Design.md#the-search-that-learns), which gets the new files to begin with. A damaged upper half costs the upper half of its packet |
+| Units | a file of each kind: units equal to the rate, half of it, with and without a note, with and without an edit list |
+| Controls | each new check gets one, as everywhere. The judge must notice a place in the noise's table that is off by one, a level one step off in a single quiet band, and a sample of delay |
+| Loudness | the measured height is FFmpeg's within the 0.1 LU of the rest |
+
+### How far two decoders may be apart
+
+Computed before our decoder exists. FFmpeg works in 32 bit floats: one rounding changes a number by at most 2⁻²⁴ of it,
+in the mean by 3.4 × 10⁻⁸. The upper half goes through about sixty additions and multiplications behind each other: the
+lower half's transform, the bands, the filter, the gain, the bands back. Their roundings add up like chance, so √60 of
+them, 2.7 × 10⁻⁷ of the loudest thing in the packet, 131 dB below it. So the limits are:
+
+- **For all of it,** Vorbis' and AAC-LC's: 2⁻²³ in the mean, 2⁻²⁰ at the furthest, full scale being 1.
+- **For each band by itself,** 64 of them and every packet, because a wrong level in a quiet band drowns in the first:
+  what differs must lie 60 dB below that band, or 120 dB below the loudest one. Not 131 below the band itself, because a
+  quiet lower band that is copied and raised brings its rounding up with it. One level step is 1.5 dB and differs by 15
+  dB below the band; a noise index that is off by one differs by 3 dB above it.
+- **One place may miss it for a good reason:** where a pure tone is copied upwards and its own tone is taken out, what
+  is left is nearly nothing, and it is then brought up to its level with all of its rounding. The random packets avoid
+  that, and so they are held to the limits without exception. If an encoder's file breaks them, the place is looked at
+  and written down here, and the limit stays.
+
+**Its cost** is counted and not yet measured: about five million multiplications a second in stereo, half a percent of
+one core, and half of AAC-LC's own work falls away, because the lower half has half the rate. Measuring a song of four
+minutes should stay below two seconds. It is measured at step 6. What the module grows by is shown there, too.
+
+**Linux at par:** nothing of it knows the system. Both systems build and test the same files with the same judge, as
+now.
+
+## What the app gains
+
+- **Its own sounds:** a mail sound in HE-AAC plays instead of giving the default sound and a sentence. The module of the
+  products is made of the same files, so nothing is added there. Until step 7 that one format is lost against today's
+  version, so steps 1 to 7 come before the next release (lead, 27 Dec). A sound in v2 is heard in stereo today and in
+  mono then.
+- **Radio.** The directory that was asked ([Radio Browser](https://de1.api.radio-browser.info/json/codecs), 27 Dec)
+  names the codec of every station:
+
+  | Codec | Stations | Share |
+  | --- | --- | --- |
+  | MP3 | 48,910 | 69 % |
+  | AAC (LC) | 11,004 | 15 % |
+  | AAC+ (v1 and v2 together) | 9,589 | 13 % |
+  | Ogg, FLAC | 516 | 1 % |
+  | with video, or not known | 1,264 | 2 % |
+
+  So the answer to the operator's question is yes, twice: only what plays is listed, by this field, and with v1 it is
+  nearly all of it. What a station names is not always true, so the first packets still decide, and a station that turns
+  out otherwise says why. How many of the 9,589 are v2 the directory does not say.
+- **Podcasts** are MP3 or AAC-LC nearly always; a feed names the kind of file, but not v1 or v2.

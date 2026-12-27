@@ -134,6 +134,11 @@ python main_dashboard.py --only-display 1 --exit-after 30 /s
 
 `tools/d1_run.py` (below, "Display 1 run harness") is the lead's bounded, fail-closed wrapper around it.
 
+**The app's own sounds: `--app-sounds=on|off`** (a new mail, Jedi Mode). A product has them unless it is told `off`,
+which every tool of ours does that starts one. A run from source has none unless a person types `on`; no tool, script or
+test does (`tests/test_smp_no_sound_here.py`). A worker, and an app on one of our own hidden desktops (`SRPSS_…`), has
+none whatever is typed. The log says it once: `[APP_SOUNDS] on`, or `off` with the reason.
+
 For declarative sequential matrices over the same product-owned terminal path, use `tools/run_matrix.py`:
 
 ```powershell

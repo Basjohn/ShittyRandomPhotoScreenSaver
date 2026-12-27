@@ -106,6 +106,19 @@ def _carry_native(root: Path, target_key: str) -> None:
         "files": {f"release/{module.primary}": {"bytes": pyd.stat().st_size, "sha256": remote.sha256_file(pyd)}},
     }
     (pyd.parent / remote.MANIFEST_NAME).write_text(json.dumps(carried), encoding="utf-8")
+    sounds = remote.CARRIED_SOUND
+    sound = root / "release" / sounds.module
+    sound.parent.mkdir(parents=True, exist_ok=True)
+    sound.write_bytes(b"MZ the app's sounds")
+    # The module of an earlier run with the same inputs: another commit, version and token than the product's.
+    (sound.parent / remote.MANIFEST_NAME).write_text(json.dumps({
+        "schema": remote.MANIFEST_SCHEMA, "commit": "e" * 40, "version": "9.8.6", "token": "20261101_120000_000001",
+        "target": "audio_module", "github_run_id": "77", "github_run_attempt": "1",
+        "files": {f"release/{sounds.module}": {"bytes": sound.stat().st_size, "sha256": remote.sha256_file(sound)}}}),
+        encoding="utf-8")
+    (sound.parent / remote.IDENTITY_NAME).write_text(json.dumps({
+        "native_commit": "e" * 40, "product_commit": carried["commit"], "native_run_id": "77", "native_run_attempt": "1"}),
+        encoding="utf-8")
     (root / "logs").mkdir(exist_ok=True)
     products = []
     for definition in (remote.TARGETS[target_key],):
@@ -115,6 +128,8 @@ def _carry_native(root: Path, target_key: str) -> None:
             packaged = root / "release/dashboard/rendering/native/_srpss_native_core.pyd"
             packaged.parent.mkdir(parents=True, exist_ok=True)
             packaged.write_bytes(pyd.read_bytes())
+            (root / "release/dashboard" / sounds.packaged).parent.mkdir(parents=True, exist_ok=True)
+            (root / "release/dashboard" / sounds.packaged).write_bytes(sound.read_bytes())
         for relative in (definition.primary, *definition.companions):
             runtime = "C:/Users/runneradmin/AppData/Local/SRPSS/onefile/abc"
             products.append({"artifact": "release/" + relative,
@@ -122,10 +137,12 @@ def _carry_native(root: Path, target_key: str) -> None:
                              "probe": {"ok": True, "frozen": True, "module_sha256": remote.sha256_file(pyd),
                                        "checks": {"load": "ok", "module inside the build": True},
                                        "runtime_root": runtime,
-                                       "module_path": runtime + "/rendering/native/_srpss_native_core.pyd"}})
+                                       "module_path": runtime + "/rendering/native/_srpss_native_core.pyd"},
+                             "sound": {"ok": True, "frozen": True, "module_sha256": remote.sha256_file(sound),
+                                       "runtime_root": runtime, "module_path": f"{runtime}/{sounds.packaged}"}})
     (root / "logs" / _probe_report_name(target_key)).write_text(
         json.dumps({"ok": True, "frozen": True, "products": products,
-                    "isolation": {"hidden": ["release/native_module", "rendering/native/_srpss_native_core.pyd"],
+                    "isolation": {"hidden": [path for one in remote.CARRIED for path in (f"release/{one.folder}", one.packaged)],
                                   "restored": True}}), encoding="utf-8")
 
 
@@ -203,6 +220,42 @@ def test_actual_product_native_proof_cannot_be_replaced_by_independent_or_stale_
     with pytest.raises(remote.RemoteBuildError, match="actual.product"):
         remote.validate_staging(staging, "screensaver", commit=_git(root, "rev-parse", "HEAD"),
                                 version="9.8.7", token=TOKEN, **_checks())
+
+
+@pytest.mark.parametrize("damage", ["another build's", "admitted for another", "nobody admitted it", "another file", "not its manifest's", "not tried", "did not play",
+                                    "tried another", "in sight", "not installed"])
+def test_a_product_carries_the_module_admitted_for_its_own_sounds_and_has_played_with_it(tmp_path, damage):
+    root = _repo(tmp_path)
+    _publish_built(root, "dashboard")
+    module = root / "release" / remote.CARRIED_SOUND.module
+    manifest, path = module.parent / remote.MANIFEST_NAME, root / "logs" / _probe_report_name("dashboard")
+    carried, report = json.loads(manifest.read_text()), json.loads(path.read_text())
+    identity = module.parent / remote.IDENTITY_NAME
+    if damage == "another build's":
+        carried["commit"] = "c" * 40
+    elif damage == "admitted for another":
+        identity.write_text(json.dumps({**json.loads(identity.read_text()), "product_commit": "c" * 40}))
+    elif damage == "nobody admitted it":
+        identity.unlink()
+    elif damage == "another file":
+        (module.parent / "_srpss_audio_core.pyd").write_bytes(b"the player's")
+    elif damage == "not its manifest's":
+        carried["files"][f"release/{remote.CARRIED_SOUND.module}"]["sha256"] = "0" * 64
+    elif damage == "not tried":
+        report["products"][0].pop("sound")
+    elif damage == "did not play":
+        report["products"][0]["sound"]["ok"] = False
+    elif damage == "tried another":
+        report["products"][0]["sound"]["module_sha256"] = "0" * 64
+    elif damage == "in sight":
+        report["isolation"]["hidden"].remove("release/app_sound")
+    else:
+        (root / "release/dashboard" / remote.CARRIED_SOUND.packaged).unlink()
+    manifest.write_text(json.dumps(carried))
+    path.write_text(json.dumps(report))
+    staging = _artifact(root, "dashboard", tmp_path / "staging")
+    with pytest.raises(remote.RemoteBuildError):
+        remote.validate_staging(staging, "dashboard", commit=_git(root, "rev-parse", "HEAD"), version="9.8.7", token=TOKEN, **_checks())
 
 
 @pytest.mark.parametrize("target_key", sorted(remote.TARGETS))
@@ -561,10 +614,10 @@ def test_the_github_tab_offers_the_remote_products_and_local_steps(tmp_path):
     for key in ("screensaver", "dashboard"):
         assert github[key].kind == "github" and github[key].script == tmp_path / remote.WORKFLOW_PATH
         assert github[key].artifacts == venv[key].artifacts and github[key].output_dir == venv[key].output_dir
-        # The remote build also carries the native core (published with it); the local worker's job does not.
-        carried = remote.MODULE_TARGETS[remote.TARGETS[key].native].primary
+        # The remote build also carries the native modules; the local worker's job does not.
         assert remote.TARGETS[key].artifacts == (*(
-            path.relative_to(tmp_path / "release").as_posix() for path in github[key].artifacts), carried)
+            path.relative_to(tmp_path / "release").as_posix() for path in github[key].artifacts),
+            *(one.module for one in remote.CARRIED))
     assert github["reddit_helper"].script == venv["reddit_helper"].script          # built locally, venv worker
     # The installers are the venv tab's own local jobs, unchanged but for the label: GitHub has no say (operator, 8 Nov).
     for key in ("screensaver_installer", "dashboard_installer"):

@@ -221,7 +221,9 @@ build is the Dashboard only. The accepted Linux native manifest must already be 
 .venv\Scripts\python.exe tools/build_runner.py --mode github --run --select linux_dashboard
 ```
 
-The Runner delegates to `scripts/linux/build_from_windows.ps1` with the exact native run and product commit.
+The Runner delegates to `scripts/linux/build_from_windows.ps1` with the exact native run and product commit. The module
+for the app's own sounds comes the same way, but the workflow finds its build by itself and builds it if none fits
+([an earlier build for a product](GitHub_Remote_Build.md#an-earlier-build-for-a-product)).
 Each selected profile runs `.github/workflows/linux-build.yml`, which compiles once and makes three formats:
 - **Ubuntu 22.04 runner:**
   - builds and smoke-tests the payload;
@@ -477,6 +479,11 @@ checks may pass `--module-dir` explicitly. The old `native/core/python/frozen_pr
 to the same implementation. A source report is not frozen-product acceptance; actual Nuitka discovery and packaged
 origins must pass in the built executable.
 
+Beside it, `--app-sound-probe /absolute/path/report.json` loads the module that plays the app's own sounds
+(`core/audio/_srpss_app_sound.abi3.so`) and plays both into memory; nothing is heard. The build, the package staging,
+the smoke test and the installed DEB ask for both (`tools/linux_product_proof.py`). The sounds go to PulseAudio, or to
+PipeWire through its PulseAudio side, by `libpulse0`, which the DEB names because the module opens it by itself.
+
 ### Package staging and DEB assembly
 
 The Build Runner's Linux job runs these same tools on GitHub (§7). The commands below are the manual route, for a
@@ -543,8 +550,8 @@ The harness seeds an isolated HOME/XDG profile through the launcher, verifies th
 checks hidden `/s` drawing, transition completion and `/c` liveness. It does not alter the operator's profile or prove
 GPU performance.
 
-The Linux build explicitly bundles a package-owned, licensed bzip2 provider under both the canonical
-`libbz2.so.1.0` and Qt FFmpeg's requested `libbz2.so.1` filenames. Its runtime-input receipt records source
+The Linux build explicitly bundles a package-owned, licensed bzip2 provider under its canonical name
+`libbz2.so.1.0`, which Python's own `_bz2` asks for. Its runtime-input receipt records source
 distribution/package/version, original and replacement hashes, license and ABI inspection. A deliberate
 refresh is logged; unrelated conflicts refuse. This shares the GLIBC 2.35 build floor and does not bundle
 libc or host graphics drivers. Repacking an earlier compiled payload must retain separate provenance;

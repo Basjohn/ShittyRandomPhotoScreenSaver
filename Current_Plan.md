@@ -68,11 +68,7 @@ builders' next tasks always comes from the second line. If the week's usage runs
   1. [ ] **[Dead code](Docs/Tasks/DeadCode.md)** (operator, 27 Dec: "much more valuable than the plan had it"): it
      clears the ground for the player. It fills all the time the lead has beside orders, audits and merges, and holds up
      no builder.
-  2. [ ] The app's own sounds without FFmpeg: old and new compared by measuring (loudness, peak, length, start,
-     spectrum) and one soft run, then the audited part of the branch merges ([step
-     5](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)).
-  3. [ ] One hidden run of the real app on Display 1 over the new glass, ice, Waveform and Rain Slick's start.
-  4. [ ] Every `[~]` that only waited for the operator's look is judged by the Visual Auditor and the lead: what passes
+  2. [ ] Every `[~]` that only waited for the operator's look is judged by the Visual Auditor and the lead: what passes
      is closed, what does not becomes a box. Among them: [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md), [Crescent
      Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the [Theme Studio](Docs/Tasks/Design/Theme_Studio.md),
      the slots' previews and layout loads ([QoL](Docs/Tasks/QoL.md)), the Settings pages' alignment, Extruded Spectrum's
@@ -80,13 +76,13 @@ builders' next tasks always comes from the second line. If the week's usage runs
      System Stats over the fullscreen Visualizer, [Idle or
      Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec), the strip that tells shaders
      are being prepared, the new sources page, the two opaque Neon Lake looks.
-  5. [ ] Night Mode is judged from the loudness of its three pairs; Vocal Boost gets one strength from its trial, or is
+  3. [ ] Night Mode is judged from the loudness of its three pairs; Vocal Boost gets one strength from its trial, or is
          dropped.
-  6. [ ] The five published HE-AAC test files are fetched to D: (operator's yes of 27 Dec).
-  7. [ ] All shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`): the switch
+  4. [ ] The five published HE-AAC test files are fetched to D: (operator's yes of 27 Dec).
+  5. [ ] All shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`): the switch
          stands ready.
-  8. [ ] [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night.
-  9. [ ] Before the next public release: the whole [list of shaders](Docs/Tasks/Design/Shader_Preparation.md) made on an
+  6. [ ] [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night.
+  7. [ ] Before the next public release: the whole [list of shaders](Docs/Tasks/Design/Shader_Preparation.md) made on an
      idle machine (36 minutes, last of all, because every change of the core makes it stale), then `--check` in the
      release build.
 - **Visual,** one heavy visualizer job at a time:
@@ -108,9 +104,10 @@ builders' next tasks always comes from the second line. If the week's usage runs
   4. [ ] [The slowest tests](Docs/Tasks/Hygiene.md).
 - **The cores** ([what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes)); the picture stays
   the same, the lead times each before and after, and what counts is 4K:
-  1. [ ] HE-AAC, last of the formats, on the branch `worktree-agent-a3d72fe66bbbd711e` (`3b3d43418`, `5557f7734`): its
-     new files into `CMakeLists.txt`, then the judge. v1 first, v2 in mono until 10 December 2028, when the last patent
-     on its stereo ends. The next release needs both: a mail sound in v2 is heard today.
+  1. [ ] [HE-AAC](Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md#the-order-of-commits), last of the formats, on the
+     branch `worktree-agent-a3d72fe66bbbd711e` (`3b3d43418`, `5557f7734`): its new files into `CMakeLists.txt`, then the
+     judge. v1 first, v2 in mono until 10 December 2028, when the last patent on its stereo ends. The next release needs
+     both: a mail sound in v2 is heard today.
   2. [ ] [Concrete Rain's water](Docs/Tasks/Performance.md#upscalers-that-do-not-save), at work; then its [street kept
      on the disk](Docs/Tasks/Design/Concrete_Rain_Handover.md#left-open). Nothing may get worse than today.
   3. [ ] Extruded Bubble's shafts where no light falls (Ice Passage's dearest step, 1.9 of 4.4 ms) and kelp behind rock

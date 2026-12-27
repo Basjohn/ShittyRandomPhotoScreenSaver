@@ -22,8 +22,9 @@ inline srpss_audio::Loudness measuredAs(double loudness, double peak = 0.0, doub
     return is;
 }
 
-// An engine with its output and everything a test tells it.
-template <typename Out>
+// An engine with its output and everything a test tells it. `kPatience`: milliseconds its end waits for what is heard. None,
+// where the time is the test's.
+template <typename Out, int kPatience = 0>
 struct PlayerOf {
     template <typename... Arguments>
     explicit PlayerOf(Arguments &&...arguments) : output(std::forward<Arguments>(arguments)...)
@@ -33,7 +34,7 @@ struct PlayerOf {
     PlayerOf &operator=(const PlayerOf &) = delete;
 
     Out output;
-    srpss_audio::Engine engine { output, std::chrono::milliseconds(0) }; // its time is the test's
+    srpss_audio::Engine engine { output, std::chrono::milliseconds(kPatience) };
     uint64_t number = 0;
     std::shared_ptr<Gate> gate;
 

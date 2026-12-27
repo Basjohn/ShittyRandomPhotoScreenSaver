@@ -332,6 +332,7 @@ if ($Console) { $consoleArg = "--windows-console-mode=force" }
 
 $FrozenAudit = Join-Path $Root 'tools\frozen_build_audit.py'
 $NativeCoreArguments = @(Get-SRPSSNativeCoreNuitkaArguments -RepoRoot $Root)
+$AppSoundArguments = @(Get-SRPSSAppSoundNuitkaArguments -RepoRoot $Root)
 $SourceFingerprint = (& $VenvPython $FrozenAudit fingerprint --root $Root | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $SourceFingerprint -notmatch '^[a-f0-9]{20}$') {
     throw 'Could not establish frozen source identity before Nuitka compilation.'
@@ -371,9 +372,7 @@ $argsList = @(
     "--include-package=rendering.gl_programs",
     "--include-package=pyaudiowpatch",
     "--include-package=sounddevice",
-    "--include-qt-plugins=multimedia",
     "--include-qt-plugins=qml",
-    "--include-module=PySide6.QtMultimedia",
     "--include-module=PySide6.QtQuick",
     "--include-module=PySide6.QtOpenGL",
     "--include-module=PySide6.QtQml",
@@ -388,6 +387,7 @@ $argsList = @(
 
 $argsList += @(Get-SRPSSNuitkaQmlPruneArguments -RepoRoot $Root)
 $argsList += $NativeCoreArguments
+$argsList += $AppSoundArguments
 
 if ($Icon) {
     $argsList += @("--windows-icon-from-ico=$($Icon.FullName)")

@@ -331,7 +331,7 @@ function Get-SRPSSNuitkaQmlPruneArguments {
     # then pull the linked framework DLLs into standalone/onefile products.
     # Match by DLL basename so transitive copies cannot survive merely because
     # they were discovered from another path.  Keep core QtQuick/Qml/Gui/Core,
-    # Widgets, Svg, Multimedia, OpenGL and ShaderTools out of this denylist.
+    # Widgets, Svg, OpenGL and ShaderTools out of this denylist.
     foreach ($dllPattern in @(
         '*Qt6WebEngine*.dll',
         '*Qt6Pdf*.dll',
@@ -362,7 +362,16 @@ function Get-SRPSSNuitkaQmlPruneArguments {
         # outside the authored QtQuick + QtQuick.Effects contract.
         '*Qt6Labs*.dll',
         '*Qt6Concurrent.dll',
-        '*Qt6MultimediaQuick.dll',
+        # The app plays its two sounds through its own audio core (core/audio/app_sounds.py). Nothing of Qt Multimedia is
+        # shipped, nor the FFmpeg that its plug-in needs.
+        '*Qt6Multimedia*.dll',
+        '*ffmpegmediaplugin.dll',
+        '*windowsmediaplugin.dll',
+        '*avcodec*.dll',
+        '*avformat*.dll',
+        '*avutil*.dll',
+        '*swresample*.dll',
+        '*swscale*.dll',
         '*Qt6OpenGLWidgets.dll',
         '*Qt6QmlLocalStorage.dll',
         '*Qt6QmlNetwork.dll',
@@ -406,6 +415,7 @@ function Get-SRPSSNuitkaQmlPruneArguments {
     # The music player in development is in no Screensaver and no Dashboard.
     # core/smp.py names it, and only runs from source ever go through there.
     $arguments.Add('--nofollow-import-to=smp')
+    $arguments.Add('--nofollow-import-to=PySide6.QtMultimedia')
 
     return @($arguments)
 }
@@ -458,7 +468,15 @@ function Assert-SRPSSForbiddenFrozenPayloadAbsent {
         'qtwayland/compositor/',
         'qt6labs',
         'qt6concurrent',
-        'qt6multimediaquick',
+        'qt6multimedia',
+        'qtmultimedia',
+        'ffmpeg',
+        'windowsmediaplugin',
+        'avcodec',
+        'avformat',
+        'avutil',
+        'swresample',
+        'swscale',
         'qt6openglwidgets',
         'qt6qmllocalstorage',
         'qt6qmlnetwork',
@@ -478,7 +496,7 @@ function Assert-SRPSSForbiddenFrozenPayloadAbsent {
         'pytz',
         'tzdata',
         # The music player in development, its audio core and its test player: in no Screensaver and no Dashboard until it
-        # is released.
+        # is released. (The app's own sounds have a module of their own, _srpss_app_sound.)
         '_srpss_audio_core',
         '_srpss_audio_listener'
     )
@@ -1018,6 +1036,21 @@ function Get-SRPSSNativeCoreNuitkaArguments {
     return $arguments
 }
 
+function Get-SRPSSAppSoundNuitkaArguments {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string]$RepoRoot)
+    # The module that plays the app's own sounds (core/audio/core_module.py), of the audio workflow's build. The player's
+    # two modules are never taken from it. The ignored copy in the package makes it discoverable to Nuitka; it and the
+    # staged one it must equal enter the fingerprint (tools/frozen_build_audit.py).
+    $source = Join-Path $RepoRoot 'release\app_sound\_srpss_app_sound.pyd'
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
+        throw ("The validated Windows module for the app's sounds is required before product compilation: $source " +
+               "(tools/github_remote_build.py run --target audio_module)")
+    }
+    Copy-Item -LiteralPath $source -Destination (Join-Path $RepoRoot 'core\audio\_srpss_app_sound.pyd') -Force
+    return @('--include-module=core.audio._srpss_app_sound')
+}
+
 function Assert-SRPSSOnefileQuickPayloadContract {
     [CmdletBinding()]
     param(
@@ -1039,10 +1072,9 @@ function Assert-SRPSSOnefileQuickPayloadContract {
         '--include-package=pyaudiowpatch',
         '--include-package=sounddevice',
         '--include-qt-plugins=qml',
-        '--include-qt-plugins=multimedia',
         '--include-module=PySide6.QtQuick',
         '--include-module=PySide6.QtQml',
-        '--include-module=PySide6.QtMultimedia',
+        '--include-module=core.audio._srpss_app_sound',
         '--include-data-files=ui/resources/assets.rcc=ui/resources/assets.rcc',
         '--include-data-files=ui/resources/onboarding_assets.rcc=ui/resources/onboarding_assets.rcc'
     )
@@ -1090,6 +1122,7 @@ function Assert-SRPSSOnedirQuickPayload {
         'ui\studio\qml\StudioShell.qml',
         'resources\tutuogg.ogg',
         'resources\jedimodeyall.mp3',
+        'core\audio\_srpss_app_sound.pyd',
         'themes\shipped-older-themes.txt',
         'ui\resources\assets.rcc',
         'ui\resources\onboarding_assets.rcc'
@@ -1211,7 +1244,6 @@ modules = (
     "PySide6.QtWidgets",
     "PySide6.QtQuick",
     "PySide6.QtQml",
-    "PySide6.QtMultimedia",
     "shiboken6",
     "numpy",
     "PIL",

@@ -83,7 +83,7 @@ std::string number()
 // What a player would show. No agreement goes with it, so whatever were wrong above, no device could be opened.
 OutputState told()
 {
-    DeviceOutput output(systemDevices());
+    DeviceOutput output(systemDevices({}));
     Bell bell;
     output.listen(&bell);
     output.look();

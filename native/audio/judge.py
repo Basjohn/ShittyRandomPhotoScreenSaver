@@ -335,6 +335,8 @@ def main() -> int:
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--json", type=Path, required=True)
     parser.add_argument("--only", default="", help="files whose name contains this")
+    parser.add_argument("--absent-allowed", action="store_true",
+                        help="a file of others whose server does not answer is no failure (a product's build)")
     args = parser.parse_args()
     program, compare = (Path(shutil.which(str(path.absolute())) or path) for path in (args.program, args.opus_compare))
     av.logging.set_libav_level(av.logging.ERROR)  # what FFmpeg has to say about a failure belongs into the log
@@ -410,6 +412,8 @@ def main() -> int:
             print(f"        {problem}", flush=True)
     for problem in maker.problems:
         print(f"NOT MADE  {problem}", flush=True)
+    for problem in maker.absent:
+        print(f"NOT THERE  {problem}", flush=True)
     for figures in results.values():
         figures["agrees"] = not figures["wrong"]
     good = sum(figures["agrees"] for figures in results.values())
@@ -420,10 +424,13 @@ def main() -> int:
         unproven.add("loudness")
     if unproven:
         print(f"NOT SHOWN  that the judge notices faults in {sorted(unproven)}")
-    ok = bool(results) and good == len(results) and not maker.problems and not unproven
-    args.json.write_text(json.dumps({"ok": ok, "versions": maker.versions, "problems": maker.problems, "files": results,
+    ok = (bool(results) and good == len(results) and not maker.problems and not unproven
+          and (args.absent_allowed or not maker.absent))
+    args.json.write_text(json.dumps({"ok": ok, "versions": maker.versions, "problems": maker.problems,
+                                     "absent": maker.absent, "files": results,
                                      "shown to notice faults in": sorted(spoiled)}, indent=2) + "\n", encoding="utf-8")
-    print(f"{good} of {len(results)} files agree; {len(maker.problems)} could not be made; faults noticed in {sorted(spoiled)}")
+    print(f"{good} of {len(results)} files agree; {len(maker.problems)} could not be made, {len(maker.absent)} did not come; "
+          f"faults noticed in {sorted(spoiled)}")
     print(f"{len(measured)} are measured, at most {apart[0]:.2f} LU and {apart[1]:.2f} dB from FFmpeg")
     print("\n".join(f"{name}: {version}" for name, version in maker.versions.items()))
     return 0 if ok else 1

@@ -61,18 +61,20 @@ def test_jedi_click_reuses_discrete_click_glow_hit_test_and_event_system() -> No
     assert "self.event_system.subscribe(_JEDI_MODE_EVENT, self._on_jedi_mode_event)" in engine
 
 
-def test_jedi_player_has_hard_two_slot_cap_and_no_recurring_owner() -> None:
-    source = _text("core/audio/jedi_mode_sound.py")
-    parsed = ast.parse(source)
-    names = {node.id for node in ast.walk(parsed) if isinstance(node, ast.Name)}
-    attrs = {node.attr for node in ast.walk(parsed) if isinstance(node, ast.Attribute)}
-    assert "QTimer" not in names
-    assert "Timer" not in names
-    assert "schedule_recurring" not in attrs
-    assert "single_shot" not in attrs
-    assert "for index in range(2):" in source
-    assert "Dropped event; two playback slots already busy" in source
-    assert "slot.busy = True" in source  # synchronous reservation closes rapid-event race
+def test_a_jedi_event_asks_the_owner_of_the_apps_sounds_and_nobody_looks_again_and_again() -> None:
+    """What the owner does with it is tests/test_app_sounds.py's."""
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from engine.screensaver_engine import ScreensaverEngine
+
+    asked = []
+    with mock.patch("core.audio.app_sounds.app_sounds", lambda: SimpleNamespace(jedi=lambda: asked.append(1))):
+        ScreensaverEngine._on_jedi_mode_event(SimpleNamespace(), SimpleNamespace(data={}))
+    assert asked == [1]
+    parsed = ast.parse(_text("core/audio/app_sounds.py"))
+    names = {getattr(node, "id", None) or getattr(node, "attr", None) for node in ast.walk(parsed)}
+    assert not names & {"QTimer", "Timer", "schedule_recurring", "sleep"}
 
 
 def test_jedi_resource_is_explicit_in_every_build_family_and_installer() -> None:

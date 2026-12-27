@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.linux_product_proof import validate_probe
+from tools.linux_product_proof import validate_probe, validate_sound_probe
 
 
 @pytest.fixture
@@ -38,12 +38,55 @@ def packaged_probe(tmp_path):
     return binary, report
 
 
+@pytest.fixture
+def packaged_sounds(packaged_probe):
+    """Beside the native core: the module that plays the app's own sounds, and what its probe says."""
+    binary, _report = packaged_probe
+    module = binary.parent / "core/audio/_srpss_app_sound.abi3.so"
+    module.parent.mkdir(parents=True)
+    module.write_bytes(b"sounds")
+    sha256 = hashlib.sha256(b"sounds").hexdigest()
+    (module.parent / "remote_build_manifest.json").write_text(json.dumps({
+        "target": "audio_module_linux", "commit": "a" * 40, "native_abi": 16, "github_run_id": "77", "github_run_attempt": "2",
+        "files": {f"release/linux/app_sound/{module.name}": {"bytes": 6, "sha256": sha256}}}))
+    (module.parent / "product_native_identity.json").write_text(json.dumps({
+        "native_commit": "a" * 40, "product_commit": "b" * 40, "native_run_id": "77", "native_run_attempt": "2"}))
+    return binary, {"ok": True, "frozen": True, "executable": str(binary), "module_path": str(module), "module_sha256": sha256,
+                    "checks": {"load": "ok"}, "runtime_info": {"abi": 16, "module": "_srpss_app_sound"}}
+
+
+@pytest.mark.parametrize("damage", ["none", "bytes", "commit", "not played", "source", "executable", "elsewhere", "abi"])
+def test_the_packaged_sounds_are_the_module_admitted_for_this_commit_and_play(packaged_sounds, tmp_path, damage):
+    binary, report = packaged_sounds
+    module, commit = Path(report["module_path"]), "b" * 40
+    if damage == "bytes":
+        module.write_bytes(b"other")
+    elif damage == "commit":
+        commit = "c" * 40
+    elif damage == "not played":
+        report["ok"] = False
+    elif damage == "source":
+        report["frozen"] = False
+    elif damage == "executable":
+        report["executable"] = str(tmp_path / "other")
+    elif damage == "elsewhere":
+        report["module_path"] = str(tmp_path / module.name)
+    elif damage == "abi":
+        report["runtime_info"]["abi"] = 15
+    if damage == "none":
+        assert validate_sound_probe(binary, report, commit)["app_sound_sha256"] == report["module_sha256"]
+    else:
+        with pytest.raises(ValueError):
+            validate_sound_probe(binary, report, commit)
+
+
 def test_accepts_matching_packaged_identity(packaged_probe):
     binary, report = packaged_probe
     assert validate_probe(binary, report)["module_sha256"] == report["module_sha256"]
 
 
-def test_launcher_runs_probe_but_payload_identity_remains_authoritative(packaged_probe, tmp_path, monkeypatch):
+def test_launcher_runs_both_probes_but_payload_identity_remains_authoritative(packaged_probe, packaged_sounds, tmp_path,
+                                                                               monkeypatch):
     from types import SimpleNamespace
     from tools import linux_product_proof as proof
 
@@ -53,11 +96,14 @@ def test_launcher_runs_probe_but_payload_identity_remains_authoritative(packaged
     calls = []
     def run(command, **_kwargs):
         calls.append(command)
-        Path(command[2]).write_text(json.dumps(report))
+        Path(command[2]).write_text(json.dumps(report if command[1] == "--native-core-probe" else packaged_sounds[1]))
         return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
     monkeypatch.setattr(proof.subprocess, "run", run)
     result = proof.run_probe(binary, tmp_path / "report.json", launch_path=launcher)
-    assert calls[0][0] == str(launcher.resolve()) and result["module_sha256"] == report["module_sha256"]
+    assert [(call[0], call[1]) for call in calls] == [(str(launcher.resolve()), "--native-core-probe"),
+                                                     (str(launcher.resolve()), "--app-sound-probe")]
+    assert result["module_sha256"] == report["module_sha256"]
+    assert result["app_sound_sha256"] == packaged_sounds[1]["module_sha256"]
     report["executable"] = str(launcher)
     with pytest.raises(ValueError):
         proof.run_probe(binary, tmp_path / "report.json", launch_path=launcher)
@@ -144,7 +190,9 @@ def test_failed_frozen_probe_prevents_product_archive(tmp_path, monkeypatch, ref
         if refusal == 'payload':
             raise ValueError('payload refusal')
     monkeypatch.setattr(linux_build, "assert_payload_contract", payload_check)
-    monkeypatch.setattr(github_remote_build, "validate_linux_product_native", lambda *args: {})
+    monkeypatch.setattr(github_remote_build, "admit_build", lambda *args: {})
+    monkeypatch.setattr(linux_build, "app_sound_payload", lambda *args: None)
+    monkeypatch.setattr(linux_build, "stage_app_sound", lambda *args: None)
 
     def compile_stub(*args, **kwargs):
         dist = output / "build/dashboard/main_dashboard.dist"

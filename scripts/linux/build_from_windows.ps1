@@ -213,7 +213,7 @@ try {
     }
     if (-not $runId) { throw "Run visibility pending after the discovery budget; do not redispatch. Commit $remoteSha, token $token. Check the Actions tab before retrying." }
 
-    Write-Host "[LINUX-BUILD] Following run $runId (typically 30-60 minutes; Ctrl+C leaves it running on GitHub)"
+    Write-Host "[LINUX-BUILD] Following run $runId (typically an hour; Ctrl+C leaves it running on GitHub)"
     # Long packaging runs need sparse status checks; admission was already acknowledged above.
     & gh run watch $runId --exit-status --interval 60
     if ($LASTEXITCODE -ne 0) { throw "Linux build run $runId failed: gh run view $runId --log-failed" }

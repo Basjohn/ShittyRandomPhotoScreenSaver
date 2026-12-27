@@ -28,8 +28,10 @@ import subprocess
 import sys
 from ctypes import wintypes
 
+from core.windows.desktop_context import OUR_DESKTOPS, is_our_hidden_desktop
+
 USER_DESKTOP = "Default"
-TEST_DESKTOP = "SRPSS_Tests"
+TEST_DESKTOP = f"{OUR_DESKTOPS}Tests"
 _UOI_NAME = 2
 _GENERIC_ALL = 0x10000000
 _DESKTOP_READOBJECTS = 0x0001
@@ -205,9 +207,9 @@ class PrivateDesktop:
     """``with PrivateDesktop() as desktop``: the desktop lives while this handle or a window on it does."""
 
     def __init__(self, name: str | None = None) -> None:
-        self.name = name or f"SRPSS_Harness_{os.getpid()}"
-        if self.name.casefold() in {USER_DESKTOP.casefold(), "winlogon", "screen-saver"}:
-            raise ValueError(f"{self.name} is one of Windows' own desktops")
+        self.name = name or f"{OUR_DESKTOPS}Harness_{os.getpid()}"
+        if not is_our_hidden_desktop(self.name):        # a product on it knows by the name that nobody hears it
+            raise ValueError(f"the name {self.name!r} does not begin with {OUR_DESKTOPS}")
         self._handle = None
 
     def __enter__(self) -> PrivateDesktop:

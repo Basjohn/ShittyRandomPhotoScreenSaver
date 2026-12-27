@@ -475,7 +475,7 @@ class SetupPage(Page):
         layout.addWidget(play)
         # The Settings helpers read these two attribute names from their owner.
         self.gmail_sound_file = QLineEdit(str(self.settings.get("widgets.gmail.sound_file_path") or ""))
-        self.gmail_sound_file.setPlaceholderText("Path to .ogg/.wav/.mp3")
+        self.gmail_sound_file.setPlaceholderText("Path to a sound file")
         self.gmail_sound_file.textChanged.connect(lambda text: self.settings.set("widgets.gmail.sound_file_path", text))
         row = self._labelled_row("Sound File")
         row.addWidget(self.gmail_sound_file, 1)

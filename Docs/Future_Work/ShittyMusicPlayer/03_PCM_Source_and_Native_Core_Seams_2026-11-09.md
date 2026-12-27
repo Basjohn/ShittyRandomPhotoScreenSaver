@@ -113,7 +113,7 @@ FFmpeg's place is in the tests.
 | WavPack | its own library | BSD-3-Clause | 23 Dec; take only the library's files |
 | APE | own ([how](06_Audio_Core_Design.md#monkeys-audio-how-it-is-built)), from version 3.93 on. The SDK starts threads and reads files by itself; it makes the test files | ours (SDK 13.72 in the tests: BSD-3-Clause) | 23 Dec |
 | AAC-LC | own, after the open formats ([how](06_Audio_Core_Design.md#aac-a-decoder-of-our-own)) | ours | - |
-| HE-AAC (v1 and v2) | own, as the last format; refused with a reason until then | open: its patents and the terms of 3GPP's reference are read at that step | - |
+| HE-AAC (v1 and v2) | own, as the last format; refused with a reason until then ([report and plan](07_HE_AAC.md)) | ours; rules and tables from libxaac (Apache-2.0), 3GPP's code stays closed | 27 Dec, the patents too |
 | WMA | none: dropped by the operator, refused with a reason | - | 23 Dec |
 
 Built `[~]`: all of them but HE-AAC. The rarer kinds of a format that are refused stand [on page
@@ -129,8 +129,8 @@ Built `[~]`: all of them but HE-AAC. The rarer kinds of a format that are refuse
 - **Why not FFmpeg for everything?** The sound would be the same; the control would not: joins and jumps exact to the
   sample, and changes of our own. The price is a few small libraries to keep up to date. The format tests hold every one
   of them to FFmpeg's result, so a worse one is found.
-- **SRPSS may lose FFmpeg altogether:** Qt Multimedia brings it along for two small sounds of the app ([step
-  2b](02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss)).
+- **SRPSS loses FFmpeg altogether:** Qt Multimedia brought it along for two small sounds of the app, which now play
+  through the audio core ([step 2b](08_FFmpeg_Leaves.md)).
 - **Lossless formats have one right answer:** every sample equals the reference. Lossy ones are compared with the
   format's own reference decoder and with FFmpeg, within a stated bound.
 - **What no decoder can open:** songs from Spotify and other protected services. They stay with the thin client and the
@@ -236,8 +236,7 @@ from window and display lifetime.
       verify that engine rather than creating a parallel player.
 - [ ] **Decoding sits behind one interface** ([who does what](#who-does-what-ours-and-the-guest)), called directly from
       C++ decode workers. No Python `subprocess` player, Python-side PCM pump or Qt Multimedia decoder in the critical
-      path. Every product already ships FFmpeg as Qt Multimedia's libraries for the app's own sounds; the player does
-      not use that copy.
+      path, and no FFmpeg in any product ([step 2b](08_FFmpeg_Leaves.md)).
 - [ ] **Real-time boundary:** the native engine owns the audio device clock, sample-frame positions,
       bounded/preallocated PCM queues, prebuffered next-track data and native DSP scheduling. The WASAPI render service
       must never acquire the GIL, call Qt/Quick, wait for the decoder/Visualizer, perform file or network I/O,

@@ -5,6 +5,7 @@ Extracted UI building, settings loading/saving for the Gmail overlay widget.
 from __future__ import annotations
 
 from contextlib import contextmanager
+from functools import partial
 from typing import TYPE_CHECKING
 import weakref
 import threading
@@ -488,8 +489,10 @@ def _on_gmail_auth_failed(tab: WidgetsTab, message: str) -> None:
 
 
 def _on_gmail_browse_sound(tab: WidgetsTab) -> None:
-    """Open a file dialog to pick the notification sound."""
+    """Open a file dialog to pick the notification sound, and say at once if it cannot be played."""
     from PySide6.QtWidgets import QFileDialog
+
+    from core.audio.app_sounds import FILES, app_sounds
     current = getattr(tab, 'gmail_sound_file', None)
     start_dir = ""
     if current is not None and current.text():
@@ -499,27 +502,24 @@ def _on_gmail_browse_sound(tab: WidgetsTab) -> None:
             start_dir = str(p.parent)
     path, _ = QFileDialog.getOpenFileName(
         tab, "Choose Notification Sound", start_dir,
-        "Audio Files (*.ogg *.wav *.mp3);;All Files (*.*)",
+        f"Audio Files ({FILES});;All Files (*.*)",
     )
     if path and current is not None:
         current.setText(path)
+        app_sounds().check(path, partial(_say_of_sound, tab))
 
 
 def _on_gmail_test_sound(tab: WidgetsTab) -> None:
     """Play the currently-configured sound once for testing."""
-    try:
-        from core.audio.notification_sound import NotificationSoundPlayer
-        player = NotificationSoundPlayer.instance()
-        path_widget = getattr(tab, 'gmail_sound_file', None)
-        vol_widget = getattr(tab, 'gmail_sound_volume', None)
-        if path_widget is not None and path_widget.text():
-            player.set_file_path(path_widget.text())
-        if vol_widget is not None:
-            player.set_volume(int(vol_widget.value()))
-        player.play()
-    except Exception as exc:
-        logger.warning("[GMAIL_TAB] Test sound failed: %s", exc)
-        StyledPopup.show_warning(tab, "Gmail", f"Test sound failed: {exc}")
+    from core.audio.app_sounds import app_sounds
+
+    app_sounds().mail(tab.gmail_sound_file.text(), tab.gmail_sound_volume.value(), partial(_say_of_sound, tab))
+
+
+def _say_of_sound(tab: WidgetsTab, why: str) -> None:
+    """The one sentence about a sound that is not heard. Its file may have taken seconds: the page can be gone."""
+    if Shiboken.isValid(tab):
+        StyledPopup.show_warning(tab, "Notification Sound", why)
 
 
 def _on_gmail_sign_out_clicked(tab: WidgetsTab) -> None:
@@ -1186,7 +1186,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     sound_path_row = _aligned_row(sound_inner, "Sound File:")
     tab.gmail_sound_file = QLineEdit()
     tab.gmail_sound_file.setText(tab._default_str('gmail', 'sound_file_path'))
-    tab.gmail_sound_file.setPlaceholderText("Path to .ogg/.wav/.mp3")
+    tab.gmail_sound_file.setPlaceholderText("Path to a sound file")
     tab.gmail_sound_file.setMinimumWidth(220)
     tab.gmail_sound_file.textChanged.connect(tab._save_settings)
     sound_path_row.addWidget(tab.gmail_sound_file)

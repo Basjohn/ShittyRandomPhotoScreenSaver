@@ -15,7 +15,6 @@ the operator's decisions and the build order and routes each topic to its linked
   review)](#0a-prerequisites-the---smp-gate-phase-ladder-owners-and-budgets-7-nov-review)
   - [0A.3 Phase ladder with entry and exit gates](#0a3-phase-ladder-with-entry-and-exit-gates)
   - [Keeping the breadth in hand](#keeping-the-breadth-in-hand)
-  - [FFmpeg leaves SRPSS](#ffmpeg-leaves-srpss)
 - [10. Strict milestone ladder and completion criteria](#10-strict-milestone-ladder-and-completion-criteria)
 - [Original section routes](#original-section-routes)
 
@@ -38,8 +37,8 @@ our visualizers make us especially unique."
 **How it is built and released**
 
 - **Behind the SMP gate until production ready**, "so that builds can continue to be produced". The Screensaver and
-  Dashboard builds do not contain the audio core, show nothing of the player and run none of it, the Library and
-  Playlist widget included ([the
+  Dashboard builds contain nothing of the player, show nothing of it and run none of it, the Library and Playlist widget
+  included. They carry the audio core for [the app's own two sounds](08_FFmpeg_Leaves.md) and for nothing else ([the
   gate](Reentry.md#0a2-the---smp-gate-operator-gate-smplibraryplaylist-behind---smp-until-production-ready-and-feature-rich)).
 - **The thin client stays.** Showing and controlling Spotify and other players, with the Visualizers on the system's
   sound, works as today and loads nothing of the player. Choosing SMP is what goes thick.
@@ -96,9 +95,9 @@ its table says what each step stands on and when it is done. The older milestone
 | Step | What | Older name and chapter |
 | --- | --- | --- |
 | 0. Settle `[~]` | One [design page](06_Audio_Core_Design.md) for the audio core without an open point: process, decoders, formats, clocks, tap, threads, messages, devices, failures. No code | M0, [re-entry](Reentry.md) |
-| 1. The road `[~]` | `_srpss_audio_core`, empty but real, [built on GitHub](../../Guides/GitHub_Remote_Build.md#the-players-audio-core) for Windows and Linux; proof that no Screensaver or Dashboard build contains it | MC, [audio core](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core) |
-| 2. Sound `[~]` | Decoders, buffers, clocks, shared output, device changes, failures, proven into memory. [Built so far](06_Audio_Core_Design.md#scope-and-status): the engine on the memory output, every open decoder and our own for ALAC and AAC-LC, songs that play on over a damaged place, FFmpeg as second judge on files of many encoders, what a running stream needs (volume, dither, our own resampler and speaker maps), and the outputs of both systems, proven on pretended devices. Then the first runs on a real one, [each with the operator's own yes](06_Audio_Core_Design.md#owed-on-a-real-device), and last HE-AAC with its report | MC |
-| 2b. FFmpeg leaves SRPSS | Once the shared output works: the app's own sounds play through the audio core, and Qt Multimedia and FFmpeg leave all products ([what is to settle](#ffmpeg-leaves-srpss)) | new, 23 Dec |
+| 1. The road `[~]` | `_srpss_audio_core`, empty but real, [built on GitHub](../../Guides/GitHub_Remote_Build.md#the-audio-core) for Windows and Linux; proof that no Screensaver or Dashboard build contains it | MC, [audio core](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core) |
+| 2. Sound `[~]` | Decoders, buffers, clocks, shared output, device changes, failures, proven into memory. [Built so far](06_Audio_Core_Design.md#scope-and-status): the engine on the memory output, every open decoder and our own for ALAC and AAC-LC, songs that play on over a damaged place, FFmpeg as second judge on files of many encoders, what a running stream needs (volume, dither, our own resampler and speaker maps), and the outputs of both systems, proven on pretended devices. Then the first runs on [a real one](06_Audio_Core_Design.md#owed-on-a-real-device), and last [HE-AAC](07_HE_AAC.md) | MC |
+| 2b. FFmpeg leaves SRPSS `[~]` | The app's own sounds play through the audio core, and Qt Multimedia and FFmpeg have left all products. [Left](08_FFmpeg_Leaves.md): the first product built with it | new, 23 Dec |
 | 3. The whole engine | Gapless, ReplayGain, equalizer, fades, crossfade; then [speakers, upmixing and headphones](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), and loudness for songs without tags | M3, [playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) |
 | 4. Visualizers hear it | The ring with its lead over the sound, and the switch between it and the system's sound | M3 |
 | 5. The player without a new face | The music's process, queue, saved state, media keys, today's Media card as its face | M3, M5, [media](Media.md) |
@@ -139,173 +138,6 @@ state](Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-
   code path of the player can write into a music folder, and a test proves it.
 - [ ] **What could be dropped without hurting the player,** should it ever have to be: skins, Pop Out, online lookup,
       radio and podcasts. Only the operator drops one.
-
-### FFmpeg leaves SRPSS
-
-Step 2b, from the operator's question on 23 December; step 5 of the audio core's order in the [live
-plan](../../../Current_Plan.md). Every product ships FFmpeg for two small sounds of the app: a new mail, and the Jedi
-Mode of the widget glow. Both are to play through the audio core. Then Qt Multimedia and FFmpeg leave the Screensaver,
-the Dashboard and the Linux products.
-
-**The plan below is not built** `[ ]`. Written 27 December from the code of that day; it is audited against our rules
-before anyone starts. What it stood on is there: the shared output works (the operator's first real run, 23 December),
-and the [last search for damaged files](06_Audio_Core_Design.md#the-search-that-learns) found nothing in any of the
-nine kinds.
-
-#### What goes and what comes
-
-| | Windows, in the Dashboard's folder | Linux, in the package |
-| --- | --- | --- |
-| FFmpeg's five libraries | 19.7 MB | 20.3 MB |
-| Qt's two plug-ins for sound | 1.1 MB | 0.9 MB |
-| Qt Multimedia and its Python part | 2.0 MB | 2.9 MB |
-| **Goes** | **22.8 MB** of 482 | **24.1 MB** |
-| The audio core comes | 1.3 MB | 1.8 MB |
-
-| Measured here, no device asked | Qt with FFmpeg, today | The audio core |
-| --- | --- | --- |
-| Loaded for the first sound | 26 to 34 ms, on the window's thread | 6 to 7 ms |
-| Memory that stays with the program behind the first sound | 11 MB | below 0.5 MB, once its engine is closed |
-
-#### Who uses it today, and what each becomes
-
-| Today | What it does | Becomes |
-| --- | --- | --- |
-| `core/audio/notification_sound.py:22`, 58 to 62 | One player for the new-mail sound, made at the first one and kept. A new mail during the sound begins it anew. A file that fails once is silent until the program ends | `core/audio/app_sounds.py`, one owner for both sounds. This class goes |
-| `core/audio/jedi_mode_sound.py:15`, 53 to 82 | Two players at 70 %, both made at the first hover or click; a third sound at the same time is dropped | the same owner, two at most. This class goes |
-| `widgets/gmail_runtime.py:963` to 970 | Asks for the sound when a mail has come | one call: the file, the volume |
-| `ui/tabs/widgets_tab_gmail.py:490` to 522, and through it `ui/onboarding/setup_page.py:482`, 483 | Browse and Test | the same call. Browse offers what the core plays, and says at once when a chosen file cannot be played |
-| `engine/screensaver_engine.py:1463` | Asks for the Jedi sound | the same call |
-| `core/audio/sound_paths.py` | Finds the two files | stays as it is |
-| `smp/audio/loader.py`, `smp/audio/news.py` | Load the core and wait for its news, behind the player's gate | what is no player moves to `core/audio/`. `smp/audio` keeps the gate and the test player's module, and takes the rest from there |
-
-FFmpeg's other places stay: the judge on GitHub's machines (`native/audio/judge.py`, never shipped), and tools of the
-developer's own that are given a path to it.
-
-#### How a sound of the app plays
-
-- **An engine for each sound, only while it sounds.** Made, played, closed; a sound that is running and is asked for
-  anew begins anew on the same engine. Nothing of the core exists before the first sound, and no thread, stream or
-  timer after one. The end is told by the engine's event, so there is no polling, as today.
-- **First the file, then the sound.** The owner names the file and waits for the news. Is it open, the volume is set and
-  the sound begins; is it refused, the owner knows the reason before anything could be heard.
-- **As loud as today, to 0.1 dB.** Qt multiplies by the slider's share, and the core does the same. But one channel on
-  two speakers is 3 dB softer with Qt, and both of our sounds have one channel: Qt gives the mail sound at -25.4 dB
-  and the Jedi sound at -14.7 (mean of a second), the core at -22.4 and -11.7. So the owner takes off 3 dB where a file
-  has one channel. No setting changes its meaning.
-- **Nothing else of the player:** no ReplayGain, equalizer, Night Mode, ring or measuring. Every program hears and
-  leaves the device as before (shared, never alone, the PC's own effects not passed by).
-- **No sound comes late.** Without a device, or when it goes in the middle, the core pauses. A song may wait there; a
-  mail sound may not, so the owner closes the engine. Nothing plays when a device comes an hour later.
-- **A failure never ends the program:** no thread of the core does ([Threads](06_Audio_Core_Design.md#6-threads)).
-  Is the module missing or refused, one line in the log says so and the app is silent, as with a missing sound file.
-
-**The one thing to add in C++: who may open a device.** Today the shipped module cannot, except with a consent for one
-run at -40 dB at most; the test player's own module can, from the listener's press on. That wall has kept every test and
-tool silent, and it must hold when the module ships. So:
-
-- [ ] A third road, `Engine(app=...)`: the system's standard device, shared, one file at a time, at the volume that is
-      asked for. It refuses in a process that was not admitted. Admitted is a process once, by `admit_sound()`, which
-      only the products' own start calls (`main.py`, `main_dashboard.py`, `main_diagnostic.py`, after the arguments are
-      read, never on import).
-- [ ] `tests/test_smp_no_sound_here.py` gets the rule and its control: these words stand in those files and nowhere
-      else. A test process never is admitted; tests of the road use pretended devices, in C++. A tool that starts the
-      whole app gets the app's sounds, as it does today with Qt.
-- [ ] **The name in the volume mixer** comes from the host ([audit
-      D5](../../Audits/Code_Audit_Audio_Core_2026-12-24.md), its first half). On Linux "ShittyMusicPlayer" is written
-      into the code (`native/audio/src/device/pulse.cpp:85`, 235) and would now stand beside a mail sound. On Windows
-      the program's own name and icon show, as today.
-- [ ] The stream's category (`wasapi.cpp:530`, "media") is the player's. Our two sounds give Qt no role, so Qt names no
-      category and Windows takes them for "other" (read in Qt's source, 27 December). A sound of the app keeps that, so
-      that Windows treats it as it does today.
-
-Not in this step: D2, D3, D4 and D6 belong to the music's own process, which this step does not make.
-
-#### What a user of the app without the player notices
-
-| | Today | After |
-| --- | --- | --- |
-| Picked mail sound: Ogg Vorbis, Opus, MP3, WAV, FLAC, AAC, ALAC, AIFF, WavPack, Monkey's Audio | plays | plays |
-| WMA | plays | refused by its name; the default sound plays (decided 23 December) |
-| HE-AAC | plays | the same, until step 6 of the order brings it |
-| Rare ones: MPEG layer I and II, AC-3, DTS, AMR, Speex, CAF, AU, MKV and WebM | play | the same |
-| A file that cannot be played | silence until the next start, one line in the log | the default sound, the reason in the log, and a plain sentence in Settings at Browse and Test |
-| Begin of a sound | after loading some 30 ms, then Qt fills up to 64 ms ahead | not later: some 6 ms for the file, then one period of the device |
-| Volume | the slider's share | the same, one channel included |
-| Device | the one that was the standard at the first sound, until the program ends; [Qt does not follow](https://bugreports.qt.io/browse/QTBUG-134764) | the standard one at each sound, also when it changes in the middle |
-| Volume mixer | the program's name and icon | the same |
-| Damaged or malicious file | FFmpeg's hundreds of formats read it | nine kinds, each [searched](06_Audio_Core_Design.md#the-search-that-learns), with limits of time and memory |
-
-Browse shows `*.ogg *.wav *.mp3` today (`widgets_tab_gmail.py:502`), so a file of the lost kinds came through "All
-Files" or was typed. It then lists what the core plays.
-
-#### Linux
-
-- The sound goes to PulseAudio, or to PipeWire through its PulseAudio side, by `libpulse.so.0`, which the core opens
-  when it needs it. Packaging tools do not see that. Today the package gets `libpulse0` through Qt's library, so the DEB
-  has to name it itself: `REQUIRED_RUNTIME_PACKAGES` in `tools/linux_deb_package.py:24`. Without it there is no sound
-  and nothing else is missing.
-- **What Qt Multimedia alone needed goes:** `libva-drm2` in `scripts/linux/setup.sh:49`, `libva-drm2` and `libva2` in
-  `.github/workflows/linux-build.yml:268`, and the exception that keeps `libQt6Concurrent` (`tools/linux_build.py:174`
-  to 177, 207, 208). The package's own check of what every file links tells whether something else needs one of them.
-- The core is built for glibc 2.35, as old as the products' own floor. No real Linux device is ever tried; the proof is
-  the sound server that leads nowhere, on GitHub's machine.
-
-#### What goes from the builds, and what comes in
-
-- [ ] **Both Windows workers:** `--include-qt-plugins=multimedia` and `--include-module=PySide6.QtMultimedia`
-      (`scripts/venv/build_nuitka.ps1:410`, 412; `build_nuitka_dashboard_onedir.ps1:374`, 376), the same two in the
-      onefile's contract (`tools/build_layout.ps1:1042`, 1045) and in its list of what must import (1214). Linux takes
-      its arguments from there.
-- [ ] **They cannot come back:** `*Qt6MultimediaQuick.dll` (365) and its forbidden token (461) become all of Qt
-      Multimedia, its two plug-ins and FFmpeg's libraries by name; `--nofollow-import-to=PySide6.QtMultimedia`. A test
-      refuses the import in product code, with a control.
-- [ ] **The core comes in as the native core does:** from this commit's own build, placed with its manifest, copied to
-      `core/audio/`, named to Nuitka (beside `Get-SRPSSNativeCoreNuitkaArguments`, 973 to 1018, and
-      `stage_native_payload`, `tools/linux_build.py:774`), part of the fingerprint, and loaded once in the finished
-      product, where it plays one of the two sounds into memory (`tools/windows_product_native_probe.py` and its Linux
-      sibling).
-- [ ] **`audio-module.yml` can then be called by the products' workflows,** with a short way: compile, check, test.
-      The judges and the 615 controls take half an hour and stay with the module's own builds; a product takes only a
-      commit whose sources of the core had such a build, or it refuses.
-- [ ] **The gate tells the core from the player** (`tools/frozen_build_audit.py:29` to 43): `_srpss_audio_core` is
-      required in every product. The package `smp` and `_srpss_audio_listener` are refused as before. The words in
-      `core/smp.py` follow.
-- [ ] **Notices** (`tools/third_party_notices.py:49` to 55, 299 to 330, 477 to 482, 506): the reader of FFmpeg's licence
-      goes, and a product that has one of its libraries is refused. The core's seven licences (FLAC, Ogg, Opus, Vorbis,
-      WavPack, minimp3, libxaac's tables) come in from `release/audio_module/licences/`.
-- [ ] **Lists that name it:** `tools/built_product_run.py:94`, `tools/python314_probe.py:41`.
-- **Nothing to do:** the installers empty the Dashboard's folder and the Screensaver's store before they write, so no
-  old library stays behind. `PySide6_Addons` stays in `requirements.txt`: `Qt6ShaderTools` lies in it, too. The two
-  sound files and where they lie stay.
-- **Tests that change with it:** `test_build_closeout_contract`, `test_build_layout`,
-  `test_build_layout_qt_version_fence`, `test_build_linux_declarations`, `test_gmail_assets`, `test_gmail_runtime`,
-  `test_jedi_mode_event_contract`, `test_onboarding_flow`, `test_qtquick_build_packaging`, `test_smp_gate`,
-  `test_smp_no_sound_here`, `test_third_party_notices`, `test_widget_import_dormancy`. Pages: Third-Party Notices, the
-  Linux guide, the GitHub build guide, [Hosts](Hosts.md), the audio core's.
-
-#### Order and proof
-
-1. [ ] **The core:** the third road, the host's name, the category; the ABI rises. Its own build on both systems, with a
-       control for each refusal: not admitted, used alone, no device.
-2. [ ] **The app's sounds,** from source, in memory: both files as loud as Qt gives them, to 0.1 dB; two at once and no
-       third; a mail during the sound begins it anew; WMA and HE-AAC give the default sound and a sentence; without a
-       device, or when it goes, nothing is heard later; no thread and no stream after the end; nothing loaded before the
-       first sound. Settings, onboarding and the mail's own path ask the same owner.
-3. [ ] **The lead compares both sounds,** today's and the new ones: in memory by loudness, peak, length, start and
-       spectrum, then in one soft run in the background. Nothing waits for the operator's ear (27 Dec); the branch
-       merges when both agree.
-4. [ ] **The builds,** in the same branch: no product ever carries both, and main never has one without the other. The
-       guards refuse a wrong product by themselves. The frozen proof (loads, plays into memory, contents, notices, size)
-       comes with the next product build that is ordered; this step orders none.
-
-**What could go wrong,** and what holds against it: the app's sounds would be the core's first use on devices nobody
-here has seen, where only the operator's own is proven. The sound is short, optional and off by default for mail, and
-no device's answer can stop the app's own threads. If it proves wrong after a release, the mail sound is silent and the
-rest of the app is untouched.
-
-**For the lead to decide before it is built:** whether HE-AAC (step 6) should come first after all, so that no file but
-WMA and the rare ones is ever refused. This plan keeps the operator's order.
 
 ## 10. Strict milestone ladder and completion criteria
 

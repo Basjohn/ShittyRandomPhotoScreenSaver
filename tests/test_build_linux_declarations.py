@@ -15,10 +15,11 @@ from tools import linux_build
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_setup_runtime_includes_qtmultimedia_drm_dependency() -> None:
+def test_nothing_is_installed_any_more_that_qt_multimedia_alone_needed() -> None:
     setup = (ROOT / 'scripts/linux/setup.sh').read_text(encoding='utf-8')
-    runtime = re.search(r'APT_RUNTIME=\(([^)]*)\)', setup, re.DOTALL)
-    assert runtime is not None and 'libva-drm2' in runtime.group(1).split()
+    workflow = (ROOT / '.github/workflows/linux-build.yml').read_text(encoding='utf-8')
+    assert re.search(r'APT_RUNTIME=\(([^)]*)\)', setup, re.DOTALL) and 'DEB_LINKED_LIBRARIES' in workflow
+    assert 'libva' not in setup and 'libva' not in workflow and 'libpulse0' not in workflow
 
 
 def test_portable_windows_declarations_reach_linux_without_windows_payload() -> None:
@@ -104,10 +105,9 @@ def test_qt_size_exclusions_translate_to_shared_objects() -> None:
     assert not any(value.endswith(".dll") for value in arguments)
 
 
-def test_linux_retains_multimedia_private_dependency_and_translates_literal_plugin_exclusion(tmp_path):
+def test_linux_leaves_out_all_of_qt_multimedia_and_translates_literal_plugin_exclusion(tmp_path):
     # Exercise the same translation owner for array and literal exclusions, not the
-    # current authorable QML-family list. Linux Multimedia's observed ELF edge needs
-    # Concurrent; the Windows source declaration must remain untouched.
+    # current authorable QML-family list. The Windows source declaration must remain untouched.
     shared = tmp_path / 'layout.ps1'
     declaration = '''function Get-SRPSSNuitkaQmlPruneArguments {
     $unusedQmlFamilies = @('UnusedFixture')
@@ -119,17 +119,17 @@ function Next-Function {}
 '''
     shared.write_text(declaration, encoding='utf-8')
     arguments = linux_build.qt_prune_arguments(shared)
-    assert '--noinclude-dlls=*Qt6Concurrent.so*' not in arguments
+    assert '--noinclude-dlls=*Qt6Concurrent.so*' in arguments
     assert '--noinclude-dlls=*UnusedFixture.so*' in arguments
     assert '--noinclude-dlls=*qpdf.so*' in arguments
     assert '--nofollow-import-to=fixture' in arguments
     assert shared.read_text(encoding='utf-8') == declaration
-    # The retained binding/plugin still admits Nuitka's dependency scanner to
-    # QtMultimedia; no exclusion may veto that ELF's required provider.
+    # Neither Qt's module nor FFmpeg nor Qt Concurrent, which only Qt Multimedia needed on Linux.
     actual = linux_build.nuitka_arguments(tmp_path / 'output', 1)
-    assert '--include-module=PySide6.QtMultimedia' in actual
-    assert '--include-qt-plugins=multimedia' in actual
-    assert '--noinclude-dlls=*Qt6Concurrent.so*' not in actual
+    assert not any(value.startswith('--include') and 'multimedia' in value.lower() for value in actual)
+    assert '--nofollow-import-to=PySide6.QtMultimedia' in actual
+    for library in ('Qt6Multimedia*', 'Qt6Concurrent', 'avcodec*', 'avformat*', 'avutil*', 'swresample*', 'swscale*'):
+        assert f'--noinclude-dlls=*{library}.so*' in actual
     assert '--noinclude-dlls=*qpdf.so*' in actual
 
 
@@ -163,7 +163,7 @@ def test_payload_private_qt_must_be_bundled_and_receipt_is_retained(tmp_path, mo
     from tools import linux_payload_inventory
     dist = tmp_path / 'dist'
     dist.mkdir()
-    (dist / 'libQt6Concurrent.so.6').touch()  # Linux retained provider is not forbidden debris.
+    (dist / 'libQt6Core.so.6').touch()
     receipt = {'external_soname_requirements': missing}
     monkeypatch.setattr(linux_payload_inventory, 'inventory', lambda *args: receipt)
     proof = tmp_path / 'proof/inventory.json'
@@ -179,7 +179,8 @@ def test_payload_private_qt_must_be_bundled_and_receipt_is_retained(tmp_path, mo
     'PySide6/qml/QtQuick/Scene2D/plugin.so', 'PySide6/qml/QtQuick/Scene3D/plugin.so',
     'PySide6/qml/QtGraphs2D/impl/plugin.so', 'PySide6/qml/QtQuick/Controls/Native/plugin.so',
     'PySide6/qml/QtWayland/Compositor/plugin.so', 'libQt6WaylandCompositor.so.6',
-    'libQt6QuickControls2Native.so.6',
+    'libQt6QuickControls2Native.so.6', 'libQt6Concurrent.so.6', 'libQt6Multimedia.so.6', 'PySide6/QtMultimedia.abi3.so',
+    'PySide6/qt-plugins/multimedia/libffmpegmediaplugin.so', 'libavcodec.so.63', 'libswscale.so.10',
 ])
 def test_shared_forbidden_payload_paths_are_refused_on_linux(tmp_path, relative):
     target = tmp_path / relative
