@@ -119,6 +119,7 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
         led=ice_leads(parameters),
         drift_ice=pair("extruded_bubble_drift_ice") if parameters["extruded_bubble_ice"] and max(
             *pair("extruded_bubble_ice_chunks"), float(parameters["extruded_bubble_ice_dust"])) > 0.0 else None,
+        soft_fall=float(parameters["extruded_bubble_soft_fall"]),
         swell_push=float(parameters["extruded_bubble_swell_push"]),
         swell_pace=float(parameters["extruded_bubble_swell_pace"]),
         dissolves=bool(parameters["extruded_bubble_dissolve"]),

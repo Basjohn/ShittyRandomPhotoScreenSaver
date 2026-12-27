@@ -36,6 +36,11 @@ WOBBLE_DECAY_HZ = 0.7
 # toward it with a time constant of up to DECAY_MAX_S (operator, 30 Nov: "Slowing decay or adding an option to control
 # decay speed might also help"). A beat is never held back; the down-and-up churn between beats becomes a gentle sag.
 DECAY_MAX_S = 0.35
+# Soft Fall (optional, 0 = off; Extruded Bubble's large ones): the deadband holds a size until the music has clearly
+# fallen and then lets it go at full speed, which on a large bubble is a stand and a jerk on every beat (operator, 27 Dec:
+# "judders on the way down"). With it there is no band: the drawn radius follows a rise at once, as ever, and a fall
+# gathers its speed over up to SOFT_FALL_MAX_S. What a wobble does in between, that slow start swallows.
+SOFT_FALL_MAX_S = 0.24
 
 
 def speed_alpha(dt: float) -> float:
@@ -70,6 +75,16 @@ def decay_step(drawn: float, filtered: float, dt: float, decay: float) -> float:
     if decay <= 0.0 or drawn <= 0.0 or filtered >= drawn or dt <= 0.0:
         return filtered
     return drawn + (filtered - drawn) * (1.0 - math.exp(-dt / (DECAY_MAX_S * min(1.0, decay))))
+
+
+def soft_fall(drawn: float, speed: float, filtered: float, dt: float, decay: float, soft: float) -> tuple[float, float]:
+    """``decay_step`` with a fall that begins gently: (the radius to draw, how fast it falls now, a second). ``soft``: 0..1
+    (> 0)."""
+    if filtered >= drawn or dt <= 0.0:
+        return filtered, 0.0
+    wanted = (drawn - filtered) / max(DECAY_MAX_S * min(1.0, decay), dt)
+    speed += (wanted - speed) * (1.0 - math.exp(-dt / (SOFT_FALL_MAX_S * min(1.0, soft))))
+    return max(filtered, drawn - speed * dt), speed
 
 
 def step(shown: float, latch: float, direction: int, speed: float, hold: float, target: float, base: float,
@@ -112,5 +127,6 @@ def step(shown: float, latch: float, direction: int, speed: float, hold: float, 
     return max(floor, shown + (latch - shown) * alpha), latch, direction, speed, hold, holding
 
 
-__all__ = ["DECAY_MAX_S", "MAX_CUTOFF_HZ", "MIN_CUTOFF_HZ", "SETTLE_AFTER_S", "SETTLE_HZ", "SPEED_BETA", "SPEED_CUTOFF_HZ",
-           "WOBBLE_DECAY_HZ", "WOBBLE_RISE_HZ", "WOBBLE_TICK_S", "calm_band", "decay_step", "speed_alpha", "step", "wobble_step"]
+__all__ = ["DECAY_MAX_S", "MAX_CUTOFF_HZ", "MIN_CUTOFF_HZ", "SETTLE_AFTER_S", "SETTLE_HZ", "SOFT_FALL_MAX_S", "SPEED_BETA",
+           "SPEED_CUTOFF_HZ", "WOBBLE_DECAY_HZ", "WOBBLE_RISE_HZ", "WOBBLE_TICK_S", "calm_band", "decay_step", "soft_fall",
+           "speed_alpha", "step", "wobble_step"]

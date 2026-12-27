@@ -141,7 +141,8 @@
         "extruded_bubble_smoothing": 0.6008146639511202,
         "extruded_bubble_extra_calm": 1.0,
         "extruded_bubble_decay": 0.8,
-        "extruded_bubble_swell_push": 0.1805838424983027,
+        "extruded_bubble_soft_fall": 0.5,
+        "extruded_bubble_swell_push": 0.35,
         "extruded_bubble_swell_pace": 0.1425661914460285,
         "extruded_bubble_idle": 0.5,
         "extruded_bubble_collision": [

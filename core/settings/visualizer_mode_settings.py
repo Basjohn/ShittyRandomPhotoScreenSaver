@@ -2113,8 +2113,15 @@ _EXTRUDED_BUBBLE = ModeSettings(
                tooltip='How slowly a bubble’s drawn size falls back after a swell: swells still arrive at once, and the '
                        'quick shrink-and-grow between beats becomes a gentle sag. 0% = falls as fast as the music. '
                        'Display-only. Works only where Smoothing is above 0%.'),
+        Slider("extruded_bubble_soft_fall", "Soft Fall:", 0.0, 1.0, bucket="reaction",
+               tooltip='How gently a large bubble begins to shrink after a swell. At 0 it keeps its size until the music '
+                       'has clearly fallen and is then let go at once, which can look like a judder on a very large one; '
+                       'higher, it eases into the fall. Swells still arrive at once. Decay says how slowly it falls. '
+                       'Display-only. Works only where Smoothing is above 0%.'),
         Slider("extruded_bubble_swell_push", "Swell Push:", 0.0, 2.0, bucket="reaction", suffix="x",
-               tooltip='How far a swell carries a large bubble on, the way it already goes. 0 grows it to all sides alike, so its rear edge comes back on every beat and it seems to stand; 1x keeps the rear edge in place while the front goes on; above that each swell is a stroke forward.'),
+               tooltip='How far its breath carries a large bubble on, the way it already goes, over about as long as it takes to '
+                       'shrink. At 0 it breathes to all sides alike, so its front edge comes back whenever it shrinks and it '
+                       'seems to stand; at 1x that edge never comes back; above that each breath is a stroke forward.'),
         Slider("extruded_bubble_swell_pace", "Swell Pace:", 0.0, 2.0, bucket="reaction", suffix="x",
                tooltip='How much faster a large bubble goes while the music holds it large, stream and drift alike. 0 moves it as fast as the small ones, which looks slow for its size; 1x quickens it as much as it has grown. For sustained passages; Swell Push is for the beats.'),
         Slider("extruded_bubble_idle", "Idle Energy:", 0.0, 1.0, bucket="reaction",

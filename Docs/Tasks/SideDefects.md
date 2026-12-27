@@ -20,26 +20,20 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 ## Extruded Bubble
 
 <a id="ice-passage-breath"></a>
-- [ ] **Ice Passage's bubbles react worse than Preset 1's** (operator, 27 Dec, after setting many of its controls anew:
-      "do not react as well as Preset 1's bubbles, when the newly added push triggers it is too fast to decay and the
-      breathing that does occur judders on the way down. I must stress No other preset has these issues"). Three faults,
-      asked for in the operator's own words, so the reaction may change here, and here only: the weaker reaction, the
-      push that is over too soon, the judder while a bubble shrinks. Preset 1 and every other preset stay to the bit.
-      Known so far, from the code and the two presets; none of it is proven to be the cause:
-      - Same in both: Sensitivity, audio block (512), Decay .8, Sustained .6, Extra Calm 1. So the music reaches both
-        alike; look at what is made of it.
-      - Swell Push and Swell Pace (27 Dec) are above 0 in no other preset. The push is handed out with a time constant
-        of a tenth of a second (`_PUSH_EASES`) and has no slower way out. The pace follows the drawn radius at once, so
-        a bubble that shrinks also slows down, by the same steps.
-      - A drawn radius turns back only after .35 x Smoothing of the bubble's radius: .21 at Ice Passage's .60, .19 at
-        Preset 1's .55, on bubbles 1.6 times as large, so each held step and its release is wider on screen.
-      - Ice Passage alone has Leader off, collisions between small ones only, 21 to 27 small bubbles (Preset 1: 110 to
-        150), Breathing .14 to .67 (.3 to .6), a steered Diagonal drift with a wandering stream, and frost, chunks and
-        dust that grow with the passage.
-      First step: both presets through the simulation on the recorded songs, the drawn radius, its speed and the way
-      gone of each big bubble frame by frame; then one difference at a time from Ice Passage's value to Preset 1's until
-      the judder goes, Swell Push and Pace at 0 first. Reversals and uneven steps are counted on the way down only.
-      Then in motion on the operator's settings, beside Preset 1. Owner: the lead.
+- [~] **Ice Passage's bubbles react worse than Preset 1's** (operator, 27 Dec: "when the newly added push triggers it is
+      too fast to decay and the breathing that does occur judders on the way down"). Built, waits for the operator's eye
+      on their own music. Measured on recorded songs, big bubbles only:
+      - *The judder:* after a swell the size stood still and was then let go at full speed, twice as hard as in Preset 1
+        (the operator saw it first, in the curve's flat pieces). **Soft Fall**, a control of its own beside Decay, lets
+        it ease into the fall: the edge's jump there from 42 px/s a step to 5 (Preset 1: 31), a swell as large and as
+        early as before.
+      - *The push:* it was spent in a tenth of a second and braked the bubble four times as hard as Preset 1 ever moves.
+        Swell Push now lasts about as long as the fall and carries on by the shrinking too, so the front edge no longer
+        runs backwards (a fifth to a quarter of every fall before).
+      - Ice Passage has Soft Fall at 50 % and Swell Push at .35x (it was .18x, of the old kind). Presets 1 to 12 give
+        the same snapshots to the bit.
+      - Not touched, the operator's own choice: Breathing begins at .14 there and at .3 in Preset 1. Up to .5 a higher
+        start makes the quiet bubble smaller, so the same beat reads as a larger swell.
 - [ ] **A bubble before the lens may cover half the view on a loud beat.**
       R-219 fades a bubble that takes more than 0.30 of the view (gone at 0.52), but by its steady radius (on purpose: a
       breath must not refocus the lens), while it is drawn with its breath on it: up to 3.3 times as large with a wide

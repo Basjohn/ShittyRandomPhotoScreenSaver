@@ -7,7 +7,7 @@ from dataclasses import replace
 import pytest
 
 from widgets.spotify_visualizer.extruded_bubble_lens import Eye
-from widgets.spotify_visualizer.extruded_bubble_simulation import ExtrudedBubbleControls, ExtrudedBubbleSimulation, MusicInput, _Bubble, _Cluster
+from widgets.spotify_visualizer.extruded_bubble_simulation import ExtrudedBubbleControls, ExtrudedBubbleSimulation, MusicInput, _Bubble, _carried, _Cluster
 
 STEP = 1.0 / 90.0
 STREAM = ExtrudedBubbleControls(large_count=(0.0, 0.0), mid_count=(0.0, 0.0), emission_geometry="SCENE", stream_path=(-1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
@@ -44,19 +44,26 @@ def test_off_every_bubble_goes_with_the_stream():
     assert _way(said, 1) == pytest.approx(_way(said, 2)) and all(step[1][2] == 1.0 for step in said)
 
 
-def test_a_push_carries_it_on_by_what_it_grew_and_its_rear_edge_hardly_comes_back():
+def test_a_push_carries_it_on_by_all_it_breathed_and_its_front_edge_does_not_come_back():
     still, pushed = _run(STREAM, _big(), _small()), _run(replace(STREAM, swell_push=1.0), _big(), _small())
-    grew = sum(max(0.0, b[1][1] - a[1][1]) for a, b in zip(still, still[1:]))
-    assert grew > 1.0 and _way(pushed) - _way(still) == pytest.approx(grew, rel=0.12)
+    breathed = sum(abs(b[1][1] - a[1][1]) for a, b in zip(still, still[1:]))
+    assert breathed > 2.0 and _way(pushed) - _way(still) == pytest.approx(breathed, rel=0.15)      # but for what it still owes
     assert _way(pushed, 2) == pytest.approx(_way(still, 2))                      # a small one goes as it did
 
     def back(said):
-        rear = [step[1][0] - step[1][1] for step in said]
-        return sum(max(0.0, a - b) for a, b in zip(rear, rear[1:]))
+        front = [step[1][0] + step[1][1] for step in said]
+        return sum(max(0.0, a - b) for a, b in zip(front, front[1:]))
 
-    assert back(pushed) < 0.65 * back(still)
-    quickest = max(abs(c[1][0] - 2.0 * b[1][0] + a[1][0]) / STEP for a, b, c in zip(pushed, pushed[1:], pushed[2:]))
-    assert quickest < 0.25 * max(step[1][2] for step in pushed) * 0.9            # it gathers its speed, and does not jump to it
+    assert back(still) > 0.5 and back(pushed) < 0.05 * back(still)
+
+
+def test_a_push_lasts_about_as_long_as_the_bubble_takes_to_shrink():
+    """Spent in a tenth of a second it was a jolt, over long before the bubble was small again (operator: "too fast to decay")."""
+    body, faster = _big(), []
+    for step in range(round(1.5 / STEP)):                                        # one swell of a unit, then no breath
+        _carried(body, (1.0, 0.0, 0.0), 1.0, float(step == 0), replace(STREAM, swell_push=1.0), STEP)
+        faster.append(body.pace - 1.0)
+    assert faster[0] == max(faster) and faster[round(0.25 / STEP)] > 0.5 * faster[0] and faster[-1] < 0.15 * faster[0]
 
 
 def test_held_large_it_goes_faster_by_as_much_as_it_grew():

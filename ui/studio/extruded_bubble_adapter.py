@@ -69,7 +69,7 @@ LAYOUT = Layout(PREFIX, (
     Page("reactivity", "Reactivity", "bolt",
          "How the music moves the bubbles: breathing, pulse and calm, and the audio analysis feeding them.", (
         Panel("Reaction", "bolt", "Breathing and pulse", (
-            "breathing", "small_pulse", "sustained", "swell_push", "swell_pace", "smoothing", "extra_calm", "decay", "idle")),
+            "breathing", "small_pulse", "sustained", "swell_push", "swell_pace", "smoothing", "extra_calm", "decay", "soft_fall", "idle")),
         Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding the bubbles"))),
     Page("look", "Water & Glass", "drop",
          "The water's colours, surface and haze, the grain in it and the bubbles' glass.", (

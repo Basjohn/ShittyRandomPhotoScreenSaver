@@ -73,7 +73,7 @@ _CHAIN_DRIVE_ATTACK, _CHAIN_DRIVE_RELEASE = 1.5, 3.0  # the chain drive follows 
 _STREAM_DRIVE_MIDPOINT = 0.68  # fixed midpoint of the combined stream body signal
 _STREAM_SPEED_ATTACK = 0.22    # seconds, with a continuous rise even on a full-energy step
 _POP_SECONDS = 2.4         # extremely gentle opacity retirement, never geometric implosion
-_PUSH_EASES = 0.10         # seconds over which a swell's push reaches the bubble: a push, never a step in its speed
+_PUSH_EASES = 0.60         # seconds over which a breath's push reaches the bubble: about as long as a big one takes to shrink
 # Contact separation: a bounced (or popped) pair moves apart along its contact normal with a decaying
 # separation velocity, and any remaining overlap is corrected within about a tenth of a second.
 _SEPARATION_SPEED = (0.15, 0.6)   # x WORLD_UNIT per second, scaled by overlap
@@ -152,7 +152,8 @@ class ExtrudedBubbleControls:
     ice: IceControls | None = None           # the ice's, the same way
     led: bool = False                        # the ice scene's order: one bubble leads, the rest keep ways of their own
     drift_ice: tuple[float, float] | None = None   # Drift's share for the ice's lumps and its finest bubbles; None: there are none
-    swell_push: float = 0.0                 # how much of a big bubble's swell carries it on: at 1 its rear edge stays where it is
+    soft_fall: float = 0.0                  # how gently a big bubble begins to shrink after a swell; 0: held, then let go
+    swell_push: float = 0.0                 # how much of a big bubble's breath carries it on: at 1 its front edge never comes back as it shrinks
     swell_pace: float = 0.0                 # how much faster it goes the larger the music makes it: at 1 as much as it grows
     dissolves: bool = False                  # a bubble that meets the surface dissolves there and does not fade
     fades_down: bool = False                 # or it fades there from its top down, and not all of it alike
@@ -230,13 +231,14 @@ class _Bubble:
     display_wobble: float = 0.0  # Extra Calm's wobble estimate (display_radius_filter.wobble_step)
     display_target_dir: int = 0  # the way the physical target last moved (Extra Calm)
     display_filtered: float = 0.0  # the filter's own output before Decay (display_radius_filter.decay_step)
+    display_fall: float = 0.0    # how fast it shrinks now, under Soft Fall (display_radius_filter.soft_fall)
     alpha: float = 0.0
     lean: tuple[float, float, float] | None = None   # how far aside Drift takes it a unit of the stream, of late
     leaving: bool = False
     dissolves: bool = False     # it leaves at the surface and was whole then: its fade is how much of it still stands
     cut: float = 0.0            # how much of it stood above the surface as it began to
     pace: float = 1.0           # how much faster than the water its swell carries it (``swell_push``, ``swell_pace``)
-    owed: float = 0.0           # how far a swell has still to push it, world units
+    owed: float = 0.0           # how far its breath has still to push it, world units
     popping: float = -1.0       # seconds into its pop, -1 when not popping
     pop_alpha: float = 1.0
     hold: float = 1.0           # the share of its radius it is drawn with, held small near the camera (extruded_bubble_lens)
@@ -416,12 +418,14 @@ def _leant(lean, drift, leaning) -> tuple[float, float, float]:
     return (x, y, z) if long <= _LEANS_MOST else (x * _LEANS_MOST / long, y * _LEANS_MOST / long, z * _LEANS_MOST / long)
 
 
-def _carried(body, way, swell: float, grew: float, controls, dt: float) -> tuple[float, float, float]:
+def _carried(body, way, swell: float, breathed: float, controls, dt: float) -> tuple[float, float, float]:
     """How much farther than the water a big body goes in a step because the music swells it. A swell grows it to all sides
     alike, so its rear edge came back as fast as the stream took it on, and held large it went slowly for its size: it seemed
-    to stand (operator, 27 Dec). ``way``: its own velocity, stream and drift; ``swell``: how large it is drawn, of its nominal
-    radius; ``grew``: by how much more than the step before, world units."""
-    body.owed += controls.swell_push * grew
+    to stand (operator, 27 Dec). Shrinking pulls its front edge back in the same way, which read as a judder on a large one: so
+    it is carried on by both, and over as long as it takes to shrink, never in a jolt that is spent before that (operator, the
+    same day: "too fast to decay"). ``way``: its own velocity, stream and drift; ``swell``: how large it is drawn, of its
+    nominal radius; ``breathed``: how far its edge went, either way, since the step before, world units."""
+    body.owed += controls.swell_push * breathed
     given = body.owed * (1.0 - math.exp(-dt / _PUSH_EASES))
     body.owed -= given
     fast = math.sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2])
@@ -1277,7 +1281,8 @@ class ExtrudedBubbleSimulation:
         filter_step = display_radius_filter.step
         calm = max(0.0, min(1.0, float(controls.extra_calm)))
         decay = max(0.0, min(1.0, float(controls.decay)))
-        decay_step = display_radius_filter.decay_step
+        decay_step, soft_fall = display_radius_filter.decay_step, display_radius_filter.soft_fall
+        soft = max(0.0, min(1.0, float(controls.soft_fall)))
         # Per class, the factors each bubble's expressions below would otherwise rebuild (same values, same order).
         classes = {large: (self._applied_sizes[large], low, high - low, amplitude, spread, rest, class_scale - rest,
                            top, top - rest)
@@ -1303,7 +1308,7 @@ class ExtrudedBubbleSimulation:
             if shown <= 0.0 or not smoothing_on:
                 b.visual_radius = b.display_latch = b.display_filtered = current
                 b.display_dir = b.display_target_dir = 0
-                b.display_speed = b.display_hold = b.display_wobble = 0.0
+                b.display_speed = b.display_hold = b.display_wobble = b.display_fall = 0.0
             elif dt > 0.0:
                 extra = 0.0
                 if calm > 0.0 and not b.large:
@@ -1319,9 +1324,12 @@ class ExtrudedBubbleSimulation:
                 (filtered, b.display_latch, b.display_dir, b.display_speed, b.display_hold,
                  _held) = filter_step(filtered, b.display_latch, b.display_dir, b.display_speed, b.display_hold, current,
                                       b.radius, visual_smoothing,
-                    filter_dt, DISPLAY_REVERSAL_BAND, move_alpha, 0.75 + 0.5 * size_t, 1e-6, extra)
+                    filter_dt, 0.0 if soft > 0.0 and b.large else DISPLAY_REVERSAL_BAND, move_alpha, 0.75 + 0.5 * size_t, 1e-6, extra)
                 b.display_filtered = filtered
-                b.visual_radius = decay_step(shown, filtered, filter_dt, decay)
+                if soft > 0.0 and b.large:
+                    b.visual_radius, b.display_fall = soft_fall(shown, b.display_fall, filtered, filter_dt, decay, soft)
+                else:
+                    b.visual_radius = decay_step(shown, filtered, filter_dt, decay)
         t = self._motion_phase
         steering = controls.drift_direction if controls.drift_direction in DRIFT_DIRECTIONS else "wander"
         meander = 1.0 if steering == "wander" else _STEERED_WANDER
@@ -1374,7 +1382,7 @@ class ExtrudedBubbleSimulation:
             if carries and b.large:
                 x, y, z = _carried(b, tuple(stream[k] + across[k] * swing + (across[k] * wander + depth_axis[k] * deep + heading[k])
                                             for k in range(3)),
-                                   b.visual_radius / b.radius, max(0.0, b.visual_radius - drawn_before[b.ident]) * b.hold, controls, dt)
+                                   b.visual_radius / b.radius, abs(b.visual_radius - drawn_before[b.ident]) * b.hold, controls, dt)
                 b.x += x
                 b.y += y
                 b.z += z
@@ -1586,7 +1594,7 @@ class ExtrudedBubbleSimulation:
             if carries is not None and (big := max(members, key=lambda m: m.radius)).large:
                 x, y, z = _carried(c, (forward0 + across[0] * wander + steer[0], forward1 + across[1] * wander + steer[1],
                                        forward2 + across[2] * wander + steer[2]), big.visual_radius / big.radius,
-                                   max(0.0, big.visual_radius - carries[1][big.ident]) * big.hold, carries[0], dt)
+                                   abs(big.visual_radius - carries[1][big.ident]) * big.hold, carries[0], dt)
                 c.x += x
                 c.y += y
                 c.z += z
