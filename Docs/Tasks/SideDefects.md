@@ -31,6 +31,11 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       `devcurve_frame_runtime.py` says that the old renderer never drew a ghost either and that none is drawn on
       purpose. For the operator: take the three controls out (the lead's advice, as the mode was accepted without a
       ghost), or have a ghost made.
+- [ ] **The check that a mode switch shows no old frame proves nothing any more (27 Dec, the Workhorse).**
+      [R-184](../Historical_Bugs/R-184_Engine_Worker_Mode_Switch_Kept_Drawing_The_Outgoing_Frame_After_Its_Fade_Out.md)'s
+      mend taken out, Sphere, Extruded Spectrum and Waveform Ribbon pass `test_visualizer_owner_render_parity.py` all
+      the same. Either the native route drops that frame by itself now, and the mend in the owner can go, or the test no
+      longer reaches the moment. Only the item's own test still holds it. To find out which, then mend one of them.
 - [ ] **Onboarding media disagree with their generator (20 Dec, box 4 batch 4).** The committed source PNGs are smaller
       than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
