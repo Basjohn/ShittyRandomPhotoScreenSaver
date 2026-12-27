@@ -2,12 +2,15 @@
 
 ## Summary
 
-Smoke Signals is Waveform's Preset 13. It is parked (operator, 23 Dec 2026) and goes to Extruded Bubble's builder once
-the ice is completely finished. **Main still draws the first design,** which the operator refused on 22 Dec: "Generally
-very unappealing visually, I'd suggest a complete redesign. Both the smoke effect is poor and pixelated, the ribbons are
-again jerky/blocky and not smooth and the novelty of the effect is not truly felt." The ribbons are smooth since 23 Dec.
-A second design for the smoke was built and refused beside [its plate](#smoke-signals-composition); a third is drafted
-and was never compiled. This page is all a new builder needs: what is wanted, what failed and why, and how to begin.
+Smoke Signals was Waveform's Preset 13 until 27 Dec 2026, when the operator had it taken out; its values are in Git
+(`git show 0a1c25f79:presets/visualizer_modes/waveform_ribbon/preset_13_smoke_signals.json`). The new design is
+[deferred](../../../Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026) (operator, 27 Dec 2026) and has no
+builder. **Main still has the first design** behind the Studio's Smoke switch, off in every preset. The operator refused
+it on 22 Dec: "Generally very unappealing visually, I'd suggest a complete redesign. Both the smoke effect is poor and
+pixelated, the ribbons are again jerky/blocky and not smooth and the novelty of the effect is not truly felt." The
+ribbons are smooth since 23 Dec. A second design for the smoke was built and refused beside [its
+plate](#smoke-signals-composition); a third is drafted and was never compiled. This page is all a new builder needs:
+what is wanted, what failed and why, and how to begin.
 
 ## Index
 

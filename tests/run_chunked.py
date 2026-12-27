@@ -507,23 +507,33 @@ _BASELINE_DURATIONS = TESTS_DIR / "chunk_duration_baseline.json"
 
 
 def _load_durations() -> dict[str, float]:
-    """Use shareable 19-Nov baseline, overridden by newer local measurements.
+    """Use shareable baseline, overridden by newer local measurements.
 
     Separate worktrees often start without /logs: keeping a small source-owned
     timing snapshot avoids wildly unbalanced first batches in those worktrees.
     The running test suite never rewrites the tracked baseline.
     """
-    combined: dict[str, float] = {}
-    for path in (_BASELINE_DURATIONS, _DURATIONS):
-        try:
-            values = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(values, dict):
-                combined.update({name: float(duration) for name, duration in values.items()
-                                 if isinstance(name, str) and isinstance(duration, (int, float))
-                                 and 0 < duration < 1e6})
-        except (OSError, ValueError, TypeError):
-            pass
-    return combined
+    return {**_read_durations(_BASELINE_DURATIONS), **_read_durations(_DURATIONS)}
+
+
+def _read_durations(path: Path) -> dict[str, float]:
+    try:
+        values = json.loads(path.read_text(encoding="utf-8"))
+        return {name: float(duration) for name, duration in values.items()
+                if isinstance(duration, (int, float)) and 0 < duration < 1e6}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
+def _remember_durations(per_file: dict[str, float], files: list[Path]) -> None:
+    """The times of ``files``, which ran whole and passed, for the next run's batches."""
+    names = {f.name for f in files}
+    seen = {Path(node).name: seconds for node, seconds in per_file.items() if Path(node).name in names}
+    if seen:
+        fresh = _DURATIONS.with_suffix(f".{uuid.uuid4().hex[:8]}.tmp")
+        fresh.write_text(json.dumps({**_read_durations(_DURATIONS), **seen}, indent=0, sort_keys=True),
+                         encoding="utf-8")
+        fresh.replace(_DURATIONS)
 
 
 def _run_isolated(targets: list[Path], *, jobs: int, timeout_seconds: float | None, extra: list[str]) -> int:
@@ -834,6 +844,8 @@ def _run_balanced(targets: list[str], *, chunks: int, jobs: int, extra: list[str
     durations = _aggregate_durations(run_dir)
     (run_dir / "durations.json").write_text(json.dumps(durations, indent=1), encoding="utf-8")
     summary["durations"] = "durations.json"
+    if not extra:       # with -k or the like a file did not run whole
+        _remember_durations(durations["per_file"], [f for batch, rc, *_ in results if rc == 0 for f in batch.files])
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     failed = [item for item in results if item[1] != 0]
     print("  Slowest files (summed phases >= "

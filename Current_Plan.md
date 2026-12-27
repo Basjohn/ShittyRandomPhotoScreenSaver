@@ -177,23 +177,21 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        the sun). The operator (26 Dec): the surface light is good now, better than in a long time, and so are the
        floating pieces; both stay. Visual Auditor: ceiling 5, scene 6.5, film 7 of 10. The tall bowls on the large
        bubbles open into twigs since 26 Dec, evening (the operator: not perfect, the right direction). **Ice Passage is
-       preset 13 and in main as a checkpoint** (operator, 26 Dec: generally good). **At work: [their list on top of
-       it](Docs/Tasks/Design/N6_8_Frost.md#what-comes-next-on-top-of-the-checkpoint)** (the hitch, two pictures, drift,
-       ice that grows, the dissolve, lumps that fall apart); the floes' light is closed. Behind it, only where the
-       preset asks for it: the ceiling's faults, then the water (shafts from the open places, disturbed water round the
-       lumps, currents), then what is owed with the merge (one text for floes and stones, the mode's proofs, Ice Sheet's
-       step at 0). The least it may look like is `f6_own_12`, in
-       `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_light_everywhere`; pictures and verdicts of this
-       round in `20261226_ice_clear_nine` beside it.
-    3. [ ] The ice, the part that spoils the whole most first, until the preset stands, with [what the milky ice took
-       along](Docs/Tasks/Design/N6_8_Frost.md#handover) (bubbles that look bare, the lanterns' light on the ice);
-       [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (nothing holds them any more), the break-up
-       last.
-    4. [ ] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), and with it the
-       [bubble before the lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat: one glass, one
-       film.
+       preset 13 and in main as a checkpoint** (operator, 26 Dec: generally good). **The ice is closed since 27 Dec**
+       (operator: "let it finish what it's done now, merge it in and correct any real problems or blatant performance
+       issues, otherwise cap it"): [drift, ice that grows on the way, the dissolve and the leading bubble's
+       switch](Docs/Tasks/Design/N6_8_Frost.md#what-comes-next-on-top-of-the-checkpoint) are in main, for the operator
+       to see. The floes' light is closed. The rest is
+       [deferred](Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026). The least it may look like is
+       `f6_own_12`, in `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_light_everywhere`; pictures and
+       verdicts of this round in `20261226_ice_clear_nine` beside it.
+    3. [ ] Corrections and enhancements of the primitives that stand, each on its own page: Rain Slick's stones, Shadow
+       Theatre's shadow edges and brown slab, Canopy Cut's stand, Rainfall Echo in orbit and in long silences, and what
+       older presets can take from newer ones.
+    4. [~] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13): built with the
+       ice, on in Ice Passage; the operator chooses where else. [ ] Left: the [bubble before the
+       lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat.
     5. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
-    6. [ ] Smoke Signals' new design, only once the ice is finished.
   - *The native core, a job always in it* (operator, 26 Dec: core builds are always fine when they are a real gain; the
     core is to be improved and refined, which is why it was built). Each change is built when it is ready and waits for
     no other; [what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes):
@@ -212,10 +210,13 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            main since 26 Dec (ABI 95), read by an auditor. With it DLSS is no longer on offer where the driver lacks
            what it needs.
     5. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones are done (26 Dec: 1.36 ms at 4K, 2.01
-       before; [the page](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use) has two small faults left), next [the
-       candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and after; the picture stays
-       the same. With them [the upscalers that do not save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): since
-       27 Dec both make Extruded Bubble and Concrete Rain lighter, DLSS with its light model.
+       before; [the page](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use) has two small faults left). Next, by what
+       they may give: Ice Passage's [ceiling drawn depth first](Docs/Tasks/Performance.md#upscalers-that-do-not-save)
+       (2.4 of the dearest preset's 5.0 ms), Waveform's floor and its cleared scene, Extruded Bubble's shafts where no
+       light falls and kelp behind rock ([the candidates](Docs/Tasks/Performance.md#8v-vulkan-path)). The lead times
+       each before and after; the picture stays the same. With them [the upscalers that do not
+       save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): since 27 Dec both make Extruded Bubble and Concrete
+       Rain lighter, DLSS with its light model.
     6. [ ] What is left of a [resize](Docs/Tasks/NativeCoreOneBuild.md#beside-step-1): a slow drag that costs 1.1 to 1.6
            ms a frame more (1d), and the one long frame that makes the settled feature (35 to 45 ms with DLSS).
     7. [ ] A transition is seen from its first frame (the audit's 3: its clock with the shaders' lists, then the photos
@@ -246,7 +247,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     7. [x] [A Qt object is never ended by a background thread](Docs/Tasks/SideDefects.md#qt-ends-on-a-worker) (R-318, in
            main since 26 Dec): six groups of the app's objects had no owner, and three older ones; a test names the
            next.
-    8. [ ] The Python audit's C5, D3 and B5.
+    8. [ ] The Python audit's C5 and B5. D3 is settled: another order of the tests saves nothing, so [the slowest
+           tests](Docs/Tasks/Hygiene.md) get faster (at work since 27 Dec).
   - *The player's audio core:*
     1. [x] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md): in main since 26 Dec.
     2. [~] The searching job for damaged files (the same page, E1): in main since 26 Dec. Its first long search went
@@ -256,8 +258,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            code, came out empty. One over all nine kinds has to do so once more before the core ships in every product
            with step 5.
     3. [~] Night Mode: loud places down and quiet ones up inside a song, for listening at low volume. Off by default.
-       Not the same as ReplayGain, which gives a whole song one level and is built. In the core since 27 Dec; nobody has
-       listened to it yet, and it has no lamp in the player. [ ] Behind it, a trial of a small [Vocal
+       Not the same as ReplayGain, which gives a whole song one level and is built. In the core since 27 Dec; it has no
+       lamp in the player, and the operator's first listening could not judge it, because their PC levels the sound a
+       second time. [ ] **Next, with the first builder that is free:** [a way past the PC's own sound
+       effects](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#night-mode) (operator, 27 Dec), then the same
+       listening again. [ ] Behind it, a trial of a small [Vocal
        Boost](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones)
        without any AI model (operator, 26 Dec: "if it is reliable").
     4. [ ] One fixed level of every song for the Visualizers.
@@ -291,23 +296,24 @@ workload, GPU and CPU clocks in MHz where available, utilisation, frame times an
 system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
 
-- [ ] **10 — Primitives, each with its proof preset** (operator, 16 Dec: every planned primitive comes before another
+- [ ] **10 — Primitives, each with its proof preset** (operator, 16 Dec; until 27 Dec all of them came before another
   new mode). Built and in main `[~]`, each with what is left on its own page: the wet ground of real stones in
   Waveform's Rain Slick (N4.d with [N6.7's mesh shaders](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use)), Neon
   Lake's [Rainfall Echo](Docs/Tasks/Design/N6_1_Surface.md) and [Crescent
   Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), Extruded Bubble's [Abyssal
   Lanterns](Docs/Tasks/Design/N4_m_Lights.md), and Shadow Theatre and Canopy Cut ([N4.h's open
-  steps](Docs/Tasks/Design/N4_h_Shadows.md#open-steps-in-order)). Kelp Cathedral (N6.2) is done. **Under way: Extruded
-  Bubble's ice (N6.8)** (operator, 23 Dec: "a very valuable goal"), to its mock; then [Smoke
-  Signals](Docs/Tasks/Design/N6_3_Smoke.md) anew (N6.3). Then the rest: [the dependency map and each primitive's
-  checklist](Docs/Tasks/Design/README.md), the [visual targets](Docs/Tasks/Design/Mockups.md), the [proof
-  presets](Docs/Tasks/Design/ProofPresets.md). N6.2's retained-mesh validation and cost wait for a consumer that sends a
-  mesh. Require host parity and Studio acceptance before artistic integration. **Every primitive's gains are offered to
-  the older presets as uplift** (operator, 17 Dec: "many of your changes could provide visual uplift for older presets,
-  this will be true for all primitives going forward"). A primitive closes with a box naming what each older preset
-  could take from it. **Parity+** (operator, 22 Dec: "If it is an objective improvement it is always welcome"): older
-  presets take such a gain once the Visual Auditor passes it, and the operator sees before and after WebPs. How it is
-  done without tangling the spec: [one control for each
+  steps](Docs/Tasks/Design/N4_h_Shadows.md#open-steps-in-order)). Kelp Cathedral (N6.2) is done. Extruded Bubble's ice
+  (N6.8) was the last one, closed 27 Dec. **New primitives after it are
+  [deferred](Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026)** (operator, 27 Dec), Smoke Signals' new
+  design among them; what stands is still corrected and enhanced. So Concrete Rain no longer waits for them. The pages:
+  [each primitive's checklist](Docs/Tasks/Design/README.md), the [visual targets](Docs/Tasks/Design/Mockups.md), the
+  [proof presets](Docs/Tasks/Design/ProofPresets.md). N6.2's retained-mesh validation and cost wait for a consumer that
+  sends a mesh. Require host parity and Studio acceptance before artistic integration. **Every primitive's gains are
+  offered to the older presets as uplift** (operator, 17 Dec: "many of your changes could provide visual uplift for
+  older presets, this will be true for all primitives going forward"). A primitive closes with a box naming what each
+  older preset could take from it. **Parity+** (operator, 22 Dec: "If it is an objective improvement it is always
+  welcome"): older presets take such a gain once the Visual Auditor passes it, and the operator sees before and after
+  WebPs. How it is done without tangling the spec: [one control for each
   gain](Docs/Tasks/Design/README.md#how-a-primitives-gains-reach-the-other-presets).
 - [ ] **8 — General Vulkan performance watch.** Track shared presentation and per-frame cost in [8.V and
   8.0](Docs/Tasks/Performance.md). Investigate repeatable stalls or regressions alongside affected work. Controls and
@@ -410,7 +416,7 @@ leftovers are in [NativeCore](Docs/Tasks/NativeCore.md); N4 and N6 follow step 1
 map](Docs/Tasks/Design/README.md).
 
 - [~] **The operator's visual improvements of 22 December** ([list, words and boxes](Docs/Tasks/VisualImprovements.md)):
-  all built but Smoke Signals' new design and the digital clock's distance from its frame.
+  all built but Smoke Signals' new design (deferred) and the digital clock's distance from its frame.
 - [~] Voxel Sphere's musical zones (operator, 22 Dec): small places all over the ball answer their own part of the
   music, the voice has places of its own ([how, and its known costs](Docs/Reference/Sphere_Visualizer.md)). Audited 7
   for looks and 7 for reaction after eleven rounds. Next: no stub at the lower outline, the voice clearer in Voxel Bloom

@@ -52,7 +52,7 @@ LAYOUT = Layout(PREFIX, (
     Page("bubbles", "Bubbles", "dots",
          "How many bubbles there are, quiet to loud, their sizes, and the bead chains and wakes between them.", (
         Panel("Bubbles", "dots", "Counts and sizes", (
-            "large_bubbles", "mid_bubbles", "large_size", "small_size", "size_variety", "doublets", "bubble_spread")),
+            "large_bubbles", "mid_bubbles", "large_size", "small_size", "size_variety", "leader", "doublets", "bubble_spread")),
         Panel("Beads & Wakes", "strand", "Chains and trails", (
             "bead_chains", "bead_size", "bead_scatter", "wake_trails", "trail_opacity",
             "soft_tails", "wake_tint")),
@@ -65,7 +65,7 @@ LAYOUT = Layout(PREFIX, (
         Panel("Lanes", "ribbons", "Where the stream runs", (
             "emission_geometry", "stream_lanes", "lane_count", "stream_wander", "columns")),
         Panel("Population Drift", "wave", "Each population's drift", (
-            "drift_large", "drift_small", "drift_fused", "drift_chains", "drift_snow", "drift_specks", "sway")))),
+            "drift_large", "drift_small", "drift_fused", "drift_ice", "drift_chains", "drift_snow", "drift_specks", "sway")))),
     Page("reactivity", "Reactivity", "bolt",
          "How the music moves the bubbles: breathing, pulse and calm, and the audio analysis feeding them.", (
         Panel("Reaction", "bolt", "Breathing and pulse", (
@@ -77,7 +77,8 @@ LAYOUT = Layout(PREFIX, (
             "water_colour", "depth_colour", "haze", "murk", "floor", "veils", "surface_style", "surface_brightness")),
         Panel("Grain", "sparkle", "Dust and embers", ("dust", "ember_grain", "ember_band")),
         Panel("Glass", "material", "Bubble glass", (
-            "clarity", "atmosphere", "rim_glow", "iridescence", "softness", "sparkle", "lit_glass")))),
+            "clarity", "atmosphere", "rim_glow", "iridescence", "softness", "sparkle", "lit_glass",
+            "dissolve")))),
     Page("life", "Particles & Kelp", "strand",
          "The specks drifting in the water, and the kelp habitat: its growth, how it sways and the rocks or the sunlit "
          "ledge it stands on.", (
@@ -105,7 +106,7 @@ LAYOUT = Layout(PREFIX, (
     Page("ice", "Ice", "snowflake",
          "Frost on the bubbles, on the side away from the light, growing with the music; the ice on the water above, and the lumps that drift by.", (
         Panel("Frost", "snowflake", "Rime on the glass", (
-            "ice", "frost", "freeze_speed", "rime_sparkle", "rime_colour")),
+            "ice", "frost", "frost_grows", "freeze_speed", "rime_sparkle", "rime_colour")),
         Panel("Floating Ice", "cloud", "Floes on the surface, lumps in the water", (
             "ice_sheet", "ice_chunks", "chunk_rotation", "ice_dust")))),
     Page("camera", "Camera & Lens", "camera",

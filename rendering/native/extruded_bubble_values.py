@@ -404,7 +404,7 @@ def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clu
     turned = pose["uViewToWorld"]
     seen = {"axes": (turned[0:3], turned[3:6], turned[6:9]), "aspect": card_w / card_h}
     seen["widest"] = WIDEST_SEEN if pale else ICE_WIDEST
-    if not pale and ice_leads(parameters):
+    if not pale and ice_ordered(parameters):          # led or not: the switch moves no bubble that is there
         from widgets.spotify_visualizer.extruded_bubble_simulation import LEADS
 
         seen["leads"] = LEADS * max(0.5, min(2.0, float(_own(parameters, "large_size"))))
@@ -431,9 +431,9 @@ def _has_tail(ident: int, share: float) -> bool:
     return trails(ident, share)
 
 
-def soft_tails(wakes, held, share: float, stream):
-    """The rows of the bubbles with a soft tail at Soft Tails ``share``, laid straight down the stream behind the bubble as it is
-    drawn, and as much shorter as it is drawn smaller. ``held``: ``wakes``, held small. A row says how strong its tail is where a
+def soft_tails(wakes, held, share: float, stream, leans=None):
+    """The rows of the bubbles with a soft tail at Soft Tails ``share``, laid straight behind the bubble as it is drawn, down the
+    stream and aside by as much as Drift has carried it (``leans_of``: as its dust), and as much shorter as it is drawn smaller. ``held``: ``wakes``, held small. A row says how strong its tail is where a
     trail's says that there is one. The simulation keeps these bubbles' way for the length alone: a trail's path sways and the
     water drifts, so of a large slow bubble tail and dust pointed two ways."""
     import numpy as np
@@ -449,7 +449,11 @@ def soft_tails(wakes, held, share: float, stream):
     chain = np.concatenate([rows[:, None, :3], path], 1)
     smaller = rows[:, 7] / np.maximum(wakes[:, 7], 1e-6)
     behind = np.cumsum(np.linalg.norm(np.diff(chain, axis=1), axis=2), 1) * smaller[:, None]
-    rows[:, WAKE_PATH:] = (rows[:, None, :3] - behind[..., None] * np.asarray(stream, np.float32)).reshape(len(rows), -1)
+    goes = np.asarray(stream, np.float32)[None, :]
+    if leans:
+        goes = goes + np.asarray([leans.get(who, _UPRIGHT) for who in wakes[:, 4].tolist()], np.float32)
+        goes /= np.maximum(np.linalg.norm(goes, axis=1, keepdims=True), 1e-6)
+    rows[:, WAKE_PATH:] = (rows[:, None, :3] - behind[..., None] * goes[:, None, :]).reshape(len(rows), -1)
     rows[:, WAKE_SPACING] *= smaller
     rows[:, 8] = min(1.0, 1.5 * share)
     return rows
@@ -569,9 +573,27 @@ def lantern_look(parameters) -> dict[str, Any]:
             "lantern_front@lanterns_behind": 0.0, "lantern_front@lanterns_front": 1.0}
 
 
+@functools.lru_cache(maxsize=1)
+def _still_course() -> bytes:
+    from widgets.spotify_visualizer.extruded_bubble_drift import DriftCourse
+
+    return DriftCourse().rows()
+
+
 #: A row of the bubbles that leave a trail of ice dust: its place and its radius at rest; who it is, how much of it is there,
-#: its radius as drawn, and how much smaller it is drawn for standing near the eye.
-ICE_WAKE_FLOATS, LEAST_WAKE = 8, 0.6
+#: its radius as drawn, and how much smaller it is drawn for standing near the eye; how far aside Drift takes it a unit of the
+#: stream (``leans``), and one free.
+ICE_WAKE_FLOATS, LEAST_WAKE = 12, 0.6
+
+
+_UPRIGHT = (0.0, 0.0, 0.0)
+
+
+def leans_of(state: Any) -> dict[float, tuple[float, float, float]]:
+    """Of each bubble, by who it is, how far aside Drift takes it while the stream takes it a unit on: what it leaves behind lies
+    along the way it came (the simulation's ``leans``)."""
+    held = state.leans
+    return {held[i]: held[i + 1:i + 4] for i in range(0, len(held), 4)}
 
 
 def ice_wakes(state: Any, shells, clusters):
@@ -595,6 +617,9 @@ def ice_wakes(state: Any, shells, clusters):
             who = int(formation[1 + place])
             rows[who, :3], rows[who, 5], rows[who, 6] = held[4 * place:4 * place + 3], held[16 + place], held[4 * place + 3]
             rows[who, 7] = held[4 * place + 3] / max(records[who, 3], 1e-6)
+    leans = leans_of(state)
+    if leans and len(rows):
+        rows[:, 8:11] = [leans.get(who, _UPRIGHT) for who in records[:, 6].tolist()]
     return rows[(rows[:, 3] > 0.0) & (rows[:, 5] > 0.0)]
 
 
@@ -613,7 +638,12 @@ def ice_parts(parameters) -> tuple[str, ...]:
 
 
 def ice_leads(parameters) -> bool:
-    """Whether the ice scene has its order (the simulation's ``led``): ice on or in the water, and bubbles all through it."""
+    """Whether one bubble leads and the rest keep clear of it (the simulation's ``led``): where one can, and One Bubble Leads is on."""
+    return bool(_own(parameters, "leader")) and ice_ordered(parameters)
+
+
+def ice_ordered(parameters) -> bool:
+    """Whether the scene can have the ice scene's order: ice on or in the water, and bubbles all through it."""
     return bool({"sheet", "lumps"} & {*ice_parts(parameters)}) and str(_own(parameters, "emission_geometry")) == "SCENE"
 
 
@@ -683,7 +713,7 @@ def away_from_light(state: Any, knobs: dict):
     if not _positional(knobs):
         away = np.broadcast_to(-np.asarray(knobs["spec_dir"], dtype=np.float64), (len(records), 3))
     else:
-        ways = np.asarray(state.ice_ways, dtype=np.float64).reshape(-1, 3) if state.ice_ways else records[:, :3]
+        ways = np.asarray(state.ice_ways, dtype=np.float64).reshape(-1, 4)[:, :3] if state.ice_ways else records[:, :3]
         spot = np.asarray(knobs["light_source"], dtype=np.float64)
         up, away = (1.0 if spot[1] >= 0.0 else -1.0), ways - spot
         aside = np.hypot(away[:, 0], away[:, 2])
@@ -691,6 +721,50 @@ def away_from_light(state: Any, knobs: dict):
         away *= (np.sin(lean) / np.maximum(aside, 1e-6))[:, None]
         away[:, 1] = -up * np.cos(lean)
     return (away / np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-6)).astype(np.float32)
+
+
+def grown_on_the_way(state: Any, parameters):
+    """How much of the frost the passage opens each bubble has by now (0 to 1): all of it with Grows On The Way at 0; with it at
+    1 none where the bubble set out, and more the farther it has come (``IceClock.shells``)."""
+    import numpy as np
+
+    count = len(state.bubbles) // 8
+    if not state.ice_ways:
+        return np.ones(count, dtype=np.float32)
+    grown = np.asarray(state.ice_ways, dtype=np.float64).reshape(-1, 4)[:, 3]
+    return (1.0 - float(_own(parameters, "frost_grows")) * (1.0 - grown)).astype(np.float32)
+
+
+def surface_opacity(state: Any, shells, clusters) -> tuple:
+    """The rows as the glass's draws read them: a bubble that dissolves at the surface stands whole, but for what the drawing
+    itself takes from it, and its opacity carries in whole pairs how much of it is gone (``DISSOLVE_STEPS``); every other row
+    is as it is. All else that asks a bubble's opacity (its tail, its dust, its glint in others) has the fade."""
+    import numpy as np
+
+    from rendering.gl_programs.extruded_bubble_glass_glsl import DISSOLVE_STEPS
+
+    if not state.dissolved or not any(state.dissolved):
+        return shells, clusters
+    records, gone = np.asarray(state.bubbles, dtype=np.float64).reshape(-1, 8), np.asarray(state.dissolved, dtype=np.float64)
+
+    def held(opacity, slots):
+        """``opacity``: a row's own; ``slots``: whose it is."""
+        fades, far = records[slots, 4], gone[slots]
+        steps = np.clip(np.rint(far * DISSOLVE_STEPS), 1, DISSOLVE_STEPS)
+        return np.where((far > 0.0) & (fades > 0.0), np.minimum(opacity / np.maximum(fades, 1e-6), 1.0) + 2.0 * steps, opacity)
+
+    alone = np.flatnonzero((records[:, 7] < 0.0) & (records[:, 4] > 0.0))[:len(shells)]
+    shells, clusters = shells.copy(), clusters.copy()
+    shells[:, 6] = held(shells[:, 6], alone)
+    row = 0
+    for i in range(0, len(state.clusters), 4):
+        count = int(state.clusters[i])
+        if count < 2 or row >= len(clusters):
+            continue
+        slots = np.asarray(state.clusters[i + 1:i + 1 + count], dtype=int)
+        clusters[row, 16:16 + count] = held(clusters[row, 16:16 + count], slots)
+        row += 1
+    return shells, clusters
 
 
 def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, bytes]]:
@@ -716,9 +790,10 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     scene = _scene(parameters)
     knobs = scene["knobs"]
     floats = eb._floats
-    # Where frost is drawn a row says which way its shells are turned from the light, and how far their joins have frozen.
+    # Where frost is drawn a row says which way its shells are turned from the light, how much of their frost they have by now, and
+    # how far their joins have frozen.
     iced = set(ice_parts(parameters))
-    away = away_from_light(state, knobs) if "frost" in iced else None
+    away = np.column_stack((away_from_light(state, knobs), grown_on_the_way(state, parameters))) if "frost" in iced else None
     shells = bubble_instances(state.bubbles, away)
     clusters = cluster_instances(state.bubbles, state.clusters, away, state.ice_joins)
     pose, view_pose, speck_pose, tan = _pose_values(parameters, scene, geometry)
@@ -729,14 +804,16 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         shells, clusters, wakes = _held_small(parameters, geometry, pose, shells, clusters, wakes, pale=False)
     rows = {"shells": shells[:eb._SHELL_CAPACITY],
             "wakes": wakes[:eb.MAX_BUBBLES * 2],
-            "soft_tails": soft_tails(came, wakes, scene["soft_tails"], state.stream)[:eb.MAX_BUBBLES * 2],
+            "soft_tails": soft_tails(came, wakes, scene["soft_tails"], state.stream, leans_of(state))[:eb.MAX_BUBBLES * 2],
             "clusters": clusters[:eb._CLUSTER_CAPACITY],
             "proxies": glint_proxies(shells, knobs["sun_below"], float(knobs["proxy_power"]),
                                      light_source=(knobs["light_source"] if _positional(knobs) else None)
                                      )[:eb._SHELL_CAPACITY]}
     rows["lantern_glass"] = lantern_glass(rows["shells"], rows["clusters"]) if state.lanterns else np.empty((0, 4), np.float32)
     rows["ice_wakes"] = ice_wakes(state, shells, clusters)[:eb.MAX_BUBBLES] if "dust" in iced else np.empty((0, ICE_WAKE_FLOATS), np.float32)
-    streams = {name: np.ascontiguousarray(r, dtype=np.float32).tobytes() for name, r in rows.items()}
+    drawn_shells, drawn_clusters = surface_opacity(state, rows["shells"], rows["clusters"])
+    streams = {name: np.ascontiguousarray(r, dtype=np.float32).tobytes() for name, r in {**rows, "shells": drawn_shells, "clusters": drawn_clusters}.items()}
+    streams["ice_course"] = (state.ice_course or _still_course()) if iced & {"lumps", "dust"} else b""
     shell_count, cluster_count, wake_count = len(rows["shells"]), len(rows["clusters"]), len(rows["wakes"])
 
     # The drift layout the draws read (``drift_layout``: every live family, chain rows first).

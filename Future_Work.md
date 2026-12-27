@@ -12,6 +12,7 @@ deferred maintenance items and ideas moved out of the plan. Landed items move to
 - [1. Admission rules](#1-admission-rules)
 - [2. Graphics API horizon.](#2-graphics-api-horizon)
 - [3. Visual concepts](#3-visual-concepts)
+  - [Primitives after the ice (deferred, 27 Dec 2026)](#primitives-after-the-ice-deferred-27-dec-2026)
   - [Usu Moonscape: character/world foundations (deferred)](#usu-moonscape-characterworld-foundations-deferred)
 - [4. Deferred maintenance / product work](#4-deferred-maintenance--product-work)
   - [EB composition-lab clean](#eb-composition-lab-clean)
@@ -86,6 +87,22 @@ Extruded Bubble's ice; optional Kelp Cathedral in accepted Extruded Bubble may c
 opportunistically earlier if independently scheduled, but it is not the mesh-shader foundation or a prerequisite for a
 new mode. Other mode concepts were dropped on 2026-10-25; the architecture they called for is the shared step in
 `Docs/Tasks/Design/README.md`.
+
+### Primitives after the ice (deferred, 27 Dec 2026)
+
+The operator, on what is left of the primitives: "Ice has wasted so much time it leaves a poor taste in my mouth, I am
+considering deferring further primitive work outside of ice/enhancements/corrections to existing ones after ice"; then
+the choice: new ones go here, and the ice ends with what is at work now. Corrections and enhancements of what stands go
+on ([plan](Current_Plan.md)). Each page keeps what is known, so nothing has to be found again.
+
+| Deferred | State |
+| --- | --- |
+| [Smoke](Docs/Tasks/Design/N6_3_Smoke.md), Waveform's Smoke Signals | two designs refused, a third drafted and never compiled. The preset is out of the app (operator, 27 Dec); the first design is left behind the Studio's Smoke switch |
+| [Fine fog](Docs/Tasks/Design/N4_f2_Reduced.md) with its [first half](Docs/Tasks/Design/N4_f1_Fog.md), for Veil Study | the coarse fog exists, the fine one is not begun |
+| [Photo shells](Docs/Tasks/Design/N6_4_Photo.md), [deformable sheet](Docs/Tasks/Design/N6_5_Sheet.md), [lightning](Docs/Tasks/Design/N6_6_Lightning.md) | no preset asks for them |
+| [Standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) | designed, not built |
+| The small study presets of the [gallery](Docs/Tasks/Design/Mockups.md) that are not built (Bias Cut, Lightwell, Contour Map, First Drops and others) | pictures only |
+| [Ice](Docs/Tasks/Design/N6_8_Frost.md#what-comes-next-on-top-of-the-checkpoint): lumps that fall apart, a size for the bubble that leads (it has a switch), Atmosphere below .4 on frosted bubbles, a slight turn, the closed sheet and the water under it, the lanterns' light on the ice | each described on the page as built and as wanted |
 
 ### Usu Moonscape: character/world foundations (deferred)
 

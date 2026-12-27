@@ -7,7 +7,7 @@ beside the playing: the one that follows is played at the loudness that was foun
 its own until it is played again.
 
 It opens the sound device on Play and on nothing else, shares it with every other program and lets go of it three seconds
-after a Pause. The volume begins at -40 dB every time, and the core lets it rise slowly, however fast the hand. A curve
+after a Pause. The volume begins at -20 dB every time, and the core lets it rise slowly, however fast the hand. A curve
 of the equalizer never makes a song's loudest place louder: it makes everything else quieter. Night Mode turns loud
 places down and quiet ones up. The module that can do this is the window's own (``_srpss_audio_listener``); it comes with
 every build of the audio core (``python tools/github_remote_build.py run --target audio_module``).
@@ -39,7 +39,7 @@ from ui.settings_theme_runtime import get_active_settings_theme
 from ui.tabs.shared_styles import bind_shared_styles
 from ui.widgets.styled_combo_box import StyledComboBox
 
-FIRST_DB, LEAST_DB = -40, -60          # every start is soft; below the least there is silence
+FIRST_DB, LEAST_DB = -20, -60          # every start is soft, but heard; below the least there is silence
 TICK_MS = 50
 MEMORY_RATE = 48000
 FILTER = "Music (*.wav *.aif *.aiff *.aifc *.flac *.oga *.ogg *.opus *.mp3 *.m4a *.m4b *.mp4 *.aac *.wv *.ape);;All files (*)"

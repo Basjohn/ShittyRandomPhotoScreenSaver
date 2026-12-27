@@ -152,12 +152,13 @@ def test_it_begins_soft_and_grows_louder_slowly_however_fast_the_hand(player, tm
     # At the memory's own rate: this file begins with an edge, and at another rate an edge rings.
     window.open([_wav(tmp_path / "steady.wav", 30, rate=smp_player.MEMORY_RATE)])
     window.play_button.click()
-    assert abs(loudest(0.5) + 40) < 0.1
+    first = smp_player.FIRST_DB
+    assert first <= -20 and abs(loudest(0.5) - first) < 0.1
     window.volume.setValue(0)
     rising = [loudest(0.25) for _ in range(12)]
-    steps = [later - before for before, later in zip([-40.0, *rising], rising)]
+    steps = [later - before for before, later in zip([first, *rising], rising)]
     assert max(steps) <= 20 * 0.25 + 1 and abs(rising[-1]) < 0.01                           # the core's rule: 20 dB a second
-    assert rising[3] < -10                                                                  # a second later it is still soft
+    assert rising[1] < first / 2 + 1                                                        # half a second later it is still soft
     window.volume.setValue(window.volume.minimum())                                         # down at once, and silent
     player.wait(0.25)
     assert loudest(0.25) < -200

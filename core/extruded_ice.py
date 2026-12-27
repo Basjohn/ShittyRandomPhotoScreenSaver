@@ -4,9 +4,9 @@ The ice itself is the GPU's. Here is only what has to be remembered from one ste
 glass while a passage is loud and draws back in quiet: it gains ground in small surges, one with each hit, and rests between
 them, so the music is read from how it grows and never from a light that jumps. The highs wake the grains that sparkle in it.
 
-Two things last as long as a bubble does (``IceClock.shells``): **its place on its way**, by which the side turned from the
-light is settled once, so that no bubble drags its frost round itself as it passes the light; and **how far each join has
-frozen** since two shells met.
+Three things last as long as a bubble does (``IceClock.shells``): **its place on its way**, by which the side turned from the
+light is settled once, so that no bubble drags its frost round itself as it passes the light; **how far it has frozen since it
+set out**, by the way it has come; and **how far each join has frozen** since two shells met.
 
 The drifting lumps **turn**, for as long as is summed here, so a change of Chunk Rotation never makes one jump.
 
@@ -15,6 +15,7 @@ Nothing here touches Qt or GL, and nothing of the bubbles' own reaction is read 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 #: A frame's numbers: how frozen the passage wants the glass (0 quiet .. 1 loud), how loud the highs are held, how far the
@@ -31,6 +32,8 @@ CREEPS, DRAWS_BACK = 5.5, 7.0
 SURGE, SURGE_LASTS = 5.0, 0.22
 #: How long a join takes to freeze between hits, at Freeze Speed 1 (s), and how much of a hit's push it gets.
 JOINS, JOIN_SURGE = 2.4, 0.25
+#: How much of the way before it a bubble takes to freeze over, at Freeze Speed 1; and the least way that is counted for (units).
+GROWS_OVER, LEAST_WAY = 0.6, 4.0
 #: The joins a formation of three may have, by its members' places in it.
 PAIRS = ((0, 1), (0, 2), (1, 2))
 #: How fast the highs are taken and let go (s), and how fast the sparkle runs at rest and while they are loud (turns a second).
@@ -74,6 +77,8 @@ class IceClock:
         """Another song: the frost starts over. What was made for it on the GPU stays."""
         self._frozen = self._highs = self._run = self._surge = self._gained = self._turned = 0.0
         self._ways: dict[float, tuple[float, float, float]] = {}
+        self._grown: dict[float, tuple[float, float, float, float, float]] = {}     # where it was last, how far frozen, how much a unit
+        self._speed = 1.0
         self._joins: dict[tuple[float, float], float] = {}
 
     def off(self) -> None:
@@ -86,7 +91,7 @@ class IceClock:
         if not math.isfinite(dt) or dt < 0.0 or not all(math.isfinite(float(v)) for v in (passage, *bands)):
             raise ValueError("the ice's step and the music it hears are finite, and time never goes back")
         wanted = max(0.0, min(1.0, float(passage))) if live else 0.0
-        speed = max(0.0, float(controls.freeze_speed))
+        speed = self._speed = max(0.0, float(controls.freeze_speed))
         # The hits so far, each fading: what they add over the step is their fade's own sum.
         surged = SURGE * self._surge * SURGE_LASTS * (1.0 - math.exp(-dt / SURGE_LASTS))
         self._surge *= math.exp(-dt / SURGE_LASTS)
@@ -105,11 +110,14 @@ class IceClock:
         return self.numbers()
 
     def shells(self, bubbles: tuple[float, ...], clusters: tuple[float, ...],
-               stream: tuple[float, float, float]) -> tuple[tuple[float, ...], tuple[float, ...]]:
+               stream: tuple[float, float, float],
+               track: Callable[[tuple[float, ...], tuple[float, ...]], float] | None = None) -> tuple[tuple[float, ...], tuple[float, ...]]:
         """After a step's ``advance``: each bubble's place on its way (where it passes the middle of the water, from the step
-        it was first seen in), three numbers a bubble; and how far its joins have frozen, 0 to 1, three numbers a formation
-        (``PAIRS``). Two that were born joined have grown so; ``bubbles`` and ``clusters`` are the simulation's records."""
-        ways, new, out = self._ways, set(), []
+        it was first seen in) and how far it has frozen since it set out (0 to 1), four numbers a bubble; and how far its joins
+        have frozen, 0 to 1, three numbers a formation (``PAIRS``). Two that were born joined have grown so; ``bubbles`` and
+        ``clusters`` are the simulation's records. ``track``: how far the water goes on from a place in a direction; without it
+        every bubble is frozen through."""
+        ways, new, out, grown_ = self._ways, set(), [], self._grown
         for i in range(0, len(bubbles), 8):
             who = bubbles[i + 6]
             way = ways.get(who)
@@ -118,9 +126,11 @@ class IceClock:
                 way = ways[who] = tuple(bubbles[i + k] - along * stream[k] for k in range(3))
                 new.add(who)
             out += way
+            out.append(1.0 if track is None else self._freezes(grown_, who, tuple(bubbles[i:i + 3]), bubbles[i + 4], stream, track))
         if len(ways) > len(bubbles) // 4 + 64:                   # the greater part of them have left
             here = set(bubbles[6::8])
             self._ways = {who: way for who, way in ways.items() if who in here}
+            self._grown = {who: grown for who, grown in grown_.items() if who in here}
         held, joins, grown = self._joins, {}, []
         for i in range(0, len(clusters), 4):
             slots = [8 * int(slot) for slot in clusters[i + 1:i + 1 + int(clusters[i])]]
@@ -139,10 +149,28 @@ class IceClock:
         self._joins = joins
         return tuple(out), tuple(grown)
 
+    def _freezes(self, held: dict, who: float, place: tuple[float, ...], seen: float, stream, track) -> float:
+        """How far a bubble has frozen: by the way it has come down the stream since it set out, so that it is whole well before
+        its way ends, however fast it goes. It never thaws by this. One that was there from the first (whole at first sight,
+        where one that sets out comes into sight) is as old as its place."""
+        before = held.get(who)
+        if before is None:
+            left = track(place, stream)
+            come = track(place, tuple(-v for v in stream)) if seen >= 1.0 else 0.0
+            each = 1.0 / (GROWS_OVER * max(left + come, LEAST_WAY))
+            far = min(1.0, self._speed * come * each)
+        else:
+            moved = sum((now - then) * way for now, then, way in zip(place, before, stream))
+            far, each = before[3], before[4]
+            if moved > 0.0:
+                far = min(1.0, far + self._speed * moved * each)
+        held[who] = (*place, far, each)
+        return far
+
     def numbers(self) -> tuple[float, ...]:
         steps = min(math.floor(self._made * STEPS_A_SECOND + 1e-6), FROST_STEPS)
         part = max(0.0, min(1.0, (self._made - FROST_STEPS / STEPS_A_SECOND) / COMES))
         return (self._frozen, self._highs, self._run, part * part * (3.0 - 2.0 * part), float(steps), self._turned)
 
 
-__all__ = ["COMES", "CREEPS", "DRAWS_BACK", "FROST_STEPS", "IceClock", "IceControls", "JOINS", "NUMBERS", "PAIRS", "STEPS_A_SECOND"]
+__all__ = ["COMES", "CREEPS", "DRAWS_BACK", "FROST_STEPS", "GROWS_OVER", "IceClock", "IceControls", "JOINS", "NUMBERS", "PAIRS", "STEPS_A_SECOND"]

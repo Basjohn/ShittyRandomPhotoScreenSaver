@@ -712,6 +712,9 @@ Minimize (parked on purpose), `core/build_qml_contract.py` and the defaults tool
 
 ### D3. The runner's lane and its times
 
+*Settled 27 Dec:* a whole run remembers its files' times; the lane stays by name, because sorting by what is drawn made
+a run longer, not shorter ([Hygiene](../Tasks/Hygiene.md)). The gain is in the slowest tests, at work since then.
+
 - **Where.** `tests/run_chunked.py` `_gpu_exclusive` (words in the name), `_load_durations` (511),
   `tests/chunk_duration_baseline.json`.
 - **Proof.** Hygiene has the lane: 151 of 259 files in the one-at-a-time lane draw nothing, 95 that draw run beside

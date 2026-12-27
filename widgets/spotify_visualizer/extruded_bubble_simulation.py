@@ -34,7 +34,7 @@ import random
 from dataclasses import dataclass, field
 from widgets.spotify_visualizer import display_radius_filter
 from widgets.spotify_visualizer.extruded_bubble_drift import (
-    DRIFT_DIRECTIONS, _STEERED_WANDER, steer as _drift_steer, velocity as drift_velocity,
+    DRIFT_DIRECTIONS, DriftCourse, _STEERED_WANDER, steer as _drift_steer, velocity as drift_velocity,
 )
 
 from core.settings.visualizer_paths import direction_of, world_point
@@ -143,6 +143,9 @@ class ExtrudedBubbleControls:
     lanterns: LanternControls | None = None  # Abyssal Lanterns' clock (the frame runtime's); None: off
     ice: IceControls | None = None           # the ice's, the same way
     led: bool = False                        # the ice scene's order: one bubble leads, the rest keep ways of their own
+    drift_ice: tuple[float, float] | None = None   # Drift's share for the ice's lumps and its finest bubbles; None: there are none
+    dissolves: bool = False                  # a bubble that meets the surface dissolves there and does not fade
+    leans: bool = False                      # something straight lies behind the bubbles (dust, soft tails): how Drift leans it
     lumps: float = 0.0                       # with that order, the loud handle of Ice Chunks: the bubbles set out clear of the lumps
 
 
@@ -183,8 +186,11 @@ class ExtrudedBubbleSnapshot:
     microbubble_travel: float = 0.0        # the microbubbles' own travel (Microbubble Reactivity x the stream)
     lanterns: tuple[float, ...] = ()       # Abyssal Lanterns' clock, put here by the frame runtime; empty while off
     ice: tuple[float, ...] = ()            # the ice's, the same way,
-    ice_ways: tuple[float, ...] = ()       # with each bubble's place on its way
+    ice_ways: tuple[float, ...] = ()       # with each bubble's place on its way and how far it has frozen there
     ice_joins: tuple[float, ...] = ()      # and how far a formation's joins have frozen
+    ice_course: bytes = b""                # what Drift has done to the lumps and the finest bubbles (``DriftCourse.rows``)
+    dissolved: tuple[float, ...] = ()      # how much of each bubble has dissolved at the surface, a number each; none while none does
+    leans: tuple[float, ...] = ()          # each bubble's lean by Drift, those just gone too: who, and three numbers
     surface: tuple[float, ...] = ()        # over a floor: the surface's own travel, its swells' height, its glints (0..1)
 
     @property
@@ -211,7 +217,9 @@ class _Bubble:
     display_target_dir: int = 0  # the way the physical target last moved (Extra Calm)
     display_filtered: float = 0.0  # the filter's own output before Decay (display_radius_filter.decay_step)
     alpha: float = 0.0
+    lean: tuple[float, float, float] | None = None   # how far aside Drift takes it a unit of the stream, of late
     leaving: bool = False
+    dissolves: bool = False     # it leaves at the surface and was whole then: its fade is how much of it still stands
     popping: float = -1.0       # seconds into its pop, -1 when not popping
     pop_alpha: float = 1.0
     cluster: int = -1
@@ -370,6 +378,23 @@ class _Cluster:
     push: tuple[float, float, float] = (0.0, 0.0, 0.0)
 
 
+#: Over how much of the stream a bubble's lean settles (units), and the most it leans: what lies behind it swings, never snaps.
+_LEANS_OVER, _LEANS_MOST = 3.0, 1.2
+
+
+def _leaning(speed: float, dt: float) -> tuple[float, float, float]:
+    """What a step makes of a lean: how much of it stays, how much of the drift's speed is added, and what one that begins has."""
+    return math.exp(-max(0.0, speed) * dt / _LEANS_OVER), dt / _LEANS_OVER, 1.0 / max(speed, 1e-3)
+
+
+def _leant(lean, drift, leaning) -> tuple[float, float, float]:
+    keep, more, begins = leaning
+    x, y, z = ((drift[0] * begins, drift[1] * begins, drift[2] * begins) if lean is None else
+               (lean[0] * keep + drift[0] * more, lean[1] * keep + drift[1] * more, lean[2] * keep + drift[2] * more))
+    long = math.sqrt(x * x + y * y + z * z)
+    return (x, y, z) if long <= _LEANS_MOST else (x * _LEANS_MOST / long, y * _LEANS_MOST / long, z * _LEANS_MOST / long)
+
+
 def stream_vector(around: float, height: float) -> tuple[float, float, float]:
     """Fixed world direction: around 0 is +Y, height tips toward world -Z."""
     a, h = math.radians(around), math.radians(height)
@@ -512,6 +537,8 @@ class ExtrudedBubbleSimulation:
         self._drift_shown = 0.0       # drift with its surge, as the bubbles move by it
         self._breath = LargeBodyBreath()    # the large bubbles' breathing, its sustain and held body
         self._travel = 0.0
+        self._course = DriftCourse()  # what Drift has done to the ice, whose lumps and finest bubbles are never stored
+        self._leans: dict[int, tuple[float, float, float]] = {}   # the bubbles' leans, by who; one just gone keeps its own
         self._particle_travel = 0.0   # each procedural layer's own travel: its Reactivity x the stream's speed
         self._microbubble_travel = 0.0
         self._layer_place: float | None = None   # where the layers sit between their quiet and loud handles
@@ -623,7 +650,7 @@ class ExtrudedBubbleSimulation:
                     from rendering.gl_programs.extruded_bubble_ice_lumps import LumpsUnderWay
 
                     self._led_lumps = LumpsUnderWay(direction, controls.lumps)
-                at, half = self._led_lumps.at(self._travel + steps)
+                at, half = self._led_lumps.at(self._travel + steps, None if controls.drift_ice is None else self._course)
                 seen.add(at - _LED_EYE, half, np.minimum(_LED_SEEN * np.minimum(half / leader, 1.0) ** 0.8, self._led_lumps.most), _LED_LIKE[1])
                 seen.lumps = seen.many
         rows = [(b.x, b.y, b.z, b.radius * full[b.large]) for b in self._bubbles[seen.read:] if b.popping < 0]
@@ -1061,6 +1088,9 @@ class ExtrudedBubbleSimulation:
         # makes them jump: each is the stream's speed times its Reactivity at the layers' place (1x on both handles is
         # exactly the stream's travel).
         self._travel += speed * dt
+        if controls.drift_ice is not None:
+            self._course.advance(dt, self._travel, self._motion_phase, controls.drift_direction,
+                                 drift_live * max(-1.0, min(2.0, _lerp(controls.drift_ice, passage))) * WORLD_UNIT)
         particle_speed = speed * _lerp(controls.particle_reactivity, self._layer_place)
         microbubble_speed = speed * _lerp(controls.microbubble_reactivity, self._layer_place)
         self._particle_travel += particle_speed * dt
@@ -1271,6 +1301,7 @@ class ExtrudedBubbleSimulation:
                        if fixed_heading else None)
             actors[large] = (amount, meander * amount * .05, meander * amount * .015, heading)
         (a0, a1, a2), (e0, e1, e2) = across, depth_axis
+        leaning = _leaning(speed, dt) if controls.leans else None
         for b in self._bubbles:
             if b.cluster >= 0:
                 continue
@@ -1292,9 +1323,12 @@ class ExtrudedBubbleSimulation:
             b.z += dt * (stream[2] + a2 * swing + push[2] + (a2 * wander + e2 * deep + heading[2]))
             if push != (0.0, 0.0, 0.0):
                 b.push = _decayed(push, dt)
+            if leaning is not None:
+                b.lean = _leant(b.lean, (a0 * wander + e0 * deep + heading[0], a1 * wander + e1 * deep + heading[1],
+                                         a2 * wander + e2 * deep + heading[2]), leaning)
         if self._clusters:
             self._advance_clusters(steering, meander, group_drift, t, direction, across, depth_axis, axis_origin,
-                                   speed, dt)
+                                   speed, dt, leaning)
 
         self._collide(controls, dt)
         if controls.floor is not None:
@@ -1311,6 +1345,12 @@ class ExtrudedBubbleSimulation:
                 if b.popping < 0.0 and not b.leaving:
                     if b.y >= WATER_SURFACE_Y:
                         b.leaving = True
+                        if controls.dissolves:
+                            body = [m for m in self._bubbles if m.cluster == b.cluster] if b.cluster >= 0 else (b,)
+                            # A body that is still coming into sight fades as it is, and one that already leaves goes on as it does.
+                            if all(m.alpha >= 1.0 and m.popping < 0.0 for m in body):
+                                for m in body:
+                                    m.dissolves = True
         elif controls.emission_geometry == "SCENE":
             # SCENE's exit is the far physical box face for each individual
             # track, not the global End dot acting as a sink. The ordinary
@@ -1385,7 +1425,7 @@ class ExtrudedBubbleSimulation:
                          _follow(glints, min(1.0, self._flash) * (0.4 + 0.6 * self._passage), dt, _SURFACE_GLINTS, _SURFACE_DIMS))
 
     def _advance_clusters(self, steering, meander, group_drift, t, direction, across, depth_axis, axis_origin,
-                          speed, dt) -> None:
+                          speed, dt, leaning=None) -> None:
         """Fused clusters move as one body (stream, group wander and steer, decaying push), their edges draw in to
         the merged ratio and their members are laid out around the moved centre."""
         by_ident = {b.ident: b for b in self._bubbles}
@@ -1407,6 +1447,10 @@ class ExtrudedBubbleSimulation:
             c.y += dt * (forward1 + across[1] * wander + push[1] + steer[1])
             c.z += dt * (forward2 + across[2] * wander + push[2] + steer[2])
             c.push = _decayed(push, dt)
+            if leaning is not None:
+                goes = tuple(across[k] * wander + steer[k] for k in range(3))
+                for m in members:
+                    m.lean = _leant(m.lean, goes, leaning)
             # A merged edge (ratio at or under _FUSE_RATIO) keeps its ratio exactly (ratio + 0.0 * merge), so only a
             # cluster still drawing in rebuilds its edges.
             if any(edge[3] > _FUSE_RATIO for edge in c.edges):
@@ -1775,6 +1819,13 @@ class ExtrudedBubbleSimulation:
         records.extend(retained.values())
         return tuple(chain.from_iterable(records))
 
+    def _leans_now(self) -> tuple[float, ...]:
+        """How each bubble leans by Drift, and as it last did one that is gone and still has its wake."""
+        held = self._leans
+        self._leans = {ident: held[ident] for ident in self._wake_retiring if ident in held}
+        self._leans.update((b.ident, b.lean) for b in self._bubbles if b.lean is not None)
+        return tuple(v for ident, lean in self._leans.items() for v in (float(ident), *lean))
+
     def _snapshot(self, direction, speed, controls: ExtrudedBubbleControls, dt: float) -> ExtrudedBubbleSnapshot:
         level = self._level
         bubbles = tuple(chain.from_iterable([(b.x, b.y, b.z, b.visual_radius, b.alpha, b.visual_radius / b.radius - 1.0,
@@ -1794,6 +1845,10 @@ class ExtrudedBubbleSimulation:
                                       chain_drive=self._chain_drive, drift_knots=self._drift_log.knots,
                                       particle_travel=self._particle_travel,
                                       microbubble_travel=self._microbubble_travel,
+                                      ice_course=b"" if controls.drift_ice is None else self._course.rows(),
+                                      dissolved=tuple(1.0 - b.alpha if b.dissolves else 0.0 for b in self._bubbles)
+                                      if any(b.dissolves for b in self._bubbles) else (),
+                                      leans=self._leans_now() if controls.leans else (),
                                       surface=self._surface if controls.floor is not None else ())
 
 

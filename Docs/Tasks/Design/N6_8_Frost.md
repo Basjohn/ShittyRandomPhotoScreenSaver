@@ -602,6 +602,10 @@ was to them not perfect and the right direction.
 The operator (26 Dec, evening) had seen round two: generally good, into main as a checkpoint, and refined from there,
 not danced over. Their list, in the order it is worked:
 
+**The ice ends with the drift, the growth and the dissolve** (operator, 27 Dec: "let it finish what it's done now, merge
+it in and correct any real problems or blatant performance issues, otherwise cap it"). Every other open box of this page
+is [deferred](../../../Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026) and scheduled nowhere.
+
 *What a preset can do, the Studio can do* (operator, 26 Dec): nothing below is fixed up inside this preset. Each part
 gets its control, works live and in every preset, and the preset only holds the values.
 
@@ -637,25 +641,61 @@ gets its control, works live and in every preset, and the preset only holds the 
         The ring left of the leader was a bead in its own trail, so that also settles Bead Size 1.3 inside the trails.
       - *Cost at 4K:* 6.65 to 6.69 ms (6.63 to 6.66 before), and 6.6 with main's cuts of ABI 96; the soft tails beside
         them take .06 ms more. Every other preset is the same to the bit.
-- [ ] **Everything follows the drift controls.** *As built:* the lumps go with the stream's speed and direction, but
-      their sway is a fixed one of their own (`one.sway`): neither Drift, Drift Direction nor any drift share reaches
-      them, and there is no slider for them. The fine free bubbles of Ice Dust and the lumps' trails follow none either.
-      *Wanted:* each hears Drift, and the lumps get their share as the other families have theirs.
-- [ ] **The ice grows as a bubble travels.** *As built:* all bubbles share one level that follows the passage
-      (`IceClock`): it climbs in the first eight seconds or so of a song and then hardly moves, and a new bubble arrives
-      as frozen as the old ones, so nobody sees it grow. *Wanted:* a bubble sets out nearly clear and freezes on its
-      way, with a setting of its own; the music's part stays. The look of the ice stays; only when it is there changes.
-- [ ] **A bubble dissolves from its least frozen point when it meets the surface.** *As built:* the whole bubble fades
-      evenly in 0.9 s once its middle is at the surface. [Box 13](../VisualImprovements.md#the-boxes) has the way; where
-      there is ice, the start is the least frozen point, and the most frozen goes last.
+- [~] **Everything follows the drift controls** (built 27 Dec; films of before and after:
+      `.artifacts/evidence/visualizers/extruded_bubble/ice/20261227_drift_growth_dissolve/`).
+      - *The control:* Ice Chunk Drift (`drift_ice`) in Population Drift, beside the other shares, -1 to 2, 1 by
+        default. It moves the lumps, their dust and troughs and the finest free bubbles of Ice Dust. The large lumps
+        are carried a little less, and each keeps the small sway of its own.
+      - *How:* none of these is stored, so no place of theirs could be summed. All kinds of Drift are a few functions of
+        the time that a body mixes by its phase, so the simulation sums those once for all (`DriftCourse` in
+        `extruded_bubble_drift.py`), kept against how far the stream has come, as far back as the slowest lump travels.
+        A lump asks it for now and for when it set out, a grain of its dust for when it was shed. The record carries it
+        as `ice_course`; the shader has the same (`DRIFT_COURSE_GLSL`), so where a lump was a frame ago comes from the
+        same rows with that frame's `ice_drift`.
+      - *No side runs empty:* under Left, Right, Diagonal and the two swirls a lump sets out as far up the way, or as
+        much nearer to the axis, as Drift will take it in half its time.
+      - *Behind a bubble:* dust and soft tail lay straight down the stream and pointed another way than the wake trail
+        as soon as Drift was up. They now lie along the way Drift took the bubble (`leans`).
+      - *Left as it is:* the strings of beads have their own share, Free Microbubble Drift, which is 0 in every preset
+        that never raised it, this one too. With Drift high they go straight on while all else drifts.
+      - *Cost:* none to be measured at 4K. Other presets are the same to the bit. A step of the simulation takes 1.07
+        ms for .90 (mean of 5456, with growth and dissolve; the slowest hundredth 2.4 for 1.9).
+- [~] **The ice grows as a bubble travels** (built 27 Dec; film and stills in the same folder).
+      - *The control:* Grows On The Way (`frost_grows`), on the Ice page under Frost, from 0 (every bubble arrives as
+        frozen as the rest, the default) to 1 (it sets out as bare glass); .85 here.
+      - *How:* `IceClock.shells` gives a fourth number a bubble: how far it has frozen, by the way it has come down the
+        stream. It is whole after .6 of the way it had before it, at any speed of the stream, and it never thaws by
+        this. Freeze Speed scales it. A bubble that is there from the first is as old as its place. The front of its
+        frost comes on by that number (`frostSettle`), so the same twigs grow on; the level itself is not scaled, for
+        below .04 the bowl would come at once. A join has no more ice than the younger of its two shells.
+      - *The music's part* is as it was: how much a passage opens, the surges with each hit, drawing back in quiet.
+      - *Left as it is:* a bubble that is still bare sheds as much ice dust as a frozen one.
+      - *Cost:* none to be measured. Other presets are the same to the bit.
+- [~] **A bubble dissolves from its least frozen point when it meets the surface** (built 27 Dec; films and stills in
+      the same folder).
+      - *The control:* Dissolve At The Surface (`dissolve`), in Water & Glass under Glass, off by default and on here.
+        It works in every scene with a Sunlit Surface; [Box 13](../VisualImprovements.md#the-boxes) is about the others.
+      - *How:* the simulation says how much of a bubble is gone (`dissolved`), which is what its fade was, so when it
+        leaves and how long it takes are as before. The glass's row carries it in its opacity (`surface_opacity`), and
+        the glass cuts itself there (`DISSOLVE_GLSL`), with a wet edge. Bare glass goes from its top down. Frosted glass
+        starts where it is least frozen, at the side of the surface and the sun; its bowl follows over the whole time,
+        and the deepest ice is last (`_THAWS`). One that froze little goes nearly as bare glass does. A formation has
+        one edge.
+      - *Left as it is:* fading in, popping, and leaving at a side keep the even fade. In this preset most bubbles, the
+        one that leads among them, leave at the right side, so few dissolve in sight.
+      - *Cost:* none to be measured. Of 24 pictures of the other presets 22 are the same to the bit; in Night Water's
+        two at most 0.0014 % of the pixels differ, by one step of 255: the glass's text is new for all, and the driver
+        rounds it otherwise.
 - [ ] **Lumps fall apart as they travel,** with settings in the Studio for how much and how often. *As built:* they wear
       away and shrink, none breaks, and there is no setting. Pieces are lumps by the same rule, never splinters; they
       inherit the travel and shed dust.
-- [ ] **The bubble that leads gets its controls** (found 26 Dec by the rule above). *As built:* one large bubble leads
-      and the others keep clear of it whenever there is ice on or in the water and bubbles come from all sides
-      (`ice_leads`); nothing in the Studio switches it off, sets its size (`LEADS`) or gives it to another preset.
-      *Wanted:* a control for whether one leads and how large it is, off in every other preset; here the values that
-      give today's picture.
+- [~] **The bubble that leads can be switched off** (built 27 Dec; operator: "Leading bubble absolutely needs be turn
+      offable at least"). *The control:* One Bubble Leads (`leader`), in the Studio's Bubbles panel. It is on by
+      default, which changes nothing where no bubble could lead: it needs Ice, Scene as the emission geometry (greyed
+      with that reason otherwise) and a sheet or lumps. Off, bubbles come as in a scene without ice, and none keeps
+      clear of another's way or of the lumps. Switched while bubbles are under way, each goes on as it is; only the next
+      ones follow the switch (`ice_leads`). How wide a bubble near the eye may be seen does not go by the switch
+      (`ice_ordered`), or it would jump. *Deferred:* its size (`LEADS`) has no control.
 - [ ] **Atmosphere works over its whole length on frosted bubbles** (found by the lead, 26 Dec). *As built:* frost needs
       the clear glass, and the clear glass is only whole from an Atmosphere of .4 (`EB_CLEAR_WHOLE`), so with Frost on
       everything below that draws the same (`glass_atmosphere`). Its tooltip says so since 26 Dec. *Wanted:* which glass

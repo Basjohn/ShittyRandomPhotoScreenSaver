@@ -15,7 +15,32 @@ from rendering.gl_programs.scene3d_spheres import SCENE3D_SPHERES_GLSL, SCENE3D_
 from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL
 
 
-BUBBLE_VERTEX_BODY = FRAMED_CAMERA_GLSL + """
+#: A bubble that dissolves at the surface (``surface_opacity``): its row's opacity carries in whole pairs how much of it is gone.
+DISSOLVE_STEPS = 1023
+_GONE_GLSL = f"""
+const float DISSOLVE_STEPS = {float(DISSOLVE_STEPS)};
+""" + """
+flat out float vGone;      // how far it has dissolved at the surface: 0 not at all
+"""
+#: Glass that meets the surface opens at its top and is gone last at its bottom; with frost on it, from its least frozen point to
+#: its most frozen (``frosted_glass`` says that). The edge is a film's: uneven, each bubble's its own, and wet.
+DISSOLVE_GLSL = """
+flat in float vGone;
+// 0 at the place that goes first, 1 at the last. ``world``: the way from its middle.
+float dissolveLast(vec3 world) { return 0.5 - 0.5 * world.y; }
+// How much of the glass still stands at a place that goes ``last``, and the ``film`` that runs along the edge and thins on its way.
+float dissolveKeeps(float last, vec3 world, float seed, float pixels, out float film) {
+    vec3 q = 2.3 * world + 41.0 * fract(seed * vec3(7.31, 13.7, 29.9));
+    float uneven = 0.30 * (skyNoise3(q, 881u) - 0.5) + 0.13 * (skyNoise3(3.1 * q, 883u) - 0.5) + 0.05 * (skyNoise3(9.0 * q, 887u) - 0.5) * smoothstep(20.0, 60.0, pixels);
+    float soft = clamp(1.1 / max(pixels, 1.0), 0.004, 0.30), past = last + uneven - mix(-0.02 - soft, 1.10 + soft, vGone);
+    film = exp(-pow((past - soft) / (1.2 * soft + 0.012), 2.0)) * smoothstep(3.0, 10.0, pixels) * (1.0 - 0.75 * vGone) * smoothstep(0.0, 0.12, vGone);
+    return smoothstep(-soft, soft, past) * smoothstep(1.0, 0.88, vGone);        // the last of it never goes at once
+}
+// The light in that film: what stands behind it, gathered, and a little of the light above.
+vec3 dissolveFilm() { return 1.8 * textureLod(uBackground, fragUv(uTargetSize), 0.0).rgb + 0.34 * uShaftColour GLASS_LIT; }
+"""
+
+BUBBLE_VERTEX_BODY = FRAMED_CAMERA_GLSL + _GONE_GLSL + """
 layout(location=0) in vec4 aSphere;   // world centre, radius
 layout(location=1) in vec2 aExtra;    // seed, kind (0 bubble, 1 snow)
 layout(location=2) in float aOpacity; // logical lifetime, independent of physical radius
@@ -40,6 +65,9 @@ flat out float vLensCircle;
 """ + SCENE3D_SPHERES_VERTEX_GLSL + EB_LENS_GLSL + """
 void main() {
     vOpacity = aOpacity;
+    vGone = floor(0.5 * vOpacity);
+    vOpacity -= 2.0 * vGone;
+    vGone /= DISSOLVE_STEPS;
     vec2 corner = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
     vec3 centre = uWorldToView * (aSphere.xyz - uEye);
     float depth = -centre.z;
@@ -76,7 +104,7 @@ void main() {
 """
 BUBBLE_FRAGMENT_BODY = (""
                    + SCENE3D_SPHERES_GLSL + SCENE3D_OPTICS_GLSL + SCENE3D_WATER_GLSL + SCENE3D_PROBE_GLSL + COMMON
-                   + SHADE_GLSL + """
+                   + SHADE_GLSL + DISSOLVE_GLSL + """
 #ifndef NEAR_LAYER
 // No fragment lies nearer than its quad (``sceneSphereClipCorner``): what stands behind rock or kelp is never shaded.
 layout(depth_greater) out float gl_FragDepth;
@@ -111,6 +139,12 @@ void main() {
     glassStandsAt(vSphere.xyz, vExtra.x);
     glassSoft = vBlur / (uPixelSize * framedPixelDepth(max(-vSphere.z, 0.1)));
 #endif
+    float film = 0.0;
+    if (vGone > 0.0) {
+        vec3 world_ = uViewToWorld * normalize(front - vSphere.xyz);
+        coverage *= dissolveKeeps(dissolveLast(world_), world_, vExtra.x, pixels, film);
+        if (coverage <= 0.0) discard;
+    }
     if (vExtra.y > 0.5 && vExtra.y < 1.5) {
         float a = coverage * 0.45 * vExtra.z * (1.0 - soft * 0.7) * vOpacity;
         float glitter = 1.0 + uSparkle * 7.0 * step(0.86, fract(vExtra.x * 31.7)) * uLightStrength;
@@ -241,6 +275,7 @@ void main() {
 #ifdef EB_CLEAR_GLASS
     shaded.rgb = mix(glassHaze(shaded.rgb, front), shaded.rgb, glassVeiled * (1.0 - speck));
 #endif
+    if (film > 0.0) shaded = mix(shaded, vec4(dissolveFilm(), 1.0), 0.75 * film);
     float alpha = shaded.a * coverage * mix(mix(vExtra.z, 1.0, 0.3), max(vExtra.z, 0.55), speck) * vOpacity;
     if (uLitGlass > 0.0) {
         // Lit Glass rides on top as light (0 leaves every expression here untouched).
@@ -275,7 +310,7 @@ void main() {
 }
 """)
 
-CLUSTER_VERTEX_BODY = FRAMED_CAMERA_GLSL + """
+CLUSTER_VERTEX_BODY = FRAMED_CAMERA_GLSL + _GONE_GLSL + """
 layout(location=0) in vec4 aS0;
 layout(location=1) in vec4 aS1;
 layout(location=2) in vec4 aS2;
@@ -305,7 +340,9 @@ void main() {
     for (int i = 0; i < 3; ++i) if (i < count) centre += world[i].xyz;
     centre /= float(count);
     float bound = 0.0;
-    vAlphas = aAlphas;
+    vec3 gone = floor(0.5 * aAlphas);
+    vAlphas = aAlphas - 2.0 * gone;
+    vGone = gone.x / DISSOLVE_STEPS;           // a formation leaves as one body
     vec3 circles = vec3(0.0);
     float coc = 0.0;
     // A fused formation is one body at the lens (operator's defect, 30 Nov; 8 Dec): one near-lens factor, its members'
@@ -344,7 +381,7 @@ void main() {
 }
 """
 CLUSTER_FRAGMENT_BODY = (SCENE3D_SPHERES_GLSL + SCENE3D_OPTICS_GLSL + SCENE3D_WATER_GLSL + SCENE3D_PROBE_GLSL + COMMON
-                    + SHADE_GLSL + """
+                    + SHADE_GLSL + DISSOLVE_GLSL + """
 #ifndef NEAR_LAYER
 // No fragment lies nearer than its quad (``sceneSphereClipCorner``): what stands behind rock or kelp is never shaded.
 layout(depth_greater) out float gl_FragDepth;
@@ -419,10 +456,18 @@ void main() {
     glassStandsAt(vBound.xyz, vInfo.z);
     glassSoft = min(0.5 * vLensCircle, 0.3 * localPixels);
 #endif
+    float film = 0.0;
+    if (vGone > 0.0) {
+        // One edge runs over all its members, the highest first; each shell's own order only bends it.
+        vec3 world_ = uViewToWorld * normal, body_ = uViewToWorld * (point - bound.xyz) / bound.w;
+        coverage *= dissolveKeeps(mix(0.5 - 0.5 * body_.y, dissolveLast(world_), 0.4), 1.4 * body_, vInfo.z, localPixels, film);
+        if (coverage <= 0.0) discard;
+    }
     vec4 shaded = shadeBubble(rayOrigin, ray, tangent, localPixels, 0.0, rayOrigin + point);
 #ifdef EB_CLEAR_GLASS
     shaded.rgb = mix(glassHaze(shaded.rgb, point), shaded.rgb, glassVeiled);
 #endif
+    if (film > 0.0) shaded = mix(shaded, vec4(dissolveFilm(), 1.0), 0.75 * film);
     if (uDiag == 5) shaded = vec4(vec3(coverage), 1.0);
 #ifndef NEAR_LAYER
     gl_FragDepth = sceneSphereDepth(point, uProjection);
