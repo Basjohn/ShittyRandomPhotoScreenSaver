@@ -21,14 +21,13 @@ What a user would feel most, first. Each line leads to its box.
 
 1. [The first Visualizer of a run loads only its own mode](#first-visualizer).
 2. [Words and window buttons that vanish on clear glass](SideDefects.md#clear-glass).
-3. [Right-click a card, open its settings](#card-settings).
-4. [Find a setting](#find-a-setting).
-5. [One switch for the Visualizer, not two](#one-switch).
-6. [Presets by picture, in one's own order](#presets-by-picture).
-7. [A run on OpenGL says so where one sees it](#opengl-says-so).
-8. [Spline Curve's ghost switch does nothing](SideDefects.md#spline-ghost) (the lead's, with the dead settings).
-9. [About lists every key](SideDefects.md#about-keys).
-10. [Steam: last seen, players now, release and discount](#steam-lines).
+3. [Find a setting](#find-a-setting).
+4. [One switch for the Visualizer, not two](#one-switch).
+5. [Presets by picture, in one's own order](#presets-by-picture).
+6. [A run on OpenGL says so where one sees it](#opengl-says-so).
+7. [Spline Curve's ghost switch does nothing](SideDefects.md#spline-ghost) (the lead's, with the dead settings).
+8. [About lists every key](SideDefects.md#about-keys).
+9. [Steam: last seen, players now, release and discount](#steam-lines).
 
 ## Rules of this round
 
@@ -138,14 +137,6 @@ What a user would feel most, first. Each line leads to its box.
   mode switch imports anything, in either process. So a later mode's schema loads ahead: here on the pool with
   `native_route.prepare_mode`, in the engine's process before its first record is due, never inside a tick. Measure a
   start and a mode switch before and after, in both processes.
-- [ ] <a id="card-settings"></a>**Right-click a card, open its settings** (accepted by the operator,
-  24 Dec). Settings always opens where it was last. The way to one page exists (`settings_target_requested`, page names
-  in `ui/settings_launch_targets.py`); Weather's place, Gmail's sign-in and the Studio glyph use it. Decided by the
-  lead: over a card the menu has one more row right above Settings, with the card's name ("Weather Settings"), which
-  opens that card's own page; the Visualizer's opens the page of the mode that runs. Settings itself stays as it is, and
-  away from every card the row is not there. It is a row like the others in `core/settings/context_menu_rows.py`, so it
-  can be turned off. Which page belongs to which card comes from where the cards are declared already, never from a
-  second list. Area: `rendering/quick/context_menu.py`, `engine/display_manager.py`.
 - [ ] <a id="find-a-setting"></a>**Find a setting.** One box at the top of Settings that jumps to the control and marks
   it; well over a hundred pages and folders have none. Area: `ui/settings_dialog.py`; the labels are known
   (`visualizer_mode_settings.py`, the widgets' specs).
