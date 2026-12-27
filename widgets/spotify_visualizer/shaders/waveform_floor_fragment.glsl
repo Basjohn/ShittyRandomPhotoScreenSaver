@@ -173,11 +173,26 @@ layout(location=2) out vec4 CacheGrainB;
 layout(location=3) out vec4 CacheRise;
 #define FLOOR_CACHE_READ(map) 0.0
 #else
+#ifdef SRPSS_PREPASS
+// The pre-pass (uSpecMode 1) on its own pixels: what it reads of the maps kept in the same way by a pass of its own, their
+// roughness and the slope of the broad relief.
+#define FLOOR_CACHE_READ(map) 0.0
+#ifdef SRPSS_PREPASS_CACHE
+layout(location=1) out vec4 KeptSlopeX;
+layout(location=2) out vec4 KeptSlopeY;
+#else
+layout(binding = 9) uniform sampler2D uKeptRoughness;
+layout(binding = 10) uniform sampler2D uKeptSlopeX;
+layout(binding = 11) uniform sampler2D uKeptSlopeY;
+#define PREPASS_CACHE_READ(map) texelFetch(map,ivec2(gl_FragCoord.xy),0).r
+#endif
+#else
 layout(binding = 9) uniform sampler2D uCacheGrainR;
 layout(binding = 10) uniform sampler2D uCacheGrainG;
 layout(binding = 11) uniform sampler2D uCacheGrainB;
 layout(binding = 12) uniform sampler2D uCacheRise;
 #define FLOOR_CACHE_READ(map) texelFetch(map,ivec2(gl_FragCoord.xy),0).r
+#endif
 #endif
 #ifdef SRPSS_NO_EMISSION
 vec4 Emission;
@@ -979,10 +994,10 @@ void main() {
     // OpenGL keeps it as a helper, so a derivative after it is undefined (R-210). The map reads below take them.
     vec2 dScreenUvdx=dFdx(screenUv), dScreenUvdy=dFdy(screenUv);
     mat2 dWorldXz=mat2(dFdx(vWorldPos.xz),dFdy(vWorldPos.xz));
-#ifndef SRPSS_FLOOR_CACHE
+#ifndef SRPSS_NO_WATER
     // Water in the ground's hollows: the hollows stand still, whatever the music does. Only its ripples move.
     // Read before the miss leaves: how far the ripples throw the pixels beside this one is a derivative too.
-    bool puddled=blk_WaveformFloor.uPuddles.x>0.0 && blk_WaveformFloor.uSpecMode!=1;
+    bool puddled=blk_WaveformFloor.uPuddles.x>0.0;
     WetGround wet=WetGround(0.0,0.0,0.0,1.0);
     vec2 rippled=vec2(0.0);
     if(puddled && hit) {
@@ -1002,7 +1017,7 @@ void main() {
     }
     vec4 ripplePixel=vec4(dFdx(rippled),dFdy(rippled));
 #else
-    const bool puddled=false; const WetGround wet=WetGround(0.0,0.0,0.0,1.0);   // the cache's pass returns before the water
+    const bool puddled=false; const WetGround wet=WetGround(0.0,0.0,0.0,1.0);   // the pre-pass and the caches know none
     const vec2 rippled=vec2(0.0); const vec4 ripplePixel=vec4(0.0);
 #endif
     if(!hit)discard;
@@ -1020,6 +1035,12 @@ void main() {
 #else
     bool cached=blk_WaveformFloor.uFloorCache==1 && blk_WaveformFloor.uFloorGive.y<=0.0 && blk_WaveformFloor.uSpecMode!=1;
 #endif
+    bool kept=false;            // the pre-pass has what it reads of the maps from its own cache
+#ifdef SRPSS_PREPASS
+#ifndef SRPSS_PREPASS_CACHE
+    kept=blk_WaveformFloor.uFloorCache==1 && blk_WaveformFloor.uFloorGive.y<=0.0;
+#endif
+#endif
     // The material is laid out elongated along world z: this camera looks along the ground at a few degrees, which
     // flattens isotropic concrete into hairline scanlines; elongated, its blotches and relief read at the
     // proportions of a wet floor seen from standing height. World-fixed, so it never swims with the view.
@@ -1032,7 +1053,21 @@ void main() {
     vec3 groundForward=normalize(vec3(blk_WaveformFloor.uForward.x,0.0,blk_WaveformFloor.uForward.z));
     vec3 groundRight=cross(groundForward,vec3(0,1,0));
     vec2 broadSlope=vec2(0.0);  // read again only by the inline reflection term
-    if(!cached || blk_WaveformFloor.uSpecMode<2) broadSlope=slopeAt(materialXz,dMaterialXz,blk_WaveformFloor.uFloor.x,blk_WaveformFloor.uMaterialShape.y);
+    if(!kept && (!cached || blk_WaveformFloor.uSpecMode<2)) broadSlope=slopeAt(materialXz,dMaterialXz,blk_WaveformFloor.uFloor.x,blk_WaveformFloor.uMaterialShape.y);
+    float surfaceRoughness=0.0;
+#ifdef SRPSS_PREPASS
+#ifdef SRPSS_PREPASS_CACHE
+    surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,blk_WaveformFloor.uHot.w).r;
+    FragColor=vec4(surfaceRoughness,0.0,0.0,1.0); KeptSlopeX=vec4(broadSlope.x,0.0,0.0,1.0);
+    KeptSlopeY=vec4(broadSlope.y,0.0,0.0,1.0); Emission=vec4(0.0);
+    return;
+#else
+    if(kept) {
+        surfaceRoughness=PREPASS_CACHE_READ(uKeptRoughness);
+        broadSlope=vec2(PREPASS_CACHE_READ(uKeptSlopeX),PREPASS_CACHE_READ(uKeptSlopeY));
+    }
+#endif
+#endif
     // Unit-RMS rise of the broad relief along the view. Foreshortening turns it into the long horizontal breaks a
     // grazing wet floor shows; the material's shading and the reflection's breakup are both this one surface.
     float rise=cached?FLOOR_CACHE_READ(uCacheRise)
@@ -1048,7 +1083,7 @@ void main() {
     } else if(blk_WaveformFloor.uSpecMode==2) {
         specular=textureLod(uSpecular,screenUv+rippled,0.0).rgb;   // one level: no derivative
     } else {
-    float surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,blk_WaveformFloor.uHot.w).r;
+    if(!kept) surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,blk_WaveformFloor.uHot.w).r;
     vec2 broad=broadSlope*blk_WaveformFloor.uFloorTone.y;
     vec2 micro=vec2(0.0);           // it shows only where it moves the reflection
     if(blk_WaveformFloor.uRipple.y!=0.0 || blk_WaveformFloor.uRipple.z!=0.0) micro=slopeAt(vWorldPos.xz,dWorldXz,blk_WaveformFloor.uFloor.y,0.0)*blk_WaveformFloor.uFloorTone.z;

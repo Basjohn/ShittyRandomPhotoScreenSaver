@@ -138,11 +138,26 @@ layout(location=2) out vec4 CacheGrainB;
 layout(location=3) out vec4 CacheRise;
 #define FLOOR_CACHE_READ(map) 0.0
 #else
+#ifdef SRPSS_PREPASS
+// The pre-pass (uSpecMode 1) on its own pixels: what it reads of the maps kept in the same way by a pass of its own, their
+// roughness and the slope of the broad relief.
+#define FLOOR_CACHE_READ(map) 0.0
+#ifdef SRPSS_PREPASS_CACHE
+layout(location=1) out vec4 KeptSlopeX;
+layout(location=2) out vec4 KeptSlopeY;
+#else
+uniform sampler2D uKeptRoughness;
+uniform sampler2D uKeptSlopeX;
+uniform sampler2D uKeptSlopeY;
+#define PREPASS_CACHE_READ(map) texelFetch(map,ivec2(gl_FragCoord.xy),0).r
+#endif
+#else
 uniform sampler2D uCacheGrainR;
 uniform sampler2D uCacheGrainG;
 uniform sampler2D uCacheGrainB;
 uniform sampler2D uCacheRise;
 #define FLOOR_CACHE_READ(map) texelFetch(map,ivec2(gl_FragCoord.xy),0).r
+#endif
 #endif
 """ + SCENE_EMISSION_OUTPUT_GLSL + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SRPSS_TARGET_CLIP_GLSL + FLOOR_WORLD_FIELD_GLSL + MIST_GLSL + PLANAR_REFLECTION_UNIFORMS + LIGHT_VIEW_GLSL + LIGHT_THROUGH_GLSL + WET_GROUND_GLSL + """
 // The puddles' ripples: a train's width, the levels its finest waves are smoothed by, and how far off what it bends is taken to be (world); the dry ground beside them:
@@ -261,10 +276,10 @@ void main() {
     // OpenGL keeps it as a helper, so a derivative after it is undefined (R-210). The map reads below take them.
     vec2 dScreenUvdx=dFdx(screenUv), dScreenUvdy=dFdy(screenUv);
     mat2 dWorldXz=mat2(dFdx(vWorldPos.xz),dFdy(vWorldPos.xz));
-#ifndef SRPSS_FLOOR_CACHE
+#ifndef SRPSS_NO_WATER
     // Water in the ground's hollows: the hollows stand still, whatever the music does. Only its ripples move.
     // Read before the miss leaves: how far the ripples throw the pixels beside this one is a derivative too.
-    bool puddled=uPuddles.x>0.0 && uSpecMode!=1;
+    bool puddled=uPuddles.x>0.0;
     WetGround wet=WetGround(0.0,0.0,0.0,1.0);
     vec2 rippled=vec2(0.0);
     if(puddled && hit) {
@@ -284,7 +299,7 @@ void main() {
     }
     vec4 ripplePixel=vec4(dFdx(rippled),dFdy(rippled));
 #else
-    const bool puddled=false; const WetGround wet=WetGround(0.0,0.0,0.0,1.0);   // the cache's pass returns before the water
+    const bool puddled=false; const WetGround wet=WetGround(0.0,0.0,0.0,1.0);   // the pre-pass and the caches know none
     const vec2 rippled=vec2(0.0); const vec4 ripplePixel=vec4(0.0);
 #endif
     if(!hit)discard;
@@ -302,6 +317,12 @@ void main() {
 #else
     bool cached=uFloorCache==1 && uFloorGive.y<=0.0 && uSpecMode!=1;
 #endif
+    bool kept=false;            // the pre-pass has what it reads of the maps from its own cache
+#ifdef SRPSS_PREPASS
+#ifndef SRPSS_PREPASS_CACHE
+    kept=uFloorCache==1 && uFloorGive.y<=0.0;
+#endif
+#endif
     // The material is laid out elongated along world z: this camera looks along the ground at a few degrees, which
     // flattens isotropic concrete into hairline scanlines; elongated, its blotches and relief read at the
     // proportions of a wet floor seen from standing height. World-fixed, so it never swims with the view.
@@ -314,7 +335,21 @@ void main() {
     vec3 groundForward=normalize(vec3(uForward.x,0.0,uForward.z));
     vec3 groundRight=cross(groundForward,vec3(0,1,0));
     vec2 broadSlope=vec2(0.0);  // read again only by the inline reflection term
-    if(!cached || uSpecMode<2) broadSlope=slopeAt(materialXz,dMaterialXz,uFloor.x,uMaterialShape.y);
+    if(!kept && (!cached || uSpecMode<2)) broadSlope=slopeAt(materialXz,dMaterialXz,uFloor.x,uMaterialShape.y);
+    float surfaceRoughness=0.0;
+#ifdef SRPSS_PREPASS
+#ifdef SRPSS_PREPASS_CACHE
+    surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,uHot.w).r;
+    FragColor=vec4(surfaceRoughness,0.0,0.0,1.0); KeptSlopeX=vec4(broadSlope.x,0.0,0.0,1.0);
+    KeptSlopeY=vec4(broadSlope.y,0.0,0.0,1.0); Emission=vec4(0.0);
+    return;
+#else
+    if(kept) {
+        surfaceRoughness=PREPASS_CACHE_READ(uKeptRoughness);
+        broadSlope=vec2(PREPASS_CACHE_READ(uKeptSlopeX),PREPASS_CACHE_READ(uKeptSlopeY));
+    }
+#endif
+#endif
     // Unit-RMS rise of the broad relief along the view. Foreshortening turns it into the long horizontal breaks a
     // grazing wet floor shows; the material's shading and the reflection's breakup are both this one surface.
     float rise=cached?FLOOR_CACHE_READ(uCacheRise)
@@ -330,7 +365,7 @@ void main() {
     } else if(uSpecMode==2) {
         specular=textureLod(uSpecular,screenUv+rippled,0.0).rgb;   // one level: no derivative
     } else {
-    float surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,uHot.w).r;
+    if(!kept) surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,uHot.w).r;
     vec2 broad=broadSlope*uFloorTone.y;
     vec2 micro=vec2(0.0);           // it shows only where it moves the reflection
     if(uRipple.y!=0.0 || uRipple.z!=0.0) micro=slopeAt(vWorldPos.xz,dWorldXz,uFloor.y,0.0)*uFloorTone.z;
@@ -527,13 +562,14 @@ FLAT = {'ribbon': (1., 0., 1.)}
 # N1.6: the floor's values in one std140 pass block (``portable_program``), each sampler at the unit its owner binds
 # (``rendering.quick.scene3d.waveform_plan``): albedo 0, slope 1, reflection 2, roughness 3, the specular pre-pass 4, the
 # mist volume FOG_TEXTURE_UNIT, the floor cache 9-12 (8.W: the native core's only; the Python renderer leaves
-# uFloorCache 0 and never reads them), the yielding floor 13, the world body field 14, the key light's map 6 (N4.h: the
+# uFloorCache 0 and never reads them; in the pre-pass its own cache, 9-11), the yielding floor 13, the world body field 14, the key light's map 6 (N4.h: the
 # core's only, in the shadowed floor's pack alone), the ribbons' mirror image 7 (the core's only, the scene's floor).
 from rendering.gl_programs.mist import FOG_TEXTURE_UNIT as _FOG_UNIT  # noqa: E402
 from rendering.gl_programs.portable import portable_program  # noqa: E402
 
 FLOOR_SAMPLERS = {"uAlbedo": 0, "uSlope": 1, "uReflection": 2, "uRoughness": 3, "uSpecular": 4, "uFogVolume": _FOG_UNIT,
                   "uCacheGrainR": 9, "uCacheGrainG": 10, "uCacheGrainB": 11, "uCacheRise": 12, "uFloorGiveField": 13,
+                  "uKeptRoughness": 9, "uKeptSlopeX": 10, "uKeptSlopeY": 11,
                   "uBodyField": 14, "uShadowMap": 6, "uClothPicture": 7}
 FLOOR_VERTEX, (FLOOR_FRAGMENT,), FLOOR_BLOCK = portable_program(FLOOR_VERTEX, (FLOOR_FRAGMENT,), block="WaveformFloor",
                                                                 samplers=FLOOR_SAMPLERS)

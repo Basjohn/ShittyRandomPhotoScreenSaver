@@ -3,6 +3,8 @@
 #define SRPSS_NO_EMISSION
 #define SRPSS_NO_DEPTH
 #define SRPSS_GL_FORM_TARGET
+#define SRPSS_NO_WATER
+#define SRPSS_PREPASS
 #define uViewport floor_prepass_u_viewport
 #define uFloorGive floor_u_floor_give
 #define uMvp floor_u_mvp
