@@ -321,7 +321,6 @@ WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...]
             "devcurve_smoothness",
             "devcurve_active_layer_order",
             "devcurve_active_layer_outline_width",
-            "devcurve_ghosting_enabled", "devcurve_ghost_alpha", "devcurve_ghost_decay",
             "devcurve_layer_bass_enabled", "devcurve_layer_bass_alpha", "devcurve_layer_bass_offset",
             "devcurve_layer_vocals_enabled", "devcurve_layer_vocals_alpha", "devcurve_layer_vocals_offset",
             "devcurve_layer_mids_enabled", "devcurve_layer_mids_alpha", "devcurve_layer_mids_offset",

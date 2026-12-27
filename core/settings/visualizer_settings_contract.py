@@ -478,7 +478,6 @@ def migrate_legacy_global_visual_keys(
     ghost_mode_key_map = {
         "spectrum": ("spectrum_ghosting_enabled", "spectrum_ghost_alpha", "spectrum_ghost_decay"),
         "bubble": ("bubble_ghosting_enabled", "bubble_ghost_alpha", "bubble_ghost_decay"),
-        "devcurve": ("devcurve_ghosting_enabled", "devcurve_ghost_alpha", "devcurve_ghost_decay"),
     }
     for _mode, (enabled_key, alpha_key, decay_key) in ghost_mode_key_map.items():
         if "ghosting_enabled" in shared_values:

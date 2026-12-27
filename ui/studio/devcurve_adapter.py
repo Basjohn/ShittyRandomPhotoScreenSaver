@@ -17,7 +17,7 @@ Truthfulness: the Studio changes no DevCurve solver, timing, engine or render co
   (``consume_engine_bars``, the DevCurve hook, the production capture).
 * **Two owners.** The technical (audio analysis) values configure the engine: **engine-owned**, an edit re-runs the
   worker while the previous answers stay on screen. Everything else DevCurve stores (the layers and their shapes,
-  Core, Foreground FX, Ghost, the rainbow) is read by its own step, capture or renderer: **DevCurve-owned**, exact
+  Core, Foreground FX, the rainbow) is read by its own step, capture or renderer: **DevCurve-owned**, exact
   and instant (``EngineAnswerMode.owned_keys``, proven in both directions by ``tests/test_devcurve_studio.py``).
 * **Reactivity traces.** Each layer's group traces its **Body** (the slow, self-normalised passage height, over its
   body top) and **Accent** (the kicks and hits in the reserved headroom, over its accent room) drives and its
@@ -29,7 +29,7 @@ Truthfulness: the Studio changes no DevCurve solver, timing, engine or render co
   presentation (Fill by default).
 
 The schema follows DevCurve's Settings buckets: Shaper (one group per layer, Settings' Custom layer row and shape
-editor), Core with the technical analysis, and Foreground FX / Ghost with the rainbow.
+editor), Core with the technical analysis, and Foreground FX with the rainbow.
 """
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ from ui.studio import engine_answers, framed, spectrum_shape
 from ui.studio.registry import studio_title
 from ui.studio.adapter import StudioCapabilities, StudioFixture, StudioModeAdapter
 from ui.studio.engine_answers import EngineAnswerEvaluator, EngineAnswerMode, loudness_level
-from ui.studio.pages import LONG_LIST, Group, Layout, Page, Panel
+from ui.studio.pages import LONG_LIST, Layout, Page, Panel
 from ui.studio.schema import (
     ALPHA_ROW, COLOUR, COUNT, SCALAR, SWITCH, StudioAction, StudioProperty, StudioSchema,
 )
@@ -58,8 +58,7 @@ REMOVE_NODE = "devcurve.remove_node."      # + layer + "." + node index
 
 _ROW_ICONS = {"motion_power": "bolt", "swell_strength": "wave", "swell_speed": "flow", "smoothness": "wave",
               "base_level": "height", "idle_motion": "wave", "idle_speed": "flow",
-              "foreground_shadow_enabled": "floor", "foreground_specular_enabled": "sun",
-              "ghosting_enabled": "sparkle"}
+              "foreground_shadow_enabled": "floor", "foreground_specular_enabled": "sun"}
 # Per-layer rows (Settings' Custom layer row): suffix -> (label, priority, icon).
 _LAYER_ROWS = {"enabled": ("Enabled", 0, ""), "power": ("Power", 1, "bolt"), "offset": ("Offset", 2, "height"),
                "order": ("Order", 3, "grid"), "alpha": ("Alpha", 4, ""), "color": ("Colour", 5, "colour"),
@@ -86,17 +85,15 @@ LAYOUT = Layout(PREFIX, (
             "motion_power", "smoothness", "base_level", "idle_motion", "idle_speed")),
         Panel("Swell", "wave", "The travelling swell", ("swell_strength", "swell_speed")),
         Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding every layer", weight=LONG_LIST))),
-    Page("finish", "Foreground & Ghost", "sparkle",
-         "The foreground layer's shadow and specular highlight, the trail and the rainbow.", (
+    Page("finish", "Foreground & Rainbow", "sparkle",
+         "The foreground layer's shadow and specular highlight, and the rainbow.", (
         Panel("Shadow", "floor", "Under the foreground layer", (
             "foreground_shadow_enabled", "foreground_shadow_alpha", "foreground_shadow_darken",
             "foreground_shadow_offset")),
         Panel("Specular", "sun", "The foreground layer's highlight", (
             "foreground_specular_enabled", "foreground_specular_alpha", "foreground_specular_width",
             "foreground_specular_offset", "foreground_specular_crest_bias")),
-        Panel("Trail & Rainbow", "sparkle", "Motion trail and hue drift", groups=(
-            Group("Ghost", ("ghosting_enabled", "ghost_alpha", "ghost_decay"), "sparkle"),
-            Group(RAINBOW_GROUP, (), "gradient"))))),
+        Panel(RAINBOW_GROUP, "gradient", "Hue drift"))),
 ), fallback="finish")
 _LAYER_TIPS = {
     "enabled": "Enable/disable this layer's rendering and audio response.",

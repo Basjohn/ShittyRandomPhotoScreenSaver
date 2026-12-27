@@ -270,6 +270,10 @@ without the safe path below.
   (`tests/test_camera_projection_retired.py`).
   *Blocked:* resurrecting a one-option Projection control, or mapping an old
   Orthographic look onto a different FOV/pose.
+  Settings that steered nothing went the same way on 28 Dec 2026: Spline Curve's `devcurve_ghosting_enabled`,
+  `devcurve_ghost_alpha` and `devcurve_ghost_decay`. Tests, for a profile, a Custom preset, a settings file and a
+  preset file: `tests/test_dead_visualizer_settings_retired.py`.
+  *Blocked:* a ghost for Spline Curve that wakes an old value.
   **Sine Waves** (retired 2026-11-05) uses the same seam: `sine_wave` is in
   `RETIRED_VISUALIZER_MODE_IDS`, so a saved Sine `mode` becomes the canonical
   default mode, its `mode_activation` leaf and `preset_sine_wave` are dropped,

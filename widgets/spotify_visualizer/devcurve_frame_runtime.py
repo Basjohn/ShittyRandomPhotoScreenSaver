@@ -72,7 +72,6 @@ def _curves(
 @dataclass(frozen=True, slots=True)
 class DevCurveResolvedFrame:
     curves: tuple[tuple[str, tuple[float, ...]], ...] = ()
-    ghost_curves: tuple[tuple[str, tuple[float, ...]], ...] = ()
     draw_order: tuple[str, ...] = ()
     foreground_layer: str = ""
     foreground_layer_id: int = -1
@@ -365,14 +364,6 @@ class DevCurveFrameRuntime:
             raise TypeError("DevCurve solver returned invalid layer mapping")
         current_curves = _curves(layer_map)
 
-        # Historical DevCurve accepted ghost settings but never rendered a
-        # ghost curve: the old fragment shader declared u_ghost_alpha without
-        # consuming it and had no ghost-curve uniforms.  Quick briefly invented
-        # delayed duplicate filled layers here, which changed outline quality
-        # and could mask short transient motion.  Keep the persisted settings in
-        # parameters, but author no additional visual layer for parity.
-        ghost_curves: tuple[tuple[str, tuple[float, ...]], ...] = ()
-
         if self._last_playing is None:
             self._specular_activity_alpha = 1.0 if is_playing else 0.0
         else:
@@ -431,7 +422,6 @@ class DevCurveFrameRuntime:
         previous = self._latest
         changed = bool(
             previous.curves != current_curves
-            or previous.ghost_curves != ghost_curves
             or previous.draw_order != draw_order
             or previous.foreground_layer_id != foreground_layer_id
             or previous.specular_slots != specular_slots
@@ -443,7 +433,6 @@ class DevCurveFrameRuntime:
         )
         self._latest = DevCurveResolvedFrame(
             curves=current_curves,
-            ghost_curves=ghost_curves,
             draw_order=draw_order,
             foreground_layer=foreground_layer,
             foreground_layer_id=foreground_layer_id,

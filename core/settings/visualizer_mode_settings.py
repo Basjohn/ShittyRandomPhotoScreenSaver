@@ -1341,7 +1341,6 @@ _DEVCURVE = ModeSettings(
         Bucket("shaper", "Shaper", "Layer-first spline editor with per-layer shape and energy arrows."),
         Bucket("core", "Core", "Global curve motion and fill styling."),
         Bucket("foreground_fx", "Foreground FX", "Optional dynamic shadow/specular effects for the current top layer."),
-        Bucket("ghost", "Ghost", "Optional fading trail behind the curves.", advanced=True),
     ),
     entries=(
         Custom("layers", "shaper", keys=(
@@ -1415,12 +1414,6 @@ _DEVCURVE = ModeSettings(
                'Vertical offset for the specular band relative to the foreground spline.', bucket='foreground_fx', logical=True, signed=True, when=("devcurve_foreground_specular_enabled", True)),
         Slider('devcurve_foreground_specular_crest_bias', 'Specular Crest Bias:', 0.0, 2.0,
                'Bias toward crest zones based on local curvature.', bucket='foreground_fx', logical=True, suffix="x", when=("devcurve_foreground_specular_enabled", True)),
-        Toggle('devcurve_ghosting_enabled', ' ', 'Enable Ghosting',
-               'Enable a lightweight trail to inspect motion history.', bucket='ghost', logical=True),
-        Slider('devcurve_ghost_alpha', 'Ghost Opacity:', 0.0, 1.0,
-               'Opacity of the trail overlay.', bucket='ghost', logical=True, percent=True),
-        Slider('devcurve_ghost_decay', 'Ghost Decay:', 0.1, 1.0,
-               'How quickly the trail fades.', bucket='ghost', logical=True, suffix="x"),
     ) + audio_analysis_entries("devcurve", block_size=256, agc=0.4) + shared_family_entries("devcurve"),
 )
 

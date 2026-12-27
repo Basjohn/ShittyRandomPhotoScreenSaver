@@ -730,6 +730,33 @@ def test_edits_save_through_the_settings_owners_and_every_exit_restores_settings
         assert _settings_restored(controller, dialog), path
 
 
+def test_undo_and_revert_work_on_the_page_the_ghost_controls_left(qt_app, dialog_tab, settings_manager, no_gl_checks):
+    """Shadow, Specular and the rainbow are what the page holds: every panel has rows, and an edit of each goes back."""
+    from ui.studio.settings_link import open_mode_studio
+    _dialog, tab = dialog_tab()
+    surfaces = []
+    controller = open_mode_studio(tab, MODE, adapter=LightAdapter(), surface_factory=_surfaces(surfaces))
+    surfaces[0].pump(2)
+    bridge, session = controller.bridge, controller.session
+    schema = build_schema()
+    rainbow = next(key for key in rainbow_keys() if key.endswith("enabled"))
+    home = next(prop.workspace for prop in schema.properties if prop.id == rainbow)
+    page = next(page for page in schema.workspaces if page.id == home)
+    held = {prop.group for prop in schema.properties if prop.workspace == home}
+    assert {group for column in page.columns for group in column.groups} == held == set(page.groups)
+    stored = lambda key: settings_manager.get("widgets")["spotify_visualizer"][key]      # noqa: E731
+    keys = [PREFIX + "foreground_shadow_enabled", PREFIX + "foreground_specular_enabled", rainbow]
+    before = {key: stored(key) for key in keys}
+    for key in keys:
+        bridge.commitValue(key, 0, not before[key])
+        assert stored(key) is (not before[key])
+    bridge.undo()
+    assert stored(rainbow) == before[rainbow] and stored(keys[0]) is (not before[keys[0]])
+    assert session.revert_all()
+    assert {key: stored(key) for key in keys} == before
+    bridge.requestClose()
+
+
 def test_restore_check_detects_a_concealed_settings_negative_control(qt_app, dialog_tab, no_gl_checks):
     from ui.studio.settings_link import open_mode_studio
     dialog, tab = dialog_tab()

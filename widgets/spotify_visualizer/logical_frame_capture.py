@@ -842,7 +842,6 @@ def _capture_devcurve(
     return (
         DevCurveFrame(
             curves=resolved.curves,
-            ghost_curves=resolved.ghost_curves,
             draw_order=resolved.draw_order,
             foreground_layer_id=resolved.foreground_layer_id,
             specular_slots=resolved.specular_slots,

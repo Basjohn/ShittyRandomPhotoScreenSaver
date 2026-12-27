@@ -355,6 +355,7 @@ def _sanitize_settings(mode: str, payload: Mapping[str, Any]) -> Tuple[Dict[str,
     sanitized["mode"] = mode
     _promote_global_technical_settings(mode, sanitized)
     _promote_global_visual_settings(mode, sanitized)
+    sanitized = _without_retired(sanitized)          # an old shared key must not come back as a retired one of the mode
     _strip_deprecated_curated_keys(mode, sanitized)
     canonical_defaults = _canonical_mode_defaults(mode)
     prefix = _mode_tech_prefix(mode)
