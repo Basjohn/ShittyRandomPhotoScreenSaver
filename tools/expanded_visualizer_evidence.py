@@ -369,16 +369,18 @@ class HiddenDisplayHost:
         self.app.processEvents()
         self.native.frames(1)
 
-    def read(self):
+    def read(self, *, copy: bool = True):
         """The frame, top-down RGBA (numpy, uint8). The core reads its target back at the end of a frame it renders,
         so this renders one more frame of the same state first (a native item whose inputs did not change records
-        nothing new in it)."""
+        nothing new in it). ``copy=False``: a read-only view of the readback's own bytes, for a caller that only cuts
+        regions from it and would pay a second copy of the whole display (18 MB at 1080p and 150 %) every frame."""
         import numpy
 
         frame = self.native.read()
         rows = numpy.frombuffer(frame.rgba, dtype=numpy.uint8)[: frame.width * frame.height * 4]
         rows = rows.reshape(frame.height, frame.width, 4)
-        return (rows[::-1] if frame.y_up_in_framebuffer else rows).copy()
+        rows = rows[::-1] if frame.y_up_in_framebuffer else rows
+        return rows.copy() if copy else rows
 
     def close(self) -> None:
         """The scene gone before this returns, the host kept for the next display (the owner closes it at the quit or

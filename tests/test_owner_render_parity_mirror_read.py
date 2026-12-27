@@ -24,7 +24,7 @@ class _Host:
     def render(self) -> None:
         pass
 
-    def read(self):
+    def read(self, *, copy=True):
         self.reads += 1
         rows = numpy.zeros((6, 8, 4), dtype=numpy.uint8)
         rows[..., 0] = self.reads                     # each read a distinct frame
