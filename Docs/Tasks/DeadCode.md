@@ -41,6 +41,9 @@ look at what the player will touch, then what is already known, one subject to a
     rest goes. Last, and with `pixel_keys.py check`.
   - **`VisualizerSettings.from_settings` and `to_dict`** (`core/settings/models/visualizer/composite.py`): only tests
     ask them since the fifth cut, some forty places; a helper of the tests can do both.
+  - `u_ghost_alpha` in Spline Curve's shader (`devcurve.frag`, `DEVCURVE_UNWRITTEN_MEMBERS` in
+    `rendering/quick/visualizer/implementations/devcurve.py`): nobody writes it. With the next change that takes the
+    mode's pixel keys anew.
   - Not dead, though named once in QML: a `ShaderEffect`'s properties (`TextLegibilityPlate.qml`) are its shader's
     uniforms.
 - [ ] **3. The native checks' halves that compare with the old stage** (about 1,500 lines), with the old stage's classes

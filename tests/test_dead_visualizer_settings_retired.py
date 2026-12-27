@@ -143,4 +143,17 @@ def test_a_preset_file_loads_without_them_and_the_repair_takes_only_them_out(tmp
     _assert_clean(mode, preset.settings)
     quiet()
     repair.repair_file(path, mode, sync_shipped_artifacts=False)
-    assert json.loads(path.read_text(encoding="utf-8"))["settings"] == whole
+    kept = json.loads(path.read_text(encoding="utf-8"))["settings"]
+    assert kept == whole
+    key, value = RETIRED[mode][1]
+    assert kept[key] == value                                # a living setting of the mode came through both
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_an_old_shared_bar_colour_does_not_come_back_as_the_modes_own(mode):
+    """The repair hands a preset's old shared keys on to its mode: not to a key the mode has no more."""
+    from tools import visualizer_preset_repair as repair
+
+    repaired, _stats = repair._sanitize_settings(mode, {"settings": {
+        "mode": mode, "bar_fill_color": [1, 2, 3, 255], "bar_border_color": [4, 5, 6, 255], "bar_border_opacity": 0.5}})
+    assert not [key for key in repaired if "bar_fill" in key or "bar_border" in key]
