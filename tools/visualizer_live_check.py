@@ -356,7 +356,9 @@ def summarise_process_samples(samples: list[dict], window_ns: tuple[int, int] | 
     shares = [s["tree_3d_pct"] * s["gpu_clock_mhz"] / FULL_CLOCK_MHZ for s in chosen
               if s.get("tree_3d_pct") is not None and s.get("gpu_clock_mhz")]
     return {"samples": len(chosen), "cpu_core_pct": cpu, "gpu_pct": gpu,
-            "card_share_pct": round(statistics.median(shares), 1) if shares else None,
+            # The mean and the heaviest tenth: a scene swings with its music, so a middle reading falls on either side.
+            "card_share_pct": round(statistics.fmean(shares), 1) if shares else None,
+            "card_share_heavy_pct": round(sorted(shares)[int(0.9 * (len(shares) - 1))], 1) if shares else None,
             "processor_share_pct": round(cpu / (os.cpu_count() or 1), 1) if cpu is not None else None,
             "gpu_ms_per_frame": round(gpu / 100.0 * 1000.0 / fps, 3) if gpu is not None and fps else None,
             # The 3D engine alone: the saver tree's, the compositor's and every process's (Task Manager's 3D graph),
