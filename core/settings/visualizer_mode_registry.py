@@ -307,6 +307,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         # No authored Spectrum shaping runs for Bubble, so the AGC and Output Lift stage after it is never reached; the
         # Spectrum-family kick lane is not its transient path.
         technical_hidden_suffixes=("agc_strength", "dynamic_range_enabled", "kick_lane_gain"),
+        shared_bar_appearance=False,
         supports_expanded_display=True,                # Expanded Visualizer (operator, 7 Nov)
         # N5.1: the native core draws it on Vulkan as generic mode content with its ambient target and streams
         # (rendering.quick.visualizer.native_route, D12).
@@ -328,6 +329,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         # Same stage as Bubble: it reads the pre-AGC control lanes, never shaped bars, and neither the kick lane nor
         # Bubble's pulse.
         technical_hidden_suffixes=("agc_strength", "dynamic_range_enabled", "kick_lane_gain", "transient_pulse_gain"),
+        shared_bar_appearance=False,
         supports_expanded_display=True,                # Expanded Visualizer (operator, 7 Nov)
         # N5.1: the native core draws it on Vulkan as generic mode content (rendering.quick.visualizer.native_route,
         # D12).

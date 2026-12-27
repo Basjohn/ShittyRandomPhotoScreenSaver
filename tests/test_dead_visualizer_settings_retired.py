@@ -16,8 +16,12 @@ from core.settings.visualizer_migrations import LegacyVisualizerInput, find_lega
 _PREFIX = "widgets.spotify_visualizer"
 # mode -> (what went, with a value an older version stored; a setting that stays, with a value of its own)
 RETIRED = {
+    "bubble": ({"bubble_bar_fill_color": [1, 2, 3, 4], "bubble_bar_border_color": [5, 6, 7, 8],
+                "bubble_bar_border_opacity": 0.31},
+               ("bubble_manual_floor", 0.27)),
     "devcurve": ({"devcurve_ghosting_enabled": True, "devcurve_ghost_alpha": 0.61, "devcurve_ghost_decay": 0.42,
-                  "devcurve_active_layer": "mids"},
+                  "devcurve_active_layer": "mids", "devcurve_bar_fill_color": [1, 2, 3, 4],
+                  "devcurve_bar_border_color": [5, 6, 7, 8], "devcurve_bar_border_opacity": 0.31},
                  ("devcurve_motion_power", 1.37)),
 }
 MODES = sorted(RETIRED)

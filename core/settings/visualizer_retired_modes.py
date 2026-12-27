@@ -96,6 +96,9 @@ RETIRED_VISUALIZER_KEYS = frozenset({
     "devcurve_ghosting_enabled", "devcurve_ghost_alpha", "devcurve_ghost_decay",
     # The layer Spline Curve's old Settings page edited: read by nothing, retired 28 Dec 2026.
     "devcurve_active_layer",
+    # Bubble's and Spline Curve's bar colours: only Spectrum and Extruded Spectrum have bars, retired 28 Dec 2026.
+    "bubble_bar_fill_color", "bubble_bar_border_color", "bubble_bar_border_opacity",
+    "devcurve_bar_fill_color", "devcurve_bar_border_color", "devcurve_bar_border_opacity",
 })
 RETIRED_VISUALIZER_PREFIXES = ("blob_", "sine_", "sinewave_")
 

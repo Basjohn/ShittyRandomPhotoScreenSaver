@@ -176,9 +176,7 @@ def _vector_elements() -> set[tuple]:
 
 def _uncovered(properties) -> set:
     """Registry keys (every spec control, every Custom row key, every technical control and the rainbow family Settings
-    shows on DevCurve's page) with no Studio property, plus vector elements no property edits. (The shared bar family
-    DevCurve owns is not on its Settings page and DevCurve never draws it: Settings shows it for the Spectrum family
-    only.)"""
+    shows on DevCurve's page) with no Studio property, plus vector elements no property edits."""
     roots = {p.path[0] for p in properties}
     paths = {tuple(p.path) for p in properties}
     every = {c.key for c in spec().body_controls} | custom_keys() | technical_keys() | rainbow_keys()
@@ -331,11 +329,8 @@ def test_mode_owned_edits_leave_the_engine_answers_unchanged(qt_app, decode_each
     clip = shipped_clip().description
     values = canonical_section()
     baseline = _answers(extract(clip, values, seconds=1.0))
-    from core.settings.visualizer_mode_registry import get_owned_mode_setting_keys
     owned = owned_keys()
-    # Stored, never shown or drawn.
-    off_page = set(get_owned_mode_setting_keys(MODE, "shared_bar").values())
-    assert owned and owned - off_page <= build_schema().keys
+    assert owned and owned <= build_schema().keys
     edits = {key: _flipped(key, values[key]) for key in sorted(owned)}
     edited = {**values, **edits}
     for key in edits:

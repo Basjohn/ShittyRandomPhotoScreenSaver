@@ -223,7 +223,7 @@ class TestSettingsModelPlumbing:
             "mode": "bubble",
             "mode_activation": build_visualizer_mode_activation(("bubble", "spectrum")),
             "bubble_manual_floor": 0.27,
-            "devcurve_bar_fill_color": [21, 22, 23, 24],
+            "devcurve_layer_mids_color": [21, 22, 23, 24],
             "devcurve_manual_floor": 0.19,
         }
 
@@ -242,7 +242,7 @@ class TestSettingsModelPlumbing:
             assert list(model.enabled_modes) == ["spectrum", "bubble"]
             assert model.mode == "bubble"
             # Disabled mode (devcurve) local state survives the round trip.
-            assert model.devcurve_bar_fill_color == [21, 22, 23, 24]
+            assert model.devcurve_layer_mids_color == [21, 22, 23, 24]
             assert model.resolve_manual_floor("devcurve") == pytest.approx(0.19)
             # The active enabled mode's authored value also survives.
             assert model.resolve_manual_floor("bubble") == pytest.approx(0.27)
@@ -260,12 +260,6 @@ class TestSettingsModelPlumbing:
 
         payload = {
             "mode": "bubble",
-            "bar_fill_color": [1, 2, 3, 4],
-            "bar_border_color": [5, 6, 7, 8],
-            "bar_border_opacity": 0.31,
-            "bubble_bar_fill_color": [11, 12, 13, 14],
-            "bubble_bar_border_color": [15, 16, 17, 18],
-            "bubble_bar_border_opacity": 0.74,
             "bubble_manual_floor": 0.27,
             "bubble_audio_block_size": 256,
             "bubble_sensitivity": 0.44,
@@ -280,9 +274,6 @@ class TestSettingsModelPlumbing:
 
         for model in (from_mapping, from_settings):
             assert model.mode == "bubble"
-            assert model.bar_fill_color == [11, 12, 13, 14]
-            assert model.bar_border_color == [15, 16, 17, 18]
-            assert model.bar_border_opacity == pytest.approx(0.74)
             assert model.manual_floor == pytest.approx(0.27)
             assert model.resolve_manual_floor("bubble") == pytest.approx(0.27)
             assert model.adaptive_sensitivity is False
@@ -303,12 +294,6 @@ class TestSettingsModelPlumbing:
 
         payload = {
             "mode": "devcurve",
-            "bar_fill_color": [1, 2, 3, 4],
-            "bar_border_color": [5, 6, 7, 8],
-            "bar_border_opacity": 0.22,
-            "devcurve_bar_fill_color": [21, 22, 23, 24],
-            "devcurve_bar_border_color": [25, 26, 27, 28],
-            "devcurve_bar_border_opacity": 0.81,
             "devcurve_manual_floor": 0.19,
             "devcurve_audio_block_size": 256,
             "devcurve_sensitivity": 0.73,
@@ -325,9 +310,6 @@ class TestSettingsModelPlumbing:
 
         for model in (from_mapping, from_settings):
             assert model.mode == "devcurve"
-            assert model.bar_fill_color == [21, 22, 23, 24]
-            assert model.bar_border_color == [25, 26, 27, 28]
-            assert model.bar_border_opacity == pytest.approx(0.81)
             assert model.manual_floor == pytest.approx(0.19)
             assert model.resolve_manual_floor("devcurve") == pytest.approx(0.19)
             assert model.adaptive_sensitivity is False
@@ -1176,9 +1158,11 @@ class TestVisualizerModeBinding:
             # An unselected mode's bar appearance stays as stored (the save merge), never re-written here.
             for key in get_owned_mode_setting_keys(mode, "shared_bar").values():
                 assert key not in payload
-        for key in get_owned_mode_setting_keys("bubble", "shared_bar").values():
-            assert payload[key] == held[key]
         assert "oscilloscope_rainbow_enabled" not in payload
+        shown = {}
+        collect_visualizer_family_values(tab, shown, "spectrum")
+        bar_keys = get_owned_mode_setting_keys("spectrum", "shared_bar").values()
+        assert bar_keys and all(shown[key] == held[key] for key in bar_keys)
 
     def test_collect_and_load_visualizer_preset_indices_use_shared_descriptor_contract(self):
         from core.settings.visualizer_preset_indices import resolve_preset_index_from_mapping

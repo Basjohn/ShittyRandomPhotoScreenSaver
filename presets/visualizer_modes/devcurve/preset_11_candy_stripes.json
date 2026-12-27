@@ -9,20 +9,7 @@
         "devcurve_adaptive_sensitivity": false,
         "devcurve_agc_strength": 0.14,
         "devcurve_audio_block_size": 256,
-        "devcurve_bar_border_color": [
-          255,
-          255,
-          255,
-          255
-        ],
-        "devcurve_bar_border_opacity": 1.0,
         "devcurve_bar_count": 35,
-        "devcurve_bar_fill_color": [
-          12,
-          12,
-          12,
-          230
-        ],
         "devcurve_base_level": 0.3,
         "devcurve_dynamic_floor": true,
         "devcurve_dynamic_range_enabled": false,
