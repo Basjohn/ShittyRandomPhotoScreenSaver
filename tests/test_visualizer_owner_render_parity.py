@@ -86,8 +86,11 @@ def test_a_drawn_run_does_not_depend_on_the_wall_time_it_takes(qt_app, no_device
     worker none before the commit's reply). Here the deadline is shorter than the wait instead of the run slower: the
     frames must equal a run under the product's deadline, and no activation fails. Red before the fix: the target
     failed at the deadline and every later frame differed."""
+    import contextlib
+
     import tools.expanded_visualizer_evidence as evidence
     from tools.visualizer_replay import owner_render_parity as parity
+    from tools.visualizer_replay import owner_worker_gate as gate
     from widgets.spotify_visualizer import engine_worker_link
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 
@@ -98,21 +101,32 @@ def test_a_drawn_run_does_not_depend_on_the_wall_time_it_takes(qt_app, no_device
     settings = parity.section_settings(mode, "a")
     failures: list = []
     signal = owner_module.QuickDisplayVisualizerOwner._signal_transition_failure
+    expired = owner_module.QuickDisplayVisualizerOwner._on_transition_deadline
+    deadlines_reached: list = []
 
     def recording(self, reason):
         failures.append(str(reason))
         return signal(self, reason)
 
+    def reached(self, serial):
+        deadlines_reached.append(self._mode_transition_phase)
+        return expired(self, serial)
+
     monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_signal_transition_failure", recording)
+    monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_on_transition_deadline", reached)
     with parity.single_sample_scene_targets():
         reference = parity.drawn_run(mode, script, worker=False, supervisor=None, namespace=None, settings=settings)
         assert failures == []
         # A window shorter than the target's hidden wait (its reveal is 1.5 s of the replay after a 0.25 s fade-out,
-        # ~150 drawn frames, several seconds drawn here) and longer than the fade-out's 22 frames.
+        # ~150 drawn frames, several seconds drawn here) and longer than the fade-out's 22 frames. The replay's hang
+        # guard stands aside for this run: it raises every deadline armed inside it to 120 s, this window too.
         monkeypatch.setattr(owner_module, "_ACTIVATION_TRANSACTION_DEADLINE_MS", 2500)
+        monkeypatch.setattr(gate, "replay_hang_deadline", contextlib.nullcontext)
+        deadlines_reached.clear()
         engine_worker_link.reset_run_state_for_testing()
         hurried = parity.drawn_run(mode, script, worker=False, supervisor=None, namespace=None, settings=settings)
     assert failures == []
+    assert deadlines_reached, "the window never passed: the run was not slower than it, so nothing was tried"
     from tools.visualizer_replay.owner_worker_gate import PARTNER
 
     assert reference["final_mode"] == hurried["final_mode"] == PARTNER[mode]
