@@ -1,0 +1,153 @@
+# Throwaway: made out of the product workflows, builds no product, publishes nothing, and leaves the branch again. One source changed.
+name: Trial of the earlier build
+run-name: Trial of the earlier build
+'on':
+  push:
+    branches:
+    - worktree-agent-a3d72fe66bbbd711e
+    paths:
+    - .github/workflows/trial-earlier-build.yml
+permissions:
+  contents: read
+  actions: read
+env:
+  BUILD_PROFILE: dashboard
+jobs:
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      audio_token: ${{ steps.token.outputs.audio }}
+    steps:
+    - name: Name the audio build's reports
+      id: token
+      run: echo "audio=$(date -u +%Y%m%d_%H%M%S_%6N)" >> "$GITHUB_OUTPUT"
+  linux-audio:
+    needs: start
+    uses: ./.github/workflows/audio-module.yml
+    with:
+      commit: ${{ github.sha }}
+      token: ${{ needs.start.outputs.audio_token }}
+      target: audio_module_linux
+  windows-audio:
+    uses: ./.github/workflows/audio-module.yml
+    with:
+      commit: ${{ github.sha }}
+      token: ${{ needs.start.outputs.audio_token }}
+      target: audio_module
+    needs: start
+  linux-build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    needs:
+    - start
+    - linux-audio
+    if: ${{ !cancelled() && needs.linux-audio.result == 'success' }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        fetch-depth: 0
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.14'
+    - name: Set up Linux environment
+      run: scripts/linux/setup.sh --python "$(command -v python)" --build
+    - name: Validate native run selection
+      env:
+        NATIVE_RUN_ID: '52044487262'
+      run: '[[ "$NATIVE_RUN_ID" =~ ^[1-9][0-9]*$ ]] || { echo "Native run ID required" >&2; exit 1; }'
+    - name: Fetch the exact native workflow run's module
+      id: native_run
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NATIVE_RUN_ID: '52044487262'
+      run: .venv-linux/bin/python tools/github_remote_build.py fetch-build --target native_module_linux --run-id "$NATIVE_RUN_ID" --to build/linux-native-artifact --receipt build/native-run-identity.json --output "$GITHUB_OUTPUT"
+    - name: Place the module for the app's own sounds in the release tree
+      env:
+        GH_TOKEN: ${{ github.token }}
+        AUDIO_RUN: ${{ needs.linux-audio.outputs.run_id }}
+        AUDIO_DIGEST: ${{ needs.linux-audio.outputs.digest }}
+      run: .venv-linux/bin/python tools/github_remote_build.py place-sound --target audio_module_linux --commit "$(git rev-parse HEAD)" --run-id "$AUDIO_RUN" --digest "$AUDIO_DIGEST"
+    - name: Admit the native core as tools/linux_build.py does before it compiles
+      env:
+        ATTEMPT: ${{ steps.native_run.outputs.attempt }}
+      run: .venv-linux/bin/python -c 'import json, os, subprocess, pathlib; from tools.github_remote_build import admit_build; head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(); print(json.dumps(admit_build(pathlib.Path.cwd(), "native_module_linux", pathlib.Path("build/linux-native-artifact"), head, "52044487262", os.environ["ATTEMPT"], pathlib.Path("build/native-run-identity.json"))))'
+    - name: What stands in the release tree
+      run: |
+        find release -type f -exec ls -l {} +
+        cat release/linux/app_sound/product_native_identity.json
+        python -c 'from tools.linux_build import app_sound_payload; import pathlib, subprocess; print(app_sound_payload(pathlib.Path.cwd(), subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()))'
+  windows-build:
+    runs-on: windows-2025
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      TARGET: screensaver
+      COMMIT: ${{ github.sha }}
+      SRPSS_BUILD_RUN_ID: ${{ needs.start.outputs.audio_token }}
+    needs:
+    - start
+    - windows-audio
+    if: ${{ !cancelled() && needs.windows-audio.result == 'success' }}
+    steps:
+    - name: Validate inputs
+      run: |
+        if ($env:COMMIT -notmatch '^[0-9a-f]{40}$') { throw "commit must be a full 40-character SHA: $env:COMMIT" }
+        if ($env:SRPSS_BUILD_RUN_ID -notmatch '^\d{8}_\d{6}_\d{6}$') { throw "token must be yyyyMMdd_HHmmss_ffffff" }
+        if ($env:TARGET -notin @('screensaver', 'dashboard')) { throw "unknown target: $env:TARGET" }
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - name: Verify the checked-out commit
+      run: |
+        $head = (git rev-parse HEAD).Trim()
+        if ($head -ne $env:COMMIT) { throw "Checked out $head, but $env:COMMIT was requested" }
+        Write-Host "Building $head"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.14'
+        architecture: x64
+    - name: Create the repo-root venv
+      run: python -m venv .venv
+    - name: Place the module for the app's own sounds in the release tree
+      env:
+        GH_TOKEN: ${{ github.token }}
+        AUDIO_RUN: ${{ needs.windows-audio.outputs.run_id }}
+        AUDIO_DIGEST: ${{ needs.windows-audio.outputs.digest }}
+      run: |
+        .venv\Scripts\python.exe tools\github_remote_build.py place-sound --target audio_module `
+          --commit $env:COMMIT --run-id $env:AUDIO_RUN --digest $env:AUDIO_DIGEST
+        if ($LASTEXITCODE -ne 0) { throw "The module for the app's own sounds failed its validation" }
+    - name: What stands in the release tree
+      run: |
+        Get-ChildItem -Recurse -File release | Select-Object Length, FullName | Format-Table -AutoSize -Wrap
+        Get-Content release\app_sound\product_native_identity.json
+  wrong-digest:
+    needs:
+    - start
+    - linux-audio
+    if: ${{ !cancelled() && needs.linux-audio.result == 'success' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.14'
+    - name: A digest that is not the artifact's must stop it
+      env:
+        GH_TOKEN: ${{ github.token }}
+        AUDIO_RUN: ${{ needs.linux-audio.outputs.run_id }}
+        AUDIO_DIGEST: ${{ needs.linux-audio.outputs.digest }}
+      run: |
+        wrong="$(tr 0123456789abcdef 123456789abcdef0 <<< "$AUDIO_DIGEST")"
+        if python tools/github_remote_build.py place-sound --target audio_module_linux --commit "$(git rev-parse HEAD)" --run-id "$AUDIO_RUN" --digest "$wrong" 2> said.txt; then
+          echo "it was taken" >&2; exit 1
+        fi
+        cat said.txt; grep -q "is not what the job that chose it says" said.txt; [[ ! -e release ]]
