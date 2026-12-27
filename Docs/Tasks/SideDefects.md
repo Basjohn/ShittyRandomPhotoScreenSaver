@@ -409,17 +409,14 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   `rendering.quick.visualizer.native_route` with 47 modules in one idle slice, some 0.8 s after the window is there: a
   fade that runs then jumps to its middle. Cure: its larger imports as steps of their own before it
   (`rendering.native.extruded_spectrum_values`, 70 to 100 ms, likewise). Owner: the lead.
-- [ ] **The start's own transition holds one long frame where the Visualizer joins (26 Dec): 106 ms, 185 to 198 before
-  27 Dec** (a 4 s start with Extruded Bubble, so that the join falls inside it; in the usual 2 s start 51, before 67).
-  The GUI thread held it: at its first draw the Visualizer imported its modules and read its shader files. Since
-  27 Dec both are done ahead on the pool (`native_route.prepare_mode`, asked for as the owner is configured), and its
-  Python part takes 5 to 10 ms where it took 65 to 76. What is left: some 34 ms inside the core's call that takes the
-  program (`composite_mode_program`, `mode.py:1218`), which unpacks and reads all its shader files on the GUI thread
-  with Python's lock held, and some 24 ms of the render thread's first records right after it. Fix (C++): unpack them
-  ahead on the pool into one store for the process (`UnpackedShaders` belongs to one item today), without the lock, and
-  let the program take them from there. The frame of 300 to 480 ms at the transition's end lies on a still picture and
-  is seen by nobody. Evidence: `.artifacts/evidence/native_core/transition_start/20261227_m_long2`. Owner: the builder
-  of the cores.
+- [~] **The start's own transition holds one long frame where the Visualizer joins: 48 ms since 27 Dec, 65 to 78 in the
+  same hour without the last step, 185 to 198 at first** (a 4 s start with Extruded Bubble, so that the join falls
+  inside it). The interface's thread held it: at its first draw the Visualizer imported its modules, read its shader
+  files and unpacked them. All three are done ahead on the pool now (`native_route.prepare_mode`; the unpacking since
+  ABI 99, `mode_shaders_ahead`), and taking the program costs that thread 8.5 ms where it cost 25 to 29. What is left is
+  spread: some 24 ms of that thread's other first work and 10 of the render thread's first records. The frame of 300 to
+  480 ms at the transition's end lies on a still picture and is seen by nobody. Evidence:
+  `.artifacts/evidence/native_core/transition_start/20261227_n_ahead1` to `3` (1 and 3 without the step).
 - [ ] **On a display where nothing moves the next transition is not prepared (27 Dec).** The idle warm-up takes its
   steps after frames that are rendered anyway. With only a clock it goes on about once a second, so its last step, the
   run drawn ahead, came 3 to 7 s after a change (two of nine not within 9 s); without a clock or a Visualizer it stands
