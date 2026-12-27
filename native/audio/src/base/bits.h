@@ -29,6 +29,7 @@ public:
     void skip(uint64_t n) { at_ += n; }
     void align() { at_ = (at_ + 7) & ~uint64_t(7); }
     uint64_t bytes() const { return (at_ + 7) >> 3; } // that have been begun
+    uint64_t at() const { return at_; } // how many bits have been read
     bool past() const { return at_ > size_ * 8; }
     // Nothing is left but zeros.
     bool done()
