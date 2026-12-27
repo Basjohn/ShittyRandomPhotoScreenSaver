@@ -93,11 +93,12 @@ load session. The boxes own the status.
   operator's mutable files; no auto-repair, no pinning or replacement of curated presets. New Studio integrations must
   not introduce any such test.
 - [x] **The runner's GPU lane stays by name (lead, 27 Dec).** Built the other way, by what a file was seen drawing, and
-  not merged: of 32 files picked against their names 25 drew, and the run took 381 s in place of 204. In a whole run
-  the lane (4,119 s) and three evenly filled jobs (4,059 s) take the same, so a file moved either way saves nothing.
-  The files that draw beside others have passed that way for months. The work is on the branch
-  `worktree-agent-a1d960c6fc33bfbec`, the two runs in `.artifacts/evidence/tests/runner_lanes/20261227_two_runs`.
-  Taken from it: a whole run remembers its files' times.
+  not merged: of 32 files picked against their names 25 drew, and the run took 381 s in place of 204. In a whole run the
+  lane (4,119 s) and three evenly filled jobs (4,059 s) take the same, so a file moved either way saves nothing. The
+  files that draw beside others have passed that way for months. The work is on the branch
+  `worktree-agent-a1d960c6fc33bfbec`, the two runs in `.artifacts/evidence/tests/runner_lanes/20261227_two_runs`. Taken
+  from it: a whole run remembers its files' times. Five jobs at once instead of three: the operator said no (27 Dec),
+  the gain is not worth more load on their PC.
 - [ ] **The slowest tests get faster:** 17 of 1,593 files are a third of a whole run (26 Dec), no check dropped. At work
   since 27 Dec.
 - [ ] The AC-13 remainder (`Docs/Reference/Architecture_Checklist.md`).
