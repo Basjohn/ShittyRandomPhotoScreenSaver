@@ -126,8 +126,8 @@ stands in the middle of the row.
 
 By choice: a switch on the System Stats page (Show Over Fullscreen Visualizer,
 `widgets.system_stats.show_over_fullscreen`), off by default and only with the widget on. It is the third overlay of
-`core/settings/fullscreen_overlays.py`, `system_stats`, top right; corner, Always Show, Card, Border and Fill
-Opacity stand on the Fullscreen page, place and size in Fullscreen Edit.
+`core/settings/fullscreen_overlays.py`, `system_stats`, top right; corner, Always Show, Show On Hover, Card, Border
+and Fill Opacity stand on the Fullscreen page, place and size in Fullscreen Edit.
 
 - **Rows of their own for this place** (`SystemStatsRows.qml`, `SystemStatsCompactRow.qml`; lead, 26 Dec): the card's
   readings, order and choice of rows, a quarter narrower at the same type size, each a section of its own. The small
@@ -143,7 +143,11 @@ Opacity stand on the Fullscreen page, place and size in Fullscreen Edit.
   (`SystemStatsPresentationModel.set_overlay_shown`) and stops when they are gone, when the saver is paused or the
   displays are off. No second lease, reader or timer. Another display's card is used when this one has none.
 - **When it shows.** As its siblings do, together with them: it fades in on entering, a new preset, a new track and
-  playback going on, stays a moment and fades out (operator, 27 Dec). Always Show keeps it there. CPU and network need a
+  playback going on, stays a moment and fades out (operator, 27 Dec). **Show On Hover**
+  (`fullscreen_overlays.system_stats.hover_reveal`, on by default; operator, 27 Dec) is Now Playing's, from the same
+  piece: the pointer arriving where the rows sit fades them back in and holds them, and after it leaves they stay a
+  moment and fade. In a shared corner they come back at their place in the stack. No click or wheel is taken, and in
+  Edit it does nothing. Always Show keeps the rows there. CPU and network need a
   second to be measured anew each time; until then their last numbers stay.
 - **Size.** The overlays' font size and its own scale, at most a third of the display's width, no taller than what the
   controls leave, and no smaller than its small print can be read (9 px). Edit resizes from the frame on screen and

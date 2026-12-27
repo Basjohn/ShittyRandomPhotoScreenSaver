@@ -20,9 +20,9 @@ import "SystemStatsRowOrder.js" as RowOrder
 //
 // Events: entering the full display (once the startup reveal has opened), a preset announcement, a change of the
 // track's identity, and playback resuming (paused -> playing: Now Playing shows again, as on a track change; operator,
-// 8 Nov), and with Now Playing's Show On Hover the pointer arriving where it is placed (a HoverHandler edge; it holds
-// while the pointer rests and fades after it leaves). System Stats has no event of its own: it comes
-// and goes with each of the others' events. Nothing else reveals an overlay; nothing runs at rest.
+// 8 Nov), and with Show On Hover (Now Playing, System Stats) the pointer arriving where the overlay is placed (a
+// HoverHandler edge; it holds while the pointer rests and fades after it leaves). Beside that System Stats has no event
+// of its own: it comes and goes with each of the others' events. Nothing else reveals an overlay; nothing runs at rest.
 //
 // Fullscreen Edit (M3c): while ``editing`` (the Edit session is open on this display's overlays) the overlays show
 // and hold, with a quiet placeholder where there is no preset name or track yet, so each can be grabbed; their
@@ -157,12 +157,13 @@ Item {
         return revealCounter
     }
 
-    // A showing overlay in the same corner as ``slot`` (it would have to make room).
+    // A showing older overlay in the same corner as ``slot`` (it would have to make room).
     function cornerPeerShowing(slot) {
         const peers = [presetSlot, nowPlayingSlot, systemStatsSlot]
         for (let i = 0; i < peers.length; ++i) {
             const peer = peers[i]
-            if (peer !== slot && peer.corner === slot.corner && peer.shown && peer.presence > 0.001)
+            if (peer !== slot && peer.corner === slot.corner && peer.shown && peer.presence > 0.001
+                    && peer.order < slot.order)
                 return true
         }
         return false
@@ -1144,36 +1145,54 @@ Item {
         }
     }
 
-    // ------------------------------------------------------------------------------- Show On Hover (Now Playing)
+    // --------------------------------------------------------------------------------------------- Show On Hover
     // Operator, 8 Nov: "the media section should optionally refade in if hovered over where it was positioned.
-    // Without timers or polling." With the option on, the pointer arriving where Now Playing is placed (its slot's
-    // rectangle, kept while it is faded out) fades it back in and holds it; leaving starts the reveal's own hold and
-    // fade-out. Driven by this HoverHandler's hovered edges only: no Timer, no polling, nothing per frame. The region
-    // is an empty item above the slots: its handler is passive (blocking: false) and nothing here takes a press, so
-    // clicks, the wheel, the Media Controls' own hover and every gesture reach what lies under it. Off (the
-    // default), while Fullscreen Edit is open (Edit holds the overlays itself) or with no track, it does nothing.
-    readonly property bool nowPlayingHoverReveal: nowPlayingOptions.hoverReveal === true
-    Item {
-        id: nowPlayingHoverRegion
-        objectName: "expandedOverlayNowPlayingHoverRegion"
-        x: nowPlayingSlot.x
-        y: nowPlayingSlot.y
-        width: nowPlayingSlot.width
-        height: nowPlayingSlot.height
+    // Without timers or polling."; 27 Dec: System Stats too. With an overlay's option on, the pointer arriving where it
+    // is placed (its slot's rectangle, kept while it is faded out) fades it back in and holds it; leaving starts the
+    // reveal's own hold and fade-out. Driven by the HoverHandler's hovered edges only: no Timer, no polling, nothing per
+    // frame. The region is an empty item above the slots: its handler is passive (blocking: false) and nothing here
+    // takes a press, so clicks, the wheel, the Media Controls' own hover and every gesture reach what lies under it.
+    // Option off, while Fullscreen Edit is open (Edit holds the overlays itself) or with nothing to show, it does
+    // nothing.
+    component HoverRegion: Item {
+        id: region
+        required property Item stage
+        required property Item slot
+        required property bool hasContent
+        property string handlerName: ""
+        readonly property bool admitted: slot.options.hoverReveal === true && !stage.editing && stage.entered
+            && hasContent
+        readonly property bool active: hover.hovered && admitted
+        onActiveChanged: {
+            if (active)
+                slot.hoverEnter()
+            else
+                slot.hoverExit(hasContent)
+        }
+        x: slot.x
+        y: slot.y
+        width: slot.width
+        height: slot.height
         z: 2
         HoverHandler {
-            id: nowPlayingHover
-            objectName: "expandedOverlayNowPlayingHover"
-            enabled: overlays.nowPlayingHoverReveal && !overlays.editing
+            id: hover
+            objectName: region.handlerName
+            enabled: region.admitted
             blocking: false
         }
     }
-    readonly property bool nowPlayingHoverActive: nowPlayingHover.hovered && nowPlayingHoverReveal && !editing
-        && entered && liveTrackKey.length > 0
-    onNowPlayingHoverActiveChanged: {
-        if (nowPlayingHoverActive)
-            nowPlayingSlot.hoverEnter()
-        else
-            nowPlayingSlot.hoverExit(liveTrackKey.length > 0)
+    HoverRegion {
+        objectName: "expandedOverlayNowPlayingHoverRegion"
+        handlerName: "expandedOverlayNowPlayingHover"
+        stage: overlays
+        slot: nowPlayingSlot
+        hasContent: overlays.liveTrackKey.length > 0
+    }
+    HoverRegion {
+        objectName: "expandedOverlaySystemStatsHoverRegion"
+        handlerName: "expandedOverlaySystemStatsHover"
+        stage: overlays
+        slot: systemStatsSlot
+        hasContent: overlays.statsWanted
     }
 }

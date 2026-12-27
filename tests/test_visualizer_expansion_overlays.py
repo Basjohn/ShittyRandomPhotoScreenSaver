@@ -528,6 +528,164 @@ def test_show_on_hover_covers_exactly_where_now_playing_shows_while_it_is_faded_
     _settle(display, lambda: _prop(slot, "shown") is False)
 
 
+NOW_PLAYING, STATS = "expandedOverlayNowPlaying", "expandedOverlaySystemStats"
+AWAY = QPointF(WIDTH * 0.5, HEIGHT * 0.5)
+
+
+@pytest.fixture
+def stats_card(qt_app):
+    """The user's System Stats card under the cover, on the real shared reader with a counted source."""
+    from tests.test_system_stats_over_fullscreen import _Card
+    from widgets.system_stats_runtime import reset_shared_system_stats_runtime_for_tests
+
+    card = _Card()
+    yield card
+    card.model.retire()
+    reset_shared_system_stats_runtime_for_tests()
+
+
+def _draw_stats(display, card, *, now_playing=None, media=None, font_size=None, **options) -> None:
+    display.scene.set_visualizer_overlay_stats_model(card.model)
+    config = _config(now_playing=now_playing or {}, system_stats=options)
+    _draw(display, media=media, config=config if font_size is None else {**config, "fontSize": font_size})
+    for key, value in FAST.items():
+        _slot(display, STATS).setProperty(key, value)
+    _pointer(display, AWAY)
+    _open(display)
+
+
+def _hidden(display, name) -> bool:
+    return _prop(_slot(display, name), "shown") is False
+
+
+@pytest.mark.qt
+def test_show_on_hover_brings_system_stats_back_holds_it_and_reads_exactly_meanwhile(display, stats_card):
+    """Operator, 27 Dec: System Stats must come back "if you hover over where it was". It fades in, holds under the
+    resting pointer, fades after it leaves, and its reader goes on exactly while the rows are up."""
+    _draw_stats(display, stats_card, always_show=False, hover_reveal=True)
+    slot = _slot(display, STATS)
+    _settle(display, lambda: float(_prop(slot, "presence")) >= 1.0)
+    shown = _rect(slot, _root(display))
+    _settle(display, lambda: _hidden(display, STATS))
+    region = _named(_layer(display), "expandedOverlaySystemStatsHoverRegion")
+    assert _rect(region, _root(display)) == shown                     # where it was, while it is faded out
+    assert not stats_card.reads()
+
+    rises: list[float] = []
+    _pointer(display, _centre(slot))
+    _settle(display, lambda: rises.append(float(_prop(slot, "presence"))) or rises[-1] >= 1.0)
+    assert any(0.0 < value < 1.0 for value in rises) and rises == sorted(rises)
+    _run(display, 3 * (FAST["holdMs"] + FAST["fadeOutMs"]))
+    assert float(_prop(slot, "presence")) >= 1.0 and stats_card.reads()
+
+    falls: list[float] = []
+    _pointer(display, AWAY)
+    _run(display, FAST["holdMs"] // 2, lambda: falls.append(float(_prop(slot, "presence"))))
+    assert min(falls) >= 1.0
+    _settle(display, lambda: falls.append(float(_prop(slot, "presence"))) or _hidden(display, STATS))
+    assert any(0.0 < value < 1.0 for value in falls) and falls == sorted(falls, reverse=True)
+    assert not stats_card.reads()
+
+
+@pytest.mark.qt
+def test_system_stats_hover_does_nothing_when_off_in_edit_or_with_nothing_to_show(display, stats_card):
+    _draw_stats(display, stats_card, always_show=False, hover_reveal=False)
+    slot = _slot(display, STATS)
+    _settle(display, lambda: _prop(slot, "shown") is True)
+    _settle(display, lambda: _hidden(display, STATS))
+    _pointer(display, _centre(slot))
+    _run(display, 300)
+    assert _hidden(display, STATS) and not stats_card.reads()         # the option is off
+    _pointer(display, AWAY)
+
+    display.scene.set_visualizer_expanded_overlay_config(
+        _config(system_stats={"always_show": False, "hover_reveal": True}))
+    _root(display).setProperty("expandedOverlayEditing", True)
+    _settle(display, lambda: float(_prop(slot, "presence")) >= 1.0)
+    _pointer(display, _centre(slot))
+    _run(display, 200)
+    assert _prop(slot, "hoverHeld") is False                          # Edit holds it, not the pointer
+    _pointer(display, AWAY)
+    _root(display).setProperty("expandedOverlayEditing", False)
+    _settle(display, lambda: _hidden(display, STATS))
+
+    display.scene.set_visualizer_overlay_stats_model(None)            # its rows are no longer wanted here
+    _render(display)
+    _pointer(display, _centre(slot))
+    _run(display, 300)
+    assert _hidden(display, STATS) and _prop(slot, "hoverHeld") is False
+
+
+@pytest.mark.qt
+def test_a_hover_changes_nothing_of_standing_system_stats(display, stats_card):
+    _draw_stats(display, stats_card, always_show=True, hover_reveal=True)
+    slot = _slot(display, STATS)
+    _settle(display, lambda: float(_prop(slot, "presence")) >= 1.0)
+    lowest = [1.0]
+
+    def sample():
+        lowest[0] = min(lowest[0], float(_prop(slot, "presence")), float(_prop(slot, "contentOpacity")))
+
+    for point in (_centre(slot), AWAY):
+        _pointer(display, point)
+        _run(display, 2 * (FAST["holdMs"] + FAST["fadeOutMs"]), sample)
+    assert lowest == [1.0]
+
+
+@pytest.mark.qt
+def test_the_hover_regions_take_no_press_and_no_wheel(display, stats_card):
+    """What a press and a wheel turn over the rows reach is the same with Show On Hover on and off."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtGui import QWheelEvent
+
+    reached = []
+    for hover in (False, True):
+        _draw_stats(display, stats_card, always_show=True, hover_reveal=hover)
+        _settle(display, lambda: float(_prop(_slot(display, STATS), "presence")) >= 1.0)
+        point = _centre(_slot(display, STATS))
+        _pointer(display, point)
+        assert _prop(_slot(display, STATS), "hoverHeld") is hover
+        _pointer(display, point, QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton)
+        grabber = display.window.mouseGrabberItem()
+        _pointer(display, point, QEvent.Type.MouseButtonRelease, Qt.MouseButton.LeftButton)
+        wheel = QWheelEvent(point, point, QPoint(), QPoint(0, 120), Qt.MouseButton.NoButton,
+                            Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+        QCoreApplication.sendEvent(display.window, wheel)
+        reached.append((grabber.objectName() if grabber is not None else None, wheel.isAccepted()))
+        _pointer(display, AWAY)
+    assert reached[0] == reached[1]
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("hovered, standing", [(NOW_PLAYING, STATS), (STATS, NOW_PLAYING)])
+def test_in_a_shared_corner_a_hover_brings_an_overlay_back_where_it_had_stepped_aside(display, stats_card, hovered,
+                                                                                     standing):
+    """Two overlays in one corner: the older one steps aside for the newer. Faded out there, its region lies there,
+    and the pointer brings it back there, under the pointer, while the standing one does not move."""
+    options = {name: {"corner": "bottom_left", "hover_reveal": True, "always_show": name == standing}
+               for name in (NOW_PLAYING, STATS)}
+    # On entering the rows come after the track; a track that begins later is the newer one.
+    media = _Media(hasTrack=standing == STATS)
+    _draw_stats(display, stats_card, now_playing=options[NOW_PLAYING], media=media, font_size=16, **options[STATS])
+    slot, peer = _slot(display, hovered), _slot(display, standing)
+    _settle(display, lambda: float(_prop(slot, "presence")) >= 1.0)
+    media.update(hasTrack=True)
+    _settle(display, lambda: float(_prop(peer, "presence")) >= 1.0)
+    _settle(display, lambda: _hidden(display, hovered))
+    region = _named(_layer(display), "expandedOverlay%sHoverRegion" % hovered.removeprefix("expandedOverlay"))
+    place, still = _rect(region, _root(display)), _rect(peer, _root(display))
+    assert float(_prop(slot, "stackShift")) > 0.0 and not place.intersects(still)
+
+    _pointer(display, _centre(region))
+    _settle(display, lambda: float(_prop(slot, "presence")) >= 1.0)
+    _run(display, 3 * (FAST["holdMs"] + FAST["fadeOutMs"]))
+    assert _prop(slot, "hoverHeld") is True and float(_prop(slot, "presence")) >= 1.0
+    assert _rect(slot, _root(display)) == _rect(region, _root(display)) == place
+    assert _rect(peer, _root(display)) == still
+    _pointer(display, AWAY)
+    _settle(display, lambda: _hidden(display, hovered))
+
+
 # --------------------------------------------------------------------------------------------- Always Show
 
 
@@ -626,7 +784,8 @@ def test_the_older_overlay_returns_to_the_edge_when_the_newer_retires(display):
 
 @pytest.mark.qt
 def test_the_overlays_sit_below_the_cards_controls_the_osd_lane_and_the_menu(display):
-    _draw(display, media=_Media(), config=_config(now_playing={"media_controls": True}))
+    _draw(display, media=_Media(), config=_config(now_playing={"media_controls": True, "hover_reveal": False},
+                                                  system_stats={"hover_reveal": True}))
     root = _root(display)
     loader = root.findChild(QQuickItem, "visualizerExpandedOverlays")
     # The card's controls are the bottom-right glyph row's members; the row stacks above the overlays.
@@ -650,9 +809,11 @@ def test_the_overlays_sit_below_the_cards_controls_the_osd_lane_and_the_menu(dis
     seek_areas = [item for item in takers if item.objectName() == "expandedOverlaySeekArea"]
     assert len(seek_areas) == 1 and not seek_areas[0].isVisible() and seek_areas[0].property("consumesDoubleClick")
     takers = [item for item in takers if item not in seek_areas]
-    # The one handler is Show On Hover's: passive (never blocking, never a press) and off unless the option is on.
-    assert len(takers) == 3 and [handler.objectName() for handler in handlers] == ["expandedOverlayNowPlayingHover"]
-    assert handlers[0].property("blocking") is False and handlers[0].property("enabled") is False
+    # The handlers are Show On Hover's, one for each overlay that has it: passive (never blocking, never a press) and
+    # off unless the option is on and there is something to show (no System Stats card here).
+    assert len(takers) == 3 and sorted(handler.objectName() for handler in handlers) == [
+        "expandedOverlayNowPlayingHover", "expandedOverlaySystemStatsHover"]
+    assert all(handler.property("blocking") is False and handler.property("enabled") is False for handler in handlers)
     # Each press area is its segment's (the shared bar loads it into the segment).
     assert all(item.parentItem().parentItem().objectName().startswith("expandedOverlayTransport_") for item in takers)
     assert all(item.property("consumesDoubleClick") is True for item in takers)

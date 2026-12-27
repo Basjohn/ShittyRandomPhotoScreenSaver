@@ -1497,6 +1497,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                                                              'card_fill_opacity_adjust': 0.0,
                                                                              'corner': 'top_right',
                                                                              'custom_position': {},
+                                                                             'hover_reveal': True,
                                                                              'offset_x': 0.0,
                                                                              'offset_y': 0.0,
                                                                              'scale': 1.0,

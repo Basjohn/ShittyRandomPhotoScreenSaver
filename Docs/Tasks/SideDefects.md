@@ -139,15 +139,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Settings, themes and widgets
 
-<a id="stats-hover"></a>
-- [ ] **System Stats over the fullscreen Visualizer does not come back on hover** (operator, 27 Dec: "only fade in on
-      changing modes/presets and not if you hover over where it was which is not the fucking now playing parity I asked
-      for"). Cause: only Now Playing has a hover region and a Show On Hover option (`now_playing.hover_reveal`);
-      `ExpandedVisualizerOverlays.qml` gives System Stats an event from the others alone. Cure: the same region, the
-      same hold while the pointer rests and the same fade after it leaves, from one shared piece and not a second copy;
-      the same option on System Stats' own part of Visualizers → Fullscreen Mode, on by default, because it was asked
-      for. Nothing runs at rest, no click or wheel is taken, and in Edit it does nothing. The file's head and [System
-      Stats](../Reference/System_Stats_Widget.md) 9.1 say otherwise today. Owner: the next free builder.
 - [ ] **Porcelain Cobalt shows two chosen things too faintly.** The dot of
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground

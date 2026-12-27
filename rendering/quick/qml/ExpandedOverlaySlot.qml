@@ -39,8 +39,8 @@ Item {
                                                                                  : defaultCorner
     readonly property bool alwaysShow: options.alwaysShow === true
     readonly property bool editing: stage ? stage.editing === true : false
-    // The pointer rests where the overlay is placed (Now Playing's Show On Hover; the stage's HoverHandler edges set
-    // it through hoverEnter/hoverExit).
+    // The pointer rests where the overlay is placed (Show On Hover; the stage's HoverHandler edges set it through
+    // hoverEnter/hoverExit).
     property bool hoverHeld: false
     // Holds at full once revealed: Always Show, Fullscreen Edit, or the pointer resting on it.
     readonly property bool holding: alwaysShow || editing || hoverHeld
@@ -145,7 +145,8 @@ Item {
     property bool swapOnCycle: true
     // Holds this overlay's place in its corner from its reveal until its fade-out ends.
     property bool shown: false
-    // Appearance order (a newer overlay sits nearer the corner's edge); set when it appears, not on a content swap.
+    // Appearance order (a newer overlay sits nearer the corner's edge); set when an event makes it appear, not on a
+    // content swap, nor by Show On Hover (it comes back where the pointer found it).
     property int order: 0
     // The OSD keeps priority: an overlay under a showing OSD steps aside (fades) until it hides (not in Fullscreen
     // Edit, where it stays to be grabbed).
@@ -218,14 +219,16 @@ Item {
 
     // Show Again from where it is, without swapping the content: the reveal's own one finite cycle (fade in, hold,
     // fade out), holding at full instead while something holds it (Always Show, Edit, the pointer resting on it).
-    function _showAgain() {
+    // ``keepPlace``: in a shared corner it keeps its place in the stack instead of moving to the edge.
+    function _showAgain(keepPlace) {
         editPresenceFade.stop()
         editContentFade.stop()
         cycle.stop()
         hideAnimation.stop()
         const showing = presence > 0.001
         if (!showing) {
-            order = stage ? stage.nextRevealOrder() : order + 1
+            if (keepPlace !== true || order === 0)
+                order = stage ? stage.nextRevealOrder() : order + 1
             contentOpacity = 1.0
         }
         shown = true
@@ -243,16 +246,16 @@ Item {
         cycle.start()
     }
 
-    // Show On Hover (Now Playing, operator 8 Nov): the pointer arrived where the overlay is placed (the stage's
-    // HoverHandler edge; never while editing). It fades back in from wherever it is and holds while the pointer rests.
-    // Always Show is untouched.
+    // Show On Hover (operator, 8 Nov and 27 Dec): the pointer arrived where the overlay is placed (the stage's
+    // HoverHandler edge; never while editing). It fades back in from wherever it is, in its place, and holds while the
+    // pointer rests. Always Show is untouched.
     function hoverEnter() {
         if (hoverHeld)
             return
         hoverHeld = true
         if (alwaysShow)
             return
-        _showAgain()
+        _showAgain(true)
     }
 
     // The pointer left: from where it is, the reveal's own rest of the fade-in, hold and fade-out (the same window as
@@ -264,7 +267,7 @@ Item {
         hoverHeld = false
         if (alwaysShow || !hasContent || !shown || (!!stage && stage.editing === true))
             return
-        _showAgain()
+        _showAgain(true)
     }
 
     // Fullscreen Edit ended: back to the authored visibility. Always Show (with content) stays; under a resting
