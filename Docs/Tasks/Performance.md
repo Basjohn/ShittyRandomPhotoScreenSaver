@@ -231,11 +231,11 @@ Context
       first pass keeps what it reads of the maps while the camera holds (a second kept target by the floor cache's key,
       25 MB at 4K); sheets that are all cloth give their bloom with their paint and are no longer drawn a second time
       for it (`light_draws`); a yielding floor asks how far its dents reach (`give_reach`) and searches for its surface
-      only there.
-      *Proof:* 984 pictures from fourteen settings (the presets and the frozen ones) and loud inputs, at 4K and 2563 by
-      1447, with VRS, without it and at Quality Low: every sum the same. The three larger cuts,
-      broken on purpose, each moved their pictures.
-      Evidence: `.artifacts/evidence/performance/scene_load/20261227_waveform_after/` and
+      only there. *Proof:* 984 pictures from fourteen settings (the presets and the frozen ones) and loud inputs, at 4K
+      and 2563 by 1447, with VRS, without it and at Quality Low: every sum the same; and 240 more of what no preset asks
+      of the floor together, a moving camera and the key light's shadow over puddles, mirror and yielding ground. The
+      three larger cuts, broken on purpose, each moved their pictures. Evidence:
+      `.artifacts/evidence/performance/scene_load/20261227_waveform_after/` and
       `.artifacts/evidence/visualizers/waveform_ribbon/exact_cuts/` (the kept sums, the tools, the kept stones as a
       patch).
   - **Not made, with their prices.** *The stones of Rain Slick's dry ground kept while the camera holds*: .25 ms,
