@@ -312,7 +312,6 @@ vec3 pastLight = vec3(0.0);
 // scene holds.
 // One shading ray through the bubble (premultiplied light, owned alpha).
 vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, float soft, float blur) {
-    glassAim(sphere);
     vec3 relative = sphere.xyz;
     float eyeDistance = length(relative);
     bool inside = eyeDistance < sphere.w;
@@ -331,16 +330,13 @@ vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, flo
     // A mirror on a sphere turns the view by twice the normal's turn: one pixel spans ~2 / (radius px x facing) rad.
     float facingHere = max(dot(-rayView, facingNormal), 0.15);
     float lobeFootprint = 2.0 / (max(pixels, 1.0) * facingHere) + soft * 0.6;
-    vec4 paths[8];
-    vec3 pathPoints[8];
     vec3 origin = inside ? -relative / sphere.w : (frontView - sphere.xyz) / sphere.w - rayView * 1e-3;
     // Filter small optical footprints with the probe/rim sampling, not a thicker
     // physical wall: a pixel-sized minimum changes the inner sphere with distance
     // and can erase the air core. The lab's explicit single-interface option stays
     // separate; production traces its authored thickness at every projected size.
     float shell = pixels < uShellMin ? 0.0 : uShell;
-    int count = sceneHollowSphereTrace(origin, rayView, 1.0, max(1.0 - shell, 0.0), uIors, paths, pathPoints,
-                                      glassPoint);
+    SceneHollowRay trace = sceneHollowRay(origin, rayView, 1.0, max(1.0 - shell, 0.0));
     vec3 light = vec3(0.0);
     float own = 0.0;
     vec3 reflected = vec3(0.0), transmitted = vec3(0.0);
@@ -364,31 +360,35 @@ vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, flo
         hue /= max(dot(hue, vec3(0.3333)), 1e-3);
         filmHue = mix(vec3(1.0), hue, uFilm * (1.0 - smoothstep(0.2, 0.85, c)));
     }
-    for (int i = 0; i < 8; ++i) {
-        if (i >= count) break;
+    // Each path is weighed as it is found: eight of them held in an array cost a sixth of the pixel (27 Dec).
+    bool more = true;
+    for (int i = 0; more; ++i) {
+        vec4 path;
+        vec3 pathPoint;
+        more = sceneHollowSphereNext(trace, 1.0, max(1.0 - shell, 0.0), uIors, path, pathPoint);
         // Light bounced inside the wall leaves in directions that swing from pixel to pixel: read it wider.
-        vec3 seen = sceneProbe(uProbe, uViewToWorld * paths[i].xyz, min(blur + 0.06 * float(i), 1.0), uProbeLevels);
+        vec3 seen = sceneProbe(uProbe, uViewToWorld * path.xyz, min(blur + 0.06 * float(i), 1.0), uProbeLevels);
         // Mirrored paths also see the light itself (later bounces inside the wall spread wider).
         // Highlights stay inset from the silhouette (operator): the mirror lobe fades toward grazing, where the rim's
         // own Fresnel band already carries the light.
         // The light's own reflection is kept whole by the face's reflection share: a faint mirror of a very bright
         // source is still a bright highlight (only the mirrored water dims).
         vec3 lobe = vec3(0.0);
-        if (i < count - 1) {
+        if (more) {
             vec3 lobePoint = vec3(0.0);
-            if (glassPoint) lobePoint = sphere.xyz + sphere.w * pathPoints[i];
-            lobe = sceneLightLobe(uViewToWorld * paths[i].xyz, lobePoint,
+            if (glassPoint) lobePoint = sphere.xyz + sphere.w * pathPoint;
+            lobe = sceneLightLobe(uViewToWorld * path.xyz, lobePoint,
                                  lobeFootprint * (1.0 + float(i)))
                  * smoothstep(0.2, 0.5, facingHere) * smoothstep(2.5, 10.0, pixels) * filmHue;
             seen *= filmHue;
         }
-        if (i == count - 1) {
+        if (!more) {
             // What is seen through is out of focus inside the bubble (the lens's depth): softened with its size.
             // The frame is read along the smooth lens of the bubble as a whole (refraction through a plain sphere of the
             // outer index): the traced exit through the glass wall swings chaotically near the rim (speckle). The trace
             // still sets how much light comes through.
             vec3 lensExit;
-            vec3 lensDir = inside ? paths[i].xyz : sceneSphereRefraction(rayView, facingNormal, 1.0 / uIors.x, lensExit);
+            vec3 lensDir = inside ? path.xyz : sceneSphereRefraction(rayView, facingNormal, 1.0 / uIors.x, lensExit);
             vec3 toView = frontView + lensDir * uBehind;
             vec4 behind = behindAt(toView, max(soft * pixels * 0.35, pixels * uInnerBlur));
             // Off the frame's edge the bent view falls back to the frame's own light there (``pastFrame``), never to the
@@ -411,28 +411,28 @@ vec4 shadeBubbleRay(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, flo
             // Only bubbles big enough to show a lens: on a bead the lens view spans every direction (a uniform glow).
             // The light through an air bubble (a diverging lens, water to air): it shows inset on the light's own side.
             vec3 airExit = vec3(0.0);
-            if (inside && glassPoint) airExit = pathPoints[i];
-            vec3 airLens = inside ? paths[i].xyz : sceneSphereRefraction(rayView, facingNormal, uIors.x / uIors.z, airExit);
+            if (inside && glassPoint) airExit = pathPoint;
+            vec3 airLens = inside ? path.xyz : sceneSphereRefraction(rayView, facingNormal, uIors.x / uIors.z, airExit);
             vec3 airPoint = vec3(0.0);
             if (glassPoint) airPoint = sphere.xyz + sphere.w * airExit;
             seen += sceneLightLobe(uViewToWorld * airLens, airPoint,
                                    lobeFootprint * 1.5) * uSpecThrough
                   * smoothstep(8.0, 24.0, pixels) GLASS_LIT;
-            light += paths[i].w * seen * uLens;
-            own += paths[i].w * uLens;
-            transmitted += paths[i].w * seen * uLens;
+            light += path.w * seen * uLens;
+            own += path.w * uLens;
+            transmitted += path.w * seen * uLens;
         } else {
 #ifdef EB_CLEAR_GLASS
             vec3 mirrored = seen * reflectShare * sqrt(glassLight) + lobe * glassLight;
-            light += paths[i].w * mirrored;
+            light += path.w * mirrored;
 #else
-            light += paths[i].w * (seen * reflectShare + lobe);
+            light += path.w * (seen * reflectShare + lobe);
 #endif
-            own += paths[i].w * reflectShare;
+            own += path.w * reflectShare;
 #ifdef EB_CLEAR_GLASS
-            reflected += paths[i].w * mirrored;
+            reflected += path.w * mirrored;
 #else
-            reflected += paths[i].w * (seen * reflectShare + lobe);
+            reflected += path.w * (seen * reflectShare + lobe);
 #endif
         }
     }
@@ -635,6 +635,7 @@ vec4 shadeBubble(vec3 rayOrigin, vec3 rayView, vec4 sphere, float pixels, float 
         if (clear_ >= 1.0) return clearLook;
     }
 #endif
+    glassAim(sphere);
     // Each pixel sees a cone of directions as wide as the curvature it covers: read the probe at that level.
     float texelAngle = 1.5707963 / float(textureSize(uProbe, 0).x);
     float facing = max(dot(-rayView, normalize(frontView - sphere.xyz)), 0.2);

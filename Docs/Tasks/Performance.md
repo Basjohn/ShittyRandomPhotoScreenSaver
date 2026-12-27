@@ -420,6 +420,23 @@ is historical. Separate runs do not establish the cause of the difference.
       (about 0.5 ms) and the kelp's light sweep (0.33 ms) are redrawn each frame because water and kelp move: drawing
       them less often changes pixels, so it needs sheets. A primitive that touches Extruded Bubble is measured on this
       take before and after, unit by unit, and presets that do not use it must not move.
+  - [~] **A near bubble's glass, what a pixel pays for (27 Dec, 4K).** Night Water draws the traced look (Atmosphere 0):
+    eight rays a pixel wherever the ball turns away (64 % of its disc), each a walk through the hollow ball, about five
+    cube reads, five light lobes and 32 reads of the frame behind. Of about 7.5 ms for a bubble of four fifths of the
+    picture's height: the frame reads 4 (3 of it because they lie far apart), cube reads 1.4, lobes 1.2, the eight paths
+    kept in an array 1, fill and blending .8, film .2, the dissolve's test .1. **Built, the same picture to the bit:**
+    each path is weighed as it is found instead of kept in an array, and the light's aim is found once a pixel: the
+    glass step takes a tenth to a sixth less there, big or small. The whole picture, read with the card awake: 71 to 65
+    % of the card in Night Water's loudest moment, 46 to 42 on average; the clear look gains nothing (Deep Red Ocean 53,
+    Kelp Cathedral 39). The lead's own check at 4K: 288 pictures of eight presets and four songs, and 63 in a row under
+    DLSS and under FSR in Night Water, under DLSS in Kelp, all the same to the bit; under FSR Kelp differs from start to
+    start with the old glass too, a little and not to be seen, so a proof there draws each side several times
+    (`.artifacts/evidence/visualizers/extruded_bubble/glass/20261227_lead_check/`). Kelp Cathedral, Abyssal Lanterns and
+    Ice Passage draw the clear look (one ray, 48 frame reads, half to two thirds of the step): nothing exact was found.
+    **Not exact, so not built:** a quarter of the reads for each of the eight rays (Night Water's glass x.56 big, x.68
+    small; up to 35 of 255 levels in 1.5 % of the pixels); one ray as far as three quarters of the disc for bubbles over
+    100 px (x.83, x.88; 21 levels, .9 %); both (x.51, x.67); the eight rays' reads taken in turns (x.76 big but x1.10
+    small; one level in .004 %).
 - [ ] 8.19 Decay wobble/judder on falling bubbles, Bubble and Extruded Bubble (operator, 30 Nov: "a little bit of wobble
   as a bubble decays which breaks the feeling of smoothness"; the earlier ease + aim attempt was reverted, "you ruined
   EB reactivity"). **Later work: after the QoL round (section 1's Order step 11), before the new modes (step 12).** Any

@@ -92,6 +92,17 @@ def test_sphere_paths_equal_their_mirror_and_keep_the_physics(probe):
     assert weights[1] > 0.95
 
 
+#: Every path of arg(0) (origin, the core's radius) through arg(1)'s indices, in ``paths`` and ``points``, ``n`` of them.
+_EVERY_PATH = """vec4 a = arg(0); vec4 paths[8]; vec3 points[8]; int n = 0; bool more = true;
+    SceneHollowRay at = sceneHollowRay(a.xyz, vec3(0.0, 0.0, -1.0), 1.0, a.w);
+    for (int i = 0; i < 8; ++i) {
+        paths[i] = vec4(0.0); points[i] = vec3(0.0);
+        if (more) { more = sceneHollowSphereNext(at, 1.0, a.w, arg(1).xyz, paths[i], points[i]); ++n; }
+    }
+    if (more) n = 9;                                         // never more than eight
+"""
+
+
 def test_hollow_sphere_trace_equals_its_mirror_and_conserves_light(probe):
     rng = random.Random(5)
     rows = []
@@ -99,8 +110,7 @@ def test_hollow_sphere_trace_equals_its_mirror_and_conserves_light(probe):
         x, y = rng.uniform(-0.999, 0.999), 0.0
         y = rng.uniform(-1.0, 1.0) * math.sqrt(max(0.0, 1.0 - x * x)) * 0.999
         rows.append([(x, y, 3.0, rng.choice((0.0, 0.85, 0.95))), (1.33, 1.5, 1.0, 0.0)])
-    head = ("vec4 a = arg(0); vec4 paths[8]; vec3 points[8]; int n = sceneHollowSphereTrace(a.xyz, vec3(0.0, 0.0, -1.0), 1.0, a.w,"
-            " arg(1).xyz, paths, points, true);")
+    head = _EVERY_PATH
     gpu_count = probe.run(head + " FragColor = vec4(float(n), 0.0, 0.0, 0.0);", rows, DECL)
     cpu = [optics.scene3d_hollow_sphere_trace(r[:3], (0.0, 0.0, -1.0), 1.0, r[3], i[:3]) for r, i in rows]
     assert [int(round(g[0])) for g in gpu_count] == [len(c) for c in cpu]
@@ -108,8 +118,6 @@ def test_hollow_sphere_trace_equals_its_mirror_and_conserves_light(probe):
         gpu = probe.run(head + f" FragColor = paths[{index}];", rows, DECL)
         expected = [(*c[index][0], c[index][1]) if index < len(c) else (0.0, 0.0, 0.0, 0.0) for c in cpu]
         _check(gpu, expected, tolerance=2e-3)
-        directional = probe.run(head.replace('points, true', 'points, false') + f' FragColor = paths[{index}];', rows, DECL)
-        _check(directional, expected, tolerance=2e-3)  # omitting metadata never changes traced light
         gpu_points = probe.run(head + f" FragColor = vec4(points[{index}], 0.0);", rows, DECL)
         expected_points = [(*c[index][2], 0.) if index < len(c) else (0., 0., 0., 0.) for c in cpu]
         _check(gpu_points, expected_points, tolerance=2e-3)
@@ -131,8 +139,7 @@ def test_hollow_sphere_trace_equals_its_mirror_and_conserves_light(probe):
 
 def test_hollow_trace_admits_real_origins_in_core_and_wall(probe):
     rows=[[(0.,0.,0.,.9),(1.33,1.5,1.,0.)],[(0.,0.,-.95,.9),(1.33,1.5,1.,0.)]]
-    code=('vec4 a=arg(0);vec4 paths[8];vec3 points[8];sceneHollowSphereTrace(a.xyz,vec3(0,0,-1),1.0,a.w,arg(1).xyz,paths,points,true);'
-          'FragColor=paths[0];')
+    code = _EVERY_PATH + ' FragColor = paths[0];'
     gpu=probe.run(code,rows,DECL)
     expected=[((1.-1.5)/(1.+1.5))**2,((1.5-1.33)/(1.5+1.33))**2]
     assert [row[3] for row in gpu]==pytest.approx(expected,abs=1e-5)
@@ -150,8 +157,7 @@ def test_hollow_trace_gpu_origins_include_inside_media_and_trapped_tir(probe):
             [(0.,0.,-.95,.9), (1.33,1.5,1.,0.)],
             [(.95,0.,0.,.9), (1.,1.5,1.,0.)]]
     cpu = [optics.scene3d_hollow_sphere_trace(a[:3], (0.,0.,-1.), 1., a[3], i[:3]) for a,i in rows]
-    head = ('vec4 a=arg(0);vec4 paths[8];vec3 points[8];'
-            'int n=sceneHollowSphereTrace(a.xyz,vec3(0,0,-1),1.,a.w,arg(1).xyz,paths,points,true);')
+    head = _EVERY_PATH
     for index in range(8):
         gpu = probe.run(head + f'FragColor=vec4(points[{index}],float(n));', rows, DECL)
         expected = [(*(paths[index][2] if index < len(paths) else (0.,0.,0.)), float(len(paths)))

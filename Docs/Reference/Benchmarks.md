@@ -131,7 +131,7 @@ ninth of a second that costs most. Another song has other moments. Evidence:
 
 | Preset | Mode | Average | Heaviest moment |
 | --- | --- | --- | --- |
-| Night Water | Extruded Bubble | 46 | 71 |
+| Night Water | Extruded Bubble | 42 (46 before its glass's cut) | 65 (71) |
 | Deep Red Ocean | Extruded Bubble | 39 | 53 |
 | Canopy Cut | Extruded Bubble | 42 | 47 |
 | Ice Passage | Extruded Bubble | 45 | 46 |
@@ -157,10 +157,12 @@ Synthwave 19, Cloud Haven 19, Rainfall Echo 15; Waveform: Aurora Lake 24, Teal a
 Swell 17, Deep Sea Gold 16, Neon Tide 15, Violet Ice 14, Shadow Theatre 14. The light modes, their first preset: Spline
 Curve, Bubble and Oscilloscope 2, Sphere, Extruded Spectrum and Spectrum 1.
 
-- **Extruded Bubble is the mode that swells with the music, by its glass:** Night Water goes from 20 to 71 % as its bass
-  bubble grows. Its step `shells` is nearly half of the card's work there ([the item](../Tasks/Performance.md)).
-- **An upscaler does not help there:** the glass is drawn after it, at the card's full size. Night Water's heaviest
-  moment is 68 % with DLSS as with FSR, its average 44. Deep Red Ocean's is 48 with DLSS, its average 35.
+- **Extruded Bubble is the mode that swells with the music, by its glass:** Night Water goes from 19 to 65 % as its bass
+  bubble grows (20 to 71 before its glass's first cut, 27 Dec). Its step `shells` is nearly half of the card's work
+  there ([the item](../Tasks/Performance.md)).
+- **An upscaler does not help there:** the glass is drawn after it, at the card's full size. Before that cut, Night
+  Water's heaviest moment was 68 % with DLSS as with FSR, its average 44. Deep Red Ocean's is 48 with DLSS, its average
+  35.
 
 The rest was read before the bass, .9 s each:
 
