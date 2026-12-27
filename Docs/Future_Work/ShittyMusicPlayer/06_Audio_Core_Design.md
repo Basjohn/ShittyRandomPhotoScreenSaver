@@ -538,6 +538,7 @@ Python's lock, without an engine or a device, and `stop()` ends it at once, what
 | `mixture` | how high the song goes on two speakers when every channel has its full weight. The same as `peak` in stereo |
 | `waveform` | the lowest and highest value at so many places, 1000 if nothing is said, in 127ths of the peak |
 | `hash` | BLAKE2b, 128 bits, of all packets as they lie in the file. Another name or other tags change nothing of it |
+| `line` | two bytes for every half second: how loud it is to the ear and its highest value, -70 LUFS or dB of full scale and 0.3 for each step. [Night Mode](#night-mode) is planned from it |
 | `blocks` | how many pieces of 0.4 s were how loud, in 1000 steps of 0.1 LU: 4000 bytes, most of them 0 |
 | `frames`, `format`, `codec`, `gaps`, `fault`, `reason` | as the engine's state has them |
 
@@ -1518,105 +1519,100 @@ speakers that are used and says whether anything is done for them and how many d
 
 ### Night Mode
 
-Built `[~]` (`native/audio/src/sound/night.cpp`; `weighing.cpp` is the ear's weighting, which it shares with the
-measuring of a song). For listening at low volume: inside a song the loud places are turned down and the quiet ones up.
-ReplayGain is something else, it gives a whole song one level. Off by default: `night=True` in the `sound` command, one
-strength. It stands behind the speakers and before the limiter.
+Built `[~]` (`native/audio/src/sound/night.cpp`; `meter.cpp` makes the line it is planned from). For listening at low
+volume: inside a song the loud places are turned down and the quiet ones up. ReplayGain is something else, it gives a
+whole song one level. Off by default: `night=True` in the `sound` command, one strength. It stands behind the speakers
+and before the limiter. It hears nothing and follows nothing: what it does is settled before the song begins.
 
-- **Every place goes half of the way to the loudness of the whole song.** So the song stays about as loud as it was and
-  its range of loudness is halved. The whole is the album's loudness where that is known, so that an album's quiet song
-  stays a quiet one, or the song's own if every song is brought to one level, or if only that is known. Without either
-  it is -14 LUFS, a figure between old quiet records and new loud ones. If the loudness becomes known while the song
-  plays, or an album goes on into a song with another one, the aim moves by 1 dB a second.
-- **It works like a slow hand at the volume.** The loudness is the ear's (BS.1770), of the last two seconds, one number
-  and one gain for all channels, so nothing moves in the room. Up it goes by about 1 dB a second and at most by 12 dB. A
-  place more than 4 dB louder than the last seconds is loud at once, and the gain is down as it begins: it goes there in
-  the quarter of a second before.
-- **Silence is not lifted.** From 30 dB below the song on the lift gets less, at 42 dB it is none. Silence for more than
-  0.15 s takes the lift away, in two seconds, and says nothing about how loud the song is. What comes behind a pause is
-  weighed by itself, so a quiet part behind a loud end does not have to climb for ten seconds.
-- **It listens to the songs themselves,** before the equalizer and the speakers. Only there their loudness means what
-  was measured, and a wish for those two never changes the gain. The Visualizers see nothing of it.
+- **Every section goes half of the way to the loudness of the whole song.** So the song stays about as loud as it was
+  and its range of loudness is halved. The whole is the album's loudness where that is known, so that an album's quiet
+  song stays a quiet one, or the song's own if every song is brought to one level, or if only that is known.
+- **The Visualizers see nothing of it,** and a wish for the equalizer or the speakers never changes the gain. All
+  channels get the same one, so nothing moves in the room.
 - **It comes and goes within a second,** because it changes how loud the music is. Once it has gone every number is the
   file's own again and the sound is `pure`.
-- **It needs 0.26 s more of the track.** With the half second that is mixed, the speakers and the limiter, a step back
-  is 0.96 s of the reel at most, and it can go back one second. One more stage that looks ahead needs a longer reel
+- **It needs nothing more of the track.** With the half second that is mixed, the speakers and the limiter, a step back
+  is 0.70 s of the reel at most, and it can go back one second. One more stage that looks ahead may need a longer reel
   (`kKeptSeconds` in `reel.cpp`); a test fails before that is forgotten.
+
+#### Night Mode planned ahead
+
+- [~] **The whole song is looked at first** (operator, 27 Dec: "Dynamics ALWAYS fail in music. The smarter method is to
+  assess the waveform early if you are going to boost and prepare the adjustment before hand or do the adjustment
+  statically to give a reliable experience."). Until that day a slow hand followed the last two seconds. It is gone.
+  - **The song's loudness line.** The pass that [measures a song](#measuring-a-song) also gives two bytes for every half
+    second: how loud it is to the ear, and its highest value between the samples. 960 bytes for four minutes. It lies in
+    the library's database [beside the waveform](Library.md) (operator: "our database can contain waveform
+    information"). `track`, `next` and `measured` take it as it is, as `line` in the record of what was measured.
+  - **The waveform cannot serve,** not even for the highest values. Peaks do not say how loud something is to the ear.
+    It has a fixed number of places whatever the song's length, so one of them is 3.6 s long in a mix of an hour. It
+    counts the samples and not what lies between them. And a plan out of two things from the host needs both of them to
+    fit together.
+  - **The line is cut into sections where the song itself changes:** of all ways to cut it the one whose half seconds
+    lie nearest to the loudness of their sections, with a price for each further section, so that only a change that
+    lasts or is large is one. None is shorter than 8 s.
+  - **Each section gets one level,** at most 12 dB up or down, and inside a section every number is multiplied by the
+    same one, to the bit: a beat, a phrase and a fade stay as they were mixed.
+  - **Neighbours whose levels lie less than 1.5 dB apart become one section,** the nearest two first. Nobody would
+    notice the difference, but the way between them is a movement.
+  - **Between two sections the level goes in a straight line, 3 dB a second,** and always in the quieter one: down
+    before the loud one begins, up once the quiet one has begun.
+  - **A lift ends where the section's highest value would be 1 dB below full scale,** with everything counted that
+    raises the song before the limiter: ReplayGain, and channels that are mixed for fewer speakers.
+  - **Silence is not lifted.** From 30 dB below the song on the lift gets less, at 42 dB it is none. The way to a silent
+    section and out of it lies inside the silence.
+  - **A song that dies away does so at the level it has.** Else its closing fade would be a quiet section and be lifted
+    by 5 to 12 dB while it fades: that would have been so in at least a third of 60 songs from the operator's disk. A
+    quiet ending that does not fade is lifted.
+  - **It hangs on the place in the song and on nothing else.** Behind a jump the gain is that of playing on, to the bit,
+    and tomorrow they are the same as today.
+  - **From song to song** both plans are known. Where the music goes on, one level goes over into the next as between
+    two sections. A song that has nothing to do with the one before has its own level some 30 ms behind its beginning.
+    While two lie over each other there is one gain for both, with which they are together as loud as if each had its
+    own.
+  - **A song without a line has one level:** that of its file, or half of the way to its album's where tags tell the
+    loudness of both, as far as its highest value allows. When its line comes in the middle, it goes over to its plan at
+    3 dB a second. Measuring takes 0.4 to 1.8 s for nearly all formats. What has no end, a radio station, stays at one
+    level.
+  - **The plan is made when a song is loaded, and not stored:** ten hours of music take 94 ms on GitHub's Windows
+    machine, a song no time that counts. So a better way of making it needs no second pass over the files.
 
 **Why these figures.** AC-3's profile "film light" is the pattern: 2:1 above and below a middle range, a lift that ends
 (6 dB there; the 12 of the one for music are second-hand, no document of Dolby was at hand for them). We have no
 middle range that is left alone, because we know the song's own loudness and the gain is nothing there anyway. MPEG-D
-DRC has a "late night" effect for just this use, and leaves its figures to the encoder. FFmpeg's `dynaudnorm` weighs
-half-second pieces under a wide window and lifts up to 20 dB; that would lift noise. The loudness range is that of EBU
-Tech 3342: the last three seconds each, from the tenth to the 95th of a hundred.
+DRC has a "late night" effect for just this use, and leaves its figures to the encoder; that one is computed before the
+song is heard, too, and travels with it. The price of a section and the 1.5 dB are tried on the six songs below and on
+60 others: with them 60 songs got four sections each on average, and their level moves in 2.5 % of the time.
 
-**Measured, not heard yet:**
+**Measured, not heard yet.** Six of the operator's songs with much between quiet and loud, through the real core in
+memory. The range is that of EBU Tech 3342 (the last three seconds each, from the tenth to the 95th of a hundred) in LU.
+"Moves" is the share of the song in which the level changes by more than 0.3 dB within a second, and by how much in a
+minute. The hand that is gone is there to compare. Evidence: `.artifacts/evidence/media/night_planned/`.
 
-| | Loudness range before and after |
-| --- | --- |
-| Eight places of 20 s, 26 dB apart | every one half as far from the song to within 0.5 dB; range 20.0 to 13.4 LU |
-| Ten recordings of 60 s | 2.1 to 6.4 LU before, 1.8 to 3.8 after; the most unlike one 6.4 to 3.0 |
-| One that begins at 31 LU below itself | that beginning 21 below, range 3.4 to 3.0 |
+| Song | Range as it is | The hand | Planned | The hand moves | Planned moves | Levels it holds |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 14.8 | 9.7 | 10.5 | 37 %, 21 dB | 5 %, 5 dB | 9 |
+| 2 | 17.5 | 9.4 | 10.0 | 17 %, 15 dB | 5 %, 6 dB | 8 |
+| 3 | 15.2 | 9.8 | 11.6 | 54 %, 39 dB | 6 %, 8 dB | 4 |
+| 4 | 12.9 | 7.0 | 8.0 | 30 %, 19 dB | 4 %, 4 dB | 7 |
+| 5 | 11.6 | 6.9 | 7.7 | 31 %, 20 dB | 2 %, 3 dB | 5 |
+| 6 | 13.4 | 7.8 | 7.4 | 48 %, 30 dB | 9 %, 10 dB | 8 |
 
-- **A leap by 12, 20 or 30 dB:** the gain is 2.5 dB above its last value as the loud place begins, and goes there
-  without rising again.
-- **A steady sound** moves the gain by 0.01 dB (noise) or nothing (tones); a tone of 30 Hz stays 121 dB above all that
-  is added, one of 1 kHz 138 dB.
-- **The limiter** had nothing to do in any of the recordings.
-- **Behind a jump** the gain is within 1 dB of what playing on would have brought, and three seconds later within 0.3.
-  Switched on in the middle it is within 1 dB as soon as it is there.
-- **What it takes** of one core of GitHub's Windows machine: 0.03 % for stereo at 48 kHz, 0.12 % at 192 kHz, 0.36 %
-  for eight channels at 192 kHz. That is 0.3, 1.2 and 3.6 ms for a second of music.
-- **Six of the operator's songs** with much between quiet and loud (27 Dec, `tools/smp_sound_picture.py`): their range
-  goes from 11.6 to 17.5 LU down to 6.9 to 9.8. Where a loud part follows a quiet one, its first moment stands out above
-  the rest of it; the ear has to say whether that is a beat that lives or a fault.
-- **First heard by the operator (27 Dec, shared, 80 s of one song): "it went randomly soft a few times", "it adjusted
-  softer on its own over time".** The output was read beside it, as numbers. Behind the player something of the PC's own
-  levels the sound a second time, also with Night Mode off: 20 dB more for what is below -34 LUFS, 6 to 8 for what is
-  above -26, most likely the Realtek driver's loudness equalization. It moved by 104 dB a minute, Night Mode by 40 with
-  its six switchings. Of three sudden soft places one was the PC's (it took 8 dB away, Night Mode 1), one was Night Mode
-  being switched off, one both together. So this run says little about Night Mode itself.
+- **Eight places of 20 s, 26 dB apart:** every one is half as far from the song as before, to within 0.5 dB; the range
+  goes from 20.0 to 13.0 LU.
+- **The limiter has nothing to do.** A soft song that is made 9.9 dB louder than its file and has one sharp beat in its
+  quiet section: that beat goes to -1.1 dB of full scale, where the whole lift would have brought it to +5.9.
+- **What it takes** is most while two songs lie over each other, because every frame has a gain of its own then: 0.28 %
+  of one core of GitHub's Windows machine at 48 kHz, 1.4 % at 192 kHz. While one song plays it only multiplies; that was
+  not measured by itself.
+- **The follower's first listening** (27 Dec, 80 s of one song): "it went randomly soft a few times", "it adjusted
+  softer on its own over time". Something of the PC's own levelled the sound a second time then, also with Night Mode
+  off; [the way past it](#past-the-pcs-sound-effects) is built since.
+- **Judged by** the operator's ear, with the PC's effects skipped. Three pairs of 40 s lie there for that, without and
+  with Night Mode, equally loud, each round the greatest change of level in its song: up into a quiet ending (1), down
+  before a loud part (2), and up by 12.6 dB within 4 s into a quiet place of 8 s, which holds that level for only 2 s
+  (3). The third is the hardest place in the six songs.
 - *Keeps open:* another strength, if somebody has a use for it; a way that follows the volume and not a switch.
-
-#### Night Mode planned ahead
-
-- [ ] **It takes the place of the hand that follows** (operator, 27 Dec: "Dynamics ALWAYS fail in music. The smarter
-  method is to assess the waveform early if you are going to boost and prepare the adjustment before hand or do the
-  adjustment statically to give a reliable experience."). What is built above goes when this is in; two ways side by
-  side are not kept.
-  - **The song's loudness line.** The pass that [measures a song](#measuring-a-song) also gives how loud every half
-    second is, one byte each: 480 bytes for four minutes. It lies in the library's database [beside the
-    waveform](Library.md) (operator: "our database can contain waveform information"). The waveform itself cannot serve:
-    it has 1000 places whatever the song's length, and peaks do not say how loud something is to the ear.
-  - **The line is cut into sections** where the song itself changes, none shorter than 8 s. **Each section gets one
-    level,** half of the way to the song's loudness as today, and inside a section nothing moves: a beat, a phrase and
-    a fade stay as they were mixed. Between two sections the level goes slowly, at most 3 dB a second: down before the
-    loud one begins, up once the quiet one has begun.
-  - **A lift ends where the section's own highest peak would reach the limiter,** which is known beforehand. Silence is
-    not lifted, as today.
-  - **The same every time,** also behind a jump, because it hangs on the place in the song and on nothing heard before.
-    So it needs no reel of its own, and an album goes on into its next song by both plans.
-  - **A song nobody has measured** keeps one fixed level until its plan is there, 0.4 to 1.8 s for nearly all formats,
-    and then goes over to it as between two sections. What has no end, a radio station, stays at one level.
-  - **The plan is made when a song is loaded,** from the line in the database, not stored itself: it takes a hundredth
-    of a second, and a better way of making it then needs no second pass over the files.
-  - **Tried by the lead on six of the operator's songs** (27 Dec, in memory, a rough script and no core code; evidence:
-    `.artifacts/evidence/media/night_planned/20261227_trial/`). The range is that of EBU Tech 3342 in LU; "moves" is the
-    share of the song in which the level changes by more than 0.3 dB within a second, and by how much in a minute:
-
-    | Song | Range as it is | Today | Planned | Today moves | Planned moves |
-    | --- | --- | --- | --- | --- | --- |
-    | 1 | 14.8 | 9.7 | 9.4 | 37 %, 21 dB | 7 %, 6 dB |
-    | 2 | 17.5 | 9.4 | 10.0 | 17 %, 15 dB | 5 %, 6 dB |
-    | 3 | 15.2 | 9.8 | 10.9 | 54 %, 39 dB | 11 %, 11 dB |
-    | 4 | 12.9 | 7.0 | 7.1 | 30 %, 19 dB | 7 %, 6 dB |
-    | 5 | 11.6 | 6.9 | 7.0 | 31 %, 20 dB | 6 %, 6 dB |
-    | 6 | 13.4 | 7.8 | 7.2 | 48 %, 30 dB | 12 %, 12 dB |
-
-    Each song got 9 to 15 sections. Sections whose levels differ by less than a listener notices should become one: the
-    rough script does not do that yet, and it would move less still.
-  - **Judged by** the same numbers, the pictures of `tools/smp_sound_picture.py`, and the operator's ear with the PC's
-    effects skipped.
 
 ### Past the PC's sound effects
 
@@ -1674,8 +1670,8 @@ Tech 3342: the last three seconds each, from the tenth to the 95th of a hundred.
     [takes 6 dB](#the-speakers-one-stage-behind-the-ring) for Surround and can give them back only below half the
     volume, and this run was at full volume. To be judged when the player gets its own volume, because a listener takes
     it for a fault.
-- [ ] **Night Mode heard by itself,** with the effects skipped. The operator had it on three times in this run and has
-  not said how it was.
+- [ ] **Night Mode heard by itself,** with the effects skipped: the [planned one](#night-mode-planned-ahead). The one
+      that the operator had on three times in this run is gone.
 - [ ] **The level the test player begins at,** for the operator to decide. The builder proposes -10 dB in place of -20.
   The run of 27 Dec began there, and 11 seconds after the skip was switched on the operator went to 0. A song is then at
   -28 LUFS, 14 dB below what streaming services play, and a loud master that nobody has measured yet at about -18, still
@@ -1869,11 +1865,11 @@ in it (`heard`), so a reader can leave the others out.
 
 **Every song has two levels** (`Cue::level` for the ear, `Cue::seen` for the picture). The reel mixes with the first one
 and says for every frame what it takes to turn it into the second (`Reel::share`); `Finish` multiplies `seen_` with
-that, behind the equalizer. A stage that asks how loud a song is reads `Cue::whole`, as Night Mode does: the album's
-loudness or the song's own, never the listener's, and a figure even if nobody knows it. A cue that differs in nothing
-but `seen` is mixed no second time (`Cue::soundsAs`). Where that factor changes, the filters still ring with the song
-before. So from there on the picture's frames go through a second memory of the equalizer, until the first song is
-forgotten (`Finish::curve`, a second at most). The rest of the time there is one, and the picture costs nothing more.
+that, behind the equalizer. What hangs on the place in a song comes with its cue, as Night Mode's plan does
+(`Cue::night`), and `Reel::night` says for any place of the row what is to be done there. A cue that differs in nothing
+but `seen` or the plan is mixed no second time (`Cue::soundsAs`). Where that factor changes, the filters still ring with
+the song before. So from there on the picture's frames go through a second memory of the equalizer, until the first song
+is forgotten (`Finish::curve`, a second at most). The rest of the time there is one, and the picture costs nothing more.
 
 **A further stage** is one more pointer in `Treatment`. Do it as the others do:
 
@@ -1881,11 +1877,12 @@ forgotten (`Finish::curve`, a second at most). The rest of the time there is one
   a few numbers: then they go behind the others in the one row that `Finish` notes every 4096 frames, and a step back
   works by itself. Or it is a piece of the sound itself, as with the speakers: then `memory()` says how much, and `back`
   lets so much go in again.
-- **`warmth()` is the sum of what all of them need,** at most what `mostKept` keeps. A stage that weighs loudness over
-  several seconds does not fit there: Night Mode keeps a memory of its own, noted as numbers, and is the pattern for it.
+- **`warmth()` is the sum of what all of them need,** at most what `mostKept` keeps. What takes several seconds to know
+  does not fit there. Night Mode shows the other way: it is planned before the song is heard and remembers nothing but
+  the gains it has given.
 - **What it looks ahead** goes into `looks()`. Nothing is moved by it, the mixer is half a second ahead.
-- **Only Night Mode follows loudness.** Every other stage must stay as it is measured there: twice as loud in is twice
-  as loud out.
+- **Nothing follows the loudness but the limiter.** Every other stage must stay as it is measured there: twice as loud
+  in is twice as loud out. What follows music is heard doing it.
 - **The tests to copy** stand in `tests/equalizer_test.cpp`, `tests/staging_test.cpp` and `tests/night_test.cpp`: from
   the start against changed on the way, cut against uncut, behind a jump, a step back.
 

@@ -1,7 +1,10 @@
 """What the sound picture (``tools/smp_sound_picture.py``) says of a song, on the real core and in memory."""
 from __future__ import annotations
 
+import subprocess
+import sys
 import wave
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -57,6 +60,17 @@ def test_a_song_with_quiet_places_comes_nearer_together_at_night_and_is_drawn(tm
     image = QImage(str(path))
     colours = {image.pixelColor(x, y).name() for x in range(0, image.width(), 2) for y in range(0, image.height(), 2)}
     assert set(pictures.COLOURS) <= colours
+
+
+def test_the_names_of_songs_are_written_in_any_language(tmp_path):
+    """Into a pipe, as a log is written. The file is none, so nothing but its name is said."""
+    root = Path(pictures.__file__).resolve().parents[1]
+    if not _there():
+        pytest.skip("the audio core is not built here")
+    song = tmp_path / "雪の華.mp3"
+    song.write_bytes(b"no music")
+    done = subprocess.run([sys.executable, "tools/smp_sound_picture.py", "night", str(song)], cwd=root, capture_output=True, timeout=120)
+    assert done.returncode == 1 and "雪の華: " in done.stdout.decode("utf-8"), done.stderr.decode("utf-8", "replace")
 
 
 def test_a_file_that_is_no_song_is_said(tmp_path):

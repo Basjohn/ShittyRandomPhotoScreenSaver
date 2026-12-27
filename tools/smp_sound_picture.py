@@ -188,4 +188,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")       # into a file or a pipe Windows would write its old code page, which lacks many names
     raise SystemExit(main())

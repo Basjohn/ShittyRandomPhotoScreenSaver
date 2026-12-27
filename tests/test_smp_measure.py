@@ -126,7 +126,7 @@ def test_the_line_says_where_the_song_is_loud_and_night_mode_goes_by_it(core, tm
     gain = 20 * np.log10(np.abs(night[:, 0]) / np.maximum(np.abs(day[:, 0]), 1e-9) + 1e-9)
     heard = np.abs(day[:, 0]) > 1e-3
     place = np.arange(len(day)) / RATE
-    first, soft = gain[heard & (place > 1) & (place < 9)], gain[heard & (place > 15) & (place < 29)]
+    first, soft = gain[heard & (place > 1) & (place < 9)], gain[heard & (place > 15) & (place < 26)]
     assert np.ptp(first) < 1e-3 and np.ptp(soft) < 1e-3 and soft.mean() - first.mean() == pytest.approx(10, abs=1.5)
 
 
