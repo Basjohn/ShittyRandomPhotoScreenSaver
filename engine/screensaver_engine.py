@@ -1432,7 +1432,6 @@ class ScreensaverEngine(QObject):
         event_system.publish(
             _JEDI_MODE_EVENT,
             {"trigger": str(trigger), "widget_id": str(widget_id)},
-            source="qtquick_widget_interaction",
         )
 
     def _on_jedi_mode_event(self, _event) -> None:
