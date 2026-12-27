@@ -100,8 +100,7 @@ builders' next tasks always comes from the second line. If the week's usage runs
 - **Interface, side defects and quality of life:**
   1. [~] [System Stats comes back on hover](Docs/Tasks/SideDefects.md#stats-hover) over the fullscreen Visualizer
          (operator, 27 Dec). Built, waiting for the operator's eye.
-  2. [ ] The improvements a user would feel most, in the order at the top of [QoL](Docs/Tasks/QoL.md). The [first
-         Visualizer's load](Docs/Tasks/QoL.md#first-visualizer) is being built.
+  2. [ ] The improvements a user would feel most, in the order at the top of [QoL](Docs/Tasks/QoL.md).
   3. [ ] [The GPU's row on the System Stats card](Docs/Tasks/QoL.md) for AMD and Intel.
   4. [ ] [The slowest tests](Docs/Tasks/Hygiene.md).
 - **The cores** ([what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes)); the picture stays

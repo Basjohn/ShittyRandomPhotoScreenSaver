@@ -15,36 +15,21 @@ from __future__ import annotations
 
 from typing import Any
 
-import numpy as np
-
 from core.visualizer_engine.native_schema import (
     NativeLayout, NativeSchema, NativeSchemaError, native_schema_id, validate_record_head)
 from core.visualizer_engine.packet_abi import MODE_CODES
+from core.visualizer_engine.record_numbers import INT_LIMIT, field_kind, record_numbers
 
 MODE_ID = "extruded_spectrum"
 VERSION = 1
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
-#: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
-INT_LIMIT = 2147483647
-
-
-def field_kind(glsl_type: str) -> tuple[str, int]:
-    """A member's record field (kind, count) by its GLSL type: a vec4 an f64x4, an int a u32, every other float
-    member its numbers as f64 (``program_blocks.h``: f64 numbers fill the components)."""
-    from rendering.native.extruded_spectrum_values import member_numbers, member_type
-
-    base, count = member_type(glsl_type)
-    if glsl_type == "vec4":
-        return "f64x4", 1
-    if base in ("int", "uint", "bool"):
-        return "u32", count
-    return "f64", member_numbers(glsl_type)
 
 
 def _member_entries() -> tuple[tuple[str, str, int], ...]:
-    from rendering.native.extruded_spectrum_values import block_members, state_fields
+    from rendering.native.extruded_spectrum_values import block_members, member_numbers, state_fields
 
-    return tuple((name, *field_kind(block_members()[member])) for name, _program, member in state_fields())
+    return tuple((name, *field_kind(kind, member_numbers(kind))) for name, _program, member in state_fields()
+                 for kind in (block_members()[member],))
 
 
 def _bar_capacity() -> int:
@@ -74,20 +59,6 @@ FIELD_CHECKS: tuple[tuple[str, str, int], ...] = (
 )
 
 
-def _numbers(name: str, kind: str, count: int, value: Any) -> object:
-    from core.visualizer_engine.waveform_native_schema import flat_numbers
-
-    expected = 4 * count if kind == "f64x4" else count
-    numbers = flat_numbers(value)
-    if len(numbers) != expected or not all(np.isfinite(numbers)):
-        raise NativeSchemaError(f"{name} is not {expected} finite numbers")
-    if kind == "u32":
-        if not all(0 <= v <= INT_LIMIT and v == int(v) for v in numbers):
-            raise NativeSchemaError(f"{name} is not {expected} whole numbers from 0 to {INT_LIMIT}")
-        numbers = tuple(int(v) for v in numbers)
-    return numbers if expected > 1 else numbers[0]
-
-
 def project(frame: Any, presentation: Any, geometry: dict, reflection: Any = None) -> dict[str, object]:
     """The record's field values (header words excluded) of an Extruded Spectrum ``VisualizerLogicalFrame`` drawn by
     ``presentation`` on a card of ``geometry`` (``extruded_spectrum_values.card_geometry``), stepping
@@ -103,14 +74,14 @@ def project(frame: Any, presentation: Any, geometry: dict, reflection: Any = Non
     for name, kind, count in MEMBER_ENTRIES:
         if name not in filled:
             raise NativeSchemaError(f"Extruded Spectrum's frame has no value for {name}")
-        values[name] = _numbers(name, kind, count, filled[name])
+        values[name] = record_numbers(name, kind, count, filled[name])
     bars = fields["bars"]
     if len(bars) > LAYOUT.field("bars").size or len(bars) % 4:
         raise NativeSchemaError(f"Extruded Spectrum's bars hold {len(bars)} bytes, past {LAYOUT.field('bars').size} "
                                 "or not whole floats")
     values["bars"], values["bars_floats"] = bars, len(bars) // 4
-    values["bar_instances"] = _numbers("bar_instances", "u32", 1, fields["bar_instances"])
-    values["drawn"] = _numbers("drawn", "u32", 1, fields["drawn"])
+    values["bar_instances"] = record_numbers("bar_instances", "u32", 1, fields["bar_instances"])
+    values["drawn"] = record_numbers("drawn", "u32", 1, fields["drawn"])
     return values
 
 

@@ -24,18 +24,15 @@ from __future__ import annotations
 
 from typing import Any
 
-import numpy as np
-
 from core.surface_field import HITS, SLOTS
 from core.visualizer_engine.native_schema import (
     NativeLayout, NativeSchema, NativeSchemaError, native_schema_id, validate_record_head)
 from core.visualizer_engine.packet_abi import MODE_CODES
+from core.visualizer_engine.record_numbers import INT_LIMIT, record_numbers
 
 MODE_ID = "shockwave_grid"
 VERSION = 9
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
-#: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
-INT_LIMIT = 2147483647
 
 
 def field_kind(glsl_type: str) -> tuple[str, int]:
@@ -89,20 +86,6 @@ FIELD_CHECKS: tuple[tuple[str, str, int], ...] = (
 )
 
 
-def _numbers(name: str, kind: str, count: int, value: Any) -> object:
-    from core.visualizer_engine.waveform_native_schema import flat_numbers
-
-    expected = 4 * count if kind == "f64x4" else count
-    numbers = flat_numbers(value)
-    if len(numbers) != expected or not all(np.isfinite(numbers)):
-        raise NativeSchemaError(f"{name} is not {expected} finite numbers")
-    if kind == "u32":
-        if not all(0 <= v <= INT_LIMIT and v == int(v) for v in numbers):
-            raise NativeSchemaError(f"{name} is not {expected} whole numbers from 0 to {INT_LIMIT}")
-        numbers = tuple(int(v) for v in numbers)
-    return numbers if expected > 1 else numbers[0]
-
-
 def project(frame: Any, presentation: Any, geometry: dict) -> dict[str, object]:
     """The record's field values (header words excluded) of a Neon Lake ``VisualizerLogicalFrame`` drawn by
     ``presentation`` on a card of ``geometry`` (``shockwave_grid_values.card_geometry``)."""
@@ -117,14 +100,14 @@ def project(frame: Any, presentation: Any, geometry: dict) -> dict[str, object]:
     for name, kind, count in MEMBER_ENTRIES:
         if name not in filled:
             raise NativeSchemaError(f"Neon Lake's frame has no value for {name}")
-        values[name] = _numbers(name, kind, count, filled[name])
+        values[name] = record_numbers(name, kind, count, filled[name])
     events = fields["events"]
     if len(events) > LAYOUT.field("events").size or len(events) % 4:
         raise NativeSchemaError(f"Neon Lake's events hold {len(events)} bytes, past {LAYOUT.field('events').size} "
                                 "or not whole floats")
     values["events"], values["events_floats"] = events, len(events) // 4
     for name, kind, count in RECORD_ENTRIES[2:]:
-        values[name] = _numbers(name, kind, count, fields[name])
+        values[name] = record_numbers(name, kind, count, fields[name])
     return values
 
 

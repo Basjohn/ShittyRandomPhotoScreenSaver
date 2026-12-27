@@ -67,6 +67,9 @@ class MessageType(Enum):
     # boundary ({"mode", optional "preset"/"settings"}; the newest request wins), and display power park/unpark
     # ({"on": bool}).
     VIS_SET_MODE = "vis_set_mode"
+    # A mode is asked for and the shown one fades out ({"mode"}): what the coming one's steps import loads meanwhile. It
+    # changes nothing of the session.
+    VIS_PREPARE_MODE = "vis_prepare_mode"
     VIS_SET_DISPLAY_POWER = "vis_set_display_power"
     # A worker-paced session (work order 5, slice 5.1): the owner's start ({"playing": bool}; the session then ticks on
     # its own cadence) and Media's play edge ({"playing": bool}).

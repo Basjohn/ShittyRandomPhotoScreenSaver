@@ -24,6 +24,7 @@ from __future__ import annotations
 import math
 import sys
 import time
+import weakref
 from dataclasses import replace
 from typing import Any, Callable, Mapping
 
@@ -227,6 +228,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     _undrawn: tuple[Any, float] | None = None
     _says_preparing = False
     _first_preparation_held = False     # plan 13.2t: the first mode's preparation, released at retire if never taken
+    _first_shown: "weakref.WeakMethod | None" = None    # ``when_first_shown``: called once, then dropped
     # Engine-worker path class defaults (in process until __init__ reads the path); the worker path owns the values.
     _engine_worker_admitted = False
     _retiring = False            # set first by retire(), joined or not (A9-L1)
@@ -435,6 +437,10 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     def host(self) -> VisualizerHost | None:
         """Where the Visualizer is shown; None once retired."""
         return self._host
+
+    def when_first_shown(self, call: Callable[[], None]) -> None:
+        """``call`` (a method, kept weakly) runs once, when this owner's first frame has gone to its scene."""
+        self._first_shown = weakref.WeakMethod(call)
 
     @property
     def is_started(self) -> bool:
@@ -2021,7 +2027,12 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 self._release_first_preparation()
             if self._worker is not None and self._worker_identity is None:
                 return False                          # the engine worker's identity is not bound yet (its reply is)
-            return self._sync.sync_latest()
+            published = self._sync.sync_latest()
+            if published and self._first_shown is not None:
+                call, self._first_shown = self._first_shown(), None
+                if call is not None:
+                    call()
+            return published
         if phase == "failed":
             # One fenced reconstruction request already owns recovery. Never
             # turn subsequent logical mailbox wakes into an exception storm.
@@ -2312,6 +2323,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             from rendering.quick.visualizer.native_route import prepare_mode
 
             self._preparation_held = prepare_mode(target, self._thread_manager) or self._preparation_held
+            if self._worker is not None and not self._worker.closed:
+                self._worker.prepare_mode(target)          # and in the engine's process, which steps it
         except Exception:
             logger.exception("[SPOTIFY_VIS] Could not start %s's preparation", target)
 

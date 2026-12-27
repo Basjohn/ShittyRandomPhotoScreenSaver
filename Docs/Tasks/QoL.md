@@ -19,10 +19,10 @@ box leaves this page. New ideas are collected in [QoL Suggestions](../QoLSuggest
 
 What a user would feel most, first. Each line leads to its box.
 
-1. [The first Visualizer of a run loads only its own mode](#first-visualizer).
-2. [Words and window buttons that vanish on clear glass](SideDefects.md#clear-glass).
-3. [Find a setting](#find-a-setting).
-4. [One switch for the Visualizer, not two](#one-switch).
+1. [Words and window buttons that vanish on clear glass](SideDefects.md#clear-glass).
+2. [Find a setting](#find-a-setting).
+3. [One switch for the Visualizer, not two](#one-switch).
+4. [The engine moves Extruded Bubble without reading its shaders](#numbers-without-shaders).
 5. [Presets by picture, in one's own order](#presets-by-picture).
 6. [A run on OpenGL says so where one sees it](#opengl-says-so).
 7. [Spline Curve's ghost switch does nothing](SideDefects.md#spline-ghost) (the lead's, with the dead settings).
@@ -129,14 +129,15 @@ What a user would feel most, first. Each line leads to its box.
 
 ## To build
 
-- [ ] <a id="first-visualizer"></a>**The first Visualizer of a run loads only its own mode.**
-    `core/visualizer_engine/native_schema.py` gathers every mode's record schema at the first question about one: 275 ms
-  on the GUI thread at the first admission of a start, and once more in the engine's process (27 Dec: asked for Bubble's
-  alone it loads 160 modules of ours, Waveform's and Neon Lake's among them). Load the asked mode's alone, by its name
-  or by the code in a record's head. **What today's way gives on the side must not be lost:** after the first load no
-  mode switch imports anything, in either process. So a later mode's schema loads ahead: here on the pool with
-  `native_route.prepare_mode`, in the engine's process before its first record is due, never inside a tick. Measure a
-  start and a mode switch before and after, in both processes.
+- [ ] <a id="numbers-without-shaders"></a>**The engine moves Extruded Bubble without reading its shaders.** Asked for
+  that mode, the engine's process loads for 175 ms, and 60 to 90 of them turn shader text into its portable form
+  (`portable_family` in `rendering/gl_programs/extruded_bubble_program.py`, brought in by `extruded_bubble_habitat.py`,
+  `_shelf.py` and `_ice_lumps.py` for a few numbers). Since 28 Dec that happens while the old picture fades out: the
+  empty time before the new one fell from 173 to 33 ms, but the fading picture stands still once for 65 ms. Cure: the
+  numbers a step needs live in modules without shader text, and the registry's `first_step_modules` name those. In the
+  same way a record's module loads more than the record needs (Extruded Bubble 188 ms, Waveform 125, Neon Lake 87,
+  Sphere 31), which every start pays. Measured by `tip_worker.py` in the first Visualizer's evidence; a test holds that
+  the engine's steps import no `*_glsl` module.
 - [ ] <a id="find-a-setting"></a>**Find a setting.** One box at the top of Settings that jumps to the control and marks
   it; well over a hundred pages and folders have none. Area: `ui/settings_dialog.py`; the labels are known
   (`visualizer_mode_settings.py`, the widgets' specs).

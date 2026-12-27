@@ -53,6 +53,9 @@ def _owner_class(constructed: list):
             self.origins: list[tuple[float, float]] = []
             constructed.append(self)
 
+        def when_first_shown(self, call) -> None:
+            self.first_shown = call
+
         def configure(self, **kwargs) -> None:
             self.configured = dict(kwargs)
 

@@ -21,7 +21,6 @@ Version 1. A change to the fields or the layout is a new version.
 from __future__ import annotations
 
 import math
-from array import array
 from typing import Any
 
 from core.visualizer_engine.native_schema import (
@@ -32,6 +31,7 @@ from core.visualizer_engine.native_schema import (
     validate_record_head,
 )
 from core.visualizer_engine.packet_abi import MODE_CODES
+from core.visualizer_engine.record_numbers import INT_LIMIT, flat_numbers
 
 MODE_ID = "waveform_ribbon"
 VERSION = 1
@@ -83,10 +83,6 @@ SETTINGS_MEMBERS = frozenset({
     # The stones' tiles are the ground the card shows (N6.7).
     member_name("floor", "uStones"), member_name("stones", "uStoneTiles"),
 })
-
-
-#: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
-INT_LIMIT = 2147483647
 
 
 def field_kind(glsl_type: str, numbers: int) -> tuple[str, int]:
@@ -162,24 +158,6 @@ FIELD_CHECKS: tuple[tuple[str, str, int], ...] = tuple(
     ("give_groups", "at_most", CAPACITIES["groups"]),
     ("smoke_step", "at_most", INT_LIMIT),
 )
-
-
-def flat_numbers(value: Any) -> tuple[float, ...]:
-    """A member's value as its numbers in order (scalars, tuples, nested tuples, numpy values)."""
-    if isinstance(value, (bytes, bytearray)):
-        raise NativeSchemaError("a member's value is numbers, not bytes")
-    if isinstance(value, (int, float)) or hasattr(value, "__float__") and not hasattr(value, "__len__"):
-        return (float(value),)
-    try:
-        return tuple(array("d", value))                          # a plain row, as nearly every member is
-    except TypeError:
-        numbers: list[float] = []                                # rows in it
-    for item in value:
-        if isinstance(item, (int, float)) or hasattr(item, "__float__") and not hasattr(item, "__len__"):
-            numbers.append(float(item))
-        else:
-            numbers.extend(flat_numbers(item))
-    return tuple(numbers)
 
 
 def _stream(name: str, data: bytes) -> tuple[bytes, int]:
@@ -303,4 +281,4 @@ SCHEMAS = (SCHEMA,)
 
 __all__ = ["CAPACITIES", "COUNT_ENTRIES", "FIELD_CHECKS", "FIELD_NAMES", "LAYOUT", "MEMBER_ENTRIES", "MODE_ID",
            "SCHEMA", "SCHEMAS", "SCHEMA_ID", "SETTINGS_MEMBERS", "STREAM_ENTRIES", "VERSION", "decode", "encode",
-           "FLOOR_CACHE_INPUTS", "flat_numbers", "floor_cache_key", "project"]
+           "FLOOR_CACHE_INPUTS", "floor_cache_key", "project"]
