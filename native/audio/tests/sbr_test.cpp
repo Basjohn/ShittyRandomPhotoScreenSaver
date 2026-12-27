@@ -366,9 +366,9 @@ TEST(sbr_an_upper_half_that_makes_no_sense_is_left_out)
                 for (uint32_t c = 0; c < channels; ++c)
                     CHECK_SAME(lost.side(c).known, must.sides[c].alone);
             }
-            for (const uint8_t rest : { 0, 0x80 }) { // nothing may stand behind it but zeros
+            for (const int rest : { 0, 0x80 }) { // nothing may stand behind it but zeros
                 Bytes longer = element.bytes;
-                longer.push_back(0), longer.push_back(rest);
+                longer.push_back(0), longer.push_back(uint8_t(rest));
                 Told one(longer);
                 SbrReader other = reader;
                 CHECK_SAME(good.checked || other.read(one.in, one.end + 16, false), good.checked || rest == 0);
@@ -427,8 +427,9 @@ TEST(sbr_an_upper_half_that_makes_no_sense_is_left_out)
     CHECK(silent > 5);
 }
 
-// Songs for FFmpeg to judge (judge.py), each packed as a file, and beside it what the core makes of its packets. Every fifth one
-// says that its upper half does not double the rate. Beside the first one lie two sounds that the judge must refuse.
+// Songs for FFmpeg to judge (judge_drawn.py), each packed as a file, and beside it what the core makes of its packets and, eight times
+// over, how far the formulas are from themselves when they are rounded as FFmpeg rounds. Every fifth one says that its upper half does
+// not double the rate. Beside the first one lie two sounds that the judge must refuse.
 int test::draw(const std::string &folder, int count)
 {
     const auto write = [&](const std::string &name, const void *data, size_t bytes) {
@@ -457,6 +458,25 @@ int test::draw(const std::string &folder, int count)
         const Bytes file = halved ? song.lower.mp4() : adts(song.lower);
         write(name + (halved ? ".m4a" : ".aac"), file.data(), file.size());
         writeSound(name, song.unpacked(halved));
+        const auto formulas = [&](const std::vector<std::vector<double>> &cores, Random *rounding) {
+            std::vector<std::vector<double>> sound(cores.size());
+            for (size_t part = 0; part < song.uppers.size(); ++part)
+                for (size_t c = 0; c < song.arrangement.parts[part].channels.size(); ++c) {
+                    const size_t channel = song.arrangement.parts[part].channels[c];
+                    sound[channel] = raised(cores[channel], song.uppers[part], c, halved, 0, rounding);
+                }
+            return sound;
+        };
+        const std::vector<std::vector<double>> exact = formulas(song.cores, nullptr);
+        std::vector<std::vector<double>> apart(exact.size());
+        Random random(uint64_t(2000 + number));
+        for (int round = 0; round < 8; ++round) {
+            const std::vector<std::vector<double>> rounded = formulas(roundedOff(song.cores, random), &random);
+            for (size_t c = 0; c < exact.size(); ++c)
+                for (size_t i = 0; i < exact[c].size(); ++i)
+                    apart[c].push_back(rounded[c][i] - exact[c][i]);
+        }
+        writeSound(name + "_rounded", apart);
         if (number == 0) {
             writeSound("noise_one_later", { raised(song.cores[0], song.uppers[0], 0, false, 1) });
             for (DrawnUpper &one : song.uppers[0])
@@ -464,7 +484,8 @@ int test::draw(const std::string &folder, int count)
             writeSound("level_one_higher", { raised(song.cores[0], song.uppers[0], 0, false) });
         }
         all += (all.empty() ? "" : ", ") + ("\"" + name) + (halved ? ".m4a" : ".aac") + "\": {\"rate\": " + std::to_string(halved ? rate / 2 : rate)
-            + ", \"channels\": " + std::to_string(song.cores.size()) + "}";
+            + ", \"channels\": " + std::to_string(song.cores.size()) + ", \"packet\": " + (halved ? "1024" : "2048")
+            + (number == 0 ? ", \"spoiled\": [\"noise_one_later\", \"level_one_higher\"]}" : "}");
     }
     std::printf("{%s}\n", all.c_str());
     return 0;

@@ -584,11 +584,41 @@ private:
     Before before_[2];
 };
 
+// ---- What rounding does ----
+
+// A decoder that computes in 32 bit floats. One rounding is off by 2^-24 / sqrt(3) of a number in the mean, sixty behind each other
+// by sqrt(60) times that, and a sum that grows over 38 steps by sqrt(38 / 3) times. Where the figures come from:
+// Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md, "How far two decoders may be apart".
+constexpr double kPathRounding = 2.7e-7, kSumRounding = 1.2e-7;
+
+inline double normal(Random &random)
+{
+    const double size = std::sqrt(-2 * std::log(1 - random.unit()));
+    return size * std::cos(2 * kPi * random.unit());
+}
+
+// The lower halves of all channels as such a decoder has them: off by a part of the loudest sample of any channel in the packet
+// and in its neighbours, because the transforms reach that far.
+inline std::vector<std::vector<double>> roundedOff(std::vector<std::vector<double>> cores, Random &random)
+{
+    std::vector<double> loudest(cores[0].size() / 1024 + 2);
+    for (const std::vector<double> &core : cores)
+        for (size_t i = 0; i < core.size(); ++i)
+            loudest[i / 1024 + 1] = std::max(loudest[i / 1024 + 1], std::abs(core[i]));
+    for (std::vector<double> &core : cores)
+        for (size_t i = 0; i < core.size(); ++i) {
+            const auto around = loudest.begin() + ptrdiff_t(i / 1024);
+            core[i] += kPathRounding * *std::max_element(around, around + 3) * normal(random);
+        }
+    return cores;
+}
+
 // ---- The upper half ----
 
 // One channel's whole sound out of its lower half's and of what the packets said about it. `noiseFrom` is 0; another number is
-// a fault that a judge must notice.
-inline std::vector<double> raised(const std::vector<double> &core, const std::vector<DrawnUpper> &packets, size_t channel, bool halved, int noiseFrom = 0)
+// a fault that a judge must notice. `rounding`: each sum over a band's steps is off as if it had been added up in 32 bit floats.
+inline std::vector<double> raised(const std::vector<double> &core, const std::vector<DrawnUpper> &packets, size_t channel, bool halved,
+                                  int noiseFrom = 0, Random *rounding = nullptr)
 {
     const Slots W = analysed(core);
     const int count = int(packets.size());
@@ -640,9 +670,16 @@ inline std::vector<double> raised(const std::vector<double> &core, const std::ve
                             sum += XLow(low, n - a + 2) * std::conj(XLow(low, n - b + 2));
                         return sum;
                     };
-                    const double d = (phi(2, 2) * phi(1, 1)).real() - std::norm(phi(1, 2)) / (1 + 1e-6);
-                    Number alpha1 = d == 0 ? 0 : (phi(0, 1) * phi(1, 2) - phi(0, 2) * phi(1, 1)) / d;
-                    Number alpha0 = phi(1, 1) == 0.0 ? 0 : -(phi(0, 1) + alpha1 * std::conj(phi(1, 2))) / phi(1, 1);
+                    Number phi01 = phi(0, 1), phi02 = phi(0, 2), phi11 = phi(1, 1), phi12 = phi(1, 2), phi22 = phi(2, 2);
+                    if (rounding) {
+                        const double a = kSumRounding * std::sqrt(phi(0, 0).real()), b = std::sqrt(phi11.real()), c = std::sqrt(phi22.real());
+                        const auto off = [&](double size) { return size * Number(normal(*rounding), normal(*rounding)); };
+                        phi01 += off(a * b), phi02 += off(a * c), phi12 += off(kSumRounding * b * c);
+                        phi11 += off(kSumRounding * b * b).real(), phi22 += off(kSumRounding * c * c).real();
+                    }
+                    const double d = (phi22 * phi11).real() - std::norm(phi12) / (1 + 1e-6);
+                    Number alpha1 = d == 0 ? 0 : (phi01 * phi12 - phi02 * phi11) / d;
+                    Number alpha0 = phi11 == 0.0 ? 0 : -(phi01 + alpha1 * std::conj(phi12)) / phi11;
                     if (std::abs(alpha0) >= 4 || std::abs(alpha1) >= 4)
                         alpha0 = alpha1 = 0;
                     size_t g = 0;

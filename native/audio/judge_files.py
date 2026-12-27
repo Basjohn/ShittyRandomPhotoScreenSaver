@@ -42,15 +42,17 @@ class File:
     encoder: str
     judge: str        # "same": as FFmpeg and as the original; "like": as FFmpeg; "cut": as FFmpeg up to where the file breaks
                       # off, which is told; "published": as FFmpeg's project says of its newest version; "frames" and
-                      # "vectors": see judge_outside.py; "long": only how long the pass takes that measures it; or the lossy
-                      # format, see TOLERANCES there; or what is refused, see REFUSED there
+                      # "vectors": see judge_outside.py; "drawn": see judge_drawn.py; "long": only how long the pass takes that
+                      # measures it; or the lossy format, see TOLERANCES there; or what is refused, see REFUSED there
     sha256: str = ""  # of what a lossless file must give, as the core holds it
     frames: int = -1  # the original's length, where a lossy file tells it
     rate: int = 0     # of the original, where the encoder may have chosen another one
     md5: str = ""     # published: of the samples as 32 bit numbers
     says: str = ""    # what the core must say of it, word by word
     gaps: list[list[int]] = field(default_factory=list)   # vectors: where the core must be silent because a frame is broken
-    references: list[Path] = field(default_factory=list)  # vectors: the reference's own sound of each part
+    references: list[Path] = field(default_factory=list)  # vectors: the reference's own sound of each part; drawn: the core's sound,
+                                                          # how far roundings move it, and spoiled ones that must be refused
+    packet: int = 0   # drawn: frames in a packet
 
 
 @dataclass
@@ -435,6 +437,23 @@ def make_monkeys(maker: Maker, program: Path) -> None:
     add("monkeys_long.ape", 5000, music(44100, 1, 16, 30.0))  # longer than the longest packet
 
 
+def make_drawn(maker: Maker, program: Path) -> None:
+    """Songs in HE-AAC whose packets the core's test program draws at random (tests/sbr_test.cpp)."""
+    if maker.only and "drawn_" not in maker.only:
+        return
+    try:
+        told = subprocess.run([str(program), "--draw", str(maker.folder)], check=True, capture_output=True, text=True, errors="replace")
+        songs = json.loads(told.stdout)
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        maker.problems.append(f"the drawn songs: {exc} {str(getattr(exc, 'stdout', ''))[-300:]}")
+        return
+    for name, about in songs.items():
+        sounds = [name.split(".")[0], name.split(".")[0] + "_rounded", *about.get("spoiled", [])]
+        if maker.only in name:
+            maker.files.append(File(name, maker.folder / name, "drawn at random", "drawn", rate=about["rate"], packet=about["packet"],
+                                    references=[maker.folder / f"{one}.raw" for one in sounds]))
+
+
 def make_long(maker: Maker, program: Path) -> None:
     """Songs of four minutes in every format: how long does the pass take that measures one?"""
     def long(rate: int, bits: int) -> Music:
@@ -502,6 +521,7 @@ def make(folder: Path, only: str, program: Path) -> Maker:
     maker = Maker(folder, only)
     make_everywhere(maker)
     make_monkeys(maker, program)
+    make_drawn(maker, program)
     make_long(maker, program)
     fetch_outside(maker)
     if sys.platform == "linux":
