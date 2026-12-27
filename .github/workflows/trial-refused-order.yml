@@ -1,0 +1,72 @@
+# Throwaway: made out of a product workflow, builds no product, publishes nothing, and leaves the branch again.
+name: Trial of the order, a refused audio build (red by intention)
+run-name: Trial of the order, a refused audio build (red by intention)
+'on':
+  push:
+    branches:
+    - worktree-agent-a3d72fe66bbbd711e
+    paths:
+    - .github/workflows/trial-refused-order.yml
+permissions:
+  contents: read
+  actions: read
+env:
+  BUILD_PROFILE: dashboard
+jobs:
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      audio_token: ${{ steps.token.outputs.audio }}
+    steps:
+    - name: Name the audio build's reports
+      id: token
+      run: echo "audio=$(date -u +%Y%m%d_%H%M%S_%6N)" >> "$GITHUB_OUTPUT"
+  audio:
+    needs: start
+    uses: ./.github/workflows/audio-module.yml
+    with:
+      commit: ${{ inputs.commit || github.sha }}
+      token: no token
+      target: audio_module_linux
+  build:
+    needs:
+    - start
+    - audio
+    if: ${{ !cancelled() && needs.audio.result == 'success' }}
+    runs-on: ubuntu-22.04
+    steps:
+    - name: Must never be seen
+      run: exit 1
+  deb:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Must never be seen
+      run: exit 1
+  deb-install:
+    needs: deb
+    if: ${{ !cancelled() && needs.deb.result == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Must never be seen
+      run: exit 1
+  judge:
+    needs:
+    - start
+    - audio
+    - build
+    - deb
+    - deb-install
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Nothing has started behind it
+      env:
+        RESULTS: ${{ needs.start.result }} ${{ needs.audio.result }} ${{ needs.build.result }} ${{ needs.deb.result }} ${{ needs.deb-install.result }}
+      run: 'echo "$RESULTS"
+
+        [[ "$RESULTS" == "success failure skipped skipped skipped" ]]
+
+        '

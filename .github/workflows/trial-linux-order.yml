@@ -1,0 +1,122 @@
+# Throwaway: made out of a product workflow, builds no product, publishes nothing, and leaves the branch again.
+name: Trial of the order, Linux
+run-name: Trial of the order, Linux
+'on':
+  push:
+    branches:
+    - worktree-agent-a3d72fe66bbbd711e
+    paths:
+    - .github/workflows/trial-linux-order.yml
+permissions:
+  contents: read
+  actions: read
+env:
+  BUILD_PROFILE: dashboard
+jobs:
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      audio_token: ${{ steps.token.outputs.audio }}
+    steps:
+    - name: Name the audio build's reports
+      id: token
+      run: echo "audio=$(date -u +%Y%m%d_%H%M%S_%6N)" >> "$GITHUB_OUTPUT"
+  audio:
+    needs: start
+    uses: ./.github/workflows/audio-module.yml
+    with:
+      commit: ${{ inputs.commit || github.sha }}
+      token: ${{ needs.start.outputs.audio_token }}
+      target: audio_module_linux
+  build:
+    needs:
+    - start
+    - audio
+    if: ${{ !cancelled() && needs.audio.result == 'success' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.commit || github.sha }}
+        fetch-depth: 0
+    - name: Verify the requested commit
+      if: ${{ inputs.commit != '' }}
+      env:
+        COMMIT: ${{ inputs.commit }}
+      run: '[[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "commit must be a full 40-character SHA: $COMMIT"; exit 1; }
+
+        [[ "$(git rev-parse HEAD)" == "$COMMIT" ]] || { echo "checked out $(git rev-parse HEAD), not $COMMIT"; exit 1; }
+
+        '
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.14'
+    - name: Set up Linux environment
+      run: scripts/linux/setup.sh --python "$(command -v python)" --build
+    - uses: actions/download-artifact@v4
+      with:
+        name: srpss-audio_module_linux
+        path: build/linux-audio-artifact
+    - name: Place the module for the app's own sounds in the release tree
+      env:
+        AUDIO_TOKEN: ${{ needs.start.outputs.audio_token }}
+      run: .venv-linux/bin/python tools/github_remote_build.py place-sound --target audio_module_linux --artifact-dir build/linux-audio-artifact --commit "$(git rev-parse HEAD)" --token "$AUDIO_TOKEN" --run-id "$GITHUB_RUN_ID"
+    - name: What stands in the release tree
+      run: find release -type f -exec ls -l {} +
+    - name: In place of a product
+      run: mkdir -p build/packages && echo stub > build/packages/deb-stage.tar
+    - uses: actions/upload-artifact@v4
+      with:
+        name: linux-${{ env.BUILD_PROFILE }}-deb-stage-${{ github.run_id }}-${{ github.run_attempt }}
+        path: build/packages/deb-stage.tar
+        if-no-files-found: error
+        compression-level: 1
+        retention-days: 1
+  deb:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: linux-${{ env.BUILD_PROFILE }}-deb-stage-${{ github.run_id }}-${{ github.run_attempt }}
+        path: build/packages
+    - name: In place of a package
+      run: cat build/packages/deb-stage.tar && echo stub > build/packages/srpss-dashboard_0_amd64.deb
+    - uses: actions/upload-artifact@v4
+      with:
+        name: srpss-linux-dashboard-deb
+        path: 'build/packages/srpss-*_amd64.deb
+
+          build/packages/deb-dependencies.json
+
+          '
+        if-no-files-found: error
+        retention-days: 1
+  deb-install:
+    needs: deb
+    if: ${{ !cancelled() && needs.deb.result == 'success' }}
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: srpss-linux-dashboard-deb
+        path: package
+    - name: It is here
+      run: ls -l package
