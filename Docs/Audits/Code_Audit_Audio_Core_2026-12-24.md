@@ -37,7 +37,8 @@ mended two faults of the core (E1). What is open has its own box.
       ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-search-that-learns)), read by an auditor and
       mended the same day, with seven more faults of the core beside it; searched for 20 minutes in each kind on GitHub.
       Its three finds are mended. The second search (26 Dec, run 51961532690, the state `64c1e75c1`) found nothing in
-      eight kinds and one fault in FLAC, box below; after its mend FLAC came out empty.
+      eight kinds and one fault in FLAC, box below; after its mend FLAC came out empty. **The last one (27 Dec, run
+      52059971963, the state `1bc1966e7`) came out empty in all nine kinds at once,** 20 minutes and 1.62 million files.
   - [~] **In a damaged FLAC a jump to a frame gave another one than playing on gave.** Found in a jump of a file of 53
         KB whose bytes the search had changed ("behind a jump to frame 1 frame 1 is another one"). Mended the same day:
         several streams stood behind each other in it, each counting from nought, and a jump halved the file by those

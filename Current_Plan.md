@@ -272,8 +272,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            through 1.97 million files and found three faults in FLAC and ALAC, all mended. The second one (26 Dec) was
            empty in eight kinds and found [one more in FLAC](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), a jump
            that landed elsewhere, mended the same evening. The third one, over FLAC, Vorbis and Opus with the mended
-           code, came out empty. One over all nine kinds has to do so once more before the core ships in every product
-           with step 5.
+           code, came out empty. The last one, over all nine kinds (27 Dec, 1.62 million files), did so too: the core
+           may ship in every product with step 5.
     3. [~] Night Mode: loud places down and quiet ones up inside a song, for listening at low volume. Off by default.
        Not the same as ReplayGain, which gives a whole song one level and is built. In the core since 27 Dec; it has no
        lamp in the player, and the operator's first listening could not judge it, because their PC levels the sound a
@@ -281,14 +281,16 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        effects](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-operators-listening) (operator, 27 Dec)
        works on their PC: what comes out is what the player sends. [~] [Night Mode planned
        ahead](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#night-mode-planned-ahead) from the whole song,
-       one level for each section, in place of the one that followed: in main since 27 Dec (ABI 15), one refinement at
-       work. The operator has three pairs of WAVs to hear, and then listens in the player with the PC's effects skipped.
-       [ ] Behind it, a trial of a small [Vocal
+       one level for each section, in place of the one that followed: in main since 27 Dec (ABI 15). The operator has
+       three pairs of WAVs to hear, and then listens in the player with the PC's effects skipped. [ ] Behind it, a trial
+       of a small [Vocal
        Boost](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones)
        without any AI model (operator, 26 Dec: "if it is reliable"), by one amount for the whole song.
-    4. [ ] One fixed level of every song for the Visualizers.
+    4. [x] One fixed level of every song for the Visualizers: it was in the reader already; 60 songs from the player lie
+           where the ten recordings lie (27 Dec).
     5. [ ] [FFmpeg leaves all
-       products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss).
+           products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss):
+           the plan is written (27 Dec) and is audited before anyone builds it.
     6. [ ] HE-AAC, last of the formats.
   - *Beside them, now:* [ ] [the GPU on the System Stats card, and a GPU figure for any clock](Docs/Tasks/QoL.md). Moved
     up 25 Dec (operator: useful to every user, and to them in place of the Task Manager's). In main since 26 Dec: the

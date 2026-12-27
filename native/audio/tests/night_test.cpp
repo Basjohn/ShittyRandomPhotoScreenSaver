@@ -281,6 +281,9 @@ TEST(what_is_shorter_than_a_section_and_what_nobody_would_tell_apart_moves_nothi
         const std::vector<Held> held = heldBy(*plan, seconds);
         for (size_t k = 1; k < held.size(); ++k) {
             const double cut = held[k].gain > held[k - 1].gain ? held[k - 1].until : held[k].from;
+            const double comes = std::max(held[k].gain - held[k - 1].gain, 0.0) / 3.0;
+            const double goes = k + 1 < held.size() ? std::max(held[k].gain - held[k + 1].gain, 0.0) / 3.0 : 0.0;
+            CHECK(held[k].until - held[k].from > comes + goes - 0.1);
             CHECK(cut - last > 7.9 && std::abs(held[k].gain - held[k - 1].gain) >= 1.5);
             last = cut;
         }
@@ -289,15 +292,32 @@ TEST(what_is_shorter_than_a_section_and_what_nobody_would_tell_apart_moves_nothi
         sections += held.size();
     }
     note(std::to_string(sections) + " sections in 40 songs made by chance");
-    // So short and so quiet between loud ones that the lift turns back before it gets there.
-    const Planned shortest = planOf(lineOf({ { -6, 60 }, { -34, 8 }, { -6, 60 } }), { .album = -20.0 });
-    CHECK(shortest->at(59.9).gain < -6.5 && shortest->at(68.1).gain == shortest->at(59.9).gain);
-    double highest = -100.0;
-    for (double at = 59.0; at < 70.0; at += 0.01) {
-        highest = std::max(highest, shortest->at(at).gain);
-        CHECK(std::abs(shortest->at(at + 0.01).gain - shortest->at(at).gain) < 3.0 * 0.01 + 1e-9);
+}
+
+TEST(a_place_that_would_move_for_longer_than_it_holds_its_level_gets_none_of_its_own)
+{
+    const auto held = [](const std::vector<Stretch> &song) {
+        double seconds = 0.0;
+        for (const Stretch &one : song)
+            seconds += one.seconds;
+        return heldBy(*planOf(lineOf(song)), seconds);
+    };
+    // 20 dB quieter: 3.3 s up and as long down again. In ten seconds that is a slide, in twenty it is a level.
+    CHECK_SAME(held({ { -14, 60 }, { -34, 10 }, { -14, 60 } }).size(), size_t(1));
+    CHECK_SAME(held({ { -14, 60 }, { -34, 20 }, { -14, 60 } }).size(), size_t(3));
+    // It goes to the neighbour whose level is nearer, whichever that is.
+    const std::vector<Stretch> falls { { -14, 60 }, { -40, 8 }, { -28, 24 }, { -14, 60 } }, rises { falls.rbegin(), falls.rend() };
+    for (const auto &song : { falls, rises }) {
+        const std::vector<Held> is = held(song);
+        note(told(is));
+        CHECK(is.size() == 3 && is[1].gain > 6.0 && is[1].gain < 9.0 && is[1].until - is[1].from > 24.0);
     }
-    CHECK(std::abs(highest - shortest->at(59.9).gain - 12.0) < 0.03);
+    // Beside silence its ways lie in that, and it holds its level from its beginning to its end.
+    const Stretch loud { -14, 60 }, silent { -80, 8 }, quiet { -34, 10 };
+    for (const std::vector<Stretch> &song : { std::vector { loud, silent, quiet, silent, loud }, std::vector { loud, silent, quiet, loud } }) {
+        const std::vector<Held> is = held(song);
+        CHECK(is.size() == 3 && std::abs(is[1].gain - 10.0) < 0.3 && is[1].from < 68.02 && is[1].until > (song.size() == 5 ? 77.98 : 74.0));
+    }
 }
 
 TEST(a_quiet_section_is_lifted_until_its_highest_value_would_reach_the_limiter)

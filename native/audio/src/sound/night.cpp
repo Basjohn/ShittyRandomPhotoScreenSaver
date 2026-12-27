@@ -18,9 +18,10 @@ constexpr double kRoom = -1.0;    // of full scale: no section is lifted beyond 
 // A song is cut so that the loudness of its half seconds lies as near as it can to that of their sections, in the sum of the
 // squares. Each section must bring that down by so much: about 3.5 dB between two of eight seconds, 1.8 between two of thirty.
 constexpr double kPrice = 100.0;
-constexpr size_t kLeast = 16;     // half seconds. The way over between two levels never takes longer (NightPlan)
+constexpr size_t kLeast = 16;     // half seconds
 constexpr size_t kLongest = 600;  // and a longer one is cut anyway, so that ten hours are planned as fast as they are long
 constexpr double kAlike = 1.5;    // dB: two neighbours that would differ by less are one
+constexpr double kWays = 0.5;     // of its length. A section that needs more for the ways to its level and from it is none
 constexpr double kDies = 10.0;    // dB from the first half of the last section to its second one: the song dies away
 
 constexpr double kJump = 50.0;    // dB a second: what is quicker is no way that somebody has planned
@@ -126,14 +127,28 @@ std::vector<NightPlan::Section> sectionsOf(const Halves &halves, const std::vect
     };
     for (size_t i = parts.size(); --i > 0 && parts[i].gain > parts[i - 1].gain && halves.dies(parts[i].from, parts[i].to);)
         join(i - 1);
+    const auto apart = [&](size_t i) { // from the next one. What is silent is like nothing else: a way over is lost in it
+        return i < parts.size() - 1 && parts[i].isSilent == parts[i + 1].isSilent ? std::abs(parts[i + 1].gain - parts[i].gain) : 1e9;
+    };
+    const auto isHeard = [&](size_t i) { return i < parts.size() && !parts[i].isSilent; };
+    // How much of a section are the ways over, which lie in the quieter one of two.
+    const auto moves = [&](size_t i) {
+        const auto higher = [&](size_t other) { return isHeard(other) ? std::max(parts[i].gain - parts[other].gain, 0.0) : 0.0; };
+        const double length = double(parts[i].to - parts[i].from) / 2.0;
+        return isHeard(i) ? (higher(i - 1) + higher(i + 1)) / NightPlan::kPace / length : 0.0;
+    };
     while (parts.size() > 1) {
-        const auto apart = [&](size_t i) { return std::abs(parts[i + 1].gain - parts[i].gain); };
-        size_t least = 0;
+        size_t least = 0, worst = 0;
         for (size_t i = 1; i + 1 < parts.size(); ++i)
             least = apart(i) < apart(least) ? i : least;
-        if (apart(least) >= kAlike)
+        for (size_t i = 1; i < parts.size(); ++i)
+            worst = moves(i) > moves(worst) ? i : worst;
+        if (apart(least) < kAlike)
+            join(least);
+        else if (moves(worst) > kWays) // it goes to the neighbour whose level is nearer
+            join(apart(worst - 1) <= apart(worst) ? worst - 1 : worst);
+        else
             break;
-        join(least);
     }
     std::vector<NightPlan::Section> sections;
     for (const Part &part : parts)
@@ -155,17 +170,11 @@ NightPlan::NightPlan(const std::vector<Section> &sections)
         const double comes = i > 0 ? between(sections[i - 1], is) : is.gain;
         const double goes = isLast ? is.gain : between(is, sections[i + 1]);
         const double ends = isLast ? 1e9 : sections[i + 1].begins;
-        const double there = is.begins + std::abs(is.gain - comes) / kPace, leaves = ends - std::abs(is.gain - goes) / kPace;
         knots_.push_back({ is.begins, comes });
-        if (there <= leaves) {
-            if (comes != is.gain)
-                knots_.push_back({ there, is.gain });
-            if (goes != is.gain)
-                knots_.push_back({ leaves, is.gain });
-        } else { // it never gets to its own level
-            const double turns = (is.begins + ends + (goes - comes) / kPace) / 2.0;
-            knots_.push_back({ turns, comes + (turns - is.begins) * kPace });
-        }
+        if (comes != is.gain)
+            knots_.push_back({ is.begins + std::abs(is.gain - comes) / kPace, is.gain });
+        if (goes != is.gain)
+            knots_.push_back({ ends - std::abs(is.gain - goes) / kPace, is.gain });
     }
 }
 
