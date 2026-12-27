@@ -128,7 +128,8 @@ def shared(core, folder: Path) -> bool:
             and (half["at"], half["codec"]) == ((5, 22050), "pcm")
             and not any(silent) and (muted["volume"], muted["muted"]) == (0.5, True) and muted["breaches"] == 0
             and half["clock"]["pace"] == 48000.0 and half["clock"]["since"] == 0
-            and half["device"] == dict(id="", name="", alone=False, ready=False, trouble="", gaps=0, delay=0, all=[]))
+            and half["device"] == dict(id="", name="", alone=False, raw=False, effects="", ready=False, trouble="", gaps=0,
+                                       delay=0, all=[]))
 
 
 def followed(core, folder: Path) -> dict[str, bool]:

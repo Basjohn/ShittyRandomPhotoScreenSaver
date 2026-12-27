@@ -57,7 +57,8 @@ private:
     Reason barred() const;
     std::string wanted();
     Reason nowhere();
-    Answer mix(const std::string &device, Format &format);
+    Answer mix(const std::string &device);
+    Answer reach(const std::string &device, const Format &track, Setup &setup);
     Answer choose(const std::string &device, const Format &track, bool certain, Setup &setup);
     void listenIn(uint32_t room);
     void quiet(uint8_t *bytes, uint32_t count) const;
@@ -71,6 +72,9 @@ private:
     std::string used_;     // the device of the newest stream
     bool worn_ = false;    // and whether only its wearer hears it
     uint32_t seen_ = 0;    // Devices::changes() when everything was last as it should be
+    bool wished_ = false;  // the user has said something else since then
+    std::string refused_;  // the device that offered sound past the system's effects and then did not do it. Asked again when
+                           // the user says so
     uint32_t looked_ = 0;  // and when state() was last brought up to date
     bool looks_ = true;
     bool none_ = false;    // there was no device at all then
@@ -82,6 +86,7 @@ private:
         std::string device;
         Format format;
         uint32_t changes = 0; // Devices::changes() before it was asked
+        bool raw = false;     // past the system's effects: the user wants it and the device does it
     };
     Mixed mixed_; // what the system mixes for a device, as long as nothing changes and no stream is opened or closed
 

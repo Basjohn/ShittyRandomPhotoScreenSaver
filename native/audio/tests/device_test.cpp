@@ -157,6 +157,9 @@ TEST(what_happens_to_the_devices_decides_what_the_sound_does)
         { "what was agreed is over", { headphones, "b", false, true, "b", Answer::Over }, Next::Pause },
         { "headphones pulled out of it", { headphones, "a", false, true, "a", Answer::Done }, Next::Pause, true },
         { "headphones pulled out, the stream is over too", { anywhere, "a", false, true, "b", Answer::Changed }, Next::Pause, true },
+        { "the user wants it past the system's effects, or not any more", { headphones, "a", false, true, "a", Answer::Done },
+          Next::Again, false, true },
+        { "and just then the headphones are pulled out", { headphones, "a", false, true, "a", Answer::Done }, Next::Pause, true, true },
         { "another mix, and the stream goes on", { anywhere, "a", false, true, "a", Answer::Done }, Next::Again, false, true },
     };
     for (const Row &row : rows) {
@@ -169,6 +172,9 @@ TEST(what_happens_to_the_devices_decides_what_the_sound_does)
     for (const Answer answer : { Answer::Late, Answer::Busy, Answer::Barred, Answer::Unfit, Answer::Changed, Answer::Gone,
                                  Answer::Over, Answer::Off, Answer::Failed })
         CHECK(told(answer, false).failed() && !told(answer, false).text.empty());
+    CHECK(stays(Answer::Done, false).empty());
+    CHECK(!stays(Answer::Done, true).empty() && !stays(Answer::Unfit, false).empty() && !stays(Answer::Barred, false).empty());
+    CHECK(stays(Answer::Unfit, false) != stays(Answer::Barred, false) && stays(Answer::Unfit, false) != stays(Answer::Done, true));
 }
 
 TEST(a_devices_reports_become_an_even_clock)
@@ -506,6 +512,250 @@ TEST(the_system_plays_elsewhere_and_no_frame_is_missing)
         CHECK_SAME(b.opened, 1u);
         player.clean();
     }
+}
+
+TEST(the_song_goes_past_the_systems_effects_and_back_and_no_frame_is_missing)
+{
+    const Sound song = makeLoud(48000, 2, 16, 6 * kSecond);
+    const Numbers whole = numbersOf(song);
+    for (const bool alone : { false, true }) {
+        const Case at(alone ? "alone" : "shared");
+        DevicePlayer player(computer());
+        Unit &a = player.unit("a");
+        a.offers = Answer::Done;
+        Numbers before;
+        a.opening = [&before](Unit &unit) { before = heardFrom(unit); }; // what the stream before this one played
+        player.to("", alone);
+        player.track(makeWav(song), 1);
+        player.send(Kind::Play);
+        player.run(100);
+        // Nobody has asked for it: the device offers it, and the sound stays as every program's.
+        CHECK(!a.setup.raw && !player.state().output.raw && player.state().output.effects.empty());
+        for (const bool raw : { true, false }) {
+            const Case then(raw ? "past the effects" : "and back");
+            const int64_t began = player.state().segments.back().frame;
+            player.to("", alone, raw);
+            player.run(100);
+            const State state = player.state();
+            const int64_t joint = state.segments.back().frame, played = joint - began;
+            CHECK(a.setup.raw == raw && a.setup.alone == alone && state.output.raw == raw && state.output.effects.empty());
+            CHECK(state.phase == Phase::Playing && !state.output.trouble.failed());
+            CHECK(played > kSecond / 2);
+            checkSong(before, kFade, whole, began + kFade, played - 2 * kFade, "before");
+            checkSong(before, played - kFade, whole, joint - kFade, kFade, "its fade", 1, 0);
+            checkSilent(before, played, "and then");
+            const Numbers after = heardFrom(a);
+            for (size_t i = 0; i < size_t(kFade); ++i) // it comes out of silence
+                CHECK(std::abs(after[i * 2]) <= std::abs(whole[(size_t(joint) + i) * 2]) * double(i) / double(kFade) + kClose);
+            checkSong(after, kFade, whole, joint + kFade, kSecond / 2, "from then on");
+            CHECK_SAME(a.opened, raw ? 2u : 3u);
+            // Said twice, it is one wish.
+            player.to("", alone, raw);
+            player.run(20);
+            CHECK_SAME(a.opened, raw ? 2u : 3u);
+        }
+        player.clean();
+    }
+}
+
+TEST(past_the_effects_the_system_may_mix_in_another_way)
+{
+    const Sound song = makeLoud(48000, 2, 16, 4 * kSecond);
+    const Numbers whole = numbersOf(song);
+    DevicePlayer player(computer());
+    Unit &a = player.unit("a");
+    a.offers = Answer::Done;
+    a.mix = { 48000, 4, 0x33, SampleType::F32, 32, false };
+    a.rawMix = Unit().mix;
+    player.track(makeWav(song), 1);
+    player.send(Kind::Play);
+    player.run(100);
+    CHECK_SAME(player.state().given.channels, 4u);
+    const int64_t heard = a.place;
+    player.to("", false, true);
+    player.run(100);
+    State state = player.state();
+    const int64_t place = state.segments.back().frame;
+    CHECK(state.phase == Phase::Playing && state.given == *a.rawMix && a.setup.raw && state.output.raw);
+    CHECK_SAME(a.opened, 2u); // it was asked for this mix, not found out by a failure
+    CHECK(place >= heard && place - heard < kSecond / 5);
+    checkSong(heardFrom(a), kFade, whole, place + kFade, kSecond / 2, "past the effects");
+    player.to("");
+    player.run(100);
+    state = player.state();
+    CHECK(state.phase == Phase::Playing && state.given == a.mix && !a.setup.raw && !state.output.raw);
+    CHECK_SAME(a.opened, 3u);
+    player.clean();
+}
+
+TEST(a_device_that_does_not_offer_a_way_past_the_effects_plays_as_ever_and_the_state_says_so)
+{
+    for (const Answer offers : { Answer::Unfit, Answer::Barred }) {
+        const Case at(offers == Answer::Unfit ? "not this device" : "not this system");
+        DevicePlayer player(computer());
+        const Unit &a = player.unit("a"), &b = player.unit("b");
+        player.unit("a").offers = player.unit("b").offers = offers;
+        player.run(5);
+        const std::string why = stays(offers, false);
+        CHECK_SAME(player.state().output.effects, why); // before anybody asks, so that nobody need
+        // Whoever shows this is told when it changes: that another device offers it, and another reason.
+        for (const auto &[id, answer] : { std::pair { "b", Answer::Done }, std::pair { "b", offers },
+                                          std::pair { "a", offers == Answer::Unfit ? Answer::Barred : Answer::Unfit },
+                                          std::pair { "a", offers } }) {
+            const uint64_t news = player.state().news;
+            player.world->offer(id, answer);
+            player.run(5);
+            CHECK(player.state().news > news);
+        }
+        player.track(makeWav(makeLoud(48000, 2, 16, 8 * kSecond)), 1);
+        player.send(Kind::Play);
+        player.run(50);
+        player.to("", false, true);
+        player.run(50);
+        State state = player.state();
+        CHECK(state.phase == Phase::Playing && !state.output.raw && !state.output.trouble.failed());
+        CHECK_SAME(state.output.effects, why);
+        CHECK_SAME(a.opened, 1u); // and nothing was interrupted for nothing
+        for (const Endpoint &one : state.output.devices)
+            CHECK(!one.raw);
+
+        // The wish holds on: another device may do it, and this one one day.
+        player.world->offer("b", Answer::Done);
+        player.world->prefer("b");
+        player.run(100);
+        state = player.state();
+        CHECK(state.output.device == "b" && state.output.raw && b.setup.raw && state.output.effects.empty());
+        for (const Endpoint &one : state.output.devices)
+            CHECK_SAME(one.raw, one.id == "b");
+        player.world->prefer("a");
+        player.run(100);
+        state = player.state();
+        CHECK(state.output.device == "a" && !state.output.raw && !a.setup.raw && state.output.effects == why);
+        CHECK_SAME(a.opened, 2u);
+        player.world->offer("a", Answer::Done);
+        player.run(100);
+        state = player.state();
+        CHECK(state.phase == Phase::Playing && state.output.raw && a.setup.raw && state.output.effects.empty());
+        CHECK_SAME(a.opened, 3u);
+        player.clean();
+    }
+}
+
+TEST(a_device_that_refuses_the_way_past_the_effects_plays_as_before_and_is_not_asked_again_and_again)
+{
+    const Sound song = makeLoud(48000, 2, 16, 8 * kSecond);
+    const Numbers whole = numbersOf(song);
+    for (const Answer refusal : { Answer::Unfit, Answer::Failed })
+        for (const bool alone : { false, true })
+            for (const bool other : { false, true }) {
+                const Case at(std::string(refusal == Answer::Unfit ? "unfit" : "failed") + (alone ? ", alone" : "")
+                              + (other ? ", another mix" : ""));
+                DevicePlayer player(computer());
+                Unit &a = player.unit("a");
+                a.offers = Answer::Done;
+                a.raw = refusal;
+                if (other)
+                    a.rawMix = Format { 96000, 2, 3, SampleType::F32, 32, false };
+                player.to("", alone);
+                player.track(makeWav(song), 1);
+                player.send(Kind::Play);
+                player.run(50);
+                const int64_t heard = a.place;
+                player.to("", alone, true);
+                player.run(100);
+                State state = player.state();
+                const int64_t place = state.segments.back().frame;
+                CHECK(state.phase == Phase::Playing && !state.output.raw && !a.setup.raw && a.setup.alone == alone);
+                CHECK(!state.output.trouble.failed()); // it plays
+                CHECK_SAME(state.output.effects, stays(Answer::Done, true));
+                CHECK(state.output.devices.front().raw); // that is what it still says of itself
+                CHECK(place >= heard && place - heard < kSecond / 5);
+                checkSong(heardFrom(a), kFade, whole, place + kFade, kSecond / 4, "as before");
+                const uint32_t opened = a.opened;
+                const int refused = a.refused;
+                CHECK(refused > 0);
+
+                // Any news of the devices, a pause and another start: nobody asks it again, and nothing is interrupted.
+                player.world->prefer("a");
+                player.run(20);
+                CHECK_SAME(a.opened, opened);
+                player.send(Kind::Pause);
+                player.run(400);
+                CHECK(!player.state().open);
+                player.send(Kind::Play);
+                player.run(20);
+                CHECK(player.state().open && a.refused == refused && a.opened == opened + 1);
+
+                // The user's word does.
+                player.to("", alone);
+                player.run(20);
+                CHECK(player.state().output.effects.empty() && a.opened == opened + 1);
+                a.raw = Answer::Done;
+                player.to("", alone, true);
+                player.run(50);
+                state = player.state();
+                CHECK(state.phase == Phase::Playing && state.output.raw && a.setup.raw && state.output.effects.empty());
+                player.clean();
+            }
+}
+
+TEST(a_device_that_refuses_before_it_is_opened_interrupts_nothing)
+{
+    for (const Answer refusal : { Answer::Unfit, Answer::Failed }) {
+        DevicePlayer player(computer());
+        Unit &a = player.unit("a");
+        a.offers = Answer::Done;
+        a.raw = refusal;
+        a.forthright = true;
+        player.track(makeWav(makeLoud(48000, 2, 16, 4 * kSecond)), 1);
+        player.send(Kind::Play);
+        player.run(50);
+        player.to("", false, true);
+        player.run(50);
+        const State state = player.state();
+        CHECK(state.phase == Phase::Playing && !state.output.raw && !state.output.trouble.failed());
+        CHECK_SAME(state.output.effects, stays(Answer::Done, true));
+        CHECK_SAME(a.opened, 1u);
+        CHECK_SAME(a.refused, 1);
+        player.clean();
+    }
+}
+
+TEST(a_device_that_stops_again_and_again_past_the_effects_goes_on_with_them)
+{
+    const Sound song = makeLoud(48000, 2, 16, 12 * kSecond);
+    DevicePlayer player(computer());
+    Unit &a = player.unit("a");
+    a.offers = Answer::Done;
+    int openings = 0;
+    a.opening = [&openings](Unit &unit) { unit.stalled = ++openings < 4; }; // it takes three streams and plays none of them
+    player.track(makeWav(song), 1);
+    player.to("", false, true);
+    player.send(Kind::Play);
+    player.run(600);
+    const State state = player.state();
+    CHECK(state.phase == Phase::Playing && !state.output.trouble.failed());
+    CHECK(!state.output.raw && !a.setup.raw && state.output.effects == stays(Answer::Done, true));
+    CHECK_SAME(a.opened, 4u);
+    checkSong(heardFrom(a), kFade, numbersOf(song), kFade, kSecond, "from its beginning");
+    player.clean();
+}
+
+TEST(a_device_that_takes_nothing_at_all_has_not_refused_the_way_past_the_effects)
+{
+    DevicePlayer player(computer());
+    Unit &a = player.unit("a");
+    a.offers = Answer::Done;
+    a.raw = Answer::Failed;
+    a.opening = [](Unit &unit) { unit.mix.channels = unit.mix.channels == 2 ? 4u : 2u, unit.mix.layout ^= 0x30; };
+    player.track(makeWav(makeLoud(48000, 2, 16, kSecond)), 1);
+    player.to("", false, true);
+    player.send(Kind::Play);
+    player.run(50);
+    const State state = player.state();
+    CHECK(state.phase == Phase::Paused && failedWithReason(state) && state.output.trouble.failed());
+    CHECK(state.output.effects.empty());
+    player.clean();
 }
 
 TEST(an_unplugged_device_pauses_the_song_where_it_was_heard_last)
@@ -973,6 +1223,8 @@ TEST(the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alo
 {
     const auto world = computer();
     world->real = true;
+    world->units.at("a").offers = Answer::Done;
+    world->units.at("a").rawMix = Format { 96000, 2, 3, SampleType::F32, 32, false };
     const Road road = listenersRoad(pretended(world));
     CHECK(road.volume > 0.0 && road.volume <= 0.01);
     const Setup shared { "a", Unit().mix, false, false }, alone { "a", Unit().mix, false, true };
@@ -984,8 +1236,10 @@ TEST(the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alo
         std::vector<Endpoint> all;
         CHECK(road.devices->list(all) == Answer::Done && all.size() == 2); // that is written down
         CHECK(road.devices->needsConsent() != pressed);
+        CHECK(road.devices->bypasses("a") == Answer::Done && road.devices->bypasses("b") == Answer::Unfit); // and that
         Format mix;
-        CHECK(road.devices->mix("a", mix) == answer);
+        CHECK(road.devices->mix("a", false, mix) == answer);
+        CHECK(road.devices->mix("a", true, mix) == answer && (!pressed || mix == *world->units.at("a").rawMix));
         CHECK(road.devices->takes(alone) == Answer::Barred);
         std::unique_ptr<Stream> stream;
         CHECK(road.devices->open(alone, stream) == Answer::Barred && !stream);

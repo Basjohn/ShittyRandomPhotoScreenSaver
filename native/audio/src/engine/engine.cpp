@@ -23,8 +23,8 @@ auto shown(const State &state)
 {
     const OutputState &output = state.output;
     return std::tie(state.phase, state.track, state.codec, state.format, state.frames, state.waiting, state.open, state.given,
-                    output.device, output.name, output.alone, output.ready, output.trouble.text, output.devices, state.volume,
-                    state.muted, state.wishes, state.gain, state.equalized, state.highest, state.pregain, state.there,
+                    output.device, output.name, output.alone, output.raw, output.effects, output.ready, output.trouble.text,
+                    output.devices, state.volume, state.muted, state.wishes, state.gain, state.equalized, state.highest, state.pregain, state.there,
                     state.staged, state.quieter, state.next, state.ring, state.pure, state.gaps);
 }
 

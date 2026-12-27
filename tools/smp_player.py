@@ -9,8 +9,10 @@ its own until it is played again.
 It opens the sound device on Play and on nothing else, shares it with every other program and lets go of it three seconds
 after a Pause. The volume begins at -20 dB every time, and the core lets it rise slowly, however fast the hand. A curve
 of the equalizer never makes a song's loudest place louder: it makes everything else quieter. Night Mode turns loud
-places down and quiet ones up. The module that can do this is the window's own (``_srpss_audio_listener``); it comes with
-every build of the audio core (``python tools/github_remote_build.py run --target audio_module``).
+places down and quiet ones up. Skip PC effects goes past the equalizer, the leveling and whatever else the PC does to its
+sound, for this player alone and where the device offers it; what the device itself does stays. The module that can do this
+is the window's own (``_srpss_audio_listener``); it comes with every build of the audio core (``python
+tools/github_remote_build.py run --target audio_module``).
 
     python tools/smp_player.py --memory       no device and no sound: for tests and pictures
 """
@@ -75,6 +77,8 @@ SPEAKERS: dict[str, dict[str, Any] | None] = {
 }
 # For listening at low volume: loud places are turned down and quiet ones up.
 NIGHTS: dict[str, dict[str, Any]] = {"Off": {}, "On": {"night": True}}
+# Whether the sound goes past what the PC does to it: an equalizer, a leveling of the loudness and the like.
+SKIPS: dict[str, bool] = {"Off": False, "On": True}
 # How a song follows the one before it.
 JOINS: dict[str, dict[str, Any]] = {
     "Gapless": {},
@@ -109,6 +113,9 @@ class Songs:
 
     def sound(self, curve: str, speakers: str, night: str, join: str) -> None:
         self.send("sound", gain="track", equalizer=CURVES[curve], speakers=SPEAKERS[speakers], **NIGHTS[night], **JOINS[join])
+
+    def skip(self, effects: str) -> None:
+        self.send("output", raw=SKIPS[effects])
 
     def send(self, kind: str, **wish: Any) -> int:
         self._number += 1
@@ -263,8 +270,9 @@ class PlayerWindow(QWidget):
             layout.addWidget(label)
         layout.addStretch(1)
         layout.addSpacing(8)
-        row = QHBoxLayout()
-        row.setSpacing(12)
+        row, lists = QHBoxLayout(), QHBoxLayout()
+        for one in (row, lists):
+            one.setSpacing(12)
         self.open_button, self.play_button = QPushButton("Open files"), QPushButton("Play")
         self.play_button.setObjectName("primary")
         self.play_button.setMinimumWidth(96)
@@ -278,20 +286,26 @@ class PlayerWindow(QWidget):
         self.volume_text.setObjectName("secondary")
         self.volume_text.setMinimumWidth(52)
         self.volume_text.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self.curve, self.speakers, self.night, self.join = (StyledComboBox(size_variant="compact") for _ in range(4))
-        for box, names, said in ((self.curve, CURVES, "Curve of the equalizer"), (self.speakers, SPEAKERS, "Speakers"),
-                                 (self.night, NIGHTS, "Night Mode"), (self.join, JOINS, "How songs follow each other")):
+        self.curve, self.speakers, self.night, self.skip, self.join = (StyledComboBox(size_variant="compact") for _ in range(5))
+        for box, names, said, heard in (
+                (self.curve, CURVES, "Curve of the equalizer", self._sound), (self.speakers, SPEAKERS, "Speakers", self._sound),
+                (self.night, NIGHTS, "Night Mode", self._sound), (self.skip, SKIPS, "Skip PC effects", self.songs.skip),
+                (self.join, JOINS, "How songs follow each other", self._sound)):
             bind_shared_styles(box, "COMBOBOX_STYLE")
             box.addItems(list(names))
             box.setAccessibleName(said)
-            box.currentTextChanged.connect(self._sound)
+            box.currentTextChanged.connect(heard)
         for widget in (self.open_button, self.play_button, QLabel("Volume")):
             row.addWidget(widget)
         row.addWidget(self.volume, 1)
-        for widget in (self.volume_text, QLabel("Curve"), self.curve, QLabel("Speakers"), self.speakers, QLabel("Night Mode"),
-                       self.night, QLabel("Songs"), self.join):
-            row.addWidget(widget)
+        row.addWidget(self.volume_text)
+        for name, box in (("Curve", self.curve), ("Speakers", self.speakers), ("Night Mode", self.night),
+                          ("Skip PC effects", self.skip), ("Songs", self.join)):
+            lists.addWidget(QLabel(name))
+            lists.addWidget(box)
+        lists.addStretch(1)
         layout.addLayout(row)
+        layout.addLayout(lists)
         self.open_button.clicked.connect(self._choose)
         self.play_button.clicked.connect(self._pressed)
         self.volume.valueChanged.connect(self._louder)
@@ -387,7 +401,12 @@ class PlayerWindow(QWidget):
         self.name.setText((name + (f"   (and {behind} more)" if behind else "")) if name else
                           "Open files, or drop files or a folder here" if not songs.files else "Nothing more to play" if songs.finished else "Opening…")
         self.facts.setText(facts(state, songs.measured.get(state["track"])) if name else "")
-        self.notes.setText("\n".join(songs.troubles()[-6:]))
+        device = state["device"]
+        offered = any(raw for one, _name, raw in device["all"] if one == device["id"])
+        self.skip.setEnabled(offered)
+        self.skip.setToolTip("" if offered else device["effects"] or "There is no device to play on.")
+        stays = [device["effects"]] if SKIPS[self.skip.currentText()] and device["effects"] else []
+        self.notes.setText("\n".join(songs.troubles()[-6:] + stays))
 
     def closeEvent(self, event) -> None:
         self.timer.stop()
