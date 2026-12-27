@@ -1466,15 +1466,14 @@ def _is_fragment_pass(variant: str) -> bool:
 
 
 def _await_fields(scene, frames: int = 600) -> bool:
-    """N5.2g: frames until the run's fields are committed (the layer's ready edge started its effect); the harness then
-    holds the run's clock itself, so the effect's clock offset is zeroed (the layer test proves the offset). True when
-    they were in (a run without fields: at once)."""
+    """N5.2g: frames until the run's fields are committed (the layer's ready edge started its effect). The harness holds
+    the run's clock itself, so its runs never wait for their first frame. True when they were in (a run without fields:
+    at once)."""
     layer = scene.layer if getattr(scene, "layer", None) is not None else scene.item.native_layer
     for _ in range(frames):
         if not layer._fields_pending:
             break
         scene.frames(1)
-    layer._clock_offset_ns = 0
     return not layer._fields_pending
 
 

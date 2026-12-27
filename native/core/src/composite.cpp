@@ -744,7 +744,7 @@ bool CompositeItem::stillMode(bool still, QString *error)
     return true;
 }
 
-bool CompositeItem::textureMode(const QByteArray &name, const QByteArray &pixels, const QSize &size, bool mips,
+bool CompositeItem::textureMode(const QByteArray &name, const PixelBytes &pixels, const QSize &size, bool mips,
                                 QString *error, bool inFrame, bool halfFloat, bool fullFloat, bool redFloat)
 {
     if (modeRefused(error))
@@ -766,7 +766,7 @@ bool CompositeItem::textureMode(const QByteArray &name, const QByteArray &pixels
     return true;
 }
 
-bool CompositeItem::fieldMode(const std::shared_ptr<const FieldRecipe> &recipe, const QByteArray &pixels,
+bool CompositeItem::fieldMode(const std::shared_ptr<const FieldRecipe> &recipe, const PixelBytes &pixels,
                               const QSize &size, bool inFrame, int deadlineMs, QString *error)
 {
     if (modeRefused(error))

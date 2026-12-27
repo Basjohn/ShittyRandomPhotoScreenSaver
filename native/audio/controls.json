@@ -1486,8 +1486,8 @@
   {
     "name": "listener: before the press no device is asked",
     "file": "src/device/listener.cpp",
-    "code": "return shut() ? Answer::Barred : behind_->mix(device, format);",
-    "without": "return behind_->mix(device, format);",
+    "code": "return shut() ? Answer::Barred : behind_->mix(device, raw, format);",
+    "without": "return behind_->mix(device, raw, format);",
     "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
   },
   {
@@ -1561,24 +1561,143 @@
     "test": "what_a_device_really_takes_is_asked_once"
   },
   {
+    "name": "raw: only if the user wants it",
+    "file": "src/device/device_output.cpp",
+    "code": "route_.raw && device != refused_",
+    "without": "device != refused_",
+    "test": "the_song_goes_past_the_systems_effects_and_back_and_no_frame_is_missing"
+  },
+  {
+    "name": "raw: only where the device offers it",
+    "file": "src/device/device_output.cpp",
+    "code": "devices_->bypasses(device) == Answer::Done };",
+    "without": "devices_->bypasses(device) != Answer::Gone };",
+    "test": "a_device_that_does_not_offer_a_way_past_the_effects_plays_as_ever_and_the_state_says_so"
+  },
+  {
+    "name": "raw: the system is asked for the mix of such sound",
+    "file": "src/device/device_output.cpp",
+    "code": "devices_->mix(device, now.raw, now.format)",
+    "without": "devices_->mix(device, false, now.format)",
+    "test": "past_the_effects_the_system_may_mix_in_another_way"
+  },
+  {
+    "name": "raw: a wish in the middle of a song is followed",
+    "file": "src/device/device_output.cpp",
+    "code": "        wished_ = true;\n",
+    "without": "",
+    "test": "the_song_goes_past_the_systems_effects_and_back_and_no_frame_is_missing"
+  },
+  {
+    "name": "raw: a stream that goes the other way is opened anew",
+    "file": "src/device/device_output.cpp",
+    "code": "mixed_.raw != setup_.raw || ",
+    "without": "",
+    "test": "the_song_goes_past_the_systems_effects_and_back_and_no_frame_is_missing"
+  },
+  {
+    "name": "raw: a device that is used alone is asked too",
+    "file": "src/device/device_output.cpp",
+    "code": "one.raw = mixed_.raw;",
+    "without": "one.raw = false;",
+    "test": "the_song_goes_past_the_systems_effects_and_back_and_no_frame_is_missing"
+  },
+  {
+    "name": "raw: a device that refuses plays as before",
+    "file": "src/device/device_output.cpp",
+    "code": "if (mixed_.raw && refuses(answer)) {",
+    "without": "if (mixed_.raw && answer == Answer::Late) {",
+    "test": "a_device_that_refuses_the_way_past_the_effects_plays_as_before_and_is_not_asked_again_and_again"
+  },
+  {
+    "name": "raw: one that has refused is not asked again",
+    "file": "src/device/device_output.cpp",
+    "code": "    wished_ = false;\n    seen_ =",
+    "without": "    wished_ = false;\n    refused_.clear();\n    seen_ =",
+    "test": "a_device_that_refuses_the_way_past_the_effects_plays_as_before_and_is_not_asked_again_and_again"
+  },
+  {
+    "name": "raw: the user's word asks it again",
+    "file": "src/device/device_output.cpp",
+    "code": "        refused_.clear();\n        wished_",
+    "without": "        wished_",
+    "test": "a_device_that_refuses_the_way_past_the_effects_plays_as_before_and_is_not_asked_again_and_again"
+  },
+  {
+    "name": "raw: one that refuses before it is opened interrupts nothing",
+    "file": "src/device/device_output.cpp",
+    "code": "if (now.raw && refuses(answer)) {",
+    "without": "if (now.raw && answer == Answer::Late) {",
+    "test": "a_device_that_refuses_before_it_is_opened_interrupts_nothing"
+  },
+  {
+    "name": "raw: one that takes a stream and does not play it has refused",
+    "file": "src/device/device_output.cpp",
+    "code": "        if (!setup_.raw)\n",
+    "without": "",
+    "test": "a_device_that_stops_again_and_again_past_the_effects_goes_on_with_them"
+  },
+  {
+    "name": "raw: one that takes nothing at all has not refused",
+    "file": "src/device/device_output.cpp",
+    "code": "            refused_.clear(); // it takes nothing at all\n",
+    "without": "            refused_ = device;\n",
+    "test": "a_device_that_takes_nothing_at_all_has_not_refused_the_way_past_the_effects"
+  },
+  {
+    "name": "raw: the state says what the stream has, and not what was wished",
+    "file": "src/device/device_output.cpp",
+    "code": "stream_ ? setup_.raw : found.raw",
+    "without": "stream_ ? route_.raw : found.raw",
+    "test": "a_device_that_refuses_the_way_past_the_effects_plays_as_before_and_is_not_asked_again_and_again"
+  },
+  {
+    "name": "raw: the state says why not",
+    "file": "src/device/device_output.cpp",
+    "code": "stays(offered, one.id == refused_)",
+    "without": "stays(offered, false)",
+    "test": "a_device_that_refuses_the_way_past_the_effects_plays_as_before_and_is_not_asked_again_and_again"
+  },
+  {
+    "name": "raw: the state says which device offers it",
+    "file": "src/device/device_output.cpp",
+    "code": "one.raw = offered == Answer::Done;",
+    "without": "one.raw = false;",
+    "test": "a_device_that_does_not_offer_a_way_past_the_effects_plays_as_ever_and_the_state_says_so"
+  },
+  {
+    "name": "raw: another reason is news",
+    "file": "src/engine/engine.cpp",
+    "code": "output.raw, output.effects, ",
+    "without": "output.raw, ",
+    "test": "a_device_that_does_not_offer_a_way_past_the_effects_plays_as_ever_and_the_state_says_so"
+  },
+  {
+    "name": "raw: before the press it is known what a device offers",
+    "file": "src/device/listener.cpp",
+    "code": "return behind_->bypasses(device);",
+    "without": "return shut() ? Answer::Unfit : behind_->bypasses(device);",
+    "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
+  },
+  {
     "name": "outputs: what the system mixes is asked once",
     "file": "src/device/device_output.cpp",
-    "code": "mixed_.device != device || mixed_.changes != changes",
-    "without": "mixed_.device != device || mixed_.changes <= changes",
+    "code": "mixed_.device == device && mixed_.changes == changes",
+    "without": "mixed_.device == device && mixed_.changes > changes",
     "test": "a_device_is_asked_for_its_format_only_when_something_has_changed"
   },
   {
     "name": "outputs: and again when something has changed",
     "file": "src/device/device_output.cpp",
-    "code": "mixed_.device != device || mixed_.changes != changes",
-    "without": "mixed_.device != device || mixed_.changes > changes",
+    "code": "mixed_.device == device && mixed_.changes == changes",
+    "without": "mixed_.device == device && mixed_.changes <= changes",
     "test": "a_system_that_converts_for_us_is_given_its_own_format_all_the_same"
   },
   {
     "name": "outputs: and again for each opening",
     "file": "src/device/device_output.cpp",
-    "code": "        known_.clear();\n        mixed_ = {};\n        answer = choose",
-    "without": "        known_.clear();\n        answer = choose",
+    "code": "        mixed_ = {};\n        if (turn > 0)\n",
+    "without": "        if (turn > 0)\n",
     "test": "a_format_that_changes_at_the_last_moment_is_mixed_for_again"
   },
   {

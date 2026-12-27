@@ -110,6 +110,9 @@ bool deviceWithoutIndependentBlend();
 // restores it. Read at each device's creation.
 void setDeviceWithoutMeshShader(bool without);
 bool deviceWithoutMeshShader();
+// ABI 98, harness only: the next devices made as if the driver offered none of the extensions the upscalers ask for. DLSS
+// is refused there by its reason, never started on a device it could not run on. False restores it.
+void setDeviceWithoutUpscalerExtensions(bool without);
 // ABI 88, harness only: the next devices made as if the graphics family offered one queue, as AMD's and Intel's usually
 // does: no uploads off the frame, the prime threads on another family's queues. False restores it.
 void setDeviceWithOneGraphicsQueue(bool one);

@@ -177,21 +177,20 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        the sun). The operator (26 Dec): the surface light is good now, better than in a long time, and so are the
        floating pieces; both stay. Visual Auditor: ceiling 5, scene 6.5, film 7 of 10. The tall bowls on the large
        bubbles open into twigs since 26 Dec, evening (the operator: not perfect, the right direction). **Ice Passage is
-       preset 13 and in main as a checkpoint** (operator, 26 Dec: generally good). **The ice ends with what is at work
-       now** (operator, 27 Dec: "let it finish what it's done now, merge it in and correct any real problems or blatant
-       performance issues, otherwise cap it"): [drift, ice that grows on the way, the
-       dissolve](Docs/Tasks/Design/N6_8_Frost.md#what-comes-next-on-top-of-the-checkpoint) and a switch for the leading
-       bubble (operator, 27 Dec), then the merge and its real
-       faults. The floes' light is closed. The rest is
+       preset 13 and in main as a checkpoint** (operator, 26 Dec: generally good). **The ice is closed since 27 Dec**
+       (operator: "let it finish what it's done now, merge it in and correct any real problems or blatant performance
+       issues, otherwise cap it"): [drift, ice that grows on the way, the dissolve and the leading bubble's
+       switch](Docs/Tasks/Design/N6_8_Frost.md#what-comes-next-on-top-of-the-checkpoint) are in main, for the operator
+       to see. The floes' light is closed. The rest is
        [deferred](Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026). The least it may look like is
        `f6_own_12`, in `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_light_everywhere`; pictures and
        verdicts of this round in `20261226_ice_clear_nine` beside it.
     3. [ ] Corrections and enhancements of the primitives that stand, each on its own page: Rain Slick's stones, Shadow
        Theatre's shadow edges and brown slab, Canopy Cut's stand, Rainfall Echo in orbit and in long silences, and what
        older presets can take from newer ones.
-    4. [ ] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), and with it the
-       [bubble before the lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat: one glass, one
-       film.
+    4. [~] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13): built with the
+       ice, on in Ice Passage; the operator chooses where else. [ ] Left: the [bubble before the
+       lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat.
     5. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
   - *The native core, a job always in it* (operator, 26 Dec: core builds are always fine when they are a real gain; the
     core is to be improved and refined, which is why it was built). Each change is built when it is ready and waits for
@@ -211,14 +210,24 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            main since 26 Dec (ABI 95), read by an auditor. With it DLSS is no longer on offer where the driver lacks
            what it needs.
     5. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones are done (26 Dec: 1.36 ms at 4K, 2.01
-       before; [the page](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use) has two small faults left), next [the
-       candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and after; the picture stays
-       the same. With them [the upscalers that do not save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): since
-       27 Dec both make Extruded Bubble and Concrete Rain lighter, DLSS with its light model.
+       before; [the page](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use) has two small faults left). Next, by what
+       they may give: first [Rain Slick, which misses its rate at 4K](Docs/Tasks/Performance.md#8w-waveform-reference),
+       then [a big bubble's glass near the eye](Docs/Tasks/Performance.md#upscalers-that-do-not-save), which costs Night
+       Water three quarters of a picture on a loud beat, then what a new size costs in Concrete Rain, then its [finished
+       street kept on the disk](Docs/Tasks/Design/Concrete_Rain_Handover.md#left-open), then what Ice Passage costs at
+       any size (19 % of the card at 1080p for 43 at 4K, where Night Water goes from 38 to 8) and its ceiling drawn
+       depth first (2.4 of the dearest preset's 5.0 ms), Waveform's floor and its cleared scene, Extruded Bubble's
+       shafts where no light falls and kelp behind rock ([the candidates](Docs/Tasks/Performance.md#8v-vulkan-path)).
+       The lead times each before and after; the picture stays the same. With them [the upscalers that do not
+       save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): since 27 Dec both make Extruded Bubble and Concrete
+       Rain lighter, DLSS with its light model.
     6. [ ] What is left of a [resize](Docs/Tasks/NativeCoreOneBuild.md#beside-step-1): a slow drag that costs 1.1 to 1.6
            ms a frame more (1d), and the one long frame that makes the settled feature (35 to 45 ms with DLSS).
-    7. [ ] A transition is seen from its first frame (the audit's 3: its clock with the shaders' lists, then the photos
-       that are copied whole).
+    7. [~] A transition is seen from its first frame ([the audit's
+           3](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md#3-the-start-of-a-transition)): built with ABI 98 on 27
+           Dec. A run begins with its first drawn frame and lasts its whole time, the next one is drawn once out of
+           sight while the photo before it stands, and the photos are no longer copied. What the start's own transition
+           still waits for is a [side defect](Docs/Tasks/SideDefects.md).
     8. [ ] The native checks' halves that compare with the old stage (12, about 1,500 lines), with `tools/gl_reference/`
        (27 files, 5,700 lines) and their tests, once the ice preset is in main, because two labs are its builder's (the
        [Python audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4). With them the code that stored
@@ -245,7 +254,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     7. [x] [A Qt object is never ended by a background thread](Docs/Tasks/SideDefects.md#qt-ends-on-a-worker) (R-318, in
            main since 26 Dec): six groups of the app's objects had no owner, and three older ones; a test names the
            next.
-    8. [ ] The Python audit's C5, D3 and B5.
+    8. [ ] The Python audit's C5 and B5. D3 is settled: another order of the tests saves nothing, so [the slowest
+           tests](Docs/Tasks/Hygiene.md) get faster (at work since 27 Dec).
   - *The player's audio core:*
     1. [x] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md): in main since 26 Dec.
     2. [~] The searching job for damaged files (the same page, E1): in main since 26 Dec. Its first long search went
@@ -257,11 +267,14 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     3. [~] Night Mode: loud places down and quiet ones up inside a song, for listening at low volume. Off by default.
        Not the same as ReplayGain, which gives a whole song one level and is built. In the core since 27 Dec; it has no
        lamp in the player, and the operator's first listening could not judge it, because their PC levels the sound a
-       second time. [ ] **Next, with the first builder that is free:** [a way past the PC's own sound
-       effects](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#night-mode) (operator, 27 Dec), then the same
-       listening again. [ ] Behind it, a trial of a small [Vocal
+       second time. [x] [The way past the PC's own sound
+       effects](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-operators-listening) (operator, 27 Dec)
+       works on their PC: what comes out is what the player sends. [ ] **Next, with the first builder that is free:**
+       [Night Mode planned ahead](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#night-mode-planned-ahead)
+       from the whole song, one level for each section, in place of the one that follows (operator, 27 Dec); then they
+       listen to it with the PC's effects skipped. [ ] Behind it, a trial of a small [Vocal
        Boost](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones)
-       without any AI model (operator, 26 Dec: "if it is reliable").
+       without any AI model (operator, 26 Dec: "if it is reliable"), by one amount for the whole song.
     4. [ ] One fixed level of every song for the Visualizers.
     5. [ ] [FFmpeg leaves all
        products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss).
@@ -299,8 +312,8 @@ system as it is. When simulated load is needed, use the game60 harness. Disclose
   Lake's [Rainfall Echo](Docs/Tasks/Design/N6_1_Surface.md) and [Crescent
   Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), Extruded Bubble's [Abyssal
   Lanterns](Docs/Tasks/Design/N4_m_Lights.md), and Shadow Theatre and Canopy Cut ([N4.h's open
-  steps](Docs/Tasks/Design/N4_h_Shadows.md#open-steps-in-order)). Kelp Cathedral (N6.2) is done. **Under way, the last
-  one: Extruded Bubble's ice (N6.8)**, which ends with what is at work now. **New primitives after it are
+  steps](Docs/Tasks/Design/N4_h_Shadows.md#open-steps-in-order)). Kelp Cathedral (N6.2) is done. Extruded Bubble's ice
+  (N6.8) was the last one, closed 27 Dec. **New primitives after it are
   [deferred](Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026)** (operator, 27 Dec), Smoke Signals' new
   design among them; what stands is still corrected and enhanced. So Concrete Rain no longer waits for them. The pages:
   [each primitive's checklist](Docs/Tasks/Design/README.md), the [visual targets](Docs/Tasks/Design/Mockups.md), the

@@ -21,7 +21,7 @@ Findings 1, 2, 3 (the files), 5 and 9 were checked against the source before dec
 | 1, extra slot, after the older theme pairs | 2 (packs without Direct3D and Metal, SPIR-V alone for a Vulkan-only mode), 3's files through `shader_packs`, 5 (the capture primes before it warms all), 17, 11 | No core build, no 3D run beyond the named tests; each mode and transition change gets shorter |
 | 2, one change of the core with one ABI step: [the plan](../Tasks/NativeCoreOneBuild.md) | 1 with 9 (measured first by a scripted resize), 8, 18, 16's one admission and the checks of its four lists, the seven constants named by `runtime_info()` | Small, and each is built when it stands (operator, 26 Dec: a core build costs nothing) |
 | 3 | 6 (the count), then 7 with 14's first cut | The count proves 7 and all that follows; 7 needs the program's half apart |
-| 4 | 3's clock: the next transition's program is made ready while the photo before it stands; then 3's photos | The start is seen in full instead of ended later |
+| 4, built 27 Dec (ABI 98) | 3's clock: the next transition's program is made ready while the photo before it stands; then 3's photos | The start is seen in full instead of ended later |
 | With the player | 4: `keep_window_devices` once the player's window has its picture; the lent item between hosts; 10 before the host of 8.5 | Written into [Hosts](../Future_Work/ShittyMusicPlayer/Hosts.md) 8.0 |
 | With C2 step 4 of the [Python side](Code_Audit_Python_2026-12-24.md) | 12: the reference halves go, and with them the stored pictures of deleted renderers. "Native before against native after" has been the rule since the last mode was ported | After batch 2 |
 | Before the next mesh pass | 15 | Waveform's stones alone do not pay for it |
@@ -129,20 +129,38 @@ Three things at the same moment, all in `rendering/quick/render/native_backgroun
   warm-up and every later run open no file (`tests/test_transition_warm_units.py`, counted by the interpreter's own
   audit event). For Crumble's 19 packs that is 5.5 ms to 0.9 on the GUI thread of a busy machine whose system already
   held the files; what it saves on a cold disk was not measured.
-- **Photos (M).** `_start_run` hands the new photo over (`:702`) and the core copies it on the GUI thread, 33 MB at 4K,
-  and again for each field that reads it (`:740`). `PresentationImage.rgba8` is a `bytes` object that never changes, so
-  the core could hold a reference (given back on the GUI thread through the item's notifier) and let the upload job read
-  from it.
-- **The clock (M).** A run without fields samples from its request (`_clock_offset_ns = 0`), but the core keeps the old
-  photo until the new program's pipelines are made (`warmStep`, about 2 ms of them a record). So the effect joins its
-  own course late: by a few frames with the pipelines stored, by more after an update or a new driver. A run with fields
-  does better, since its clock starts when they are ready. Moving the start alone is no cure: the controller ends the
-  run at `end_ns`, so a later start would be cut off at the end, and the fields solve that only within half their
-  settled margin. Either the run's end moves with its first drawn record, or its program is made ready during the photo
-  before it. The second is the better one and needs a way to warm a program that is not drawn yet.
-- **Measured by:** `composite_mode_texture` and `composite_mode_program` timed at a start; for the clock `warming_kept`
-  of the layer's state, read before and after a run as the trace already does with `waiting_kept`. **Risk:** low.
-  **Collides:** nothing.
+- **Photos (M). Built, 27 Dec (ABI 98).** The core copied the new photo on the GUI thread, 33 MB at 4K, and once more
+  for each field that reads it. Now it holds a reference to the `bytes` object (`PyBytesOwner` in `module.cpp`, from 256
+  KB up; a smaller picture is still copied), one for all that read it. The upload job reads from it, and the reference
+  goes back on the GUI thread, by a queued call. `tests/test_native_lent_pixels.py` counts the references: held once a
+  use, all back afterwards, also for a photo that was replaced before any frame read it.
+- **The clock (M). Built, 27 Dec, both ways,** because the second alone does not help a run nobody could prepare.
+  - *A run waits for its first frame.* It stands at its first place, 1 ms into its course, until the core says that its
+    program was drawn (`ContentStatus.program_drawn`). Its course and its whole duration begin with that frame
+    (`TransitionRun.begin`, `QuickTransitionController.begin_if_current`), so nothing is cut off at the end. Where no
+    frame comes for 5 s, or the core cannot draw the run, it begins by the clock. The older way of the runs with fields
+    (`_clock_offset_ns`, `field_deadline_ms`) is gone.
+  - *The next run is drawn once while the photo before it stands* (`render/transition_rehearsal.py`): the background
+    layer's own run start on a stage of a sixteenth of the display's sides, beside the window's picture, as the last
+    step of the idle warm-up; once for a transition and its settings in a window. The window's device keeps what a
+    pipeline was made from, so the run's own takes 0.2 to 2.4 ms. The shaders' lists of ABI 92 could not do it: they
+    fill the driver's store for the next process and can lack a pass; the run's own start cannot.
+  - *Not covered:* the warm-up goes on only when a frame is rendered. On a display where nothing moves, or right after
+    a change, the run is not rehearsed; it then waits up to a quarter of a second on the standing photo and begins at
+    its beginning all the same ([side defect](../Tasks/SideDefects.md)).
+- **Measured** (4K, runs of 2 s, private desktop, the old and the new tree in turns;
+  `.artifacts/evidence/native_core/transition_start/`):
+
+  | First drawn frame's place in its run | Before | Now |
+  | --- | --- | --- |
+  | Eight transitions, pipelines stored | 0.016 to 0.034 | 0.0005 |
+  | The same, nothing stored | 0.021 to 0.118 | 0.0005 |
+  | Beside Extruded Bubble | 0.027 to 0.054 | 0.0005 |
+  | The start's own transition | 0.050 to 0.18 | 0.0008 |
+
+  The GUI thread's work at a start fell from 8 to 28 ms to 1 to 9, and with nothing stored the longest gap between two
+  frames at a start from 13 to 85 ms to 14 to 21. All 27 transitions at six places of their run are the same to the bit
+  as before.
 
 ### 4. What SMP needs of the core
 

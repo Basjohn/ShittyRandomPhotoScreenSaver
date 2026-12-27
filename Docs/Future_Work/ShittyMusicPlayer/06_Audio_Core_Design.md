@@ -45,6 +45,7 @@ do.
   - [The equalizer](#the-equalizer)
   - [The speakers: one stage, behind the ring](#the-speakers-one-stage-behind-the-ring)
   - [Night Mode](#night-mode)
+  - [Past the PC's sound effects](#past-the-pcs-sound-effects)
 - [14. For the next builder](#14-for-the-next-builder)
   - [A decoder, from the file to its tests](#a-decoder-from-the-file-to-its-tests)
   - [Sound and devices](#sound-and-devices)
@@ -922,8 +923,9 @@ the reel joins it. Built `[~]`.
   makes no sound by itself.
 - **One state record, whole and numbered; the newest wins.** It holds the current and next track, its codec and format,
   the place that is heard now, the clock record, the segments, volume and mute, whether the sound is the file's own, the
-  output with asked and given format, the gaps of a [damaged file](#damage-inside-a-song), and the counters, those of
-  the [limiter](#the-limiter) among them.
+  output with asked and given format, whether its sound goes [past the PC's effects](#past-the-pcs-sound-effects) and
+  why not, the gaps of a [damaged file](#damage-inside-a-song), and the counters, those of the [limiter](#the-limiter)
+  among them.
 - **What must not be lost is numbered inside it:** the last 64 results (a command done or refused, a track ended or
   failed), each with a reason. The host reads on from the number it saw last and notices if one is missing.
 - **Python is woken by a system event,** a Windows event or a Linux `eventfd`, and only when something changed
@@ -971,7 +973,7 @@ The user has one of two wishes: "follow the system" or "this device".
 | The device in use is unplugged, switched off or lost | **pause**, place kept, also if the system has a new default | **pause**, place kept |
 | Headphones are pulled out of a device that stays, as in most laptops | **pause**, place kept | the same |
 | It comes back | shown as ready, stays paused | shown as ready, stays paused |
-| Its format is changed in the system | opened again, goes on | opened again, goes on |
+| Its format is changed in the system, or the user wants it [past the effects](#past-the-pcs-sound-effects) or not any more | opened again, goes on | opened again, goes on |
 | It takes no more sound for a second, or fails | opened again, goes on. After three such ends within ten seconds each: pause, and said so | the same |
 | Exclusive use or the format is refused | said so. Never a silent change of mode or rate | the same |
 
@@ -1077,8 +1079,8 @@ The user has one of two wishes: "follow the system" or "this device".
     Play button. After it the next song, a pause and another device need no new one.
   - *Shared use only.* The door never lets a stream through that wants a device alone, pressed or not.
   - *Soft at every start.* The engine begins at -20 dB, not only the slider (-40 until 27 Dec: far too soft to judge
-    anything by). From there the volume rises slowly, as in
-    every engine ([threads](#6-threads)), and the limiter stands behind it.
+    anything by; [another look](#past-the-pcs-sound-effects) is due). From there the volume rises slowly, as in every
+    engine ([threads](#6-threads)), and the limiter stands behind it.
   - *In memory for us.* `--memory` gives it the memory output, and without that argument it does not even load its
     module on a desktop that is not the user's, where every test runs. `tests/test_smp_no_sound_here.py` holds the three
     rules above, fitted to this tool.
@@ -1574,23 +1576,112 @@ Tech 3342: the last three seconds each, from the tenth to the 95th of a hundred.
   above -26, most likely the Realtek driver's loudness equalization. It moved by 104 dB a minute, Night Mode by 40 with
   its six switchings. Of three sudden soft places one was the PC's (it took 8 dB away, Night Mode 1), one was Night Mode
   being switched off, one both together. So this run says little about Night Mode itself.
-- [ ] **A way past the PC's own sound effects** (operator, 27 Dec: "The player gets an option to skip the PC's
-      effects"). The design is the lead's:
-  - Windows calls it a raw stream: `AUDCLNT_STREAMOPTIONS_RAW` in the properties that `introduce` in
-    `src/device/wasapi.cpp` sets already. The device stays shared, other programs sound as before, and what a device
-    does always stays.
-  - Off by default: who has an equalizer or a correction for headphones in Windows wants it heard. Kept for each device,
-    beside its volume.
-  - The state says for each device whether it offers this, and what the open stream really has. Where it is not on
-    offer, and on Linux, the option is greyed with its reason. A device that refuses plays as before, and the state says
-    so.
-  - Switched while a song plays, the stream opens anew behind the usual fade and goes on at the same frame.
-  - The test player gets it beside Night Mode, and with it another look at the level it begins at: at -20 dB the
-    operator went to 0 at once, and without the PC's 20 dB quiet songs are softer still.
-  - Proof on pretended devices: asked for, not on offer, refused, switched in the middle, another device. Then the
-    operator's own listening with the PC's output read beside it, on their yes for that run: with Night Mode off the
-    output must follow what the player sends.
 - *Keeps open:* another strength, if somebody has a use for it; a way that follows the volume and not a switch.
+
+#### Night Mode planned ahead
+
+- [ ] **It takes the place of the hand that follows** (operator, 27 Dec: "Dynamics ALWAYS fail in music. The smarter
+  method is to assess the waveform early if you are going to boost and prepare the adjustment before hand or do the
+  adjustment statically to give a reliable experience."). What is built above goes when this is in; two ways side by
+  side are not kept.
+  - **The song's loudness line.** The pass that [measures a song](#measuring-a-song) also gives how loud every half
+    second is, one byte each: 480 bytes for four minutes. It lies in the library's database [beside the
+    waveform](Library.md) (operator: "our database can contain waveform information"). The waveform itself cannot serve:
+    it has 1000 places whatever the song's length, and peaks do not say how loud something is to the ear.
+  - **The line is cut into sections** where the song itself changes, none shorter than 8 s. **Each section gets one
+    level,** half of the way to the song's loudness as today, and inside a section nothing moves: a beat, a phrase and
+    a fade stay as they were mixed. Between two sections the level goes slowly, at most 3 dB a second: down before the
+    loud one begins, up once the quiet one has begun.
+  - **A lift ends where the section's own highest peak would reach the limiter,** which is known beforehand. Silence is
+    not lifted, as today.
+  - **The same every time,** also behind a jump, because it hangs on the place in the song and on nothing heard before.
+    So it needs no reel of its own, and an album goes on into its next song by both plans.
+  - **A song nobody has measured** keeps one fixed level until its plan is there, 0.4 to 1.8 s for nearly all formats,
+    and then goes over to it as between two sections. What has no end, a radio station, stays at one level.
+  - **The plan is made when a song is loaded,** from the line in the database, not stored itself: it takes a hundredth
+    of a second, and a better way of making it then needs no second pass over the files.
+  - **Tried by the lead on six of the operator's songs** (27 Dec, in memory, a rough script and no core code; evidence:
+    `.artifacts/evidence/media/night_planned/20261227_trial/`). The range is that of EBU Tech 3342 in LU; "moves" is the
+    share of the song in which the level changes by more than 0.3 dB within a second, and by how much in a minute:
+
+    | Song | Range as it is | Today | Planned | Today moves | Planned moves |
+    | --- | --- | --- | --- | --- | --- |
+    | 1 | 14.8 | 9.7 | 9.4 | 37 %, 21 dB | 7 %, 6 dB |
+    | 2 | 17.5 | 9.4 | 10.0 | 17 %, 15 dB | 5 %, 6 dB |
+    | 3 | 15.2 | 9.8 | 10.9 | 54 %, 39 dB | 11 %, 11 dB |
+    | 4 | 12.9 | 7.0 | 7.1 | 30 %, 19 dB | 7 %, 6 dB |
+    | 5 | 11.6 | 6.9 | 7.0 | 31 %, 20 dB | 6 %, 6 dB |
+    | 6 | 13.4 | 7.8 | 7.2 | 48 %, 30 dB | 12 %, 12 dB |
+
+    Each song got 9 to 15 sections. Sections whose levels differ by less than a listener notices should become one: the
+    rough script does not do that yet, and it would move less still.
+  - **Judged by** the same numbers, the pictures of `tools/smp_sound_picture.py`, and the operator's ear with the PC's
+    effects skipped.
+
+### Past the PC's sound effects
+
+- [~] **The player can leave out what the PC does to its sound** (operator, 27 Dec: "Build the bypass. The player gets
+  an option to skip the PC's effects"). Built 27 Dec, proven on pretended devices, and the same day on the operator's
+  own [device](#the-operators-listening).
+  - **Windows calls it a raw stream** (`AUDCLNT_STREAMOPTIONS_RAW`). The device stays shared and other programs sound as
+    before. Off by default: who has an equalizer or a correction for headphones in Windows wants it heard.
+  - **It is a wish about the way to a device:** `raw` in the `output` command, beside the device and `alone`
+    (`Route::raw`, `Setup::raw`). So a host can keep one for each device. On a device that never played before, the
+    first sound comes before any host can answer; that waits for the same table as [each device's
+    volume](Settings.md#9-player-oriented-settings-preserve-srpss-dormancy-add-safe-live-policy).
+  - **The state's `device` says it all:** in `all`, for each device, whether it offers this; in `raw`, whether the sound
+    goes that way, and never only that it was asked for; in `effects`, one sentence why it cannot. All of it is known
+    before the first press, so a switch is greyed with its reason from the start.
+  - **Windows is asked for the mix of such sound with the same properties,** and only then is the stream opened. The
+    usual stream is now asked in this order too, as in Microsoft's own example. A raw mix can have another rate or other
+    speakers.
+  - **Switched while a song plays,** the sound fades, the stream opens anew and goes on at the same frame. A wish that
+    changes nothing interrupts nothing.
+  - **A device that refuses plays as before,** whether it says no to the question, at the opening, or takes three
+    streams and plays none. The state says so. It is asked again when the user moves the switch, and not before.
+  - **On Linux it is never on offer.** Effects are devices of their own there, and who chooses the device behind them is
+    past them; the state says that.
+  - **What Windows promises.** `System.Devices.AudioDevice.RawProcessingSupported` is written down for each device;
+    reading it opens nothing. Microsoft: if it is true an application may ask for a raw stream, if it is false it may
+    not. A missing one counts as no, as in Chromium.
+  - **What it does not promise.** That the opening succeeds: Windows has an error of its own for that
+    (`AUDCLNT_E_RAW_MODE_UNSUPPORTED`). And that nothing is left: an effect that a driver has hooked in *for the whole
+    device* "is always applied, even to raw streams". Only what works on one stream is certainly gone; what works on a
+    group of streams can have a raw form of its own. The operator's Realtek has none of that kind that touches the
+    loudness. Where another PC has one, the ways left are its switch in the driver's own window or in Windows' settings,
+    and using the device alone.
+  - *Keeps open:* on Windows 11 an open stream can be asked which effects work on it, by name, and which of them it may
+    switch off
+    ([`IAudioEffectsManager`](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nn-audioclient-iaudioeffectsmanager)).
+    The state could then say what is left. Not needed on the operator's PC.
+  - Sources, all Microsoft's: [stream
+    options](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/ne-audioclient-audclnt_streamoptions), [the
+    property](https://learn.microsoft.com/en-us/windows/win32/properties/props-system-devices-audiodevice-rawprocessingsupported),
+    [who may ask](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/audio-signal-processing-modes), [the
+    order of the calls](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/low-latency-audio), [what
+    stays](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/audio-processing-object-architecture).
+#### The operator's listening
+
+- [x] **It works on the operator's PC** (27 Dec, 119 s of one song, the PC's output read beside it for the last 35 s, on
+  their yes). With the effects skipped, what comes out is as loud as what the player sends, to 0.1 dB in three of four
+  stretches, with Night Mode off and on; the fourth is short and within 0.4. With the PC's effects it is 7 to 10 dB
+  louder. The switch moved seven times in the song without a gap or a late block. Evidence:
+  `.artifacts/evidence/media/pc_effects/20261227_listening/`.
+  - **They preferred the sound with the PC's effects,** "but it's not about preference but accuracy". The accurate one
+    is the skipped one. The two were not equally loud, and of two sounds the louder one usually pleases more, so this
+    does not say that the effects themselves sound better. The option stays off by default.
+  - **Surround was 13 dB softer than Everywhere** at the same volume, and 7 softer than the song as recorded. The stage
+    [takes 6 dB](#the-speakers-one-stage-behind-the-ring) for Surround and can give them back only below half the
+    volume, and this run was at full volume. To be judged when the player gets its own volume, because a listener takes
+    it for a fault.
+- [ ] **Night Mode heard by itself,** with the effects skipped. The operator had it on three times in this run and has
+  not said how it was.
+- [ ] **The level the test player begins at,** for the operator to decide. The builder proposes -10 dB in place of -20.
+  The run of 27 Dec began there, and 11 seconds after the skip was switched on the operator went to 0. A song is then at
+  -28 LUFS, 14 dB below what streaming services play, and a loud master that nobody has measured yet at about -18, still
+  below them. So whatever the PC adds, no start is louder than what the same PC plays otherwise. With the effects
+  skipped the player at 0 dB plays at -18 LUFS, only as loud as its start was with the PC's 20 dB: what is missing then
+  belongs to the volume of the PC.
 
 ## 14. For the next builder
 
@@ -1806,7 +1897,7 @@ parts of one song may have unlike channels. A stage that must know what a song h
 
 | Wall | How high | What is left |
 | --- | --- | --- |
-| **Shared mode on Windows** ends in Windows' own mixer, with its limiter and the user's "enhancements" | exact bits are impossible there, for every player | exclusive mode; asking for the raw stream where the driver offers it |
+| **Shared mode on Windows** ends in Windows' own mixer, with its limiter and the user's "enhancements" | exact bits are impossible there, for every player | exclusive mode; [a raw stream](#past-the-pcs-sound-effects) where the driver offers it, past the effects that are not hooked in for the whole device |
 | **Bluetooth and some HDMI receivers** report their delay wrongly or not at all | "heard at" can be 100 to 300 ms off | a correction per device, set by the user |
 | **Two songs of different rates in exclusive mode** need the device opened again | a short gap | convert the second one, the user's choice |
 | **DSD without conversion** needs DoP or a driver of its own | the format carries it; drivers decide | the first DSD step finds out |

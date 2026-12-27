@@ -20,6 +20,10 @@ from .state import (
 
 logger = get_logger(__name__)
 
+#: How long a waiting run may wait for its first frame. It covers a driver that has to make every pipeline anew; past it
+#: (a window that is no longer shown, a frame that never comes) the run begins by the clock and ends as any other.
+FIRST_FRAME_LIMIT_MS = 5000
+
 
 class QuickTransitionController(QObject):
     """Own deadlines/completion; render code only samples immutable runs."""
@@ -73,9 +77,13 @@ class QuickTransitionController(QObject):
         self,
         request: TransitionRequest,
         *,
+        waiting: bool = False,
         on_finalized: Callable[[TransitionCompletion], None] | None = None,
     ) -> TransitionRun:
-        """Start one request; interruption requires an explicit cancel first."""
+        """Start one request; interruption requires an explicit cancel first.
+
+        ``waiting``: whoever draws the run says when its first frame was drawn (``begin_if_current``); its course and
+        its whole duration start there."""
 
         if self._closed or self._closing:
             raise RuntimeError("Quick transition controller is closed")
@@ -92,6 +100,7 @@ class QuickTransitionController(QObject):
             run_id=self._next_run_id,
             request=request,
             start_ns=self._clock_ns(),
+            waiting=waiting,
         )
         self._next_run_id += 1
         self._active_run = run
@@ -112,8 +121,35 @@ class QuickTransitionController(QObject):
                 )
             raise
         self.run_changed.emit(run)
+        current = self._active_run
+        if current is not None and current.begun_from(run):
+            run = current                         # it could not be drawn, so it begins at once, by the clock
         self.run_started.emit(run)
         return run
+
+    def begin_if_current(
+        self,
+        *,
+        run_id: int,
+        runtime_generation: int,
+        first_frame_ns: int,
+    ) -> bool:
+        """The current run's first frame was drawn, given at ``first_frame_ns``: its course begins with that frame and
+        its deadline moves with it. Only a run that waits; every other call is stale."""
+
+        run = self._active_run
+        if (
+            run is None
+            or not run.waiting
+            or run.run_id != int(run_id)
+            or run.request.runtime_generation != int(runtime_generation)
+        ):
+            return False
+        begun = run.begin(first_frame_ns)
+        self._active_run = begun
+        self._schedule_deadline(begun)
+        self.run_changed.emit(begun)
+        return True
 
     def finish_if_current(
         self,
@@ -132,7 +168,12 @@ class QuickTransitionController(QObject):
         ):
             return False
         now = self._clock_ns() if now_ns is None else int(now_ns)
-        if now < run.end_ns:
+        if run.waiting and now >= self._deadline_ns(run):
+            logger.warning("[QUICK] No frame of transition %s was drawn within %d ms; it begins by the clock",
+                           run.request.transition_id, FIRST_FRAME_LIMIT_MS)
+            self.begin_if_current(run_id=run.run_id, runtime_generation=runtime_generation, first_frame_ns=now)
+            return False
+        if run.waiting or now < run.end_ns:
             self._schedule_deadline(run, now_ns=now)
             return False
         self._finalize(
@@ -204,6 +245,7 @@ class QuickTransitionController(QObject):
             "next_run_id": self._next_run_id,
             "completion_count": self._completion_count,
             "active_run_id": None if run is None else run.run_id,
+            "active_run_waiting": run is not None and run.waiting,
             "active_transition_id": (
                 None if run is None else run.request.transition_id
             ),
@@ -238,6 +280,11 @@ class QuickTransitionController(QObject):
             runtime_generation=run.request.runtime_generation,
         )
 
+    @staticmethod
+    def _deadline_ns(run: TransitionRun) -> int:
+        """The next moment the controller acts on ``run`` by itself."""
+        return run.start_ns + FIRST_FRAME_LIMIT_MS * 1_000_000 if run.waiting else run.end_ns
+
     def _schedule_deadline(
         self,
         run: TransitionRun,
@@ -245,7 +292,7 @@ class QuickTransitionController(QObject):
         now_ns: int | None = None,
     ) -> None:
         now = self._clock_ns() if now_ns is None else int(now_ns)
-        remaining_ns = max(0, run.end_ns - now)
+        remaining_ns = max(0, self._deadline_ns(run) - now)
         self._timer.start(max(1, math.ceil(remaining_ns / 1_000_000.0)))
 
     def _finalize(

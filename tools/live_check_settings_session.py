@@ -554,11 +554,17 @@ class SettingsSessionDriver:
             return result
 
         set_run = scene_class.set_transition_run
+        under_way: dict[int, int] = {}      # a run is handed over again once its first frame was drawn: noted once
 
         def recorded_run(scene, run, *args, **kwargs):
             result = set_run(scene, run, *args, **kwargs)
             try:
-                if result:
+                run_id = None if run is None else int(getattr(run, "run_id", -1))
+                if result and (run is None or under_way.get(id(scene)) != run_id):
+                    if run is None:
+                        under_way.pop(id(scene), None)
+                    else:
+                        under_way[id(scene)] = run_id
                     request = getattr(run, "request", None)
                     driver._photo["runs"].append(
                         {"perf_ns": time.perf_counter_ns(), "event": "start" if run is not None else "end",

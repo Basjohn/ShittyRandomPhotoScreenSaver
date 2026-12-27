@@ -144,4 +144,16 @@ Reason told(Answer answer, bool alone)
     return {};
 }
 
+std::string stays(Answer offered, bool refused)
+{
+    if (refused)
+        return "This device refused to play without the system's sound effects, so it plays with them.";
+    switch (offered) {
+    case Answer::Done: return {};
+    case Answer::Barred:
+        return "This system cannot leave its sound effects out. They are devices of their own here: choose the device behind them.";
+    default: return "This device does not offer to leave the system's sound effects out.";
+    }
+}
+
 } // namespace srpss_audio

@@ -456,6 +456,8 @@ class QuickSceneController(QObject):
     """The sole creator/retirement owner for one display's runtime Quick items."""
 
     readiness_changed = Signal(object)
+    #: A waiting transition run's first frame was drawn: (the run, the clock's nanoseconds that frame was given at).
+    transition_first_frame = Signal(object, object)
     paused_resume_clicked = Signal()      # the PAUSED box was clicked while a click resumes
     overlay_control_clicked = Signal(str)  # an overlay control glyph was clicked (its id, rendering.quick.overlay_controls)
     jedi_mode_requested = Signal(str, str)
@@ -728,6 +730,7 @@ class QuickSceneController(QObject):
             root,
             screen_index=self._window.screen_index,
         )
+        self._background_item.transition_first_frame.connect(self.transition_first_frame)
         self._background_item.setObjectName("backgroundRenderItem")
         self._background_item.setZ(0.0)
         if not root.setProperty("transitionRenderItem", self._background_item):
@@ -2385,14 +2388,20 @@ class QuickSceneController(QObject):
             "ridden_ticks": int(root.property("transitionFrameRiddenTicks") or 0),
         }
 
-    def schedule_transition_warm_step(self, transition_id: str, parameters, reporter, ticket: int) -> bool:
-        """Submit a single idle, GL-context-owned preparation job; never repaint."""
+    def schedule_transition_warm_step(self, spec, reporter, ticket: int) -> bool:
+        """One idle unit of the run ``spec`` (``ResolvedQuickTransitionSpec``) asks for; never a repaint for it."""
         if not self._readiness.admission_open:
             return False
-        return self.background_item.schedule_warm_step(transition_id, parameters, reporter, ticket)
+        return self.background_item.schedule_warm_step(spec, reporter, ticket)
 
     def cancel_transition_warm_up(self) -> None:
         self.background_item.cancel_warm_up()
+
+    @property
+    def tells_transition_first_frame(self) -> bool:
+        """Whether a run started now would have its first drawn frame told (``transition_first_frame``)."""
+        item = self._background_item
+        return self._readiness.admission_open and item is not None and item.tells_first_frame
 
     def set_transition_run(self, run: TransitionRun | None) -> bool:
         """Publish the current generation-fenced run into the Quick sync path."""
@@ -2408,7 +2417,8 @@ class QuickSceneController(QObject):
         if run is not None:
             if run.run_id < self._last_transition_run_id:
                 return False
-            if run.run_id == self._last_transition_run_id and current != run:
+            if (run.run_id == self._last_transition_run_id and current != run
+                    and not run.begun_from(current)):
                 return False
             self._last_transition_run_id = run.run_id
         elif current is not None:

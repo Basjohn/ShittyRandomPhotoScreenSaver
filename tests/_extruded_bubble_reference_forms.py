@@ -115,7 +115,7 @@ def place_cluster(self, cluster, members):
         m.x, m.y, m.z = (c + d for c, d in zip((cluster.x, cluster.y, cluster.z), m.offset))
 
 
-def advance_clusters(self, steering, meander, group_drift, t, direction, across, depth_axis, axis_origin, speed, dt):
+def advance_clusters(self, steering, meander, group_drift, t, direction, across, depth_axis, axis_origin, speed, dt, leaning=None):
     by_ident = {b.ident: b for b in self._bubbles} if self._clusters else {}
     for c in self._clusters.values():
         members = [by_ident.get(i) for i in c.members]
@@ -130,6 +130,8 @@ def advance_clusters(self, steering, meander, group_drift, t, direction, across,
         c.y += dt * (direction[1] * forward + across[1] * wander + c.push[1] + steer[1])
         c.z += dt * (direction[2] * forward + across[2] * wander + c.push[2] + steer[2])
         c.push = sim._decayed(c.push, dt)
+        for m in members if leaning is not None else ():
+            m.lean = sim._leant(m.lean, tuple(across[k] * wander + steer[k] for k in range(3)), leaning)
         merge = 1.0 - math.exp(-dt / sim._FUSE_SECONDS)
         c.edges = [(left, right, axis, ratio + (min(ratio, sim._FUSE_RATIO) - ratio) * merge)
                    for left, right, axis, ratio in c.edges]
@@ -204,7 +206,10 @@ def snapshot(self, direction, speed, controls, dt):
                                       self._wakes(dt, controls.wake_trails, controls.soft_tails), self._passage, self._chain_activity,
                                       self._drift_log.families, self._drift_log.steps,
                                       chain_drive=self._chain_drive, particle_travel=self._particle_travel,
-                                      microbubble_travel=self._microbubble_travel)
+                                      microbubble_travel=self._microbubble_travel,
+                                      dissolved=tuple(1.0 - b.alpha if b.dissolves else 0.0 for b in self._bubbles)
+                                      if any(b.dissolves for b in self._bubbles) else (),
+                                      leans=self._leans_now() if controls.leans else ())
 
 
 def steer(kind, position, phase, t, direction, across, depth_axis, axis_origin, amount, *, ops=math):

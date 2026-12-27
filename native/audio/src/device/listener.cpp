@@ -22,8 +22,12 @@ public:
     std::string standard() override { return behind_->standard(); }
     bool present(const std::string &device) override { return behind_->present(device); }
     bool worn(const std::string &device) override { return behind_->worn(device); }
+    Answer bypasses(const std::string &device) override { return behind_->bypasses(device); }
 
-    Answer mix(const std::string &device, Format &format) override { return shut() ? Answer::Barred : behind_->mix(device, format); }
+    Answer mix(const std::string &device, bool raw, Format &format) override
+    {
+        return shut() ? Answer::Barred : behind_->mix(device, raw, format);
+    }
     Answer takes(const Setup &setup) override { return shut() || setup.alone ? Answer::Barred : behind_->takes(setup); }
     Answer open(const Setup &setup, std::unique_ptr<Stream> &stream) override
     {

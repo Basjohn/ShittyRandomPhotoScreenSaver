@@ -3,13 +3,18 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 import weakref
 
+from PySide6.QtCore import Signal
 from PySide6.QtQuick import QQuickItem, QSGNode
 
 from ..image_state import PresentationImage
 from ..transitions.state import TransitionRun
 from core.logging.logger import get_logger
+
+if TYPE_CHECKING:
+    from ..transitions.request_resolution import ResolvedQuickTransitionSpec
 
 logger = get_logger(__name__)
 
@@ -24,6 +29,9 @@ def _native_background_wanted() -> bool:
 
 class BackgroundRenderItem(QQuickItem):
     """Full-scene background: the image and run owner over the native background layer."""
+
+    #: The waiting run's first frame was drawn, or it cannot be: (the run, the clock's nanoseconds it was given at).
+    transition_first_frame = Signal(object, object)
 
     def __init__(
         self,
@@ -53,11 +61,14 @@ class BackgroundRenderItem(QQuickItem):
         self._degraded_drawn = False             # the degraded node was given a photo (background_drawn)
         # The hitch rows (22 Nov): a GUI-thread warm-up unit (the renderer module's import with its shader text build,
         # then the native layer's own) waits for the next frame the window renders anyway (afterRendering, queued),
-        # then runs alone: (transition id, weak reporter, ticket) while one is armed.
-        self._gui_warm_pending: tuple[str, weakref.ref, int] | None = None
+        # then runs alone: (the run's spec, weak reporter, ticket) while one is armed.
+        self._gui_warm_pending: tuple[ResolvedQuickTransitionSpec, weakref.ref, int] | None = None
         self._gui_warm_edge = None
+        # The next run drawn once out of sight (``transition_rehearsal``), and what this window has rehearsed.
+        self._rehearsal = None
+        self._rehearsed: set = set()
         self._closed = False
-        self.windowChanged.connect(self._cancel_warm_up)
+        self.windowChanged.connect(self._window_changed)
 
     @property
     def presentation_image(self) -> PresentationImage | None:
@@ -123,6 +134,7 @@ class BackgroundRenderItem(QQuickItem):
             self.widthChanged.connect(self._native_geometry_changed)
             self.heightChanged.connect(self._native_geometry_changed)
             self._native_layer.on_failure(self._native_layer_failed)
+            self._native_layer.on_first_frame(self._run_seen)
             self._native_layer.on_recovered(self._native_layer_recovered)
         elif self._degraded and image is not None and self._native_layer.opaque:
             # The layer draws again and has finished fading in over the degraded photo (never while it still fades:
@@ -156,6 +168,7 @@ class BackgroundRenderItem(QQuickItem):
         """The native background layer goes with the display generation, before its scene root, and the warm-up's window
         edge with it: its receiver is the application's child and ends only when it is closed (R-318). Idempotent."""
         self._closed = True                      # nothing is armed any more
+        self._end_rehearsal()
         self._gui_warm_pending = None
         edge, self._gui_warm_edge = self._gui_warm_edge, None
         if edge is not None:
@@ -164,6 +177,17 @@ class BackgroundRenderItem(QQuickItem):
         self._native_layer_wanted = False
         if layer is not None:
             layer.close()
+
+    @property
+    def tells_first_frame(self) -> bool:
+        """Whether the layer draws a run started now, so that its first frame is told (``transition_first_frame``).
+        Not on the degraded display, and not in a window that shows nothing: a run there keeps to the clock."""
+        window = self.window()
+        return (self._native_layer is not None and self._native_layer.drawing
+                and window is not None and window.isExposed())
+
+    def _run_seen(self, run: TransitionRun, first_frame_ns: int) -> None:
+        self.transition_first_frame.emit(run, first_frame_ns)
 
     def set_transition_run(self, run: TransitionRun | None) -> None:
         """Publish one immutable run for render-thread monotonic sampling."""
@@ -174,13 +198,15 @@ class BackgroundRenderItem(QQuickItem):
             return
         if run is not None:
             self._cancel_warm_up()   # the run prepares whatever is left itself
+            self._end_rehearsal()
         self._transition_run = run
         if self._native_layer is not None:
             self._native_layer.transition(run)   # N5.2a: the core draws the run on the native background's backend
 
-    def schedule_warm_step(self, transition_id: str, parameters, reporter, ticket: int) -> bool:
-        """GUI thread: one warm-up unit, with no rendering request: the renderer module's import and the native
-        layer's units on the GUI thread at the next frame rendered anyway. False when nothing is left.
+    def schedule_warm_step(self, spec: ResolvedQuickTransitionSpec, reporter, ticket: int) -> bool:
+        """GUI thread: one warm-up unit of the run ``spec`` asks for, with no rendering request: the renderer module's
+        import, the native layer's units and the run's rehearsal on the GUI thread at the next frame rendered anyway.
+        False when nothing is left.
 
         Only the shared idle-preparation owner may call this. A hidden or
         retiring window must fail closed instead of creating a repaint loop.
@@ -188,33 +214,61 @@ class BackgroundRenderItem(QQuickItem):
         window = self.window()
         if self._closed or window is None or not window.isExposed() or self._transition_run is not None:
             return False
-        if self._gui_warm_unit(str(transition_id)) is not None:
+        if self._gui_warm_unit(spec) is not None:
             # One GUI-thread unit first (the module's import before any GL step resolves the renderer on the render
             # thread), at the next frame rendered anyway: no frame is asked for.
             self._cancel_warm_up()
-            self._arm_gui_warm(window, str(transition_id), reporter, int(ticket))
+            self._arm_gui_warm(window, spec, reporter, int(ticket))
             return True
         return False
 
-    def _gui_warm_unit(self, transition_id: str):
-        """The next GUI-thread warm-up unit for ``transition_id`` (None: none left): the renderer module's (its
-        shared modules, its import, its shader text pieces: ``next_quick_transition_warm_unit``), then, on the native
-        background, the layer's own units."""
+    def _gui_warm_unit(self, spec: ResolvedQuickTransitionSpec):
+        """The next GUI-thread warm-up unit for ``spec`` (None: none left): the renderer module's (its shared modules,
+        its import, its shader text pieces: ``next_quick_transition_warm_unit``), then, on the native background, the
+        layer's own units, and last the run's rehearsal."""
         from rendering.quick.transitions import implementation_registry
 
-        unit = implementation_registry.next_quick_transition_warm_unit(transition_id)
+        unit = implementation_registry.next_quick_transition_warm_unit(spec.transition_id)
         if unit is not None:
             return unit
         layer = self._native_layer
-        return layer.next_warm_unit(transition_id) if layer is not None else None
+        if layer is None:
+            return None
+        return layer.next_warm_unit(spec.transition_id) or self._rehearsal_unit(layer, spec)
 
-    def _arm_gui_warm(self, window, transition_id: str, reporter, ticket: int) -> None:
+    def _rehearsal_unit(self, layer, spec: ResolvedQuickTransitionSpec):
+        """The run drawn once, small and out of sight, so its pipelines stand at its first frame. Once for a transition
+        and its settings: whatever came of it, this window does not try it again."""
+        from .transition_rehearsal import TransitionRehearsal, rehearsal_key
+
+        key = rehearsal_key(spec)
+        if key in self._rehearsed or not layer.rehearses():
+            return None
+
+        def rehearse() -> None:
+            self._rehearsed.add(key)
+            self._end_rehearsal()
+            self._rehearsal = TransitionRehearsal(layer.core, self, spec)
+
+        return rehearse
+
+    def _end_rehearsal(self) -> None:
+        rehearsal, self._rehearsal = self._rehearsal, None
+        if rehearsal is not None:
+            rehearsal.close()
+
+    def _window_changed(self) -> None:
+        self._cancel_warm_up()
+        self._end_rehearsal()
+        self._rehearsed.clear()                  # another window's device keeps none of it
+
+    def _arm_gui_warm(self, window, spec: ResolvedQuickTransitionSpec, reporter, ticket: int) -> None:
         if self._gui_warm_edge is None:
             from rendering.quick.visualizer.native_route import _WindowEdge
 
             # The one window-edge owner (``_WindowEdge``: a queued, one-shot GUI-thread edge, never a timer).
             self._gui_warm_edge = _WindowEdge("afterRendering", self._run_gui_warm)
-        self._gui_warm_pending = (transition_id, weakref.ref(reporter), ticket)
+        self._gui_warm_pending = (spec, weakref.ref(reporter), ticket)
         self._gui_warm_edge.arm(window)
 
     def _disarm_gui_warm(self) -> None:
@@ -228,14 +282,14 @@ class BackgroundRenderItem(QQuickItem):
         self._disarm_gui_warm()
         if pending is None or self._transition_run is not None:
             return                                # cancelled, or a run prepares whatever is left itself
-        transition_id, reporter_ref, ticket = pending
-        unit = self._gui_warm_unit(transition_id)
+        spec, reporter_ref, ticket = pending
+        unit = self._gui_warm_unit(spec)
         if unit is not None:
             try:
                 unit()
             except Exception:
-                logger.debug("[TRANSITION] A warm-up unit failed for %s", transition_id, exc_info=True)
-        done = self._gui_warm_unit(transition_id) is None
+                logger.debug("[TRANSITION] A warm-up unit failed for %s", spec.transition_id, exc_info=True)
+        done = self._gui_warm_unit(spec) is None
         reporter = reporter_ref()
         if reporter is not None:
             try:
@@ -247,7 +301,7 @@ class BackgroundRenderItem(QQuickItem):
         self._disarm_gui_warm()
 
     def cancel_warm_up(self) -> None:
-        """GUI owner: invalidate any queued idle render job."""
+        """GUI owner: invalidate any queued idle unit. A rehearsal already on its stage goes on to its own end."""
         self._cancel_warm_up()
 
     @property

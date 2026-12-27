@@ -1,6 +1,7 @@
 #include "mesh_shader_pass.h"
 
 #include "frame_work.h"
+#include "gpu_timer.h" // count_scene_passes: a mesh draw holds its own queries
 #include "pipeline_door.h"
 #include "vulkan_context.h"
 
@@ -31,6 +32,7 @@ QAtomicInteger<qint64> g_draws { 0 };
 QAtomicInteger<qint64> g_groups { 0 };
 QAtomicInteger<qint64> g_pipelines { 0 };
 QAtomicInteger<qint64> g_vertexForms { 0 };
+QAtomicInteger<int> g_skipReadsReady { 0 }; // harness only (setSkipMeshReadsReady)
 
 VkDevice deviceOf(quint64 handle)
 {
@@ -770,7 +772,11 @@ bool MeshShaderPass::draw(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshValu
                            { quint32(scissor.width()), quint32(scissor.height()) } };
     functions->vkCmdSetViewport(vcb, 0, 1, &view);
     functions->vkCmdSetScissor(vcb, 0, 1, &cut);
+    const GpuUnitBrackets *const timed = gpuUnitBrackets(); // null unless the record's units are timed
+    const int counted = timed ? timed->beginDraw(timed->owner, vcb) : -1;
     reinterpret_cast<PFN_vkCmdDrawMeshTasksEXT>(m_drawMeshTasks)(vcb, groups[0], groups[1], groups[2]);
+    if (counted >= 0)
+        timed->endDraw(timed->owner, vcb, counted);
     cb->endExternal();
     countWork(FrameWork::MeshDraws);
     g_draws.fetchAndAddRelaxed(1);
@@ -858,7 +864,7 @@ void makeMeshReadsReady(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshRead> 
             buffers.append(barrier);
         }
     }
-    if (images.isEmpty() && buffers.isEmpty())
+    if ((images.isEmpty() && buffers.isEmpty()) || g_skipReadsReady.loadRelaxed() != 0)
         return;
     cb->beginExternal();
     const auto *native = static_cast<const QRhiVulkanCommandBufferNativeHandles *>(cb->nativeHandles());
@@ -869,6 +875,11 @@ void makeMeshReadsReady(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshRead> 
                                images.constData());
     }
     cb->endExternal();
+}
+
+void setSkipMeshReadsReady(bool skip)
+{
+    g_skipReadsReady.storeRelaxed(skip ? 1 : 0);
 }
 
 void noteMeshReads(const QList<MeshRead> &reads)

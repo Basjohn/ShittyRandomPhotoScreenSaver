@@ -20,6 +20,10 @@ struct Unit {
     srpss_audio::Format mix { 48000, 2, 3, srpss_audio::SampleType::F32, 32, false }; // of the system, for it
     std::function<bool(const Setup &)> takes = [](const Setup &) { return true; };    // when it is used alone
     Answer alone = Answer::Done; // what it says to somebody who wants it alone
+    Answer offers = Answer::Unfit; // whether it says that sound can go past the system's effects
+    Answer raw = Answer::Done;     // and what it says when that is asked of it
+    bool forthright = false;       // it says so already when it is asked for its mix, and not only when it is opened
+    std::optional<srpss_audio::Format> rawMix {}; // where the system mixes such sound in another way
     bool there = true;
     bool worn = false;           // only its wearer hears it
     bool converts = false;       // given another mix, the system goes on with the old stream and converts it
@@ -40,6 +44,7 @@ struct Unit {
     int64_t place = 0;     // the stream's frame at the ear
     int64_t dry = 0;       // frames of silence because nothing was there
     int asked = 0;         // questions that touch the device
+    int refused = 0;       // times that it was asked past the system's effects and did not do it
 };
 
 class PretendedStream;
@@ -57,6 +62,7 @@ public:
     // The device disappears, comes back, or gets another mix; every stream on it is over. And another becomes the standard.
     void plug(const std::string &id, bool there);
     void remix(const std::string &id, const srpss_audio::Format &mix);
+    void offer(const std::string &id, Answer answer); // sound past the system's effects, from now on or no more
     void pull(const std::string &id); // the headphones out of it: it plays on, on its loudspeakers
     void prefer(const std::string &id);
     void serve(bool on); // the system's sound service stops, or runs again
@@ -107,9 +113,9 @@ struct DevicePlayer : PlayerOf<srpss_audio::DeviceOutput> {
     std::shared_ptr<World> world;
     std::function<void()> press;
 
-    void to(const std::string &device, bool alone = false)
+    void to(const std::string &device, bool alone = false, bool raw = false)
     {
-        engine.command({ ++number, Kind::Output, 0, 0, nullptr, 1.0, false, { device, alone } });
+        engine.command({ ++number, Kind::Output, 0, 0, nullptr, 1.0, false, { device, alone, raw } });
     }
     void settle()
     {

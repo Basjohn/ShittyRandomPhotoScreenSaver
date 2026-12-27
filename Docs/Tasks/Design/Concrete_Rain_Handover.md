@@ -289,33 +289,76 @@ native_lab.py --place alley --size 3840x2160 --cold stuff.comp street.comp --par
 
 ## Left open
 
-From the auditor's last list and my own eyes, places at 1920x1080. The first five are the corner's.
+From the auditor's last list and my own eyes, places at 1920x1080.
 
-- [ ] In loud music the second orange column has a black gap with a flat upper edge at about (1675, 780 to 818).
-- [ ] The right blue column jumps sideways at (1870, 502) and (1880, 690).
-- [ ] The orange patch by the kerb, (1073, 775), has swirls like a finger print and a cut lower edge at y 805. For all
-      three, `gentle` is the idea to carry over: a limit on how far a wave leans before a light that stands low.
-- [ ] The crossing at (620 to 1090, 440 to 600) dissolves into ripples in loud music. It did before 6g too.
-- [ ] Hard orange specks beside the smeared far lamps ([side defect](../SideDefects.md), with the place in the code).
-- [ ] Small sharp lights that are no spark and stayed as they were when the sparks were softened: the threads and beads
-      of water on the alley's post and the beads on its wires (all still, in the kept street), and the grains of water
-      at the corner's pole (`falls`).
-- [ ] Alley: its ground shows music only after some .6 s; the start's rain is seen at once.
-- [ ] Alley: the white column beside the door still dims to about .42 of what is round it, the street lamp's to .32 to
-      .41 (as before 6g). In ragdoll at 19.0 s that column bends hard at its foot, x 1290 to 1340, y 1030.
-- [ ] Thin bright things that are still steps or dots at normal size with VRS on (auditor, 24 Dec, places at 2560x1440;
-      all older than the smooth edges of that day). Alley: the lamp pole's left edge is a hard speckled strip (2040 to
-      2065, 200 to 1130); the window sill above the lid is broken into white dashes (369 to 506, 640 to 674); the lid's
-      back edge is finely stepped (768 to 856, 809 to 843). Corner: the kerb's glints are blocky (1050 to 1100, 1180 to
-      1260); comb lines behind the sign's pole (800 to 870, 800 to 815); a thin dotted orange line at the kerb's foot
-      (1194, 1162 to 1106, 1303). `softAt` in the street's text is the tool: it spreads a sample over two pixels where a
-      street asks for it. Free since 6e is done.
+- **Settled, no faults, and nobody mends them** (27 Dec). This list called six things faults that are only light on
+  moving water. The operator said it of the first: "That is how actual light works and how a highly reactive scene would
+  look." The lead looked at the others in loud music, twelve moments of each street
+  (`.artifacts/evidence/visualizers/concrete_rain/listed_faults/20261227_lead_look/`):
+  - corner: the crossing's white stripes break up under strong waves; a column has a dark gap; a piece of the blue one
+    stands to the side; the window's light by the kerb curls and ends at a wave's edge;
+  - alley: the columns dim and bend as a wave passes; the ground shows a beat some .6 s later than the rain, because its
+    waves set out 14 m away and run to the eye (`heardAge`), which is what this road is.
+
+  The cure named here, a limit on how far a wave leans, would have made the scene react less.
+- **Taken off as well** (lead, same look, 2560x1440): the "thin bright things that are steps or dots" of both streets
+  and the "small sharp lights" of post, wires and pole. At normal size they are wet metal, wood and stone, part of the
+  still picture the operator approved; only at 2x do single steps show, on the alley pole's left edge and the lid's back
+  edge. Stills only: whether such an edge shimmers in motion was not looked at.
+- [ ] The one that is real, and tiny: beside the corner's far orange lamps stand dashes of 1 to 4 pixels in fixed
+      places, and the upper one's core has stepped edges ([side defect](../SideDefects.md), with the place in the code).
+      It goes along when the water's text is next opened.
 - [ ] In a turn the corner's far pavement breaks into dark dashes, and two orange glows hang above it that the finished
       view does not have (1920x1080, some (440 to 640, 360 to 440), at the end of the turn to the right). Seen 24 Dec in
       the state before 6e as well; expected: the small picture's own light for far lamps, one sample a record. The lead
       wants nothing more spent on it (24 Dec).
 - Settled, not open: in the alley the rain's own crowns are flat and faint beside the render of 22 Dec. They stay (lead,
   23 Dec; a brighter rim and more heavy drops were tried). Only the operator reopens it.
+- [ ] **The finished street kept on the disk, so that a start does not march it again** (lead, 27 Dec, from the
+      operator's question what can make this mode lighter; [the figures](../Performance.md#upscalers-that-do-not-save)).
+      A start marches for some 97 s and takes about 35 % of the operator's card at 4K for it, against 26 % finished.
+  - What is kept: `street`, `skin`, `reach_a`, `reach_b` and `mirror`, 282 MB at 4K, 125 at 1440p, 71 at 1080p before
+    packing. How far they pack is not measured. The rest is made at once or not needed any more.
+  - What it hangs on is `street_values`' key: street, size in pixels, eye and aim, wetness, grass, quality; with the
+    version of the street's texts added. Lamps, colours, rain and music are laid on later and change nothing in it. It
+    does not hang on the card's maker: the same sums, apart from rounding.
+  - **Worked out on each PC and not shipped:** it is exact only for one size and one view. Two streets at the three
+    usual sizes are 956 MB before packing, beside an installer of 185, and any other card size or view would march all
+    the same.
+  - **Nothing may get worse than today** (operator, 27 Dec). It is built on a branch and comes in only if every line
+    below holds, measured beside today's code; else it stays out.
+    1. *The next angle after a load must not be dark.* A turn takes its light from the copy (`past`), and the marching
+       makes that copy. A street from the disk has none, so the first turn after it would start dark, which the operator
+       has complained about before. So the copy is made from the loaded street first, and the row in `progress` that
+       says how far everything is gets written with it.
+    2. *The start waits for nothing.* The street is marched as today while the file is read, unpacked and sent to the
+       card beside it. Only a whole one takes over, faded in. If the view changed meanwhile, or the marching was done
+       first, the file is dropped.
+    3. *Music goes on: no long frame.* The core reads nothing back in the product (D16, point 8), and the tools' way
+       takes every image in one frame, 282 MB at 4K. So it goes out in bands over some seconds, and comes in by the job
+       service. Both are new work in the core. For a moment it needs the street's memory twice; where the card has not
+       got it, nothing is loaded.
+    4. *Fullscreen and card are two sizes, so two files.* The change fades out, swaps the size once and fades in
+       (`set_expanded_display`). It goes as today, from the copy, and then takes the file of that size, if there is one.
+    5. *Dragging an edge, turning the view or moving a slider* writes and reads nothing. A view is read once it stands
+       still, and written only when its last round is done.
+    6. *A file for each angle would wear the disk:* 282 MB each at 4K. Only a saved view is written, no Studio preview;
+       none is written twice; the oldest go at a fixed limit.
+    7. *Several displays:* each has a street of its own, often of another size. Two of one size, or saver and Dashboard
+       at once, may finish the same file together: each writes under a name of its own and renames it when whole.
+    8. *The wrong street is worse than a slow one.* The whole key stands in the file and is compared, with the texts'
+       own and a checksum; never the view's 20-bit number, which two views can share.
+    9. *A full disk, a slow one, no right to write, the saver ended in the middle:* street as today, no message, no
+       later exit.
+    10. *Tools and tests never read it unasked.* Otherwise a lab that times a start would time a file, and an old
+        picture would pass for the new code's.
+  - Proof: a start from the file is the same picture to the bit as the finished one it was written from; the longest
+    frame while it is written, read and taken over beside today's; a turn straight after a load beside today's; card to
+    fullscreen and back with music, both streets; two displays of different sizes; Windows and Linux.
+- [ ] **What a new size costs today comes first** (lead, 27 Dec). A drag takes 23 to 31 ms a frame
+      ([side defect](../SideDefects.md)). Suspect, read in the code and not measured: `ModeStorage` empties every image
+      of a new size by an upload of zeros, some 341 MB at 4K, though the first record fills them anyway. Fullscreen and
+      card pay it once at each swap.
 - [ ] The mode's clocks grow coarse after a day without a restart ([side defect](../SideDefects.md)).
 - [ ] Not measured: the frame rate live; the frame's cost with the windows' depth (no pass and no sample more, a little
       arithmetic while a voice is heard); that depth under DLSS or FSR in motion; the frame's cost on an idle card (the

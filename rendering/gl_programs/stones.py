@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import math
 import random
+from functools import lru_cache
 
 #: The grades, large to small: a cell's width (world, at size 1), a stone's half width in cells from the smallest to the
 #: largest, and how much larger stones gather in drifts (0: spread evenly).
@@ -308,45 +309,52 @@ void main() {
 """
 
 
+#: The rays into the card the tiles are found by: 5 across, 17 up.
+_RAYS = tuple((x, y) for x in (-1., -.5, 0., .5, 1.) for y in (.125*step-1. for step in range(17)))
+
+
 def stone_tiles(mvp, eye, card_height: float, size: float, shares, *, smallest: float = 3.2, limit: int = 1600) -> list:
     """Each grade's tiles over the ground (y 0) the camera sees, as far off as its largest stones are ``smallest`` pixels
     wide on a card ``card_height`` pixels high: (first tile x, first tile z, across, deep), whole numbers, so the same
-    view gives the same tiles. ``mvp``: column-major; a grade with no share has none; at most ``limit`` a grade."""
+    view gives the same tiles. ``mvp``: column-major; a grade with no share has none; at most ``limit`` a grade.
+
+    Asked for with every picture, on the interface's thread: a camera that holds gets the last answer back."""
+    return list(_seen_tiles(tuple(map(float, mvp)), tuple(map(float, eye)), float(card_height), float(size),
+                            tuple(map(float, shares)), smallest, limit))
+
+
+@lru_cache(maxsize=4)                                        # a card on each of four displays
+def _seen_tiles(mvp, eye, card_height, size, shares, smallest, limit) -> tuple:
     import numpy as np
 
     matrix = np.asarray(mvp, float).reshape(4, 4, order="F")
-    back = np.linalg.inv(matrix)
-    eye = np.asarray(eye, float)
+    back, eye, deeper = np.linalg.inv(matrix), np.asarray(eye, float), matrix[3, :3]
     scale = .5*card_height*np.linalg.norm(matrix[1, :3])
+    rays = np.array(_RAYS)
+    far = rays[:, :1]*back[:, 0]+rays[:, 1:]*back[:, 1]+.9*back[:, 2]+back[:, 3]
+    ways = far[:, :3]/far[:, 3:]-eye
+    ways = np.where((ways*deeper).sum(1, keepdims=True) < 0., -ways, ways)
+    ways = ways[ways[:, 1]*eye[1] < 0.]
+    ways = ways*(-eye[1]/ways[:, 1:2])                       # to where each meets the ground
+    along = np.maximum((ways*deeper).sum(1), 1e-6)           # how deep in the view that is
+    ground, stands = ways[:, ::2], eye[::2]
     tiles = []
-    ways = []
-    for x in np.linspace(-1., 1., 5):
-        for y in np.linspace(-1., 1., 17):
-            far = back @ np.array((x, y, .9, 1.))
-            way = far[:3]/far[3]-eye
-            way *= np.sign(matrix[3, :3] @ way) or 1.
-            if way[1]*eye[1] < 0.:
-                ways.append(way*(-eye[1]/way[1]))            # to where it meets the ground
     for (cell, _low, high, _drift), share in zip(GRADES, shares):
         wide = cell*size
         reach = min(scale*2.*high*wide/smallest, 400.)
-        if share <= 0. or not ways:
+        if share <= 0. or not len(ways):
             tiles.append((0., 0., 0., 0.))
             continue
+        tile = TILE_CELLS*wide
         while True:
-            ends = []
-            for way in ways:
-                along = matrix[3, :3] @ way                  # how deep in the view it is
-                ends.append(eye+way*min(1., reach/max(along, 1e-6)))
-            ends = np.array(ends)[:, (0, 2)]
-            tile = TILE_CELLS*wide
+            ends = stands+ground*np.minimum(1., reach/along)[:, None]
             low, high_end = np.floor((ends.min(0)-wide)/tile), np.floor((ends.max(0)+wide)/tile)
             across, deep = (high_end-low+1.)
             if across*deep <= limit:
                 break
             reach *= .85
         tiles.append((float(low[0]), float(low[1]), float(across), float(deep)))
-    return tiles
+    return tuple(tiles)
 
 
 __all__ = ["CUTS", "GRADES", "LEVELS", "LEVEL_ENDS", "MAX_TRIANGLES", "MAX_VERTICES", "PLAIN_VERTICES", "SHAPES", "STONES_MESH_MAIN",

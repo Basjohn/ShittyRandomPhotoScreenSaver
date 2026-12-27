@@ -555,4 +555,11 @@
 //    The NGX bridge is version 5. Backward compatible for a program. Beside it two of Vulkan's rules the layer named:
 //    a texture that a run's vertices and fragments both sample is made ready for both (takeSharedReads), and the device
 //    asks for VK_KHR_compute_shader_derivatives, which FSR's shaders use.
-#define SRPSS_NATIVE_CORE_ABI 97
+// 98 (Docs/Audits/Code_Audit_Native_Core_2026-12-24.md, section 3, 27 Dec): a mode's texture or field given as bytes of
+//    256 KB or more is lent, not copied: the core holds a reference to the bytes, which never change, its upload reads
+//    from them, and the reference goes back on the interface's thread (module.cpp PyBytesOwner). composite_content_status
+//    ends with a 25th value: whether the program handed over last has drawn a frame. count_scene_passes counts a run of
+//    mesh draws inside their own commands, its fragments and samples alone; a run that draws both kinds has no counts
+//    (gpu_timer.h). stage_control takes device_without_upscaler_extensions and skip_mesh_reads_ready (harness only).
+//    Backward compatible for a program.
+#define SRPSS_NATIVE_CORE_ABI 98

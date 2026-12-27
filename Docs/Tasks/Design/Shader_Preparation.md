@@ -564,9 +564,11 @@ proof holds.
 - **No large file of our own between processes.** The first idea wrote one at the end and every few minutes. The
   driver's store carries everything, so nothing large is written; the file the core keeps today stays as it is.
 - **Nothing is prepared while the saver plays:** the pictures come first.
-- **The next transition's recipes during the photo before it** (planned as a step, given up by the lead on 26 Dec): with
-  the lists ready it gains almost nothing, and it would compile beside a playing Visualizer, which makes its frames late
-  ([proof](#proof)).
+- **The next transition's recipes during the photo before it** (planned as a step, given up by the lead on 26 Dec): the
+  lists are not the way. Since 27 Dec the next run itself is drawn once, small and out of sight, while the photo before
+  it stands ([the core's audit, 3](../../Audits/Code_Audit_Native_Core_2026-12-24.md#3-the-start-of-a-transition)). The
+  fear that it makes a playing Visualizer late was measured beside Extruded Bubble: no frame of a rehearsal came later
+  than the ones just before it.
 - **The upscalers' own features and Qt Quick's own pipelines** are not ours to note; both keep their own.
 - **No shipped compiles.** They fit one driver and one card.
 - **The saver does not prepare for the Dashboard, nor the other way round.** Whoever uses both opens both Settings. An

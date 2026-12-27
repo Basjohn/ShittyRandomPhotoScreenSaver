@@ -17,6 +17,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -175,7 +176,8 @@ def test_one_unit_runs_only_after_a_rendered_frame_and_reports(qt_app, monkeypat
     monkeypatch.setattr(item, "window", lambda: window)
     item._renderers_on_backend = False                    # the native background's backend
     reporter = _Reporter()
-    assert item.schedule_warm_step("crumble", {}, reporter.qobject, 7) is True
+    crumble = SimpleNamespace(transition_id="crumble", parameters=())
+    assert item.schedule_warm_step(crumble, reporter.qobject, 7) is True
     QCoreApplication.processEvents()
     assert ran == [] and reporter.seen == []              # nothing until the window renders a frame
     window.afterRendering.emit()
@@ -185,9 +187,9 @@ def test_one_unit_runs_only_after_a_rendered_frame_and_reports(qt_app, monkeypat
     QCoreApplication.processEvents()
     assert ran == ["crumble"] and reporter.seen == [(7, True)]
     # Nothing left: no step is armed; a cancelled step runs nothing.
-    assert item.schedule_warm_step("crumble", {}, reporter.qobject, 8) is False
+    assert item.schedule_warm_step(crumble, reporter.qobject, 8) is False
     left["value"] = True
-    assert item.schedule_warm_step("crumble", {}, reporter.qobject, 9) is True
+    assert item.schedule_warm_step(crumble, reporter.qobject, 9) is True
     item.cancel_warm_up()
     window.afterRendering.emit()
     QCoreApplication.processEvents()

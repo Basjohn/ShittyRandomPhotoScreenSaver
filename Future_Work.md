@@ -102,7 +102,7 @@ on ([plan](Current_Plan.md)). Each page keeps what is known, so nothing has to b
 | [Photo shells](Docs/Tasks/Design/N6_4_Photo.md), [deformable sheet](Docs/Tasks/Design/N6_5_Sheet.md), [lightning](Docs/Tasks/Design/N6_6_Lightning.md) | no preset asks for them |
 | [Standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) | designed, not built |
 | The small study presets of the [gallery](Docs/Tasks/Design/Mockups.md) that are not built (Bias Cut, Lightwell, Contour Map, First Drops and others) | pictures only |
-| [Ice](Docs/Tasks/Design/N6_8_Frost.md#what-comes-next-on-top-of-the-checkpoint): lumps that fall apart, a size for the bubble that leads (its switch is at work), Atmosphere below .4 on frosted bubbles, a slight turn, the closed sheet and the water under it, the lanterns' light on the ice | each described on the page as built and as wanted |
+| [Ice](Docs/Tasks/Design/N6_8_Frost.md#what-comes-next-on-top-of-the-checkpoint): lumps that fall apart, a size for the bubble that leads (it has a switch), Atmosphere below .4 on frosted bubbles, a slight turn, the closed sheet and the water under it, the lanterns' light on the ice | each described on the page as built and as wanted |
 
 ### Usu Moonscape: character/world foundations (deferred)
 

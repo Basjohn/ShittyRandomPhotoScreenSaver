@@ -430,6 +430,23 @@ def test_the_built_core_admits_either_ground_at_every_render_method(qt_app, grou
 
 @pytest.mark.skipif(not BUILT, reason="the native core is not built in this checkout")
 @pytest.mark.qt
+@pytest.mark.parametrize("ground", [None, "Valley", "Shelf"])
+@pytest.mark.parametrize("method", ["Native", "DLSS", "FSR"])
+def test_the_built_core_admits_the_scene_with_all_its_parts_on(qt_app, ground, method):
+    """Whatever the Studio can switch on together is drawn together: Lanterns in the ice scene once asked for a ninth stream."""
+    parameters = {**dict(_snapshot().logical.mode_state.parameters), "scene3d_render_method": method,
+                  "extruded_bubble_light_type": "Sunlit Surface", "extruded_bubble_atmosphere": 0.5,
+                  "extruded_bubble_kelp": ground is not None, "extruded_bubble_kelp_ground": ground or "Valley",
+                  "extruded_bubble_shelf_shadow": 1.0, "extruded_bubble_lanterns": True, "extruded_bubble_soft_tails": 0.5,
+                  "extruded_bubble_wake_trails": 0.5, "extruded_bubble_dissolve": True, "extruded_bubble_ice": True,
+                  "extruded_bubble_frost": (0.5, 1.0), "extruded_bubble_ice_sheet": 1.0,
+                  "extruded_bubble_ice_chunks": (0.5, 1.0), "extruded_bubble_ice_dust": 0.5}
+    blocks, _facts = _admit(_core(), snapshot=_snapshot(parameters=parameters))
+    assert blocks
+
+
+@pytest.mark.skipif(not BUILT, reason="the native core is not built in this checkout")
+@pytest.mark.qt
 def test_control_a_setting_left_out_is_refused_unfilled(qt_app):
     def drop(program, values):
         values.pop("shells_u_projection")

@@ -18,6 +18,7 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
 #include <QtCore/QJsonArray>
+#include <QtCore/QScopeGuard>
 #include <QtGui/QColor>
 #include <QtGui/QVector3D>
 
@@ -303,8 +304,8 @@ qint64 rgba8TextureBytes(const QSize &size, bool mips)
     return modeTextureBytes(size, mips, ModeTextureFormat::RGBA8);
 }
 
-TextureImage::TextureImage(const QByteArray &pixelsIn, const QSize &sizeIn, bool mipsIn, ModeTextureFormat formatIn)
-    : pixels(pixelsIn), size(sizeIn), mips(mipsIn), format(formatIn)
+TextureImage::TextureImage(const PixelBytes &pixelsIn, const QSize &sizeIn, bool mipsIn, ModeTextureFormat formatIn)
+    : owner(pixelsIn.owner), pixels(pixelsIn.bytes), size(sizeIn), mips(mipsIn), format(formatIn)
 {
     g_liveImages.fetchAndAddRelaxed(1);
     g_imageBytes.fetchAndAddRelaxed(qint64(pixels.size()));
@@ -550,7 +551,7 @@ void ModeSource::setCard(const ModeCard &card)
     ++m_generation;                           // not the build's (L4): no pipeline reads the card
 }
 
-bool ModeSource::setTexture(const QByteArray &name, const QByteArray &pixels, const QSize &size, bool mips,
+bool ModeSource::setTexture(const QByteArray &name, const PixelBytes &pixels, const QSize &size, bool mips,
                             QString *error, bool inFrame, ModeTextureFormat format)
 {
     if (!passName(name)) {
@@ -562,9 +563,9 @@ bool ModeSource::setTexture(const QByteArray &name, const QByteArray &pixels, co
                      .arg(kMaxTextureSide);
         return false;
     }
-    if (qint64(pixels.size()) != qint64(size.width()) * qint64(size.height()) * modeTextureTexelBytes(format)) {
+    if (qint64(pixels.bytes.size()) != qint64(size.width()) * qint64(size.height()) * modeTextureTexelBytes(format)) {
         *error = QStringLiteral("texture '%1': %2 bytes are not %3 x %4 %5 pixels, rows top first and tight")
-                     .arg(QString::fromLatin1(name)).arg(pixels.size()).arg(size.width()).arg(size.height())
+                     .arg(QString::fromLatin1(name)).arg(pixels.bytes.size()).arg(size.width()).arg(size.height())
                      .arg(modeTextureFormatName(format).toUpper());
         return false;
     }
@@ -612,7 +613,7 @@ bool ModeSource::setTexture(const QByteArray &name, const QByteArray &pixels, co
     return true;
 }
 
-bool ModeSource::setField(const std::shared_ptr<const FieldRecipe> &recipe, const QByteArray &pixels, const QSize &size,
+bool ModeSource::setField(const std::shared_ptr<const FieldRecipe> &recipe, const PixelBytes &pixels, const QSize &size,
                           bool inFrame, int deadlineMs, QString *error)
 {
     if (!recipe || recipe->outputs.isEmpty() || recipe->dispatches.isEmpty()) {
@@ -624,13 +625,13 @@ bool ModeSource::setField(const std::shared_ptr<const FieldRecipe> &recipe, cons
         return false;
     }
     QSharedPointer<TextureImage> image;
-    if (!pixels.isEmpty()) {
+    if (!pixels.bytes.isEmpty()) {
         if (recipe->input.isEmpty()) {
             *error = QStringLiteral("the field's recipe samples no input: it takes no pixels");
             return false;
         }
         if (size.width() < 1 || size.height() < 1 || size.width() > kMaxTextureSide || size.height() > kMaxTextureSide
-            || qint64(pixels.size()) != qint64(size.width()) * qint64(size.height()) * 4) {
+            || qint64(pixels.bytes.size()) != qint64(size.width()) * qint64(size.height()) * 4) {
             *error = QStringLiteral("the field's input pixels are not %1 x %2 RGBA8, rows top first and tight")
                          .arg(size.width()).arg(size.height());
             return false;
@@ -1135,7 +1136,16 @@ void ModeSource::noteRecorded(bool drawn, const QString &reason, const QJsonObje
 {
     QMutexLocker lock(&m_reportMutex);
     StreamSource::noteRecorded(drawn, reason);
+    if (drawn)
+        m_drawnGeneration = m_drawnProgram.generation; // ABI 98: this render thread took the program at the sync
     m_recordedFacts = facts;
+}
+
+bool ModeSource::programDrawn() const
+{
+    QMutexLocker lock(&m_mutex);              // stateJson's order: the stream's lock, then the report's
+    QMutexLocker reportLock(&m_reportMutex);
+    return m_drawnGeneration != 0 && m_drawnGeneration == m_program.generation;
 }
 
 void ModeSource::stateInto(QJsonObject &o) const
@@ -1679,8 +1689,12 @@ bool ModeContent::uploadInFrame(QRhi *rhi, QRhiResourceUpdateBatch *updates, Gpu
     const qint64 bytes = modeTextureBytes(image->size, image->mips, image->format);
     g_textureBytes.fetchAndAddRelaxed(bytes - gpu.bytes);
     gpu.bytes = bytes;
-    // The pixels are implicitly shared with the batch (no copy); the core's copy goes once the batch is done.
-    const QRhiTextureSubresourceUploadDescription level(image->pixels);
+    // The pixels are shared with the batch (no copy). On Vulkan they are read as the batch is sent, in this record, so
+    // the image stays until then (ABI 98: they may be its owner's memory). Another backend may read them later.
+    const bool lent = image->owner && rhi->backend() != QRhi::Vulkan;
+    const QRhiTextureSubresourceUploadDescription level(
+        lent ? QByteArray(image->pixels.constData(), image->pixels.size()) : image->pixels);
+    m_uploading.append(image);
     uploadTextureCounted(updates, gpu.texture.get(), QRhiTextureUploadDescription(QRhiTextureUploadEntry(0, 0, level)));
     gpu.chain.release();                      // ABI 35: its bindings are made again over this object (the chain's record)
     gpu.chainPending = image->mips;
@@ -5134,9 +5148,16 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             // Under time_scene_run_parts too (gpu_timer.h) the unit is told in parts: its opening, each pass and its
             // end-of-pass resolves, all but the opening bracketed inside the pass. At rest (null brackets) no scope is
             // made.
+            // ABI 86 (N6.7): a run that draws a mesh form takes raw commands (ExternalContent below).
+            bool meshes = false, others = false;
+            for (int k = i; k <= last; ++k) {
+                if (!drawsNothing(k))
+                    (r.passes[k].mesh ? meshes : others) = true;
+            }
             std::optional<GpuUnitScope> timed;
             if (brackets)
-                timed.emplace(brackets, rhi, cb, i, runParts ? GpuUnitPart::RunOpen : GpuUnitPart::Unit);
+                timed.emplace(brackets, rhi, cb, i, runParts ? GpuUnitPart::RunOpen : GpuUnitPart::Unit,
+                              !meshes ? GpuUnitCounts::Whole : others ? GpuUnitCounts::None : GpuUnitCounts::MeshDraws);
             QRhiTexture *textures[kMaxTargetColour];
             // ABI 42: a cube's run draws into its face's render target, and every face is cleared at its run (colour to
             // the attachment's clear, depth to 1: probe.py clears both per face).
@@ -5172,17 +5193,15 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             // store (targets.h primeDepthForClear; scene_depth_prime_control is its negative control too).
             if ((depthClears || passClears) && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))
                 countDepthPrime();
-            // ABI 86 (N6.7): a run that draws a mesh form takes raw commands; what its stages read is made ready for
-            // them before it (the record's uploads first). A run told in parts takes them too: its brackets.
+            // What the mesh stages of the run read is made ready for them before it (the record's uploads first). A run
+            // told in parts takes raw commands too: its brackets.
             QRhiCommandBuffer::BeginPassFlags flags;
-            if (runParts)
+            if (runParts || meshes)
                 flags |= QRhiCommandBuffer::ExternalContent;
             m_meshReads.clear();
             for (int k = i; k <= last; ++k) {
-                if (!r.passes[k].mesh || drawsNothing(k))
-                    continue;
-                flags |= QRhiCommandBuffer::ExternalContent;
-                takeMeshReads(k);
+                if (r.passes[k].mesh && !drawsNothing(k))
+                    takeMeshReads(k);
             }
             takeSharedReads(i, last);
             if (!m_meshReads.isEmpty()) {
@@ -5437,6 +5456,8 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
     }
     // ABI 92: every pipeline this record makes is asked for by the window, under the item's label, and is this content's.
     const PipelineScope asked(PipelineAsker::Window, m_source->label(), this);
+    // ABI 98: every way out of here has sent the record's batch, and with it read the images that share it.
+    const auto sent = qScopeGuard([this] { m_uploading.clear(); });
     QElapsedTimer recordTimer;                // N3.8: the render thread's cost of a record that changes an image
     recordTimer.start();
     // ABI 53 (H1): whether this record brings a frame the stream accepted since the previous record (a publication).

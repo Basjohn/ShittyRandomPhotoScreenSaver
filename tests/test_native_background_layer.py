@@ -63,6 +63,8 @@ class _Composite:
     def __init__(self, calls: list) -> None:
         self.calls = calls
         self.destroyed = False
+        self.program_drawn = False       # the run's program is still made: nothing of it was drawn yet
+        self.failing = False
 
     def set(self, **config) -> None:
         self.calls.append(("set", config))
@@ -74,7 +76,8 @@ class _Composite:
         return (16, 8)
 
     def content_status(self):
-        return SimpleNamespace(draws=1, failures=0, refused_run=0, failing=False)
+        return SimpleNamespace(draws=1, failures=0, refused_run=0, failing=self.failing,
+                               program_drawn=self.program_drawn)
 
     def state(self) -> dict:
         return {}
@@ -250,13 +253,13 @@ class _ClockWindow:
         return SimpleNamespace(width=lambda: 8, height=lambda: 4)
 
 
-def _run(transition_id: str, source, destination, run_id: int = 1):
+def _run(transition_id: str, source, destination, run_id: int = 1, waiting: bool = False):
     from tools.transition_contact_sheet import production_transition_spec
     from rendering.quick.transitions.state import TransitionRun
 
     spec = production_transition_spec(transition_id, 1000)
     request = spec.build_request(runtime_generation=0, source_image=source, destination_image=destination)
-    return TransitionRun.start(run_id=run_id, request=request, start_ns=1_000)
+    return TransitionRun.start(run_id=run_id, request=request, start_ns=1_000, waiting=waiting)
 
 
 @pytest.fixture
@@ -512,17 +515,19 @@ def test_mesh_resend_failure_cannot_report_completed_transition(clocked_layer, m
 
 
 @pytest.mark.parametrize("transition_id", ["edge_bloom", "capillary_bloom"])
-def test_a_field_run_draws_its_effect_from_the_fields_commit_on_its_own_clock(clocked_layer, transition_id):
+def test_a_field_run_draws_its_effect_once_its_fields_are_in_and_from_its_beginning(clocked_layer, transition_id):
     """N5.2g (D9 point 2): a run whose effect reads fields sends their recipes at its start (over the pictures' slots,
-    with the pictures' pixels and half its settled margin as the deadline), keeps the old picture until the ready edge
-    names every field, then draws its effect with the fields' samplers, its clock started at that edge; its end removes
-    the fields. Control: an edge naming only some of them starts nothing."""
+    with the pictures' pixels and a deadline), keeps the old picture until the ready edge names every field, then gives
+    its effect with the fields' samplers at the run's beginning; its end removes the fields. Control: an edge naming
+    only some of them starts nothing."""
     from rendering.quick.render import native_background as nb
+    from rendering.quick.transitions.state import TransitionRun
 
     made, mode, calls, window, now = clocked_layer
     source, destination = _image("a", value=40), _image("b", value=200)
     made.present(source)
-    run = _run(transition_id, source, destination)
+    run = _run(transition_id, source, destination, waiting=True)
+    mode.composite.program_drawn = True                           # the old picture's program was drawn long ago
     now["ns"] = run.start_ns
     del calls[:]
     made.transition(run)
@@ -531,17 +536,18 @@ def test_a_field_run_draws_its_effect_from_the_fields_commit_on_its_own_clock(cl
     assert renderer is not None                                   # its packs, the fields' among them, are shipped
     expected = renderer.native_fields(run, made._item_pixels())
     assert len(fields) == len(expected) >= 1
-    deadline = nb.field_deadline_ms(run, renderer.native_settled)
     names = []
     for call, request in zip(fields, expected):
         recipe = call[1]
         assert recipe["input"] == {"old": nb.TEXTURE, "new": nb.NEXT_TEXTURE, None: None}[request.role]
-        assert call[4] == (None if request.role is None else 8 * 4 * 4) and call[6] == deadline >= 1
+        assert call[4] == (None if request.role is None else 8 * 4 * 4) and call[6] >= 1
         names += [o["texture"] for o in recipe["outputs"]]
     assert not [c for c in calls if c[0] == "program"]            # the old picture stays (the background's program)
     now["ns"] = run.start_ns + 50_000_000
     window.afterAnimating.slots[0]()
     assert not [c for c in calls if c[0] == "settings"]           # no effect values while it waits
+    assert made._run.waiting                                      # and the old picture's program begins nothing
+    mode.composite.program_drawn = False
     assert len(names) >= 2
     mode.ready([nb.NEXT_TEXTURE, names[0]])                       # control: not every field yet
     assert not [c for c in calls if c[0] == "program"]
@@ -550,14 +556,104 @@ def test_a_field_run_draws_its_effect_from_the_fields_commit_on_its_own_clock(cl
     (one_pass,) = program[1]
     assert one_pass.name == transition_id
     assert [(s.name, s.texture) for s in one_pass.samplers][2:] == [(n, t) for n, t, _f in renderer.native_samplers]
-    assert program[2]["uProgress"] == pytest.approx(0.0, abs=1e-6)  # the effect's clock starts at the commit
-    now["ns"] += (run.end_ns - run.start_ns) // 4
+    first = run.sample(0)                                         # where a waiting run stands, whatever the clock says
+    assert program[2]["uProgress"] == pytest.approx(first.eased_progress)
+    given = now["ns"]
+    mode.composite.program_drawn = True                           # drawn: its course goes on from that frame
+    now["ns"] = given + (run.end_ns - run.start_ns) // 4
     window.afterAnimating.slots[0]()
     late = [c for c in calls if c[0] == "settings"][-1][1]["uProgress"]
-    assert late == pytest.approx(run.sample(run.start_ns + (run.end_ns - run.start_ns) // 4).eased_progress)
+    quarter = run.start_ns + run.first_place_ns + (run.end_ns - run.start_ns) // 4
+    assert late == pytest.approx(TransitionRun.start(run_id=1, request=run.request, start_ns=run.start_ns)
+                                 .sample(quarter).eased_progress)
     del calls[:]
     made.transition(None)
     assert sorted(c[1] for c in calls if c[0] == "remove_texture" and c[1] in names) == sorted(names)
+
+
+def _progress_given(calls) -> list[float]:
+    values = [c[2] for c in calls if c[0] == "program" and c[2]] + [c[1] for c in calls if c[0] == "settings"]
+    return [float(v["u_progress"]) for v in values if "u_progress" in v]
+
+
+def test_a_waiting_run_is_given_at_its_beginning_until_it_was_drawn_and_then_goes_on_from_there(clocked_layer):
+    """The core keeps the old photo until the program's pipelines stand, a few frames or, after a new driver, many. The
+    effect does not join its own course late: every frame until then is its first place, the frame that drew it was
+    given a tick before, and the next one is that much further."""
+    from rendering.quick.transitions.state import TransitionRun
+
+    made, mode, calls, window, now = clocked_layer
+    source, destination = _image("a"), _image("b")
+    made.present(source)
+    run = _run("burn", source, destination, waiting=True)
+    told: list = []
+
+    def owner(first_run, first_frame_ns) -> None:
+        told.append((first_run, first_frame_ns))
+        made.transition(first_run.begin(first_frame_ns))          # the controller, by way of the scene
+
+    made.on_first_frame(owner)
+    del calls[:]
+    made.transition(run)
+    first = run.sample(0).eased_progress
+    for ms in (11, 22, 33, 300):
+        now["ns"] = run.start_ns + ms * 1_000_000
+        window.afterAnimating.slots[0]()
+    assert _progress_given(calls) == pytest.approx([first] * 5)
+    assert told == [] and made._run.waiting
+    mode.composite.program_drawn = True                           # the frame given at 300 ms was the first of it
+    now["ns"] = run.start_ns + 311 * 1_000_000
+    window.afterAnimating.slots[0]()
+    assert told == [(run, run.start_ns + 300 * 1_000_000)] and not made._run.waiting
+    clocked = TransitionRun.start(run_id=1, request=run.request, start_ns=0)
+    assert _progress_given(calls)[-1] == pytest.approx(clocked.sample(run.first_place_ns + 11_000_000).eased_progress)
+    now["ns"] += 11_000_000
+    window.afterAnimating.slots[0]()
+    assert len(told) == 1 and made.runs == 1                      # told once, and it is the same run
+
+
+def test_a_waiting_run_the_core_cannot_draw_begins_at_once_and_is_not_started_again(clocked_layer, monkeypatch):
+    """Its owner's clock goes on, so the photo changes when it should. Two ways: the core refuses the program, and the
+    layer cannot send it at all."""
+    made, mode, calls, window, now = clocked_layer
+    source, destination = _image("a"), _image("b")
+    made.present(source)
+    told: list = []
+
+    def owner(first_run, first_frame_ns) -> None:
+        told.append(first_run.run_id)
+        made.transition(first_run.begin(first_frame_ns))
+
+    made.on_first_frame(owner)
+    made.transition(_run("burn", source, destination, waiting=True))
+    mode.composite.failing = True
+    now["ns"] = 40_000_000
+    window.afterAnimating.slots[0]()
+    assert told == [1] and not made._run.waiting
+    made.transition(None)
+
+    mode.composite.failing = False
+    monkeypatch.setattr(made, "_start_run", lambda _run: (_ for _ in ()).throw(RuntimeError("no such thing")))
+    made.transition(_run("burn", source, destination, run_id=2, waiting=True))
+    assert told == [1, 2] and made._run is None                   # begun by its owner, and handed over only once
+    monkeypatch.undo()
+    made.transition(None)
+    made.transition(_run("burn", source, destination, run_id=3, waiting=True))
+    assert made._run is not None and made._run.run_id == 3        # the next one is a run as any other
+
+
+def test_a_waiting_run_begins_by_itself_where_nobody_is_told(clocked_layer):
+    made, mode, _calls, window, now = clocked_layer
+    source, destination = _image("a"), _image("b")
+    made.present(source)
+    run = _run("burn", source, destination, waiting=True)
+    made.transition(run)
+    now["ns"] = 90_000_000
+    window.afterAnimating.slots[0]()
+    mode.composite.program_drawn = True
+    now["ns"] = 101_000_000
+    window.afterAnimating.slots[0]()
+    assert made._run == run.begin(90_000_000)
 
 
 def test_a_transition_without_a_pass_on_the_core_is_drawn_as_crossfade(clocked_layer, monkeypatch):
@@ -758,6 +854,9 @@ def test_the_item_hands_its_runs_to_the_layer(qt_app, monkeypatch):
         def transition(self, run) -> None:
             runs.append(run)
 
+        def on_first_frame(self, callback) -> None:
+            self.seen = callback
+
         def geometry_changed(self) -> None:
             pass
 
@@ -776,6 +875,11 @@ def test_the_item_hands_its_runs_to_the_layer(qt_app, monkeypatch):
     item.set_transition_run(run)
     item.set_transition_run(None)
     assert runs == [None, run, None]
+    told = []
+    item.transition_first_frame.connect(lambda first_run, ns: told.append((first_run, ns)))
+    item.native_layer.seen(run, 3_000_000_000_000)
+    assert told == [(run, 3_000_000_000_000)]         # nanoseconds, never cut to an int of 32 bits
+    assert not item.tells_first_frame                 # in no window: nobody would ever tell, so a run is not to wait
     item.close_native_layer()
 
 
@@ -797,6 +901,9 @@ def test_the_item_makes_the_layer_only_on_the_native_backend_at_its_first_image(
             pass
 
         def on_recovered(self, _callback) -> None:
+            pass
+
+        def on_first_frame(self, _callback) -> None:
             pass
 
         def present(self, image) -> None:

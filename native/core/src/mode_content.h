@@ -106,17 +106,35 @@ int modeTextureTexelBytes(ModeTextureFormat format);
 qint64 modeTextureBytes(const QSize &size, bool mips, ModeTextureFormat format);
 qint64 rgba8TextureBytes(const QSize &size, bool mips);
 
+// ABI 98: an image's bytes as they are handed over. With an `owner`, `bytes` only points at memory of the owner's that
+// never changes: a photo is not copied, however many textures and fields read it. Whoever keeps `bytes` keeps the owner,
+// and it may be let go on any thread. Without one `bytes` is its own memory.
+struct PixelBytes
+{
+    std::shared_ptr<const void> owner;
+    QByteArray bytes;
+
+    PixelBytes() = default;
+    PixelBytes(const QByteArray &own) : bytes(own) {} // implicit: bytes of one's own are handed over as they were
+    PixelBytes(const char *data, qsizetype size, std::shared_ptr<const void> owner)
+        : owner(std::move(owner)), bytes(QByteArray::fromRawData(data, size))
+    {
+    }
+};
+
 // N4.a: a texture's pixels as the core holds them until the render thread uploads them (rows top first, tight; ABI 33:
-// in its format). Counted while alive (the copies the core holds). N3.8: an upload job owns one until it recorded the
-// upload.
+// in its format). Counted while alive (the images the core holds). N3.8: an upload job owns one until it recorded the
+// upload. ABI 98: `pixels` may be memory of `owner`'s (PixelBytes), so a batch that shares them is sent before the image
+// goes.
 struct TextureImage
 {
+    const std::shared_ptr<const void> owner; // before `pixels`: it goes after them
     const QByteArray pixels;
     const QSize size;
     const bool mips = false;
     const ModeTextureFormat format = ModeTextureFormat::RGBA8;
 
-    TextureImage(const QByteArray &pixels, const QSize &size, bool mips,
+    TextureImage(const PixelBytes &pixels, const QSize &size, bool mips,
                  ModeTextureFormat format = ModeTextureFormat::RGBA8);
     ~TextureImage();
     TextureImage(const TextureImage &) = delete;
@@ -132,7 +150,7 @@ struct ModeTexture
     bool mips = false;
     ModeTextureFormat format = ModeTextureFormat::RGBA8; // ABI 33
     bool inFrame = false;                // N3.8, a harness control: the in-frame form where a job service exists
-    QSharedPointer<TextureImage> image;  // the core's copy, until the render thread takes it for its upload
+    QSharedPointer<TextureImage> image;  // until the render thread takes it for its upload
     // ABI 43 (N5.2g): a field's output, made from its recipe (field_recipe.h), never from pixels: the recipe (shared by
     // its outputs, which carry one generation), which output this is, and the deadline (ms after its job's submit, 0:
     // none) past which the in-frame form replaces its job. Output 0's `image` holds the pixels of the recipe's input
@@ -184,12 +202,12 @@ struct ImageChangeRecord
 };
 
 // The process's textures (lifecycle proofs and the destruction barrier's reading): the QRhiTextures the contents hold,
-// their bytes (every level), the CPU copies the core holds, and the uploads done.
+// their bytes (every level), the images the core holds, and the uploads done.
 struct ModeTextureCounts
 {
     int textures = 0;
     qint64 textureBytes = 0;
-    int images = 0;
+    int images = 0;              // images not yet uploaded, and their bytes (ABI 98: a photo's are its owner's)
     qint64 imageBytes = 0;
     qint64 uploads = 0;
     qint64 chains = 0;           // ABI 35: item textures' mip chains made by the box kernel
@@ -231,7 +249,7 @@ public:
     // program samples that this texture lacks. removeTexture: false when there is no such texture. `inFrame` (N3.8, a
     // harness control): upload it in the frame where a job service exists (the measurement both ways).
     // ABI 33: `format` RGBA16F takes half floats (8 bytes a texel).
-    bool setTexture(const QByteArray &name, const QByteArray &pixels, const QSize &size, bool mips, QString *error,
+    bool setTexture(const QByteArray &name, const PixelBytes &pixels, const QSize &size, bool mips, QString *error,
                     bool inFrame = false, ModeTextureFormat format = ModeTextureFormat::RGBA8);
     bool removeTexture(const QByteArray &name, QString *error);
     // ABI 43 (N5.2g), GUI thread: a field's outputs (each an item texture named by the recipe, replacing one of that
@@ -240,7 +258,7 @@ public:
     // only), or in the frame from the input's front. `deadlineMs` (0 to kMaxFieldDeadlineMs; 0: none): past it the job
     // gives way to the in-frame form at the next record. Refused for a bad recipe, deadline or byte count, more than
     // kMaxModeTextures, or an output the current program samples with mips.
-    bool setField(const std::shared_ptr<const FieldRecipe> &recipe, const QByteArray &pixels, const QSize &size,
+    bool setField(const std::shared_ptr<const FieldRecipe> &recipe, const PixelBytes &pixels, const QSize &size,
                   bool inFrame, int deadlineMs, QString *error);
     // N3.2 (D15 point 2), GUI thread: a mesh (makeModeMesh's declaration and bytes), replacing the one of that name;
     // refused for a bad name, declaration or byte count, or more than kMaxModeMeshes. removeMesh: false when there is
@@ -281,6 +299,9 @@ public:
     void noteMeshBuffers(const QJsonObject &state);
     // Render thread: a record, with what it drew from (made once a program, a shared copy here).
     void noteRecorded(bool drawn, const QString &reason, const QJsonObject &facts);
+    // ABI 98, any thread: whether the last drawn record drew the program last given (setProgram). A program whose
+    // textures upload or whose pipelines are made is not drawn yet, and the target keeps the frame of the one before.
+    bool programDrawn() const;
     // The content's texture report (render thread writes, any thread reads).
     void noteTextures(const TextureReport &report);
     // N3.8: a record that changed an image (the last kImageChangeRecords are kept).
@@ -420,6 +441,7 @@ private:
     const std::shared_ptr<ItemNotifier> m_notifier;
 
     QJsonObject m_recordedFacts;                // the last noted record's, under m_reportMutex
+    quint64 m_drawnGeneration = 0;              // ABI 98: the program of the last drawn record, under m_reportMutex
     mutable QMutex m_textureReportMutex;        // guards the texture report
     TextureReport m_textureReport;
     QList<ImageChangeRecord> m_imageChanges;
@@ -671,6 +693,7 @@ private:
     // storage): the bindings are rebuilt, and a mesh pass's own views and descriptors with them.
     quint64 m_textureObjects = 0;
     QStringList m_textureFailures;           // "<name> could not be created ...", until a new image of that name
+    QList<QSharedPointer<TextureImage>> m_uploading; // ABI 98: shared with this record's batch until it is sent
     QStringList m_texturesLost;
     QStringList m_lostNames;                 // the names last reported lost (the edge fires for a new one)
     TextureReport m_report;

@@ -36,6 +36,38 @@ def _snapshot(**overrides):
     return SimpleNamespace(logical=SimpleNamespace(mode_state=state, mode_id="waveform_ribbon"), presentation=None)
 
 
+def test_what_a_picture_asks_of_the_interfaces_thread_stays_small():
+    """27 Dec: Rain Slick drew 49 pictures a second. Its card, its sizes and its record took the interface's thread 8
+    ms, 5 of them over the same few stones, so the next frame was due before Qt could ask for this one. Counted in
+    calls, the same on every computer: 9,800 for this frame then, 4,900 now, its camera moving in both."""
+    import sys
+
+    from core.visualizer_engine import waveform_native_schema as schema
+    from rendering.quick.visualizer.native_route import waveform_settings_values, waveform_sizes
+
+    state = _snapshot().logical.mode_state
+    state = replace(state, scene=replace(state.scene, floor=replace(state.scene.floor, stones=1.0)))
+    asked, size, pictures = [0], (3840, 2160), 5
+
+    def counting(_frame, event, _argument):
+        asked[0] += event in ("call", "c_call")
+
+    def picture(zoom):
+        shown = SimpleNamespace(logical=SimpleNamespace(mode_state=replace(state, zoom=zoom), mode_id="waveform_ribbon"))
+        waveform_settings_values(shown, size)
+        waveform_sizes(shown, size)
+        return schema.encode(shown.logical)
+
+    first = picture(1.0)
+    sys.setprofile(counting)
+    try:
+        drawn = [picture(1.0 + 0.01 * step) for step in range(1, pictures + 1)]
+    finally:
+        sys.setprofile(None)
+    assert len({first, *drawn}) == pictures + 1                  # each its own camera, so its own record
+    assert asked[0] / pictures < 6000
+
+
 class _Item:
     """A native item recording what the route hands it."""
 
@@ -553,7 +585,8 @@ def test_the_worker_path_prepares_the_first_mode_too(monkeypatch):
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
     prepared: list = []
-    monkeypatch.setattr(native_route, "prepare_mode", lambda mode, pool: prepared.append((mode, pool)) or True)
+    monkeypatch.setattr(native_route, "prepare_mode",
+                        lambda mode, pool, parameters=None: prepared.append((mode, pool)) or True)
     owner = object.__new__(QuickDisplayVisualizerOwner)
     owner._retired, owner._configured, owner._engine_worker_admitted = False, False, True
     owner._controller = SimpleNamespace(mode_id="waveform_ribbon")

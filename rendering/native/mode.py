@@ -23,8 +23,9 @@ declares), a name with two owners (a setting or field naming a core member, a se
 member, and an unbound, unknown or doubly bound sampler, each with its reason. A shader, spec or simulation change is a
 new pack, new settings or a new record: never C++.
 
-The textures (N4.a, :meth:`NativeMode.texture`): pixels Python holds (RGBA8, rows top first, tight) are copied once
-into the core and uploaded once (ABI 35: with mips, their chain made by the core's box kernel,
+The textures (N4.a, :meth:`NativeMode.texture`): pixels Python holds (RGBA8, rows top first, tight) are read where they
+are (ABI 98: the core holds the ``bytes`` until its upload has read them; under 256 KB they are copied) and uploaded
+once (ABI 35: with mips, their chain made by the core's box kernel,
 ``rendering.gl_programs.mip_chain``, the text the Python renderer runs), never again at rest; a removed texture is
 released on the render thread. N3.8 (D9): on a Vulkan device with a job service the upload is a job on the job queue,
 and the item's changed textures are drawn together once their jobs are published; elsewhere it is recorded in the
@@ -1238,7 +1239,8 @@ class NativeMode:
     def texture(self, name: str, pixels: bytes, size: tuple[int, int], *, mips: bool = False,
                 in_frame: bool = False, format: str = "rgba8") -> None:
         """The item's texture ``name`` (N4.a): ``pixels`` RGBA8, rows top first, tight, of ``size`` (width, height);
-        copied once into the core and uploaded from the next record; ``mips``: generated on the GPU. On a Vulkan device
+        held (never copied, from 256 KB on: ABI 98) until uploaded, from the next record on, so a ``bytes`` object handed
+        to two textures or to a field too costs nothing more; ``mips``: generated on the GPU. On a Vulkan device
         with a job service the upload is a job (N3.8, D9): the item draws the textures it held until the job is
         published, then every changed texture of the item at once. ``in_frame`` is the harness control of D9's in-frame
         form (the measurement both ways). ABI 33 (N5.4): ``format`` ``"rgba16f"`` takes half floats (8 bytes a texel,
@@ -1276,7 +1278,8 @@ class NativeMode:
         """ABI 43 (N5.2g): the item's field outputs (each an item texture the recipe names) made from ``recipe``
         (``native/core/src/field_recipe.h``: images, a flat list of compute dispatches over ``packs`` with ``blocks``,
         outputs), by the device's job service where it has one (the recipe's input photo uploaded by the job from
-        ``pixels``, RGBA8 of ``size``) or in the frame over the input's front; past ``deadline_ms`` (0: none) the job
+        ``pixels``, RGBA8 of ``size``, held and not copied as a texture's) or in the frame over the input's front; past
+        ``deadline_ms`` (0: none) the job
         gives way to the in-frame form. The outputs commit with the item's other textures; remove them by name
         (:meth:`remove_texture`). ValueError for a refused recipe."""
         self._module.composite_mode_field(self._handle(), json.dumps(dict(recipe)), [bytes(p) for p in packs],

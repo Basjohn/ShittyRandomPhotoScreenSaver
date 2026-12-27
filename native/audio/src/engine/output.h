@@ -25,6 +25,7 @@ struct Moment {
 struct Endpoint {
     std::string id;   // the system's own
     std::string name; // what the user calls it
+    bool raw = false; // it offers sound past the system's effects
 
     bool operator==(const Endpoint &) const = default;
 };
@@ -33,6 +34,7 @@ struct Endpoint {
 struct Route {
     std::string device; // the system's name of it; empty: wherever the system plays
     bool alone = false; // for us only, past the system's mixer. Never chosen by anyone but the user
+    bool raw = false;   // past the system's effects, where a device offers that: shared as before
 
     bool operator==(const Route &) const = default;
 };
@@ -41,6 +43,8 @@ struct Route {
 struct OutputState {
     std::string device, name; // the one in use, or the one that would be used
     bool alone = false;       // it is ours alone
+    bool raw = false;         // its sound goes past the system's effects
+    std::string effects;      // why it cannot. Empty: it can
     bool ready = false;       // it is there
     Reason trouble;           // why the last stream ended by itself or could not begin
     uint64_t gaps = 0;        // how often a device ran out of sound because the computer was too busy to bring more

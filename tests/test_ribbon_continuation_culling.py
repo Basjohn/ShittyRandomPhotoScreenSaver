@@ -110,8 +110,8 @@ def _mixed_bounds_packet(layout, phase):
     (), ((2,0,True),(3,19,True),(5,7,True),(9,17,False)),
     ((3,19,True),(6,0,True),(9,17,True),(5,7,True),(17,11,True),(8,18,False)),
 ))
-@pytest.mark.parametrize('phase', (0.,1.))
-def test_bounds_batch_matches_independent_paths_and_scalar_rows(monkeypatch, layout, phase):
+@pytest.mark.parametrize('phase', (0.,.37,1.))
+def test_bounds_match_each_path_alone_and_the_splines_own_jets(layout, phase):
     from core import ribbon_continuation as bounds
     from core.ribbon_packet import RibbonPacket
     packet=_mixed_bounds_packet(layout,phase);shift=np.array((1.25,-.2,.4));camber=.7
@@ -121,17 +121,17 @@ def test_bounds_batch_matches_independent_paths_and_scalar_rows(monkeypatch, lay
         single=RibbonPacket(row.tobytes(),1,0,packet.world_origin)
         y,z=bounds.continuation_bounds(single,shift,camber)
         expected=((0.,max(expected[0][1],y[1])),(min(expected[1][0],z[0]),max(expected[1][1],z[1])))
-    arithmetic=bounds._jet_arithmetic;batches=[]
-    def observed_arithmetic(axial, values, xs):
-        batches.append(len(xs));return arithmetic(axial,values,xs)
-    monkeypatch.setattr(bounds,'_jet_arithmetic',observed_arithmetic)
     actual=bounds.continuation_bounds(packet,shift,camber)
     assert np.isfinite(actual).all()
     assert np.asarray(actual).tobytes()==np.asarray(expected).tobytes()
-    anchored=sum(count>=2*bounds.ANCHOR_INSET+2 and visible for count,_,visible in layout)
-    assert batches==([2*anchored] if anchored else [])
-    def scalar_rows(axial, values, xs):
-        pieces=[arithmetic(axial[i:i+1],values[i:i+1],xs[i:i+1]) for i in range(len(xs))]
-        return tuple(np.concatenate([p[k] for p in pieces]) for k in range(3))
-    monkeypatch.setattr(bounds,'_jet_arithmetic',scalar_rows)
-    assert np.asarray(bounds.continuation_bounds(packet,shift,camber)).tobytes()==np.asarray(actual).tobytes()
+    # Each end in plain numbers is the spline's own there, to the bit: value, slope, bend, and the knots' distance.
+    for row in rows:
+        count,start,capacity=int(row[0,0]),int(row[1,1]),int(row[1,2])
+        if count<2*bounds.ANCHOR_INSET+2:continue
+        ring=row[4:].reshape(-1,5,4);history=ring[(start+np.arange(count))%capacity]
+        jets=bounds._jet_arithmetic(*bounds._prepare_jet(history,bounds.anchors(history,phase)))
+        for end,before in enumerate((True,False)):
+            *found,reach=bounds._anchored_end(ring,start,capacity,count,phase,before)
+            assert [part[end,:3].tolist() for part in jets]==found
+            i=bounds.ANCHOR_INSET if before else count-2-bounds.ANCHOR_INSET
+            assert reach==float(history[i+1,0,0]-history[i,0,0])

@@ -35,6 +35,7 @@ constexpr REFERENCE_TIME kAlone = 200000;  // 20 ms: each of the device's two bl
 constexpr GUID kNumbers = { 0, 0, 0x10, { 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71 } }; // its first part is the kind of number
 constexpr PROPERTYKEY kName = { { 0xA45C254E, 0xDF1C, 0x4EFD, { 0x80, 0x20, 0x67, 0xD1, 0x46, 0xA8, 0x50, 0xE0 } }, 14 };
 constexpr PROPERTYKEY kShape = { { 0x1DA5D803, 0xD492, 0x4EDD, { 0x8C, 0x23, 0xE0, 0xC0, 0xFF, 0xEE, 0x7F, 0x0E } }, 0 };
+constexpr PROPERTYKEY kRaw = { { 0x8943B373, 0x388C, 0x4395, { 0xB5, 0x57, 0xBC, 0x6D, 0xBA, 0xFF, 0xAF, 0xDB } }, 2 };
 constexpr PROPERTYKEY kDeviceFormat = { { 0xF19F064D, 0x082C, 0x4E27, { 0xBC, 0x73, 0x68, 0x82, 0xA1, 0xBB, 0x8E, 0x4C } }, 0 };
 
 struct Release {
@@ -148,15 +149,6 @@ bool isFloat(const WAVEFORMATEX &wave)
     return wave.wFormatTag == WAVE_FORMAT_IEEE_FLOAT
         || (wave.wFormatTag == WAVE_FORMAT_EXTENSIBLE
             && reinterpret_cast<const WAVEFORMATEXTENSIBLE &>(wave).SubFormat.Data1 == WAVE_FORMAT_IEEE_FLOAT);
-}
-
-Com<IAudioClient> clientOf(IMMDevice *device, HRESULT *result = nullptr)
-{
-    return got<IAudioClient>(
-        [device](IAudioClient **to) {
-            return device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void **>(to));
-        },
-        result);
 }
 
 class WasapiStream final : public Stream {
@@ -291,7 +283,7 @@ public:
     }
     HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY key) override
     {
-        return same(key, kDeviceFormat) || same(key, kName) || same(key, kShape) ? shake() : S_OK;
+        return same(key, kDeviceFormat) || same(key, kName) || same(key, kShape) || same(key, kRaw) ? shake() : S_OK;
     }
 
 private:
@@ -357,13 +349,21 @@ public:
 
     bool present(const std::string &device) override { return find(device) != nullptr; }
 
-    Answer mix(const std::string &device, Format &format) override
+    // System.Devices.AudioDevice.RawProcessingSupported, which Windows wants to be true before a stream is asked for raw.
+    Answer bypasses(const std::string &device) override
+    {
+        const auto found = find(device);
+        const Property raw(found.get(), kRaw);
+        return raw.value.vt == VT_BOOL && raw.value.boolVal != VARIANT_FALSE ? Answer::Done : Answer::Unfit;
+    }
+
+    Answer mix(const std::string &device, bool raw, Format &format) override
     {
         const auto found = find(device);
         if (!found)
             return Answer::Gone;
         HRESULT result = S_OK;
-        const auto client = clientOf(found.get(), &result);
+        const auto client = introduced(found.get(), raw, result);
         if (!client)
             return answerTo(result);
         const auto wave = mixOf(client.get(), result);
@@ -391,7 +391,7 @@ public:
         if (!found)
             return Answer::Gone;
         HRESULT result = S_OK;
-        const auto client = clientOf(found.get(), &result);
+        const auto client = introduced(found.get(), setup.raw, result);
         if (!client)
             return answerTo(result);
         WAVEFORMATEXTENSIBLE wave = described(setup);
@@ -509,21 +509,38 @@ private:
         return Task<WAVEFORMATEX>(SUCCEEDED(result) ? wave : nullptr);
     }
 
-    // Tells Windows that this is music, so that a call can lower it.
-    static void introduce(IAudioClient *client)
+    // A client that has told Windows what its sound is: music, so that a call can lower it, and whether it goes past Windows'
+    // effects. Told first, because what Windows then says of its mix holds for such sound. None: it cannot go past them. That
+    // Windows does not hear about the music is no harm.
+    static Com<IAudioClient> introduced(IMMDevice *device, bool raw, HRESULT &result)
     {
+        auto client = got<IAudioClient>(
+            [device](IAudioClient **to) {
+                return device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void **>(to));
+            },
+            &result);
+        if (!client)
+            return nullptr;
+        HRESULT heard = S_OK;
         const auto newer = got<IAudioClient2>(
-            [client](IAudioClient2 **to) { return client->QueryInterface(__uuidof(IAudioClient2), reinterpret_cast<void **>(to)); });
+            [&client](IAudioClient2 **to) { return client->QueryInterface(__uuidof(IAudioClient2), reinterpret_cast<void **>(to)); },
+            &heard);
         AudioClientProperties properties {};
         properties.cbSize = sizeof properties;
         properties.eCategory = AudioCategory_Media;
+        properties.Options = raw ? AUDCLNT_STREAMOPTIONS_RAW : AUDCLNT_STREAMOPTIONS_NONE;
         if (newer)
-            newer->SetClientProperties(&properties);
+            heard = newer->SetClientProperties(&properties);
+        if (raw && FAILED(heard)) {
+            result = heard;
+            return nullptr;
+        }
+        return client;
     }
 
     static Com<IAudioClient> shared(IMMDevice *device, const Setup &setup, HRESULT &result)
     {
-        auto client = clientOf(device, &result);
+        auto client = introduced(device, setup.raw, result);
         const auto mix = client ? mixOf(client.get(), result) : nullptr;
         if (!mix)
             return nullptr;
@@ -531,7 +548,6 @@ private:
             result = AUDCLNT_E_UNSUPPORTED_FORMAT; // it has changed since it was asked
             return nullptr;
         }
-        introduce(client.get());
         const WAVEFORMATEXTENSIBLE ours = described(setup);
         result = client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, kShared, 0,
                                     isFloat(*mix) ? mix.get() : &ours.Format, nullptr);
@@ -543,12 +559,11 @@ private:
         WAVEFORMATEXTENSIBLE wave = described(setup);
         do {
             for (REFERENCE_TIME block : { kAlone, REFERENCE_TIME(0) }) {
-                auto client = clientOf(device, &result);
+                auto client = introduced(device, setup.raw, result);
                 REFERENCE_TIME usual = 0, least = 0;
                 if (!client || FAILED(result = client->GetDevicePeriod(&usual, &least)))
                     return nullptr;
                 block = std::max(block, usual);
-                introduce(client.get());
                 result = client->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, block, block,
                                             &wave.Format, nullptr);
                 UINT32 frames = 0;
@@ -556,10 +571,9 @@ private:
                     // The device's memory wants blocks of its own size. It has said which one fits, and wants a new client.
                     block = REFERENCE_TIME(10000000.0 * frames / setup.format.rate + 0.5);
                     client.reset();
-                    client = clientOf(device, &result);
+                    client = introduced(device, setup.raw, result);
                     if (!client)
                         return nullptr;
-                    introduce(client.get());
                     result = client->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, block, block,
                                                 &wave.Format, nullptr);
                 }

@@ -21,6 +21,7 @@ Version 1. A change to the fields or the layout is a new version.
 from __future__ import annotations
 
 import math
+from array import array
 from typing import Any
 
 from core.visualizer_engine.native_schema import (
@@ -169,7 +170,10 @@ def flat_numbers(value: Any) -> tuple[float, ...]:
         raise NativeSchemaError("a member's value is numbers, not bytes")
     if isinstance(value, (int, float)) or hasattr(value, "__float__") and not hasattr(value, "__len__"):
         return (float(value),)
-    numbers: list[float] = []
+    try:
+        return tuple(array("d", value))                          # a plain row, as nearly every member is
+    except TypeError:
+        numbers: list[float] = []                                # rows in it
     for item in value:
         if isinstance(item, (int, float)) or hasattr(item, "__float__") and not hasattr(item, "__len__"):
             numbers.append(float(item))
@@ -206,7 +210,8 @@ def project(frame: Any) -> dict[str, object]:
         value = filled.get(name)
         expected = 4 * count if kind == "f64x4" else count
         numbers = (0.0,) * expected if value is None else flat_numbers(value)
-        if len(numbers) != expected or not all(map(math.isfinite, numbers)):
+        # Their sum is finite only when each is: the one look nearly every member needs.
+        if len(numbers) != expected or not math.isfinite(sum(numbers)) and not all(map(math.isfinite, numbers)):
             raise NativeSchemaError(f"{name} is not {expected} finite numbers")
         if kind == "u32":
             if not all(0 <= v <= INT_LIMIT and v == int(v) for v in numbers):
