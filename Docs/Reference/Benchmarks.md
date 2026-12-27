@@ -134,7 +134,7 @@ ninth of a second that costs most. Another song has other moments. Evidence:
 | Night Water | Extruded Bubble | 36 (46 before its glass's two cuts) | 54 (71) |
 | Deep Red Ocean | Extruded Bubble | 39 | 53 |
 | Canopy Cut | Extruded Bubble | 42 | 47 |
-| Ice Passage | Extruded Bubble | 45 | 46 |
+| Ice Passage | Extruded Bubble | 40 (45 before its floes' cut) | 45 (46) |
 | Ember Drift | Extruded Bubble | 34 | 43 |
 | Kelp Cathedral Soft Focus | Extruded Bubble | 36 | 41 |
 | Kelp Cathedral | Extruded Bubble | 34 | 40 |

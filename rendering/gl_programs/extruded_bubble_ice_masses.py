@@ -120,9 +120,17 @@ float sideAt(int mass, vec2 way, float rim) { return min(0.03 + MASS_WIDE[mass].
 // A place of its underside: ``round_`` it (radians), ``out_`` from the middle (0) to the rim (1). (Along, down, across.) ``skin``: the
 // same place on its skin laid flat, by which the cups lie on it; ``inside``: how far from the rim.
 const float LEVEL_PART = 0.80;                  // so much of the way out is underside, the rest its round side
-vec3 massAt(int mass, float round_, float out_, out vec2 skin, out float inside) {
-    vec2 way = vec2(cos(round_), sin(round_));
-    float low, high = rimAt(mass, way, low), turn = 1.5707963 * clamp((out_ - LEVEL_PART) / (1.0 - LEVEL_PART), 0.0, 1.0), rim = mix(min(low, high + 0.10), high, sin(turn) * sin(turn)), side = sideAt(mass, way, low);
+// What a way round has for all places along it: the dear part, so a patch finds it once a line from the middle to the rim.
+struct Rim { float low, high, side; };
+vec2 wayOf(float round_) { return vec2(cos(round_), sin(round_)); }
+Rim rimOf(int mass, vec2 way) {
+    Rim r;
+    r.high = rimAt(mass, way, r.low);
+    r.side = sideAt(mass, way, r.low);
+    return r;
+}
+vec3 massAt(int mass, vec2 way, Rim at, float out_, out vec2 skin, out float inside) {
+    float low = at.low, high = at.high, turn = 1.5707963 * clamp((out_ - LEVEL_PART) / (1.0 - LEVEL_PART), 0.0, 1.0), rim = mix(min(low, high + 0.10), high, sin(turn) * sin(turn)), side = at.side;
     float r = out_ < LEVEL_PART ? (rim - side) * out_ / LEVEL_PART : rim - side * (1.0 - sin(turn)), deep = bellyAt(mass, min(r, low) * way, max(low - r, 0.0));
     skin = way * (out_ < LEVEL_PART ? r : rim - side + turn * 0.5 * (side + deep));
     r += 0.8 * side * sin(2.0 * turn) * (skyNoise2(skin * 2.3 + massOwn(mass), 923u) - 0.5);
@@ -227,20 +235,23 @@ const int PATCH = {PATCH};
 """ + """
 struct IceMass { vec2 at; int mass; int level; float whole; };
 taskPayloadSharedEXT IceMass told;
+// Whether a ball (in view) lies wholly beyond one side of the frame (four), or behind the eye.
+bool beyond(int side, vec3 v, float radius) {
+    if (side == 4) return -v.z <= -radius;
+    int r = side >> 1;
+    float s = (side & 1) == 0 ? 1.0 : -1.0;
+    vec4 plane = vec4(specks_u_projection[0][3] + s * specks_u_projection[0][r], specks_u_projection[1][3] + s * specks_u_projection[1][r],
+                      specks_u_projection[2][3] + s * specks_u_projection[2][r], specks_u_projection[3][3] + s * specks_u_projection[3][r]);
+    return dot(plane, vec4(v, 1.0)) < -radius * length(plane.xyz);
+}
 """
 
 #: A workgroup a mass and a repeat of the square.
 MASSES_TASK = _STAGE + """
 layout(local_size_x = 1) in;
 bool seen(vec3 v, float radius) {
-    for (int side = 0; side < 4; ++side) {
-        int r = side >> 1;
-        float s = (side & 1) == 0 ? 1.0 : -1.0;
-        vec4 plane = vec4(specks_u_projection[0][3] + s * specks_u_projection[0][r], specks_u_projection[1][3] + s * specks_u_projection[1][r],
-                          specks_u_projection[2][3] + s * specks_u_projection[2][r], specks_u_projection[3][3] + s * specks_u_projection[3][r]);
-        if (dot(plane, vec4(v, 1.0)) < -radius * length(plane.xyz)) return false;
-    }
-    return -v.z > -radius;
+    for (int side = 0; side < 5; ++side) if (beyond(side, v, radius)) return false;
+    return true;
 }
 void main() {
     int index = int(gl_WorkGroupID.x), mass = index % MASSES, around = index / MASSES;
@@ -269,38 +280,68 @@ layout(location = 1) out vec3 vNormal[];
 layout(location = 2) out vec3 vOwn[];               // its place on the skin laid flat, how far inside the rim
 layout(location = 3) flat out int vMass[];
 vec3 turned(vec3 v) { vec4 lies = MASS_LIES[told.mass]; v.xz = toWorld(v.x * lies.zw + v.z * vec2(-lies.w, lies.z)); return v; }
+// Where a place of the mass stands in the world.
+vec3 stands(vec3 local, float out_) {
+    local *= told.whole;
+    // It floats: no piece lies level, and each rocks slowly in the water, the small ones the most.
+    float light = 1.0 / (1.0 + 1.6 * MASS_WIDE[told.mass].x), own = fract(float(told.mass) * 0.754);
+    vec2 lean = light * (0.55 * (vec2(fract(float(told.mass) * 0.569), fract(float(told.mass) * 0.292)) * 2.0 - 1.0)
+                         + 0.10 * vec2(sin(clockAngle(ice_drift.xy, 0.55 + 0.4 * own) + 40.0 * own), sin(clockAngle(ice_drift.xy, 0.47 + 0.3 * own) + 70.0 * own)));
+    local.y += dot(lean, local.xz) + 0.06 * light * sin(clockAngle(ice_drift.xy, 0.62 + 0.3 * own) + 23.0 * own);
+    local.y = min(local.y, -0.02 * smoothstep(1.0, 0.9, out_));
+    vec3 world = turned(local);
+    world.xz += told.at;
+    // Far off the ceiling grows calm: no body stands out of it against the water behind.
+    world.y = uSurfaceY + local.y * mix(1.0, 0.04, smoothstep(24.0, 54.0, distance(world.xz, uEye.xz)));
+    return world;
+}
+// The lines from the middle to the rim that the patch's corners lie on, and one beside each on either side, that say which way it faces.
+const int SIDE = PATCH + 1;
+shared Rim sRims[3 * SIDE];                         // (not the way itself: handed over it moves a corner by its last bit)
+shared uint sBeyond;                                // the sides of the frame that every corner lies beyond
+const float CUPS_MOVE = 0.6;                        // the most the cups move a corner (CUP_HANGS of the widest, leaning), and more
+float lineAt(ivec2 patch_, ivec2 form, int line) { return 6.2831853 * ((float(patch_.x) + float(line) / float(PATCH)) / float(form.x)); }
 void main() {
     ivec2 form = LEVEL[told.level], patch_ = ivec2(int(gl_WorkGroupID.x) % form.x, int(gl_WorkGroupID.x) / form.x);
-    int me = int(gl_LocalInvocationIndex), side = PATCH + 1;
-    SetMeshOutputsEXT(uint(side * side), uint(2 * PATCH * PATCH));
-    for (int v = me; v < side * side; v += 32) {
-        vec2 at = (vec2(patch_) + vec2(v % side, v / side) / float(PATCH)) / vec2(form);
-        float round_ = 6.2831853 * at.x, inside, none, e = 0.6 / float(PATCH * form.y), f = 3.14 / float(PATCH * form.x);
-        float out_ = clamp(at.y, 0.0, 1.0), b = min(max(out_, 0.03), 1.0 - e);
+    int me = int(gl_LocalInvocationIndex);
+    float e = 0.6 / float(PATCH * form.y), f = 3.14 / float(PATCH * form.x);
+    if (me == 0) sBeyond = 31u;
+    for (int k = me; k < 3 * SIDE; k += 32) {
+        float round_ = lineAt(patch_, form, k % SIDE);
+        sRims[k] = rimOf(told.mass, wayOf(k < SIDE ? round_ : k < 2 * SIDE ? round_ + f : round_ - f));
+    }
+    barrier();
+    uint beyond_ = 31u;
+    for (int v = me; v < SIDE * SIDE; v += 32) {
+        float out_ = clamp((float(patch_.y) + float(v / SIDE) / float(PATCH)) / float(form.y), 0.0, 1.0), inside;
+        vec2 skin;
+        vec3 view = specks_u_world_to_view * (stands(massAt(told.mass, wayOf(lineAt(patch_, form, v % SIDE)), sRims[v % SIDE], out_, skin, inside), out_) - uEye);
+        for (int side = 0; side < 5; ++side) if (!beyond(side, view, CUPS_MOVE)) beyond_ &= ~(1u << side);
+    }
+    atomicAnd(sBeyond, beyond_);
+    barrier();
+    // A patch that stands wholly beside the frame ends here, before its cups and its light.
+    if (sBeyond != 0u) { SetMeshOutputsEXT(0u, 0u); return; }
+    SetMeshOutputsEXT(uint(SIDE * SIDE), uint(2 * PATCH * PATCH));
+    for (int v = me; v < SIDE * SIDE; v += 32) {
+        float out_ = clamp((float(patch_.y) + float(v / SIDE) / float(PATCH)) / float(form.y), 0.0, 1.0), b = min(max(out_, 0.03), 1.0 - e), inside, none;
         vec2 skin, no;
-        vec3 local = massAt(told.mass, round_, out_, skin, inside);
+        int line = v % SIDE;
+        float round_ = lineAt(patch_, form, line);
+        vec2 way = wayOf(round_);
+        vec3 local = massAt(told.mass, way, sRims[line], out_, skin, inside);
         // Which way it faces, from the places beside it; the cups lie on that, and what they add to it is the pixel's.
-        vec3 along = massAt(told.mass, round_ + f, b, no, none) - massAt(told.mass, round_ - f, b, no, none), across = massAt(told.mass, round_, b + e, no, none) - massAt(told.mass, round_, b - e, no, none);
+        vec3 along = massAt(told.mass, wayOf(round_ + f), sRims[SIDE + line], b, no, none) - massAt(told.mass, wayOf(round_ - f), sRims[2 * SIDE + line], b, no, none), across = massAt(told.mass, way, sRims[line], b + e, no, none) - massAt(told.mass, way, sRims[line], b - e, no, none);
         vec3 n = cross(across, along);
         n = dot(n, n) > 1e-14 ? normalize(n) : vec3(0.0, -1.0, 0.0);
         float cup = cupOf(told.mass);
         local += n * CUP_HANGS * cup * (cupsAt(cupPlace(told.mass, skin), 941u).hangs - 0.30) * wornAt(told.mass, skin) * smoothstep(1.0, 0.93, out_) * min(1.0, 2.0 * MASS_WIDE[told.mass].z);
-        local *= told.whole; inside *= told.whole;
-        // It floats: no piece lies level, and each rocks slowly in the water, the small ones the most.
-        float light = 1.0 / (1.0 + 1.6 * MASS_WIDE[told.mass].x), own = fract(float(told.mass) * 0.754);
-        vec2 lean = light * (0.55 * (vec2(fract(float(told.mass) * 0.569), fract(float(told.mass) * 0.292)) * 2.0 - 1.0)
-                             + 0.10 * vec2(sin(clockAngle(ice_drift.xy, 0.55 + 0.4 * own) + 40.0 * own), sin(clockAngle(ice_drift.xy, 0.47 + 0.3 * own) + 70.0 * own)));
-        local.y += dot(lean, local.xz) + 0.06 * light * sin(clockAngle(ice_drift.xy, 0.62 + 0.3 * own) + 23.0 * own);
-        local.y = min(local.y, -0.02 * smoothstep(1.0, 0.9, out_));
-        vec3 world = turned(local);
-        world.xz += told.at;
-        // Far off the ceiling grows calm: no body stands out of it against the water behind.
-        world.y = uSurfaceY + local.y * mix(1.0, 0.04, smoothstep(24.0, 54.0, distance(world.xz, uEye.xz)));
+        vec3 world = stands(local, out_);
         gl_MeshVerticesEXT[v].gl_Position = srpssTargetClip(specks_u_projection * vec4(specks_u_world_to_view * (world - uEye), 1.0), u_scene_item.zw, u_target_px);
-        vWorld[v] = world; vNormal[v] = turned(n); vOwn[v] = vec3(skin, inside); vMass[v] = told.mass;
+        vWorld[v] = world; vNormal[v] = turned(n); vOwn[v] = vec3(skin, inside * told.whole); vMass[v] = told.mass;
     }
     for (int t = me; t < PATCH * PATCH; t += 32) {
-        uint a = uint(t / PATCH * side + t % PATCH), up = a + uint(side);
+        uint a = uint(t / PATCH * SIDE + t % PATCH), up = a + uint(SIDE);
         gl_PrimitiveTriangleIndicesEXT[2 * t] = uvec3(a, a + 1u, up);
         gl_PrimitiveTriangleIndicesEXT[2 * t + 1] = uvec3(a + 1u, up + 1u, up);
     }
