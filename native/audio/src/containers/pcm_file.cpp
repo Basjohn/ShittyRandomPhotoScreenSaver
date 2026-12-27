@@ -90,7 +90,7 @@ public:
             uint64_t size = le32(head + 4);
             if (isTag(head, "ds64") && size >= 16) {
                 if (const uint8_t *p = window_.at(body, 16))
-                    longData = le64(p + 8) / 2;
+                    longData = le64(p + 8);
             } else if (isTag(head, "fmt ") && !described) {
                 reason = readFormat(body, size, layout, format);
                 if (reason.failed())
