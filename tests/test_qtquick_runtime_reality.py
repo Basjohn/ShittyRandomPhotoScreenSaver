@@ -473,3 +473,47 @@ def test_controller_owned_logical_state_installs_tick_spike_diagnostics(
 
     assert state._last_tick_spike_log_ts == 100.0
     assert len(warnings) == 1
+
+
+@pytest.mark.qt
+def test_a_runs_course_begins_with_the_first_frame_its_scene_drew(qt_app, monkeypatch) -> None:
+    """The scene tells the runtime that a waiting run was drawn; the run it hands back has begun there, and the scene
+    takes it although it is the run it has. Where nothing is drawn the run keeps to the clock from its start."""
+    from rendering.quick.render.background_item import BackgroundRenderItem
+    from rendering.quick.transitions.state import TransitionRequest
+
+    tells = {"value": True}
+    monkeypatch.setattr(BackgroundRenderItem, "tells_first_frame", property(lambda _self: tells["value"]))
+    factory = QuickSceneFactory()
+    runtime = QuickDisplayRuntime(
+        screen_index=0, runtime_generation=905, screen=qt_app.primaryScreen(), scene_factory=factory,
+        window_policy=QuickWindowPolicy(always_on_top=False, blank_cursor=False))
+    try:
+        pictures = [_presentation_image(4, 3, name) for name in ("a.jpg", "b.jpg", "c.jpg")]
+        scene, item = runtime.scene_controller, runtime.scene_controller.background_item
+        item._native_layer_wanted = False                             # the test itself says what was drawn
+        runtime.set_presentation_image(pictures[0])
+
+        def request(source, destination):
+            return TransitionRequest(905, "crossfade", "Crossfade", False, 60_000, None, {}, source, destination)
+
+        run = runtime.start_transition(request(pictures[0], pictures[1]))
+        assert run.waiting and item._transition_run is run
+        first_frame = run.start_ns + 80_000_000
+        item.transition_first_frame.emit(run, first_frame)
+        begun = item._transition_run
+        assert begun is runtime.transition_controller.active_run
+        assert not begun.waiting and begun.run_id == run.run_id
+        assert begun.sample(first_frame).linear_progress == run.sample(first_frame).linear_progress > 0.0
+        assert begun.end_ns > run.end_ns                              # and it lasts its whole time from there
+        assert scene.set_transition_run(run) is False                 # the run that waited is over
+        item.transition_first_frame.emit(run, first_frame + 1)        # and a second telling changes nothing
+        assert item._transition_run is begun
+
+        runtime.cancel_transition(reason="test")
+        tells["value"] = False
+        assert not runtime.start_transition(request(pictures[1], pictures[2])).waiting
+    finally:
+        runtime.close_runtime()
+        factory.deleteLater()
+        qt_app.processEvents()

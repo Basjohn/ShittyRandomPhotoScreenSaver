@@ -10,7 +10,7 @@ import pytest
 
 from rendering.quick.render import native_background, transition_rehearsal
 from rendering.quick.render.background_item import BackgroundRenderItem
-from rendering.quick.render.transition_rehearsal import STAGE_SHARE, TransitionRehearsal, rehearsal_key
+from rendering.quick.render.transition_rehearsal import TransitionRehearsal, rehearsal_key
 from rendering.quick.transitions.state import TransitionRun
 from tests.test_native_background_layer import _image, _Mode
 
@@ -83,7 +83,7 @@ def test_a_rehearsal_is_out_of_the_picture_small_and_of_the_displays_own_shape(s
     rehearsal = TransitionRehearsal(stage.core, stage.item, _spec("burn"))
     (child,) = [c for c in stage.item.childItems()]
     assert child.x() + child.width() <= 0.0                       # left of everything the window shows
-    assert (child.width(), child.height()) == (SIZE[0] / STAGE_SHARE, SIZE[1] / STAGE_SHARE)
+    assert child.width() * child.height() <= SIZE[0] * SIZE[1] / 100.0    # its frames cost next to nothing to fill
     assert child.width() / child.height() == SIZE[0] / SIZE[1]    # to the bit: the prepared geometry is kept by it
     configs = [c[1] for c in stage.modes[-1].calls if c[0] == "set"]
     assert configs[0]["layer"] == "content"                       # the display's background is one layer

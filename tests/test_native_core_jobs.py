@@ -49,7 +49,7 @@ def _run(core, steps: list[dict]) -> dict:
 
 def _own(result: dict, counts: dict, key: str) -> int:
     """How many of ``key`` this run made itself. The counts are the whole process's, and a window or hidden host closed
-    earlier in it leaves its device at rest with its service and its threads (``keepWindowDevice``, ABI 88)."""
+    earlier in it leaves its device at rest with its service, its threads and its last pictures (``keepWindowDevice``, ABI 88)."""
     return counts[key] - result["before"][key]
 
 
@@ -77,9 +77,9 @@ def test_a_job_publishes_once_and_its_output_is_released_on_the_job_thread(core)
     assert published["jobs"]["a"]["state"] == "done"
     assert published["jobs"]["a"]["pixels_held"] is False          # the job dropped the core's copy once recorded
     assert published["notified"] == 1                               # the latch's edge, once
-    assert published["service"]["images"] == 1 and published["counts"]["job_images"] == 1
+    assert published["service"]["images"] == 1 and _own(result, published["counts"], "job_images") == 1
     assert released["service"]["images"] == 0 and released["service"]["destroyed"] == 1
-    assert released["counts"]["job_images"] == 0 and released["counts"]["job_releases_pending"] == 0
+    assert _own(result, released["counts"], "job_images") == 0 and released["counts"]["job_releases_pending"] == 0
     # The service's own thread did the work, never with a Python thread state.
     assert released["service"]["thread_calls"] > 0
     assert released["service"]["thread_calls_with_python_thread_state"] == 0
@@ -113,7 +113,7 @@ def test_a_gone_windows_work_goes_and_the_service_serves_the_next_window(core):
     assert gone["counts"]["job_releases_pending"] == 0                       # no destruction barrier waits for it
     assert {name: rested["jobs"][name]["state"] for name in ("running", "queued")} == {
         "running": "cancelled", "queued": "abandoned"}
-    assert rested["service"]["images"] == 0 and rested["counts"]["job_images"] == 0
+    assert rested["service"]["images"] == 0 and _own(result, rested["counts"], "job_images") == 0
     assert rested["free_for_a_window"] is True and rested["service"]["backend"]["saves"] == 1
     assert after["jobs"]["next"]["state"] == "done" and after["service"]["images"] == 1
     assert after["service"]["backend"]["set_ups"] == 1 and after["service"]["backend"]["torn_down"] is False
@@ -435,7 +435,7 @@ def test_a_job_cancelled_while_running_drops_its_output_on_its_own_thread(core):
     assert end["service"]["backend"]["uploads"] == 1                # it ran (its "GPU work" completed)
     assert end["service"]["images"] == 0 and end["service"]["destroyed"] == 1
     assert end["service"]["published"] == 0 and end["notified"] == 0   # never published, the item never asked
-    assert end["counts"]["job_images"] == 0
+    assert _own(result, end["counts"], "job_images") == 0
 
 
 @needs_module
@@ -500,7 +500,7 @@ def test_a_device_lost_during_an_upload_fails_the_job_and_the_service_closed(cor
     ])
     lost = _step(result, 2)
     assert lost["jobs"]["a"]["state"] == "failed" and "lost" in lost["jobs"]["a"]["error"]
-    assert lost["service"]["published"] == 0 and lost["counts"]["job_images"] == 0
+    assert lost["service"]["published"] == 0 and _own(result, lost["counts"], "job_images") == 0
     assert lost["service"]["failed"] is True
     assert _step(result, 3)["submitted"] is False
     # Control: an ordinary upload failure fails the job only (the service goes on: the failed-job case above).
@@ -603,7 +603,7 @@ def test_stop_abandons_the_job_in_flight_and_the_queue_and_joins(core):
     after = result["counts_after"]
     assert _own(result, _step(result, 2)["counts"], "job_threads") > 0
     assert _own(result, after, "job_threads") == 0 and _own(result, after, "job_services") == 0
-    assert after["job_images"] == 0 and after["jobs_queued"] == 0 and after["jobs_running"] == 0
+    assert _own(result, after, "job_images") == 0 and after["jobs_queued"] == 0 and after["jobs_running"] == 0
 
 
 @needs_module

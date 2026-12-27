@@ -253,6 +253,8 @@ def test_the_next_name_is_written_at_the_runs_end_never_inside_its_first_frame(t
     seam._prepare_random_transition_if_needed()
     writes = engine.settings_manager.writes
     scene.set_transition_run(_run(2, "Name A"))
+    scene.set_transition_run(_run(2, "Name A"))                         # again, begun: its first frame was drawn
+    assert [run["run_id"] for run in driver.runs] == [1, 2]
     assert engine.settings_manager.writes == writes                     # nothing written as the run starts
     assert engine.settings_manager.value["type"] == "Name A"
     scene.set_transition_run(None)
