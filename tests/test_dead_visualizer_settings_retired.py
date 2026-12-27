@@ -16,7 +16,8 @@ from core.settings.visualizer_migrations import LegacyVisualizerInput, find_lega
 _PREFIX = "widgets.spotify_visualizer"
 # mode -> (what went, with a value an older version stored; a setting that stays, with a value of its own)
 RETIRED = {
-    "devcurve": ({"devcurve_ghosting_enabled": True, "devcurve_ghost_alpha": 0.61, "devcurve_ghost_decay": 0.42},
+    "devcurve": ({"devcurve_ghosting_enabled": True, "devcurve_ghost_alpha": 0.61, "devcurve_ghost_decay": 0.42,
+                  "devcurve_active_layer": "mids"},
                  ("devcurve_motion_power", 1.37)),
 }
 MODES = sorted(RETIRED)

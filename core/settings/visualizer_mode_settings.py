@@ -1344,7 +1344,6 @@ _DEVCURVE = ModeSettings(
     ),
     entries=(
         Custom("layers", "shaper", keys=(
-                   'devcurve_active_layer',
                    'devcurve_layer_bass_shape_nodes',
                    'devcurve_layer_bass_enabled',
                    'devcurve_layer_bass_color',

@@ -225,7 +225,6 @@ class TestSettingsModelPlumbing:
             "bubble_manual_floor": 0.27,
             "devcurve_bar_fill_color": [21, 22, 23, 24],
             "devcurve_manual_floor": 0.19,
-            "devcurve_active_layer": "mids",
         }
 
         from_mapping = VisualizerSettings.from_mapping(
@@ -245,7 +244,6 @@ class TestSettingsModelPlumbing:
             # Disabled mode (devcurve) local state survives the round trip.
             assert model.devcurve_bar_fill_color == [21, 22, 23, 24]
             assert model.resolve_manual_floor("devcurve") == pytest.approx(0.19)
-            assert model.devcurve_active_layer == "mids"
             # The active enabled mode's authored value also survives.
             assert model.resolve_manual_floor("bubble") == pytest.approx(0.27)
 
@@ -315,7 +313,6 @@ class TestSettingsModelPlumbing:
             "devcurve_audio_block_size": 256,
             "devcurve_sensitivity": 0.73,
             "devcurve_adaptive_sensitivity": False,
-            "devcurve_active_layer": "mids",
             "devcurve_layer_mids_color": [90, 120, 200, 210],
             "devcurve_layer_mids_outline_color": [9, 8, 7, 6],
             "devcurve_foreground_specular_alpha": 0.61,
@@ -336,7 +333,6 @@ class TestSettingsModelPlumbing:
             assert model.adaptive_sensitivity is False
             assert model.sensitivity == pytest.approx(0.73)
             assert model.resolve_audio_block_size("devcurve") == 256
-            assert model.devcurve_active_layer == "mids"
             assert model.devcurve_layer_mids_color == [90, 120, 200, 210]
             assert model.devcurve_layer_mids_outline_color == [9, 8, 7, 255]
             assert model.devcurve_foreground_specular_alpha == pytest.approx(0.61)

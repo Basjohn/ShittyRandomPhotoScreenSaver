@@ -1137,7 +1137,6 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'concrete_rain_waves': 1.0,
                                     'concrete_rain_wetness': 1.0,
                                     'concrete_rain_window_beat': 1.0,
-                                    'devcurve_active_layer': 'bass',
                                     'devcurve_adaptive_sensitivity': True,
                                     'devcurve_agc_strength': 0.5,
                                     'devcurve_audio_block_size': 0,

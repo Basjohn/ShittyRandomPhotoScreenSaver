@@ -51,7 +51,6 @@ from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_prop
 MODE = "devcurve"
 PREFIX = "devcurve_"
 DEVCURVE = EngineAnswerMode(MODE, production_lanes=True)
-ACTIVE_LAYER = PREFIX + "active_layer"
 RAINBOW_GROUP = "Rainbow"
 ADD_NODE = "devcurve.add_node."            # + layer
 REMOVE_NODE = "devcurve.remove_node."      # + layer + "." + node index
@@ -322,8 +321,7 @@ def build_schema() -> StudioSchema:
         props.append(StudioProperty(id=prop_id, path=path, label=label, workspace=workspace, group=group,
                                     instrument=instrument, **extra))
 
-    # The Shaper bucket: one group per layer. The stored edit layer (``ACTIVE_LAYER``) has no row: it marked what the old
-    # Settings page edited, changes nothing on screen, and every layer has its own panel here.
+    # The Shaper bucket: one group per layer.
     names = layers()
     for name in names:
         _layer_properties(name, add)
@@ -350,9 +348,6 @@ def build_schema() -> StudioSchema:
             return controls[key].admit(candidate, previous)
         if key in layer_suffix:
             return _admit_layer(layer_suffix[key], key, candidate, previous)
-        if key == ACTIVE_LAYER:
-            text = str(candidate).strip().lower()
-            return text if text in names else str(previous)
         raise KeyError(f"{key} is not a DevCurve Studio value")
 
     traces = [(layer_label(n), tuple(f"{layer_label(n)} {part}" for part in TRACE_LAYERS)) for n in names]
@@ -469,7 +464,7 @@ class DevCurveStudioAdapter(StudioModeAdapter):
 
 
 __all__ = [
-    "ACTIVE_LAYER", "ADD_NODE", "DEVCURVE", "DevCurveStudioAdapter", "DevCurveStudioEvaluator",
+    "ADD_NODE", "DEVCURVE", "DevCurveStudioAdapter", "DevCurveStudioEvaluator",
     "REMOVE_NODE", "added_node", "admit_nodes", "build_schema", "engine_key",
     "engine_values", "follow", "layer_key", "layer_label", "layers", "node_limits", "normalized_orders",
     "owned_keys", "structure_edit",

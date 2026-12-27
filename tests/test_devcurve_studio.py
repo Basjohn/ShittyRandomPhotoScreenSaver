@@ -28,7 +28,7 @@ from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_mode_settings import Choice, Colour, Custom, Slider, Toggle, require_mode_settings
 from ui.studio import engine_answers
 from ui.studio.devcurve_adapter import (
-    ACTIVE_LAYER, ADD_NODE, REMOVE_NODE, DevCurveStudioAdapter, DevCurveStudioEvaluator, build_schema, engine_key,
+    ADD_NODE, REMOVE_NODE, DevCurveStudioAdapter, DevCurveStudioEvaluator, build_schema, engine_key,
     contour_group, engine_values, follow, layer_key, layer_label, layers, node_limits, owned_keys,
 )
 from ui.studio.devcurve_recorded_inputs import extract, frame_digest, to_inputs
@@ -182,8 +182,7 @@ def _uncovered(properties) -> set:
     roots = {p.path[0] for p in properties}
     paths = {tuple(p.path) for p in properties}
     every = {c.key for c in spec().body_controls} | custom_keys() | technical_keys() | rainbow_keys()
-    # The stored edit layer has no row: it marked what the old Settings page edited and changes nothing on screen.
-    return (every - roots - {ACTIVE_LAYER}) | {element for element in _vector_elements() if element not in paths}
+    return (every - roots) | {element for element in _vector_elements() if element not in paths}
 
 
 def test_every_devcurve_control_is_editable_in_the_studio():
@@ -311,7 +310,7 @@ def _flipped(key: str, value):
     if isinstance(value, bool):
         return not value
     if isinstance(value, str):
-        return next(n for n in layers() if n != value) if key == ACTIVE_LAYER else value
+        return value
     if isinstance(value, list) and value and isinstance(value[0], list):
         return [[x, 1.0 - y] for x, y in value]
     if isinstance(value, list):
@@ -335,7 +334,7 @@ def test_mode_owned_edits_leave_the_engine_answers_unchanged(qt_app, decode_each
     from core.settings.visualizer_mode_registry import get_owned_mode_setting_keys
     owned = owned_keys()
     # Stored, never shown or drawn.
-    off_page = {ACTIVE_LAYER, *get_owned_mode_setting_keys(MODE, "shared_bar").values()}
+    off_page = set(get_owned_mode_setting_keys(MODE, "shared_bar").values())
     assert owned and owned - off_page <= build_schema().keys
     edits = {key: _flipped(key, values[key]) for key in sorted(owned)}
     edited = {**values, **edits}

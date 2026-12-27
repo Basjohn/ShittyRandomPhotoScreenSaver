@@ -94,6 +94,8 @@ RETIRED_VISUALIZER_KEYS = frozenset({
     # Spline Curve's Enable Ghosting, Ghost Opacity and Ghost Decay, retired 28 Dec 2026: no picture ever changed with
     # them, and the mode was accepted without a ghost.
     "devcurve_ghosting_enabled", "devcurve_ghost_alpha", "devcurve_ghost_decay",
+    # The layer Spline Curve's old Settings page edited: read by nothing, retired 28 Dec 2026.
+    "devcurve_active_layer",
 })
 RETIRED_VISUALIZER_PREFIXES = ("blob_", "sine_", "sinewave_")
 

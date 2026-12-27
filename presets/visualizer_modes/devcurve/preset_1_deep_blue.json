@@ -6,7 +6,6 @@
   "snapshot": {
     "widgets": {
       "spotify_visualizer": {
-        "devcurve_active_layer": "transients",
         "devcurve_adaptive_sensitivity": false,
         "devcurve_agc_strength": 0.14,
         "devcurve_audio_block_size": 256,
