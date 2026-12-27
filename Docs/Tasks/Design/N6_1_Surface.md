@@ -3,9 +3,9 @@
 ## Summary
 
 The checklist for a dynamic surface field (step 10): a bounded height and velocity simulation proved against a CPU
-reference before Rainfall Echo is integrated. It then displaces Neon Lake's shared grid, derives normals, and binds
-droplets, crowns and spray to the real water. It reuses the terrain, receiver and population sheets and carries the
-Rainfall Echo composition.
+reference before Rainfall Echo is integrated. Neon Lake's water fragment then reads it (slope and bend, not a displaced
+grid), and droplets, crowns and spray are bound to the real water. It reuses the terrain, receiver and population sheets
+and carries the Rainfall Echo composition.
 
 ## Index
 

@@ -93,7 +93,7 @@ calm version softened comes halfway back (box A). Boxes 8 and 9 are judged by ho
     text all presets share). The operator, after seeing old and new: "I don't see a loss so far", then "The rim light
     should be restored but the smoothness of these ribbons maintained." So: rims as bright and strong as before, no
     stairs; reflections no weaker than before (measured the same in 1 to 8, 10 and 11; Rain Slick's light on the water
-    came out weaker and is to come back). Night Drive is shown again before the merge.
+    came out weaker and is to come back).
 - [ ] **8. Waveform's Smoke Signals: a new design.** *Deferred (operator, 27 Dec)* with [every new
   primitive](../../Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026). Two tries were turned down; the plate,
   the direction and what was learnt are in [the design](Design/N6_3_Smoke.md).

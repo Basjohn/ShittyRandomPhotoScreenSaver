@@ -35,22 +35,19 @@ gate opens.
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
 Steps 0 to 4 admitted
 
-The filename and dates preserve earlier links. The [order and the operator's
-decisions](02_ShittyMusicPlayer_Implementation_Plan.md#decided-by-the-operator-23-december-2026) are in 02. The operator
-chose C++ audio from the first audible slice on 16 November 2026, and on 13 December placed the core first so nothing is
-ported later. Qt Multimedia period-size or metadata experiments elsewhere are historical research. No player dependency
-follows from them.
-
+The order and the operator's decisions are in
+[02](02_ShittyMusicPlayer_Implementation_Plan.md#decided-by-the-operator-23-december-2026); the audio core's shape is in
+[06](06_Audio_Core_Design.md). Audio is C++ from the first audible slice (operator), and the core is built first so that
+nothing is ported later.
 ## 1. What already exists, and what must stay independent
 
-| Present code, inspected at `c974e06d8` | Limit of the evidence |
+| Present code | What it does not give |
 | --- | --- |
-| `core/media/audio_shared_source.py::SharedCoreAudioSource` relays endpoint state, volume and mute through a shared session. | A volume event contains no decoded samples. It selects neither stream nor output clock. |
-| `core/visualizer_engine/engine_worker.py::EngineSession` drives one worker lane through `widgets/spotify_visualizer/beat_engine.py` and `audio_worker.py`. Production capture uses `utils/audio_capture.py`. | Windows system loopback can include other applications. A selected external Media provider does not isolate that application's samples. |
-| `recorded_capture.py::RecordedCaptureBackend` and `PacedPcmSource` exercise PCM in the worker. Since 24 Dec `SpotifyVisualizerAudioWorker.set_sound_source` changes the source also while it runs, and the player's ring is one of them. | [Built](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`. Nothing in a product offers the player's sound yet, and nobody has compared it with an ear. |
-| `widgets/spotify_visualizer/bar_computation.py` maps bars to fixed FFT bins and transforms the newest 2048 samples, whatever the rate. Its gains are tuned to loopback peaks of 0.14 to 0.30, after volume (read 22 Dec). | A source with another sample rate or level changes every mode's reaction. Decoded music peaks near 1.0. So the ring's reader hands over 48 kHz at one fixed level, where 60 songs peak as the ten recordings do ([figures](06_Audio_Core_Design.md#what-the-visualizers-hear)). |
-| `core/application_services.py` provides generation-fenced leases. `core/visualizer_engine/packet_mailbox.py` carries Visualizer frame publications to the native reader. | An empty service catalogue supplies no player. Reusing a frame mailbox as the audio output queue would couple playback to rendering. |
-
+| `core/media/audio_shared_source.py::SharedCoreAudioSource` relays endpoint state, volume and mute through a shared session. | A volume event holds no decoded samples and picks no stream or output clock. |
+| `core/visualizer_engine/engine_worker.py::EngineSession` drives one worker lane through `beat_engine.py` and `audio_worker.py`; production capture is `utils/audio_capture.py`. | Windows loopback can hold other programs' sound; choosing an external Media provider does not single it out. |
+| `recorded_capture.py` feeds PCM into the worker, and `SpotifyVisualizerAudioWorker.set_sound_source` changes the source while it runs; the player's ring is one source ([what the Visualizers hear](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`). | Nothing in a product offers the player's sound yet. |
+| `widgets/spotify_visualizer/bar_computation.py` maps bars to fixed bins of the newest 2048 samples, whatever the rate; its gains fit loopback peaks of 0.14 to 0.30. | Another rate or level changes every mode's reaction, so the ring's reader hands over 48 kHz at one fixed level. |
+| `core/application_services.py` gives generation-fenced leases; `core/visualizer_engine/packet_mailbox.py` carries frames to the native reader. | The frame mailbox must never serve as the audio output queue. |
 Recheck these paths at admission with [P2–P4](Reentry.md). Do not widen the frame ABI now. At M3 identify
 the exact consumer for any extra source identity or timing field before changing a versioned protocol.
 
@@ -62,40 +59,20 @@ Operator: a native C++ audio core "to avoid thread contention, relying on python
 Vulkan/OpenGL", placed first "so we don't waste time porting it". MC sits between M0 and M1 in [plan
 02](02_ShittyMusicPlayer_Implementation_Plan.md). It is headless: harnesses prove it, and no UI, Settings or Visualizer
 consumes it before its milestone. Every audio, probe and analysis primitive the library and player need is native from
-its first line, so M2 and M3 integrate it rather than port to it.
+its first line. The module and its threads are built; their contract is in [06](06_Audio_Core_Design.md).
 
 **MC | Headless native media core**
-
-- [ ] **Module.** `_srpss_audio_core`, an extension of its own with its own ABI version, built by the GitHub native
-  route like `_srpss_native_core` and sharing its build, trace and teardown conventions (§4), never its threads, device
-  or failure domain. It loads lazily, on first use by an activated SMP feature; a dormant profile never imports it
-  ([§0A.5](Verification.md#0a5-dormancy-nothing-costs-anything-when-smp-is-off)).
-- [ ] **Scope.**
-  - Shared event-driven WASAPI output with underrun counters (slice 1 below).
-  - The decoders (slice 2).
-  - The media probe: tags, duration, embedded art and technical format. M2's scanner reads through it, and no Python
-    tag parser exists ([Library §5.2](Library.md#52-artwork-and-metadata)).
-  - An audio-packet hash: the content identity M2 and M4 use to follow a moved, renamed or retagged file. Hash, loudness
-    and peaks are taken in [one pass](06_Audio_Core_Design.md#measuring-a-song) over a song that is about to be played,
-    never by one that reads the whole library ([drives](Verification.md#0a5a-the-operators-sound-and-drives)).
-  - EBU R128 loudness per track and album, from which §13's ReplayGain is computed for untagged files.
-  - Seek-bar waveform peaks and artwork thumbnail decode, off every GUI thread.
-  - The analysis tap's producer: a non-blocking shared-memory ring with one writer and several readers (every client's
-    Visualizer worker reads the same music, [Reentry §2A](Reentry.md#2a-one-player-per-user-session)), proven at MC with
-    test readers. M3 connects it to the existing Visualizer worker through §2's source transaction; MC changes no
-    reactivity.
-  - Linux: shared output through the PulseAudio client library, which PipeWire serves too, behind the same output
-    seam (operator, 23 Dec). Exclusive mode is shown as unavailable on Linux.
-- [ ] **Threads.** The render thread registers with MMCSS "Pro Audio". PCM moves through preallocated lock-free SPSC
-  rings. State reaches Python through an OS event wrapped in `QWinEventNotifier` (Linux: `QSocketNotifier` on an
-  eventfd); the latest value wins, and no `QTimer` polls.
+- [ ] **What the core still lacks:** the media probe (tags, duration, embedded art, technical format), which M2's
+  scanner reads through, so that no Python tag parser exists ([Library §5.2](Library.md#52-artwork-and-metadata)); and
+  artwork thumbnail decode off every GUI thread. Shared output, decoders, [the one pass that measures a
+  song](06_Audio_Core_Design.md#measuring-a-song) (hash, loudness, peaks, seek-bar waveform) and the ring for the
+  Visualizers are built `[~]`.
 - [ ] **Not admitted:** moving the saver's system loopback capture onto this core. Reactivity is closed; that would need
   byte-identical replay proof and the operator's yes.
 - [ ] **Gate MC:** the [MC rows](Verification.md#11-automated-testverification-matrix-names-below-are-planned) pass
   headless: a stalled GUI never causes an underrun and a stalled decoder's are counted, probe and hash agree with
   references, R128 matches the EBU test signals, a stalled ring reader never blocks the render thread, and no Python
   runs on any audio thread.
-
 **M3 | Independent PlaybackService + Queue + decoded-PCM Visualizer adapter**
 
 - [ ] The MC core integrated as the player engine through measured M3 slices (gapless queue -> exclusive output -> DSP
@@ -112,12 +89,10 @@ its first line, so M2 and M3 integrate it rather than port to it.
 
 ### Who does what: ours, and the guest
 
-Operator, 23 Dec 2026: "If one day we are at 90% and you say a barrier exists because of FFMPEG (like it did with
-Python, Pyside6 and QT6 in visuals) I'll be pretty niffed." And on unpacking files ourselves: open source "that has the
-research done but make our own". Later that day: "could we not use FFMpeg as a matching bar for known formats and cover
-parity that way if it should be byte identical? Would this still not let us work around AAC?" So nothing the product
-stands on belongs to FFmpeg, AAC included, and FFmpeg's place is in the tests.
-
+Operator: "If one day we are at 90% and you say a barrier exists because of FFMPEG (like it did with Python, Pyside6 and
+QT6 in visuals) I'll be pretty niffed", on unpacking files ourselves "that has the research done but make our own", and
+on FFmpeg as "a matching bar for known formats". So nothing the product stands on belongs to FFmpeg, AAC included, and
+FFmpeg's place is in the tests.
 - **Ours, all of it:** output and device handling, clocks, buffers, queue and gapless joins, seeking, mixing, equalizer,
   ReplayGain, volume, fades, resampling, loudness, channel layouts and everything the Visualizers are given.
 - **Unpacking a file is one small interface:** open, format, read samples, go to sample N, close. Samples come out in
@@ -141,9 +116,8 @@ stands on belongs to FFmpeg, AAC included, and FFmpeg's place is in the tests.
 | HE-AAC (v1 and v2) | own, as the last format; refused with a reason until then | open: its patents and the terms of 3GPP's reference are read at that step | - |
 | WMA | none: dropped by the operator, refused with a reason | - | 23 Dec |
 
-Built `[~]`: all of them but HE-AAC. What is left of a format's rarer kinds and is refused stands [on page
+Built `[~]`: all of them but HE-AAC. The rarer kinds of a format that are refused stand [on page
 06](06_Audio_Core_Design.md#what-each-format-does-at-its-edges).
-
 - **Everything ships inside the app** (operator, 23 Dec: "I don't want us requiring user dependencies and so on"). The
   decoders are compiled into the core, and no codec pack, runtime or download is asked of a user. On Linux the sound
   client library is the one the app's capture already uses. A format that needs something installed is not supported.
@@ -162,33 +136,23 @@ Built `[~]`: all of them but HE-AAC. What is left of a format's rarer kinds and 
 - **What no decoder can open:** songs from Spotify and other protected services. They stay with the thin client and the
   system's sound.
 
-**More for the Visualizers than any capture can give.** The core has unpacked the next seconds before they are heard.
-The ring therefore carries, from its first version: every channel, the stream's rate and layout, the sound before the
-player's volume, the moment each block is heard, and a lead over the sound. Step 4 first proves the same reaction as
-today through the existing worker. What the lead and a song's known loudness can add (a hit drawn at the moment it is
-heard, one fixed scale for a whole song with nothing adaptive) is a step of its own after that, because it changes
-reactivity and needs the operator's word. By then the analysis itself, today a Python worker, is the next thing that
-costs; the ring's layout must let a native reader replace it without a change.
-
+**More for the Visualizers than any capture can give:** the core has unpacked the next seconds before they are heard, so
+the [ring](06_Audio_Core_Design.md#5-the-ring-for-the-visualizers) carries a lead over the sound. Using that lead or a
+song's known loudness (a hit drawn when it is heard, one fixed scale for a whole song, nothing adaptive) changes
+reactivity and needs the operator's word.
 ### Build and falsify one slice at a time
 
-1. **Shared output.** Feed known native WAV/PCM through the eventual scheduler to event-driven shared WASAPI.
-   Test negotiated format, monotonic submitted frames and observable starvation. Stall decoder and GUI
-   separately. A slow GUI must leave hardware delivery intact. Count underruns even if silence is submitted.
-2. **Decoders.** The open decoders first, our own AAC last ([who does what](#who-does-what-ours-and-the-guest)), on
-   the decode workers. Compare length, padding, seeks, truncated media
-   and unsupported-format refusal to legal reference fixtures. Preserve the existing queue on failure.
-3. **Queue.** Schedule two adjacent tracks with distinct markers. Check exact join, next-track cancellation,
-   double command delivery, stale completion after seek, repeat/shuffle and independent playlist revisions.
-4. **Exclusive device.** Test supported and refused rates, device removal during a pending seek, reopen and
-   terminal close. Record requested versus actual format and never silently change output mode.
-5. **DSP.** Use the §13 order and per-device state. Compare matched-format neutral output bit for bit.
-   Exercise channel mapping, clipping and fades separately. In conversion cases compare to the expected
-   converted signal. Explain every quantisation change before reporting transparency.
-6. **Analysis.** Tap the resulting post-DSP stream once. Prove the source transaction below, calibration and
-   [production response](../../Guides/Visualizer_Proofs.md). Killing or parking a consumer must
-   drop analysis work without blocking delivery. No second FFT. Slices 1 and 2 belong to MC, 3 to 6 to M3.
+Shared output and the decoders are built. Still to build and falsify, one at a time:
 
+1. **Queue.** Two adjacent tracks with distinct markers: exact join, next-track cancellation, a command delivered twice,
+   a stale completion after a seek, repeat and shuffle, independent playlist revisions.
+2. **Exclusive device.** Supported and refused rates, device removal during a pending seek, reopen and terminal close;
+   requested against actual format; the output mode is never changed silently.
+3. **DSP.** The §13 order and per-device state; a matched-format neutral output bit for bit; channel mapping, clipping
+   and fades on their own; every quantisation change explained before transparency is claimed.
+4. **Analysis.** Tap the post-DSP stream once; prove the source transaction below, calibration and [production
+   response](../../Guides/Visualizer_Proofs.md). Killing or parking a consumer drops analysis work without blocking
+   delivery.
 ### Output-device hotplug
 
 - [ ] Remove the selected endpoint in shared and exclusive playback, including while paused and with the
@@ -199,11 +163,9 @@ costs; the ring's layout must let a native reader replace it without a change.
 
 ## 2. PCM analysis source seam (admit and implement with SMP M3)
 
-**Built 24 December 2026** `[~]`: [what the Visualizers hear](06_Audio_Core_Design.md#what-the-visualizers-hear) has the
-seam, the source, the change and the figures. Of the points below it settles the source, one at a time, the change as
-one step, the time against what is heard, and the proof that the reaction is today's. Open are who tells the Visualizers
-that the player plays (the music's own process, step 5) and everything that needs a real device.
-
+[What the Visualizers hear](06_Audio_Core_Design.md#what-the-visualizers-hear) has the built seam `[~]`: the source, one
+at a time, the change as one step, the time against what is heard, and the proof that the reaction is today's. Open: who
+tells the Visualizers that the player plays (the music's own process, step 5) and everything that needs a real device.
 - [ ] Define one `AudioAnalysisSource`/source descriptor at the existing capture/BeatEngine input boundary, with
       identity `(source_kind, source_generation, stream_identity)`, PCM format, timestamp domain, discontinuity/seek
       marker, playback/ramp state and monotonic sample position. Distinguish `external_system_loopback` from
@@ -285,9 +247,9 @@ from window and display lifetime.
       output buffer accounting, hot-unplug/reopen recovery and an explicit bit-transparent bypass route. The player
       persists through all UI/display/QRhi lifecycle changes. The output seam stays narrow enough for the Linux backend,
       so Linux adds no second audio engine.
-- [ ] **Actual codec evidence:** run `tools/music_backend_native_smoke.py` on legal MP3, FLAC, Ogg/Vorbis, Opus, WAV and
-      AAC fixtures for decode, audible play, seek, rate, duration, repeat, gapless and device behaviour. Declare
-      unsupported formats honestly. No production acceptance based solely on mock PCM or an isolated codec benchmark.
+- [ ] **Actual codec evidence:** legal MP3, FLAC, Ogg/Vorbis, Opus, WAV and AAC fixtures for decode, audible play, seek,
+      rate, duration, repeat, gapless and device behaviour, by a smoke tool that is still to be written. Unsupported
+      formats are declared. No acceptance from mock PCM or a codec benchmark alone.
 - [ ] Decoded PCM is captured **once** and timestamped at the media owner boundary, not by a second WASAPI loopback of
       SMP playback. Calibrate decoder buffer timestamps to audible output with device latency measurements; a PCM signal
       being emitted is not proof speaker sound played then.
@@ -348,9 +310,9 @@ At M8 test [Settings](Settings.md) park and resume. At M9 repeat with installed 
 
 ### Prove output without relying on listening
 
-The 9 December operator direction requires measurement. The planned `tools/music_backend_native_smoke.py`
-must report device, driver, negotiated route, sample counters, capture point and uncertainty for each take.
-
+The operator asks for measurement. A planned `tools/music_backend_native_smoke.py` reports device, driver, negotiated
+route, sample counters, capture point and uncertainty for each take; a run on a real device keeps to [the sound
+rule](Verification.md#0a5a-the-operators-sound-and-drives).
 - [ ] For shared mode, compare a controlled WASAPI loopback recording to reference FFmpeg decode with
   expected DSP, conversion and delay accounted for. Scan clicks, unexpected zero runs, discontinuities
   and sample-exact gapless joins against underrun counters. Use a marker train to measure latency and drift.
@@ -366,22 +328,13 @@ must report device, driver, negotiated route, sample counters, capture point and
 
 ## 13. Audio quality: on par with or beyond MusicBee
 
-**The bar since 23 Dec 2026: far beyond MusicBee,** in control, output and quality, with the Visualizers as what nobody
-else has. Everything below is the least, not the goal.
-
-Operator: "aim for quality, compatible and adjustable audio as on par or beyond with apps like Music Bee as possible. Do
-not shy away from custom work when it will improve quality/performance/ux." The bar is measured, not promised.
-**Implementation choice is settled before M3:** build one native C++ SMP audio engine directly, first and headless at
-[MC](#mc-native-media-core), not a Qt Multimedia test player followed by migration. Small open decoders behind our own
-interface unpack the files; SMP owns native PCM buffering, sample-clock/queue scheduling, DSP and event-driven WASAPI
-shared/exclusive output. The existing `utils/audio_capture.py` handles *capture*, not audio output, and its
-device/format negotiation is only reference evidence. Learn from SRPSS's QRhi Native Core: reuse proven C++ extension
-packaging, ownership, telemetry, teardown and performance-testing patterns, but keep audio threads, clock, lifecycle and
-recovery independent of GPU resources or GUI/display generations. Python owns library/queue policy, settings and
-commands; it never feeds individual audio buffers or runs the real-time callback. No second DSP engine for the
-Visualizer: the bounded post-DSP PCM analysis tap feeds its existing worker and is never allowed to backpressure
-playback. Native implementation is incremental, but every increment is the final architecture.
-
+**The bar (operator): far beyond MusicBee** in control, output and quality, with the Visualizers as what nobody else
+has. Everything below is the least. "Aim for quality, compatible and adjustable audio as on par or beyond with apps like
+Music Bee as possible. Do not shy away from custom work when it will improve quality/performance/ux." The bar is
+measured, not promised. One native C++ engine, built headless first at [MC](#mc-native-media-core): small open decoders
+behind our own interface, our own buffering, clock, queue, DSP and event-driven WASAPI shared and exclusive output.
+Python owns library and queue policy, settings and commands; it never feeds audio buffers. No second DSP engine for the
+Visualizer, and the analysis tap never holds playback back.
 - [ ] **Output modes:** WASAPI shared and **exclusive** (bit-perfect target in compatible bypass, event-driven),
   selectable output device with hot-unplug recovery, sample rate follows the source in exclusive mode (44.1 / 48 / 88.2
   / 96 / 176.4 / 192 kHz) and the device's mix format in shared mode; 16/24/32-bit and float; a measured latency readout

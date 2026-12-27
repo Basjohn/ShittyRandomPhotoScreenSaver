@@ -86,7 +86,8 @@ D1 session (the lead's: bounded, Display 1, recorded music, the operator's wallp
 
 Other lead runs:
 
-- [ ] Frozen build: `tools/github_remote_build.py` on the pushed commit (the lead's standing permission).
+- [ ] Frozen build: `tools/github_remote_build.py` on the pushed commit, on the operator's word
+      ([handbook](../Guides/Orchestrator_Handbook.md) 7).
   - [ ] From the artifact: the engine worker's import closure is QtCore only and the image worker's Qt
     dependencies are the expected ones (the oracle of `tests/test_visualizer_engine_import_weight.py`, run
     against the frozen manifest); icons unchanged.
@@ -138,5 +139,5 @@ Other lead runs:
 - [ ] Extruded Bubble evidence of 20 Oct: the references now point to
   `.artifacts/evidence/visualizers/extruded_bubble/20261020/` (`RELOCATED` in `tools/artifact_migration.py`),
   but neither that folder nor the old `Docs/Reference/Extruded_Bubble/Evidence/2026-10-20/` exists on disk any
-  more: the media `Investigation.md` cites is gone. Say so in `Investigation.md` (one line under its evidence
+  more: the media `Docs/Historical_Work/Investigation.md` cites is gone. Say so in `Docs/Historical_Work/Investigation.md` (one line under its evidence
   list) so nobody hunts for it; the 22 and 23 Oct folders are still referenced and still ignored by git.

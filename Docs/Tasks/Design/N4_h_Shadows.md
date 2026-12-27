@@ -31,8 +31,8 @@ here too ([lines of light](#lines-of-light), 23 Dec).
 [Shadow Theatre concept](Mockups.md#shadow-theatre) · [Canopy Cut](Mockups.md#extruded-bubble-studies)
 
 **Harness first**, independent of any mode. Follow [playbook E21](../../Guides/Native_Port_Playbook.md#pb-e21). Sphere
-silhouettes and tile shadows remain [N4.l](N4_l_Grid_and_Shadows.md). Extruded Spectrum's cast shadow is its own (strips
-on its floor, 22 Dec), not a shadow map.
+silhouettes and tile shadows remain [playbook E21](../../Guides/Native_Port_Playbook.md#pb-e21). Extruded Spectrum's
+cast shadow is its own (strips on its floor, 22 Dec), not a shadow map.
 
 Sphere's and Exploding Tiles' silhouette shadows cannot be reused for leaf shadows. Counted 17 Dec: Extruded Bubble
 already declares all 6 targets a program may hold (`kMaxSceneTargets`, `MAX_TARGETS`), so a shadow target there needs
@@ -112,12 +112,11 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   - Light Pools' picture shows ribbons of light, not cloth: right as it is (a lamp is many strands wide), the comment
     was wrong.
 - [~] **Canopy Cut** ([study](#two-directional-studies)): built on the depth map, with controls and a preset; third
-      stage merged as a candidate and timed at 4K (22 Dec). The fourth stage is open: [what both audits asked
-      for](#canopy-cut-fourth-stage).
+      stage merged as a candidate and timed at 4K (22 Dec). Its later rounds are [below](#canopy-cut-fourth-stage).
 - [~] **Cloth and Reflection Style on the Waveform presets** (operator, 22 Dec: cloth on 1, 2, 8, and 3 once its
   reflection is right; "either sharp or a clean Gaussian"; "keep all of these as reflection styles selectable in the
   studio", each on at least one preset). Built 22 Dec, passed by the Visual Auditor after four rounds, before and after
-  in `.artifacts/evidence/visualizers/waveform_ribbon/reflection_styles/20261222/`; waits for the operator's eye.
+  in `.artifacts/evidence/visualizers/waveform_ribbon/reflection_styles/20261222/`; waits to be judged.
   - Cloth: 10 Complete Scene and 8 with their columns (Streaks), 2 with Soft Mirror, 3 with Mirror. 6 keeps its ribbons,
     with Soft Mirror. New: **1 Night Drive** (car-light trails on wet asphalt, Light Pools; the look the operator wants
     more of, with rain later; made Preset 1 on 22 Dec, changing places with Complete Scene) and **11 Aurora Lake**
@@ -137,7 +136,7 @@ grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near 
   with the same four. Beads now also run to the card's edge where a ribbon's history ends short of it (slow presets, for
   their first minute). Audited the same day (7/10): it reads at a glance and every bead sits on its ribbon. Its one
   fault was older and is fixed: on slow presets the floor lift counted only a ribbon's recorded history, so a loud swell
-  drawn on past it was cut flat at the floor for the first minute. No preset uses it yet; waits for the operator's eye.
+  drawn on past it was cut flat at the floor for the first minute. No preset uses it yet; waits to be judged.
 - [ ] **Orbit leftovers**: judged moving with music (Auto Orbit at 180, held key, drag), whether the key light reads
   from behind, wide cards, the end-on pinch.
 
@@ -322,11 +321,9 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
   Theatre REJECT, chiefly because an endless ribbon leaves the frame between front and side. The edges it called stepped
   are clean at true pixels but for stray dots along the thinnest folds.
 
-- [ ] Admit the current [Waveform strip](N4_b_Ribbons.md) as caster and the floor as receiver. Preserve floor
-  lighting and reflections. Move music-driven geometry while holding the light fixed and verify corresponding
-  silhouette travel. Check that floor caching cannot freeze the shadow.
-- [ ] Expose participation, direction, reach, colour, opacity, bounded bias, falloff and independent
-  emphasis/softness mappings. Verify quiet and accent motion, close overlap and near-flat tilt through
+- [~] **Waveform as caster, the floor as receiver,** built with Shadow Theatre and its Studio controls. Its proofs:
+  floor lighting and reflections stay; with the light fixed the silhouette travels with the music; floor caching cannot
+  freeze the shadow; quiet and accent motion, close overlap and near-flat tilt through
   [Studio, visual and cost review](README.md#shared-proof-for-primitive-sheets).
 
 ## Lines of light
@@ -429,195 +426,61 @@ What the plate turned out to need (built, not accepted yet: `[~]`):
 
 ### Canopy Cut, fourth stage
 
-From the two independent audits of the third (22 Dec), most important first. Scores against the plate: far edge and
-light shafts 7, rooting 7.5, plant colour 6.5, blades and shadows 6, caustics 5.5, front rock and water surface 5.
+Canopy Cut is in the product, built over six rounds after the third stage, each judged against the plate by independent
+auditors; still and unfinished points are [below](#canopy-cut-ninth-round). This round, from the audits of the third:
 
-- [~] **FSR broke the picture; DLSS held** (candidate, 22 Dec, a commit of its own, every scene that upscales). Four
-  causes, all gone: last frame's projection was jittered, FSR's jitter sign was fitted round that, neither upscaler knew
-  the kelp moves by itself, and DLSS read its inputs rows off (the core's, ABI 85). [How, and the table of all scenes
-  against Native](../../Guides/Upscalers_DLSS_FSR.md#what-the-upscalers-are-told-of-motion-22-dec). Its cost is not
-  measured yet.
-- [~] **The operator's motion notes** (22 Dec, a candidate). Kelp, surface and bubbles go one way, up and to the right,
-  from one current (Stream Direction's). The surface travels at 0.6 of its old speed ([measured
-  again](#canopy-cut-fifth-round)), to the right where it went left. Bubbles fade in clear of the ledge and are never
-  cut by it. The light net on the ledge was slowed and turned with the surface. The valley had the same disagreement:
-  turned in the fifth round.
-- [~] **Caustics** (22 Dec, a candidate): the light is traced through the surface's own waves (`sunGathered`), so it
-  comes in broken threads and bunches with calm ground between them; the closed net is gone. Fainter on the whole than
-  the plate's.
-- [~] **Water surface** (22 Dec, a candidate): longer swells (`shelfSwell`), and the sky seen only through faces turned
-  to the eye past water's mirror angle. A few bright windows in calm water, no speckle. The plate's upper right is
-  darker.
-- [~] **The stand's silhouette and its shadow** (22 Dec, a candidate): blades roll past edge-on, each at its own rate,
-  so they pinch and open along their length; one or two tips leave the top of the frame, not two or three. The shadows
-  are separate lenses, one group up the ledge and one to the lower right. The stand is still fuller than the plate's.
-- [~] **Front ledge** (22 Dec, partly done): larger blocks with worn lips and a warmer stone; the serrated fold is gone.
-  It came from sides so steep that they crossed about one cell of the ground's grid. **Still short of the plate**: no
-  undercut (a height for each place cannot hold one), little layering, and the pitting is still faint.
-- [~] **Hero bubble and bead columns** (22 Dec, a candidate): one of about 9 % of the frame's width against dark water
-  at the still's moment, not 11; fewer, looser columns. How large and where is the music's and the moment's. **For the
-  audit to judge**: under the loudest test music a bubble over 3 units in radius is alive in all of 161 frames, against
-  34 with the old values (the largest 5.1 units, against 3.1); on the screen it passes as an arc near the eye now and
-  then.
-- [~] **Water Surface no longer changes what the bubbles mirror on the shelf** (22 Dec): the cube has the shelf's own
-  water, wavelets whatever the stored style; tested.
-- [~] **Shadow taps on blades and stalks follow 3D Detail** (22 Dec): at the lowest tier 6 look the same as 16 at 3x.
-- [~] **The map's fit counts the fan for the whole blade, to either side** (22 Dec). The merged third stage lost part of
-  a blade's shadow at the map's border under 8 of 216 tried suns, now none does; Canopy Cut's own texel is unchanged.
-- [~] **Lone black pixels** (22 Dec, every preset with clear glass, not this one alone). Where a place on a bubble's
-  face lay exactly toward the light, rounding carried a dot product past 1 and an odd power of `1 - lean` was not a
-  number: a black pixel, or a hole in a bead. Capped (`glassLean`, tested); the same in the kelp's and rock's wet shine
-  and in the mist's haze. **Not fixed, other modes'**: the same form in `scene3d.py` (`sceneShade`,
-  `sceneEnvironmentLight`) and `extruded_spectrum_program.py` (its `fresnel`).
-- [~] A pale shell stood outside the block's right edge, seen from behind; not seen since the fifth round's new edge.
-  Looked at on 22 Dec and left: only a view turned right round shows it. It is neither the lens (the same with Aperture
-  at 0) nor the edge's own winding (the same with a straight one), but far rock in the haze beyond the near corner;
-  which rock was not found (`from_behind.png`).
+- **FSR broke the picture where DLSS held:** jittered last-frame projection, FSR's jitter sign fitted round that, no
+  motion for the kelp, DLSS reading rows off (ABI 85). [What the upscalers are told of
+  motion](../../Guides/Upscalers_DLSS_FSR.md#what-the-upscalers-are-told-of-motion-22-dec).
+- **One current (operator, 22 Dec):** kelp, surface and bubbles go one way, up and to the right, from Stream
+  Direction's; bubbles fade in clear of the ledge and are never cut by it.
+- Caustics are traced through the surface's own waves (`sunGathered`); blades roll past edge-on so the stand pinches and
+  opens. The front ledge cannot have an undercut: it holds one height for each place.
+- **A trap:** rounding carried a dot product past 1 and an odd power of `1 - lean` was not a number (lone black pixels,
+  holes in beads, on every clear glass). Capped (`glassLean`, `sceneShade`, `sceneEnvironmentLight`, Extruded Spectrum's
+  `fresnel`; tested).
 
 ### Canopy Cut, fifth round
 
-From the audit of the fourth stage (6 of 10 against the plate), in the order a viewer notices. All candidates of 22 Dec,
-for the independent audit to score.
-
-- [~] **A bubble near the eye** is drawn smaller the nearer it comes (`held_small`), so it stays whole and bright and
-  covers at most 22.5 % of the picture's height at rest (27 % under the loudest test music); it was a ghost ring.
-- [~] **Caustics** are a light map: a joined net with soft edges, moving with the surface's longest swell.
-- [~] **Nothing printed on the rock**: beads are not drawn while the ledge is behind them.
-- [~] **The ledge's front** is 14 slabs with beds, undercuts, flakes and pits, plain vertex geometry settled once by
-  compute. Mesh shaders were weighed and left: the slabs never change once settled and are few, so there is nothing to
-  cull or refine that would repay a second path for cards without them. Past the last slab the ground eases into a long
-  slope; the loose stones are flatter, which ended the teeth at their feet.
-- [~] **The far edge** goes into haze, with a reef behind it.
-- [~] **Hero and small bubbles**: a full bright rim and four glints; each bead has its own light and ring.
-- [~] **Blades** are longer, turn over in folds and let the sun through; the surface's whites are graded.
-- [~] **DLSS and FSR**: folds and veins hold under DLSS at 3x. **FSR is not clean yet**: a pale broken fringe on some
-      blade edges, most where one blade crosses another, and it loses faint moving threads of light far out on the rock
-      and some of its grain.
-- [ ] **Still short of the plate**: the stand is fuller and its blades ripple less; the sunlit rock stands out less from
-      the shade; the hero's bloom is weaker.
-- [ ] **Cost of this round at 4K**: not measured in quiet; the last readings were taken with other work on the card.
-- [~] **The surface's 40 %, measured again.** The third stage's surface goes 5.27 units of the world a unit of travel,
-  today's 3.18: 0.60. The fourth stage's figures (5.00 and 3.06) came from a tool that did not separate the water from
-  what else moves; they are replaced. The audit read about 13 pixels in both rows, most likely off the bead columns:
-  they rise at one speed in both, and with them in the frame today's picture reads 11. With the beads left out the same
-  crop goes 54 pixels a step before, 34 now.
-- [~] **The valley's surface goes its kelp's way** (Kelp Cathedral and its soft-focus twin; every other preset draws the
-  same to the pixel). It came straight at the eye (0.00, +0.13) while the kelp leans right, and now goes right (+0.13,
-  0.00), as fast as before. The note that it went left was read from the text of another kind of water.
-- [~] **For their own modes**: done in the [sixth round](#canopy-cut-sixth-round).
+A bubble near the eye is drawn smaller the nearer it comes (`held_small`: at most 22.5 % of the picture's height at
+rest); it was a ghost ring. Caustics became a light map. The ledge's front is 14 slabs of plain vertex geometry settled
+once by compute (mesh shaders weighed and left: few, unchanging slabs give nothing to cull). Kelp Cathedral's surface
+was turned to go its kelp's way. To measure the surface's speed, leave the bead columns out of the crop: they rise in
+both and spoil the figure.
 
 ### Canopy Cut, sixth round
 
-From the audit of the fifth round (6.5 of 10 against the plate, 7 on its own). All candidates of 22 Dec.
-
-- [~] **The stand is six slender ribbons in a fan**, each a true helix, longer and half as wide, with open water between
-  them. Each has its place in the fan (`stand`), from nearly upright to far down the current, so none bows against it at
-  3, 6 or 12 s or under the loud test music. The sun through them is olive and gold, their folds dark.
-- [~] **Their shadows fan out from the foot**, in the lenses the twist itself makes (finished in the
-  [seventh round](#canopy-cut-seventh-round)).
-- [~] **The ledge is one rock**; its joints were painted lines and are replaced in the seventh round. The light on it is
-  warmer, its hollows darker.
-- [~] **Gone**: the black rectangle under the middle slab (its points missed the hollowed foot and closed over nothing);
-  streaks down the slabs' lips (fine relief where the sun only grazes); dark specks along a shadow's edge (stone read
-  as shading itself); beads drawn as tilted ellipses at the picture's edge; the one line all bead chains began along.
-- [~] **The far reef** is a long broken ridge that runs out instead of ending, deeper in the haze.
-- [~] **The sun** is small, with the surface dark and glittering round it.
-- [~] **A dot product past 1** no longer blackens a pixel in `sceneShade`, `sceneEnvironmentLight` and Extruded
-  Spectrum's `fresnel`. Exploding Tiles at seven moments and Extruded Spectrum's resting bars in four presets draw the
-  same to the pixel, as do Extruded Bubble's presets 1 to 10.
-- [ ] **Still short of the plate**: the middle ribbons cross each other low down; the reef is a silhouette with no
-  relief of its own.
-- [ ] **FSR's pale fringes on blade edges** are as they were: recorded, not worked on.
-- [~] **Side defect, not from this work**: `_on_finished` in `ui/studio/waveform_recorded_inputs.py` read a `QProcess`
-  that had gone with the application, a traceback when a tool quit while a clip was being analysed. It has its sibling's
-  guard now, with a test, in a commit of its own.
+The stand is six slender ribbons in a fan, each a true helix with its own place (`stand`), their shadows fanning from
+the foot; the ledge is one rock. FSR's pale fringes on blade edges remain.
 
 ### Canopy Cut, seventh round
 
-From the audit of the sixth (6.5 against the plate, 7 on its own, nothing that blocks shipping). Candidates of 22 Dec.
-
-- [~] **Three crevices in place of the painted joints** (`ledgeCut`). Each is a V with two walls, found along the eye's
-  own way down between them: wide and narrow along its run, nothing at both ends, the rock's grain on its walls, a lit
-  lip toward the sun, dark by its depth and its own shade, no net of light in it. They leave the gaps between the slabs.
-  The blocks behind the front are gone; the rock there is whole and rough.
-- [~] **The shadows** are darker and crisper and fan from the clump's foot, one of them to the viewer's lower right. The
-  broken front turned toward the viewer (it ran away under any such shadow), the stand moved in a little, and the view
-  tips down, so its foot is no longer at the picture's lower edge. A stalk's short second blade casts none.
-- [~] **A bubble near the picture's edge** is eased smaller (`EASED`), so one the music swells there stays whole.
-- [~] **Bubbles** have brighter rims; the bead chains are strings, with less scatter and wander.
-- [~] **Gone with the new front**: the cream shard under the middle slab and the slats below the joint.
-- [~] **Left then**, taken up in the [eighth round](#canopy-cut-eighth-round): hard facets under the nearest slab's lip,
-  and shadows that were longer and more even bands than the plate's.
-- [x] **Cost at 4K:** the whole picture 4.8 and 5.1 ms with everything up to today ([26
-  Dec](../../Reference/Benchmarks.md#what-each-visualizer-costs)); the rounds are not timed one by one. The rock no
-  longer looks for its joints in two rounds of nine cells a pixel, only for three lines; beads are some more, blades and
-  passes the same.
+Painted joints became three crevices (`ledgeCut`); shadows darker and crisper; a bubble near the picture's edge is eased
+smaller (`EASED`). Cost at 4K with everything of that day: 4.8 and 5.1 ms
+([Benchmarks](../../Reference/Benchmarks.md#what-each-visualizer-costs)); the rounds are not timed one by one.
 
 ### Canopy Cut, eighth round
 
-Two gains asked for after the audit of the seventh (7 against the plate, 7.5 on its own). Candidates of 22 Dec.
-
-- [~] **The shadows leave the stalks' feet.** Each was turned about its root, deep in the crevice, so it came down on
-  the ledge up to three units to the side; it is turned about where the stalk leaves the rock (`SHADOW_FOOT`). The fan
-  is wider, more of it to the viewer, and a stalk's shadow twice as thick. Hard where it touches, wider and paler with
-  the distance to what casts it, and the water's blue in place of grey-green.
-- [~] **Six uneven columns of beads** (`COLUMN`, `IN_COLUMN`), some full, some thin, with travelling gaps, unlike
-  spacing, a few beads that catch the light, and a gentler lean to the right that differs a little from one to the next.
-  They read as rain because the path's own scatter stayed on after the lanes had gathered the chains, one line a chain.
-  Lane Count still says how many stand, up to six.
-- [~] **The outlined facets under the slabs' lips** were a step in the shade where a face turns from the sun, not only
-  the points' jump: the step is gone, a few soft folds are left.
-- [ ] **Left**: the cream fleck at the left of the gap under the slabs, a sunlit scrap of the slab behind with a ragged
-  edge; the shadows' leaf shapes are less clear than the plate's; the middle ribbons still cross.
-- [x] **Cost at 4K:** in the same figure as the seventh round's. No pass and no tap was added; a shadow's edge is looked
-  for over a wider disc (`WIDEST`), and each bead's place takes a few more sums.
+Each stalk's shadow turns about where it leaves the rock (`SHADOW_FOOT`), not its root deep in the crevice; six uneven
+bead columns (`COLUMN`, `IN_COLUMN`; scatter left on after the lanes gathered chains read as rain).
 
 ### Canopy Cut, ninth round
 
-From the operator's live run of 23 Dec. Judged in motion, over songs, a pause and idle, never on stills alone.
+From the operator's live run of 23 Dec; judged in motion over songs, a pause and idle. The auditor: 8 of 10, fit for the
+product; in main since 23 Dec.
 
-- [~] **The surface is still too fast** ("the surface also still moves too fast regardless of music power"). The 0.6 of
-  22 Dec scales a clock that itself runs with the music (`_motion_rate`: about .5 at rest, over 2 when loud), so loud
-  music takes it far past what was slowed. Here the surface gets a clock of its own, summed as the other is: slow at
-  rest, and only a little quicker at the loudest; what the music moves is the height of its swells, its glints and the
-  light through it. The net of light on the ledge keeps going with it. Kelp and the other scenes keep their pace.
-  *Built 23 Dec:* `_advance_surface` (the simulation) and one record field (`shelf_surface`). Seen overhead, in a
-  picture 1672 wide: 360 pixels a second in loud music before, 29 now; 8 at rest before, 14 now. The swells rise in a
-  third of a second and settle in over one, so they follow the passage and no beat shakes them; the light in the
-  surface's window goes from 154 to 181 of 255 in loud music and never below what it is at rest.
-- [~] **Bubbles through the whole water** ("the bubbles are sparse and all concentrated near the camera"; "bubble
-  placement and fill rework"). They are born in one narrow patch near the eye. They should fill the picture from the
-  near water to the haze: large ones few and well apart, many middling and small ones farther off, paler and slower with
-  distance, in loose groups with open water between, right side and behind the kelp included, and never a wall before
-  the stand. How many are seen follows the music as in the other scenes. The bead columns stay.
-  *Built 23 Dec:* they rise from all of the ledge (`open_water`, `_over_floor`), a new group where the home view has the
-  most room. Seen a frame in music: 34 to 36 (6 before), about 10 at the left, 14 in the middle, 10 to 12 at the right
-  (0, 5 and 0.5 before), over half of them more than 20 units off (a quarter before). At rest 23 to 28 (4 to 5 before).
-  About 0.8 ms more at 3840 x 2160 in music, all of it in the bubbles' own pass.
-- [~] **A little more push to the right** ("bubbles need more force to the right as well, just a bit"): they rise more
-  slantwise, with the kelp's lean and the surface's way. A bit: still rising far more than drifting. *23 Dec:* 19
-  degrees from upright, where it was 11.5 (the preset's stream).
-- [~] **What the lead and the auditor found in it** (23 Dec, 7 of 10 against 6.5 before), put right the same evening:
-  - *Bubbles crossed like linked rings.* Two at about one depth hardly ever cross now: they are born apart by the sum of
-    their radii and keep that on the rise with the drift they have. Crossing pairs a frame in music: 2.2 to 3.1 before,
-    0.07 at most now; in a pause none. Bubbles at clearly different depths still cover each other.
-  - *One giant took the middle.* The largest is bounded against the view; a hard hit sends up four to six bubbles
-    instead. Largest against the middle one of its frame, by area: 7 to 11 times before, 3.5 now.
-  - *The bright water was a flat white slab with a straight edge.* It keeps its ripples to its brightest place, and its
-    edge breaks up into the pattern below it.
-  - *The glare round the sun grew with the music.* Most of that is gone, not all. Burnt out in the sun's corner (0-480,
-    0-300; every channel 245 and more) in music: 21 to 26 % before the round, 32 to 34 % in it, 27 to 29 % now. At rest
-    it is 27 % too, so the music no longer adds to it.
-  - *The bead columns' feet hung 10 to 50 pixels over the ledge.* They ended at the ledge's far edge as it is worked
-    out, and the water takes the rock before that; they end at the outline that is seen, and past the edge they come up
-    from behind it. Their gaps close toward the foot.
-  - *Bubbles near the right edge were ovals.* Over the ledge each is drawn round wherever it stands in the frame, from
-    packs of its own (`EB_LEDGE`): in the shared text the same line, never taken, changed a few pixels of every other
-    scene with clear glass.
-  - Unchanged by it: the surface's speed (30/19/15 pixels a second overhead, midway and far in loud music, 14/9/7 at
-    rest) and all 22 pictures of the mode's eleven other presets, to the pixel. 5.8 ms at 3840 x 2160 in music, the card
-    shared with another run.
-- **In main since 23 Dec; the auditor: 8 of 10, fit for the product.** Remaining gains, not in this round, the first
-  before the others: the larger bubbles are too alike in size (40 to 65 px), a few clearly nearer ones would give depth;
-  the brightest water keeps an abrupt lower edge (1985_loud1 at 34 s, 480-780, 0-40); the bead columns rise from plain
-  stone without a crack; the kelp's blades pinch at too regular a distance; bubbles cast no shadow on the ledge.
+- **The surface has a clock of its own** (`_advance_surface`, `shelf_surface`), slow at rest and barely quicker loud
+  ("the surface also still moves too fast regardless of music power"); the music moves swell height, glints and light.
+- **Bubbles fill the whole water** (`open_water`, `_over_floor`), pushed a little to the right (19 degrees from
+  upright); two at about one depth are born apart so they hardly cross; the largest is bounded against the view. Over
+  the ledge they are drawn round from packs of their own (`EB_LEDGE`), so no other scene changes a pixel.
+- 5.8 ms at 3840 x 2160 in music, the card shared with another run.
+
+- [~] **Canopy Cut** as it stands.
+- [ ] **Still short of the plate:** the stand is fuller and its blades ripple less; the sunlit rock stands out less from
+  the shade; the hero's bloom is weaker; the shadows' leaf shapes are less clear and the middle ribbons cross; the reef
+  is a silhouette with no relief; no large clear windows of sky; a cream fleck left of the gap under the slabs.
+- [ ] **Further gains, the first before the others:** the larger bubbles are too alike in size (40 to 65 px); the
+  brightest water keeps an abrupt lower edge (1985_loud1 at 34 s); bead columns rise from plain stone without a crack;
+  blades pinch at too regular a distance; bubbles cast no shadow on the ledge.
+- [ ] **FSR's pale fringes on blade edges,** and it loses faint moving threads of light far out on the rock.

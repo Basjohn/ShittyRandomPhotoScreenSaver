@@ -3,7 +3,7 @@
 ## Summary
 
 The chapter for M5 and M6: an internal SMP Media provider with outbound Windows media sessions and exactly one
-command recipient, then the Dashboard Expanded Media takeover that must be complete before the player profile separates.
+command recipient, then Expanded Media, which comes with SMP and its gate.
 It covers provider arbitration, session direction, UI modes and glyph meanings, and lifecycle gates. All of it is future
 work.
 
@@ -12,8 +12,7 @@ work.
 - [Scope and status](#scope-and-status)
   - [4.2 Source and Media provider arbitration](#42-source-and-media-provider-arbitration)
 - [6. Windows playback media session: outbound vs inbound](#6-windows-playback-media-session-outbound-vs-inbound)
-- [7. Dashboard Expanded Media: **complete before SMP profile
-  separation**](#7-dashboard-expanded-media-complete-before-smp-profile-separation)
+- [7. Expanded Media: the layout of the Full mode](#7-expanded-media-the-layout-of-the-full-mode)
   - [7.1 UI modes and glyph semantics](#71-ui-modes-and-glyph-semantics)
   - [7.2 Technical and lifecycle gates](#72-technical-and-lifecycle-gates)
 
@@ -69,8 +68,8 @@ boundary, leaving all existing external IDs/behaviour intact.
         of the app never does. The choice is remembered.
       - What only SMP can do (equalizer, gapless, levels, queue, lyrics from the file) is not offered while another
         player is relayed; the library stays usable, for it is the way back.
-      - Without SMP installed the same list holds the outside players alone, so the lighter products gain it too. - [ ]
-        The Visualizer follows the chosen player, SMP by its own samples and any other by what the system plays. It
+      - Without SMP installed the same list holds the outside players alone, so the lighter products gain it too.
+- [ ] The Visualizer follows the chosen player, SMP by its own samples and any other by what the system plays. It
       never mixes both.
 - [ ] When switching sources, retire source-specific subscriptions/generations cleanly, preserve playback/queue, avoid
       stale metadata/art flashes or dual decoded+loopback analysis of the same audible track. Changing Media selection
@@ -98,15 +97,12 @@ boundary, leaving all existing external IDs/behaviour intact.
       bus) at this milestone, with the same single command owner, generation fencing and self-exclusion as SMTC above.
 
 <a id="dashboard"></a>
-**M6 | Expanded Media in Dashboard [MANDATORY PRE-PROFILE]**
-
+**M6 | Expanded Media** (step 8 of the order)
 - [ ] ↗/↙ glyph, responsive full-display media layout, artwork/controls/source truth, optional canonical visualizer,
       takeover transitions/widgets/OSD/HUD policy reused from accepted EB expansion.
 - [ ] Mutual exclusion between visualizer expansion and media expansion, preserved saved mini layout, other-display
       operation and Settings/monitor/EDIT lifecycle.
-- [ ] **Gate M6:** real installed Dashboard two-display visual acceptance + native/focused tests; no second player or
-      controller. **Do not create SMP profile until M6 accepted.**
-
+- [ ] **Gate M6:** two-display acceptance on the real product, native and focused tests; no second player or controller.
 - [ ] Start with the [Expanded Visualizer
   contract](../Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md). Trace
   `rendering/quick/qml/DisplayScene.qml`, `MediaPresentation.qml` and `MediaSeekBar.qml`. Capture the mini geometry and
@@ -116,19 +112,17 @@ boundary, leaving all existing external IDs/behaviour intact.
   review](Verification.md) before introducing any [desktop host](Hosts.md). Expanded Media works with external providers
   too.
 
-## 7. Dashboard Expanded Media: **complete before SMP profile separation**
+<a id="7-dashboard-expanded-media-complete-before-smp-profile-separation"></a>
 
-**Changed by the operator, 23 Dec 2026: Expanded Media is an environment of its own, the layout of SMP's Full mode.** It
-is built once, as step 8 of the
+## 7. Expanded Media: the layout of the Full mode
+
+
+Operator: Expanded Media is an environment of its own, the layout of SMP's Full mode. It is built once, as step 8 of the
 [order](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates), first inside the
-compositor and then in the desktop window. It comes with SMP and its gate, not before them as a separate Dashboard view,
-and "Now Playing" is not a layout of it: Now Playing is always a [toast](Hosts.md#84-smp-only-toasts). The takeover,
-lifecycle and geometry rules below still hold for it on a display.
-
-This is a **new hard milestone** added by the operator. It reuses Plan 01's display-local takeover, background
-admission, widget lease and OSD contracts, but renders media-first content rather than a display-wide EB simulation. It
-is **not the SMP desktop host** and does **not require the later visualizer Pop Out**.
-
+compositor and then in the desktop window. It comes with SMP and its gate, not as a separate Dashboard view before them,
+and "Now Playing" is not a layout of it: Now Playing is always a [toast](Hosts.md#84-smp-only-toasts). On a display it
+takes over as the full-display Visualizer does (plan 01: display-local takeover, background admission, widget leases,
+OSD), shows media-first content and needs no Pop Out. The takeover, lifecycle and geometry rules below hold there.
 ### 7.1 UI modes and glyph semantics
 
 - [ ] **Two glyphs on the Media card switch to the player** (operator, 23 Dec: "a nice styled glyph on media when it

@@ -12,13 +12,12 @@ below own the status.
 
 ## Index
 
-- [1B.8 Light themes are practically opaque in the saver (M3 waits behind the native
-  core)](#1b8-light-themes-are-practically-opaque-in-the-saver-m3-waits-behind-the-native-core)
+- [1B.8 Light themes are practically opaque in the saver](#1b8-light-themes-are-practically-opaque-in-the-saver)
   - [Material track](#material-track)
   - [M4 Unified Appearance Theme](#m4-unified-appearance-theme)
   - [Theme Studio](#theme-studio)
 
-### 1B.8 Light themes are practically opaque in the saver (M3 waits behind the native core)
+### 1B.8 Light themes are practically opaque in the saver
 
 #### Material track
 
@@ -46,12 +45,9 @@ below own the status.
 
 #### M4 Unified Appearance Theme
 
-- **Who and when (lead, 22 Dec, on the operator's question):** the theme model, its migration and its proof can go to
-  one agent beside the primitives, in stages with an audit after each, as soon as a slot is free. It stays out of
-  `core/settings/visualizer_mode_settings.py` and the presets, which the primitives are changing, and follows
-  `Docs/Architecture/Settings_Architecture.md`. Theme Studio's design stays with the lead and starts once the migrated
-  model is merged.
-- **State, 22 Dec:** the document, both projections, the one list and choice, and the conversion of older profiles are
+- M4 stays out of the Visualizer presets (`core/settings/visualizer_mode_settings.py`) and follows
+  `Docs/Architecture/Settings_Architecture.md`.
+- **State:** the document, both projections, the one list and choice, and the conversion of older profiles are
   built and wait for acceptance (`[~]` boxes in [the sheet](Design/M4_Appearance.md)). The three-state border choices
   and Guided Setup's third choice are built with Theme Studio's first stage. Style Overrides stand on the Themes page,
   and the colours that did not read are corrected.
@@ -138,4 +134,4 @@ below own the status.
 #### Theme Studio
 
 - [~] [Theme Studio](Design/Theme_Studio.md) from **Settings → Themes → OPEN STUDIO**: in main since 23 Dec. Close once
-  the operator has used it and the last proof of [M4](Design/M4_Appearance.md) above has passed.
+      the lead has judged it and the last proof of [M4](Design/M4_Appearance.md) above has passed.

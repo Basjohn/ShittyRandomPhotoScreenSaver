@@ -1,0 +1,64 @@
+# Clear the ground before the player
+
+[Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
+
+## Summary
+
+Dead code goes before the music player is built (operator, 27 Dec: "especially to help make SMP's implementation easier
+and route out worms and distractions, it is much more valuable than the plan had it"). It is the lead's own work, this
+one's and the next one's; the builders go on with theirs, and no file is changed while a builder has it. First a fresh
+look at what the player will touch, then what is already known, one subject to a merge.
+
+## Index
+
+- [What counts](#what-counts)
+- [Order of work](#order-of-work)
+- [When a part is done](#when-a-part-is-done)
+
+## What counts
+
+- Code nobody calls; a second way beside the one in use; a setting, switch or log word that steers nothing; a test or
+  tool that only keeps such a thing alive; a name, comment or page that sends a reader to something gone.
+- **Proof before deletion:** no caller by name, by a name put together at run time, from QML, from a hook, a workflow or
+  a stored profile. What looks dead and is not stands in the [Python
+  audit](../Audits/Code_Audit_Python_2026-12-24.md#checked-and-alive), and so does [what needs no
+  change](../Audits/Code_Audit_Python_2026-12-24.md#looked-at-and-nothing-to-build): the OpenGL last resort and the
+  Visualizer without its own process are alive.
+- Deleted, never parked. No change to behaviour, reaction, cadence or picture, and no guard loosened. A stored setting
+  leaves only by its retirement way ([Settings architecture](../Architecture/Settings_Architecture.md)), and only where
+  a box says so.
+
+## Order of work
+
+- [ ] **1. A fresh look, reading only.** Much was built since the audits of 24 December. It begins where the player will
+  stand: the display manager, the Visualizer's owner and its host, the sources of sound, the Settings window and its
+  tabs, the start and end of a run ([Hosts 8.0](../Future_Work/ShittyMusicPlayer/Hosts.md)), then `core/`,
+  `rendering/`, `native/core` and `native/audio`. Result: one list, by what it costs whoever builds the player, each
+  line with its proof; the lead decides, and it takes its place below.
+- [ ] **2. The leftovers the document audit found** ([side defects](SideDefects.md), "Leftovers of what is gone"): the
+  backdrop's refresh spacing, the `[GL CACHE]` word, "GL" and "NoStage" in the idle warm-up, the drift geometry's share
+  of the frame slot.
+- [ ] **3. The native checks' halves that compare with the old stage** (about 1,500 lines), with the old stage's classes
+  in `tools/gl_reference/`, their tests, and what stored whole takes of pixels: **only layer P**, in
+  `native_stream_player.py` (`--store`), `native_record_identity.py`, `reactivity_plan.py`, `reactivity_store.py`,
+  `record.py` and the [guide's](../Guides/Visualizer_Proofs.md#13-special-tools) section 13.
+  - **What stays:** `recordings.json` to the letter, because its own sum is part of every stored proof; those files with
+    everything of layer L and its stores; the frozen settings, from which the pixel keys are drawn too; `gl_resources`,
+    `gl_query` and `offscreen_target`, on which the `game60` load, labs and 33 GPU test files stand.
+  - After it: `pixel_keys.py check`, one L compare, and `visualizer_live_check.py --load game60` starts.
+- [ ] **4. Stored settings that steer nothing** ([C5](../Audits/Code_Audit_Python_2026-12-24.md) and
+  [Hygiene](Hygiene.md)): 79 of the 83 folder states, Bubble's and Spline Curve's bar colours,
+  `devcurve_active_layer`. They leave the way every earlier key left, saved values dropped quietly, presets through
+  their repair tool.
+- [ ] **5. The display manager gets smaller** (`engine/display_manager.py`, 7,458 lines;
+  [B5](../Audits/Code_Audit_Python_2026-12-24.md)): the pause look, then the start-up reveal, each into an owner the
+  manager holds, as `engine/pause_owner.py` is. The [player's
+  plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
+  before its first window. The Visualizer's owner (3,427 lines) is looked at in 1.
+
+## When a part is done
+
+- The named tests of what it touched, `pixel_keys.py check` where something drawn was near, and for a change of the
+  native core [what every such change owes](../Guides/Orchestrator_Handbook.md#core-changes).
+- Lines before and after in the commit; no new file that only holds what was cut.
+- An audit before the merge that searches for a caller the builder missed.

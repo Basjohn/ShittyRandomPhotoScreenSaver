@@ -26,9 +26,6 @@ projections. The [Theme Studio](Theme_Studio.md) editor consumes this completed 
 
 ## The design
 
-Written 22 Dec 2026, before the code. Stage one is this section's document, loader and projections, fed from the
-existing theme files. Stored selections, Custom values and files on disk stay as they are until section 3.
-
 **One document.** `ui/appearance_theme.py::AppearanceTheme` is the only authored appearance: format
 `srpss.appearance-theme`, `schema_version` 1, `theme_id`, `name` and two scopes that never read each other.
 
@@ -112,7 +109,7 @@ test that sets one projection still gets a document from `get_active_appearance`
 
 **The feed.** The `.srtheme` and `.srwtheme` readers keep their files and lose their rules: they build the document's
 scopes, which check themselves, and project them. `appearance_from_projections` makes the document of a pair, leaving
-out values equal to what the role would inherit. The readers go with the conversion; the writers went 24 Dec.
+out values equal to what the role would inherit. The readers go with the conversion.
 
 **The user's part and the theme's part** of the Settings window (density, borders) are kept apart in
 `core/settings/surface_opacity.py` and `core/settings/surface_borders.py`; what is drawn is their combination, so a
@@ -127,8 +124,8 @@ theme that is only previewed never picks up the active theme's values.
 
 ## The design of section 3
 
-Written 22 Dec 2026, before the code. The lead's decisions: an unedited independent pair of two shipped themes becomes a
-user document by itself, named after both; the conversion never changes a look; `activate_appearance` is the one way in.
+Lead's decisions: an unedited independent pair of two shipped themes becomes a user
+document by itself, named after both; the conversion never changes a look; `activate_appearance` is the one way in.
 
 **One catalogue.** `ui/appearance_catalog.py` reads `.srappearance` files from two folders and lists the compiled
 Default Dark first. The shipped folder is `themes/` (installed: `%ProgramData%\SRPSS\themes`). The user's folder is
@@ -165,14 +162,11 @@ Undo, Revert and export already carry settings, and an edit must not write to th
 both drew the same. The pairs, that tool and the Foundries are gone; a document is its own source, and
 `tools/ship_theme.py` is the way into the pack.
 
-**The fifteen Widget themes that had no Settings theme** got their own on 22 Dec, accepted by the lead as they are. The
-pack's own recipe was read back from its pairs (in the 36 dark pairs of one make, 98 % of the Settings colours are one
-colour of the Widget half or a fixed mix of two) and applied once to each theme's card colours. The results are themes
-like the rest; no derivation code remains. Every text role holds
-its bar on its material. On dark Glass, Acrylic and Frosted that takes a half-dense `content.surface`, which the older
-themes leave clear. Lilac Frost is a light theme on Glass, which the rule for light themes does not allow, so its window
-**and its cards** became Frosted. Seven of the fifteen had a card accent that read under 4.5:1 through its own
-transparency (84 % opaque); theirs is opaque now, the same colour.
+**The fifteen Widget themes that had no Settings theme** got their own (accepted by the lead as they are), made once by
+the recipe read back from the pack's pairs; no derivation code remains. Every text role holds its bar on its material:
+on dark Glass, Acrylic and Frosted that takes a half-dense `content.surface`. Lilac Frost, a light theme on Glass, which
+the rule for light themes does not allow, became Frosted in window and cards. Seven had a card accent under 4.5:1
+through its own transparency; theirs is opaque, the same colour.
 
 **The conversion** (`ui/appearance_conversion.py`) runs where settings are loaded and nowhere else: in the
 `SettingsManager` constructor before the defaults merge, and for an older snapshot when it is imported. It is never
@@ -260,90 +254,41 @@ them changes looks, so they are a separate change on the finished catalogue.
 
 ## 1. Establish the effective baseline
 
-- [~] Trace `ui/settings_theme_spec.py` and `ui/widget_theme_spec.py` through their IO, catalogues, selection
-  and runtime projections. Inventory callers of linked/independent selection, Custom, favourites, generators,
-  packaging, reset and import. Use the [colour inventory](../../Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md)
-  to check actual paint ownership, including overrides and alpha, before assigning missing roles.
-  **22 Dec:** traced; the owners that still go are listed under *Still to retire* above.
-- [~] Capture before pixels for Settings, ordinary widgets, Media card, Control Bar, volume child, Context Menu
-  and fullscreen overlays on real bright/dark backdrops at 100% and 150% DPR. Include dark, light, flat and
-  material cases. Retain resolved values, projection/capture counts and change timing alongside the frames.
-  **22 Dec:** taken before any product edit (evidence `themes/m4_stage_one`). Change timing not measured: the machine
-  was in use.
+- [~] Callers traced and before pixels taken for Settings, widgets, Media, Control Bar, volume, Context Menu and
+  overlays on bright and dark backdrops at 100 and 150 % (evidence `themes/m4_stage_one`). Not measured: change timing.
 
 ## 2. Resolve one schema into two projections
 
-- [~] Define one typed versioned document, catalogue, selected ID and whole-document loader. Preserve separate
-  Settings and Widget authoring scopes. Include face and border colours/materials, independent transparency
-  biases, thickness, four corner radii with concentric inner edges, typography, contrast and per-scope border
-  preference. Give each eligible surface an inheritable legibility guard. Keep Media card and child differences.
-  **22 Dec:** built. Typography has no role: fonts are user settings and no renderer reads a theme font.
-- [~] Resolve theme default, role and optional element specificity on load/change. Admit sub-semantics only if
-  the render path reads flat values with no recurring lookup. Omit redundant authored overrides. Apply neutral
-  user Style Overrides as inheritance and nonzero relative biases exactly once. Inspect
-  `core/settings/surface_opacity.py`, `ui/settings_surface_composition.py` and
-  `rendering/quick/widgets/theme_projection.py`. Reject malformed roles, types and impossible values atomically.
-  **22 Dec:** built. Redundant values are left out of a document; the redundant colours in today's files go when the
-  catalogue is regenerated.
-- [~] Seed missing Control Bar, volume, branded header, seek track/fill, `overlay.control.*` and `overlay.paused`
-  values from actual output. Preserve both fullscreen fill biases as neutral adjustments. Migrate volume
-  outline width to `media.volume.outline.width` for both strokes, inheriting the existing 2.5 logical px
-  baseline when untouched. Preserve explicit non-default widths including zero. Check alignment sides and
-  material alpha. Retire unused System Stats `metric_surface_color` and its role after verifying tile_wash.
-  **22 Dec:** built. The missing colours keep their `local.*` default (*Colours keep their one table* above): writing
-  them as fixed colours would repaint everyone who edited a swatch.
-- [~] Prove before/after neutral pixels **before** colour changes. Exercise an authored role, a single child,
-  independent guards, mixed radii, nonzero biases and hot swaps. Confirm unaffected siblings, correct native
-  corners, documented material failure behaviour and no extra underlay capture or renderer.
-  **22 Dec:** resolved values and pixels equal, exercised as listed by `tests/test_appearance_theme.py` and
-  `tests/test_surface_material_style.py`. The Settings window's native corners were not rechecked on a real desktop;
-  no code that draws them changed.
+- [ ] **Sub-semantics (operator, 20 Nov), if architecture and cost allow.** A role (a border's colour, thickness or
+  surface) keeps one overarching meaning; one element (a widget's border, the volume bar's outline) may carry its own,
+  which then decides for that element. Resolved once, at theme load and on a change, into flat values for each element,
+  so drawing reads one value and does no recurring work. Order: the element's, the role's, the theme's default, then
+  the user's Style Override where one is offered. None is written where today's look comes from the role; where an
+  element differs today its own meaning says so, and each theme draws as before (pixel comparison for each).
+- [~] Built: the document, loader, role resolution and both projections, neutral pixels proved equal before any colour
+  change (`tests/test_appearance_theme.py`, `tests/test_surface_material_style.py`). Left: retire the redundant colours
+  in shipped files; recheck the Settings window's native corners on a real desktop.
 
 ## 3. Migrate and activate transactionally
 
-- [~] One atomic selection and rederive path instead of the linked pair. One undo step. Startup, reset, import, revert
-  and restart. `engine/settings_session.py::widget_theme_changes` covers every effective projected change, and metadata
-  alone does not invalidate pixels.
-  **22 Dec:** built (`ui/appearance_catalog.py`, `ui/appearance_selection.py`, `ui/appearance_transport.py`). The double
-  activation of a linked choice is gone: one click draws each half once and writes one key.
-- [~] Convert linked pairs, independently selected scopes and user Custom data once, where settings are loaded and
-  nowhere else ([Settings architecture](../../Architecture/Settings_Architecture.md#the-rules), rule 5). Preserve
-  distinct looks in a user-owned unified document where necessary. Map favourites and stable IDs. Protect originals
-  before replacement. If backup or conversion fails, report the reason, leave personal data intact and prove safe retry.
-  Test duplicate IDs, malformed input, interrupted writes and a second launch without repeating migration. **22 Dec:**
-  built (`ui/appearance_conversion.py`), proved on isolated profiles only. It has not run on a real profile. An
-  independent review found nine faults, a second one six more; all are fixed with a test each. The second round made the
-  conversion incremental, because a run that marks itself finished misses every file that comes later.
-- [~] Regenerate the curated catalogue. Retire duplicate catalogues and mirror sync after consumer and packaging checks.
-  **22 Dec:** the shipped documents are generated and drawn alike; the two old catalogues, their selections and the link
-  are gone. The mirror generator stays while the Foundries author pairs. The Windows installers were not run; the Linux
-  one ran only under Git Bash.
-- [~] After parity is accepted, correct the documented accent collapse, eight low-contrast dark accents and failing raw
-  Widget roles using `tools/theme_legibility.py`. This changes looks: review the changed pixels on their own. **22
-  Dec:** done in 40 pairs, no card role fails any more
-  ([how](../../Architecture/Settings_Theme_Architecture.md#m4-unified-appearance-theme-design-detail)). Seen on 22 Dec
-  over a bright wallpaper: near-white control bars and volume pills look weak on the dark cards of Electric Violet Gold,
-  Ultramarine Lime and Grape Citrine, and dark cards lose their hue over white.
+- [~] Built: one atomic selection path with one undo step (`ui/appearance_catalog.py`, `appearance_selection.py`,
+  `appearance_transport.py`) and the conversion (`ui/appearance_conversion.py`), proved on isolated profiles only: it
+  has not run on a real profile.
+- [~] The shipped documents are generated and drawn alike. Not run: the Windows installers; the Linux one ran only under
+  Git Bash.
+- [~] Legibility corrections (`tools/theme_legibility.py`) are in 40 pairs, no card role fails (pictures:
+  `.artifacts/evidence/settings/theme_studio/20261222_colour_corrections/`): an accent that stood under 4.5:1 on its
+  card became lighter in Oklab, as strongly coloured as before, together with the roles that carry the same colour as an
+  ink or a graphic; borders and surfaces of that colour stayed. Text over see-through windows on a white desktop still
+  fails; that is the material, not a colour. Seen over a bright wallpaper: near-white control bars and volume pills look
+  weak on the dark cards of Electric Violet Gold, Ultramarine Lime and Grape Citrine, and dark cards lose their hue over
+  white.
 
 ## 4. Finish user controls and proof
 
-- [~] In `ui/tabs/themes_tab.py`, retain filtering, favourites and palette previews on one selector. Put the two-line
-  **Borderless Settings** and **Borderless Widgets** buttons together. Each cycles or selects Theme, Bordered or
-  Borderless, with the effective state accessible. All built-ins declare bordered. Distinguish absent choice from stored
-  true/false during migration. Apply explicit user choice last, including after family resolution in `with_borderless`
-  and Settings' `core/settings/surface_borders.py`. **22 Dec:** built. An older stored false maps to Theme, not to
-  Bordered: it was the stored default and let the theme decide, so the look is kept.
-- [~] Move Style Overrides from `ui/tabs/widgets_tab_defaults.py` to the Themes second pill with the same ownership,
-  reset, signals and undo. Remove the old controls. **22 Dec:** built ([how it
-  works](../../Architecture/Settings_Theme_Architecture.md#one-choice-for-the-window-and-the-widgets)): one grid in
-  place of 14 rows, all of it in view at the smallest window. The two border buttons stay beside the list of themes
-  (operator, 4 Dec). The reset became an Undo step; it could not be taken back before. In `ui/onboarding/basic_pages.py`
-  keep both stills and add **Let My Theme Decide** without a preview (built 22 Dec). Exercise all choices through the
-  step label, Ready summary, back/forward and commit. Match Guided Setup's existing target scope.
-- [~] Extend `tests/test_appearance_selection.py`, `tests/test_settings_live_theme_l4.py` and relevant Guided Setup
-  tests with generated fixtures. Prove rollback when projection two fails, explicit override precedence and no duplicate
-  notification. Repeat the baseline matrix and hot-switch cost checks. Use `tools/settings_native_corners.py` for actual
-  HWND evidence. Update [Spec](../../../Spec.md), [materials](../../Architecture/Card_Surface_Materials.md), [Guided
-  Setup](../../Reference/Guided_Setup.md) and theme architecture at the behavioural change. **22 Dec:** the rollback,
-  the precedence, the single notification and the documents are done, the corners are measured on the real windows.
-  Open: what a hot switch costs beside the older linked pair.
+- [~] Built: the Borderless Settings and Borderless Widgets buttons beside the theme list (operator, 4 Dec), each
+  Theme, Bordered or Borderless (an older stored false is Theme); Style Overrides on the Themes page's second pill
+  ([how](../../Architecture/Settings_Theme_Architecture.md#one-choice-for-the-window-and-the-widgets)); **Let My Theme
+  Decide** in Guided Setup.
+- [~] Rollback, override precedence, the single notification and the documents are proved and the corners measured on
+  the real windows. Open: what a hot switch costs beside the older linked pair.

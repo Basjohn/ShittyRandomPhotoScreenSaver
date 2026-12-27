@@ -7,7 +7,7 @@
 The watchlist of observations to make during normal use, reopened only on matching evidence. Entries cover test reds
 seen once, display and monitor power and wake behaviour, Steam and feed observations, Neon Lake and Bubble oddities, the
 saver on the locked desktop, and installed builds as an ordinary user. Each entry is deleted when its evidence closes
-it, and the frozen release gate is the only box.
+it, and only the frozen release gate has boxes.
 
 ## Index
 
@@ -59,6 +59,7 @@ it, and the frozen release gate is the only box.
   - [Frozen release gate (operator scheduled)](#frozen-release-gate-operator-scheduled)
   - [Extruded Bubble's first-draw import stall](#extruded-bubbles-first-draw-import-stall)
   - [A window's end held by the driver's compiles (R-312)](#a-windows-end-held-by-the-drivers-compiles-r-312)
+  - [Accepted work, physical scenarios left to a report](#accepted-work-physical-scenarios-left-to-a-report)
   - [Conditional evidence only](#conditional-evidence-only)
 
 ## 5. Watchlist (observe during normal use; reopen only on evidence)
@@ -77,7 +78,7 @@ it, and the frozen release gate is the only box.
   background observer crashed in PySide queued signal delivery at shutdown. The retained synchronous observer
   passes the repeated take; the exact crash owner is unproved. Do not restore the rejected observer or generalize
   a Qt lifetime fix. Reopen only with a repeat and receiver/lifetime evidence. Receipts and boundaries are in
-  `Docs/Future_Work/Linux_Native_Core_Investigation.md`, product-route proof admission correction.
+  `Docs/Historical_Work/Linux_Native_Core_Investigation.md`, product-route proof admission correction.
 
 - Every entry is an observation or a fix owed on evidence; delete an item when its evidence closes it. The frozen
   release gate is the only box here.
@@ -306,8 +307,8 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
   Nov report was our own load (97-100% system CPU).
 - Heavy load runs are the lead's only.
 
-- On a new report, read the log's system CPU first: a load-driven reading is not a product defect; otherwise
-  reproduce on the quiet machine against those numbers.
+- On a new report, read the log's system CPU first: a load-driven reading is not a product defect; otherwise reproduce
+  and count our own part of the use against those numbers ([measuring](../Guides/Visualizer_Proofs.md), 7).
 
 #### Displays off -> presentation pauses entirely, resumes clean (needs the machine's own screen timeout)
 
@@ -397,6 +398,17 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
   new find.
 - Still to be seen on the next product build: a layout load during a first and a warm start of Concrete Rain, with the
   card quiet and busy (the build of `b4df0f279` ended twice of twice).
+
+#### Accepted work, physical scenarios left to a report
+
+- **FEEDS optional physical scenarios** ([Feeds](../Reference/Feeds.md); accepted, reopen on a report): several Custom
+  and NEWS cards live, offline restart, the Feeds page's buckets, magnet rows on the saver, wallpaper-feed size
+  admission.
+- **Guided Setup optional physical scenarios** ([Guided Setup](../Reference/Guided_Setup.md); accepted, reopen on a
+  report): the first-run offer, cancel and Finish & Run, restored settings, recreation with Settings open.
+- **Games You Follow** ([reference](../Reference/Steam_Games_You_Follow.md)): when a refreshed syndicated article
+  carries its validated original URL, clicking it opens that article (older cached rows fall back to the news hub); no
+  whole followed-set sweep for it.
 
 #### Conditional evidence only
 

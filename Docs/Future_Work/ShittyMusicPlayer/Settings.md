@@ -3,15 +3,15 @@
 ## Summary
 
 The chapter for M8, player-specific live Settings: reversible live changes, service and device reconfiguration,
-preserved retirement barriers, and the SMP Settings tab with pills. It sits on today's shared Settings foundations and
-keeps the Appearance Theme and skins from owning player state. All boxes are future work.
+preserved retirement barriers, and the player's side of the Settings window. It sits on today's shared Settings
+foundations and keeps the Appearance Theme and skins from owning player state. All boxes are future work.
 
 ## Index
 
 - [Scope and status](#scope-and-status)
 - [9. Player-oriented Settings: preserve SRPSS dormancy, add safe live
   policy](#9-player-oriented-settings-preserve-srpss-dormancy-add-safe-live-policy)
-- [14. The SMP Settings tab with pills](#14-the-smp-settings-tab-with-pills)
+- [14. The player's Settings](#14-the-players-settings)
   - [14.0 One Settings window, the same pages, one owner of the values (lead, 23 Dec
     2026)](#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)
 
@@ -21,7 +21,7 @@ keeps the Appearance Theme and skins from owning player state. All boxes are fut
 Admitted 23 Dec 2026, waits for its
 [step](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)
 
-[Recheck shared Settings](Reentry.md) first. [Workspace](Workspace.md) introduces a single Library pill at M1. Extend
+[Recheck shared Settings](Reentry.md) first. [Workspace](Workspace.md) introduces the Library tab alone at M1. Extend
 only the admitted controls at each phase. The Appearance Theme and [skin](05_Theme_Skin_Studio.md) never own player
 state.
 
@@ -72,9 +72,8 @@ force construction of the saver.
       side is built](06_Audio_Core_Design.md#past-the-pcs-sound-effects) `[~]`: a wish in the `output` command, and the
       state says for each device whether it offers it and why not. The table of devices goes to the core with the
       volumes'. Off for a device never seen; greyed with its reason where a device does not offer it.
-- [ ] SMP Settings priority: Playback/Audio, Library/Playlists, Visualizers (same detailed mode builders),
-      Appearance/themes, windows/immersive and integrations, Advanced. Screensaver/Dashboard current tab order remains
-      unchanged unless operator chooses otherwise.
+- [ ] Order of the player's side: the tabs of §14.0 (the same detailed mode builders for Visualizers).
+      Screensaver/Dashboard current tab order remains unchanged unless operator chooses otherwise.
 - [ ] Lazy Settings body admission: disabled/inactive family tab does not import backend, create QObject or mutate
       settings by merely opening dialog. Use current lazy body invalidation/`shiboken6.isValid` contract on retirement.
 - [ ] **Reversible live:** style, color, supported arrangement and volume; explicit source resolver and current model.
@@ -93,7 +92,7 @@ force construction of the saver.
 
 <a id="14-the-smp-settings-tab-with-pills-operator-box-item-live-target"></a>
 
-## 14. The SMP Settings tab with pills
+## 14. The player's Settings
 
 Operator: "When SMP is available (Library Widget ON) a new SMP Tab should exist in settings allowing for well organised
 adjustments to items related to SMP and audio processing. Use Pills and maintain high quality thematic UX. We should
@@ -105,9 +104,8 @@ The operator asked: (A) an SMP tab with pills and a SETUP page in the Dashboard'
 spreads the same settings over tabs, "the same keys/settings across applications we are simply editing them from a
 different source"; or (B) a Qt Quick settings window of the player's own, opened from the player only. "Or C/D/E?"
 
-**Decided: A, with the best part of B as panels inside the player.** (Its one tab became a side of its own the same
-evening, the operator's better idea: 2.) Where this and the boxes below differ, this holds.
-
+**Decided: one Settings window with two sides (2 below), and panels inside the player** for what one changes while
+listening. Where this and a box elsewhere differ, this holds.
 **1. Two faces, two jobs.**
 
 | Face | For | How |
@@ -122,7 +120,7 @@ also could not turn SMP on, because it would only exist once SMP is.
 **2. One window with two sides, each with its own tabs (operator, 23 Dec).** The Dashboard's Settings has a second side
 for the player: beside SRPSS SETTINGS stands SHITTYMUSICPLAYER, faint, and a click on it swaps the title and the tabs.
 The player's side has the tabs the standalone player has, so there is one arrangement to build, test and learn. This
-replaces the one SMP tab with a pill per page; the pills listed under **Pills** below are tabs now.
+is what the boxes below build.
 
 | Tab | Dashboard, SRPSS side | Dashboard, player's side | Standalone player |
 | --- | --- | --- | --- |
@@ -200,60 +198,52 @@ the price of one builder.
 **When:** the store and its clients with step 5, Setup and the Library page with step 7, the panels with steps 7 and 8,
 the player's side with its first tab in step 7, and the standalone player's Settings with step 11.
 
-- [ ] **Declaration** (since 23 Dec one descriptor per tab of the player's side, §14.0; the condition below holds for
-  each): one `SettingsTabDescriptor` (P1 / AC-01) with key `smp`, label `SMP`, a lazy builder, `pill_of(view_state)`
-  returning the remembered pill, and `available(product) = is_smp_enabled() and music_workspace family activated` (the
-  "Library Widget ON" condition reads the family activation in `capability_activation`, not the pane's visibility).
-  Position: after Widgets in Dashboard; first in the SMP profile (§9 priority order). The tab is absent (not hidden)
-  when unavailable, and the remembered tab index maps through keys, so its absence never shifts another tab.
-- [ ] **Pills (one open editing path, Steam-style buckets inside each, closed by default, one open per level):**
-  `Playback` (device, mode, buffers, fades, crossfade, resume), `Audio` (ReplayGain, EQ, Night Mode, Vocal Boost,
-  dither, resampler, the audio-path readout; Night Mode and Vocal Boost say here whether they are [offered as a
-  lamp](04_Full_Player_Mock_2026-11-11.md#2-the-operators-annotations-as-requirements) by the controls), `Library`
-  (roots, scan policy, identity/rescan rules, missing-file handling, duplicates), `Artwork` (precedence per §15, cache
-  size, the opt-in fetch and the opt-in store-to-folder), `Integrations` (Media provider selection for SMP, outbound
-  SMTC, media keys, toasts in the SMP profile only), `Advanced` (DB location/backup/restore/export, diagnostics). The
-  pill persists through `project_settings_bucket_context` like the Widgets tab's `subtab_id`; the registry's single
-  `pill_of` replaces any if/elif.
+- [ ] **Declaration:** one `SettingsTabDescriptor` (P1 / AC-01) for each tab of the player's side, with a lazy builder,
+      `pill_of(view_state)` where it has pills, and `available(product) = is_smp_enabled() and music_workspace family
+      activated` (the family's activation in `capability_activation`, not a pane's visibility). A tab is absent, not
+      hidden, when unavailable, and the remembered tab is found by key, so an absent tab never shifts another.
+- [ ] **What the tabs hold** (one open editing path; buckets closed by default, one open per level): `Playback` (device,
+      mode, buffers, fades, crossfade, resume); `Sound` (ReplayGain, EQ, Night Mode, Vocal Boost, dither, resampler, the
+      audio-path readout; Night Mode and Vocal Boost say here whether they are [offered as a
+      lamp](04_Full_Player_Mock_2026-11-11.md#2-the-operators-annotations-as-requirements) by the controls); `Library`
+      (roots, scan policy, identity and rescan rules, missing files, duplicates); `Advanced` (database location, backup,
+      restore, export, diagnostics). Artwork (precedence of §15, cache size, the opt-in fetch and store-to-folder) and
+      integrations (Media provider for SMP, outbound SMTC, media keys, toasts in the SMP profile) have their controls in
+      `Library`, `Online` and `Player`; which goes where is settled when the first is built.
 - [ ] **UX rules (existing patterns, `Docs/Architecture/Settings_Theme_Architecture.md`):** one-sentence intros and
   tooltips for the rest; Title Case controls, ALL CAPS short tags; the theme's material and connector rails; no
   hidden value-owner widgets (values in the section-lazy cache, AC-01); no backend, COM, SQLite or device touched by
   opening the tab (lazy body admission, §9); every control a canonical default and a Reset per bucket.
-- [ ] **SMP-only build: what is hidden and how.** Hiding is declarative, by `available(product)` on each descriptor
-  and by family availability in the catalog, never `QWidget.hide()` or a build-time file prune:
-  - tabs present, in order (operator-approved, 13 Dec; since 23 Dec the pages of `SMP` are tabs of their own, §14.0):
-    `Visualizers` (unchanged bodies and Studios), `3D Quality` (`scene3d`), `Themes`, `Accessibility`, `About`;
-  - tabs absent in the SMP profile: `Sources`, `Display` (saver display routing; the SMP host has its own window
-    placement under `Playback`/`Advanced`), `Transitions`, `Widgets`, `Layout` and `Quick Start`. Their SMP-relevant
-    bodies become two pills of the `Player` tab that exist only in this profile, through the navigation descriptor:
-    `Mini Player` (the Widgets tab's Media body, the same builder) and `Layout` (SMP's Arrange, [Hosts
+- [ ] **SMP-only build: what is hidden and how.** Declarative, by `available(product)` on each descriptor and family
+  availability in the catalog, never `QWidget.hide()` or a build-time file prune:
+  - tabs present: the player's tabs, then `Visualizers` (unchanged bodies and Studios), `3D Quality` (`scene3d`),
+    `Themes`, `Accessibility`, `About` (operator-approved);
+  - tabs absent: `Sources`, `Display` (the SMP host places its own window under `Playback` or `Advanced`),
+    `Transitions`, `Widgets`, `Layout` and `Quick Start`. What of them matters to the player is two pills of the
+    `Player` tab that exist only in this profile: `Mini Player` (the Widgets tab's Media body, the same builder) and
+    `Layout` (SMP's Arrange, [Hosts
     §16A](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal)). Unavailable families keep
     their values, inert;
-  - first run is Guided Setup's SMP flow ([Guided Setup](../../Reference/Guided_Setup.md)), opened when no library
-    root exists, with its manual rerun in the `Library` pill in place of Quick Start;
-  - Accessibility's PAUSE text is profile-aware: in the SMP profile it says that pausing parks the Visualizer (decision
-    14 of the [pause owner](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec));
-  - the Settings dialog in the SMP profile is the live-policy dialog of §9 over the running host, and it is
-    non-modal: the player stays usable while it is open;
-  - **Regression bar:** AC-01's registry test with `profile=smp`: the hidden tabs are absent from the button row and
-    the stack; the remembered tab survives; no saver module is imported by opening Settings in the SMP profile
-    (import scan).
-- [ ] **In the Dashboard (operator-approved, 13 Dec; the Screensaver has no part of it since 23 Dec,
-  [2B](Reentry.md#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026))** the player's side follows the
-  family live: its name appears when the music workspace family is turned on, without reopening Settings (§14.0, 2). The
-  Widgets tab's Library & Playlists row says that enabling it adds the player's settings. Music playing when the family
-  turns off follows [Workspace
-  §3](Workspace.md#3-first-visible-deliverable-one-library--playlists-widget-entry-two-movable-panes).
-- [ ] **Gate:** built at M1 with the `Library` pill only (the first visible deliverable needs it), extended per
-  milestone (`Playback`/`Audio` at M3, `Artwork` at M4, `Integrations` at M5, `Mini Player` and `Layout` with the SMP
-  profile at M7). The lead proves each extension with the registry test and a 3x contact sheet of the tab rendered
-  offscreen; the operator signs off only at the milestone's review in [plan
-  02](02_ShittyMusicPlayer_Implementation_Plan.md).
-
+  - first run is Guided Setup's SMP flow ([Guided Setup](../../Reference/Guided_Setup.md)), opened when no library root
+    exists, with its manual rerun in the `Library` tab in place of Quick Start;
+  - Accessibility's PAUSE text says in this profile that pausing parks the Visualizer (decision 14 of the [pause
+    owner](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec));
+  - the Settings dialog is the live-policy dialog of §9 over the running host, and non-modal: the player stays usable;
+  - **Regression bar:** AC-01's registry test with `profile=smp`: the hidden tabs are absent from the button row and the
+    stack, the remembered tab survives, and opening Settings imports no saver module (import scan).
+- [ ] **In the Dashboard** the player's side follows the family live: its name appears when the music workspace family
+      is turned on, without reopening Settings (§14.0, 2). The Widgets tab's Library & Playlists row says that enabling
+      it adds the player's settings. Music playing when the family turns off follows [Workspace
+      §3](Workspace.md#3-first-visible-deliverable-one-library--playlists-widget-entry-two-movable-panes). The
+      Screensaver has none of this
+      ([2B](Reentry.md#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)).
+- [ ] **Gate:** built at M1 with the `Library` tab only, extended per milestone (`Playback` and `Sound` at M3, artwork
+      at M4, integrations at M5, `Mini Player` and `Layout` with the SMP profile at M7). The lead proves each extension
+      with the registry test and a 3x contact sheet of the tab rendered offscreen; the operator sees it at the
+      milestone's review in [plan 02](02_ShittyMusicPlayer_Implementation_Plan.md).
 - [ ] **M7 import scan.** Check the actual import closure from the standalone entry point through
   `ui/settings_tabs.py` before and after opening Settings. The builders import their own tabs (24 Dec); check
   that no excluded tab or saver family was constructed or imported, a remembered unavailable key included.
 
-The [SMP Arrange section](Hosts.md) remains accessible in standalone Settings. Recheck descriptor names
-against actual `ui/settings_tabs.py` and follow the active navigation model. The proposed tab inventory
-does not license dropping existing Arrange access or eagerly importing inactive families.
+The [SMP Arrange section](Hosts.md) stays reachable in the standalone Settings. Check descriptor names against
+`ui/settings_tabs.py` at re-entry; no tab change drops Arrange access or imports an inactive family.

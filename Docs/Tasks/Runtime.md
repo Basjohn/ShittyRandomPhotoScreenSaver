@@ -6,8 +6,7 @@
 
 The temporary checklist for runtime side requests: a slow-startup side defect (a prefetch batch asked for before the
 optional worker is ready is not retried), theming the Weather detail icons for pale cards, and the Extruded Bubble deep
-red ocean preset. The preset checklist lists the gaps against its mock and awaits the lead's side-by-side review. A
-release-media side defect for Waveform Ribbon showcases is also listed.
+red ocean preset. The preset checklist lists the gaps against its mock and awaits the lead's side-by-side review. 
 
 ## Index
 
@@ -41,7 +40,7 @@ release-media side defect for Waveform Ribbon showcases is also listed.
 - The mock is `Docs/Reference/Extruded_Bubble/Targets/Originals/Preset7Goal.png`.
 - One preset only; the shared controls (Ember Grain, Ember Band, Lit Glass, Stream Lanes, Wake Tint) are each dormant at
   0, so no other look changes.
-- Details: `Docs/Reference/Extruded_Bubble/Investigation.md` sections 72-73.
+- Details: `Docs/Historical_Work/Investigation.md` sections 72-73.
 
 - [~] Lead review of side-by-side sheets (mock | ours, full resolution plus crops) of Preset 9 against the mock.
 - [ ] Shells are paler and smoother inside than the mock's copper, busy-interior glass, and too many crowd together.

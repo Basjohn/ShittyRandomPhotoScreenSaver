@@ -1,7 +1,9 @@
 # The native core: `_srpss_native_core`
 
-The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
-`Docs/Future_Work/Native_Core_P3_Decisions.md`). Its host and composite proofs live here too.
+The product's native module (decision D5.7 in `Docs/Future_Work/Native_Core_P3_Decisions.md`). Its host and composite
+proofs live here too. A new mode, effect or primitive: [How a new mode is
+built](#how-a-new-mode-is-built-n29-decision-d12-in-native_core_p3_decisionsmd) and the [port
+playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
 
 - `CMakeLists.txt`, `build.cmd`: the build. Compiled only by `.github/workflows/native-module.yml` on GitHub (its
   default source); never on this machine. `build.cmd` is the workflow's one CMake invocation.
@@ -18,7 +20,7 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
     process).
   - `frame_driver.*`: the frame driver (D5.2), connected in C++ to each window's `beforeRendering` with a direct
     connection; it records the core's work for the frame there and releases on the render thread.
-  - `frame_work.*` (ABI 94): what the core records in a frame, counted where it is recorded, always on. A thread-local
+  - `frame_work.*`: what the core records in a frame, counted where it is recorded, always on. A thread-local
     pointer, set by the frame driver for its edge, says whose work it is; thin functions (`beginPassCounted`,
     `drawCounted`, `dispatchCounted`, ...) stand for QRhi's commands and our own Vulkan ones, and no source outside this
     file may call the bare ones (`tests/test_native_frame_work.py`). A job's own command buffer is not counted. The
@@ -55,64 +57,54 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
     layout, mode codes and record tables, generated from `core/visualizer_engine/packet_abi.py` and `native_schema.py`
     by `tools/native_frame_abi_header.py` (never edited by hand). Its first consumer is N2.5's Spectrum, at the item's
     sync on the render thread; `pause_in_copy` is D1's "close during copy" hook (a harness's only).
-  - `program_blocks.*` (N2.5 round 4, **the standing port rule for every mode**): a runtime shader's uniform block,
-    reflected by name (`BlockLayout::reflect`) and packed generically (`BlockValues`): `set(name, numbers)` from any
-    name -> value source (a Python settings dict through `setJson` or a record field through `packRecordField`)
-    at the member's reflected offset, type and strides. Column-major `mat3` takes nine floats in column order from
-    settings or an f64 record field. Its columns use the reflected matrix stride. When qsb omits the array stride,
-    the packer derives it from the reflected member size and element count for `mat3`, or the std140 element
-    alignment for scalar and vector arrays.
-    Integers use int32 (uint and bool use uint32) and floats use float32 rounded to nearest. An unknown name, a wrong
-    count, a value without a defined conversion, or a write past the block refuses the whole update with a reason.
-    `unfilled()` lists members with no value, including unsupported members such as row-major `mat3`, `mat2`,
-    structs and multidimensional arrays. A port therefore writes:
-    (A new mode skips the port entirely: "How a new mode is built" below.)
-    1. its fragment shader once, in `widgets/spotify_visualizer/shaders/` (the Python renderer and the core draw the
-       same file), baked by `tools/regen_qrc.py --shaders` into `<file>.qsb` beside it (the conventions splice included;
-       the same staleness check as the Qt Quick packs) and handed to the core as bytes at run time
-       (`rendering/native/program_values.py` `mode_fragment_pack`): **no module build for a shader change**;
-    2. one Python function giving every Settings- and card-derived member by name, from the spec and the card, with the
-       Python renderer's own arithmetic (Spectrum: `spectrum_settings_values`), sent when it changes (nothing per frame
-       at rest);
-    3. C++ only for the per-frame or simulation arithmetic, setting its members by name through the same `BlockValues`
-       (Spectrum: `kSpectrumFrameMembers`).
-    A new Settings-only uniform is a shader line, a spec entry, a line in step 2 and a bake: no C++, no build round.
-  - `spectrum.*` (N2.5): Spectrum on a composite's surface, the first port under that rule. Its program
+  - `program_blocks.*`: a runtime shader's uniform block, reflected by name (`BlockLayout::reflect`) and packed
+    generically (`BlockValues`): `set(name, numbers)` from any name -> value source (a Python settings dict through
+    `setJson` or a record field through `packRecordField`) at the member's reflected offset, type and strides.
+    Column-major `mat3` takes nine floats in column order from settings or an f64 record field. Its columns use the
+    reflected matrix stride. When qsb omits the array stride, the packer derives it from the reflected member size and
+    element count for `mat3`, or the std140 element alignment for scalar and vector arrays. Integers use int32 (uint and
+    bool use uint32) and floats use float32 rounded to nearest. An unknown name, a wrong count, a value without a
+    defined conversion, or a write past the block refuses the whole update with a reason. `unfilled()` lists members
+    with no value, including unsupported members such as row-major `mat3`, `mat2`, structs and multidimensional arrays.
+    So a new Settings-only uniform is a shader line, a spec entry, a line in the mode's settings function and a bake: no
+    C++ and no build ([How a new mode is
+    built](#how-a-new-mode-is-built-n29-decision-d12-in-native_core_p3_decisionsmd)). Shaders are baked by
+    `tools/regen_qrc.py --shaders` (the conventions splice included) into `<file>.qsb` beside the source and handed to
+    the core as bytes at run time (`rendering/native/program_values.py` `mode_fragment_pack`).
+  - `spectrum.*`: Spectrum on a composite's surface, the one hand-written consumer of the record. Its program
     (`SpectrumProgram`) is the product's `spectrum.frag` pack handed over at run time (`composite_spectrum_program`; the
     module's compiled-in copy remains only as the harness's negative control) and its Settings-derived members by name
     (`composite_spectrum_settings`); the C++ fills the per-frame members from the record (bars, peaks, the bar layout
-    that follows the bar count, the clock's hues, the play state), ported line for line from the Python renderer
-    (`spectrum_block`, GPU-free, for the byte-for-byte test). The stream is bound by its mapping name from the GUI
-    thread, read at the item's sync on the render thread, and a retired stream is released there (the render-thread
-    retire job, also at the node's deletion). Python face: `rendering/native/spectrum.py`; the product route:
-    `rendering/quick/visualizer/native_route.py`. Its settings are packed once when they change and kept across a new
-    program (refused when they do not fit it).
+    that follows the bar count, the clock's hues, the play state; `spectrum_block`, GPU-free, for the byte-for-byte
+    test). The stream is bound by its mapping name from the GUI thread, read at the item's sync on the render thread,
+    and a retired stream is released there (the render-thread retire job, also at the node's deletion). Python face:
+    `rendering/native/spectrum.py`; the product route: `rendering/quick/visualizer/native_route.py`. Its settings are
+    packed once when they change and kept across a new program (refused when they do not fit it).
   - `mode_schema.*` (N2.9): a mode's frame schema handed over at run time (`RuntimeSchema`): the Python table in the
     compiled table's row shape (`rendering/native/mode.py` `schema_table_entry`), validated (a native id, aligned and
     non-overlapping fields inside the record, range rules on u32 scalars only), its fingerprint recomputed, never
     replacing a compiled schema. The packet reader admits it beside `frame_abi_generated.h`'s table, which keeps only
     the schemas a hand-written consumer reads.
-  - `mode_program.*` and `mode_content.*` (N2.9, widened by N4.a): **generic mode content**, a mode or a fullscreen
-    pass drawn from data alone, in the product fullscreen shaders' shape. `mode_program.*` is the declaration, with no
+  - `mode_program.*` and `mode_content.*` (N2.9, widened by N4.a): **generic mode content**, a mode or a fullscreen pass
+    drawn from data alone, in the product fullscreen shaders' shape. `mode_program.*` is the declaration, with no
     device: parsed, checked, packed and planned; its header is the contract. `mode_content.*` draws it: the item's
-    source on the GUI thread, the content on the render thread. `ModeProgram`: full-target passes, each a fragment
-    pack, a blend (replace, alpha, premultiplied, add) and its samplers, drawn in order after a clearing draw with the
-    core's triangle (`shaders/mode.vert`). A pass declares one std140 block of its own (any name, any binding but 17),
+    source on the GUI thread, the content on the render thread. `ModeProgram`: full-target passes, each a fragment pack,
+    a blend (replace, alpha, premultiplied, add) and its samplers, drawn in order after a clearing draw with the core's
+    triangle (`shaders/mode.vert`). A pass declares one std140 block of its own (any name, any binding but 17),
     optionally the conventions block, a vec2 at location 0 named `v_uv` (the Visualizer quad's uv, y down: the ITEM's
     oriented uv, from the card's `window_from_target` and `item_from_window` rows per vertex, so the product 2D shaders'
-    `fc = v_uv * u_resolution` is the Python renderer's at any origin, ratio, rotation and backend; the target's uv only
-    with no card: audit N29 round 2, M6; ABI 32: a mode's own `v_uv` pass on the surface draws over the card's own
-    quad, the Python renderer's item quad with exact corner uv, not the full triangle, whose float32 interpolation
-    tipped boundary pixels; harness control `stage_control("card_triangle", True)`) or `vUv` (the item quad's, y up,
-    over the target: the fullscreen transitions),
-    and `sampler2D`s, each bound by name to one of the item's textures (N4.a, "Samplers and textures" below); anything
-    else is refused. One rule fills the block by member name from exactly one of three sources: the core's conventions
-    (`kModeCoreMembers`, mirrored as `MODE_CORE_MEMBERS`: what the Python renderers take from the card per frame, read
-    from the item's card and the target, each row with its own values: round 2, L6), the settings, and the record's
-    fields. **Settings that move** (a transition's progress; ABI 94): whole settings are JSON, checked against the
-    program, and leave the number of their shape and a list of where each number goes (`SettingPlaces`). While names,
-    shapes and program stay, `composite_mode_numbers` sends the numbers alone and only copies them;
-    `NativeMode.settings` chooses by itself. `LatchKey` counts a change of the settings only when a build reads it.
+    `fc = v_uv * u_resolution` holds at any origin, ratio, rotation and backend; the target's uv only with no card. A
+    mode's own `v_uv` pass on the surface draws over the card's own quad with exact corner uv, not the full triangle,
+    whose float32 interpolation tipped boundary pixels; harness control `stage_control("card_triangle", True)`) or `vUv`
+    (the item quad's, y up, over the target: the fullscreen transitions), and `sampler2D`s, each bound by name to one of
+    the item's textures (N4.a, "Samplers and textures" below); anything else is refused. One rule fills the block by
+    member name from exactly one of three sources: the core's conventions (`kModeCoreMembers`, mirrored as
+    `MODE_CORE_MEMBERS`: what a mode takes from the card per frame, read from the item's card and the target, each row
+    with its own values), the settings, and the record's fields. **Settings that move** (a transition's progress): whole
+    settings are JSON, checked against the program, and leave the number of their shape and a list of where each number
+    goes (`SettingPlaces`). While names, shapes and program stay, `composite_mode_numbers` sends the numbers alone and
+    only copies them; `NativeMode.settings` chooses by itself. `LatchKey` counts a change of the settings only when a
+    build reads it.
   - `stream_source.*` (N2.9 round 2): what every mode item shares. `StreamSource`: the bound stream (bind, retire,
     the render-thread retire job, the accept edge with the admission rule, the state report) under `SpectrumSource` and
     `ModeSource`. `ContentLatch`: a content whose pipelines fail to build fails closed for the same key (recorded once,
@@ -179,19 +171,18 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
   - `core_shader_files.h` (ABI 92): the table of the core's own shaders, which are in no pack, written by the build.
   - `item_notifier.*` (N3.8): how the render and job threads reach an item on the GUI thread (a queued `update()`, the
     owner's lost-texture edge) without ever touching a deleted item.
-  - `backdrop.*` (N5.7b, D7 points 2 to 6 "As built (N5.7b)"): the card-material backdrop pyramid, level for level the
-    Python pyramid's (`rendering/quick/render/surface_backdrop.py`), built from the window's background layer by the
-    frame driver right after the layer, only in the frame the layer drew a new frame (the surface's drawn generation)
-    and only while its item is not parked; its item is the texture provider `MaterialSurface` samples unchanged.
+  - `backdrop.*` (N5.7b, D7 points 2 to 6 "As built (N5.7b)"): the card-material backdrop pyramid, its owner
+    `rendering/quick/render/native_surface_backdrop.py`, built from the window's background layer by the frame driver
+    right after the layer, only in the frame the layer drew a new frame (the surface's drawn generation) and only while
+    its item is not parked; its item is the texture provider `MaterialSurface` samples unchanged.
   - `scene_targets.*` (N3.1, decision D14): the scene targets a program declares as data, owned by its content: a
-    surface-sized or explicit-size target of 1 to 4 colour attachments (RGBA8, RGBA16F, R16F, R32F) and an optional
-    D32F depth, allocated in 64 px buckets (grown at once, shrunk only two buckets below, at the size edge), the content
-    at the allocation's image rows `[H-h, H)` (the Python renderer's GL bottom-left; `contentViewport` gives QRhi's
-    viewport per backend), cleared by a draw, primed for the load on Vulkan (rule C for colour and depth), the capture
-    step (Python's `SceneTarget.background()`), the sample request clamped to the device's list (the count reported
-    is the count created), multisampled colour resolved by QRhi (only what is read) and a read multisampled depth by
-    the core's nearest resolve (D14 point 10), released with the content. Counted in `composite_live`
-    (`scene_targets*`, `scene_target_nearest_resolves`).
+    surface-sized or explicit-size target of 1 to 4 colour attachments (RGBA8, RGBA16F, R16F, R32F) and an optional D32F
+    depth, allocated in 64 px buckets (grown at once, shrunk only two buckets below, at the size edge), the content at
+    the allocation's image rows `[H-h, H)` (GL's bottom-left; `contentViewport` gives QRhi's viewport per backend),
+    cleared by a draw, primed for the load on Vulkan (rule C for colour and depth), the capture step, the sample request
+    clamped to the device's list (the count reported is the count created), multisampled colour resolved by QRhi (only
+    what is read) and a read multisampled depth by the core's nearest resolve (D14 point 10), released with the content.
+    Counted in `composite_live` (`scene_targets*`, `scene_target_nearest_resolves`).
   - `mesh_buffers.*` (N3.2, decision D15): a program's geometry as data, owned by its content: meshes (interleaved f32
     vertices with an optional per-instance stream, `Immutable`, uploaded once at the first record that draws them,
     never again at rest; the built-in `quad` only for a program that draws it), streams from record `f32` fields
@@ -246,9 +237,8 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
   `tools/card_clip_contract.py`, the contract's one reading).
 - `python/packet_reader_check.py`: N2.3's proof (bit-for-bit parity with the reference decoder on the shipped clip,
   the adversarial table with each case's negative controls, the in-place race, D1 and D2; GPU-free).
-- `python/spectrum_check.py`: N2.5's proof of the native Spectrum item (uniform parity with the Python renderer at the
-  widened run set, the item's contract with D1's close during copy, pixels against the Python renderer on OpenGL and
-  against native OpenGL on Vulkan).
+- `python/spectrum_check.py`: the native Spectrum item's contract on the product route's records (D1's close during copy
+  among it); its blocks and pixels are judged by the stored baselines.
 - `python/generic_mode_check.py`: N2.9's proof on the harness-only mode `python/probe_rings/` (blocks from the three
   sources against an independent packer with every refusal, the product's Oscilloscope and Spline Curve packs admitted
   and Bubble refused for its samplers alone, the reader by the runtime schema, the draw on OpenGL and Vulkan at dpr 1
@@ -257,13 +247,13 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
   v_uv at an odd origin in four rotations at dpr 1.5, the surface's clear of an unwritten target, a failing program
   keeping the frame, a run of refusals, an unbind keeping the frame, the fade's pixels).
 - `python/devcurve_check.py`: N5.1's proof of Spline Curve (`devcurve`), the first product mode on the generic mode
-  content (the module's blocks against the Python renderer's over the widened run set, byte for byte; the item's
-  contract with nothing at rest and no Python thread state on the render thread; Settings and record changes on the
-  same program; pixels against the Python renderer on OpenGL at dpr 1 and 1.5 and Vulkan against native OpenGL).
+  content (the item's contract with nothing at rest and no Python thread state on the render thread; Settings and record
+  changes on the same program; blocks and pixels judged by the stored baselines). Other modes' harnesses
+  (`bubble_check.py`) load it and replace the mode's pieces (`use_mode`).
 - `python/fullscreen_pass_check.py`: N4.a's proof of the fullscreen pass and image sampling (Crossfade's and Burn's own
-  fragments between two real photos against the production GL host at nine progress values, Vulkan against native
-  OpenGL, the seven transitions' and Bubble's packs bound and unbound, every sampler refusal, the textures' lifetime,
-  the pass's GPU time at 2560x1440, nothing at rest).
+  fragments between two real photos against the reference stage's GL host (`tools/gl_reference/`, or its cached frames)
+  at nine progress values, Vulkan against native OpenGL, the seven transitions' and Bubble's packs bound and unbound,
+  every sampler refusal, the textures' lifetime, the pass's GPU time at 2560x1440, nothing at rest).
 - `python/job_service_check.py`: N3.8's proof of the job service (real 4K photos swapped while drawing in the hidden
   host; the job route against the in-frame control on Vulkan, frames identical, the hand-over keeping the previous
   photo, the render thread's cost per image change both ways, a superseded image cancelled, nothing at rest, the lost
@@ -281,28 +271,28 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
   material's card stills against today's; the build's GPU time against D7's budgets at 2560x1440 and 4K; nothing at
   rest, one build per photo or dimming change, demand 0 building nothing; the owner's route; teardown).
 - `python/scene_target_check.py`: N3.1's proof of the scene targets on the harness scene `python/scene_targets/` (the
-  targets' readbacks against the Python owners driving the same fragments, rule (a), and Vulkan against OpenGL, rule
+  targets' readbacks against the reference stage driving the same fragments, rule (a), and Vulkan against OpenGL, rule
   (b); the captured depth and the depth loaded across the capture split; the second attachment and its clear; MSAA with
   the clamp; nothing at rest; the resize drag across bucket boundaries both ways; retirement; cost and the thread probe;
   `--rounds prime_control` on Vulkan alone: rule C for depth's negative control under synchronisation validation).
   `NativeMode.target_pixels()` returns every readable attachment/mip with its `level`, allocation `size` and nominal
-  `content`. At nonzero mips, content is the base normalized rectangle projected outward to that level, bottom
-  anchored and in bounds; filtering may blend across that nominal boundary. Readback callback storage is allocated
-  once before enqueueing, retained by the existing shared readback lifetime, and never moved while pending.
+  `content`. At nonzero mips, content is the base normalized rectangle projected outward to that level, bottom anchored
+  and in bounds; filtering may blend across that nominal boundary. Readback callback storage is allocated once before
+  enqueueing, retained by the existing shared readback lifetime, and never moved while pending.
 - `python/mesh_buffer_check.py`: N3.2's proof on the harness scenes `python/mesh_buffers/` (a box mesh instanced over
   storage records with depth and the per-record front face, a static instance stream, sprites as instanced quads from a
   per-record instance stream, a vertex-pulled strip with blend MAX, 900 streaks over the built-in quad; rule (a) against
-  the Python owners and rule (b) at dpr 1 and 1.5 within the tie budget; the sprites against `gl_PointSize`; the batched
-  forms, sixteen passes and the indirect draw equal; firstInstance's control; nothing at rest; no allocation over a
-  steady minute; retirement; validation; cost; `--rounds retarget`: fresh geometry, retained tails, compatible-layout
-  allocation/generation guards, lost/recreated meshes and compute mesh/texture rebinding through the same child and
-  validation owner (`mesh_retarget_check.py`, no separate CLI); `--rounds stream_ring`: QRhi's routes against the pair's
-  floor, D15 point 7). Optional `--rounds uniform_vectors` proves exact full-range uvec2/3/4 record uploads, actual
-  last-component mutations and restoration using the existing readback/retirement owners (`uniform_vector_check.py`, no
-  separate CLI).
+  the reference stage and rule (b) at dpr 1 and 1.5 within the tie budget; the sprites against `gl_PointSize`; the
+  batched forms, sixteen passes and the indirect draw equal; firstInstance's control; nothing at rest; no allocation
+  over a steady minute; retirement; validation; cost; `--rounds retarget`: fresh geometry, retained tails,
+  compatible-layout allocation/generation guards, lost/recreated meshes and compute mesh/texture rebinding through the
+  same child and validation owner (`mesh_retarget_check.py`, no separate CLI); `--rounds stream_ring`: QRhi's routes
+  against the pair's floor, D15 point 7). Optional `--rounds uniform_vectors` proves exact full-range uvec2/3/4 record
+  uploads, actual last-component mutations and restoration using the existing readback/retirement owners
+  (`uniform_vector_check.py`, no separate CLI).
 - `python/compute_pass_check.py`: N3.3's proof on the harness scenes `python/compute_passes/` (Waveform's field, floor
   give chain and fog volume shapes, the drift's stateful buffer, the product's compacted population with its indirect
-  draw, a write-after-read pair): every storage resource read back, rule (a) against the Python owners' compute calls
+  draw, a write-after-read pair): every storage resource read back, rule (a) against the reference stage's compute calls
   and rule (b), exact; the qualifiers and their admission refusals; the triggers (no dispatch for a card, settings or
   readback re-record; the state against a CPU reference; the fresh dispatch and the lost edge of a node made again);
   copy and clear; nothing at rest; no object in steady records; retirement; a storage that cannot be made fails once,
@@ -311,7 +301,7 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
 - `python/post_stage_check.py`: N3.4's proof on the harness scenes `python/post_stages/` (Extruded Bubble's shape:
   opaque with emission, a capture, three transparent discs, the resolve, a near layer and its defocus, bloom, the HDR
   composite; the Oscilloscope's: MAX blends and glow; an opaque scene with glow; a one-attachment owner for the sorted
-  fallback): rule (a) against the Python stages (`SceneTarget`, `BloomChain`, `DefocusLayer`) under the shared pixel
+  fallback): rule (a) against the reference stage (`SceneTarget`, `BloomChain`, `DefocusLayer`) under the shared pixel
   tolerance and rule (b), the defocus layer's every mip level; the analytic checks (inverted coverage, two draw orders,
   light past 1, no glow without emission, the per-sample resolve and its first-sample control); the gate's fallbacks by
   control and the defocus read level's cap; nothing at rest; a steady minute; retirement; synchronisation validation
@@ -323,7 +313,8 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
 
 ## How a new mode is built (N2.9; decision D12 in `Native_Core_P3_Decisions.md`)
 
-No C++ and no module build while the mode is iterated to its mock and reactivity goals. `python/probe_rings/` is the
+No C++ and no module build while the mode is iterated to its mock and reactivity goals. Its proof:
+[Proving a Visualizer Change](../../Docs/Guides/Visualizer_Proofs.md). `python/probe_rings/` is the
 worked example (harness-only); a product mode does the same in the product's places:
 
 1. **Its code.** Append the mode id to `core/visualizer_engine/packet_abi.py` `MODE_CODES` (append-only; run
@@ -341,12 +332,12 @@ worked example (harness-only); a product mode does the same in the product's pla
    std140 block of its own (any name, any binding but 17). Its members are filled by name: the core's conventions
    (`MODE_CORE_MEMBERS`: `uMatrix`, `uItemSize`, `uContentRotationQuarters`, `u_resolution`, `u_dpr`,
    `u_viewport_origin_px`, `u_quick_item_coords`, `u_fade`, `u_border_width`, `u_item_from_frag*`,
-   `u_window_from_target*`, `u_target_px`, `u_scene_item`: the item's cover in the target, where Python's `SceneTarget`
-   starts, read by the composite step, `u_scene_from_target*`: the target's pixel to Python's scene texel, the window's
-   frame under a turned card whose composite declares `"scene_frame": "window"`), every record field named exactly as
-   the field (an f64 a float, an f64x4 a vec4, a u32 an int or float under a range rule that fits it, a uint or a bool,
-   an array the same length), and the settings. Baked by `tools/regen_qrc.py --shaders` beside the source (the harness
-   bakes with the same baker at run time), handed over as bytes with the pass's blend (`ModePass`).
+   `u_window_from_target*`, `u_target_px`, `u_scene_item`: the item's cover in the target, where the scene starts, read
+   by the composite step, `u_scene_from_target*`: the target's pixel to the scene's texel, the window's frame under a
+   turned card whose composite declares `"scene_frame": "window"`), every record field named exactly as the field (an
+   f64 a float, an f64x4 a vec4, a u32 an int or float under a range rule that fits it, a uint or a bool, an array the
+   same length), and the settings. Baked by `tools/regen_qrc.py --shaders` beside the source (the harness bakes with the
+   same baker at run time), handed over as bytes with the pass's blend (`ModePass`).
 4. **Its spec, settings and card.** The controls in its spec (`core/settings/visualizer_mode_settings.py`) and one
    Python function giving every other member by name from the spec, sent with the program
    (`NativeMode.program(passes, settings)`) and again when Settings change (`NativeMode.settings`; the same names with
@@ -370,20 +361,19 @@ worked example (harness-only); a product mode does the same in the product's pla
    uploads it, `conventions.front_face_clockwise`), an `indirect` stream with its `draw_count`, or a batched draw's
    `batches`/`batch_count` with an optional draw-parameters pack (SPIR-V and GLSL only)). Meshes by
    `NativeMode.mesh(name, vertices, RecordLayout, instances=, instance_layout=)`; streams (`ModeStream`) from the
-   record's `f32` fields (the std430 bytes the Python renderer packs, verbatim). Only a storage stream keeps the bytes
-   past its used length from an earlier record; an instance stream is drawn exactly its used records (its pass's
-   instance count is the stream's used records, and any other count refuses the draw: checkpoint audit 4, H2). Every
-   vertex, instance, indirect command and batch count is checked at the record against the buffer it reads, and a
-   count past it refuses that pass's draw with its reason; a record's indirect commands are uploaded with their
-   `firstInstance` written as 0 (audit 4, M1). The block's `uMatrix` is item pixels to the drawn target's clip space,
-   corrected once; `srpssVertexIndex`/`srpssInstanceIndex` read the same numbers on both backends (`firstInstance` is
-   always 0). Sprites are instanced quads (`//@srpss_geometry` after `//@srpss_conventions`: `srpssSpriteCorner`,
-   `srpssSpriteClip`, `srpssSpriteCulled`; the sprite coordinate has `gl_PointCoord`'s orientation; the geometry marker
-   is spliced by the Python composer, `rendering/gl_programs/conventions.py`, only: the core's own bake,
-   `cmake/compose_shader.cmake`, replaces `//@srpss_conventions` alone), converted first in the Python renderer and
-   judged against that conversion. Every
-   block lives in the content's arena; a blend may be a full `BlendState` (`max`, `min` included). A record field fills
-   exactly one of a block member, a draw count or selector, and a stream (a batched draw's table is read both ways).
+   record's `f32` fields (the std430 bytes, verbatim). Only a storage stream keeps the bytes past its used length from
+   an earlier record; an instance stream is drawn exactly its used records (its pass's instance count is the stream's
+   used records, and any other count refuses the draw: checkpoint audit 4, H2). Every vertex, instance, indirect command
+   and batch count is checked at the record against the buffer it reads, and a count past it refuses that pass's draw
+   with its reason; a record's indirect commands are uploaded with their `firstInstance` written as 0 (audit 4, M1). The
+   block's `uMatrix` is item pixels to the drawn target's clip space, corrected once;
+   `srpssVertexIndex`/`srpssInstanceIndex` read the same numbers on both backends (`firstInstance` is always 0). Sprites
+   are instanced quads (`//@srpss_geometry` after `//@srpss_conventions`: `srpssSpriteCorner`, `srpssSpriteClip`,
+   `srpssSpriteCulled`; the sprite coordinate has `gl_PointCoord`'s orientation; the geometry marker is spliced by the
+   Python composer, `rendering/gl_programs/conventions.py`, only: the core's own bake, `cmake/compose_shader.cmake`,
+   replaces `//@srpss_conventions` alone). Every block lives in the content's arena; a blend may be a full `BlendState`
+   (`max`, `min` included). A record field fills exactly one of a block member, a draw count or selector, and a stream
+   (a batched draw's table is read both ways).
 4e. **Its compute** (N3.3, decision D16, when a step runs on the GPU: a field, a volume, a simulation, a population):
    `StorageBuffer`s and `StorageImage`s given with the program (`NativeMode.program(..., buffers=, images=)`) and
    `ComputePass` entries in the pass list at their place (each one compute pack, `.comp` baked like a fragment; its
@@ -408,7 +398,7 @@ worked example (harness-only); a product mode does the same in the product's pla
    circle (both RGBA16F, drawn premultiplied over and MAX) and a `DefocusStep(name, layer, onto)` with
    `u_defocus_radius`, `u_defocus_highlight` and `u_defocus_level` (Python resolves the level, `defocus.py`
    `_read_size`; the core refuses one past `defocusReadLevelCap`, the layer's last level less two; the layer holds the
-   core's top-first rows, so the gather steps Python's taps mirrored, ABI 51). Members are settings or record fields by
+   core's top-first rows, so the gather's taps are mirrored). Members are settings or record fields by
    the one rule; a stage is turned on or off by the program, never per record. On a device without `independentBlend` a
    pass writing its attachments with differing states is refused: the mode is not offered on that backend (logged once
    by Python).
@@ -435,18 +425,16 @@ worked example (harness-only); a product mode does the same in the product's pla
    `GENERIC_MODE_PROGRAM_VARIANTS` (`(the variant of a snapshot, variant -> {"passes", "targets", "streams",
    "unread"?})`): the route builds the variant's program at the bind and again only at the Settings edge that changes
    it. One record serves every variant: a variant that leaves a stage out names the record fields only that stage reads
-   in `"unread"` (ABI 26; any other record field no pass reads is still refused). Its harness is
-   `oscilloscope_check.py`; the mode is registered on the route and offered on Vulkan (21 Nov), its owner rule (a) run
-   through `owner_render_parity.py --native --mode oscilloscope`.
+   in `"unread"` (any other record field no pass reads is refused). Its harness is `oscilloscope_check.py`.
 
 ### Samplers and textures (N4.a; decision D13 in `Native_Core_P3_Decisions.md`)
 
 How a pass declares its samplers: in the program's declaration, beside its name and blend,
-`"samplers": [{"name": <the shader's sampler2D>, "texture": <the item's texture>, "filter": nearest|linear,
-"wrap": clamp|repeat|mirror, "mips": none|nearest|linear}]` (`rendering/native/mode.py` `PassSampler` on a `ModePass`).
-Every `sampler2D` of the pack is bound exactly once; its binding is the pack's own (reflected), so the product shader
-is unchanged. The fullscreen transitions bind `uOldTex` to `old` and `uNewTex` to `new` (linear, clamp, no mips: the
-Python renderer's state); Bubble binds `u_ambient_texture` and `u_ambient_light`.
+`"samplers": [{"name": <the shader's sampler2D>, "texture": <the item's texture>, "filter": nearest|linear, "wrap":
+clamp|repeat|mirror, "mips": none|nearest|linear}]` (`rendering/native/mode.py` `PassSampler` on a `ModePass`). Every
+`sampler2D` of the pack is bound exactly once; its binding is the pack's own (reflected), so the product shader is
+unchanged. The fullscreen transitions bind `uOldTex` to `old` and `uNewTex` to `new` (linear, clamp, no mips); Bubble
+binds `u_ambient_texture` and `u_ambient_light`.
 
 How a texture's lifetime runs (`ModeSource` holds the item's textures, `ModeContent` their QRhi objects):
 1. **Sent** (GUI thread): `NativeMode.texture(name, pixels, (w, h), mips=False)`: RGBA8, rows top first, tight, at

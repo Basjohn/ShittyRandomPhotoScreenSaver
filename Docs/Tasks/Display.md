@@ -15,10 +15,7 @@ evidence gaps and the Now Playing app-mixer volume child request.
   this…](#1b-operator-defects-and-requests-11-nov-backlog-under-section-1s-order-in-this-internal-order)
   - [1B.1 Edit edits the display it was entered on (contract: plan 01
     M3c)](#1b1-edit-edits-the-display-it-was-entered-on-contract-plan-01-m3c)
-  - [1B.2 Cursor keeps its changed shape after exit until a click (R-183; proof in
-    1B.14)](#1b2-cursor-keeps-its-changed-shape-after-exit-until-a-click-r-183-proof-in-1b14)
   - [1B.5 Neon Lake: all visible land is brush-editable](#1b5-neon-lake-all-visible-land-is-brush-editable)
-  - [1B.6 Neon Lake: smooth land reaction, Growth and Indents](#1b6-neon-lake-smooth-land-reaction-growth-and-indents)
   - [1B.7 Fullscreen Now Playing: one geometry contract with the Media widget (plan 01
     M3c)](#1b7-fullscreen-now-playing-one-geometry-contract-with-the-media-widget-plan-01-m3c)
 
@@ -38,11 +35,6 @@ evidence gaps and the Now Playing app-mixer volume child request.
   `activate_edit_visualizer_profile` return False (`rendering/quick/custom_layout_owner.py`, the `visible is None`
   branch), which looks like a forced runtime reload. Reproduce in a test or rule out.
 
-### 1B.2 Cursor keeps its changed shape after exit until a click (R-183; proof in 1B.14)
-
-- The harness reproduced the stuck shape only with Qt's pointer tracking cleared artificially: the real exit path is
-  unproven. Proof in 1B.14 (R-183).
-
 ### 1B.5 Neon Lake: all visible land is brush-editable
 
 - Contract: `Docs/Reference/Neon_Lake_Basin.md`.
@@ -50,12 +42,6 @@ evidence gaps and the Now Playing app-mixer volume child request.
 - [ ] Distance-based mesh density was not built (the mesh does not know the eye, and a camera-dependent mesh
   would rebuild and pop): no render shows whether the smallest brush aliases on far land seen up close; render
   it once, and only then decide whether anything is owed.
-
-### 1B.6 Neon Lake: smooth land reaction, Growth and Indents
-
-- Contract and measurements: `Docs/Reference/Neon_Lake_Basin.md`. The lead decides when the reactivity is good enough
-  (operator, 11 Nov).
-
 
 ### 1B.7 Fullscreen Now Playing: one geometry contract with the Media widget (plan 01 M3c)
 
