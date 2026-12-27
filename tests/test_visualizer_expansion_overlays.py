@@ -544,11 +544,12 @@ def stats_card(qt_app):
     reset_shared_system_stats_runtime_for_tests()
 
 
-def _draw_stats(display, card, *, now_playing=None, media=None, font_size=None, **options) -> None:
+def _draw_stats(display, card, *, now_playing=None, media=None, font_size=None, hold_ms=FAST["holdMs"],
+                **options) -> None:
     display.scene.set_visualizer_overlay_stats_model(card.model)
     config = _config(now_playing=now_playing or {}, system_stats=options)
     _draw(display, media=media, config=config if font_size is None else {**config, "fontSize": font_size})
-    for key, value in FAST.items():
+    for key, value in {**FAST, "holdMs": hold_ms}.items():
         _slot(display, STATS).setProperty(key, value)
     _pointer(display, AWAY)
     _open(display)
@@ -697,6 +698,121 @@ def test_in_a_shared_corner_a_hover_brings_an_overlay_back_where_it_had_stepped_
     assert _rect(peer, _root(display)) == still
     _pointer(display, AWAY)
     _settle(display, lambda: _hidden(display, hovered))
+
+
+def _region(display, name):
+    return _named(_layer(display), "expandedOverlay%sHoverRegion" % name.removeprefix("expandedOverlay"))
+
+
+def _two_in_one_corner(display, card, corner="bottom_left") -> _Media:
+    """Now Playing and System Stats in one corner, passing; the rows stay longer, as in the product."""
+    media = _Media()
+    options = {"corner": corner, "always_show": False, "hover_reveal": True}
+    _draw_stats(display, card, now_playing=options, media=media, font_size=16, hold_ms=3 * FAST["holdMs"], **options)
+    return media
+
+
+def _up(display, *names) -> bool:
+    return all(float(_prop(_slot(display, name), "presence")) >= 1.0 for name in names)
+
+
+def _stand_past_a_reveal(display) -> None:
+    _run(display, 5 * (FAST["holdMs"] + FAST["fadeOutMs"]))
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("corner", ["bottom_left", "top_right"])
+def test_both_faded_in_one_corner_each_comes_back_where_it_was_and_an_event_stacks_them_as_ever(
+        display, stats_card, corner):
+    media = _two_in_one_corner(display, stats_card, corner)
+    _settle(display, lambda: _up(display, NOW_PLAYING, STATS))
+    root = _root(display)
+    places = {name: _rect(_slot(display, name), root) for name in (NOW_PLAYING, STATS)}
+    assert not places[NOW_PLAYING].intersects(places[STATS])
+    _settle(display, lambda: _hidden(display, NOW_PLAYING) and _hidden(display, STATS))
+    for name, other in ((NOW_PLAYING, STATS), (STATS, NOW_PLAYING), (NOW_PLAYING, STATS)):
+        assert {one: _rect(_region(display, one), root) for one in places} == places
+        _pointer(display, root.mapToScene(places[name].center()))
+        _settle(display, lambda name=name: _up(display, name))
+        _stand_past_a_reveal(display)
+        assert _up(display, name) and _rect(_slot(display, name), root) == places[name]
+        assert _hidden(display, other)
+        _pointer(display, AWAY)
+        _settle(display, lambda name=name: _hidden(display, name))
+
+    media.update(title="Track Two")
+    _settle(display, lambda: _up(display, NOW_PLAYING, STATS))
+    assert {name: _rect(_slot(display, name), root).y() for name in places} == {
+        name: place.y() for name, place in places.items()}
+    _settle(display, lambda: _hidden(display, NOW_PLAYING) and _hidden(display, STATS))
+    # A track that comes alone stands at the corner's edge, whatever place it had.
+    display.scene.set_visualizer_overlay_stats_model(None)
+    assert float(_prop(_slot(display, NOW_PLAYING), "stackShift")) > 0.0
+    media.update(title="Track Three")
+    _settle(display, lambda: _up(display, NOW_PLAYING))
+    assert float(_prop(_slot(display, NOW_PLAYING), "stackShift")) == 0.0
+
+
+@pytest.mark.qt
+def test_two_that_faded_at_the_same_place_come_back_together_and_both_stay(display, stats_card):
+    """A track that comes while only the rows still stand takes the edge; it fades first, the rows return to the edge
+    and fade there too: both were where the pointer now rests."""
+    media = _two_in_one_corner(display, stats_card)
+    _settle(display, lambda: _up(display, NOW_PLAYING, STATS))
+    _settle(display, lambda: _hidden(display, NOW_PLAYING))
+    assert _up(display, STATS)
+    media.update(title="Track Two")
+    rows, track, root = _slot(display, STATS), _slot(display, NOW_PLAYING), _root(display)
+    _settle(display, lambda: _up(display, NOW_PLAYING))
+    assert float(_prop(rows, "stackShift")) > 0.0 and float(_prop(track, "stackShift")) == 0.0
+    _settle(display, lambda: _hidden(display, NOW_PLAYING) and _hidden(display, STATS))
+    shared = _rect(_region(display, STATS), root).intersected(_rect(_region(display, NOW_PLAYING), root))
+    assert not shared.isEmpty()
+
+    _pointer(display, root.mapToScene(shared.center()))
+    _settle(display, lambda: _up(display, NOW_PLAYING, STATS))
+    _stand_past_a_reveal(display)
+    assert _up(display, NOW_PLAYING, STATS)
+    assert not _rect(rows, root).intersects(_rect(track, root))
+    _pointer(display, AWAY)
+    _settle(display, lambda: _hidden(display, NOW_PLAYING) and _hidden(display, STATS))
+    # Nothing of the hover is left: each region is its overlay's rectangle again.
+    for name in (NOW_PLAYING, STATS):
+        assert _rect(_region(display, name), root) == _rect(_slot(display, name), root)
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("change", [{"corner": "top_right"}, {"scale": 1.25}, {"offset_y": -0.1}, {"card": True}, None],
+                         ids=["corner", "scale", "offset", "option", "edit"])
+def test_a_changed_option_or_edit_forgets_the_place_and_the_same_options_again_do_not(display, stats_card, change):
+    _two_in_one_corner(display, stats_card)
+    track = _slot(display, NOW_PLAYING)
+    _settle(display, lambda: _up(display, NOW_PLAYING, STATS))
+    _settle(display, lambda: _hidden(display, NOW_PLAYING) and _hidden(display, STATS))
+    options = {"corner": "bottom_left", "always_show": False, "hover_reveal": True}
+
+    def publish(stats) -> None:
+        display.scene.set_visualizer_expanded_overlay_config(
+            {**_config(now_playing=options, system_stats=stats), "fontSize": 16})
+        _render(display)
+
+    publish(options)
+    assert float(_prop(track, "stackShift")) > 0.0
+    if change is None:
+        # Brought back alone to its old place, then Edit: it stands where its options say, as Edit always showed it.
+        _pointer(display, _centre(track))
+        _settle(display, lambda: _up(display, NOW_PLAYING))
+        display.scene.set_visualizer_overlay_stats_model(None)
+        assert float(_prop(track, "stackShift")) > 0.0
+        _root(display).setProperty("expandedOverlayEditing", True)
+        _settle(display, lambda: float(_prop(track, "stackShift")) == 0.0)
+        return
+    publish({**options, **change})
+    assert float(_prop(track, "stackShift")) == 0.0
+    region = _region(display, NOW_PLAYING)
+    assert _rect(region, _root(display)) == _rect(track, _root(display))
+    _pointer(display, _centre(region))
+    _settle(display, lambda: _up(display, NOW_PLAYING))
 
 
 # --------------------------------------------------------------------------------------------- Always Show

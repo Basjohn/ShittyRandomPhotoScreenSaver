@@ -103,6 +103,9 @@ Item {
 
     // Distance from the corner's edge an older overlay in the same corner keeps for a newer one (the stage sets it).
     property real stackShift: 0.0
+    // The distance it had when it last faded out: Show On Hover finds it and brings it back there. An event that makes
+    // it appear, a change of the options and Fullscreen Edit forget it (the stage).
+    property real keptPlace: 0.0
     Behavior on stackShift { enabled: slot.presence > 0.0 && !slot.editing
         NumberAnimation { duration: slot.stackGlideMs; easing.type: Easing.InOutSine } }
     property int stackGlideMs: 650
@@ -170,7 +173,7 @@ Item {
         const holding = alwaysShow || hoverHeld || (!!stage && stage.editing === true)
         const showing = presence > 0.001
         if (!showing) {
-            order = stage ? stage.nextRevealOrder() : order + 1
+            order = stage ? stage.nextRevealOrder(slot) : order + 1
         }
         shown = true
         // A hidden overlay whose corner holds a showing one waits while that one makes room.
@@ -228,7 +231,7 @@ Item {
         const showing = presence > 0.001
         if (!showing) {
             if (keepPlace !== true || order === 0)
-                order = stage ? stage.nextRevealOrder() : order + 1
+                order = stage ? stage.nextRevealOrder(slot) : order + 1
             contentOpacity = 1.0
         }
         shown = true
@@ -301,8 +304,10 @@ Item {
     }
 
     function _settled() {
-        if (presence <= 0.0)
-            shown = false
+        if (presence > 0.0 || !shown)
+            return
+        keptPlace = stackShift
+        shown = false
     }
 
     NumberAnimation {

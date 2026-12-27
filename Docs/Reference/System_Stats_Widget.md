@@ -146,8 +146,9 @@ and Fill Opacity stand on the Fullscreen page, place and size in Fullscreen Edit
   playback going on, stays a moment and fades out (operator, 27 Dec). **Show On Hover**
   (`fullscreen_overlays.system_stats.hover_reveal`, on by default; operator, 27 Dec) is Now Playing's, from the same
   piece: the pointer arriving where the rows sit fades them back in and holds them, and after it leaves they stay a
-  moment and fade. In a shared corner they come back at their place in the stack. No click or wheel is taken, and in
-  Edit it does nothing. Always Show keeps the rows there. CPU and network need a second to be measured anew each
+  moment and fade. In a shared corner each overlay comes back where it last stood, until an event stacks them afresh or
+  an option or Edit changes; two that faded at the same place come back together, stacked. No click or wheel is taken,
+  and in Edit it does nothing. Always Show keeps the rows there. CPU and network need a second to be measured anew each
   time; until then their last numbers stay.
 - **Size.** The overlays' font size and its own scale, at most a third of the display's width, no taller than what the
   controls leave, and no smaller than its small print can be read (9 px). Edit resizes from the frame on screen and
