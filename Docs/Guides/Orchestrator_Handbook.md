@@ -314,7 +314,7 @@ What costs is turns times context: over 76 agents, three quarters of the spend w
 - **Turns, not size.** One brief is one box or one defect with its stop point. A fresh successor rebuilds its context
   for 1 to 3 % of its own spend; in an agent compacted five times or more every step costs about 15 % more than in
   one that never was (measured 27 Dec). The larger loss is steps that lead nowhere: five of 41 agents took 63 % of what
-  all of them used. Compaction runs at about 450k tokens
+  all of them used. Compaction runs at about 600k tokens
   for every model (`autoCompactWindow` in the operator's user settings, one number and never an entry for one model). An
   agent that will not be used again is never compacted.
 - **The lead's own turns cost the most:** no turns that only restate status; merges, plan edits and pushes in one step.
