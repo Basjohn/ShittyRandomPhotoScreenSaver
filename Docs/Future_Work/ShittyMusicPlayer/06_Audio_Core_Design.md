@@ -1318,6 +1318,10 @@ has been played as far from its beginning, a jump gives what was heard.
 The search after that, the same evening, found nothing: 20 minutes for FLAC (89,000 files), and 10 minutes each for
 Vorbis and Opus (170,000 and 145,000), which are read by the same Ogg reader.
 
+**The third long search on GitHub** (27 Dec, the state `1bc1966e7`, 20 minutes for each of the nine kinds, 1,620,000
+files) found nothing in any of them. That was asked for before FFmpeg may leave the products. The next one belongs to
+the next change of a container or a codec.
+
 ## 13. The resampler and the filters' memory
 
 **The resampler is ours,** one for every track that is heard, in float64, and it runs only when the track's rate is not
