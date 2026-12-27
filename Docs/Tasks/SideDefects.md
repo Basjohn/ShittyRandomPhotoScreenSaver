@@ -142,6 +142,11 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 <a id="stats-hover"></a>
 - [~] **System Stats over the fullscreen Visualizer comes back on hover,** as Now Playing does (operator, 27 Dec).
       Built, waiting for the operator's eye: [System Stats](../Reference/System_Stats_Widget.md) 9.1, "When it shows".
+- [ ] **Three overlays in one corner of the fullscreen Visualizer may lie over each other when the text is very large.**
+      Each is stacked beyond the one before (`takePlace` in `ExpandedVisualizerOverlays.qml`) and then clamped to the
+      screen, so one that no longer fits is pushed back onto its neighbour (read in the code by the auditor, 27 Dec, not
+      seen). Cure: what does not fit goes to the free side of the corner, or the rows get smaller. Owner: the next free
+      builder.
 - [ ] **Porcelain Cobalt shows two chosen things too faintly.** The dot of
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
