@@ -168,7 +168,7 @@ void SbrBands::limitTo(uint32_t code)
         return;
     }
     static constexpr double kPerOctave[] = { 1.2, 2, 3 };
-    uint8_t ends[kSbrMostCopies + 1] = { uint8_t(from) }, table[kSbrMostLevels / 2 + kSbrMostCopies + 1];
+    uint8_t ends[kSbrMostCopies + 1] = { uint8_t(from) }, table[kSbrMostLevels / 2 + kSbrMostCopies + 1] = {};
     for (uint32_t i = 0; i < copies; ++i)
         ends[i + 1] = uint8_t(ends[i] + copied[i].size);
     uint32_t count = levels[0] + 1;

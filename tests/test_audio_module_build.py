@@ -13,6 +13,7 @@ import urllib.error
 import urllib.parse
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from core.audio import core_module
@@ -177,6 +178,34 @@ def test_a_file_the_judge_cannot_fetch_is_asked_for_again_and_another_one_is_ref
     assert [problem.split(":")[0] for problem in maker.problems] == ["changed"]
     assert [problem.split(":")[0] for problem in maker.absent] == ["gone"]
     assert (asked.count("there"), asked.count("changed"), asked.count("busy")) == (1, 1, 5)
+
+
+def test_the_judge_of_drawn_songs_hears_a_quiet_band_and_owns_up_to_what_proves_nothing(monkeypatch):
+    """A loud tone, and one 60 dB softer in another band. Songs drawn at random are judged by this on GitHub's machines."""
+    monkeypatch.syspath_prepend(str(ROOT / "native" / "audio"))
+    import judge_drawn
+
+    turns = 2 * np.pi * np.arange(6 * 2048) / 2048
+    loud, quiet = 0.5 * np.sin(turns * 88), 0.0005 * np.sin(turns * 648)            # in the middle of bands 5 and 40
+    song = (loud + quiet)[:, None]
+
+    def heard(mine, rounding):
+        return judge_drawn.agrees(mine[:, None], song, np.tile(rounding, judge_drawn.ROUNDS)[:, None], 2048)
+
+    step = 10 ** (1.5 / 20)                                                         # the smallest one a file can tell
+    assert heard(loud + quiet, 0 * quiet)["missed"] == 0
+    assert heard(loud + quiet * step, 0 * quiet)["missed"] > 0
+    assert heard(loud + quiet * step, quiet / 500)["missed"] > 0                      # some rounding, far below the step
+    assert heard(loud + quiet * 1.01, quiet / 500)["missed"] == 0                     # and this much it explains
+    too_much = heard(loud + quiet * step, quiet / 50)                                 # a step would drown in it: not judged, and told
+    assert too_much["missed"] == 0 and too_much["unjudged"] > 0
+    assert heard(loud * step + quiet, quiet / 50)["missed"] > 0                       # only there
+    empty = 1e-5 * np.sin(turns * 900)
+    assert heard(loud + quiet + empty, 0 * quiet)["missed"] > 0                       # nothing may be where nothing is
+
+    good, weak = {"places": 1000, "unjudged": 40}, {"places": 10, "unjudged": 10}
+    assert not judge_drawn.too_few([good, {"wrong": ["it could not be read"]}])
+    assert judge_drawn.too_few([good, weak, weak])                                    # 60 of 1020
 
 
 def test_both_systems_bring_the_judges_report_and_each_its_own():
