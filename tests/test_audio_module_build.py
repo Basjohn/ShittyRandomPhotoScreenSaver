@@ -13,6 +13,7 @@ import urllib.error
 import urllib.parse
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from core.audio import core_module
@@ -177,6 +178,91 @@ def test_a_file_the_judge_cannot_fetch_is_asked_for_again_and_another_one_is_ref
     assert [problem.split(":")[0] for problem in maker.problems] == ["changed"]
     assert [problem.split(":")[0] for problem in maker.absent] == ["gone"]
     assert (asked.count("there"), asked.count("changed"), asked.count("busy")) == (1, 1, 5)
+
+
+def test_the_judge_of_drawn_songs_hears_a_quiet_band_and_owns_up_to_what_proves_nothing(monkeypatch):
+    """A loud tone, and one 60 dB softer in another band. Songs drawn at random are judged by this on GitHub's machines."""
+    monkeypatch.syspath_prepend(str(ROOT / "native" / "audio"))
+    import judge_drawn
+
+    turns = 2 * np.pi * np.arange(6 * 2048) / 2048
+    loud, quiet = 0.5 * np.sin(turns * 88), 0.0005 * np.sin(turns * 648)            # in the middle of bands 5 and 40
+    song = (loud + quiet)[:, None]
+
+    def heard(mine, rounding):
+        return judge_drawn.agrees(mine[:, None], song, np.tile(rounding, judge_drawn.ROUNDS)[:, None], 2048)
+
+    step = 10 ** (1.5 / 20)                                                         # the smallest one a file can tell
+    assert heard(loud + quiet, 0 * quiet)["missed"] == 0
+    assert heard(loud + quiet * step, 0 * quiet)["missed"] > 0
+    assert heard(loud + quiet * step, quiet / 500)["missed"] > 0                      # some rounding, far below the step
+    assert heard(loud + quiet * 1.01, quiet / 500)["missed"] == 0                     # and this much it explains
+    too_much = heard(loud + quiet * step, quiet / 50)                                 # a step would drown in it: not judged, and told
+    assert too_much["missed"] == 0 and too_much["unjudged"] > 0
+    assert heard(loud * step + quiet, quiet / 50)["missed"] > 0                       # only there
+    empty = 1e-5 * np.sin(turns * 900)
+    assert heard(loud + quiet + empty, 0 * quiet)["missed"] > 0                       # nothing may be where nothing is
+    for none in (np.nan, np.inf):                                                     # in either sound, or in the rounding
+        spoiled = np.where(turns == turns[5000], none, loud + quiet)
+        assert heard(spoiled, quiet / 500)["missed"] > 0
+        in_rounding = heard(loud + quiet, np.where(turns == turns[5000], none, 0))
+        assert in_rounding["missed"] > 0 and in_rounding["unjudged"] == 0
+        assert judge_drawn.agrees(song, spoiled[:, None], np.zeros((6 * 2048 * judge_drawn.ROUNDS, 1)), 2048)["missed"] > 0
+
+    good, weak = {"places": 1000, "unjudged": 40}, {"places": 10, "unjudged": 10}
+    assert not judge_drawn.too_few([good, {"wrong": ["it could not be read"]}])
+    assert judge_drawn.too_few([good, weak, weak])                                    # 60 of 1020
+
+
+@pytest.fixture
+def judges(monkeypatch):
+    """``judge.py`` and the ones it asks, without FFmpeg, which only GitHub's machines have."""
+    monkeypatch.syspath_prepend(str(ROOT / "native" / "audio"))
+    monkeypatch.setitem(sys.modules, "av", types.ModuleType("av"))
+    for name in ("judge", "judge_files", "judge_loudness", "judge_outside"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    import judge
+
+    yield judge
+    for name in ("judge", "judge_files", "judge_loudness", "judge_outside"):
+        sys.modules.pop(name, None)
+
+
+@pytest.mark.parametrize("kind", ["mp3", "vorbis", "opus", "aac", "aac with noise", "vectors"])
+def test_no_judge_lets_a_sound_pass_that_is_no_number(judges, kind):
+    """Such a sound is above no limit. It may be the last sample of all, where nobody listens for noise or a fade ends."""
+    rate, frames = 44100, 40 * 1152
+    random = np.random.default_rng(1)
+    turns = 2 * np.pi * np.arange(frames) / rate
+    song = np.stack([0.4 * np.sin(turns * 440), 0.3 * np.sin(turns * 1000)], 1).astype(np.float32)
+    song += random.normal(0, 1e-3, song.shape).astype(np.float32)                   # or a shift could not be told
+    noise = random.normal(0, 1e-3, song.shape) if kind == "aac with noise" else None
+    mine = judges.Unpacked(rate, 3, song, noise=noise)
+    if kind == "vectors":
+        file = (bytes([0xFF, 0xFB, 0x90, 0x00]) + bytes(413)) * 40                   # heads of 40 frames, 128 kbit/s in stereo
+        reference = np.rint(song[1152:] * 32768).ravel()                             # which leaves out what is damaged
+
+        def wrong(sound):
+            return judges.judge_outside.vector_agrees(judges.replace(mine, data=sound), file, reference, [[0, 1152]], True)["wrong"]
+    else:
+        file = judges.judge_files.File("song", Path("song"), "", kind.split()[0], rate=rate)
+
+        def wrong(sound):
+            return judges.compared(file, judges.replace(mine, data=sound), judges.Unpacked(rate, 3, song))["wrong"]
+
+        assert not set(judges.unnoticed(file, mine, judges.Unpacked(rate, 3, song))) & set(judges.no_numbers(song))
+    assert wrong(song) == []
+    spoiled = judges.no_numbers(song)
+    assert len(spoiled) == 2 and all(not np.isfinite(sound[-1, 0]) and wrong(sound) for sound in spoiled.values())
+    assert judges.no_numbers(np.zeros((9, 2), np.int16)) == {}                       # there everything is a number
+
+
+def test_the_judge_of_loudness_refuses_a_height_that_is_no_number(judges):
+    song, other = {"loudness": -20.0, "peak": 0.5}, ((-20.05, -19.95), -6.0)
+    assert judges.judge_loudness.wrong(song, other) == []
+    for spoiled in ({"peak": np.nan}, {"peak": np.inf}, {"loudness": np.nan}, {"loudness": np.inf}):
+        assert judges.judge_loudness.wrong({**song, **spoiled}, other)
+    assert judges.judge_loudness.wrong(song, (other[0], np.nan))
 
 
 def test_both_systems_bring_the_judges_report_and_each_its_own():

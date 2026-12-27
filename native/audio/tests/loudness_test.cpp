@@ -414,7 +414,7 @@ TEST(a_song_is_played_at_the_loudness_that_is_wished_for)
     player.send(Kind::Play);
     const auto check = [&all](const Numbers &got, int64_t first, double level, int64_t from = 0) {
         for (size_t i = size_t(from) * 2; i < got.size(); ++i)
-            if (std::abs(got[i] - all[size_t(first) * 2 + i] * level) > 1e-12)
+            if (!(std::abs(got[i] - all[size_t(first) * 2 + i] * level) <= 1e-12))
                 fail("the song", 0, "frame " + std::to_string(first + int64_t(i / 2)) + " is " + std::to_string(got[i] / all[size_t(first) * 2 + i])
                          + " of itself and not " + std::to_string(level));
     };
@@ -484,7 +484,7 @@ TEST(the_level_of_one_song_goes_over_into_the_next_ones)
         }
         CHECK_SAME(got.size(), wanted.size());
         for (size_t i = 0; i < got.size(); ++i)
-            if (std::abs(got[i] - wanted[i]) > 1e-12)
+            if (!(std::abs(got[i] - wanted[i]) <= 1e-12))
                 fail("the songs", 0, "frame " + std::to_string(i / 2) + " is " + std::to_string(got[i]) + " instead of " + std::to_string(wanted[i]));
         CHECK(std::abs(player.state().gain.given - way.two) < 1e-9);
         CHECK_SAME(player.state().pure, way.two == 0.0);

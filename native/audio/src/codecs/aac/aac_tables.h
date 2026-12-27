@@ -11,7 +11,7 @@ namespace srpss_audio {
 // own. In all of these books shorter codes are smaller numbers and no code is left over. So it is enough to know how many
 // codes there are of each length, and what each code stands for, from the smallest on.
 struct AacBook {
-    uint8_t counts[20]; // of the codes, by their length in bits
+    uint8_t counts[21]; // of the codes, by their length in bits
     const uint16_t *symbols;
 
     uint32_t read(Bits &in) const
@@ -118,7 +118,7 @@ constexpr bool isWhole(const AacBook &book, const uint16_t (&symbols)[Size])
 {
     uint32_t used = 0, count = 0;
     bool there[Size] = {};
-    for (uint32_t n = 1; n < 20; ++n)
+    for (uint32_t n = 1; n <= 20; ++n)
         used += uint32_t(book.counts[n]) << (20 - n), count += book.counts[n];
     for (const uint16_t symbol : symbols)
         there[symbol] = true;

@@ -130,7 +130,7 @@ double apart(const Numbers &one, const Numbers &two, int64_t first, int64_t last
     CHECK(int64_t(one.size()) >= last * 2 && int64_t(two.size()) >= last * 2 && first < last);
     double most = 0;
     for (size_t i = size_t(first) * 2; i < size_t(last) * 2; ++i)
-        most = std::max(most, std::abs(one[i] - two[i]));
+        most = larger(most, std::abs(one[i] - two[i]));
     return most;
 }
 
@@ -158,16 +158,16 @@ TEST(the_sliders_show_what_the_curve_does)
                 : kind == 2 ? std::vector<double>(count, -15.0) : someSliders(count, uint64_t(kind));
             const Curve curve = drawn({ sliders, {}, {} });
             for (size_t i = 0; i < count; ++i)
-                worst = std::max(worst, std::abs(curve.at(Curve::slider(i, count)) - sliders[i]));
+                worst = larger(worst, std::abs(curve.at(Curve::slider(i, count)) - sliders[i]));
             double highest = 0;
             for (double frequency = 1.0; frequency < 24000.0; frequency *= 1.0005)
-                highest = std::max(highest, curve.at(frequency));
+                highest = larger(highest, curve.at(frequency));
             CHECK(curve.highest() >= highest - 1e-6 && curve.highest() <= highest + 1e-3);
             CHECK_SAME(curve.pregain(), 0.0 - curve.highest());
             for (size_t i = 0; i + 1 < count; ++i) // between two of them it does not go far beyond both
                 for (double part = 0.1; part < 1.0; part += 0.1) {
                     const double there = curve.at(Curve::slider(i, count) * std::pow(Curve::slider(i + 1, count) / Curve::slider(i, count), part));
-                    over = std::max({ over, there - std::max(sliders[i], sliders[i + 1]), std::min(sliders[i], sliders[i + 1]) - there });
+                    over = larger(over, std::max(there - std::max(sliders[i], sliders[i + 1]), std::min(sliders[i], sliders[i + 1]) - there));
                 }
         }
     note("the curve is at most " + shown(worst, 9) + " dB beside a slider's value, and goes at most " + shown(over, 2)
@@ -224,13 +224,15 @@ TEST(the_curve_that_is_heard_is_the_analog_one_up_to_20_khz)
                     wanted += analog(band, frequency);
                 if (!wish.sliders.empty())
                     wanted += curve.at(frequency);
-                if (const double off = std::abs(decibels(std::abs(got[i])) - wanted); off > furthest)
+                const double off = std::abs(decibels(std::abs(got[i])) - wanted);
+                CHECK(std::isfinite(off));
+                if (off > furthest)
                     furthest = off, where = name + ", " + shown(frequency, 0) + " Hz";
             }
         }
         told += (told.empty() ? "" : "; ") + std::to_string(rate) + ": " + shown(furthest, 4) + " dB (" + where + ", at most "
             + std::to_string(longest) + " numbers in the short filter)";
-        worst = std::max(worst, furthest);
+        worst = larger(worst, furthest);
     }
     note("furthest from the analog curve, 15 Hz to 20 kHz: " + told);
     CHECK(worst < 0.01);
@@ -261,7 +263,7 @@ TEST(a_sweep_through_the_whole_player_measures_the_analog_curve)
         double furthest = 0;
         for (size_t i = 1; i < n / 2; ++i)
             if (const double frequency = double(i) * rate / double(n); frequency > 25.0 && frequency < 20000.0)
-                furthest = std::max(furthest, std::abs(decibels(std::abs(got[i] / was[i])) - curve.at(frequency) - curve.pregain()));
+                furthest = larger(furthest, std::abs(decibels(std::abs(got[i] / was[i])) - curve.at(frequency) - curve.pregain()));
         told += (told.empty() ? "" : ", ") + std::to_string(rate) + ": " + shown(furthest, 4) + " dB";
         CHECK(furthest < 0.02);
         player.clean();
@@ -314,7 +316,7 @@ TEST(a_new_curve_sounds_as_if_it_had_always_been_there)
             const int64_t begins = parted(got, old);
             CHECK(begins >= 3 * kSecond && begins < 3 * kSecond + kSecond / 10);
             longest = std::max(longest, begins - 3 * kSecond);
-            worst = std::max(worst, apart(got, wanted, begins + kFade, 5 * kSecond));
+            worst = larger(worst, apart(got, wanted, begins + kFade, 5 * kSecond));
             for (int64_t i = begins; i < begins + kFade; ++i) // in between it is something between the two
                 for (size_t c = 0; c < 2; ++c) {
                     const size_t k = size_t(i) * 2 + c;
@@ -373,7 +375,7 @@ TEST(a_slider_that_is_dragged_is_heard_all_the_way_and_never_roughly)
         for (int64_t k = 0; k < kSecond / 100; ++k)
             power += std::pow(got[size_t(kSecond + i * kSecond / 100 + k) * 2], 2.0);
         const double level = 10.0 * std::log10(power / double(kSecond / 100) * 2.0) + 20.0 + 12.0;
-        behind = std::max(behind, (step(i) - level) / 24.0);
+        behind = larger(behind, (step(i) - level) / 24.0);
         CHECK(level <= step(i) + 0.05);
     }
     Numbers left;
@@ -467,7 +469,7 @@ TEST(nothing_begins_anew_at_a_join_or_in_the_middle_of_a_song)
             const int64_t begins = player.begins(1, turns * (rate == 48000 ? 160 : 147)).sound - kSecond;
             CHECK(begins >= 0 && begins < kSecond / 10);
             const Numbers from(wanted.begin() + turns * 160 * 2, wanted.end());
-            worst = std::max(worst, apart(Numbers(got.begin() + begins * 2, got.end()), from, kFade, kSecond - begins));
+            worst = larger(worst, apart(Numbers(got.begin() + begins * 2, got.end()), from, kFade, kSecond - begins));
             player.clean();
         }
         note("behind a jump in a song at " + std::to_string(rate) + " Hz the sound is at most " + shown(decibels(worst)) + " dB away from the "
@@ -529,7 +531,7 @@ TEST(what_rings_on_behind_the_last_song_goes_to_nothing)
     CHECK(std::abs(wanted[size_t(end - 1) * 2]) > 0.02);
     double step = 0;
     for (int64_t i = end - ahead; i <= end; ++i)
-        step = std::max(step, std::abs(got[size_t(i) * 2] - got[size_t(i - 1) * 2]));
+        step = larger(step, std::abs(got[size_t(i) * 2] - got[size_t(i - 1) * 2]));
     CHECK(step < 1.5 * std::abs(wanted[size_t(end - ahead) * 2]) / double(ahead) + 0.001);
     CHECK_SAME(got[size_t(end) * 2], 0.0);
 }

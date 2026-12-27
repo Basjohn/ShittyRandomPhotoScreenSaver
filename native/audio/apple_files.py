@@ -33,8 +33,8 @@ def wishes() -> list[tuple[str, str, Music, list[str]]]:
         ("aac_round.m4a", "aac", round_, [*aac, "-b", "320000", "-l", "MPEG_5_1_A", "-l", "AAC_5_1"]),
         ("aac_adts.aac", "aac", cd, ["-f", "adts", "-d", "aac", "-b", "160000"]),
         ("he_aac.m4a", "he_aac", cd, ["-f", "m4af", "-d", "aach", "-b", "64000"]),
-        ("he_aac_mono.m4a", "he_aac", music(44100, 1, 16, 2.5), ["-f", "m4af", "-d", "aach", "-b", "32000"]),
-        ("he_aac_v2.m4a", "he_aac", cd, ["-f", "m4af", "-d", "aacp", "-b", "32000"]),
+        ("he_aac_mono.m4a", "he_aac_mono", music(44100, 1, 16, 2.5), ["-f", "m4af", "-d", "aach", "-b", "32000"]),
+        ("he_aac_v2.m4a", "he_aac_v2", cd, ["-f", "m4af", "-d", "aacp", "-b", "32000"]),
         ("he_aac_adts.aac", "he_aac", cd, ["-f", "adts", "-d", "aach", "-b", "64000"]),
         # ALAC's flag is the depth of the source: 1 for 16 bit, 3 for 24.
         ("alac_cd.m4a", "same", music(44100, 2, 16, 1.0), ["-f", "m4af", "-d", "alac/1"]),

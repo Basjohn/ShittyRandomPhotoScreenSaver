@@ -94,7 +94,7 @@ double peak(const Numbers &sound)
 {
     double most = 0;
     for (const double value : sound)
-        most = std::max(most, std::abs(value));
+        most = larger(most, std::abs(value));
     return most;
 }
 
@@ -103,7 +103,7 @@ double furthest(const Numbers &one, const Numbers &two, size_t first = 0)
     CHECK_SAME(one.size(), two.size());
     double most = 0;
     for (size_t i = first; i < one.size(); ++i)
-        most = std::max(most, std::abs(one[i] - two[i]));
+        most = larger(most, std::abs(one[i] - two[i]));
     return most;
 }
 
@@ -185,7 +185,7 @@ TEST(bass_and_the_rest_add_up_to_the_sound_at_every_rate)
                 for (size_t c = 0; c < 8; ++c)
                     together[i] += got[i * 8 + c] * quieter;
                 low_[i] = got[i * 8 + BASS] * quieter;
-                off = std::max(off, std::abs(together[i] - (i == n / 2 ? 1.0 : 0.0)));
+                off = larger(off, std::abs(together[i] - (i == n / 2 ? 1.0 : 0.0)));
                 for (const int silent : { FL, FR, C, BL, BR, SR })
                     CHECK_SAME(got[i * 8 + size_t(silent)], 0.0);
             }
@@ -194,8 +194,8 @@ TEST(bass_and_the_rest_add_up_to_the_sound_at_every_rate)
             for (size_t i = 1; i < n / 2; ++i) {
                 const double tone_ = double(i) * rate / double(n), wanted = 1.0 / (1.0 + std::pow(tone_ / frequency, 4.0));
                 const std::complex<double> is = lows[i] * (i % 2 ? -1.0 : 1.0); // the impulse lies in the middle
-                beside = std::max(beside, std::abs(is.imag()));                 // nothing of it comes earlier or later
-                shape = std::max(shape, std::abs(is.real() - wanted));
+                beside = larger(beside, std::abs(is.imag()));                 // nothing of it comes earlier or later
+                shape = larger(shape, std::abs(is.real() - wanted));
             }
         }
     note("the speakers of a crossover together are the sound to " + shown(decibels(off), 0) + " dB; its shape is that of a Linkwitz-Riley of the "
@@ -233,7 +233,7 @@ TEST(without_a_bass_speaker_the_front_has_the_lows_and_an_amplifier_adds_none)
             double all = 0;
             for (size_t c = 0; c < 8; ++c)
                 all += got[i * 8 + c];
-            worst = std::max(worst, std::abs(all * quieter - (i == n / 2 ? 1.0 : 0.0)));
+            worst = larger(worst, std::abs(all * quieter - (i == n / 2 ? 1.0 : 0.0)));
         }
         const bool left = which == FL || which == BL || which == SL, middle = which == C;
         // One impulse, so what the slow rate folds back (100 dB down) is in it.
@@ -273,7 +273,7 @@ TEST(folded_down_again_it_is_the_song_and_everywhere_is_the_song_everywhere)
             const size_t pairs = (layout & 0x30 ? 1 : 0) + (layout & 0x600 ? 1 : 0);
             const double level = (upmix == Upmix::Everywhere ? 1.0 + double(pairs) * std::sqrt(0.5) : 1.0) / folds.quieter() / staging.quieter();
             for (size_t i = 0; i < band.left.size(); ++i)
-                worst = std::max({ worst, std::abs(folded[2 * i] / level - band.left[i]), std::abs(folded[2 * i + 1] / level - band.right[i]) });
+                worst = larger(larger(worst, std::abs(folded[2 * i] / level - band.left[i])), std::abs(folded[2 * i + 1] / level - band.right[i]));
             const Numbers centre = layout & FrontCenter ? channel(got, channels, 2) : Numbers {};
             if (upmix == Upmix::Everywhere) {
                 CHECK(staging.quieter() == 1.0 && staging.copies() && staging.nothing() == (pairs == 0));
@@ -412,8 +412,8 @@ TEST(a_nearer_speaker_waits_as_long_as_the_sound_needs_to_the_part_of_a_frame)
             for (size_t i = 1; double(i) * rate / double(n) < 20000.0; ++i) {
                 const double late = (3.0 - distances[c]) / 343.0 * rate, turn = kTurn * double(i) / double(n);
                 const std::complex<double> left = spectrum[i] * std::polar(1.0, turn * (double(n / 4) + late));
-                off = std::max(off, std::abs(std::arg(left)) / turn / rate);
-                level = std::max(level, std::abs(decibels(std::abs(left))));
+                off = larger(off, std::abs(std::arg(left)) / turn / rate);
+                level = larger(level, std::abs(decibels(std::abs(left))));
             }
         }
     }
@@ -558,7 +558,7 @@ double apart(const Numbers &one, const Numbers &two, int64_t first, int64_t last
     CHECK(int64_t(one.size()) >= last * 8 && int64_t(two.size()) >= last * 8 && first < last);
     double most = 0;
     for (size_t i = size_t(first) * 8; i < size_t(last) * 8; ++i)
-        most = std::max(most, std::abs(one[i] - two[i]));
+        most = larger(most, std::abs(one[i] - two[i]));
     return most;
 }
 
@@ -729,7 +729,7 @@ TEST(a_room_that_is_changed_on_the_way_sounds_as_if_it_had_always_been_so)
         const auto begins = int64_t(parts / 8);
         CHECK(begins >= 3 * kSecond && begins < 3 * kSecond + kSecond / 10);
         longest = std::max(longest, begins - 3 * kSecond);
-        worst = std::max(worst, apart(got, wanted, begins + kFade, 5 * kSecond));
+        worst = larger(worst, apart(got, wanted, begins + kFade, 5 * kSecond));
         CHECK_SAME(player.state().stalls, uint64_t(0));
         CHECK_SAME(player.state().limited, uint64_t(0));
         player.clean();
@@ -772,11 +772,11 @@ TEST(a_room_does_not_begin_anew_at_a_join_or_behind_a_jump)
             Numbers is = mixOn(finish, random, kSecond), was(all.begin() + place * 8, all.begin() + (place + kSecond) * 8);
             const double off = apart(is, was, 0, kSecond);
             if (room.upmix != Upmix::Surround) {
-                worst = std::max(worst, off);
+                worst = larger(worst, off);
                 continue;
             }
             // The blocks lie elsewhere behind a jump, so the speakers share the sound a little differently.
-            elsewhere = std::max(elsewhere, off);
+            elsewhere = larger(elsewhere, off);
             if (name != "surround")
                 continue;
             for (Numbers *sound : { &is, &was })
@@ -784,7 +784,7 @@ TEST(a_room_does_not_begin_anew_at_a_join_or_behind_a_jump)
                     for (size_t side = 0; side < 2; ++side)
                         (*sound)[i + side] += std::sqrt(0.5) * ((*sound)[i + C] + (*sound)[i + BL + side] + (*sound)[i + SL + side]);
             for (size_t i = 0; i < is.size(); i += 8)
-                together = std::max({ together, std::abs(is[i] - was[i]), std::abs(is[i + 1] - was[i + 1]) });
+                together = larger(larger(together, std::abs(is[i] - was[i])), std::abs(is[i + 1] - was[i + 1]));
         }
     }
     note("behind a jump the sound of a room is at most " + shown(decibels(worst)) + " dB away from the uninterrupted one; surround "
@@ -919,7 +919,7 @@ TEST(what_is_still_on_its_way_to_a_speaker_when_the_last_song_ends_fades)
     const Numbers got = played(floatWav(48000, 2, samples), wishing(room), kSecond + kSecond / 4);
     double step = 0;
     for (int64_t i = kSecond / 2; i < kSecond + 1000; ++i)
-        step = std::max(step, std::abs(got[size_t(i) * 8 + FR] - got[size_t(i - 1) * 8 + FR]));
+        step = larger(step, std::abs(got[size_t(i) * 8 + FR] - got[size_t(i - 1) * 8 + FR]));
     CHECK(step < 0.5 * kTurn * 200.0 / double(kSecond) * 1.3);
     CHECK_SAME(got[size_t(kSecond) * 8 + FR], 0.0);
 }
@@ -988,8 +988,8 @@ TEST(a_wish_for_speakers_changes_the_room_and_not_the_loudness)
         }
         const int64_t frames = 1 + random.below(kSecond / 25);
         const Numbers got = numbers(with_.run(frames), SampleType::F64), wanted = numbers(without.run(frames), SampleType::F64);
-        worst = std::max(worst, furthest(got, wanted));
-        highest = std::max(highest, peak(got));
+        worst = larger(worst, furthest(got, wanted));
+        highest = larger(highest, peak(got));
         most = std::max(most, with_.state().quieter);
     }
     note("wishes that take up to " + shown(most) + " dB come and go every few hundredths of a second: at most "
@@ -1024,7 +1024,7 @@ TEST(what_a_wish_took_comes_back_as_far_as_the_volume_has_room_and_never_beyond_
             const Case volume(shown(level, 2));
             player.volume(level);
             const Numbers got = heard(player, kSecond / 5), was = heard(full, kSecond / 5);
-            highest = std::max(highest, peak(got));
+            highest = larger(highest, peak(got));
             for (size_t i = 0; i < got.size(); ++i) {
                 CHECK(std::abs(got[i]) <= std::abs(was[i])); // the take is within full scale
                 CHECK(i < got.size() / 2 || std::abs(got[i] - was[i] * wanted) < kRounded);

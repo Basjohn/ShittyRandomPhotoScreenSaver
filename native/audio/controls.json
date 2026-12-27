@@ -1134,6 +1134,370 @@
     "test": "aac_cut_and_broken_files_harm_nobody"
   },
   {
+    "name": "sbr: the window's two places of the other sign",
+    "file": "src/codecs/aac/sbr_filterbank.cpp",
+    "code": "window[n] = n == 384 || n == 512 ? -value : value;",
+    "without": "window[n] = value;",
+    "test": "sbr_bands_are_the_formulas_sums"
+  },
+  {
+    "name": "sbr: the bands of the lower half are turned back by its window's middle",
+    "file": "src/codecs/aac/sbr_filterbank.cpp",
+    "code": "-kPi * 3 / 128 * (k + 0.5)",
+    "without": "-kPi * 2 / 128 * (k + 0.5)",
+    "test": "sbr_bands_are_the_formulas_sums"
+  },
+  {
+    "name": "sbr: of every second step in the past its second half",
+    "file": "src/codecs/aac/sbr_filterbank.cpp",
+    "code": "past_[(newest_ + i) % 10] + (i % 2) * 64;",
+    "without": "past_[(newest_ + i) % 10];",
+    "test": "sbr_sound_is_the_formulas_sum_of_bands"
+  },
+  {
+    "name": "sbr: a halved sound is made of the lower bands only",
+    "file": "src/codecs/aac/sbr_filterbank.cpp",
+    "code": "count = halved ? kSbrLowBands : kSbrBands",
+    "without": "count = kSbrBands",
+    "test": "sbr_sound_is_the_formulas_sum_of_bands"
+  },
+  {
+    "name": "sbr: a sine is a cosine from the other end with every second sign turned",
+    "file": "src/codecs/aac/cosine.cpp",
+    "code": "    for (uint32_t n = 1; n < 2 * half_; n += 2)\n        x[n] = -x[n];\n",
+    "without": "",
+    "test": "sbr_bands_are_the_formulas_sums"
+  },
+  {
+    "name": "sbr: no band above the first octave is narrower than the ones below",
+    "file": "src/codecs/aac/sbr_bands.cpp",
+    "code": "if (upper[0] < widest) {",
+    "without": "if (false) {",
+    "test": "sbr_a_header_divides_the_upper_half_as_the_formulas_do"
+  },
+  {
+    "name": "sbr: wider bands above the first octave",
+    "file": "src/codecs/aac/sbr_bands.cpp",
+    "code": "(header.wide ? 2.6 : 2)",
+    "without": "2",
+    "test": "sbr_a_header_divides_the_upper_half_as_the_formulas_do"
+  },
+  {
+    "name": "sbr: equal bands leave what is over to the last ones",
+    "file": "src/codecs/aac/sbr_bands.cpp",
+    "code": "++widths[count - 1 - i], --missing;",
+    "without": "++widths[i], --missing;",
+    "test": "sbr_a_header_divides_the_upper_half_as_the_formulas_do"
+  },
+  {
+    "name": "sbr: the bands of noise",
+    "file": "src/codecs/aac/sbr_bands.cpp",
+    "code": "(levels[0] - at) / (noises + 1 - i)",
+    "without": "levels[0] / noises",
+    "test": "sbr_a_header_divides_the_upper_half_as_the_formulas_do"
+  },
+  {
+    "name": "sbr: a copy keeps odd bands odd",
+    "file": "src/codecs/aac/sbr_bands.cpp",
+    "code": "odd = (edge + first) % 2;",
+    "without": "odd = 0;",
+    "test": "sbr_a_header_divides_the_upper_half_as_the_formulas_do"
+  },
+  {
+    "name": "sbr: a last copy that is too narrow is left out",
+    "file": "src/codecs/aac/sbr_bands.cpp",
+    "code": "if (copies > 1 && copied[copies - 1].size < 3)",
+    "without": "if (false)",
+    "test": "sbr_a_header_divides_the_upper_half_as_the_formulas_do"
+  },
+  {
+    "name": "sbr: a limit ends where a copy ends",
+    "file": "src/codecs/aac/sbr_bands.cpp",
+    "code": "            if (isEnd(before))\n                limitEdges[kept++] = edge;\n            else\n                before = edge;",
+    "without": "            before = edge;",
+    "test": "sbr_a_header_divides_the_upper_half_as_the_formulas_do"
+  },
+  {
+    "name": "sbr: the last limit ends where the upper half does",
+    "file": "src/codecs/aac/sbr_bands.cpp",
+    "code": "ends[copies] = uint8_t(to);",
+    "without": "ends[copies] = uint8_t(ends[copies - 1] + copied[copies - 1].size);",
+    "test": "sbr_a_header_divides_the_upper_half_as_the_formulas_do"
+  },
+  {
+    "name": "sbr: limits that are too near each other are joined",
+    "file": "src/codecs/aac/sbr_bands.cpp",
+    "code": ">= 0.49)",
+    "without": ">= 0.4)",
+    "test": "sbr_a_header_divides_the_upper_half_as_the_formulas_do"
+  },
+  {
+    "name": "sbr: a coarse level is two fine ones, the first perhaps one",
+    "file": "src/codecs/aac/sbr_bands.cpp",
+    "code": "edges[1][2 * i - levels[1] % 2]",
+    "without": "edges[1][std::min(2 * i, levels[1])]",
+    "test": "sbr_a_header_divides_the_upper_half_as_the_formulas_do"
+  },
+  {
+    "name": "sbr: no upper half that is wider than the format allows",
+    "file": "src/codecs/aac/sbr_bands.cpp",
+    "code": " || last - first > known.most",
+    "without": "",
+    "test": "sbr_a_header_divides_the_upper_half_as_the_formulas_do"
+  },
+  {
+    "name": "sbr: the checksum",
+    "file": "src/codecs/aac/sbr_data.cpp",
+    "code": " || !rightSum(in, end)",
+    "without": " || (!rightSum(in, end) && false)",
+    "test": "sbr_an_upper_half_that_makes_no_sense_is_left_out"
+  },
+  {
+    "name": "sbr: a pair has twice as many reserved bits",
+    "file": "src/codecs/aac/sbr_data.cpp",
+    "code": "in.skip(in.read(1) * 4 * channels_);",
+    "without": "in.skip(in.read(1) * 4);",
+    "test": "sbr_what_a_packet_says_is_read_as_it_was_written"
+  },
+  {
+    "name": "sbr: a packet of one part is told in small steps",
+    "file": "src/codecs/aac/sbr_data.cpp",
+    "code": "state.header.coarse && !side.whole",
+    "without": "state.header.coarse",
+    "test": "sbr_what_a_packet_says_is_read_as_it_was_written"
+  },
+  {
+    "name": "sbr: the noise changes at the sudden sound",
+    "file": "src/codecs/aac/sbr_data.cpp",
+    "code": ": pointer < 2 ? side.parts - 1 : uint32_t(side.hit);",
+    "without": ": side.parts - 1;",
+    "test": "sbr_what_a_packet_says_is_read_as_it_was_written"
+  },
+  {
+    "name": "sbr: the parts are told backwards where only the end is late",
+    "file": "src/codecs/aac/sbr_data.cpp",
+    "code": "side.fine[kind == LateEnd ? side.parts - 1 - i : i]",
+    "without": "side.fine[i]",
+    "test": "sbr_what_a_packet_says_is_read_as_it_was_written"
+  },
+  {
+    "name": "sbr: a coarse level's place among the fine ones",
+    "file": "src/codecs/aac/sbr_data.cpp",
+    "code": "i == 0 ? i : 2 * i - fine % 2;",
+    "without": "i == 0 ? i : 2 * i;",
+    "test": "sbr_what_a_packet_says_is_read_as_it_was_written"
+  },
+  {
+    "name": "sbr: how a pair shares its levels",
+    "file": "src/codecs/aac/sbr_data.cpp",
+    "code": "toLeft = 2 * both / (1 + std::exp2(12 - right));",
+    "without": "toLeft = 2 * both / (1 + std::exp2(right - 12));",
+    "test": "sbr_what_a_packet_says_is_read_as_it_was_written"
+  },
+  {
+    "name": "sbr: what came later into the format is passed over",
+    "file": "src/codecs/aac/sbr_data.cpp",
+    "code": "        in.skip(uint64_t(count) * 8);\n",
+    "without": "",
+    "test": "sbr_what_a_packet_says_is_read_as_it_was_written"
+  },
+  {
+    "name": "sbr: what can make two channels of one is seen",
+    "file": "src/codecs/aac/sbr_data.cpp",
+    "code": "in.peek(2) == 2",
+    "without": "in.peek(2) == 1",
+    "test": "sbr_what_a_packet_says_is_read_as_it_was_written"
+  },
+  {
+    "name": "sbr: an upper half is taken whole or not at all",
+    "file": "src/codecs/aac/sbr_data.cpp",
+    "code": "State next = now_;",
+    "without": "State &next = now_;",
+    "test": "sbr_an_upper_half_that_makes_no_sense_is_left_out"
+  },
+  {
+    "name": "sbr: nothing but zeros may be left behind an upper half",
+    "file": "src/codecs/aac/sbr_data.cpp",
+    "code": "        if (in.read(8))\n            return false;",
+    "without": "        in.skip(8);",
+    "test": "sbr_an_upper_half_that_makes_no_sense_is_left_out"
+  },
+  {
+    "name": "sbr: a level that is told by a lost one is not known",
+    "file": "src/codecs/aac/sbr_data.cpp",
+    "code": "before.known = before.known || !inTime;",
+    "without": "before.known = true;",
+    "test": "sbr_an_upper_half_that_makes_no_sense_is_left_out"
+  },
+  {
+    "name": "sbr: a noise that is told by a lost one is not known",
+    "file": "src/codecs/aac/sbr_data.cpp",
+    "code": "before.noiseKnown = before.noiseKnown || !inTime;",
+    "without": "before.noiseKnown = true;",
+    "test": "sbr_an_upper_half_that_makes_no_sense_is_left_out"
+  },
+  {
+    "name": "sbr: a packet without an upper half leaves no levels",
+    "file": "src/codecs/aac/sbr_data.cpp",
+    "code": "    for (Before &one : now_.before)\n        one = {};\n",
+    "without": "",
+    "test": "sbr_an_upper_half_that_makes_no_sense_is_left_out"
+  },
+  {
+    "name": "sbr: where the noise's table begins",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "* count + m + 1) % 512]",
+    "without": "* count + m) % 512]",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: the noise begins again under a new header",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "since_[c] = since(after(packet)[-1], packet, c);\n        tone_[c] = after(packet)[-1].tone[c] + since_[c];",
+    "without": "since_[c] = since(after(packet)[-1], packet, c);\n        since_[c] = tone_[c] = after(packet)[-1].tone[c] + since_[c];",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: the tones turn on under a new header",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "now.tone[c] = here[-1].tone[c] + since(here[-1], packet, c) + now.begin[c];",
+    "without": "now.tone[c] = 0;",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: a tone in an odd band turns the other way",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "value.im += (from + m) & 1 ? -sign : sign;",
+    "without": "value.im += sign;",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: a sudden sound comes at once",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "if (now.calm && !reader.header().sharp) {",
+    "without": "if (!reader.header().sharp) {",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: a sudden sound that the packet before has told",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": " && !(part == 0 && hitLate_);",
+    "without": ";",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: a new tone waits for the sudden sound",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "tones[middle - from] = side.tones[i] && (int(part) >= side.hit || tones_[middle]);",
+    "without": "tones[middle - from] = side.tones[i];",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: a tone of the packet before goes on until then",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "tones[middle - from] = side.tones[i] && (int(part) >= side.hit || tones_[middle]);",
+    "without": "tones[middle - from] = side.tones[i] && int(part) >= side.hit;",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: nothing of an older packet is left behind a packet's end",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "            std::fill_n(late_[0], kLate * kSbrBands, Complex {});\n",
+    "without": "",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: a packet that begins too early changes nothing the last one has told",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "if (step < lateBefore)",
+    "without": "if (step < lateBefore && false)",
+    "test": "sbr_a_packet_that_begins_too_early_takes_nothing_from_the_one_before"
+  },
+  {
+    "name": "sbr: the filter that takes tones out grows faster than it goes",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "const double part = wanted < strength_[i] ? 0.25 : 0.09375;",
+    "without": "const double part = 0.25;",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: the filter's half step where it begins or ends",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "now + flattened_[i] == 1 ? 0.6 : kStrengths[now]",
+    "without": "kStrengths[now]",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: the filter waits while a header has fewer bands of noise",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "    for (uint32_t i = 0; i < bands.noises; ++i) { // the others",
+    "without": "    std::fill(strength_ + bands.noises, strength_ + kSbrMostNoises, 0);\n    for (uint32_t i = 0; i < bands.noises; ++i) { // the others",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: a filter that would get too loud is left out",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "if (!(power(one) < 16 && power(two) < 16))",
+    "without": "if (false)",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: a filter that is no number is left out",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "if (!(power(one) < 16 && power(two) < 16))",
+    "without": "if (power(one) >= 16 || power(two) >= 16)",
+    "test": "sbr_a_lower_half_that_is_next_to_nothing_is_like_silence"
+  },
+  {
+    "name": "sbr: a filter where nothing was two steps before",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "        if (free != 0)\n",
+    "without": "",
+    "test": "sbr_a_lower_half_that_is_silent_or_begins_late_in_a_packet"
+  },
+  {
+    "name": "sbr: the filter's divisor is a millionth too large",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "power(near) / (1 + 1e-6)",
+    "without": "power(near)",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: a level beside a tone",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "(hasTone ? beside / (1 + beside) : gains.calm",
+    "without": "(hasTone && false ? 0 : gains.calm",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: each band by itself or several together",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "if (!reader.header().each) {",
+    "without": "if (false) {",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: no band is raised much more than its neighbours",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "if (gains.copy[m] > most)",
+    "without": "if (false)",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: what the limits lose is made up for, but not all",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "std::min(square(1.584893192), level / sum)",
+    "without": "level / sum",
+    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "sbr: a jump onto a header finds it as new as it was",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "const auto known = after(packet - 1);",
+    "without": "const auto known = after(packet);",
+    "test": "sbr_after_a_jump_the_upper_half_goes_on_as_before"
+  },
+  {
     "name": "resampler: nothing folds back",
     "file": "src/sound/resampler.cpp",
     "code": "const double middle = std::min(from, to) * (1.0 + kFlat) / 2.0 / from;",

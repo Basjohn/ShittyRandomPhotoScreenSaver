@@ -48,7 +48,7 @@ void checkSong(const Numbers &got, int64_t at, const Numbers &song, int64_t fram
         for (size_t c = 0; c < channels; ++c) {
             const double level = from + (to - from) * double(i) / double(count);
             const double is = got[size_t(at + i) * channels + c], wanted = song[size_t(frame + i) * channels + c] * level;
-            if (from == to ? is != wanted : std::abs(is - wanted) > kClose)
+            if (from == to ? is != wanted : !(std::abs(is - wanted) <= kClose))
                 fail(what, 0, "differs at frame " + std::to_string(i) + " of " + std::to_string(count));
         }
 }

@@ -93,7 +93,7 @@ def wrong(mine: dict, other: tuple[tuple[float, float] | None, float]) -> list[s
     elif loudness is not None and not loudness[0] - LOUDNESS <= mine["loudness"] <= loudness[1] + LOUDNESS:
         said.append(f"it is {mine['loudness']:.2f} LUFS loud, by FFmpeg {loudness[0]:.2f} to {loudness[1]:.2f}")
     own = 20 * math.log10(max(mine["peak"], 1e-9))
-    if peak > LOWEST and abs(own - peak) > PEAK:
+    if not peak <= LOWEST and not abs(own - peak) <= PEAK:  # so that no number is wrong, too
         said.append(f"it goes up to {own:.2f} dB, by FFmpeg {peak:.2f}")
     return said
 

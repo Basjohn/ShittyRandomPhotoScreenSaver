@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <sstream>
 #include <string>
@@ -59,6 +60,14 @@ int program(int argc, char **argv); // everything main() does
 
 // For the second judge (unpack.cpp).
 int unpack(const std::string &from, const std::string &to, const std::string &again, int jumps, uint64_t part);
+int draw(const std::string &folder, int count); // sbr_test.cpp; main.cpp asks for it
+
+// The larger one, or the one that is no number, which std::max(most, value) would leave out: a sound that is none would pass.
+template <typename T>
+T larger(T most, T value)
+{
+    return std::isnan(most) || value <= most ? most : value;
+}
 
 } // namespace test
 

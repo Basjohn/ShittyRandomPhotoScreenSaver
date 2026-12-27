@@ -68,7 +68,12 @@ target_include_directories(minimp3 SYSTEM INTERFACE "${SRPSS_AUDIO_LIBRARIES}/sr
 add_library(srpss_audio OBJECT
     src/codecs/aac/aac_channel.cpp
     src/codecs/aac/aac_codec.cpp
+    src/codecs/aac/cosine.cpp
     src/codecs/aac/filterbank.cpp
+    src/codecs/aac/sbr_bands.cpp
+    src/codecs/aac/sbr_data.cpp
+    src/codecs/aac/sbr_filterbank.cpp
+    src/codecs/aac/sbr_upper.cpp
     src/codecs/alac/alac_codec.cpp
     src/codecs/ape/ape_codec.cpp
     src/codecs/ape/ape_filter.cpp
@@ -245,6 +250,7 @@ add_executable(srpss_audio_tests
     tests/pcm_test.cpp
     tests/pretended.cpp
     tests/ring_test.cpp
+    tests/sbr_test.cpp
     tests/patience_test.cpp
     tests/shortage_test.cpp
     tests/sound_test.cpp

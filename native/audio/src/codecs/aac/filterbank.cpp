@@ -1,67 +1,18 @@
 // AAC's filterbank (ISO/IEC 14496-3, 4.6.11). The formula sums 1024 cosines for each of 2048 samples. That sum is a DCT-IV of
-// 1024 numbers, unfolded, and a DCT-IV is a complex FFT of half as many numbers with a turn before and behind it.
+// 1024 numbers, unfolded.
 #include "filterbank.h"
 
-#include <bit>
 #include <cmath>
 #include <numbers>
 #include <vector>
+
+#include "cosine.h"
 
 namespace srpss_audio {
 
 namespace {
 
 constexpr double kPi = std::numbers::pi;
-
-struct Complex {
-    double re = 0, im = 0;
-};
-Complex operator*(Complex a, Complex b) { return { a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re }; }
-Complex operator+(Complex a, Complex b) { return { a.re + b.re, a.im + b.im }; }
-Complex operator-(Complex a, Complex b) { return { a.re - b.re, a.im - b.im }; }
-Complex turnedBy(double angle) { return { std::cos(angle), std::sin(angle) }; }
-
-// x[n] becomes the sum over k of x[k] cos(pi / size (n + 1/2) (k + 1/2)).
-class CosineTransform {
-public:
-    explicit CosineTransform(uint32_t size) : half_(size / 2), turns_(half_), roots_(half_ / 2), places_(half_)
-    {
-        const int bits = std::countr_zero(half_);
-        for (uint32_t k = 0; k < half_; ++k) {
-            turns_[k] = turnedBy(-kPi * (k + 0.125) / size);
-            for (int bit = 0; bit < bits; ++bit)
-                places_[k] = uint16_t(places_[k] | (((k >> bit) & 1) << (bits - 1 - bit)));
-        }
-        for (uint32_t k = 0; k < half_ / 2; ++k)
-            roots_[k] = turnedBy(-2 * kPi * k / half_);
-    }
-
-    void run(double *x) const
-    {
-        Complex z[kAacFrames / 2];
-        const uint32_t last = 2 * half_ - 1;
-        for (uint32_t k = 0; k < half_; ++k)
-            z[places_[k]] = Complex { x[2 * k], x[last - 2 * k] } * turns_[k];
-        for (uint32_t part = 1; part < half_; part *= 2)
-            for (uint32_t begin = 0; begin < half_; begin += 2 * part)
-                for (uint32_t k = 0; k < part; ++k) {
-                    Complex &a = z[begin + k], &b = z[begin + k + part];
-                    const Complex turned = b * roots_[k * (half_ / 2 / part)];
-                    b = a - turned;
-                    a = a + turned;
-                }
-        for (uint32_t n = 0; n < half_; ++n) {
-            const Complex value = z[n] * turns_[n];
-            x[2 * n] = value.re;
-            x[last - 2 * n] = -value.im;
-        }
-    }
-
-private:
-    uint32_t half_;
-    std::vector<Complex> turns_, roots_;
-    std::vector<uint16_t> places_; // of the FFT's input: the index with its bits in reverse
-};
 
 // The rising half of a block's window. The falling half is its mirror image.
 std::vector<double> sineSlope(uint32_t size)

@@ -38,7 +38,7 @@ double highestOf(const Numbers &sound)
 {
     double most = 0;
     for (const double value : sound)
-        most = std::max(most, std::abs(value));
+        most = larger(most, std::abs(value));
     return most;
 }
 
@@ -157,7 +157,7 @@ TEST(the_level_goes_down_before_a_peak_without_a_step_and_comes_back)
     CHECK(got[size_t(kSecond)] <= 1.0 && got[size_t(kSecond)] > 0.999);
     double steepest = 0;
     for (size_t i = 1; i < level.size(); ++i)
-        steepest = std::max(steepest, std::abs(level[i] - level[i - 1]));
+        steepest = larger(steepest, std::abs(level[i] - level[i - 1]));
     CHECK(steepest < (1.0 - 1.0 / 1.8) * 2.1 / double(ahead)); // over all of the time it has, and gently at both ends
     const auto behind = [&level](int64_t place, double seconds) { return level[size_t(place) + size_t(seconds * double(kSecond))]; };
     const double single = behind(kSecond, 0.15), longer = behind(5 * kSecond, 0.15);
@@ -182,7 +182,7 @@ TEST(a_tone_that_is_too_loud_stays_a_tone)
             value = std::clamp(value, -1.0, 1.0);
         cut = addedToTone(sound, size_t(2 * kSecond), frequency, 48000, 20.0);
         told += (told.empty() ? "" : ", ") + shown(frequency, 0) + " Hz " + shown(added) + " dB (cut off " + shown(cut) + ")";
-        worst = std::max(worst, added);
+        worst = larger(worst, added);
         CHECK(added < cut - 15.0);
     }
     note("what the limiter adds to a tone 3 dB above full scale: " + told);
