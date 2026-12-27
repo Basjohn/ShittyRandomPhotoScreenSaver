@@ -124,17 +124,45 @@ at 405 to 5001 MHz under a light scene, and the same picture then takes twice th
 4.5). So a light scene looks heavier in the app than it is; a heavy one keeps the card's clock up by itself. *A card a
 fifth as fast* is the same share times five; above 100 % such a card cannot keep 90 pictures a second.
 
-**Every preset of the four heavy modes** (27 Dec 2026, RTX 4090, 4K, High, Native with Variable Rate Shading, percent of
-the whole card at 90 pictures a second; one reading each of .9 s from the same moment of one song, so neighbours may
-change places). Evidence: `.artifacts/evidence/performance/scene_load/20261227_all_presets_awake/`.
+**The presets of the four heavy modes** (27 Dec 2026, RTX 4090, 4K, High, Native with Variable Rate Shading, percent of
+the whole card at 90 pictures a second). Two seconds of one song in which the bass sets in; *the heaviest moment* is the
+ninth of a second that costs most. Another song has other moments. Evidence:
+`.artifacts/evidence/performance/scene_load/20261227_all_presets_awake/`.
 
-| Mode | Presets, the heaviest first |
-| --- | --- |
-| Extruded Bubble | Ice Passage 45, Canopy Cut 37, Kelp Cathedral Soft Focus 30, Kelp Cathedral 29, Deep Red Ocean 26, Ember Drift 26, Abyss 24, Indie Gogo 24, Night Water 20, Looking Down 16, Soft Rays 15, Abyssal Lanterns 15, Deep Water 14 |
-| Waveform | Rain Slick 38, Night Drive 30, Silk Bands 29, Bead Me Up 24, Aurora Lake 24, Teal and Ember 20, Complete Scene 17, Sunset Swell 17, Deep Sea Gold 16, Neon Tide 15, Violet Ice 14, Shadow Theatre 14 |
-| Neon Lake | Spire Garden 26, Crescent Gap 26, Synthwave Dawn 24, Signal Shore 20, Synthwave Smooth 20, Synthwave 19, Cloud Haven 19, Rainfall Echo 15 |
-| Concrete Rain | Amber Night 25, Back Alley 21 |
-| The light ones, their first preset | Spline Curve 2, Bubble 2, Oscilloscope 2, Sphere 1, Extruded Spectrum 1, Spectrum 1 |
+| Preset | Mode | Average | Heaviest moment |
+| --- | --- | --- | --- |
+| Night Water | Extruded Bubble | 46 | 71 |
+| Deep Red Ocean | Extruded Bubble | 39 | 53 |
+| Canopy Cut | Extruded Bubble | 42 | 47 |
+| Ice Passage | Extruded Bubble | 45 | 46 |
+| Ember Drift | Extruded Bubble | 34 | 43 |
+| Kelp Cathedral Soft Focus | Extruded Bubble | 36 | 41 |
+| Kelp Cathedral | Extruded Bubble | 34 | 40 |
+| Rain Slick | Waveform | 38 | 39 |
+| Indie Gogo | Extruded Bubble | 30 | 36 |
+| Abyssal Lanterns | Extruded Bubble | 24 | 34 |
+| Abyss | Extruded Bubble | 29 | 33 |
+| Night Drive | Waveform | 30 | 32 |
+| Silk Bands | Waveform | 30 | 31 |
+| Looking Down | Extruded Bubble | 23 | 29 |
+| Amber Night | Concrete Rain | 26 | 28 |
+| Soft Rays | Extruded Bubble | 21 | 28 |
+| Spire Garden | Neon Lake | 26 | 26 |
+| Bead Me Up | Waveform | 25 | 26 |
+| Deep Water | Extruded Bubble | 19 | 25 |
+| Back Alley | Concrete Rain | 22 | 24 |
+
+Read for .9 s before the bass only: Neon Lake: Crescent Gap 26, Synthwave Dawn 24, Signal Shore 20, Synthwave Smooth 20,
+Synthwave 19, Cloud Haven 19, Rainfall Echo 15; Waveform: Aurora Lake 24, Teal and Ember 20, Complete Scene 17, Sunset
+Swell 17, Deep Sea Gold 16, Neon Tide 15, Violet Ice 14, Shadow Theatre 14. The light modes, their first preset: Spline
+Curve, Bubble and Oscilloscope 2, Sphere, Extruded Spectrum and Spectrum 1.
+
+- **Extruded Bubble is the mode that swells with the music, by its glass:** Night Water goes from 20 to 71 % as its bass
+  bubble grows. Its step `shells` is nearly half of the card's work there ([the item](../Tasks/Performance.md)).
+- **An upscaler does not help there:** the glass is drawn after it, at the card's full size. Night Water's heaviest
+  moment is 68 % with DLSS as with FSR, its average 44. Deep Red Ocean's is 48 with DLSS, its average 35.
+
+The rest was read before the bass, .9 s each:
 
 | The heaviest otherwise, percent | Native 4K | DLSS Quality 4K | FSR Quality 4K | Native 1080p | Native 960x540 |
 | --- | --- | --- | --- | --- | --- |
