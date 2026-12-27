@@ -15,14 +15,15 @@ STREAM = ExtrudedBubbleControls(large_count=(0.0, 0.0), mid_count=(0.0, 0.0), em
                                 decay=0.8, collision_scope="off")
 
 
-def _run(controls, *bubbles, clusters=None, beats=True, seconds=6.0, tremor=0.0):
-    """Each step's bubbles, who -> (x, how large it is drawn, its pace), through music that beats or is held loud, and trembles."""
+def _run(controls, *bubbles, clusters=None, beats=True, seconds=6.0, dip=0.0):
+    """Each step's bubbles, who -> (x, how large it is drawn, its pace), through music that beats or is held loud. ``dip``: so much less loud
+    for eight steps after three seconds."""
     made = ExtrudedBubbleSimulation(3)
     made._filled, made._bubbles, made._clusters = True, list(bubbles), dict(clusters or {})
     said = []
     for step in range(round(seconds / STEP)):
         loud = 0.9 if not beats else 0.25 + 0.7 * (math.fmod(step * STEP, 0.75) < 0.2)
-        loud += tremor * math.sin(step * 0.9)
+        loud -= dip * (270 <= step < 278)
         made.advance(MusicInput(STEP, True, loud, body_bands=(loud, 0.6 * loud, 0.4 * loud)), controls)
         said.append({b.ident: (b.x, b.visual_radius, b.pace) for b in made._bubbles})
     return said
