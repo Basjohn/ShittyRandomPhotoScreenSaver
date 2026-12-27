@@ -56,10 +56,23 @@ look at what the player will touch, then what is already known, one subject to a
   - `tools/labs/extruded_bubble_lab.py` goes too: the core draws its scenes now, and it feeds the bubbles' programs
     neither opacity nor lens radii, so it no longer shows what the product draws.
 - [ ] **4. Stored settings that steer nothing** ([C5](../Audits/Code_Audit_Python_2026-12-24.md) and
-  [Hygiene](Hygiene.md)): 79 of the 83 folder states, Bubble's and Spline Curve's bar colours, `devcurve_active_layer`,
-  and with them the three [ghost controls of Spline Curve](SideDefects.md#spline-ghost), which a user can see and which
-  do nothing. They leave the way every earlier key left, saved values dropped quietly, presets through their repair
-  tool.
+  [Hygiene](Hygiene.md)). Read first: [Settings architecture](../Architecture/Settings_Architecture.md) and [what is
+  still read of older versions](../Architecture/Persisted_Input_Compatibility.md). They leave the way every earlier key
+  left: `RETIRED_VISUALIZER_KEYS` in `core/settings/visualizer_retired_modes.py`, saved values dropped quietly, presets
+  through `tools/visualizer_preset_repair.py --repair-all --mode`. Each is shown to steer nothing before it goes. Four
+  commits:
+  - **Spline Curve's three [ghost controls](SideDefects.md#spline-ghost)** (`devcurve_ghosting_enabled`,
+    `_ghost_alpha`, `_ghost_decay`), which a user can see and which do nothing: `visualizer_mode_settings.py` with its
+    folder "ghost", `visualizer_settings_contract.py`, `rendering/widget_descriptors.py`, `tick_pipeline.py`,
+    `ui/studio/devcurve_adapter.py`; then `ghost_curves` in `devcurve_frame_runtime.py`, `logical_frame_capture.py` and
+    `render_state.py`.
+  - **`devcurve_active_layer`:** the model `devcurve.py`, the mode settings, the default, `NO_ROW` in
+    `tests/test_visualizer_studio_parity.py`.
+  - **Bubble's and Spline Curve's bar colours:** `shared_bar_appearance` is off for both in the registry.
+  - **79 of the 83 folder states** in `ui.visualizer_bucket_states`: only those that begin with `fullscreen:` are read.
+  - What it meets on the way: stored proofs that name the keys (`tools/baselines/pixels/devcurve.json` and
+    `bubble.json`, `tools/baselines/reactivity/settings*`). The pictures of both modes stay the same to the bit, and a
+    store is renewed only for a name that went.
 - [ ] **5. The display manager gets smaller** (`engine/display_manager.py`, 7,458 lines;
   [B5](../Audits/Code_Audit_Python_2026-12-24.md)): the pause look, then the start-up reveal, each into an owner the
   manager holds, as `engine/pause_owner.py` is. The [player's
