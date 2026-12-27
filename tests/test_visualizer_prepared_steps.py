@@ -377,39 +377,48 @@ def test_with_no_window_the_preparation_starts_at_once(tmp_path, qt_app):
     assert compute.submitted == ["visualizer_next_click"]
 
 
-def test_every_mode_a_click_may_ask_for_is_loaded_in_the_same_job_the_next_one_first(tmp_path, monkeypatch, qt_app):
+def test_every_mode_a_click_may_ask_for_is_loaded_after_the_steps_the_next_one_first(tmp_path, monkeypatch, qt_app):
     """The first Visualizer loads its own mode alone, so a switch must not be the one to import another's."""
+    from PySide6.QtCore import QCoreApplication
+
     from rendering.quick.visualizer import native_route
     from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
 
-    loaded = []
-    monkeypatch.setattr(native_route, "_prepare_first_draw", lambda mode_id, parameters: loaded.append((mode_id, parameters)))
-    mode = _steppable_modes()[0]
-    manager, _owner, _compute = _saver(_manager(tmp_path, mode), mode)
-    manager._quick_visualizer_unit = None
-    manager._prepare_quick_visualizer_next_steps()
-    names = [name for name, _parameters in loaded]
-    assert names and names[0] == str(next_visualizer_mode_id(mode, None)) and mode not in names
-    assert len(names) == len(set(names)) and str(next_visualizer_mode_id(names[-1], None)) == mode      # the whole round
-    assert all(parameters is None for _name, parameters in loaded)                                      # no packs are held
-
-
-def test_a_mode_that_cannot_be_loaded_ahead_costs_the_others_and_the_steps_nothing(tmp_path, monkeypatch, qt_app):
-    from rendering.quick.visualizer import native_route
-
-    loaded = []
-
-    def prepare(mode_id, _parameters):
-        loaded.append(mode_id)
-        if len(loaded) == 1:
-            raise ImportError("broken")
-
-    monkeypatch.setattr(native_route, "_prepare_first_draw", prepare)
+    asked = []
     mode = _steppable_modes()[0]
     manager, _owner, compute = _saver(_manager(tmp_path, mode), mode)
+    monkeypatch.setattr(native_route, "load_ahead", lambda modes, pool: asked.append((list(modes), pool, list(compute.submitted))))
     manager._quick_visualizer_unit = None
     manager._prepare_quick_visualizer_next_steps()
-    assert len(loaded) > 1 and compute.submitted == ["visualizer_next_click"]
+    QCoreApplication.processEvents()
+    [(names, pool, before)] = asked
+    assert pool is compute and before == ["visualizer_next_click"]
+    assert names and names[0] == str(next_visualizer_mode_id(mode, None)) and mode not in names
+    assert len(names) == len(set(names)) and str(next_visualizer_mode_id(names[-1], None)) == mode      # the whole round
+
+
+def test_an_owner_tells_once_that_its_first_frame_is_shown(qt_app):
+    from types import SimpleNamespace
+
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+
+    class _Host:
+        told = 0
+
+        def shown(self):
+            self.told += 1
+
+    host, came = _Host(), []
+    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    owner._retired, owner._mode_transition_phase, owner._worker = False, "idle", None
+    owner._preparation_held = owner._first_preparation_held = False
+    owner._sync = SimpleNamespace(sync_latest=lambda: came.pop(0))
+    owner.when_first_shown(host.shown)
+    came[:] = [False, True, True]
+    assert owner._sync_present_transaction() is False and host.told == 0      # nothing has gone to the scene yet
+    assert owner._sync_present_transaction() is True and host.told == 1
+    assert owner._sync_present_transaction() is True and host.told == 1
+
 
 
 def QCoreApplication_process():

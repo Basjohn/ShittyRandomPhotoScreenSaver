@@ -1051,19 +1051,23 @@ def _run_preparation(mode_id: str, *works: Callable[[], None] | None) -> None:
             logger.exception("[NATIVE_ROUTE] %s's preparation failed (its first draw does that work itself)", mode_id)
 
 
-def load_modes(mode_ids: Iterable[str]) -> None:
-    """A worker's work once the Visualizer has settled: what the first draw of each mode a click may ask for loads."""
-    for mode_id in mode_ids:
-        _run_preparation(str(mode_id), functools.partial(_prepare_first_draw, str(mode_id), None))
+_loaded_ahead: set[str] = set()                 # the modes asked for: each once a process, a broken one too
 
 
-def load_ahead(mode_id: str, thread_manager: Any | None) -> None:
-    """What ``mode_id``'s first draw loads, on the pool, for a host that switches modes without the owner's activation
-    request (the Studio): its schema and modules alone, so nothing is held and nothing has to be given back. The rest
-    is the route's to ask for at its bind (``_prepare_for_bind``). Nothing without a manager."""
-    if thread_manager is not None:
-        thread_manager.submit_io_task(
-            functools.partial(_run_preparation, str(mode_id), functools.partial(_prepare_first_draw, str(mode_id), None)))
+def load_ahead(mode_ids: Iterable[str], thread_manager: Any | None) -> None:
+    """What the first draw of each mode loads, in one job on the pool, in this order: its schema and its modules alone, so
+    nothing is held and nothing has to be given back. The hosts ask once their first Visualizer is on screen, for the modes
+    a click may bring next, so no switch imports on the interface's thread. Nothing without a manager."""
+    coming = [mode_id for mode_id in dict.fromkeys(map(str, mode_ids)) if mode_id not in _loaded_ahead]
+    if thread_manager is None or not coming:
+        return
+    _loaded_ahead.update(coming)
+
+    def load() -> None:
+        for mode_id in coming:
+            _run_preparation(mode_id, functools.partial(_prepare_first_draw, mode_id, None))
+
+    thread_manager.submit_io_task(load)
 
 
 def waveform_resources(snapshot: Any) -> tuple[Any, Callable[[Any], None]]:

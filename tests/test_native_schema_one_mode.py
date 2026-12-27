@@ -77,7 +77,8 @@ class Pool:
     work = []
     def submit_io_task(self, work):
         self.work.append(work)
-getattr(native_route, sys.argv[2])(sys.argv[1], Pool())
+mode = sys.argv[1]
+getattr(native_route, sys.argv[2])([mode] if sys.argv[2] == "load_ahead" else mode, Pool())
 before = held()
 Pool.work.pop()()
 after, known = held(), set(sys.modules)
@@ -147,26 +148,66 @@ def test_a_mode_without_a_schema_keeps_its_reasons(monkeypatch):
         native_schema.decode_native_payload(native_schema.native_schema_id(250, 1), b"")
 
 
-def test_the_studio_asks_for_the_coming_mode_as_it_begins_to_switch(monkeypatch):
+def test_a_host_asks_once_a_process_for_the_modes_a_click_may_bring(monkeypatch):
+    from rendering.quick.visualizer import native_route
+
+    loaded, jobs = [], []
+
+    def prepare(mode_id, parameters):
+        loaded.append((mode_id, parameters))
+        if mode_id == "broken":
+            raise ImportError("broken")
+
+    monkeypatch.setattr(native_route, "_loaded_ahead", set())
+    monkeypatch.setattr(native_route, "_prepare_first_draw", prepare)
+    from types import SimpleNamespace
+
+    pool = SimpleNamespace(submit_io_task=jobs.append)
+    native_route.load_ahead(["broken", "sphere"], None)                      # no pool: not taken as asked
+    native_route.load_ahead(["broken", "sphere", "broken"], pool)
+    native_route.load_ahead(["sphere", "bubble"], pool)
+    native_route.load_ahead(["broken", "bubble"], pool)
+    assert len(jobs) == 2 and loaded == []                                    # nothing on the caller's thread
+    for job in jobs:
+        job()
+    assert loaded == [("broken", None), ("sphere", None), ("bubble", None)]   # one that fails costs the others nothing
+
+
+def test_the_studio_loads_the_other_modes_once_its_first_is_on_screen(monkeypatch):
     from types import SimpleNamespace
 
     from core.threading.manager import ThreadManager
     from rendering.quick.visualizer import native_route
     from ui.studio.controller import StudioController
+    from ui.studio.editor_controller import EditorController
 
-    order, pool = [], object()
+    asked, pool = [], object()
     monkeypatch.setattr(ThreadManager, "get_app_shared", classmethod(lambda cls: pool))
-    monkeypatch.setattr(native_route, "load_ahead", lambda *asked: order.append(asked))
+    monkeypatch.setattr(native_route, "load_ahead", lambda modes, manager: asked.append((modes, manager)))
+    monkeypatch.setattr(EditorController, "_on_shown_in_full", lambda self: asked.append("shown"))
+    studio = StudioController.__new__(StudioController)
+    studio.adapter, studio.state = SimpleNamespace(mode_id="spectrum"), "presented"
+    monkeypatch.setattr(StudioController, "modes", lambda self: (("spectrum", "S"), ("sphere", "O"), ("bubble", "B")))
+    studio._on_shown_in_full()
+    assert asked == ["shown", (["sphere", "bubble"], pool)]
+    studio.state = "closed"
+    studio._on_shown_in_full()
+    assert asked[2:] == ["shown"]
 
-    def switcher(mode_id):
-        order.append(mode_id)
-        raise RuntimeError("far enough")
 
-    studio = SimpleNamespace(adapter=SimpleNamespace(mode_id="spectrum"), _mode_switcher=switcher, state="presented",
-                             bridge=None, release_navigation_keys=lambda: None, settle_draft=lambda **_kw: True,
-                             _load_ahead=StudioController._load_ahead)
-    StudioController.request_mode_switch(studio, "sphere")
-    assert order == [("sphere", pool), "sphere"]                 # before its page and session are made
-    order.clear()
-    StudioController.request_mode_switch(studio, "spectrum")     # the mode it shows: nothing to load
-    assert order == []
+def test_the_engine_loads_what_a_coming_mode_steps_with_when_it_is_told_and_keeps_its_session():
+    replies, late, still = _fresh("""
+import queue
+from core.process.types import MessageType, WorkerMessage
+from core.visualizer_engine.engine_worker import EngineSession, VisualizerEngineWorker
+from widgets.spotify_visualizer.logical_edges import load_what_a_mode_steps_with
+worker = VisualizerEngineWorker(queue.Queue(), queue.Queue())
+tell = lambda mode: worker.handle_message(WorkerMessage(msg_type=MessageType.VIS_PREPARE_MODE, seq_no=1, correlation_id="1", payload={"mode": mode})).success
+replies = [tell("extruded_bubble")]                      # no session: nothing to load for
+session = worker._session = object.__new__(EngineSession)
+replies += [tell("extruded_bubble"), tell("not_a_mode")]
+known = set(sys.modules)
+load_what_a_mode_steps_with("extruded_bubble")
+print(json.dumps([replies, sorted(set(sys.modules) - known), worker._session is session]))
+""")
+    assert replies == [True, True, True] and late == [] and still

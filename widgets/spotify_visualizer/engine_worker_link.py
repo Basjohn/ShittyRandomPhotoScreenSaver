@@ -692,6 +692,12 @@ class EngineWorkerLink:
 
     # -------------------------------------------------------------------------------------------------------------
 
+    def prepare_mode(self, mode: str) -> None:
+        """``VIS_PREPARE_MODE``: ``mode`` is asked for, so the engine loads its modules while the shown one fades out."""
+        from core.process.types import MessageType
+
+        self._send(MessageType.VIS_PREPARE_MODE, {"mode": str(mode)})
+
     def set_mode(self, mode: str, activation: Mapping[str, Any], *,
                  on_committed: Callable[[tuple[int, int], dict], None],
                  on_failed: Callable[[EngineWorkerFailure], None]) -> None:

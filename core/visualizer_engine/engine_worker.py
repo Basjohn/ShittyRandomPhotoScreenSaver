@@ -804,6 +804,13 @@ class EngineSession:
         state = self._controller.presentation_state
         return {attr: getattr(state, attr, None) for attr in VIEW_RECORD_ATTRS}
 
+    def prepare_mode(self, mode: str) -> None:
+        """``VIS_PREPARE_MODE``: ``mode`` is asked for, so what its steps import loads while the shown one fades out, not
+        between the two, where nothing is shown (Extruded Bubble's take .23 s)."""
+        from widgets.spotify_visualizer.logical_edges import load_what_a_mode_steps_with
+
+        load_what_a_mode_steps_with(mode)
+
     def request_mode(self, mode: str, *, preset: int = 0, settings: Any = None, activation: Any = None,
                      at_once: bool = False, capacity_change: dict | None = None,
                      geometry_arena: dict | None = None) -> tuple[int, int] | None:
@@ -1065,6 +1072,13 @@ class VisualizerEngineWorker(BaseWorker):
                     self._close_session()
                     return self._reply(msg, success=False, error=f"{type(exc).__name__}: {exc}", session_closed=True)
                 return self._reply(msg, revision=revision)
+            if msg.msg_type == MessageType.VIS_PREPARE_MODE:
+                if self._session is not None:
+                    try:
+                        self._session.prepare_mode(str(msg.payload["mode"]))
+                    except Exception:                       # the switch loads them itself and answers for it
+                        _log().warning("VIS_PREPARE_MODE could not load %s ahead", msg.payload.get("mode"), exc_info=True)
+                return self._reply(msg)
             if msg.msg_type in (MessageType.VIS_SET_MODE, MessageType.VIS_SET_DISPLAY_POWER, MessageType.VIS_START,
                                 MessageType.VIS_SET_PLAYING, MessageType.VIS_SET_VIEW):
                 if self._session is None:

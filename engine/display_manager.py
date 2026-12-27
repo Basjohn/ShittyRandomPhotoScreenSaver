@@ -145,10 +145,10 @@ def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
             live._drop_quick_visualizer_preparation()
             _takeover_owner_retired(live)
         else:
-            # The first click of a run is prepared too, once the first activation has settled; from now every write of
-            # its inputs prepares again.
+            # The first click of a run is prepared too, once the first Visualizer is on screen and has settled; from now
+            # every write of its inputs prepares again.
             live._watch_prepared_step_inputs()
-            live._prepare_quick_visualizer_next_steps()
+            owner.when_first_shown(live._prepare_quick_visualizer_next_steps)
 
     def _record_unit(unit: Any) -> None:
         live = _live()
@@ -2349,6 +2349,16 @@ class DisplayManager(QObject):
             return
         self._prepare_quick_visualizer_next_steps()
 
+    def _load_quick_visualizer_modes_ahead(self, mode_ids: list[str]) -> None:
+        if self._retired:
+            return
+        from rendering.quick.visualizer.native_route import load_ahead
+
+        try:
+            load_ahead(mode_ids, self._thread_manager)
+        except Exception:
+            logger.debug("[SPOTIFY_VIS] The coming modes are not loaded ahead", exc_info=True)
+
     def _submit_quick_visualizer_next_steps(self) -> None:
         """The preparation job itself: one at a time; asked again while one runs, one more follows it."""
 
@@ -2365,8 +2375,8 @@ class DisplayManager(QObject):
         next_mode = None
         from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
 
-        # Every mode a click may ask for, the next of the cycle first: its modules load in this job, not at the click
-        # (Extruded Bubble's take longer than the fade-out that ``prepare_mode`` has).
+        # Every mode a click may ask for, the next of the cycle first: their modules load after this job, not at the
+        # click (Extruded Bubble's take longer than the fade-out that ``prepare_mode`` has).
         activation = getattr(getattr(owner.controller, "settings_model", None), "mode_activation", None)
         coming, following = [], str(next_visualizer_mode_id(mode, activation))
         while following != mode and following not in coming:
@@ -2393,9 +2403,6 @@ class DisplayManager(QObject):
                 except Exception:
                     logger.warning("[VIS_PRESETS] Preparing the next preset steps failed mode=%s", mode,
                                    exc_info=True)
-                from rendering.quick.visualizer.native_route import load_modes
-
-                load_modes(coming)
             finally:
                 from core.threading.manager import ThreadManager
 
@@ -2406,6 +2413,7 @@ class DisplayManager(QObject):
             if manager is None:
                 return
             manager._quick_visualizer_next_steps_running = False
+            manager._load_quick_visualizer_modes_ahead(coming)
             if manager._quick_visualizer_next_steps_again:
                 manager._quick_visualizer_next_steps_again = False
                 countdown = manager._quick_visualizer_settle_edge
