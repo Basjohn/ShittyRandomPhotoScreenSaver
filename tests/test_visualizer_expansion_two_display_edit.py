@@ -146,7 +146,7 @@ class _Rig:
                     index, tuple(entry.action_id for entry in entries if entry.action_id)),
                 runtime=SimpleNamespace(
                     scene_controller=scene, window=SimpleNamespace(bound_screen=screens[index]),
-                    context_menu_model=SimpleNamespace(dismiss=lambda: None),
+                    context_menu_model=SimpleNamespace(dismiss=lambda: None, menuVisible=False),
                     display_identity=SimpleNamespace(screen_key=f"logical-{index}",
                                                      geometry=(index * WIDTH, 0, WIDTH, HEIGHT))))
 
