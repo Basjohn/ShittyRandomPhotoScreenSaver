@@ -2388,11 +2388,11 @@ class QuickSceneController(QObject):
             "ridden_ticks": int(root.property("transitionFrameRiddenTicks") or 0),
         }
 
-    def schedule_transition_warm_step(self, transition_id: str, parameters, reporter, ticket: int) -> bool:
-        """Submit a single idle, GL-context-owned preparation job; never repaint."""
+    def schedule_transition_warm_step(self, spec, reporter, ticket: int) -> bool:
+        """One idle unit of the run ``spec`` (``ResolvedQuickTransitionSpec``) asks for; never a repaint for it."""
         if not self._readiness.admission_open:
             return False
-        return self.background_item.schedule_warm_step(transition_id, parameters, reporter, ticket)
+        return self.background_item.schedule_warm_step(spec, reporter, ticket)
 
     def cancel_transition_warm_up(self) -> None:
         self.background_item.cancel_warm_up()

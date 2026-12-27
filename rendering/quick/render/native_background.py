@@ -530,6 +530,8 @@ class NativeBackgroundLayer:
 
     #: The frame driver's order for the item (``layer``): the display's background, recorded before every other surface.
     LAYER = "background"
+    #: Whether it fades in and out (``transition_rehearsal`` has a layer nobody sees).
+    FADES = True
 
     def __init__(self, core: Any, item: Any, clock_ns: Callable[[], int] = time.monotonic_ns) -> None:
         self._core = core
@@ -592,6 +594,10 @@ class NativeBackgroundLayer:
     # ---------------------------------------------------------------------------------------------------- the layer
 
     @property
+    def core(self) -> Any:
+        return self._core
+
+    @property
     def mode(self) -> Any:
         return self._mode
 
@@ -637,6 +643,11 @@ class NativeBackgroundLayer:
         self._sync(force=True)
 
     # ---------------------------------------------------------------------------------------------- the transition
+
+    def rehearses(self) -> bool:
+        """Whether a run's pipelines may be made ahead in this window (``transition_rehearsal``): it draws its photo and
+        no run, on Vulkan (OpenGL links ahead on its warmer: ``next_warm_unit``)."""
+        return not self.closed and self._run is None and self.opaque and not _gl_warm_wanted(self._core)
 
     def next_warm_unit(self, transition_id: str) -> Callable[[], None] | None:
         """The layer's next warm-up unit for ``transition_id`` after its renderer module's (None: nothing left, or the
@@ -1053,7 +1064,7 @@ class NativeBackgroundLayer:
             if placed[2] is not None:
                 config["pixel_ratio"] = list(placed[2])
             if not self._shown and self._failure is None and width > 0.0 and height > 0.0:
-                config.update(visible=True, fade_ms=_fade_ms())   # fade, never vanish: in with its first photo
+                config.update(visible=True, fade_ms=self._fade())   # fade, never vanish: in with its first photo
                 self._shown = True
             mode.composite.set(**config)
             self._placed = placed
@@ -1076,9 +1087,12 @@ class NativeBackgroundLayer:
         size = window.size()
         return window_pixel_ratio((float(size.width()), float(size.height())), pixels)
 
+    def _fade(self) -> int:
+        return _fade_ms() if self.FADES else 0
+
     def _hide(self) -> None:
         if self._mode is not None and self._shown:
-            self._mode.composite.set(visible=False, fade_ms=_fade_ms())   # fade, never vanish
+            self._mode.composite.set(visible=False, fade_ms=self._fade())   # fade, never vanish
             self._shown = False
 
     def on_failure(self, callback: Callable[[], None] | None) -> None:
@@ -1148,7 +1162,7 @@ class NativeBackgroundLayer:
             elif self._failure is not None and status.draws > 0 and self._image is not None:
                 logger.info("[BACKGROUND][NATIVE] The background layer draws again; it fades back in")
                 self._failure = None
-                self._opaque_at_ns = self._clock_ns() + _fade_ms() * 1_000_000
+                self._opaque_at_ns = self._clock_ns() + self._fade() * 1_000_000
                 self._sync(force=True)
         self._settle_recovery()
 

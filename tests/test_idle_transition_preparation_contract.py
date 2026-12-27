@@ -66,8 +66,8 @@ def _harness():
 
     def unit(label):
         return SimpleNamespace(
-            schedule_transition_warm_step=lambda name, params, reporter, ticket:
-                (requested.append((label, name, ticket)) or True),
+            schedule_transition_warm_step=lambda spec, reporter, ticket:
+                (requested.append((label, spec, ticket)) or True),
             cancel_transition_warm_up=lambda: cancelled.append(label),
         )
     owner.displays = [unit('D0'), unit('D1')]

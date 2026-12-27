@@ -119,6 +119,7 @@ def _image(identity: str, value: int):
 
 def main() -> None:
     transition_id, warm = sys.argv[1], sys.argv[2]
+    from PySide6.QtCore import QSizeF
     from PySide6.QtGui import QGuiApplication
 
     app = QGuiApplication.instance() or QGuiApplication([sys.argv[0]])
@@ -146,8 +147,9 @@ def main() -> None:
                       "ms": (time.perf_counter() - started) * 1000.0})
     elif warm == "product":
         item = BackgroundRenderItem()
+        item.setSize(QSizeF(*layer._logical()))
         item._native_layer = layer
-        while (unit := item._gui_warm_unit(transition_id)) is not None and len(units) < 64:
+        while (unit := item._gui_warm_unit(spec)) is not None and len(units) < 64:
             builds, before, started = _BUILDS["count"], set(sys.modules), time.perf_counter()
             unit()
             units.append({"builds": _BUILDS["count"] - builds, "imported": sorted(set(sys.modules) - before),
