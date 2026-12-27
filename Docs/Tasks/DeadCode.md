@@ -55,6 +55,10 @@ look at what the player will touch, then what is already known, one subject to a
   manager holds, as `engine/pause_owner.py` is. The [player's
   plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
   before its first window. The Visualizer's owner (3,427 lines) is looked at in 1.
+- [ ] **6. With the next build of the drawing core, not alone:** eight comments that name pages which have moved.
+  `native/core/src/abi.h`, notes 82 (`Vulkan_Waste_Audit.md`) and 89 to 93 (`NativeCoreOneBuild.md`): both lie in
+  `Docs/Historical_Work/` now. `scene_upscale.h` ("Steps 3," is "What the core's step does") and `upscalers.h` ("stage
+  2" is gone from that page). A comment there changes the module's identity, so it waits for a build that is due anyway.
 
 ## When a part is done
 
