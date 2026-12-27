@@ -170,6 +170,11 @@ different source" safe. The app changes these values and the music's process wor
 one file, and each writes its settings file whole. Tried on 23 December with two programs on one test folder: each set a
 key of its own, and the first one's was gone.
 
+- [ ] **Before any of this is built the lead designs it whole** (plan audit, 27 Dec). The
+      [architecture](../../Architecture/Settings_Architecture.md) calls a second store a redesign for the lead, and this
+      is one: `JsonSettingsStore` alone knows no defaults, no migration, no refusal of a bad value, no Reset;
+      `SettingsManager` does that above it. To be said: what does it in the music's process, how a window's Cancel, Undo
+      and Reset reach it, and that the boxes above, written for the shared Settings session, follow.
 - [ ] One store for the player's settings, in the music's process, in a file of its own in the SMP profile's folder. It
   is the only writer. It uses the store of today (`JsonSettingsStore`: 17 MB and 0.2 s with Python), not the
   `SettingsManager`, which brings the Visualizers' models with it (four times the modules, 0.8 s).

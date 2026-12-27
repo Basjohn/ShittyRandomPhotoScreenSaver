@@ -67,6 +67,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   change. File-isolated execution is opt-in diagnosis, not a routine gate.
 - Builds: GitHub native-module builds have standing operator authorization (30 Nov); frozen product builds/installers
   still need a request.
+- What a mode draws is held by its [pixel
+  keys](Docs/Guides/Fast_Reactivity_Baselines.md#9-pixels-a-few-keyed-sums-and-before-against-after) (operator, 27 Dec):
+  seven modes have them; Extruded Bubble follows after its glass, Concrete Rain after its cables, Waveform after Rain
+  Slick's held entries.
 - Visual work is judged on rendered pixels against its target (`Docs/Guides/Visualizer_Visual_Tuning.md`), and any claim
   of "fixed" needs the failure reproduced first.
 
@@ -231,12 +235,16 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            Dec. A run begins with its first drawn frame and lasts its whole time, the next one is drawn once out of
            sight while the photo before it stands, and the photos are no longer copied. What the start's own transition
            still waits for is a [side defect](Docs/Tasks/SideDefects.md).
-    8. [ ] The native checks' halves that compare with the old stage (12, about 1,500 lines), with `tools/gl_reference/`
-       (27 files, 5,700 lines) and their tests, once the ice preset is in main, because two labs are its builder's (the
-       [Python audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4). With them the code that stored
-       pixels: `--store` in `native_stream_player.py`, `--layers P` in `native_record_identity.py`, `reactivity_plan.py`
-       and `reactivity_store.py`, layer P in `recordings.json` and `record.py`, their tests, and the
-       [guide's](Docs/Guides/Fast_Reactivity_Baselines.md) sections 10, 14.2, 17 D and 18.
+    8. [ ] The native checks' halves that compare with the old stage (12, about 1,500 lines), with the old stage's
+       classes in `tools/gl_reference/` and their tests, once the ice preset is in main, because two labs are its
+       builder's (the [Python audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4). With them the code
+       that stored whole takes of pixels: **only layer P**, in `native_stream_player.py` (`--store`),
+       `native_record_identity.py`, `reactivity_plan.py`, `reactivity_store.py`, `recordings.json` and `record.py`,
+       their tests, and what the [guide's](Docs/Guides/Fast_Reactivity_Baselines.md) sections 10, 14.2, 17 D and 18 say
+       about P. **What stays** (plan audit, 27 Dec): those files themselves with everything of layer L, the reactivity
+       proof in use, and its stores; the frozen settings, from which the pixel keys are drawn too; and `gl_resources`,
+       `gl_query` and `offscreen_target`, on which the `game60` load, labs and 33 GPU test files stand. After it:
+       `pixel_keys.py check`, one L compare, and `visualizer_live_check.py --load game60` starts.
   - *Code only, interface and Python:*
     1. [x] [Looking at a Visualizer's page in Settings](Docs/Tasks/QoL.md) does not choose it (26 Dec).
     2. [x] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25

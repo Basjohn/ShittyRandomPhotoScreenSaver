@@ -498,8 +498,12 @@ Guided Setup follow-ups and a theme catalogue release question.
         that hardware if something goes wrong"). **One rule for all makers:** the row shows only while load, clock and
         highest clock all read well; watts may be missing. Anything else (no library, a call that fails, a number out of
         range) takes the row away, with one line in the log, and the card closes up. Never a zero, a guess or Windows'
-        counters. We have no such card, so the log line and the page say "not tried on real hardware" until a user's log
-        shows one. What the makers' own pages say (read 24 Dec):
+        counters. **Found first** (plan audit, 27 Dec): our number also asks whether a low clock has nothing to do or is
+        held back (NVIDIA says so itself, `clock_to_spare` and `clock_unheld`), and none of the sources below is known
+        to say it. Without it the number jumps at low clocks or stays under 90 % at full load; if a maker has no such
+        source, the lead decides that maker's form before the reader is written. We have no such card, so the log line
+        and the page say "not tried on real hardware" until a user's log shows one. What the makers' own pages say (read
+        24 Dec):
         - AMD on Windows, ADLX (C is supported): `IADLXPerformanceMonitoringServices::GetCurrentGPUMetrics`, then
           `GPUUsage`, `GPUClockSpeed` in MHz, `GPUTotalBoardPower` in W; highest clock from
           `IADLXGPUMetricsSupport::GetGPUClockSpeedRange`. The library's name is `ADLX_DLL_NAME` in the SDK's header.
@@ -598,10 +602,11 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [ ] **One switch for the Visualizer, not two (26 Dec, the Visual Auditor's find; the lead agrees).** "Enable
   Visualizers" (`visualizers_enabled`) stands above "Enable Beat Visualizer" (`enabled`) in Setup; the second's words
   say nothing a user could tell apart, and the family's own switch on the Widgets page is a third. Find out who reads
-  which, keep one with the family's, carry the stored value over by a migration ([Settings
-  architecture](../Architecture/Settings_Architecture.md)), and give Setup the free line. With it Guided Setup's list of
-  modes, which scrolls after six although there is room below. Area: `ui/tabs/visualizers_tab.py`,
-  `core/settings/capability_activation.py`, `ui/onboarding/selection_pages.py`.
+  which, keep one with the family's, carry the stored value over by a migration (either one off today keeps the
+  Visualizer off, so the kept one is on only where both were, in saved layouts too: nobody's Visualizer comes back by an
+  update) ([Settings architecture](../Architecture/Settings_Architecture.md)), and give Setup the free line. With it
+  Guided Setup's list of modes, which scrolls after six although there is room below. Area:
+  `ui/tabs/visualizers_tab.py`, `core/settings/capability_activation.py`, `ui/onboarding/selection_pages.py`.
 - [ ] **A beat map per song** in our own player: [the audio core's
   design](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-beat-map-per-song) has it, after the player's own
   process.

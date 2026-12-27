@@ -40,9 +40,10 @@ name.
 
 ### 1.1 When each proof runs (the one owner of these triggers)
 
-L is the stored proof. P compares two trees on the spot (9). T and C are never answered by them: T runs when the change
-touches the render thread, uploads, synchronisation, threads or scheduling; C runs when cost is claimed (an optimisation
-shows its gain). The runs are named by the tool's own flags:
+L is the stored proof of the reaction. Of the picture a few keyed sums are stored, and P compares two trees on the spot
+(9). T and C are never answered by them: T runs when the change touches the render thread, uploads, synchronisation,
+threads or scheduling; C runs when cost is claimed (an optimisation shows its gain). The runs are named by the tool's
+own flags:
 
 - **Canonical run:** the scoped compare of one admitted take or window (`--recording TAKE [--window NAME --role ROLE
   --run KEY] --store compare --layers L`, or `reactivity_plan --case NAME --execute`); the canonical take is
@@ -56,12 +57,12 @@ shows its gain). The runs are named by the tool's own flags:
 | Change | Layer | Run | When |
 | --- | --- | --- | --- |
 | Logic, reactivity, settings or packing edit inside one mode | L: the one take or window that can falsify it | Canonical run, scoped | Every edit of the pass; stop at the first differing input |
-| Shader, resource or render edit that should leave the picture alone (an optimisation) | P: before against after (9) | One mode, at most 30 s | Once, when the change is finished |
-| An edit meant to change the picture | None | Looked at, before and after | When it is finished |
+| Shader, resource or render edit that should leave the picture alone (an optimisation) | The mode's pixel keys; P, before against after, where they do not reach (9) | `pixel_keys.py check MODE`; P: one mode, at most 30 s | Once, when the change is finished |
+| An edit meant to change the picture | The mode's pixel keys (9) | Looked at, before and after; then its own keys taken again, every other one unchanged | When it is finished, in the same commit |
 | A known challenge regression (for example `samesea`) | The layer that owns it (4.2) | Canonical run, scoped to that window | Every edit that can reach it |
 | Render thread, uploads, synchronisation, threads, scheduling | T (live process); no L, no P | Live cadence proof | When the change touches them |
 | One mode's pass ends (its plan boxes pass, `Docs/Tasks/Performance.md` 8.8) | L: all admitted material, challenge windows and sentinels | `--stored --layers L`, with `--full` over 10 minutes | Once per mode pass, before the merge that closes it, on the module that merges; never after each build |
-| Milestone: a Vulkan, Qt, driver or shader-compiler change; a native ABI or core packet change that reaches every mode; a shared DSP or reactivity owner with verified broad reach | L, every protected mode, one command per mode, and one real frame of each looked at | `--stored --layers L`, `--full`, and `--milestone-reason` over 15 minutes | Once per milestone, never after every agent or build |
+| Milestone: a Vulkan, Qt, driver or shader-compiler change; a native ABI or core packet change that reaches every mode; a shared DSP or reactivity owner with verified broad reach | L, every protected mode, one command per mode, and one real frame of each looked at | `--stored --layers L`, `--full`, and `--milestone-reason` over 15 minutes; `pixel_keys.py check` for all modes, 45 s | Once per milestone, never after every agent or build |
 | A mode-local change | Never all modes | The scoped rows above | Always |
 | A change that can touch the OpenGL fallback | The fallback API, explicitly | Scoped, `--apis opengl` | Only then; Vulkan is the routine backend |
 | Sphere | None (intentionally unprotected, 8) | Refused | Never |
@@ -78,8 +79,8 @@ to the existing modes (operator, 19 Dec).
 - **L is the behaviour guard, and it grows by adding.** The named digests judge over their own names, so a new feature
   adds its own admitted sentinel, captured with its names, and nothing older is re-run. The refusal of a run that sets
   a newer feature to anything but off (11.2) keeps that safe.
-- **P is not stored** (operator, 26 Dec; 9). A backported uplift moves the picture by design, so stored pixels were out
-  of date after nearly every landing.
+- **P is a few keyed sums** (operator, 27 Dec; 9), kept up to date by the change that alters a look: only its feature's
+  own keys are taken again. Whole takes are not stored.
 - **Screenshots accept a look.** A change meant to alter pixels is judged on before/after 3x sheets of the named area
   over the operator's wallpapers.
 - **L's branch set is pairwise** (decided 19 Dec, the operator asking for a middle ground): every value of every branch
@@ -412,13 +413,42 @@ not by multiplying every full-song run.
 
 ---
 
-## 9. Pixels: compared before against after, never stored
+## 9. Pixels: a few keyed sums, and before against after
 
-Decided by the operator on 26 Dec 2026: a pixel proof matters only where an optimisation puts the
-pixels at risk; stored captures are almost always out of date, because looks and speed keep improving, and cost far too
-much for that. So the repository holds no pixel references any more (the
-eight files of layer P went that day), nothing captures or compares them, and a P that differs from an old one is no
-finding.
+Decided by the operator on 27 Dec 2026: every mode with no suspected fault in its picture keeps a small proof of it,
+"small, tight, with keys in them so they can be additive or subtractively adjusted by features later", hashed, and cheap
+to prove again. A mode whose fault is closed joins them. What went on 26 Dec was whole takes, frame by frame, that
+nobody kept up to date; that does not come back.
+
+**What is kept** (`tools/visualizer_replay/pixel_keys.py`; `tools/baselines/pixels/<mode>.json`, 5 to 16 kB each). Two
+pictures at 1920x1080 for each key, drawn from the frozen settings of the mode's reactivity proof and from recorded
+music, over a mid grey, on which a shadow shows. Of a picture only the sums of its 32 parts are stored, so a difference
+says where it is. The keys: `bare` (every feature off), one per feature (that one on, with what it stands under: clouds
+need a sky) and `all` (the frozen settings as they are).
+
+| What changes | What is done, in the same commit |
+| --- | --- |
+| Nothing in the look: an optimisation, a new core module, a tidier shader | `check MODE` (3 to 15 s a mode, all seven in 45 s). It must say SAME |
+| One feature's look, as asked for | `take MODE --feature NAME all --why "..."`, with the keys that stand under it; then `check MODE`: every other key must be as it was |
+| A new feature | Its key in `FEATURES`, then `take` that key. The older ones hold it at its off value (11.2) and are not taken again |
+| A feature goes | Its key out of `FEATURES`, `drop MODE --feature NAME`, then `take` of `all` |
+
+- **A key that moved though its feature was not touched is damage** until it is explained. It is never taken again to
+  make the check pass.
+- `tests/test_pixel_keys.py` draws nothing. It fails when a mode's shaders or the core's ABI are not those its proof was
+  last held against, when a switch with settings of its own has no key, and when a key shows nothing. So a proof cannot
+  fall behind unseen, which is what the old ones did.
+- The pictures are looked at before a key is taken (`--pictures DIR`): a sum protects whatever is in the picture.
+- Another card or driver may round otherwise. The check then names both, and the tree before the change is drawn on the
+  new one to tell them apart.
+- **Not in yet:** Extruded Bubble (its glass is being worked on), Concrete Rain (the alley's cables while turning) and
+  Waveform (Rain Slick's held entries), each once its entry in [the side defects](../Tasks/SideDefects.md) is settled.
+  Few pixels show Neon Lake's nebula and star glow, so those two keys are the weakest.
+
+**Before against after** is the closer look for a change that puts pixels at risk where the keys do not reach: another
+size, a longer passage, a mode without keys. A P that differs from an older run is no finding.
+
+
 
 **When.** Only for a change that is meant to leave the picture alone and touches what draws: a shader, a pass, a target,
 a buffer, culling, the order of drawing, in a mode or in the core. Everything else has none:

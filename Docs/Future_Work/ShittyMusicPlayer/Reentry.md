@@ -245,9 +245,12 @@ that survive shutdown are forbidden.
   Visualizer worker reads the owner's PCM from shared memory. A client never decodes, outputs or writes the DB.
 - [ ] **Never two of them, guaranteed by the system and not by a look around (operator, 23 Dec: "only one native audio
   core plays at once").** The music's process takes a lock of the user's session before it opens anything (a named mutex
-  on Windows, a locked file on Linux). A second one finds it taken and ends, and its app joins the first. The link
-  between our apps ([`core/running_apps.py`](../../../core/running_apps.py)) only tells who is there: two that start at
-  the same moment would each see nobody. Test: twenty pairs started together leave one process and one device open.
+  on Windows, a locked file on Linux). The lock, the pipe, the record and the shared memory carry the realm of the data
+  folder in their names, as the link between our apps does (`running_apps.shared_realm`): a test's player on a folder of
+  its own must never find, steer or hear the user's (plan audit, 27 Dec). Test: two realms side by side see nothing of
+  each other. A second one finds it taken and ends, and its app joins the first. The link between our apps
+  ([`core/running_apps.py`](../../../core/running_apps.py)) only tells who is there: two that start at the same moment
+  would each see nobody. Test: twenty pairs started together leave one process and one device open.
 - [ ] **Never two layers of signal.** A Visualizer has one source: the music process's memory while SMP plays, Windows'
   output otherwise, never both.
 - [ ] **Never two players on the screen.** The standalone player, started while a Dashboard has SMP on, hands its files
@@ -277,8 +280,10 @@ job of Windows' own, which ends everything the saver started when the PC is unlo
       connection](#2c-three-of-our-programs-open-at-once-lead-26-dec-2026), with the basic set and nothing more. Changed
       26 Dec: on 23 Dec the lead had put it behind Windows' media session, as Spotify is.
 - [ ] Its Visualizer hears SMP with the same worker the Dashboard uses. The worker reads the music process's shared
-  memory when SMP is what plays, and listens to Windows' output otherwise. Reading opens no device and starts nothing.
-  It is also the only way while SMP has the device to itself, because then Windows' output has nothing to listen to.
+  memory when SMP is what plays, and listens to Windows' output otherwise. The same if it cannot read that memory,
+  because one of the two apps is older: a reader refuses a version it does not know, and today the Visualizer would then
+  stand still (plan audit, 27 Dec). Reading opens no device and starts nothing. It is also the only way while SMP has
+  the device to itself, because then Windows' output has nothing to listen to.
 - [ ] Settings of the player are neither read nor changed there.
 
 **Pausing the Dashboard never touches the music.** The pause holds pictures (decision 14 of the [pause

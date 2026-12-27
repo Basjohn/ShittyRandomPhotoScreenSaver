@@ -1,0 +1,182 @@
+{
+ "mode": "spectrum",
+ "music": [
+  "anything_mixed2",
+  1620,
+  [
+   180,
+   300
+  ]
+ ],
+ "size": [
+  1920,
+  1080
+ ],
+ "parts": [
+  8,
+  4
+ ],
+ "card": {
+  "device_name": null,
+  "driver_version": null
+ },
+ "packs": "a4036b88389d54b9",
+ "settings": [
+  "enabled",
+  "expanded_display_requested",
+  "fullscreen_overlays",
+  "mode",
+  "mode_activation",
+  "monitor",
+  "position",
+  "preset_bubble",
+  "preset_concrete_rain",
+  "preset_devcurve",
+  "preset_extruded_bubble",
+  "preset_extruded_spectrum",
+  "preset_oscilloscope",
+  "preset_references",
+  "preset_shockwave_grid",
+  "preset_spectrum",
+  "preset_sphere",
+  "preset_waveform_ribbon",
+  "rainbow_enabled",
+  "rainbow_speed",
+  "spectrum_adaptive_sensitivity",
+  "spectrum_agc_strength",
+  "spectrum_audio_block_size",
+  "spectrum_bar_border_color",
+  "spectrum_bar_border_opacity",
+  "spectrum_bar_count",
+  "spectrum_bar_fill_color",
+  "spectrum_bar_gap",
+  "spectrum_border_radius",
+  "spectrum_drop_speed",
+  "spectrum_dynamic_floor",
+  "spectrum_dynamic_range_enabled",
+  "spectrum_extra_calm",
+  "spectrum_fill_gradient",
+  "spectrum_fill_tip_color",
+  "spectrum_ghost_alpha",
+  "spectrum_ghost_color",
+  "spectrum_ghost_color_source",
+  "spectrum_ghost_decay",
+  "spectrum_ghost_gradient",
+  "spectrum_ghost_tip_color",
+  "spectrum_ghosting_enabled",
+  "spectrum_gloss",
+  "spectrum_glow_color",
+  "spectrum_glow_enabled",
+  "spectrum_glow_intensity",
+  "spectrum_glow_placement",
+  "spectrum_glow_sharpness",
+  "spectrum_input_gain",
+  "spectrum_kick_lane_gain",
+  "spectrum_lane_strengths_linear",
+  "spectrum_lane_strengths_mirrored",
+  "spectrum_lane_transient_mix",
+  "spectrum_manual_floor",
+  "spectrum_mirrored",
+  "spectrum_notch_positions_linear",
+  "spectrum_notch_positions_mirrored",
+  "spectrum_pattern",
+  "spectrum_pattern_anchor",
+  "spectrum_pattern_color",
+  "spectrum_pattern_scale",
+  "spectrum_pattern_strength",
+  "spectrum_peak_cap_color",
+  "spectrum_peak_cap_thickness",
+  "spectrum_peak_caps",
+  "spectrum_profile_floor",
+  "spectrum_rainbow_border",
+  "spectrum_rainbow_enabled",
+  "spectrum_rainbow_fill",
+  "spectrum_rainbow_ghost",
+  "spectrum_rainbow_speed",
+  "spectrum_render_mode",
+  "spectrum_sensitivity",
+  "spectrum_shape_nodes",
+  "spectrum_transient_clamp",
+  "spectrum_transient_pulse_gain",
+  "spectrum_unique_colors",
+  "spectrum_visual_smoothing",
+  "spectrum_visual_smoothing_enabled",
+  "spectrum_wave_amplitude",
+  "visualizers_enabled",
+  "when_nothing_plays"
+ ],
+ "entries": {
+  "bare": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 82,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270ab8c55da96c95d1d10cd627010cd627010cd627010cd6270995e7fb10a15df077c40558e99aa7202aa4b48298756ec95a8fc01045ffe2031f75e804dd839e768",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62700876d57fc7114a0f10cd627010cd627010cd627010cd6270b717c437b767e215b1eae893c432e6515f9a912e70cad74d7655277a3322e0c96885e0a9e220812138ff868bccc1c4b55e21cad70000312c50d04d72f2d039b8db158566138a6ee8"
+   ]
+  },
+  "glow": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 82,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270243bb7c415e0117b10cd627010cd627010cd627010cd627069c90815772aee2bb20caed4764e87ed62bcf34870f0fe3cb77175666b172b632166d56395e1f5e9",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627076246640042acff410cd627010cd627010cd627010cd6270521291abcb84ba006a12b740f197114d79efd0027eb649f2c19df15758c0eb8576869c7ef0b6f453323fbd5b464746431c1c8d4be4a2b2d07044517055f18eee6d648501fa1637bb"
+   ]
+  },
+  "ghost": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 82,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62706f7302badd8256fb10cd627010cd627010cd627010cd62701d4c51ff0d896053ea69184e11ff71dd84873f67bbf2acd112627b3d4ef48e84532679ae531c338f7c40558e39b4a10e282639eddcfc3256b0a14762900324583865b75cd839e768",
+    "6c04f2bc10cd627010cd627010cd627010cd627010cd627010cd627022bddcdc24b83e0b376c14d585afdceb10cd627010cd6270d63fc40371913f07d0156fa1b1eae8933e2d03bf5bee9d116efecfa0c62965ec8a0a7c90d473ee7ae220812138ff868bccc1c4b55e21cad7904f06b54dc8c38ff2d039b8db158566138a6ee8"
+   ]
+  },
+  "peak_caps": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 82,
+   "pictures": [
+    "616949b710cd627010cd627010cd627010cd627010cd627010cd6270b66cae391202f414fc9e50f310cd627010cd627010cd627010cd627098b5d3b5e3d36d1dab8c55da74a7f7683c10997371975ac700c4049507d7fa6bbb29e3720a15df077c40558e99aa7202aa4b4829a85c878b926ab65b5ffe2031f75e804dd839e768",
+    "e4c5d53910cd627010cd627010cd627010cd627010cd627010cd62704f3cddea04d5c42a6f28fde45565fdfb10cd627010cd627024859075c13336ea149480eeb1eae893c432e65172d929014d5bdc97ce26ec1e9d9f50f16885e0a9e220812138ff868bccc1c4b55e21cad70000312c50d04d72f2d039b8db158566138a6ee8"
+   ]
+  },
+  "fill_gradient": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 82,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62704695ee21968b92cf10cd627010cd627010cd627010cd6270e3a41f3e84794be8813c69922aedc2178783eb86712a3e35c70e0c061a56891f9e1ea3ded55d27ec",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627005b30464312d1e8010cd627010cd627010cd627010cd6270587e01dd3a1e3863fc0cb7ed2d431045f9c92e4bf9b29fece43a6448237e9b19315d46b70ad172ccb9c2871fae1032e26e07bc3f49318342f3f1b3d8e7dd1d012af90690f8c42b83"
+   ]
+  },
+  "rainbow": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 82,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62700f47341dd6e6d9d610cd627010cd627010cd627010cd6270f2e9e0070dfdb53f51456025195a970e4283ff0bd745ec23783be901b5e296a7878c24f735071691",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270d48018ebe10c1edb10cd627010cd627010cd627010cd627009cb7e1acd1e63b02db02151c3bd52f603269fab7ceb1611655ba98410124125593ee79ffe1083476e0dbd4b8cf357aee8dfa35b5315f4ac622810784e8946c9a37cbf1b06ed475e"
+   ]
+  },
+  "pattern": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 82,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270c7acb5c6addb10fd10cd627010cd627010cd627010cd62702cee050662d74c39ef2fce4bd9064942f92a3cf4f713060f4946f213e3fac9c1aa15edab0ac27b54",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62702f3d642bc7114a0f10cd627010cd627010cd627010cd6270b717c437c49782dc0824e24763e1bf7e1db9c86329dcea5d6512b0a37d76ce01395d2bdc51c5e49d082e543e28a127128125f03db375ffa577d6a7516ff6e936839f29610a410262"
+   ]
+  },
+  "all": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 82,
+   "pictures": [
+    "616949b710cd627010cd627010cd627010cd627010cd627010cd6270b66cae396dbc94de31d1647810cd627010cd627010cd627010cd62709534e03afe976f3e9d24f641cbba4992a85ac464daa89466026b1dd859ee169fe6a3f2c1cee69b99c64f7e25d0d875e9ba9a1537af89e0325afd05e16fa59c24481017fcdd67efa0",
+    "980c45f510cd627010cd627010cd627010cd627010cd627010cd62707d4c63461a99e1a6e820dd8bc007436010cd627010cd6270e277360668b33f7dce59ddb9e0eda2b42a32f5b09bc3b18f4b7637efd41cee55bdf7d2535b87cb8cae9b25bfad61be37bf91363f56163fd450d5410d78aebd569e9786cf7f6ffc8747af9c31"
+   ]
+  }
+ }
+}

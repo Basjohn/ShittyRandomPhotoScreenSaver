@@ -355,10 +355,13 @@ From the auditor's last list and my own eyes, places at 1920x1080.
   - Proof: a start from the file is the same picture to the bit as the finished one it was written from; the longest
     frame while it is written, read and taken over beside today's; a turn straight after a load beside today's; card to
     fullscreen and back with music, both streets; two displays of different sizes; Windows and Linux.
-- [ ] **What a new size costs today comes first** (lead, 27 Dec). A drag takes 23 to 31 ms a frame
-      ([side defect](../SideDefects.md)). Suspect, read in the code and not measured: `ModeStorage` empties every image
-      of a new size by an upload of zeros, some 341 MB at 4K, though the first record fills them anyway. Fullscreen and
-      card pay it once at each swap.
+- [ ] **What a new size costs today comes first** (lead, 27 Dec). A drag takes 23 to 31 ms a frame ([side
+      defect](../SideDefects.md)). Suspect, read in the code and not measured: `ModeStorage` empties every image of a
+      new size by an upload of zeros, some 341 MB at 4K, though the first record fills them anyway. Fullscreen and card
+      pay it once at each swap. Measured first. If it is the zeros, Concrete Rain asks for images that are not emptied,
+      each by its name in its own program, and its progress row stays emptied; the core goes on emptying everybody
+      else's, because Extruded Bubble fills its images in parts over many steps and would show what lay there before
+      (plan audit, 27 Dec).
 - [ ] The mode's clocks grow coarse after a day without a restart ([side defect](../SideDefects.md)).
 - [ ] Not measured: the frame rate live; the frame's cost with the windows' depth (no pass and no sample more, a little
       arithmetic while a voice is heard); that depth under DLSS or FSR in motion; the frame's cost on an idle card (the

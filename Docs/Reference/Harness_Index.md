@@ -126,6 +126,9 @@ reaction, onset lag, how the voice's places follow the PCM voice, time near a ce
 lights and the tracer's way; production DSP on the recording's PCM),
 `python -m tools.visualizer_replay.light_flicker --mode MODE --preset N --out DIR` the flashes a second of any mode's
 drawn light against the epilepsy limits (WCAG 2.3.1, ITU-R BT.1702-3),
+`python tools/visualizer_replay/pixel_keys.py check [MODE ..]` whether the modes still draw the pictures they drew (a
+few stored sums for each feature; all in 45 s; [when, and what to do when a look changes on
+purpose](../Guides/Fast_Reactivity_Baselines.md#9-pixels-a-few-keyed-sums-and-before-against-after)),
 `python -m tools.visualizer_replay.mode_load --modes MODE ... --details High Performance` what a mode asks of card and
 processor at each 3D Quality, preset and size (through `tools/run_turn.py --alone`), and
 `python -m tools.visualizer_replay.mode_audit` audits the modes in its `MODES` (Spectrum, Oscilloscope, DevCurve,

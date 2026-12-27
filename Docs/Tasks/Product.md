@@ -45,10 +45,10 @@ Context
 
 Checklist
 
-- [ ] M2b, Spectrum's width-scaled bar count (operator, 8 Nov: "20% more if fullscreen and horizontal"): the display
+- [x] M2b, Spectrum's bar count at full display (operator, 8 Nov: "20% more if fullscreen and horizontal"): the display
   rule is built (`widgets/spotify_visualizer/spectrum_display_bar_count.py`, round(1.2 x) bars, cap 64, resampled by the
-  renderer); the width-ratio DSP recompute of plan 01 M2b stays open and needs the hidden activation transaction (an
-  engine bar-count change bumps its generation). Spectrum's own edge fade is part of it.
+  renderer), and that is all of it: the count by the width's ratio with its own DSP, of 7 Nov, is overtaken by that
+  later word and would change how Spectrum reacts (closed by the lead, 27 Dec).
 - [ ] Bright-area text switch (operator's long-term item, plan 01 §G): overlay text white with a soft shadow should turn
       black where the Visualizer behind it is bright, with no per-frame read-back (a `ShaderEffect` on the text sampling
       the already-rendered frame, or a tiny luminance probe only while an overlay shows). Not built.
