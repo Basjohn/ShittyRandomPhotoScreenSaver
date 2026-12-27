@@ -428,7 +428,7 @@ need a sky) and `all` (the frozen settings as they are).
 
 | What changes | What is done, in the same commit |
 | --- | --- |
-| Nothing in the look: an optimisation, a new core module, a tidier shader | `check MODE` (3 to 15 s a mode, Concrete Rain 50; all eight in 95). It must say SAME |
+| Nothing in the look: an optimisation, a new core module, a tidier shader | `check MODE` (3 to 15 s a mode, Extruded Bubble 35, Concrete Rain 50; all nine in 130). It must say SAME |
 | One feature's look, as asked for | `take MODE --feature NAME all --why "..."`, with the keys that stand under it; then `check MODE`: every other key must be as it was |
 | A new feature | Its key in `FEATURES`, then `take` that key. The older ones hold it at its off value (11.2) and are not taken again |
 | A feature goes | Its key out of `FEATURES`, `drop MODE --feature NAME`, then `take` of `all` |
@@ -444,9 +444,12 @@ need a sky) and `all` (the frozen settings as they are).
 - Concrete Rain has no frozen settings of a reactivity proof, so its store keeps its own (`own`), and a new default
   moves nothing. Each of its keys waits for a finished street, hence the 50 s. Its keys stand still: a view that moves
   is held by its tests.
-- **Not in yet:** Extruded Bubble (its glass is being worked on) and Waveform (its cost is being worked on, and the
-  stepped edge of a ribbon's sheet is a question to the operator in [the side defects](../Tasks/SideDefects.md)). Few
-  pixels show Neon Lake's nebula and star glow, so those two keys are the weakest.
+- Extruded Bubble has 19 keys; its `bare` is still, dark water. The frozen settings draw the traced glass, and
+  `clear_glass` the other. Every ice key holds the ice's other parts at none, so each part is seen alone; `near_layer`
+  has a wide lens and great bubbles, or nothing would stand before the sharp plane.
+- **Not in yet:** Waveform (its cost is being worked on, and the stepped edge of a ribbon's sheet is a question to the
+  operator in [the side defects](../Tasks/SideDefects.md)). Few pixels show Neon Lake's nebula and star glow, so those
+  two keys are the weakest; Extruded Bubble's is `clear_glass`, a soft change over the whole of each bubble.
 
 **Before against after** is the closer look for a change that puts pixels at risk where the keys do not reach: another
 size, a longer passage, a mode without keys. A P that differs from an older run is no finding.
