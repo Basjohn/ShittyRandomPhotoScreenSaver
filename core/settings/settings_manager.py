@@ -42,7 +42,6 @@ from core.settings.resample_filter_input_compat import (
     normalize_resample_filter,
 )
 from core.settings.change_set import MAIN_OWNER, VISUALIZER_OWNER
-from core.settings.models.visualizer import VisualizerSettings
 from core.settings.structured_roots import (
     STRUCTURED_SETTINGS_ROOTS,
     merge_missing_structured_defaults,
@@ -1354,10 +1353,6 @@ class SettingsManager(QObject):
 
         return StorageRoot(self.get_settings_dir())
 
-    def get_organization_name(self) -> str:
-        """Return the organization identity owned by this manager."""
-        return self._organization
-
     @staticmethod
     def _to_plain_value(value: Any) -> Any:
         if isinstance(value, Mapping):
@@ -1781,10 +1776,6 @@ class SettingsManager(QObject):
                 self.set(k, v)
 
     # Typed helpers -----------------------------------------------------
-    def get_spotify_visualizer_settings(self) -> VisualizerSettings:
-        """Return typed settings for the Spotify visualizer widget: every mode's (``VisualizerSettings``)."""
-        return VisualizerSettings.from_settings(self)
-
     def resolve_visualizer_mode_activation(self, mode: str) -> ResolvedModeActivation | None:
         """The stored Visualizer section's canonical activation with ``mode`` active, and its settings model.
 
@@ -1820,66 +1811,6 @@ class SettingsManager(QObject):
             if current is section and same_inputs_token(inputs_token(), token):
                 memo.remember(section, target, resolved, token=token)
         return resolved
-
-    def set_spotify_visualizer_settings(self, model: VisualizerSettings) -> None:
-        """Persist one typed visualizer snapshot as an atomic widgets-root write.
-
-        Build the complete section first, then normalize and persist it through
-        one widgets-root transaction while preserving every sibling widget.
-        ``model`` holds every mode (``get_spotify_visualizer_settings``): a composite built for one activation
-        (``VisualizerSettings.for_activation``) is refused, since storing it would reset every mode it lacks.
-        """
-        from core.settings.models.visualizer import VISUALIZER_MODE_IDS
-
-        missing = [mode_id for mode_id in VISUALIZER_MODE_IDS if mode_id not in model.modes]
-        if missing:
-            raise ValueError("set_spotify_visualizer_settings needs every mode's settings; this composite lacks "
-                             + ", ".join(missing))
-        prefix = "widgets.spotify_visualizer."
-        visualizer_section = {
-            key[len(prefix):]: value
-            for key, value in model.to_dict().items()
-            if key.startswith(prefix)
-        }
-
-        with self._lock:
-            revision = self._store_state_revision()
-            stored_widgets = self._settings.value("widgets", {})
-            widgets = dict(stored_widgets) if isinstance(stored_widgets, Mapping) else {}
-            widgets["spotify_visualizer"] = visualizer_section
-            with self._settings.change_set():
-                widgets = self._store_widgets_root_locked(widgets)
-            self._invalidate_cache_for_key_locked("widgets")
-            self._settings.sync()
-            changed = self._store_changed_since(revision)
-
-        if not changed:
-            return
-        self._publish_store_change("widgets", widgets, stored_widgets)
-        logger.debug("Spotify visualizer settings persisted as one normalized widgets root")
-
-    def reset_visualizers_to_defaults(self) -> None:
-        """Reset only the spotify visualizer settings to canonical defaults."""
-        from core.settings.defaults import get_default_settings
-
-        defaults = get_default_settings(self._application)
-        widgets_defaults = defaults['widgets']
-        vis_defaults = widgets_defaults.get('spotify_visualizer', {})
-        if not isinstance(vis_defaults, Mapping):
-            logger.debug("No spotify_visualizer defaults found during reset request")
-            return
-
-        normalized_defaults = normalize_visualizer_section_mapping(
-            vis_defaults,
-            apply_preset_overlay=False,
-        )
-        widgets = self.get('widgets')
-        if isinstance(widgets, Mapping):
-            widgets_dict = dict(widgets)
-        else:
-            widgets_dict = {}
-        widgets_dict['spotify_visualizer'] = normalized_defaults
-        self.set('widgets', widgets_dict)
 
     def save(self) -> None:
         """Request ordered persistence of the current in-memory revision."""
@@ -2359,21 +2290,6 @@ class SettingsManager(QObject):
         logger.info("Settings reset to defaults (preserved: %s)", list(preserved.keys()))
         self._publish_store_change('*', None, self._MISSING)
     
-    def get_all_keys(self) -> List[str]:
-        """Get all setting keys."""
-        with self._lock:
-            base_keys = list(self._settings.allKeys())
-            seen = set(base_keys)
-            for root in self._STRUCTURED_ROOTS:
-                root_value = self._get_structured_root_locked(root)
-                if not root_value:
-                    continue
-                for dotted in self._iter_structured_keys(root, root_value):
-                    if dotted not in seen:
-                        base_keys.append(dotted)
-                        seen.add(dotted)
-            return base_keys
-    
     def contains(self, key: str) -> bool:
         """Check if a setting key exists."""
         key = self._canonicalize_key(key)
@@ -2540,15 +2456,6 @@ class SettingsManager(QObject):
         self._settings.setValue(root, mapping)
         return True
 
-    def _iter_structured_keys(self, prefix: str, mapping: Mapping[str, Any]) -> List[str]:
-        dotted_keys: List[str] = []
-        for key, value in mapping.items():
-            dotted = f"{prefix}.{key}" if prefix else key
-            dotted_keys.append(dotted)
-            if isinstance(value, Mapping):
-                dotted_keys.extend(self._iter_structured_keys(dotted, value))
-        return dotted_keys
-
     def get_section(self, section: str, default: Any = None) -> Any:
         """Return a whole section value (e.g. 'widgets', 'transitions').
 
@@ -2701,11 +2608,6 @@ class SettingsManager(QObject):
         """Delegates to core.settings.sst_io (``categories``: a partial, merged import)."""
         from core.settings.sst_io import import_from_sst
         return import_from_sst(self, path, merge, categories)
-
-    def preview_import_from_sst(self, path: str, merge: bool = True) -> Dict[str, Any]:
-        """Delegates to core.settings.sst_io."""
-        from core.settings.sst_io import preview_import_from_sst
-        return preview_import_from_sst(self, path, merge)
 
 
 def _without_filled_keys(data: Mapping[str, Any], filled: Any) -> tuple[dict[str, Any], set[str]]:

@@ -279,7 +279,6 @@ def _file_actions(root, tmp_path, mode):
         ("the overwrite check", lambda: preset_file.preset_file_state(vp.get_preset_file_path(mode, 1))),
         ("settings export", lambda: sst_io.export_to_sst(store, str(snapshot))),
         ("the import chooser", lambda: sst_io.available_snapshot_categories(str(snapshot))),
-        ("the import preview", lambda: sst_io.preview_import_from_sst(store, str(snapshot))),
         ("settings import", lambda: sst_io.import_from_sst(store, str(snapshot))),
         ("preset export", lambda: transfer.export_visualizer_presets_zip(archive)),
         ("preset import", lambda: transfer.import_visualizer_presets_archive(archive)),

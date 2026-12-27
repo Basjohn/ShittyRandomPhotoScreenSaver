@@ -502,7 +502,7 @@ def _store(settings) -> str:
     from core.settings.fullscreen_overlays import FULLSCREEN_OVERLAYS_KEY
 
     snapshot = {}
-    for key in sorted(settings.get_all_keys()):
+    for key in sorted(settings._settings.allKeys()):
         value = deepcopy(settings.get(key))
         if key == "widgets" and isinstance(value, dict):
             value.get("spotify_visualizer", {}).pop("fullscreen_overlays", None)

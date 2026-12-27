@@ -98,10 +98,6 @@ def test_geometry_import_reconciles_changed_route_before_runtime_and_preserves_s
     widgets["monitor_bindings"]["weather"] = {"monitor": "1", "screen": "serial:REMOTE"}
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    preview = settings_manager.preview_import_from_sst(str(path))
-    assert preview["widgets"][1]["monitor_bindings"]["clock"] == {
-        "monitor": "2", "screen": "serial:LG",
-    }
     assert settings_manager.import_from_sst(str(path), categories=("geometry",))
     bindings = settings_manager.get("widgets.monitor_bindings")
     assert bindings["clock"] == {"monitor": "2", "screen": "serial:LG"}

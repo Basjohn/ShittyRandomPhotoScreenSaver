@@ -733,9 +733,7 @@ def test_profile_identity_is_manager_owned_not_an_sst_fallback_default() -> None
     sst = _text("core/settings/sst_io.py")
 
     assert "return self._application" in manager
-    assert "return self._organization" in manager
     assert 'getattr(self, "_application", "Screensaver")' not in manager
-    assert 'getattr(self, "_organization", "ShittyRandomPhotoScreenSaver")' not in manager
     assert "app_name = mgr.get_application_name()" in sst
     assert 'getattr(mgr, "_application", "Screensaver")' not in sst
 

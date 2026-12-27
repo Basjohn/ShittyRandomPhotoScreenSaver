@@ -73,30 +73,6 @@ def test_settings_startup_seeds_raw_sphere_before_default_fill_and_reopen_is_sta
     assert second["sphere_analysis_notch_positions"] == first["sphere_analysis_notch_positions"]
 
 
-def test_visualizer_reset_persists_canonical_sphere_owned_state_without_resetting_other_widgets(tmp_path):
-    from core.settings.settings_manager import SettingsManager
-    from core.settings.defaults import get_default_settings
-
-    profile = "SphereReset"
-    manager = SettingsManager(application=profile, storage_base_dir=tmp_path)
-    manager.set("widgets.media.show_artwork", False)
-    media_before = manager.get("widgets.media")
-    for key, value in {
-        "sphere_bar_count": 57, "sphere_fill_color": [12, 23, 34, 79],
-        "sphere_edge_color": [45, 56, 67, 113],
-        "sphere_taste_the_rainbow_speed": .173, "sphere_taste_the_rainbow_extent": .81,
-        "sphere_analysis_notch_positions": [[0., "Bass"], [.19, "Mid"], [.73, "Treble"], [1., "End"]],
-    }.items():
-        manager.set(f"widgets.spotify_visualizer.{key}", value)
-    manager.reset_visualizers_to_defaults()
-    assert manager.flush()
-    reopened = SettingsManager(application=profile, storage_base_dir=tmp_path)
-    canonical = get_default_settings(profile)["widgets"]["spotify_visualizer"]
-    actual = reopened.get("widgets.spotify_visualizer")
-    assert {key: value for key, value in actual.items() if key.startswith("sphere_")} == {key: value for key, value in canonical.items() if key.startswith("sphere_")}
-    assert reopened.get("widgets.media") == media_before
-
-
 @pytest.mark.parametrize("dotted", (False, True))
 def test_old_sphere_profile_copies_raw_spectrum_once_and_preserves_explicit_values(dotted):
     from core.settings.visualizer_mode_registry import get_owned_mode_setting_keys

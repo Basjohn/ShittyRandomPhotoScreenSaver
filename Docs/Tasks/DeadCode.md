@@ -31,14 +31,11 @@ look at what the player will touch, then what is already known, one subject to a
 ## Order of work
 
 - [ ] **1. What the fresh look found and is not cut yet** (27 Dec). The look covered the whole repository: every name
-  counted, then what the program and the tools reach from their starts. Four cuts followed it: everything nobody calls,
+  counted, then what the program and the tools reach from their starts. Five cuts followed it: everything nobody calls,
   state written and never read, the event bus down to what is used, the background lane, the child floor of Edit and the
   count of display pictures, signals nobody hears, the Reddit helper's old shutdown message, fields of the mode specs,
-  the drawn range slider and Edit's north marker (5,300 lines, tests included). What is left, by what it costs whoever
-  builds the player:
-  - **Ways into the settings nobody takes:** `SettingsManager.set_spotify_visualizer_settings`, `get_...` of the same,
-    `reset_visualizers_to_defaults`, `preview_import_from_sst`, `get_organization_name`, `get_all_keys`. A test may hold
-    one: the test goes over to the way in use.
+  the drawn range slider, Edit's north marker and six ways into the settings with the import's preview (5,700 lines,
+  tests included). What is left, by what it costs whoever builds the player:
   - **The shaders' maths a second time, in Python, for tests alone** (about 900 lines: `scene3d*.py`, `slide.py`,
     `heightfield.py`, several `*_program.py` in `rendering/gl_programs/`). What a test needs moves to the tests, the
     rest goes. Last, and with `pixel_keys.py check`.

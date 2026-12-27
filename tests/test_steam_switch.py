@@ -11,7 +11,7 @@ from core.settings.capability_activation import is_widget_switched_on, set_widge
 from core.settings.layout_slots import apply_layout_slot, layout_slot_cards, save_layout_slot, stored_layout_slot
 from core.settings.settings_manager import SettingsManager
 from core.settings.sst_io import (
-    available_snapshot_categories, export_to_sst, import_from_sst, preview_import_from_sst,
+    available_snapshot_categories, export_to_sst, import_from_sst,
 )
 from core.settings.steam_switch_input_compat import STEAM_SWITCH_VERSION_KEY, bridge_steam_switch
 from rendering.quick.widgets.family_binder import default_ordinary_family_adapters
@@ -125,8 +125,7 @@ def _older_file(tmp_path, widgets):
 def test_an_older_settings_file_brings_its_cards_along(tmp_path, merge):
     manager = _load(tmp_path, _profile(tmp_path))
     path = _older_file(tmp_path, _widgets(False, ("abandonment_issues", "friend_pulse")))
-    old, new = preview_import_from_sst(manager, path, merge=merge)["widgets"]
-    assert (_shown(old), _shown(new)) == (set(), {"abandonment_issues"})
+    assert _shown(manager.get("widgets")) == set()
     assert import_from_sst(manager, path, merge=merge) is True
     assert _shown(manager.get("widgets")) == {"abandonment_issues"}
 

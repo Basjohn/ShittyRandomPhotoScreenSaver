@@ -169,7 +169,7 @@ def test_startup_migrates_exact_legacy_urls_once_preserving_custom_variants(qt_a
     assert read_pool_selection(again) == selection
 
 
-def test_sst_legacy_mixed_sources_preview_and_import_share_migration(qt_app, settings, tmp_path):
+def test_an_import_with_the_old_mixed_sources_migrates_them(qt_app, settings, tmp_path):
     import json
     from sources.rss.constants import LEGACY_CURATED_RSS_FEEDS
     legacy = LEGACY_CURATED_RSS_FEEDS["NASA JPL Photojournal"]
@@ -177,8 +177,6 @@ def test_sst_legacy_mixed_sources_preview_and_import_share_migration(qt_app, set
     sst = tmp_path / "old.sst"
     sst.write_text(json.dumps({"snapshot": {"sources": {"rss_feeds": [legacy, custom]}}}), encoding="utf8")
     before = read_pool_selection(settings)
-    preview = settings.preview_import_from_sst(str(sst))
-    assert read_pool_selection(settings) == before
     assert settings.import_from_sst(str(sst))
     assert read_pool_selection(settings) == WallpaperPoolSelection(True, ("nasa.space",), before.discovery_order)
     assert settings.get("sources.rss_feeds") == [custom]

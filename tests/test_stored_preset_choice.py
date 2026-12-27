@@ -200,11 +200,10 @@ def test_a_new_profile_and_a_reset_start_on_the_first_preset_whichever_that_is(t
     first, last = titles[0].title(), titles[-1].title()
     manager = _start(tmp_path)
     assert _plays(manager)[0] == first
-    for reset in (manager.reset_visualizers_to_defaults, manager.reset_to_defaults):
-        _choose_on_the_settings_page(manager, _titles().index(last))
-        assert _plays(manager)[0] == last
-        reset()
-        assert _plays(manager)[0] == first
+    _choose_on_the_settings_page(manager, _titles().index(last))
+    assert _plays(manager)[0] == last
+    manager.reset_to_defaults()
+    assert _plays(manager)[0] == first
 
 
 def test_a_profile_left_on_the_default_keeps_its_preset_after_a_swap(tmp_path, shipped):

@@ -36,9 +36,9 @@ load session. The boxes own the status.
   representative test-owned profile and existing write counters, not mutable operator presets.
 - [ ] Trace callers that round-trip `get("display")` against stored `display.*` leaves. Reproduce a changed
   route/backend before treating the historical default-return observation as a product defect.
-- [ ] Finish the bounded source audit of direct settings-file readers, `visualizer_presets.py` and
-  `set_spotify_visualizer_settings` callers against the current owner-file/notification contract. Prior technical-key
-  routing proof did not inspect every such reader; do not infer whole-caller acceptance.
+- [ ] Finish the bounded source audit of direct settings-file readers and `visualizer_presets.py` against the current
+  owner-file/notification contract. Prior technical-key routing proof did not inspect every such reader; do not infer
+  whole-caller acceptance.
 - [ ] The remaining Extruded Spectrum and real-dialog listener/interaction checks, with test-owned settings;
   earlier read-count proof does not establish perceived Studio response.
 - [ ] Verify Studio Undo through the real dialog control path where current coverage only calls the save directly.

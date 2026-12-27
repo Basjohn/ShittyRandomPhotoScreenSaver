@@ -41,7 +41,7 @@ def test_existing_profile_migrates_retired_lanczos_bool_before_defaults(
         manager._settings.sync()
 
     reloaded = SettingsManager(
-        organization=manager.get_organization_name(),
+        organization=manager._organization,
         application=manager.get_application_name(),
         storage_base_dir=tmp_path / "persisted",
     )
@@ -62,7 +62,7 @@ def test_existing_current_resample_filter_wins_over_retired_bool(tmp_path) -> No
         manager._settings.sync()
 
     reloaded = SettingsManager(
-        organization=manager.get_organization_name(),
+        organization=manager._organization,
         application=manager.get_application_name(),
         storage_base_dir=tmp_path / "current_wins",
     )
@@ -80,7 +80,7 @@ def test_invalid_resample_filter_repairs_to_canonical_smooth(tmp_path) -> None:
         manager._settings.sync()
 
     reloaded = SettingsManager(
-        organization=manager.get_organization_name(),
+        organization=manager._organization,
         application=manager.get_application_name(),
         storage_base_dir=tmp_path / "invalid",
     )
