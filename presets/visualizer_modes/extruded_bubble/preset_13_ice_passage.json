@@ -72,6 +72,7 @@
         "extruded_bubble_dissolve": true,
         "extruded_bubble_doublets": 0.0,
         "extruded_bubble_size_variety": 1.0,
+        "extruded_bubble_leader": true,
         "extruded_bubble_columns": 0.0,
         "extruded_bubble_bubble_spread": 1.0,
         "extruded_bubble_stream_direction": [

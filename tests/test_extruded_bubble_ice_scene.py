@@ -218,6 +218,48 @@ def test_one_bubble_leads_through_the_middle_distance_and_there_is_always_a_next
     assert np.ptp(sizes) < 1e-6 and alone > 0.85 * len(sizes)                 # the same size at any time, and nearly always in sight
 
 
+def _switched(first, then, *, seconds=30.0, after=60.0, seed=11):
+    """A voyage whose bubble that leads is switched while they are under way: what is there just before, just after, and to the end."""
+    from dataclasses import replace
+
+    from widgets.spotify_visualizer.extruded_bubble_simulation import ExtrudedBubbleControls, ExtrudedBubbleSimulation, MusicInput
+
+    controls = ExtrudedBubbleControls(large_count=(6.0, 9.0), mid_count=(30.0, 40.0), large_size=1.75, small_size=0.75, size_variety=1.0, collision_scope="off",
+                                      stream_path=(-1.0, -0.78, 0.0, 1.0, 0.78, 0.0), emission_geometry="SCENE", surface_scene=True, stream_speed=(0.1, 0.2), lumps=0.42)
+    made, seen = ExtrudedBubbleSimulation(seed), []
+    for step in range(round((seconds + after) * 30)):
+        made.advance(MusicInput(1.0 / 30.0, True, 0.5, body_bands=(0.5, 0.25, 0.2)), replace(controls, led=first if step < seconds * 30 else then))
+        seen.append({b.ident: (b.large, np.array([b.x, b.y, b.z]), b.radius, b.alpha) for b in made._bubbles if b.popping < 0 and not b.leaving})
+    at = round(seconds * 30)
+    return seen[at - 1], seen[at], seen[at:]
+
+
+def _a_leaders_size():
+    from widgets.spotify_visualizer.extruded_bubble_simulation import LEADS
+
+    return pytest.approx(1.75 * LEADS)
+
+
+@pytest.mark.parametrize("first", [True, False])
+def test_switching_the_leader_moves_no_bubble_that_is_under_way(first):
+    before, after, _rest = _switched(first, not first, after=0.1)
+    stay = before.keys() & after.keys()
+    assert len(stay) >= len(before) - 2 and len(after) <= len(before) + 2                # one step's comings and goings, no new water
+    for who in stay:
+        (_, was, size, seen), (_, now, still, shown) = before[who], after[who]
+        assert np.linalg.norm(now - was) < 0.4 and still == size and abs(shown - seen) < 0.2
+
+
+def test_switched_off_the_last_that_led_goes_its_way_and_none_follows_and_switched_on_the_next_comes():
+    size = _a_leaders_size()
+    led = lambda bubbles: {who for who, (large, _at, radius, _a) in bubbles.items() if large and radius == size}
+    before, _after, rest = _switched(True, False)
+    assert led(before) and led(rest[0]) >= led(before) and not set().union(*map(led, rest)) - led(before)
+    assert not led(rest[-1]) and sum(large for large, *_ in rest[-1].values()) >= 3       # the others go on coming
+    before, _after, rest = _switched(False, True)
+    assert not led(before) and led(rest[-1]) and len(set().union(*map(led, rest))) >= 2    # and there is always a next
+
+
 def _covers(made, there):
     """How many bubbles of a like size, or a bubble and a lump, stand before one another as the scene's home view sees them."""
     from rendering.gl_programs.extruded_bubble_ice_lumps import LumpsUnderWay
@@ -369,7 +411,7 @@ def test_the_order_of_the_ice_scene_is_only_the_ice_scenes():
 
     ice = {"ice": True, "light_type": "Sunlit Surface", "emission_geometry": "SCENE", "ice_sheet": 0.5}
     assert ice_leads(_parameters(**ice))
-    assert not any(ice_leads(_parameters(**{**ice, **off})) for off in ({"ice": False}, {"ice_sheet": 0.0, "ice_chunks": [0.0, 0.0]}, {"emission_geometry": "BEAM"}))
+    assert not any(ice_leads(_parameters(**{**ice, **off})) for off in ({"ice": False}, {"ice_sheet": 0.0, "ice_chunks": [0.0, 0.0]}, {"emission_geometry": "BEAM"}, {"leader": False}))
 
 
 @pytest.mark.qt

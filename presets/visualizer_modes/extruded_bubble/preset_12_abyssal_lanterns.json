@@ -204,6 +204,7 @@
         ],
         "extruded_bubble_shelf_sun_height": 24.0,
         "extruded_bubble_size_variety": 0.6,
+        "extruded_bubble_leader": true,
         "extruded_bubble_small_pulse": [
           0.2,
           0.5

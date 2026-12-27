@@ -404,7 +404,7 @@ def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clu
     turned = pose["uViewToWorld"]
     seen = {"axes": (turned[0:3], turned[3:6], turned[6:9]), "aspect": card_w / card_h}
     seen["widest"] = WIDEST_SEEN if pale else ICE_WIDEST
-    if not pale and ice_leads(parameters):
+    if not pale and ice_ordered(parameters):          # led or not: the switch moves no bubble that is there
         from widgets.spotify_visualizer.extruded_bubble_simulation import LEADS
 
         seen["leads"] = LEADS * max(0.5, min(2.0, float(_own(parameters, "large_size"))))
@@ -638,7 +638,12 @@ def ice_parts(parameters) -> tuple[str, ...]:
 
 
 def ice_leads(parameters) -> bool:
-    """Whether the ice scene has its order (the simulation's ``led``): ice on or in the water, and bubbles all through it."""
+    """Whether one bubble leads and the rest keep clear of it (the simulation's ``led``): where one can, and One Bubble Leads is on."""
+    return bool(_own(parameters, "leader")) and ice_ordered(parameters)
+
+
+def ice_ordered(parameters) -> bool:
+    """Whether the scene can have the ice scene's order: ice on or in the water, and bubbles all through it."""
     return bool({"sheet", "lumps"} & {*ice_parts(parameters)}) and str(_own(parameters, "emission_geometry")) == "SCENE"
 
 

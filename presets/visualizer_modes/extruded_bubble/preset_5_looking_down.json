@@ -167,6 +167,7 @@
           10
         ],
         "extruded_bubble_large_size": 1.3,
+        "extruded_bubble_leader": true,
         "extruded_bubble_light_colour": [
           230,
           244,

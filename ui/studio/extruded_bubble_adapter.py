@@ -52,7 +52,7 @@ LAYOUT = Layout(PREFIX, (
     Page("bubbles", "Bubbles", "dots",
          "How many bubbles there are, quiet to loud, their sizes, and the bead chains and wakes between them.", (
         Panel("Bubbles", "dots", "Counts and sizes", (
-            "large_bubbles", "mid_bubbles", "large_size", "small_size", "size_variety", "doublets", "bubble_spread")),
+            "large_bubbles", "mid_bubbles", "large_size", "small_size", "size_variety", "leader", "doublets", "bubble_spread")),
         Panel("Beads & Wakes", "strand", "Chains and trails", (
             "bead_chains", "bead_size", "bead_scatter", "wake_trails", "trail_opacity",
             "soft_tails", "wake_tint")),

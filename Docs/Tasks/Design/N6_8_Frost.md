@@ -682,11 +682,13 @@ gets its control, works live and in every preset, and the preset only holds the 
 - [ ] **Lumps fall apart as they travel,** with settings in the Studio for how much and how often. *As built:* they wear
       away and shrink, none breaks, and there is no setting. Pieces are lumps by the same rule, never splinters; they
       inherit the travel and shed dust.
-- [ ] **The bubble that leads gets its controls** (found 26 Dec by the rule above). *As built:* one large bubble leads
-      and the others keep clear of it whenever there is ice on or in the water and bubbles come from all sides
-      (`ice_leads`); nothing in the Studio switches it off, sets its size (`LEADS`) or gives it to another preset.
-      *Wanted:* a control for whether one leads and how large it is, off in every other preset; here the values that
-      give today's picture.
+- [~] **The bubble that leads can be switched off** (built 27 Dec; operator: "Leading bubble absolutely needs be turn
+      offable at least"). *The control:* One Bubble Leads (`leader`), in the Studio's Bubbles panel. It is on by
+      default, which changes nothing where no bubble could lead: it needs Ice, Scene as the emission geometry (greyed
+      with that reason otherwise) and a sheet or lumps. Off, bubbles come as in a scene without ice, and none keeps
+      clear of another's way or of the lumps. Switched while bubbles are under way, each goes on as it is; only the next
+      ones follow the switch (`ice_leads`). How wide a bubble near the eye may be seen does not go by the switch
+      (`ice_ordered`), or it would jump. *Deferred:* its size (`LEADS`) has no control.
 - [ ] **Atmosphere works over its whole length on frosted bubbles** (found by the lead, 26 Dec). *As built:* frost needs
       the clear glass, and the clear glass is only whole from an Atmosphere of .4 (`EB_CLEAR_WHOLE`), so with Frost on
       everything below that draws the same (`glass_atmosphere`). Its tooltip says so since 26 Dec. *Wanted:* which glass

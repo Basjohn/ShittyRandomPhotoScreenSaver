@@ -1311,6 +1311,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'extruded_bubble_lanterns_voice_colour': [255, 150, 68, 255],
                                     'extruded_bubble_large_bubbles': [6, 14],
                                     'extruded_bubble_large_size': 1.0,
+                                    'extruded_bubble_leader': True,
                                     'extruded_bubble_light_colour': [235, 242, 255, 255],
                                     'extruded_bubble_light_direction': [0.0,
                                                                         1.0,
