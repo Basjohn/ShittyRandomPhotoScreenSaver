@@ -1008,12 +1008,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             self._reapply_route(request_present=True)
         return True
 
-    @property
-    def expanded_display_style(self) -> str:
-        """The display style the display-wide card is drawn in (or will be, at the next expansion)."""
-
-        return self._expanded_display_style
-
     def _drawn_expanded_style(self) -> str:
         takeover = self._takeover
         return takeover.drawn_style if takeover is not None else self._expanded_display_style
@@ -2678,7 +2672,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._frame_completion = FrameBackdropCompletion(presentation)
         link.mailbox.set_frame_completion(self._frame_completion)
         controller.set_layout_metrics_observer(self._on_layout_metrics_written)
-        self._view_dirty = False
         link.send_view()
 
     def _release_frame_completion(self) -> None:
@@ -2718,7 +2711,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         """The controller's layout-metrics observer (engine worker only): one queued send per GUI turn, or, inside a
         presentation (which commits them on every publication), once at its end."""
         if self._in_sync_present:
-            self._view_dirty = True
             return
         link = self._worker
         if link is not None:
@@ -2727,7 +2719,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     def _forward_view(self) -> None:
         """At the end of a presentation: the layout metrics it committed, and any presentation input changed since
         (Edit's orbit, the camera keys, Auto Rotate, Home...), reach the session before its next step."""
-        self._view_dirty = False
         self.forward_presentation_inputs()
 
     def forward_presentation_inputs(self) -> bool:
@@ -2816,7 +2807,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 # waits for the reply, so the outgoing frame is dropped explicitly (R-184).
                 self._host.drop_visualizer_retained_frame()
                 self._activate_committed_layout_profile(target)
-                self._view_dirty = False
             if target == 'spectrum':
                 # Target ticks precede the GUI reply; preserve the actual expanded
                 # route/style/DPR as well as target policy/profile/orientation.

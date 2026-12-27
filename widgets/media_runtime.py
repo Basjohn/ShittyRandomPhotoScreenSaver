@@ -392,14 +392,6 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         return self._expected_playback_state
 
     @property
-    def expected_playback_epoch(self) -> int | None:
-        return self._expected_playback_epoch
-
-    @property
-    def playback_confirmation_deadline(self) -> float:
-        return self._playback_confirmation_deadline_monotonic
-
-    @property
     def reconcile_timer_handle(self) -> OverlayTimerHandle | None:
         return self._reconcile_timer_handle
 

@@ -382,17 +382,6 @@ class SettingsManager(QObject):
         except Exception:
             logger.debug("Failed to write migration backup", exc_info=True)
 
-    def _get_default_image_folders(self) -> List[str]:
-        """Get default image folders based on system.
-        
-        Returns user's Pictures folder if available, otherwise empty list.
-        This replaces the previous hardcoded path.
-        """
-        # User-specific sources must remain empty by default so new installs
-        # never inherit local paths. Detection of Pictures folders now happens
-        # only when the user explicitly selects sources.
-        return []
-
     @classmethod
     def _canonicalize_key(cls, key: str) -> str:
         """Require a current runtime key; retired aliases are input-only."""
@@ -2717,11 +2706,6 @@ class SettingsManager(QObject):
         """Delegates to core.settings.sst_io."""
         from core.settings.sst_io import preview_import_from_sst
         return preview_import_from_sst(self, path, merge)
-
-    def _normalize_sst_snapshot(self, snapshot: Mapping[str, Any]) -> Dict[str, Any]:
-        """Delegates to core.settings.sst_io."""
-        from core.settings.sst_io import normalize_sst_snapshot
-        return normalize_sst_snapshot(snapshot)
 
 
 def _without_filled_keys(data: Mapping[str, Any], filled: Any) -> tuple[dict[str, Any], set[str]]:

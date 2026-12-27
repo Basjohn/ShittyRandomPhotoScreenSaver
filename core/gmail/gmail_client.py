@@ -231,14 +231,6 @@ class GmailClient:
             open_url=f"https://mail.google.com/mail/u/0/#all/{data.get('threadId', message_id)}",
         )
 
-    def get_unread_count(self, label_id: str = "INBOX") -> int:
-        """Return the number of unread messages in a label."""
-        data = self._make_request("GET", "users/me/labels")
-        for label in data.get("labels", []):
-            if label.get("id") == label_id:
-                return label.get("messagesUnread", 0)
-        return 0
-
     def mark_as_read(self, message_id: str) -> bool:
         """Remove UNREAD label from a message."""
         try:

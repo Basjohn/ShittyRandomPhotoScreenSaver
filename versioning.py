@@ -8,7 +8,6 @@ codebase.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Tuple
 
 
 APP_NAME: str = "ShittyRandomPhotoScreenSaver"
@@ -28,9 +27,6 @@ class VersionInfo:
     major: int
     minor: int
     patch: int
-
-    def to_tuple(self) -> Tuple[int, int, int]:
-        return (self.major, self.minor, self.patch)
 
 
 def parse_version(version_str: str = APP_VERSION) -> VersionInfo:

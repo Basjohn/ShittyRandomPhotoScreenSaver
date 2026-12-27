@@ -125,24 +125,6 @@ def import_visualizer_preset_json_files(
     return VisualizerPresetTransferResult(files=written, root=root)
 
 
-@file_action
-def import_visualizer_presets_path(
-    path: str | Path,
-    *,
-    target_root: Path | None = None,
-) -> VisualizerPresetTransferResult:
-    """Import a zip archive, folder, or single loose JSON preset file."""
-
-    source = Path(path)
-    if source.is_dir():
-        return import_visualizer_presets_folder(source, target_root=target_root)
-    if source.suffix.lower() == ".zip":
-        return import_visualizer_presets_archive(source, target_root=target_root)
-    if source.suffix.lower() == ".json":
-        return import_visualizer_preset_json_files([source], target_root=target_root)
-    raise ValueError(f"Unsupported visualizer preset import type: {source}")
-
-
 def _replace_curated_tree(source_root: Path, *, target_root: Path | None = None) -> VisualizerPresetTransferResult:
     root = Path(target_root) if target_root is not None else vp.get_visualizer_presets_dir()
     entries = replace_curated_visualizer_preset_tree(source_root, root)

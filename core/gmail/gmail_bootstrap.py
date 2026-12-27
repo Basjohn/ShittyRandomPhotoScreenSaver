@@ -56,7 +56,6 @@ class PreparedGmailBootstrap:
     imap_password: Optional[str]
     oauth_credentials_path: Path
     oauth_token_path: Path
-    oauth_legacy_token_path: Path
     oauth_client_config: PreparedOAuthClientConfig
     oauth_credentials: Optional[PreparedOAuthCredentials]
 
@@ -303,7 +302,6 @@ def prepare_gmail_backend_bootstrap(
         imap_password=imap_password,
         oauth_credentials_path=credentials_path,
         oauth_token_path=token_path,
-        oauth_legacy_token_path=legacy_token_path,
         oauth_client_config=prepare_oauth_client_config(
             credentials_path, required=(backend_mode == "oauth")
         ),

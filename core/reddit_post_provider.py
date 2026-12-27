@@ -962,9 +962,3 @@ def build_reddit_post_provider(provider: object | None = None) -> RedditPostProv
     if provider_id == REDDIT_PROVIDER_PUBLIC_JSON:
         return FallbackRedditPostProvider(RedditPublicJsonProvider(record_blocked=False))
     return FallbackRedditPostProvider(PullPushProvider())
-
-
-def build_default_reddit_post_provider(provider: object | None = None) -> RedditPostProvider:
-    """Return the configured default provider for the branded Reddit widget."""
-
-    return build_reddit_post_provider(provider)

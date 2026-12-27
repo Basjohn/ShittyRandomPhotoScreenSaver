@@ -96,17 +96,6 @@ class ResourceInfo:
         self.reference_count += 1
         self.touch()
     
-    def decrement_reference_count(self) -> bool:
-        """Decrement the reference count for this resource.
-        
-        Returns:
-            bool: True if the reference count is now zero
-        """
-        if self.reference_count > 0:
-            self.reference_count -= 1
-        self.touch()
-        return self.reference_count == 0
-    
     def to_dict(self) -> Dict[str, Any]:
         """Convert the resource info to a dictionary."""
         result = asdict(self)

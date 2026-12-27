@@ -45,7 +45,6 @@ from .context_menu import (
     QuickContextMenuShadowStyle,
 )
 from .custom_layout_overlay import (
-    ChildContentExtentClearHandler,
     CloseItemHandler,
     ChildContentExtentHandler,
     ChildGestureCancelHandler,
@@ -568,7 +567,6 @@ class QuickSceneController(QObject):
         # display the session's one set) and this display's current mode.
         self._visualizer_control_hint_mode = ""
         self._visualizer_control_hint_shown_modes: set[str] = set()
-        self._visualizer_content_host: QQuickItem | None = None
         self._visualizer_item: VisualizerRenderItem | None = None
         self._presentation_image_listener: Callable[[], None] | None = None
         # While this display's transition frame driver runs, each Visualizer frame request is
@@ -1430,7 +1428,6 @@ class QuickSceneController(QObject):
         child_semantic_anchor_handler: ChildSemanticAnchorHandler | None = None,
         child_gesture_cancel_handler: ChildGestureCancelHandler | None = None,
         child_content_extent_handler: ChildContentExtentHandler | None = None,
-        child_content_extent_clear_handler: ChildContentExtentClearHandler | None = None,
         close_item_handler: CloseItemHandler | None = None,
     ) -> CustomLayoutOverlayModel:
         """Bind this display's retained pixels to shared CUSTOM working state."""
@@ -1490,7 +1487,6 @@ class QuickSceneController(QObject):
             child_semantic_anchor_handler=child_semantic_anchor_handler,
             child_gesture_cancel_handler=child_gesture_cancel_handler,
             child_content_extent_handler=child_content_extent_handler,
-            child_content_extent_clear_handler=child_content_extent_clear_handler,
             close_item_handler=close_item_handler,
         )
         model.save_requested.connect(self.custom_layout_save_requested.emit)
@@ -1570,7 +1566,6 @@ class QuickSceneController(QObject):
         child_move_update_handler: ChildMoveUpdateHandler | None = None,
         child_gesture_cancel_handler: ChildGestureCancelHandler | None = None,
         child_content_extent_handler: ChildContentExtentHandler | None = None,
-        child_content_extent_clear_handler: ChildContentExtentClearHandler | None = None,
         child_alignment_flip_handler: ChildAlignmentFlipHandler | None = None,
         child_semantic_anchor_handler: ChildSemanticAnchorHandler | None = None,
     ) -> CustomLayoutOverlayModel:
@@ -1627,7 +1622,6 @@ class QuickSceneController(QObject):
             child_move_update_handler=child_move_update_handler,
             child_gesture_cancel_handler=child_gesture_cancel_handler,
             child_content_extent_handler=child_content_extent_handler,
-            child_content_extent_clear_handler=child_content_extent_clear_handler,
             child_alignment_flip_handler=child_alignment_flip_handler,
             child_semantic_anchor_handler=child_semantic_anchor_handler,
         )
@@ -1899,7 +1893,6 @@ class QuickSceneController(QObject):
             else:
                 corrupt.append("visualizer_root")
                 self._visualizer_root = None
-                self._visualizer_content_host = None
         underlay = self._custom_layout_guide_underlay
         if underlay is not None and _qobject_is_alive(underlay):
             underlay.setProperty("verticalCenterGuides", [])
@@ -3540,7 +3533,6 @@ class QuickSceneController(QObject):
                     self._window.screen_index,
                 )
                 self._visualizer_root = None
-                self._visualizer_content_host = None
         if (
             not self._window.isVisible()
             and not self._window.isSceneGraphInitialized()
@@ -3748,7 +3740,6 @@ class QuickSceneController(QObject):
                     else None
                 )
             )
-        self._visualizer_content_host = content_host
         self._visualizer_item = item
         self._project_visualizer_scene_opacity()
         root.setProperty("perfHudEnabled", self._perf_hud_enabled)
@@ -4279,7 +4270,6 @@ class QuickSceneController(QObject):
         self._custom_layout_guide_underlay = None
         self._visualizer_item = None
         self._visualizer_bridge = None
-        self._visualizer_content_host = None
         self._visualizer_root = None
         self._visualizer_loader = None
         # The full-display overlays' retained inputs die with the scene (never pin another generation's Media model).

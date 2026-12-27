@@ -292,9 +292,6 @@ class RSSCoordinator:
         Cheap: no network."""
         return time.monotonic() >= self._nothing_new_until and bool(self._due_replacements())
 
-    def set_shutdown_check(self, cb: Optional[Callable[[], bool]]) -> None:
-        self._shutdown_check = cb
-
     def request_stop(self) -> None:
         """Abort passes at their next check (interruptible waits wake at once)."""
         self._stop.set()

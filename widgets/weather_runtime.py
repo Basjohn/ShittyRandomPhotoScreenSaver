@@ -30,7 +30,7 @@ runtime-service boundary and consumed by the retained Quick Weather model.
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 import random
 import weakref
@@ -72,7 +72,6 @@ class WeatherRuntimeService:
 
         self._cached_data: Optional[Dict[str, Any]] = None
         self._cache_time: Optional[datetime] = None
-        self._cache_duration = timedelta(minutes=30)
 
         self._startup_cache_request_id = 0
         self._fetch_request_id = 0
@@ -154,10 +153,6 @@ class WeatherRuntimeService:
 
     def is_retired(self) -> bool:
         return self._retired
-
-    def is_cache_valid(self) -> bool:
-        """Return True if any cached data exists (age ignored for display)."""
-        return bool(self._cached_data)
 
     def has_cached_data(self) -> bool:
         return bool(self._cached_data)

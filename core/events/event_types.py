@@ -17,10 +17,6 @@ class Event:
     timestamp: float = field(default_factory=time.time)
     is_handled: bool = False
     
-    def mark_handled(self):
-        """Mark this event as handled."""
-        self.is_handled = True
-
 
 @dataclass
 class Subscription:

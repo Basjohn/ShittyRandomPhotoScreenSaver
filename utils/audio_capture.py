@@ -19,16 +19,6 @@ from core.logging.logger import get_logger, is_verbose_logging
 logger = get_logger(__name__)
 
 
-@dataclass
-class AudioDeviceInfo:
-    """Information about an audio device."""
-    index: int
-    name: str
-    channels: int
-    sample_rate: int
-    is_loopback: bool = False
-
-
 class CaptureState(Enum):
     """Explicit capture lifecycle state.
 

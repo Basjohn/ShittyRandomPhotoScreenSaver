@@ -1544,42 +1544,6 @@ class ThreadManager:
                 elif outcome in {"completed", "failed"}:
                     pool_counts[outcome] = int(pool_counts[outcome]) + 1
 
-    # Internal: pool statistics ------------------------------------------
-    def _record_pool_stat(
-        self,
-        pool_type: ThreadPoolType,
-        kind: str,
-        *,
-        delta: int = 1,
-    ) -> None:
-        """Update low-rate public counters without creating GUI work."""
-        with self._stats_lock:
-            counts = self._stats.get(pool_type)
-            if counts is not None and kind in counts:
-                counts[kind] = max(0, int(counts[kind]) + int(delta))
-
-    def _gather_stats(self) -> Dict[str, Dict[str, Any]]:
-        info: Dict[str, Dict[str, Any]] = {}
-        try:
-            with self._stats_lock:
-                for pool_type, executor in self._executors.items():
-                    info[pool_type.value] = {
-                        'max_workers': executor._max_workers,
-                        'stats': self._stats[pool_type].copy()
-                    }
-        except Exception as e:
-            logger.debug("get_pool_info failed: %s", e)
-            with self._stats_lock:
-                info = {
-                    pool.value: self._stats[pool].copy()
-                    for pool in ThreadPoolType
-                }
-        return info
-
-    def get_stats_snapshot(self) -> Dict[str, Dict[str, Any]]:
-        """Return a current thread-pool statistics snapshot."""
-        return self._gather_stats()
-
     # UI dispatch utilities ----------------------------------------------
     @staticmethod
     def run_on_ui_thread(func: Callable, *args, **kwargs) -> bool:
@@ -1636,7 +1600,7 @@ class ThreadManager:
                 handle._settle()
                 return handle
 
-            owner, owner_class, owner_id, generation = _callable_runtime_identity(func)
+            owner, _owner_class, _owner_id, generation = _callable_runtime_identity(func)
             generation_key = _generation_key(generation)
             weak_method = None
             if owner is not None and getattr(func, "__func__", None) is not None:
@@ -1688,8 +1652,6 @@ class ThreadManager:
 
                 timer.setSingleShot(True)
                 timer._runtime_generation = generation
-                timer._srpss_owner_class = owner_class
-                timer._srpss_owner_id = owner_id
                 timer_ref = weakref.ref(timer)
                 state = {"finished": False}
 
@@ -1932,8 +1894,6 @@ class ThreadManager:
         timer_parent = owner if isinstance(owner, QObject) else None
         timer = _GapTrackedTimer(timer_parent)
         timer._runtime_generation = runtime_generation
-        timer._srpss_owner_class = owner_class
-        timer._srpss_owner_id = owner_id
         timer._srpss_gap_epoch_reset = lambda: _last_invoke_ts.__setitem__(0, 0.0)
 
         def _release_callback() -> None:

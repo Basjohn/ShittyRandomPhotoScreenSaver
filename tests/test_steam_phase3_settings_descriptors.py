@@ -15,7 +15,6 @@ from rendering.widget_descriptors import (
     STEAM_WIDGET_IDS,
     build_widget_stack_preview_config,
     collect_widget_section_save_result,
-    get_factory_widget_descriptors,
     get_service_runtime_contracts,
     get_widget_custom_position_option_descriptors,
     get_widget_custom_resize_lock_descriptors,
@@ -46,18 +45,15 @@ def _steam_settings_module():
 
 def test_all_steam_members_have_public_runtime_and_custom_descriptors() -> None:
     substantive = set(STEAM_WIDGET_IDS)
-    factory_ids = {descriptor.settings_key for descriptor in get_factory_widget_descriptors()}
     runtime_ids = {descriptor.widget_id for descriptor in get_widget_runtime_descriptors()}
     preview_ids = {descriptor.widget_id for descriptor in get_widget_stack_preview_descriptors()}
     custom_ids = {descriptor.widget_id for descriptor in get_widget_custom_position_option_descriptors()}
 
-    assert not substantive.intersection(factory_ids)
     assert substantive.issubset(runtime_ids & preview_ids & custom_ids)
     assert "steam" in {descriptor.section_id for descriptor in get_widget_settings_section_descriptors()}
 
 
 def test_steam_descriptors_remain_complete() -> None:
-    factory_keys = [descriptor.settings_key for descriptor in get_factory_widget_descriptors()]
     runtime_ids = [descriptor.widget_id for descriptor in get_widget_runtime_descriptors()]
     custom_ids = [descriptor.widget_id for descriptor in get_widget_custom_position_option_descriptors()]
     preview_ids = [descriptor.widget_id for descriptor in get_widget_stack_preview_descriptors()]
@@ -67,7 +63,6 @@ def test_steam_descriptors_remain_complete() -> None:
         if descriptor.section_id == "steam"
     )
 
-    assert not set(STEAM_WIDGET_IDS).intersection(factory_keys)
     for widget_id in {"achievement_pulse", "abandonment_issues"}:
         assert widget_id in runtime_ids
         assert widget_id in custom_ids

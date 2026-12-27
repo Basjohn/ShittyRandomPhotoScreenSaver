@@ -897,23 +897,6 @@ class VisualizerRuntimeController:
     def logical_present_pending(self, value: bool) -> None:
         self._logical_present_pending = bool(value)
 
-    def reset_logical_handoff(self) -> None:
-        """Reset the empty handoff before its owner starts.
-
-        A running logical runtime is never replaced or orphaned merely to
-        reset a mailbox.
-        """
-
-        with self._lock:
-            runtime = self._logical_runtime
-            if runtime is not None and runtime.is_running():
-                raise RuntimeError("cannot reset a running visualizer runtime")
-            self._logical_runtime = None
-            self._logical_mailbox.clear()
-            self._logical_present_pending = False
-            self._logical_mode_states.clear()
-            self._render_bridge.close_admission()
-
     def start_logical_runtime(
         self,
         *,

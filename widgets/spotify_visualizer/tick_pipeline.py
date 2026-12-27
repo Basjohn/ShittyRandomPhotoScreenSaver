@@ -376,23 +376,9 @@ def dispatch_devcurve_field(widget: Any, now_ts: float) -> None:
             )
             widget._devcurve_transient_diag_last_ts = now_ts
 
-    # Temporary old-presenter mirror. The controller-owned immutable result is
-    # authoritative; the Quick renderer never reads these widget fields.
-    curve_map = dict(resolved.curves)
-    widget._devcurve_sample_count = int(
-        resolved.parameters.get("devcurve_sample_count", 0)
-    )
-    for name in _DEVCURVE_LAYERS:
-        setattr(widget, f"_devcurve_curve_{name}", list(curve_map.get(name, ())))
-    widget._devcurve_draw_order = list(resolved.draw_order)
-    widget._devcurve_foreground_layer = resolved.foreground_layer
-    widget._devcurve_foreground_layer_id = resolved.foreground_layer_id
     slots = list(resolved.specular_slots)
     while len(slots) < 3:
         slots.append((0.0, 0.0, 0.0, 0.0))
-    for index, slot in enumerate(slots[:3]):
-        setattr(widget, f"_devcurve_specular_slot{index}", list(slot))
-
     diagnostics = resolved.diagnostics
     widget._devcurve_smoothness_max_step = float(
         diagnostics.get("smoothness_max_step", 0.0)
@@ -411,9 +397,6 @@ def dispatch_devcurve_field(widget: Any, now_ts: float) -> None:
     )
     widget._devcurve_specular_travel_rate = float(
         diagnostics.get("specular_travel_rate", 0.0)
-    )
-    widget._devcurve_specular_activity_alpha = float(
-        resolved.parameters.get("devcurve_specular_activity_alpha", 0.0)
     )
 
     if is_viz_diagnostics_enabled() and logger.isEnabledFor(logging.DEBUG):
@@ -897,16 +880,6 @@ def dispatch_bubble_simulation(widget: Any, now_ts: float) -> None:
         widget._bubble_geometry_diag_burst_remaining = burst_remaining
         widget._bubble_geometry_diag_last_playing = playing
 
-    # Compatibility mirror for logical-state consumers. The immutable
-    # controller-owned result is authoritative; retained Quick does not read
-    # these mutable mirror fields.
-    widget._bubble_pos_data = list(resolved.positions)
-    widget._bubble_extra_data = list(resolved.extras)
-    widget._bubble_trail_data = list(resolved.trails)
-    widget._bubble_count = resolved.bubble_count
-    widget._bubble_visible_source_ts = resolved.source_timestamp
-    widget._bubble_visible_simulation_ts = resolved.simulation_timestamp
-    widget._bubble_visible_render_state_ts = now_ts
     widget._bubble_last_perf_diag = dict(resolved.perf_diagnostics)
 
 

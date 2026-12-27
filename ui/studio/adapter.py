@@ -19,7 +19,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Mapping, Protocol
 
-from ui.studio.schema import Path, SceneObject, StudioSchema
+from ui.studio.schema import SceneObject, StudioSchema
 
 
 # Fixture kinds, in the order the transport presents them.
@@ -130,14 +130,6 @@ class StudioModeAdapter(ABC):
     def capabilities(self) -> StudioCapabilities:
         """What the viewport supports; override to declare a camera and/or scene handles."""
         return StudioCapabilities()
-
-    def orbit_paths(self) -> tuple[Path, Path, tuple[float, float], tuple[float, float]] | None:
-        """(horizontal path, vertical path, horizontal bounds, vertical bounds) for viewport
-        orbit drags, or None when the mode has no orbit pose."""
-        nav = self.navigation()
-        if nav is None or nav.orbit_h is None or nav.orbit_v is None:
-            return None
-        return (nav.orbit_h.key,), (nav.orbit_v.key,), nav.orbit_h.bounds, nav.orbit_v.bounds
 
     def navigation(self) -> "StudioNavigation | None":
         """Viewport navigation axes (orbit, zoom, dolly, pan) bound to the mode's camera values.

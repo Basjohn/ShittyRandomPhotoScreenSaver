@@ -235,10 +235,6 @@ def _reaction_vector(parameters) -> tuple[float, float, float, float]:
                         for part in ("peaks", "pulses", "swell")))
 
 
-def _sky_admitted(parameters):
-    return bool(parameter(parameters,"shockwave_grid_sky_enabled") or parameter(parameters,"shockwave_grid_sun_enabled"))
-
-
 # Ray Strength 1 is this bright at the source's heart (the shafts are the source's average along each way).
 RAY_GAIN = 1.6
 

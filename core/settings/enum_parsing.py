@@ -1,9 +1,8 @@
 """Strict enum parsing for settings values.
 
 This module imports nothing from ``core.settings``: the settings models parse their canonical enum defaults at
-class definition, and ``core.settings.normalization`` (which imports the models) builds its repairing
-``SettingsNormalizer.to_enum`` on the same parser. Keeping the parser below both is what lets either be imported
-first. ``core.settings.normalization`` re-exports ``parse_enum_strict`` for existing callers.
+class definition, and ``core.settings.normalization`` (which imports the models) repairs a stored value with the
+same parser. Keeping the parser below both is what lets either be imported first.
 """
 from __future__ import annotations
 
@@ -18,7 +17,7 @@ def parse_enum_strict(value: Any, enum_type: Type[T]) -> T:
 
     Canonical schema values use this path: if the authority itself contains an
     unsupported enum representation, fail loudly. Persisted/migration values
-    should use ``SettingsNormalizer.to_enum`` with the already-parsed canonical
+    go through ``core.settings.normalization``, with the already-parsed canonical
     enum as their repair value.
     """
 

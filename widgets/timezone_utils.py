@@ -222,12 +222,3 @@ def get_common_timezones() -> List[Tuple[str, str]]:
         *_COMMON_NAMED_ZONES,
         *_UTC_OFFSETS,
     ]
-
-
-def validate_timezone(timezone_str: str) -> bool:
-    """Validate the local sentinel, explicit UTC offsets, or Qt-backed named zones."""
-
-    normalized = str(timezone_str or "").strip()
-    if not normalized or normalized.lower() == "local":
-        return True
-    return resolve_timezone(normalized) is not None

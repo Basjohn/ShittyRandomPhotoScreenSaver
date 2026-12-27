@@ -200,19 +200,6 @@ class ImageQueue:
             self.clear()
             return self.add_images(images)
     
-    def set_local_ratio(self, ratio: int) -> None:
-        """
-        Set the local/RSS usage ratio.
-        
-        Args:
-            ratio: Percentage of images from local sources (0-100)
-        """
-        with self._lock:
-            old_ratio = self._local_ratio
-            self._local_ratio = max(0, min(100, int(ratio)))
-            if old_ratio != self._local_ratio:
-                logger.info(f"Local ratio changed: {old_ratio}% -> {self._local_ratio}%")
-    
     def get_local_ratio(self) -> int:
         """Get current local/RSS usage ratio."""
         return self._local_ratio
@@ -823,15 +810,6 @@ class ImageQueue:
         """
         return self._wrap_count
     
-    def get_current_index(self) -> int:
-        """
-        Get current position in overall sequence.
-        
-        Returns:
-            Current index (-1 if no current image)
-        """
-        return self._current_index
-    
     def get_stats(self) -> dict:
         """
         Get queue statistics.
@@ -863,12 +841,6 @@ class ImageQueue:
             'actual_local_pct': round(actual_local_pct, 1),
             'actual_rss_pct': round(actual_rss_pct, 1),
         }
-    
-    def has_both_source_types(self) -> bool:
-        """Check if both local and RSS sources are available."""
-        has_local = len(self._local_images) > 0
-        has_rss = len(self._rss_images) > 0
-        return has_local and has_rss
     
     def remove_image(self, image_path: str) -> bool:
         """

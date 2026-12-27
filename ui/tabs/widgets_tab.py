@@ -84,7 +84,7 @@ from core.settings.ui_bucket_state import (
 from ui.tabs.visualizer_settings_context import VisualizerSettingsContextMixin
 
 _WIDGET_MODULE_ROW_MIN_WIDTH = 220
-from ui.styled_popup import StyledColorPicker, StyledPopup
+from ui.styled_popup import StyledPopup
 from ui.widget_stack_predictor import WidgetType, get_position_status_for_widget
 from widgets.timezone_utils import get_local_timezone, get_common_timezones
 
@@ -112,7 +112,6 @@ def _build_widget_section_buttons(
         button_group.addButton(button, idx)
         buttons.append(button)
     return tuple(buttons)
-
 
 
 class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
@@ -294,18 +293,6 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
 
     _GMAIL_BUCKET_STATE_KEY = "ui.gmail_bucket_states"
     _WIDGET_BUCKET_STATE_KEY = "ui.widget_bucket_states"
-
-
-
-
-
-
-
-
-
-
-
-
 
     def _load_gmail_bucket_states(self) -> Dict[str, bool]:
         """Load Gmail's single remembered open bucket over an all-closed baseline."""
@@ -1397,117 +1384,6 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         except Exception as e:
             logger.debug("[WIDGETS_TAB] Exception suppressed: %s", e)
 
-    # ------------------------------------------------------------------ #
-    #  Color picker callbacks                                              #
-    # ------------------------------------------------------------------ #
-
-    def _choose_clock_color(self) -> None:
-        """Choose clock text color."""
-        color = StyledColorPicker.get_color(self._clock_color, self, "Choose Clock Colour")
-        if color is not None:
-            self._clock_color = color
-            self._save_settings()
-
-
-
-
-
-
-
-
-
-
-
-
-
-    def _choose_clock_bg_color(self) -> None:
-        """Choose clock background color."""
-        color = StyledColorPicker.get_color(self._clock_bg_color, self, "Choose Clock Background Colour")
-        if color is not None:
-            self._clock_bg_color = color
-            self._save_settings()
-    
-    def _choose_clock_border_color(self) -> None:
-        """Choose clock border color."""
-        color = StyledColorPicker.get_color(self._clock_border_color, self, "Choose Clock Border Colour")
-        if color is not None:
-            self._clock_border_color = color
-            self._save_settings()
-    
-    def _choose_weather_color(self) -> None:
-        """Choose weather text color."""
-        color = StyledColorPicker.get_color(self._weather_color, self, "Choose Weather Colour")
-        if color is not None:
-            self._weather_color = color
-            self._save_settings()
-    
-    def _choose_weather_bg_color(self) -> None:
-        """Choose weather background color."""
-        color = StyledColorPicker.get_color(self._weather_bg_color, self, "Choose Weather Background Colour")
-        if color is not None:
-            self._weather_bg_color = color
-            self._save_settings()
-
-    def _choose_weather_border_color(self) -> None:
-        """Choose weather border color."""
-        color = StyledColorPicker.get_color(self._weather_border_color, self, "Choose Weather Border Colour")
-        if color is not None:
-            self._weather_border_color = color
-            self._save_settings()
-    
-    def _choose_media_color(self) -> None:
-        """Choose media text color."""
-        color = StyledColorPicker.get_color(self._media_color, self, "Choose Spotify Colour")
-        if color is not None:
-            self._media_color = color
-            self._save_settings()
-
-    def _choose_media_bg_color(self) -> None:
-        """Choose media background color."""
-        color = StyledColorPicker.get_color(self._media_bg_color, self, "Choose Spotify Background Colour")
-        if color is not None:
-            self._media_bg_color = color
-            self._save_settings()
-
-    def _choose_media_border_color(self) -> None:
-        """Choose media border color."""
-        color = StyledColorPicker.get_color(self._media_border_color, self, "Choose Spotify Border Colour")
-        if color is not None:
-            self._media_border_color = color
-            self._save_settings()
-
-    def _choose_media_volume_fill_color(self) -> None:
-        """Choose Spotify volume slider fill color."""
-        color = StyledColorPicker.get_color(
-            getattr(self, "_media_volume_fill_color", self._color_from_default("media", "spotify_volume_fill_color")),
-            self,
-            "Choose Spotify Volume Fill Colour",
-        )
-        if color is not None:
-            self._media_volume_fill_color = color
-            self._save_settings()
-
-    def _choose_reddit_color(self) -> None:
-        """Choose Reddit text color."""
-        color = StyledColorPicker.get_color(self._reddit_color, self, "Choose Reddit Colour")
-        if color is not None:
-            self._reddit_color = color
-            self._save_settings()
-
-    def _choose_reddit_bg_color(self) -> None:
-        """Choose Reddit background color."""
-        color = StyledColorPicker.get_color(self._reddit_bg_color, self, "Choose Reddit Background Colour")
-        if color is not None:
-            self._reddit_bg_color = color
-            self._save_settings()
-
-    def _choose_reddit_border_color(self) -> None:
-        """Choose Reddit border color."""
-        color = StyledColorPicker.get_color(self._reddit_border_color, self, "Choose Reddit Border Colour")
-        if color is not None:
-            self._reddit_border_color = color
-            self._save_settings()
-
     _SAVE_COALESCE_MS = 200
 
     def _save_settings(self) -> None:
@@ -1654,12 +1530,6 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         self._settings.save()
         self._refresh_custom_resize_lock_state()
 
-
-
-
-
-
-
     def _populate_timezones_for_combo(self, combo) -> None:
         timezones = get_common_timezones()
         for display_name, tz_str in timezones:
@@ -1740,7 +1610,6 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         config['spotify_visualizer'] = self._build_current_spotify_visualizer_config(base_visualizer)
         
         return config
-
 
     def _schedule_owned_single_shot(self, delay_ms: int, callback):
         callback._srpss_timer_owner = self

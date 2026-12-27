@@ -63,7 +63,6 @@ ColumnRailSwapHandler = Callable[[CustomLayoutSessionItem, str, str], bool]
 ChildSemanticAnchorHandler = Callable[[CustomLayoutSessionItem, str, str | None], bool]
 ChildGestureCancelHandler = Callable[[CustomLayoutSessionItem], None]
 ChildContentExtentHandler = Callable[[CustomLayoutSessionItem, float, float], bool]
-ChildContentExtentClearHandler = Callable[[CustomLayoutSessionItem], bool]
 CloseItemHandler = Callable[[CustomLayoutSessionItem], None]
 
 # Semantic handle ids for the shared edit chrome. Side edges are one-axis
@@ -179,7 +178,6 @@ class CustomLayoutOverlayModel(QAbstractListModel):
         child_semantic_anchor_handler: ChildSemanticAnchorHandler | None = None,
         child_gesture_cancel_handler: ChildGestureCancelHandler | None = None,
         child_content_extent_handler: ChildContentExtentHandler | None = None,
-        child_content_extent_clear_handler: ChildContentExtentClearHandler | None = None,
         close_item_handler: CloseItemHandler | None = None,
         parent: QObject | None = None,
     ) -> None:
@@ -212,7 +210,6 @@ class CustomLayoutOverlayModel(QAbstractListModel):
         self._child_semantic_anchor_handler = child_semantic_anchor_handler
         self._child_gesture_cancel_handler = child_gesture_cancel_handler
         self._child_content_extent_handler = child_content_extent_handler
-        self._child_content_extent_clear_handler = child_content_extent_clear_handler
         self._close_item_handler = close_item_handler
         self._items: list[CustomLayoutSessionItem] = []
         # Edit-only monotonic revision used by QML invokable-backed child state
@@ -872,17 +869,6 @@ class CustomLayoutOverlayModel(QAbstractListModel):
         self._notify_resize(item)
         return True
 
-    @Slot(int, result=bool)
-    def clearChildContentExtent(self, row: int) -> bool:
-        """Retire the selected-Edit-only child containment floor."""
-
-        if not 0 <= int(row) < len(self._items):
-            return False
-        handler = self._child_content_extent_clear_handler
-        if handler is None:
-            return False
-        return bool(handler(self._items[int(row)]))
-
     @Slot(int, int, result=bool)
     def resizeWheel(self, row: int, angle_delta_y: int) -> bool:
         """Apply one uniform wheel-resize request through the canonical owner."""
@@ -936,7 +922,6 @@ class CustomLayoutOverlayModel(QAbstractListModel):
         self._child_semantic_anchor_handler = None
         self._child_gesture_cancel_handler = None
         self._child_content_extent_handler = None
-        self._child_content_extent_clear_handler = None
         self._close_item_handler = None
         self.endResetModel()
 
@@ -1128,7 +1113,6 @@ class RetainedCustomLayoutOverlay:
         child_semantic_anchor_handler: ChildSemanticAnchorHandler | None = None,
         child_gesture_cancel_handler: ChildGestureCancelHandler | None = None,
         child_content_extent_handler: ChildContentExtentHandler | None = None,
-        child_content_extent_clear_handler: ChildContentExtentClearHandler | None = None,
         close_item_handler: CloseItemHandler | None = None,
     ) -> CustomLayoutOverlayModel:
         self.clear_session()
@@ -1159,7 +1143,6 @@ class RetainedCustomLayoutOverlay:
             child_semantic_anchor_handler=child_semantic_anchor_handler,
             child_gesture_cancel_handler=child_gesture_cancel_handler,
             child_content_extent_handler=child_content_extent_handler,
-            child_content_extent_clear_handler=child_content_extent_clear_handler,
             close_item_handler=close_item_handler,
             parent=self.item,
         )

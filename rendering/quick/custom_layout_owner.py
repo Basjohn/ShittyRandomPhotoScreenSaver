@@ -655,7 +655,6 @@ class QuickCustomLayoutOwner:
                     child_semantic_anchor_handler=self.set_child_semantic_anchor,
                     child_gesture_cancel_handler=self.cancel_child_gesture,
                     child_content_extent_handler=self.ensure_child_content_extent,
-                    child_content_extent_clear_handler=self.clear_child_content_extent,
                 )
         except Exception:
             for binding in bindings.values():
@@ -731,8 +730,6 @@ class QuickCustomLayoutOwner:
             committed=committed,
             geometry=scene.expanded_overlay_edit_geometry,
             project=project,
-            guides=lambda vertical, horizontal: scene.set_custom_layout_guides(
-                vertical=vertical, horizontal=horizontal),
             orientation=scene.refresh_visualizer_viewport_config,
         )
         # The expanded card's Rotate Widget Content (ordinary Edit's Visualizer frame offers it for a mode that can
@@ -772,7 +769,6 @@ class QuickCustomLayoutOwner:
                 child_move_update_handler=self.update_child_move,
                 child_gesture_cancel_handler=self.cancel_child_gesture,
                 child_content_extent_handler=self.ensure_child_content_extent,
-                child_content_extent_clear_handler=self.clear_child_content_extent,
                 # Alignment as declared roles (plan 1B.7c): the same flip glyph and semantic corner anchor.
                 child_alignment_flip_handler=self.flip_child_alignment,
                 child_semantic_anchor_handler=self.set_child_semantic_anchor,

@@ -21,7 +21,6 @@ class StudioTransport:
         self.stopped = False
         self.cycles = 0                    # passes completed since the last seek / restart (a looping run)
         self._last_wall: float | None = None
-        self.frames_advanced = 0
 
     @property
     def playing(self) -> bool:
@@ -106,7 +105,6 @@ class StudioTransport:
                 moved = self.duration
                 self.playing = False
         self.time = moved
-        self.frames_advanced += 1
         return True
 
     @property

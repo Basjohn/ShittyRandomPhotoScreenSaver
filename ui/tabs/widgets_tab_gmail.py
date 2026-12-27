@@ -149,16 +149,6 @@ def _aligned_row(parent: QVBoxLayout, label_text: str) -> QHBoxLayout:
     return row
 
 
-def _get_gmail_oauth_manager():
-    """Lazy-import singleton accessor for GmailOAuthManager (avoids early import cost)."""
-    try:
-        backend = _get_gmail_backend()
-        return backend.oauth_manager if backend is not None else None
-    except Exception as exc:
-        logger.error("[GMAIL_TAB] Failed to obtain GmailOAuthManager: %s", exc)
-        return None
-
-
 def _get_gmail_backend():
     """Lazy-import singleton accessor for GmailBackend."""
     try:

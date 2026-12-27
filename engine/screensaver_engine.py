@@ -336,7 +336,6 @@ class ScreensaverEngine(QObject):
         # Hang-watchdog window of the replacement generation still on its way
         # to the coordinated reveal (engine_handlers owns arming it).
         self._replacement_watchdog_label: Optional[str] = None
-        self._lifecycle_rejected_callbacks: int = 0
         self._loading_in_progress: bool = False
         self._loading_lock = threading.Lock()  # FIX: Protect loading flag from race conditions
         # Per-display image history for multi-monitor "previous" support.
@@ -526,7 +525,6 @@ class ScreensaverEngine(QObject):
         freeze()
 
     def _record_stale_runtime_callback(self, label: str, generation: int) -> None:
-        self._lifecycle_rejected_callbacks += 1
         logger.info(
             "[LIFECYCLE] Rejected stale runtime callback label=%s callback_generation=%d current_generation=%d",
             label,
@@ -868,21 +866,6 @@ class ScreensaverEngine(QObject):
         from engine.engine_rss import startup_image_pending
         return startup_image_pending(self)
 
-    def _get_rss_background_cap(self) -> int:
-        """Delegates to engine.engine_rss."""
-        from engine.engine_rss import get_rss_background_cap
-        return get_rss_background_cap(self)
-
-    def _get_dynamic_rss_settings(self):
-        """Delegates to engine.engine_rss."""
-        from engine.engine_rss import get_dynamic_rss_settings
-        return get_dynamic_rss_settings(self)
-
-    def _get_rss_stale_minutes(self) -> int:
-        """Delegates to engine.engine_rss."""
-        from engine.engine_rss import get_rss_stale_minutes
-        return get_rss_stale_minutes(self)
-
     def _start_rss_background_refresh_if_needed(self) -> None:
         """Delegates to engine.engine_rss."""
         if self._display_selection_suspended():
@@ -896,11 +879,6 @@ class ScreensaverEngine(QObject):
             return
         from engine.engine_rss import background_refresh_rss
         background_refresh_rss(self)
-
-    def _merge_rss_images_from_refresh(self, images) -> None:
-        """Delegates to engine.engine_rss."""
-        from engine.engine_rss import merge_rss_images_from_refresh
-        merge_rss_images_from_refresh(self, images)
 
     def _initialize_cache_prefetcher(self) -> None:
         try:

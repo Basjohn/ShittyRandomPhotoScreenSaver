@@ -262,7 +262,6 @@ class _SpotifyBeatEngine(QObject):
         # AGC warmup (envelopes converging to actual audio levels).
         self._play_ramp_start_ts: float = 0.0
         self._play_ramp_duration: float = _PLAY_RAMP_DURATION_S  # fresh-source fencing owns staleness safety
-        self._idle_wave_phase: float = 0.0
 
     def set_thread_manager(self, thread_manager: Optional[ThreadManager]) -> None:
         if thread_manager is not self._thread_manager:
@@ -523,9 +522,6 @@ class _SpotifyBeatEngine(QObject):
             self._commit_activation_generation(reason=reason)
         return self._activation_id
 
-    def in_activation_transaction(self) -> bool:
-        return self._activation_txn_depth > 0
-
     def _advance_activation_generation(self, *, reason: str) -> None:
         """Advance now, or record that the open transaction owes a commit."""
         if self._activation_txn_depth > 0:
@@ -575,7 +571,6 @@ class _SpotifyBeatEngine(QObject):
         self._waveform = [0.0] * 256
         self._waveform_count = 0
         self._waveform_history = None
-        self._idle_wave_phase = 0.0
         self._energy_bands = EnergyBands()
         self._pre_agc_analysis_spectrum = ()
         self._pre_agc_analysis_spectrum_requested = False
@@ -598,7 +593,6 @@ class _SpotifyBeatEngine(QObject):
         self._waveform = [0.0] * 256
         self._waveform_count = 0
         self._waveform_history = None
-        self._idle_wave_phase = 0.0
         self._latest_bars = [0.0] * self._bar_count
         self._last_audio_ts = 0.0
         self._audio_worker.reset_processing_caches()
@@ -784,21 +778,6 @@ class _SpotifyBeatEngine(QObject):
         t = elapsed / self._play_ramp_duration
         return t * t
 
-    def _apply_smoothing(self, target_bars: List[float]) -> List[float]:
-        """Apply time-based exponential smoothing with anti-flicker (Solution 1+2)."""
-        now_ts = authored_now()
-        smoothed, _reset, _energy = _smooth_analysis_bars(
-            target_bars,
-            self._smoothed_bars,
-            self._last_smooth_ts,
-            now_ts,
-            bar_count=self._bar_count,
-            smoothing_tau=self._smoothing_tau,
-            segment_hysteresis=self._segment_hysteresis,
-            min_change_threshold=self._min_change_threshold,
-        )
-        self._smoothed_bars = smoothed
-        return self._smoothed_bars
     def acquire(self) -> None:
         self._ref_count += 1
 
@@ -845,7 +824,6 @@ class _SpotifyBeatEngine(QObject):
         self._waveform = [0.0] * 256
         self._waveform_count = 0
         self._waveform_history = None
-        self._idle_wave_phase = 0.0
         self._ref_count = 0
         self._capture_keepalive_deadline = 0.0
         self._stop_worker()
@@ -1699,17 +1677,6 @@ class _SpotifyBeatEngine(QObject):
             bass=eb.bass * ramp, mid=eb.mid * ramp,
             high=eb.high * ramp, overall=eb.overall * ramp,
         )
-
-    def get_raw_energy_bands(self) -> EnergyBands:
-        """Get energy bands from the latest RAW (unsmoothed) bars.
-
-        Unlike get_energy_bands() which uses smoothed bars, this uses
-        _latest_bars directly so bass transients from kicks/drums are sharp.
-        """
-        raw = self._latest_bars
-        if raw:
-            return extract_energy_bands(raw)
-        return self._energy_bands
 
     def get_pre_agc_energy_bands(self) -> EnergyBands:
         """Get energy bands computed BEFORE AGC normalization.

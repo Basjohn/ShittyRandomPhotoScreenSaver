@@ -165,13 +165,6 @@ def heightfield_grid_transform(data: Mapping) -> tuple[float, float, float]:
     return x0 / cells, y0 / cells, cells / (int(data["size"]) - 1)
 
 
-def heightfield_extent(data: Mapping) -> tuple[float, float, float, float]:
-    """How far the grid reaches past the basin on each side (left, right, front, back), in basin uv units."""
-    x0, y0, cells = heightfield_basin(data)
-    span = (int(data["size"]) - 1) / cells
-    return x0 / cells, span - 1.0 - x0 / cells, y0 / cells, span - 1.0 - y0 / cells
-
-
 def heightfield_origin_extent(data: Mapping) -> tuple[float, float, float, float]:
     """How far the authored origin reaches past the basin on each side (left, right, front, back), in basin uv."""
     x0, y0, cells = heightfield_basin(data)

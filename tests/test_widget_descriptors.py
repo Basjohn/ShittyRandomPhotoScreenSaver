@@ -3,7 +3,6 @@ from __future__ import annotations
 from core.settings.defaults import get_default_settings
 from rendering.widget_descriptors import (
     CUSTOM_POSITION_OPTION_LABEL,
-    FactoryWidgetDescriptor,
     WidgetSettingsSectionDescriptor,
     apply_widget_section_save_results,
     build_widget_stack_preview_config,
@@ -50,9 +49,8 @@ def test_the_retired_steam_dev_gate_machinery_is_gone():
     import dataclasses
 
     assert importlib.util.find_spec("core.dev_gates") is None
-    for cls in (FactoryWidgetDescriptor, WidgetSettingsSectionDescriptor):
-        assert "dev_feature_gate" not in {field.name for field in dataclasses.fields(cls)}
-        assert not hasattr(cls, "is_enabled_in_environment")
+    assert "dev_feature_gate" not in {field.name for field in dataclasses.fields(WidgetSettingsSectionDescriptor)}
+    assert not hasattr(WidgetSettingsSectionDescriptor, "is_enabled_in_environment")
 
 
 def test_widget_settings_section_descriptors_default_order():

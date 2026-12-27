@@ -87,74 +87,6 @@ STEAM_SERVICE_RUNTIME_CONTRACTS: tuple[str, ...] = (
 
 
 @dataclass(frozen=True)
-class FactoryWidgetDescriptor:
-    """Descriptor for a factory-backed overlay widget family."""
-
-    settings_key: str
-    attr_name: str
-    factory_name: str
-    startup_stage: str = "primary"
-    settings_key_kwarg: bool = False
-    overlay_name: str | None = None
-    base_settings_key: str | None = None
-    base_settings_kwarg: str | None = None
-    base_enabled_gate: bool = False
-    factory_shadows_kwarg: bool = False
-    inject_shadows_into_config: bool = False
-
-    def build_widget_config(
-        self,
-        widget_config: Mapping[str, Any] | None,
-        *,
-        shadows_config: Mapping[str, Any] | None,
-    ) -> Dict[str, Any]:
-        """Build the concrete config mapping passed into the factory."""
-        config: Dict[str, Any] = dict(widget_config) if isinstance(widget_config, Mapping) else {}
-        if self.inject_shadows_into_config:
-            config["_shadows_config"] = dict(shadows_config) if isinstance(shadows_config, Mapping) else {}
-        return config
-
-    def build_factory_kwargs(
-        self,
-        *,
-        widgets_config: Mapping[str, Any] | None,
-        shadows_config: Mapping[str, Any] | None,
-    ) -> Dict[str, Any]:
-        """Build extra kwargs for the target factory."""
-        kwargs: Dict[str, Any] = {}
-        if self.settings_key_kwarg:
-            kwargs["settings_key"] = self.settings_key
-        if self.overlay_name is not None:
-            kwargs["overlay_name"] = self.overlay_name
-        if self.base_settings_key and self.base_settings_kwarg:
-            base_settings: Any = {}
-            if isinstance(widgets_config, Mapping):
-                candidate = widgets_config.get(self.base_settings_key, {})
-                if isinstance(candidate, Mapping):
-                    base_settings = candidate
-            kwargs[self.base_settings_kwarg] = base_settings
-        if self.factory_shadows_kwarg:
-            kwargs["shadows_config"] = shadows_config if isinstance(shadows_config, Mapping) else {}
-        return kwargs
-
-
-FACTORY_WIDGET_DESCRIPTORS: tuple[FactoryWidgetDescriptor, ...] = (
-    FactoryWidgetDescriptor(
-        settings_key="media",
-        attr_name="media_widget",
-        factory_name="media",
-        factory_shadows_kwarg=True,
-    ),
-)
-
-
-def get_factory_widget_descriptors() -> tuple[FactoryWidgetDescriptor, ...]:
-    """Return the canonical registry for factory-backed overlay widgets."""
-
-    return FACTORY_WIDGET_DESCRIPTORS
-
-
-@dataclass(frozen=True)
 class WidgetSettingsSectionDescriptor:
     """Descriptor for one WidgetsTab sub-section."""
 
@@ -2857,23 +2789,6 @@ def get_layout_edit_runtime_descriptors() -> tuple[WidgetRuntimeDescriptor, ...]
         for descriptor in get_widget_runtime_descriptors()
         if descriptor.supports_layout_edit_mode
     )
-
-
-def get_widget_runtime_descriptor_by_attr_name(attr_name: str) -> WidgetRuntimeDescriptor | None:
-    """Return the runtime descriptor bound to a DisplayWidget child attribute."""
-
-    target = str(attr_name or "").strip()
-    if not target:
-        return None
-    return _get_widget_runtime_descriptor_attr_map().get(target)
-
-
-@lru_cache(maxsize=1)
-def _get_widget_runtime_descriptor_attr_map() -> dict[str, WidgetRuntimeDescriptor]:
-    return {
-        descriptor.attr_name: descriptor
-        for descriptor in get_widget_runtime_descriptors()
-    }
 
 
 @dataclass(frozen=True)

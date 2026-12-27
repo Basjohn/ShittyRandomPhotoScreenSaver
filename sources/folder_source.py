@@ -5,7 +5,7 @@ Scans local directories for image files.
 """
 import os
 from pathlib import Path
-from typing import List, Set
+from typing import List
 from datetime import datetime
 from sources.base_provider import ImageProvider, ImageMetadata, ImageSourceType
 from core.logging.logger import get_logger
@@ -200,10 +200,6 @@ class FolderSource(ImageProvider):
             'last_scan': self._last_scan.isoformat() if self._last_scan else None
         })
         return info
-    
-    def get_supported_extensions(self) -> Set[str]:
-        """Get set of supported image extensions."""
-        return SUPPORTED_EXTENSIONS.copy()
     
     def __str__(self) -> str:
         """String representation."""

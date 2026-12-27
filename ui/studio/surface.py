@@ -753,7 +753,6 @@ class EditorWindowSurface(QObject):
         # app with Settings still concealed. The event loop runs the hide and the destruction in C++ with the
         # GIL released (Settings is already revealed by then).
         QMetaObject.invokeMethod(window, "hide", Qt.ConnectionType.QueuedConnection)
-        self.hide_deferred = True
         window.destroyed.connect(lambda *_a, t=time.perf_counter(): logger.info(
             "[STUDIO] window destroyed %.1f ms after retirement", (time.perf_counter() - t) * 1000.0))
         window.deleteLater()
@@ -801,7 +800,6 @@ class HiddenEditorSurface(QObject):
         hidden host is ever on screen)."""
         super().__init__()
         self.awaits_content = bool(await_content)
-        self.reveal_requests = 0
         from rendering.quick import bootstrap
         from rendering.quick.visualizer.native_capture import claim_hidden_host, hidden_window, release_hidden_host
 
@@ -827,7 +825,6 @@ class HiddenEditorSurface(QObject):
         self._retired = False
         self._present_on_show = present_on_show
         self.frame_requests = 0
-        self.frames_rendered = 0
 
     def show(self) -> None:
         if self._present_on_show:
@@ -839,7 +836,6 @@ class HiddenEditorSurface(QObject):
     def reveal(self, *, force: bool = False) -> None:
         """Nothing to put on screen: revealed at once (``force`` changes nothing)."""
         if not self._retired:
-            self.reveal_requests += 1
             self.revealed.emit()
 
     def inherit_placement(self, _previous) -> None:
@@ -866,7 +862,6 @@ class HiddenEditorSurface(QObject):
             self.frame_requests = 0
             self.frameStarted.emit()
             self.native_host.frames(1)
-            self.frames_rendered += 1
             app.processEvents()
             if not self._presented:
                 self._presented = True

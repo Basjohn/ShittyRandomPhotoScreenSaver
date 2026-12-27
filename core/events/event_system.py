@@ -33,7 +33,6 @@ class EventSystem:
         self._subscription_map: Dict[str, Subscription] = {}
         # Use deque with maxlen for automatic size limiting (no manual trimming needed)
         self._event_history: deque[Event] = deque(maxlen=1000)
-        self._max_history = 1000
         self._lock = threading.RLock()
         # Track publish recursion depth per thread to prevent infinite loops
         self._publish_depth: Dict[int, int] = {}
@@ -224,7 +223,3 @@ class EventSystem:
         with self._lock:
             return len(self._subscription_map)
     
-    def get_subscriptions_for_type(self, event_type: str) -> int:
-        """Get number of subscriptions for a specific event type."""
-        with self._lock:
-            return len(self._subscriptions.get(event_type, []))
