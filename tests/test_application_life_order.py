@@ -252,7 +252,7 @@ class _Run:
         patch(main, "ScreensaverEngine", build)
         patch(engine_module, "DisplayManager", _display_manager_class(order, self.engines, self.shown))
         patch(main, "_message_box_class", lambda: _Message)
-        patch(main, "run_config", lambda _app: order.say("Settings alone") or 7)
+        patch(main, "run_config", lambda _app, _target=None: order.say("Settings alone") or 7)
 
     # the run ----------------------------------------------------------------------------------------------------------
     def __call__(self, way) -> int:

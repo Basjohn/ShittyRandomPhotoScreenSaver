@@ -16,6 +16,7 @@ Row {
         propId: row.id; label: row.label; from: row.min; to: row.max; integer: row.integer
         counts: row.integer && row.shownScale === 1
         releaseOnly: row.releaseOnly === true
+        recommended: row.recommended
         value: studio.values[row.id] !== undefined ? studio.values[row.id] : row.min
     }
     // While dragged the readout follows the slider at once (the scene follows at the next frame).

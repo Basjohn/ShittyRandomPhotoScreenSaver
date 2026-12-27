@@ -817,7 +817,7 @@ def audio_analysis_entries(mode_id: str, *, block_size: int, agc: float) -> tupl
             key, "AGC Strength:", 0.0, 1.0,
             f"AGC normalization aggressiveness for {name} (0%=off, 100%=max compression).\n"
             "Lower values preserve more dynamic range and punch. Higher values level quiet/loud phrases more "
-            "aggressively.\nThe groove marker shows the recommended starting position.",
+            f"aggressively.\nRecommended for {name}: {agc:.0%}, the small mark on the slider.",
             bucket=t, percent=True, tick=10, recommended=agc),
         "input_gain": lambda key: Slider(
             key, "Input Gain:", 0.05, 2.0,

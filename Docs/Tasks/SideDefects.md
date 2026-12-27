@@ -250,6 +250,13 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   spread: some 24 ms of that thread's other first work and 10 of the render thread's first records. The frame of 300 to
   480 ms at the transition's end lies on a still picture and is seen by nobody. Evidence:
   `.artifacts/evidence/native_core/transition_start/20261227_n_ahead1` to `3` (1 and 3 without the step).
+- [ ] **With only online sources and nothing to fetch, the saver shows no picture and never says why** (27 Dec, read in
+  the code, not yet seen). `DisplayManager.show_error("No images available")` writes a line into the log and draws
+  nothing, so a first start without a network is a dark screen with cards on it. Local folders without a picture are
+  told by a message since 27 Dec, and Settings opens on Sources. Cure: one quiet line on the display while no picture
+  is there ("Waiting for the first picture", and after a failed fetch "No connection to the picture sources"), in the
+  cards' own style, gone with the first picture; no timer. First step: start with one online source and the network
+  off, look. Owner: the next free builder.
 - [ ] **On a display where nothing moves the next transition is not prepared.** The idle warm-up takes its
   steps after frames that are rendered anyway. With only a clock it goes on about once a second, so its last step, the
   run drawn ahead, came 3 to 7 s after a change (two of nine not within 9 s); without a clock or a Visualizer it stands
