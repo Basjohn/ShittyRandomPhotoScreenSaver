@@ -102,7 +102,7 @@ public:
                 const uint8_t *file = size == 0 ? window_.at(0, 8) : nullptr;
                 if (size == 0xFFFFFFFFu || (file && uint64_t(le32(file + 4)) + 8 <= body))
                     size = longData ? longData : reader_.size() - body;
-                found = true, dataAt = body, dataBytes = size;
+                found = true, dataAt = body, dataBytes = reader_.size() - body;
             } else if (isTag(head, "id3 ") || isTag(head, "ID3 ")) {
                 readId3Tag(window_, body, notes_);
             } else if (isTag(head, "bext")) {

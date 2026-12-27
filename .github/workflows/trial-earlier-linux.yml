@@ -1,4 +1,4 @@
-# Throwaway: made out of the product workflows, builds no product, publishes nothing, and leaves the branch again. with fitting inputs
+# Throwaway: made out of the product workflows, builds no product, publishes nothing, and leaves the branch again. with a source that is broken
 name: Trial of the earlier build, linux
 run-name: Trial of the earlier build, linux
 'on':
