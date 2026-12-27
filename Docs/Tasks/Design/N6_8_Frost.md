@@ -658,7 +658,8 @@ gets its control, works live and in every preset, and the preset only holds the 
         as soon as Drift was up. They now lie along the way Drift took the bubble (`leans`).
       - *Left as it is:* the strings of beads have their own share, Free Microbubble Drift, which is 0 in every preset
         that never raised it, this one too. With Drift high they go straight on while all else drifts.
-      - *Cost:* none to be measured at 4K, and none for a step of the simulation. Other presets are the same to the bit.
+      - *Cost:* none to be measured at 4K. Other presets are the same to the bit. A step of the simulation takes 1.07
+        ms for .90 (mean of 5456, with growth and dissolve; the slowest hundredth 2.4 for 1.9).
 - [~] **The ice grows as a bubble travels** (built 27 Dec; film and stills in the same folder).
       - *The control:* Grows On The Way (`frost_grows`), on the Ice page under Frost, from 0 (every bubble arrives as
         frozen as the rest, the default) to 1 (it sets out as bare glass); .85 here.
@@ -682,7 +683,9 @@ gets its control, works live and in every preset, and the preset only holds the 
         one edge.
       - *Left as it is:* fading in, popping, and leaving at a side keep the even fade. In this preset most bubbles, the
         one that leads among them, leave at the right side, so few dissolve in sight.
-      - *Cost:* none to be measured. Other presets are the same to the bit.
+      - *Cost:* none to be measured. Of 24 pictures of the other presets 22 are the same to the bit; in Night Water's
+        two at most 0.0014 % of the pixels differ, by one step of 255: the glass's text is new for all, and the driver
+        rounds it otherwise.
 - [ ] **Lumps fall apart as they travel,** with settings in the Studio for how much and how often. *As built:* they wear
       away and shrink, none breaks, and there is no setting. Pieces are lumps by the same rule, never splinters; they
       inherit the travel and shed dust.
