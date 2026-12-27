@@ -168,10 +168,12 @@ Context
         ms under DLSS where the rule says about 1.08. Likely cause, not proven: it works out how fine to cut and march
         the ice with the card's pixel (`specks_u_pixel` in `extruded_bubble_ice_masses.py`), so the smaller picture is
         worked as finely as the full one. Giving that pass the smaller picture's pixel could bring up to about .45 ms
-        and may soften the finest veins, so it wants pictures beside the figure.
-  - [ ] Waveform and Neon Lake have no upscaler and get none now: with the light model their heaviest looks come out
-        about even ([the figures](../Guides/Upscalers_DLSS_FSR.md#break-even-with-the-light-model)). Look again when one
-        of them grows.
+        and may soften the finest veins, so it wants pictures beside the figure. *It shows without an upscaler, too* (27
+        Dec, the card held at its clocks): 4.96 ms at 4K, 2.23 at 1080p, 1.29 at 960x540, so about 1 ms hangs on no
+        size. Canopy Cut keeps .62 of 4.15 in the same way, Rain Slick .33 of 4.19.
+  - [ ] Waveform and Neon Lake have no upscaler. Their heaviest looks came out about even; they have grown, and Rain
+        Slick and Neon Lake's heaviest would gain now ([the
+        figures](../Guides/Upscalers_DLSS_FSR.md#break-even-with-the-light-model)). After Waveform's exact cuts.
   - [x] Settings' words on Render Method say what it does and promise no speed (26 Dec).
 
 ## 8.W Waveform reference
