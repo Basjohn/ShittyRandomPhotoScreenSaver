@@ -27,7 +27,6 @@ from core.settings.widget_capacity_policy import (
     clamp_list_capacity,
 )
 from rendering.widget_descriptors import GMAIL_SIGNAL_BLOCK_ATTRS, get_widget_position_option_labels
-from core.audio.sound_paths import default_notification_sound_path
 from core.threading.manager import ThreadManager
 from ui.settings_outside_effects import with_outside_effect_note
 from ui.styled_popup import ColorSwatchButton, StyledPopup
