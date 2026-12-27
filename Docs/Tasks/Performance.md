@@ -147,11 +147,19 @@ Context
   - [~] **Found with it and mended:** Ice Passage's floes and lumps drifted without the upscalers being told, and the
         water behind a lump was bent by the card's pixel in the smaller picture ([the
         guide](../Guides/Upscalers_DLSS_FSR.md#what-the-upscalers-are-told-of-motion-22-dec)).
-  - [ ] **Ice Passage's ceiling drawn depth first (lead, 27 Dec; not tried; after Rain Slick's rate).** The dearest
-        preset there is, and `ice_masses` is 2.42 of its 5.02 ms. 95 floes overlap, and each pixel of a floe that a
-        nearer one hides is shaded all the same. The core can draw such a pass's depth alone first ([a depth-only first
-        run](Design/N6_7_Mesh.md#what-the-core-learns-next)), and the ceiling does not use it; the stones lost by it,
-        for there the bodies are the cost and not their pixels. The picture stays the same to the bit, or it is not
+  - [ ] **A big bubble's glass near the eye (found 27 Dec; before the ceiling below).** In Night Water at 4K the step
+        `shells` goes from 1.2 to 23 ms within 70 pictures of a loud passage, as the bass bubble grows to four fifths of
+        the picture's height; all other steps together stay at 5 to 6 (beside a game, so the times hold against each
+        other only). So Extruded Bubble is dearest exactly when the music hits. First find what a glass pixel pays for:
+        the parts of the shader this preset has off, the back wall and the front one, the pixels of the quad round the
+        circle, whether the coarse rate reaches it. The picture stays the same to the bit; the bubble's size and its
+        answer to the music are not touched. Evidence and the script that times the step:
+        `.artifacts/evidence/performance/scene_load/20261227_night_water_glass/`.
+  - [ ] **Ice Passage's ceiling drawn depth first (lead, 27 Dec; not tried; after Rain Slick's rate and the glass).**
+        The dearest preset there is, and `ice_masses` is 2.42 of its 5.02 ms. 95 floes overlap, and each pixel of a floe
+        that a nearer one hides is shaded all the same. The core can draw such a pass's depth alone first ([a depth-only
+        first run](Design/N6_7_Mesh.md#what-the-core-learns-next)), and the ceiling does not use it; the stones lost by
+        it, for there the bodies are the cost and not their pixels. The picture stays the same to the bit, or it is not
         done. First count how many pixels are shaded twice, then time it beside main in turns.
   - [ ] **Ice Passage's floes hold it back (a proposal, nothing built).** The pass `ice_masses` falls from 2.42 to 1.52
         ms under DLSS where the rule says about 1.08. Likely cause, not proven: it works out how fine to cut and march
