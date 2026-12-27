@@ -21,6 +21,11 @@ Rounds:
   absent      a device without mesh shaders draws the vertex form and makes nothing of the mesh stage; a pass that
               stands alone is refused with the reason.
   opengl      (OpenGL) the vertex form.
+  counted     ``count_scene_passes`` counts a pass drawn by its mesh stage as the same one drawn by a vertex form, a pass
+              of a row by itself, and the layer has nothing to say of it.
+  repeated    what the barrier costs that stands before a mesh stage's read in every record, although nobody writes the
+              texture, because a fragment stage samples it too: timed with it and without it in turns.
+  unready     the control: no barrier before what a mesh stage reads. Passes only where the layer reports it.
 
 Usage (repository venv, from the checkout holding the built module; needs shaderc, tools/mesh_shader_bake.py):
   python native/core/python/mesh_shader_check.py --module-dir release/native_module --require-validation
@@ -577,6 +582,102 @@ def round_parts(bench: Bench) -> dict:
     return verdict(checks, facts)
 
 
+def _pass_counts(bench: Bench, cells, samples: int = 1, count: int = CELLS) -> list:
+    """What each pass on the cells' target worked on (``count_scene_passes``), each pass a run of its own."""
+    row = cells if isinstance(cells, tuple) else (cells,)
+    with Run(bench, _passes(bench, row), _targets(samples), dict(SETTINGS, cells=count)) as run, \
+            _timed(bench, run, "count_scene_passes", "split_scene_runs") as taken:
+        told = {s.pass_index: s.counts for s in taken() if s.part_name == "unit" and s.counts is not None}
+    return [told.get(CELLS_PASS + index) for index in range(len(row))]
+
+
+def round_counted(bench: Bench) -> dict:
+    """A pass drawn by its mesh stage is counted like one drawn by a vertex pack, and the layer has nothing to say."""
+    checks, facts = {}, {}
+    for name, samples, mesh, vertex in (
+            ("one_draw", 1, _alone(bench), _cells(bench, mesh=None)),
+            ("four_samples", 4, _alone(bench), _cells(bench, mesh=None)),
+            ("beside_a_vertex_form", 1, _cells(bench), _cells(bench, mesh=None)),
+            ("depth_first", 1, _alone(bench, "still.mesh", depth_first=True), None),
+            ("a_row", 1, (_alone(bench), _alone(bench, "nearer.mesh", name="nearer")), None)):
+        got = _pass_counts(bench, mesh, samples)
+        facts[name] = [None if c is None else dict(vars(c)) for c in got]
+        checks[f"{name}_is_counted"] = all(c is not None and c.fragments > 0 and c.samples_passed > 0 for c in got)
+        if vertex is not None and checks[f"{name}_is_counted"]:
+            ordinary = _pass_counts(bench, vertex, samples)[0]
+            facts[f"{name}_by_vertices"] = dict(vars(ordinary))
+            # A multisampled target is cleared by a draw over all of it, which is no mesh draw's.
+            cleared = 128 * 128 if samples > 1 else 0
+            checks[f"{name}_as_the_vertex_form"] = ((got[0].fragments + cleared, got[0].samples_passed + samples * cleared)
+                                                    == (ordinary.fragments, ordinary.samples_passed))
+    few = _pass_counts(bench, _alone(bench), count=37)[0]
+    checks["fewer_cells_count_less"] = few is not None and 0 < few.fragments < facts["one_draw"][0]["fragments"]
+    return verdict(checks, facts)
+
+
+def round_unready(bench: Bench) -> dict:
+    """The control: a mesh stage reads what the record has just written without the barrier before it. The layer must
+    see it (``HARNESS`` names the round among those it reports on), or the other rounds' silence says nothing."""
+    checks, facts = {}, {}
+    checks["the_control_is_there"] = bool(bench.core.module.stage_control("skip_mesh_reads_ready", True))
+    try:
+        for name, cells, fields in (("buffer", _alone(bench, "stored.mesh", frag="stored.frag",
+                                                      storage=(("Heights", "heights"),)), _written_heights(bench)),
+                                    ("texture", _alone(bench, "tinted.mesh"), {})):
+            _got, counted = _drawn(bench, cells, **fields)
+            facts[name] = counted
+            checks[f"{name}_was_read_by_a_mesh_stage"] = counted["draws"] > 0
+    finally:
+        bench.core.module.stage_control("skip_mesh_reads_ready", False)
+    return verdict(checks, facts)
+
+
+#: How often ``round_repeated`` times each form, in turns.
+TURNS = 40
+
+
+def round_repeated(bench: Bench) -> dict:
+    """The record's time with the barrier that stands before a mesh stage's read in every record, although nobody writes
+    the texture, because a fragment stage samples it too; and without it. The pass before is as dear as passes get, so a
+    mesh pass that need not wait for it could begin a good deal earlier."""
+    from rendering.native.mode import ModeTarget, PassSampler, TargetAttachment
+
+    checks, facts, times, pictures = {}, {}, {True: [], False: []}, {}
+    still = (PassSampler("u_before", "still", "nearest"),)
+    ordinary = forced(_cells(bench, mesh=None, frag="dear.frag"), target="first", name="ordinary", samplers=still)
+    mesh = forced(_alone(bench, "tinted.mesh"), samplers=still)
+    first = ModeTarget("first", (TargetAttachment("colour", "rgba8"),), size=(512, 512), depth=True, allocation="exact")
+    control = lambda skip: bench.core.module.stage_control("skip_mesh_reads_ready", skip)
+    with Run(bench, _passes(bench, (ordinary, mesh)), (*_targets(), first), SETTINGS) as run:
+        run.scene.mode.texture("still", bytes(range(256)) * 16, (32, 32))
+        run.read()
+        run.host.set_gpu_timer(True)
+        try:
+            for turn in range(TURNS):
+                for skip in ((False, True) if turn % 2 else (True, False)):
+                    control(skip)
+                    run.host.frames(2)
+                    run.host.gpu_samples()
+                    for _ in range(4):
+                        pictures[skip] = run.read()["seen.colour"]["array"].copy()
+                    run.host.frames(3)
+                    took = sorted(s.nanoseconds / 1e3 for s in run.host.gpu_samples() if s.kind_name == "surface")
+                    times[skip].append(took[len(took) // 2] if took else 0.0)
+        finally:
+            control(False)
+            run.host.set_gpu_timer(False)
+    apart = sorted(1.0 - without / with_it for with_it, without in zip(times[False], times[True]) if with_it)
+    for name, skip in (("with_the_barrier", False), ("without", True)):
+        ordered = sorted(times[skip])
+        facts[name] = {"median_us": ordered[TURNS // 2], "quarters_us": [ordered[TURNS // 4], ordered[3 * TURNS // 4]]}
+    checks["every_turn_was_timed"] = len(apart) == TURNS and all(times[True])
+    if apart:
+        facts["the_barrier_s_share"] = {"median": apart[len(apart) // 2], "dearer_in": sum(a > 0 for a in apart),
+                                        "of": len(apart)}
+    checks["the_picture_is_the_same"] = bool((pictures[False] == pictures[True]).all())
+    return verdict(checks, facts)
+
+
 def round_refusals(bench: Bench) -> dict:
     checks, facts = {}, {}
     good, still = _cells(bench), "still.mesh"
@@ -686,7 +787,9 @@ HARNESS = round_harness.Harness(
             "alone": (round_alone, VULKAN), "textures": (round_textures, VULKAN),
             "triangles": (round_triangles, VULKAN), "depth_first": (round_depth_first, VULKAN),
             "parts": (round_parts, VULKAN), "refusals": (round_refusals, VULKAN), "absent": (round_absent, VULKAN),
-            "opengl": (round_opengl, ("opengl",))})
+            "opengl": (round_opengl, ("opengl",)), "counted": (round_counted, VULKAN),
+            "repeated": (round_repeated, VULKAN), "unready": (round_unready, VULKAN)},
+    reported={"unready": "M"})
 
 
 def main(argv: list[str] | None = None) -> int:

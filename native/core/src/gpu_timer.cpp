@@ -48,10 +48,10 @@ constexpr VkQueryPipelineStatisticFlags kPassStatistics = VK_QUERY_PIPELINE_STAT
     | VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT
     | VK_QUERY_PIPELINE_STATISTIC_COMPUTE_SHADER_INVOCATIONS_BIT;
 constexpr int kPassStatisticCount = 5;
-// A mesh draw's: no query that counts vertices may be active round one.
-constexpr VkQueryPipelineStatisticFlags kDrawStatistics =
-    kPassStatistics & ~VkQueryPipelineStatisticFlags(VK_QUERY_PIPELINE_STATISTIC_VERTEX_SHADER_INVOCATIONS_BIT);
-constexpr int kDrawStatisticCount = kPassStatisticCount - 1;
+// A mesh draw's: no query that counts vertices or the clipper's triangles may be active round one (Vulkan's
+// vkCmdDrawMeshTasksEXT-pipelineStatistics-07076).
+constexpr VkQueryPipelineStatisticFlags kDrawStatistics = VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT;
+constexpr int kDrawStatisticCount = 1;
 constexpr int kGlQueries = GpuTimer::kRingFrames * GpuTimer::kMaxScopes; // OpenGL: one TIME_ELAPSED query per scope
 
 using GlGenQueries = void(SRPSS_GLAPI *)(int, unsigned int *);
@@ -693,10 +693,7 @@ bool GpuTimer::resolveSlot(int index, qint64 edge)
                     const quint64 *const v = values.constData() + d * (kDrawStatisticCount + 1);
                     if (v[kDrawStatisticCount] == 0 || passed[2 * d + 1] == 0)
                         return false;
-                    sum.primitivesIn += qint64(v[0]);
-                    sum.primitives += qint64(v[1]);
-                    sum.fragments += qint64(v[2]);
-                    sum.compute += qint64(v[3]);
+                    sum.fragments += qint64(v[0]);
                     sum.samplesPassed += qint64(passed[2 * d]);
                 }
                 counts[s] = sum;

@@ -105,9 +105,9 @@ bool timeSceneRunParts();
 // gives a pass's counts. Off (the default) there is no such pool and no command. Never with an upscale step in the
 // program: its commands are the SDK's.
 // ABI 98: a run that draws a mesh form is recorded into command buffers of its own, over which no query may stay open.
-// Its mesh draws hold a pair each in their own commands (gpuDrawCounted), and the unit has their sum: without the
-// vertices, which a mesh draw has none of, and without the target's clearing draw. A run that draws both kinds has no
-// counts: split_scene_runs tells its passes apart.
+// Its mesh draws hold a pair each in their own commands (beginDraw), and the unit has their sum: the fragments and the
+// samples that passed, without vertices and primitives, which no query may count round a mesh draw, and without the
+// target's clearing draw. A run that draws both kinds has no counts: split_scene_runs tells its passes apart.
 void setCountScenePasses(bool on);
 bool countScenePasses();
 enum class GpuUnitCounts : int { Whole = 0, MeshDraws = 1, None = 2 };

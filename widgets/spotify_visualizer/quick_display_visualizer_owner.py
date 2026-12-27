@@ -494,13 +494,17 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._prepare_first_mode(thread_manager)
 
     def _prepare_first_mode(self, thread_manager: Any | None) -> None:
-        """Plan 13.2t: a first mode with first-entry work (Waveform's floor maps, shader packs) is prepared now, on the
-        pool, whichever side runs its engine (the draw is on this GUI thread either way: the engine worker only
-        publishes frames), not by its program on this thread at its first draw. Not held: the program takes what it needs."""
+        """Plan 13.2t: a first mode is prepared now, on the pool (its modules, its shader packs, Waveform's floor maps),
+        whichever side runs its engine (the draw is on this GUI thread either way: the engine worker only publishes
+        frames), not by its program on this thread at its first draw, which falls into the start's own transition. Not
+        held: the program takes what it needs."""
         try:
             from rendering.quick.visualizer.native_route import prepare_mode
+            from widgets.spotify_visualizer.config_applier import drawn_parameters
 
-            self._first_preparation_held = prepare_mode(str(self._controller.mode_id), thread_manager)
+            mode_id, state = str(self._controller.mode_id), getattr(self._controller, "presentation_state", None)
+            self._first_preparation_held = prepare_mode(
+                mode_id, thread_manager, None if state is None else drawn_parameters(state, mode_id))
         except Exception:
             logger.exception("[SPOTIFY_VIS] Could not start the first mode's preparation")
 
