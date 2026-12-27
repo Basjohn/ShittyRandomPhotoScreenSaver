@@ -1406,7 +1406,7 @@ def logical_tick(widget: Any) -> Optional[VisualizerLogicalFrame]:
     now_ts = authored_now()
     # Transition state deliberately no longer reaches the logical step. It used
     # to retune the tick interval every tick and pause the tick source outright;
-    # per Current_Plan sections 7.3 and 8 the authored logical cadence is
+    # the authored logical cadence is
     # constant and transition activity is a presentation concern.
     transition_ctx: dict = {}
     _record_tick_phase("context")

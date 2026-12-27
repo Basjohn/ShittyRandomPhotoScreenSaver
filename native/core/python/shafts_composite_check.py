@@ -1,4 +1,4 @@
-"""N5.5's proof of the composite with light shafts (Current_Plan.md item N5.5, the shafts box; ABI 48;
+"""N5.5's proof of the composite with light shafts (N5.5, the shafts box; ABI 48;
 ``native/core/shaders/composite_overlay_shafts.frag`` and ``composite_overlay_shafts_alone.frag``).
 
 The rays themselves are ordinary passes (Extruded Bubble's port, N5.6, drew its own as passes on exact R16F targets;

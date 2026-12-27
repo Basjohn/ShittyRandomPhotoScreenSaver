@@ -1,4 +1,4 @@
-"""Window Motion's slide, pure (Spec.md "Window Motion"; ``Current_Plan.md`` step 7 rung 5).
+"""Window Motion's slide, pure (Spec.md "Window Motion"; rung 5).
 
 No Qt: rects are ``(x, y, width, height)`` in logical pixels, as Qt's top-level geometry is. The window driver
 (``ui/settings_window_motion.py``) reads the screens, asks :func:`choose_edge` for the edge, builds a

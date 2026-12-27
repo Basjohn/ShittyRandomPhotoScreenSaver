@@ -89,7 +89,7 @@ def test_a_plain_run_refuses_a_settings_fixture_it_would_ignore(tmp_path):
         identity.run("bubble", recording="take", seconds=2, settings_file=tmp_path / "fixture.json")
 
 
-# --- the identity run starts the Vulkan backend (SideDefects, 19 Dec): Vulkan-only controls are drawn, not off -------
+# --- the identity run starts the Vulkan backend: Vulkan-only controls are drawn, not off -------
 def _vulkan_only_stored(monkeypatch, abilities):
     """Extruded Bubble's Atmosphere stored on (a frozen canonical section with the control at its high end), drawn by a
     run with ``abilities``."""

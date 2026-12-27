@@ -1,5 +1,4 @@
-"""The Visualizer's scene fade is applied once, in the content's own fade, on both drawing paths (Current_Plan step 2,
-the scene-fade double-rounding box).
+"""The Visualizer's scene fade is applied once, in the content's own fade, on both drawing paths (the scene-fade double-rounding box).
 
 The scene fade (the authored scene fade times the startup reveal gate) used to reach the content through Qt's opacity
 on the card's presentation root. The Python render node folds Qt's inherited opacity into ``u_fade`` (one rounding);

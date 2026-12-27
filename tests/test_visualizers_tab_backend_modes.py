@@ -1,5 +1,5 @@
 """Settings greys a Visualizer mode that has no renderer on the running backend, with its reason (D10 point 2;
-Current_Plan.md item 8b, N2.7 leftovers).
+N2.7 leftovers).
 
 On the diagnostic Vulkan backend a mode that is not ported is not offered by the runtime; the Visualizers page shows it
 greyed (its pill and its admission checkbox), each with a one-line reason, and one line on Setup. On OpenGL every mode

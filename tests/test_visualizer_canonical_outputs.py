@@ -86,7 +86,7 @@ def test_normalising_a_canonical_section_again_changes_nothing(mode, params):
 @pytest.mark.parametrize("mode", _MODES)
 def test_an_overlay_pass_on_its_own_output_changes_nothing(mode):
     """The preset overlay writes current Bubble gradient labels: a legacy section's stored label is migrated, a
-    preset's never is (it flipped on every pass, SideDefects 18 Dec)."""
+    preset's never is (it flipped on every pass)."""
     once = snapshot.normalize_visualizer_section_mapping(_frozen(mode), apply_preset_overlay=True)
     assert same_stored_value(snapshot.normalize_visualizer_section_mapping(once, apply_preset_overlay=True), once)
 

@@ -1,4 +1,4 @@
-"""tools/cpu_attribution: per-thread CPU and sampled Python stacks (Current_Plan 8.V / 8.C)."""
+"""tools/cpu_attribution: per-thread CPU and sampled Python stacks."""
 from __future__ import annotations
 
 import threading

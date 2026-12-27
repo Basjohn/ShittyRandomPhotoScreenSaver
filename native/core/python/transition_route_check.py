@@ -1,4 +1,4 @@
-"""N5.2a's proof of the seven fullscreen transitions on the display's background layer (Current_Plan.md section N2b;
+"""N5.2a's proof of the seven fullscreen transitions on the display's background layer (N2b;
 ``rendering/quick/render/native_background.py``), in hidden hosts only (never a window on a screen), widened by N5.2b to
 the five item-quad programs that are one fragment between two pictures (``N52B_VARIANTS``: Chromatic Shear, Liquid
 Lens, Melt Drip, Surface Tension, VHS; ``--topic n5_2b``) and to Beam, whose sparks follow its fragment as instanced

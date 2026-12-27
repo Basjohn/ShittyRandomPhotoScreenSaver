@@ -1934,7 +1934,7 @@ _BUBBLE = ModeSettings(
 
 
 # ---- Extruded Bubble (`extruded_bubble`) ---------------------------------------------------------
-# Its own control set (original Bubble's is only a guideline). Extruded_Bubble_Target.md section 9: nested buckets,
+# Its own control set (original Bubble's is only a guideline). Extruded_Bubble_Target_Attempts.md section 9: nested buckets,
 # visual controls (direction mappers, the collision triangle, range sliders for every quiet..loud amount) and
 # conditionals so only what the current choices use is shown.
 

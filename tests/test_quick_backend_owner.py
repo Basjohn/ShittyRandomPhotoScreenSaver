@@ -1,4 +1,4 @@
-"""The one Qt Quick backend owner and the Vulkan rehearsal path (D10, D6; Current_Plan.md item 8b N2.7).
+"""The one Qt Quick backend owner and the Vulkan rehearsal path (D10, D6; N2.7).
 
 In process: the owner's choice and its remembered starts (no Qt application is created or changed). In subprocesses
 (the graphics API is process-wide): the real product window on Vulkan, hosted on the native core's device, the

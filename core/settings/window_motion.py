@@ -2,7 +2,7 @@
 
 The canonical literal in ``core/settings/default_settings.py`` (``ui.window_motion``) is the only default; a stored
 value of the wrong type, or an edge outside :data:`SLIDE_EDGES`, reads as that default. Read at each open, swap and
-close edge (no live apply). The motion itself belongs to its owners (``Current_Plan.md`` step 7, rungs 3-5).
+close edge (no live apply). The motion itself belongs to its owners (rungs 3-5).
 """
 from __future__ import annotations
 

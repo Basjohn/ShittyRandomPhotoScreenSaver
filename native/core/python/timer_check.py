@@ -1,4 +1,4 @@
-"""N2.6's proof (Current_Plan.md item 8b): the per-pass GPU timer service (D8 plus 2), through ``rendering.native``.
+"""N2.6's proof: the per-pass GPU timer service (D8 plus 2), through ``rendering.native``.
 
 The module (``release/native_module``, built on GitHub) is loaded the product's way and driven in one child process per
 graphics API (Qt Quick's API is process-wide): OpenGL, Vulkan on the module's own instance and devices (D6), D3D11 and

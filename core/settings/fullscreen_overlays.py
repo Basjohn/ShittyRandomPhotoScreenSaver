@@ -52,7 +52,7 @@ overlays' model: ``offset_x``/``offset_y`` in fractions of the safe area and ``s
 ordinary layout puts it (zero offset and unit scale: exactly there). It applies only while the display-wide card is
 drawn; the OSD's ordinary placement (ordinary Edit, CUSTOM) is never changed by it. It has no Settings options.
 
-The expanded card's display style (``display_style``, Current_Plan 1D.2; plan 01 M3c "Display styles of the expanded
+The expanded card's display style (``display_style``; plan 01 M3c "Display styles of the expanded
 card"): ``default`` (today's card, inset by its own chrome), ``borders_to_edge`` (the card's frame and border on the
 display's edges, square outer corners) or ``hide_borders`` (the content fills the display, no frame or border). One
 value per profile in this record (lead, 12 Nov: a member, not a sibling key); an unknown or missing value is Default

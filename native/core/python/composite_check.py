@@ -1,4 +1,4 @@
-"""N2.4's proof (Current_Plan.md item 8b): the composite as a scene-graph texture node carrying the card's coverage, through
+"""N2.4's proof: the composite as a scene-graph texture node carrying the card's coverage, through
 ``rendering.native``.
 
 The module (``release/native_module``, built on GitHub) is loaded the product's way and driven in one child process per

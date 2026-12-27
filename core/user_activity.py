@@ -10,7 +10,7 @@ timer, no thread, no polling here.
   ``ES_DISPLAY_REQUIRED`` flag of ``CallNtPowerInformation(SystemExecutionState)``; games and video players hold it,
   which covers controller play). SRPSS itself never holds a display request (``tests/test_auto_pause.py`` guards it).
 * **Other platforms:** the explicit inert path, ``None``: the idle pause keeps the saver-window movement stamp until a
-  platform gets its own probe (Current_Plan, Linux compatibility).
+  platform gets its own probe (``Docs/Guardrails/Linux_Compatibility.md``).
 """
 from __future__ import annotations
 

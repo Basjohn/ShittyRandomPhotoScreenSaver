@@ -1,4 +1,4 @@
-"""AUTO-PAUSE (Current_Plan 13.6; ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` decisions 9, 11 and 12): the
+"""AUTO-PAUSE (``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` decisions 9, 11 and 12): the
 saver pauses itself, through the one pause owner (``engine.pause_owner``), on one of three triggers. Default OFF.
 
 * ``auto_time``: N minutes after the saver started;

@@ -1,4 +1,4 @@
-"""Neon Lake's owner replay (Current_Plan.md N5.5, P) draws its multisampled scene in the single-sampled form (D8 point
+"""Neon Lake's owner replay (N5.5, P) draws its multisampled scene in the single-sampled form (D8 point
 1; the proof guide, section 3). The native program's samples are held at one on the native side
 (``shockwave_grid_program.single_sampled``, entered by the owner's ``native_single_sampled`` around the native run
 alone), never inside ``single_sample_scene_targets``. And the scripted runs (``native_record_identity.SCRIPTED_RUNS``,

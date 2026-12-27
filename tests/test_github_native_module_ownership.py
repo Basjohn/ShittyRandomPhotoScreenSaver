@@ -1,4 +1,4 @@
-"""``release/native_module`` belongs to the native target alone (Current_Plan.md, build output box 1).
+"""``release/native_module`` belongs to the native target alone.
 
 A product job carries its own compile of the core in its artifact and manifest (the validator checks it there); a
 product retrieval must never publish it, or the folder is last-writer-wins and can disagree with the product beside

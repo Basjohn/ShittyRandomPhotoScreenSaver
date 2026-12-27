@@ -1,4 +1,4 @@
-"""N5.3's proofs of its C++ boxes (Current_Plan.md item N5.3, Extruded Spectrum then Sphere; ABI 49), run by
+"""N5.3's proofs of its C++ boxes (N5.3, Extruded Spectrum then Sphere; ABI 49), run by
 ``post_stage_check.py --rounds declared_fade`` on the hidden host, each API.
 
 ``declared_fade``: an overlay composite step's ``"fade": "none"`` (``rendering/native/mode.py`` ``CompositeStep``).

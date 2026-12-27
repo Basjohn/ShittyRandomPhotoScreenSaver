@@ -1,4 +1,4 @@
-"""Sphere's native record and settings (Current_Plan.md N5.3, "Sphere's port": worker record and settings).
+"""Sphere's native record and settings (N5.3: worker record and settings).
 
 The record (``sphere_native_schema``) carries what follows the frame and the settings (``sphere_values.settings_values``)
 what the Settings and the card decide; between them they fill every native member of the frame block exactly once

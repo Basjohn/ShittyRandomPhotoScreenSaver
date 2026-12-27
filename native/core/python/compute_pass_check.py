@@ -1,4 +1,4 @@
-"""N3.3's proof of the native core's compute passes (Current_Plan.md item 8b, N3.3; decision D16;
+"""N3.3's proof of the native core's compute passes (N3.3; decision D16;
 ``native/core/src/compute_passes.h``), through ``rendering.native``, on the harness-only scenes
 ``native/core/python/compute_passes`` (compute entries, storage buffers and images, and the draws that read them).
 

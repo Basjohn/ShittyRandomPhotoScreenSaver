@@ -1,4 +1,4 @@
-"""Neon Lake's native record (Current_Plan.md N5.5, "The port"; persisted id ``shockwave_grid``), version 9.
+"""Neon Lake's native record (N5.5; persisted id ``shockwave_grid``), version 9.
 
 A generic mode's runtime schema (D12, ``native_schema._RUNTIME_SCHEMA_MODULES``). The record carries what follows
 the frame: each program's state members (``rendering.native.shockwave_grid_values.STATE_MEMBERS``, named for their

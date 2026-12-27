@@ -1,4 +1,4 @@
-"""The degraded display (Current_Plan.md N5.2h, the switch's point 5): no native core loaded on either API.
+"""The degraded display (N5.2h, the switch's point 5): no native core loaded on either API.
 
 The photos show through Qt's own image node (``QQuickWindow.createImageNode`` with a texture Qt uploads from the item's
 ``PresentationImage``), placed by the presenter's one owner (``rendering.quick.background_placement``). It is not a

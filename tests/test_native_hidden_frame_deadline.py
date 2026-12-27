@@ -1,4 +1,4 @@
-"""A hidden host never hangs its caller. Its frame has a deadline (ABI 80, SideDefects: ``frames(n)`` waited for the
+"""A hidden host never hangs its caller. Its frame has a deadline (ABI 80: ``frames(n)`` waited for the
 render thread unbounded), and one left open at interpreter exit is closed then (an open host hung every exit).
 
 A frame past its deadline wedges the host instead of hanging the caller: the call raises with the frame and the render

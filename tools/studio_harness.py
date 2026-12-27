@@ -1,4 +1,4 @@
-"""The Studio harness (Current_Plan.md step 7, "The Studio harness"): Settings and a Studio through the product's real
+"""The Studio harness: Settings and a Studio through the product's real
 path, every stage as an animated WebP, with the ``[STUDIO] live`` times and the time to full visibility.
 
 One ``tools/d1_run.py`` run of the real saver on ONE named display (``--studio-session``). Inside the saver this
@@ -33,6 +33,9 @@ the draft (``ui/studio/appearance/draft.py``'s keys) and ``--save`` is Save As N
 
 ``PY tools/studio_harness.py --hidden [--display 1] [--mode spectrum] [--switch-to sphere] [--profile DIR]
 [--clip PATH|none] [--settings-at 8] [--dwell 0.8] [--out DIR] [--label L]``. Output: layout ``studio/harness``.
+
+A Studio opens paused, where an edit shows at once and is then replayed exactly (about 1 s for Waveform at 4K).
+``--play`` before ``--commit`` presses Play, so the edit plays on: use it to time an edit while playing.
 """
 from __future__ import annotations
 

@@ -5,7 +5,7 @@ render loop and QML root can be fixed before importing Qt.  Graphics and
 surface selection must still happen before QApplication and before any Quick
 window or scene graph is created.
 
-The one backend owner (D10 point 1, Current_Plan.md item 8b N2.7). This module chooses the process's Qt Quick
+The one backend owner (D10 point 1, N2.7). This module chooses the process's Qt Quick
 graphics backend once, and every answer about it comes from here (:func:`active_quick_backend`):
 
 - The product start (``main.py``'s RUN and CONFIG, never PREVIEW, which shows nothing:
@@ -614,7 +614,7 @@ def _learn_upscalers() -> None:
 
 def prepare_upscalers(method: str) -> bool:
     """``method``'s initialisation ("dlss": NGX's; "fsr": FFX's warm context) on every device of the process's native
-    core, now and on each it makes after (ABI 75, 79's ``upscale_prepare``; the Upscalers guide's P3, P4), once a
+    core, now and on each it makes after (ABI 75, 79's ``upscale_prepare``; the Upscalers guide), once a
     process. Whether it was asked now."""
     if method in _owner.upscalers_prepared or _owner.core is None:
         return False

@@ -1,7 +1,5 @@
 """Slice K - transport commands must not block the GUI on WinRT completion.
 
-`Current_Plan.md` Slice K.
-
 `MediaWidget.play_pause()` calls the controller synchronously, and the Windows
 GSMTC controller's `_invoke_simple_action` used `_run_coroutine`, which submits
 the WinRT work to the IO pool and then blocks the caller on `done.wait()` until

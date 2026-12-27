@@ -1,4 +1,4 @@
-"""Extruded Bubble's native values (Current_Plan.md N5.6, "Native record and route"): every block member each of its
+"""Extruded Bubble's native values (N5.6): every block member each of its
 twelve programs draws with, as the Python renderer sets it (``QuickExtrudedBubbleRenderer.render``, its
 ``_capture_probe`` and ``_draw_shafts``), split by what decides it:
 

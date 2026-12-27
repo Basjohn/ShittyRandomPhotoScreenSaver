@@ -1,4 +1,4 @@
-"""Test-owned inputs for the expanded card's display styles (Current_Plan 1D.2) and the Default style's geometry
+"""Test-owned inputs for the expanded card's display styles and the Default style's geometry
 baseline.
 
 ``tests/fixtures/expanded_default_style_geometry.json`` holds every field of the display-wide record that

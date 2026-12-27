@@ -1,4 +1,4 @@
-"""The number keys' layout slots show themselves first (``engine/layout_slot_previews.py``, ``Docs/Tasks/QoL.md``): the
+"""The number keys' layout slots show themselves first (``engine/layout_slot_previews.py``, ``Spec.md``): the
 first press only shows, the same one again loads or replaces, and the slots' pictures live beside the settings."""
 from __future__ import annotations
 

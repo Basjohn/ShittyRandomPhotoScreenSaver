@@ -413,7 +413,7 @@ def _display_owner_window(manager):
 
 
 def _stall_heartbeat(engine: ScreensaverEngine, session: SettingsSession):
-    """Attribution runs only (``--frame-trace --gui-stall-stacks``, Current_Plan 13.2t): a GUI-thread heartbeat for
+    """Attribution runs only (``--frame-trace --gui-stall-stacks``): a GUI-thread heartbeat for
     this session, which parks the Visualizer whose wakes feed the stall sampler. It ends itself at the first beat
     after the session is no longer the engine's (every close path), never kept alive by either."""
     import weakref

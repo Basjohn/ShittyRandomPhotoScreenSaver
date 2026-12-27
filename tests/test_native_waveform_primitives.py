@@ -1,4 +1,4 @@
-"""N5.4 (ABI 33): Waveform's five C++ boxes, GPU-free (Current_Plan.md N5.4; ``native/core/src/abi.h`` 33).
+"""N5.4 (ABI 33): Waveform's five C++ boxes, GPU-free (N5.4; ``native/core/src/abi.h`` 33).
 
 - The face and the core agree on the new limits (passes, storage images, targets) and they hold Waveform's counts.
 - A drawable mipped target: ``allocation`` ``"exact"``, a depth and an explicit size on a mipped target; an RGBA16F

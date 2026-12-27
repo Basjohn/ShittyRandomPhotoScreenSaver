@@ -1,5 +1,5 @@
 """Coverage selection for the fast long-clip proof (``Docs/Guides/Native_Port_Playbook.md`` 2.1; part 2
-of ``Current_Plan.md``'s fast-proof box): which windows of a take a port's pixel layer draws, chosen from layer L's
+of the fast proof): which windows of a take a port's pixel layer draws, chosen from layer L's
 records of one continuous run of the take from its cold start, and the report that proves they cover it.
 
     python tools/visualizer_replay/coverage_windows.py --mode bubble --recording <take> --seconds 60
@@ -48,13 +48,13 @@ LATE_S = 15.0
 #: The inputs drawn before a window (guide section 5's GPU history per mode). Spectrum, Spline Curve and Bubble draw each
 #: frame from its record and settings alone; so does the Oscilloscope (its afterglow traces are the record's, its bloom
 #: is drawn again each frame from that frame's emission). Waveform holds no GPU history either (its compute state is
-#: written whole every frame from the record: Current_Plan.md N5.4 "Warm-up"); its 2 inputs are the floor maps'
+#: written whole every frame from the record: N5.4 "Warm-up"); its 2 inputs are the floor maps'
 #: residency (the content's own texture wait) and the first frame drawn with them.
 #: Extruded Bubble draws each frame from its record and settings too, but its drift (D4: chains, snow, specks) is GPU
 #: compute history integrated from the take's cold start: a gap past 128 drift steps restarts it fresh, so no warm-up
 #: shorter than the whole take reproduces the continuous run. Its windows draw nothing before the window (0) and dispatch
 #: the drift every input from input 0 (``COMPUTE_FROM_COLD_START``: the native player's ABI 42 draw skip; the Python
-#: reference draws the whole take, Current_Plan.md N5.6 "Coverage windows").
+#: reference draws the whole take, N5.6 "Coverage windows").
 WARMUP_INPUTS = {"spectrum": 0, "devcurve": 0, "bubble": 0, "oscilloscope": 0, "waveform_ribbon": 2,
                  "extruded_bubble": 0}
 #: The modes whose GPU compute history must run from the take's first input under every window (draws skipped).

@@ -1,4 +1,4 @@
-"""Expanded Visualizer M2 evidence (plan 01 §0.2 / §H Gate 2): digests, the ordinary round trip, display-wide renders.
+"""Expanded Visualizer M2 evidence (plan 01 §H Gate 2): digests, the ordinary round trip, display-wide renders.
 
     .venv/Scripts/python tools/expanded_visualizer_evidence.py                     # everything, default layout
     .venv/Scripts/python tools/expanded_visualizer_evidence.py --digests-only      # also runs on main (no M2 API)

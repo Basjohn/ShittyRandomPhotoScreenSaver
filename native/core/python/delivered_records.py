@@ -1,4 +1,4 @@
-"""The native records the port checks draw (one renderer, Current_Plan.md phase 4): what the product's route delivers to
+"""The native records the port checks draw (one renderer): what the product's route delivers to
 the native core, GPU-free, through ``tools/visualizer_replay/native_record_identity.py`` (its ``DeliveryStream``, the
 stream ``native_stream_player.py`` plays).
 

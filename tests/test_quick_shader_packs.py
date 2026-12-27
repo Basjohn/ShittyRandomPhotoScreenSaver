@@ -1,4 +1,4 @@
-"""The Qt Quick shader packs are baked for every target and draw on both backends (Current_Plan.md item 8b, N2.7
+"""The Qt Quick shader packs are baked for every target and draw on both backends (N2.7
 leftovers: the bake before N2.8).
 
 Every ``.vert``/``.frag`` under ``rendering/quick/qml/shaders`` is discovered (never listed) and its committed pack must

@@ -1,8 +1,7 @@
 """All-thread stack dump on a stalled runtime (re)construction (H1 diagnostic).
 
 The dual-display replacement generation intermittently **hangs** — it does not
-crash — during screen-1 Media/native family construction (see
-``H_Post_Cutover_Runtime_Reality_Corrections.md`` §3, ledger O-001/O-002/O-004).
+crash — during screen-1 Media/native family construction.
 The main thread simply stops emitting log records; the process lingers and must
 be killed manually.
 

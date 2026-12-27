@@ -9,7 +9,7 @@ Abandonment Issues card:
 - request/generation admission and stale-result fencing;
 - prepared semantic model + decoded dynamic-image state;
 - idempotent stop/retirement independent of QWidget lifetime;
-- the resume after a stop (Current_Plan 13.5, the work suspension edge): ``start()`` without the activation fade
+- the resume after a stop (the work suspension edge): ``start()`` without the activation fade
   re-arms the cadence itself, because ``on_presentation_fade_complete`` is the only other thing that does.  It starts
   the rotation timer with the remainder of the interval that was running at the stop, and runs the activation
   refresh rule once with the cache's age advanced by the time spent stopped (a fresh cache fetches nothing).  A cache

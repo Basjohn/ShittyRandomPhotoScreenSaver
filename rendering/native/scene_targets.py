@@ -1,4 +1,4 @@
-"""The scene targets' rules as the native core applies them (Current_Plan.md item 8b, N3.1; decision D14;
+"""The scene targets' rules as the native core applies them (N3.1; decision D14;
 ``native/core/src/scene_targets.h``), in Python: the reference the module's GPU-free entries are held to
 (``tests/test_native_scene_targets.py``) and what a harness uses to place a target's content in a readback.
 

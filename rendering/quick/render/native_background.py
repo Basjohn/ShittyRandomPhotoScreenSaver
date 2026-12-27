@@ -1,4 +1,4 @@
-"""The display's background layer on the native core (Current_Plan.md N5.7a, D7 point 1; D10 point 3).
+"""The display's background layer on the native core (N5.7a, D7 point 1; D10 point 3).
 
 On the Vulkan rehearsal path (the backend owner's choice, ``rendering.quick.bootstrap``) the display's wallpaper comes
 from the native core: ``BackgroundRenderItem`` keeps everything it owns (the presentation image, its identity rule, the
@@ -219,7 +219,7 @@ def scene_program(renderer: Any, scene: Any, old: str, new: str, destination_siz
     samples: the Python renderer's ``SceneTarget`` scope, or Quick's framebuffer, which a one-sample target copies
     exactly), then the opaque composite onto the layer. Returns (passes, targets, images).
 
-    N5.2d (N4.i; ``Current_Plan.md`` N5.2d's design): with motion blur the scene target also holds the velocity, one
+    N5.2d (N4.i; N5.2d): with motion blur the scene target also holds the velocity, one
     RGBA16F attachment (``velocity``: QRhi has no RG16F; its .xy the half floats of Python's RG16F, cleared to no
     motion), written by the passes that move (the others mask it, Python's ``velocity_writes``); then the tile max (a
     compute entry triggered by every drawn record, into the ``motion_tiles`` image of Python's tile counts for the item's ``pixels``), the gather into ``blurred`` and

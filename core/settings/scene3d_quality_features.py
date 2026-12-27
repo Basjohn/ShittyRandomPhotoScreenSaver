@@ -15,7 +15,7 @@ first and the page shows it disabled with the ability's reason).
 VRS (operator, 18 Dec 2026): On at every tier until Waveform runs at about 40 % GPU or less fullscreen on the
 RTX 4090; Off is one toggle away, so a recipe needs no acceptance gate.
 
-Render Method (19 Dec 2026, Docs/Guides/Upscalers_DLSS_FSR.md P3): how the 3D scene reaches the card's size. Native
+Render Method (19 Dec 2026, Docs/Guides/Upscalers_DLSS_FSR.md): how the 3D scene reaches the card's size. Native
 draws it whole; DLSS draws the opaque scene at two thirds and NVIDIA DLSS (Quality only: Balanced measured not worth
 it) upscales it. FSR is the third choice (AMD FidelityFX 3.1.6, built into the core and, on Linux, from AMD's
 source). Stored explicitly (``Native`` by default; this row has no Auto, though the tier and feature rows keep

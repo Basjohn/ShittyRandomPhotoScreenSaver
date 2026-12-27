@@ -1,4 +1,4 @@
-"""The verbose log's settings-change text: the changed paths, never whole maps (SideDefects, 18-19 Dec)."""
+"""The verbose log's settings-change text: the changed paths, never whole maps."""
 
 from __future__ import annotations
 

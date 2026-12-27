@@ -586,7 +586,7 @@ class JsonSettingsStore:
         does not copy the whole value either (``share_unchanged``): the parts equal to the stored value stay the
         stored objects and only the containers on a changed path are new, so a write costs what it changes. A
         caller that builds ``value`` from ``peek``ed parts (``SettingsManager.get_widgets_map_to_write``) makes
-        both this comparison and the write proportional to its change (Current_Plan 1C.2). A sliced root's section
+        both this comparison and the write proportional to its change. A sliced root's section
         under ``key`` is kept as its ``SlicedSection``, a slice nothing changed keeping its identity (proposal 1).
         """
         with self._lock:

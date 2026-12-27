@@ -1,4 +1,4 @@
-"""Switching the expanded card's display style (Current_Plan 1D.2, box 4): retarget in place, never rebuild.
+"""Switching the expanded card's display style (box 4): retarget in place, never rebuild.
 
 The production owner (``QuickDisplayVisualizerOwner`` on an unshown ``QuickDisplayRuntime``; no window is shown)
 replays a recorded clip through its real publication edge (``sync_present``), as

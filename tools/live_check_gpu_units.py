@@ -1,4 +1,4 @@
-"""The live check's per-pass GPU figures (``visualizer_live_check.py --gpu-units AT``; Current_Plan.md section 1 step 8,
+"""The live check's per-pass GPU figures (``visualizer_live_check.py --gpu-units AT``; step 8,
 GPU use per mode at 4K): the native core's GPU timer in the real saver, every drained sample kept with its pass.
 
 The product's own admission (``--gpu-pass-timing`` with the frame trace, ``rendering.quick.bootstrap``) switches each

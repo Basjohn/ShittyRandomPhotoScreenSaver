@@ -1,4 +1,4 @@
-"""The admission edge through each family's real presentation model (Current_Plan 13.5, the audit of f68a5fb6f;
+"""The admission edge through each family's real presentation model (the audit of f68a5fb6f;
 ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` section 5).
 
 A model bound onto a suspended display (``set_presentation_covered(True)``) and then activated starts its provider, shows

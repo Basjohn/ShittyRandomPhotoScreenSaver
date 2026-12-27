@@ -1,4 +1,4 @@
-"""Auto-Zoom (step 9; Waveform_Ribbon_Migration_Plan.md § Auto-Zoom): one Choice, Off / Follow Loudness / Follow Pulse.
+"""Auto-Zoom (step 9; Waveform_Ribbon.md § Auto-Zoom): one Choice, Off / Follow Loudness / Follow Pulse.
 
 Follow Loudness (the former Dynamic Zoom): sustained heavy passages widen the view quickly, soft/idle ones narrow it
 slowly. Follow Pulse: the view narrows toward the lit pulse and lets it back out as the pulse travels to the edge,

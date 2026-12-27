@@ -14,7 +14,7 @@ blur/frame do not exist offscreen.
 ``--compare BEFORE_DIR AFTER_DIR`` lists, for every ``__off__`` file present in both, the number of differing pixels.
 
 ``--window-checks`` captures instead, per theme, what the real-window pass checks and an offscreen render can show
-(``Current_Plan.md`` "Settings window: remaining checks"): Revert Changes in its three states (available, nothing
+(the Settings window): Revert Changes in its three states (available, nothing
 changed, blocked, through a stand-in for the session's link) with each tooltip, its confirmation popup, and the
 bounded Pinned Game box (Widgets > Steam > Abandonment Issues) holding a test-owned long title, closed and with its
 list open. Native popup composition (DWM shadow, material) does not exist offscreen and is not claimed.

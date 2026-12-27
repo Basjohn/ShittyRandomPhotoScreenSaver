@@ -1,7 +1,7 @@
 """The Studio's preview through the native core (N5.8): the screensaver's own Visualizer route in the Studio's scene.
 
 ``NativeStudioViewport`` is the Studio's one viewport (``set_frame``, ``request_snapshot``, the extent and rotation,
-the status and snapshot signals); it draws no Python renderer: each Studio frame is wrapped as the
+the status and snapshot signals); each Studio frame is wrapped as the
 render snapshot the screensaver's scene hands its route (``studio_snapshot``: the mode's frame and the live card's
 presentation at the viewport's size, ``ui.studio.framed.presentation``) and published through a
 ``StudioVisualizerRoute``, the screensaver's ``native_route.NativeVisualizerRoute`` with three Studio rules:

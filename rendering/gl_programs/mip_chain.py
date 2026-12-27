@@ -1,4 +1,4 @@
-"""The mip chain's box, one text for the core and the checks beside it (Current_Plan.md N5.4: the exact-size mipped target box, ABI 33;
+"""The mip chain's box, one text for the core and the checks beside it (N5.4: the exact-size mipped target box, ABI 33;
 every level chain a sampler reads, the lead's decision of 21 Nov, ABI 35: the item textures' too).
 
 Why it exists: a mip chain made by ``glGenerateTextureMipmap`` (Python) or QRhi's ``generateMips`` (the core) is the

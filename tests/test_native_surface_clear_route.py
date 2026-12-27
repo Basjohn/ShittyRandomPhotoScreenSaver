@@ -1,4 +1,4 @@
-"""N5.2h, the native route's cost at its owner (Current_Plan.md N5.2h), GPU-free.
+"""N5.2h, the native route's cost at its owner (N5.2h), GPU-free.
 
 - The mode surface's first run is cleared by its render pass's own clear (``targets.h`` ``clearingRenderTarget``: the same
   texture's render target without PreserveColorContents) instead of the full-triangle clearing draw, the draw's share of

@@ -31,8 +31,8 @@ then plans the session's net change.
 Widget theme commits are held for the close. Existing scene typography, family models and the Visualizer card
 consume the resolved theme through their notification/projection entries, preserving the display generation.
 
-Plan: Current_Plan.md section 1B.8 "Live settings (L0 to L7)"; as built, route inventory and evidence:
-Docs/Future_Work/Live_Settings_L2_Readiness.md.
+Rules:
+Docs/Contracts.md, "Physical presentation".
 """
 from __future__ import annotations
 

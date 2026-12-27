@@ -65,7 +65,7 @@ POP_FADE_S = 0.40
 # Display-only radius smoothing (``display_radius_filter``), at a smoothing amount of 1: a reversal must exceed this
 # share of the bubble's base radius before the drawn radius turns back.
 DISPLAY_REVERSAL_BAND = 0.08
-# Extra Calm (Current_Plan 8.15): the band widens by up to DISPLAY_CALM_GAIN x the recent wobble, the wobble at most
+# Extra Calm: the band widens by up to DISPLAY_CALM_GAIN x the recent wobble, the wobble at most
 # DISPLAY_CALM_CAP x the band (``display_radius_filter.calm_band``). samesea and human_heavy1 replayed 60 s each (Preset
 # 2, Small Bubble Visual Smoothing .5) at full Extra Calm: visible flips down 32-44 % for heroes and small bubbles, p90
 # rise and fall lag unchanged (11-12 ms, one 90 Hz tick), no swell missed. Raised from 2.0 / 1.0 (operator, 30 Nov: "too

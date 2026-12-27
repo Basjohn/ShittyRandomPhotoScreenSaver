@@ -1,7 +1,7 @@
 """N5.4's proof of Waveform Ribbon (mode id ``waveform_ribbon``) on the native core as generic mode content: its
 compute entries (the yielding floor, the world field, both fog volumes), the planar reflection with its box chain, the
 scene with the floor's maps and pre-pass, the ribbon body through the transparency target, the light, strays and event
-sparks added, the bloom and the oriented overlay composite (D12 to D17; Current_Plan.md N5.4), through
+sparks added, the bloom and the oriented overlay composite (D12 to D17; N5.4), through
 ``rendering.native``: the item's contract, with the rounds of ``devcurve_check.py`` (the generic modes' harness) and
 Waveform's own pieces, as ``oscilloscope_check.py`` does.
 

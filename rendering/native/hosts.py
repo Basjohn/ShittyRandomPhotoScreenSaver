@@ -1,4 +1,4 @@
-"""The host adapter's Python face (D5.1, D5.2; Current_Plan.md item 8b, N2.2).
+"""The host adapter's Python face (D5.1, D5.2; N2.2).
 
 A host gives the native core a device, a place to record each frame's commands and the frame edge. The core's frame
 driver is connected to the host window's ``beforeRendering`` in C++ (``native/core/src/frame_driver.h``), so nothing

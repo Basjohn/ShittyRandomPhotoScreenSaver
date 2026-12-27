@@ -1228,7 +1228,7 @@ def test_repair_file_preserves_authored_metadata_and_non_visualizer_blocks(tmp_p
     assert repaired.get("visualizer_preset_override") is None
     assert sv["spectrum_drop_speed"] == pytest.approx(2.4)
     assert sv["spectrum_dynamic_floor"] is False
-    # The retired card-growth keys go, as the loader drops them (SideDefects, 19 Dec).
+    # The retired card-growth keys go, as the loader drops them.
     assert "spectrum_growth" not in sv
     assert "bubble_growth" not in sv
 

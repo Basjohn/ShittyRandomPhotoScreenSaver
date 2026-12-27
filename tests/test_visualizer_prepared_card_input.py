@@ -1,4 +1,4 @@
-"""A display move's target card while its renderer prepares takes no input (Current_Plan 1C.2).
+"""A display move's target card while its renderer prepares takes no input.
 
 The target is drawn at a sub-visible opacity so its render thread prepares; it must not be a hit target meanwhile: a
 press, double-click, orbit or wheel there belongs to whatever lies below. The scene is the real

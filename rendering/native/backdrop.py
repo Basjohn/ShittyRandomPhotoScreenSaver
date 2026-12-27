@@ -1,4 +1,4 @@
-"""The native backdrop pyramid's Python face (Current_Plan.md N5.7b; D7 points 2 to 6; ``native/core/src/backdrop.h``).
+"""The native backdrop pyramid's Python face (N5.7b; D7 points 2 to 6; ``native/core/src/backdrop.h``).
 
 The card materials sample one blurred backdrop per display (``Docs/Architecture/Card_Surface_Materials.md`` section
 3). The pyramid is the core's on both APIs: built from the core's background layer (N5.7a) in the frame the layer drew a

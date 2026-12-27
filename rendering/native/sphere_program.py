@@ -1,4 +1,4 @@
-"""Sphere's native program (Current_Plan.md N5.3, "Sphere's port"): the Python renderer's frame
+"""Sphere's native program (N5.3): the Python renderer's frame
 (``rendering/quick/visualizer/implementations/sphere_voxel.py``, ``QuickSphereVoxelRenderer.render`` with
 ``_draw_scene_shadow``) as one declared program of the generic mode, drawn from its packs (``sphere_shaders``).
 

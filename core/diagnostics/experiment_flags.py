@@ -38,7 +38,7 @@ Admissions:
   selection for the run; nothing is persisted). ``main.py`` refuses a malformed value, or an index no screen has, at
   RUN startup with exit code 2; a display that disappears mid-run leaves the selection empty and never moves the
   saver to another display. Absent, nothing changes (:func:`only_display_index` is ``None``).
-* ``--gpu-pass-timing`` — admit the native core's per-pass GPU timer (D8 plus 2, Current_Plan.md item 8b N2.6;
+* ``--gpu-pass-timing`` — admit the native core's per-pass GPU timer (D8 plus 2, N2.6;
   ``rendering.native.gpu_timing``): GPU time per pass written into the frame trace, so it takes effect only together
   with ``--frame-trace`` (``gpu_pass_timing_wanted``). Without it a host's timer is never switched on and the core
   holds no timer, no query object and no per-frame call for it (:func:`gpu_pass_timing_admitted`). Its consumer is

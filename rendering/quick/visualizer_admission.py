@@ -2,11 +2,8 @@
 
 The product admits exactly one visualizer instance. Its requested monitor may be
 unavailable or not yet participating, so ownership is resolved from the actual
-participating Quick display units - never constructed on every unit. This is the
-presentation-neutral Quick equivalent of the legacy
-``rendering/spotify_display_participation.py`` selection, expressed over Quick
-participants instead of legacy ``_widget_manager`` probes.
-
+participating Quick display units - never constructed on every unit. It is
+expressed over the Quick participants.
 An assigned display owns the visualizer only while it participates. An absent
 or unavailable assignment suppresses admission until that display returns.
 The unassigned ``ALL`` route chooses the first participating screen by index.

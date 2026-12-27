@@ -56,8 +56,8 @@ def studio_modes() -> tuple[StudioEntry, ...]:
 
 
 #: The graphics backends the Studio's preview draws on: both (N5.8). The preview is the screensaver's own native route
-#: in the Studio's hosted window (``ui/studio/native_viewport.py``), on either API; a window the core does not host
-#: (OpenGL's degraded display) keeps the mode's Python renderer in an OpenGL render node (``ui/studio/viewport.py``).
+#: in the Studio's hosted window (``ui/studio/native_viewport.py``), on either API; for a window the core does not
+#: host (the degraded display) no Studio opens (``ui.studio.surface.StudioShellHost``).
 STUDIO_PREVIEW_BACKENDS = ("opengl", "vulkan")
 
 

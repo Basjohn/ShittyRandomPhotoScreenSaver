@@ -1,6 +1,6 @@
 """Behaviour at other logical cadences: python -m tools.visualizer_replay.cadence_parity [--modes bubble ...]
 
-Current_Plan N1b option A matches the logical cadence to the presenting display (165 Hz on a 165 Hz display,
+N1b option A matches the logical cadence to the presenting display (165 Hz on a 165 Hz display,
 120 Hz on a 60 Hz one) instead of the authored 90 Hz. That is acceptable only if reaction, smoothness and
 elasticity are unchanged. This replays each v1 fixture (and the local recordings, for the real-scale modes)
 resampled to 90 / 120 / 165 Hz by holding each recorded frame (its onsets and control events stay on the first

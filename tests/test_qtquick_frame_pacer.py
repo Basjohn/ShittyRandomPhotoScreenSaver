@@ -378,7 +378,7 @@ def _hud_scene(item_updates: list):
 
 
 def test_perf_hud_text_rides_the_visualizer_present_request_while_it_presents() -> None:
-    """Layer T (Current_Plan.md 8b N5.1 Bubble): the HUD's once-a-second texts never begin a Qt frame of their own
+    """Layer T (N5.1 Bubble): the HUD's once-a-second texts never begin a Qt frame of their own
     while the Visualizer presents. Written at the swap, their update request started Qt's update timer between two
     Visualizer frames, so a frame began early and the next waited for the next publication. They are held and written
     with the Visualizer's next present request instead; with no present request since the last swap they are written

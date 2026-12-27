@@ -1,4 +1,4 @@
-"""Extruded Spectrum's native program (Current_Plan.md N5.3, "The port, Extruded Spectrum first": the program;
+"""Extruded Spectrum's native program (N5.3: the program;
 ``extruded_spectrum_program``): its passes against the Python renderer's frame (which of its draws a scene makes, in its
 order, with its depth state), its record fields read and unread within the core's limit, its packs' block as the core
 packs it, the box and wallpaper textures the route sends, the route's held Mirror Faces history, and the built core's

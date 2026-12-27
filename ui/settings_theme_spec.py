@@ -8,7 +8,7 @@ rendering mechanisms in their existing owners:
 * ``ui/settings_dialog.py`` owns frameless-window lifecycle and the forged
   outer-edge painter.
 * QSS/component modules own how Qt controls are rendered.
-* ``widgets/context_menu.py`` owns context-menu QSS structure/geometry.
+* ``ui/settings_menu_style.py`` owns context-menu QSS structure/geometry.
 
 Renderers consume values from :data:`DEFAULT_DARK_SETTINGS_THEME` instead of
 inventing their own colour/opacity/shadow constants, including the
@@ -640,7 +640,7 @@ _DEFAULT_DARK_COLORS: dict[str, Rgba] = {
     "color_picker.button": Rgba(55, 55, 65, 255),
     "color_picker.button_text": Rgba(220, 220, 225, 255),
 
-    # Screensaver context-menu palette from widgets/context_menu.py.
+    # Screensaver context-menu palette.
     # Main-menu and submenu roles remain distinct even where Default Dark
     # currently shares values, so future themes may diverge them freely.
     "context.menu.surface": Rgba(25, 25, 25, 205),

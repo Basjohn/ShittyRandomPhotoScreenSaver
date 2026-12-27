@@ -1,4 +1,4 @@
-"""Extruded Spectrum's native record and settings (Current_Plan.md N5.3, "The port, Extruded Spectrum first": worker
+"""Extruded Spectrum's native record and settings (N5.3: worker
 record and settings).
 
 The record (``extruded_spectrum_native_schema``) carries what follows the frame and the settings

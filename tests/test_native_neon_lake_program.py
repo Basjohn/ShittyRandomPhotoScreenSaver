@@ -1,4 +1,4 @@
-"""Neon Lake's native program (Current_Plan.md N5.5, "The port": the mode program; ``shockwave_grid_program``) as the
+"""Neon Lake's native program (N5.5: the mode program; ``shockwave_grid_program``) as the
 built native core admits it with a frame's record and the route's settings (``mode_blocks``), in the variants the
 Settings choose between, and the program's own structure against the Python renderer's frame.
 

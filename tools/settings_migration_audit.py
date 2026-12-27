@@ -30,7 +30,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 # Keys intentionally retired by the sanitation (dropping them is correct, not a
-# regression). Extend as retirements are confirmed against Current_Plan.
+# regression). Extend as retirements are confirmed.
 KNOWN_RETIRED_SUFFIXES: Tuple[str, ...] = (
     "_growth",
 )

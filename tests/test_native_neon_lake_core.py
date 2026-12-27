@@ -1,4 +1,4 @@
-"""N5.5 Neon Lake's C++ boxes (ABI 48), GPU-free (Current_Plan.md N5.5; ``native/core/src/abi.h`` 48).
+"""N5.5 Neon Lake's C++ boxes (ABI 48), GPU-free (N5.5; ``native/core/src/abi.h`` 48).
 
 Box 1, the 32-bit float item texture: the face's ``r32f`` call, the core's sources (the R32F flag, the fail-closed linear
 gate for 32-bit float item textures, the builds counter), and the proof harness's pure judgement

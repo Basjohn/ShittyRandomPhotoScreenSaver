@@ -9,7 +9,7 @@
 # audits, QRC regeneration, frozen-source audit and publication contract. No installer is compiled here: installers
 # are compiled locally by Build Runner from the validated download.
 #
-# Each product also carries the native core (Current_Plan.md item 8b, N2.1): the job "native" runs the reusable
+# Each product also carries the native core (N2.1): the job "native" runs the reusable
 # native-module.yml for the same commit and token; the build job validates its artifact, places it in
 # release/native_module before compilation, embeds it through the canonical workers, and runs the actual
 # product/companion native-import probes. The sibling module alone is not product inclusion evidence.

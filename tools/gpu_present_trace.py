@@ -1,4 +1,4 @@
-"""How a running process reaches the screen (Current_Plan.md 8.0 round 2 (a)): a short DxgKrnl ETW trace with
+"""How a running process reaches the screen (round 2 (a)): a short DxgKrnl ETW trace with
 Windows' own tools (``logman``, ``tracerpt``; elevated, or a Performance Log Users member), read for one process tree.
 
     python tools/gpu_present_trace.py --pid PID [--seconds 6] [--out DIR]

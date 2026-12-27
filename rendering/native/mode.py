@@ -1,7 +1,7 @@
-"""A generic mode's Python face (Current_Plan.md item 8b, N2.9; ``native/core/src/mode_program.h``).
+"""A generic mode's Python face (N2.9; ``native/core/src/mode_program.h``).
 
-A Visualizer mode drawn by the native core from data alone, so a new mode, or a port of a 2D mode, needs no per-mode
-C++ and no module build; the Python renderer and the core draw the same shader file:
+A Visualizer mode drawn by the native core from data alone, so a new mode needs no per-mode C++ and no
+module build:
 
 - its **simulation** runs in Python (the engine worker in the product), publishing one fixed-layout frame record per
   frame through the frame mapping (``core.visualizer_engine.packet_abi``);
@@ -714,7 +714,7 @@ DLSS_MODEL = "e"
 
 @dataclass(frozen=True)
 class UpscaleStep:
-    """ABI 70 (the whole-scene upscale, P2.1; Docs/Guides/Upscalers_DLSS_FSR.md): DLSS Quality from a scaled target's
+    """ABI 70 (the whole-scene upscale; Docs/Guides/Upscalers_DLSS_FSR.md): DLSS Quality from a scaled target's
     ``colour`` (RGBA16F) and its depth (``depth``, "<target>.depth"), and ``motion`` (a scaled target's RGBA16F
     attachment, its .rg in render pixels), into ``out`` (an unscaled surface-sized target's RGBA16F attachment, which
     the core makes with load/store); after the passes that drew them. ``jitter``: (member, x float, y float, sign)

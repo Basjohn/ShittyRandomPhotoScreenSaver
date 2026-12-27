@@ -1,4 +1,4 @@
-"""The native core's field recipes (ABI 43, ``Current_Plan.md`` N5.2g with N4.g): the edge field (``edge_field.py``) and
+"""The native core's field recipes (ABI 43, N5.2g with N4.g): the edge field (``edge_field.py``) and
 the propagation field (``propagation_field.py``) as data the core records (``native/core/src/field_recipe.h``), from the
 same compute texts and the same values the Python owners dispatch, so one owner holds each.
 

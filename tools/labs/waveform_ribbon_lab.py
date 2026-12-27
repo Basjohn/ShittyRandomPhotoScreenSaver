@@ -3,7 +3,7 @@
 The world is authored in world units and viewed through the shared framed camera (``core.settings.framed_camera``)
 with the shared scene spec; nothing is placed relative to the camera or the card. ``POSES['mock']`` reproduces the mock's
 view for comparison; the other poses navigate the same world. No walls or pillars: the floor disappears into mist
-beyond a corridor of clear air. Volumetric clearance and illumination follow the live Lab Plan.
+beyond a corridor of clear air. Volumetric clearance and illumination follow the Lab Plan (Docs/Historical_Work).
 
 Ribbons are flowing history (Lab Plan section 4A): one ``RibbonRing`` fed by a labelled synthetic head (no music)
 whose head and tail sit at fixed world x and fade by age. Two renders per state and pose:

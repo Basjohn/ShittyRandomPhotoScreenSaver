@@ -7,8 +7,7 @@ a **margin**, and a min-visible **clamp** against the display bounds. A G CUSTOM
 committed rectangle, when present, overrides this anchored placement.
 
 This module owns only the pure geometry math. It reproduces the stable committed
-placement of the legacy ``widgets/base_overlay_widget.py::_update_position``
-anchor+margin+clamp path, with two deliberate omissions that are QWidget-era
+placement of the former QWidget overlays' anchor+margin+clamp path, with two deliberate omissions that are QWidget-era
 artifacts rather than committed geometry:
 
 - the visible-content padding compensation (``_compute_visual_offset``) is

@@ -146,7 +146,7 @@ def release_quick_windows_then(reason: str, continuation: Callable[[], None]) ->
     )
     pending = {id(window) for window in windows}
     finished = False
-    # The one bounded last resort (Current_Plan.md item 8b, N2.7 leftovers): a deletion posted here waits for the
+    # The one bounded last resort (N2.7 leftovers): a deletion posted here waits for the
     # loop level it was posted at, so a modal loop entered after this call (a popup's or a dialog's exec()) holds every
     # ``destroyed`` until it ends, unbounded when nobody is at the screen. These routes end the process on a failure,
     # so after the bound the exit runs anyway, with the windows still alive, and says so; ``QCoreApplication.exit``

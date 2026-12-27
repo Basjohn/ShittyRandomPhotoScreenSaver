@@ -1,4 +1,4 @@
-"""The per-pass GPU timer's Python face (D5.3's first service, D8 plus 2; Current_Plan.md item 8b, N2.6).
+"""The per-pass GPU timer's Python face (D5.3's first service, D8 plus 2; N2.6).
 
 The timer lives in the native core's frame driver (``native/core/src/gpu_timer.h``): while a host's timer is on, every
 pass the core records is bracketed whole (raw timestamps on Vulkan, ``GL_TIME_ELAPSED`` on OpenGL), and QRhi's own

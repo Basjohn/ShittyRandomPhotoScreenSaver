@@ -28,6 +28,19 @@ Rules this file keeps (``tests/test_built_product_run.py``):
 * No sound: a profile with a sound setting on is refused; media and volume keys are refused.
 * The Reddit helper: an ordinary Screensaver would run the INSTALLED scheduled task. A healthy heartbeat in the sandbox
   makes it reuse "the running helper"; no run starts without it, and the helper log is checked afterwards.
+
+What else a report can show:
+
+* ``left_behind``: NVIDIA's driver starts four or five ``nvngx_update.exe``, each with a console host, inside every start
+  that asks for DLSS (Settings alone too); they can outlive a short run by ten seconds. The tool answers only for the
+  product's own processes.
+* ``automation_noise``: ``0x8001010d`` in a crash log is this tool's UI Automation question reaching Qt inside a sent
+  message; a scene that asks nothing (``guided``, ``mode``) has none.
+* ``first_draw_s``: from the mode's first second on screen to its first draw. On empty caches the old Dashboard's
+  Shockwave Grid needed 12 s (GPU shared); a mode's run waits up to 90 s for that draw, and ``--seconds`` is only the
+  most it may take.
+
+It cannot prove an installer, the taskbar, a real lock or unlock, sound or cadence.
 """
 from __future__ import annotations
 

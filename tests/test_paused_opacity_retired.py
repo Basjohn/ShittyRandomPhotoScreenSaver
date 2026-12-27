@@ -1,4 +1,4 @@
-"""The overall Paused Opacity is retired (Current_Plan 13.7; operator, 12 Dec: "The overall is a silly
+"""The overall Paused Opacity is retired (operator, 12 Dec: "The overall is a silly
 overcomplication"): the text and border opacities are the two controls, and a stored overall value is folded into both
 at load and at SST import, so no profile's PAUSED look jumps."""
 from __future__ import annotations

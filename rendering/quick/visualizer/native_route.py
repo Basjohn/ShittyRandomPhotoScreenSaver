@@ -1,4 +1,4 @@
-"""The Visualizer's native route (Current_Plan.md item 8b, N2.5 box 7; D10 point 4; NF): on either API the Visualizer
+"""The Visualizer's native route (N2.5 box 7; D10 point 4; NF): on either API the Visualizer
 item draws nothing itself; every mode's frames are drawn by the native core's item in its content host.
 
 Route (N2.5 box 1): ``VisualizerRenderItem`` keeps everything the scene and its owner read from it (the bound
@@ -235,9 +235,9 @@ def _shader_pack(filename: str, suffix: str = ".qsb") -> bytes:
 #: Bubble's ambient target (D14 point 6): coverage premultiplied over, light added, at the size of its content.
 BUBBLE_AMBIENT_TARGET = "ambient"
 #: The size the ambient target holds while the ambience's Settings are off: the smallest (one 64-pixel bucket); its two
-#: passes then draw no instance (one program, never an ambience-off variant: lead, 15 Nov; D12 "As built: Bubble").
+#: passes then draw no instance (one program, never an ambience-off variant: lead, 15 Nov; D12, "Rules the first product modes set").
 _AMBIENT_IDLE_SIZE = (1, 1)
-#: Bubble's tile target (Current_Plan.md 8.2): which bubbles can reach each 16 x 16 tile of the card's surface
+#: Bubble's tile target: which bubbles can reach each 16 x 16 tile of the card's surface
 #: (``bubble_tiles.frag``), six RGBA8 texels a tile (32 bubbles a texel, a bit each), read by the card's pass.
 BUBBLE_TILES_TARGET = "bubble_tiles"
 BUBBLE_TILE_PX = 16
@@ -269,7 +269,7 @@ def _bubble_target_sizes(snapshot: Any, settings: dict) -> dict:
 
 def bubble_program(pack: bytes, sizes: dict, *, bright: bool = False) -> dict:
     """Bubble's program (N5.1): the tile pass (``bubble_tiles.frag``: which bubbles can reach each tile of the card's
-    surface, Current_Plan.md 8.2), the ambient points and the hero-circle mask as instanced quads into the ambient
+    surface), the ambient points and the hero-circle mask as instanced quads into the ambient
     target (two attachments), then the card's pass sampling all three (``bubble.frag``, straight alpha over as the
     Python render host blends; its wake, ghost and hero loops visit only its tile's bubbles). ``pack``:
     ``bubble.frag``'s; ``sizes``: ``_bubble_target_sizes``."""
@@ -379,7 +379,7 @@ def oscilloscope_program(glow: bool) -> dict:
                                        instances="osc_segments", storage=(("OscPoints", "osc_points"),))),
     ]
     # ABI 29: the Python renderer's SceneTarget is drawn through Quick's window, unturned (the beam turns at the vertex),
-    # so a turned card keeps the scene in the window's frame (D12 "As built: Oscilloscope", turned cards).
+    # so a turned card keeps the scene in the window's frame (D12, "Rules the first product modes set": turned cards).
     if glow:
         passes += [BloomStep("oscilloscope_bloom", f"{OSCILLOSCOPE_TARGET}.emission"),
                    CompositeStep("oscilloscope_show", "overlay_glow", f"{OSCILLOSCOPE_TARGET}.colour",
@@ -937,7 +937,7 @@ def _discard_waveform() -> None:
 
 #: The modules a mode's first drawn record loads inside its functions: the ones of every mode, then the mode's own. The
 #: GUI thread otherwise imports them at the Visualizer's first presentation, which falls into the start's own transition
-#: (Current_Plan.md, the core's item 7: about 40 of that presentation's 65 ms with Extruded Bubble, one frame of 80 to
+#: (about 40 of that presentation's 65 ms with Extruded Bubble, one frame of 80 to
 #: 150). A mode without a list of its own has the first ones alone.
 FIRST_DRAW_MODULES: tuple[str, ...] = (
     "widgets.spotify_visualizer.mode_capabilities", "rendering.quick.visualizer.render_contract",

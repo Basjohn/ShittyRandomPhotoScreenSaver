@@ -1,4 +1,4 @@
-"""The native core's harness rule for validation messages (the N0.6 rule, `QT_DEFECTS`; Current_Plan.md item 8b).
+"""The native core's harness rule for validation messages (the N0.6 rule, `QT_DEFECTS`).
 
 The module's messenger (``native/core/src/vulkan_context.cpp``) keeps every Vulkan validation error and warning with its
 phase, thread and the caller's stack. A message is clean only when it is none of these; remaining recorded Qt

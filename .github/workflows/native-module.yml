@@ -1,4 +1,4 @@
-# SRPSS native module compile on a GitHub-hosted Windows runner (Current_Plan.md item 8b, N0.9 and N2.1).
+# SRPSS native module compile on a GitHub-hosted Windows runner (N0.9 and N2.1).
 #
 # Builds happen only through GitHub workflows (operator, 12 Nov 2026). This workflow compiles the native core:
 # inputs.source must be native/core (the product's native core, _srpss_native_core, D5.7). The P1 source is evidence.

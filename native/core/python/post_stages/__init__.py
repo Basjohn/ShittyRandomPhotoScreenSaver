@@ -1,4 +1,4 @@
-"""N3.4's harness scenes (Current_Plan.md item 8b, N3.4; decision D17): the shared stages as data, harness-only and never
+"""N3.4's harness scenes (N3.4; decision D17): the shared stages as data, harness-only and never
 registered (like ``scene_targets``). Stills (no stream): a program, its settings and the card are the frame.
 
 - ``eb``: Extruded Bubble's shape. A surface-sized ``scene`` target (RGBA16F colour, the HDR intermediate; RGBA16F

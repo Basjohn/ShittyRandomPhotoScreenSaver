@@ -1,5 +1,4 @@
-"""N5.7b's proof of the card-material backdrop pyramid on the native core (D7 points 2 to 6; Current_Plan.md section
-N2b), through ``rendering.native`` and the product's own route (``SurfaceBackdropOwner`` on the native background's
+"""N5.7b's proof of the card-material backdrop pyramid on the native core (D7 points 2 to 6; N2b), through ``rendering.native`` and the product's own route (``SurfaceBackdropOwner`` on the native background's
 backend, ``rendering/quick/render/native_surface_backdrop.py``), in hidden hosts only (never a window on a screen).
 
 The display lies in the window as the product lays it out (background_layer_check's scene: its root at a whole device

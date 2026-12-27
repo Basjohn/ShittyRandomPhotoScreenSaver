@@ -1,8 +1,8 @@
-"""Extruded Spectrum's native shader texts (Current_Plan.md N5.3, "The port, Extruded Spectrum first";
-Native_Port_Playbook.md checklist 16: the native core draws the Python renderer's own texts).
+"""Extruded Spectrum's native shader texts (N5.3;
+Native_Port_Playbook.md checklist 16: one source for every text).
 
-The Python renderer (``rendering.quick.visualizer.implementations.extruded_spectrum``) draws one program
-(``rendering.gl_programs.extruded_spectrum_program``: the bars, one std140 pass block) up to three times a frame, its
+The mode is one program
+(``rendering.gl_programs.extruded_spectrum_program``: the bars, one std140 pass block) drawn up to three times a frame, its
 ``uPass`` flipped between the draws. Each native pack here is that text with what the native core needs and OpenGL
 does not:
 

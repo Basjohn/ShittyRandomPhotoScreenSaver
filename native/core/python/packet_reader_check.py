@@ -1,4 +1,4 @@
-"""N2.3's proof (Current_Plan.md item 8b): the C++ packet reader (``native/core/src/packet_reader.h``) against the Python
+"""N2.3's proof: the C++ packet reader (``native/core/src/packet_reader.h``) against the Python
 reference reader, through ``rendering.native``. GPU-free: no host, no window, no graphics API.
 
 Rounds:

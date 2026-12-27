@@ -1,4 +1,4 @@
-"""Neon Lake's basin mesh keeps its exact bytes (Current_Plan step 6, the preset-switch freeze).
+"""Neon Lake's basin mesh keeps its exact bytes (the preset-switch freeze).
 
 The digests were taken from the per-element Python build before it was vectorised: the float64 coordinates in
 emission order and the float32 bytes the upload takes. Any change to the triangles, their order or a single

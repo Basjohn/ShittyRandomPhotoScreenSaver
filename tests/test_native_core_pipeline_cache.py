@@ -1,5 +1,5 @@
 """N3.6's pipeline cache box: the core's own file for the job thread's QRhi (``native/core/src/pipeline_cache.h``,
-``job_service.cpp``'s ``RhiUploadBackend``; Current_Plan.md item 8b, "N3.6 Lifetime").
+``job_service.cpp``'s ``RhiUploadBackend``; "N3.6 Lifetime").
 
 - On the built module (``release/native_module``; skipped without it, and saying so): ``pipeline_cache_self_test``
   runs the module's own format, file and writers in a temporary directory: the file it writes is accepted and read back

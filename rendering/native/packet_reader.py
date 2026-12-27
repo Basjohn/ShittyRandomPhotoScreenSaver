@@ -1,4 +1,4 @@
-"""The packet reader's Python face (Current_Plan.md item 8b, N2.3; ``native/core/src/packet_reader.h``).
+"""The packet reader's Python face (N2.3; ``native/core/src/packet_reader.h``).
 
 The native core's one consuming reader of a Visualizer frame stream, on its own view of the named mapping (D1), the
 accept-edge acknowledgement and the non-consuming head read (D2), the drop edge, and the transport rule's refusal at

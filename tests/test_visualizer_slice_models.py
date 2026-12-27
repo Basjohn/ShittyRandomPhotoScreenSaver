@@ -195,7 +195,7 @@ def test_a_model_pickles_and_copies_as_itself(slice_id):
         item.name for item in dataclasses.fields(model)}
 
 
-# --- the Rainbow pair (SideDefects 19 Dec, closed in step 3) ------------------------------------------------------
+# --- the Rainbow pair ------------------------------------------------------
 
 def _rainbow_modes():
     from core.settings.visualizer_mode_registry import get_owned_mode_setting_keys

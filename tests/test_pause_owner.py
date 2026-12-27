@@ -1,4 +1,4 @@
-"""The one pause owner (Current_Plan step 13.3; ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` decisions 1-2).
+"""The one pause owner (``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` decisions 1-2).
 
 Qt-free: the owner composes reasons and display power, its one bound sink receives the composed state. The sink here
 records what a display generation applies: the paused edge (the Visualizer park, the PAUSED fade, the widget work

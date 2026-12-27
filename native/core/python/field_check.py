@@ -1,4 +1,4 @@
-"""N5.2g's built proofs of ABI 43's field recipes (``native/core/src/field_recipe.h``; ``Current_Plan.md`` N5.2g), through
+"""N5.2g's built proofs of ABI 43's field recipes (``native/core/src/field_recipe.h``; N5.2g), through
 ``rendering.native``, on a hidden host in one child process per graphics API (OpenGL, then Vulkan on the module's own
 instance and device under validation with the shader-access opt-in). No window is ever visible.
 

@@ -1,4 +1,4 @@
-"""N4.a's proof of the fullscreen pass and image sampling as a primitive (Current_Plan.md item 8b, section N2b;
+"""N4.a's proof of the fullscreen pass and image sampling as a primitive (section N2b;
 ``native/core/src/mode_program.h``), through ``rendering.native``: N2.9's generic pass widened to the product's
 fullscreen fragments, never a second pass layer, and never registered (no transition is drawn natively in the product).
 

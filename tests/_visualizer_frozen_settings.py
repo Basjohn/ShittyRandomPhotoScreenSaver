@@ -1,4 +1,4 @@
-"""Frozen, complete Visualizer settings for tests (Current_Plan N2).
+"""Frozen, complete Visualizer settings for tests (N2).
 
 Curated presets and canonical defaults are authored content the operator changes at will; a test that needs a
 realistic settings model loads one of these frozen copies instead (written by

@@ -1,4 +1,4 @@
-"""Neon Lake's native program (Current_Plan.md N5.5, "The port"; persisted id ``shockwave_grid``): the Python
+"""Neon Lake's native program (N5.5; persisted id ``shockwave_grid``): the Python
 renderer's frame (``rendering/quick/visualizer/implementations/shockwave_grid.py``,
 ``QuickShockwaveGridRenderer.render`` and ``_draw_scene``) as one declared program of the generic mode, drawn from its
 packs (``shockwave_grid_shaders``).

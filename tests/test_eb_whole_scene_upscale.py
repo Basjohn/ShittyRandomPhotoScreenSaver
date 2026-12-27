@@ -1,4 +1,4 @@
-"""Extruded Bubble's whole-scene upscale, P1 (Docs/Guides/Upscalers_DLSS_FSR.md, Steps 3): the scaled scene's one size
+"""Extruded Bubble's whole-scene upscale (Docs/Guides/Upscalers_DLSS_FSR.md): the scaled scene's one size
 rule, the switch carried only while on, the on-variant program and geometry, the hidden quality feature, and the core's
 own parse of the on-variant program (ABI 69's ``scale``)."""
 from __future__ import annotations

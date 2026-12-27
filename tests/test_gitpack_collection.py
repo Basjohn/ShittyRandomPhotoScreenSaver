@@ -1,4 +1,4 @@
-"""``release/gitpack``: the last stage of a build batch (Current_Plan.md, build output box 3).
+"""``release/gitpack``: the last stage of a build batch.
 
 Temporary trees and fake artifacts through the real functions; nothing is built, dispatched or compiled."""
 from __future__ import annotations

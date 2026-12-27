@@ -3,11 +3,11 @@
 A ``NativeScenePasses`` renderer draws its run as a few passes into one scene target (colour, depth, the run's samples)
 over meshes it builds once per run, with N4.j's photo environment, then composites the scene opaque: the Python
 renderer's own shape (``tools/gl_reference/target.py``'s opaque scope, or Quick's framebuffer with 0 samples,
-which the core draws as a one-sample target copied exactly). It gives the native core three things, each read by its
-own Python renderer too, so there is one owner of each:
+which the core draws as a one-sample target copied exactly). It gives the native core three things and is the one
+owner of each:
 
-- ``native_scene_passes()``: every pass any run may draw (its vertex and fragment texts are the ones the Python renderer
-  compiles; ``tools/regen_qrc.py --shaders`` bakes them into ``<transition>_<pass>.vert.qsb`` / ``.frag.qsb``);
+- ``native_scene_passes()``: every pass any run may draw (its vertex and fragment texts are its own;
+  ``tools/regen_qrc.py --shaders`` bakes them into ``<transition>_<pass>.vert.qsb`` / ``.frag.qsb``);
 - ``native_scene(run, logical_size)``: the run's passes in order, its meshes (bytes and attribute names), its samples
   and whether it reads the photo environment;
 - ``scene_show(run, sample)``: what the frame shows (the effect, or one of the two photographs exactly: the frames the
@@ -332,7 +332,7 @@ def native_clip_depth(vertex_source: str) -> str:
     correction (Vulkan's depth is 0..w: z row (0, 0, 0.5, 0.5)), which the stage's own depth bypasses, so the depth is
     put through the matrix's z row last. On OpenGL that row is (0, 0, 1, 0), the stage's depth exactly (rule a); without
     it Vulkan clips every fragment in front of the slab's middle (found 21 Nov on the ABI 37 build: half of each face
-    gone). The Python renderer compiles its own text; this text is the native pack's."""
+    gone)."""
     body_end = vertex_source.rstrip().rfind("}")
     main = vertex_source.rfind("void main(")
     if body_end < 0 or main < 0 or vertex_source.find("{", main) < 0 or "uMatrix" not in vertex_source:
@@ -359,7 +359,7 @@ def native_one_block(stages: tuple[str, ...], frame_block: str) -> tuple[str, ..
     (Exploding Tiles' ``ExplodingTilesFrame``, one upload a frame in Python) as the native core draws them: one block of
     their own (the core admits one a pass), the pass block with the frame block's members appended, declared the same in
     every stage at the pass block's binding; every value still filled by name. A member in both blocks, a third block
-    or a stage declaring a block differently is refused. The Python renderer compiles its own texts."""
+    or a stage declaring a block differently is refused."""
     from rendering.gl_programs.portable import _strip_comments, block_declaration, block_layout_from_glsl
     from rendering.gl_programs.scene3d import Scene3DBlockLayout
 

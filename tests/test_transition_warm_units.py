@@ -1,4 +1,4 @@
-"""The hitch rows under a game (Current_Plan.md N5.2f, 22 Nov): the next transition is warmed gradually, one bounded
+"""The hitch rows under a game (N5.2f, 22 Nov): the next transition is warmed gradually, one bounded
 GUI-thread unit per spaced, already-rendered frame, so its first run pays no module import or shader text build.
 
 - A run's first start and first frames on the native background import and build nothing once the product's warm-up

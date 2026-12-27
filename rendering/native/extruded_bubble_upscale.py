@@ -1,4 +1,4 @@
-"""Extruded Bubble's whole-scene upscale (Docs/Guides/Upscalers_DLSS_FSR.md, Steps 3, the build plan).
+"""Extruded Bubble's whole-scene upscale (Docs/Guides/Upscalers_DLSS_FSR.md, "A mode taking the whole-scene upscale").
 
 The opaque scene (the kelp, the backdrop, the terrain) is drawn at a render scale of the card (``SCALE``) under the
 core's scaled card (ABI 69: a surface-sized target's ``"scale"``, ``mode_program.cpp`` ``scaledSceneCard``), then

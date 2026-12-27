@@ -1,4 +1,10 @@
-"""Friendly 60-second loopback clip recorder. Run: python tools/music_recorder.py"""
+"""Friendly 60-second loopback clip recorder. Run: python tools/music_recorder.py
+
+It records system loopback, not the microphone, and shares ``RecorderSession`` with the command line. The 60 s begin
+after the first valid capture callback; silent PCM is valid; a failed start, lost capture, cancellation or failed
+retirement publishes no clip. The file streams to a temporary name and is published atomically, never over an existing
+one; admitted names and ``_vN`` / ``_noevents`` names are refused.
+"""
 from __future__ import annotations
 
 import math

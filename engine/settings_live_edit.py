@@ -1,7 +1,7 @@
 """L2-c: an appearance edit shows on the kept display generation while Settings is still open.
 
 The trigger is the store's observer, the one the session's revert journal already uses (``SettingsSession.record``):
-every committed write reaches it, the ``emit_change=False`` ones included (readiness D2), never the ``settings_changed``
+every committed write reaches it, the ``emit_change=False`` ones included, never the ``settings_changed``
 notice. The observer runs on the WRITING thread under the store lock, so it only records the keys and posts ONE drain to
 the GUI thread (a queued signal of a QObject created on the GUI thread at open: an event post, no timer, no polling).
 Everything written before the drain runs is one apply: the store's change sets and the tabs' delayed saves coalesce.
@@ -26,7 +26,7 @@ One drain, on the GUI thread, for the open session only:
   refusing owner, possibly part-way) is logged once, ends the per-edit applies for the session (no retry) and makes the
   close rebuild. Nothing raises out of the drain.
 
-Plan: Current_Plan.md section 1B.8 "L2-c"; Docs/Future_Work/Live_Settings_L2_Readiness.md "L2-c as built".
+Rules: Docs/Contracts.md, "Physical presentation".
 """
 from __future__ import annotations
 

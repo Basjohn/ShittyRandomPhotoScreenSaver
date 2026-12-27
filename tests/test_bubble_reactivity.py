@@ -1253,7 +1253,7 @@ def test_group_drift_aligns_non_swirl_bubble_motion(drift_dir, axis):
 
     # Seeded (the simulation's own generator, work order 5 slice 5.6): Random group drift picks its vector at random,
     # and on the x axis the signs agree for only ~61% of draws (2,000 seeds measured; Diagonal for all). Unseeded, the
-    # case passed only on the process RNG state earlier tests left behind (Current_Plan.md records it).
+    # case passed only on the process RNG state earlier tests left behind.
     sim = BubbleSimulation(seed=2)
     sim._time = 1.0
     sim._bubbles = [

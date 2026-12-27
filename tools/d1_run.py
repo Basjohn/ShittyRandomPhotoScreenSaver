@@ -1,6 +1,6 @@
 """Display 1 run: the real saver from source on ONE named display, bounded, with grabbed frames, logs and the trace.
 
-The lead's verification harness (Current_Plan 1B.14; operator, 11 Nov: bounded runs on Display 1 are permitted,
+The lead's verification harness (operator, 11 Nov: bounded runs on Display 1 are permitted,
 Display 0 is rare: the lead only, through ``--allow-primary``, never in a test, recipe or automated run, and agents never take it). It starts ``main_dashboard.py`` (or ``main.py``) with the product's own RUN-only flags
 ``--only-display <index>`` and ``--exit-after <seconds>``, from a COPY of a profile, and brings back:
 

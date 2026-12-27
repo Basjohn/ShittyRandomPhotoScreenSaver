@@ -1,4 +1,4 @@
-"""Extruded Spectrum's native values (Current_Plan.md N5.3, "The port, Extruded Spectrum first": worker record and
+"""Extruded Spectrum's native values (N5.3: worker record and
 settings): every member of the bar program's pass block (``extruded_spectrum_program.EXTRUDED_BLOCK``, the Python
 program ``bars``) as the Python renderer sets it (``QuickExtrudedSpectrumRenderer.render``), split by what decides it:
 

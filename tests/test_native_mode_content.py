@@ -278,7 +278,7 @@ def test_probe_rings_is_in_the_product_2d_shape_and_fills_each_member_from_one_s
 def test_the_product_2d_shaders_have_one_block_of_their_own_and_bubble_three_samplers():
     # Audit N29 M5: the generic pass takes the product 2D shaders' shape. Oscilloscope and Spline Curve declare v_uv and
     # one block of their own; Bubble also three samplers (the sampling primitive's, plan N4.a: its ambient target's two
-    # and its tile pass's words, Current_Plan.md 8.2). Proved over the real .qsb packs by checkPass in
+    # and its tile pass's words). Proved over the real .qsb packs by checkPass in
     # tests/test_native_core_mode.py and the harness's blocks round.
     from tools import regen_qrc
 

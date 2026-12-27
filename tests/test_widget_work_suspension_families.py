@@ -1,5 +1,4 @@
-"""Each provider-backed family's cadence under the widget work suspension edge (Current_Plan step 13.5;
-``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` section 5), through the family's real runtime service.
+"""Each provider-backed family's cadence under the widget work suspension edge (``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` section 5), through the family's real runtime service.
 
 For every family the suspension (``ProviderWorkSuspension``, the object each model's cover handler applies) is
 driven the way the model drives it, and the family's own fetch or tick is counted:

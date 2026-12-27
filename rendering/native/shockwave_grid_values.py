@@ -1,4 +1,4 @@
-"""Neon Lake's native values (Current_Plan.md N5.5, "The port": worker record and settings; persisted id
+"""Neon Lake's native values (N5.5: worker record and settings; persisted id
 ``shockwave_grid``): every block member its three programs (basin, skyline, sky) draw with, as the Python renderer sets
 it (``QuickShockwaveGridRenderer.render``), split by what decides it:
 

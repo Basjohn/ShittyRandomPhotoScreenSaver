@@ -401,7 +401,7 @@ def test_a_certificate_for_another_host_still_fails_verification(tmp_path):
 
 _MESSAGES = {
     1: ("Ada Lovelace <ada@example.com>", "=?utf-8?q?Caf=C3=A9_report?=", "Café report"),
-    # An encoded display name decodes with a doubled space (side defect, Current_Plan.md §3); plain here.
+    # An encoded display name decodes with a doubled space ; plain here.
     2: ("Bjorn <bjorn@example.com>", "Plain subject", "Plain subject"),
     3: ("Grace <grace@example.com>", "=?utf-8?q?Launch_=E2=9C=93?=", "Launch ✓"),
 }

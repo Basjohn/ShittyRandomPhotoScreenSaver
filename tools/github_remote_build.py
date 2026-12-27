@@ -14,7 +14,7 @@ exactly one pushed commit. This module owns the remote contract on both sides:
 
 The native core is a target of the same contract, compiled by one workflow
 (``.github/workflows/native-module.yml``, whose ``source`` input names the folder): ``native_module`` is the product's
-native core (``native/core``, ``_srpss_native_core``; Current_Plan.md item 8b, N2.1). ``stage-native`` places a module and one baked shader per shader
+native core (``native/core``, ``_srpss_native_core``; N2.1). ``stage-native`` places a module and one baked shader per shader
 source under ``release/<target>`` on the runner, its manifest also records the source, Qt, PySide6 and MSVC it was
 built with, and locally it is validated against the built commit's pinned Qt (``tools/native_sdk_fetch.py``) and
 shader sources and published into ``release/<target>`` with that manifest beside it. A module is built only when the
@@ -72,7 +72,7 @@ from tools.native_sdk_fetch import SdkFetchError, pinned_qt_version, qt_version_
 
 WORKFLOW_FILE = "windows-build.yml"
 WORKFLOW_PATH = Path(".github") / "workflows" / WORKFLOW_FILE
-# The native modules (Current_Plan.md item 8b, N0.9 and N2.1): compiled by one reusable workflow, published like a
+# The native modules (N0.9 and N2.1): compiled by one reusable workflow, published like a
 # product. The workflow's ``source`` input names the folder; its default is the product's native core.
 NATIVE_WORKFLOW_FILE = "native-module.yml"
 NATIVE_WORKFLOW_PATH = Path(".github") / "workflows" / NATIVE_WORKFLOW_FILE

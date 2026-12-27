@@ -1,5 +1,5 @@
 """The harnesses that judged Vulkan against OpenGL (or a photo) at "max level at most 1 everywhere" now judge pixel by
-pixel through ``tools/pixel_tolerance.py`` (D12 "The pixel tolerance"; Current_Plan.md item 8b side defect). (Spectrum's
+pixel through ``tools/pixel_tolerance.py`` (D12 "The pixel tolerance"). (Spectrum's
 and the generic curves' Vulkan-against-OpenGL rounds are gone with the Python renderer: their rule (b) is the stored
 baselines' and ``native_stream_player.py``'s.)
 

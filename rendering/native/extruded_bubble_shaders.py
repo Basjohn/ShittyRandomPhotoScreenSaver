@@ -1,13 +1,12 @@
-"""Extruded Bubble's native shader texts (Current_Plan.md N5.6, "Native record and route"; Native_Port_Playbook.md
-checklist 16: the native core draws the Python renderer's own texts).
+"""Extruded Bubble's native shader texts (N5.6; Native_Port_Playbook.md
+checklist 16: one source for every text).
 
-The Python renderer (``rendering.quick.visualizer.implementations.extruded_bubble``) draws twelve programs from four
+The mode is twelve programs from four
 portable families (``rendering.gl_programs.extruded_bubble_program``: one std140 pass block a family), each program
 holding its own values of its family's block. The core fills a block member by name from one source for every pass
 that declares it (``native/core/src/mode_program.cpp``), so each program's texts here name its members for it
 (``uTime`` -> ``shells_u_time``, the core's own members kept: ``member_name``), as Waveform's pass files do
-(``rendering.gl_programs.waveform_shader_files``): the arithmetic is the Python text's, only the names differ, and the
-Python renderer packs by its layouts' offsets, which the renames leave as they are.
+(``rendering.gl_programs.waveform_shader_files``): the arithmetic is the Python text's, only the names differ.
 
 The texts are made here in memory and baked by ``tools/eb_native_shaders.py`` into
 ``widgets/spotify_visualizer/shaders/extruded_bubble`` (a subfolder: the Python references' key hashes the shader

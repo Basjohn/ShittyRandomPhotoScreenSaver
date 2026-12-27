@@ -1,4 +1,4 @@
-"""N5.4's harness scenes for Waveform's five C++ boxes (Current_Plan.md item N5.4; ABI 33): harness-only and never
+"""N5.4's harness scenes for Waveform's five C++ boxes (N5.4; ABI 33): harness-only and never
 registered (like ``scene_targets``). Stills (no stream): a program, its settings, its textures and the card are the
 frame. Run by ``native/core/python/scene_target_check.py --rounds waveform`` (the rounds are in that file).
 
@@ -485,7 +485,7 @@ def chain_reference(variant: str = "box") -> dict:
 
 # ------------------------------------------------------------------------------------------------------- box 4: the shape
 
-#: Waveform's counts (Current_Plan.md N5.4's reading): 7 compute entries, 9 storage images with Floor Give on, 4 targets,
+#: Waveform's counts (N5.4): 7 compute entries, 9 storage images with Floor Give on, 4 targets,
 #: 28 passes with the continuation draws as passes of their own.
 SHAPE_IMAGES = (("field", (64, 8), "rgba32f", 2), ("give_sections", (64, 4), "rgba32f", 2),
                 ("give_blur", (64, 3), "rgba32f", 2),

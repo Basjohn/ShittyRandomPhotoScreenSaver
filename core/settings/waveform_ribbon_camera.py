@@ -50,7 +50,7 @@ def floor(values):
     return floor_height
 
 
-# Auto-Zoom (step 9, operator 11 Dec; Waveform_Ribbon_Migration_Plan.md § Auto-Zoom): one Choice under the former
+# Auto-Zoom (step 9, operator 11 Dec; Waveform_Ribbon.md § Auto-Zoom): one Choice under the former
 # Dynamic Zoom toggle's key, with Zoom Amount (both options) and Focus (Follow Pulse).
 AUTO_ZOOM_MODES = ('Off', 'Follow Loudness', 'Follow Pulse')
 AUTO_ZOOM_KEY, ZOOM_AMOUNT_KEY, ZOOM_FOCUS_KEY = ('waveform_ribbon_dynamic_zoom', 'waveform_ribbon_zoom_amount',

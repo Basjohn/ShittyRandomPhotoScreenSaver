@@ -1,4 +1,4 @@
-"""``release_quick_windows_then`` is bounded (Current_Plan.md item 8b, N2.7 leftovers).
+"""``release_quick_windows_then`` is bounded (N2.7 leftovers).
 
 A failing route's exit waits for its Quick windows' ``destroyed`` (R-209). A deletion posted at one loop level waits
 for that level: a modal loop entered after the release (a popup's or a dialog's ``exec()``) holds every ``destroyed``

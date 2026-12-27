@@ -1,4 +1,4 @@
-"""Probe Rings: the harness-only mode of N2.9's proof (Current_Plan.md item 8b; ``native/core/src/mode_content.h``).
+"""Probe Rings: the harness-only mode of N2.9's proof (``native/core/src/mode_content.h``).
 
 A Visualizer mode drawn by the native core from data alone, as every new mode is built there: a Python simulation, a
 schema, two fragment shaders and a spec. It is never registered (no ``MODE_CODES`` entry, no registry descriptor, no

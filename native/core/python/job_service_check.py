@@ -1,4 +1,4 @@
-"""N3.8's proof of the async job service (D9; Current_Plan.md item 8b, section N2b; ``native/core/src/job_service.h``)
+"""N3.8's proof of the async job service (D9; section N2b; ``native/core/src/job_service.h``)
 through ``rendering.native``: the first job is a photo's upload and its GPU mips into one of N4.a's core-owned textures.
 
 A Crossfade item (N4.a's fullscreen pass, ``fullscreen_pass_check``'s scene, at progress 1: it draws its ``new`` picture

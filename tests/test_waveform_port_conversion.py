@@ -1,4 +1,4 @@
-"""Waveform's checklist-16 conversion (Current_Plan.md N5.4; Native_Port_Playbook.md checklist 16): the Python renderer
+"""Waveform's checklist-16 conversion (N5.4; Native_Port_Playbook.md checklist 16): the Python renderer
 draws the forms the native core draws, so parity is judged against this conversion.
 
 - Every level chain a sampler reads is the box kernel (``rendering.gl_programs.mip_chain``): the planar reflection's

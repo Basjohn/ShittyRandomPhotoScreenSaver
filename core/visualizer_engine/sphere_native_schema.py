@@ -1,4 +1,4 @@
-"""Sphere's native record (Current_Plan.md N5.3, "Sphere's port"), version 6.
+"""Sphere's native record (N5.3), version 6.
 
 A generic mode's runtime schema (D12, ``native_schema._RUNTIME_SCHEMA_MODULES``). The record carries what follows the
 frame: the frame block's state members (``rendering.native.sphere_values.STATE_MEMBERS``, named for the program,

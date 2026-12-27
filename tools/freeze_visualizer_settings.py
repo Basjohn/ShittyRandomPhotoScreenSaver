@@ -1,7 +1,7 @@
 """Freeze resolved Visualizer settings as test fixtures: python tools/freeze_visualizer_settings.py [mode ...]
 
 Curated presets and canonical defaults are authored content the operator changes at will, so no test may
-depend on their current values (Current_Plan N2). A test that needs a realistic, complete settings model
+depend on their current values (N2). A test that needs a realistic, complete settings model
 loads a frozen copy from ``tests/fixtures/visualizer_frozen_settings/<mode>.json`` instead
 (``tests/_visualizer_frozen_settings.py``). This tool writes those copies from the mode's first curated preset
 as the tree resolves it now; run it only to add a mode or to deliberately move a fixture, and say why in the
