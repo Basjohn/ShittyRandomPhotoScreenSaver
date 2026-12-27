@@ -371,11 +371,13 @@ def test_the_product_workflow_calls_the_native_workflow_then_places_and_probes_i
     # The candidate b73c0c9b3 moved the native placement before the compile: the sibling is the build input, the
     # product executables (not a separate probe build) are what the proof runs.
     steps = [build.index(marker) for marker in (
-        f"name: {NATIVE.artifact}\n", "place-native --artifact-dir", "name: srpss-audio_module\n",
-        "place-sound --target audio_module ", "Build with the canonical worker",
+        f"name: {NATIVE.artifact}\n", "place-native --artifact-dir", "place-sound --target audio_module ", "Build with the canonical worker",
         "tools\\windows_product_native_probe.py", "Record the build manifest")]
     assert steps == sorted(steps)                                            # place, worker, product probe, manifest
     assert remote.NATIVE_PROBE_REPORT.format(key="$($env:TARGET)", token="$($env:SRPSS_BUILD_RUN_ID)") in build
+    # The sounds' module comes from the run that the audio workflow names, this one or an earlier one, and by no other road.
+    assert "needs.audio.outputs.run_id" in build and "needs.audio.outputs.digest" in build
+    assert "name: srpss-audio_module" not in text and "actions: read" in text.split("\njobs:")[0]
     # The separate probe build script was orphaned by the product probe (the executables are what the proof runs)
     # and read release/native_module, which only the native target may now own: it is gone, and nothing names it.
     assert not (ROOT / "scripts" / "venv" / "build_native_core_probe.ps1").exists()
@@ -431,7 +433,9 @@ def _place_sounds(root: Path, sha: str) -> None:
     files = {f"release/{remote.CARRIED_SOUND.module}": {"bytes": module.stat().st_size, "sha256": remote.sha256_file(module)}}
     (module.parent / remote.MANIFEST_NAME).write_text(json.dumps(
         {"schema": remote.MANIFEST_SCHEMA, "target": "audio_module", "commit": sha, "version": "9.8.7", "token": TOKEN,
-         "files": files}), encoding="utf-8")
+         "github_run_id": "77", "github_run_attempt": "1", "files": files}), encoding="utf-8")
+    (module.parent / remote.IDENTITY_NAME).write_text(json.dumps(
+        {"native_commit": sha, "product_commit": sha, "native_run_id": "77", "native_run_attempt": "1"}), encoding="utf-8")
 
 
 def _probe_report(root: Path, target) -> dict:

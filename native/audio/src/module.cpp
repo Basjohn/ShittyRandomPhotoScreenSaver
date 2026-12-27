@@ -11,6 +11,7 @@
 #include "python_engine.h"
 
 #include "abi.h"
+#include "compiler.h"
 #include "python_measure.h"
 
 #ifdef _WIN32
@@ -75,15 +76,7 @@ PyObject *modulePath()
 
 PyObject *compilerInfo()
 {
-#if defined(_MSC_VER)
-    return Py_BuildValue("{s:s,s:i}", "id", "msvc", "version", int(_MSC_FULL_VER));
-#elif defined(__clang__)
-    return Py_BuildValue("{s:s,s:i}", "id", "clang", "version",
-                         __clang_major__ * 10000 + __clang_minor__ * 100 + __clang_patchlevel__);
-#else
-    return Py_BuildValue("{s:s,s:i}", "id", "gcc", "version",
-                         __GNUC__ * 10000 + __GNUC_MINOR__ * 100 + __GNUC_PATCHLEVEL__);
-#endif
+    return Py_BuildValue("{s:s,s:i}", "id", SRPSS_COMPILER, "version", SRPSS_COMPILER_VERSION);
 }
 
 PyObject *runtime_info(PyObject *, PyObject *)

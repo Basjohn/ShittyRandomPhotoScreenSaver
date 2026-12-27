@@ -145,11 +145,16 @@ def test_one_payload_fans_out_to_the_deb_and_appimage_and_all_three_arrive_toget
     assert graph["deb"]["needs"] == "build" and graph["deb"]["container"] == "debian:trixie"
     assert "tools/linux_deb_dependencies.py" in deb and "tools/linux_deb_package.py" in deb
     assert graph["deb-install"]["needs"] == "deb" and graph["deb-install"]["container"] == "debian:trixie"
-    # The app's own sounds: the whole audio workflow of the same commit, placed before the one compile. It leaves jobs out,
-    # which would keep back everything behind it: every job from there on says in full when it runs.
+    # The app's own sounds: from the audio workflow for the same commit, placed before the one compile. It leaves jobs out,
+    # which would keep back everything behind it: every job from there on says in full when it runs. Both modules come by the
+    # ID of a run, through the one tool that holds them against their digests, and by no other road.
     assert graph["build"]["needs"] == "[start, audio]" and graph["audio"]["needs"] == "start"
     assert "uses: ./.github/workflows/audio-module.yml" in graph["audio"]["text"]
     assert build.index("place-sound --target audio_module_linux") < build.index("tools/linux_build.py")
+    assert build.index("fetch-build --target native_module_linux") < build.index("tools/linux_build.py")
+    assert "needs.audio.outputs.run_id" in build and "needs.audio.outputs.digest" in build
+    assert "download-artifact" not in build and "github-script" not in workflow
+    assert "actions: read" in workflow.split("\njobs:")[0]
     for name, waits_for in (("build", "audio"), ("deb", "build"), ("deb-install", "deb")):
         assert f"if: ${{{{ !cancelled() && needs.{waits_for}.result == 'success' }}}}" in graph[name]["text"]
     assert "Read the linked dependencies and assemble the DEB" in graph["deb"]["steps"]
@@ -262,18 +267,25 @@ def _app_sound(repo: Path, commit: str, data: bytes = b"sound module stand-in") 
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "_srpss_app_sound.abi3.so").write_bytes(data)
     (folder / "remote_build_manifest.json").write_text(json.dumps({
-        "target": "audio_module_linux", "commit": commit, "files": {
+        "target": "audio_module_linux", "commit": "e" * 40, "github_run_id": "77", "github_run_attempt": "1", "files": {
             "release/linux/app_sound/_srpss_app_sound.abi3.so": {"sha256": hashlib.sha256(data).hexdigest()}}}), encoding="utf-8")
+    (folder / "product_native_identity.json").write_text(json.dumps({
+        "native_commit": "e" * 40, "product_commit": commit, "native_run_id": "77", "native_run_attempt": "1"}), encoding="utf-8")
     return folder
 
 
-@pytest.mark.parametrize("damage", ["none", "not placed", "another commit", "another file"])
-def test_linux_compiles_only_with_this_commits_module_for_the_apps_sounds(tmp_path, damage):
+@pytest.mark.parametrize("damage", ["none", "not placed", "another commit", "another file", "another build", "not admitted"])
+def test_linux_compiles_only_with_the_module_that_was_admitted_for_its_commit(tmp_path, damage):
     commit = "a" * 40
     if damage != "not placed":
         folder = _app_sound(tmp_path, "b" * 40 if damage == "another commit" else commit)
         if damage == "another file":
             (folder / "_srpss_app_sound.abi3.so").write_bytes(b"planted")
+        elif damage == "another build":
+            text = (folder / "remote_build_manifest.json").read_text(encoding="utf-8")
+            (folder / "remote_build_manifest.json").write_text(text.replace('"77"', '"78"'), encoding="utf-8")
+        elif damage == "not admitted":
+            (folder / "product_native_identity.json").unlink()
     if damage == "none":
         assert linux_build.app_sound_payload(tmp_path, commit) == folder
     else:
@@ -315,8 +327,9 @@ def test_linux_build_publishes_the_dashboard_tarball(tmp_path: Path, monkeypatch
     commit = "a" * 40
     validated, checked, probed = [], [], []
 
-    def fake_validate(root, native, product_commit, run_id, run_attempt, run_receipt):
+    def fake_validate(root, key, native, product_commit, run_id, run_attempt, run_receipt):
         validated.append((root, native, product_commit, run_id, run_attempt, run_receipt))
+        assert key == "native_module_linux"
         return {"native_run_id": run_id, "product_commit": product_commit}
 
     def placed(dist: Path) -> None:
@@ -325,7 +338,7 @@ def test_linux_build_publishes_the_dashboard_tarball(tmp_path: Path, monkeypatch
         assert (native / "shaders" / "scene.spv").is_file()
         assert (native / "remote_build_manifest.json").is_file()
         assert '"native_run_id": "4242"' in (native / "product_native_identity.json").read_text(encoding="utf-8")
-        for name in ("_srpss_app_sound.abi3.so", "remote_build_manifest.json"):
+        for name in ("_srpss_app_sound.abi3.so", "remote_build_manifest.json", "product_native_identity.json"):
             assert (dist / "core/audio" / name).read_bytes() == (app_sound / name).read_bytes()
         assert (dist / "install.sh").is_file()
         assert not dist.with_name(dist.name + ".tar.gz").exists()        # checked before anything is published
@@ -352,7 +365,7 @@ def test_linux_build_publishes_the_dashboard_tarball(tmp_path: Path, monkeypatch
     monkeypatch.setattr(linux_build, "bundle_bzip_runtime", lambda dist: {})
     monkeypatch.setattr(linux_build, "write_product_notices", fake_notices)
     monkeypatch.setattr(linux_build, "assert_payload_contract", fake_payload_contract)
-    monkeypatch.setattr(github_remote_build, "validate_linux_product_native", fake_validate)
+    monkeypatch.setattr(github_remote_build, "admit_build", fake_validate)
     monkeypatch.setattr(linux_product_proof, "run_probe", fake_probe)
     monkeypatch.setattr(artifact_paths, "evidence_dir", lambda *parts: tmp_path / "evidence" / "_".join(parts))
     product = linux_build.build(tmp_path, 2, False, native_artifact=artifact, native_run_id="4242",

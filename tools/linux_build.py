@@ -791,18 +791,16 @@ def stage_native_payload(native_artifact: Path, native_dest: Path) -> list[Path]
 
 
 def app_sound_payload(repo: Path, product_commit: str) -> Path:
-    """The placed module that plays the app's own sounds (``github_remote_build.py place-sound`` has validated the audio
-    workflow's artifact), refused unless its manifest beside it is of this commit and lists these bytes."""
+    """The placed module that plays the app's own sounds (``github_remote_build.py place-sound`` has admitted the audio
+    workflow's artifact), refused unless it was admitted for this commit and its manifest beside it lists these bytes."""
+    from tools.carried_build import read_identity
     from tools.linux_product_proof import APP_SOUND_PREFIX
 
     source = repo / APP_SOUND_PREFIX
     try:
-        manifest = json.loads((source / "remote_build_manifest.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise SystemExit(f"[LINUX-BUILD] The module for the app's own sounds is not placed in {source}: {exc}") from exc
-    if manifest.get("target") != "audio_module_linux" or manifest.get("commit") != product_commit:
-        raise SystemExit(f"[LINUX-BUILD] {source} holds {manifest.get('target')} of {manifest.get('commit')}, "
-                         f"not this commit's module ({product_commit})")
+        manifest, _identity = read_identity(source, "audio_module_linux", product_commit)
+    except ValueError as exc:
+        raise SystemExit(f"[LINUX-BUILD] The module for the app's own sounds is not placed for this commit: {exc}") from exc
     module = source / "_srpss_app_sound.abi3.so"
     listed = manifest.get("files", {}).get(APP_SOUND_PREFIX + module.name, {}).get("sha256")
     if not module.is_file() or hashlib.sha256(module.read_bytes()).hexdigest() != listed:
@@ -811,11 +809,13 @@ def app_sound_payload(repo: Path, product_commit: str) -> Path:
 
 
 def stage_app_sound(source: Path, dist: Path) -> None:
-    """Placed where ``core/audio/core_module.py`` looks in a product, with the manifest that ``linux_product_proof``
-    compares it with. Its licence texts are the notices' part."""
+    """Placed where ``core/audio/core_module.py`` looks in a product, with the manifest and the identity that
+    ``linux_product_proof`` compares it with. Its licence texts are the notices' part."""
+    from tools.carried_build import IDENTITY_NAME, MANIFEST_NAME
+
     destination = dist / "core" / "audio"
     destination.mkdir(parents=True, exist_ok=True)
-    for name in ("_srpss_app_sound.abi3.so", "remote_build_manifest.json"):
+    for name in ("_srpss_app_sound.abi3.so", MANIFEST_NAME, IDENTITY_NAME):
         shutil.copy2(source / name, destination / name)
 
 
@@ -832,8 +832,8 @@ def build(output: Path, jobs: int, dry_run: bool, *,
         return dist
     if native_artifact is None or native_run_receipt is None:
         raise SystemExit("[LINUX-BUILD] Explicit validated native artifact is required")
-    from tools.github_remote_build import validate_linux_product_native
-    identity = validate_linux_product_native(REPO, native_artifact, product_commit, native_run_id, native_run_attempt, native_run_receipt)
+    from tools.github_remote_build import admit_build
+    identity = admit_build(REPO, "native_module_linux", native_artifact, product_commit, native_run_id, native_run_attempt, native_run_receipt)
     app_sound = app_sound_payload(REPO, product_commit)
     subprocess.run([sys.executable, str(REPO / "tools" / "regen_qrc.py"), "--python", sys.executable], cwd=REPO, check=True)
     subprocess.run([sys.executable, *args], cwd=REPO, check=True)

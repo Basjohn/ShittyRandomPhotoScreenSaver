@@ -43,11 +43,9 @@ def _elf(monkeypatch, needed: tuple[str, ...], **kwargs) -> bytes:
     return image(**kwargs)
 
 
-@pytest.fixture
-def built(tmp_path, monkeypatch):
-    """A runner's finished Linux build: the three staged modules, a licence text, the log, the checks and the manifest."""
-    root = tmp_path / "staging"
-    build = tmp_path / "build"
+def runners_work(root: Path, build: Path, token: str, monkeypatch) -> tuple[dict, dict[str, Path], dict]:
+    """What a runner's finished Linux build has left in ``root``: the three staged modules, a licence text, the log and the
+    reports. The contract of the sources, the modules and their checks."""
     (build / audio.LICENCES_DIR).mkdir(parents=True)
     for name in audio.modules(LINUX).values():
         (build / Path(name).name).write_bytes(_elf(monkeypatch, ("libstdc++.so.6", "libc.so.6")))
@@ -63,9 +61,17 @@ def built(tmp_path, monkeypatch):
               for kind, file in files.items()}
     logs = root / "logs"
     logs.mkdir()
-    (logs / f"{LINUX.key}_build_{TOKEN}.log").write_text("compiled", encoding="utf-8")
+    (logs / f"{LINUX.key}_build_{token}.log").write_text("compiled", encoding="utf-8")
     for kind, report in {**PROOFS, **checks}.items():
-        (logs / f"{LINUX.key}_{kind}_{TOKEN}.json").write_text(json.dumps(report), encoding="utf-8")
+        (logs / f"{LINUX.key}_{kind}_{token}.json").write_text(json.dumps(report), encoding="utf-8")
+    return contract, files, checks
+
+
+@pytest.fixture
+def built(tmp_path, monkeypatch):
+    """That, with its manifest."""
+    root = tmp_path / "staging"
+    contract, files, checks = runners_work(root, tmp_path / "build", TOKEN, monkeypatch)
     monkeypatch.setattr(remote, "audio_contract_at_commit", lambda *_args: contract)
     monkeypatch.setattr(remote, "_git", lambda *_args: COMMIT)
     (root / "versioning.py").write_text('APP_VERSION = "1.2.3"\n', encoding="utf-8")
@@ -196,9 +202,32 @@ def test_every_control_names_code_that_is_there_and_a_test_that_exists(controls)
     assert len(controls.problems(broken)) == 3                              # both, and the name used twice
 
 
+@pytest.mark.parametrize("first", [True, False])
+def test_a_machine_stops_at_the_first_control_that_is_not_caught_only_where_that_is_asked(controls, tmp_path, monkeypatch, first):
+    class Tools:
+        generator: list[str] = []
+
+        def run(self, *_args) -> None: ...
+
+        def configure(self, *_args) -> None: ...
+
+    tried = []
+    monkeypatch.setattr(controls, "Tools", Tools)
+    monkeypatch.setattr(controls.libraries, "prepare", lambda *_args: [])
+    monkeypatch.setattr(controls.shutil, "copytree", lambda _source, copy: [
+        (copy / entry["file"]).parent.mkdir(parents=True, exist_ok=True) or (copy / entry["file"]).write_text(entry["code"], encoding="utf-8")
+        for entry in json.loads(controls.TABLE.read_text(encoding="utf-8"))])
+    monkeypatch.setattr(controls, "run_test", lambda _program, test, _scratch: (tried.append(test) or 0, "nothing noticed"))
+    report = tmp_path / "report.json"
+    monkeypatch.setattr(sys, "argv", ["controls.py", "--work", str(tmp_path / "work"), "--libraries", str(tmp_path), "--json", str(report),
+                                      "--part", "1/100", *(["--first"] if first else [])])
+    assert controls.main() == 1
+    assert (len(json.loads(report.read_text(encoding="utf-8"))["controls"]) == 1) == first and len(set(tried)) >= 1
+
+
 def test_what_several_machines_have_tried_is_one_whole_list_or_none(controls, tmp_path):
     table = json.loads(controls.TABLE.read_text(encoding="utf-8"))
-    machines = [int(one) for one in re.search(r"^        part: \[(.+)\]$", WORKFLOW.read_text(encoding="utf-8"), re.MULTILINE)[1].split(",")]
+    machines = [int(one) for one in re.findall(r'"controls (\d+)/\d+"', WORKFLOW.read_text(encoding="utf-8"))]
     assert machines == list(range(1, len(machines) + 1)) and len(machines) > 1
 
     def verdict(spoil=lambda parts: None) -> tuple[int, dict]:
@@ -308,27 +337,6 @@ def test_the_targets_are_their_own_and_place_the_module_where_the_loader_looks()
         assert f"target={target.key}" in target.dispatch_inputs(COMMIT, TOKEN)
 
 
-@pytest.mark.parametrize("damage", ["none", "another run", "another commit", "another file"])
-def test_a_product_gets_the_one_module_of_this_runs_audio_build_and_never_the_players(built, tmp_path, monkeypatch, damage):
-    monkeypatch.setattr(remote, "audio_contract_at_commit", lambda *_args: built.contract)
-    checkout = tmp_path / "checkout"
-    (checkout / "release/linux/app_sound").mkdir(parents=True)
-    (checkout / "release/linux/app_sound/stale.so").write_bytes(b"x")
-    (checkout / "versioning.py").write_text('APP_VERSION = "1.2.3"\n', encoding="utf-8")
-    if damage == "another file":
-        built.files["app"].write_bytes(b"planted")
-    wanted = ("b" * 40 if damage == "another commit" else COMMIT, TOKEN, "43" if damage == "another run" else "42")
-    if damage != "none":
-        with pytest.raises(remote.RemoteBuildError):
-            remote.place_app_sound(checkout, built.root, *wanted, LINUX.key)
-        assert (checkout / "release/linux/app_sound/stale.so").is_file()
-        return
-    placed = remote.place_app_sound(checkout, built.root, *wanted, LINUX.key)
-    names = {path.relative_to(checkout / "release/linux").as_posix() for path in placed}
-    assert names == {"app_sound/_srpss_app_sound.abi3.so", "app_sound/licences/codec.txt", f"app_sound/{remote.MANIFEST_NAME}"}
-    assert [path.name for path in (checkout / "release/linux").iterdir()] == ["app_sound"]
-
-
 def _block(text: str, head: str) -> str:
     """The lines indented under the first line that starts with ``head``."""
     lines = text[text.index("\n" + head) + 1:].splitlines()
@@ -371,11 +379,43 @@ def test_the_workflow_is_started_by_hand_or_by_a_product_and_builds_exactly_the_
     called, by_hand = text.split("  workflow_call:\n")[1].split("\npermissions:")[0], text.split("  workflow_call:\n")[0]
     assert "      product:\n" in called and "        default: true" in called and "product:" not in by_hand
     assert "ABSENT: ${{ inputs.product && '--absent-allowed' || '' }}" in text and text.count("--absent-allowed") == 1
-    # What is downloaded comes from the last job, which waits for both of the others and fails with them.
+    # What is downloaded comes from the last job, which waits for all the others and fails with them.
     last = _block(text, "  finish:")
-    assert "needs: [build, controls]" in last and "needs.build.result == 'success'" in last
+    assert "needs: parts\n" in last and "needs.parts.result == 'success'" in last
     assert "controls.py --merge" in last and "name: srpss-${{ inputs.target }}\n" in last
     assert text.count("name: srpss-${{ inputs.target }}\n") == 1
+
+
+def test_a_product_looks_for_an_earlier_build_first_and_a_build_by_hand_never_does():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    find, parts, last = (_block(text, f"  {job}:") for job in ("find", "parts", "finish"))
+    assert "if: ${{ inputs.product &&" in find and "find-build --target" in find and "build.py --compiler" in find
+    # Asked where it would be built: the compiler comes with the machine.
+    runs_on = re.findall(r"runs-on: (.+)", find + parts)
+    assert len(runs_on) == 2 and runs_on[0] == runs_on[1]
+    # Built only where nothing was found, and never where the search itself has refused.
+    condition = re.sub(r"\s+", " ", re.search(r"if: >-\n(.+?)\}\}", parts, re.DOTALL)[1])
+    assert "needs.find.result == 'skipped' || (needs.find.result == 'success' && needs.find.outputs.run_id == '')" in condition
+    # Both ways end in the same two words for the product: which run, and what digest.
+    for word, source in (("run_id", "${{ github.run_id }}"), ("digest", "${{ steps.artifact.outputs.artifact-digest }}")):
+        assert f"value: ${{{{ jobs.find.outputs.{word} || jobs.finish.outputs.{word} }}}}" in text
+        assert f"{word}: ${{{{ steps.find.outputs.{word} }}}}" in find and f"{word}: {source}" in last
+
+
+def test_the_first_failure_ends_a_products_audio_build_and_a_build_by_hand_tells_all():
+    parts = _block(WORKFLOW.read_text(encoding="utf-8"), "  parts:")
+    # GitHub ends the other machines of one matrix only: the build and its controls are in one.
+    assert "fail-fast: ${{ inputs.product == true }}" in parts
+    listed = [json.loads(one) for one in re.findall(r"'(\[.+?\])'", re.search(r"part: (.+)", parts)[1])]
+    shares = [name.removeprefix("controls ") for name in listed[0][1:]]
+    assert listed == [["build", *(f"controls {share}" for share in shares)], ["build"]]
+    assert shares == [f"{number}/{len(shares)}" for number in range(1, len(shares) + 1)]
+    # Within the build every step behind the compiler goes on after a failure for a hand's build alone.
+    behind = parts[parts.index("id: compile\n"):parts.index("- uses: actions/cache/save")]
+    going_on = [one for one in re.findall(r"if: (.+)", behind) if "!cancelled()" in one]
+    assert len(going_on) >= 8
+    assert all("(success() || !inputs.product)" in one or "steps.judge.outcome == 'success'" in one for one in going_on)
+    assert "--first" in parts and "FIRST: ${{ inputs.product && '--first' || '' }}" in parts
 
 
 @pytest.fixture

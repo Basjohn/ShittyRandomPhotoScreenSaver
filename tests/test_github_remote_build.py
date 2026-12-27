@@ -110,9 +110,14 @@ def _carry_native(root: Path, target_key: str) -> None:
     sound = root / "release" / sounds.module
     sound.parent.mkdir(parents=True, exist_ok=True)
     sound.write_bytes(b"MZ the app's sounds")
+    # The module of an earlier run with the same inputs: another commit, version and token than the product's.
     (sound.parent / remote.MANIFEST_NAME).write_text(json.dumps({
-        **{name: carried[name] for name in ("schema", "commit", "version", "token")}, "target": "audio_module",
+        "schema": remote.MANIFEST_SCHEMA, "commit": "e" * 40, "version": "9.8.6", "token": "20261101_120000_000001",
+        "target": "audio_module", "github_run_id": "77", "github_run_attempt": "1",
         "files": {f"release/{sounds.module}": {"bytes": sound.stat().st_size, "sha256": remote.sha256_file(sound)}}}),
+        encoding="utf-8")
+    (sound.parent / remote.IDENTITY_NAME).write_text(json.dumps({
+        "native_commit": "e" * 40, "product_commit": carried["commit"], "native_run_id": "77", "native_run_attempt": "1"}),
         encoding="utf-8")
     (root / "logs").mkdir(exist_ok=True)
     products = []
@@ -217,16 +222,21 @@ def test_actual_product_native_proof_cannot_be_replaced_by_independent_or_stale_
                                 version="9.8.7", token=TOKEN, **_checks())
 
 
-@pytest.mark.parametrize("damage", ["another commit's", "another file", "not its manifest's", "not tried", "did not play",
+@pytest.mark.parametrize("damage", ["another build's", "admitted for another", "nobody admitted it", "another file", "not its manifest's", "not tried", "did not play",
                                     "tried another", "in sight", "not installed"])
-def test_a_product_carries_this_runs_module_for_its_own_sounds_and_has_played_with_it(tmp_path, damage):
+def test_a_product_carries_the_module_admitted_for_its_own_sounds_and_has_played_with_it(tmp_path, damage):
     root = _repo(tmp_path)
     _publish_built(root, "dashboard")
     module = root / "release" / remote.CARRIED_SOUND.module
     manifest, path = module.parent / remote.MANIFEST_NAME, root / "logs" / _probe_report_name("dashboard")
     carried, report = json.loads(manifest.read_text()), json.loads(path.read_text())
-    if damage == "another commit's":
+    identity = module.parent / remote.IDENTITY_NAME
+    if damage == "another build's":
         carried["commit"] = "c" * 40
+    elif damage == "admitted for another":
+        identity.write_text(json.dumps({**json.loads(identity.read_text()), "product_commit": "c" * 40}))
+    elif damage == "nobody admitted it":
+        identity.unlink()
     elif damage == "another file":
         (module.parent / "_srpss_audio_core.pyd").write_bytes(b"the player's")
     elif damage == "not its manifest's":

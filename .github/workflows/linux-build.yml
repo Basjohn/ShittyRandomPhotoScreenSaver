@@ -10,9 +10,9 @@
 #     the caller follows exactly its own);
 # The explicit native run ID is required; ordinary pushes do not start a product build.
 #
-# The module that plays the app's own sounds is built by the whole audio workflow (job `audio`), for the same commit and in
-# the same run. It leaves out the jobs that are the other system's, and by default a job that was left out keeps back
-# everything behind it: so every job from `build` on says in full when it runs.
+# The module that plays the app's own sounds comes from the audio workflow (job `audio`): it names an earlier green build of
+# the same inputs, or builds and proves the module for this commit in this run. It leaves jobs out, and by default a job that
+# was left out keeps back everything behind it: so every job from `build` on says in full when it runs.
 #
 # Built on Ubuntu 22.04 so the binary runs on glibc >= 2.35 distributions. The one compiled payload fans out to the
 # tarball, the AppImage (assembled, unpacked and smoked here) and the DEB, whose dependencies are read on Debian 13
@@ -116,41 +116,25 @@ jobs:
           NATIVE_RUN_ID: ${{ inputs.native_run_id }}
         run: '[[ "$NATIVE_RUN_ID" =~ ^[1-9][0-9]*$ ]] || { echo "Native run ID required" >&2; exit 1; }'
 
-      - name: Verify exact native workflow run
+      # Both modules come from a run by its ID: fetched, held against their digests, and compared with this commit's inputs
+      # (tools/github_remote_build.py, admit_build). The native core's is named by the caller, the other by the audio workflow.
+      - name: Fetch the exact native workflow run's module
         id: native_run
-        uses: actions/github-script@v7
         env:
+          GH_TOKEN: ${{ github.token }}
           NATIVE_RUN_ID: ${{ inputs.native_run_id }}
-        with:
-          script: |
-            const run = (await github.rest.actions.getWorkflowRun({
-              owner: context.repo.owner, repo: context.repo.repo, run_id: Number(process.env.NATIVE_RUN_ID)
-            })).data;
-            if (run.path !== '.github/workflows/native-module-linux.yml' || run.status !== 'completed' || run.conclusion !== 'success')
-              throw new Error('Requested native run is not a successful Linux native workflow');
-            const fs = require('fs');
-            fs.mkdirSync('build', {recursive: true});
-            fs.writeFileSync('build/native-run-identity.json', JSON.stringify(run));
-            core.setOutput('attempt', String(run.run_attempt));
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: srpss-native_module_linux
-          run-id: ${{ inputs.native_run_id }}
-          github-token: ${{ github.token }}
-          path: build/linux-native-artifact
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: srpss-audio_module_linux
-          path: build/linux-audio-artifact
+        run: >-
+          .venv-linux/bin/python tools/github_remote_build.py fetch-build --target native_module_linux --run-id "$NATIVE_RUN_ID"
+          --to build/linux-native-artifact --receipt build/native-run-identity.json --output "$GITHUB_OUTPUT"
 
       - name: Place the module for the app's own sounds in the release tree
         env:
-          AUDIO_TOKEN: ${{ needs.start.outputs.audio_token }}
+          GH_TOKEN: ${{ github.token }}
+          AUDIO_RUN: ${{ needs.audio.outputs.run_id }}
+          AUDIO_DIGEST: ${{ needs.audio.outputs.digest }}
         run: >-
           .venv-linux/bin/python tools/github_remote_build.py place-sound --target audio_module_linux
-          --artifact-dir build/linux-audio-artifact --commit "$(git rev-parse HEAD)" --token "$AUDIO_TOKEN" --run-id "$GITHUB_RUN_ID"
+          --commit "$(git rev-parse HEAD)" --run-id "$AUDIO_RUN" --digest "$AUDIO_DIGEST"
 
       - name: Build
         env:

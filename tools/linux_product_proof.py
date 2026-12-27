@@ -8,23 +8,21 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import subprocess
 from pathlib import Path
 
+from tools.carried_build import read_identity
 
 #: Where the audio workflow's build is placed and how its manifest names it; and where a product has it.
 APP_SOUND_PREFIX, APP_SOUND_FOLDER = "release/linux/app_sound/", "core/audio"
 
 
 def validate_sound_probe(binary: Path, report: dict, product_commit: str) -> dict:
-    """The product carries this commit's module for its own sounds, unchanged, loads that one, and it plays both sounds
-    (into memory: ``core/audio/probe.py``)."""
+    """The product carries the module for its own sounds that was admitted for its commit, unchanged, loads that one, and it
+    plays both sounds (into memory: ``core/audio/probe.py``)."""
     binary = binary.resolve()
     module = binary.parent / APP_SOUND_FOLDER / "_srpss_app_sound.abi3.so"
-    manifest = json.loads((module.parent / "remote_build_manifest.json").read_text(encoding="utf-8"))
-    if manifest.get("target") != "audio_module_linux" or manifest.get("commit") != product_commit:
-        raise ValueError("the packaged module for the app's sounds is of another commit than the product")
+    manifest, _identity = read_identity(module.parent, "audio_module_linux", product_commit)
     listed = manifest.get("files", {}).get(APP_SOUND_PREFIX + module.name, {}).get("sha256")
     if hashlib.sha256(module.read_bytes()).hexdigest() != listed:
         raise ValueError("the packaged module for the app's sounds has other bytes than its manifest")
@@ -42,18 +40,7 @@ def validate_sound_probe(binary: Path, report: dict, product_commit: str) -> dic
 def validate_probe(binary: Path, report: dict) -> dict:
     binary = binary.resolve()
     native = binary.parent / "rendering/native"
-    manifest = json.loads((native / "remote_build_manifest.json").read_text(encoding="utf-8"))
-    identity = json.loads((native / "product_native_identity.json").read_text(encoding="utf-8"))
-    if (not all(isinstance(identity.get(key), str) and re.fullmatch(r"[0-9a-f]{40}", identity[key])
-                for key in ("native_commit", "product_commit"))
-            or not all(isinstance(identity.get(key), str) and re.fullmatch(r"[1-9][0-9]*", identity[key])
-                       for key in ("native_run_id", "native_run_attempt"))):
-        raise ValueError("packaged native product identity is incomplete")
-    if (manifest.get("target") != "native_module_linux"
-            or identity.get("native_commit") != manifest.get("commit")
-            or identity.get("native_run_id") != manifest.get("github_run_id")
-            or identity.get("native_run_attempt") != manifest.get("github_run_attempt")):
-        raise ValueError("packaged native manifest and product identity disagree")
+    manifest, identity = read_identity(native, "native_module_linux")
     if report.get("ok") is not True or report.get("frozen") is not True:
         raise ValueError("packaged native probe did not pass as a compiled executable")
     if Path(report.get("executable", "")).resolve() != binary:

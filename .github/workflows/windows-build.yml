@@ -13,7 +13,8 @@
 # native-module.yml for the same commit and token; the build job validates its artifact, places it in
 # release/native_module before compilation, embeds it through the canonical workers, and runs the actual
 # product/companion native-import probes. The sibling module alone is not product inclusion evidence. The job "audio"
-# does the same with the whole audio workflow, for the one module of it that plays the product's own sounds.
+# does the same with the audio workflow, for the one module of it that plays the product's own sounds; where an earlier
+# green build had the same inputs, the workflow names that one and builds nothing.
 #
 # Trigger: manual dispatch only (Build Runner, or `gh workflow run windows-build.yml -f target=... -f commit=...
 # -f token=...`). Ordinary pushes never start a run.
@@ -41,6 +42,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # the audio core of an earlier run
 
 concurrency:
   group: windows-build-${{ inputs.target }}-${{ inputs.token }}
@@ -56,8 +58,8 @@ jobs:
       token: ${{ inputs.token }}
       source: native/core
 
-  # The module that plays the product's own sounds: the audio workflow, whole, with all its tests. The music player's two
-  # modules in the same artifact are never placed.
+  # The module that plays the product's own sounds: the audio workflow, whole, with all its tests, or its build of the same
+  # inputs that has passed them before. The music player's two modules in the same artifact are never placed.
   audio:
     uses: ./.github/workflows/audio-module.yml
     with:
@@ -129,15 +131,16 @@ jobs:
             --commit $env:COMMIT --token $env:SRPSS_BUILD_RUN_ID
           if ($LASTEXITCODE -ne 0) { throw 'The native core failed its validation' }
 
-      - uses: actions/download-artifact@v4
-        with:
-          name: srpss-audio_module
-          path: build/audio_artifact
-
+      # Of this run or of the earlier one that the audio workflow has named: fetched, held against its digest, and compared
+      # with this commit's inputs.
       - name: Place the module for the app's own sounds in the release tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUDIO_RUN: ${{ needs.audio.outputs.run_id }}
+          AUDIO_DIGEST: ${{ needs.audio.outputs.digest }}
         run: |
           .venv\Scripts\python.exe tools\github_remote_build.py place-sound --target audio_module `
-            --artifact-dir build\audio_artifact --commit $env:COMMIT --token $env:SRPSS_BUILD_RUN_ID --run-id $env:GITHUB_RUN_ID
+            --commit $env:COMMIT --run-id $env:AUDIO_RUN --digest $env:AUDIO_DIGEST
           if ($LASTEXITCODE -ne 0) { throw "The module for the app's own sounds failed its validation" }
 
       - name: Build with the canonical worker

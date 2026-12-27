@@ -47,14 +47,16 @@ def packaged_sounds(packaged_probe):
     module.write_bytes(b"sounds")
     sha256 = hashlib.sha256(b"sounds").hexdigest()
     (module.parent / "remote_build_manifest.json").write_text(json.dumps({
-        "target": "audio_module_linux", "commit": "b" * 40, "native_abi": 16,
+        "target": "audio_module_linux", "commit": "a" * 40, "native_abi": 16, "github_run_id": "77", "github_run_attempt": "2",
         "files": {f"release/linux/app_sound/{module.name}": {"bytes": 6, "sha256": sha256}}}))
+    (module.parent / "product_native_identity.json").write_text(json.dumps({
+        "native_commit": "a" * 40, "product_commit": "b" * 40, "native_run_id": "77", "native_run_attempt": "2"}))
     return binary, {"ok": True, "frozen": True, "executable": str(binary), "module_path": str(module), "module_sha256": sha256,
                     "checks": {"load": "ok"}, "runtime_info": {"abi": 16, "module": "_srpss_app_sound"}}
 
 
 @pytest.mark.parametrize("damage", ["none", "bytes", "commit", "not played", "source", "executable", "elsewhere", "abi"])
-def test_the_packaged_sounds_are_this_commits_module_and_play(packaged_sounds, tmp_path, damage):
+def test_the_packaged_sounds_are_the_module_admitted_for_this_commit_and_play(packaged_sounds, tmp_path, damage):
     binary, report = packaged_sounds
     module, commit = Path(report["module_path"]), "b" * 40
     if damage == "bytes":
@@ -188,7 +190,7 @@ def test_failed_frozen_probe_prevents_product_archive(tmp_path, monkeypatch, ref
         if refusal == 'payload':
             raise ValueError('payload refusal')
     monkeypatch.setattr(linux_build, "assert_payload_contract", payload_check)
-    monkeypatch.setattr(github_remote_build, "validate_linux_product_native", lambda *args: {})
+    monkeypatch.setattr(github_remote_build, "admit_build", lambda *args: {})
     monkeypatch.setattr(linux_build, "app_sound_payload", lambda *args: None)
     monkeypatch.setattr(linux_build, "stage_app_sound", lambda *args: None)
 
