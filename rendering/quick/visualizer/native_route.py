@@ -468,6 +468,7 @@ def waveform_program(variant: tuple) -> dict:
     from rendering.gl_programs.ribbon import CLOTH_FRONT_FORMAT, CLOTH_NOWHERE
     from rendering.gl_programs.smoke_sheets import smoke_storage
     from rendering.gl_programs.stones import PLAIN_VERTICES
+    from rendering.gl_programs.waveform_floor_give import GIVE_TILES
     from rendering.gl_programs.waveform_shader_files import PASS_FILES
     from rendering.native.mode import (
         BlendState,
@@ -482,6 +483,7 @@ def waveform_program(variant: tuple) -> dict:
         PassGeometry,
         PassOutput,
         PassSampler,
+        StorageBuffer,
         StorageImage,
         TargetAttachment,
         TransparencyResolve,
@@ -517,6 +519,10 @@ def waveform_program(variant: tuple) -> dict:
             ComputePass("give_blur", pack("waveform_give_blur.comp"), groups=("give_groups", 1, 1),
                         bindings=(ComputeBinding("uSections", "give_sections", "image", "read"),
                                   ComputeBinding("uOutput", "give_field", "image", "write"))),
+            # How far its dents reach: what the floor and its pre-pass ask before they search for the surface.
+            ComputePass("give_reach", pack("waveform_give_reach.comp"), groups=("give_groups", 1, 1),
+                        bindings=(ComputeBinding("uField", "give_field", "image", "read"),
+                                  ComputeBinding("FloorGiveReach", "give_reach", access="write"))),
             ComputePass("field", pack("waveform_field.comp"), groups=("field_groups", 1, 1),
                         bindings=(ComputeBinding("Paths", "ribbon_knots", "stream"),
                                   ComputeBinding("uOutput", "field", "image", "write"))),
@@ -618,6 +624,7 @@ def waveform_program(variant: tuple) -> dict:
         PassSampler("uRoughness", "roughness", "linear", "repeat", "linear"),
         specular,
         fog_sampler(""), give_sampler, PassSampler("uBodyField", "field", **linear), *cache)
+    floor_storage = (("Paths", "ribbon_knots"), ("FloorGiveReach", "give_reach"))
     if casts:
         # The ribbons as the key light sees them: what is left of its light behind them, in any order, and how high they
         # stand; the floor reads it as wide as that height blurs it.
@@ -657,7 +664,7 @@ def waveform_program(variant: tuple) -> dict:
                  samplers=floor_samplers(dataclasses.replace(reflection, name="uSpecular"),
                                          cache=kept_samplers(WAVEFORM_PREPASS_CACHE, PREPASS_CACHE_ATTACHMENTS)),
                  geometry=PassGeometry(pack("waveform_floor_prepass.vert"), vertices="mesh", mesh="floor",
-                                       instances="floor_prepass_draws", storage=(("Paths", "ribbon_knots"),))),
+                                       instances="floor_prepass_draws", storage=floor_storage)),
         # The stones between the puddles (N6.7): real rock standing on the floor's ground, a tile of them a task
         # workgroup; without mesh shaders the larger ones, one an instance. Before the floor: it shades nothing under them.
         ModePass("stones", pack("waveform_stones.frag"), replace, target=WAVEFORM_SCENE, outputs=opaque,
@@ -676,8 +683,7 @@ def waveform_program(variant: tuple) -> dict:
                            PassSampler("uClothPicture", f"{WAVEFORM_CLOTH_MIRROR}.colour", "linear", "clamp", "linear"),
                            *((PassSampler("uShadowMap", f"{WAVEFORM_SHADOW}.light", "linear", "clamp", "linear"),)
                              if casts else ())),
-                 geometry=PassGeometry(pack("waveform_floor.vert"), vertices="mesh", mesh="floor",
-                                       storage=(("Paths", "ribbon_knots"),)),
+                 geometry=PassGeometry(pack("waveform_floor.vert"), vertices="mesh", mesh="floor", storage=floor_storage),
                  # VRS (3D Quality, ``scene3d.waveform_ribbon_vrs``): two pixels wide, one tall, since its ripples and
                  # reflections run along the rows (2x2 coarsened the streaks at 3x, 18 Dec).
                  shading_rate=WAVEFORM_FLOOR_SHADING_RATE if vrs else None),
@@ -747,7 +753,8 @@ def waveform_program(variant: tuple) -> dict:
                ModeStream("ribbon_beads", "ribbon_beads", "storage", used="ribbon_bead_floats")]
     drawn = {p.name for p in passes} | {"ribbon"} | (set() if casts else {"ribbon_shadow"})
     assert {pass_id for _name, _body, pass_id in PASS_FILES} <= drawn
-    return {"passes": passes, "targets": targets, "streams": streams, "images": images, "buffers": list(smoke_storage()),
+    return {"passes": passes, "targets": targets, "streams": streams, "images": images,
+            "buffers": [*smoke_storage(), StorageBuffer("give_reach", GIVE_TILES * 16)],
             "unread": [] if casts else [member_name("ribbon_shadow", "uShadow")]}
 
 

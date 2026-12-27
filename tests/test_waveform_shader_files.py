@@ -31,6 +31,7 @@ PROGRAMS = (
     ("waveform_fog_integrate_mirror.comp",),
     ("waveform_give_section.comp",),
     ("waveform_give_blur.comp",),
+    ("waveform_give_reach.comp",),
 )
 
 

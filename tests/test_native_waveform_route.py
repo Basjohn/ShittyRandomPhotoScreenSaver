@@ -307,6 +307,31 @@ def test_a_stage_off_draws_nothing_through_its_counts():
     assert set(off) == set(on) == set(tall)
 
 
+def test_sheets_that_are_all_cloth_are_drawn_once():
+    """Cloth paints its light on itself and gives its bloom with it: only a sheet with light left over draws the pass."""
+    from rendering.quick.visualizer.native_route import waveform_settings_values
+
+    material = _snapshot().logical.mode_state.scene.material
+    drawn = {body: waveform_settings_values(_snapshot(material=replace(material, strand_body=body)), (320, 200))["light_draws"]
+             for body in (0.0, 0.7, 1.0, 1.0 - 1e-9)}
+    assert drawn[0.0] == drawn[0.7] > 0.0
+    assert drawn[1.0] == 0.0
+    assert drawn[1.0 - 1e-9] == 0.0                 # the shaders see 32 bits: 1
+
+
+def test_a_yielding_floor_asks_how_far_its_dents_reach_before_it_searches():
+    from rendering.quick.visualizer.native_route import waveform_program, waveform_variant
+
+    variant = waveform_variant(_snapshot())
+    for casts in (False, True):
+        passes = {p.name: p for p in waveform_program((*variant[:2], casts))["passes"]}
+        order = list(passes)
+        assert order.index("give_blur") < order.index("give_reach") < order.index("floor_prepass") < order.index("floor")
+        assert passes["give_reach"].groups == passes["give_blur"].groups       # nothing of it while the floor is rigid
+        for name in ("floor_prepass", "floor"):
+            assert ("FloorGiveReach", "give_reach") in passes[name].geometry.storage
+
+
 def test_the_route_sends_the_floor_once_and_each_size_to_its_kind(monkeypatch):
     import rendering.quick.visualizer.native_route as route
 

@@ -79,11 +79,25 @@ vec2 floorGiveGradient(vec2 xz) {
     return vec2(floorGiveDepth(xz+vec2(e.x,0.0))-floorGiveDepth(xz-vec2(e.x,0.0)),
                 zDifference)/(2.0*e);
 }
+const int GIVE_TILE=32;
 
 layout(location = 0) in vec2 vFloorNdc;   // the vertex stage's location (portable output): Mesa matches by location
 
 
 
+bool floorStill=false;       // no dent reaches this ray: every depth it would read is exactly 0
+float floorGiveAt(vec2 xz) { return floorStill?0.0:floorGiveDepth(xz); }
+#ifdef SRPSS_GIVE_REACH
+layout(std430,binding=19) readonly buffer FloorGiveReach { vec4 giveReach[]; } blk_FloorGiveReach;   // waveform_floor_give.FLOOR_GIVE_REACH_COMPUTE
+// Whether the floor lies level from one point of it to another, beyond every dent of the stretch of ribbons beside them.
+bool floorGiveStill(vec3 from, vec3 to) {
+    float first=(from.x-blk_WaveformFloor.uFloorGive.x)/blk_WaveformFloor.uFloorGive.w, last=(to.x-blk_WaveformFloor.uFloorGive.x)/blk_WaveformFloor.uFloorGive.w;
+    int tile=int(floor(first/float(GIVE_TILE)));
+    if(!(abs(last-first)<12.0) || tile<0 || tile>=blk_FloorGiveReach.giveReach.length()) return false;
+    vec4 reach=blk_FloorGiveReach.giveReach[tile];
+    return reach.z>0.5 && (max(from.z,to.z)+0.1<reach.x || min(from.z,to.z)-0.1>reach.y);
+}
+#endif
 bool floorWorldHit(out vec3 world, out float depth) {
     // A miss leaves the eye's foot point (defined, so the quad's derivatives taken before the miss discards read a
     // value, never an unwritten one).
@@ -102,19 +116,25 @@ bool floorWorldHit(out vec3 world, out float depth) {
         const int STEPS=24;
         float near_=distance_,far_=distance_+blk_WaveformFloor.uFloorGive.z/max(-direction.y,1e-4);
         float above=near_,below=far_;
+#ifdef SRPSS_GIVE_REACH
+        // Over level ground the first step already lies below it and the bisection stays within that step: the same steps,
+        // with nothing read for them.
+        vec3 stepped=origin+direction*mix(near_,far_,1.0/float(STEPS));
+        floorStill=stepped.y<0.0 && floorGiveStill(world,stepped);
+#endif
         for(int i=1;i<STEPS;i++) {
             float t=mix(near_,far_,float(i)/float(STEPS));
             vec3 p=origin+direction*t;
-            if(p.y<=-floorGiveDepth(p.xz)) { below=t; break; }
+            if(p.y<=-floorGiveAt(p.xz)) { below=t; break; }
             above=t;
         }
         for(int i=0;i<8;i++) {
             float t=0.5*(above+below);
             vec3 p=origin+direction*t;
-            if(p.y<=-floorGiveDepth(p.xz)) below=t; else above=t;
+            if(p.y<=-floorGiveAt(p.xz)) below=t; else above=t;
         }
         world=origin+direction*below;
-        world.y=-floorGiveDepth(world.xz);
+        world.y=-floorGiveAt(world.xz);
     }
     vec4 clip=blk_WaveformFloor.uMvp*vec4(world,1.0);
     // Strictly below the clear depth, so the far ground survives GL_LESS.
@@ -1026,19 +1046,18 @@ void main() {
 #endif
     if(blk_WaveformFloor.uFlat==1) { FragColor=vec4(vec3(0.25),1.0); Emission=vec4(0.0); return; }
     vec3 giveNormal=vec3(0.0,1.0,0.0);
-    if(blk_WaveformFloor.uFloorGive.y>0.0) { vec2 g=floorGiveGradient(vWorldPos.xz); giveNormal=normalize(vec3(g.x,1.0,g.y)); }
+    if(blk_WaveformFloor.uFloorGive.y>0.0 && !floorStill) { vec2 g=floorGiveGradient(vWorldPos.xz); giveNormal=normalize(vec3(g.x,1.0,g.y)); }
     // 8.W: the grain and the rise are view-fixed (the hit and its screen gradients only), so the floor cache's pass
     // ran this same arithmetic on this same pixel grid (the same 2x2 quads) and they are read back exactly. Never on
     // the pre-pass's own grid, never with the yielding floor (its hit moves with the music).
-#ifdef SRPSS_FLOOR_CACHE
-    const bool cached=false;
-#else
-    bool cached=blk_WaveformFloor.uFloorCache==1 && blk_WaveformFloor.uFloorGive.y<=0.0 && blk_WaveformFloor.uSpecMode!=1;
-#endif
-    bool kept=false;            // the pre-pass has what it reads of the maps from its own cache
+    bool cached=false, kept=false;                // `kept`: the pre-pass has what it reads of the maps from its own cache
 #ifdef SRPSS_PREPASS
 #ifndef SRPSS_PREPASS_CACHE
     kept=blk_WaveformFloor.uFloorCache==1 && blk_WaveformFloor.uFloorGive.y<=0.0;
+#endif
+#else
+#ifndef SRPSS_FLOOR_CACHE
+    cached=blk_WaveformFloor.uFloorCache==1 && blk_WaveformFloor.uFloorGive.y<=0.0 && blk_WaveformFloor.uSpecMode!=1;
 #endif
 #endif
     // The material is laid out elongated along world z: this camera looks along the ground at a few degrees, which

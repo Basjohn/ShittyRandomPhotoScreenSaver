@@ -596,6 +596,9 @@ PASS_MEMBERS = (
     ('give_blur', (
         ('uGiveBlur', 4, 'vec4'),
     )),
+    ('give_reach', (
+        ('uGiveBlur', 4, 'vec4'),
+    )),
     ('smoke_source', (
         ('uFieldOrigin', 4, 'vec4'),
         ('uFieldSide', 1, 'float'),
