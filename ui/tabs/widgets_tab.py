@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
     QComboBox, QPushButton, QCheckBox,
     QScrollArea, QButtonGroup, QGroupBox,
 )
-from PySide6.QtCore import Signal, Qt
+from PySide6.QtCore import Qt
 from shiboken6 import isValid as _is_valid_qobject
 
 from core.settings.settings_manager import SettingsManager
@@ -118,7 +118,6 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
     """Widgets configuration tab."""
     
     # Signals
-    widgets_changed = Signal()
     
     def __init__(
         self,

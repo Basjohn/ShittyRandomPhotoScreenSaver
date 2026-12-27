@@ -7,17 +7,8 @@ under this limit.
 Usage:
     from core.reddit_rate_limiter import RedditRateLimiter, RateLimitPriority
     
-    # Before making a Reddit API call (widget - high priority):
-    wait_time = RedditRateLimiter.wait_if_needed(priority=RateLimitPriority.HIGH)
-    if wait_time > 0:
-        time.sleep(wait_time)
-    RedditRateLimiter.record_request(namespace="widget")
-    
-    # RSS source (normal priority):
-    wait_time = RedditRateLimiter.wait_if_needed(priority=RateLimitPriority.NORMAL)
-    if wait_time > 0:
-        time.sleep(wait_time)
-    RedditRateLimiter.record_request(namespace="rss")
+    # Before a Reddit call: waits for its turn and records it.
+    RedditRateLimiter.acquire_request_slot(priority=RateLimitPriority.HIGH, namespace="widget")
     
     # Widget reservation (prevents RSS from consuming quota):
     RedditRateLimiter.reserve_quota(count=2, namespace="widget")  # Reserve 2 requests
@@ -226,19 +217,6 @@ class RedditRateLimiter:
         return total_wait, interval_wait, window_wait, blocked_wait
     
     @classmethod
-    def can_make_request(cls) -> bool:
-        """Check if a request can be made without exceeding rate limit.
-        
-        Returns:
-            True if request can proceed, False if rate limit would be exceeded.
-        """
-        with cls._lock:
-            now = time.time()
-            # Remove requests older than the window
-            cls._request_times = [t for t in cls._request_times if now - t < cls.WINDOW_SECONDS]
-            return len(cls._request_times) < cls.MAX_REQUESTS_PER_MINUTE
-    
-    @classmethod
     def record_request(cls, namespace: str = "global") -> None:
         """Record that a Reddit API request was made.
         
@@ -251,32 +229,6 @@ class RedditRateLimiter:
             logger.debug("[RATE_LIMIT] Reddit request recorded (ns=%s), %d requests in last minute (global), %d (ns)", 
                         namespace, len(cls._request_times), len(cls._namespace_requests[namespace]))
     
-    @classmethod
-    def wait_if_needed(cls, priority: RateLimitPriority = RateLimitPriority.NORMAL) -> float:
-        """Calculate and return wait time needed before next request.
-        
-        This method does NOT sleep - caller must handle the wait.
-        
-        Args:
-            priority: Request priority - HIGH priority gets shorter waits
-            
-        Returns:
-            Wait time in seconds (0 if no wait needed).
-        """
-        with cls._lock:
-            now = time.time()
-            total_wait, interval_wait, window_wait, blocked_wait = cls._compute_wait_locked(
-                now,
-                priority,
-            )
-            
-            if total_wait > 0:
-                logger.debug("[RATE_LIMIT] Reddit rate limit (%s): wait %.1fs (interval=%.1fs, window=%.1fs, blocked=%.1fs, requests=%d/%d)",
-                            priority.value, total_wait, interval_wait, window_wait, blocked_wait,
-                            len(cls._request_times), cls.MAX_REQUESTS_PER_MINUTE)
-            
-            return total_wait
-
     @classmethod
     def acquire_request_slot(
         cls,

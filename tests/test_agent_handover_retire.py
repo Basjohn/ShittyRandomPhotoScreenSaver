@@ -222,3 +222,13 @@ def test_retire_park_still_refuses_uncommitted_work(tmp_path, monkeypatch):
     (worktree / "a.txt").write_text("changed")
     assert agent_handover.retire(worktree, park=True) == 1
     assert worktree.exists()
+
+
+def test_a_process_of_a_worktree_with_a_longer_name_is_not_taken_for_this_ones():
+    ran = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()", "x/named-like-this-4/tests"],
+                           stdin=subprocess.PIPE, creationflags=subprocess.CREATE_NO_WINDOW)
+    try:
+        assert agent_handover.running_from(Path("x/named-like-this-4"))
+        assert agent_handover.running_from(Path("x/named-like-this")) == []
+    finally:
+        ran.communicate(b"")

@@ -36,6 +36,11 @@ WOBBLE_DECAY_HZ = 0.7
 # toward it with a time constant of up to DECAY_MAX_S (operator, 30 Nov: "Slowing decay or adding an option to control
 # decay speed might also help"). A beat is never held back; the down-and-up churn between beats becomes a gentle sag.
 DECAY_MAX_S = 0.35
+# Soft Fall (optional, 0 = off; Extruded Bubble's large ones): the deadband holds a size until the music has clearly
+# fallen and Decay then lets it go at its full speed: a small jerk, the larger the bubble is seen (operator, 27 Dec:
+# "judders on the way down"). With it a fall gathers its speed over up to SOFT_FALL_MAX_S. The filter before it is the same,
+# band and all: without the band every small tremor of the music came through and each swell ended in a corner.
+SOFT_FALL_MAX_S = 0.24
 
 
 def speed_alpha(dt: float) -> float:
@@ -70,6 +75,20 @@ def decay_step(drawn: float, filtered: float, dt: float, decay: float) -> float:
     if decay <= 0.0 or drawn <= 0.0 or filtered >= drawn or dt <= 0.0:
         return filtered
     return drawn + (filtered - drawn) * (1.0 - math.exp(-dt / (DECAY_MAX_S * min(1.0, decay))))
+
+
+def soft_fall(drawn: float, speed: float, filtered: float, dt: float, decay: float, soft: float) -> tuple[float, float]:
+    """``decay_step`` with a fall that begins gently: (the radius to draw, how fast it falls now, a second). ``soft``: 0..1
+    (> 0). A rise is drawn at once, as ever. It never falls faster than Decay alone: carried past that, the drawn size caught
+    the filter's up, and from then on every small rise in a fall showed (audit, 27 Dec)."""
+    if filtered >= drawn or dt <= 0.0:
+        return filtered, 0.0
+    wanted = (drawn - decay_step(drawn, filtered, dt, decay)) / dt
+    if wanted > speed:
+        speed += (wanted - speed) * (1.0 - math.exp(-dt / (SOFT_FALL_MAX_S * min(1.0, soft))))
+    else:
+        speed = wanted
+    return drawn - speed * dt, speed
 
 
 def step(shown: float, latch: float, direction: int, speed: float, hold: float, target: float, base: float,
@@ -112,5 +131,6 @@ def step(shown: float, latch: float, direction: int, speed: float, hold: float, 
     return max(floor, shown + (latch - shown) * alpha), latch, direction, speed, hold, holding
 
 
-__all__ = ["DECAY_MAX_S", "MAX_CUTOFF_HZ", "MIN_CUTOFF_HZ", "SETTLE_AFTER_S", "SETTLE_HZ", "SPEED_BETA", "SPEED_CUTOFF_HZ",
-           "WOBBLE_DECAY_HZ", "WOBBLE_RISE_HZ", "WOBBLE_TICK_S", "calm_band", "decay_step", "speed_alpha", "step", "wobble_step"]
+__all__ = ["DECAY_MAX_S", "MAX_CUTOFF_HZ", "MIN_CUTOFF_HZ", "SETTLE_AFTER_S", "SETTLE_HZ", "SOFT_FALL_MAX_S", "SPEED_BETA",
+           "SPEED_CUTOFF_HZ", "WOBBLE_DECAY_HZ", "WOBBLE_RISE_HZ", "WOBBLE_TICK_S", "calm_band", "decay_step", "soft_fall",
+           "speed_alpha", "step", "wobble_step"]

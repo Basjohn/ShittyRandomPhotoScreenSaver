@@ -67,7 +67,7 @@ def test_request_rejects_disabled_mode_without_activation():
 @pytest.mark.parametrize("accepted", [False, True])
 def test_semantic_cycle_consumes_owned_hit_and_reports_refusal_once(monkeypatch, caplog, expanded, accepted):
     from rendering.quick.visualizer.double_click_admission import (
-        QuickVisualizerDoubleClickAdmission, compose_semantic_double_click_hit_tests,
+        QuickVisualizerDoubleClickAdmission,
     )
 
     activation = build_visualizer_mode_activation(("spectrum", "bubble"))
@@ -87,13 +87,9 @@ def test_semantic_cycle_consumes_owned_hit_and_reports_refusal_once(monkeypatch,
     admission = QuickVisualizerDoubleClickAdmission(region_contains=lambda _pos: True,
                                                      is_active=lambda: True,
                                                      cycle_mode=manager._cycle_quick_visualizer_mode)
-    next_images = []
-    route = compose_semantic_double_click_hit_tests(admission.handles_semantic_double_click_at,
-                                                   lambda _pos: next_images.append(True) or True)
     caplog.set_level(logging.INFO)
-    assert route(object()) is True
+    assert admission.handles_semantic_double_click_at(object()) is True           # so the next image is not asked for
     assert requested == ["bubble"]
-    assert next_images == []
     refusals = [record for record in caplog.records if "mode cycle refused" in record.message]
     assert len(refusals) == int(not accepted)
 

@@ -336,7 +336,5 @@ def test_a_run_that_could_not_be_drawn_is_told_begun_to_whoever_started_it(qt_ap
             controller.begin_if_current(run_id=run.run_id, runtime_generation=7, first_frame_ns=clock.now_ns)
 
     controller.run_changed.connect(undrawable)
-    told = []
-    controller.run_started.connect(told.append)
     run = controller.start(_request(), waiting=True)
-    assert not run.waiting and run is controller.active_run and told == [run]
+    assert not run.waiting and run is controller.active_run

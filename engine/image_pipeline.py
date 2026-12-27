@@ -1889,9 +1889,7 @@ def load_and_display_image_async(
 
                 displayed_paths.append(img_path)
 
-            # Emit signal for first image
             if displayed_paths:
-                engine.image_changed.emit(displayed_paths[0])
                 if is_same_image:
                     logger.info(f"[ASYNC] Same image displayed on all monitors: {displayed_paths[0]}")
                 else:
@@ -2119,7 +2117,6 @@ def load_and_display_image_async_with_metas(
                     )
                 displayed.append(proc.path)
             if displayed:
-                engine.image_changed.emit(displayed[0])
                 logger.info("[ASYNC-PREV] Previous images displayed on %d displays", len(displayed))
             engine._loading_in_progress = False
             try:

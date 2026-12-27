@@ -157,31 +157,6 @@ def redact_secret(value: str | None, *, label: str = "redacted") -> str:
     return f"<{label}:{safe_fingerprint(value)}>"
 
 
-def redact_mapping(mapping: Mapping[str, Any]) -> dict[str, Any]:
-    """Return a recursive copy with Steam secret-looking fields redacted."""
-    return _redact_mapping(mapping, inside_steam=False)
-
-
-def _redact_mapping(mapping: Mapping[str, Any], *, inside_steam: bool) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in mapping.items():
-        key_text = str(key)
-        lowered = key_text.lower()
-        next_inside_steam = inside_steam or lowered == "steam" or lowered.startswith("steam_")
-        if _is_secret_field(lowered, inside_steam=inside_steam):
-            result[key_text] = "<redacted>"
-        elif isinstance(value, Mapping):
-            result[key_text] = _redact_mapping(value, inside_steam=next_inside_steam)
-        elif isinstance(value, list):
-            result[key_text] = [
-                _redact_mapping(item, inside_steam=next_inside_steam) if isinstance(item, Mapping) else item
-                for item in value
-            ]
-        else:
-            result[key_text] = value
-    return result
-
-
 def strip_secret_fields(mapping: Mapping[str, Any]) -> tuple[dict[str, Any], int]:
     """Return a recursive copy with Steam credential fields removed."""
     return _strip_secret_fields(mapping, inside_steam=False)

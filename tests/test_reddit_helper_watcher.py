@@ -18,7 +18,6 @@ import pytest
 import helpers.reddit_helper_worker as _worker
 from helpers.reddit_helper_worker import (
     HEARTBEAT_FILE_NAME,
-    SESSION_HELPER_SHUTDOWN_PREFIX,
     WATCHER_MUTEX_NAME,
     _evaluate_owner_idle_exit,
     iter_queue_files,
@@ -607,34 +606,6 @@ class TestWatcherMode:
 
         assert rc == 0
         assert releases == ["watch-handle"]
-
-    def test_watcher_exits_on_explicit_session_shutdown_request(self, tmp_path: Path):
-        import helpers.reddit_helper_worker as worker
-
-        signal_dir = tmp_path / "signals"
-        signal_dir.mkdir()
-        (signal_dir / f"{SESSION_HELPER_SHUTDOWN_PREFIX}777.json").write_text("{}", encoding="utf-8")
-
-        original_running = worker._watcher_running
-        try:
-            worker._watcher_running = True
-            with patch(
-                "helpers.reddit_helper_worker._evaluate_owner_idle_exit",
-                return_value=(False, None),
-            ), patch("helpers.reddit_helper_worker.time.sleep", return_value=None):
-                rc = _run_watcher(
-                    tmp_path,
-                    max_batch=10,
-                    signal_dir=signal_dir,
-                    poll_interval=0.5,
-                    owner_pid=777,
-                    idle_exit_seconds=45.0,
-                )
-        finally:
-            worker._watcher_running = original_running
-
-        assert rc == 0
-        assert not (signal_dir / f"{SESSION_HELPER_SHUTDOWN_PREFIX}777.json").exists()
 
     def test_legacy_ownerless_watcher_exits_immediately_when_queue_is_empty(self, tmp_path: Path):
         import helpers.reddit_helper_worker as worker

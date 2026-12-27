@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QCheckBox, QGridLayout, QGroupBox, QScrollArea, QButtonGroup,
     QSpinBox, QDoubleSpinBox,
 )
-from PySide6.QtCore import Signal, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 
 from core.settings.default_contract import require_canonical_default
@@ -139,7 +139,6 @@ class TransitionsTab(QWidget):
     """Transitions configuration tab."""
     
     # Signals
-    transitions_changed = Signal()
     
     def __init__(self, settings: SettingsManager, parent: Optional[QWidget] = None):
         """
@@ -1835,7 +1834,6 @@ class TransitionsTab(QWidget):
             self._settings.save()
         finally:
             self._writing_settings = False
-        self.transitions_changed.emit()
 
         self._reflect_capability_state(config)
         logger.debug(f"Saved transition settings: {config['type']}")

@@ -85,3 +85,80 @@ def test_extruded_bubble_decay_is_display_only_and_an_envelope():
             assert y.visual_radius >= x.visual_radius - 1e-9
             held = held or y.visual_radius > x.visual_radius + 1e-4
     assert held
+
+
+# --------------------------------------------------------------------------------------------------------- Soft Fall
+def _fall(soft, dt=DT, seconds=0.5):
+    drawn, speed, said = 1.0, 0.0, [1.0]
+    for _ in range(round(seconds / dt)):
+        drawn, speed = f.soft_fall(drawn, speed, 0.5, dt, 0.8, soft)
+        said.append(drawn)
+    return said
+
+
+def test_a_soft_fall_rises_at_once_begins_gently_and_never_goes_below_the_target():
+    assert f.soft_fall(1.0, 3.0, 1.4, DT, 0.8, 0.5) == (1.4, 0.0)
+    said = _fall(0.5)
+    steps = [a - b for a, b in zip(said, said[1:])]
+    assert all(step >= 0.0 for step in steps) and min(said) >= 0.5 and said[-1] < 0.65
+    plain = 1.0 - f.decay_step(1.0, 0.5, DT, 0.8)
+    assert steps[0] < 0.15 * plain                                       # today's first step is its largest: the jerk
+    assert max(abs(b - a) for a, b in zip(steps, steps[1:])) < 0.15 * plain
+
+
+def test_a_soft_fall_is_never_faster_than_decay_alone_so_it_never_catches_the_target_up():
+    """Carried past Decay's speed it reached the filter's size, and every small rise inside a fall showed (audit, 27 Dec)."""
+    drawn, speed, plain = 1.0, 0.0, 1.0
+    for tick in range(90):
+        target = 0.5 + (0.03 if tick % 12 > 8 else 0.0)                    # small rises while it falls
+        before, (drawn, speed), plain = drawn, f.soft_fall(drawn, speed, target, DT, 0.8, 0.5), f.decay_step(plain, target, DT, 0.8)
+        assert target < drawn <= before and drawn >= plain - 1e-12
+
+
+def test_softer_begins_slower_and_the_frame_rate_does_not_matter():
+    assert _fall(1.0)[9] > _fall(0.5)[9] > _fall(0.1)[9]
+    assert _fall(0.5)[-1] == pytest.approx(_fall(0.5, DT / 2.0)[-1], abs=0.01)
+
+
+def _large_and_small(**changes):
+    from tests.test_extruded_bubble_swell import STREAM, _big, _run, _small
+
+    return _run(replace(STREAM, **changes), _big(), _small())
+
+
+def test_a_large_bubble_begins_to_shrink_gently_and_its_swells_arrive_as_they_did():
+    now, soft = _large_and_small(), _large_and_small(soft_fall=0.5)
+
+    def lets_go(said):
+        size = [step[1][1] for step in said]
+        moves = [b - a for a, b in zip(size, size[1:])]
+        return max(a - b for a, b in zip(moves, moves[1:]) if a <= 1e-3 and b < 0.0)
+
+    assert lets_go(soft) < 0.35 * lets_go(now)
+
+    def swells(said):
+        size = [step[1][1] for step in said]
+        return [k for k in range(1, len(size)) if size[k] - size[k - 1] > 0.05]
+
+    assert swells(now) and min(swells(soft)) <= min(swells(now))
+    assert max(step[1][1] for step in soft) >= 0.97 * max(step[1][1] for step in now)
+    assert [step[2] for step in soft] == [step[2] for step in now]        # a small one is drawn as it was, to the bit
+
+
+def test_a_dip_too_short_to_be_a_fall_is_not_drawn_with_a_soft_fall_either():
+    """Tried without the filter's band, every tremor of the music came through (audit, 27 Dec)."""
+    from tests.test_extruded_bubble_swell import STREAM, _big, _run
+
+    def sinks(soft):
+        size = [step[1][1] for step in _run(replace(STREAM, soft_fall=soft), _big(), beats=False, seconds=3.3, dip=0.1)]
+        return size[269] - min(size[269:])
+
+    assert sinks(0.0) < 0.002 and sinks(0.5) < 0.002
+
+
+def test_the_presets_value_reaches_the_bubbles():
+    from core.settings.default_contract import require_canonical_default
+    from widgets.spotify_visualizer.extruded_bubble_frame_runtime import controls_from_parameters
+
+    own = dict(require_canonical_default("widgets.spotify_visualizer"))
+    assert controls_from_parameters({**own, "extruded_bubble_soft_fall": 0.7}).soft_fall == 0.7

@@ -18,7 +18,6 @@ from core.steam.credentials import (
     get_storage_status,
     load_credentials,
     normalize_api_key,
-    redact_mapping,
     read_credential_metadata,
     save_credentials,
     strip_secret_fields,
@@ -155,14 +154,11 @@ def test_steam_redaction_strips_only_steam_secret_fields() -> None:
     }
 
     cleaned, removed = strip_secret_fields(payload)
-    redacted = redact_mapping(payload)
 
     assert removed == 3
     assert cleaned["widgets"]["steam"] == {"safe": True}
     assert cleaned["widgets"]["other"]["api_key"] == "not_steam_and_should_remain"
     assert "steam_api_key" not in cleaned
-    assert redacted["widgets"]["steam"]["api_key"] == "<redacted>"
-    assert redacted["widgets"]["other"]["api_key"] == "not_steam_and_should_remain"
 
 
 def test_sst_export_and_import_strip_injected_steam_secret_fields(tmp_path: Path) -> None:

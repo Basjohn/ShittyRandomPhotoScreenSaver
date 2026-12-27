@@ -119,6 +119,7 @@ def test_every_control_writes_the_one_canonical_value_and_keeps_what_it_does_not
         for key in ("always_show", "card", "border", "media_controls", "seek_bar", "hover_reveal")
         if hasattr(page, f"{overlay}_{key}")
     }
+    assert ("system_stats", "hover_reveal") in checks
     assert len(checks) == sum(1 for overlay in OVERLAY_IDS for key, value in canonical[overlay].items()
                               if isinstance(value, bool))
     for (overlay, key), check in checks.items():

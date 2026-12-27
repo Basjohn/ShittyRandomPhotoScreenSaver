@@ -242,12 +242,10 @@ class ScreensaverEngine(QObject):
     Signals:
     - started: Engine started successfully
     - stopped: Engine stopped
-    - image_changed: New image displayed (path)
     """
     
     started = Signal()
     stopped = Signal()
-    image_changed = Signal(str)  # image path
     
     # Class-level tracking for engine running state
     _instance_running = False

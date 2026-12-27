@@ -104,7 +104,6 @@ def _is_content_corner_handle(handle: str) -> bool:
 class CustomLayoutOverlayModel(QAbstractListModel):
     """Display-local view over shared, presentation-neutral session items."""
 
-    item_closed = Signal(str, bool, bool)
     save_requested = Signal()
     toggleSelectedChildEditLockRequested = Signal()
     toggleChildEditLockForWidgetRequested = Signal(str)
@@ -531,11 +530,8 @@ class CustomLayoutOverlayModel(QAbstractListModel):
             close_handler(item)
         else:
             item.apply_remove_action()
-        removed = item.removed
-        enabled = item.current_enabled
         session.refresh_duplicate_state()
         session.notify_all_items_changed()
-        self.item_closed.emit(widget_id, removed, enabled)
 
     @Slot(int, str, float, float, result=bool)
     def beginResize(

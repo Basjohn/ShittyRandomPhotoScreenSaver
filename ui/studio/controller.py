@@ -357,7 +357,6 @@ class StudioBridge(EditorBridge):
         self.selectObject(ids[(index + int(step)) % len(ids)])
 
     # ----------------------------------------------------------- frame copy
-    frameCopied = Signal(str)
 
     @Slot()
     @attached
@@ -1401,7 +1400,6 @@ class StudioController(EditorController):
     # A change whose replay took longer than this (or converged over frames, or restarted the pass) is logged.
     REPLAY_LOG_S: ClassVar[float] = 0.03
 
-    modeSwitched = Signal(str)
 
     def __init__(self, adapter: StudioModeAdapter, store: CanonicalStore, presence, surface_factory,
                  *, theme_provider: Callable[[], Mapping[str, str]] | None = None,
@@ -1626,7 +1624,6 @@ class StudioController(EditorController):
         self._clip_errors.clear()
         self._failure_shown = ""
         self.state = "idle"
-        self.modeSwitched.emit(mode_id)
         self.open()
 
     def _on_shown_in_full(self) -> None:
@@ -2042,7 +2039,6 @@ class StudioController(EditorController):
         self.copied_frame = image
         if self.bridge is not None:
             self.bridge.notify(f"Frame copied ({width} x {height})")
-            self.bridge.frameCopied.emit(f"{width}x{height}")
 
     def presented_extent(self) -> tuple[float, float] | None:
         """The world extent the viewport presents now (a filling framing follows the viewport's shape)."""

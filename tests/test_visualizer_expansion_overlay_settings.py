@@ -533,7 +533,8 @@ def test_the_qml_projection_carries_every_option():
     assert not {"artworkScale", "artworkWidth", "artworkHeight"} & set(projected["nowPlaying"])   # one carrier
     assert projected["nowPlaying"]["mediaControls"] is value["now_playing"]["media_controls"]
     assert "mediaControls" not in projected["preset"]
-    assert projected["nowPlaying"]["hoverReveal"] is value["now_playing"]["hover_reveal"]
+    for overlay in ("now_playing", "system_stats"):
+        assert projected[names[overlay]]["hoverReveal"] is value[overlay]["hover_reveal"]
     assert "hoverReveal" not in projected["preset"]
     # Now Playing's part records reach the QML as plain values (never a reference into the settings value).
     value["now_playing"]["child_geometry"] = {"metadata": {"width_scale": 1.25, "height_scale": 1.25, "x_offset": 0.5}}
@@ -568,6 +569,13 @@ def test_now_playings_part_records_are_ordinary_child_geometry_and_old_values_re
     for key, item in result["now_playing"].items():
         assert item == (stored["now_playing"][key] if key in stored["now_playing"] else canonical["now_playing"][key])
     assert normalize_fullscreen_overlays(result) == result
+    # System Stats' Show On Hover came later still: a profile without it reads the canonical value, a stored one stays.
+    for chosen in (True, False):
+        assert normalize_fullscreen_overlays({"system_stats": {"hover_reveal": chosen}})["system_stats"][
+            "hover_reveal"] is chosen
+    stored["system_stats"].pop("hover_reveal")
+    assert normalize_fullscreen_overlays(stored)["system_stats"] == stored["system_stats"] | {
+        "hover_reveal": canonical["system_stats"]["hover_reveal"]}
 
     group_max = roles["metadata"].maximum_scale[0]
     raw = {"metadata": {"width_scale": group_max * 10, "x_offset": 0.25},

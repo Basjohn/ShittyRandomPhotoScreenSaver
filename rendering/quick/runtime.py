@@ -49,7 +49,6 @@ class QuickDisplayRuntime(QObject):
     topology_loss_detected = Signal(object)
     transition_started = Signal(object)
     transition_finalized = Signal(object)
-    visibility_changed = Signal(bool)
     retirement_completed = Signal(int)
     input_state_changed = Signal(object)
     exit_requested = Signal()
@@ -876,7 +875,6 @@ class QuickDisplayRuntime(QObject):
                 self._set_phase(
                     QuickRuntimePhase.VISIBLE if visible else QuickRuntimePhase.PAUSED
                 )
-        self.visibility_changed.emit(bool(visible))
 
     def _on_context_menu_requested(self, global_pos: QPoint) -> None:
         if self._phase in (QuickRuntimePhase.RETIRING, QuickRuntimePhase.RETIRED):

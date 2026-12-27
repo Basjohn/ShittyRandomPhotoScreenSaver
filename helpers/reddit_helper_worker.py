@@ -40,7 +40,6 @@ from core.constants.timing import (
 from core.windows.browser_window_routing import try_bring_browser_window_to_front
 from core.windows.reddit_helper_runtime import (
     HEARTBEAT_FILE_NAME,
-    SESSION_HELPER_SHUTDOWN_PREFIX,
 )
 from core.windows.reddit_helper_storage import (
     HELPER_LOG_MAX_BYTES,
@@ -230,11 +229,6 @@ def _canonical_json_path(entry_path: Path) -> Path:
 
 def _heartbeat_path(signal_dir: Path) -> Path:
     return signal_dir / HEARTBEAT_FILE_NAME
-
-
-def _shutdown_request_path(signal_dir: Path, owner_pid: int) -> Path:
-    owner_pid = max(0, int(owner_pid or 0))
-    return signal_dir / f"{SESSION_HELPER_SHUTDOWN_PREFIX}{owner_pid}.json"
 
 
 def _write_heartbeat_with_lifecycle(
@@ -665,23 +659,6 @@ def _evaluate_owner_idle_exit(
     return (now - idle_since) >= idle_exit_seconds, idle_since
 
 
-def _consume_shutdown_request(signal_dir: Path, *, owner_pid: int, persistent: bool) -> bool:
-    if persistent or owner_pid <= 0:
-        return False
-
-    request_path = _shutdown_request_path(signal_dir, owner_pid)
-    if not request_path.exists():
-        return False
-
-    try:
-        request_path.unlink(missing_ok=True)
-    except Exception:
-        logging.debug("Failed to clear helper shutdown request: %s", request_path, exc_info=True)
-
-    logging.info("Watcher received explicit session shutdown request (owner_pid=%s)", owner_pid)
-    return True
-
-
 def _action_error(action: str) -> str:
     return f"{action or 'unknown'} failed"
 
@@ -1101,9 +1078,6 @@ def _run_watcher(
                     else:
                         logging.info("Watcher exiting immediately after successful deferred URL handoff")
                         break
-
-                if _consume_shutdown_request(signal_dir, owner_pid=owner_pid, persistent=persistent):
-                    break
 
                 should_exit, owner_idle_since = _evaluate_owner_idle_exit(
                     queue_dir,

@@ -450,60 +450,6 @@ class TestRedditHelperRuntime:
         assert payload["pid"] == 777
         assert payload["expires_at"] > payload["updated_at"]
 
-    def test_request_session_helper_shutdown_writes_signal_only_for_matching_session_owned_helper(self, tmp_path, monkeypatch):
-        from core.windows import reddit_helper_runtime as runtime
-
-        signal_dir = tmp_path / "signals"
-        signal_dir.mkdir(parents=True)
-        heartbeat = signal_dir / runtime.HEARTBEAT_FILE_NAME
-        heartbeat.write_text(
-            json.dumps(
-                {
-                    "updated_at": time.time(),
-                    "pid": 999,
-                    "persistent": False,
-                    "owner_pid": 4242,
-                }
-            ),
-            encoding="utf-8",
-        )
-
-        monkeypatch.setattr(runtime, "_signal_dir", lambda: signal_dir)
-        monkeypatch.setattr(runtime, "_queue_has_pending_entries", lambda: False)
-        monkeypatch.setattr(runtime.os, "getpid", lambda: 4242)
-
-        assert runtime.request_session_helper_shutdown(source="test") is True
-        shutdown_path = signal_dir / f"{runtime.SESSION_HELPER_SHUTDOWN_PREFIX}4242.json"
-        assert shutdown_path.exists()
-        payload = json.loads(shutdown_path.read_text(encoding="utf-8"))
-        assert payload["owner_pid"] == 4242
-        assert payload["source"] == "test"
-
-    def test_request_session_helper_shutdown_skips_persistent_helper(self, tmp_path, monkeypatch):
-        from core.windows import reddit_helper_runtime as runtime
-
-        signal_dir = tmp_path / "signals"
-        signal_dir.mkdir(parents=True)
-        heartbeat = signal_dir / runtime.HEARTBEAT_FILE_NAME
-        heartbeat.write_text(
-            json.dumps(
-                {
-                    "updated_at": time.time(),
-                    "pid": 999,
-                    "persistent": True,
-                    "owner_pid": 4242,
-                }
-            ),
-            encoding="utf-8",
-        )
-
-        monkeypatch.setattr(runtime, "_signal_dir", lambda: signal_dir)
-        monkeypatch.setattr(runtime.os, "getpid", lambda: 4242)
-
-        assert runtime.request_session_helper_shutdown(source="test") is False
-        shutdown_path = signal_dir / f"{runtime.SESSION_HELPER_SHUTDOWN_PREFIX}4242.json"
-        assert not shutdown_path.exists()
-
     def test_process_alive_uses_windows_kernel_exit_code(self, monkeypatch):
         from core.windows import reddit_helper_runtime as runtime
 

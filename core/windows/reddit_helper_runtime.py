@@ -37,7 +37,6 @@ HEARTBEAT_FILE_NAME = "reddit_helper_heartbeat.json"
 HELPER_HEARTBEAT_STALE_SECONDS = 10.0
 HELPER_LAUNCH_COOLDOWN_SECONDS = 15.0
 SESSION_HELPER_IDLE_EXIT_SECONDS = 45.0
-SESSION_HELPER_SHUTDOWN_PREFIX = "reddit_helper_shutdown_"
 SESSION_TICKET_FILE_NAME = "reddit_helper_session.json"
 SCHEDULED_TASK_NAME = r"SRPSS_RedditHelper"
 SESSION_TICKET_REFRESH_SECONDS = 10.0
@@ -66,26 +65,6 @@ def _launch_stamp_path() -> Path:
 
 def session_ticket_path() -> Path:
     return _signal_dir() / SESSION_TICKET_FILE_NAME
-
-
-def _shutdown_request_path(owner_pid: int) -> Path:
-    owner_pid = max(0, int(owner_pid or 0))
-    return _signal_dir() / f"{SESSION_HELPER_SHUTDOWN_PREFIX}{owner_pid}.json"
-
-
-def _queue_has_pending_entries() -> bool:
-    """Return True when the ProgramData helper queue still contains work."""
-    queue_dir = _queue_dir()
-    try:
-        if not queue_dir.exists():
-            return False
-        for pattern in ("*.json", "*.retry"):
-            for path in queue_dir.glob(pattern):
-                if path.is_file():
-                    return True
-    except Exception:
-        logger.debug("[REDDIT-HELPER] Failed to inspect helper queue for pending entries", exc_info=True)
-    return False
 
 
 def _installed_helper_path() -> Path:
@@ -268,12 +247,6 @@ def _heartbeat_owner_pid(data: dict | None) -> int:
         return 0
 
 
-def _heartbeat_persistent(data: dict | None) -> bool:
-    if not isinstance(data, dict):
-        return False
-    return bool(data.get("persistent"))
-
-
 def _process_alive(pid: int) -> bool:
     if pid <= 0:
         return False
@@ -356,53 +329,6 @@ def reap_stale_helper() -> bool:
     if terminated:
         logger.warning("[REDDIT-HELPER] Terminated stale helper watcher pid=%s", pid)
     return terminated
-
-
-def request_session_helper_shutdown(*, source: str = "app_exit", owner_pid: int | None = None) -> bool:
-    """Signal a session-scoped helper watcher to exit promptly.
-
-    This is a best-effort fast path for normal graceful shutdown. We still keep
-    owner-pid + idle-exit handling in the worker as the hard-kill fallback for
-    Winlogon / abrupt process termination.
-    """
-    if os.name != "nt":
-        return False
-
-    heartbeat = read_helper_heartbeat()
-    if not heartbeat:
-        return False
-    if _heartbeat_persistent(heartbeat):
-        return False
-
-    expected_owner_pid = int(owner_pid or os.getpid())
-    heartbeat_owner_pid = _heartbeat_owner_pid(heartbeat)
-    if heartbeat_owner_pid <= 0 or heartbeat_owner_pid != expected_owner_pid:
-        return False
-
-    if _queue_has_pending_entries():
-        logger.info(
-            "[REDDIT-HELPER] Skipping session helper shutdown because queue still has pending entries "
-            "(owner_pid=%s, source=%s)",
-            expected_owner_pid,
-            source,
-        )
-        return False
-
-    path = _shutdown_request_path(expected_owner_pid)
-    payload = {
-        "requested_at": time.time(),
-        "source": source,
-        "owner_pid": expected_owner_pid,
-        "request_pid": os.getpid(),
-    }
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(payload), encoding="utf-8")
-        logger.info("[REDDIT-HELPER] Requested session-scoped helper shutdown (owner_pid=%s, source=%s)", expected_owner_pid, source)
-        return True
-    except Exception as exc:
-        logger.warning("[REDDIT-HELPER] Failed to request helper shutdown: %s", exc, exc_info=True)
-        return False
 
 
 def _run_helper_scheduled_task(*, source: str) -> bool:
