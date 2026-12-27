@@ -462,7 +462,10 @@ host's and still open.
     sound than the original](https://new.eurasip.org/Proceedings/Eusipco/Eusipco2015/papers/1570096395.pdf) by 13
     listeners (2015, no training of any kind). Music was not tested there.
   - *How:* surround already finds what both channels share, frequency by frequency. The boost lifts that share in the
-    voice's range only. It follows no loudness, stands behind the Visualizers' tap, and changes nothing at 0.
+    voice's range only, by **one amount for the whole song, settled before it plays** (operator, 27 Dec: prepared
+    beforehand or static, because "Dynamics ALWAYS fail in music"). How far a song's voice stands out already is part of
+    what is measured of it once and kept in the library; a song nobody has measured gets the usual amount. It follows no
+    loudness, stands behind the Visualizers' tap, and changes nothing at 0.
   - *Where it must miss:* a mono song has no middle, there it can only be a gentle lift of the voice's range; a voice
     spread wide gets little; a guitar, a snare or a synth in the middle rises with it.
   - *Trial:* on stereo songs of unlike kinds, how much the voice gains against the rest, how much a wrong instrument

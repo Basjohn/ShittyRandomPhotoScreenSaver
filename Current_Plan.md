@@ -265,11 +265,14 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     3. [~] Night Mode: loud places down and quiet ones up inside a song, for listening at low volume. Off by default.
        Not the same as ReplayGain, which gives a whole song one level and is built. In the core since 27 Dec; it has no
        lamp in the player, and the operator's first listening could not judge it, because their PC levels the sound a
-       second time. [ ] **Next, with the first builder that is free:** [a way past the PC's own sound
-       effects](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#night-mode) (operator, 27 Dec), then the same
-       listening again. [ ] Behind it, a trial of a small [Vocal
+       second time. [x] [The way past the PC's own sound
+       effects](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-operators-listening) (operator, 27 Dec)
+       works on their PC: what comes out is what the player sends. [ ] **Next, with the first builder that is free:**
+       [Night Mode planned ahead](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#night-mode-planned-ahead)
+       from the whole song, one level for each section, in place of the one that follows (operator, 27 Dec); then they
+       listen to it with the PC's effects skipped. [ ] Behind it, a trial of a small [Vocal
        Boost](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones)
-       without any AI model (operator, 26 Dec: "if it is reliable").
+       without any AI model (operator, 26 Dec: "if it is reliable"), by one amount for the whole song.
     4. [ ] One fixed level of every song for the Visualizers.
     5. [ ] [FFmpeg leaves all
        products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss).
