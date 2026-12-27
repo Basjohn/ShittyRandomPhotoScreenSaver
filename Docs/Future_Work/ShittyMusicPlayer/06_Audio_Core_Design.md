@@ -1604,11 +1604,16 @@ Tech 3342: the last three seconds each, from the tenth to the 95th of a hundred.
   - **What Windows promises.** `System.Devices.AudioDevice.RawProcessingSupported` is written down for each device;
     reading it opens nothing. Microsoft: if it is true an application may ask for a raw stream, if it is false it may
     not. A missing one counts as no, as in Chromium.
-  - **What it does not promise.** That the opening succeeds. And that nothing is left: an effect that a driver has
-    hooked in *for the whole device* "is always applied, even to raw streams". Only what works on one stream is
-    certainly gone; what works on a group of streams can have a raw form of its own. Whether the operator's 20 dB come
-    from an effect of that kind nobody knows yet; the listening tells. If it stays, the ways left are its switch in the
-    driver's own window or in Windows' settings, and using the device alone.
+  - **What it does not promise.** That the opening succeeds: Windows has an error of its own for that
+    (`AUDCLNT_E_RAW_MODE_UNSUPPORTED`). And that nothing is left: an effect that a driver has hooked in *for the whole
+    device* "is always applied, even to raw streams". Only what works on one stream is certainly gone; what works on a
+    group of streams can have a raw form of its own. Whether the operator's 20 dB come from an effect of that kind
+    nobody knows yet; the listening tells. If it stays, the ways left are its switch in the driver's own window or in
+    Windows' settings, and using the device alone.
+  - *Keeps open:* on Windows 11 an open stream can be asked which effects work on it, by name, and which of them it may
+    switch off
+    ([`IAudioEffectsManager`](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nn-audioclient-iaudioeffectsmanager)).
+    The state could then say what is left. The next step if the listening shows that something is.
   - Sources, all Microsoft's: [stream
     options](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/ne-audioclient-audclnt_streamoptions), [the
     property](https://learn.microsoft.com/en-us/windows/win32/properties/props-system-devices-audiodevice-rawprocessingsupported),
