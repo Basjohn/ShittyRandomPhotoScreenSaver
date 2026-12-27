@@ -1,8 +1,4 @@
-"""Canonical widget descriptor registry for factory-backed overlay widgets.
-
-This module centralizes the metadata for monitor gating, parent attribute reuse,
-factory routing, inheritance wiring, and startup-stage intent.
-"""
+"""The canonical descriptors of the overlay widgets: their Settings sections, positions, resizing and live changes."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -74,84 +70,6 @@ STEAM_WIDGET_IDS: tuple[str, ...] = (
     "abandonment_issues",
     "friend_pulse",
 )
-STEAM_SERVICE_RUNTIME_CONTRACTS: tuple[str, ...] = (
-    "cache_first",
-    "startup_freshness_policy",
-    "defer_during_parent_transition",
-    "deferred_result",
-    "preserve_visible_fallback",
-    "manual_refresh",
-    "requires_valid_content_before_fade",
-    "timer_stop_cleanup",
-)
-
-
-@dataclass(frozen=True)
-class FactoryWidgetDescriptor:
-    """Descriptor for a factory-backed overlay widget family."""
-
-    settings_key: str
-    attr_name: str
-    factory_name: str
-    startup_stage: str = "primary"
-    settings_key_kwarg: bool = False
-    overlay_name: str | None = None
-    base_settings_key: str | None = None
-    base_settings_kwarg: str | None = None
-    base_enabled_gate: bool = False
-    factory_shadows_kwarg: bool = False
-    inject_shadows_into_config: bool = False
-
-    def build_widget_config(
-        self,
-        widget_config: Mapping[str, Any] | None,
-        *,
-        shadows_config: Mapping[str, Any] | None,
-    ) -> Dict[str, Any]:
-        """Build the concrete config mapping passed into the factory."""
-        config: Dict[str, Any] = dict(widget_config) if isinstance(widget_config, Mapping) else {}
-        if self.inject_shadows_into_config:
-            config["_shadows_config"] = dict(shadows_config) if isinstance(shadows_config, Mapping) else {}
-        return config
-
-    def build_factory_kwargs(
-        self,
-        *,
-        widgets_config: Mapping[str, Any] | None,
-        shadows_config: Mapping[str, Any] | None,
-    ) -> Dict[str, Any]:
-        """Build extra kwargs for the target factory."""
-        kwargs: Dict[str, Any] = {}
-        if self.settings_key_kwarg:
-            kwargs["settings_key"] = self.settings_key
-        if self.overlay_name is not None:
-            kwargs["overlay_name"] = self.overlay_name
-        if self.base_settings_key and self.base_settings_kwarg:
-            base_settings: Any = {}
-            if isinstance(widgets_config, Mapping):
-                candidate = widgets_config.get(self.base_settings_key, {})
-                if isinstance(candidate, Mapping):
-                    base_settings = candidate
-            kwargs[self.base_settings_kwarg] = base_settings
-        if self.factory_shadows_kwarg:
-            kwargs["shadows_config"] = shadows_config if isinstance(shadows_config, Mapping) else {}
-        return kwargs
-
-
-FACTORY_WIDGET_DESCRIPTORS: tuple[FactoryWidgetDescriptor, ...] = (
-    FactoryWidgetDescriptor(
-        settings_key="media",
-        attr_name="media_widget",
-        factory_name="media",
-        factory_shadows_kwarg=True,
-    ),
-)
-
-
-def get_factory_widget_descriptors() -> tuple[FactoryWidgetDescriptor, ...]:
-    """Return the canonical registry for factory-backed overlay widgets."""
-
-    return FACTORY_WIDGET_DESCRIPTORS
 
 
 @dataclass(frozen=True)
@@ -1301,11 +1219,6 @@ class WidgetRuntimeDescriptor:
     attr_name: str
     settings_section_id: str
     settings_prefixes: tuple[str, ...]
-    startup_stage: str
-    service_backed: bool = False
-    anchor_dependent: bool = False
-    live_refresh_handler: str | None = None
-    service_runtime_contracts: tuple[str, ...] = ()
     position_option_labels: tuple[str, ...] = STANDARD_POSITION_OPTION_LABELS
     position_settings_key: str | None = None
     monitor_settings_key: str | None = None
@@ -1341,12 +1254,6 @@ class WidgetRuntimeDescriptor:
     docked_to: str = "none"
     writes_custom_position_key: bool = True
     writes_custom_monitor_key: bool = True
-
-    def matches_settings_key(self, setting_key: str) -> bool:
-        return any(setting_key.startswith(prefix) for prefix in self.settings_prefixes)
-
-    def supports_service_runtime_contract(self, contract_name: str) -> bool:
-        return contract_name in self.service_runtime_contracts
 
     def get_effective_position_settings_key(self) -> str:
         return self.position_settings_key or self.widget_id
@@ -1750,19 +1657,7 @@ def _feed_runtime_descriptor(widget_id: str) -> WidgetRuntimeDescriptor:
         attr_name=f"{widget_id}_widget",
         settings_section_id="feeds",
         settings_prefixes=(f"widgets.{widget_id}",),
-        startup_stage="primary",
-        service_backed=True,
         position_option_labels=STANDARD_POSITION_OPTION_LABELS + (CUSTOM_POSITION_OPTION_LABEL,),
-        service_runtime_contracts=(
-            "cache_first",
-            "single_shared_deadline",
-            "conditional_fetch",
-            "persisted_backoff",
-            "request_generation_fencing",
-            "manual_refresh",
-            "visible_fallback",
-            "timer_stop_cleanup",
-        ),
         supports_layout_edit_mode=True,
         supports_custom_position_slot=True,
         supports_layout_resize_edit=True,
@@ -1780,7 +1675,6 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
         attr_name="clock_widget",
         settings_section_id="clock",
         settings_prefixes=("widgets.clock",),
-        startup_stage="primary",
         position_option_labels=STANDARD_POSITION_OPTION_LABELS + (CUSTOM_POSITION_OPTION_LABEL,),
         supports_layout_edit_mode=True,
         supports_custom_position_slot=True,
@@ -1794,7 +1688,6 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
         attr_name="clock2_widget",
         settings_section_id="clock",
         settings_prefixes=("widgets.clock2",),
-        startup_stage="primary",
         position_option_labels=STANDARD_POSITION_OPTION_LABELS + (CUSTOM_POSITION_OPTION_LABEL,),
         position_settings_key="clock",
         supports_layout_edit_mode=True,
@@ -1809,7 +1702,6 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
         attr_name="clock3_widget",
         settings_section_id="clock",
         settings_prefixes=("widgets.clock3",),
-        startup_stage="primary",
         position_option_labels=STANDARD_POSITION_OPTION_LABELS + (CUSTOM_POSITION_OPTION_LABEL,),
         position_settings_key="clock",
         supports_layout_edit_mode=True,
@@ -1824,13 +1716,7 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
         attr_name="weather_widget",
         settings_section_id="weather",
         settings_prefixes=("widgets.weather",),
-        startup_stage="primary",
-        service_backed=True,
         position_option_labels=STANDARD_POSITION_OPTION_LABELS + (CUSTOM_POSITION_OPTION_LABEL,),
-        service_runtime_contracts=(
-            "single_shot_timer_reuse",
-            "timer_stop_cleanup",
-        ),
         supports_layout_edit_mode=True,
         supports_custom_position_slot=True,
         supports_layout_resize_edit=True,
@@ -1845,10 +1731,7 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
         attr_name="media_widget",
         settings_section_id="media",
         settings_prefixes=("widgets.media",),
-        startup_stage="primary",
-        service_backed=True,
         position_option_labels=STANDARD_POSITION_OPTION_LABELS + (CUSTOM_POSITION_OPTION_LABEL,),
-        live_refresh_handler="_refresh_media_config",
         supports_layout_edit_mode=True,
         supports_custom_position_slot=True,
         supports_layout_resize_edit=True,
@@ -1940,18 +1823,7 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
         attr_name="reddit_widget",
         settings_section_id="reddit",
         settings_prefixes=("widgets.reddit",),
-        startup_stage="primary",
-        service_backed=True,
         position_option_labels=STANDARD_POSITION_OPTION_LABELS + (CUSTOM_POSITION_OPTION_LABEL,),
-        service_runtime_contracts=(
-            "startup_cache",
-            "single_shot_timer_reuse",
-            "periodic_refresh",
-            "request_generation_fencing",
-            "manual_refresh",
-            "visible_fallback",
-            "timer_stop_cleanup",
-        ),
         supports_layout_edit_mode=True,
         supports_custom_position_slot=True,
         supports_layout_resize_edit=True,
@@ -1967,18 +1839,7 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
         attr_name="reddit2_widget",
         settings_section_id="reddit",
         settings_prefixes=("widgets.reddit2",),
-        startup_stage="primary",
-        service_backed=True,
         position_option_labels=STANDARD_POSITION_OPTION_LABELS + (CUSTOM_POSITION_OPTION_LABEL,),
-        service_runtime_contracts=(
-            "startup_cache",
-            "single_shot_timer_reuse",
-            "periodic_refresh",
-            "request_generation_fencing",
-            "manual_refresh",
-            "visible_fallback",
-            "timer_stop_cleanup",
-        ),
         supports_layout_edit_mode=True,
         supports_custom_position_slot=True,
         supports_layout_resize_edit=True,
@@ -1995,20 +1856,7 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
         attr_name="gmail_widget",
         settings_section_id="gmail",
         settings_prefixes=("widgets.gmail",),
-        startup_stage="primary",
-        service_backed=True,
         position_option_labels=STANDARD_POSITION_OPTION_LABELS + (CUSTOM_POSITION_OPTION_LABEL,),
-        service_runtime_contracts=(
-            "transition_probe",
-            "single_shot_timer_reuse",
-            "deferred_refresh",
-            "deferred_result",
-            "spinner_suspend",
-            "fetch_guard",
-            "manual_refresh",
-            "visible_fallback",
-            "timer_stop_cleanup",
-        ),
         supports_layout_edit_mode=True,
         supports_custom_position_slot=True,
         supports_layout_resize_edit=True,
@@ -2024,12 +1872,6 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
         attr_name="steam_progress_presentation",
         settings_section_id="steam",
         settings_prefixes=("widgets.steam_progress", "widgets.steam"),
-        startup_stage="primary",
-        service_backed=True,
-        service_runtime_contracts=(
-            "shared_generation_owner", "cache_first", "latest_wins",
-            "last_good_cache", "generation_fencing", "timer_stop_cleanup",
-        ),
         position_option_labels=STANDARD_POSITION_OPTION_LABELS
         + (CUSTOM_POSITION_OPTION_LABEL,),
         supports_layout_edit_mode=True,
@@ -2046,10 +1888,7 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
         attr_name="achievement_pulse_widget",
         settings_section_id="steam",
         settings_prefixes=("widgets.achievement_pulse", "widgets.steam"),
-        startup_stage="primary",
-        service_backed=True,
         position_option_labels=STANDARD_POSITION_OPTION_LABELS + (CUSTOM_POSITION_OPTION_LABEL,),
-        service_runtime_contracts=STEAM_SERVICE_RUNTIME_CONTRACTS,
         supports_layout_edit_mode=True,
         supports_custom_position_slot=True,
         supports_layout_resize_edit=True,
@@ -2128,10 +1967,7 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
         attr_name="abandonment_issues_presentation",
         settings_section_id="steam",
         settings_prefixes=("widgets.abandonment_issues", "widgets.steam"),
-        startup_stage="primary",
-        service_backed=True,
         position_option_labels=STANDARD_POSITION_OPTION_LABELS + (CUSTOM_POSITION_OPTION_LABEL,),
-        service_runtime_contracts=STEAM_SERVICE_RUNTIME_CONTRACTS,
         supports_layout_edit_mode=True,
         supports_custom_position_slot=True,
         supports_layout_resize_edit=True,
@@ -2205,19 +2041,8 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
         attr_name="friend_pulse_presentation",
         settings_section_id="steam",
         settings_prefixes=("widgets.friend_pulse", "widgets.steam"),
-        startup_stage="primary",
-        service_backed=True,
         position_option_labels=STANDARD_POSITION_OPTION_LABELS
         + (CUSTOM_POSITION_OPTION_LABEL,),
-        service_runtime_contracts=(
-            "cache_first",
-            "shared_generation_owner",
-            "periodic_refresh",
-            "request_generation_fencing",
-            "privacy_reprojection",
-            "visible_row_avatar_hydration",
-            "timer_stop_cleanup",
-        ),
         supports_layout_edit_mode=True,
         supports_custom_position_slot=True,
         supports_layout_resize_edit=True,
@@ -2287,17 +2112,8 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
         attr_name="system_stats_presentation",
         settings_section_id="system_stats",
         settings_prefixes=("widgets.system_stats",),
-        startup_stage="primary",
-        service_backed=True,
         position_option_labels=STANDARD_POSITION_OPTION_LABELS
         + (CUSTOM_POSITION_OPTION_LABEL,),
-        service_runtime_contracts=(
-            "shared_generation_owner",
-            "fixed_delay_sampling",
-            "request_generation_fencing",
-            "one_in_flight",
-            "timer_stop_cleanup",
-        ),
         supports_layout_edit_mode=True,
         supports_custom_position_slot=True,
         supports_layout_resize_edit=True,
@@ -2338,8 +2154,6 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
         attr_name="system_audio_osd_presentation",
         settings_section_id="system_audio_osd",
         settings_prefixes=("widgets.system_audio_osd",),
-        startup_stage="primary",
-        service_backed=True,
         supports_layout_edit_mode=True,
         supports_custom_position_slot=True,
         supports_layout_resize_edit=True,
@@ -2355,9 +2169,6 @@ WIDGET_RUNTIME_DESCRIPTORS: tuple[WidgetRuntimeDescriptor, ...] = (
         attr_name="spotify_visualizer_widget",
         settings_section_id="visualizers",
         settings_prefixes=("widgets.spotify_visualizer",),
-        startup_stage="secondary",
-        anchor_dependent=True,
-        live_refresh_handler="_refresh_spotify_visualizer_config",
         position_option_labels=STANDARD_POSITION_OPTION_LABELS + (CUSTOM_POSITION_OPTION_LABEL,),
         position_settings_key="media",
         monitor_settings_key="media",
@@ -2377,30 +2188,6 @@ def get_widget_runtime_descriptors() -> tuple[WidgetRuntimeDescriptor, ...]:
     return WIDGET_RUNTIME_DESCRIPTORS
 
 
-def get_live_refresh_handlers_for_settings_key(setting_key: str) -> tuple[str, ...]:
-    """Return deduplicated live-refresh handlers for a changed settings key."""
-
-    handlers: list[str] = []
-    for descriptor in get_widget_runtime_descriptors():
-        if not descriptor.live_refresh_handler:
-            continue
-        if not descriptor.matches_settings_key(setting_key):
-            continue
-        if descriptor.live_refresh_handler not in handlers:
-            handlers.append(descriptor.live_refresh_handler)
-    return tuple(handlers)
-
-
-def get_live_refresh_handlers() -> tuple[str, ...]:
-    """Return all deduplicated live-refresh handlers in canonical order."""
-
-    handlers: list[str] = []
-    for descriptor in get_widget_runtime_descriptors():
-        if descriptor.live_refresh_handler and descriptor.live_refresh_handler not in handlers:
-            handlers.append(descriptor.live_refresh_handler)
-    return tuple(handlers)
-
-
 def get_widget_runtime_descriptor(widget_id: str) -> WidgetRuntimeDescriptor | None:
     """Return the canonical runtime descriptor for one widget id."""
 
@@ -2413,25 +2200,6 @@ def _get_widget_runtime_descriptor_map() -> dict[str, WidgetRuntimeDescriptor]:
         descriptor.widget_id: descriptor
         for descriptor in get_widget_runtime_descriptors()
     }
-
-
-def get_service_runtime_contracts(widget_id: str) -> tuple[str, ...]:
-    """Return the descriptor-owned shared service-runtime contracts for a widget."""
-
-    descriptor = get_widget_runtime_descriptor(widget_id)
-    if descriptor is None:
-        return ()
-    return descriptor.service_runtime_contracts
-
-
-def get_widget_ids_for_service_runtime_contract(contract_name: str) -> tuple[str, ...]:
-    """Return canonical widget ids that participate in one shared service-runtime contract."""
-
-    return tuple(
-        descriptor.widget_id
-        for descriptor in get_widget_runtime_descriptors()
-        if descriptor.supports_service_runtime_contract(contract_name)
-    )
 
 
 def get_widget_position_option_labels(widget_id: str) -> tuple[str, ...]:
@@ -2456,26 +2224,6 @@ def get_widget_position_option_labels(widget_id: str) -> tuple[str, ...]:
 # family-level availability are single-sourced in that neutral module; only the
 # member-level runtime availability below is resolved from runtime descriptors.
 #
-
-
-def get_active_member_widget_ids(family_id: str) -> tuple[str, ...]:
-    """Return the family's member widget ids that are active in this environment.
-
-    Family membership comes from the neutral catalog; per-member runtime
-    availability is resolved here from the runtime widget descriptors.
-    """
-
-    family = get_widget_family_descriptor(family_id)
-    if family is None:
-        return ()
-    active_widget_ids = {
-        descriptor.widget_id for descriptor in get_widget_runtime_descriptors()
-    }
-    return tuple(
-        widget_id
-        for widget_id in family.member_widget_ids
-        if widget_id in active_widget_ids
-    )
 
 
 def has_saved_custom_layout_for_widget(
@@ -2857,23 +2605,6 @@ def get_layout_edit_runtime_descriptors() -> tuple[WidgetRuntimeDescriptor, ...]
         for descriptor in get_widget_runtime_descriptors()
         if descriptor.supports_layout_edit_mode
     )
-
-
-def get_widget_runtime_descriptor_by_attr_name(attr_name: str) -> WidgetRuntimeDescriptor | None:
-    """Return the runtime descriptor bound to a DisplayWidget child attribute."""
-
-    target = str(attr_name or "").strip()
-    if not target:
-        return None
-    return _get_widget_runtime_descriptor_attr_map().get(target)
-
-
-@lru_cache(maxsize=1)
-def _get_widget_runtime_descriptor_attr_map() -> dict[str, WidgetRuntimeDescriptor]:
-    return {
-        descriptor.attr_name: descriptor
-        for descriptor in get_widget_runtime_descriptors()
-    }
 
 
 @dataclass(frozen=True)

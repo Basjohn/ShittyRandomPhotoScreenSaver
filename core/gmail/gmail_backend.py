@@ -399,12 +399,6 @@ class GmailBackend(QObject):
         logger.info("[GMAIL_BACKEND] IMAP credentials cleared")
         self.auth_state_changed.emit()
 
-    def test_imap_connection(self) -> bool:
-        """Test IMAP login with current credentials."""
-        if not self._imap_email or not self._imap_password:
-            return False
-        return self.test_imap_credentials(self._imap_email, self._imap_password)
-
     def test_imap_credentials(self, email_address: str, app_password: str) -> bool:
         """Test supplied IMAP credentials without storing them."""
         if not email_address or not app_password:

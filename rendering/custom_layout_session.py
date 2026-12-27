@@ -164,7 +164,6 @@ class CustomLayoutSessionItem:
     # re-reports it when selected for child editing.  The owner uses it only as
     # a floor for parent content-extent side/corner gestures so those controls
     # cannot cut back through an already-customized child.
-    child_content_requirement: ViewportExtent | None = None
     # Per-widget Restore Size authority.  This is deliberately distinct from
     # the admission baseline above: baseline may already be a committed CUSTOM
     # shape/scale, while authored_reference_size is the current non-CUSTOM
@@ -267,9 +266,6 @@ class CustomLayoutSessionItem:
             ).items()
             if str(role_id) in role_map and isinstance(size, CustomChildSize)
         }
-        self.child_content_requirement = normalize_viewport_extent(
-            self.child_content_requirement
-        )
         self.size_reset_capable = bool(self.size_reset_capable)
         self.authored_reference_size = normalize_viewport_extent(
             self.authored_reference_size
@@ -348,7 +344,6 @@ class CustomLayoutSessionItem:
         result = dict(payload)
         result.pop(CUSTOM_CHILD_GEOMETRY_PAYLOAD_KEY, None)
         self.current_child_sizes = {}
-        self.child_content_requirement = None
         return result
 
     def set_geometry(
@@ -450,10 +445,6 @@ class CustomLayoutSessionItem:
         self.current_child_sizes = dict(self.baseline_child_sizes)
         self.content_sized = self.baseline_content_sized
         self.placement_anchor = self.baseline_placement_anchor
-        # The retained presentation re-derives this selected-parent floor. Never
-        # carry a requirement from an abandoned edit gesture across Cancel/reset
-        # semantics or a later re-entry.
-        self.child_content_requirement = None
         self.removed = False
 
     def matches_baseline(self) -> bool:

@@ -220,11 +220,6 @@ class ImageCache:
         )
         retired_images.clear()
 
-    def protected_keys_snapshot(self) -> tuple[str, ...]:
-        """Return a detached diagnostic snapshot of protected keys."""
-        with self._lock:
-            return tuple(sorted(self._protected_keys))
-
     def remove(self, key: str) -> bool:
         """
         Remove an entry from cache.

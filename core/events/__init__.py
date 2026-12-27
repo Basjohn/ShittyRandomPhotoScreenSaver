@@ -1,6 +1,5 @@
 """Event system for screensaver application."""
 
-from .event_system import EventSystem
-from .event_types import Event, EventType, Subscription
+from .event_system import Event, EventSystem
 
-__all__ = ['EventSystem', 'Event', 'EventType', 'Subscription']
+__all__ = ['EventSystem', 'Event']

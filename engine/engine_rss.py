@@ -12,7 +12,6 @@ import random
 from datetime import datetime, timedelta
 from typing import Any, List, Tuple, TYPE_CHECKING
 
-from core.events import EventType
 from core.logging.logger import get_logger, is_perf_metrics_enabled
 from core.logging.tags import TAG_RSS
 from sources.base_provider import ImageMetadata, ImageSourceType
@@ -511,28 +510,3 @@ def merge_rss_images_from_refresh(
             cap,
             removed_stale,
         )
-
-        if engine.event_system and (added > 0 or removed_stale > 0):
-            try:
-                try:
-                    final_existing = queue.get_all_images()
-                except Exception as e:
-                    logger.debug("[ENGINE] Exception suppressed: %s", e)
-                    final_existing = []
-
-                total_rss = 0
-                for m in final_existing:
-                    try:
-                        if getattr(m, 'source_type', None) == ImageSourceType.RSS:
-                            total_rss += 1
-                    except Exception as e:
-                        logger.debug("[ENGINE] Exception suppressed: %s", e)
-                        continue
-
-                engine.event_system.publish(
-                    EventType.RSS_UPDATED,
-                    data={"added": added, "removed_stale": removed_stale, "total_rss": total_rss},
-                    source=engine,
-                )
-            except Exception as e:
-                logger.debug(f"{TAG_RSS} Failed to publish RSS_REFRESHED event: %s", e)

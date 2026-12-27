@@ -55,16 +55,6 @@ def test_email_metadata_hashable() -> None:
     assert len(email_set) == 2
 
 
-def test_gmail_label_enum() -> None:
-    """Verify GmailLabel enum has correct values."""
-    from core.gmail.gmail_client import GmailLabel
-
-    assert GmailLabel.INBOX.value == "INBOX"
-    assert GmailLabel.UNREAD.value == "UNREAD"
-    assert GmailLabel.SENT.value == "SENT"
-    assert GmailLabel.STARRED.value == "STARRED"
-
-
 def test_list_messages_mocked() -> None:
     """Verify list_messages() with mocked requests (no real API calls)."""
     from core.gmail.gmail_client import GmailClient

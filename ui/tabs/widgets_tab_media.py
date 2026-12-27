@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 
-from core.logging.logger import get_logger, is_perf_metrics_enabled
+from core.logging.logger import get_logger
 from core import platform_paths
 from core.media.provider_registry import (
     iter_media_providers,
@@ -69,19 +69,6 @@ if TYPE_CHECKING:
     from ui.tabs.widgets_tab import WidgetsTab
 
 logger = get_logger(__name__)
-
-
-def _run_visualizer_settings_step(label: str, func) -> None:
-    """Run one visualizer settings UI step with optional settings-side timing."""
-    if not is_perf_metrics_enabled():
-        func()
-        return
-    start = time.perf_counter()
-    try:
-        func()
-    finally:
-        elapsed_ms = (time.perf_counter() - start) * 1000.0
-        logger.info("[PERF][SETTINGS][VisualizersTab] %s in %.1f ms", label, elapsed_ms)
 
 
 def _update_media_enabled_visibility(tab) -> None:

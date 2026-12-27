@@ -16,7 +16,6 @@ from core.logging.logger import (
     LifecycleLogFilter,
     LogFamilyAdapter,
     NonPerfFilter,
-    NonSpotifyFilter,
     PerfLogFilter,
     SettingsLogFilter,
     SpacedLogFormatter,
@@ -201,49 +200,6 @@ def test_family_logger_adapter_preserves_other_extra_and_owns_family_field():
 def test_family_logger_rejects_unknown_declared_family():
     with pytest.raises(ValueError, match="unknown SRPSS log families"):
         get_logger("test.structured.invalid", families=("typo_family",))
-
-
-def test_non_spotify_filter_blocks_spotify_records():
-    """Test NonSpotifyFilter blocks Spotify tagged records."""
-    filter_obj = NonSpotifyFilter()
-    
-    # Create test records
-    vis_record = logging.LogRecord(
-        name="test",
-        level=logging.INFO,
-        pathname="",
-        lineno=0,
-        msg="[SPOTIFY_VIS] Visualizer update",
-        args=(),
-        exc_info=None,
-    )
-    
-    vol_record = logging.LogRecord(
-        name="test",
-        level=logging.INFO,
-        pathname="",
-        lineno=0,
-        msg="[SPOTIFY_VOL] Volume changed",
-        args=(),
-        exc_info=None,
-    )
-    
-    normal_record = logging.LogRecord(
-        name="test",
-        level=logging.INFO,
-        pathname="",
-        lineno=0,
-        msg="Normal log message",
-        args=(),
-        exc_info=None,
-    )
-    
-    # Spotify records should be blocked
-    assert filter_obj.filter(vis_record) is False
-    assert filter_obj.filter(vol_record) is False
-    
-    # Normal record should pass
-    assert filter_obj.filter(normal_record) is True
 
 
 def test_perf_log_filter_accepts_only_perf():
@@ -497,49 +453,6 @@ def test_verbose_log_filter_excludes_perf():
     assert filter_obj.filter(perf_info_record) is False
 
 
-def test_filter_chain_main_log():
-    """Test filter chain for main log (excludes PERF and Spotify)."""
-    non_perf = NonPerfFilter()
-    non_spotify = NonSpotifyFilter()
-    
-    # Normal record should pass both filters
-    normal_record = logging.LogRecord(
-        name="test",
-        level=logging.INFO,
-        pathname="",
-        lineno=0,
-        msg="Normal message",
-        args=(),
-        exc_info=None,
-    )
-    assert non_perf.filter(normal_record) is True
-    assert non_spotify.filter(normal_record) is True
-    
-    # PERF record should be blocked by NonPerfFilter
-    perf_record = logging.LogRecord(
-        name="test",
-        level=logging.INFO,
-        pathname="",
-        lineno=0,
-        msg="[PERF] Metric",
-        args=(),
-        exc_info=None,
-    )
-    assert non_perf.filter(perf_record) is False
-    
-    # Spotify record should be blocked by NonSpotifyFilter
-    spotify_record = logging.LogRecord(
-        name="test",
-        level=logging.INFO,
-        pathname="",
-        lineno=0,
-        msg="[SPOTIFY_VIS] Update",
-        args=(),
-        exc_info=None,
-    )
-    assert non_spotify.filter(spotify_record) is False
-
-
 def test_logging_routing_integration(qtbot):
     """Integration test for logging routing with actual logger."""
     # Get a test logger
@@ -560,7 +473,6 @@ def test_logging_routing_integration(qtbot):
     # Create handlers with filters
     main_handler = TrackingHandler("main")
     main_handler.addFilter(NonPerfFilter())
-    main_handler.addFilter(NonSpotifyFilter())
     
     perf_handler = TrackingHandler("perf")
     perf_handler.addFilter(PerfLogFilter())
@@ -582,7 +494,6 @@ def test_logging_routing_integration(qtbot):
         # Verify routing
         assert "Normal message" in received_messages["main"]
         assert "[PERF] Performance metric" not in received_messages["main"]
-        assert "[SPOTIFY_VIS] Visualizer update" not in received_messages["main"]
         
         assert "[PERF] Performance metric" in received_messages["perf"]
         assert "Normal message" not in received_messages["perf"]

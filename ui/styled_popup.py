@@ -204,7 +204,6 @@ class StyledPopup(QDialog):
         self._title = title
         self._message = message
         self._icon_type = icon_type
-        self._auto_close_ms = auto_close_ms
         self._buttons: list[ButtonDef] = list(buttons) if buttons else [("OK", "ok")]
         self._default_button_index = min(
             max(default_button_index, 0), len(self._buttons) - 1
@@ -722,25 +721,6 @@ class StyledColorPicker:
         return None
     
     @staticmethod
-    def choose_color(
-        current_color: QColor,
-        parent: Optional[QWidget] = None,
-        title: str = "Choose Colour",
-    ) -> QColor:
-        """Convenience method that returns current color if cancelled.
-        
-        Args:
-            current_color: Current color (returned if cancelled)
-            parent: Parent widget
-            title: Dialog title
-            
-        Returns:
-            Selected QColor if user clicked OK, current_color if cancelled
-        """
-        result = StyledColorPicker.get_color(current_color, parent, title)
-        return result if result is not None else current_color
-
-    @staticmethod
     def _apply_dark_palette(dialog: QColorDialog) -> None:
         theme = get_active_settings_theme()
         palette = dialog.palette()
@@ -769,5 +749,3 @@ class StyledColorPicker:
             _theme_qcolor(theme, "color_picker.button_text"),
         )
         dialog.setPalette(palette)
-
-

@@ -742,8 +742,6 @@ class ThreadManager:
         # Named single-thread workers for owners that must not share the
         # thread-affine worker above (PW-02: Media queries/commands).
         self._dedicated_affinity_schedulers: Dict[str, Any] = {}
-        self._background_task_lock = threading.RLock()
-        self._background_task_scheduler = None
         
         # Initialize pools
         self._initialize_pools()
@@ -987,48 +985,6 @@ class ThreadManager:
         """
         return self.submit_task(ThreadPoolType.COMPUTE, func, *args, **kwargs)
 
-    def submit_background_task(
-        self,
-        func: Callable,
-        *args,
-        task_id: str | None = None,
-        callback: Callable[[Any], None] | None = None,
-        category: str = "background",
-        **kwargs,
-    ) -> str:
-        """Submit best-effort CPU work to one lazy OS-demoted serial lane.
-
-        This is intentionally *not* another generic executor.  On Windows the
-        lane installs a below-normal native thread priority and disables
-        dynamic priority boosts before running work.  It exists for speculative
-        work that may be delayed without changing product semantics.
-        """
-        if self._shutdown:
-            raise RuntimeError("Thread manager is shut down")
-
-        def _invoke():
-            return func(*args, **kwargs)
-
-        _owner, owner_class, owner_id, generation = _callable_runtime_identity(func)
-        del _owner
-        with self._background_task_lock:
-            scheduler = self._background_task_scheduler
-            if scheduler is None:
-                from core.threading.background_tasks import BackgroundTaskScheduler
-
-                scheduler = BackgroundTaskScheduler(max_pending=1)
-                self._background_task_scheduler = scheduler
-        resolved_task_id = task_id or f"background_{id(func)}_{time.time_ns()}"
-        return scheduler.submit(
-            _invoke,
-            callback=callback,
-            task_id=resolved_task_id,
-            category=category,
-            runtime_generation=generation,
-            owner_class=owner_class,
-            owner_id=owner_id,
-        )
-
     def create_compute_lane(
         self,
         worker: Callable[[Any], Any],
@@ -1136,17 +1092,6 @@ class ThreadManager:
             owner_id=owner_id,
         )
 
-    def get_task_result(self, task_id: str, timeout: Optional[float] = None) -> TaskResult:
-        """Get the result of a specific task"""
-        with self._active_tasks_lock:
-            task = self._active_tasks.get(task_id)
-        if not task:
-            raise KeyError(f"Task {task_id} not found")
-        try:
-            return task.future.result(timeout=timeout)
-        except TimeoutError:
-            raise TimeoutError(f"Task {task_id} did not complete within {timeout}s")
-
     def cancel_task(self, task_id: str) -> bool:
         """Attempt to cancel a task"""
         with self._active_tasks_lock:
@@ -1228,18 +1173,6 @@ class ThreadManager:
                     self._dedicated_affinity_schedulers.items()
                 )
             },
-            "background_cpu": (
-                self._background_task_scheduler.diagnostic_snapshot()
-                if self._background_task_scheduler is not None
-                else {
-                    "worker_threads": 0,
-                    "worker_active": 0,
-                    "queue_depth": 0,
-                    "tasks_completed": 0,
-                    "priority_applied": False,
-                    "priority_mode": "not_started",
-                }
-            ),
             # Process-wide blocking listeners (``listener_threads``: one thread per open source, e.g. the visualizer
             # engine's wake pipe); not this manager's to stop: each ends when its owner closes the source.
             "listeners": _listener_snapshot(),
@@ -1268,9 +1201,6 @@ class ThreadManager:
             tasks = tasks + affinity_scheduler.lifecycle_work_snapshot()
         for dedicated in tuple(self._dedicated_affinity_schedulers.values()):
             tasks = tasks + dedicated.lifecycle_work_snapshot()
-        background_scheduler = self._background_task_scheduler
-        if background_scheduler is not None:
-            tasks = tasks + background_scheduler.lifecycle_work_snapshot()
         with _ui_diagnostic_lock:
             ui = {
                 "queue_depth": int(_ui_diagnostics["queue_depth"]),
@@ -1320,14 +1250,6 @@ class ThreadManager:
                 self._shutdown_dedicated_affinity_schedulers(wait=wait, timeout=timeout)
                 and complete
             )
-            background_scheduler = self._background_task_scheduler
-            if background_scheduler is not None:
-                background_complete = bool(
-                    background_scheduler.shutdown(wait=wait, timeout=timeout)
-                )
-                complete = complete and background_complete
-                if background_complete:
-                    self._background_task_scheduler = None
             return complete
         self._shutdown = True
         # ``single_shot`` callbacks are process-wide and owned by their runtime
@@ -1373,18 +1295,6 @@ class ThreadManager:
             and affinity_shutdown_complete
         )
 
-        background_shutdown_complete = True
-        background_scheduler = self._background_task_scheduler
-        if background_scheduler is not None:
-            try:
-                background_shutdown_complete = bool(
-                    background_scheduler.shutdown(wait=wait, timeout=timeout)
-                )
-            except Exception:
-                logger.exception("Background task scheduler shutdown failed")
-                background_shutdown_complete = False
-            if background_shutdown_complete:
-                self._background_task_scheduler = None
         
         # Cancel active tasks
         with self._active_tasks_lock:
@@ -1446,15 +1356,13 @@ class ThreadManager:
         if (
             not lane_shutdown_complete
             or not affinity_shutdown_complete
-            or not background_shutdown_complete
         ):
             logger.critical(
                 "Thread manager shutdown retained lane workers or native resources "
-                "(compute_complete=%s affinity_complete=%s background_complete=%s); "
+                "(compute_complete=%s affinity_complete=%s); "
                 "lifecycle accounting remains armed until ownership drains",
                 lane_shutdown_complete,
                 affinity_shutdown_complete,
-                background_shutdown_complete,
             )
             return False
         logger.info("Thread manager shut down complete")
@@ -1544,42 +1452,6 @@ class ThreadManager:
                 elif outcome in {"completed", "failed"}:
                     pool_counts[outcome] = int(pool_counts[outcome]) + 1
 
-    # Internal: pool statistics ------------------------------------------
-    def _record_pool_stat(
-        self,
-        pool_type: ThreadPoolType,
-        kind: str,
-        *,
-        delta: int = 1,
-    ) -> None:
-        """Update low-rate public counters without creating GUI work."""
-        with self._stats_lock:
-            counts = self._stats.get(pool_type)
-            if counts is not None and kind in counts:
-                counts[kind] = max(0, int(counts[kind]) + int(delta))
-
-    def _gather_stats(self) -> Dict[str, Dict[str, Any]]:
-        info: Dict[str, Dict[str, Any]] = {}
-        try:
-            with self._stats_lock:
-                for pool_type, executor in self._executors.items():
-                    info[pool_type.value] = {
-                        'max_workers': executor._max_workers,
-                        'stats': self._stats[pool_type].copy()
-                    }
-        except Exception as e:
-            logger.debug("get_pool_info failed: %s", e)
-            with self._stats_lock:
-                info = {
-                    pool.value: self._stats[pool].copy()
-                    for pool in ThreadPoolType
-                }
-        return info
-
-    def get_stats_snapshot(self) -> Dict[str, Dict[str, Any]]:
-        """Return a current thread-pool statistics snapshot."""
-        return self._gather_stats()
-
     # UI dispatch utilities ----------------------------------------------
     @staticmethod
     def run_on_ui_thread(func: Callable, *args, **kwargs) -> bool:
@@ -1636,7 +1508,7 @@ class ThreadManager:
                 handle._settle()
                 return handle
 
-            owner, owner_class, owner_id, generation = _callable_runtime_identity(func)
+            owner, _owner_class, _owner_id, generation = _callable_runtime_identity(func)
             generation_key = _generation_key(generation)
             weak_method = None
             if owner is not None and getattr(func, "__func__", None) is not None:
@@ -1688,8 +1560,6 @@ class ThreadManager:
 
                 timer.setSingleShot(True)
                 timer._runtime_generation = generation
-                timer._srpss_owner_class = owner_class
-                timer._srpss_owner_id = owner_id
                 timer_ref = weakref.ref(timer)
                 state = {"finished": False}
 
@@ -1932,8 +1802,6 @@ class ThreadManager:
         timer_parent = owner if isinstance(owner, QObject) else None
         timer = _GapTrackedTimer(timer_parent)
         timer._runtime_generation = runtime_generation
-        timer._srpss_owner_class = owner_class
-        timer._srpss_owner_id = owner_id
         timer._srpss_gap_epoch_reset = lambda: _last_invoke_ts.__setitem__(0, 0.0)
 
         def _release_callback() -> None:

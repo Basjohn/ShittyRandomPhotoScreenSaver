@@ -67,12 +67,6 @@ def edge_bloom_fill_time(distance: float, order: float = 0.0, jitter: float = 0.
     return min(time, EDGE_BLOOM_LATEST)
 
 
-def edge_bloom_softness(distance: float) -> float:
-    """How long the fill takes to pass a point ``distance`` picture heights from its contour."""
-    lo, hi = EDGE_BLOOM_SOFT
-    return lo + (hi - lo) * max(0.0, min(1.0, distance / 0.35))
-
-
 EDGE_BLOOM_FRAGMENT_SOURCE = (
     "#version 460 core\nin vec2 vUv;\nout vec4 FragColor;\n"
     "uniform sampler2D uOldTex;\nuniform sampler2D uNewTex;\nuniform sampler2D uOldField;\nuniform sampler2D uNewField;\n"

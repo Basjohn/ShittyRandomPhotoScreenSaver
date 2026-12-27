@@ -394,8 +394,6 @@ def test_running_configuration_change_is_rejected() -> None:
 
 
 def test_retired_abandonment_and_unconverted_steam_qwidget_pixels_have_no_callers() -> None:
-    from rendering.widget_descriptors import FACTORY_WIDGET_DESCRIPTORS
-
     retired_paths = (
         Path("widgets/abandonment_issues_widget.py"),
         Path("widgets/steam_abandonment_components.py"),
@@ -403,11 +401,6 @@ def test_retired_abandonment_and_unconverted_steam_qwidget_pixels_have_no_caller
         Path("widgets/steam_components.py"),
     )
     assert all(not path.exists() for path in retired_paths)
-    assert all(
-        descriptor.settings_key
-        not in {"steam_progress", "abandonment_issues", "friend_pulse"}
-        for descriptor in FACTORY_WIDGET_DESCRIPTORS
-    )
     production_sources = "\n".join(
         Path(path).read_text(encoding="utf-8")
         for path in (

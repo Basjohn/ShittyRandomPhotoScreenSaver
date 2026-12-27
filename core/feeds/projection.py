@@ -43,10 +43,6 @@ class FeedDisplay:
     image_mode: FeedImageMode
     omitted_count: int = 0
 
-    @property
-    def has_complete_imagery(self) -> bool:
-        return bool(self.rows) and self.image_mode == "complete"
-
 
 def ranked_image_candidates(item: FeedItem) -> tuple[str, ...]:
     """Rank advertised sources once; workers can try a smaller cached fallback.

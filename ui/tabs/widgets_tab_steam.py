@@ -198,11 +198,6 @@ def _set_achievement_capsule_color(tab: "WidgetsTab", attr_name: str, color: QCo
     tab._save_settings()
 
 
-def _set_steam_card_color(tab: "WidgetsTab", attr_name: str, color: QColor) -> None:
-    setattr(tab, attr_name, QColor(color))
-    tab._save_settings()
-
-
 def _set_abandonment_accent_color(tab: "WidgetsTab", color: QColor) -> None:
     tab._abandonment_accent_color = QColor(color)
     tab._save_settings()

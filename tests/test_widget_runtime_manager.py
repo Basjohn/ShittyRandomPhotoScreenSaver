@@ -29,27 +29,6 @@ def test_runtime_owner_has_no_legacy_widget_setup_bridge() -> None:
     assert "multi_monitor_coordinator" not in source
 
 
-# --------------------------------------------------------------------------- #
-# Capability admission authority                                              #
-# --------------------------------------------------------------------------- #
-def test_family_for_widget_resolves_members_and_unknown():
-    owner = WidgetRuntimeManager()
-    assert owner.family_for_widget("clock") == "clocks"
-    assert owner.family_for_widget("media") == "media"
-    assert owner.family_for_widget("spotify_visualizer") == "visualizers"
-    assert owner.family_for_widget("reddit2") == "reddit"
-    assert owner.family_for_widget("not_a_widget") is None
-
-
-def test_is_family_activated_missing_keys_resolve_compatibly():
-    owner = WidgetRuntimeManager()
-    # Missing activation state -> activated (pre-Quick installs keep features).
-    assert owner.is_family_activated({}, "clocks") is True
-    assert owner.is_family_activated({"family_activation": {}}, "media") is True
-    # Explicit deactivation is honored.
-    assert owner.is_family_activated({"family_activation": {"clocks": False}}, "clocks") is False
-
-
 def test_is_family_effective_honors_media_dependency():
     owner = WidgetRuntimeManager()
     assert owner.is_family_effective(ACTIVE, "visualizers") is True
@@ -58,19 +37,6 @@ def test_is_family_effective_honors_media_dependency():
     assert owner.is_family_effective(VIS_OFF, "visualizers") is False
     # Media itself has no dependency and stays effective when activated.
     assert owner.is_family_effective(ACTIVE, "media") is True
-
-
-def test_admits_widget_family_gate():
-    owner = WidgetRuntimeManager()
-    # Ungoverned widget is always admitted.
-    assert owner.admits_widget_family("not_a_widget", {"family_activation": {}}) is True
-    # Governed + activated -> admitted; governed + deactivated -> denied.
-    assert owner.admits_widget_family("clock", {"family_activation": {"clocks": True}}) is True
-    assert owner.admits_widget_family("clock", {"family_activation": {"clocks": False}}) is False
-    # Admission is activation-only (not dependency-effective): visualizers stays
-    # admitted-at-creation even with media off; the dependency cascade is enforced
-    # by canonical normalization + the special visualizer subsystem, not this gate.
-    assert owner.admits_widget_family("spotify_visualizer", MEDIA_OFF) is True
 
 
 def test_terminal_cleanup_prevents_service_recreation():

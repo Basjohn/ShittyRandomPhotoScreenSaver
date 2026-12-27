@@ -62,7 +62,7 @@ def resolve_expanded_overlay_config(section: Mapping[str, Any] | None, *, card_t
         if "border" in options:
             projected["border"] = bool(options["border"])
         if "hover_reveal" in options:
-            # Show On Hover: the pointer resting where Now Playing is placed fades it back in (QML HoverHandler edges).
+            # Show On Hover: the pointer resting where the overlay is placed fades it back in (QML HoverHandler edges).
             projected["hoverReveal"] = bool(options["hover_reveal"])
         if "child_geometry" in options:
             # Fullscreen Edit's per-part geometry (ordinary Edit's child records, plain values; {} = today's layout).

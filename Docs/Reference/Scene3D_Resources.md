@@ -78,11 +78,8 @@ construction alone is not claimed to improve steady frames.
 
 ## Opt-in authored heightfields
 
-`scene3d_grid_points` supplies unique UV vertices for an optional point presentation. Consumers draw the same displaced
-lattice as their surface triangles, retain real depth/occlusion and own the lazy mesh with MeshResources. A consumer
-that uses edges only acquires no point mesh or point-size state work. Both grid helpers accept an optional bounded front
-extension; default consumers keep the original UV domain/data. An extended mesh's near controls sample clamped authored
-data, with identical point/triangle UV coordinates.
+`scene3d_grid_vertices` accepts an optional bounded front extension; default consumers keep the original UV domain and
+data. An extended mesh's near controls sample clamped authored data.
 
 `rendering/gl_programs/heightfield.py` and `heightfield_glsl.py` share bilinear authored-zero water classification and
 opt-in positive cubic B-spline surface sampling, over the existing bendable mesh. Fragment-only helpers supply curved

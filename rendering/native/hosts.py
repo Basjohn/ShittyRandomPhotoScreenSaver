@@ -117,9 +117,6 @@ class Host:
             raise ValueError(f"unknown probe option(s) {', '.join(unknown)} (the options are {', '.join(PROBE_OPTIONS)})")
         self._module.host_probe(self._live(), json.dumps(config))
 
-    def clear_probe(self) -> None:
-        self._module.host_probe(self._live(), "")
-
     def request_readback(self) -> None:
         """The next recorded probe pass reads its target back."""
         self._module.host_probe_readback(self._live())

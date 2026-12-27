@@ -240,14 +240,6 @@ class _SharedGmailRuntimeOwner(SharedRuntimeOwner):
         return self._owner_generation
 
     @property
-    def fetch_request_id(self) -> int:
-        return self._fetch_request_id
-
-    @property
-    def backend_request_id(self) -> int:
-        return self._backend_request_id
-
-    @property
     def backend_ready(self) -> bool:
         return self._backend_ready
 
@@ -1221,10 +1213,6 @@ class GmailRuntimeService(RuntimeLease[_SharedGmailRuntimeOwner]):
         if mode == GmailBackendMode.IMAP:
             return True
         return str(getattr(mode, "value", mode)).strip().lower() == "imap"
-
-    def is_refresh_in_progress(self) -> bool:
-        owner = self._owner
-        return bool(owner is not None and owner.refresh_in_progress)
 
     def refresh(self) -> bool:
         owner = self._owner

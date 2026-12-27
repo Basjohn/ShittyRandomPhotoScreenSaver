@@ -5,7 +5,7 @@ Scans local directories for image files.
 """
 import os
 from pathlib import Path
-from typing import List, Set
+from typing import List
 from datetime import datetime
 from sources.base_provider import ImageProvider, ImageMetadata, ImageSourceType
 from core.logging.logger import get_logger
@@ -56,7 +56,6 @@ class FolderSource(ImageProvider):
         super().__init__(source_id, ImageSourceType.FOLDER)
         
         self._images: List[ImageMetadata] = []
-        self._last_scan: datetime | None = None
         
         self._logger.info(f"Created FolderSource for '{self.folder_path}' "
                          f"(recursive={recursive})")
@@ -121,7 +120,6 @@ class FolderSource(ImageProvider):
             
             # Update cache
             self._images = images
-            self._last_scan = datetime.now()
             
             scan_duration = (datetime.now() - start_time).total_seconds()
             self._logger.info(f"Scan complete: {found_images} images found "
@@ -184,26 +182,6 @@ class FolderSource(ImageProvider):
         )
         
         return metadata
-    
-    def get_source_info(self) -> dict:
-        """
-        Get information about this folder source.
-        
-        Returns:
-            Dictionary with source information
-        """
-        info = super().get_source_info()
-        info.update({
-            'folder_path': str(self.folder_path),
-            'recursive': self.recursive,
-            'image_count': len(self._images),
-            'last_scan': self._last_scan.isoformat() if self._last_scan else None
-        })
-        return info
-    
-    def get_supported_extensions(self) -> Set[str]:
-        """Get set of supported image extensions."""
-        return SUPPORTED_EXTENSIONS.copy()
     
     def __str__(self) -> str:
         """String representation."""

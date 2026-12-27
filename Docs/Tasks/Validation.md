@@ -43,9 +43,9 @@ D1 session (the lead's: bounded, Display 1, recorded music, the operator's wallp
   (operator, 7 Nov: "Don't reach nearly close enough to the screen borders") and the ordinary widgets and their shadows
   fading out with it (operator: "Don't really hide/disable the widgets underneath"). What truly needs both displays
   visible is listed in the report, not assumed.
-- [ ] Now Playing, drag and hover driven by messages: Show On Hover (`now_playing.hover_reveal`) and its parts as the
-  block's children in Fullscreen Edit (`now_playing.child_geometry`): the child lock, a part drag and the hover
-  re-fade.
+- [ ] Now Playing and System Stats, hover driven by messages: Show On Hover (`now_playing.hover_reveal`,
+  `system_stats.hover_reveal`), also with both in one corner. Now Playing's drag: its parts as the
+  block's children in Fullscreen Edit (`now_playing.child_geometry`): the child lock and a part drag.
 - [ ] Settings and Studio windows: corner drag and resize from each corner by messages (the alpha-1 corner pixels keep
   input); the Studio's corners captured natively; the themed scrollbars (every Settings tab's scroll area, the theme
   and Sources lists, the Studio's QML bars; the Sources and Themes lists showed unthemed black native bars in
@@ -137,7 +137,8 @@ Other lead runs:
 ### 1B.15 Housekeeping the lead decided (engineering choices, not operator decisions)
 
 - [ ] Extruded Bubble evidence of 20 Oct: the references now point to
-  `.artifacts/evidence/visualizers/extruded_bubble/20261020/` (`RELOCATED` in `tools/artifact_migration.py`),
-  but neither that folder nor the old `Docs/Reference/Extruded_Bubble/Evidence/2026-10-20/` exists on disk any
-  more: the media `Docs/Historical_Work/Investigation.md` cites is gone. Say so in `Docs/Historical_Work/Investigation.md` (one line under its evidence
-  list) so nobody hunts for it; the 22 and 23 Oct folders are still referenced and still ignored by git.
+  `.artifacts/evidence/visualizers/extruded_bubble/20261020/` (`RELOCATED` in `tools/artifact_migration.py`), but
+  neither that folder nor the old `Docs/Reference/Extruded_Bubble/Evidence/2026-10-20/` exists on disk any more: the
+  media `Docs/Historical_Work/Investigation.md` cites is gone. Say so in `Docs/Historical_Work/Investigation.md` (one
+  line under its evidence list) so nobody hunts for it; the 22 and 23 Oct folders are still referenced and still ignored
+  by git.

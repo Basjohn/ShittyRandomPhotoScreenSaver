@@ -209,13 +209,8 @@ class RuntimeInputOwner(QObject):
         self._global_ctrl_held_provider = global_ctrl_held_provider
         self._ctrl_state_publisher = ctrl_state_publisher
         self._consume_control_key = bool(consume_control_key)
-        self._mouse_press_pos: QPoint | None = None
-        self._mouse_press_time = 0.0
-        self._last_mouse_pos: QPoint | None = None
         self._initial_mouse_pos: QPoint | None = None
         self._ctrl_held = False
-        self._exit_gesture_active = False
-        self._exiting = False
         self._context_menu_active = False
         self._layout_slot_preview_shown = False
         self._escape_taken = False           # the last Esc press closed a preview: its repeats do nothing
@@ -250,9 +245,6 @@ class RuntimeInputOwner(QObject):
                 publisher(normalized)
             except Exception:
                 logger.exception("[RUNTIME_INPUT] Ctrl-state publisher failed")
-
-    def is_ctrl_held(self) -> bool:
-        return self._ctrl_held
 
     def _global_ctrl_held(self) -> bool | None:
         """Coordinator Ctrl state, or None when no cross-display coordinator wired."""
@@ -428,9 +420,6 @@ class RuntimeInputOwner(QObject):
         """Preserve Qt's signed wheel delta, including its Alt axis remapping."""
         return int(delta_y or delta_x)
 
-    def is_view_orbit_enabled(self) -> bool:
-        return self._view_orbit_enabled
-
     def _view_orbit_key(self, event: QKeyEvent) -> Qt.Key | None:
         key = event.key()
         if key in self._VIEW_ORBIT_KEYS:
@@ -439,9 +428,6 @@ class RuntimeInputOwner(QObject):
             return self._VIEW_ORBIT_VK.get(int(event.nativeVirtualKey() or 0))
         except Exception:
             return None
-
-    def is_context_menu_active(self) -> bool:
-        return self._context_menu_active
 
     @staticmethod
     def is_expand_toggle_key(event: QKeyEvent) -> bool:
@@ -695,8 +681,6 @@ class RuntimeInputOwner(QObject):
             self._visualizer_drag_origin = self._global_mouse_point(event)
             self.visualizer_move_started.emit()
             return True
-        self._mouse_press_pos = self._local_mouse_point(event)
-        self._mouse_press_time = time.time()
 
         if event.button() == Qt.MouseButton.RightButton:
             if self.is_interaction_mode_enabled() or ctrl_mode_active:
@@ -767,8 +751,6 @@ class RuntimeInputOwner(QObject):
             if not self._visualizer_wheeling:
                 self.visualizer_gesture_finished.emit()
             return True
-        self._mouse_press_pos = None
-        self._mouse_press_time = 0.0
         return False
 
     def handle_mouse_double_click(self, _event: QMouseEvent) -> bool:
@@ -782,12 +764,6 @@ class RuntimeInputOwner(QObject):
     def reset_initial_position(self) -> None:
         self._initial_mouse_pos = None
 
-    def is_exiting(self) -> bool:
-        return self._exiting
-
-    def set_exiting(self, exiting: bool) -> None:
-        self._exiting = bool(exiting)
-
     def _should_suppress_runtime_pointer_input(self, source: str) -> bool:
         return runtime_pointer_input_is_suppressed(
             source,
@@ -797,11 +773,8 @@ class RuntimeInputOwner(QObject):
     def cleanup(self) -> None:
         if self._ctrl_held:
             self.set_ctrl_held(False)
-        self._mouse_press_pos = None
-        self._last_mouse_pos = None
         self._initial_mouse_pos = None
         self._ctrl_held = False
-        self._exit_gesture_active = False
         self._context_menu_active = False
         self._interaction_mode_provider = None
         self._global_ctrl_held_provider = None
@@ -819,7 +792,6 @@ class RuntimeInputOwner(QObject):
             self.view_orbit_finished.emit()
 
     def _request_exit(self) -> None:
-        self._exiting = True
         self.exit_requested.emit()
 
     def _handle_media_key_passthrough(self, _event: QKeyEvent) -> None:

@@ -724,10 +724,6 @@ class ClockPresentationModel(ReadsThemeColours, CustomChildren, QObject):
     def displayMode(self) -> str:
         return self._snapshot.config.display_mode
 
-    @Property(str, notify=stateChanged)
-    def geometryVariant(self) -> str:
-        return self._snapshot.config.display_mode
-
     @Property(bool, notify=stateChanged)
     def showSeconds(self) -> bool:
         return self._snapshot.config.show_seconds

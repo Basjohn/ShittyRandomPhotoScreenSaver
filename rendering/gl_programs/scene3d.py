@@ -662,17 +662,6 @@ def scene3d_grid_vertices(columns: int, rows: int, front_extension: float = 0.0)
     return tuple(values)
 
 
-@lru_cache(maxsize=8)
-def scene3d_grid_points(columns: int, rows: int, front_extension: float = 0.0) -> tuple[float, ...]:
-    """Unique surface vertices for an opt-in point presentation of the same UV grid."""
-    if columns < 1 or rows < 1:
-        raise ValueError("a grid needs at least one cell each way")
-    if not math.isfinite(front_extension) or not 0.0 <= front_extension <= 1.0:
-        raise ValueError("grid front extension must be finite within 0..1")
-    return tuple(value for row in range(-1 if front_extension else 0, rows + 1) for column in range(columns + 1)
-                 for value in (column / columns, -front_extension if row == -1 else row / rows))
-
-
 def scene3d_grid_vertex_source(displacement_glsl: str, declarations_glsl: str = "") -> str:
     """The grid's vertex shader around an effect's ``vec3 sceneDisplace(vec2 uv)``.
 
@@ -966,12 +955,6 @@ def scene3d_light_at(light: Scene3DLight, world: Vec3) -> tuple[Vec3, Vec3]:
 
 def _camera_view(world: Vec3) -> Vec3:
     return _normalize((-world[0], -world[1], SCENE3D_CAMERA - world[2]))
-
-
-def scene3d_material_light(material: Scene3DMaterial, n: Vec3, world: Vec3, light: Scene3DLight) -> Vec3:
-    """CPU mirror of ``sceneMaterialLight``."""
-    direction, radiance = scene3d_light_at(light, world)
-    return scene3d_brdf_light(material, n, _camera_view(world), direction, radiance)
 
 
 def scene3d_material_lit(material: Scene3DMaterial, n: Vec3, world: Vec3, key: Vec3, ambient: Vec3) -> Vec3:

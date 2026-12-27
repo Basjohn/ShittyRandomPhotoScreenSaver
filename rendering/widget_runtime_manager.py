@@ -17,10 +17,8 @@ from typing import Any, Dict, Mapping, Optional
 
 from core.logging.logger import get_logger
 from core.settings.capability_activation import (
-    is_widget_family_activated,
     is_widget_family_effective,
 )
-from core.settings.widget_family_catalog import get_family_id_for_widget
 
 logger = get_logger(__name__)
 
@@ -37,29 +35,6 @@ class WidgetRuntimeManager:
     def is_retired(self) -> bool:
         return self._retired
 
-    # ------------------------------------------------------------------ #
-    # Capability admission authority (activation + dependency satisfaction) #
-    # ------------------------------------------------------------------ #
-    def family_for_widget(self, widget_id: str) -> Optional[str]:
-        """Return the canonical family id owning a runtime widget id, if any.
-
-        ``None`` means the widget is not governed by any capability family and is
-        therefore always admitted by activation state.
-        """
-        return get_family_id_for_widget(widget_id)
-
-    def is_family_activated(
-        self, widgets_config: Optional[Mapping[str, Any]], family_id: str
-    ) -> bool:
-        """Return whether a family's own activation flag is on.
-
-        Missing activation state resolves compatibly to activated (pre-Quick /
-        current installs must not silently lose features). This mirrors the
-        landed creation-admission gate exactly — relocating ownership, not
-        changing behavior.
-        """
-        return is_widget_family_activated(widgets_config, family_id)
-
     def is_family_effective(
         self, widgets_config: Optional[Mapping[str, Any]], family_id: str
     ) -> bool:
@@ -72,21 +47,6 @@ class WidgetRuntimeManager:
         must use explicit consumer/ownership accounting, not this query.
         """
         return is_widget_family_effective(widgets_config, family_id)
-
-    def admits_widget_family(
-        self, widget_id: str, widgets_config: Optional[Mapping[str, Any]]
-    ) -> bool:
-        """Return whether a widget id's family admits runtime creation.
-
-        A widget with no governing family is always admitted; a governed widget
-        is admitted only while its family is activated. This is the capability
-        gate consumed by widget creation; per-instance ``enabled`` state remains a
-        distinct, separate check owned by the creation path.
-        """
-        family_id = self.family_for_widget(widget_id)
-        if family_id is None:
-            return True
-        return self.is_family_activated(widgets_config, family_id)
 
     # ------------------------------------------------------------------ #
     # Presentation-neutral runtime service (provider/model) ownership     #

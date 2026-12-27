@@ -9,7 +9,6 @@ QWidget/Quick/provider import.
 from __future__ import annotations
 
 from rendering.widget_descriptors import (
-    get_active_member_widget_ids,
     get_family_id_for_widget,
     get_widget_family_descriptor,
     get_widget_family_descriptors,
@@ -51,7 +50,7 @@ def test_no_widget_belongs_to_two_families():
 
 def test_reverse_lookup_round_trips():
     for family in get_widget_family_descriptors():
-        for wid in get_active_member_widget_ids(family.family_id):
+        for wid in family.member_widget_ids:
             assert get_family_id_for_widget(wid) == family.family_id
 
 
@@ -75,7 +74,6 @@ def test_unknown_ids_resolve_to_none():
     assert get_family_id_for_widget("") is None
     assert get_widget_family_descriptor("does_not_exist") is None
     assert get_widget_family_descriptor("") is None
-    assert get_active_member_widget_ids("does_not_exist") == ()
 
 
 def test_expected_core_families_present():
@@ -92,7 +90,5 @@ def test_clocks_family_owns_all_three_clocks():
 
 
 def test_steam_family_admits_followed_news_via_canonical_member():
-    import rendering.widget_descriptors as wd
-
-    active = set(wd.get_active_member_widget_ids("steam"))
-    assert {"steam_progress", "achievement_pulse", "abandonment_issues", "friend_pulse"} <= active
+    assert {"steam_progress", "achievement_pulse", "abandonment_issues", "friend_pulse"} <= set(
+        get_widget_family_descriptor("steam").member_widget_ids)

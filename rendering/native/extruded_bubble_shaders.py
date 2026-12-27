@@ -154,18 +154,6 @@ void sceneTransparent(vec3 premultiplied, float alpha, float viewDepth) {
 _IN_OUT = re.compile(r"^((?:flat\s+|smooth\s+|noperspective\s+)?)(in|out)(\s+\w+\s+\w+(?:\s*\[\s*\d+\s*\])?\s*;)", re.M)
 
 
-def _varyings(text: str, direction: str) -> list[str]:
-    """The names of a stage's ``direction`` (``in``/``out``) variables in declaration order (attributes and
-    fragment outputs included), with or without a location."""
-    found = []
-    for line in text.splitlines():
-        match = re.match(r"^\s*(?:layout\s*\([^)]*\)\s*)?(?:flat\s+|smooth\s+|noperspective\s+)?(in|out)\s+\w+\s+(\w+)",
-                         line)
-        if match and match.group(1) == direction:
-            found.append(match.group(2))
-    return found
-
-
 def _active_text(text: str) -> str:
     """``text`` with its ``#ifdef`` / ``#ifndef`` blocks resolved by its own ``#define`` lines (``#else`` and nesting
     kept; any other ``#if`` counts both branches as live). For reading which varyings a stage declares, never baked."""

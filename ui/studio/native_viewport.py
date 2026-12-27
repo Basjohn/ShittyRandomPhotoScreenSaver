@@ -163,7 +163,6 @@ class NativeStudioViewport(QQuickItem):
         self._presentation: Any = None
         self._published_serial = 0
         self._rendered_serial = 0
-        self._published_count = 0
         self._drawn_at = 0
         self._watch = DrawWatch()
         self._seen_serial = 0           # the frame at the last window frame's end (``_finish_kept_picture``)
@@ -224,10 +223,6 @@ class NativeStudioViewport(QQuickItem):
     @property
     def snapshot_queue(self) -> int:
         return len(self._snapshot_jobs)
-
-    @property
-    def frame_serial(self) -> int:
-        return self._serial
 
     @property
     def extent(self) -> tuple[float, float] | None:

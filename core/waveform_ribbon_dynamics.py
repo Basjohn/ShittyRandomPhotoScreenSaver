@@ -422,16 +422,6 @@ def elastic_step(position, velocity, target, terms):
     return x,v
 
 
-def impulse_velocity(frequency, damping):
-    """Velocity whose free underdamped response has unit peak displacement.
-
-    The analytic unit-velocity peak is exp(-zeta*acos(zeta)/sqrt(1-zeta²))/omega.
-    Frequency/damping therefore control timing without silently shrinking authored hit excursion.
-    """
-    root=math.sqrt(1.-damping*damping)
-    return 2.*math.pi*frequency*math.exp(damping*math.acos(damping)/root)
-
-
 @functools.lru_cache(maxsize=64)   # a pure function of the spring; a new dynamics (activation, Studio replay) reuses it
 def spread_impulse_velocity(frequency, damping):
     """Momentum whose kick, delivered over IMPULSE_SPREAD, gives the spring a unit peak displacement (the spread kick

@@ -61,7 +61,7 @@ class _LiveEditPost(QObject):
 def attach(engine: ScreensaverEngine, session: SettingsSession) -> None:
     """Give ``session`` its drain post (called on the GUI thread at open, before the store is observed)."""
     poster = _LiveEditPost(engine, session.serial)
-    session.live_poster = poster
+    session.live_poster = poster          # holds the QObject: its bound signal alone does not
     session.attach_live_post(poster.posted.emit)
 
 

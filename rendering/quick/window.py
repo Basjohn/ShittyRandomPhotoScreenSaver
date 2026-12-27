@@ -215,10 +215,6 @@ class QuickDisplayWindow(QQuickWindow):
         return self._binding_loss
 
     @property
-    def is_close_queued(self) -> bool:
-        return self._close_queued
-
-    @property
     def desired_visible(self) -> bool:
         """Return whether product state currently wants this window visible."""
 

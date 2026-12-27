@@ -262,10 +262,6 @@ class VisualizerPresetSlider(QWidget):
     def custom_index(self) -> int:
         return self._custom_index
 
-    def cycle_next(self) -> None:
-        """Advance to the next preset slot (wraps at Custom)."""
-        self._cycle_by(1)
-
     def cycle_previous(self) -> None:
         """Move to the previous preset slot (wraps to last slot)."""
         self._cycle_by(-1)

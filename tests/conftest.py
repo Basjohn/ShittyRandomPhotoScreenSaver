@@ -1012,15 +1012,6 @@ def resource_manager():
 
 
 @pytest.fixture
-def event_system():
-    """Create EventSystem instance for testing."""
-    from core.events import EventSystem
-    system = EventSystem()
-    yield system
-    system.clear()
-
-
-@pytest.fixture
 def temp_image(tmp_path):
     """Create a temporary test image."""
     from PySide6.QtGui import QImage, QColor

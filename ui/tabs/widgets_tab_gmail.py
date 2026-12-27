@@ -27,7 +27,6 @@ from core.settings.widget_capacity_policy import (
     clamp_list_capacity,
 )
 from rendering.widget_descriptors import GMAIL_SIGNAL_BLOCK_ATTRS, get_widget_position_option_labels
-from core.audio.sound_paths import default_notification_sound_path
 from core.threading.manager import ThreadManager
 from ui.settings_outside_effects import with_outside_effect_note
 from ui.styled_popup import ColorSwatchButton, StyledPopup
@@ -147,16 +146,6 @@ def _update_gmail_text_balance_label(tab: WidgetsTab) -> None:
 def _aligned_row(parent: QVBoxLayout, label_text: str) -> QHBoxLayout:
     row, _ = add_aligned_row(parent, label_text, wrap=True)
     return row
-
-
-def _get_gmail_oauth_manager():
-    """Lazy-import singleton accessor for GmailOAuthManager (avoids early import cost)."""
-    try:
-        backend = _get_gmail_backend()
-        return backend.oauth_manager if backend is not None else None
-    except Exception as exc:
-        logger.error("[GMAIL_TAB] Failed to obtain GmailOAuthManager: %s", exc)
-        return None
 
 
 def _get_gmail_backend():

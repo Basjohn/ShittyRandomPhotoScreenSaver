@@ -716,11 +716,6 @@ class FriendPulseRuntimeService(RuntimeLease[_SharedFriendPulseOwner]):
             and self._owner.toggle_pin(identity_fingerprint)
         )
 
-    def friend_avatar_source(self, identity_fingerprint: str) -> str:
-        if self._owner is None:
-            return ""
-        return str(self._owner._avatar_sources.get(str(identity_fingerprint or ""), ""))
-
     def update_visible_range(self, first_index: int, last_index: int) -> bool:
         """Publish a bounded presentation viewport to the shared avatar owner."""
 

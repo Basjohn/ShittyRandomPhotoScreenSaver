@@ -1627,8 +1627,6 @@ class TransitionsTab(QWidget):
 
             # Remember the loaded config so a lazily-built transition page can be
             # hydrated later from the same persisted state.
-            self._loaded_transitions_config = transitions_config
-            self._loaded_canonical_transitions = canonical_transitions
 
             # Hydrate only the transition-specific groups that are already built
             # (none at first load; the current pill's page is built afterward).
@@ -1644,26 +1642,6 @@ class TransitionsTab(QWidget):
                     w.blockSignals(False)
                 except Exception as e:
                     logger.debug("[TRANSITIONS_TAB] Exception suppressed: %s", e)
-    
-    def _on_transition_changed(self, transition: str) -> None:
-        """Handle transition type change."""
-        # If a GL-only transition was selected while HW is off, revert to Crossfade
-        self._enforce_gl_only_selection()
-        self._update_specific_settings()
-        cur_type = self.transition_combo.currentText()
-        try:
-            value = self._duration_by_type.get(cur_type, self.duration_slider.value())
-        except Exception as e:
-            logger.debug("[TRANSITIONS_TAB] Exception suppressed: %s", e)
-            value = self.duration_slider.value()
-        try:
-            self.duration_slider.blockSignals(True)
-            self.duration_slider.setValue(value)
-            self.duration_value_label.setText(f"{value} ms")
-        finally:
-            self.duration_slider.blockSignals(False)
-
-        self._save_settings()
     
     def _update_specific_settings(self) -> None:
         """Update visibility of transition-specific settings.
@@ -1782,10 +1760,6 @@ class TransitionsTab(QWidget):
         """No-op — renderer is always GL, all transitions available."""
         pass
 
-    def _enforce_gl_only_selection(self) -> None:
-        """No-op — renderer is always GL, all transitions available."""
-        pass
-    
     def _save_settings(self) -> None:
         """Persist transition settings, normalizing capability state first.
 

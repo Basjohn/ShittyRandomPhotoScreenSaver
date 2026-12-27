@@ -543,6 +543,5 @@ def test_submission_failure_logs_loudly_retires_slot_and_allows_later_admission(
 def test_parent_prefetcher_has_no_parent_pool_or_scaler(qt_app) -> None:
     source = inspect.getsource(ImagePrefetcher)
     assert "ThreadManager" not in source
-    assert "submit_background_task" not in source
     assert "QPixmap" not in source
     assert "AsyncImageProcessor" not in source

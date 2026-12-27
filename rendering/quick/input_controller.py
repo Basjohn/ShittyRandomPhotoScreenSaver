@@ -450,7 +450,6 @@ class QuickInputController(RuntimeInputOwner):
         return state
 
     def _request_exit(self) -> None:
-        self._exiting = True
         self._publish_state(exiting=True)
         self.exit_requested.emit()
 

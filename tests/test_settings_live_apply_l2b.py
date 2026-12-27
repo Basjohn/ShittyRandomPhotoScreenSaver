@@ -138,7 +138,7 @@ def test_the_applier_reads_groups_never_key_names(monkeypatch):
     assert plan is not None and plan.groups == {live.CHROME}, why
     calls: list[str] = []
     manager = SimpleNamespace(
-        has_visualizer_card=lambda: False, replace_widgets_snapshots=lambda: calls.append("snapshot"),
+        replace_widgets_snapshots=lambda: calls.append("snapshot"),
         apply_live_card_chrome=lambda: calls.append("chrome"),
         apply_live_family_appearance=lambda ids=None: calls.append("families"))
     assert live.apply_live_appearance(manager, plan, lambda: calls.append("resume")) is None
@@ -163,7 +163,6 @@ def live_rig(rig):  # noqa: F811
     """The journal rig with a display manager that records the ORDER of everything the close asks of it."""
     order: list[str] = []
     manager = rig.engine.display_manager
-    manager.has_visualizer_card = lambda: bool(getattr(manager, "card", False))
     manager.replace_widgets_snapshots = lambda: order.append("snapshot")
     manager.apply_live_card_chrome = lambda: order.append("chrome")
     manager.apply_live_family_appearance = lambda ids=None, **kw: order.append(("families", None if ids is None else sorted(ids)))

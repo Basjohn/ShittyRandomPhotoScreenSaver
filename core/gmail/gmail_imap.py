@@ -407,26 +407,6 @@ class GmailImapClient:
             )
         return meta
 
-    def get_unread_count(
-        self, label_id: str = "INBOX", *, interrupt: Optional[SocketInterrupt] = None
-    ) -> int:
-        """Return the number of unseen messages."""
-        interrupt = self._session_interrupt(interrupt)
-        with self._lock:
-            conn = None
-            try:
-                conn = self._connect(interrupt=interrupt)
-                conn.select("INBOX", readonly=True)
-                status, data = conn.search(None, "UNSEEN")
-                if status == "OK" and data[0]:
-                    return len(data[0].split())
-                return 0
-            except Exception as exc:
-                logger.error("[GMAIL_IMAP] Unread count failed: %s", exc)
-                return 0
-            finally:
-                self._end_session(conn, interrupt)
-
     def _coerce_imap_uid(self, message_id: str) -> str:
         uid = str(message_id or "").strip()
         if not uid or not uid.isdigit():

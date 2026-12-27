@@ -27,7 +27,6 @@ itself. This is orientation-only: it is not a second magnitude authority.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from enum import Enum
 
 from core.settings.default_contract import require_canonical_default
@@ -132,38 +131,3 @@ def resolve_directional_extensions(
     top = extension if sign_y < 0 else 0.0
     bottom = extension if sign_y > 0 else 0.0
     return (left, top, right, bottom)
-
-def resolve_shadow_offsets(
-    direction: object,
-    magnitudes: Mapping[str, tuple[float, float]],
-) -> dict[str, tuple[float, float]]:
-    """Resolve class-specific authored magnitudes to signed offsets.
-
-    ``magnitudes`` maps a shadow-class name (``"card"``, ``"text"``,
-    ``"header"``, ...) to its authored ``(mx, my)`` magnitude. The same resolved
-    direction is applied to every class; per-class magnitude distinctions are
-    preserved.
-    """
-
-    resolved = resolve_shadow_direction(direction)
-    return {
-        name: resolve_signed_offset(resolved, magnitude[0], magnitude[1])
-        for name, magnitude in magnitudes.items()
-    }
-
-
-def get_shadow_direction(settings: object) -> ShadowDirection:
-    """Read the canonical direction from a ``SettingsManager``-like object.
-
-    Falls back to the canonical default when the object cannot be queried or the
-    stored token is malformed. Presentation code should call this (or
-    :func:`resolve_shadow_direction` on an already-loaded value) rather than
-    parsing the token itself.
-    """
-
-    getter = getattr(settings, "get", None)
-    if not callable(getter):
-        return DEFAULT_SHADOW_DIRECTION
-    return resolve_shadow_direction(
-        getter(SHADOW_DIRECTION_SETTING_KEY, DEFAULT_SHADOW_DIRECTION.value)
-    )

@@ -206,9 +206,6 @@ class ThemeListWidget(OutlinedListWidget):
             self._filter_words = words
             self._apply_filter()
 
-    def filter_text_words(self) -> tuple[str, ...]:
-        return self._filter_words
-
     def visible_theme_count(self) -> int:
         return self._visible_rows
 
