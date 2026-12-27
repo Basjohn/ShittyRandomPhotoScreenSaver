@@ -49,7 +49,8 @@ def _run(core, steps: list[dict]) -> dict:
 
 def _own(result: dict, counts: dict, key: str) -> int:
     """How many of ``key`` this run made itself. The counts are the whole process's, and a window or hidden host closed
-    earlier in it leaves its device at rest with its service, its threads and its last pictures (``keepWindowDevice``, ABI 88)."""
+    earlier in it leaves its device at rest with its service, its threads and its last pictures (``keepWindowDevice``,
+    ABI 88)."""
     return counts[key] - result["before"][key]
 
 

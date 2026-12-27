@@ -394,7 +394,8 @@ Guided Setup follow-ups and a theme catalogue release question.
       every mode's record schema and, through them, its modules: 275 ms on the GUI thread at the first admission of a
       start, and once more in the engine's process. Load the asked mode's alone; a later mode's then load on the pool
       with its preparation (`native_route.prepare_mode`: 160 ms Extruded Bubble, 85 Neon Lake, 10 to 50 the others; none
-      of them lies on an import cycle). Measure a start before and after.
+      of them lies on an import cycle). Measure a start before and after. Since 27 Dec `prepare_mode` loads on the pool
+      what a first draw imports, for every mode; the record schemas above are still to do.
 - [x] **Guided Setup says how heavy each Visualizer is (operator, 25 Dec; in main, 26 Dec):** a small themed pill, five
       capsules wide, shows how hard each mode works the system, in place of the blanket warnings, so that people can
       choose better. Code only; no picture of a mode is made anew.

@@ -1676,6 +1676,20 @@ after a reboot, cause unknown (`Docs/Historical_Bugs/R-134_to_R-145_Dual_Display
 
 ### Bounded idle transition-preparation ownership (R138)
 
+**On Vulkan** (all that ships) each step of the idle warm-up is one unit of work on the GUI thread after a frame that
+was rendered anyway: a module, a transition's shader files, a table. Its last unit draws the next run once on a small
+stage out of sight (`rendering/quick/render/transition_rehearsal.py`), once for a transition and its settings in a
+window. For that unit alone the core asks for frames itself, as it does for every still picture whose pipelines are not
+made yet: 4 to 8, and up to about 30 while the driver compiles. That is the one exception to "no repaint-for-warmup"
+below (27 Dec). A run ends its rehearsal at once.
+
+**A run begins with its first drawn frame** (27 Dec). It stands at its first place, 1 ms into its course, until the core
+has drawn its program; its course and its whole duration start there. The standing photo stays until then. After 5 s
+without such a frame, or when it cannot be drawn, it begins by the clock. A window that shows nothing keeps to the clock
+from the start.
+
+What follows was written for the OpenGL renderer; its rules about timers and about who may start the warm-up still bind.
+
 The serial idle GL warm-up is optional, batch-idle-only and Qt `NoStage`-owned. Its 200 ms step spacing uses **only**
 `ThreadManager.single_shot` on the GUI thread. **This timer is an accepted exception to "timers are a last resort" (lead
 decision, 6 Nov).** The warm-up's `NoStage` jobs run on the render thread without a frame, so they reach displays that

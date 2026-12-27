@@ -317,6 +317,16 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   storage image that two stages of one run sample gets a barrier of the core's own into both, because Qt's names the
   earlier stage only (`takeSharedReads`; the water's fragments and the sparks' vertices both read `skin`). And the
   device asks for `VK_KHR_compute_shader_derivatives` where the driver offers it, which FSR's shaders use.
+- ABI 98 (the start of a transition, 27 Dec): `composite_mode_texture` and a field's `pixels` hold a `bytes` object of
+  256 KB or more instead of copying it, and give it back on the GUI thread; whoever hands one over must never change it
+  in place. `content_status()` says whether the content's own program was drawn (`program_drawn`): until then the core
+  keeps the last picture, and whoever owns a clock waits with it. A mesh draw is counted (`count_scene_passes`) by
+  queries inside its own commands, and only its fragments: Vulkan forbids to count vertices or primitives there, so
+  every run answers 0 for them. Two controls take a rule away so that a check can fail:
+  `device_without_upscaler_extensions` (DLSS says what the driver lacks) and `skip_mesh_reads_ready` (the validation
+  layer reports the missing barrier). A texture that an ordinary pass samples too costs a mesh pass its barrier in every
+  record; timed in turns over 40 pairs it does not show (1,735 against 1,724 microseconds a scene, the dearer one 21
+  times of 40), so it stays.
 - An upscaler writes the card's pixels only. Its out is allocated in steps of 64, and what lies beyond the card is
   the clear colour: a program whose bloom reads there lays the picture's edge itself, as Concrete Rain's `open` does,
   or the glow of the first rows is short (up to 22 levels).
@@ -467,11 +477,12 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
 - One recorder, two forms: on Vulkan the job service records the recipe on its own QRhi (the job uploads its input
   photo from `pixels`, so it never waits on the frame's upload) and publishes the outputs together; OpenGL, a failed
   job service, or a job past its deadline records the same dispatches in the frame at the input's commit. The
-  deadline is the core's (`deadline_ms`; the layer passes half the run's settled margin, `field_deadline_ms`); while a
+  deadline is the core's (`deadline_ms`; the layer passes `FIELD_DEADLINE_MS`, one second); while a
   deadline job is in flight the source records every frame. A generation that fails is not retried.
 - The ready edge: `NativeMode.on_textures_ready(callback)` (GUI thread) names the textures each commit made ready. The
-  layer keeps the old picture until every field of the run is in, then starts the effect's clock at that edge
-  (`_clock_offset_ns`), and removes the fields at the run's end. R32F is an item-texture format (no mips) from ABI 43.
+  layer keeps the old picture until every field of the run is in; the run waits at its first place and begins with its
+  first drawn frame, as every run does (`TransitionRun.waiting`, 27 Dec); the layer removes the fields at the run's end.
+  R32F is an item-texture format (no mips) from ABI 43.
 - Traps: the core's rows run top first, so a fragment that differentiates a field with `dFdy` takes the measured sign
   under `SRPSS_NATIVE_CORE` (Capillary: +1; -1 put up to 140 levels on its front); the two APIs' compute round r16f
   stages apart by a hair, which a threshold or hysteresis turns into a few texels (Edge Bloom's contours at fine

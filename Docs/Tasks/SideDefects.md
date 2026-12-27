@@ -401,34 +401,33 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   `rendering.quick.visualizer.native_route` with 47 modules in one idle slice, some 0.8 s after the window is there: a
   fade that runs then jumps to its middle. Cure: its larger imports as steps of their own before it
   (`rendering.native.extruded_spectrum_values`, 70 to 100 ms, likewise). Owner: the lead.
-- [ ] **The opening transition drops one frame of 80 to 150 ms where the Visualizer joins (26 Dec).** In all four live
-  runs with Extruded Bubble, before and after the core's count alike, 0.9 to 1.0 s into the start's own transition, as
-  the Visualizer publishes its first frames; one of 300 to 480 ms follows at the transition's end, on a still picture.
-  Four runs without a Visualizer have no frame over 21 ms in that transition. Who holds the frame is not known yet. It
-  is no graphics device being made, which holds every frame about as long: each run makes its one before the first
-  frame. Evidence: `.artifacts/evidence/native_core/core_count/20261226_live_bubble_*`. Fix: find it with the trace and
-  let that work wait for the transition's end. Owner: whoever takes the start next.
-- [ ] **Counting a mesh pass's fragments breaks Vulkan's rules (26 Dec, a tool's control only).** `count_scene_passes`
-  holds two queries open around a whole scene run (`gpu_timer.cpp:726` begins them). A run with a mesh pass is recorded
-  into a command buffer of its own that Qt makes without saying that it inherits them, so the validation layer gives
-  three errors a run (VUID-vkCmdExecuteCommands-commandBuffer-00102, -00103, -00104); a run without a mesh pass gives
-  none. The counts came out right on the lead's card (41,848 fragments both ways), which another driver need not do.
-  Only `native_pass_waste.py` asks for them, the product never. Fix (C++): begin and end the queries inside the mesh
-  pass's own commands (`MeshShaderPass::draw`), or answer "not counted" for such a run. It wants no build of its own.
-  Owner: whoever makes the core's next build.
-- [ ] **Two things of the core have no switch that takes them away, so no check fails without them (26 Dec, audit of ABI
-  95).** The DLSS refusal where the driver lacks an extension: no test on Windows fails if it is taken out. The barrier
-  before what a mesh pass reads (`makeMeshReadsReady`): all rounds of `mesh_shader_check.py` are clean under the layer's
-  shader-access checks, and that the layer sees such reads was shown once by hand, on the core's device (a mesh draw
-  recorded without its barrier is reported for the task and the mesh stage, one with it is not;
-  `.artifacts/evidence/native_core/mesh_shaders/20261226_abi95_layer_control`). Fix (C++): a harness control for each in
-  `stage_control`, as `device_without_mesh_shader`, and a check that must fail under it. Owner: whoever makes the
-  core's next build.
-- [ ] **A texture that an ordinary pass samples too costs a mesh pass a barrier in every record (26 Dec, audit of ABI
-  95).** Qt notes it as read by the fragment stage alone, `noteMeshReads` (`mesh_shader_pass.cpp:877`) leaves it so, and
-  the next record's mesh pass waits for all earlier commands again although nothing wrote to it. Correct, but perhaps
-  a stall. First time it once, with such a texture and without; mend it only if it shows. Owner: whoever makes the
-  core's next build.
+- [ ] **The start's own transition holds one long frame where the Visualizer joins (26 Dec): 106 ms, 185 to 198 before
+  27 Dec** (a 4 s start with Extruded Bubble, so that the join falls inside it; in the usual 2 s start 51, before 67).
+  The GUI thread held it: at its first draw the Visualizer imported its modules and read its shader files. Since
+  27 Dec both are done ahead on the pool (`native_route.prepare_mode`, asked for as the owner is configured), and its
+  Python part takes 5 to 10 ms where it took 65 to 76. What is left: some 34 ms inside the core's call that takes the
+  program (`composite_mode_program`, `mode.py:1218`), which unpacks and reads all its shader files on the GUI thread
+  with Python's lock held, and some 24 ms of the render thread's first records right after it. Fix (C++): unpack them
+  ahead on the pool into one store for the process (`UnpackedShaders` belongs to one item today), without the lock, and
+  let the program take them from there. The frame of 300 to 480 ms at the transition's end lies on a still picture and
+  is seen by nobody. Evidence: `.artifacts/evidence/native_core/transition_start/20261227_m_long2`. Owner: the builder
+  of the cores.
+- [ ] **On a display where nothing moves the next transition is not prepared (27 Dec).** The idle warm-up takes its
+  steps after frames that are rendered anyway. With only a clock it goes on about once a second, so its last step, the
+  run drawn ahead, came 3 to 7 s after a change (two of nine not within 9 s); without a clock or a Visualizer it stands
+  still. Such a run begins at its beginning, but the standing photo waits 30 to 240 ms for it, by whether the driver has
+  its pipelines. Fix: let the idle step ask for its one frame where none comes; that widens `Spec.md`'s exception to "no
+  repaint-for-warmup", so the lead decides. Owner: the lead.
+- [ ] **Page Curl's start drawn ahead holds the GUI thread for 18 to 25 ms (27 Dec).** The others take 2 to 9. About
+  half of it are modules that its scene imports only there, the other half its page's grid, made in one go (9 ms the
+  first time, 4 later). It falls into the still time between two photos, and a playing Visualizer may lose a frame or
+  two to it. Fix: name those modules in its warm units (`next_quick_transition_warm_unit`) and make the grid on the
+  pool. Owner: whoever takes Page Curl next.
+- [ ] **The pictures of the last window stay on the card until another window draws (27 Dec, seen by a test).** A closed
+  window's device rests for the next one (`keepWindowDevice`), and its last photos and fields with it (two to four
+  pictures, 33 MB each at 4K); they go at the next window's first frame, so they never add up. Seen with hidden
+  windows (`composite_live`, `job_images`); whether a closed Dashboard page does it too was not looked at. Fix (C++):
+  free what waits when a device goes to rest. Owner: the builder of the cores.
 - [ ] **`shadow_map_check.py` fails on a soft edge since 22 Dec (found 26 Dec).** Round `through`,
   `no_step_in_the_soft_edge`: the largest step from pixel to pixel is 0.062 where 0.06 is allowed. The core is not the
   cause: the same build with the shadow's text of before `65c8caf98` (the levels read as a smooth curve) gives 0.045,
