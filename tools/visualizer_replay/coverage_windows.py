@@ -1,4 +1,4 @@
-"""Coverage selection for the fast long-clip proof (``Docs/Guides/Native_Parity_And_Timing_Proof.md`` section 3; part 2
+"""Coverage selection for the fast long-clip proof (``Docs/Guides/Native_Port_Playbook.md`` 2.1; part 2
 of ``Current_Plan.md``'s fast-proof box): which windows of a take a port's pixel layer draws, chosen from layer L's
 records of one continuous run of the take from its cold start, and the report that proves they cover it.
 

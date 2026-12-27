@@ -519,7 +519,7 @@ gap (`Docs/Architecture/Compositor_Architecture.md` → Display power).
 
 Preserve all current-mode personality and behavioral goldens.
 
-The stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`) additionally bind Bubble trajectory,
+The stored Bubble references (`Docs/Guides/Visualizer_Proofs.md`) additionally bind Bubble trajectory,
 elasticity, transients, source freshness, logical cadence, edge survival, state-to-screen timing, and final continuity.
 
 Non-default viewport aspect must not be implemented by anisotropically stretching Bubble circles,

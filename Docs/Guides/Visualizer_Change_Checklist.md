@@ -51,7 +51,7 @@ Use this before changing visualizer runtime, geometry, rendering, CUSTOM behavio
       texts).
 - [ ] A feature with a switch gets its key in `tools/visualizer_replay/pixel_keys.py`; a change of a look takes that
       feature's keys again in the same commit, and no other key may move ([how to prove a
-      change](Fast_Reactivity_Baselines.md#0-start-here-proving-a-change)).
+      change](Visualizer_Proofs.md)).
 - [ ] A new mode says on its registry entry what it does while paused, which source its frame answers for and the
       sentence of its Settings page (`core/settings/visualizer_mode_registry.py`); `mode_capabilities.py` reads them,
       and no list of mode names is kept elsewhere for it. It also lists its slice model
@@ -422,7 +422,7 @@ When a mode change may select a different CUSTOM layout profile:
 
 ## 8. Bubble
 
-The stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`) are what binds. Geometry changes are
+The stored Bubble references (`Docs/Guides/Visualizer_Proofs.md`) are what binds. Geometry changes are
 configuration, never another clock. Do not retune Bubble simulation to hide presentation, configuration-ownership or
 resize defects. Preserve continuous positional evolution, collisions, trails, ghosts/pop/transients, protected
 renderer-visible consequences and source freshness.

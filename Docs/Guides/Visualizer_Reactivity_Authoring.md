@@ -1,11 +1,11 @@
 # Visualizer Reactivity Authoring Guide
 
 Status: **authoring guidance for reactivity work the operator asks for**. Proof triggers and reference replacement:
-`Docs/Guides/Fast_Reactivity_Baselines.md` sections 1.1 and 9.2.
+`Docs/Guides/Visualizer_Proofs.md` sections 8 and 9.
 
 This guide collects the signal-selection and response-shaping lessons that SRPSS modes repeatedly had to rediscover
 independently. It does **not** replace a mode's accepted goldens, the stored reactivity references
-(`Docs/Guides/Fast_Reactivity_Baselines.md`), the Visualizer Presentation guardrail, or an explicitly authored
+(`Docs/Guides/Visualizer_Proofs.md`), the Visualizer Presentation guardrail, or an explicitly authored
 mode-specific contract. Those remain stronger when they are more specific.
 
 The purpose is to stop a new mode from spending days repeating already-proven failure patterns: dead post-AGC response,
@@ -628,8 +628,7 @@ from 1.0 and changed resting shells.
 ### How to measure Parity+ (all tools are sidecars; production never imports them)
 
 These metrics and the worktree comparison judge an intended reactivity change, as diagnostics. Proof that nothing else
-moved, and the replacement of stored references, belong to `Docs/Guides/Fast_Reactivity_Baselines.md` (sections 1.1 and
-9.2).
+moved, and the replacement of stored references, belong to `Docs/Guides/Visualizer_Proofs.md` (sections 8 and 9).
 
 ```powershell
 # Floor-ON 2D reference vs the mode's own floor-OFF feed, both recomputed from recorded PCM:
@@ -648,7 +647,7 @@ moved, and the replacement of stored references, belong to `Docs/Guides/Fast_Rea
   (sitting between states). `range` divides by the median, so lifting the median shrinks it even when the
   absolute swing is unchanged — also compare **absolute p05/median/p95** of radius/nominal.
 - Plot curves before trusting medians: the first EB overlay showed the *input* was pinned, which no
-  simulation metric revealed. Then render native pixels (layer P of `Docs/Guides/Fast_Reactivity_Baselines.md`;
+  simulation metric revealed. Then render native pixels (layer P of `Docs/Guides/Visualizer_Proofs.md`;
   `extruded_bubble_forensics` no longer captures pixels) for the same window before and after.
 - Compare against the previous revision from a temporary `git worktree` with the current sidecar tools copied in.
 - Tests should state Parity as a **relative** oracle (mode vs 2D on the same clip and window, e.g.
@@ -992,7 +991,7 @@ Calm still steadying the trace.
 
 Read these for the cases behind this guide rather than copying their old implementation literally:
 
-- `Docs/Guides/Fast_Reactivity_Baselines.md` and `Docs/Guides/Native_Parity_And_Timing_Proof.md` — the stored L/P/T/C
+- `Docs/Guides/Visualizer_Proofs.md` — the stored
   references and the proof method for behavioral shape and temporal fidelity.
 - `Docs/Historical_Bugs.md` **U-02 Bubble / Blob Signal-Contract Trap** — dead smoothed/post-AGC hold vs raw-energy
   blowout, stale-event replay, hot-chorus hard-ceiling failure.

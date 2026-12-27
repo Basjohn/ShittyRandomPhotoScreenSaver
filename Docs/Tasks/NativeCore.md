@@ -117,7 +117,7 @@ is the only global order.
   - [ ] A Qt 6.12.1 native-mode check on Display 1 (1B.14's D1 session) with the explicit validation layer. Runtime
     pins, venv and module are upgraded; no bump or build is pending. Host/composite receipts:
     `.artifacts/evidence/native_core/n2_2/20261201_qt6121_host/`, `n2_4/20261201_qt6121_composite/`. Settings runs
-    without the layer do not close it; compare reactivity through `Fast_Reactivity_Baselines.md` section 11, never
+    without the layer do not close it; compare reactivity through `Visualizer_Proofs.md` section 10, never
     restamp or recapture.
 
 - [ ] N0.7 remaining Qt 6.12 checks (the rest of 6.12 is researched in `Docs/Future_Work/Qt_6_12_Gains.md`; qtbase and

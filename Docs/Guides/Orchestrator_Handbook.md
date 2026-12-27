@@ -293,9 +293,9 @@ section records why. The rules check and the compaction line spend no model toke
    section Y", plus only what the item cannot say (the review point where it must stop, files another agent is in,
    anything the operator said that day). Never restate the environment rules. Never narrow or rewrite a proof in the
    brief from memory: before writing one, open the owning checklist for the change's kind (a port:
-   `Native_Port_Playbook.md` sections 1, 2 and each section 3 primitive it uses, and `Native_Parity_And_Timing_Proof.md`
-   section 3's "A port" list (or "A transition port") and its section 5 row; an optimisation or core change: the [proof
-   guide's section 0](Fast_Reactivity_Baselines.md#0-start-here-proving-a-change) and section 3's regression-guard rule)
+   `Native_Port_Playbook.md` sections 1, 2 and each section 3 primitive it uses, and `Visualizer_Proofs.md`
+   section 8's "A port" list (or "A transition port") and its section 5 row; an optimisation or core change: the [proof
+   guide's sections 1 to 6](Visualizer_Proofs.md) and its section 8)
    and name it in the brief ("its proof is that list, every bullet"), so the agent reads the documented list, not the
    lead's summary of it. The plan box (or the brief, where the box cannot) must also carry these, because the agent
    never sees the lead's memory (22 Nov: all four were missing from the N5.2f hitch brief and the Extruded Bubble defect
@@ -384,7 +384,7 @@ The operator caught five of these. Prose rules did not hold, so these are gates 
    defect box needs only the first line.
 2. **Guards in the tool, not in the brief** (mistake-proofing). A long-running tool prints its runs and estimated
    minutes before it starts. Over about 10 minutes, it refuses without an explicit `--full` and prints the scoped
-   command (thresholds and triggers: `Fast_Reactivity_Baselines.md` 1.1). It refuses a run that cannot judge.
+   command (thresholds and triggers: `Visualizer_Proofs.md` 8). It refuses a run that cannot judge.
    Practitioner guidance on agent cost agrees: gate before the run; a report afterwards is no control.
 3. **Stop-loss at every notice.** Each agent notice or operator message asks of every running job: is its remaining
    output still needed? If not, stop it now. A finished fraction is no reason to continue, and stopping never waits
@@ -658,7 +658,7 @@ defaults, the installer script) are committed and pushed at once, silently.
   context, so the next task goes to a successor even when it is related; the handover page and the journal carry what
   the last one learnt.
 - **Proofs after acceptance are regression guards.** A core change re-proves only the modes it is likely to touch;
-  all modes only after major work or a likely knock-on (`Native_Parity_And_Timing_Proof.md` section 3 owns the rule).
+  all modes only after major work or a likely knock-on (`Visualizer_Proofs.md` section 8 owns the rule).
 - **Unattended runs need no quota.** A headless check, a cost round or a live run that only needs its results read
   later starts as soon as the machine allows, not when a slot or a usage window frees.
 - **The lead's own context.** The lead's turns cost the most. No check-in turns that only restate status; batch

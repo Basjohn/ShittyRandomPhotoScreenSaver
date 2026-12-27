@@ -117,7 +117,7 @@ water and fine relief were.
 **This list is a new primitive's whole proof, on Vulkan** ([Vulkan
 first](../../Guardrails.md#non-negotiable-boundaries)). It has no old picture to match, so the parity rules,
 recorded-take coverage and OpenGL halves of the [port playbook](../../Guides/Native_Port_Playbook.md) and [native proof
-guide](../../Guides/Native_Parity_And_Timing_Proof.md) do not apply: use the playbook's port checklist and the
+guide](../../Guides/Visualizer_Proofs.md) do not apply: use the playbook's port checklist and the
 primitive's own section, and the guide only for timing in the running saver. OpenGL owes one check: the host mode, with
 the feature off, draws there as before. Paths below and in sheets start at repo root. Harness basenames resolve under
 `native/core/python/`. Recheck source before acting on historical catalogue statuses. Keep each measurement runnable by

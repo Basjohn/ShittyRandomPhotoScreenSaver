@@ -153,7 +153,7 @@ persist canonical codes, and size labels retain their existing thousandths units
 imports are repaired by the canonical typed spec rather than retained in a second permissive Bubble model path.
 This declaration migration does not change simulation, renderer equations, audio analysis or cadence. Full-output
 native replay/GPU comparison is routed through `Docs/Reference/Harness_Index.md`; audible/physical timing remains
-subject to the T layer of `Docs/Guides/Native_Parity_And_Timing_Proof.md`.
+subject to the T layer of `Docs/Guides/Visualizer_Proofs.md`.
 
 ### Spectrum display filtering
 
@@ -744,8 +744,7 @@ stored Bubble references (what binds) rather than reviving phase-specific gates.
 
 ## 12. Bubble timing and viewport
 
-Bubble's reactivity and timing proof is `Docs/Guides/Fast_Reactivity_Baselines.md` (layers L, P, T, C) and
-`Docs/Guides/Native_Parity_And_Timing_Proof.md`.
+Bubble's reactivity and timing proof is `Docs/Guides/Visualizer_Proofs.md`.
 
 Bubble is a canary for shared timing and must not receive mode-specific cadence hacks to hide
 presentation defects.
@@ -780,7 +779,7 @@ rather than hidden by retuning the historical ramp.
 
 Normal Pause/Play must not turn into renderer/window recreation. Current timing/reactivity authoring guidance lives in
 `Docs/Guides/Visualizer_Reactivity_Authoring.md`; the reactivity and timing proof (stored references, layers L/P/T/C) is
-`Docs/Guides/Fast_Reactivity_Baselines.md`.
+`Docs/Guides/Visualizer_Proofs.md`.
 
 **Reactivity without Dynamic Floor:** no mode may depend on Dynamic Floor (it learns a level from the track and degrades
 as a song continues). `get_bubble_energy_bands` divides by `_raw_bass_avg`, which only adapts while the floor is ON;
@@ -916,7 +915,7 @@ Use:
 
 - deterministic authored-behavior goldens;
 - logical scheduler tests;
-- the stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`);
+- the stored Bubble references (`Docs/Guides/Visualizer_Proofs.md`);
 - source freshness tests;
 - real renderer/output tests where visibility matters;
 - canonical settings/preset -> technical-engine/logical/presentation owner routing;

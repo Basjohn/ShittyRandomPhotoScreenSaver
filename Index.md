@@ -47,7 +47,7 @@
 - **Tools and harnesses:** [Tooling](Docs/Reference/Tooling.md) lists scripts under `tools/`, `scripts/` and
   `native/core/python/`, plus historical P1 evidence, with their flags, owners and outputs; [Harness
   Index](Docs/Reference/Harness_Index.md) routes recurring acceptance commands and the core's bounded translucent proof.
-  [Scoped reactivity commands](Docs/Guides/Fast_Reactivity_Baselines.md#181-select-the-work-explicitly) plan or compare
+  [Scoped reactivity commands](Docs/Guides/Visualizer_Proofs.md#4-stored-reactions-does-the-music-still-do-the-same) plan or compare
   one affected case; the same guide owns when each proof runs (1.1), durable reference compatibility across driver,
   Windows and ABI updates, and re-baselining (9.2). [Spectrum filter
   reproduction](Docs/Diagnostics/Spectrum_Filter_Reproduction.md) separates frozen-input response, native visual
@@ -150,7 +150,7 @@ handbook do.
 | immutable Qt resources, editable assets and automatic regeneration | `Spec.md` → Settings themes / native backdrop; `Docs/Guides/10_WIDGET_GUIDELINES.md` → asset ownership |
 | rules every dispatched agent follows (worktree environment, tests, forbidden actions, report shape) | `Docs/Guardrails/Agent_Worktree_Rules.md` |
 | native core P3 contracts and proofs (D1–D17): transport, ownership, Parity+, async jobs, rollout, generic programs, targets, meshes/buffers, compute and post stages; scoped progress estimate | `Docs/Future_Work/Native_Core_P3_Decisions.md` |
-| native Bubble replay, fade and component diagnostics / optimization evidence limits | `Docs/Guides/Native_Bubble_Diagnostics.md`; `Docs/Guides/Native_Parity_And_Timing_Proof.md` |
+| native Bubble replay, fade and component diagnostics / optimization evidence limits | `Docs/Guides/Native_Bubble_Diagnostics.md`; `Docs/Guides/Visualizer_Proofs.md` |
 | native Bubble owner parity: reproduced residual, component controls, statistics and eliminated explanations | `Docs/Future_Work/Native_Bubble_Parity_Investigation.md` |
 | native core history (not instructions): the P1 spike, the P3 decisions' evidence and rejected alternatives, the Vulkan audit's figures | `Docs/Historical_Work/Native_Core_P1_Spike.md`, `Native_Core_P3_Decisions_History.md`, `Native_Core_Vulkan_Audit.md` |
 | the native core module `_srpss_native_core` (what it holds, its ABI (`EXPECTED_ABI` in `rendering/native/loader.py`), mesh shaders where the device has them, device-loss recovery and its rounds in `native/core/python/device_loss_check.py`, its proofs, how the lead builds it) | `native/core/README.md`; `rendering/native/` (the one Python importer, plus each ported mode's program, shader and value modules); `Docs/Tasks/NativeCore.md` |
@@ -176,8 +176,8 @@ handbook do.
 | Visualizer reactivity authoring | `Docs/Guides/Visualizer_Reactivity_Authoring.md` |
 | Whether any mode's light flickers (epilepsy limits, WCAG 2.3.1 and ITU-R BT.1702-3), measured in drawn pixels on the recordings | `tools/visualizer_replay/light_flicker.py`; `tests/test_light_flicker.py` |
 | How well any mode's drives follow the voice, on the recordings through production DSP (scores against each song's own PCM vocal band, spreads and pinning) | `tools/visualizer_replay/vocal_tracking.py`; `Docs/Guides/Visualizer_Reactivity_Authoring.md` §2C |
-| Fast reactivity hashes, protected recording corpus, warm windows, native timing identity/coverage and proof budgets | `Docs/Guides/Fast_Reactivity_Baselines.md`; each mode's store compare runs once its boxes in `Docs/Tasks/NativeModes.md` pass |
-| **Proving a Visualizer change, step by step:** which proof answers which question, the pixel keys, two trees compared, the stored reactions, how to read CHANGED | [Fast_Reactivity_Baselines.md, section 0](Docs/Guides/Fast_Reactivity_Baselines.md#0-start-here-proving-a-change); `tools/visualizer_replay/pixel_keys.py`, `same_pictures.py`, `reactivity_plan.py` |
+| Fast reactivity hashes, protected recording corpus, warm windows, native timing identity/coverage and proof budgets | `Docs/Guides/Visualizer_Proofs.md`; each mode's store compare runs once its boxes in `Docs/Tasks/NativeModes.md` pass |
+| **Proving a Visualizer change, step by step:** which proof answers which question, the pixel keys, two trees compared, the stored reactions, how to read CHANGED | [Visualizer_Proofs.md, sections 1 to 6](Docs/Guides/Visualizer_Proofs.md); `tools/visualizer_replay/pixel_keys.py`, `same_pictures.py`, `reactivity_plan.py` |
 | Spectrum display-filter boundary reproduction and measured viewport limits | `Docs/Diagnostics/Spectrum_Filter_Reproduction.md`; `tools/visualizer_replay/spectrum_filter_diagnostic.py`; no fix is open in the task documents |
 | Visualizer visual tuning: offscreen preview, side-by-side sheets, measurement, pixel-identity proof | `Docs/Guides/Visualizer_Visual_Tuning.md` |
 | Shared lab context/target, production-host input experiments, bounded capture and retirement | `Docs/Guides/Visualizer_Labs.md`; `tools/labs/render_target.py` |
@@ -283,9 +283,8 @@ handbook do.
 | Games You Follow product/source/CUSTOM | `Docs/Reference/Steam_Games_You_Follow.md` |
 | system master-volume OSD | `Docs/Reference/System_Volume_OSD.md` |
 
-- [Native parity and timing proof](Docs/Guides/Native_Parity_And_Timing_Proof.md): the four layers (logic, pixels,
-  timing, cost) every native port and optimisation passes, how much to run, the remaining ports and the long-term
-  control.
+- [Proving a Visualizer change](Docs/Guides/Visualizer_Proofs.md): reaction, picture, smoothness and cost, each with its own proof;
+  what a port owes besides is in the [port playbook](Docs/Guides/Native_Port_Playbook.md).
 
 ## Performance/freshness baseline
 
@@ -306,8 +305,7 @@ For a new mode or meaningful reactivity change, read:
 2. `Docs/Guides/Visualizer_Reactivity_Authoring.md`;
 3. `Docs/Guides/Visualizer_Change_Checklist.md`;
 4. `Docs/Guardrails/Visualizer_Presentation.md`;
-5. `Docs/Guides/Fast_Reactivity_Baselines.md` and `Docs/Guides/Native_Parity_And_Timing_Proof.md` when Bubble/shared
-   timing could be affected;
+5. `Docs/Guides/Visualizer_Proofs.md`;
 6. `Docs/Reference/Visualizer_Reference.md`;
 7. relevant Historical Bug negative controls.
 

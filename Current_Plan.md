@@ -68,7 +68,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - Builds: GitHub native-module builds have standing operator authorization (30 Nov); frozen product builds/installers
   still need a request.
 - What a mode draws is held by its [pixel
-  keys](Docs/Guides/Fast_Reactivity_Baselines.md#9-pixels-a-few-keyed-sums-and-before-against-after) (operator, 27 Dec):
+  keys](Docs/Guides/Visualizer_Proofs.md#2-pixel-keys-is-the-picture-still-the-picture) (operator, 27 Dec):
   all ten modes have them.
 - Visual work is judged on rendered pixels against its target (`Docs/Guides/Visualizer_Visual_Tuning.md`), and any claim
   of "fixed" needs the failure reproduced first.
@@ -258,10 +258,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        builder's (the [Python audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4). With them the code
        that stored whole takes of pixels: **only layer P**, in `native_stream_player.py` (`--store`),
        `native_record_identity.py`, `reactivity_plan.py`, `reactivity_store.py`, `recordings.json` and `record.py`,
-       their tests, and what the [guide's](Docs/Guides/Fast_Reactivity_Baselines.md) sections 10, 14.2, 17 D and 18 say
-       about P. **What stays** (plan audit, 27 Dec): those files themselves with everything of layer L, the reactivity
-       proof in use, and its stores; the frozen settings, from which the pixel keys are drawn too; and `gl_resources`,
-       `gl_query` and `offscreen_target`, on which the `game60` load, labs and 33 GPU test files stand. After it:
+       their tests, and what the [guide's](Docs/Guides/Visualizer_Proofs.md#13-special-tools) section 13 says about P.
+       **What stays** (plan audit, 27 Dec): those files themselves with everything of layer L, the reactivity proof in
+       use, and its stores; the frozen settings, from which the pixel keys are drawn too; and `gl_resources`, `gl_query`
+       and `offscreen_target`, on which the `game60` load, labs and 33 GPU test files stand. After it:
        `pixel_keys.py check`, one L compare, and `visualizer_live_check.py --load game60` starts.
   - *Code only, interface and Python:*
     1. [x] [Looking at a Visualizer's page in Settings](Docs/Tasks/QoL.md) does not choose it (26 Dec).
@@ -332,8 +332,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   (`Agent_Worktree_Rules.md`). Operator, 12 Dec: "if you need load when we don't have any remember we have --game60":
   a take that needs load while none runs uses game60 without a question card.
 
-- Every port and optimisation is proved by one method, `Docs/Guides/Native_Parity_And_Timing_Proof.md` (layers L, P, T,
-  C); per-mode tools are named in each mode's own guide.
+- Every port and optimisation is proved by one method, [Proving a Visualizer
+  change](Docs/Guides/Visualizer_Proofs.md); per-mode tools are named in each mode's own guide.
 
 ### Run order
 

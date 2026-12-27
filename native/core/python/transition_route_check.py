@@ -245,7 +245,7 @@ N52D_VARIANTS = {
     "block_spins_both_4x": {"motion_blur": True, "motion_trails": True, "samples": 4, "request_direction": "left",
                             "edge_glass": "Both"},
 }
-#: N5.2d's rule (the lead, 21 Nov; ``Native_Parity_And_Timing_Proof.md`` section 3's N5.2d notes): the piece-edge flip
+#: N5.2d's rule (the lead, 21 Nov; ``Native_Port_Playbook.md`` 2.2): the piece-edge flip
 #: class. A small piece's edge that lies within a rasteriser's sub-pixel snap of a pixel centre covers it in one frame
 #: and not the other: the core draws its targets top row first (F1), so its edges snap mirrored from Python's (proved:
 #: Python drawn upside down differs from itself by exactly the native frame's flips, and the native frame equals Python
@@ -841,7 +841,7 @@ def round_draw(core, engine, app, api: str, variants, work: Path, out: Path) -> 
     return {"pass": all(checks.values()), "checks": checks, "facts": facts}
 
 
-#: The performance step's cost (``--cost``; Native_Parity_And_Timing_Proof.md section 3, "A transition port": C per pass
+#: The performance step's cost (``--cost``; Native_Port_Playbook.md 2.2: C per pass
 #: at 2560 x 1440 and 4K on both backends): the layer's record of the run (the environment's copy and chain once, the
 #: scene's passes, the composite) timed by the core's GPU timer over COST_FRAMES frames of the effect, median and p90;
 #: OpenGL also times the Python renderer (``TransitionCapture.benchmark``, 12 frames) for context, and (N5.2h) the

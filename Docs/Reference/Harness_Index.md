@@ -129,7 +129,7 @@ drawn light against the epilepsy limits (WCAG 2.3.1, ITU-R BT.1702-3),
 `python tools/visualizer_replay/pixel_keys.py check [MODE ..]` whether the modes still draw the pictures they drew (a
 few stored sums for each feature; all in two to three minutes),
 `python tools/visualizer_replay/same_pictures.py draw|compare` whether two trees draw the same pictures of a preset,
-from any view, at 4K ([both, step by step](../Guides/Fast_Reactivity_Baselines.md#0-start-here-proving-a-change)),
+from any view, at 4K ([both, step by step](../Guides/Visualizer_Proofs.md)),
 `python -m tools.visualizer_replay.mode_load --modes MODE ... --details High Performance` what a mode asks of card and
 processor at each 3D Quality, preset and size (through `tools/run_turn.py --alone`), and
 `python -m tools.visualizer_replay.mode_audit` audits the modes in its `MODES` (Spectrum, Oscilloscope, DevCurve,
@@ -175,7 +175,7 @@ fixtures and local clips are retained unchanged; re-record music to obtain detai
 **Canonical local real-music corpus.** The operator-authored current set is the nine takes admitted on 30 Nov, after the
 first corpus (`balanced`, `heavy1`, `quiet_intro`, `quiet_intro2`) was lost:
 `tools/baselines/reactivity/recordings.json` names each with its hash, and [Fast Reactivity
-Baselines](../Guides/Fast_Reactivity_Baselines.md#2-the-real-music-corpus-is-local-copyrighted-input-never-repository-content)
+Baselines](../Guides/Visualizer_Proofs.md#10-what-is-stored-and-why-it-can-be-trusted)
 owns the rules. They lie under `logs/visualizer_recordings/`. They are intentionally not normal GODZIP payload and must
 not be replaced by synthetic clips when a plan/guardrail asks for real recorded music. `recorded_clips()` is the
 selection authority: suffixed archived/derived takes such as `*_v1`, later `*_vN`, and `*_noevents` stay on disk for
@@ -465,7 +465,7 @@ cycles; explicit tracing adds actual admitted/drawn logical companions when prov
 repeat/age values describe observed samples only. Both readers validate finalized `.health.json` receipts against their
 exact retained segment bytes; absent receipts stay unknown and pruning is explicit. Clean sink health does not prove
 source event emission or native freshness acceptance. Missing or ambiguous joins refuse revision metrics.
-`Fast_Reactivity_Baselines.md` section 12 owns the identity contract and validation status. Plain `--frame-trace`
+`Visualizer_Proofs.md` section 10 owns the identity contract and validation status. Plain `--frame-trace`
 remains the low-observer binary trace. Add `--gui-stall-stacks` only when all-thread Python stacks are needed for a
 steady-state GUI-wake stall; that companion is separately admitted and disarms during lifecycle windows. Its wakes are
 the Visualizer's, which a Settings session parks, so with the same admission each Settings session runs a GUI-thread
@@ -789,7 +789,7 @@ longer in the current tree; fixture/golden data remains evidence and must not be
 replay presenter.
 
 Do not regenerate goldens merely because implementation ownership changed. For Bubble, the stored references and proof
-layers are `Docs/Guides/Fast_Reactivity_Baselines.md`.
+layers are `Docs/Guides/Visualizer_Proofs.md`.
 
 ## 6. Visualizer logical-runtime permanent gates
 
@@ -1918,7 +1918,7 @@ docstring before running one. Anything that opens a window is operator-only (pro
   checks that each method shows a moving picture. Plan and figures: `Docs/Tasks/NativeCoreOneBuild.md`, step 0.
 - `tools/visualizer_replay/reactivity_plan.py`: read-only `--mode M` inventory and coverage blockers, or explicit
   material selection with a capture/compare cost preview. No audio reads, Qt/native startup, replay or writes.
-  Unknown costs remain unknown; corpus/store/runtime provenance is checked only by execution. Fast guide 18.1
+  Unknown costs remain unknown; corpus/store/runtime provenance is checked only by execution. the proof guide
   owns the scoped recipes; `tests/test_reactivity_plan.py` guards selection and the no-replay boundary.
 - `tools/visualizer_replay/spectrum_filter_diagnostic.py`: one explicit verified recording prefix, two sequential
   CPU/offscreen production owners, separate target/display/native bars and rise/fall reversal metrics. No GPU/native
@@ -1938,23 +1938,22 @@ docstring before running one. Anything that opens a window is operator-only (pro
   `*.before.json.xz` and the report and the console name `replaced_drawn_on`; without the flag it is refused, and a
   scoped capture into it always is. A standalone `native_stream_player --store capture` without `--drawn-on` warns that
   the store will read as OpenGL-made) and `native_stream_player.py` (hidden GPU P):
-  `Docs/Guides/Fast_Reactivity_Baselines.md` owns the current Vulkan baseline method and implementation status;
-  `Native_Parity_And_Timing_Proof.md` owns the L/P/T/C separation and explicit backend/port diagnostics. Both use
+  `Docs/Guides/Visualizer_Proofs.md` owns the method. Both use
   `--out` in the evidence layout. Select one mode/material/layer; `--stored` is the explicit complete one-mode set (when
-  each run happens: fast guide 1.1; re-baselining: its 9.2). The player defaults to Vulkan; OpenGL diagnostics require
+  each run happens: the guide's 8; taking a store again: its 9). The player defaults to Vulkan; OpenGL diagnostics require
   explicit selection. Expanded P uses its verified presentation descriptor with `--scale card`; `--scale 4k` alone is
   only target-allocation diagnostics. `--readback-start-input N --readback-end-input END` selects warm windows: every
   prefix frame renders, only the fixed range reads back. It rejects missing prefix/changed target identity, checks
   Vulkan capture determinism, stops at the first mismatch and saves its frame. Old `--windows` draw selection is not a
-  warm acceptance window. See Tooling for arguments and the fast guide for remaining integration. L store selection uses
+  warm acceptance window. See Tooling for arguments and the proof guide for remaining integration. L store selection uses
   manifest material (`--recording TAKE [--window NAME --role ROLE --run KEY]`, or `--stored`), verifies
   corpus/fixture/module provenance before replay and stages selected L/P captures until every run passes. P first probes
   the selected Vulkan device/driver/Qt identity with zero material frames, then requires it to match the stored
-  identity. Interrupted publication or changed references refuse explicitly. The fast guide owns remaining
+  identity. Interrupted publication or changed references refuse explicitly. The proof guide owns remaining
   adapter/resource coverage and acceptance status; direct player controls remain diagnostic evidence. Format 3's
   `native_stream_resources.py` transports actual mesh/texture/remove calls and program epochs;
   `native_stream_adapters.py` shares production program/schema mappings with the stream-cost consumer, keeping
-  Spectrum's dedicated item API. See Fast guide 18.1–18.5 for scoped recipes, resource validation and unsupported-policy
+  Spectrum's dedicated item API. See the proof guide for scoped recipes, resource validation and unsupported-policy
   refusals.
   `native_record_identity --delivery-only --presentation expanded --display-pixels W H --dpr R --display-style STYLE` is
   a separate CPU diagnostic: one actual expanded owner from before seed/input zero, complete ordered deliveries, no L
@@ -1963,7 +1962,7 @@ docstring before running one. Anything that opens a window is operator-only (pro
   L capture also stores `response_view.py`'s whitelisted aggregate view in the same transaction. Passing compares
   collect nothing; failed L gets one scoped `--response-only` ordinary replay with no L packing/digests. Missing or
   malformed views are reported explicitly; Bubble pools active radii without coordinates and Waveform's count-only
-  limitation remains visible (Fast guide 18.5).
+  limitation remains visible (the proof guide).
 - `native/core/python/select_msvc_toolset.py` (build.cmd's MSVC toolset choice), `vk_validation.py` (the
   validation-message rule every harness shares), `composite_analysis.py`, `probe_analysis.py`, `timer_analysis.py` (pure
   judgements their harnesses and tests import): libraries, no command.

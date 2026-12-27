@@ -4,9 +4,8 @@ Bubble's own tools for each proof layer and its Display 1 timing control. The ow
 probes (`bubble_native_diagnostics`) judged the native item against the Python renderer; they went with it (one
 renderer, `Current_Plan.md`). Findings and retained receipts of the port are in [Native Bubble Parity
 Investigation](../Future_Work/Native_Bubble_Parity_Investigation.md). The class-word upload failure is recorded in
-[R-238](../Historical_Bugs/R-238_OpenGL_Unsigned_Uniform_Arrays_Dropped_Class_Words.md); [Native Parity And Timing
-Proof](Native_Parity_And_Timing_Proof.md) owns the separate recorded-music optimization gate; the stored references are
-in [Fast Reactivity Baselines](Fast_Reactivity_Baselines.md).
+[R-238](../Historical_Bugs/R-238_OpenGL_Unsigned_Uniform_Arrays_Dropped_Class_Words.md); the proofs and the stored
+references are in [Proving a Visualizer Change](Visualizer_Proofs.md).
 
 ## Display 1 timing control
 
@@ -19,8 +18,8 @@ clocks.
 
 ## Optimisation gate
 
-The rules for what to run, how much, and when it passes belong to `Native_Parity_And_Timing_Proof.md` (layers L, P, T,
-C and its change-type table). This section names only Bubble's own tools for each layer:
+The rules for what to run, how much, and when it passes belong to `Visualizer_Proofs.md` (sections 1 and 8). This
+section names only Bubble's own tools for each layer:
 
 - **L:** `tools/visualizer_replay/bubble_parity.py` save/compare, and the real-music byte-parity lock
   (the `bubble_fidelity.py` observer), for any change that touches the simulation, settings or packing; the stored

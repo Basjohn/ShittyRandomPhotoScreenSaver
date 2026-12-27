@@ -785,7 +785,7 @@ budget from measured controls and required fidelity. Existing EB/transition meas
 - [ ] Observe shader/resource creation at bounded hidden warm-up, no first-visible-frame compile burst, no allocation or
   respecification in steady draw, and no inactive per-frame imports, FFT/history queries, simulation or preparation.
 - [ ] Separate logical/GUI/render timing and freshness from GPU drain. If CPU batches hold the GIL, a cheap-looking
-  simulation tick can still starve the GUI. Check loaded-desktop traces and the T layer (`Docs/Guides/Native_Parity_And_Timing_Proof.md`) when shared pathways are affected.
+  simulation tick can still starve the GUI. Check loaded-desktop traces and the T layer (`Docs/Guides/Visualizer_Proofs.md`) when shared pathways are affected.
 - [ ] Resize one owner at a time: diagnostic output target, scene target, reflection/defocus and camera projection.
   The diagnostic target's successful resize does not prove scene resources follow; failed allocation must be loud,
   preserve valid owned state for cleanup and never return a stale successful-looking preview.

@@ -1,4 +1,4 @@
-"""The proof recordings (``tools/recording_corpus.py``; ``Docs/Guides/Fast_Reactivity_Baselines.md`` section 2): the
+"""The proof recordings (``tools/recording_corpus.py``; ``Docs/Guides/Visualizer_Proofs.md`` section 10): the
 committed manifest, the protected master (copied, never linked, never replaced), the verify/restore path, admission,
 the recorder's refusal of an admitted name and ``tools/worktree_prepare.py``'s hash check.
 

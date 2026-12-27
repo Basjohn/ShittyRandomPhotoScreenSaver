@@ -205,4 +205,4 @@ before solid hysteresis; neither epsilon snapping nor the 0.1 s settle branch ca
 0.656 px peak-to-peak versus 0.126 px at Calm 0. A bounded caller cap-2 experiment removes that synthetic cycle but
 loses moderate recorded events and is rejected. No shared-filter or hysteresis correction is admitted by this port.
 Keep this evidence for the separately authorized shared-mechanism review; do not claim Extra Calm is universally
-monotonic or infer physical latency from these automated results. Intentional reading replacement remains Fast guide 11.1.
+monotonic or infer physical latency from these automated results. Taking a store again: the [proof guide](../Guides/Visualizer_Proofs.md), 9.

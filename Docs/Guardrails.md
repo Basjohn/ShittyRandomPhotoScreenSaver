@@ -131,7 +131,7 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   ratio against recent history may size a response; attack/release followers, simulation history and event-admission
   thresholds remain valid (`Guides/Visualizer_Reactivity_Authoring.md` §2B). Proof replays preserve existing pipeline
   state from input 0; a passing hash neither permits new adaptive gain nor closes a known authoring violation.
-- **Reactivity proof:** `Guides/Fast_Reactivity_Baselines.md` owns immutable local recordings, frozen acceptance
+- **Reactivity proof:** `Guides/Visualizer_Proofs.md` owns immutable local recordings, frozen acceptance
   fixtures, fixed warm windows, layer L's material and proof budgets. The picture is protected by a few stored sums a
   mode, keyed by feature (operator, 27 Dec; the guide's 9): a change of a look takes its own feature's keys again in the
   same commit, and any other key that moves is damage. Never edit a mutable preset to repair an oracle, reselect a

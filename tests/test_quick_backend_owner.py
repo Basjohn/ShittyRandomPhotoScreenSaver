@@ -352,7 +352,7 @@ def test_gpu_pass_timing_is_switched_on_and_drained_only_when_admitted(admitted,
         qt_app.processEvents()
         timing = [call for call in calls if call[0] in ("timer", "drain")]
         assert timing == ([("timer", True), ("drain", True, ("sample",))] if admitted else [])
-        # Native_Parity_And_Timing_Proof, a stall's kind: a frame trace switches the C++ phase stamps on whether or not the GPU timer is admitted.
+        # Visualizer_Proofs 7, a stall's kind: a frame trace switches the C++ phase stamps on whether or not the GPU timer is admitted.
         assert [call for call in calls if call[0] == "stamps"] == [("stamps", True)]
         # What the core recorded is counted always; the trace takes it at a presented frame.
         assert calls.count(("work",)) == 1

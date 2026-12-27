@@ -351,7 +351,7 @@ GPU-free tests of the step in hand. *Debt:* none of the limits bends the design.
   `test_native_core_timer.py`, `test_native_upscale_step.py`, `test_run_drawable.py` and the guard files, on the module
   the workflow gave back.
 - [ ] Steps 2 to 7 change nothing that is drawn, so there is no pixel compare ([the
-      rule](../Guides/Fast_Reactivity_Baselines.md#9-pixels-a-few-keyed-sums-and-before-against-after)): the lead draws
+      rule](../Guides/Visualizer_Proofs.md#2-pixel-keys-is-the-picture-still-the-picture)): the lead draws
       a real frame of each mode and looks, and runs one short L compare of Spectrum and Bubble.
 - [ ] `Docs/Guides/Upscalers_DLSS_FSR.md` ("once per size change"), `native/core/README.md`, the audit's findings 1, 8,
   9, 16, 17 and 18 marked built, this file deleted when its boxes are done.

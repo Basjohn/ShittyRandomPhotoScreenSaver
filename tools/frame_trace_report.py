@@ -890,7 +890,7 @@ def _gpu_figure_lines(gpu_figures: dict[tuple[int, int], list[int]]) -> list[str
 
 
 def _print_stall_kinds(screen: int, native: list, python: dict) -> None:
-    """Native_Parity_And_Timing_Proof, a stall's kind: each Python phase slot's wait for the GIL and the render thread's own gaps, from the phases
+    """Visualizer_Proofs 7, a stall's kind: each Python phase slot's wait for the GIL and the render thread's own gaps, from the phases
     stamped in C++ (``rendering.native.frame_phases``), and every wait of 40 ms or more named by its kind."""
     if not native:
         return
@@ -1156,7 +1156,7 @@ def main() -> int:
         first_ns = ts_ns if first_ns is None or ts_ns < first_ns else first_ns
         last_ns = ts_ns if last_ns is None or ts_ns > last_ns else last_ns
         if event == NATIVE_FRAME_PHASE_EVENT and screen >= 0:
-            # Native_Parity_And_Timing_Proof, a stall's kind: the render thread's phases stamped in C++ (revision: the native cycle; aux: the phase).
+            # Visualizer_Proofs 7, a stall's kind: the render thread's phases stamped in C++ (revision: the native cycle; aux: the phase).
             native_phase_stamps[int(screen)].append((int(revision), int(aux), int(ts_ns)))
             continue
         if event == NATIVE_FRAME_WORK_EVENT:

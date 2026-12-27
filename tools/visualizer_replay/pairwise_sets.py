@@ -1,4 +1,4 @@
-"""Pairwise covering sets for the branch runs of Neon Lake and Extruded Spectrum (Fast_Reactivity_Baselines 1.2).
+"""Pairwise covering sets for the branch runs of Neon Lake and Extruded Spectrum (Visualizer_Proofs 10).
 
 Pure data and arithmetic, no Qt, native or settings imports: the store names its sentinels from here without loading the
 settings layer, and ``reactivity_settings`` builds each run's setting edge from the same rows."""

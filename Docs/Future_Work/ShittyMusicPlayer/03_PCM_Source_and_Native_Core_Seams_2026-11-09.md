@@ -186,7 +186,7 @@ costs; the ring's layout must let a native reader replace it without a change.
    Exercise channel mapping, clipping and fades separately. In conversion cases compare to the expected
    converted signal. Explain every quantisation change before reporting transparency.
 6. **Analysis.** Tap the resulting post-DSP stream once. Prove the source transaction below, calibration and
-   [production response](../../Guides/Native_Parity_And_Timing_Proof.md). Killing or parking a consumer must
+   [production response](../../Guides/Visualizer_Proofs.md). Killing or parking a consumer must
    drop analysis work without blocking delivery. No second FFT. Slices 1 and 2 belong to MC, 3 to 6 to M3.
 
 ### Output-device hotplug

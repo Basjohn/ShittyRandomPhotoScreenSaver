@@ -1042,7 +1042,7 @@ recordings live **only on the local Windows checkout** at
 `samesea_sustainedchallenge`, `ragdoll_quiet_intro_loud_end1`, `1985_loud1`, `anything_mixed2`,
 `cindarellaman_heavy2`, `dontyouseemetrying_mixed`, `growingpains_triplehitbeat`). They replaced `balanced`, `heavy1`,
 `quiet_intro` and `quiet_intro2`, which were lost that day; a protected master copy now lies outside every checkout
-([Fast Reactivity Baselines](Guides/Fast_Reactivity_Baselines.md) section 2). This
+([Proving a Visualizer Change](Guides/Visualizer_Proofs.md) section 10). This
 local path and these recordings are a standing part of reactivity evaluation; do **not** delete their mention when
 updating this guide, silently replace them with synthetic clips, or expect normal Godzips to contain them.
 `tools.visualizer_replay.record.recorded_clips()` selects the active takes and deliberately ignores archived/derived
@@ -2448,7 +2448,7 @@ physical host is retired and must not be restored. `tests/test_visualizer_replay
 **active**, test-owned post-DSP replay authorities. The maintained `destination` profile includes the replay test. Its
 offline logical/Quick-snapshot result is not real GPU pixels, live capture or scheduler evidence. Current
 temporal/viewport tests provide complementary coverage; Bubble's specific protection is the stored references of
-`Docs/Guides/Fast_Reactivity_Baselines.md`.
+`Docs/Guides/Visualizer_Proofs.md`.
 
 The deterministic replay uses committed synthetic feature clips under `tests/fixtures/visualizer_replay/v1/`,
 **independent frozen settings** under `tests/fixtures/visualizer_frozen_settings/` and the reviewed reference at

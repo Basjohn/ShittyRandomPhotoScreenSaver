@@ -129,8 +129,8 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
        operator has judged them, the material is frozen.
     2. By day, about as long as another Tier 2 mode took: a frozen fixture `sphere_tier2_fixture.json`; the windows and
        sentinels chosen once from Sphere's own responses (its zones, the voice's places, the hits' lights, the
-       fragments), as the [guide](../Guides/Fast_Reactivity_Baselines.md) says in 4 to 9 and shows for the others in
-       18.6 to 18.12. The inventory has a proposal already: `reactivity_plan --mode sphere`.
+       fragments), as the [guide](../Guides/Visualizer_Proofs.md#10-what-is-stored-and-why-it-can-be-trusted) says in
+       10. The inventory has a proposal already: `reactivity_plan --mode sphere`.
     3. At night, in the background, silent and with no window: capture, then compare, High and Vulkan only. The
        set is a few hundred KB (`sphere_L.json.xz`); no pixels are stored (operator, 26 Dec).
     4. Done when the compare is identical, a deliberately wrong control fails, `sphere` leaves the deferred list in

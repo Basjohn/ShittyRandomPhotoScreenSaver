@@ -1,4 +1,4 @@
-"""Whether two trees draw the same pictures of a preset, piece by piece (Docs/Guides/Fast_Reactivity_Baselines.md 0.3).
+"""Whether two trees draw the same pictures of a preset, piece by piece (Docs/Guides/Visualizer_Proofs.md 3).
 
     same_pictures.py draw OUT --mode MODE --preset N --passage FROM:TO:PICTURES .. [--set KEY=JSON ..] [--tree DIR]
     same_pictures.py compare BEFORE AFTER

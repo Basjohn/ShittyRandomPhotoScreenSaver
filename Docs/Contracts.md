@@ -1321,7 +1321,7 @@ world uniformly (R-181).
 
 Every registered Visualizer mode must support viewport extent through its declared presentation capability. Bubble is
 not an exception and must not be re-gated to hide a defect. Preserve focused reflow proof and the stored Bubble
-references (`Docs/Guides/Fast_Reactivity_Baselines.md`), including equal renderer-content stream/drift head/trail travel
+references (`Docs/Guides/Visualizer_Proofs.md`), including equal renderer-content stream/drift head/trail travel
 for the same consume-once transient at canonical, wide and tall extents. Bubble presentation now uses
 `sqrt(content_width * content_height / 1.5)` as its response-height reference, following the operator rejection of
 height-only aspect coupling. The full logical radius waveform remains unchanged; same-area reshaping preserves pixel

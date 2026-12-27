@@ -255,7 +255,7 @@ def acceptance_settings(mode: str, run_key: str | None, fixture_settings: dict |
                 moved = {key: value for key, value in runs[run_key].items() if base.get(key) != value}
                 if run_key == GENERATED_RUN:
                     # Every control moved, but only those there when the run was admitted: a newer one stays off and gets
-                    # a sentinel of its own (Fast_Reactivity_Baselines.md 11.2).
+                    # a sentinel of its own (Visualizer_Proofs.md 10).
                     newer = set(filter_mode_read_settings(mode, moved)) - admitted_settings_keys(mode)
                     moved = {key: value for key, value in moved.items() if key not in newer}
                 settings.update(moved)

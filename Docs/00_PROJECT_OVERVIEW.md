@@ -68,7 +68,7 @@ top/bottom    -> viewport height
 
 Bubble is included and its capability policy is no longer an accepted place to hide a reflow defect. Committed runtime
 viewport truth is distinct from the temporary CUSTOM working override. Viewport changes reconfigure the spatial domain
-while preserving the stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`); they never stretch finished
+while preserving the stored Bubble references (`Docs/Guides/Visualizer_Proofs.md`); they never stretch finished
 pixels or redefine simulation cadence.
 
 **Visualizer preservation rule:** wide/tall adaptation may not globally compress Bubble renderer-facing head radius,

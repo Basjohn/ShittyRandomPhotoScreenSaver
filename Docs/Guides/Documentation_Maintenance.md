@@ -91,7 +91,7 @@ does not retire a future design that still has a purpose.
 
 - **Every method, rule or contract has exactly one owning document.** Other documents and plan boxes link to it and
   never restate it. If restating a rule seems necessary, move it to its owner instead. Example: the native proof
-  method is owned by `Docs/Guides/Native_Parity_And_Timing_Proof.md`. The playbook, the per-mode guides and the plan
+  method is owned by `Docs/Guides/Visualizer_Proofs.md`. The playbook, the per-mode guides and the plan
   link to it; a per-mode guide names only that mode's tools.
 - **Keep handoffs outside maintained documentation.** Use the live plan for sequencing and ignored
   `.artifacts/handover/` for journals and any requested disposable `handoff.md`. Temporary checklists follow

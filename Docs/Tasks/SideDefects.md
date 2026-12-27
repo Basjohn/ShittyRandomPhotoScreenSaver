@@ -87,14 +87,12 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] <a id="documents"></a>**The documents have outgrown their readers** (460 files, 100,600 lines; 244 of the files
       are historical records). The operator asked on 27 Dec whether a consolidation pass and a general audit are needed,
       and chose: the proof guides first, then the read-only audit of the rest (the lead's own work; no builder gets new
-      work for now). Seen the same day in the [proof guide](../Guides/Fast_Reactivity_Baselines.md) alone:
-      - about half of its 1,900 lines are finished checklists, old build numbers and evidence paths (17, 18.3 to 18.12);
-      - 4.1, 4.2, 10, 14.2 and 18 still order picture proofs of whole takes, which went on 26 Dec;
-      - [the parity guide](../Guides/Native_Parity_And_Timing_Proof.md) repeats its layers, its triggers and its
-        before-and-after method in other words;
-      - the lead wrote a third page beside the two before reading them to the end (folded back in as its section 0).
+      work for now). 
+      - [x] (1) The proof guides are one: [Proving a Visualizer Change](../Guides/Visualizer_Proofs.md), 300 lines for
+        2,500 (27 Dec). Half of the old text was finished checklists, part of it still ordered proofs that are gone, and
+        both guides said the same in other words. It is the pattern for the rest.
 
-      The order: (1) the proof guides become one short guide, as the pattern for the rest; (2) a read-only audit of
+      Then (2) a read-only audit of
       every other document but the historical records, one verdict each: keep, merge, shorten, out of date; (3) then one
       area after the other, each rule kept in one place, finished history out (git keeps it).
 - [ ] <a id="stored-proofs"></a>**One of the eight stored reactivity checks can judge nothing yet: Extruded Bubble's
@@ -102,7 +100,7 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       Oscilloscope and Spline Curve were the same as their stores; Extruded Spectrum, Neon Lake and Waveform are taken
       again. Sphere and Concrete Rain have none. Its thirteen stored runs differ from today in the settings identity
       only. Owner: the lead, **once, before the merge of the glass builder's last piece (Ice Passage), which closes the
-      mode's pass** ([the guide's rule for a full set](../Guides/Fast_Reactivity_Baselines.md)); about 19 minutes on one
+      mode's pass** ([the guide's rule for a full set](../Guides/Visualizer_Proofs.md)); about 19 minutes on one
       processor thread:
       `python tools/visualizer_replay/native_record_identity.py --mode extruded_bubble --store compare --stored --readmit-provenance --full --milestone-reason "..." --out .artifacts/evidence/visualizers/extruded_bubble/reactivity/<date>_readmission`.
       - *Ruling (operator, 25 Dec):* no mode reacts otherwise than expected now; what lies outside the reactivity proofs
@@ -120,7 +118,7 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       - [ ] *Extruded Bubble* refuses before it replays ("missing or stale material provenance", all 13 runs): the mode
         has gained settings since the capture (`5ffbe8489`), and since 24 Dec its record is version 12. Capture again
         once the ice film is merged, so that it is done once.
-      - [x] *Extruded Spectrum* refused too ([why](../Guides/Fast_Reactivity_Baselines.md)). Captured again 25 Dec,
+      - [x] *Extruded Spectrum* refused too ([why](../Guides/Visualizer_Proofs.md)). Captured again 25 Dec,
             layer L: 11 runs in 41 s, and the same on a second replay. The three branch runs without the cast shadow are
             gone from it, because their runs draw the shadow now.
 - [x] **Extruded Bubble's paced session lost 0.05 to 0.17 s of audio (22 Dec, cured 24 Dec).** Its first step loaded 33

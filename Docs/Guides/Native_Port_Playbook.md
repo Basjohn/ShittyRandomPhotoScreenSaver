@@ -85,14 +85,14 @@ found in this kind of code: the port proves it absent, with the negative control
     judged by rule (b) and the mode's own references; a transition may admit them as a guarded class.
 18. **Registration comes last.** Offering a mode on a backend (`GENERIC_MODE_SETTINGS`, the descriptor's
     `renderer_backends`) is the port's last code step, after rule (a) and rule (b) pass
-    (`Native_Parity_And_Timing_Proof.md`). Layer T needs the registration to time the native path, so the lead
+    (`Visualizer_Proofs.md`). Layer T needs the registration to time the native path, so the lead
     registers it in the main checkout uncommitted, runs layer T (its Vulkan live run is also the D10 rehearsal), and
     commits the registration once T passes. A commit that registers before rule (b) passes is held out (D10).
 
 ## 2. The standard proof (named "standard" in each section)
 
 The full method across logic, pixels, timing and cost, and how much of each to run for a port or an optimisation,
-is in `Native_Parity_And_Timing_Proof.md`.
+is in `Visualizer_Proofs.md`.
 
 Every port, on the primitive's own harness in `native/core/python/*_check.py`, on OpenGL and Vulkan in a hidden host
 (`Docs/Guardrails/Agent_Worktree_Rules.md`; `Handbook` section 8):
@@ -101,8 +101,8 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   the shared tolerance (checklist 9) with the mask named: the translucent pixels found by drawing the reference over
   two backgrounds or from its own alpha, or the pixels a blended layer sums into; float textures judged by their own
   ulp (D12 "The pixel tolerance"). Bounds are the measured worst times 1.5, stated beside their measured reasons.
-- A Visualizer mode: owner-level parity on recorded music, logic, timing and cost; `Native_Parity_And_Timing_Proof.md`
-  owns the method (layers L, P, T, C; material, how much to run, acceptance). It is not repeated here. With the Python
+- A Visualizer mode: owner-level parity on recorded music, logic, timing and cost; `Visualizer_Proofs.md`
+  owns the method. It is not repeated here. With the Python
   renderer gone, a mode's own harness (`spectrum_check.py`, `devcurve_check.py` and the modes built on it) proves the
   item's contract on the product route's delivered records (`delivered_records.py`); its blocks, pixels and Vulkan
   against OpenGL are the stored baselines' and `native_stream_player.py`'s. A transition:
@@ -120,10 +120,51 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   existing user (accepted modes, transitions) stays byte for byte on its current path and needs no re-proof.
   Changing what an existing shared path does for its current users is the lead's decision first, never a port's.
 - The earlier harnesses rerun unchanged only where the port's change reaches them (D15 choice C, narrowed by the
-  regression-guard rule, `Native_Parity_And_Timing_Proof.md` section 3): the harness of every primitive or core path
+  regression-guard rule, `Visualizer_Proofs.md` section 8): the harness of every primitive or core path
   the port's C++ touches, named with the reason in the report. A data-only port reruns none but its own; all of them
   only after a change to a path every mode shares (the generic content, the route, the packet ABI's layout).
 - Run each negative control in its own process (checklist 6).
+
+### 2.1 How much a port proves
+
+The proofs themselves are in [Proving a Visualizer Change](Visualizer_Proofs.md). A port needs more than a later change:
+
+- **All C++ first, then one build** and at most one fix build. No proof runs before the module that merges is built;
+  until then its tests, the harness rounds of what was touched, and a 30 s look at the mode. The build count never bends
+  the design: a defect is mended at its owner, never by a workaround in Python, and what a change replaces goes with it.
+- **Material:** the three 60 s takes `ragdoll_quiet_intro_loud_end1`, `human_heavy1` and `nightsolong_acousticsoft1`,
+  from a cold start, frozen settings, each reaction mode by itself, each half reported by itself: adaptive state drifts
+  late. The 5.5 s Studio clip is a look during development, never a proof.
+- **Reactions:** every input of every take, once. A fix is confirmed on the runs that showed the fault plus one other.
+- **Pictures:** one whole take for each reaction mode, and from the other takes windows chosen by the record's extremes
+  (`tools/visualizer_replay/coverage_windows.py`), at least one from the last 15 s of each. A window starts drawing
+  early enough to fill what the card remembers (ribbons, rings, blur); its simulation always runs from the first input.
+- **The mode's own response tool,** before against after, for each reaction mode; it runs beside the reactions.
+- **Smoothness** once, at acceptance; **cost** per pass at 2560 x 1440 and 4K, on both backends.
+- What places a draw in its window (the quad matrix, a target's size) is not in the record, so only pictures prove it.
+- **Neon Lake, Extruded Spectrum and Sphere** (operator, 28 Nov) exist to prove primitives: a reasonable likeness is
+  enough and a gain in the picture is welcome, named in the plan with a before and after. Extruded Spectrum's reaction
+  keeps its full weight. Nothing half-built is excused by this.
+- Before the long set the agent reports its runs and minutes, and the lead approves it in one message.
+
+### 2.2 A transition port
+
+Fidelity and performance, nothing else (operator, 21 Nov): no recorded takes, no reactions, no response tools.
+
+- **Fidelity:** `native/core/python/transition_route_check.py`, the whole duration and several pairs of pictures. Rule
+  (a) is judged against stored Python frames (`transition_references.py`; a missing or changed one is refused, never
+  drawn in its place), rule (b) is Vulkan against OpenGL. The tolerances have names, each with its reason and its
+  measured worst in the harness (`N52C_*`, `N52D_EDGE_FLIPS_*`, `JIGSAW_RULE_A`, `BLINDS_FLAT_RULE_A`, `BEAM_RULE_B`).
+  They admit the flips two rasterisers make on moving edges. A shifted piece, a patch, a colour shift or a streak across
+  the motion fails.
+- A pose that is degenerate in itself (a slat exactly edge-on) is checked beside it, never excused by a wider bound.
+- A vertex stage that writes its own clip depth ends with `native_clip_depth`'s line: Vulkan's depth is 0 to w, OpenGL's
+  -w to w. Without it half of every slab was cut away.
+- A transition need not match Python 1:1 (operator); exactness past the guarded bounds is not chased.
+- **Performance:** cost per record at 2560 x 1440 and 4K (`--cost`, Crossfade the control), then one native Vulkan run
+  (`tools/preflip_pack.py --rows "transition/<id>/*" --name POST --backend native-vulkan
+  --app-arg=--graphics-backend=vulkan`). It passes with no gap over 33 ms inside a run; its frame rate is not the figure.
+- A transition is offered on Vulkan when both hold.
 
 ## 3. Sections by primitive
 

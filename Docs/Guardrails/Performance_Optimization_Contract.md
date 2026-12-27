@@ -493,7 +493,7 @@ freshness/reactivity/latency-tail acceptance contract above.
 - Tool output cannot authorize any change forbidden by the reactivity/freshness/latency-tail checklist above.
 
 The operator-authorized Bubble equal-area response correction is documented in `Docs/Reference/Visualizer_Reference.md`
-and protected by R-69 and the stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`); since R-170 it
+and protected by R-69 and the stored Bubble references (`Docs/Guides/Visualizer_Proofs.md`); since R-170 it
 sizes the canonical card's radius unit, which every card shape uses (times the capacity zoom `world_scale`). It does not
 authorize viewport-dependent performance caps, aspect speed/count modifiers, DSP attenuation, temporal smoothing changes
 or compression of already projected Ghost/history.
