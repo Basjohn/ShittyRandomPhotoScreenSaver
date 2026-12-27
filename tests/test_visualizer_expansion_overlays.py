@@ -632,28 +632,41 @@ def test_a_hover_changes_nothing_of_standing_system_stats(display, stats_card):
     assert lowest == [1.0]
 
 
+class _Beneath(QQuickItem):
+    """What lies under the overlays: it notes the presses and wheel turns that reach it."""
+
+    def __init__(self, parent) -> None:
+        super().__init__(parent)
+        self.reached: list[str] = []
+        self.setSize(parent.size())
+        self.setZ(-1.0)
+        self.setAcceptedMouseButtons(Qt.MouseButton.LeftButton)
+
+    def mousePressEvent(self, event) -> None:
+        self.reached.append("press")
+
+    def wheelEvent(self, event) -> None:
+        self.reached.append("wheel")
+
+
 @pytest.mark.qt
-def test_the_hover_regions_take_no_press_and_no_wheel(display, stats_card):
-    """What a press and a wheel turn over the rows reach is the same with Show On Hover on and off."""
+def test_a_press_and_the_wheel_go_through_the_hover_region(display, stats_card):
     from PySide6.QtCore import QPoint
     from PySide6.QtGui import QWheelEvent
 
-    reached = []
-    for hover in (False, True):
-        _draw_stats(display, stats_card, always_show=True, hover_reveal=hover)
-        _settle(display, lambda: float(_prop(_slot(display, STATS), "presence")) >= 1.0)
-        point = _centre(_slot(display, STATS))
-        _pointer(display, point)
-        assert _prop(_slot(display, STATS), "hoverHeld") is hover
-        _pointer(display, point, QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton)
-        grabber = display.window.mouseGrabberItem()
-        _pointer(display, point, QEvent.Type.MouseButtonRelease, Qt.MouseButton.LeftButton)
-        wheel = QWheelEvent(point, point, QPoint(), QPoint(0, 120), Qt.MouseButton.NoButton,
-                            Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
-        QCoreApplication.sendEvent(display.window, wheel)
-        reached.append((grabber.objectName() if grabber is not None else None, wheel.isAccepted()))
-        _pointer(display, AWAY)
-    assert reached[0] == reached[1]
+    _draw_stats(display, stats_card, always_show=False, hover_reveal=True)
+    slot = _slot(display, STATS)
+    beneath = _Beneath(_layer(display))
+    point = _centre(slot)
+    _pointer(display, point)
+    _settle(display, lambda: _prop(slot, "hoverHeld") is True and float(_prop(slot, "presence")) >= 1.0)
+    _pointer(display, point, QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton)
+    _pointer(display, point, QEvent.Type.MouseButtonRelease, Qt.MouseButton.LeftButton)
+    QCoreApplication.sendEvent(display.window, QWheelEvent(
+        point, point, QPoint(), QPoint(0, 120), Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.NoScrollPhase, False))
+    assert beneath.reached == ["press", "wheel"]
+    _pointer(display, AWAY)
 
 
 @pytest.mark.qt
