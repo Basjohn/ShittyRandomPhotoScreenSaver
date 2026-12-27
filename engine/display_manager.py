@@ -2363,14 +2363,19 @@ class DisplayManager(QObject):
             return
         mode = str(owner.controller.mode_id)
         next_mode = None
+        from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
+
+        # Every mode a click may ask for, the next of the cycle first: its modules load in this job, not at the click
+        # (Extruded Bubble's take longer than the fade-out that ``prepare_mode`` has).
+        activation = getattr(getattr(owner.controller, "settings_model", None), "mode_activation", None)
+        coming, following = [], str(next_visualizer_mode_id(mode, activation))
+        while following != mode and following not in coming:
+            coming.append(following)
+            following = str(next_visualizer_mode_id(following, activation))
         resolve_mode = getattr(settings, "resolve_visualizer_mode_activation", None)
         if callable(resolve_mode) and _takeover_coordinator(self) is None:
             # The expanded view's cycle skips modes it cannot expand; its next mode is not prepared.
-            from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
-
-            model = getattr(owner.controller, "settings_model", None)
-            candidate = str(next_visualizer_mode_id(mode, getattr(model, "mode_activation", None)))
-            next_mode = candidate if candidate != mode else None
+            next_mode = coming[0] if coming else None
         manager_ref = weakref.ref(self)
 
         def prepare() -> None:
@@ -2388,6 +2393,9 @@ class DisplayManager(QObject):
                 except Exception:
                     logger.warning("[VIS_PRESETS] Preparing the next preset steps failed mode=%s", mode,
                                    exc_info=True)
+                from rendering.quick.visualizer.native_route import load_modes
+
+                load_modes(coming)
             finally:
                 from core.threading.manager import ThreadManager
 

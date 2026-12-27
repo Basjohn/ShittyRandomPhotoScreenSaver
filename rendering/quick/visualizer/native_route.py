@@ -39,6 +39,7 @@ import sys
 import threading
 import uuid
 import weakref
+from collections.abc import Iterable
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable, NamedTuple
@@ -1048,6 +1049,12 @@ def _run_preparation(mode_id: str, *works: Callable[[], None] | None) -> None:
                 work()
         except Exception:
             logger.exception("[NATIVE_ROUTE] %s's preparation failed (its first draw does that work itself)", mode_id)
+
+
+def load_modes(mode_ids: Iterable[str]) -> None:
+    """A worker's work once the Visualizer has settled: what the first draw of each mode a click may ask for loads."""
+    for mode_id in mode_ids:
+        _run_preparation(str(mode_id), functools.partial(_prepare_first_draw, str(mode_id), None))
 
 
 def load_ahead(mode_id: str, thread_manager: Any | None) -> None:
