@@ -26,6 +26,7 @@ from typing import Any
 from core.visualizer_engine.native_schema import (
     NativeLayout, NativeSchema, NativeSchemaError, native_schema_id, validate_record_head)
 from core.visualizer_engine.packet_abi import MODE_CODES
+from core.visualizer_engine.record_numbers import INT_LIMIT, field_kind, record_numbers
 
 MODE_ID = "sphere"
 VERSION = 6
@@ -33,10 +34,9 @@ SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 
 
 def _member_entries() -> tuple[tuple[str, str, int], ...]:
-    from core.visualizer_engine.extruded_spectrum_native_schema import field_kind
-    from rendering.native.sphere_values import state_fields
+    from rendering.native.sphere_values import member_numbers, state_fields
 
-    return tuple((name, *field_kind(kind)) for name, kind in state_fields())
+    return tuple((name, *field_kind(kind, member_numbers(kind))) for name, kind in state_fields())
 
 
 MEMBER_ENTRIES = _member_entries()
@@ -50,26 +50,14 @@ _COHORTS = 4
 _RANGES = {"sphere_u_cohort_count": _COHORTS}
 
 
-def _int_limit() -> int:
-    from core.visualizer_engine.extruded_spectrum_native_schema import INT_LIMIT
-
-    return INT_LIMIT
-
-
 #: The core's range rules (a u32 scalar's only: the cohorts' section, lane and outtake arrays are the producer's to
 #: keep in range, ``SphereParticleCohort``'s validation).
 FIELD_CHECKS: tuple[tuple[str, str, int], ...] = (
-    *((name, "at_most", _RANGES.get(name, _int_limit())) for name, kind, count in MEMBER_ENTRIES
+    *((name, "at_most", _RANGES.get(name, INT_LIMIT)) for name, kind, count in MEMBER_ENTRIES
       if kind == "u32" and count == 1),
     ("outtake", "at_most", 1),
     ("drawn", "at_most", 1),
 )
-
-
-def _numbers(name: str, kind: str, count: int, value: Any) -> object:
-    from core.visualizer_engine.extruded_spectrum_native_schema import _numbers as numbers
-
-    return numbers(name, kind, count, value)
 
 
 def project(frame: Any, presentation: Any, reflection: Any = None) -> dict[str, object]:
@@ -87,9 +75,9 @@ def project(frame: Any, presentation: Any, reflection: Any = None) -> dict[str, 
     for name, kind, count in MEMBER_ENTRIES:
         if name not in filled:
             raise NativeSchemaError(f"Sphere's frame has no value for {name}")
-        values[name] = _numbers(name, kind, count, filled[name])
-    values["outtake"] = _numbers("outtake", "u32", 1, fields["outtake"])
-    values["drawn"] = _numbers("drawn", "u32", 1, fields["drawn"])
+        values[name] = record_numbers(name, kind, count, filled[name])
+    values["outtake"] = record_numbers("outtake", "u32", 1, fields["outtake"])
+    values["drawn"] = record_numbers("drawn", "u32", 1, fields["drawn"])
     return values
 
 

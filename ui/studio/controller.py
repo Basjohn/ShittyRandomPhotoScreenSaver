@@ -1626,6 +1626,27 @@ class StudioController(EditorController):
         self.state = "idle"
         self.open()
 
+    def _on_presented(self) -> None:
+        super()._on_presented()
+        self._load_the_other_modes_ahead()                  # the reveal's ceiling may have shown the window before this
+
+    def _on_shown_in_full(self) -> None:
+        super()._on_shown_in_full()
+        self._load_the_other_modes_ahead()
+
+    def _load_the_other_modes_ahead(self) -> None:
+        """Once the window is on screen and its first frame has been drawn, whichever comes last."""
+        if self.state != "presented" or not self._shown_in_full:
+            return
+        from core.threading.manager import ThreadManager
+        from rendering.quick.visualizer.native_route import load_ahead
+
+        try:                                      # the modes a switch may bring: no switch imports here
+            load_ahead([mode_id for mode_id, _title in self.modes() if mode_id != self.adapter.mode_id],
+                       ThreadManager.get_app_shared())
+        except RuntimeError:                      # the manager shut down between the lookup and the submit
+            logger.debug("[STUDIO] No mode is loaded ahead: the pool has ended")
+
     # --------------------------------------------------------------- frames
     def _on_session_changed(self, reason: str) -> None:
         if reason in ("commit", "undo", "redo"):

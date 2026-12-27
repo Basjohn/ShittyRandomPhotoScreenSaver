@@ -16,13 +16,14 @@ the lead on 12 Nov 2026):
   refused (``PayloadRefused``), counted, not acknowledged, and the stream is reported failed. It never guesses, skips
   silently or falls back to the other decoder.
 
-The per-mode schemas live in their own modules, imported on first use, in two registries (audit N29 M5.1):
+The per-mode schemas live in their own modules, each imported when its mode is first asked for, in two registries (audit
+N29 M5.1):
 
 - ``_SCHEMA_MODULES``: the schemas the module compiles (``compiled_schemas``): a hand-written C++ consumer reads them
   (Spectrum). ``tools/native_frame_abi_header.py`` writes them into the C++ header and
   ``rendering.native.packet_reader.schema_table_differences`` compares them with a built module's.
 - ``_RUNTIME_SCHEMA_MODULES``: the schemas a generic mode's stream carries (``runtime_schemas``): the Python transport
-  knows them (``native_schemas``: the engine worker's encoder, the reference reader) and the core receives each at bind
+  knows them (``schema_for_mode``: the route's encoder; ``admit_slot_head``: the reference reader) and the core receives each at bind
   (``rendering.native.mode.schema_table_entry``), so adding or changing one never needs a module build and never makes a
   built module's table differ.
 """
@@ -286,52 +287,59 @@ class NativeSchema:
         return self.encode(snapshot.logical)
 
 
-_schemas: dict[int, NativeSchema] | None = None
-_runtime_ids: frozenset[int] = frozenset()
+#: mode id -> its schemas by id, filled when the mode is first asked for. Two threads that ask at once import the module
+#: once (Python's import lock) and store the same objects.
+_loaded: dict[str, dict[int, NativeSchema]] = {}
 
 
-def _load(modules: dict[str, str]) -> dict[int, NativeSchema]:
+def _mode_schemas(mode_id: str | None) -> dict[int, NativeSchema]:
+    """``mode_id``'s native schemas by id, its module alone loaded; empty for a mode without one."""
+    known = _loaded.get(mode_id)
+    if known is not None:
+        return known
+    both = set(_SCHEMA_MODULES) & set(_RUNTIME_SCHEMA_MODULES)
+    if both:
+        raise RuntimeError(f"modes {sorted(both)} are in both schema registries")
+    module = _SCHEMA_MODULES.get(mode_id) or _RUNTIME_SCHEMA_MODULES.get(mode_id)
+    if module is None:
+        return {}
     table = {}
-    for mode_id, module in modules.items():
-        for schema in import_module(module).SCHEMAS:
-            if schema.mode_id != mode_id:
-                raise RuntimeError(f"{module} defines a schema for {schema.mode_id}, not {mode_id}")
-            table[schema.schema_id] = schema
+    for schema in import_module(module).SCHEMAS:
+        if schema.mode_id != mode_id:
+            raise RuntimeError(f"{module} defines a schema for {schema.mode_id}, not {mode_id}")
+        table[schema.schema_id] = schema
+    _loaded[mode_id] = table
     return table
 
 
+def _table(modules: dict[str, str]) -> dict[int, NativeSchema]:
+    return {schema_id: schema for mode_id in modules for schema_id, schema in _mode_schemas(mode_id).items()}
+
+
 def native_schemas() -> dict[int, NativeSchema]:
-    """Every native schema this build knows (compiled and runtime), by schema id: what the Python transport encodes
-    and admits."""
-    global _schemas, _runtime_ids
-    if _schemas is None:
-        both = set(_SCHEMA_MODULES) & set(_RUNTIME_SCHEMA_MODULES)
-        if both:
-            raise RuntimeError(f"modes {sorted(both)} are in both schema registries")
-        compiled = _load(_SCHEMA_MODULES)
-        runtime = _load(_RUNTIME_SCHEMA_MODULES)
-        _runtime_ids = frozenset(runtime)
-        _schemas = {**compiled, **runtime}
-    return _schemas
+    """Every native schema this build knows (compiled and runtime), by schema id. It loads every mode's module: for
+    tools and tests; a running Visualizer asks for its own mode's (``schema_for_mode``)."""
+    return {**compiled_schemas(), **runtime_schemas()}
 
 
 def compiled_schemas() -> dict[int, NativeSchema]:
     """The schemas the module compiles (a hand-written consumer's): the C++ header's table, and what a built module's
-    table is compared with."""
-    return {schema_id: schema for schema_id, schema in native_schemas().items() if schema_id not in _runtime_ids}
+    table is compared with as the core loads."""
+    return _table(_SCHEMA_MODULES)
 
 
 def runtime_schemas() -> dict[int, NativeSchema]:
-    """The runtime schemas (generic modes): handed to the core at bind, never compiled."""
-    return {schema_id: schema for schema_id, schema in native_schemas().items() if schema_id in _runtime_ids}
+    """The runtime schemas (generic modes): handed to the core at bind, never compiled. Loads each one's module."""
+    return _table(_RUNTIME_SCHEMA_MODULES)
 
 
 def schema_for_mode(mode_id: str | None) -> NativeSchema:
-    """The newest native schema of ``mode_id``; a mode without one fails explicitly."""
-    candidates = [s for s in native_schemas().values() if s.mode_id == mode_id]
+    """The newest native schema of ``mode_id``; a mode without one fails explicitly. The first question about a mode
+    imports its module, so a coming mode is asked for ahead, off the interface's thread (``native_route.prepare_mode``)."""
+    candidates = _mode_schemas(mode_id)
     if not candidates:
         raise NativeSchemaError(f"mode {mode_id!r} has no native schema")
-    return max(candidates, key=lambda schema: schema.version)
+    return max(candidates.values(), key=lambda schema: schema.version)
 
 
 def validate_record_head(payload, schema: NativeSchema) -> None:
@@ -347,7 +355,7 @@ def validate_record_head(payload, schema: NativeSchema) -> None:
 
 # ------------------------------------------------------------------------------------------- head admission
 
-_KNOWN_MODE_CODES = frozenset(MODE_CODES.values())
+_MODES_BY_CODE = {code: mode_id for mode_id, code in MODE_CODES.items()}
 
 
 def admit_slot_head(payload_schema: int, mode_code: int, payload_bytes: int, *, accept: PayloadKind) -> None:
@@ -356,7 +364,7 @@ def admit_slot_head(payload_schema: int, mode_code: int, payload_bytes: int, *, 
     ``accept``: what this reader consumes. ``codec``: the tagged Python codec only (a native payload on a stream the
     Python codec consumes is refused: D2's one consumer per stream). ``native``: the native schemas this build knows."""
     schema, mode_code, payload_bytes = int(payload_schema), int(mode_code), int(payload_bytes)
-    if mode_code and mode_code not in _KNOWN_MODE_CODES:
+    if mode_code and mode_code not in _MODES_BY_CODE:
         raise PayloadRefused("mode", f"unknown mode code {mode_code} in the slot head")
     if schema == CODEC_SCHEMA:
         if accept != "codec":
@@ -368,14 +376,14 @@ def admit_slot_head(payload_schema: int, mode_code: int, payload_bytes: int, *, 
     if accept != "native":
         raise PayloadRefused("schema", f"a native payload (schema {schema:#x}) on a stream the Python codec consumes")
     schema_mode, version = parsed
-    if schema_mode not in _KNOWN_MODE_CODES:
+    if schema_mode not in _MODES_BY_CODE:
         raise PayloadRefused("mode", f"schema {schema:#x} names unknown mode code {schema_mode}")
     if schema_mode != mode_code:
         raise PayloadRefused("mode", f"schema {schema:#x} is for mode code {schema_mode}, the slot's is {mode_code}")
-    known = native_schemas()
+    known = _mode_schemas(_MODES_BY_CODE[schema_mode])
     found = known.get(schema)
     if found is None:
-        versions = [s.version for s in known.values() if s.mode_code == schema_mode]
+        versions = [s.version for s in known.values()]
         if not versions:
             raise PayloadRefused("schema", f"mode code {schema_mode} has no native schema in this build")
         newest = max(versions)
@@ -389,8 +397,9 @@ def admit_slot_head(payload_schema: int, mode_code: int, payload_bytes: int, *, 
 
 def decode_native_payload(payload_schema: int, payload: bytes) -> dict:
     """The reference reader's decode of an admitted slot's payload (the record's own head validated again)."""
-    schema = native_schemas()[int(payload_schema)]
-    return schema.decode(payload)
+    schema_id = int(payload_schema)
+    mode_code, _version = parse_native_schema_id(schema_id) or (0, 0)
+    return _mode_schemas(_MODES_BY_CODE.get(mode_code))[schema_id].decode(payload)
 
 
 __all__ = [
