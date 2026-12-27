@@ -136,3 +136,19 @@ def test_run_startup_settings_are_resolved_after_onboarding() -> None:
     onboarding = segment.index("_run_missing_sources_onboarding(app, settings)")
     interaction_read = segment.index("settings.get_bool('input.interaction_mode')")
     assert interaction_read > onboarding
+
+
+def test_a_start_without_pictures_tells_a_folder_out_of_reach_from_an_empty_one(tmp_path) -> None:
+    from core.sources.readiness import no_pictures_text
+
+    away, empty = str(tmp_path / "unplugged"), str(tmp_path)
+    both = no_pictures_text({"sources.folders": [away, empty]}).split("\n\n")
+    assert len(both) == 2 and away in both[0].splitlines() and empty in both[1].splitlines()
+    assert no_pictures_text({"sources.folders": [empty]}) == both[1]
+    assert no_pictures_text({"sources.folders": [away]}) == both[0]
+
+
+def test_the_page_for_choosing_pictures_is_a_place_settings_can_open_on() -> None:
+    from ui.settings_launch_targets import resolve_settings_launch_target
+
+    assert resolve_settings_launch_target("picture_sources").tab_key == "sources"

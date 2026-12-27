@@ -243,13 +243,11 @@ class ScreensaverEngine(QObject):
     - started: Engine started successfully
     - stopped: Engine stopped
     - image_changed: New image displayed (path)
-    - error_occurred: Error occurred (message)
     """
     
     started = Signal()
     stopped = Signal()
     image_changed = Signal(str)  # image path
-    error_occurred = Signal(str)  # error message
     
     # Class-level tracking for engine running state
     _instance_running = False
@@ -292,6 +290,9 @@ class ScreensaverEngine(QObject):
         # Image sources
         self.folder_sources: List[FolderSource] = []
         self.rss_coordinator: Optional[RSSCoordinator] = None
+        # The start ended because every folder was read and none gave a picture, with no online source to wait for:
+        # what ``main`` tells the user then (``core.sources.readiness.no_pictures_text``).
+        self.no_pictures = False
         
         # State - using EngineState enum for coherent lifecycle management
         # This replaces the previous boolean flags that caused the RSS reload bug
@@ -609,7 +610,6 @@ class ScreensaverEngine(QObject):
         
         except Exception as e:
             logger.exception(f"Engine initialization failed: {e}")
-            self.error_occurred.emit(f"Initialization failed: {e}")
             # Revert to UNINITIALIZED on failure
             self._transition_state(EngineState.UNINITIALIZED)
             return False
@@ -809,7 +809,7 @@ class ScreensaverEngine(QObject):
             # If we have no local images and no RSS sources at all, fail
             if not local_images and not self.rss_coordinator:
                 logger.error("No images found from any source")
-                self.error_occurred.emit("No images found")
+                self.no_pictures = True
                 return False
 
             # When RSS feeds exist, warm the disk cache first so cached
@@ -1655,7 +1655,6 @@ class ScreensaverEngine(QObject):
         
         except Exception as e:
             logger.exception(f"Engine start failed: {e}")
-            self.error_occurred.emit(f"Start failed: {e}")
             # Revert to STOPPED on failure
             self._transition_state(EngineState.STOPPED)
             return False

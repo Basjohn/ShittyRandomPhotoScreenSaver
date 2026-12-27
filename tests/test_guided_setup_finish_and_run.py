@@ -97,7 +97,7 @@ def test_a_settings_only_launch_reports_the_run_request_and_releases_settings() 
     events = []
 
     class Dialog:
-        def __init__(self, *_args):
+        def __init__(self, *_args, **_named):
             self.run_requested = True
 
         def show(self):
