@@ -169,20 +169,31 @@ Context
         a part whose share is 0 for dry stone, for the far road or for a street without that thing need not be worked
         out. No part gets coarser and none answers the music less. Proof: the street's eleven pixel keys
         (`tools/visualizer_replay/pixel_keys.py check`), and moments of the lead's own.
-  - [ ] **Ice Passage's ceiling drawn depth first (lead, 27 Dec; not tried; after Rain Slick's rate and the glass).**
-        The dearest preset that costs the same all the time (45 %), and `ice_masses` is 2.42 of its 5.02 ms. 95 floes
-        overlap, and each pixel of a floe that a nearer one hides is shaded all the same. The core can draw such a
-        pass's depth alone first ([a depth-only first run](Design/N6_7_Mesh.md#what-the-core-learns-next)), and the
-        ceiling does not use it; the stones lost by it, for there the bodies are the cost and not their pixels. The
-        picture stays the same to the bit, or it is not done. First count how many pixels are shaded twice, then time it
-        beside main in turns.
-  - [ ] **Ice Passage's floes hold it back (a proposal, nothing built).** The pass `ice_masses` falls from 2.42 to 1.52
-        ms under DLSS where the rule says about 1.08. Likely cause, not proven: it works out how fine to cut and march
-        the ice with the card's pixel (`specks_u_pixel` in `extruded_bubble_ice_masses.py`), so the smaller picture is
-        worked as finely as the full one. Giving that pass the smaller picture's pixel could bring up to about .45 ms
-        and may soften the finest veins, so it wants pictures beside the figure. *It shows without an upscaler, too* (27
-        Dec, the card held at its clocks): 4.96 ms at 4K, 2.23 at 1080p, 1.29 at 960x540, so about 1 ms hangs on no
-        size. Canopy Cut keeps .62 of 4.15 in the same way, Rain Slick .33 of 4.19.
+  - [~] **Ice Passage takes 39 % of the card for 46, the same picture to the bit (27 Dec).** What hung on no size (the
+        rest shrinks as it should): the floes' bodies, dearest of all, 1.05 ms of `ice_masses`' 2.65 at 4K, .58 at
+        1080p, .31 at 960x540; the dust behind the lumps .20 at any size, the bubbles' small mirror of the scene .16 and
+        its faces .10, the lumps' bodies about .10, the bubbles' trails .05. **Built:** a corner of a floe worked out
+        how far the floe's rim lies five times, the dearest thing in it; now a patch finds it once for each line from
+        the middle to the rim (33 times, not 605), and a patch that lies wholly beside the frame ends before its
+        corners. `ice_masses` 2.65 to 1.87 ms at 4K, 1.10 to .66 at 1080p, .49 to .27 at 960x540. The whole picture at
+        4K: 5.07 to 4.37 ms, under DLSS 3.86 to 3.20, under FSR 3.94 to 3.24; at 1080p 20 to 17 % of the card. 210
+        pictures of half a minute at 4K and 1080p, and 400 on end under DLSS and under FSR: no pixel apart. (A way
+        round, as cosine and sine, must not be handed from one part of a mesh stage to the next: that alone moved
+        corners by their last bit and 160 pixels with them.) The dearest step now is the light shafts', 1.92 ms at 4K
+        (scaled to 2.5 GHz, as the steps' figures here are); it shrinks with the size.
+
+        **Tried and not built:**
+
+    - *The ceiling drawn depth first:* 4 % of its shaded pixels lie under a nearer floe. The first run costs .50 ms and
+      saves .06, and the picture would change, for a hidden floe's glow adds to the picture today. What is shaded more
+      than once are pixels on the triangles' edges: 3.24 million for 2.08 million of ice.
+    - *Noises left out where they weigh nothing:* 2 % of the step, and a few pixels one level apart.
+    - *Proposal, not to the bit: the lumps' dust by a mesh stage,* each grain worked out once and not once a corner:
+      .17 ms less at every size, 3 % of the picture's time at 4K and 13 % at 960x540. The grains stand where they stood
+      but for the last bit; .03 % of the pixels differ, single points of dust by up to 50 levels, and 3x cut-outs side
+      by side show no difference. The patch and the pictures: `.artifacts/evidence/performance/glass/20261227_ice/`.
+    - *A coarser net for the largest floes, not advised:* 42 by 8 patches for 60 by 12 saves .2 ms, half as many .54,
+      and both draw the outlines and the veins otherwise.
   - [ ] Waveform and Neon Lake have no upscaler. Their heaviest looks came out about even; they have grown, and Rain
         Slick and Neon Lake's heaviest would gain now ([the
         figures](../Guides/Upscalers_DLSS_FSR.md#break-even-with-the-light-model)). After Waveform's exact cuts.
