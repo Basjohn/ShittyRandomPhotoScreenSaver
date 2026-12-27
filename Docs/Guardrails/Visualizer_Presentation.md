@@ -1,711 +1,405 @@
 # Visualizer Presentation Guardrails
 
-Read for visualizer cadence, source freshness, render state, fade/readiness, shell/clip policy,
-geometry, and presentation work.
+Read for visualizer cadence, source freshness, render state, fade/readiness, shell/clip policy, geometry and
+presentation work.
 
 For any performance-motivated change also read `Docs/Guardrails/Performance_Optimization_Contract.md`; it makes
 freshness/reactivity and R-69 explicit admission vetoes, not post-hoc checks.
 
-## Consolidated preset, mode, and participation safeguards (archive pruning, October 2026)
+## Presets, modes and participation
 
-- Curated preset **filename slot** and embedded index must be reconciled by the canonical preset resolver; the UI label,
-  Edit target, loader and Save target must agree. A frozen onedir/onefile/diagnostic process uses the accepted
-  ProgramData curated/override authority, never an extracted bundle directory. A save or replacement must not
-  manufacture duplicate competing authored slot files. Presets are **all** operator-authored mutable product data,
-  including any currently accepted Preset 1, experimental presets and presets delivered by agents. The operator may
-  change any preset at any time. Automated generation, migration and tests must respect the most recently authored
-  values: never silently revert/overwrite a slot or freeze artistic values/images/hashes into regression oracles.
-  Intentional, operator-authorized schema migration is allowed when it preserves current artistic intent. Test behavior
-  using independent test-owned configurations.
-- **Presets are never manifested (operator, restated 12 Nov 2026).** Presets are authored, mutable and
-  exchangeable: the operator, users and strangers add, delete, rename, renumber and swap them all the time, and
-  the Studios exist to make that robust. So nothing in product code, tools or tests lists, records, signs,
-  counts, guards or compares the shipped presets' names, slots or contents: no manifest, no "known presets"
-  table, no compatibility record, no test that fails when a preset is removed, renamed or added. The preset
-  tree on disk is the only description of the presets, read at run time. A stored selection that no longer
-  resolves falls back quietly (the same preset by name if it still exists, else Preset 1) with one log line and
-  never an error. A file that cannot be read drops only that preset, and a moment's unreadable tree never fails
-  the catalogue (R-190). A guard of the forbidden kind was merged and removed on 12 Nov 2026; any change that
-  adds one is rejected at audit (the lead greps every preset-related diff for preset names).
-- CUSTOM is a **mode-owned user snapshot**, not the last viewed curated slot. Simple `Custom → curated → Custom` runtime
-  cycling may not replace it or alter independent modes. Settings and runtime must use the shared snapshot/restore/slot
-  ownership path; preserve authored values on Save/Cancel/Restore and after source/mode changes.
-- New Visualizer modes declare their actual shared settings capabilities in the canonical descriptor. Do not synthesize
-  `{mode}_bar_*` or `{mode}_rainbow_*` keys in downstream consumers. Voxel Sphere (`sphere`) owns its mode-specific keys
-  and acoustic analysis; Neon Lake (`shockwave_grid`) deliberately owns shaped Spectrum bars. Registry metadata never
-  becomes a second default-value authority.
-- An assigned display that no longer participates suppresses its Visualizer until return or explicit reassignment. Never
-  relocate it after a grace period or rewrite committed CUSTOM monitor/geometry. Only the current Quick topology
-  coordinator can admit, retire or transfer an owner; stale monitor-generation callbacks and failed retirements cannot
-  silently declare success. Previous fallback/grace implementations and durations are historical evidence, not current
-  policy.
-- Spectrum solid-bar quantization must avoid one-step chattering **without** replacing movement with robotic hysteresis.
-  Audio smoothing is fidelity work, not a reason to lower the authoring cadence or clamp live event response.
+- **Presets are operator-authored mutable product data, all of them**, accepted Preset 1, experimental and
+  agent-delivered ones included. The operator may change any preset at any time. Generation, migration and tests respect
+  the most recently authored values: never revert or overwrite a slot, and never freeze artistic values, images or
+  hashes into regression oracles. An operator-authorized schema migration may preserve current artistic intent. Test
+  behaviour with independent test-owned configurations.
+- **Presets are never manifested** (operator, 12 Nov 2026). The operator, users and strangers add, delete, rename,
+  renumber and swap them all the time. Nothing in product code, tools or tests lists, records, signs, counts, guards or
+  compares the shipped presets' names, slots or contents: no manifest, no "known presets" table, no compatibility
+  record, no test that fails when a preset is removed, renamed or added. The preset tree on disk is the only
+  description, read at run time. A stored selection that no longer resolves falls back quietly (the same preset by name,
+  else Preset 1) with one log line and never an error. A file that cannot be read drops only that preset, and a
+  momentarily unreadable tree never fails the catalogue (R-190). A change that adds such a guard is rejected at audit
+  (the lead greps every preset-related diff for preset names).
+- The canonical preset resolver reconciles the **filename slot** with the embedded index: UI label, Edit target, loader
+  and Save target agree. A frozen onedir, onefile or diagnostic process uses the accepted ProgramData curated/override
+  authority, never an extracted bundle directory. Save and replacement never create competing authored slot files.
+- Technical settings are ordinary Visualizer settings, **not** an authority above presets. A curated preset may author
+  any mode-owned technical setting; Custom keeps the user's. Resolution: the preset or custom value, then the canonical
+  product default only for a genuinely missing field. Runtime, DSP and tick consume the resolved mapping and carry no
+  numeric fallback tuning of their own. Retired shared technical literals survive only as migration signatures, never
+  refreshed to today's defaults or fed back into live runtime. Never flatten authored technical values into defaults.
+- CUSTOM is a **mode-owned user snapshot**, not the last viewed curated slot. `Custom -> curated -> Custom` cycling
+  never replaces it or alters other modes. Settings and runtime share the snapshot/restore/slot path; authored values
+  survive Save, Cancel, Restore and source or mode changes.
+- A new mode declares its shared settings capabilities in the canonical descriptor. Never synthesize `{mode}_bar_*` or
+  `{mode}_rainbow_*` keys downstream. Voxel Sphere (`sphere`) owns its keys and acoustic analysis; Neon Lake
+  (`shockwave_grid`) deliberately owns shaped Spectrum bars. Registry metadata is never a second default authority.
+- An assigned display that stops participating suppresses its Visualizer until it returns or is explicitly reassigned:
+  no grace-period relocation, no rewrite of committed CUSTOM monitor or geometry. Only the current Quick topology
+  coordinator admits, retires or transfers an owner; stale monitor-generation callbacks and failed retirements never
+  report success.
+- Spectrum solid-bar quantization avoids one-step chattering without replacing movement with robotic hysteresis. Audio
+  smoothing is fidelity work, never a reason to lower the authoring cadence or clamp live event response.
 
 ## 1. Ownership
 
-Accepted direction:
-
 ```text
 audio / analysis
-        ↓
-VisualizerLogicalRuntime
-        ↓ latest logical/render state
-Quick presentation bridge
-        ↓
-display QQuickWindow scene/render owner
-        ↓
-physical presentation
+  -> VisualizerLogicalRuntime
+  -> latest logical/render state
+  -> Quick presentation bridge
+  -> display QQuickWindow scene/render owner
+  -> physical presentation
 ```
 
-`VisualizerLogicalRuntime` remains the sole authored visualizer clock.
-
-It owns:
-
-- authored deadline/dt;
-- source snapshot consumption;
-- mode simulation;
-- envelopes/events/transients;
-- visual-only logical motion;
-- latest plain-data publication.
-
-It does **not** mutate:
-
-- QWidget;
-- QQuickItem/QObject scene state directly from the worker;
-- QPixmap/QPainter;
-- GPU/GL/RHI resources.
+`VisualizerLogicalRuntime` is the sole authored visualizer clock. It owns authored deadline/dt, source snapshot
+consumption, mode simulation, envelopes, events and transients, visual-only logical motion and latest plain-data
+publication. It never mutates a QWidget, a QQuickItem or QObject scene state from the worker, QPixmap/QPainter, or
+GPU/RHI resources.
 
 ### Configuration ownership follows the consumer
 
-Do not classify visualizer settings by legacy widget field location, Settings subsection, or by whether a name sounds
-"visual" or "technical". If authored logical evolution or a Spectrum/Oscilloscope/Bubble/Spline Curve (`devcurve`)
-mode-owned logical frame runtime consumes the value, the value must be available through presentation-neutral resolved
-logical/runtime configuration. Renderer-only colour/glow/card/chrome/style remains presentation-owned. Do not solve
-missing neutral configuration by copying every `SpotifyVisualizerWidget` attribute into the controller.
+Do not classify settings by legacy widget field, Settings subsection, or whether a name sounds "visual" or "technical".
+What authored logical evolution or a mode's logical frame runtime (Spectrum, Oscilloscope, Bubble, Spline Curve
+`devcurve`) consumes is presentation-neutral resolved logical configuration. Renderer-only colour, glow, card, chrome
+and style stays presentation-owned. Never solve missing neutral configuration by copying every `SpotifyVisualizerWidget`
+attribute into the controller.
 
-The canonical resolved technical cache is also split by consumer:
+The resolved technical cache splits by consumer:
 
-- floor/sensitivity/audio-block/dynamic-range/AGC/input-gain/kick-lane and similar DSP inputs go through the **single
-  controller-owned shared BeatEngine/audio-worker boundary**;
-- transient pulse/clamp and mode transient-mix values consumed by authored logical evolution live on controller-owned
-  logical state even though their settings provenance is "technical";
-- bar-count changes must keep controller `bar_count`, shared-engine reconfiguration/generation, and the logical
-  display-bar mirror/freshness state coherent;
-- legacy overlay mirrors do not survive merely because the old QWidget technical applier wrote them.
+- floor, sensitivity, audio block, dynamic range, AGC, input gain, kick lane and similar DSP inputs go through the
+  **single controller-owned BeatEngine/audio-worker boundary**;
+- transient pulse/clamp and mode transient-mix values consumed by logical evolution live on controller-owned logical
+  state, even though their settings are "technical";
+- a bar-count change keeps controller `bar_count`, shared-engine reconfiguration and generation, and the logical
+  display-bar mirror and freshness coherent;
+- legacy overlay mirrors do not survive because the old QWidget applier wrote them; needing the shared BeatEngine is no
+  reason to keep a QWidget owner.
 
-Needing the shared BeatEngine is not a reason to retain a QWidget owner.
+The engine worker is the default on every platform (`Docs/Contracts.md` "Process path"): its `WorkerType.VISUALIZER`
+session configures these same controller-owned boundaries from the host binding's activation and `presentation_kwargs`,
+and the main side keeps only presentation state (kept current by `VIS_SET_VIEW`) and the reflected wallpaper. The
+in-process path (bounded fallback, or `--viz-in-process`) runs them in the product process. Both publish identical
+frames (`tests/test_visualizer_owner_engine_worker.py`).
 
-On the default process path (the engine worker, Windows; `Docs/Contracts.md` "Process path") the same controller-owned
-boundaries live in the `WorkerType.VISUALIZER` process: its session configures them from the host binding's own
-activation and `presentation_kwargs`, and the main side keeps only the presentation state (kept current to the worker by
-`VIS_SET_VIEW`) and the reflected wallpaper. The in-process path (fallback, `--viz-in-process`, Linux) runs them here
-exactly as described above; the two paths publish identical frames (`tests/test_visualizer_owner_engine_worker.py`).
+**Spectrum DSP shaper ownership:** only Spectrum (`spectrum`), Extruded Spectrum (`extruded_spectrum`) and Neon Lake
+(`shockwave_grid`) enter authored Spectrum node/lane interpolation. Bubble and Voxel Sphere preserve raw FFT,
+bass/mid/high, pre-AGC, transient and floor/drop history; Spline Curve has its own layer shaper and keeps its
+musical-energy inputs without inheriting Spectrum shape nodes. Bubble PCM differential tests compare consumed outputs
+against the shaping-enabled route at tight tolerance (`Docs/Reference/Visualizer_Reference.md`). No parallel BeatEngine
+and no engine per mode.
 
-**Spectrum DSP shaper ownership:** only descriptors for Spectrum (`spectrum`), Extruded Spectrum (`extruded_spectrum`)
-and Neon Lake (`shockwave_grid`) may enter authored Spectrum-node/lane interpolation. Bubble (`bubble`) and Voxel Sphere
-(`sphere`) preserve raw FFT, bass/mid/high, pre-AGC, transient and floor/drop history; Spline Curve (`devcurve`) owns a
-distinct layer shaper and must retain its musical-energy inputs without inheriting Spectrum shape nodes. Differential
-Bubble PCM tests compare actual consumed outputs against the historical shaping-enabled route at tight tolerance. See
-`Docs/Reference/Visualizer_Reference.md`; no parallel BeatEngine or engine-per-mode fallback.
+**Audio analysis** is one persistent serial `visualizer.audio_analysis` compute lane: one packet executing, at most one
+newest pending source replacement, retained detached DSP state, explicit config/activation/reset epoch invalidation and
+stale-result rejection across epochs. No per-frame Future or task fallback. Keep the stable previous-bars packet
+snapshot unless a replacement proves it removes the live-list mutation race.
 
-Accepted audio-analysis ownership is one persistent serial `visualizer.audio_analysis` compute lane: one packet
-executing, at most one newest pending source replacement, retained detached DSP state across ordinary frames, explicit
-config/activation/reset epoch invalidation, and stale-result rejection across an epoch boundary. There is no generic
-per-frame Future/task fallback. Preserve the small stable previous-bars packet snapshot unless a replacement correctness
-proof removes the live-list mutation race.
-
-Native loopback capture is a separate, one-owner boundary.  The shared BeatEngine admits exactly one
-`visualizer.audio_capture` affinity lane on ThreadManager's dedicated `audio_capture` worker; backend construction,
-stream open/restart and release all execute there, never on the GUI/logical thread. One admitted drain reconciles the
-newest desired state; blocked native work cannot accumulate a start/stop FIFO. A queued start counts as `STARTING`,
-and native success starts the first-callback grace. Restart returns admission success, not the asynchronous native
-outcome. Stop fences publication immediately; after conversion the callback rechecks capture generation, activation
-and buffer identity atomically with its small final publish. A failed native close retains the backend and the lane's
-`resource_held` observation even after its worker exits; lifecycle accounting cannot report that debt as drained.
-Do not add a raw thread, synchronous compatibility path, polling clock, native retry or a second capture owner.
+**Loopback capture** has one owner: the BeatEngine admits exactly one `visualizer.audio_capture` affinity lane on
+ThreadManager's dedicated `audio_capture` worker, where backend construction, stream open/restart and release run, never
+on the GUI or logical thread. One admitted drain reconciles the newest desired state; blocked native work accumulates no
+start/stop FIFO. A queued start counts as `STARTING` and native success starts the first-callback grace; restart returns
+admission success, not the asynchronous outcome. Stop fences publication at once, and the callback rechecks capture
+generation, activation and buffer identity atomically with its final publish. A failed native close keeps the backend
+and the lane's `resource_held` observation after the worker exits: lifecycle accounting cannot report that debt drained.
+No raw thread, synchronous compatibility path, polling clock, native retry or second capture owner.
 
 ### 1A. Active-mode dormancy and mode-count invariance
 
-The canonical family-wide rule is `Docs/Guardrails/Performance_Optimization_Contract.md` P5, **Effect dormancy and count
-invariance**. Visualizer registration, enablement and persisted mode state are not runtime admission.
+The family-wide rule is `Docs/Guardrails/Performance_Optimization_Contract.md` P5 (effect dormancy and count
+invariance). Registration, enablement and persisted mode state are not runtime admission.
 
-With one product Visualizer active, exactly its current mode may own mode-specific logical evolution, simulation,
-frame-runtime work, capture work, renderer work or consumer-specific GPU resources. During an admitted mode replacement
-the target mode may perform its bounded hidden `prepared_reveal` work; the outgoing mode retires at the existing
-ownership boundary. No unrelated inactive mode may continue logical/audio queries, simulation, history advancement,
-renderer preparation or GPU ownership.
+Exactly the current mode of the one active Visualizer owns mode-specific logical evolution, simulation, frame-runtime,
+capture, renderer work and consumer GPU resources. Registered but inactive modes add no per-tick call, renderer call,
+simulation, compute, GPU allocation, wallpaper preparation, worker or timing source. During an admitted mode replacement
+the target may do its bounded hidden `prepared_reveal` work and the outgoing mode retires at the existing ownership
+boundary; its logical state and consumer resources are not parked for reuse unless the Scene3D resource contract
+sanctions them as shared infrastructure.
 
-The common logical/render hot paths must remain independent of the number of registered modes. Do not add one
-unconditional `dispatch_*()`, `update_*()`, heartbeat/helper call or equivalent branch per mode and rely on each
-inactive implementation to return immediately. Resolve the active mode's optional logical/runtime work at activation and
-invoke only that owner. Adding mode N+1 must not add recurring work to mode N.
+Hot paths stay independent of the number of registered modes: no unconditional per-mode `dispatch_*()`, `update_*()` or
+helper call that relies on inactive implementations returning early. `VisualizerRuntimeController` keeps the one
+optional callable returned by the descriptor-owned `load_mode_logical_tick_hook()` at construction or activation, and
+the common tick invokes only that. A hook checks active identity before any energy, transient or event query, including
+under a concurrent replacement fence. Disabled or unselected Settings bodies, frame runtimes and renderers stay lazy.
+The native route (`rendering/quick/visualizer/native_route.py`) draws the active mode only and retargets its item
+between modes.
 
-`VisualizerRuntimeController` retains the one optional callable returned by descriptor-owned
-`load_mode_logical_tick_hook()` at construction or mode activation. The common tick invokes only that callable.
-A hook checks active identity before any energy/transient/event query, including a concurrent replacement fence.
-
-Disabled or unselected mode Settings bodies, frame runtimes and renderers stay lazy under their existing contracts. A
-retired mode's logical state and consumer-owned resources do not remain parked for possible reuse unless a resource is
-genuinely shared infrastructure explicitly sanctioned by the Scene3D/resource contract.
-
-The native route (`rendering/quick/visualizer/native_route.py`) draws the active mode only and retargets its generic
-item's program between modes; the Python render host that released inactive renderers at the mode boundary went with the
-Python Visualizer draw.
-
-Dormancy coverage must scale from the canonical registry, so adding a mode automatically joins import/construction,
-logical advance/query, repeated-switch retirement and resource-ownership regression coverage.
+Close admission before retirement, fence stale generation and request state, and destroy custom GPU resources on the
+legal render owner. Never repair cadence with `glFinish()`, `DwmFlush()`, GUI sleeps or nested event loops. Dormancy
+coverage scales from the registry, so a new mode joins import/construction, logical advance/query, repeated-switch
+retirement and resource-ownership coverage automatically.
 
 ## 2. One logical clock
 
-Forbidden logical owners:
-
-- recurring GUI visualizer timer;
-- a user-interface animation's tick;
-- per-mode logical timer/thread;
-- physical compositor/render timer;
-- Quick animation driver as simulation authority.
-
-Qt Quick may present at display cadence while logical simulation remains independently authored.
+Forbidden logical owners: a recurring GUI visualizer timer, a UI animation's tick, a per-mode timer or thread, the
+compositor or render timer, the Quick animation driver. Qt Quick may present at display cadence while logical simulation
+stays independently authored.
 
 ## 3. Latest-state rule
 
-Latest wins after authored integration.
-
-No:
-
-- FIFO;
-- backlog;
-- catch-up;
-- one GUI callback per logical publication as a requirement;
-- paint/present acknowledgement.
-
-Protected short-lived visible edges require explicit survival tests.
+Latest wins after authored integration. No FIFO, backlog, catch-up, required GUI callback per logical publication, or
+paint/present acknowledgement. Protected short-lived visible edges need explicit survival tests.
 
 ## 4. Quick presentation bridge
 
-The GUI/Quick boundary must be:
-
-- bounded;
-- latest-state oriented;
-- generation-fenced;
-- safe for Quick scene/render-thread ownership;
-- independent of physical paint completion.
-
-Obsolete GUI `present_tick`/QRhiWidget ownership is retired; do not wrap or recreate it around the current Quick bridge.
+The GUI/Quick boundary is bounded, latest-state, generation-fenced, safe for scene/render-thread ownership and
+independent of physical paint completion. Never wrap or recreate the retired `present_tick`/QRhiWidget ownership.
 
 ### Bridge population is an ownership bar
 
-A `VisualizerSnapshotBridge` connected to the Quick item is not sufficient. Exactly one GUI/Quick synchronization owner
-must:
+A `VisualizerSnapshotBridge` connected to the Quick item is not enough. Exactly one GUI/Quick synchronization owner
+combines the latest `VisualizerLogicalFrame` with the resolved presentation state into an identity-fenced
+`VisualizerRenderSnapshot` on that bridge for the retained consumer. It may coalesce latest state; it adds no second
+timer or cadence, FIFO or catch-up queue, producer wait, paint acknowledgement or legacy presentation call. The resolved
+presentation record used to compose the snapshot is committed to the retained item at the same boundary, so geometry and
+policy are not resolved twice into conflicting states.
 
-```text
-latest VisualizerLogicalFrame
-+ current resolved presentation state
--> identity-fenced VisualizerRenderSnapshot
--> existing bridge
--> retained Quick visualizer consumer
-```
-
-It may coalesce latest state. It may not add a second timer/cadence, FIFO/catch-up queue, producer wait, paint
-acknowledgement or call into legacy `present_tick()`/QWidget/compositor presentation. The resolved presentation record
-used to compose the snapshot must also be committed to the retained item at the same synchronization boundary so
-geometry/policy cannot be resolved twice into conflicting states.
-
-A test that calls `VisualizerSnapshotBridge.take_for_render()` directly proves the bridge contract only. Destination
-delivery requires the real retained `VisualizerRenderItem`'s synchronization to admit the exact identity-fenced
-snapshot.
+A test calling `VisualizerSnapshotBridge.take_for_render()` proves only the bridge. Destination delivery needs the real
+retained `VisualizerRenderItem`'s synchronization to admit the exact identity-fenced snapshot.
 
 ## 5. Physical presentation
 
-The display's standalone `QQuickWindow` is the sole accelerated runtime presentation surface.
-
-No:
-
-- visualizer native overlay window;
-- visualizer `QQuickWidget`;
-- second accelerated surface;
-- separate visualizer swap/vsync owner.
+The display's standalone `QQuickWindow` (threaded scene graph, one composed scene) is the sole accelerated runtime
+surface: no visualizer native overlay window, `QQuickWidget`, second surface or separate swap/vsync owner. The deleted
+QWidget/QRhiWidget/GLCompositor presentation is not a fallback, test scaffold or continuity layer: caller-dead residue
+is deleted with its tests in the same commit, and no presenter is recreated to satisfy stale tests or prose.
 
 ## 6. Shell policy is not mode rendering
 
-Do not hard-code "visualizer always owns a card" into the render host.
-
-Resolve a lightweight presentation policy before render-thread admission.
-
-Minimum policies:
+Never hard-code "a visualizer owns a card" into the render host. Each descriptor declares its presentation policy,
+resolved before render-thread admission; registry membership implies none, and new modes declare it explicitly:
 
 ```text
-shell:
-    CARD
-    FRAMELESS
-
-clip:
-    CARD_INTERIOR
-    VIEWPORT_RECT
+shell: CARD | FRAMELESS          clip: CARD_INTERIOR | VIEWPORT_RECT
+carded modes: CARD + CARD_INTERIOR      free-standing modes: FRAMELESS + VIEWPORT_RECT
 ```
 
-Registry membership does not imply one shell. Each descriptor declares a presentation policy. Modes using the shared
-card path select:
-
-```text
-CARD + CARD_INTERIOR
-```
-
-Free-standing modes may select:
-
-```text
-FRAMELESS + VIEWPORT_RECT
-```
-
-New modes must declare policy explicitly; this document does not encode a fixed catalog size.
-
-`FRAMELESS` removes card background/frame/shadow only. It does not create a new native window and does
-not grant unrestricted display-wide drawing.
-
-Shell policy must not become a second playback/mode clock.
+`FRAMELESS` removes card background, frame and shadow only: no new native window, no unrestricted display-wide drawing.
+Shell policy never becomes a second playback or mode clock.
 
 ## 7. Clip contract
 
-Carded custom-GL content must remain:
+A carded mode's drawing stays above the card fill, below the visible frame and inside the rounded inner card path. Never
+shrink the render rect to hide bleed: that changes authored content geometry (R-21).
 
-```text
-above card fill
-below visible frame/border
-inside rounded inner card path
-```
+The clip is the native core's: it draws the mode into its own target and composites it as one texture node, testing each
+texel's centre against the card's coverage (`rendering/native/composite.py`; `native/core/README.md`, `composite.*`). Do
+not bring back a scene-graph clip node: the exact PySide 6.9.1 proof failed, and a proposal to replace the clip owner
+must first repeat that proof on the current runtime (a newer version alone reopens nothing).
 
-Historical R-21 is binding evidence that shrinking the GL render rect to hide bleed is wrong because
-it changes authored content geometry.
-
-The exact PySide 6.9.1 scene-graph clip-node proof failed. Any proposal to replace the current clip owner must first
-repeat that proof on the current runtime; version advancement by itself does not reopen the failed handoff. The clip is
-the native core's (the Python stencil host was deleted with the Python Visualizer draw): the core draws the mode into a
-target of its own and composites it as one scene-graph texture node, and the composite tests each texel's centre against
-the card's coverage (`rendering/native/composite.py`; `native/core/README.md`, `composite.*`):
-
-- `CARD_INTERIOR` uses the rounded canonical inner-card geometry;
-- `VIEWPORT_RECT` uses the same path with zero radius;
-- the coverage is skipped only for an admitted overflow;
-- the clip is built from the record the scene draws the card from at this sync (the retained item's), never from the
+- `CARD_INTERIOR` uses the rounded canonical inner-card geometry; `VIEWPORT_RECT` the same path with zero radius.
+- The coverage is skipped only for an admitted overflow.
+- The clip is built from the record the scene draws the card from at this sync (the retained item's), never from the
   record inside a retained snapshot, which can be older and larger after a resize or a collapse from the display-wide
-  card (R-188; `tests/test_visualizer_card_clip_contract.py` checks every registered mode, steady and retained);
-- the card is drawn on whole device pixels (`resolve_card_drawn_rect`: the scene places the card item there, the
-  record stays exact) and the clip ends exactly at the frame's inner edge as Qt Quick draws it (pen rounded to whole
-  device pixels; `resolve_card_clip_path`), so along the straight edges no pixel is part frame, part content and no
-  card surface shows between frame and content (1C.4: over bright content a blended edge pixel reads as the content
-  reaching into the border; an inset leaves a dark seam, which is a defect). The corners are the frame's inner arc,
-  anti-aliased by Qt as any rounded edge. Pixel shift moves the cards by whole device pixels. `content_rect` stays
-  the authored content geometry (R-21). Edit's Visualizer outline and handles sit on the drawn card too: the scene
-  publishes the same resolution on the card's root (`drawnCardRect`) and the Edit frame follows it, while a move's
-  arithmetic keeps the session geometry (`tests/test_qtquick_custom_layout_overlay.py`,
-  `test_visualizer_edit_outline_and_handles_sit_on_the_drawn_card`).
-
-Do not preserve the failed clip-node route as a second selectable implementation.
+  card (R-188; `tests/test_visualizer_card_clip_contract.py`, every registered mode, steady and retained).
+- The card is drawn on whole device pixels (`resolve_card_drawn_rect`; the record stays exact) and the clip ends exactly
+  at the frame's inner edge as Qt Quick draws it (`resolve_card_clip_path`), so along straight edges no pixel is part
+  frame, part content, and no card surface shows between them (1C.4: a blended edge pixel over bright content reads as
+  content reaching into the border; an inset leaves a dark seam, a defect). Corners are the frame's inner arc,
+  anti-aliased by Qt. Pixel shift moves cards by whole device pixels. `content_rect` stays the authored geometry (R-21).
+- Edit's Visualizer outline and handles sit on the drawn card (`drawnCardRect`), while a move's arithmetic keeps the
+  session geometry (`test_visualizer_edit_outline_and_handles_sit_on_the_drawn_card` in
+  `tests/test_qtquick_custom_layout_overlay.py`).
 
 ## 8. Card interior geometry
 
-Do not copy QWidget/QPainter mask constants into Quick.
-
-Historical centred-pen math such as:
-
-```text
-1px inset + border_width / 2
-```
-
-was specific to the old painted-card implementation.
-
-Qt Quick card border geometry is different; derive the content clip from the actual retained Quick
-shell.
-
-One canonical geometry authority owns:
-
-- outer card;
-- border width;
-- inner content path;
-- inner radius;
-- content rect;
-- DPR.
-
-Card frame and custom GL may not use competing geometry calculations.
+Derive the content clip from the actual retained Quick shell; never copy QWidget/QPainter mask constants or centred-pen
+math. One geometry authority owns outer card, border width, inner content path, inner radius, content rect and DPR: card
+frame and custom drawing never use competing calculations.
 
 ## 9. Geometry: one baseline aspect; scale and viewport extent are distinct
 
-Modes using the shared card policy share one canonical baseline viewport aspect in the Quick architecture. Mode changes
-and mode presets do not resize that baseline viewport. The legacy per-mode `spectrum_growth`, `osc_growth`,
-`bubble_growth`, and `devcurve_growth` card-height controls are retired and must not be copied into Quick.
-
-The visualizer geometry model must distinguish:
+Carded modes share one canonical baseline viewport aspect; mode and preset changes do not resize it, and the retired
+per-mode `*_growth` card-height controls are never copied back or used as a hidden extent alias. Keep distinct:
 
 ```text
-uniform_visual_scale
+uniform_visual_scale   wheel and corner resize: the whole authored size, aspect preserved
+viewport_extent        side handles: independent world width (left/right) or height (top/bottom)
 ```
 
-from:
+Every registered mode stays viewport-resize-capable through its declared policy (no false Bubble gate as a workaround).
+Never make a wide or tall visualizer by stretching a rendered texture or scaling X and Y apart.
 
-```text
-content_viewport_size / extent
-```
+Where a logical mode needs spatial bounds, viewport metrics enter the logical runtime as configuration. Committed extent
+is truth outside CUSTOM; an active CUSTOM working extent is a temporary override. Save commits it, Cancel restores the
+old one, and ending CUSTOM removes the override without assuming canonical `(420,280)` (a saved non-baseline layout is
+never reset by confusing "no override" with "baseline").
 
-Uniform scale changes the whole authored visual size while preserving the canonical baseline aspect. Scroll-wheel and
-corner-handle resize use uniform scale.
+Bubble is the strict case (R-170): its world is in canonical-card units on every card shape, so motion, collision, spawn
+and trail distances are canonical literals and each shape moves and sizes like the canonical card at equal uniform
+scale. Only population follows area, and only the hero capacity (110 on a card) may zoom the whole world
+(`world_scale`); the display-wide card zooms out from that rule with more heroes (`bubble_viewport_profile`,
+`display_wide`). Circles stay round: the renderer projects radius once through the canonical card's equal-area response
+height at the current uniform scale and inset, times `world_scale`. Geometry never becomes a clock.
 
-Viewport extent changes how much layout/world is available. The required retained CUSTOM edge operations change one
-viewport axis independently:
+The card's content scale has one absolute minimum, `VISUALIZER_MIN_PIXELS_PER_WORLD` (the shared 40% floor of the
+canonical 1:1 card). Never floor a Visualizer on `resize_scale` alone: every session admits the card at 1.0, so such a
+floor compounds across sessions, and a side drag then grows the world and widens a framed lens (R-181).
 
-```text
-left/right edge -> viewport width only
-top/bottom edge -> viewport height only
-```
+## 9A. Extreme viewport scaling: axis, amplitude and time are separate
 
-Every registered mode must remain viewport-resize-capable through its declared policy. CARD + CARD_INTERIOR modes use
-the shared card operation; FRAMELESS + VIEWPORT_RECT modes adapt through their frameless viewport policy. The core
-capability policy is landed; do not reintroduce a false Bubble gate as a workaround for viewport defects.
+A changed `viewport_extent` is not permission for one "large viewport" multiplier. For every effect, identify
+separately: authored normalized response; viewport/world geometry (width and height independently); uniform visual scale
+(stroke, radius, pixel-like sizes); temporal response (smoothing, decay, hysteresis, travel rate); final physical-pixel
+displacement and velocity.
 
-Do not implement wide/tall visualizers by stretching a rendered texture or scaling X and Y independently. Do not use a
-retired per-mode growth value as a hidden viewport-extent alias.
+A bigger physical displacement is not by itself a bug. Compensate only a **proven** presentation-temporal failure
+(aliasing, flicker, rate-zone change), only on the axis and channel that causes it, and never twice (source magnitude
+and presentation timing together).
 
-Where a logical mode needs spatial bounds, viewport metrics enter the logical runtime as configuration. Ordinary
-committed extent is truth outside edit mode; an active CUSTOM working extent is a temporary higher-precedence override.
-Save commits the new extent, Cancel restores the old committed extent, and ending CUSTOM removes the override without
-assuming canonical `(420,280)`. Bubble is the strict case (R-170): its world is in canonical-card units on every card,
-so motion, collision, spawn and trail distances are canonical literals and each shape moves and sizes like the canonical
-card at equal uniform scale; only the population follows area, and only the hero capacity (110 on a card) may zoom the
-whole world (`world_scale`); the display-wide card zooms out from that rule with more heroes (`bubble_viewport_profile`,
-`display_wide`). Circles remain round and the renderer projects radius once through the canonical card's equal-area
-response height at the current uniform scale and inset, times `world_scale`. Geometry never becomes a clock.
+- A Y-only effect may use viewport height, an X-only effect viewport width, never the other; an isotropic 2-D effect
+  uses both only when its geometry needs both. No `max(width_ratio, height_ratio)` proxy.
+- Stroke widths, glow radii and other pixel-like sizes follow `uniform_visual_scale`, not edge-expanded extent.
+- BeatEngine/DSP source magnitude is never attenuated to hide a renderer scaling defect.
 
-## 9A. Extreme viewport scaling contract — axis, amplitude and time are separate
+Per mode:
 
-Edge resizing changes `viewport_extent`; it does **not** grant permission to apply one generic "large viewport"
-multiplier to every reaction. For every mode/effect, identify all five quantities separately:
+- **Spectrum** (R-76, the one source-proven temporal scaling bug): live Quick visual smoothing scales from expanded
+  vertical bar-field height only, in `SpectrumFrameRuntime` (no QWidget, painter or present-loop owner). Width never
+  slows authored response. Continuous solid-bar hysteresis keeps a canonical internal segment domain, so height does not
+  change rate zones; renderer segment geometry stays independent. Do not also change BeatEngine, the `0.55` upload
+  transfer, `compute_spectrum_height_scale()` or peak lifetime without separate evidence.
+- **Bubble** (R-170): never add aspect or extent speed or count modifiers (R-69, section 14).
+- **Oscilloscope**: waveform X spans the width, amplitude and placement use the height, line spacing scales with height,
+  line and glow thickness follow uniform scale; the 60/120 ms energy filtering and blend are viewport-neutral. If
+  tall-only strobing is observed, trace Y displacement first and apply at most one height-local presentation correction.
+- **Spline Curve** (`devcurve`): four normalized curves fill the content rect, and pixel-like outline and specular
+  geometry is rebased by the normalized scales. Keep that renderer correction; never retune solver energy or amplitude
+  for a viewport symptom. Watch X travel and specular speed at very wide extents. (Its slow passage drive is a musical
+  response, not a viewport correction.)
 
-```text
-1. authored logical/normalized response
-2. viewport/world geometry (width and height independently)
-3. uniform visual scale (stroke/radius/pixel-like authored size)
-4. temporal response (smoothing, decay, hysteresis, travel rate)
-5. final physical-pixel displacement/velocity
-```
-
-A bigger physical displacement is not automatically a bug. Wide/tall CUSTOM viewports are allowed to make authored
-normalized motion occupy more pixels. Compensation is justified only for a **proven presentation-temporal failure**
-(aliasing/flicker/rate-zone change/etc.), and then only on the axis and channel that causes it. Never compensate twice
-by changing both source magnitude and presentation timing.
-
-Axis rules:
-
-- a Y-only effect may use viewport **height** when a proven temporal correction is required; width alone must not alter
-  it;
-- an X-only effect may use viewport **width** when a proven temporal correction is required; height alone must not alter
-  it;
-- an isotropic 2-D effect may use both axes only when its actual geometry requires both; do not casually use
-  `max(width_ratio, height_ratio)` as a generic "large viewport" proxy;
-- stroke widths, glow radii and other pixel-like authored sizes normally follow `uniform_visual_scale`, not
-  edge-expanded viewport extent;
-- BeatEngine/DSP/source magnitude is upstream authored signal and must not be attenuated to hide a renderer/presentation
-  scaling defect.
-
-Historical five-technical-mode audit (2026-09-02):
-
-| Mode | Edge-expanded geometry | Temporal/scaling status | Guardrail |
-| --- | --- | --- | --- |
-| **Spectrum** | Bars fill the current vertical field; width changes bar distribution/width, height changes bar travel distance and renderer segment density. | **R-76 proven/fixed:** live Quick visual smoothing scales from expanded vertical bar-field height only; continuous-bar hysteresis uses one canonical internal temporal segment domain. | Width alone must not slow bars. Do not also change BeatEngine, `0.55` transfer, height boost or peak lifetime without separate evidence. |
-| **Bubble** | World grows in canonical-card units; positions/trails/collisions are canonical literals, heads stay circular, population follows area (R-170). | R-170 fixed the shape-dependent speed at its unit; R-69 and the stored Bubble references cover the radius projection. | Never add aspect/extent speed or count modifiers, and never globally compress head/Ghost radius, motion or amplitude because the viewport is large. |
-| **Oscilloscope** | Waveform X spans the current width; waveform amplitude/line placement uses the current vertical field. Vertical line-spacing control scales with height; line/glow thickness follows uniform scale. | 60/120 ms energy filtering and waveform blend remain authored/viewport-neutral. Continuous antialiased curves naturally traverse more pixels in a taller card; no source-proven flicker seam was found. | Do not pre-emptively slow/attenuate the waveform for tall cards. If physical tall-only strobing is observed, trace Y displacement first and apply at most one height-local presentation correction. |
-| **Spline Curve** (`devcurve`) | Four normalized curves fill the content rect. Quick explicitly rebases pixel-like outline/specular geometry with baseline/current normalized scales. | Solver energy smoothing/slope limits and foreground/specular travel are normalized-domain. Extreme width can increase physical X travel speed and extreme height can increase physical Y displacement, but no viewport-dependent temporal branch/reset was found. | Watch physical X travel/specular speed at very wide extents. Preserve the existing normalized-scale renderer correction; do not globally retune solver energy/amplitude to correct a viewport symptom. (The slow passage drive of 2026-10-04 that scales travel, phase speed and swing is a musical response, not a viewport correction.) |
-
-The audit conclusion is deliberately conservative: **Spectrum is the only additional source-proven temporal scaling bug
-in this pass.** Oscilloscope/Spline Curve have plausible physical-pixel scaling watchpoints, but changing them without
-operator evidence would risk repeating the R-69 over-compensation failure. When a new extreme-aspect symptom appears,
-compare canonical / wide-only / tall-only / wide+tall using the same recorded logical input before tuning anything.
+For a new extreme-aspect symptom, compare canonical, wide-only, tall-only and wide-and-tall on the same recorded logical
+input before tuning anything.
 
 ## 10. Readiness
 
-Distinguish:
-
-```text
-presentation_ready
-reactive_source_ready
-```
-
-Paused Spectrum may reveal presentation-owned idle state while source identity remains absent.
-
-Readiness depends only on resources actually required by the resolved shell policy. A frameless mode
-must not wait for card resources it does not own.
-
-On Play, fresh current-generation/current-activation data replaces idle state in place.
+`presentation_ready` is not `reactive_source_ready`: paused Spectrum may reveal presentation-owned idle state while
+source identity is absent. Readiness depends only on resources the resolved shell policy requires (a frameless mode
+never waits for card resources). On Play, fresh current-generation, current-activation data replaces idle state in
+place.
 
 ## 11. Fade
 
-One authored fade authority applies to the complete visualizer presentation root (the single
-animation/progress owned by `presentation_fade`).
+One authored fade authority applies to the whole visualizer presentation root. It resolves into two derived layer values
+on `ResolvedVisualizerPresentation`: `scene_fade` (root/card opacity) and `content_fade` (the shader's `u_fade`, the
+bars-stagger successor, so content arrives after the card). `content_fade` is a layer value, always a pure function of
+the same progress as `scene_fade`: no independent animation, timer or second authority.
 
-That one authority resolves into two DERIVED per-layer values on
-`ResolvedVisualizerPresentation`, mirroring the legacy scene-fade/gpu-fade split:
+In the Quick path `QuickDisplayVisualizerOwner` eases `scene_fade` 0 to 1 once per activation (`_activation_scene_fade`,
+smoothstep over `_ACTIVATION_SCENE_FADE_DURATION_S`), sampled through the existing `sync_present` and transition clock:
+no new timer, and the QWidget-era fade owners are not resurrected. The scene opacity (`scene_fade` x the generation
+`startupRevealOpacity` gate, the root's `sceneOpacity`) fades the card chrome and its shadow in the display's shadow
+lane; the content host carries none of it (R-242, "scene fade applied twice"). The scene hands it to the item
+(`VisualizerRenderItem.set_scene_opacity`) and the native route folds it into `content_fade` through
+`render_contract.scene_faded_snapshot`, only while genuinely fading. Never let Qt's opacity reach the content host: the
+native item's surface would be faded after the shader (two roundings, and another formula where a shader mixes with
+`u_fade`). Shell and content thus fade coherently and honour the coordinated startup reveal, and `content_fade` stays
+free for the mode-transition crossfade.
 
-- `scene_fade` -> the presentation-root/card opacity (`scene_controller` applies it via
-  `root.setOpacity`);
-- `content_fade` -> the GL content opacity fed to shader `u_fade` by every mode renderer; it is the
-  Quick-era successor of the authored bars-stagger fade (`bars_fade_from_progress`), so content arrives
-  after the card is established.
-
-`content_fade` is a distinct LAYER value, not a second clock. It must always be a pure function of the
-same fade progress as `scene_fade`; never drive it from an independent animation/timer and never treat
-it as a permanent second fade authority.
-
-**Quick-path wiring (2026-09-01).** In the retained Quick path the visualizer's first-appearance fade is
-owned by `QuickDisplayVisualizerOwner`, not the QWidget-era `VisualizerPresentationFade`/`ShadowFadeProfile`
-(those, and the retired per-tick `push_spotify_visualizer_frame`, must not be resurrected). The owner eases
-`scene_fade` 0→1 once per activation (`_activation_scene_fade`, smoothstep over
-`_ACTIVATION_SCENE_FADE_DURATION_S`) sampled through the existing pacer-driven `sync_present` + transition
-clock — no new timer. The scene opacity (authored `scene_fade` x generation `startupRevealOpacity` gate, the
-presentation root's `sceneOpacity`) fades the card's chrome in the root's two layers and its shadow in the display's
-shadow lane; the content host between them carries none of it (21 Nov 2026, R-242 "scene fade applied twice"). The
-scene hands it to the Visualizer item (`VisualizerRenderItem.set_scene_opacity`), and the native route, the one drawing
-path, folds it into `content_fade` through the one function
-`render_contract.scene_faded_snapshot` (the shader's `u_fade`), only while genuinely fading. Never let Qt's opacity
-reach the content host: the native item's surface would be faded after the shader (two roundings, and another formula
-where a shader mixes with `u_fade`). The whole visualizer therefore fades shell + content coherently and honours the
-coordinated startup reveal, and `content_fade` remains free to carry the mode-transition crossfade layer.
-
-For carded modes the authority fades shell + content coherently.
-
-For frameless modes it fades content without manufacturing invisible card dependencies.
-
-Do not create competing QWidget and Quick opacity owners for the same visible pixels, and do not add a
-second Quick fade animation/clock for the visualizer content.
-
-Retired and current presentation paths must never both present the same visualizer simultaneously.
+Frameless modes fade content without inventing card dependencies. Never two opacity owners or two presentation paths for
+the same visible pixels.
 
 ## 12. Source freshness
 
-Measure separately:
-
-- capture/source age;
-- logical integration;
-- logical publication;
-- presentation synchronization;
-- render consumption;
-- physical delivery.
-
-Smooth motion over stale audio is not healthy.
-
-Do not retune Bubble/shader smoothing to conceal source staleness.
+Measure separately: capture/source age, logical integration, publication, presentation synchronization, render
+consumption, physical delivery. Smooth motion over stale audio is not healthy. Do not retune Bubble or shader smoothing
+to conceal staleness.
 
 ## 13. Pause / Play
 
-Ordinary Pause/Play preserves:
-
-- logical runtime;
-- mode identity;
-- warm source/capture policy;
-- render identity where practical;
-- no cold-start detour.
-
-Pixel-owner changes must not reintroduce playback debounce or recreate the logical runtime on ordinary Pause/Play.
+Ordinary Pause/Play keeps the logical runtime, mode identity, warm source/capture policy and render identity where
+practical, with no cold-start detour, no playback debounce and no recreated runtime.
 
 That is Media's Pause/Play with "When Nothing Plays" on Idle. On Pause, two seconds without music end the session as the
 saver's pause does, the last frame dimmed and still, and music brings a fresh one behind the same fade
-(`Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` decision 22). The saver's own pause and displays off are not it:
-both end the Visualizer's session (no capture, analysis or helper) and their end opens a fresh one behind a fade; a
-pause keeps the last frame on screen, dark displays hide it (`widgets/spotify_visualizer/visualizer_park.py`). Only a
-Settings session's park is warm: it resumes behind the fresh-frame fence, rebases every logical last-step clock and
-starts a fresh deadline sequence, as the in-process renewal does. A new dt-integrating mode state implements
-`rebase_clock()` (reset its last-step timestamp to the "no previous step" value) so resume never integrates the parked
-gap (`Docs/Architecture/Compositor_Architecture.md` → Display power).
+(`Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` decision 22). The saver's own pause and displays off both end the
+Visualizer's session (no capture, analysis or helper) and their end opens a fresh one behind a fade; a pause keeps the
+last frame on screen, dark displays hide it (`widgets/spotify_visualizer/visualizer_park.py`). Only a Settings session's
+park is warm: it resumes behind the fresh-frame fence, rebases every logical last-step clock and starts a fresh deadline
+sequence, as the in-process renewal does. A new dt-integrating mode state implements `rebase_clock()` (reset its
+last-step timestamp to "no previous step") so resume never integrates the parked gap
+(`Docs/Architecture/Compositor_Architecture.md`, Display power).
 
 ## 14. Fidelity
 
-Preserve all current-mode personality and behavioral goldens.
+Preserve every current mode's personality and behavioural goldens. The stored Bubble references
+(`Docs/Guides/Visualizer_Proofs.md`) also bind trajectory, elasticity, transients, source freshness, logical cadence,
+edge survival, state-to-screen timing and final continuity. No anisotropic stretching of Bubble circles, line widths or
+3D objects.
 
-The stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`) additionally bind Bubble trajectory,
-elasticity, transients, source freshness, logical cadence, edge survival, state-to-screen timing, and final continuity.
+**R-69, the golden optimization rule.** Viewport or geometry adaptation and smoothing never weaken authored musical
+response or freshness, in any mode. The canonical card's equal-area response is the radius unit, projected once (section
+9): a larger card gains bubbles, not bigger ones. Never give Bubble head radius a global `baseline/current`,
+`1 / viewport_extent` or similar large-viewport compressor, and never add one to state already projected into renderer
+content coordinates: such a compressor made extreme CUSTOM Bubble look nearly non-reactive while DSP and logical
+telemetry stayed healthy. Ghost consumes already-normalized historical positions exactly once and does not inherit the
+ripple-wake axis or radial compression. Trail history is stored in canonical units with no per-axis compression; the
+Quick ripple wake's ring constants and the head radius project once through the canonical response height (times
+`world_scale`). Do not answer a viewport symptom with input gain, speed retuning, a new timer or a second motion state.
+If an extreme visual tail is too large, fix only that proven tail.
 
-Non-default viewport aspect must not be implemented by anisotropically stretching Bubble circles,
-line widths, or future 3D objects.
-
-Bubble stream/drift movement is in canonical-card units on every card shape (R-170, superseding the 2026-09
-renderer-content-relative projection, which made a tall card stream faster and a wide one slower and was then faked
-with aspect modifiers). Do not compensate a viewport symptom with input gain, authored speed/control retuning, aspect or
-extent speed/count modifiers, a new timer, or a second motion state.
-
-Bubble wake history and Bubble-head magnitude are separate contracts. Stored trail history is canonical-unit, so its
-sample separation is already canonical pixels; the Quick ripple wake's ring constants and the head radius project once
-through the canonical card's response height (times `world_scale`). There is no per-axis history compression.
-
-**R-69 remains the golden optimization rule.** The operator-authorized equal-area response (2026-09-05) now
-defines the canonical card's radius unit; R-170 projects every shape through that unit (times the capacity zoom)
-rather than through the current card's area, so a larger card gains bubbles, not bigger ones.
- Bubble's renderer-facing head radius must not receive a global `baseline/current`, `1 / viewport_extent`, or equivalent
- large-viewport compressor. Ghost consumes already-normalized historical positions exactly once and must not inherit the
- ripple-wake axis/radial compression. The rejected global head compressor made extreme CUSTOM Bubble look nearly
- non-reactive while DSP/logical telemetry stayed healthy. If full expansion is aesthetically too large, target only a
- proven upper visual tail; do not flatten the full response curve. The same principle applies across
- Spectrum/Oscilloscope/Spline Curve (`devcurve`): geometry adaptation or smoothing may not silently weaken authored
- musical response or freshness.
-
-**R-76 Spectrum temporal-axis rule.** Spectrum bar motion is vertical. Viewport-shape temporal compensation may depend
-on expanded vertical bar-field height, but viewport width alone must not slow authored response. The live Quick
-`SpectrumFrameRuntime` owns this treatment; do not restore a QWidget/painter/present-loop smoothing owner. Continuous
-solid-bar hysteresis is an authored temporal helper and keeps a canonical internal segment domain rather than changing
-rate zones when viewport height changes. Renderer segment geometry remains independent. Never use this rule to attenuate
-BeatEngine/source magnitude, the historical `0.55` upload transfer, or `compute_spectrum_height_scale()`.
-
-Bubble lifecycle visibility is subordinate to that rule. Runtime birth/pop fades may change only the existing per-bubble
-alpha envelope (current contract: ~200 ms active birth, ~500 ms idle birth, ~400 ms pop). They must not add a cadence,
-timer, viewport multiplier, radius/pulse/motion rewrite, Ghost/history compression, or presentation queue.
-Canonical/wide/tall CUSTOM shapes must receive the same alpha timing.
+Bubble birth and pop fades change only the existing per-bubble alpha (about 200 ms active birth, 500 ms idle birth,
+400 ms pop): no cadence, timer, viewport multiplier, radius, pulse, motion, history or queue change, and the same timing
+on canonical, wide and tall cards.
 
 ## 14A. Product display admission and semantic input
 
-Current product semantics admit one visualizer instance. Resolve its requested monitor against participating Quick
-displays before constructing the visualizer owner. Exactly one display owns the controller/logical runtime/Quick edge
-for an admitted activation; other displays construct none. Preserve committed/CUSTOM geometry and requested-display
-fallback/transfer semantics.
+Product semantics admit one visualizer instance. Resolve its requested monitor against participating Quick displays
+before constructing the owner: exactly one display owns the controller, logical runtime and Quick edge for an
+activation, others construct none. Keep committed/CUSTOM geometry and requested-display fallback/transfer semantics.
 
-Double-click inside the retained visualizer cycles visualizer mode. Only if family/visualizer semantic hit admission
-declines the event may the display-level fallback advance to the next image. An in-card control (Reset Camera, the
-preset steps, the hover edit glyphs, and any control added to the card) consumes all of its own presses, a
-double-click's second press included: its MouseArea accepts `onDoubleClicked` and declares `consumesDoubleClick: true`,
-and `QuickDisplayWindow._double_click_owned_by_control` ends a double-click whose exclusive grabber declares it before
-any semantic admission or fallback (Qt Quick does not report the MouseArea's acceptance on the window's event). Two
-quick clicks on Reset Camera reset once or twice and never cycle the mode (operator 6 Nov);
-`tests/test_visualizer_in_card_control_double_click.py`.
+Double-click inside the retained visualizer cycles the mode; only if visualizer semantic hit admission declines may the
+display fallback advance the image. An in-card control (Reset Camera, preset steps, hover edit glyphs and any added one)
+consumes all its presses, the second of a double-click included: its MouseArea accepts `onDoubleClicked` and declares
+`consumesDoubleClick: true`, and `QuickDisplayWindow._double_click_owned_by_control` ends the double-click before any
+semantic admission (Qt Quick does not report the MouseArea's acceptance on the window's event). Two quick clicks on
+Reset Camera reset once or twice and never cycle the mode (operator, 6 Nov;
+`tests/test_visualizer_in_card_control_double_click.py`).
 
 ## 14B. Hard retirement barrier
 
-The sole authored `VisualizerLogicalRuntime` is non-daemon generation-owned work. Stop/join failure blocks visualizer
-and owning-display generation retirement. Never detach the bridge, report successful owner retirement or continue
-terminal window teardown while that runtime remains owned.
+The sole `VisualizerLogicalRuntime` is non-daemon, generation-owned work. A failed stop or join blocks visualizer and
+owning-display generation retirement: never detach the bridge, report successful retirement or continue terminal window
+teardown while that runtime is owned.
 
 ## 15. Generation fencing
 
-Generation/activation are ownership identity.
-
-`0` is valid.
-
-Retired state cannot enter a replacement Quick scene, trigger reveal, or mutate current render state.
+Generation and activation are ownership identity, and `0` is valid. Retired state cannot enter a replacement scene,
+trigger reveal or mutate current render state.
 
 ## 16. Native renderer rule
 
-The native core draws every Visualizer, and new drawn work starts there ([native core first; Vulkan
-first](../Guardrails.md#non-negotiable-boundaries)). No profile has to prove a Python route too slow first: there is no
-Python route.
+The native core draws every Visualizer and new drawn work starts there ([native core first; Vulkan
+first](../Guardrails.md#non-negotiable-boundaries)): no Python route exists, so no profile has to prove one too slow
+first. It keeps the same logical contract and the same display `QQuickWindow`.
 
-Keep the same logical contract and the same display `QQuickWindow`.
-
-## Additional binding safeguards by subject
-These requirements belong to this subsystem. They are not a second global guardrail or a work queue.
-
-### Architecture and retired physical presenter
-
-
-```text
-one selected physical display
--> one standalone QQuickWindow
--> threaded Quick scene graph
--> one composed runtime scene
-```
-
-Do not reopen broad native/C++ presenter work without new evidence the accepted architecture cannot satisfy production.
-Do not use `QQuickWidget`, second accelerated runtime surfaces, or restore/deepen the deleted QRhiWidget/DisplayWidget
-architecture. The old physical presenter is retired and is not a fallback product or test convenience.
-
-## Retired presentation architecture
-
-The Qt Quick cutover is closed. The deleted QWidget/QRhiWidget/GLCompositor physical presentation path is not fallback
-architecture, test scaffolding or a continuity layer. Caller-dead residue is deleted outright with its test cascade in
-the same commit; historical reasoning belongs in `Docs/Historical_Bugs/` or source control. Do not recreate retired
-presenters merely to satisfy stale tests or prose.
-
+## Textures and threads
 
 ### Wallpaper alpha and native texture ownership
 
+Wallpaper pixels are opaque: the ImageWorker prescale (right after decode, every display mode) and the in-process
+`AsyncImageProcessor` (every branch, FILL perfect fit included) composite transparent source pixels over opaque black.
+The retained native background therefore labels its `QImage` `Format_RGBA8888_Premultiplied` and creates the texture
+`TextureIsOpaque`: byte-identical to straight RGBA for opaque pixels and free of Qt's per-upload conversion (PR-04: 8.1
+to 0.15 ms blocking at 4K). Never route non-opaque pixels into the wallpaper path, never relabel straight alpha as
+premultiplied, and do not blanket-convert inside the generic `capture_qimage` boundary. The native branch wraps the
+`PresentationImage` bytes without a deep copy and the node keeps that image as long as its texture exists, because Qt
+reads the bytes on the render thread after `updatePaintNode` returns (`tests/test_native_background_layer.py`). Never
+drop that ownership or reintroduce a per-change deep copy.
 
-Wallpaper pixels are opaque. The image-processing owners composite transparent source pixels over opaque black — the
-ImageWorker prescale right after decode (every display mode) and the in-process `AsyncImageProcessor` (every branch,
-including FILL perfect fit). The retained native background therefore labels its `QImage`
-`Format_RGBA8888_Premultiplied` and creates the texture `TextureIsOpaque`; for opaque pixels that is byte-identical to
-straight RGBA and spares Qt a full per-upload straight→premultiplied conversion (runtime audit PR-04: 8.1 → 0.15 ms
-blocking at 4K). Never route non-opaque pixels into the wallpaper path, never relabel straight alpha as premultiplied,
-and do not blanket-convert inside the generic `capture_qimage` boundary. The native branch wraps the `PresentationImage`
-bytes without a deep copy and the node keeps that `PresentationImage` for as long as its texture exists: Qt reads the
-bytes on the render thread after `updatePaintNode` returns (the node's presentation image:
-`tests/test_native_background_layer.py`). Never drop that ownership or reintroduce a per-change deep copy.
-
-### Presentation texture ownership (PR-04 native handoff)
-
-The Python presentation texture host and its texture bridge (`PresentationTextureHost`, `native_texture_bridge`) are
-deleted and an import guard holds them gone (`tests/test_python_route_deleted.py`); the native core owns the
-presentation textures. Never add a second deletion registry for presentation GL textures, and never let a fallback
-upload go unattributed.
-
-
-### Visualizer preset and technical settings ownership
-
-
-Technical settings are ordinary Visualizer settings with shared usefulness, **not** a higher-priority authority above
-presets. A curated preset may author any mode-owned technical setting; Custom preserves the user's authored technical
-state. Resolution order is preset/custom-authored value first, then canonical product default only for a genuinely
-missing field. Runtime/DSP/tick consumers must consume the already-resolved technical mapping and must not carry their
-own numeric fallback tuning. Retired shared/global technical literals may remain only as explicit migration signatures
-and must never be refreshed to today's defaults or fed back into live runtime. Never flatten authored preset technical
-values into baseline defaults to simplify plumbing.
-
-
-### Visualizer viewport and geometry
-
-
-Keep these distinct:
-
-```text
-uniform_visual_scale   # wheel/corner whole-size scaling
-viewport_extent        # independent world/playroom width/height
-```
-
-Every registered mode must declare a viewport-resize-capable presentation policy. Modes using CARD + CARD_INTERIOR share
-the card geometry path; FRAMELESS + VIEWPORT_RECT modes use their frameless viewport path. Edge viewport resize is
-configuration, not a clock. Bubble must receive changed spatial bounds without deforming circles or compromising the
-stored Bubble references. Ordinary committed viewport extent remains truth outside CUSTOM; a working CUSTOM extent is a
-temporary override only. Leaving CUSTOM must not reset a saved non-baseline layout to canonical by confusing "no
-override" with "baseline".
-
-The card's content scale (pixels per world unit) has one absolute minimum (`VISUALIZER_MIN_PIXELS_PER_WORLD`, the shared
-40% floor of the canonical 1:1 card). Never floor a Visualizer on `resize_scale` alone: every session admits the card at
-1.0, so such a floor compounds across sessions, and a side drag at a compounded scale grows the world (and widens a
-framed lens, `extent / 280`) out of all proportion (R-181).
-
-**R-69 golden rule:** viewport adaptation must not globally compress Bubble head/radius response, already-normalized
-Ghost/history displacement, or another Visualizer mode's authored musical response/freshness. Never add a second
-`baseline/current` or `1 / viewport_extent` compensation to state that is already projected into renderer content
-coordinates. If an extreme visual tail is too large, fix only that proven tail.
-
-
-### Active/inactive visualizer lifetimes
-
-
-
-One active Visualizer may own mode-specific logical work. Registered but inactive modes contribute zero per-tick
-function calls, zero renderer calls, zero simulation, zero compute, zero GPU allocations, zero wallpaper preparation,
-zero workers and zero recurring timing sources.
-
-Close admission before retirement. Fence stale generation/request state. Destroy custom GL on the legal render/context
-owner. Do not repair cadence with `glFinish()`, `DwmFlush()`, GUI sleeps or nested event loops.
-
+The native core owns the presentation textures; the Python texture host and bridge stay deleted
+(`tests/test_python_route_deleted.py`). Never add a second deletion registry for presentation textures, and never let a
+fallback upload go unattributed.
 
 ### Qt render-thread / Python GIL blocking boundary
 
-**Never make Python on the GUI thread wait for a Quick render thread.** The PySide 6.9.1 reproducer proved that ordinary
-Qt calls can hold the GIL across synchronous render-loop waits; neither the 6.11.2 nor the 6.12.0 (12 Nov 2026) runtime
-upgrade waives this guardrail unless the threaded-Quick probe proves the behaviour changed. Some calls wait
-synchronously for the threaded render loop: `QCoreApplication.quit()` closes every window inside the call, and
-`QScreen.grabWindow` does the same for a rendering window. Such a call deadlocks against a render thread that is running
-Python (`updatePaintNode`, a Python scene-graph node, a `DirectConnection` render slot), and every thread wedges (R-96,
-reproduced 3/3). Quit only through `request_application_quit(reason)`. Hide or close windows through the existing queued
-window paths. Capture the desktop only before first show. Treat any new call that stops or synchronizes the render loop
-as unsafe until a threaded-GL probe proves it safe.
-
-Do not wrap `QQuickWindow.event()` in Python and call its C++ superclass for general delivery: startup/render
-events can synchronize the threaded scene graph while the bridge holds the GIL. Use a narrow, nonblocking
-event filter for pointer admission. Hidden-window input tests cannot establish visible startup safety.
+**Never make Python on the GUI thread wait for a Quick render thread.** PySide can hold the GIL across a synchronous
+render-loop wait (reproduced on 6.9.1; neither 6.11.2 nor 6.12.0 waives the rule unless the threaded-Quick probe proves
+changed behaviour). `QCoreApplication.quit()` closes every window inside the call and `QScreen.grabWindow` does the same
+for a rendering window; such a call deadlocks against a render thread running Python (`updatePaintNode`, a Python
+scene-graph node, a `DirectConnection` render slot) and every thread wedges (R-96). Quit only through
+`request_application_quit(reason)`, hide or close windows through the existing queued paths, capture the desktop only
+before first show, and treat any new call that stops or synchronizes the render loop as unsafe until a threaded probe
+proves it safe. Do not wrap `QQuickWindow.event()` in Python and call the C++ superclass for general delivery
+(startup/render events can synchronize the scene graph while the bridge holds the GIL): use a narrow, nonblocking event
+filter for pointer admission. Hidden-window input tests do not establish visible startup safety.

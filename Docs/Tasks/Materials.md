@@ -6,8 +6,8 @@
 
 The temporary checklist for material density, borders and corners. It covers a mode switch with no known cause (waiting
 for logs), the Studio legibility follow-up, the material-aware widget border (1.7b, built with its controls; its visual
-and cost proof is owed), and the unsolved clipping of Settings' native Accent material at rounded corners, where no
-candidate code ships.
+and cost proof is owed). Window corners are in [Settings Theme
+Architecture](../Architecture/Settings_Theme_Architecture.md).
 
 ## Index
 
@@ -18,7 +18,6 @@ candidate code ships.
   - [1.7 Material density (separate reversible slice)](#17-material-density-separate-reversible-slice)
   - [1.7b Material-aware widget border (near-term, independent material slice; 10
     Nov)](#17b-material-aware-widget-border-near-term-independent-material-slice-10-nov)
-  - [1.9 Settings and Studio window corners](#19-settings-and-studio-window-corners)
 
 ## 1A. Fullscreen, Rotate, material and corner items (1.0 to 1.9)
 
@@ -72,10 +71,3 @@ candidate code ships.
 - [ ] **The framed and expanded Visualizer frame** draws its border through the border-only pass (built). Left, its
   measurement: 4K/90 Hz cost, 1-2 px strokes, Native/Vulkan/OpenGL parity; no shader instantiated for Normal, zero width
   or a missing backdrop; if unacceptable, optimise or defer only this path.
-
-### 1.9 Settings and Studio window corners
-
-- [x] **Done 22 Dec: Windows 11 rounds and clips both windows itself**, blur included, bordered and Borderless
-  (`core/windows/dwm_corners.py`; how and why in `Docs/Architecture/Settings_Theme_Architecture.md`). Seen on the real
-  windows at 150 %, a dark and a light theme, one wallpaper. Not seen: 100 % and 200 % (the radius follows Windows' own
-  scale), and a window snapped to a screen half, which Windows squares by its own rule.

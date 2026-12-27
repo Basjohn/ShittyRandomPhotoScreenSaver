@@ -1,4 +1,4 @@
-"""N3.1's proof of the native core's scene targets (Current_Plan.md item 8b, N3.1; decision D14;
+"""N3.1's proof of the native core's scene targets (N3.1; decision D14;
 ``native/core/src/scene_targets.h``), through ``rendering.native``, on the harness-only scene
 ``native/core/python/scene_targets`` (a still item: a surface-sized ``scene`` target with an RGBA16F colour, an RGBA16F
 emission and a D32F depth, Extruded Bubble's shape; an explicit-size ``ambient`` target with an RGBA8 coverage and an
@@ -1756,7 +1756,7 @@ def _sheet(out: Path, api: str, frames: dict) -> None:
 
 
 # --------------------------------------------------------------------------------------------------- N5.4 (ABI 33)
-# Waveform's five C++ boxes on the harness scenes native/core/python/waveform_primitives (Current_Plan.md N5.4):
+# Waveform's five C++ boxes on the harness scenes native/core/python/waveform_primitives (N5.4):
 # - wave_floor: the floor scene (an exact, mipped, drawable reflection at odd sizes with two-output passes; the
 #   exact pre-pass; the RGBA16F slope map's GPU levels; the floor's anisotropic taps), native frames per variant: taps
 #   (the means chosen), plain (box 2's control: one read at 1x), bucket (box 1's control: the reflection bucketed),

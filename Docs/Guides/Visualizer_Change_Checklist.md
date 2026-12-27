@@ -1,499 +1,287 @@
 # Visualizer Change Checklist
 
-Use this before changing visualizer runtime, geometry, rendering, CUSTOM behavior or presentation.
+The page a builder reads first before changing a Visualizer: its runtime, settings, geometry, drawing, CUSTOM
+behaviour or presentation. It alone says what else is read.
 
-- [ ] Find the mode's owners through `Docs/Reference/Naming.md` (generated from the registries): the product name users
-      see is not the mode id the code and settings use (Neon Lake is `shockwave_grid`, Spline Curve is `devcurve`), and
-      several owners use a third spelling. User-facing names come only from the registry's `display_name`; never add a
-      second copy (the Studio derives its titles from it). After changing a registry, run
+## Read order
+
+1. This page.
+2. [Visualizer Presentation Guardrails](../Guardrails/Visualizer_Presentation.md): the binding rules. "Guardrail §N"
+   below is a section of it.
+3. [Proving a Visualizer Change](Visualizer_Proofs.md), when you prove the change.
+
+Everything else is looked up when the change needs it, never read through:
+
+| Question | Page |
+| --- | --- |
+| Which product name is which id, and each owner's spelling | `Docs/Reference/Naming.md` (generated) |
+| How a mode or a shared part works today | [Visualizer Reference](../Reference/Visualizer_Reference.md), by section |
+| Reactivity work the operator asked for | [Reactivity Authoring](Visualizer_Reactivity_Authoring.md) |
+| Judging or tuning a look | [Visual Tuning](Visualizer_Visual_Tuning.md) |
+| A hitch, cadence or tail optimisation | [Performance contract](../Guardrails/Performance_Optimization_Contract.md) |
+| Whether a fault has happened before | `Docs/Historical_Bugs/` |
+
+If the source contradicts a contract here or in the guardrail, find out whether the source is missing implementation
+before weakening the contract.
+
+## Before you start
+
+- [ ] Find the mode's owners through `Docs/Reference/Naming.md`: the name users see is not the id that code and settings
+      use (Neon Lake is `shockwave_grid`, Spline Curve is `devcurve`), and several owners use a third spelling. Names
+      users see come only from the registry's `display_name`; never add a second copy. After changing a registry, run
       `tools/naming_reference.py --write`.
-
-- [ ] New work is placed by the native-core-first rule (`Docs/Guardrails.md`): what draws, places or derives the picture
-      is a pack or compute entry in the core, what only Settings decide runs once a change, and Python sends the record.
-
-- [ ] A changed shader text is baked (`tools/regen_qrc.py --shaders`) and its packs committed with it: without that the
+- [ ] Place new work by the native-core-first rule ([Guardrails](../Guardrails.md#non-negotiable-boundaries)): what
+      draws, places or derives the picture is a pack or compute entry in the core, what only Settings decide runs once a
+      change, and Python sends the record.
+- [ ] A changed shader text is baked (`tools/regen_qrc.py --shaders`) and its packs committed with it. Without that the
       picture stays the old one, in every check and in the build.
-
+- [ ] No shader is handed the time, or how far something has come, as one float: after a day it moves in jumps. It gets
+      a clock and a pace (`rendering/gl_programs/steady_clock.py`; `tests/test_steady_clock.py` reads the texts).
 - [ ] **A mode is judged in motion and while it is handled.** Before a new or reworked look is accepted, film
       neighbouring frames of a loud passage, a quiet one and the start and stop of the music, and of what a user does
       with it: turn the camera slowly, fast and to both ends, zoom, drag the card's edge, change the preset. Look at
       each film's page from `tools/motion_look.py` ([Tooling](../Reference/Tooling.md)); an agent sees only the first
-      frame of a WebP. Concrete Rain went black at every turn and passed all its films, because every one of them stood
-      still (operator, 23 Dec).
-
+      frame of a WebP. A film that stands still misses what breaks on a turn (operator, 23 Dec).
 - [ ] A change of what a mode hears is looked at as curves over real songs before it is filmed: `tools/song_look.py`
       draws every Signal of its Studio with the kicks and snares under it, and an earlier run behind it.
 
-## Preset and settings schema coherence (historical regression consolidation)
+## Settings, presets and the Studio
 
-- [ ] Per-mode curated slot label, editable filename, embedded slot metadata, persisted CUSTOM snapshot and runtime
-      cycle refer to the same canonical slot identity; authored payloads remain freely editable.
-- [ ] Adding/renaming a Visualizer Settings bucket changes its builder, canonical defaults/schema, selected-mode state
-      map and reset/save consumers coherently. No consumer constructs guessed family keys for a mode without that
-      capability. A bucket missing from `ui.visualizer_bucket_states` makes the lazy body raise `KeyError` on first open
-      (the Bubble `Particles` bucket, 3 Nov 2026); `tests/test_visualizer_bucket_spec_schema.py` covers every spec'd
-      bucket at once, and `VisualizersTab._select_mode_page` removes a half-built body and restores the last valid mode
-      when construction fails, then re-raises.
-- [ ] A control a renderer reads from the immutable frame is presentation-owned: `logical=True` keeps it out of
-      `spec_mode_parameters(...)` and the frame then lacks it (Bubble `Glow Spread`, 4 Nov 2026). The renderer's
-      missing-parameter `KeyError` is correct; never default it there. A genuinely logical control needs its entry in
-      the mode's tick-dispatch mapping (`tick_pipeline.py`), or its simulation silently runs on a fallback (Bubble
-      `Glow Release`, direction and columns controls were unforwarded).
-- [ ] A spec'd mode's Settings (membership from `iter_mode_settings()`) are declared once in
-      `core/settings/visualizer_mode_settings.py`: a new setting is its canonical default plus one control there (a
-      `Slider` reads as decimals + suffix or as a whole percent, may be a whole number, carry ticks or show signed
-      offsets; grouped `Toggle` controls share one aligned row; a `Choice` persists its label or, `indexed`, its
-      position; `when` shows a control only while a toggle holds a value). The model field, clamp, serializer, appliers,
-      renderer parameter and the body come from it; only parts no control describes are `Custom`. New Visualizers start
-      there. `tests/test_visualizer_mode_settings_spec.py` covers every spec'd mode at once.
-- [ ] No shader is handed the time, or how far something has come, as one float: after a day it moves in jumps. It gets
-      a clock and a pace (`rendering/gl_programs/steady_clock.py` says how; `tests/test_steady_clock.py` reads the
-      texts).
-- [ ] A feature with a switch gets its key in `tools/visualizer_replay/pixel_keys.py`; a change of a look takes that
-      feature's keys again in the same commit, and no other key may move
-      ([the guide's 9](Fast_Reactivity_Baselines.md#9-pixels-a-few-keyed-sums-and-before-against-after)).
-- [ ] A new mode says on its registry entry what it does while paused, which source its frame answers for and the
-      sentence of its Settings page (`core/settings/visualizer_mode_registry.py`); `mode_capabilities.py` reads them,
-      and no list of mode names is kept elsewhere for it. It also lists its slice model
-      (`core/settings/models/visualizer/`), and a key no control describes is that model's own rule. A new click, edit
-      or activation path that touches settings gets its cost contract. Recipes and guards: [Settings
-      architecture](../Architecture/Settings_Architecture.md).
-- [ ] Audio-analysis (technical) controls are spec entries too: `audio_analysis_entries(mode, block_size=..., agc=...)`
-      appends one control per key the registry says the mode owns (suffix map plus transient mixes) in the non-body
-      `technical` bucket, with its range and recommended marks. The registry keeps membership and
-      `technical_hidden_suffixes` is the only offered/hidden mechanism; a mode with its own `technical_setting_suffixes`
-      subset owns only what its frame reads, so an inert key there is retired (`visualizer_retired_modes`), not hidden
-      (Waveform's sensitivity and floor keys, 8 Nov 2026). The model, the Settings value cache (`spec_mode_builder`),
-      the Studio (`ui/studio/technical.py`, `control.admit`) and `preset_artwork_keys` all read them from the spec; no
-      surface restates a range, and a worker's wider domain is declared with `runtime_low/high`. A new technical control
-      is a suffix in the contract plus a candidate in that helper, filled into every curated preset (`--repair-all`).
-      In-range values must admit byte-identically across the change (`tests/test_audio_analysis_spec_fold.py`).
+Recipes and guards: [Settings architecture](../Architecture/Settings_Architecture.md).
+
+- [ ] A mode with a spec (`iter_mode_settings()`) declares each setting once in
+      `core/settings/visualizer_mode_settings.py`: its canonical default plus one control. Model field, clamp,
+      serializer, appliers, renderer parameter and Settings body come from it; only what no control describes is
+      `Custom`. New modes start there (`tests/test_visualizer_mode_settings_spec.py`).
+- [ ] A control the renderer reads from the frame is presentation-owned: `logical=True` keeps it out of the frame, and
+      the renderer then raises a missing-parameter `KeyError`, which is right; never default it there. A logical control
+      needs its entry in the tick-dispatch mapping (`tick_pipeline.py`), or the simulation silently runs on a fallback.
+- [ ] A new Settings bucket changes its builder, canonical defaults and schema, the mode's bucket state map and the
+      reset and save paths together. A bucket missing from `ui.visualizer_bucket_states` raises `KeyError` on first
+      open (`tests/test_visualizer_bucket_spec_schema.py`).
+- [ ] Audio-analysis controls are spec entries too: `audio_analysis_entries(mode, ...)` adds one per key the registry
+      says the mode owns. The registry holds the membership, `technical_hidden_suffixes` is the only way to hide one,
+      and a key the mode's frame never reads is retired (`visualizer_retired_modes`), not hidden. No surface restates a
+      range; a worker's wider domain is `runtime_low/high`. A new technical control goes into every curated preset
+      (`--repair-all`), and values in range are admitted byte for byte as before
+      (`tests/test_audio_analysis_spec_fold.py`).
+- [ ] `source=True` descriptor-projected controls create no unused private attributes. An unavailable control stays
+      disabled on build, load and reset and keeps the saved value. A persisted key whose runtime spelling or value
+      differs declares that translation and its input resolver; prove one owner write. Recommended slider marks never
+      supply defaults.
 - [ ] A mode with a registered Studio adapter (`ui/studio/registry.py`) exposes every new or renamed control in its
-      adapter schema; the adapter's registry-derived coverage test fails otherwise. Give it its place in the adapter's
-      page table (`LAYOUT`, `ui/studio/pages.py`): beside what it acts with, under its feature's switch. The Studio
-      previews through the production logical owner and renderer, so a runtime change also re-runs that adapter's parity
-      test (`Docs/Reference/Visualizer_Studio.md`).
-- [ ] **Absolute preset-test ban (operator, 23 Nov):** NEVER load, read, pin, hash, inspect, count or assert anything
-      about **any actual shipped/operator-authored preset** in automated tests, including its schema, file presence,
-      slot number, names, exact JSON, round-trip, persistence, response pixels or values. This extends to newly authored
-      demonstration presets. All schema/IO/round-trip/migration tests must create **ephemeral, fully synthetic
-      test-owned preset-shaped data** with distinct invented settings, seeds and storage roots.
-      Response/performance/parity tests use synthetic mode configs and synthetic/recorded test-controlled musical
-      inputs, not curated preset contents. Presets are editable artwork; no test must require updating when an operator
-      changes one.
-- [ ] Descriptor-projected source controls use `source=True` and create no unused private logical/presentation
-      attributes; aliases still reach their existing consumers once. Availability metadata keeps unavailable controls
-      disabled on build/load/reset without discarding saved intent. Bucketless typed orbit fields retain their
-      body/preset exclusions.
-- [ ] A persisted key with a different runtime spelling/value declares that translation and its canonical input
-      resolver; remove the old setter/read path when promoted, and prove one owner write. Preserve any established
-      difference between UI position/range and saved/runtime admission. Silent hydration restores pre-existing signal
-      blockers.
-- [ ] Authoring-only metadata creates no runtime attribute. Distinguish persisted-input repair from trusted runtime
-      validation; retain explicit failure contracts. `enabled_when` keeps latent controls visible, and availability is
-      still an absolute gate. Derived declaration membership is immutable/cached; configuration-owned bundles stay off
-      per-frame rebuild paths. Recommended slider marks never supply defaults.
+      adapter schema and gives it a place in `LAYOUT` (`ui/studio/pages.py`), beside what it acts with and under its
+      feature's switch. The Studio previews through the production owner and renderer, so a runtime change re-runs that
+      adapter's parity test ([Studio](../Reference/Visualizer_Studio.md)).
+- [ ] A new mode says on its registry entry what it does while paused, which source its frame answers for and the
+      sentence of its Settings page (`core/settings/visualizer_mode_registry.py`); no list of mode names is kept
+      elsewhere. It also lists its slice model (`core/settings/models/visualizer/`). A new click, edit or activation
+      path that touches settings gets its cost contract.
+- [ ] A curated slot's label, editable filename, embedded slot metadata, stored CUSTOM snapshot and runtime cycle name
+      the same slot. CUSTOM and preset rules: guardrail, first section.
+- [ ] **No automated test reads, pins, counts or asserts anything about a shipped or operator-authored preset**, not
+      its schema, presence, slot, name or pixels (operator, 23 Nov). Tests make their own throw-away preset-shaped data
+      in their own storage.
 
-## New optional features and demonstration presets (operator, 23 Nov)
+## New optional features (operator, 23 Nov)
 
-- [ ] Declare the feature Vulkan only: its switch or amount names what it needs (`needs` in
-  `core/settings/visualizer_mode_settings.py`), and its other controls wait on it (`enabled_when` greys them, `when`
-  hides them; a feature of many rows hides them and leaves its switch). It is then off, greyed and skipped wherever it
-  cannot draw ([What this run can draw](../Contracts.md#what-this-run-can-draw)).
-- [ ] Deliver a mode-local **optional feature** through canonical typed settings and
-  the SAME production-renderer Studio. Its Studio exposes real, independently useful
-  appearance/shape/material/placement parameters AND musical reactivity, attack/decay,
-  quiet-to-peak intensity and temporal response controls appropriate to its elements,
-  with tooltips, admission ranges and save/undo/reload. One toggle or general reactive
-  strength slider is not sufficient. Don't create a shadow Studio or private render pass.
-- [ ] Compare feature OFF with the accepted original mode using **synthetic test-owned
-  settings**, not an operator preset. Test each control's effect, bounded population,
-  response continuity to test-controlled music, performance at 4K/card, dormancy,
-  backend availability and device-loss/host retirement. A Vulkan only option must
-  never make a mode OpenGL draws today unavailable there: with the option off, that mode draws as before.
-- [ ] Only after independent proof, use actual production authoring to ADD a new
-  **freely mutable** demonstration preset. It is an operator-editable artistic
-  example and must **never** be read, depended on, snapshotted, pinned, restored
-  or asserted against in automated tests. Supplementary stills/WebPs are for
-  human judgment of fidelity; moving music-driven production output is the
-  visual acceptance, not a fixed image.
-  
+- [ ] The feature is Vulkan only: its switch or amount names what it needs (`needs` in
+      `visualizer_mode_settings.py`), its other controls wait on it (`enabled_when` greys, `when` hides), and where it
+      cannot draw it is off, greyed and skipped ([What this run can draw](../Contracts.md#what-this-run-can-draw)). With
+      it off the mode draws as before; what is checked on OpenGL is said in [Guardrails](../Guardrails.md) alone.
+- [ ] It has a switch and its key in `tools/visualizer_replay/pixel_keys.py`. A change of a look takes that feature's
+      keys again in the same commit, and no other key may move.
+- [ ] Its Studio offers real, separately useful controls for appearance, shape, material and placement, and for musical
+      reaction, attack and decay, quiet-to-peak strength and timing, with tooltips, ranges and save, undo and reload.
+      One toggle or one strength slider is not enough. No second Studio, no private render pass.
+- [ ] Prove it with test-owned settings: off against the accepted original, each control's effect, bounded population,
+      continuity of the response, cost at card size and 4K, dormancy, availability and device loss or host retirement.
+- [ ] Only then ADD a new, freely mutable demonstration preset through the production authoring. No test reads it.
+      Stills and films help a person judge; the moving, music-driven picture is what is accepted.
 
+## 1A. Mode registry and enablement
 
-- [ ] Bordered/`CARD_INTERIOR` 3D modes declare `geometry_kind="planar"` and `layout_profile="planar"`; they
-  reuse the exact framed-Visualizer CUSTOM rectangle/viewport and never gain special per-mode layout positions.
-- [ ] Bordered/`CARD_INTERIOR` 3D modes use the **shared framed camera** (`core/settings/framed_camera.py`; Extruded
-  Bubble's camera is the standard for every framed mode, operator, 24 Oct): one camera spec per mode with its own
-  limits, never copied camera input, controllers or pose stores. Validate homogeneous near-plane clipping and scene
-  visibility at all admitted extremes.
-- [ ] Saved view pose stays in canonical presentation settings, isolated from mode presets and CUSTOM geometry;
-  the physical widget card/frame never rotates, pans or scales with its internal scene.
-- [ ] Unframed Sphere/Extruded Spectrum retain their existing orbit semantics and mode-local layout profiles.
-- [ ] Framed glass/translucent objects use shared G3A order-independent composite; G2 shadow and G3B optics
-  are reused where warranted, never re-created locally. All additional resources are lazily acquired/retired.
-- [ ] Small card and large card tests include DPR-aware vertex/marker density, bloom footprint, overlap,
-  opacity/occlusion, dual-display and accepted existing mode behavior. Shader compilation alone is not proof.
+When the registry, mode enablement, mode cycling or the Visualizers tab change:
 
-## 1. Read first
+- [ ] **Registered** and **enabled** modes are different sets. Migration may need all registered modes; selection,
+      cycling, render imports and Settings pills use enabled modes only.
+- [ ] With the Visualizer family on, at least one mode stays enabled and any one mode may be the only one.
+- [ ] Disabling a mode keeps its settings, presets and Custom state and builds no renderer, runtime or Settings body.
+      Disabling the selected mode selects another enabled one first; a stale stored request resolves to one and logs it.
+- [ ] No polling, timer, worker, thread, analysis lane or second clock comes with a mode; registry imports stay light
+      and a disabled mode's modules stay unimported (guardrail §1A).
+- [ ] Mode-specific branches that carry real physics or drawing meaning stay; do not make them generic for looks.
+- [ ] Mode-preset Custom and the global layout CUSTOM are different things. Under CUSTOM and live Edit Layout, authored
+      stacking and Media docking stay dormant.
+- [ ] Media admits the Visualizer one way: with Media off the tab greys out with `Enable Media In Widgets` and never
+      turns Media on.
+- [ ] Before and after for every affected mode at canonical, wide and tall shape. A refactor never retunes scaling or
+      reactivity.
 
-- `Docs/Guardrails/Visualizer_Presentation.md`
-- `Docs/Reference/Visualizer_Reference.md`
-- `Docs/Guides/Visualizer_Reactivity_Authoring.md`
-- `Docs/Guides/Visualizer_Visual_Tuning.md` before judging or tuning any look
-- `Current_Plan.md`
-- `Docs/Guardrails/Performance_Optimization_Contract.md` for any hitch/cadence/tail optimization
+## 1B. A reported freeze, jump or flicker
 
-If source contradicts these durable destination contracts, determine whether source is missing implementation before
-weakening the contract.
-
-## 1A. Mode modularization / enable-disable preflight
-
-When changing mode registry, mode enablement, mode cycling or the current Visualizers Settings tab:
-
-- [ ] Treat **all registered canonical modes** and **currently enabled modes** as different sets. Schema/default/preset
-      migration may need all registered modes; runtime selection/cycling/render imports/Settings pills use enabled modes
-      only.
-- [ ] If the Visualizer family is ON, at least one mode remains enabled, but any mode may be the sole enabled mode. Zero
-      enabled modes is not a second family-disable mechanism.
-- [ ] Disabling a mode preserves its settings/presets/Custom state and prevents renderer/frame-runtime/Settings-body
-      construction.
-- [ ] Disabling the currently selected mode transactionally selects another enabled mode before retirement; stale
-      persisted requests resolve deterministically and log substitution rather than silently re-enabling the disabled
-      mode.
-- [ ] No activation polling, per-mode timer, worker, thread, new analysis lane or second authored clock was introduced.
-- [ ] Common registry imports remain light; disabled heavy implementation modules are fresh-process dormant.
-- [ ] Existing mode-specific branches that encode real physics/render semantics were not generified merely to make the
-      registry look uniform.
-- [ ] The existing preset slider and mode-level `Custom` system are preserved. Do not confuse mode preset Custom with
-      global layout CUSTOM.
-- [ ] Treat **every** actual preset as operator-authored, freely editable demonstration artwork, regardless of slot
-      number or visual acceptance. Never use an actual preset as **any** test input/oracle, even just
-      schema/round-trip/preservation, never freeze or re-create its contents, and never silently overwrite one during
-      feature admission. Use invented test-owned ephemeral fixtures for **all** test assertions.
-- [ ] The global CUSTOM contract remains untouched: persisted/effective Custom (also when a layout slot brings it) and
-      live Edit Layout both keep authored stacking/Media↔Visualizer adjacency dormant.
-- [ ] Media dependency remains one-way admission. If Media is disabled, the Visualizers tab greys out with
-      `Enable Media In Widgets`; it must not auto-enable or own Media.
-- [ ] Before/after evidence covers canonical + wide + tall geometry for every affected mode. Registry/UI refactoring is
-      never permission to retune scaling/reactivity.
-
-## 1B. Hitch / delivery optimization preflight
-
-When a visible freeze, jump or flicker is reported:
-
-- [ ] Treat Bubble and extreme-tall Spectrum as sensitive **oracles**, not presumed owners. Do not damp their authored
-      response to hide a global delivery stall.
-- [ ] Correlate logical `dt`, source age, analysis handoff, Quick sync/presentation age, frame-pacer skips, GC, usage
-      telemetry, UI callbacks and diagnostics by timestamp before changing smoothing.
-- [ ] Separate steady-state periodic hitches from startup/recreation first-frame age.
-- [ ] Keep R-76 Spectrum height-aware temporal scaling intact while global delivery is unhealthy; retest renderer
-      quantization/pixel pitch only after deterministic hitches are removed.
-- [ ] Keep Bubble R-69 and the stored Bubble references intact; no viewport compensation, radius/motion compression or
-      lower cadence as a hitch workaround.
-- [ ] Preserve the current modularization boundary: centralized lazy wiring, persisted enabled-mode admission, dormant
-      disabled runtimes/renderers/Settings bodies, dedicated Visualizers tab, and Media dependency UX. Do not
-      reconstruct retired cutover sequencing as implementation authority.
-- [ ] A periodic diagnostics task that correlates with hitches is not exempt because it is "only diagnostics"; redesign
-      it without losing needed observability.
-- [ ] A GC hitch is an allocation/lifetime/scheduling problem to attribute, not permission to globally disable GC or
-      accept unbounded retention.
+- [ ] Bubble and very tall Spectrum show a delivery stall first; they are not presumed to cause it. Do not damp their
+      response to hide it.
+- [ ] Line up logical `dt`, source age, analysis handoff, sync and presentation age, pacer skips, GC, usage telemetry,
+      UI callbacks and diagnostics by timestamp before changing any smoothing. Keep steady hitches apart from
+      first-frame age after start or recreation.
+- [ ] A diagnostics task that correlates with hitches is redesigned, not excused. A GC hitch is an allocation or
+      lifetime problem to find, never a reason to switch GC off.
+- [ ] R-69 and R-76 (guardrail §9A, §14) stay.
 
 ## 1C. Live-shape performance (new or reworked modes)
 
-Offline costs understate the live process. There the logical, GUI, audio and render threads share one GIL, and Qt's
-threaded loop couples the GUI and render threads. Extruded Bubble passed every offline benchmark and still drew under a
-game at ~40 ms frame age (2026-10-31, the closed EB performance investigation;
-`Docs/Reference/Extruded_Bubble/README.md`, `Future_Work.md`). Design against these traps from the first slice, not
-after:
+Offline figures understate the running saver: its logical, GUI, audio and render threads share one interpreter lock,
+and Qt's threaded loop couples the GUI and render threads. How to run and read a check:
+[Proofs §7](Visualizer_Proofs.md#7-smoothness-and-cost).
 
-- [ ] **Live check before acceptance:** `tools/visualizer_live_check.py` with a mode-specific **test-owned synthetic
-      configuration** (adapt/create a harness option for this where necessary; never use `--preset N` to load
-      operator-authored presets) (the lead adds `--load game60` only after the operator's yes) (recorded music,
-      invisible window, game-shaped load) for each **synthetic test configuration** that differs materially in
-      population or effects. No `FLAG` lines, or each one explained in the mode's own doc with the run's `summary.json`.
-      Never iterate through or load real preset files for these tests.
-- [ ] **Logical tick budget:** median 2.5 ms or less live at the ~90 Hz cadence (about a quarter of the GIL). Under a
-      game the live tick runs ~1.4x its offline single-thread time, and while it runs the GUI thread waits for the
-      interpreter up to a 5 ms switch interval at a time.
-- [ ] **No per-object Python over hundreds of objects per tick.** Populations are the core's to make and move
-      (`Docs/Guardrails.md`, native core first): Python sends the record or a step log and the core integrates (EB's
-      free drift had to be rebuilt that way after the fact). Vectorize only what must stay in the logical tick.
-      Pure-Python per-bubble motion, collision and wake loops are what remain of EB's tick.
-- [ ] **Render thread:** no Python on it in normal drawing (the native core records the frame); a change that puts a
-      Python slot there is refused. What Python still costs a frame is the record it encodes on the GUI thread: count
-      its fields. GPU cost is the core's per-pass timers against the design note's ceiling, at card size and 4K.
-- [ ] **Payloads:** hand the renderer bytes or arrays, not long Python float tuples that each boundary converts and
-      validates again (EB's ~6,000-float wake tuple was converted three times per tick).
-- [ ] **Freshness is infrastructure:** the Quick sync admits the newest logical revision itself
-      (`QuickVisualizerPresentationSync.admit_latest_at_sync`). Never shrink frame age with a shorter GIL switch
-      interval (R-87 CHK18), thread priority, a pacer, a timer or polling.
-- [ ] **Source freshness before smoothing:** `[AUDIO_LANE]` published/s should track the logical tick rate (~86–90 at
-      90 Hz). A regular 11/22 ms analysis gap means ticks without new audio (R-171: the capture TripleBuffer lost
-      every third callback at block 128); measure it before blaming or retuning any temporal filter.
-- [ ] **Smoothing that does nothing (repeat bug, R-55):** if smoothing strengths draw identical bars, the reset edge
-      (`first_frame`) is stuck. Restore its writer; never retune the filter. When retiring code, check every reader of
-      the state it wrote.
-- [ ] **Tools draw on Vulkan:** a tool or harness that names no backend gets the product's default, Vulkan. One that
-      asks for OpenGL (`tools/preflip_pack.py`'s old rows, `tools/card_surface_capture.py`, an `--api opengl`) shows
-      nothing built after 17 Dec 2026; the few that do so on purpose are listed in
-      [Vulkan tool migration](Vulkan_Tool_Migration.md).
-- [ ] **Measurement hygiene:** a tool that runs the saver must apply `main.py`'s preamble before importing OpenGL
-      (`tools/eb_live_phases.production_startup`), or PyOpenGL's per-call error checking inflates every render timing.
-      Record conditions with every result and change one variable per A/B.
+- [ ] **Live check before acceptance:** `tools/visualizer_live_check.py` with recorded music, the invisible window, once
+      for each configuration that differs materially in population or effects. A check of one preset names it
+      (`--preset`); an automated test uses settings of its own. No `FLAG` lines, or each one explained with the run's
+      `summary.json`.
+- [ ] **Logical tick:** median 2.5 ms or less live at about 90 Hz. Under a game the tick runs about 1.4 times its
+      offline time, and meanwhile the GUI thread waits for the interpreter up to 5 ms at a time.
+- [ ] **No per-object Python over hundreds of objects a tick.** Populations are the core's to make and move; Python
+      sends the record or a step log.
+- [ ] **No Python on the render thread** in normal drawing; a change that puts a Python slot there is refused. Python
+      still costs the record it encodes on the GUI thread: count its fields. GPU cost is the core's per-pass timers
+      against the design's ceiling, at card size and 4K.
+- [ ] Hand the renderer bytes or arrays, not long tuples of Python floats that each boundary converts again.
+- [ ] **Freshness is infrastructure:** the sync admits the newest logical revision itself. Never shrink frame age with a
+      shorter interpreter switch interval (R-87), thread priority, a pacer, a timer or polling.
+- [ ] **Source freshness before smoothing:** `[AUDIO_LANE]` published per second tracks the tick rate. A regular 11 or
+      22 ms analysis gap means ticks without new audio (R-171): measure that before touching any filter.
+- [ ] If two smoothing strengths draw the same bars, the reset edge (`first_frame`) is stuck: restore its writer, never
+      retune the filter (R-55). When retiring code, check every reader of the state it wrote.
+- [ ] A tool that asks for OpenGL shows nothing the core draws only on Vulkan ([Vulkan tool
+      migration](../Historical_Work/Vulkan_Tool_Migration.md)). A harness that imports OpenGL turns PyOpenGL's error
+      checking off first (`tools/gl_error_policy.py`), and each result records its conditions.
 
-## 2. One authored clock
+## 2 to 4. Clock, surface and render boundary
 
-`VisualizerLogicalRuntime` remains sole mode-general authored cadence. No QML/render-thread/per-mode replacement clock,
-paint acknowledgement, catch-up queue or display-rate divisor.
+One authored clock (`VisualizerLogicalRuntime`), one surface in the display's `QQuickWindow`, and a detached,
+latest-state snapshot across the render boundary: guardrail §2 to §5.
 
-- [ ] **Authored time is monotonic (AC-12, 7 Nov 2026).** Every timestamp on the visualizer path comes from
-      `core.authored_clock.authored_now()` (`perf_counter`; `logical_runtime` re-exports it). This covers the tick, the
-      beat engine, the onset bus, the audio capture stamp, the view motion stamps, and the renderer's logical-age reads.
-      - Never use `time.time()` there: a wall-clock step (time sync, manual change) would reach the published frames.
-      - Replays pin it through `deterministic_clock`.
-      - Wall time remains only for log epoch stamps that tools line up across files.
-      - Regression bar: `tests/test_visualizer_authored_clock.py` replays every mode with −5 s / +60 s wall jumps; the
-        frames must equal the steady replay.
-- [ ] **Random draws come from the mode's own generator (native core P2b 5.6).** Bubble's simulation owns a
-      `random.Random` (OS-seeded in production); gates and replays seed it per controller
-      (`VisualizerRuntimeController.seed_mode_generators`, `configure_offline_controller`'s `REPLAY_SEED`), never with
-      `random.seed`. A process-RNG draw on the tick is unseeded in every gate and fails them
-      (`tests/test_visualizer_engine_live.py`, `tests/test_bubble_own_generator.py`).
+- [ ] Every timestamp on the Visualizer path comes from `core.authored_clock.authored_now()`, never `time.time()`
+      (replays pin it; `tests/test_visualizer_authored_clock.py`).
+- [ ] Random draws come from the mode's own generator, never `random` or `random.seed`: replays seed it per controller
+      (`VisualizerRuntimeController.seed_mode_generators`; `tests/test_bubble_own_generator.py`).
 
-## 3. One presentation surface
+## 4A. Configuration follows its consumer
 
-Visualizer content stays inside the owning display's single retained `QQuickWindow`/scene. No separate native overlay,
-`QQuickWidget`, second accelerated surface or old-presenter fallback.
+Guardrail §1 has the rule. For each changed setting:
 
-## 4. Immutable/latest render boundary
+- [ ] Name its consumer. What logical evolution or a mode's frame runtime reads is available without
+      `SpotifyVisualizerWidget`; renderer and chrome values stay with presentation; DSP values go to the one shared
+      engine boundary.
+- [ ] Bar-count changes keep the controller's count, the engine's reconfiguration and the logical bar mirror together.
+- [ ] Every key still read by engine, tick or renderer has a current route. A plausible default is not proof. Check the
+      translations where a preset key differs from the runtime field (Spectrum `spectrum_render_mode`).
+- [ ] Nothing copies the legacy widget's attributes into the controller to hide a missing owner.
 
-Render-thread state is detached, generation/activation fenced and latest-state oriented. Do not pass live
-`SpotifyVisualizerWidget`, provider, SettingsManager or mutable heavy arrays to the render thread.
+## 4B. Snapshot publication
 
-## 4A. Consumer-driven configuration ownership
+Guardrail §4. Identity (runtime and engine generation, activation, mode) is fenced before publication, and the
+presentation record the snapshot was composed with is the one committed to the item. A direct
+`bridge.take_for_render()` call proves nothing about delivery: the retained item's sync must admit the snapshot.
 
-- [ ] For every changed setting, identify its actual consumer.
-- [ ] Anything read by authored logical evolution or a mode-owned Spectrum/Oscilloscope/Bubble/DevCurve frame runtime is
-      available without `SpotifyVisualizerWidget`.
-- [ ] Pure renderer/style/chrome values remain presentation-owned.
-- [ ] A resolved "technical" value is routed by actual consumer rather than treated as one monolithic technical bucket:
-      BeatEngine/audio-worker input -> the one shared engine boundary; authored-logical input -> controller-owned
-      logical state.
-- [ ] Bar-count changes keep controller authority, shared-engine reconfiguration/generation and logical bar-mirror
-      freshness coherent.
-- [ ] Legacy overlay-only technical mirrors were not recreated without an exact retained consumer.
-- [ ] No broad copy of legacy widget attributes into `VisualizerRuntimeController` was used to hide missing ownership.
-- [ ] Historical canonicalization/translation steps were audited when a preset key differs from the current runtime
-      field name (for example Spectrum `spectrum_render_mode` -> continuous/segmented runtime topology).
-- [ ] Every key still read by BeatEngine/audio worker, authored tick/frame runtime, or retained Quick renderer has a
-      current configuration route; plausible defaults/fallbacks do not count as proof.
-- [ ] Engine-facing per-mode configuration removed from the old mixed applier has a narrow current controller/engine
-      seam rather than silently remaining at defaults.
+## 4C. A reported loss of reactivity
 
-## 4B. Quick snapshot publication
+The music response changes only when the operator asks. When they report a loss:
 
-- [ ] One GUI/Quick synchronization owner consumes the freshest logical publication.
-- [ ] Runtime generation, engine generation, activation and mode identity are fenced before publication.
-- [ ] Current presentation geometry/policy/fade/style is resolved into `ResolvedVisualizerPresentation`.
-- [ ] A complete `VisualizerRenderSnapshot` is published into the existing bridge and reaches the retained Quick
-      consumer.
-- [ ] The same resolved presentation record used for snapshot composition is committed to the retained item at
-      synchronization; presentation is not independently re-resolved into conflicting geometry/policy.
-- [ ] A direct test call to `bridge.take_for_render()` is not treated as retained-consumer proof; the real retained
-      item's synchronization (`VisualizerRenderItem`) admits the exact snapshot identity.
-- [ ] Bridge binding alone is never treated as proof.
-- [ ] No second timer/cadence, FIFO, catch-up, paint acknowledgement or legacy `present_tick()` call was introduced.
+- [ ] Smooth authored idle motion is not proof that live audio arrived. If `playing && !reactive_source_ready`, find why
+      the source identity was refused or late before changing any gain.
+- [ ] Follow one signal through: engine state, mode runtime input, resolved mode state, snapshot, renderer input,
+      picture. Renderer-side transfers that are part of the look stay, and the logical state stays unaltered.
+- [ ] A Spectrum fix stays Spectrum's unless shared source evidence says otherwise. Bubble's physics and sensitivity are
+      not tuned before source, configuration and publication match.
+- [ ] Tell the historical cold-start ramp apart from a new delay. The retired `*_growth` controls stay retired.
+- Archaeology only: the older known-good commit `5640ef37c9821545b7593803ec8ea87ebde12bbd`.
 
-## 4C. Reactivity parity audit
+## 5 and 6. Shell, clip and geometry
 
-For reactivity regressions, use the durable Bubble/Visualizer contracts and Historical Bug records before tuning. The
-older known-good `5640ef37c9821545b7593803ec8ea87ebde12bbd` remains a regression-archeology reference, not current
-architecture authority.
+- [ ] Card modes are CARD + CARD_INTERIOR; Voxel Sphere and Extruded Spectrum are FRAMELESS + VIEWPORT_RECT. The clip
+      is the core's, never a scene-graph clip node, and content is never shrunk to hide bleed (guardrail §6, §7).
+- [ ] One geometry record feeds shell, clip, item, DPR and CUSTOM. Keep baseline aspect (1.5, reference extent 420x280),
+      `uniform_visual_scale` and `viewport_extent` apart (guardrail §8, §9).
 
-- [ ] Separate intentional idle energy/motion from real music reactivity; smooth authored idle motion at ~90 Hz is not
-      proof that live source energy arrived.
-- [ ] Compare source identity/readiness before changing gain. If `playing && !reactive_source_ready`, determine why
-      current source identity was rejected/delayed.
-- [ ] Compare raw engine state -> mode-runtime input -> resolved mode state -> snapshot -> Quick renderer input ->
-      visible output.
-- [ ] Preserve historical renderer-side numerical transfers when they are part of visible semantics; keep canonical
-      logical state unmolested.
-- [ ] Spectrum changes remain Spectrum-specific unless shared source evidence proves a common cause.
-- [ ] Bubble physics/sensitivity are not tuned until source/configuration/publication parity is proven.
-- [ ] Play/Pause timing distinguishes historical cold-start shaping from newly introduced
-      warm/source/publication/presentation delay.
-- [ ] Retired `*_growth` sizing controls stay retired.
+## 7. CUSTOM resize
 
-## 5. Shell / clip
+Guardrail §9 and §9A: wheel and corner handles change the uniform scale; side handles change the viewport's width, top
+and bottom handles its height; nothing is stretched per axis. Every registered mode stays resizable through its
+declared policy.
 
-Card modes are CARD + CARD_INTERIOR: their drawing stays above card fill, below border and inside the rounded inner
-path. Voxel Sphere and Extruded Spectrum are FRAMELESS + VIEWPORT_RECT (`core/settings/visualizer_mode_registry.py`).
-Use the native core's clip; do not revive the failed QSGClipNode handoff or shrink authored content geometry to hide
-bleed.
-
-## 6. Geometry authority
-
-One presentation-neutral geometry record feeds retained shell, clip, the native item, DPR and CUSTOM.
-
-Keep distinct:
-
-```text
-baseline aspect / reference extent
-uniform_visual_scale
-viewport_extent
-```
-
-The 420x280 value is a reference coordinate extent, not a required visible size. Default/baseline aspect is 1.5.
-
-## 7. Required CUSTOM resize semantics
-
-```text
-scroll wheel   -> uniform scale; extent unchanged
-corner handles -> uniform scale; extent unchanged
-left/right     -> viewport width; scale unchanged
-top/bottom     -> viewport height; scale unchanged
-```
-
-Viewport expansion changes available world/layout and current aspect; it never stretches final pixels independently on
-X/Y.
-
-**Every registered mode must remain viewport-resize-capable through its declared policy.** CARD + CARD_INTERIOR modes
-share the card geometry contract; FRAMELESS + VIEWPORT_RECT modes use the frameless viewport contract. The capability
-policy is registry-wide; do not reintroduce a false Bubble gate to mask a resize/reflow bug.
-
-For viewport changes also verify ownership precedence: ordinary committed extent remains truth outside CUSTOM, the
-working CUSTOM extent overrides only while editing, Save preserves the new committed extent, and Cancel restores the
-pre-edit committed extent. Inactive CUSTOM is not an implicit reset to canonical.
-
-Expected adaptation:
-
-- Spectrum redistributes/reflows bars;
-- Oscilloscope/DevCurve adapt domains while stroke scale stays coherent;
-- Bubble changes spatial bounds while circles stay circles and velocity/radius/collision semantics (the stored Bubble
-  references) remain coherent.
-
-Persist and restore uniform scale and viewport extent separately through Save/Cancel, geometry variants and layout
-slots.
+- [ ] The committed extent holds outside CUSTOM, the working extent only while editing; Save keeps it, Cancel restores
+      the old one. Scale and extent survive Save, Cancel, geometry variants and layout slots separately.
+- [ ] Spectrum reflows its bars; Oscilloscope and Spline Curve adapt their domains with stroke scale coherent; Bubble
+      gains or loses room while circles stay circles.
 
 ## 7A. Geometry kind / layout-profile changes
 
-When a mode change may select a different CUSTOM layout profile:
+When a mode change may select another CUSTOM layout profile:
 
-- [ ] Reuse the existing `(widget_id, display_identity, geometry_variant)` persistence axis and the one
-      `CustomLayoutSession`/commit/hydration owner. Do not add parallel 2D/3D maps, per-mode rect Settings or a second
-      geometry service.
-- [ ] Keep descriptor `geometry_kind` and `layout_profile` separate. `geometry_kind` selects mechanics; `layout_profile`
-      is a compatibility-group ID for persisted stage geometry. Never infer one from the other or from renderer class
-      names.
-- [ ] A future mode may share a `layout_profile` only by explicit descriptor choice because its authored stage pose is
-      actually compatible. Merely being `freeform_3d` never grants geometry sharing.
-- [ ] If source and target share a `layout_profile`, keep the committed rectangle/viewport exactly as-is: no
-      sibling-profile lookup, copy or default reset. This is the normal framed 2D ↔ framed 3D `planar` hot-swap path.
-- [ ] True cross-profile changes apply the target rect/viewport only while the target is hidden during the existing
-      activation transaction. Missing targets start from authored baseline; they never clone the outgoing profile.
-- [ ] Edit, Arrange and direct Alt move/resize write only the active profile and preserve dormant siblings. A
-      cross-profile activation does not retarget an in-flight `CustomLayoutSessionItem` halfway through a gesture.
-- [ ] Turn/tilt/orbit/camera/material/response/preset fields remain mode-presentation state. Layout profiles own only
-      outer placement/size/viewport intent and must neither serialize nor restore those presentation fields.
-- [ ] Layout slots retain the complete variant map and restore active Visualizer mode before geometry hydration chooses
-      a profile. Cross-display moves preserve inactive siblings and display-signature canonicalization.
-- [ ] Legacy `default` / `freeform_3d` Visualizer geometry is one-way compatibility input. At most one explicit/current
-      claimant may promote it; sibling 3D modes must not clone the ambiguous record.
-- [ ] Hidden profile switching may discard one unread outgoing snapshot only after logical production is stopped. Edit
-      Save may rebase one unread newest logical snapshot onto the exact committed presentation being promoted.
-      Everywhere else the render bridge must continue rejecting mismatched presentation geometry and counting it.
-- [ ] Repeated same-profile framed switches and true planar↔freeform / freeform↔freeform switches prove exact geometry
-      preservation/restoration with no viewport/scale drift, no owner rebuild solely for geometry, no visible
-      outgoing-pose frame and no new `viz_geometry_mismatches` at transaction edges.
-- [ ] For `freeform_3d`, Edit distinguishes persisted stage/viewport from derivative projected scene data. Reuse
-      production projection/reach authorities; do not duplicate projection math in QML or persist the derived
-      envelope/cage.
-- [ ] A projected 3D cage, if shown, is eight read-only projected vertices + twelve edges + orientation marker only. It
-      must not participate in snap, collision, movement, resize, Fit Scene or persistence. QML only paints the published
-      projection.
-- [ ] Orbit alone leaves the saved CUSTOM rect unchanged. Envelope/cage publication happens only on relevant authored
-      view/shape edges, never as a per-audio-frame geometry feed or automatic layout mutation.
-- [ ] Alt-left orbit, Alt-right move and Alt-wheel resize work while Edit is active without weakening CUSTOM's
-      product-input block. Orbit routes to the existing view resolver; move/scale route to the active
-      `CustomLayoutSession`.
-- [ ] Geometry Save/Cancel/undo continues to own Edit move/scale. Orbit remains mode/preset state even when the gesture
-      happens while Edit is visible.
-
+- [ ] Reuse the `(widget_id, display_identity, geometry_variant)` persistence axis and the one
+      `CustomLayoutSession`. No second geometry service and no per-mode rect settings.
+- [ ] `geometry_kind` picks mechanics; `layout_profile` names which modes share stored stage geometry. Never derive one
+      from the other. A mode shares a profile only by saying so in its descriptor.
+- [ ] Bordered 3D modes declare `geometry_kind="planar"` and `layout_profile="planar"`, reuse the framed card rectangle
+      and use the shared framed camera (`core/settings/framed_camera.py`; Extruded Bubble's is the standard, operator,
+      24 Oct): one spec per mode with its own limits, never copied input, controllers or pose stores. Check near-plane
+      clipping and visibility at every extreme. Sphere and Extruded Spectrum keep their own orbit and profiles.
+- [ ] Same profile: the committed rectangle stays exactly. Another profile: apply its rectangle only while the target is
+      hidden during the activation transaction; a missing one starts from the authored baseline, never the outgoing one.
+- [ ] Edit, Arrange and Alt move or resize write only the active profile. A profile switch never retargets a gesture in
+      flight. Turn, tilt, orbit, camera and material are mode state, never layout; a saved view pose is apart from mode
+      presets and the card never rotates or scales with its scene.
+- [ ] Layout slots keep the whole variant map and restore the mode before geometry chooses a profile. Legacy `default`
+      and `freeform_3d` geometry is read once: at most one claimant takes it.
+- [ ] A hidden profile switch may drop one unread outgoing snapshot only after logical production stopped. The bridge
+      keeps rejecting and counting mismatched geometry otherwise.
+- [ ] Prove repeated same-profile and cross-profile switches: exact preservation, no drift, no owner rebuilt only for
+      geometry, no visible old pose and no new `viz_geometry_mismatches`.
+- [ ] For `freeform_3d`, Edit keeps the stored stage apart from the projected scene data and reuses the production
+      projection. A projected cage is eight read-only vertices, twelve edges and an orientation mark, takes no part in
+      snap, collision, resize or persistence, and is published only on view or shape changes. Orbit never changes the
+      saved CUSTOM rect.
 
 ## 8. Bubble
 
-The stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`) are what binds. Geometry changes are
-configuration, never another clock. Do not retune Bubble simulation to hide presentation, configuration-ownership or
-resize defects. Preserve continuous positional evolution, collisions, trails, ghosts/pop/transients, protected
-renderer-visible consequences and source freshness.
+The stored Bubble references bind ([Proofs](Visualizer_Proofs.md)). Geometry is configuration, never another clock, and
+simulation is never retuned to hide a presentation or configuration fault. Guardrail §9, §9A and §14 hold.
 
 - [ ] `bubble_group_drift`, `bubble_collision_pop_mode`, `bubble_big_visual_smoothing` and
-      `bubble_small_visual_smoothing` reach controller-owned logical state from resolved settings/presets.
-- [ ] Visual smoothing is display-only (`_apply_display_radius_smoothing`: a reversal deadband, then a speed-adaptive
-      low-pass); a swell is never held back (most of it drawn on its first frame). At 0 the drawn radius is the target.
-- [ ] Oscilloscope's trigger must search back over more than one capture block (`TRIGGER_SEARCH`), or every frame draws
-      an unrelated slice of the music (static); Trace Calm (`osc_calm`, `calm_trace`) blends shape only, never the drawn
-      loudness, and opens for a louder trace. Phase (`calm_phase`) gives both axes one blend and each axis the newest
-      window's own size, starts afresh when the delay changes, and at Calm 0 draws the newest window exactly.
+      `bubble_small_visual_smoothing` reach the controller's logical state from resolved settings.
+- [ ] Visual smoothing is display-only (`_apply_display_radius_smoothing`) and never holds a swell back; at 0 the drawn
+      radius is the target.
 - [ ] Extra Calm (`bubble_extra_calm`, `extruded_bubble_extra_calm`, default 0) only widens that deadband by the recent
-      wobble (`display_radius_filter.wobble_step` / `calm_band`); at 0 the filter is unchanged, and Extruded Bubble
-      applies it to small bubbles only. A retune keeps p90 rise and fall within one 90 Hz tick of Extra Calm 0 on
-      samesea and a second take.
-- [ ] Decay (`bubble_decay`, `extruded_bubble_decay`, `display_radius_filter.decay_step`) comes after the filter and
-      never holds a rise back: the filter keeps running on its own output (`display_filtered`), Decay 0 draws that
-      output exactly, and a retune keeps p90 rise unchanged; only falls slow down.
-- [ ] Border width (`bubble_big_border_width`, `bubble_small_border_width`) and `bubble_border_scaling` are
-      presentation-only; a thicker shell widens `u_border_reach_px`, which bounds both the hero reject in `bubble.frag`
-      and the tile pass.
-- [ ] Active music magnitude is traced before/after `reactive_source_ready`; intentional idle-energy motion is not
-      mistaken for healthy live response.
+      wobble; a retune keeps p90 rise and fall within one 90 Hz tick of Extra Calm 0 on two takes. Extruded Bubble
+      applies it to small bubbles only.
+- [ ] Decay (`bubble_decay`, `extruded_bubble_decay`, `display_radius_filter.decay_step`) slows falls only, after the
+      filter; at 0 it draws the filter's output exactly and a retune keeps p90 rise.
+- [ ] Border width and `bubble_border_scaling` are presentation-only; a thicker shell widens `u_border_reach_px`, which
+      bounds both the hero reject in `bubble.frag` and the tile pass.
+- [ ] Oscilloscope, beside it: the trigger searches back over more than one capture block (`TRIGGER_SEARCH`), or each
+      frame draws an unrelated slice. Trace Calm blends shape only, never the drawn loudness, and opens for a louder
+      trace; at Calm 0 the newest window is drawn exactly.
 
-## 9. Fade / readiness
+## 9. Fade, admission, retirement and playback
 
-One authored fade progress may derive scene/content layer values; it must not create a second fade clock. Keep
-`presentation_ready` distinct from `reactive_source_ready`; paused Spectrum may reveal idle presentation without a fake
-source identity.
+- [ ] One authored fade derives the layer values; `presentation_ready` is not `reactive_source_ready` (guardrail §10,
+      §11).
+- [ ] One Visualizer owner across displays. Construction, bind, transfer, retirement and input admission stay in
+      `VisualizerHostBinding`; placement and Media docking come only from `resolve_visualizer_authored_placement` and
+      the descriptor's `docked_to`. An in-card control consumes its own double-clicks (guardrail §14A).
+- [ ] Teardown closes publication first and counts a display retired only after the logical runtime stopped and joined;
+      a failed join blocks it, and a retry duplicates no owner (guardrail §14B).
+- [ ] What Pause, the saver's own pause, displays off and a Settings session each keep and end: guardrail §13. A new
+      state that integrates `dt` from its own last step implements `rebase_clock()` (`tests/test_display_power.py`).
+- [ ] A delay at Play or Pause is traced from Media truth through owner, engine, first current source, readiness,
+      publication and snapshot to the drawn picture; the engine's cold ramp is not changed to hide it.
 
-## 9A. Product display admission / semantic input
+## 11. Proof for a geometry change
 
-- [ ] Exactly one visualizer owner is admitted across participating displays for the current product instance.
-- [ ] Owner construction, bind, transfer, retirement, input admissions and authored placement stay in
-      `VisualizerHostBinding` (`widgets/spotify_visualizer/visualizer_host_binding.py`); a new host binds through it,
-      `DisplayManager` only picks the unit and never imports the owner. No second construction site.
-- [ ] Authored placement and Media docking resolve only through `resolve_visualizer_authored_placement` and the
-      descriptor's `docked_to`; Arrange and the saver never grow separate adjacency rules.
-- [ ] Requested-monitor/fallback and committed/CUSTOM geometry semantics are preserved.
-- [ ] Non-owning displays do not construct duplicate controller/source/logical runtime ownership.
-- [ ] Retained visualizer double-click cycles mode before display-level next-image fallback.
-- [ ] A new in-card control's MouseArea declares `consumesDoubleClick: true` and accepts `onDoubleClicked`, so a
-  double-click on it never cycles the mode (`Docs/Guardrails/Visualizer_Presentation.md` §14A).
-
-## 9B. Retirement barrier
-
-- [ ] Visualizer publication closes before display teardown.
-- [ ] Sole authored logical runtime stop/join succeeds before owner/display retirement is reported complete.
-- [ ] A deliberately failed join leaves the generation unresolved and blocks terminal teardown.
-- [ ] Retry/success path is idempotent and does not duplicate owners.
-
-## 10. Playback / lifecycle
-
-Pause/Play preserves runtime identity and warm-source semantics. Generation zero is valid. Stale snapshots are rejected.
-GPU resources retire on the legal render owner.
-
-- [ ] Visible Play/Pause edge can be decomposed Media truth -> owner -> BeatEngine -> first current source -> mode
-      readiness -> logical publication -> Quick snapshot -> retained draw.
-- [ ] Historical BeatEngine cold ramp is not changed to hide a new delay; warm resumes are tested separately.
-- [ ] A new mode state that integrates dt from its own last-step timestamp implements `rebase_clock()`, so a
-  display-power resume integrates no parked gap (`tests/test_display_power.py` lists the covered states).
-
-## 11. Required proof for geometry changes
-
-- every registered mode, discovered from the canonical registry, through its declared settings/preset, logical/capture
-  and presentation ownership path, logical publication and complete retained Quick snapshot consumption;
-- baseline + wide + tall extents;
-- no anisotropic final-pixel stretch;
-- separate scale/extent round-trip;
-- retained item/model/render identity where required;
-- CUSTOM Save/Cancel and layout-slot replay;
-- cross-display/DPR projection;
-- Bubble deterministic (stored L reference) + eyes-on evidence when spatial behavior changes.
+- every registered mode, taken from the registry, from its settings through logical publication to the retained item's
+  consumption;
+- baseline, wide and tall extents, with no per-axis stretch of final pixels;
+- scale and extent round-trips, CUSTOM Save and Cancel, layout slots, cross-display and DPR;
+- where spatial behaviour changes, the stored Bubble reference and films you have looked at.

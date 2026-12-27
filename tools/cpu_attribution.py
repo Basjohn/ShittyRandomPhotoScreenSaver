@@ -1,4 +1,4 @@
-"""Where a running saver's CPU goes, per thread and per Python function (Current_Plan 8.V and 8.C).
+"""Where a running saver's CPU goes, per thread and per Python function.
 
 Runner side of ``tools/d1_run.py --cpu-attribution START:END`` (seconds after the first reveal). Inside the saver's
 own process, one sampler thread:

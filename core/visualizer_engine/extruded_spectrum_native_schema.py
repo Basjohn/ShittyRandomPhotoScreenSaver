@@ -1,4 +1,4 @@
-"""Extruded Spectrum's native record (Current_Plan.md N5.3, "The port, Extruded Spectrum first"), version 1.
+"""Extruded Spectrum's native record (N5.3), version 1.
 
 A generic mode's runtime schema (D12, ``native_schema._RUNTIME_SCHEMA_MODULES``). The record carries what follows
 the frame: the bar program's state members (``rendering.native.extruded_spectrum_values.STATE_MEMBERS``, named for

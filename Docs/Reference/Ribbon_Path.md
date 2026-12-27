@@ -1,10 +1,8 @@
 # Shared ribbon path and width-frame CPU reference
 
-> **Orthographic removed 5 Nov 2026 (operator):** Perspective is the only camera projection in the whole project. Orthographic, its Projection control, raster-slab fit and parallel-ray paths are deleted; any Orthographic passage below is historical and superseded.
-
 `core/ribbon_geometry.py` owns the bounded CPU history/interpolation reference for future S3D-1 strips.
 `tools/labs/ribbon_path_probe.py` consumes it to produce CPU XY cards and traces. It is not a renderer or
-simulation and is not attached to any runtime mode. Existing EB wake code and shaders remain unchanged.
+simulation. The production Waveform Ribbon is built on the packet and the program below.
 
 ## Admission, ownership and capacity
 
@@ -103,7 +101,8 @@ These are CPU-projected wire cards, not GL/native scene images or material/light
 centripetal centre-line knots into independent oriented triangles. `tools/gl_reference/ribbon.py` owns
 only its context-local program/VAO and shared `StreamRing`; it does not own camera/target/depth/blend, a mode,
 clock, simulation or material authority. Its standalone probe did its work and is gone (24 Dec).
-No runtime mode imports this prototype; EB and all existing modes receive no work or appearance changes.
+Waveform Ribbon's renderer and native route import the program (`implementations/waveform_ribbon.py`,
+`native_route.py`); no other mode does.
 
 - At most 8 admitted paths, 256 knots/path and 1–8 subdivisions/interval. Bounds apply before GL admission;
   at most 12240 vertices/instance and 97920/scene. Empty/non-drawable input allocates/uploads/draws nothing.
@@ -381,11 +380,10 @@ Cards: a probe (gone since 24 Dec; `test_ribbon_material.py` keeps its scene) re
 Evidence:
 `.artifacts/evidence/visualizers/waveform_ribbon/ribbon_material/20261107_ribbon_material/s3d1_filament_material_v4/`
 (`mock_vs_material.png`). Warm GPU at 960x540 with both passes is about 0.1-0.25 ms (absolute figures swing about 2x
-with GPU clocks). The probe's synthetic head band-limits its shape controls (Lab Plan section 4A); raw steps drew lumps.
+with GPU clocks). The probe's synthetic head band-limits its shape controls (history: lab plan section 4A); raw steps
+drew lumps.
 
-Scene parity is unaccepted. Current waveform/material/texture/mist deficits and the newly supplied whole-scene
-reference are owned by `Waveform_Ribbon_Lab_Plan.md` §0–1; historical material cards above are primitive evidence.
+The scene's look is owned by [Waveform Ribbon](Waveform_Ribbon.md); the material cards above are primitive evidence.
 
 Remaining for the primitive, only as a consuming scene needs it: camera-facing GPU width, near-plane motion, AA
-coverage under slow motion, defocus, and full lifecycle/cost proof. The Waveform scene's live order is in
-`Waveform_Ribbon_Lab_Plan.md` section 0. No scene likeness, music or full performance acceptance exists yet.
+coverage under slow motion, defocus, and full lifecycle/cost proof. 

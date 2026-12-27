@@ -1,4 +1,4 @@
-"""Extruded Bubble's native drift entries (Current_Plan.md N5.6, "Native record and route"): the Python solver's own
+"""Extruded Bubble's native drift entries (N5.6): the Python solver's own
 compute texts (``extruded_bubble_drift_solver``: ``CHAIN_COMPUTE``, ``CLOUD_COMPUTE``, ``PAIR_CHECK_COMPUTE``) under a
 cursor that finds, on the GPU, what the Python solver decides on the CPU per dispatch (``DriftSolver._advance`` /
 ``_dispatch``).

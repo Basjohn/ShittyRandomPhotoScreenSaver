@@ -1,4 +1,4 @@
-"""Layer L of the fast long-clip proof (``Docs/Guides/Native_Parity_And_Timing_Proof.md``, section 1): per input, what
+"""Layer L of the fast long-clip proof (``Docs/Guides/Visualizer_Proofs.md``, section 1): per input, what
 the native path receives, digested and judged against the stored reactivity baselines. CPU only, nothing is drawn.
 
     python tools/visualizer_replay/native_record_identity.py --mode bubble --recording <take> --layers L --store compare
@@ -847,7 +847,7 @@ class NativeDigests:
     The producer of ``reactivity_store``'s digest record (side ``native``). ``mode`` names the run's mode: Spectrum's
     card is its own program's (``spectrum_presentation``), digested as its JSON, not as a generic mode's card."""
 
-    #: The columns digested by name (Fast_Reactivity_Baselines.md 11.2); geometry stays whole.
+    #: The columns digested by name (Visualizer_Proofs.md 10); geometry stays whole.
     NAMED = ("record", "settings", "card", "blocks")
 
     def __init__(self, mode: str = "", *, names: Any = None, legacy: bool = False) -> None:
@@ -1927,7 +1927,7 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
     """Compare references or publish a complete staged set with an interruption marker. ``convert`` (a capture of L
     only): each stored run is replayed once and re-stored with named digests under its own key, only when every column
     the old capture judges is identical at every input, or, where it judges none, ``proof`` (a comparison report) holds
-    a passing P compare of the same material (Fast_Reactivity_Baselines.md 11.2); a run that cannot convert keeps its
+    a passing P compare of the same material (Visualizer_Proofs.md 10); a run that cannot convert keeps its
     stored digests and is reported (``not_converted``); the old file is kept in ``out``."""
     import shutil
     import tempfile
@@ -2291,7 +2291,7 @@ def captured_settings_keys(mode: str, stored: dict) -> list[str]:
 def refuse_newer_features(mode: str, runs, stored: dict) -> None:
     """Refuse (``Refused``), before any replay, every run of ``runs`` that sets a feature newer than its capture
     (``stored``: material key -> its stored run) to anything but off, naming the feature, its value and the capture's
-    date (Fast_Reactivity_Baselines.md 11.2). A newer feature at off is left to the replay (its names ``left_out``)."""
+    date (Visualizer_Proofs.md 10). A newer feature at off is left to the replay (its names ``left_out``)."""
     from tools.visualizer_replay import reactivity_store as rs
 
     fixture = rs.fixture(mode)
@@ -2309,7 +2309,7 @@ def refuse_newer_features(mode: str, runs, stored: dict) -> None:
                             f'newer than its capture of {entry.get("stored", "an unknown date")}')
     if problems:
         raise rs.Refused('a run sets a feature newer than its capture to anything but off; the capture cannot judge it '
-                         '(Fast_Reactivity_Baselines.md 11.2: hold it off, or admit its own sentinel): '
+                         '(Visualizer_Proofs.md 10: hold it off, or admit its own sentinel): '
                          + '; '.join(problems))
 
 

@@ -9,6 +9,20 @@ each with its reason and the later wish it keeps open, and names the walls that 
 every seek, join and equalizer change the same operation, and leaves the thread that feeds the device almost nothing to
 do.
 
+**Read by task.** Everyone who touches the core: [the path of a sample](#the-path-of-a-sample),
+[1](#1-the-core-and-the-media-host), [6](#6-threads), [12](#12-proof-and-licences) and [14](#14-for-the-next-builder).
+Beside them only what the task needs:
+
+| Task | Read |
+| --- | --- |
+| A decoder or a container | [2](#2-the-decoder-interface), [damaged files](#damaged-files-made-by-chance), [the search](#the-search-that-learns); for its format [Monkey's Audio](#monkeys-audio-how-it-is-built) or [HE-AAC](07_HE_AAC.md) |
+| Loudness, equalizer, speakers, Night Mode | [3](#3-sample-formats), [13](#13-the-resampler-and-the-filters-memory) |
+| What the Visualizers hear | [4](#4-three-clocks), [5](#5-the-ring-for-the-visualizers) |
+| Track changes, commands, devices, failures | [the next track](#from-one-track-to-the-next), [7](#7-commands-and-state) to [10](#10-versions) |
+| Windows, Linux, the test player, the app's own sounds | [11](#11-both-systems) |
+| A build or its checks | [building it on GitHub](#building-it-on-github) |
+| A run on a real device | [the operator's listening](#the-operators-listening), [owed](#owed-on-a-real-device) |
+
 ## Index
 
 - [Scope and status](#scope-and-status)
@@ -41,6 +55,7 @@ do.
 - [12. Proof and licences](#12-proof-and-licences)
   - [Damaged files made by chance](#damaged-files-made-by-chance)
   - [The search that learns](#the-search-that-learns)
+  - [Building it on GitHub](#building-it-on-github)
 - [13. The resampler and the filters' memory](#13-the-resampler-and-the-filters-memory)
   - [The equalizer](#the-equalizer)
   - [The speakers: one stage, behind the ring](#the-speakers-one-stage-behind-the-ring)
@@ -73,8 +88,8 @@ fades](#from-one-track-to-the-next), the [equalizer](#the-equalizer), the [speak
 crossfeed](#the-speakers-one-stage-behind-the-ring), the [limiter](#the-limiter), the [ring for the
 Visualizers](#5-the-ring-for-the-visualizers) with its Python reader, the [event that wakes
 Python](#how-python-is-woken), and the outputs of Windows and Linux: everything they decide is proven on devices that
-are only pretended, and nothing is [measured on a real one](#owed-on-a-real-device) yet, though the operator has
-listened to it since 23 Dec. To listen to it there is a [small test player](#11-both-systems), `tools/smp_player.py`.
+are only pretended, and the first readings on a real one are of [27 Dec](#the-operators-listening) ([what is still
+owed](#owed-on-a-real-device)). To listen to it there is a [small test player](#11-both-systems), `tools/smp_player.py`.
 The Visualizers' own side of the ring is built too ([what they hear](#what-the-visualizers-hear)), and so is [Night
 Mode](#night-mode). Whoever builds something more begins at [For the next builder](#14-for-the-next-builder).
 
@@ -381,39 +396,7 @@ in the tests, and AAC is unpacked by us.
   may be as far from ours as our two are from each other, and must be as loud. Everywhere else it is held to the
   samples.
 - **Speakers:** the arrangements with a number, and those a file describes element by element.
-- **HE-AAC (v1 and v2) is wanted, but last:** after AAC-LC and the outputs (operator, 23 Dec: "could we still
-  potentially only list radio and podcasts that are supported eventually?"). It is common there and rare in a library.
-  That step begins with a short report: the patents from primary sources, and the terms of what could be worked from.
-  3GPP publishes the same codec as "Enhanced aacPlus" (TS 26.401 and 26.403 to 26.406 with conformance, reference code
-  in 26.410 and 26.411): perhaps a specification, and a second judge beside FFmpeg. The terms are read before that code
-  is opened. To check there: the noise of its upper half comes from a fixed table, so samples could be compared
-  directly.
-- **HE-AAC's test files are here already** (`native/audio/tests/apple/he_aac*`): v1, mono, v2 and plain ADTS, made by
-  Apple's encoder from computed music. FFmpeg judges them as it judges AAC-LC (operator, 24 Dec: "we can use FFMPEG to
-  achieve byte parity like we did before").
-- **HE-AAC's patents, first look** (24 Dec 2026, United States only, not legal advice). Our own code settles copyright;
-  a patent covers the method whoever writes the code, and [the pool](https://www.via-la.com/licensing-2/aac/) asks a
-  licence of every finished product with a decoder. Its list of the third quarter of 2026 names 566 United States
-  patents without saying which part each one covers, most of them for xHE-AAC. The dates of the first 112 were read at
-  Google Patents before it refused further requests; claims were not read.
-  - **v1, the upper frequencies:** the basic patent (6680972) ended in June 2018, the one against aliasing (7577570) in
-    August 2026. Still open: two of Panasonic's, filed around 2004 (7756711 ends 27 Dec 2026, 7949057 in July 2028),
-    whose text describes another method.
-  - **v2, the stereo made from one channel:** 7382886 ended in February 2024, but 8311809 (filed April 2004, its text
-    describes this stereo together with v1's upper frequencies) runs until December 2028. 7933415 and 8340302 (Philips,
-    from 2002) run until December and August 2027.
-  - **So the two are separate steps.** v1 first. A v2 file then plays in mono with all its frequencies, as the format
-    provides for a v1 decoder, and says so.
-  - **v2's stereo by a way of our own** (operator, 24 Dec: "But if we simply use our own methodology instead? We already
-    have upmixing which is the same concept no?"). The file says for each band of frequencies how much louder one side
-    is. Our upmixing (`sound/surround.h`) already takes a song apart by frequency; the same tool gives each side its
-    share of every band, and the room around it is made our way. Upmixing alone would not do: it guesses, and would put
-    instruments where the song does not have them. Before it is built the claims of 8311809, 7933415 and 8340302 are
-    read, to know what our way must not do; if it cannot stay clear of them, mono remains until they end.
-  - Its judge: both sides together must match FFmpeg like v1. Each side is compared by loudness for each band and
-    moment, within a limit measured first, because the samples of another method cannot be the same.
-  - Owed before v1 is written: the claims of the two Panasonic patents, the other 454 dates (a later number may
-    continue an early filing), and Europe.
+- **HE-AAC (v1 and v2) is wanted, but last:** [its report and its plan](07_HE_AAC.md).
 - **Until then such a file is refused with its reason** (decided 23 Dec). Its AAC-LC part alone is the same song at half
   the rate, without the upper half of its sound. Playing that would sound like a fault of the player. Many of these
   files do not announce themselves, so the first two packets are asked, not only the header. One packet alone refuses
@@ -553,6 +536,10 @@ Python's lock, without an engine or a device, and `stop()` ends it at once, what
   says "dual mono" to it.
 - **Low rates:** the standard gives its two filters for 48 kHz only. Ours are the same analogue filters made for the
   song's own rate, within 0.06 dB from 16 kHz on. At 11 and 8 kHz they are up to 0.2 dB off near the end of the band.
+- **What is kept of it says by which way it was measured** (audit of HE-AAC, 12): the core gives a number, and a change
+  of what a decoder makes of a file raises it. v2 in stereo one day has other peaks under the same hash, and a lift that
+  Night Mode planned on the old one would be too high. A song with an older number is measured again when it is next in
+  the queue.
 - *Keeps open:* the range of loudness (LRA) needs pieces of 3 s, a second histogram beside this one.
 
 **What it takes,** a song of four minutes in stereo on one core of GitHub's machines, Linux and Windows. It reads the
@@ -942,7 +929,7 @@ the reel joins it. Built `[~]`.
 
 Built `[~]`. `Engine.event()` is the number of an event the system knows. **It is set while `state()` has something to
 say that it has not said yet, and asking for the state clears it.** So nothing can be missed between the two, many
-changes at once wake a host once, and the rule is the same on both systems. In `smp/audio/news.py`, `wait` sleeps
+changes at once wake a host once, and the rule is the same on both systems. In `core/audio/news.py`, `wait` sleeps
 on it, and `notifier` makes the Qt object that calls a function in the event loop. It is for one host per engine:
 whoever sleeps on it is the one who asks.
 
@@ -1087,6 +1074,15 @@ The user has one of two wishes: "follow the system" or "this device".
   - *In memory for us.* `--memory` gives it the memory output, and without that argument it does not even load its
     module on a desktop that is not the user's, where every test runs. `tests/test_smp_no_sound_here.py` holds the three
     rules above, fitted to this tool.
+- **The app's own short sounds have the third road,** built `[~]` ([step
+  2b](08_FFmpeg_Leaves.md)). Every product carries `_srpss_app_sound`: the
+  same object files with `device/app_sound.cpp`, which only the workflow compiles in. Its `Engine(app=NAME,
+  volume=LEVEL)` plays on the system's standard device at the volume it is made with, shared, never alone. There is no
+  press, because nobody presses for a new mail. Whether the process may at all is decided once, by the app that somebody
+  has started (`core/audio/admission.py`), and never for a worker, a run of ours or a test. The system is told the app's
+  name, and that it is no music.
+  - *Over is not heard.* `ended` says that the output has everything; its last 20 to 60 ms are still on their way to the
+    ear. The engine's end waits for them, a quarter of a second at most, so the app may end it at once.
 - **On GitHub's own Linux machines the whole player also plays on a real sound server that leads nowhere** (the lead, 23
   Dec): a program of its own (`native/audio/tests/null_sink`) that only the workflow builds. It starts a PulseAudio
   server in a folder of its own whose only sink is a null sink, speaks to that one, asks before every stream whether it
@@ -1263,64 +1259,94 @@ for it, and no product knows of it.
 kind of file the tests can make; it lets the drive fail, which the search does not; and it counts every piece of memory
 that is asked for. The search takes hours of machines and runs on one system.
 
-What the first short searches found (26 December 2026, on our own Linux, three to six minutes for each kind of file,
-600,000 files in all), each mended `[~]` with a test that fails without it. After that nothing more was found. Before
-them faults were planted on purpose in the code of six places, and within a minute each it found five of them.
-
-| Where | What | Mended |
-| --- | --- | --- |
-| FLAC, damaged just in front of sound of another kind (two rips put together) | The song was then as long as the other sound's own count said, often nothing: after a jump back nothing was heard | The length never falls below what has been played |
-| FLAC, a jump in such a file before its end was known | It could land in the other sound | Sound of another kind always lies behind the wanted place |
-| Every format: a song that ends in damage | A second time it ended as if nothing had been wrong, with a click instead of a fade | The reason of the end is kept |
-
-An auditor then read the job and the code beside it, and each fault was shown by a test before it was mended `[~]`. The
-second one turned up in the test for the first:
-
-| Where | What | Mended |
-| --- | --- | --- |
-| A jump into a later part of a song that nobody had looked at yet | That part was joined from its beginning, as if the song had simply gone on | The engine looks for the place once more as soon as the jump has shown where the part before it ends |
-| A jump behind the sound that a file still has (half a download, say), on a stream of another rate | Silence until the player was closed, and one processor core busy. A filter is fed from before the wanted place, the sound had ended even there, and the mixer never came back | Up to the wanted place there is silence; then the song is over, and the next one begins with its first frame |
-| Monkey's Audio with a claimed length near the end of all numbers, on a stream of another rate | The song was over at once when another one waited for its end | No song is longer than 2^42 frames, months of sound, and nobody is taken further: one bound for every format (`Track::bound`) |
-| MP4 with a rate that nobody plays | An edit's length was first counted at that rate, over the end of the number | The rate is asked before anything is counted at it |
-| WAV whose length counts an odd last byte that is not there | It was called cut off, and its last 10 ms faded | Whole frames are compared |
-| WAV with a length of 0, because its program never came to fill it in | It played nothing and counted as played | It plays to the end of the file, unless the file's own length says that something else follows |
-
-With the halving, three more minutes for each of the nine kinds (360,000 files) found one thing in Vorbis, and after its
-mend `[~]` four more for Vorbis, Opus and FLAC found nothing: two Ogg recordings that carry the same number, one behind
-the other. The end of the second one was taken for that of the first, so a jump could land in the second, and the second
-was never played by itself. A recording now ends with the page that says it is the last, whatever number the next one
-has.
-
-**The first long search on GitHub** (26 Dec, 20 minutes for each kind, 1,970,000 files) found nothing in seven kinds,
-two things in FLAC and one in ALAC. After their mends `[~]` the found files are quiet, and six more minutes here for
-both kinds found nothing:
-
-| Where | What | Mended |
-| --- | --- | --- |
-| FLAC cut out of a stream, and behind it another stream without a description that counts from nought | The last frame counted to before the first one, so the length was below nought: a jump back gave nothing | A last frame of that kind belongs to another stream, and the file is read through. A stream's last frame is whole, too, where another one begins behind it |
-| FLAC with a single frame of another kind that nothing proves to be whole, in front of a further stream | The way there called it damage. After a jump the known beginning of that stream proved it, and the song ended elsewhere and without a reason | Once the end of a sound is known, no other one is looked for on the way there |
-| ALAC, a damaged packet of a few kilobytes that claims a million frames | All of them were unpacked out of nothing: some 17 milliseconds for each such packet, and in the search's slow build a stop came 0.3 s late | A packet that is used up ends |
-
-**The second long search on GitHub** (26 Dec, 20 minutes for each kind) found nothing in eight kinds and one thing in
-FLAC, and its mend `[~]` led to the same thing in Ogg:
-
-| Where | What | Mended |
-| --- | --- | --- |
-| FLAC in which the frames' numbers begin anew without a sign of it: streams put together, or a piece that is there twice | Playing on takes frame after frame as they lie and passes over what counts back. A jump halved the file by the numbers, as if they only rose, and found another frame of the same number | A jump into what was heard goes the way that playing on has gone, from a place that was remembered there. Farther ahead it halves only as long as the numbers rise and no more bytes lie between two of them than their sound can have; else it goes on from the end of what was heard, frame by frame |
-| Ogg with a page that is wrong about its place, its checksum right | Playing on counts the packets, a jump believed the page and gave the sound beside the wanted one | A jump into what was heard goes to a page that was passed there, and counts from where it stood then |
-| WavPack, two files put together (read in the code, then tried with made ones) | Only the first one plays, but of two equally long ones every jump landed in the second | FLAC's rule. All three containers keep it in one place, `src/containers/way.h` |
+**What the searches found** (26 and 27 Dec 2026, about 4.5 million files) is mended `[~]`, each fault with a test that
+fails without its mend; the list stands [with the history](../../Historical_Work/Audio_Core_Searches_2026-12.md). The
+last long one (27 Dec, the state `1bc1966e7`, 20 minutes for each of the nine kinds) found nothing. The next one belongs
+to the next change of a container or a codec.
 
 What stays: a jump farther ahead than the song was heard has only the file's own numbers to go by. In an Ogg file with
 such a page it lands beside the wanted place, and in a FLAC whose numbers begin anew it may land in the later stream
 where nothing it meets on the way contradicts (4 of 18,000 such jumps in files made of pieces, 91 before). Once the song
 has been played as far from its beginning, a jump gives what was heard.
 
-The search after that, the same evening, found nothing: 20 minutes for FLAC (89,000 files), and 10 minutes each for
-Vorbis and Opus (170,000 and 145,000), which are read by the same Ogg reader.
+**Starting it.** It is started by hand, best before the ABI of the core is built for a product; GitHub starts it only
+once the workflow's file is on `main`:
 
-**The third long search on GitHub** (27 Dec, the state `1bc1966e7`, 20 minutes for each of the nine kinds, 1,620,000
-files) found nothing in any of them. That was asked for before FFmpeg may leave the products. The next one belongs to
-the next change of a container or a codec.
+```text
+gh workflow run audio-search.yml --ref main -f commit=FULL_SHA -f kind=all -f minutes=20
+```
+
+- **`commit`** has to lie on a branch of this repository. GitHub finds the commits of strangers' copies by their number,
+  too, and those are refused.
+- **`kind`** is `all` or one of `pcm`, `flac`, `mp3`, `opus`, `vorbis`, `alac`, `wavpack`, `aac` and `ape`; `minutes` (1
+  to 45) counts for each. One machine builds, then one searches in each kind: about four hours of machine time for all
+  of them at 20 minutes, which cost nothing for a public repository, and half an hour by the clock. Behind the search
+  each machine has up to 16 minutes more for the files it has found.
+- **Red means that a file was found,** or that a machine has not searched at all; the last lines of its log say which.
+  For a file it names the cause, and the artifact `failing-KIND` (30 days) has a folder for each cause: `file`, and
+  `what.txt` with the words and the way there. In a searched build on a Linux with clang
+  `python native/audio/search.py again FILE --build-dir DIR` asks it again.
+- **What was learnt** stays in GitHub's cache under `audio-search-KIND-…`, and the next run goes on from the newest. A
+  cache that nobody asks for in seven days is thrown away; then the search begins anew with the tests' own files.
+
+### Building it on GitHub
+
+The command, the three modules and what a product takes: [the build
+guide](../../Guides/GitHub_Remote_Build.md#the-audio-core).
+
+- **It has no Qt.** To compile, the runner installs only ninja. `native/audio/build.py` compiles it on Windows
+  (`windows-2025`, its own C++ runtime built in) and Linux (Ubuntu 22.04), `native/audio/check.py --smp` loads and
+  checks it there. The check looks into the ring as a Visualizer does, so the runner gets numpy for it, pinned with its
+  hashes in `requirements_check.txt`; the module itself needs nothing but Python.
+- **The outside libraries** are listed with address and hash in `native/audio/libraries.json`; `libraries.py` fetches,
+  checks and compiles them on the runner, and a cache keeps the result.
+- **Every build runs the core's own tests** (`native/audio/tests`), on both systems. Linux then runs them again under a
+  memory checker with many more broken files. No output device is opened anywhere. The broken files are drawn from the
+  run's token, so each build tries others; a failure names the word and the round that
+  [make its file again](#damaged-files-made-by-chance).
+- **Four more Linux machines prove beside it that the tests can fail:** the code of every control
+  (`native/audio/controls.json`) is taken out in turn, and the named test must fail. Each machine takes every fourth
+  one; more of them are more numbers in the workflow's `matrix`. The last job, `finish`, makes one list of their
+  reports (`controls.py --merge`), refuses it unless every control was tried on exactly one machine and caught, and puts
+  the artifact and its manifest together.
+- **Beside it the other two modules are built,** the test player's and the products', from the same object files, each
+  with one source file more and a CMake switch only this workflow sets. The check loads each, lets it play into memory,
+  and sees that it opens nothing before it is told to, and that it has no other module's way to a device. A build
+  without one of them, or with one that failed, is not accepted.
+- **On Windows the module is also asked for the list of sound devices** (`native/audio/tests/listing`): a program of
+  its own that only this workflow builds, that opens nothing and refuses every computer but GitHub's own machines.
+- **On Linux the player also plays on a sound server that leads nowhere** (`native/audio/tests/null_sink`): a program
+  of its own with a CMake switch only the workflow sets. It refuses every machine but GitHub's, and
+  `tests/test_smp_no_sound_here.py` holds it to that. PulseAudio comes from Ubuntu's packages, for this step and for
+  the headers the module is compiled against; the module opens the client library by itself when it needs it.
+- **FFmpeg is the second judge,** in this step only: `native/audio/judge.py` makes files with many encoders
+  (`judge_files.py`), unpacks each with the core and with FFmpeg, and compares them. FFmpeg comes as a Python package
+  with its hash in `requirements_judge.txt`; on Linux the formats' usual programs come from Ubuntu's packages. Nothing
+  of either is linked, shipped or fetched to this machine. Every file must agree, or the build is not accepted. Its
+  `ebur128` filter also judges the loudness and the peak the core measures (`judge_loudness.py`).
+- **Monkey's Audio has no other encoder than its own SDK.** It is compiled into the test program and nowhere else
+  (`libraries.json`, `"ships": false`) and makes the judge's files too (`--pack`). What the SDK no longer writes comes
+  from FFmpeg's own test files: `native/audio/tests/outside.json` pins them by hash, the runner fetches them for the
+  judge, and only the verdicts stay. The FLAC decoder testbench and the MPEG vectors stand there, too, each from a
+  pinned commit. Some are songs, so none of them, nor their sound, may go into an artifact, a cache or Git.
+- **Apple's own files** come from a job of their own, started by hand and only when they must change: target
+  `apple_files` of `audio-module.yml`, on a macOS runner (free for a public repository). Its artifact is kept in
+  `native/audio/tests/apple`, and the judge takes the files from there on both systems.
+
+  ```text
+  gh workflow run audio-module.yml --ref BRANCH -f commit=FULL_SHA -f token=yyyyMMdd_HHmmss_ffffff -f target=apple_files
+  ```
+- **Before it is placed,** `tools/audio_module_build.py` compares ABI and Python API with the built commit's sources,
+  the run's identity with GitHub, the checked file with the published one, and refuses a file that needs anything beyond
+  Windows' own kernel, COM, `advapi32.dll` and `avrt.dll` and `python3.dll`, or beyond glibc 2.35, libstdc++ and libgcc.
+- **It lands in** `release/audio_module/` and `release/linux/audio_module/`, with its licence texts and its manifest,
+  the test player's in `audio_listener/` and the products' in `app_sound/` beside each. Reports are
+  `build_evidence/<target>_build_<token>.log` and `<target>_{check,listener,app,tests,judge}_<token>.json`, on Linux
+  also `_null_sink_`, `_tests_checked_` and `_controls_`, Windows also `_listing_`. A failed run places no module and
+  keeps the same reports in its artifact `srpss-<target>-failure-logs`.
+- **A Screensaver or Dashboard that contains the player is refused,** its two modules included, twice: from Nuitka's
+  report (`frozen_build_audit.refuse_player`, both Windows products and the Linux Dashboard) and by name on disk
+  (`build_layout.ps1`, both Dashboards).
 
 ## 13. The resampler and the filters' memory
 
@@ -1621,7 +1647,8 @@ minute. The hand that is gone is there to compare. Evidence: `.artifacts/evidenc
 - **A place that only slid** stood in song 3 until 27 December: up by 12.6 dB in 4 s, 2 s at that level, down again by
   5. Now it has the level of the quiet ending behind it. None of the 360 other songs has such a place. In one of them
   silence at its end is no longer counted to the loud part before it, which nobody can hear.
-- **Judged by** the operator's ear, with the PC's effects skipped. Three pairs of 40 s lie there for that, without and
+- **Judged by** the lead, from the loudness line of each pair (27 Dec: nothing waits for the operator's ear; they may
+  listen whenever they like). Three pairs of 40 s lie there, without and
   with Night Mode, equally loud, each round the greatest change of level in its song: up into a quiet ending (1), down
   before a loud part (2), and up by 7.7 dB within 2.6 s into a quiet ending (3).
 - *Keeps open:* another strength, if somebody has a use for it; a way that follows the volume and not a switch.
@@ -1684,12 +1711,12 @@ minute. The hand that is gone is there to compare. Evidence: `.artifacts/evidenc
     it for a fault.
 - [ ] **Night Mode heard by itself,** with the effects skipped: the [planned one](#night-mode-planned-ahead). The one
       that the operator had on three times in this run is gone.
-- [ ] **The level the test player begins at,** for the operator to decide. The builder proposes -10 dB in place of -20.
-  The run of 27 Dec began there, and 11 seconds after the skip was switched on the operator went to 0. A song is then at
-  -28 LUFS, 14 dB below what streaming services play, and a loud master that nobody has measured yet at about -18, still
-  below them. So whatever the PC adds, no start is louder than what the same PC plays otherwise. With the effects
-  skipped the player at 0 dB plays at -18 LUFS, only as loud as its start was with the PC's 20 dB: what is missing then
-  belongs to the volume of the PC.
+- [ ] **The level the test player begins at,** -10 dB in place of -20 (lead, 27 Dec: the operator asked for it for their
+  own run). It goes in with the next change of the test player. The run of 27 Dec began there, and 11 seconds after the
+  skip was switched on the operator went to 0. A song is then at -28 LUFS, 14 dB below what streaming services play, and
+  a loud master that nobody has measured yet at about -18, still below them. So whatever the PC adds, no start is louder
+  than what the same PC plays otherwise. With the effects skipped the player at 0 dB plays at -18 LUFS, only as loud as
+  its start was with the PC's 20 dB: what is missing then belongs to the volume of the PC.
 
 ## 14. For the next builder
 
@@ -1716,25 +1743,27 @@ half used up, raise the number of parts in the workflow; nothing else has to cha
 | 9. The pages | the tables in [2](#2-the-decoder-interface) and [12](#12-proof-and-licences), the format table on [page 03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest) |
 
 **The build runs on GitHub only,** from a pushed commit
-([how](../../Guides/GitHub_Remote_Build.md#the-players-audio-core)): about 7 minutes for Windows, 12 for
+([how](../../Guides/GitHub_Remote_Build.md#the-audio-core)): about 7 minutes for Windows, 12 for
 Linux with all controls. No module lands unless the whole run is green. Before a push
 `tests/test_audio_module_build.py` finds a control whose code is not there. The engine, the joins, the equalizer, the
 speakers and the FLAC container can be tried in WSL within a minute, without any library and under a thread checker,
 too: `.artifacts/handover/engine_trial/` (not in Git, the lead has it). What Python calls or reads decides
-`SRPSS_AUDIO_CORE_ABI` (`src/abi.h` and `smp/audio/loader.py`).
+`SRPSS_AUDIO_CORE_ABI` (`src/abi.h` and `core/audio/core_module.py`).
 
 ### Sound and devices
 
-- **Nothing of ours is ever heard on the operator's computer** without their yes to that one run, then softly. No test,
+- **Nothing of ours is heard on the operator's computer** but the lead's own technical plays: rare, soft, short, shared
+  with what else plays, and recording only our program's output (their standing yes, 27 Dec). Exclusive use of a device
+  still needs their yes to that one run. No test,
   tool or script opens a device, asks it for its formats or changes a volume, not even silently, and WSL plays on the
   same speakers. Everything plays into the memory output. A consent holds at most -40 dBFS, and none lies in the
   repository.
-- **The one road to a device** is the listener's own press on Play in `tools/smp_player.py`
-  ([11](#11-both-systems)). Its module is the only one that has it. Nobody but the operator starts that tool without
-  `--memory`. `tests/test_smp_no_sound_here.py` holds all of it and reads the sources as text.
-- **Published test files** wait for the operator's yes to one list of them; Monkey's Audio's, the FLAC testbench and the
-  MPEG vectors have it. The last two lie in `D:/SRPSS_Keep/Audio Test Sets`, too, for trials here. Heavy output goes
-  to D:.
+- **The one road to a device** is the listener's own press on Play in `tools/smp_player.py` ([11](#11-both-systems)).
+  Its module is the only one that has it. Nobody but the operator and the lead starts that tool without `--memory`.
+  `tests/test_smp_no_sound_here.py` holds all of it and reads the sources as text.
+- **Published test files** are fetched by a list with source and size; Monkey's Audio's, the FLAC testbench, the MPEG
+  vectors and the five HE-AAC files of FFmpeg's collection (27 Dec, about 32 MB) are admitted. The last two lie in
+  `D:/SRPSS_Keep/Audio Test Sets`, too, for trials here. Heavy output goes to D:.
 
 ### A deck is not a song
 
@@ -1912,7 +1941,7 @@ parts of one song may have unlike channels. A stage that must know what a song h
 | **DSD without conversion** needs DoP or a driver of its own | the format carries it; drivers decide | the first DSD step finds out |
 | **ASIO** has its own licence terms | not read yet | an output of its own if exclusive WASAPI is not enough |
 | **AAC** without delay data | such a file has to join by the usual delay of its encoder | our own decoder, MP4 reader and count around it |
-| **HE-AAC** needs two large tools on top of AAC-LC, and the usual way to v2's stereo is under United States patents until December 2028 | first look 24 Dec, the rest at its step | our own decoder, or the refusal stays |
+| **v2 of HE-AAC in stereo:** the format's own way is under United States patents until 9 December 2028 | claims and dates [read 27 Dec](07_HE_AAC.md#the-patents); v1 is free of what was read | mono with all frequencies; perhaps the places by a way of our own |
 | **Rare formats** (TAK, TTA and the like; WMA is dropped) | each needs a container reader and a codec | our own or a plain refusal, one by one, when a format is wanted |
 | **The media host is Python** | a stopped Python delays commands, never sound | the engine plays on, also through the next track it already has |
 | **A seek or equalizer change takes the lead back** | a Visualizer that looked ahead must let go of about 0.5 s | the revision number |
@@ -1920,9 +1949,11 @@ parts of one song may have unlike channels. A stage that must know what a song h
 
 ## Owed on a real device
 
-None of it is claimed before the operator has said yes to that run. Each is one run of its own, at -40 dB or less, with
-a consent that names it. What the operator hears in the [test player](#11-both-systems) is their own use, not one of
-these runs. It is the first real stream all the same (23 December, Windows, shared: "Working well so far"), unmeasured.
+Each is one run of its own by the lead, soft and short, with a consent that names it ([the
+rules](Verification.md#0a5a-the-operators-sound-and-drives)); only the one that uses the device alone needs the
+operator's yes to that run. What the operator hears in the [test player](#11-both-systems) is their own use, not one of
+these runs. It was the first real stream all the same (23 December, Windows, shared: "Working well so far"); a first
+loudness was read on [27 December](#the-operators-listening).
 
 | Run | About | What it shows |
 | --- | --- | --- |

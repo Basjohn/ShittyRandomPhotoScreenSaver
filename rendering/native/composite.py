@@ -1,4 +1,4 @@
-"""The composite's Python face (D5.2; Current_Plan.md item 8b, N2.4).
+"""The composite's Python face (D5.2; N2.4).
 
 What the core draws reaches the window as a scene-graph texture node carrying the card's coverage
 (``native/core/src/composite.h``). Python owns its geometry, from the one record every consumer derives from

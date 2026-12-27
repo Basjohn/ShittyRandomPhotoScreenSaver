@@ -61,7 +61,7 @@ ENERGY_WEIGHTS = (.5, .35, .15)
 # instead lost range (rejected).
 PHRASE_ATTACK, PHRASE_RELEASE = .35, .6
 CASCADE_SHARE = .5
-# Auto-Zoom (operator, 5 Nov as Dynamic Zoom; one Choice since 11 Dec; Waveform_Ribbon_Migration_Plan.md § Auto-Zoom).
+# Auto-Zoom (operator, 5 Nov as Dynamic Zoom; one Choice since 11 Dec; Waveform_Ribbon.md § Auto-Zoom).
 # Follow Loudness: the view extent widens up to Zoom Amount quickly in heavy sustained passages and narrows up to it
 # slowly in soft or idle ones. Sustain is the published level held over seconds, so single hits never pump the camera.
 # Follow Pulse: the view narrows toward the lit pulse section, by up to Zoom Amount, never framing it out. The zoom is

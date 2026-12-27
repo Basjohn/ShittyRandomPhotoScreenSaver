@@ -1,6 +1,6 @@
 """N4.i (motion blur and trails) for N5.2d, the core's ABI 37 additions, GPU-free (``native/core/src/abi.h`` 37).
 
-The motion blur and the trails are data on the core (``Current_Plan.md`` N5.2d's design): the velocity two R16F
+The motion blur and the trails are data on the core (N5.2d): the velocity two R16F
 attachments of the scene target, the tile max a compute entry over them into a storage image, the gather a pass into a
 second target the composite reads, the ghosts passes into an R8 target and their edges a pass onto the scene. What the
 core lacked, each additive (no earlier program declares it):

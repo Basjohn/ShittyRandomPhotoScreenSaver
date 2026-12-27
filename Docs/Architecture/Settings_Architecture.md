@@ -104,4 +104,4 @@ an audit by someone who did not build it.
 
 The reactivity stores hash what the native core is given, not stored names, so restructuring storage moves no digest: a
 moved column is a behaviour change to explain, never a re-baseline. Run the scoped check of the modes a change reaches
-([Fast reactivity baselines](../Guides/Fast_Reactivity_Baselines.md)), and only when it can alter what a mode is given.
+([the proofs](../Guides/Visualizer_Proofs.md)), and only when it can alter what a mode is given.

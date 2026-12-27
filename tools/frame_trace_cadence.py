@@ -16,7 +16,7 @@ cycle. Missing or ambiguous companions leave revision metrics explicitly unavail
 Native logical metrics describe observed samples only. A validated close receipt can establish sink/chain health;
 source emission and production Qt coverage remain independent, so matching companions cannot establish acceptance.
 
-Current_Plan "Next up" N1 (Bubble micro-flicker, DevCurve travel jerk) starts here.
+Bubble micro-flicker and Spline Curve travel jerk start here.
 """
 from __future__ import annotations
 

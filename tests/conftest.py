@@ -117,17 +117,7 @@ def _start_the_process_qt(backend: str | None) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Stale-test reconciliation — CLOSED (2026-09-05 test-truth audit)
-# ---------------------------------------------------------------------------
-# The former deferred skip list is fully reconciled. Of the 16 previously
-# ignored modules: 13 whole-file pre-cutover fossils were deleted (they imported
-# removed subsystems — rendering.widget_manager / display_widget /
-# gl_compositor_pkg, widgets.spotify_bars_gl_overlay, etc.) and 3 were repaired
-# and restored to normal collection (test_widget_import_dormancy: dropped the two
-# deleted legacy-host probes; test_logging_routing: dropped the deleted
-# gl_programs.program_cache test; test_f0_5_shadow_controls: negative-control
-# guards now skip source files the cutover deleted). No module needs skipping.
-# See the 2026-09-05 reconciliation section in Docs/TestSuite.md.
+# No module is skipped: a test of a retired owner is deleted or rehomed (Docs/TestSuite.md section 5).
 collect_ignore: list[str] = []
 
 # Linux-only tests (tests/test_linux_*.py) are neither collected from a directory

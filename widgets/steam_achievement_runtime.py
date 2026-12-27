@@ -9,7 +9,7 @@ Retained Quick consumers own only presentation geometry/pixels/fade and
 transition deferral, hit routing, styles/logo and DPR-specific scaled-image
 caches. No recurring cadence is introduced for Achievement Pulse.
 
-The resume after a stop (Current_Plan 13.5, the work suspension edge): ``start()`` without the activation fade
+The resume after a stop (the work suspension edge): ``start()`` without the activation fade
 re-arms what the fade's completion arms, the one activation refresh, with the cache's age advanced by the time spent
 stopped (a fresh cache fetches nothing).  A cache load the stop dropped runs again and its content arrives as a
 content transition (never a bare swap); an activation fade the stop pre-empted is still owed and is requested at the

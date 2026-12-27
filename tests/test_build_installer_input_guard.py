@@ -1,4 +1,4 @@
-"""The installer input guard (Current_Plan.md, build output box 2).
+"""The installer input guard.
 
 Before ISCC compiles, the installer's input is hashed and compared with the batch's validated evidence ZIP
 (``build_evidence/build_evidence_<product>_<token>.zip``, ``published_artifact.sha256``). Temporary trees, the real

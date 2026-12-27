@@ -232,9 +232,9 @@ class _Bubble:
 # Display-only radius smoothing (display_radius_filter) at a Smoothing of 1: a reversal must exceed this share of the
 # bubble's nominal radius before the drawn radius turns back. Wider than Bubble's .08: EB's sizes swing 30-70 % of the
 # radius on a beat, so at the presets' .55 this keeps the old follower's calm (visible flips about equal on three takes)
-# with p90 rise lag 11-23 ms instead of 55-65 ms and falls as quick as rises (operator, 30 Nov; Current_Plan 8.13).
+# with p90 rise lag 11-23 ms instead of 55-65 ms and falls as quick as rises (operator, 30 Nov).
 DISPLAY_REVERSAL_BAND = 0.35
-# Extra Calm (Current_Plan 8.15), small bubbles only: the band widens by up to DISPLAY_CALM_GAIN x the recent wobble, the
+# Extra Calm, small bubbles only: the band widens by up to DISPLAY_CALM_GAIN x the recent wobble, the
 # wobble at most DISPLAY_CALM_CAP x the band. Gentler than Bubble's (2.0, 1.0): EB's band is already wide. samesea and
 # human_heavy1 replayed 60 s each (Preset 1, Smoothing .5) at full Extra Calm: small bubbles' visible flips down 18-19 %,
 # medians unchanged, p90 rise and fall at most one 90 Hz tick (10-12 ms) later on samesea and unchanged on human_heavy1, no

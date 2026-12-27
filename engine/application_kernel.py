@@ -342,6 +342,13 @@ class ApplicationKernel:
 
             close_network_admission()
         self.retire_application_services(reason=reason)
+        # Nobody asks for a sound any more. One that is still heard fades, and the threads below close its engine.
+        app_sounds = sys.modules.get("core.audio.app_sounds")
+        if app_sounds is not None:
+            try:
+                app_sounds.end()
+            except Exception:
+                logger.warning("Ending the app's sounds failed", exc_info=True)
         if self.thread_manager is not None:
             # wait=True joins the threads here, within the timeout. One that runs on is NOT killed at the process's end:
             # the pool's threads are no daemons, the interpreter joins them, and a stuck one keeps the process alive after

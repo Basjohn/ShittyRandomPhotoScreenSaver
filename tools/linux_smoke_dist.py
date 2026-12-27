@@ -188,7 +188,7 @@ def main(argv: list[str]) -> int:
         with frozen_output.open("wb") as stdout_file:
             child = subprocess.Popen(
                 [str(launch), "/s", "--exit-after", "20", lh.log_dir_arg(logs),
-                 "--frame-trace", f"--graphics-backend={args.backend}", "-platform", "xcb"],
+                 "--app-sounds=off", "--frame-trace", f"--graphics-backend={args.backend}", "-platform", "xcb"],
                 env=env, stdout=stdout_file, stderr=subprocess.STDOUT,
             )
             started = time.monotonic()
@@ -223,7 +223,7 @@ def main(argv: list[str]) -> int:
             {"profile": PRODUCT, "requested_backend": args.backend, "identity": identity, **drawn}, indent=2), encoding="utf-8")
         print(f"[SMOKE] /s rendered: {'; '.join(diagnostics)}; Xvfb GL: {gl_fact.splitlines()[0]}")
 
-        settings = subprocess.Popen([str(launch), "/c", lh.log_dir_arg(logs), "-platform", "xcb"],
+        settings = subprocess.Popen([str(launch), "/c", "--app-sounds=off", lh.log_dir_arg(logs), "-platform", "xcb"],
                                     env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
         try:
             time.sleep(12)

@@ -1,7 +1,7 @@
 """One-shot Media construction/activation stage breadcrumbs (H1 diagnostic).
 
 Bounded instrumentation for the dual-display *replacement-generation* native
-termination recorded in ``H_Post_Cutover_Runtime_Reality_Corrections.md`` §3:
+termination:
 the old two-display generation tears down cleanly, the replacement starts, screen
 0 completes, and the process dies during screen 1's Media/native activation
 (``Windows GSMTC controller initialized`` -> legacy Media mute/source admission

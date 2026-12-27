@@ -1,5 +1,5 @@
 """The Python transition and background references, cached once before N5.2h deletes the Python renderers
-(Current_Plan.md, the switch's caller list point 1; ``Docs/Guides/Native_Parity_And_Timing_Proof.md`` section 3, "A
+(``Docs/Guides/Native_Port_Playbook.md`` 2.2, "A
 transition port"). The four checks that judged rule (a) against a live Python draw (``transition_route_check``,
 ``fullscreen_pass_check``, ``background_layer_check``, ``backdrop_pyramid_check``) read their references from here.
 

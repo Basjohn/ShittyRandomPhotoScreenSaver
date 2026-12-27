@@ -283,19 +283,9 @@ reaction state stay Sphere-owned.
   promotion authorises sharing low-level GPU/resource/material/post/compute infrastructure only; Sphere reaction/state
   semantics remain private.
 
-### What is reusable from the experimental-isolation method
-
-The **boundary mechanism** remains valuable: descriptor-driven lazy Settings/runtime/renderer/capture resolution,
-independent enable/disable/dormancy, a private persisted prefix where behaviour is mode-specific, explicit capability
-metadata and normal renderer retirement. Sphere itself is a legacy exception because it was built before shared Scene3D.
-**Future experimental modes must use the canonical shared low-level Scene3D/compute/resource/material/quality substrate
-from their first implementation.** Experimental status may keep them default-off and behaviorally private; it must not
-create a private GPU engine that later requires a second "promotion" job.
-
-Do **not** generalize Sphere itself to achieve this. `sphere_*` parameters, Sphere audio/voxel logic, hard-coded Sphere
-capability memberships and Sphere shader semantics remain private implementation. The completed substrate promotion does
-not authorize extracting or refactoring those behavioural owners into a shared experimental framework. Reusable
-isolation means a reusable **host seam**, not a reusable Sphere feature stack.
+Do not generalize Sphere itself: `sphere_*` parameters, its audio and voxel logic, capability memberships and shader
+semantics stay private. The reusable part is the host seam (descriptor-driven lazy Settings, runtime, renderer and
+capture, independent enable, a private persisted prefix), never a Sphere feature stack.
 
 ## Current Settings hygiene
 
@@ -329,25 +319,13 @@ renderer-side post-admission population multiplier (`1.0` preserves accepted beh
 existing density-response toggle is **Particle Density Response**. Vocal Response stops at its existing effective
 ceiling (`1.35`); Size Response stops at the existing growth saturation (`2.54`).
 
-**Everything ramps (operator 2026-10-03/04):** near-silence fragmented and launched particles as fully as a full blast,
-and nothing ramped. Causes measured on recorded music (`tools/visualizer_replay/record.py`, 2026-10-04: "Rag Doll", "I
-Said Hi", "Human", "Into Your Room"): the gates and floors compared the live pre-AGC lane, clamped at 2.5 and pinned in
-80-95% of frames; event sources are loudness-blind; admission rate never depended on the music; the tracer's light never
-faded while it travelled (pinned ~1.0); the body grew from the pinned lane. Now every reaction ramps on the shared
-**passage intensity** (`BeatEngine.get_musical_intensity`, `transient_bus.PassageIntensity`: how loud the heard passage
-is on the fixed real-music scale, 0..1, 0.65 at the usual loudness 8.5, 0 in near-silence; 2026-10-04: every version
-that learned a level from the track, a falling peak and then a 20 s usual level, made Sphere overreact after a Settings
-rebuild or preset hotswap and fade inside a sustained chorus; a hit's standout is likewise its own loudness on that
-scale): how often fragments, particle cohorts and tracer steps may fire (`_ramp_interval`: fragments by lane .45 to .90
-s at the quietest down to .11 or .12 s from intensity .6, particles 1.6 s down to .26 s), what each earns
-(`_ramp_reward`: the shared near-silence rule x a convex ramp from 0.2 x the event's own loudness on the fixed scale),
-tracer light and speed, and spin velocity. The body follows absolute loudness instead (`_BODY_CURVE`). Measured then
-(`python -m tools.visualizer_replay.sphere_ramp`, Glass Current, quiet / usual / loud passages, four songs): fragment
-bursts 3-4/s flat -> 0.1-0.75 / ~1.5 / ~3 per s, fragment size 0.10 / 0.15 / 0.31, particle launches inverted (Human
-quiet 11/s, loud 4/s) -> 0.6-1.9 / 2-3 / 4-4.7 per s with strength 0.15 / 0.3 / 0.5, tracer 1.0 flat -> 0.45 / 0.6 /
-0.7, spin 0.6 flat -> 0.25 / 0.39 / 0.53, body 0.19-0.25 / 0.24-0.29 / 0.27-0.31. Loud passages keep the accepted
-cadence and strength. Event qualification, sources, the hysteretic gate and the live-lane real-silence floor are
-unchanged.
+**Everything ramps** (operator, 4 Oct): how often fragments, particle cohorts and tracer steps may fire
+(`_ramp_interval`), what each earns (`_ramp_reward`), the tracer's light and the spin follow the shared **passage
+intensity** (`BeatEngine.get_musical_intensity`, `transient_bus.PassageIntensity`): how loud the heard passage is on a
+fixed real-music scale, 0 in near-silence. Nothing is learned from the track: every learned level made Sphere overreact
+after a Settings rebuild or preset swap and fade inside a sustained chorus. The body follows absolute loudness instead
+(`_BODY_CURVE`). `python -m tools.visualizer_replay.sphere_ramp` measures rate and size per passage band. Loud passages
+keep the accepted cadence and strength.
 
 **Independent acoustic-floor controls:** The fragment Energy Floor and particle Energy Floor are Sphere-only thresholds
 on the 0..1 passage intensity (a fixed scale: 0 near-silence, 1 loud), evaluated after the existing typed/onset
@@ -390,168 +368,33 @@ parameterize this pass; softness may add one expanded instanced feather layer, w
 no second shadow clear/draw. Do not generalize this into shared 3D shadow infrastructure unless another concrete
 consumer proves the same contract.
 
-## Promotion replay reference and future-change preservation gate
+## Promotion golden gate
 
-For future shared-substrate changes, retain the *test-owned* replay and visual preservation evidence for **Glass
-Current** and **Voxel Bloom**, rather than freezing the current user-authored presets, with:
+`tools/visualizer_replay/sphere_golden.py` and `tests/test_sphere_promotion_golden.py`, over the test-owned reference
+`tests/goldens/visualizer_replay/sphere_promotion.json`. Every case's resolved Sphere settings (Glass Current, Voxel
+Bloom, Voxel Bloom with Particle Outtake, with the hidden technical profile) are frozen in the reference and replayed
+unchanged, also by `--write`; a missing case fails and never reads a curated preset (operator, 4 Oct: presets are
+authored content, never a test oracle).
 
-- their exact persisted Sphere snapshots, including presentation baselines such as Edge Weight `1.0`, Voxel Size
-  Variation `0.35`, the accepted Tracer Color and Depth Shading disabled unless explicitly re-authored;
-- the exact resolved hidden technical profile/settings that reproduce today's behaviour;
-- fixed deterministic `FeatureFrame` / existing Visualizer replay input covering silence, flat/low qualified events,
-  vocals, kicks/drums and sustained passages;
-- Sphere logical outputs important to behaviour: event admission/source, section drives, tracer phase/drive, size pulse,
-  rotation, cohort admission/density/velocity/direction/progress and vocal recoil;
-- representative renderer captures at ordinary and extreme CUSTOM aspect/scale where the existing capture seam can
-  provide deterministic evidence;
-- baseline replay evidence for every accepted comparison mode represented by the maintained replay-floor cohort over the
-  same shared-analysis change boundary.
+- **Behaviour:** one deterministic clip (silence, kicks and snares, a flat low passage after them, vocals, a sustained
+  loud bed, a big hit, a quiet outro, silence) through the production capture; every authored `SphereFrame` field of
+  every frame. Only behaviour frames can fail the comparison; settings and profile are informational.
+- **Pictures:** the visual cases test visibility, musical state changes and Mirror Cubes' observable effect, not
+  equality to stored PNGs. `--visual` writes before and after sheets to `logs/sphere_visual_review/` for the eye.
+- The golden is a **reference, not a lock**: a reaction change is allowed when it is measured against it, intended, and
+  the reference is recorded again. It is refused if event ownership, the response vocabulary, voxel or cohort identity
+  or source freshness are lost, if loud passages or big hits react less strongly, if the stepped-voxel identity or a
+  preset's intent is lost, or if any other mode changes in reactivity, latency, fidelity, cadence, lifecycle, cost or
+  dormancy. Better antialiasing, light, depth or shadow is welcome when the music's response stays.
+- Extend the existing deterministic replay; do not build a Sphere-only one.
 
-**Captured 2026-10-04** (`tools/visualizer_replay/sphere_golden.py`, `tests/test_sphere_promotion_golden.py`):
-
-- *Behavioural:* one deterministic real-scale clip (silence, kicks + snares, a flat/low passage after them, vocals, a
-  sustained loud bed, a big hit, a quiet outro, silence; quiet passages follow loud ones so the passage ramp is
-  exercised) replayed through the production capture for Glass Current, Voxel Bloom and Voxel Bloom with Particle
-  Outtake on (the curated snapshots currently all choose intake). Every authored `SphereFrame` field per frame (drives,
-  phases, incoming section/blend, every cohort's progress/strength/density/section/lane/velocity/recoil/ direction), the
-  resolved hidden technical profile (Spectrum-backed: bar count 33, sensitivity 0.4, block 512, dynamic floor 0.12, AGC
-  0.5, ...) and each preset's resolved parameters:
-  `historical sphere promotion replay reference (not bundled in this GODZIP)`.
-- *Visual:* the production render host offscreen on replayed snapshots: both goldens at rest, mid-kicks and on the
-  big hit (480x270 item), and extreme CUSTOM wide (960x120) and tall (200x600) through the production presentation
-  resolver: `tests/goldens/visualizer_replay/sphere_visual/` (bit-identical run to run).
-- *Historical cost* (a cost probe since removed, `sphere --size 2560x1440`): CPU submit median 0.44 ms / p90 0.47,
-  GPU 0.03 ms. Its reported 17 Python GL calls omitted Sphere's renderer module and is not a complete call baseline.
-- *Accepted comparison cohort:* the maintained replay floors
-  (`historical visualizer replay-floor reference (not bundled in this GODZIP)`).
-
-The 2026-10-07 shared-frame migration adds Sphere, shared uniform blocks and the raw stream multi-bind to the existing
-cost probe's call counter. A same-process-code baseline comparison loaded the pre-migration renderer from Git in a
-separate process, without changing the tree: High detail, shadow/softness `0.18`, `960x540`, 90 frames after 15 warm
-frames. Two interleaved runs measured CPU submit median `0.490–0.504 ms` before and `0.433–0.457 ms` after; a separately
-counted run measured `185` versus `78` GL calls. Whole-host GPU median stayed around `0.025 ms`, but its p90 rose from
-about `0.026 ms` to `0.21–0.33 ms`. Draw-only diagnostic queries measured voxel draw p90 `0.0102 ms` before and
-`0.0133 ms` after: the larger whole-host tail includes submission/stream intervals rather than a corresponding increase
-in voxel draw time. This is scoped offscreen evidence; loaded-desktop p90 comparison remains historical scoped evidence;
-source behavior and physical mode acceptance are complete, and only new concrete symptoms reopen this audit. No
-behavioural or visual golden was rewritten for this migration.
-
-**Behavioural golden re-recorded 2026-12-22 (fourth round of the musical zones).** The singing now spreads pair after
-pair and a band striking with the voice gives way to it, so the places' drives differ from the first sung frame on in
-every case (highest drive per segment: vocals 0.61 to 0.56, big hit 0.78 to 0.81, the rest within 0.02). The visual
-golden is unchanged.
-
-**Re-recorded the same day for the fifth round:** a singing pair now rests after 1.2 s instead of 2.5 s, so the frames
-differ from the first long phrase on (frame 214; peaks: flat low bed 0.691 to 0.721, vocals 0.560 to 0.565, big hit
-0.814 to 0.816, nothing else). The domes are the shader's and not in this golden; the review pictures in
-`sphere_visual/` still show the shape before them.
-
-**Re-recorded the same day for the sixth round:** a place rises quicker (follower 0.030 to 0.017 s, at most 0.13 a
-frame) and falls no faster than `_ZONE_HOME_S` lets it, so every frame with a drive differs; no cohort, tracer, rotation
-or body value does.
-
-**Re-recorded the same day for the seventh round:** the voice's drives are its home and its second place (30 and 31)
-instead of eight places on the shell, the other lanes' places are dealt anew over 30 zones, and a cohort names the free
-place it flies to. Highest drive per segment: vocals 0.597 to 0.623, big hit 0.825 to 0.728, sustained 0.742 to 0.710,
-flat low bed 0.710 to 0.663, the rest within 0.023. No tracer, rotation or body peak changes.
-
-**Re-recorded the same day for the eighth round:** 28 patches and four voice places take the 32 drives' slots, every
-onset moves half of its lane's patches instead of one place, and the voice is the level itself, so every frame with a
-drive differs. Highest drive per segment: vocals 0.623 to 0.729, big hit 0.728 to 0.781, kicks 0.827 to 0.776, quiet
-outro 0.648 to 0.685, flat low bed 0.663 to 0.698, sustained 0.710 to 0.729; the silence after the end 0.025 to 0.275,
-its first frame, where the last hit is still going home. The tracer's peak at the big hit rises 0.759 to 0.803, because
-a lane's onset is no longer made smaller by another's; no rotation or body peak changes.
-
-**Re-recorded the same day for the ninth round:** an onset takes one or two patches instead of every second one, hits go
-home sooner (0.20 to 0.18 s) and the voice has more room above it, so every frame with a drive differs. No tracer,
-rotation or body rule changed.
-
-**Re-recorded the same day for the tenth round:** a hit starts softer, takes the patch the viewer sees best, apart from
-those struck with it, and stands lower beside a neighbour at the outline, so every frame with a drive differs. Highest
-drive per segment: kicks 0.754 to 0.744, big hit 0.753 to 0.745. No tracer, rotation, body or cohort rule changed.
-
-**Re-recorded the same day for the eleventh round:** a hit is up a frame sooner, one struck again while still out gets a
-small push only, and every place at the outline stands lower, so every frame with a drive differs. Highest drive per
-segment: kicks 0.744 to 0.778, the rest as before. No tracer, rotation, body or cohort rule changed. Recorded once more
-without `incoming_section` and the two fields beside it, which no drawing read any more: the other values of all 3,510
-frames are identical.
-
-**Re-recorded the same day for the twelfth round:** hits struck together share a frame's new light, and a patch of few
-blocks at the lower outline is taken later and stands lower, so frames with a hit differ. No tracer, rotation, body or
-cohort rule changed.
-
-**Re-recorded the same day for the gentle lights and the travelling tracer:** only the tracer's brightness and way
-differ (it comes in 0.16 s and leaves over 0.80 s); heights, body, turn and cohorts are the same to the last digit.
-
-**Re-recorded on 23 Dec for the livelier lights:** only the tracer's brightness (0.08 s and 0.50 s) and the places'
-lights differ; heights, body, turn and cohorts are the same to the last digit.
-
-**Re-recorded on 26 Dec for the single blocks:** two new entries (`voice_blocks`, `tracer_blocks`) and where on the
-shell a phrase opens, now always a surface block. Hits keep away from where the voice sings, so other patches answer
-some of them; how strongly a passage moves the ball stayed. With the places as before, only the two new entries
-differed.
-
-Presets are authored content and never tested against (operator 2026-10-04). Every case is wholly test-owned:
-its resolved Sphere settings are frozen in the historical reference and replayed unchanged even when using `--write`.
-Missing cases fail rather than silently reading a current curated preset. Only behavioural frames can fail the
-replay comparison; settings and the technical profile are informational. GL visual cases test visibility, musical
-state changes and Mirror Cubes' observable effect rather than equality to obsolete PNGs. Optional `--visual`
-before/after sheets remain for human assessment. Captures render at pinned High detail against a synthetic
-wallpaper (no personal photos in the repository).
-
-**Mirror Cubes** (`sphere_mirror`, 0..1, default 0, presentation-owned like Extruded's Mirror Faces; operator
-2026-10-04): the cube faces (never the edge lines or the tracer) become polished mirrors reflecting the displayed
-wallpaper (the owner's small copy, `backdrop_setting`, on 3D Detail tiers with reflections), each face by its own
-rotated normal toward a near virtual eye, so faces show different parts of the picture and it slides across them as the
-shell turns; as sharp as the greater of Gloss and Mirror Cubes, highlights kept on top, faintly tinted by the fill, a
-mirrored face more opaque. Mixed in display space after Sphere's tone map so the photograph reads as itself. A new
-wallpaper crossfades in the reflections alongside the image transition that brings it (from its start, over its
-duration; 2 s without one) and the first fades in (`Reflection`), never a one-frame switch. Curated **Preset 1
-(Mirror Ball)** shows it off: silver cubes, thin graphite edges, full Gloss and Mirror.
-
-`python -m tools.visualizer_replay.sphere_golden` prints the per-segment summary and what differs; `--visual` writes
-before/after sheets to `logs/sphere_visual_review/` for review by eye. `--write` refreshes **behavioural output**
-using the same frozen test-owned inputs. `--write-visual` is optional, manual review evidence, not a required
-step to repair CI after a legitimate renderer change. Neither operation reads curated preset values.
-
-**Re-recorded 2026-12-21** for the musical zones, an intended change: the frames now carry 32 zone drives; onsets are
-answered on their own frame; the body is smaller (kicks 0.206 to 0.113, big hit 0.409 to 0.303) because it follows
-loudness instead of parking; the sustained bed's fragment peak rises 0.173 to 0.819 because singing-band energy now
-holds a phrase, and the synthetic clip's spectrum lies far above the scale real recordings reach. The frozen settings
-did not change.
-
-**Re-recorded 2026-12-22** for the second round, an intended change: the body follows the loudness itself with a higher
-top and a wider range (kicks 0.113 to 0.412, sustained 0.189 to 0.442, big hit 0.303 to 0.515; flat low bed 0.203 to
-0.105, quiet outro 0.288 to 0.132, silence 0.177 to 0.0), and the fragment peaks sit up to 0.08 lower because singing
-eases towards its top and lanes that strike together share their size. The frozen settings did not change.
-
-Re-recorded twice more the same day for the third round: the breath no longer starts from no loudness at all (vocals
-fragment peak 0.691 to 0.662), then raised places come home sooner in softer music (vocals 0.662 to 0.608, quiet outro
-0.713 to 0.684, silence after the end 0.179 to 0.052; sustained and big hit within 0.012). Every other segment's peak
-stays within 0.015.
-
-For any future shared-resource change, replay the same test-owned evidence. Sphere's behavioural golden is a
-**historical reference, not a lock**: the 2026-10-04 replay identified under-reactive and overactive bands, after which
-the mode-owned passage ramp was retuned and operator-accepted. New work must compare against test-owned preservation
-inputs, not today's mutable curated preset contents. Promotion is rejected if event ownership, the response vocabulary,
-voxel/cohort identity or source freshness are lost, if loud passages or big hits react less strongly, if a behavioural
-difference is not measured against the golden and intended, or if the recognisable stepped-voxel/preset identity is
-lost, **or** any accepted permanent mode changes in reactivity, latency, source freshness, visual fidelity, cross-mode
-bleed/isolation, cadence, lifecycle, CPU/GPU resource behaviour or dormancy. Pixel-for-pixel visual parity is not the
-objective: improved antialiasing, lighting, material/depth readability, shadows, reflection/refraction or other
-presentation quality is welcome when it is demonstrably better and preserves musical response, silhouette/voxel identity
-and preset intent. Technical controls require particular caution because the formerly hidden RAW resolved values are
-preserved behavioural input at migration.
-
-The existing deterministic Visualizer/`FeatureFrame` replay seam is the preferred foundation. Extend it only as needed;
-do not build a Sphere-only second replay engine.
-
-This gate removes competing low-level 3D architectures. Promotion means moving Sphere onto the shared
-`rendering/quick/scene3d/` GPU/resource/material/post/compute substrate while preserving the complete behavioural golden
-above. It does **not** authorise retuning/renaming Sphere behavioural state, replacing its logical runtime, or turning
-Sphere into a base class. R150 already replaced Sphere's old hidden Spectrum-profile projection with a Sphere-owned
-**analysis-only** policy, retaining required acoustic inputs while skipping the Spectrum visual shaper; Shockwave
-intentionally retains its shape output. Do not reopen that completed migration or reseed tests from curated presets.
+**Mirror Cubes** (`sphere_mirror`, 0..1, default 0, presentation-owned like Extruded's Mirror Faces; operator, 4 Oct):
+the cube faces (never the edge lines or the tracer) become polished mirrors of the displayed wallpaper (the owner's
+small copy, on 3D Detail tiers with reflections), each face by its own rotated normal toward a near virtual eye, so the
+picture slides across them as the shell turns; as sharp as the greater of Gloss and Mirror Cubes, highlights on top,
+faintly tinted by the fill. Mixed in display space after Sphere's tone map. A new wallpaper crossfades in the
+reflections with the transition that brings it (2 s without one), never a one-frame switch. Curated Preset 1 (Mirror
+Ball) shows it.
 
 ## Current shared-boundary rule
 
@@ -582,6 +425,3 @@ finite cubic ease-out tail on the **existing** logical capture clock, and writes
 canonical mode-owned view-settings authority. A new drag, held-key motion or preset rebase cancels the stale tail
 without a snapback or extra resource owner. Sphere orbit and inertia are operator-accepted; reopen only on a concrete
 drag or momentum regression. See `Current_Plan.md` and `tests/test_visualizer_view_orbit.py`.
-
-Extruded shadow geometry is unrelated: that rejected optional cast pass is centrally disabled; do not reenable it as
-part of Sphere/parity work.

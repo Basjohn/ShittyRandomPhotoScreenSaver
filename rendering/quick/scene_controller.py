@@ -3888,7 +3888,7 @@ class QuickSceneController(QObject):
     def _write_perf_hud_text(self) -> None:
         """Write the held PERF HUD texts (GUI thread). Each write is an update request of the scene: Qt starts its
         update-request timer on the first one of a frame, so a write of its own between two visualizer frames begins a
-        frame early and the next one waits for the next publication (Layer T, Current_Plan.md 8b N5.1 Bubble)."""
+        frame early and the next one waits for the next publication (Layer T, N5.1 Bubble)."""
         pending, self._perf_hud_pending = self._perf_hud_pending, None
         if pending is None:
             return

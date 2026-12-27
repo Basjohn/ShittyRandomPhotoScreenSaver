@@ -8,7 +8,7 @@
 - Without the module: ``NativeMode.field`` and ``on_textures_ready`` hand the module what its functions parse.
 
 The drawn proofs (the in-frame and job forms equal, the deadline's fallback, the outputs against Python's fields) run
-on the hidden host once the module is built (``Current_Plan.md`` N5.2g).
+on the hidden host once the module is built (N5.2g).
 """
 from __future__ import annotations
 

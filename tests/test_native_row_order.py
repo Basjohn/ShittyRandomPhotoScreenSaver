@@ -1,4 +1,4 @@
-"""One row order for every native program (Current_Plan.md NF, "One row-order convention again"; ABI 51).
+"""One row order for every native program (NF; ABI 51).
 
 Every program draws its scene top row first, the scene at its bucket's bottom left (``mode_program.cpp`` sceneAnchor),
 and the core's composite and defocus gather read it so. No program can declare another row order: the composite step

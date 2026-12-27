@@ -1,4 +1,4 @@
-"""N5.3's C++ boxes (Extruded Spectrum, then Sphere; ABI 49), GPU-free (Current_Plan.md N5.3; ``native/core/src/abi.h``
+"""N5.3's C++ boxes (Extruded Spectrum, then Sphere; ABI 49), GPU-free (N5.3; ``native/core/src/abi.h``
 49; the drawn proofs are ``post_stage_check.py --rounds declared_fade``, ``native/core/python/n53_core_check.py``).
 
 The declared fade: an overlay or overlay_glow composite step's ``"fade": "none"`` draws at a constant ``u_fade`` of 1

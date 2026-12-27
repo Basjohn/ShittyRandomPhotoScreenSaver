@@ -1,4 +1,4 @@
-"""N3.3's harness scenes (Current_Plan.md item 8b, N3.3; decision D16; ``native/core/src/compute_passes.h``): compute
+"""N3.3's harness scenes (N3.3; decision D16; ``native/core/src/compute_passes.h``): compute
 entries, storage buffers and images, and the draws that read them, as data, harness-only and never registered (like
 ``mesh_buffers`` and ``scene_targets``). Each scene is a program on one item bound to a frame stream of its own schema (a
 mode code outside ``packet_abi.MODE_CODES``); most draw into a surface-sized RGBA8 scene target ``scene`` the harness

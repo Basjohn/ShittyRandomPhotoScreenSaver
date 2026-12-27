@@ -1,4 +1,4 @@
-"""A provider-backed family's half of the widget work suspension edge (Current_Plan step 13.4; design
+"""A provider-backed family's half of the widget work suspension edge (design
 ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` decisions 2-3).
 
 The ordinary widget host runs each family's cover handler when its display's widget work is suspended (the Expanded

@@ -1,5 +1,4 @@
-"""N5.1's proof of Spline Curve (mode id ``devcurve``) on the native core as generic mode content (Current_Plan.md item
-8b; D12), through ``rendering.native``.
+"""N5.1's proof of Spline Curve (mode id ``devcurve``) on the native core as generic mode content (D12), through ``rendering.native``.
 
 The module (``release/native_module``, built on GitHub) is loaded the product's way, in one child process per graphics
 API (Qt Quick's API is process-wide): OpenGL first, then Vulkan on the module's own instance and devices (D6). No window
@@ -11,7 +10,7 @@ extra rounds); the rounds, the children and the verdicts stay this file's. ``nat
 delivered streams through the same pieces (``Scene``, ``Stream``, ``program_item``, ``VULKAN_RULE_B``,
 ``peer_frame_mask``).
 
-The records are the product route's own (one renderer, Current_Plan.md phase 4): the OpenGL child runs the mode's span
+The records are the product route's own (one renderer): the OpenGL child runs the mode's span
 of the parity script on the shipped clip GPU-free (``delivered_records``: the deliveries ``native_record_identity.py``
 writes) and keeps them for the Vulkan child. The block, the drawn pixels and Vulkan against OpenGL are judged by the
 stored baselines (``tools/visualizer_replay/reactivity_store.py``, layers L and P); the Python renderer they were once

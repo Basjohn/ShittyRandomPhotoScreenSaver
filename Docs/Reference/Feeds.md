@@ -1,7 +1,7 @@
 # Feeds | Durable architecture contract
 
-This is the current architectural contract for the shared Feed foundation. Physical acceptance still open is listed at
-the end of this file.
+The current architectural contract of the shared Feed foundation (the FEEDS widget family). Optional physical scenarios
+are one entry of [the watchlist](../Tasks/Watchlist.md).
 
 ## Identity and authority
 
@@ -160,12 +160,9 @@ from the site that published it, including a directly entered feed that later di
 triggers discovery. Settings TEST FEED uses the same resolver and reports the feed it found. `resolved_url` is an
 optional field inside cache schema 1: older records read as unresolved and older readers ignore it.
 
-The maintained discovery matrix has been exercised against 24 live sources: Ars Technica and its gaming section,
-Letterboxd (conventional path), Reddit (page suffix), The Verge, BBC News, GitHub Blog and its category, GitHub
-releases, YouTube, Mastodon, Bluesky, micro.blog, Lobsters, Discourse, Lemmy, itch.io, tantek.com, adactio.com (its
-notes feed), snarfed.org (advertised), Polygon (anchor), NYT (feed index page one hop away), Daring Fireball's JSON Feed
-(direct) resolve in 2–5 fetches. Reuters, GameSpot and Medium bot-wall their feed paths too, and a Steam news page
-advertises no feed; all fail cleanly as `FeedDiscoveryError`.
+Discovery was exercised against 24 live sites (news, blog, forge, video, fediverse and itch.io platforms), which resolve
+in 2–5 fetches; Reuters, GameSpot and Medium bot-wall their feed paths and a Steam news page advertises none, so they
+fail cleanly as `FeedDiscoveryError`.
 
 Wallpaper feeds acquire their documents through this same `FeedSource` path; see § Wallpaper feeds.
 
@@ -299,56 +296,9 @@ painter in the tile's corner, with the letter reduced to make room; a unique ini
 
 ## Wallpaper feeds
 
-Wallpaper feeds (Settings → Sources → Wallpaper Feeds, `sources.rss_feeds`) are a separate product from the FEEDS
-widget. They maintain an image pool for wallpaper rotation, not a list of stories, but acquire through the same core.
-`sources/rss/coordinator.py` owns the pool.
-
-- **Documents.** Each feed is a `FeedSource`, which gives conditional requests, persisted backoff, a last-good document
-  and bounded DNS. Custom URLs retain standards-based feed discovery and the generic JSON image-listing adapter. Named
-  pools use strict provider response admission; see [Wallpaper Pool Selection](Wallpaper_Pool_Selection.md). Reddit
-  hosts share the Reddit widget's request quota.
-- **Images.** `sources/rss/image_fetch.py` streams each image through the shared vetted public-image path
-  (`core.feeds.artwork_transport.iter_public_image`). An image is admitted only when it fills every connected display in
-  fill mode without upscaling. A too-small image is refused from its header after a few kilobytes, and refusals are
-  remembered (`MAX_REJECTED_URLS`, re-judged after `REJECTED_URL_TTL_DAYS`). A far larger image is stored right-sized
-  once.
-- **Pool and rotation.** The pool target is `TARGET_TOTAL_IMAGES`, with an on-disk byte cap. Once per process session,
-  up to a third of the pool is replaced, stale images first. An old image is retired only after its replacement is on
-  disk. Passes run on the engine's existing IO-lane task; there is no scheduler, timer or worker process of its own.
-- **Settings actions.** *Just Make It Work* opens the shared staged pool selector and preserves custom URLs, folders and
-  accepted cached images. *Clear Cache* deletes the pool; new images arrive on the next pass. *Save All RSS Images To
-  Disk* copies every kept feed image (every image admitted to the wallpaper pool; too-small ones are never downloaded)
-  to a chosen folder and never deletes from it. Folders and Online Wallpaper Feeds are two accordion buckets whose
-  titles carry their counts; the ratio slider below both balances local folders against feeds.
-- **Sources list and status marks.** The Online Wallpaper Feeds list (heading "Pools and Feeds, Most Used First: Drag to Reorder") shows
-  pools and custom feeds in one order, the user's own (`sources.online_order`; dragged, or moved by the buttons): the
-  higher a row, the likelier its source gives the next picture, and each row says how likely in percent
-  (`text.secondary`, before its mark). An active Just Make It Work pool is a row `JMIW POOL → <Pool Name>`: the ALL CAPS
-  tag in the list accent (`control.list.selected_accent`), the arrow glyph in `text.secondary`, the pool name in the row
-  text (`control.list.text`). A custom feed's row is its address without scheme and `www.` (elided in the middle, the
-  whole address in the tooltip). Remove Selected takes either kind off (a pool is unticked), Remove All Feeds only the
-  custom ones. One empty-state row stands when there are neither. The list wears the shared Settings list style with the
-  Themes list and the Folders list (`shared_styles.apply_settings_list_style`: one typography and row height; colours,
-  hover and selection from the root list rule; seam-free frame from `OutlinedListWidget`); the delegate
-  (`ui/tabs/online_source_rows.py`) draws with the list's font and sets none, so no face is ever synthesised. Every row
-  carries a right-aligned painted mark in the theme's semantic roles, the font's cap height tall and stroked like the
-  Themes list's star: a check (`popup.icon.success`) when the source's last check succeeded, an X (`popup.icon.error`)
-  when its last check failed, a hollow circle (`text.tertiary`) when it has never been tried; the tooltip says why (last
-  success time, or the stored failure reason). The state is the `FeedHealth` the sources already persist
-  (`<rss cache>/state/feeds/*.json`), read side-effect free by `sources/rss/source_health.py`
-  (`core.feeds.cache.peek_feed_health`: no directory created, nothing quarantined, no document parsed). The coordinator
-  names its `FeedSource` records with the same helpers, so Settings and acquisition cannot drift. A pool with several
-  endpoints (NASA's subjects) shows its most recently checked endpoint. The list is rebuilt on the tab's existing edges
-  only (load, a source added or removed, pools chosen): opening Settings makes no network request and adds no timer or
-  polling. Moving a row rebuilds nothing.
-- **Defaults and migration.** Canonical pool defaults remain in `core/settings/default_settings.py`; the catalogue and
-  exact retired-URL migration are owned by `sources/rss/pools.py`. Separately authored custom addresses remain
-  independent.
-
-
-The thematic catalogue, global provider-side discovery order, bounded listing opportunities and provider evidence
-are documented once in [Wallpaper Pool Selection](Wallpaper_Pool_Selection.md). Discovery order does not alter
-wallpaper playback shuffle. `Current_Plan.md` SC4 owns remaining execution and operator image-relevance validation.
+Settings → Sources → Wallpaper Feeds (`sources.rss_feeds`) is a separate product from the FEEDS widget: an image pool
+for wallpaper rotation, not a list of stories, acquiring through the same core. Its contract is
+[Wallpaper Pool Selection](Wallpaper_Pool_Selection.md).
 
 ## Cache maintenance
 
@@ -550,28 +500,6 @@ Supported formats are listed above. Deliberately not built, each with the condit
 - WebSub: push notification, not a format; the pull cadence does not need it.
 - Microformats1 hAtom: common theme markup rather than a feed on sites that advertise RSS anyway (see supported formats
   above).
-
-## Optional operator-triggered physical review
-
-Implemented FEEDS work is operator-accepted; the checks below are reference scenarios, not an automatic release blocker.
-Reopen only on a reported defect or explicit new request.
-
-- [ ] Two or more Custom slots live on the saver at once, first with different endpoints and then the same endpoint in
-  two slots; Settings round-trips every slot.
-- [ ] Two or three NEWS cards, including Anime, with images on in List and Grid: stories interleave newest-first with
-  publisher attribution on every row, the subtitle lists publishers, TEST SOURCES reports only failing sources,
-  unticking a publisher removes its stories on the next runtime, and an offline restart keeps last-good stories.
-- [ ] The Feeds page reads News then Custom with every bucket closed; opening a sibling closes only that sibling; the
-  one Refresh row applies to every card.
-- [ ] Magnet rows open the torrent client directly in Dashboard and, on the saver, open it only after the saver exits
-  through the existing helper/handoff path.
-- [ ] Wallpaper-feed coordination logs `[RSS_COORD] Pass:` then `+1 WxH` only at or above the displays' size; stale
-  rotation retires a third only after replacements land; undersized images are never presented.
-- [x] Heavy transition + active Visualizer + FEEDS refresh shows no meaningful parser/GIL regression to freshness,
-  Settings entry or teardown against the accepted baseline. Accepted 2026-10-02 from the focused 13-test gate plus a
-  two-display source run with active Bubble: the former recurring 180-350 ms refresh stalls were absent; the one 63 ms
-  refresh-window outlier coincided with first lazy parser-child activation and subsequent windows returned to ordinary
-  low tails. Warm cache restore supplied existing local artwork with zero network artwork attempts.
 
 ## Transition admission for source work (R161)
 

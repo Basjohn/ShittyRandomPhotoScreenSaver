@@ -519,8 +519,8 @@ the process's hidden host, no window) renders real-time motion (Exploding Tiles'
 of the 1000 ms default. See `Docs/Reference/Harness_Index.md` for commands. Diagnostic timing includes context/driver
 effects and is not a claim of performance neutrality.
 
-The open perceptual/freshness work is tracked only in the Physical acceptance checklist below; automated pixel/scene
-evidence cannot close those items.
+No perceptual work is open: every landed transition is operator-accepted. The boxes of the [appearance
+review](#operator-triggered-appearance-review-reference-checklist) are a regression reference, not open work.
 
 ## Owners and invariants
 
@@ -539,7 +539,7 @@ evidence cannot close those items.
   seams (the deleted Python node's real-GL pixel wrappers went with it in N5.2h; transition pixels are the core's,
   `tools/native_transition_capture.py`). The render-node smoke calls `show_on_screen()` (a real window): it is an
   operator-run tool, never an agent probe or test; agents use the offscreen hosts in the transition tests and
-  `tools/overhead_baseline.py` (doc sweep 6 Nov).
+  `tools/overhead_baseline.py`.
 
 ## Resource rules
 
@@ -584,7 +584,6 @@ Each foundation slice adds what it learned here.
   command-buffer boundary lands inside a query and counts the GPU waiting on the CPU: periodic multi-ms spikes
   (every ~9 frames) that are not rendering cost.
 - Find where a cost is spent by removing the operation (a skip variant) and timing with `GL_TIME_ELAPSED`.
-  `glQueryCounter` timestamp deltas pinned the resolve's cost on the wrong call.
 - Before/after on the same machine and build: load the old module next to the new one in the harness, never compare
   against numbers from an earlier session.
 - CPU: every PyOpenGL call also runs `glGetError` (~4 µs). Count GL calls per frame and measure CPU submit. In a lab,

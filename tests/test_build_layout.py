@@ -535,7 +535,12 @@ def test_frozen_bloat_contract_preserves_qtquick_opengl_binding_and_rejects_unus
         "*Qt6StateMachine*.dll",
         "*Qt6QmlLocalStorage.dll",
         "*Qt6QmlXmlListModel.dll",
-        "*Qt6MultimediaQuick.dll",
+        "*Qt6Multimedia*.dll",
+        "*avcodec*.dll",
+        "*avformat*.dll",
+        "*avutil*.dll",
+        "*swresample*.dll",
+        "*swscale*.dll",
         "*Qt6SpatialAudio.dll",
         "*Qt6OpenGLWidgets.dll",
         "*Qt6QuickTest.dll",
@@ -750,6 +755,27 @@ def test_a_runtime_the_manifest_lists_but_is_not_staged_refuses_the_build(tmp_pa
     assert result.returncode != 0
     assert RUNTIMES[3] in result.stderr + result.stdout and "not staged" in result.stderr + result.stdout
     assert "--include-data-files" not in result.stdout
+
+
+@pytest.mark.parametrize("staged", [True, False])
+def test_the_module_for_the_apps_sounds_comes_from_its_validated_build_or_the_build_ends(tmp_path, staged):
+    repo = tmp_path / "repo"
+    copy = repo / "core/audio/_srpss_app_sound.pyd"
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes(b"stale or planted")
+    if staged:
+        (repo / "release/app_sound").mkdir(parents=True)
+        (repo / "release/app_sound/_srpss_app_sound.pyd").write_bytes(b"validated")
+    result = _run_layout_command(
+        """
+. $env:SRPSS_LAYOUT_SCRIPT
+Get-SRPSSAppSoundNuitkaArguments -RepoRoot $env:SRPSS_REPO
+""", repo=repo)
+    if staged:
+        assert result.returncode == 0, result.stderr + result.stdout
+        assert copy.read_bytes() == b"validated" and "--include-module=core.audio._srpss_app_sound" in result.stdout
+    else:
+        assert result.returncode != 0 and "required before product compilation" in " ".join((result.stderr + result.stdout).split())
 
 
 def test_a_staged_core_without_its_manifest_refuses_the_build(tmp_path):

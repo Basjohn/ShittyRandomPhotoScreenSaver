@@ -140,13 +140,11 @@ Repository contracts to consult before work (read-only sources for this brief):
 
 ### 4.1 Sole 3D rendering and presentation authority
 
-- Reuse SRPSS's **existing Qt Quick + OpenGL 4.6 Scene3D substrate** and lazy mode renderer. No second GL window,
-  private compositor, scene clock, background GPU service, Qt widget/QPixmap fallback or permanent scene engine.
-- Reuse `rendering/quick/scene3d/` concepts such as `MeshResources`, `SceneTarget`, depth/state restoration,
-  material/lighting helpers, optional HDR **intermediate** colour that resolves to canonical **SDR output**, and shared
-  bloom/quality machinery where applicable.
-- Mode owns only its dynamic liquid state, static scene description, authored material and relevant GL resources; the
-  shared Visualizer lifecycle owns creation/retirement and normal presentation.
+- Drawn by the **native core** (section 8) through its existing camera, material, lifetime, target and compute
+  services, with optional raw Vulkan via [N6.7](../Tasks/Design/N6_7_Mesh.md). No second window, private compositor,
+  scene clock, background GPU service, Qt widget fallback or scene engine of its own.
+- The mode owns only its liquid state, scene description, material and their GPU resources; the Visualizer lifecycle
+  owns creation, retirement and presentation. Output resolves to SDR.
 - Use the existing audio analysis and `VisualizerLogicalRuntime` clock. Simulation advances from the accepted logical
   snapshot, not from `render()` timing, `frameSwapped`, ad hoc timers, frame-rate-dependent physics or another DSP
   service.
@@ -193,8 +191,8 @@ be visually intentional at low reactivity.
 
 **Recommended first accepted technical foundation:** a fixed-resolution **height + velocity** (or height +
 momentum/flow) grid constrained to the pool footprint, with coherent damping, broad/near-field force kernels and
-propagation. Compute/SSBO or ping-pong texture simulation in OpenGL 4.6 is valid; the simplest measured correct route
-wins.
+propagation, in the core's compute entries ([N6.1](../Tasks/Design/N6_1_Surface.md)), the vertices displaced in the
+shader; the simplest measured correct route wins.
 
 - A short-lived musical impulse injects **pressure / vertical momentum** over a spatial footprint, not arbitrary
   instantaneous reshaping of every vertex.
@@ -340,7 +338,7 @@ rule; add only durable behaviour/data/cost tests, not UI-style or current-preset
 ### [ ] H14 — Image-to-runtime disclosure
 For each key mock feature (tall molten peaks, surface tension folds, viscous recoil, reflective concrete, background
 chamber, limited droplets), show a **native capture** and state whether it is accepted, partial `[~]`, or missing `[ ]`.
-No claim that "OpenGL 4.6 can do it" substitutes for an implemented, measured, visually checked result.
+No claim that the API can do it substitutes for an implemented, measured, visually checked result.
 
 ## 7. Recommended staged implementation / stop points
 
@@ -387,26 +385,18 @@ untouched.
 ## 8. Implementation routing addendum (operator, 23 Nov 2026; supersedes obsolete GL-era route only)
 
 The operator's original art and physics brief above, H01-H14 and stage-by-stage visual acceptance remain intact.
-**Deferred since 22 Dec 2026 (operator): no slot in the plan.** Section 4.1's instruction to implement on the **existing
-OpenGL 4.6 renderer** was written before the new native core / Vulkan-default sequence. Should it ever be taken up, it
-uses the one C++/QRhi native core, its existing 3D camera, material, lifetime, target and compute services, with
-optional raw Vulkan via N6.7. It does not acquire a mode-private renderer, camera, audio clock or GPU service. The old
-OpenGL substrate names are conceptual reuse instructions, not a mandate to create a legacy OpenGL build or match
-non-existent OpenGL pixels. Section 4.4's field runs in the core's compute entries
-([N6.1](../Tasks/Design/N6_1_Surface.md)) and displaces the vertices in the shader; its OpenGL and per-vertex CPU
-options have lapsed ([native core first](../Guardrails.md#non-negotiable-boundaries)).
+**Deferred since 22 Dec 2026 (operator): no slot in the plan.** It is new content on the native core ([Vulkan
+first](../Guardrails.md#non-negotiable-boundaries)): there is no older picture to match.
 
 N6.7's reusable mesh/task capability is brought up independently in its focused native harness. **Melt Pool is a
 preferred production/artistic consumer** because it is new Vulkan-native content with no legacy OpenGL picture or
 existing-mode parity burden. Kelp Cathedral may use the same capability later, or opportunistically earlier if it is
 independently scheduled, but it never gates or defines N6.7 acceptance.
 
-Mesh shaders may be used for a genuinely improved **physical chamber** (floor slabs, retaining lip, wall
-recesses, fixtures) or dynamic surface geometry when the mock needs richer silhouettes. The bounded
-height/velocity or deformable-sheet simulation remains a valid and initially preferred model; mesh shaders do
-not justify restarting full SPH/SDF research. The scene is **eligible to be Vulkan-only**, and if mesh shaders
-are required for its accepted fidelity, declare the capability and refuse only that mode on unsupported
-devices. No duplicate OpenGL/non-mesh visual implementation is owed.
+Mesh shaders may be used for a genuinely better **physical chamber** (floor slabs, retaining lip, wall recesses,
+fixtures) or surface geometry where the mock needs richer silhouettes. The bounded height/velocity or deformable-sheet
+simulation stays the preferred model: mesh shaders do not justify restarting full SPH/SDF research. A device without
+what the mode needs refuses that mode alone.
 
 Proof remains H01-H14 plus the Vulkan-native N6.7 tests: supported/enabled device features, SPIR-V mesh/task
 compilation, clean validation and barriers, target/camera/depth integration, dynamic geometry bounds,
@@ -415,8 +405,8 @@ mock. The fidelity goal is not a license to change Neon Lake or to skip the shar
 
 ## 9. Build stages, should it be taken up
 
-Moved here from the plan's checklist when the mode was deferred (22 Dec 2026). The lab-first method is [section
-7.0](../Tasks/NewModes.md#70-method-production-components-first-lab-host-first-then-product-admission)'s; Concrete
+Moved here from the plan's checklist when the mode was deferred (22 Dec 2026). The lab-first method is [the Lab guide's
+own](../Guides/Visualizer_Labs.md); Concrete
 Rain's liquid body, splashes and kept picture are what to start from.
 
 - [ ] Stages with stop points:

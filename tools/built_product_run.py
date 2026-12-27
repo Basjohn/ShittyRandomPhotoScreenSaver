@@ -28,6 +28,19 @@ Rules this file keeps (``tests/test_built_product_run.py``):
 * No sound: a profile with a sound setting on is refused; media and volume keys are refused.
 * The Reddit helper: an ordinary Screensaver would run the INSTALLED scheduled task. A healthy heartbeat in the sandbox
   makes it reuse "the running helper"; no run starts without it, and the helper log is checked afterwards.
+
+What else a report can show:
+
+* ``left_behind``: NVIDIA's driver starts four or five ``nvngx_update.exe``, each with a console host, inside every start
+  that asks for DLSS (Settings alone too); they can outlive a short run by ten seconds. The tool answers only for the
+  product's own processes.
+* ``automation_noise``: ``0x8001010d`` in a crash log is this tool's UI Automation question reaching Qt inside a sent
+  message; a scene that asks nothing (``guided``, ``mode``) has none.
+* ``first_draw_s``: from the mode's first second on screen to its first draw. On empty caches the old Dashboard's
+  Shockwave Grid needed 12 s (GPU shared); a mode's run waits up to 90 s for that draw, and ``--seconds`` is only the
+  most it may take.
+
+It cannot prove an installer, the taskbar, a real lock or unlock, sound or cadence.
 """
 from __future__ import annotations
 
@@ -91,9 +104,11 @@ FACTS = {
 AUTOMATION_NOISE = "0x8001010d"
 QML_MODULES = ("QtQuick", "QtQuick/Effects", "QtQuick/Shapes", "QtQuick/Controls/Basic", "QtQml")
 PLUGINS = ("platforms/qwindows.dll", "imageformats/qsvg.dll", "iconengines/qsvgicon.dll", "imageformats/qjpeg.dll",
-           "imageformats/qwebp.dll", "multimedia/ffmpegmediaplugin.dll", "tls/qschannelbackend.dll")
-#: What no product may hold: the music player's modules, codec test files, secrets and somebody's settings.
+           "imageformats/qwebp.dll", "tls/qschannelbackend.dll")
+#: What no product may hold: the music player's modules, Qt Multimedia and its FFmpeg (the app's sounds have a module of
+#: their own), codec test files, secrets and somebody's settings.
 UNWANTED = re.compile(r"_srpss_audio|audio_(?:core|listener|module)|client_secrets|settings_v\d"
+                      r"|Qt6?Multimedia|ffmpeg|mediaplugin|(?:avcodec|avformat|avutil|swresample|swscale)-"
                       r"|\.(?:ape|apl|wv|flac|opus|m4a|aac|wav)$", re.I)
 #: What NVIDIA's driver starts inside any program that asks for DLSS, and what ends by itself: not the product's own.
 DRIVERS_OWN = frozenset({"nvngx_update.exe", "conhost.exe"})
@@ -287,7 +302,7 @@ def check_ready_to_start(sandbox: Path) -> None:
 def product_command(exe: Path, scene: str, sandbox: Path, seconds: float, display: int, backend: str = "") -> list[str]:
     if scene == "probe":
         return [str(exe), "--native-core-probe", str(sandbox / "logs" / "native_core_probe.json"), "--platform", "offscreen"]
-    common = ["--noupdates", f"--log-dir={sandbox / 'logs'}", "--viz", "--life", "--studio", "--perf"]
+    common = ["--noupdates", "--app-sounds=off", f"--log-dir={sandbox / 'logs'}", "--viz", "--life", "--studio", "--perf"]
     if backend:
         common.append(f"--graphics-backend={backend}")
     if scene not in SAVER_SCENES:

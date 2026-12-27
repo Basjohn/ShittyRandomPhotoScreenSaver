@@ -1,4 +1,4 @@
-"""A Visualizer display move retargets the live owner; it never rebuilds the runtime (Current_Plan 1C.2).
+"""A Visualizer display move retargets the live owner; it never rebuilds the runtime.
 
 Operator, 11 Nov: "we do not want teardowns and rebuilds unless absolutely needed. They are a last resort." The small
 card moves by its arrow (Edit's, and the hover arrow's, which opens Edit): one fade-through that hops at zero opacity,

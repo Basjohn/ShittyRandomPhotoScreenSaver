@@ -1,4 +1,4 @@
-"""The native Spectrum's Python face (Current_Plan.md item 8b, N2.5; ``native/core/src/spectrum.h``).
+"""The native Spectrum's Python face (N2.5; ``native/core/src/spectrum.h``).
 
 Spectrum drawn by the core into a composite's surface (D5.2), from a frame stream the core's packet reader reads at the
 item's sync on the render thread (N2.3: D1, D2; the reader's first user). Python never touches a frame here: it binds

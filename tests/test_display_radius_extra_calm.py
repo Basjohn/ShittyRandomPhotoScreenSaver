@@ -1,4 +1,4 @@
-"""Extra Calm (Current_Plan 8.15): the display filter's band widens with the recent wobble, never holding a beat back.
+"""Extra Calm: the display filter's band widens with the recent wobble, never holding a beat back.
 
 Qt-free. The filter is ``widgets.spotify_visualizer.display_radius_filter``, shared by Bubble and Extruded Bubble; each
 mode's own band, gain and cap are read from its module.

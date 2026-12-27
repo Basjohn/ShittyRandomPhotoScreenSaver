@@ -1,9 +1,9 @@
 """Capture current Neon Lake art through the screensaver's native route, without settings writes.
 
-    .venv/Scripts/python tools/neon_lake_capture.py --output logs/neon_before --suite
-    .venv/Scripts/python tools/neon_lake_capture.py --output logs/neon_dpr --size 650x375 --dpr 2
-    .venv/Scripts/python tools/neon_lake_capture.py --output logs/neon_song --clip logs/visualizer_recordings/dontyouseemetrying_mixed.jsonl --size 650x375 --duration 8 --gif
-    .venv/Scripts/python tools/neon_lake_capture.py --output logs/neon_resize --clip logs/visualizer_recordings/dontyouseemetrying_mixed.jsonl --window 2560x1440 --resize 2100x1200,1300x750,650x375 --duration 8 --gif
+    .venv/Scripts/python tools/neon_lake_capture.py --suite --output .artifacts/evidence/visualizers/shockwave_grid/before
+    .venv/Scripts/python tools/neon_lake_capture.py --output .artifacts/evidence/visualizers/shockwave_grid/dpr --size 650x375 --dpr 2
+    .venv/Scripts/python tools/neon_lake_capture.py --output .artifacts/evidence/visualizers/shockwave_grid/song --clip logs/visualizer_recordings/dontyouseemetrying_mixed.jsonl --size 650x375 --duration 8 --gif
+    .venv/Scripts/python tools/neon_lake_capture.py --output .artifacts/evidence/visualizers/shockwave_grid/resize --clip logs/visualizer_recordings/dontyouseemetrying_mixed.jsonl --window 2560x1440 --resize 2100x1200,1300x750,650x375 --duration 8 --gif
 
 PNG pixels are actual GPU output (the native core's, read back from the process's hidden host;
 never a shown window), not a golden test. The JSON records the current mutable Preset 1,

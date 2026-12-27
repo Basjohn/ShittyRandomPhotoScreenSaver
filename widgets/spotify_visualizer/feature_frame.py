@@ -26,6 +26,10 @@ SUPPORTED_SCHEMA_VERSIONS = frozenset({SCHEMA_VERSION, REAL_SCALE_SCHEMA_VERSION
 TIMESTAMP_UNIT = "us"
 RAW_BAR_COUNT = 32
 WAVEFORM_COUNT = 64
+# FeatureFrame.capture_history: every available sample of the engine's mono history, unclipped and unresampled, at the
+# native rate (85 ms at 48 kHz, fewer at start), with the source publication's serial (not a sample position). Optional
+# in older schema 2 data, carried by every newly recorded frame; about 118 MB a minute at 90 Hz. Replay refuses a rate
+# other than the one a mode's timebase needs.
 CAPTURE_HISTORY_MAX_SAMPLES = 4096
 CAPTURE_HISTORY_ENCODING = "float32-le-base64"
 

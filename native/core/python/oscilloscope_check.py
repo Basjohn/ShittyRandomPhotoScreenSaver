@@ -1,5 +1,5 @@
 """N5.1's proof of the Oscilloscope on the native core as generic mode content with its overlay target, its instanced
-beam over a storage stream and N3.4's bloom and composite (D12, D14, D15, D17; Current_Plan.md, N5.1 Oscilloscope),
+beam over a storage stream and N3.4's bloom and composite (D12, D14, D15, D17; N5.1 Oscilloscope),
 through ``rendering.native``: the item's contract, with the rounds of ``devcurve_check.py`` (the generic modes'
 harness) and the Oscilloscope's own pieces, as ``bubble_check.py`` does.
 

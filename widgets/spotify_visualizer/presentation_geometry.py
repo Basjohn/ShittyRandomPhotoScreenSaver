@@ -487,7 +487,7 @@ def resolve_expanded_visualizer_presentation(
     orientation are the ordinary record's, through the same canonical resolver; only DPR may differ (the target
     display's).
 
-    ``display_style`` (Current_Plan 1D.2; plan 01 M3c "Display styles of the expanded card") changes only two inputs:
+    ``display_style`` (plan 01 M3c "Display styles of the expanded card") changes only two inputs:
     the margin and the frame handed to the canonical resolver. ``default`` is the above, unchanged. The other two put
     the card on the whole display (margin 0, so ``display_size`` is the card): ``borders_to_edge`` keeps the card's
     border width and colour with square outer corners (lead, 12 Nov; the border's inner arc follows

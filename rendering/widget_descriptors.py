@@ -1,7 +1,6 @@
 """Canonical widget descriptor registry for factory-backed overlay widgets.
 
-This module centralizes the metadata that was previously duplicated across
-``rendering/widget_setup_all.py`` for monitor gating, parent attribute reuse,
+This module centralizes the metadata for monitor gating, parent attribute reuse,
 factory routing, inheritance wiring, and startup-stage intent.
 """
 from __future__ import annotations

@@ -1,7 +1,7 @@
 """Extruded Bubble's reactivity on real music: drive its own simulation with recordings through the production
 BeatEngine replay seam and plot every reactive signal over time (intensity, stream speed, drift, emission,
 sustain, mid-bubble pulse, large-bubble swell, population; kicks as faint lines). For checking quick attack / slow decay, sustained loud
-passages and stutter-free motion (Extruded_Bubble_Target.md section 8).
+passages and stutter-free motion (Extruded_Bubble/Target.md section 8).
 
     python -m tools.visualizer_replay.extruded_bubble_traces OUT.png ragdoll_quiet_intro_loud_end1 1985_loud1
 

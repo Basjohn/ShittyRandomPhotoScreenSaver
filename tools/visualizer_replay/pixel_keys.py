@@ -1,4 +1,4 @@
-"""Small keyed proofs that a Visualizer mode still draws the picture it drew (Docs/Guides/Fast_Reactivity_Baselines.md 9).
+"""Small keyed proofs that a Visualizer mode still draws the picture it drew (Docs/Guides/Visualizer_Proofs.md 2).
 
     pixel_keys.py check [MODE ..] [--feature NAME ..]    draw the stored pictures again and name every one that moved
     pixel_keys.py take MODE --feature NAME .. --why TEXT take only these keys anew, or for the first time (``all`` too)

@@ -1,4 +1,4 @@
-"""The glyphs, Now Playing and the neighbour display under each display style (Current_Plan 1D.2, box 5).
+"""The glyphs, Now Playing and the neighbour display under each display style (box 5).
 
 On the production ``DisplayScene.qml`` in the native core's hidden host (``HiddenDisplayHost``; no window is ever
 shown):

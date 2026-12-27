@@ -1,17 +1,20 @@
-# The audio core of the music player (native/audio, _srpss_audio_core), compiled for Windows or Linux and checked on the
-# runner. A module of its own: no product workflow calls this one, and no Screensaver or Dashboard contains its output
-# (Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md). Nothing here opens a sound device or makes a sound; on Linux
+# The audio core (native/audio; Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md), compiled for Windows or Linux and
+# checked on the runner. Three modules from the same object files: _srpss_app_sound, with which the Screensaver and the
+# Dashboard play their own sounds, and two that no product contains: the music player's (_srpss_audio_core) and its test
+# player's (_srpss_audio_listener, tools/smp_player.py). Nothing here opens a sound device or makes a sound; on Linux
 # the player also plays on a sound server of its own that leads nowhere (native/audio/tests/null_sink), and on Windows the
-# system is asked which sound devices it has (native/audio/tests/listing). The test player's own module
-# (_srpss_audio_listener, tools/smp_player.py) is built beside the audio core, from the same object files.
+# system is asked which sound devices it has (native/audio/tests/listing).
 #
 # It builds exactly inputs.commit. tools/github_remote_build.py (targets audio_module and audio_module_linux) dispatches
 # it, checks the download against the manifest (tools/audio_module_build.py) and places it under release/.
 #
-# Three jobs: "build" compiles and tests, "controls" proves beside it that the tests can fail, on several Linux machines
-# that share the list, and "finish" puts all of it together into the one artifact that is downloaded.
+# "build" compiles and tests, the "controls" prove beside it that the tests can fail, on several Linux machines that share
+# the list, and "finish" puts all of it together into the one artifact that is downloaded.
 #
-# Trigger: by hand only.
+# Trigger: by hand, or a product's build that calls it for its commit (windows-build.yml, linux-build.yml). Two things are
+# different for a product. "find" looks first for a green build of the same inputs, and when there is one nothing is built:
+# the outputs name its run. And where it has to build, the first thing that fails ends everything at once. A build by hand
+# is always built and goes on to tell all that is wrong.
 name: Audio module
 # The build tool finds and checks its run by this exact name.
 run-name: SRPSS native native/audio (${{ inputs.target }}-${{ inputs.token }})
@@ -32,6 +35,28 @@ on:
         type: choice
         options: [audio_module, audio_module_linux, apple_files]
         required: true
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: true
+      token:
+        type: string
+        required: true
+      target:
+        type: string
+        required: true
+      product:
+        description: A product is built from it. Always true here; a run by hand has no such input
+        type: boolean
+        default: true
+    outputs:
+      run_id:
+        description: The run that holds the artifact, this one or an earlier one
+        value: ${{ jobs.find.outputs.run_id || jobs.finish.outputs.run_id }}
+      digest:
+        description: The SHA-256 of that artifact
+        value: ${{ jobs.find.outputs.digest || jobs.finish.outputs.digest }}
 
 permissions:
   contents: read
@@ -41,11 +66,64 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    if: inputs.target != 'apple_files'
+  # On the system that would build it, because the compiler comes with GitHub's machine and changes with it.
+  find:
+    if: ${{ inputs.product && inputs.target != 'apple_files' }}
+    runs-on: ${{ inputs.target == 'audio_module_linux' && 'ubuntu-22.04' || 'windows-2025' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      run_id: ${{ steps.find.outputs.run_id }}
+      digest: ${{ steps.find.outputs.digest }}
+    env:
+      COMMIT: ${{ inputs.commit }}
+      TARGET: ${{ inputs.target }}
+    steps:
+      # Every commit, to compare their inputs, but of the files only this commit's.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.14"
+          architecture: x64
+
+      - name: Ask this machine for its compiler
+        run: python native/audio/build.py --compiler build/compiler.json
+
+      - name: Look for a green build of the same inputs
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python tools/github_remote_build.py find-build --target "$TARGET" --commit "$COMMIT" \
+            --compiler build/compiler.json --output "$GITHUB_OUTPUT"
+
+  # One job for all, because GitHub ends the others of a matrix, and only of a matrix, when one of them fails.
+  parts:
+    needs: find
+    if: >-
+      ${{ !cancelled() && inputs.target != 'apple_files' && (needs.find.result == 'skipped'
+      || (needs.find.result == 'success' && needs.find.outputs.run_id == '')) }}
+    name: ${{ matrix.part }}
     # Ubuntu 22.04: its glibc 2.35 is the oldest the module supports.
     runs-on: ${{ inputs.target == 'audio_module_linux' && 'ubuntu-22.04' || 'windows-2025' }}
     timeout-minutes: 40
+    strategy:
+      fail-fast: ${{ inputs.product == true }}
+      matrix:
+        # "controls" take pieces out of the core one by one and let the named test fail. Each takes seconds, so the machines
+        # share them. A bigger table needs only more of them: "finish" fails unless every control was tried on exactly one.
+        part: ${{ fromJSON(inputs.target == 'audio_module_linux' && '["build", "controls 1/4", "controls 2/4", "controls 3/4", "controls 4/4"]' || '["build"]') }}
     defaults:
       run:
         shell: bash
@@ -53,6 +131,7 @@ jobs:
       COMMIT: ${{ inputs.commit }}
       RUN_TOKEN: ${{ inputs.token }}
       TARGET: ${{ inputs.target }}
+      PART: ${{ matrix.part }}
     steps:
       - name: Validate inputs
         run: |
@@ -77,7 +156,8 @@ jobs:
       - name: Install the build tools
         run: python -m pip install --disable-pip-version-check -r native/audio/requirements.txt
 
-      # The libraries compiled in, built once and kept until their table or their builder changes.
+      # The libraries compiled in, built once and kept until their table or their builder changes. "build" keeps them; a
+      # machine that comes before it builds its own.
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         id: libraries
         with:
@@ -93,31 +173,52 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libpulse-dev
 
+      - name: Prove that the tests can fail
+        if: ${{ matrix.part != 'build' }}
+        env:
+          INDEX: ${{ strategy.job-index }}
+          FIRST: ${{ inputs.product && '--first' || '' }}
+        run: |
+          mkdir -p logs
+          python native/audio/controls.py --work build/controls --libraries build/libraries --part "${PART#controls }" \
+            --json "logs/controls_$INDEX.json" $FIRST
+
       - name: Compile
         id: compile
+        if: ${{ matrix.part == 'build' }}
         run: |
           mkdir -p logs
           python native/audio/build.py --build-dir "build/$TARGET" --libraries build/libraries 2>&1 \
             | tee "logs/${TARGET}_build_${RUN_TOKEN}.log"
 
-      # The steps up to the manifest all run once it has compiled: one build tells everything that is wrong.
+      # From here on all steps run once it has compiled: one build tells everything that is wrong. A product's stops at the
+      # first of them that fails.
       - name: Check the module
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && (success() || !inputs.product) }}
         run: |
           python -m pip install --disable-pip-version-check --require-hashes --only-binary :all: -r native/audio/requirements_check.txt
           python native/audio/check.py --smp --module-dir "build/$TARGET" --json "logs/${TARGET}_check_${RUN_TOKEN}.json"
 
       # The module of the test player, the only one in which a listener's press on Play opens a device. Nobody presses here.
       - name: Compile and check the test player's module
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && (success() || !inputs.product) }}
         run: |
           python native/audio/build.py --build-dir "build/$TARGET" --libraries build/libraries \
             --define SRPSS_AUDIO_LISTENER=ON --only _srpss_audio_listener 2>&1 | tee -a "logs/${TARGET}_build_${RUN_TOKEN}.log"
           python native/audio/check.py --smp --module _srpss_audio_listener --module-dir "build/$TARGET" \
             --json "logs/${TARGET}_listener_${RUN_TOKEN}.json"
 
+      # The products' module, the only one in which an app plays its own short sounds. None is played here.
+      - name: Compile and check the products' module
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && (success() || !inputs.product) }}
+        run: |
+          python native/audio/build.py --build-dir "build/$TARGET" --libraries build/libraries \
+            --define SRPSS_AUDIO_APP_SOUND=ON --only _srpss_app_sound 2>&1 | tee -a "logs/${TARGET}_build_${RUN_TOKEN}.log"
+          python native/audio/check.py --module _srpss_app_sound --module-dir "build/$TARGET" \
+            --json "logs/${TARGET}_app_${RUN_TOKEN}.json"
+
       - name: Test the core
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && (success() || !inputs.product) }}
         run: |
           "build/$TARGET/srpss_audio_tests" --scratch build --seed "$RUN_TOKEN" --json "logs/${TARGET}_tests_${RUN_TOKEN}.json"
 
@@ -125,7 +226,7 @@ jobs:
       # programs in the versions of Ubuntu 22.04.
       - name: Get the second judge and more encoders
         id: judge
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && (success() || !inputs.product) }}
         run: |
           python -m pip install --disable-pip-version-check --require-hashes --only-binary :all: -r native/audio/requirements_judge.txt
           if [[ "$TARGET" == audio_module_linux ]]; then
@@ -134,13 +235,17 @@ jobs:
 
       - name: Let FFmpeg judge files of many encoders
         if: ${{ !cancelled() && steps.judge.outcome == 'success' }}
+        env:
+          # Some files are fetched from their makers. Where a server does not answer, a product is built all the same: the
+          # core's own builds, which every change of it gets, still refuse.
+          ABSENT: ${{ inputs.product && '--absent-allowed' || '' }}
         run: |
           python native/audio/judge.py --program "build/$TARGET/srpss_audio_tests" --opus-compare "build/$TARGET/opus_compare" \
-            --work build/judge --json "logs/${TARGET}_judge_${RUN_TOKEN}.json"
+            --work build/judge --json "logs/${TARGET}_judge_${RUN_TOKEN}.json" $ABSENT
 
       # A program of its own that starts a server with a null sink as its only sink. It refuses to run anywhere but here.
       - name: Play on a sound server that leads nowhere
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' && inputs.target == 'audio_module_linux' }}
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && (success() || !inputs.product) && inputs.target == 'audio_module_linux' }}
         run: |
           sudo apt-get install -y -q --no-install-recommends pulseaudio
           cmake -S native/audio -B build/null_sink -DCMAKE_BUILD_TYPE=Release -DSRPSS_AUDIO_NULL_SINK=ON \
@@ -151,7 +256,7 @@ jobs:
       # A program of its own that asks Windows which sound devices there are and opens none. It refuses to run anywhere but
       # here.
       - name: Ask Windows for its sound devices
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' && inputs.target == 'audio_module' }}
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && (success() || !inputs.product) && inputs.target == 'audio_module' }}
         run: |
           python native/audio/build.py --build-dir build/listing --libraries build/libraries \
             --define SRPSS_AUDIO_LISTING=ON --only srpss_audio_listing
@@ -159,7 +264,7 @@ jobs:
 
       - name: Test it once more under a memory checker, with many more broken files
         id: checked
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' && inputs.target == 'audio_module_linux' }}
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && (success() || !inputs.product) && inputs.target == 'audio_module_linux' }}
         run: |
           python native/audio/build.py --build-dir build/checked --libraries build/libraries_checked --memory-checked
           ASAN_OPTIONS=max_allocation_size_mb=512 build/checked/srpss_audio_tests --scratch build --effort 1500 --seed "$RUN_TOKEN" \
@@ -176,10 +281,12 @@ jobs:
           key: ${{ steps.libraries.outputs.cache-primary-key }}
 
       - name: Stage the modules
+        if: ${{ matrix.part == 'build' }}
         run: |
           python tools/audio_module_build.py stage --target "$TARGET" --build-dir "build/$TARGET"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ matrix.part == 'build' }}
         with:
           name: parts-build
           path: |
@@ -188,8 +295,16 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ matrix.part != 'build' }}
+        with:
+          name: parts-controls-${{ strategy.job-index }}
+          path: logs/
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Keep the logs of a failed build
-        if: failure()
+        if: ${{ failure() && matrix.part == 'build' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: srpss-${{ inputs.target }}-failure-logs
@@ -197,69 +312,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Takes pieces out of the core one by one and lets the named test fail. Each takes seconds, so the machines share them. A
-  # bigger table needs only more of them: "finish" fails unless every control was tried on exactly one.
-  controls:
-    if: inputs.target == 'audio_module_linux'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false # one build tells everything that is wrong
-      matrix:
-        part: [1, 2, 3, 4]
-    defaults:
-      run:
-        shell: bash
-    env:
-      PART: ${{ matrix.part }}
-      PARTS: ${{ strategy.job-total }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ inputs.commit }}
-          persist-credentials: false
-
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: "3.14"
-          architecture: x64
-
-      # The same paths and key as in "build", which saves them. Without them this job builds its own.
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            build/libraries
-            build/libraries_checked
-          key: audio-libraries-${{ inputs.target }}-${{ hashFiles('native/audio/libraries.json', 'native/audio/libraries.py') }}
-
-      - name: Get what it is compiled with
-        run: |
-          python -m pip install --disable-pip-version-check -r native/audio/requirements.txt
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libpulse-dev
-
-      - name: Prove that the tests can fail
-        run: |
-          mkdir -p logs
-          python native/audio/controls.py --work build/controls --libraries build/libraries --part "$PART/$PARTS" \
-            --json "logs/controls_$PART.json"
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: parts-controls-${{ matrix.part }}
-          path: logs/
-          if-no-files-found: error
-          retention-days: 1
-
   # One artifact, one list of all controls, one manifest over everything.
   finish:
-    needs: [build, controls]
-    # Windows has no controls. Where Linux had none, the manifest is refused: their report is missing.
-    if: >-
-      ${{ !cancelled() && needs.build.result == 'success'
-      && (needs.controls.result == 'success' || needs.controls.result == 'skipped') }}
+    needs: parts
+    if: ${{ !cancelled() && needs.parts.result == 'success' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 10
+    outputs:
+      run_id: ${{ github.run_id }}
+      digest: ${{ steps.artifact.outputs.artifact-digest }}
     defaults:
       run:
         shell: bash
@@ -300,7 +361,9 @@ jobs:
           python tools/github_remote_build.py manifest --target "$TARGET" --commit "$COMMIT" --token "$RUN_TOKEN" \
             --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --out remote_build_manifest.json
 
+      # Kept as long as GitHub keeps anything: until the core changes, the products take it from here.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: artifact
         with:
           name: srpss-${{ inputs.target }}
           path: |
@@ -308,7 +371,7 @@ jobs:
             release/
             logs/*_${{ inputs.token }}.*
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 90
 
   # Files from Apple's own encoders for the second judge, of sounds we compute. Wanted once in a while: what comes out is
   # kept in native/audio/tests/apple. A standard runner, free for a public repository.

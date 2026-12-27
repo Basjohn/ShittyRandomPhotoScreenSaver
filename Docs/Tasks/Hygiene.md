@@ -14,8 +14,8 @@ load session. The boxes own the status.
 - [Item 6. Hygiene](#item-6-hygiene)
   - [Settings persistence: remaining defects and validation](#settings-persistence-remaining-defects-and-validation)
   - [Other hygiene](#other-hygiene)
-- [Item 7. Load session of 11 Nov (run; figures in `Docs/Reference/Benchmarks.md`,
-  "Load…](#item-7-load-session-of-11-nov-run-figures-in-docsreferencebenchmarksmd-load-session-11-nov)
+- [Item 7. Load session of 11 Nov (run; figures
+  in…](#item-7-load-session-of-11-nov-run-figures-in-docshistorical_workbenchmarks_sessions_2026-11md-load-session-11-nov)
 - [Item 8. §8 Accepted-mode follow-ups](#item-8-8-accepted-mode-follow-ups)
 
 ### Item 6. Hygiene
@@ -42,26 +42,28 @@ load session. The boxes own the status.
 - [ ] The remaining Extruded Spectrum and real-dialog listener/interaction checks, with test-owned settings;
   earlier read-count proof does not establish perceived Studio response.
 - [ ] Verify Studio Undo through the real dialog control path where current coverage only calls the save directly.
+- [ ] Side defect, suspected: the Settings dialog's constructor re-activates both themes and the catalogue
+  (`ui/settings_dialog.py`) before the session takes its outside-change mark (`engine/settings_session.py`,
+  `outside_mark`). A theme file changed on disk since startup then alters what the runtime reads without being noted, so
+  the close does not rebuild for it.
+- [ ] Side defect: four popups run `exec()` inside the Settings dialog's close while the display runtime keeps running:
+  Guided Setup keep/discard (`ui/onboarding/wizard.py`), Arrange apply/discard (`ui/onboarding/arrange.py`), the widget
+  route guard (`ui/widget_display_routes.py`) and "no sources" (`ui/settings_dialog.py`).
 
 #### Other hygiene
 
 - [ ] Cleaning, when the machine is idle (list of 25 Dec; look first, then delete). *Agents' worktrees:* all merged ones
   are gone (26 Dec); the pictures the operator has not seen lie in main's `.artifacts/evidence/settings/alignment` and
   `.artifacts/evidence/display/slot_preview/20261223_last`. Left: the two of the dropped ice, `aa33b6eefd6bf4bb4` and
-  `a895027f0e4436cca` with `aeed89f1f1092a800`, until the ice stands (their branches; the worktrees are gone). *Remote
-  branches:* the eight `origin/worktree-agent-*` of 24 Dec hold nothing main lacks (counted 25 Dec); deleting them waits
-  for the operator's word. *Kept:* `smoke-signals-sheets-draft`, `worktree-agent-ac1e7ff3132d7c9ce` and its `-smoke`.
-  *Folders:*
+  `a895027f0e4436cca` with `aeed89f1f1092a800`, which can go now that the ice is closed (their branches; the worktrees
+  are gone). *Remote branches:* the eight `origin/worktree-agent-*` of 24 Dec hold nothing main lacks (counted 25 Dec);
+  deleting them waits for the operator's word. *Kept:* `smoke-signals-sheets-draft`, `worktree-agent-ac1e7ff3132d7c9ce`
+  and its `-smoke`. *Folders:*
   `D:/Temp/Scratch/SRPSS/worktrees/{oldtree,lanterns,agent-a12b4da89f70dccd8,agent-a20ea0d05e62b460b,agent-ac48b7722e77ba154}`,
   `D:/Temp/Scratch/SRPSS/audio_core`, `release/native_spike`, on Debian `~/SRPSS-testing/{health,vulkan}-20261220`. What
   went on 25 Dec, 323 GB, stands in `.artifacts/cleanup/20261225_receipt.json` and `20261225_fast_proof_receipt.json`: a
   path in an older note may lead nowhere.
 
-- [ ] `Docs/Future_Work/Live_Settings_L2_Readiness.md` is finished work that still owns current rules (Contracts, Spec
-      and the code cite it). Move those to Contracts and Spec first: the route inventory, the fade and Widget theme
-      boundary, "L3-c as built", and the "as built" rules for the observer, the drain, Revert and stored geometry. Check
-      hazards D4 (a theme file changed on disk before Settings opens) and D8 (popups that run inside the close) against
-      the code. Then cut it to historical work with its measured costs.
 - [ ] Retire the stored `devcurve_active_layer`: it marked the layer Spline Curve's old Settings page edited, nothing
   reads it and its Studio row is gone (16 Dec). It is still in the defaults, the settings model, the config applier, the
   mode's spec and the preset files (through the preset repair tool); then drop `NO_ROW` from
@@ -76,12 +78,12 @@ load session. The boxes own the status.
   resolved binding and its rejection reason in the receipt so a routing failure can be distinguished from an admitted
   Visualizer that stopped drawing.
 - [ ] Re-baseline after Qt 6.12.1 (admitted: doc sweep decision 9, 12 Nov): `tools/overhead_baseline.py`'s stored
-  baselines and the figures in `Docs/Reference/Benchmarks.md` predate the bump (its `surfaces` and `node_path` cases
-  went with the Python draw at N5.2h, and so did its Visualizer modes, GPU queries and call counts: it measures native
-  transitions only, and names the stored files' cases as not comparable; what the core records a frame is counted by the
-  core itself since 26 Dec, `Host.work_counts()`). Run it once on main (lead or Workhorse; no load), record new
-  baselines with system usage before the next shared-path comparison. A Visualizer's cost comes from
-  `tools/visualizer_replay/native_stream_cost.py`, not from this tool.
+  baselines and the figures in `Docs/Historical_Work/Benchmarks_Sessions_2026-11.md` predate the bump (its `surfaces`
+  and `node_path` cases went with the Python draw at N5.2h, and so did its Visualizer modes, GPU queries and call
+  counts: it measures native transitions only, and names the stored files' cases as not comparable; what the core
+  records a frame is counted by the core itself since 26 Dec, `Host.work_counts()`). Run it once on main (lead or
+  Workhorse; no load), record new baselines with system usage before the next shared-path comparison. A Visualizer's
+  cost comes from `tools/visualizer_replay/native_stream_cost.py`, not from this tool.
 - [ ] **Replace legacy preset-dependent tests with synthetic fixtures (operator, 23 Nov; cross-suite cleanup,
   independent of the artistic work):** audit existing `tests/`, harnesses and CI for any test that reads
   `presets/visualizer_modes/`, invokes `--preset N`, imports an operator preset for schema/roundtrip/preservation or
@@ -92,24 +94,29 @@ load session. The boxes own the status.
   deserves inspection, not presumed guilt without reading. Protect the
   operator's mutable files; no auto-repair, no pinning or replacement of curated presets. New Studio integrations must
   not introduce any such test.
-- [x] **The runner's GPU lane stays by name (lead, 27 Dec).** Built the other way, by what a file was seen drawing, and
-  not merged: of 32 files picked against their names 25 drew, and the run took 381 s in place of 204. In a whole run the
-  lane (4,119 s) and three evenly filled jobs (4,059 s) take the same, so a file moved either way saves nothing. The
-  files that draw beside others have passed that way for months. The work is on the branch
-  `worktree-agent-a1d960c6fc33bfbec`, the two runs in `.artifacts/evidence/tests/runner_lanes/20261227_two_runs`. Taken
-  from it: a whole run remembers its files' times. Five jobs at once instead of three: the operator said no (27 Dec),
-  the gain is not worth more load on their PC.
 - [ ] **The slowest tests get faster:** 17 of 1,593 files are a third of a whole run (26 Dec), no check dropped. At work
   since 27 Dec.
-- [ ] The AC-13 remainder (`Docs/Reference/Architecture_Checklist.md`).
-- [ ] AC-14 (same checklist): taken by the full code audit, step 14b of the live plan.
+- [ ] **ThreadManager hygiene (AC-13 remainder).** `core/threading/manager.py` sizes COMPUTE at `cpu_count - 1` (23 on
+  the operator's machine) for two real submitters and a two-lane cap, and `_ui_diagnostics["delivered_by_generation"]`
+  gains an entry per generation and is never pruned. Fix: size COMPUTE from the need (`min(4, displays * 2)`, said in
+  `Spec.md`) and prune the entry with the queued and scheduled counters once a cancelled generation is idle. Bar: the
+  pool limit stays bounded with `os.cpu_count` patched to 64; after N cancelled idle generations the dictionary stays
+  bounded. Only the terminal owner's shutdown cancels every single-shot (`tests/test_thread_manager_shutdown_scope.py`).
+  A late single-shot from a closed Settings generation is admitted unless parented to the dialog
+  (`_schedule_runtime_single_shot` does that); its retired service leases still cannot reach a service (`Spec.md`,
+  Lifecycle).
+- [ ] **Retired builder buckets in the defaults** (goes with [Dead code](DeadCode.md), 4).
+  `default_settings.py` still declares `ui.visualizer_bucket_states` leaves for retired buckets, read only as an
+  existence check (`normalize_single_open_bucket_states` keeps old profiles loading; read
+  `Docs/Architecture/Persisted_Input_Compatibility.md` first). Bar: the canonical keys equal the buckets a live builder
+  constructs, derived from the registry.
 - [ ] The Reddit helper's third-party notices (side defect, 9 Dec): its PyInstaller build writes no Nuitka report, so it
   ships Python, requests, urllib3, certifi (MPL-2.0), idna and charset-normalizer with no notices. Give
   `tools/third_party_notices.py` the helper's own owner source (PyInstaller's analysis TOC), with a refusal test for an
   unowned file; its build proof joins the next build worth making (the [frozen release
   gate](Watchlist.md#frozen-release-gate-operator-scheduled)).
 
-### Item 7. Load session of 11 Nov (run; figures in `Docs/Reference/Benchmarks.md`, "Load session, 11 Nov")
+### Item 7. Load session of 11 Nov (run; figures in `Docs/Historical_Work/Benchmarks_Sessions_2026-11.md`, "Load session, 11 Nov")
 
 **Context**
 

@@ -1,4 +1,4 @@
-"""Anisotropic filtering written in the shader, one text for both renderers (Current_Plan.md N5.4, the sampler
+"""Anisotropic filtering written in the shader, one text for both renderers (N5.4, the sampler
 anisotropy box).
 
 Why it exists: QRhi's sampler carries no anisotropy on any backend (Qt 6.12's ``QRhiSampler`` holds the filters, the

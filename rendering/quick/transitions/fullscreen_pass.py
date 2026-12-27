@@ -45,7 +45,7 @@ class NativeQuadInstances:
     """A pass the native core draws after a transition's fragment (N5.2b's leftover, Beam's sparks): the built-in item
     quad (``aPosition``, the corners 0..1) drawn ``instances`` times from its own vertex stage, blended ``blend``
     (``rendering.native.mode.PASS_BLENDS``) over the fragment's picture. ``vertex_source`` and ``fragment_source`` are
-    the texts the Python renderer compiles (baked into ``<name>.vert.qsb`` and ``<name>.frag.qsb`` beside the
+    the texts of the packs (baked into ``<name>.vert.qsb`` and ``<name>.frag.qsb`` beside the
     transition's fragment pack by ``tools/regen_qrc.py --shaders``); its block's values are among the transition's
     ``block_values`` by name (``uMatrix``, item to clip, is the core's)."""
 

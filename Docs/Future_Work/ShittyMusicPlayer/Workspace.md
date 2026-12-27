@@ -42,7 +42,7 @@ below is what a user without a library sees, never a stage of its own.
       row/family and one neutral library ownership authority. Other widgets/visualizer unchanged.
 
 1. Add the launch predicate and prove the disabled process remains dormant. Establish one family and its
-   grouped navigation before drawing either member. Introduce only the Library pill at this stage.
+   grouped navigation before drawing either member. Introduce only the Library tab at this stage.
 2. Drive both empty states through real descriptors, binder and `rendering/quick/display_presenter.py`.
    Move one pane across displays, cancel, then save. Inspect `rendering/quick/custom_layout_owner.py` to
    ensure the other member and unrelated slots remain identical.

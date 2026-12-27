@@ -1,7 +1,55 @@
 # Just Make It Work Pools
 
-`Current_Plan.md` SC4 owns live work and physical acceptance. This file owns the source, persistence and provider
-contract. Wallpaper acquisition is separate from the FEEDS news-widget runtime in `Feeds.md`.
+This file owns the wallpaper pool's source, persistence and provider contract. Wallpaper acquisition is separate from
+the FEEDS news-widget runtime in [Feeds](Feeds.md), with which it shares the core.
+
+## Wallpaper feeds
+
+Wallpaper feeds (Settings → Sources → Wallpaper Feeds, `sources.rss_feeds`) are a separate product from the FEEDS
+widget. They maintain an image pool for wallpaper rotation, not a list of stories, but acquire through the same core.
+`sources/rss/coordinator.py` owns the pool.
+
+- **Documents.** Each feed is a `FeedSource`, which gives conditional requests, persisted backoff, a last-good document
+  and bounded DNS. Custom URLs retain standards-based feed discovery and the generic JSON image-listing adapter. Named
+  pools use strict provider response admission (below). Reddit
+  hosts share the Reddit widget's request quota.
+- **Images.** `sources/rss/image_fetch.py` streams each image through the shared vetted public-image path
+  (`core.feeds.artwork_transport.iter_public_image`). An image is admitted only when it fills every connected display in
+  fill mode without upscaling. A too-small image is refused from its header after a few kilobytes, and refusals are
+  remembered (`MAX_REJECTED_URLS`, re-judged after `REJECTED_URL_TTL_DAYS`). A far larger image is stored right-sized
+  once.
+- **Pool and rotation.** The pool target is `TARGET_TOTAL_IMAGES`, with an on-disk byte cap. Once per process session,
+  up to a third of the pool is replaced, stale images first. An old image is retired only after its replacement is on
+  disk. Passes run on the engine's existing IO-lane task; there is no scheduler, timer or worker process of its own.
+- **Settings actions.** *Just Make It Work* opens the shared staged pool selector and preserves custom URLs, folders and
+  accepted cached images. *Clear Cache* deletes the pool; new images arrive on the next pass. *Save All RSS Images To
+  Disk* copies every kept feed image (every image admitted to the wallpaper pool; too-small ones are never downloaded)
+  to a chosen folder and never deletes from it. Folders and Online Wallpaper Feeds are two accordion buckets whose
+  titles carry their counts; the ratio slider below both balances local folders against feeds.
+- **Sources list and status marks.** The Online Wallpaper Feeds list (heading "Pools and Feeds, Most Used First: Drag to
+  Reorder") shows pools and custom feeds in one order, the user's own (`sources.online_order`; dragged, or moved by the
+  buttons): the higher a row, the likelier its source gives the next picture, and each row says how likely in percent
+  (`text.secondary`, before its mark). An active Just Make It Work pool is a row `JMIW POOL → <Pool Name>`: the ALL CAPS
+  tag in the list accent (`control.list.selected_accent`), the arrow glyph in `text.secondary`, the pool name in the row
+  text (`control.list.text`). A custom feed's row is its address without scheme and `www.` (elided in the middle, the
+  whole address in the tooltip). Remove Selected takes either kind off (a pool is unticked), Remove All Feeds only the
+  custom ones. One empty-state row stands when there are neither. The list wears the shared Settings list style with the
+  Themes list and the Folders list (`shared_styles.apply_settings_list_style`: one typography and row height; colours,
+  hover and selection from the root list rule; seam-free frame from `OutlinedListWidget`); the delegate
+  (`ui/tabs/online_source_rows.py`) draws with the list's font and sets none, so no face is ever synthesised. Every row
+  carries a right-aligned painted mark in the theme's semantic roles, the font's cap height tall and stroked like the
+  Themes list's star: a check (`popup.icon.success`) when the source's last check succeeded, an X (`popup.icon.error`)
+  when its last check failed, a hollow circle (`text.tertiary`) when it has never been tried; the tooltip says why (last
+  success time, or the stored failure reason). The state is the `FeedHealth` the sources already persist
+  (`<rss cache>/state/feeds/*.json`), read side-effect free by `sources/rss/source_health.py`
+  (`core.feeds.cache.peek_feed_health`: no directory created, nothing quarantined, no document parsed). The coordinator
+  names its `FeedSource` records with the same helpers, so Settings and acquisition cannot drift. A pool with several
+  endpoints (NASA's subjects) shows its most recently checked endpoint. The list is rebuilt on the tab's existing edges
+  only (load, a source added or removed, pools chosen): opening Settings makes no network request and adds no timer or
+  polling. Moving a row rebuilds nothing.
+- **Defaults and migration.** Canonical pool defaults remain in `core/settings/default_settings.py`; the catalogue and
+  exact retired-URL migration are owned by `sources/rss/pools.py`. Separately authored custom addresses remain
+  independent.
 
 ## Owners and entry points
 
@@ -19,7 +67,7 @@ contract. Wallpaper acquisition is separate from the FEEDS news-widget runtime i
   palette. Provider/ranking details belong in tooltips, not an explanatory paragraph.
 - `ui/tabs/online_source_rows.py`
   owns the one list Sources and Guided Setup show: active pools (`JMIW POOL → <Pool Name>`) and custom feeds in the
-  user's order, each with its share in percent and its stored validity mark (`Feeds.md` § Wallpaper feeds;
+  user's order, each with its share in percent and its stored validity mark (Wallpaper feeds, above;
   `sources/rss/source_health.py`). Rows of both kinds are dragged, moved (Move Up, Move Down, Alt+Up, Alt+Down) and
   removed; removing a pool unticks it. Pool names are the catalogue's everywhere.
 - `sources/rss/coordinator.py` remains the wallpaper pass/acquisition owner. Existing startup IO and background
@@ -149,11 +197,9 @@ refreshing.
 
 ## Provider semantics
 
-Wallhaven exposes seventeen named themes (24 Dec: Gaming, Anime, Animals, Cars, Oceans & Beaches, Rain and Digital Art
-joined; Anime asks for the site's whole anime category, the others search a word). Gaming and anime had gone on 26
-October, when one broad feed became ten named themes without them; the site never stopped offering them. Checked themes
-stay separate queries over time, never an AND-search. The catalogue owns vocabulary; requests fix purity=100 and
-returned rows must declare sfw.
+Wallhaven exposes seventeen named themes (Anime asks for the site's whole anime category, the others search a word).
+Checked themes stay separate queries over time, never an AND-search. The catalogue owns vocabulary; requests fix
+purity=100 and returned rows must declare sfw.
 
 NASA Space is one choice for Sun, Mars, Universe and Solar System, with equal subject opportunities; Solar System
 rotates one body per turn. Its explicit provider is the official **NASA Images API**, using bounded JPL image/title
@@ -162,7 +208,7 @@ only an original URL returned by that manifest is considered. No guessed origina
 video/movie/animation titles are excluded. Actual format/size admission still applies; metadata does not guarantee
 every returned diagram, spacecraft image or illustration is a photogenic astronomical photograph.
 
-The official Photojournal RSS subject endpoints tested on 2026-10-26 returned malformed XML: adjacent
+The official Photojournal RSS subject endpoints returned malformed XML: adjacent
 `xmlns:apod="..."xmlns:media="..."` attributes without whitespace (line8,column45), yielding zero parsed entries
 despite HTTP200. The independently documented Images API is the chosen provider, not silent XML sanitization or
 fallback to NASA-wide editorial feeds.
@@ -175,7 +221,7 @@ fallback to NASA-wide editorial feeds.
 
 ## Anonymous eligibility evidence
 
-Bounded live checks on 2026-10-26 used identifiable anonymous requests, verified TLS, small listings and streamed
+Bounded live checks (26 Oct) used identifiable anonymous requests, verified TLS, small listings and streamed
 original prefixes. No cookies, referrer workaround, auth bypass or full rejected-image download. These prove access,
 protocol and pixels, not perpetual availability or subjective relevance. Boards are optional and absent from fresh
 suggestions; admission enforces the site's Safe/General rating, without claiming a visual-content classifier.
@@ -193,10 +239,7 @@ suggestions; admission enforces the site's Safe/General rating, without claiming
 | MiniTokyo | TLS rejected self-signed certificate; no insecure retry or verified permitted original. Excluded. |
 | E-Shuushuu | Robots reachable; sanctioned structured original discovery/retrieval path unverified. Excluded. |
 
-Receipts: `tmp/sc4_provider_probe.json`, `sc4_catalog_probe.json`, `sc4_nasa_api_probe.json`, `sc4_bing_probe.json`,
-`sc4_robots_probe.json`, `sc4_production_seam_probe.json` (all under tmp). The final seam exercised real
-RSSCoordinator/FeedSource/strict parsers including NASA manifest in isolated storage. Header evidence is not operator
-image-relevance acceptance; native popup/image review remain separate live-plan gates.
+Header evidence proves access and pixels, not image relevance.
 
 Primary contracts: [Wallhaven](https://www.whvn.cc/help/api),
 [NASA Images API](https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf),
@@ -207,55 +250,16 @@ Primary contracts: [Wallhaven](https://www.whvn.cc/help/api),
 
 ## Focused verification
 
-`tests/test_wallpaper_pools.py`: every global order, query/rating contracts, the shares by statistics whatever the cut
-into passes, the order's rules, pages and sizes asked for, empty listings, NASA groups and manifest bounds,
-HTML/RSS/JSON-feed negatives at the actual FeedSource seam, stable cache identity, Retry-After.
-`tests/test_wallpaper_pool_popup.py`: staged Apply/Cancel/draft, persisted/SST/Reset roundtrips, custom preservation,
-pool-only ratio/readiness, circle/tooltip styling contracts and cross-page choice retention. Native top/provider/tooltip
-and Sources-page captures under `tmp/wallpaper_pool_native/{dark,light}` inspect Neon Mall Acrylic and Pearl Blush Glass
-in real Settings. Provider descriptions and the custom-feed format/size explanation stay in tooltips.
-`tests/test_sources_online_rows_real_dialog.py`: on the real SettingsDialog with DNS/sockets stubbed, one row per active
-pool and custom feed, the valid/failing/untried mark from stored health (painted in the theme roles), the multi-endpoint
-pool's latest record, the order by dragging and by the buttons and its storing, Remove Selected for pools and feeds, the
-empty state, and the coordinator naming its records as Settings reads them. `tests/test_wallpaper_pool_startup.py`: one
-IO admission, failed-first/usable-later, real foreground submission seam, no-source failure, shutdown/queued callback
-rejection, finite document/deadline bounds and shared watchdog pause/rearm.
-`tests/test_wallpaper_pools_zero_display.py`: selected NONE and empty Qt inventory keep source/queue/cache/network
-admission dormant through actual engine initialization, display admission and start.
-`tests/test_rss_settings_resume.py`: actual post-Settings continuation, preserved unchanged playback, changed sources,
-zero-to-positive admission, stale background publication and held IO draining through the real ThreadManager/barrier.
-Existing coordinator/image-fetch/feed tests cover real size rejection, full/offline cache, replacement/cancellation and
-generic custom discovery. Use the no-env plugin and isolated basetemp in `Docs/TestSuite.md`. Functional acceptance uses
-existing runtime logs and isolated production-seam tests; a new operator run or settings reset is not a prerequisite.
-Reopen relevance/yield only on a concrete bad example.
+No-env plugin and isolated basetemp as in `Docs/TestSuite.md`; no operator settings or live providers are needed.
 
-### Runtime evidence assessed 28 October
+- `tests/test_wallpaper_pools.py`: orders, query and rating contracts, shares, page and size requests, NASA manifest
+  bounds, strict response negatives, cache identity, Retry-After.
+- `tests/test_wallpaper_pool_popup.py`, `tests/test_sources_online_rows_real_dialog.py`: staged Apply/Cancel,
+  persistence and SST, the real dialog's rows, marks and ordering.
+- `tests/test_wallpaper_pool_startup.py`, `tests/test_wallpaper_pools_zero_display.py`,
+  `tests/test_rss_settings_resume.py`, `tests/test_settings_wallpaper_seed.py`, `tests/test_wallpaper_coordinator.py`:
+  startup admission, dormancy, resume, seeding and drain, cache shortfall and offline budget.
 
-`F:/Programming/Apps/logsd91eb16552.zip` shows eleven enabled pools, twenty of thirty cached RSS images
-preloaded, startup and post-Settings merges, preserved refresh cadence across rebuilt coordinators, and a cached
-4K RSS image published into playback. A full cache explains the absence of a new provider listing request.
-The custom-feed count of zero does not mean pools are disabled. The source startup/pool/resume and Reddit provider
-focused checks pass on isolated test-owned profiles (70 checks); no operator Settings were changed.
-This establishes functional delivery/resume/cache behaviour, not a claim that every remote query is aesthetically ideal.
-
-The same archive's `screensaver_cache.log` lines 160–162 records loaded/saved Reddit post reservoirs under
-`SRPSS/cache/reddit/reddit__subredditdrama_posts.json`, including incoming refreshed posts. Earlier and latest
-archives show successful subreddit normalization; latest Games responses are upstream 429/403 with an explicit
-900-second cooldown and retained cache. This closes the old data-root-cache first-run evidence request.
-
-## First-use diagnosis and focused proof (3 Dec)
-
-`has_image_sources` is configuration readiness, independent of cached files. Isolated real settings and independent
-process reload passed both custom-RSS-only and enabled-pool-only configurations without folders. The ten-second
-launcher warning is a broader engine initialization/start failure path. The current frozen Dashboard initialized,
-started and exited normally with no local images, an empty cache and one intentionally unavailable custom feed;
-no image requests were made. This does not identify the cause of the operator's reported failed take. It is on the
-Watchlist, and the generic initialization message no longer claims that sources are missing.
-
-The frozen empty-cache receipt/logs are under
-`.artifacts/evidence/build/linux_products/20261203_final/rss_empty_startup/`. Source regression owners are
-`tests/test_settings_wallpaper_seed.py` (committed RSS/pools, drafts, serial changes and close/drain),
-`tests/test_wallpaper_coordinator.py` (cache shortfall, sufficient-cache no-network, offline budget/no eviction)
-and existing RSS startup/resume and Guided Finish & Run checks. They validate functionality, not mutable defaults
-or live provider availability. The new Settings seeding code is not in earlier frozen artifacts; a future product
-build must carry it before it can affect an installed DEB.
+`has_image_sources` is configuration readiness, independent of cached files; the ten-second launcher warning is a
+broader initialisation failure path, not proof that sources are missing (one reported failed take is on the
+[watchlist](../Tasks/Watchlist.md)). Reopen relevance or yield only on a concrete bad example.

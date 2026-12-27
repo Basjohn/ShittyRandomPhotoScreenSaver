@@ -596,7 +596,7 @@ def test_bubbles_spread_joins_ties_into_groups_and_bounds_density():
 
 
 def test_the_tile_target_covers_the_card_in_either_orientation_in_bucket_steps():
-    # Current_Plan.md 8.2: six texels a 16-pixel tile, a square grid over the card's larger side (a turned card's
+    # six texels a 16-pixel tile, a square grid over the card's larger side (a turned card's
     # surface either way), changing only at a 64-pixel bucket's edge; the route sizes it from the drawn card.
     from rendering.quick.visualizer.native_route import (
         GENERIC_MODE_TARGET_SIZES,
@@ -618,7 +618,7 @@ def test_the_tile_target_covers_the_card_in_either_orientation_in_bucket_steps()
 
 
 def test_the_tile_passs_shader_controls_each_edit_one_line_of_the_current_shaders():
-    # Current_Plan.md 8.2: the player's Bubble controls (and the tiles_unread diagnostic) must each find their line
+    # the player's Bubble controls (and the tiles_unread diagnostic) must each find their line
     # exactly once in today's shader sources, or a control run would fail instead of proving the tiles are read.
     from pathlib import Path
 

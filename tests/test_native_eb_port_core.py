@@ -517,7 +517,7 @@ def test_a_check_entry_is_once_writes_its_readback_and_is_one_a_program():
 
 # --------------------------------------------------------------------------------------------- box 4: the limits
 
-#: The plan's counts for Extruded Bubble (Current_Plan.md N5.6 limits box): 32 passes, 33 with the check as a pass,
+#: The plan's counts for Extruded Bubble (N5.6 limits box): 32 passes, 33 with the check as a pass,
 #: and 5 targets, 6 with the probe cube. Box 1 drew the cube's faces as passes of their own (six at least) beside the
 #: prefilter step, so the pass limit leaves room past 33 (the built proof admits the real program).
 EB_PASSES_WITH_CHECK = 33

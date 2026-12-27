@@ -1,7 +1,2 @@
-"""Audio playback subsystem.
-
-Centralized lightweight audio helpers built on QtMultimedia.
-"""
-from core.audio.notification_sound import NotificationSoundPlayer
-
-__all__ = ["NotificationSoundPlayer"]
+"""The app's own sounds, and what of the audio core (``native/audio``) every host of it needs. It imports nothing: a run without
+a sound has none of it in memory."""

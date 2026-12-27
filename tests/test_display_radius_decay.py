@@ -1,4 +1,4 @@
-"""Decay (Current_Plan 8.17): after the display filter, the drawn radius rises at once and falls slowly.
+"""Decay: after the display filter, the drawn radius rises at once and falls slowly.
 
 Qt-free. ``display_radius_filter.decay_step`` is shared by Bubble and Extruded Bubble; both draw the filter's own output
 when Decay is 0, and with Decay never draw less than it (an envelope over the same filtered radius), so a swell arrives

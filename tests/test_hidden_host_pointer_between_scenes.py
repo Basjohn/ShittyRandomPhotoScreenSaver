@@ -1,4 +1,4 @@
-"""The kept hidden host forgets the pointer between resident scenes (SideDefects 19 Dec, closed in settings step 3).
+"""The kept hidden host forgets the pointer between resident scenes.
 
 The process's hidden host keeps its window for the next display (``native_capture.claim_hidden_host``). Its last scene's
 pointer stayed with it: ``test_the_blocks_lock_exposes_its_parts_while_another_overlay_is_selected`` ends with the

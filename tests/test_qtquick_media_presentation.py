@@ -1593,7 +1593,7 @@ def test_a_saved_volume_height_above_the_lane_shrinks_on_the_first_edit_step(qt_
 @pytest.mark.qt
 @pytest.mark.parametrize("direction", ("SE", "NW"))
 def test_media_child_shadows_are_never_clipped_by_their_lane_or_card(qt_app, direction: str) -> None:
-    """A child control's drop shadow fades out; no clipping ancestor cuts it (Current_Plan 1C.5).
+    """A child control's drop shadow fades out; no clipping ancestor cuts it.
 
     The volume track's shadow lies inside every clipping ancestor at its default geometry and
     across the Edit range (widest, tallest that fits the lane, pushed to every lane edge), on

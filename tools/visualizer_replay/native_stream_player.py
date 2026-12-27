@@ -61,7 +61,7 @@ SHADER_CONTROLS = {
     "bubble": {"ulp_ring": ("bubble.frag",
                             "        ring_alpha *= balpha;\n",
                             "        ring_alpha *= balpha * 1.00000012;\n"),
-               # The tile pass's controls (Current_Plan.md 8.2; each must change frames, so the card's pass reads the
+               # The tile pass's controls (each must change frames, so the card's pass reads the
                # tiles and each part of a bubble's box is needed): ``tiles_drop_first`` clears bubble 0 of every
                # word (0, 32, ...) in every tile; ``tiles_no_wake`` and ``tiles_no_ghost`` leave the wake's or the
                # ghost's square out of the union box.

@@ -542,8 +542,9 @@ def card_placement(name: str):
 
 
 #: Rule (a)'s tolerance for a mode drawn through the composite's premultiplied surface (lead's decision, N5.1 review;
-#: the per-pixel proof: .artifacts/evidence/native_core/n5_1_devcurve/20261115_rule_a_per_pixel/, D12 "As built: Spline
-#: Curve"), judged pixel by pixel by the shared tolerance (``tools/pixel_tolerance.py``, D12 "The pixel tolerance";
+#: the per-pixel proof: .artifacts/evidence/native_core/n5_1_devcurve/20261115_rule_a_per_pixel/, D12, "Rules the
+#: first product modes set"), judged pixel by pixel by the shared tolerance (``tools/pixel_tolerance.py``, D12 "The pixel
+#: tolerance";
 #: checkpoint audit 3 M1). The Python node rounds once, round(s8 a8 / 255 + d (1 - a8 / 255)); the native item rounds the
 #: premultiplied product into its surface first, so a pixel the reference draws translucent (the mask)
 #: may sit RULE_A_FILL_LEVEL off. Opaque content and the card's own background are exact. Edge pixels flip on float32

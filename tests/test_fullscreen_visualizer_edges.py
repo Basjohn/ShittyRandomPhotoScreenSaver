@@ -1,5 +1,5 @@
 """Fullscreen (Hide Borders) draws nothing but the Visualizer on every edge of its display, whatever pixel shift does
-(Current_Plan 1D.13; plan 01 M3c "Display styles of the expanded card": Geometry, Coverage and clip contract).
+(plan 01 M3c "Display styles of the expanded card": Geometry, Coverage and clip contract).
 
 The production ``DisplayScene.qml`` and scene controller draw the display in the native core's hidden host
 (``tools/expanded_visualizer_evidence.HiddenDisplayHost``; nothing is ever shown) in the product's R-63 placement: the

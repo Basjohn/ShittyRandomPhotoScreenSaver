@@ -87,7 +87,7 @@ player's panel alive. The answers, and the rule for every later step:
 - [ ] **On the covered display** a full player that hides the photo also stops its transitions: today's Crossfade under
   the full-display Visualizer is there because its card may be see-through. The panels' backdrop is one still picture of
   the photo, renewed when the photo changes.
-- [x] **The Visualizer's seam is its owner, not its drawing** (audit A4; in main since 24 Dec, audited). The drawing
+- **The Visualizer's seam is its owner, not its drawing** (built). The drawing
   needs no compositor (the Studio shows it in a window without one). Its owner asks the place it is shown in for one
   written interface, `VisualizerHost`; a display's runtime is the only one there is, and the panel becomes the second.
   [Who owns what, the order of beginning, frame, move and end, and what is left for the
@@ -98,15 +98,15 @@ player's panel alive. The answers, and the rule for every later step:
 changes with a mode. A *capability* says what is built in and may run: displays, player, desktop window, pictures. A
 *mode* says which of them shows now. Profiles keep the products' settings apart well, but alone they are not enough:
 
-- [x] **Code asks for the thing it means, not for the product** (audit A5; in main since 24 Dec, audited).
+- **Code asks for the thing it means, not for the product** (built).
   `core/product.py` describes each product once ([Contracts](../../Contracts.md), "Products"), and a test refuses a
   product's name in a comparison anywhere else. The player is one entry there, `main_player.py`, and its entry in the
   generated profile defaults. Until the entry stands, that main file is refused; it does not run as the Screensaver. Its
   Settings tabs answer `available(product)` by something the player can do, so the entry gets a field for that.
-- [x] **What outlives the displays has an owner that is not the screensaver engine** (audit F3; in main since 24 Dec,
-      audited): the application kernel, `engine/application_kernel.py`. It starts, runs and ends without an engine and
-      without a display ([Application_Kernel.md](../../Architecture/Application_Kernel.md)); SMP Mode and the player
-      give it what they show.
+- **What outlives the displays has an owner that is not the screensaver engine** (built): the application kernel,
+      `engine/application_kernel.py`. It starts, runs and ends without an engine and without a display
+      ([Application_Kernel.md](../../Architecture/Application_Kernel.md)); SMP Mode and the player give it what they
+      show.
 - [ ] **Who knows that music plays goes along into SMP Mode** (audit A3, second step). Since 24 Dec the Visualizer hears
       it itself, without a Media card: its owner gets a lease from its host (`VisualizerHostServices.playback_lease`)
       and tells everything else `set_playing`. That seam stays. What it leases, `_SharedMediaRuntimeOwner` in
@@ -238,8 +238,8 @@ How the switch goes:
       screensaver screens or subreddit/mail/Steam families merely for shared registry/Settings UI. Package reachability
       audits confirm excluded code only where truly absent; keep the required Qt Quick/rendering substrate and
       explicitly package the pinned native audio engine, its decoders compiled in, without importing Qt Multimedia for
-      playback. (Qt Multimedia, and FFmpeg with it, is in every payload today for the app's own small sounds, until
-      [step 2b](02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss).)
+      playback. (No payload has Qt Multimedia or FFmpeg any more: [step
+      2b](08_FFmpeg_Leaves.md).)
 - [ ] Build Foundry/Runner/installer definitions are updated **only after** runtime tests pass. Use the authorised
       release route in [Verification](Verification.md).
 
@@ -264,22 +264,22 @@ How the switch goes:
 - [ ] Theme and preset controls reuse canonical sources, and Settings is reorganized by the later presentation
       descriptor without hiding important visualizer detail. No second renderer or separate mode preset implementation.
 - [ ] **SMP Edit mode (full-player mock R3; operator's clarification of 11 Nov 2026, evening; contract route in
-  `04_Full_Player_Mock_2026-11-11.md` sections 7 and 8, which settle the two statements that stood side by side
-  here):** the mock's grid glyph enters SMP Edit, in which every section of Full mode except the title bar can be
-  moved, resized (X, Y and XY) and swapped. SMP Edit is its own owner over its own record (the section tree of §16A),
-  beside the existing Edit modes and never inside them: it is not the global SRPSS CUSTOM Edit (so the bullet above
-  stands), and it is built from the same handles, guides, snapping, lock glyph and commit / cancel transaction (so
-  the mock's "existing Edit handlers" stands too). Existing Edit modes must not break: in the screensaver and Dashboard
-  builds, which carry the compositor and full SMP functionality together, the two live side by side, one edit
-  session per window, neither record touched by the other's session.
-- [ ] **Small mode and Full mode (operator, 11 Nov 2026):** Small mode is the Media widget as it is now; on the
-  SMP profile build it sits on the live desktop, with proper snapping, its outer geometry adjustable at all times
-  and its children adjustable behind the lock glyph (the "Compact player" above). Its Up arrow switches to Full
-  mode, the mock's layout (the "Full desktop" above). Full mode defaults to full screen but can be adjusted like a
-  normal window, and its sections scale their spacing and sizing with it: §16A's section tree is the layout at
-  every window size, not only in full screen. On the screensaver and Dashboard builds neither mode needs to leave the
-  compositor: Small mode is the Media widget where it is today and Full mode is a display-wide presentation on one
-  display, as the fullscreen Visualizer is (document 04 sections 8.2, 8.3 and 8.7: one implementation, two hosts).
+  `04_Full_Player_Mock_2026-11-11.md` sections 7 and 8, which settle the two statements that stood side by side here):**
+  the mock's grid glyph enters SMP Edit, in which every section of Full mode except the title bar can be moved, resized
+  (X, Y and XY) and swapped. SMP Edit is its own owner over its own record (the section tree of §16A), beside the
+  existing Edit modes and never inside them: it is not the global SRPSS CUSTOM Edit (so the bullet above stands), and it
+  is built from the same handles, guides, snapping, lock glyph and commit / cancel transaction (so the mock's "existing
+  Edit handlers" stands too). Existing Edit modes must not break: in the Dashboard build, which carries the compositor
+  and the full player, the two live side by side, one edit session per window, neither record touched by the other's
+  session.
+- [ ] **Small mode and Full mode (operator, 11 Nov 2026):** Small mode is the Media widget as it is now; on the SMP
+  profile build it sits on the live desktop, with proper snapping, its outer geometry adjustable at all times and its
+  children adjustable behind the lock glyph (the "Compact player" above). Its Up arrow switches to Full mode, the mock's
+  layout (the "Full desktop" above). Full mode defaults to full screen but can be adjusted like a normal window, and its
+  sections scale their spacing and sizing with it: §16A's section tree is the layout at every window size, not only in
+  full screen. On the Dashboard build neither mode needs to leave the compositor: Small mode is the Media widget where
+  it is today and Full mode is a display-wide presentation on one display, as the fullscreen Visualizer is (document 04
+  sections 8.2, 8.3 and 8.7: one implementation, two hosts).
 - [ ] **Mini player (SMP profile; operator-approved, 13 Dec):** Small mode is one Media card component in two hosts, the
   card in the compositor builds and a frameless desktop window here, with `images/SMP.ico` as its provider glyph
   ([Library §15](Library.md#15-smp-icon-and-artwork-rules)). The window snaps to screen edges and the taskbar and has an

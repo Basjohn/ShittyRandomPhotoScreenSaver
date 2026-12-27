@@ -1,4 +1,4 @@
-"""The native Spectrum's Python face and its sources (Current_Plan.md item 8b, N2.5; native/core/src/spectrum.h).
+"""The native Spectrum's Python face and its sources (N2.5; native/core/src/spectrum.h).
 
 GPU-free: the card a native Spectrum is handed (``rendering.native.spectrum.spectrum_presentation``), the face's calls on
 a stand-in module, and the C++ sources held to the Python they port (the shader is the product's own file; every

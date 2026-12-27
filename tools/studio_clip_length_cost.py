@@ -3,7 +3,7 @@
     .venv/Scripts/python tools/studio_clip_length_cost.py [--recordings DIR] [--seconds 30] [--out FILE]
 
 Compares each shipped loop clip (``assets/production/studio_clips``, primed as its worker runs it) with a plain window
-of ``--seconds`` cut from the same recording (what option (b) of ``Current_Plan.md`` "Studio clips" would ship): its
+of ``--seconds`` cut from the same recording (what a shorter shipped clip would be): its
 compact size and the time of the Bubble, Sphere, Extruded Bubble, Waveform and Spectrum workers, in this process.
 """
 from __future__ import annotations

@@ -78,11 +78,12 @@ int64_t steady() // nanoseconds, CLOCK_MONOTONIC, as Python's perf_counter
 // One connection to the server. Whoever uses it moves it on; only wake() is for other threads.
 class Link {
 public:
-    explicit Link(const Library &pulse) : pulse_(pulse), loop_(pulse.mainloop_new())
+    Link(const Library &pulse, const Program &program) : pulse_(pulse), loop_(pulse.mainloop_new())
     {
         pa_proplist *ours = pulse.proplist_new();
-        pulse.proplist_sets(ours, PA_PROP_MEDIA_ROLE, "music");
-        context_ = pulse.context_new_with_proplist(pulse.mainloop_get_api(loop_), "ShittyMusicPlayer", ours);
+        if (program.music)
+            pulse.proplist_sets(ours, PA_PROP_MEDIA_ROLE, "music");
+        context_ = pulse.context_new_with_proplist(pulse.mainloop_get_api(loop_), program.name.c_str(), ours);
         pulse.proplist_free(ours);
     }
     ~Link()
@@ -211,7 +212,7 @@ Format formatOf(const Sink &sink)
 
 class PulseStream final : public Stream {
 public:
-    explicit PulseStream(const Library &pulse) : pulse_(pulse), link_(pulse) { }
+    PulseStream(const Library &pulse, const Program &program) : pulse_(pulse), link_(pulse, program), name_(program.music ? "Music" : program.name) { }
     ~PulseStream() override
     {
         if (!stream_)
@@ -232,7 +233,7 @@ public:
                                                                          : PA_SAMPLE_FLOAT32LE,
                                     format.rate, uint8_t(format.channels) };
         const pa_channel_map map = mapOf(format);
-        stream_ = pulse_.stream_new(link_.context(), "Music", &spec, &map);
+        stream_ = pulse_.stream_new(link_.context(), name_.c_str(), &spec, &map);
         if (!stream_)
             return Answer::Unfit;
         const auto bytes = [this](uint32_t ms) { return uint32_t(rate_ * ms / 1000 * frame_); };
@@ -353,6 +354,7 @@ private:
 
     const Library &pulse_;
     Link link_;
+    const std::string name_;
     pa_stream *stream_ = nullptr;
     uint64_t rate_ = 0;
     size_t frame_ = 0;
@@ -365,7 +367,10 @@ private:
 
 class PulseDevices final : public Devices {
 public:
-    PulseDevices(const Library &pulse, std::string server) : pulse_(pulse), server_(std::move(server)) { }
+    PulseDevices(const Library &pulse, std::string server, Program program)
+        : pulse_(pulse), server_(std::move(server)), program_(std::move(program))
+    {
+    }
     ~PulseDevices() override { watch(nullptr); }
 
     bool needsConsent() const override { return true; }
@@ -415,7 +420,7 @@ public:
     {
         if (setup.alone || setup.raw)
             return Answer::Barred;
-        auto made = std::make_unique<PulseStream>(pulse_);
+        auto made = std::make_unique<PulseStream>(pulse_, program_);
         const Answer answer = made->open(server_, setup);
         if (answer == Answer::Done)
             stream = std::move(made);
@@ -462,7 +467,7 @@ private:
     {
         for (int turn = 0; turn < 2; ++turn) {
             if (!link_) {
-                link_ = std::make_unique<Link>(pulse_);
+                link_ = std::make_unique<Link>(pulse_, program_);
                 if (!link_->connect(server_)) {
                     link_.reset();
                     return false;
@@ -505,7 +510,7 @@ private:
         };
         for (;;) {
             bool news = false;
-            Link link(pulse_);
+            Link link(pulse_, program_);
             {
                 std::lock_guard lock(mutex_);
                 watched_ = &link;
@@ -533,6 +538,7 @@ private:
 
     const Library &pulse_;
     const std::string server_;
+    const Program program_;
     std::unique_ptr<Link> link_; // for questions, the control thread's
 
     std::thread watcher_;
@@ -545,12 +551,12 @@ private:
 
 } // namespace
 
-std::unique_ptr<Devices> pulseDevices(const std::string &server)
+std::unique_ptr<Devices> pulseDevices(const std::string &server, const Program &program)
 {
     const Library *const pulse = library();
-    return pulse ? std::make_unique<PulseDevices>(*pulse, server) : nullptr;
+    return pulse ? std::make_unique<PulseDevices>(*pulse, server, program) : nullptr;
 }
 
-std::unique_ptr<Devices> systemDevices() { return pulseDevices({}); }
+std::unique_ptr<Devices> systemDevices(const Program &program) { return pulseDevices({}, program); }
 
 } // namespace srpss_audio

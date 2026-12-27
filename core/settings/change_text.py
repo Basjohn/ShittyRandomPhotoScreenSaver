@@ -2,7 +2,7 @@
 
 Logging a whole section's before and after (the widgets map, the Visualizer section's ~774 keys) cost the GUI thread
 up to ~100 ms per write in the logger's record snapshot, which walks and stringifies every leaf before the writer
-thread formats it (SideDefects, the operator's run of 18-19 Dec: an Arrange layout load). The changed paths are what a
+thread formats it (seen on an Arrange layout load). The changed paths are what a
 reader of the log needs; equal subtrees are skipped by one C-level comparison each.
 """
 

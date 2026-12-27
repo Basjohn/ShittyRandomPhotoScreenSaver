@@ -45,7 +45,7 @@ LIFECYCLE_BEGIN, LIFECYCLE_END = 62, 63
 NATIVE_TRANSITION_TICK, NATIVE_TRANSITION_END = 81, 82
 NATIVE_TRANSITION_WAITING_KEPT = 83      # with a native run's end: its frames kept while it waited (ABI 39)
 LATE_MS, HITCH_MS = 25.0, 50.0
-#: A transition run's hitch verdict (the lead, 21 Nov; Native_Parity_And_Timing_Proof.md "A transition port"): no gap
+#: A transition run's hitch verdict (the lead, 21 Nov; Native_Port_Playbook.md 2.2): no gap
 #: between the render thread's frames inside the run longer than this, the run's first frame included (a first-run
 #: compile stall shows there: the window opens before the run's first frame).
 GAP_LIMIT_MS = 33.0

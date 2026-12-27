@@ -7,7 +7,7 @@ frames, drawn by the native stream player's harness (``native_stream_player.py``
 
 ``--scale``: ``card`` draws the delivered card as delivered; ``1440p`` and ``4k`` the expanded card filling a 2560 x
 1440 or 3840 x 2160 display at the delivered ratio (item 2560 x 1408 or 3840 x 2112 device pixels, the shell's inset
-kept: Current_Plan's 4K expanded card), its shafts targets at half the item (the delivered rule: 315 x 210 for 630 x
+kept: the 4K expanded card), its shafts targets at half the item (the delivered rule: 315 x 210 for 630 x
 420), its probe as delivered, an item-local content rect (Bubble's) scaled onto the card. The other delivered settings
 are kept as they are: the card-derived ones (the defocus radius
 and level, the bloom's radius in pixels) are the delivered card's, so a rescaled run times the rescaled targets with the
@@ -67,7 +67,7 @@ def rescale(card: dict, sizes: dict, scale: str) -> tuple[dict, dict]:
     card = dict(card, item_size=item, oriented_size=item[::-1] if quarters else item)
     half = [pixels[0] // 2, pixels[1] // 2]
     sizes = dict(sizes, **{key: half for key in sizes if key.startswith("shafts")})
-    if "bubble_tiles" in sizes:                     # Bubble's tile grid covers the rescaled card (Current_Plan.md 8.2)
+    if "bubble_tiles" in sizes:                     # Bubble's tile grid covers the rescaled card
         from rendering.quick.visualizer.native_route import bubble_tile_target_size
 
         sizes["bubble_tiles"] = list(bubble_tile_target_size(pixels))

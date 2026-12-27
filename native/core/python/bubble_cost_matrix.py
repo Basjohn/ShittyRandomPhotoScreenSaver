@@ -1,4 +1,4 @@
-"""Bubble's GPU cost matrix (Current_Plan.md item 8b, "Bubble GPU optimisation"; the guide's layer C): the native
+"""Bubble's GPU cost matrix ("Bubble GPU optimisation"; the guide's layer C): the native
 surface's GPU time (every pass of the content, the timer's kind 2) at 4K-class pixel counts on OpenGL and Vulkan, for
 three decoration cases at four card shapes, each pass and each stage of the ``bubble`` pass by difference.
 
@@ -73,7 +73,7 @@ VARIANTS = (None, "no_points", "no_mask", "no_wake", "no_ghost", "no_heroes", "e
 #: three ghost candidates below are byte-identical by construction (``ghost_bits`` also passed the real-GL comparison)
 #: but none pays after the wake's reject (20261121_matrix_wake_after2, _ghost_scalar): ``ghost_union`` at most
 #: -0.06 ms on Vulkan and +0.1 to +0.2 ms on OpenGL and at the dense case, both bit forms 0.4 to 1.8 ms slower. Kept
-#: here to retime after a driver or compiler change; their loops visit the tile pass's bubbles (Current_Plan.md 8.2).
+#: here to retime after a driver or compiler change; their loops visit the tile pass's bubbles.
 _GHOST_HEAD = ("        for (int word = 0; word < 6; word++) "
                "for (uint bits = visit[word]; bits != 0u; bits &= bits - 1u) {\n"
                "            int i = word * 32 + findLSB(bits);\n"

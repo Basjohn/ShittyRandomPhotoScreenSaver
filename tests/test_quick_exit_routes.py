@@ -1,5 +1,4 @@
-"""Every exit that bypasses the terminal stop releases its Quick windows before the loop ends (Current_Plan.md item
-8b, N2.7 leftovers, "Exits that bypass the stop"; R-207 fixed the exiting stops themselves).
+"""Every exit that bypasses the terminal stop releases its Quick windows before the loop ends (N2.7 leftovers, "Exits that bypass the stop"; R-207 fixed the exiting stops themselves).
 
 The bare ``QCoreApplication.exit(1)`` routes (the replacement barrier's timeout, a failed Settings, CUSTOM or
 monitor teardown, a failed replacement), the terminal barrier's timeout and a second exiting stop during the

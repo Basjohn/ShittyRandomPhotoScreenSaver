@@ -51,7 +51,7 @@ anything.
     shaders or passes, also keep N5.1's approved pixel oracles.
   - [ ] **Speed:** paired measurement of the named CPU/GIL owner or native GPU pass at 4K (GPU median/p90, frame
     p95/p99, resource lifetime and dormancy); one bounded candidate at a time, then the lead accepts or reverts. The
-    real-music byte-parity lock (`Native_Bubble_Diagnostics.md`, Optimisation gate) binds.
+    real-music byte-parity lock (`Visualizer_Proofs.md`, section 13) binds.
 
 ### Native core leftovers (N2.4 to N5.7c; item 8b keeps one verdict line each)
 
@@ -60,10 +60,8 @@ anything.
     When the card material moves to the core, its grain takes an integer hash exact on every backend (today 2 frosted
     pixels sit 12 levels apart on Vulkan where the float hash's `fract` wraps near 1.0; accepted 14 Nov).
 - [ ] N2.5 leftovers (Spectrum):
-  - [ ] The two-block split (port rule (g)'s preferred shape): a settings block packed on change and a frame block
-    per frame, removing the 980 to 995 Python calls a frame on the OpenGL path; OpenGL bit-identical at the
-    widened run set. With audit M3: `spectrum_settings_values` and `QuickSpectrumRenderer.render` share one
-    settings owner (today the guard compares one frozen setup).
+  - [ ] The two-block split (port rule (g)'s preferred shape): a settings block packed on change and a frame block per
+    frame; OpenGL bit-identical at the widened run set.
   - [ ] Audit lows: L6 the native pipeline joins the gradual warm-up (`renderer_prepared` is True at once on the
     native route, `item.py`); L8 the destruction barrier sees the native objects.
   - [ ] Side defect (R-214's sibling, low): the activation deadline's fading-out phase has no slow-but-alive
@@ -78,7 +76,7 @@ anything.
   - [ ] With no admitted mode renderable on the backend (before N2.5), the Visualizer card shows as a thin empty
     purple frame beside Spotify. Find its owner and decide: a card with nothing to draw fades out, never sits as an
     empty frame. OpenGL unchanged.
-- [ ] N3.8 leftovers (the async job service, D9 "As built (N3.8)"; OpenGL stays in-frame by design):
+- [ ] N3.8 leftovers (the async job service, D9; OpenGL stays in-frame by design):
   - [ ] D8 row 3's gate (the contention measurement under a heavy Visualizer frame, the one limit of N0.7's proof,
     D9 point 2): p99 frame time and late frames across image changes with a Visualizer running, async against
     in-frame (Vulkan only; OpenGL runs in-frame).
@@ -88,8 +86,7 @@ anything.
   - [ ] The slower-device fallback (D7 point 3's minimum build interval) is not built; Vulkan follows every layer frame.
 - [ ] N5.2a leftovers (the seven transitions drawn on Vulkan from their own product fragments):
   - [ ] The first frame's pipeline build cost when a run switches program, and the 4K cost (not measured). The
-    vehicle for a cold compile is the job thread's warm-up class (Native_Core_P3_Decisions.md D9, "As built: point
-    2 (b)").
+    vehicle for a cold compile is the prime threads (Native_Core_P3_Decisions.md D9, "Prime threads").
   - [ ] Side defect (C++): the core refusing a still for "no card" draws black silently and `content_status`
     reports no failure, so the layer's fade-out on failure would not trigger; report it and fail closed.
 

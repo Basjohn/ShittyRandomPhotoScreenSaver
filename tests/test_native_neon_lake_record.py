@@ -1,4 +1,4 @@
-"""Neon Lake's native record and settings (Current_Plan.md N5.5, "The port": worker record and settings).
+"""Neon Lake's native record and settings (N5.5: worker record and settings).
 
 The record (``shockwave_grid_native_schema``) carries what follows the frame and the settings
 (``shockwave_grid_values.settings``) what the Settings and the card decide; between them they fill every member of

@@ -1458,11 +1458,11 @@ class ScreensaverEngine(QObject):
         )
 
     def _on_jedi_mode_event(self, _event) -> None:
-        """Lazily admit one Jedi sound event; no player exists while unused."""
+        """One Jedi sound. Nothing of the audio is loaded before the first."""
 
-        from core.audio.jedi_mode_sound import JediModeSoundPlayer
+        from core.audio.app_sounds import app_sounds
 
-        JediModeSoundPlayer.instance().request_play()
+        app_sounds().jedi()
 
     def _subscribe_to_events(self) -> None:
         """Subscribe to relevant events."""

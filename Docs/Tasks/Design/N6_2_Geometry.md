@@ -78,8 +78,6 @@ Presets: Kelp Cathedral and Kelp Cathedral Soft Focus. Milestones on the branch 
 
 ## [Operator-selected primary goal · Kelp Cathedral](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png)
 
-- [x] **Done (18 Dec; the operator, 20 Dec: long done).** It shipped as Kelp Cathedral
-  and Kelp Cathedral Soft Focus (Preset 2, the operator's Auto Rotate speed and saved camera), and its uplift reached
-  the older presets: Night Water, Deep Red Ocean and both kelp presets (accepted 17 Dec), presets 2 to 5 and 7 and Ember
-  Drift (18 Dec). The 17 Dec scorecard and its open sub-items were left unticked here after that, so this page named
-  Kelp as the next work on 20 Dec; the history is in git.
+Done: it ships as Kelp Cathedral and Kelp Cathedral Soft Focus (Preset 2, with the operator's Auto Rotate speed and
+saved camera), and its uplift reached Night Water, Deep Red Ocean, the kelp presets, presets 2 to 5 and 7 and Ember
+Drift.

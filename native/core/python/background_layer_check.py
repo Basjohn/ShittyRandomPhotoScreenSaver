@@ -1,4 +1,4 @@
-"""N5.7a's proof of the display's background layer on the native core (D7 point 1; Current_Plan.md section N2b) and of
+"""N5.7a's proof of the display's background layer on the native core (D7 point 1; N2b) and of
 the N3.8 audit's fixes it builds on, through ``rendering.native`` and the product's own route
 (``rendering/quick/render/native_background.py``), in hidden hosts only (never a window on a screen).
 

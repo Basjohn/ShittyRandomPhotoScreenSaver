@@ -692,6 +692,7 @@ def run_auto(args) -> int:
     run_cmd = list(base_cmd) + [
         f"--abc-drive={condition}",
         f"--abc-layout-slot={args.layout_slot}",
+        "--app-sounds=off",             # the command may be a product, and nobody sits in front of it
     ]
 
     # Matched contention for the whole run (torn down after the app exits).

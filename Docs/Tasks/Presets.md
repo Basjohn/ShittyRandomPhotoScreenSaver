@@ -19,8 +19,7 @@ investigation of the weak Extruded Bubble speed swing awaits validation.
 
 ### 1B.9 Window borders (corners done 22 Dec)
 
-- The corners are done for both windows ([1.9](Materials.md#19-settings-and-studio-window-corners)); the Studio's native
-  captures work again.
+- The corners are done for both windows ([how](../Architecture/Settings_Theme_Architecture.md)).
 - [ ] The lead decides whether `tools/settings_native_corners.py --qt-scale-factor` (it sets Qt's `QT_SCALE_FACTOR`
   inside the tool process to emulate 100% and 200%) stands as a tool-only use under the no-environment-variables rule.
 - [ ] Window border material: the border ring takes 1.7b's border-material treatment (one rule for cards and

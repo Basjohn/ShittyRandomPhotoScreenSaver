@@ -2,124 +2,36 @@
 
 ## Summary
 
-The design owner for the one pause state, what PAUSED suspends, the PAUSED indicator, the Accessibility PAUSE section
-with AUTO-PAUSE, the overlay control glyphs and the widget work done under a fullscreen Visualizer. It sets out the
-operator's requirements, what existed on 11 Dec, the numbered decisions, the proof and the owner as built. The plan owns
-the boxes and order; Minimize was later parked.
+The contract for the one pause state, what PAUSED suspends, the PAUSED indicator, the Accessibility PAUSE section with
+AUTO-PAUSE, the overlay control glyphs and the widget work done under a fullscreen Visualizer. It holds the requirements
+that bind, the numbered decisions (code cites them) and the owner as built.
 
 ## Index
 
-- [Scope and status](#scope-and-status)
-- [1. The operator's requirements](#1-the-operators-requirements)
-- [2. What exists (11 Dec)](#2-what-exists-11-dec)
+- [1. What binds](#1-what-binds)
 - [3. Decisions (lead, 11 Dec)](#3-decisions-lead-11-dec)
-- [4. Proof](#4-proof)
-- [5. The owner as built (steps 13.3 and 13.4)](#5-the-owner-as-built-steps-133-and-134)
+- [5. The owner as built](#5-the-owner-as-built)
 
-## Scope and status
+## 1. What binds
 
-Owner of the design for: one pause state, what PAUSED suspends, the PAUSED indicator's look, the Accessibility
-PAUSE section with AUTO-PAUSE, the compositor's overlay control glyphs, and the widget work done under the fullscreen
-Visualizer. It is built (old plan steps 13.3 and 13.4, section 5 below); the glyphs' optional remainder is a box in
-`Docs/Tasks/QoL.md`. Code facts are from a
-read of 11 Dec (file:line); recheck each before you build on it.
+The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is parked in
+[Minimize Options](Minimize_Options.md).
 
-## 1. The operator's requirements
-
-- **PAUSED resource use.** Suspend transitions and unneeded widget work while PAUSED, or limit transitions to
-  lightweight crossfades. The crossfade is preferred if the effort is comparable: it is cheaper, and it still guards
-  against burn-in. Reuse the fullscreen Visualizer's existing crossfade; do not add another transition architecture.
-  Unneeded widget processing is suspended as well.
-- **One pause architecture.** Every pause trigger drives one pause state through one architecture. The existing
-  triggers (opening Settings and the others) stay. No competing implementations per trigger.
-- **Overlay control glyphs.** Four borderless text glyphs in the compositor's top-right corner: Minimize, Pause, a
-  Settings cog, Exit (X). They use the thematic font and styling. They fade in very gently as the cursor approaches
-  the control area and out very gently as it leaves. Glyph opacity 60 %, about 30 px each at 4K, scaled with
-  resolution. They apply in every state that draws the compositor, above the relevant content, using the OSD's
-  established z-order as the architectural reference, with no layering regression. Background-aware colour (dark on
-  bright, light on dark) only if it costs no timers, polling or recurring work; otherwise the theme colour.
-- **Theme semantics.** Glyph colour, glyph size and button styling are semantic theme properties from the start,
-  defaulting to today's visual choices, not hardcoded and migrated later.
-- **PAUSED indicator.** Text at 80 % opacity. A rounded white border at 80 % opacity, about 6-12 px by resolution
-  (a static 4 px if resolution scaling would cost anything meaningful).
-- **Accessibility, a PAUSE section.** Customise the indicator: border thickness and its scaling, border appearance,
-  font, font size, colour, paused opacity. The defaults are the look above. Settings show and hide by condition.
-- **AUTO-PAUSE, default OFF.** Pause after N minutes; after N minutes without input movement; when a display
-  disconnects. Each trigger's controls show only when it is on. No new timers, polling or overhead; reuse existing
-  mechanisms; the same pause architecture as every other trigger.
-- **Hidden widget work.** Widgets keep their full workload while the fullscreen Visualizer covers them. Find and
-  remove the unnecessary work, sharing the mechanism with the PAUSED work rather than adding a second state.
-
-## 2. What exists (11 Dec)
-
-- **Settings is the only trigger of the visible PAUSED.** `open_session` parks the Visualizer, fades PAUSED in (600
-  ms, input held meanwhile), then builds the dialog (`engine/settings_session.py:479-485`;
-  `engine/display_manager.py:3770-3826`, `:3879-3888`). There is no user pause and no pause hotkey (Space is media
-  Play/Pause, `rendering/runtime_input.py:450`).
-- **Several pause owners, not one:**
-  - The Visualizer's park reasons are one composed set (`display_power`, `settings_session`, and `covered`, which
-    nothing sets yet) (`widgets/spotify_visualizer/visualizer_park.py`).
-  - Display power off stops the rotation timer, snaps transitions, parks the Visualizer and stops the clock ticker
-    (`engine/screensaver_engine.py:1047-1079`, `rendering/quick/runtime.py:421-438`).
-  - `QuickRuntimePhase.PAUSED` covers only a hidden window or a topology loss (`rendering/quick/state.py:30`).
-  - The Expanded Visualizer's cover is per display (section 3).
-- **Still running while Settings is PAUSED:**
-  - Image rotation with its authored transitions under the dim. Nothing in the session stops the rotation timer.
-  - The Clock's 1 Hz tick, refresh glyphs, pixel shift and the Halo cursor.
-  - Media, which the session wakes on purpose.
-  - Every provider's fetch cadence: Weather, Feeds, Reddit, Gmail, Steam.
-  - The OSD.
-  - Only the Visualizer's logic and capture stop.
-- **The crossfade to reuse.** `DisplayManager._crossfade_only_screens` returns the covered screens (snapshot per
-  batch, `display_manager.py:5587-5589`, `:6828-6853`); `_display_transition_spec` swaps the resolved spec for
-  `as_crossfade()` (`:5666-5677`, `rendering/quick/transitions/request_resolution.py:87-93`). The crossfade is one
-  fullscreen shader pass and rides the existing pacer demand.
-- **The cover edge.** `QuickSceneController.set_ordinary_widgets_covered` (`rendering/quick/scene_controller.py:2870`)
-  makes the widget lane invisible (no paint, no hits) and runs each family's cover handler through
-  `OrdinaryWidgetPresentationHost.set_ordinary_widgets_covered` (`rendering/quick/widgets/host.py:677-697`).
-  - Only the Clock binds a handler (`rendering/quick/widgets/clock.py:636-648`).
-  - Providers, models and leases are deliberately never paused (`host.py:441-447`).
-  - The 8 Nov suspension audit stopped two cadences and kept provider work running (plan 01,
-    `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md` around line 719-729): "Reopen
-    only on measured evidence". The operator's report of 11 Dec reopens it.
-  - The operator's 7 Nov "Don't really hide/disable the widgets underneath" stays binding: no retire and re-admit, the
-    items stay built. What may stop is their work, never their existence.
-- **The PAUSED overlay.** `settingsPausedOverlay` (`rendering/quick/qml/DisplayScene.qml:399-429`) is a root sibling
-  at z 250. It is above `pixelShiftLayer` (z 5, with widgets z 10, the Visualizer z 20 and the OSD z 29/30) and
-  `CustomLayoutOverlay` (z 100), and below `ContextMenu` (z 300) and `perfHud` (z 1000). It takes no input.
-  - All of its styling is hardcoded: black dim 0.45, white text 0.9, Jost bold, `Text.Raised` with `#66000000`.
-  - Its size is `max(24, round(height*0.07))`, with letter spacing 0.12 of that.
-- **The OSD** (System Audio) is a retained widget in the foreground lane (`systemAudioOSDForegroundHost`, z 30 and its
-  shadow z 29, inside `pixelShiftLayer`). It sits outside the Expanded cover (`host.py:699-705`) and below PAUSED.
-  - Its fade is a QML Behavior (170 ms in, 1150 ms out, `SystemAudioOSDPresentation.qml:17-22`).
-  - Its visibility is one single-shot deadline re-armed per audio event.
-- **Hover without polling** is the established pattern: passive `HoverHandler` regions (Expanded Now Playing,
-  `ExpandedVisualizerOverlays.qml:949-980`; the Visualizer glyph row; `HoverGlyphReveal`).
-- **In the plain saver a mouse move past `MOUSE_EXIT_THRESHOLD` exits** (`runtime_input.py:578-585`). So hover
-  reveals, and an idle-input trigger, only apply in interaction or Ctrl mode, during a Settings session, and in runs
-  that do not exit on movement.
-- **Input and topology edges.**
-  - `QuickCursorController` stamps a monotonic time per move and re-arms one 2 s single-shot only once it expires
-    (`rendering/quick/cursor_controller.py:189-209`). It does this only while Halo is on.
-  - `screenAdded`, `screenRemoved`, `primaryScreenChanged` and `applicationStateChanged` feed one coalesced reconcile
-    (`display_manager.py:651-674`, `:834-858`).
-  - A window's binding loss emits `topology_loss_detected` (`window.py:941-959`).
-  - The console display's off and on is `core.display_power.DisplayPowerAuthority`.
-- **Theme.**
-  - No semantic role exists for glyph size or button style.
-  - Widget Theme has colour roles `card.*` and `context.*` (`ui/widget_theme_spec.py:157-186`), resolved through
-    `rendering/quick/widgets/theme_projection.py`.
-  - Glyph colours and sizes are hardcoded (`WidgetHoverEditGlyphs.qml:14-28`).
-  - M4's semantic-completeness box already names "overlay controls" for typed roles seeded with today's rendered
-    values (`Current_Plan.md`, M4).
-- **Rules that bind this work.**
-  - `Docs/Architecture/Compositor_Architecture.md`, "Future Settings pause policy": the park machinery is reused as a
-    capability, but the display-power boolean is never reused as a new authority. Settings, display-off, visibility,
-    covered-fullscreen and user pause reasons compose, so clearing one never unparks another.
-  - The Visualizer's 90 Hz cadence, its publication and wake, the swap interval, vsync and the Quick pacer are off
-    limits (`Current_Plan.md` step 8).
-  - Live edits keep applying while Settings is open (SMP fully live, Dashboard live).
-  - New platform-facing work ships a Linux path (`Current_Plan.md` section 0).
+- **One pause architecture.** Every trigger (opening Settings and the others) drives one pause state; no competing
+  implementations.
+- **Paused work.** PAUSED suspends transitions and unneeded widget work, or limits transitions to lightweight crossfades
+  (preferred, and it still guards against burn-in); reuse the existing crossfade. The same suspension mechanism serves
+  widgets hidden under the fullscreen Visualizer.
+- **Overlay glyphs:** borderless, in the compositor's top-right corner, fading gently as the cursor comes and goes, at
+  60 % opacity and about 30 px at 4K, over everything, with their colour and size semantic theme properties from the
+  start.
+- **PAUSED indicator:** text at 80 % opacity, a rounded white border at 80 %; customisable in Accessibility (border,
+  font, size, colour, opacity), with settings shown by condition.
+- **AUTO-PAUSE is off by default**, adds no timers or polling beyond what exists, and uses the same pause architecture.
+- **Cadence, publication, swap interval, vsync and the Quick pacer are off limits.** Live edits keep applying while
+  Settings is open. Platform-facing work ships a Linux path.
+- Background: "Display power" in `Docs/Architecture/Compositor_Architecture.md`: the display-power boolean is never
+  reused as a new authority, and pause reasons compose, so clearing one never unparks another.
 
 ## 3. Decisions (lead, 11 Dec)
 
@@ -137,31 +49,26 @@ read of 11 Dec (file:line); recheck each before you build on it.
 2. **Effects while paused (any pause reason):**
    - **Visualizer:** parked and frozen, its engine session ended; every pause's end rebuilds it (operator, 14 Dec: "Use
      6B-1 so that the visualizer is visible but frozen during pause and does not take up memory and ensure the
-     visualizer always rebuilds when leaving pause"). A user pause or an auto-pause parks the owner as before 14 Dec:
-     its card, glyphs, overlays and the frame the native core holds stay on screen, frozen. Its engine session ends at
-     the edge (the worker's `VIS_STOP`: capture, compute lane and mapping released; in process, the engine's session
-     ends with its release), so the helper process exits with its last lease (point 1's 1C). The pause's end rebuilds
-     the Visualizer alone (operator: "with auto-pauses it itself only needs to rebuild"): the owner opens a fresh
-     session, a new engine generation and activation id, so no frame carries audio from before the pause, through the
-     session renewal its worker recovery uses, and shows it gently ("either a crossfade or a fade out and fade in. But
-     gentle"): the held frame fades out on the new session's frames, then they fade in. The Settings pause parks the
-     owner warm and its close rebuilds it "with everything else" (the presentation renewal replaces the owner on the
-     kept helper). Withdrawn 14 Dec: the release with a still (R-290 as first built: the owner retired, a QML grab of
-     the card shown in its place, every native route closed, a fresh owner admitted at the end). Reason: the grab copied
-     a frame the native core already held through the CPU and back (operator: "The whole grab was a waste of time and
-     architecture"), the route close rebuilt every native item at each resume, the retirement hid the card so holding it
-     would have needed a card without an owner, the release started a new helper at every Settings exit, and closing the
-     routes freed about 3 MB (run B); the helper and its session are what a pause frees. The native content stays loaded
-     (operator, 16 Dec: dropped). Measured paused against a saver with the Visualizer off: Spectrum and Oscilloscope
-     hold 6 to 17 MB more private memory and no VRAM, the Waveform Ribbon 254 and 152 MB, the four other 3D modes 253 to
-     270 and about 190 MB; but the window's allocator uses 143 MB on Extruded Bubble against 85 MB on Spectrum, so a
-     release could free at most about 58 MB, for a native `held` state and a rebuild of the mode at every resume. **A
-     paused Visualizer with nothing on screen draws first** (16 Dec, C2): a rebuild under a pause, the displays' return
-     under one, and a pause that lands during the first 1.3 s fade in. It runs until its first frame is fully shown and,
-     while music plays, carries 1.2 s of analysed sound (the engine fades its reactivity in over the first second; at
-     most 4 s for a silent source), then parks for the reasons it has; a resume before that leaves it running. A window
-     that draws nothing and prepares nothing for 1.5 s (the prepared reveal's own bound) parks it all the same. Built
-     while the displays are off it opens no session and starts no helper.
+     visualizer always rebuilds when leaving pause"). A user pause or an auto-pause parks the owner: its card, glyphs,
+     overlays and the frame the native core holds stay on screen, frozen. Its engine session ends at the edge (the
+     worker's `VIS_STOP`: capture, compute lane and mapping released; in process, the engine's session ends with its
+     release), so the helper process exits with its last lease (point 1's 1C). The pause's end rebuilds the Visualizer
+     alone (operator: "with auto-pauses it itself only needs to rebuild"): a fresh session, engine generation and
+     activation id, so no frame carries audio from before the pause, through the session renewal its worker recovery
+     uses, shown gently (operator: "either a crossfade or a fade out and fade in. But gentle"): the held frame fades out
+     on the new session's frames, then they fade in. The Settings pause parks the owner warm and its close rebuilds it
+     "with everything else" (the presentation renewal replaces the owner on the kept helper). Rejected (R-290, built and
+     withdrawn 14 Dec): releasing the owner behind a grabbed still; the grab copied a frame the core already held
+     (operator: "The whole grab was a waste of time and architecture"), each resume rebuilt every native item, and
+     closing the routes freed about 3 MB. The native content stays loaded while paused (operator, 16 Dec): measured
+     against a saver with the Visualizer off, Spectrum and Oscilloscope hold 6 to 17 MB more private memory and no VRAM,
+     Waveform Ribbon 254 and 152 MB, the other 3D modes 253 to 270 and about 190 MB; releasing could free at most about
+     58 MB for a native `held` state and a mode rebuild at every resume.
+   - **A paused Visualizer with nothing on screen draws first** (16 Dec, C2): a rebuild under a pause, the displays'
+     return under one, and a pause within the first 1.3 s fade in. It runs until its first frame is fully shown and,
+     while music plays, carries 1.2 s of analysed sound (at most 4 s for a silent source), then parks for the reasons it
+     has; a resume before that leaves it running. A window that draws and prepares nothing for 1.5 s parks it all the
+     same. Built while the displays are off it opens no session and starts no helper.
    - **Image rotation:** keeps its interval, but every transition becomes the crossfade. The imposed crossfade is
      given a frame only once its blend has moved half an 8-bit level (operator, 14 Dec: "lower their costs without
      making them jarring"; `IMPOSED_CROSSFADE_FRAME_STEP`, carried by the run's request as `frame_step` and gated in
@@ -185,22 +92,18 @@ read of 11 Dec (file:line); recheck each before you build on it.
      look the same: the empty card, then the fade in; the frame on screen is presented once more, hidden, as they go
      dark (16 Dec, C7: left drawn, it stood frozen at the return and was then cut away), and the displays' return
      rebuilds it from hidden; under a pause it then parks again once its frame is shown (16 Dec, C2).
-   - **Edit:** never entered while paused (operator, 14 Dec: "No Edit while paused"): the shortcut does nothing and the
-     context menu offers no Edit Widget Layout. Settings' open ends an open Edit first through Edit's own Cancel. A
-     pause, or the displays going off, cancels an open Edit or direct Visualizer gesture before the park (operator, 14
-     Dec: "Pause cancels edit"), closing it as the teardown does (the saved layout restored), also during a Visualizer
-     mode change, whose activation the pause's rebuild renews. As built (14 Dec): `DisplayManager._close_edit_for_pause`
-     runs Edit's own Cancel at the paused edge and at the displays' off edge, before the Visualizer parks
-     (`QuickCustomLayoutOwner.cancel(closing=True)` admits it during an activation, as the terminal `retire` does).
-     Nothing is saved: a direct gesture (Alt drag or wheel, hover Rotate) is cancelled, not committed, and Fullscreen
-     Edit's draft is discarded. While paused or dark, Edit and direct gestures are refused (`_layout_edit_refused`), and
-     the menus are refreshed at each pause edge. Withdrawn 14 Dec: an auto-pause that left Edit open and released the
-     Visualizer at Edit's end (the lead's choice; it left a warm resume on that path).
+   - **Edit:** never entered while paused (operator, 14 Dec: "No Edit while paused", "Pause cancels edit"): the shortcut
+     does nothing and the menu offers no Edit Widget Layout. Settings' open ends an open Edit through Edit's own Cancel,
+     and a pause, or the displays going off, cancels an open Edit or direct Visualizer gesture before the park, also
+     during a mode change (`DisplayManager._close_edit_for_pause`; `QuickCustomLayoutOwner.cancel(closing=True)`):
+     nothing is saved and Fullscreen Edit's draft is discarded. While paused or dark, Edit and direct gestures are
+     refused (`_layout_edit_refused`) and the menus refresh at each pause edge.
 3. **The fullscreen Visualizer's cover uses the same edge** for the covered display.
    - Every family that ticks or animates binds a cover handler.
    - A provider whose only consumers are covered suspends its cadence and refreshes once when uncovered.
    - Shared providers keep their cadence for the uncovered consumers.
-   - Nothing is retired; the operator's 7 Nov rule holds.
+   - Nothing is retired: the operator's 7 Nov "Don't really hide/disable the widgets underneath" holds. The items stay
+     built; their work may stop, never their existence.
 4. **Cadence untouched.** The crossfade rides the existing pacer demand. Nothing changes refresh, vsync, swap interval
    or the Visualizer's cadence. The imposed crossfade's half-level gate (decision 2) skips only frames that would look
    the same; its clock still ticks at the display's rate.
@@ -259,10 +162,9 @@ read of 11 Dec (file:line); recheck each before you build on it.
        Visualizer's Edit glyphs and its Rotate. Each opens Edit, and Rotate commits through a direct gesture, which is
        refused with it (`_begin_quick_visualizer_gesture`), so a click there did nothing. The Studio glyph stays, since
        Studio is not Edit.
-8. **Background-aware colour (optional, last).**
-   - Once per image, on the existing decode path, take the mean luminance of the control region.
-   - Under a Visualizer or the fullscreen cover, use the role colour.
-   - No timer, no per-frame work. If the decode path cannot give it cheaply, it is omitted.
+8. **Background-aware glyph colour (optional): not built.** Wanted: once per image, on the decode path, the mean
+   luminance of the control region (the role colour under a Visualizer or cover), with no timer or per-frame work, or
+   omitted.
 9. **AUTO-PAUSE (default OFF).**
    - One master toggle and three triggers, each with its minutes control shown only when the trigger is on.
    - Time-based triggers run on one single-shot deadline (the lead, 12 Dec, because the rotation interval reaches 3600
@@ -364,98 +266,48 @@ read of 11 Dec (file:line); recheck each before you build on it.
     - In the SMP profile, which has no compositor, every reason parks only the Visualizer. The player window and the
       mini player never pause, dim or stop taking input. The Visualizer's section shows a quiet paused state in its own
       rectangle instead of the PAUSED overlay, and Settings there is non-modal ([SMP Settings
-      §14](ShittyMusicPlayer/Settings.md#14-the-smp-settings-tab-with-pills-operator-box-item-live-target)).
+      §14](ShittyMusicPlayer/Settings.md#14-the-players-settings)).
     - In the screensaver and Dashboard builds with SMP available, the overlay's Pause glyph is named "Pause Display",
       so it is not read as a music control.
-15. **PAUSED Float (operator, 13 Dec: an easter egg, built "only if it will be light"; shipped `f50cb81fe`, cost
-    accepted by the operator 14 Dec; reworked `75666ae20` with the paused crossfade's step
-`62b4eea7c`, closed on the operator's clean overnight soak of 14 Dec: 8 h 14 min, a 6.6 h pause at a flat 5.5 % CPU
-and unchanged memory, 172 paused crossfades, no errors, faults, hangs or stalls while paused).**
-    - What: with Float on, PAUSED and its border drift from the centre, where they faded in, toward the screen's
-      edges, ease to a stop at each edge and head back to the opposite one. The two axes move independently
-      (`x = Rx * (1 + sin px) / 2`, the same for y; R is the free room on that axis), so the path wanders over the
-      whole screen. Off by default.
-    - Settings (Accessibility, Pause, Indicator): Float, then Float Speed 1-10 (default 3) and Motion Trail 0-10
-      (default 3; 0 shows as Off and draws no trail; operator, 14 Dec), spinboxes shown only while Float is on. Live,
-      with the rest of the look (`HUD_PAUSE_LOOK`).
-    - Speed: the average speed on each axis is `speed * 0.3 %` of the display's height a second (operator, 14 Dec: "1
-      should be half the speed"; it was 0.6 %, so every step is half what it was): on a 2160-high display 6.5 device
-      px/s at 1 and 65 at 10; an edge-to-edge crossing takes about 8 min at 1 and 45 s at 10. The phase advances with
-      elapsed time, so a live speed change alters the pace, never the position.
-    - Trail: that many fading, blurred copies of the label and border behind PAUSED (operator, 14 Dec: "Motion Trail
-      should be blurred"), each a fixed path distance behind the last, so the spacing does not depend on the speed
-      (copies bunch where PAUSED slows at an edge). The distance is 20 % of the label's height up to 3 copies and packs
-      tighter above (operator, 14 Dec, twice: "packed
-tighter at higher numbers", "must still be tighter"): `0.2 * (3 / n)^0.8` for n copies, so 10 copies sit 7.6 % apart and
-the trail is under 1.3 times as long as at 3. The copies are one image: the label and border drawn once, out of sight,
-blurred once
-      by a `MultiEffect` (about 20 px at 1080, scaled with the height; operator, 14 Dec: "more blurred") into one
-      texture that every copy draws as a plain textured quad. The image is made again only when the look or the
-      display's size changes, never per move, and exists only while a trail shows (a `Loader`; Float off or Motion Trail
-      0 builds none). This is no layer under the scene's transition renderer: it sits in the PAUSED overlay, as the
-      glow's effects do. The glow is not copied.
-    - Fade, never vanish: a copy fades in as it leaves PAUSED and fades out when the trail shortens (the drawn count
-      eases at 2 copies a second). Float switched off while PAUSED shows glides PAUSED home to the centre over 1.5 s
-      while the copies fade; switched back on during the glide, PAUSED reaches the centre first and floats on from
-      there. A pause that ends fades PAUSED out where it is, trail and all, and the next pause starts at the centre.
-    - Cost bound (R-110): the one tick is a QML `FrameAnimation`, Qt Quick's native animation driver and the wallpaper
-      transition's own pattern. It runs only while Float is on and PAUSED shows, and it pauses while the window is
-      hidden or the console displays are off (`QuickRuntime.set_display_power`); the glide home and a trail fade keep it
-      running only until they finish. Float's own rate is about 30 a second (operator, 14 Dec: "You can limit the fps
-      for it (and only it) if you can keep it smooth"): the tick works only on every Nth frame of its own animation, so
-      its moves are evenly spaced and never more than 30 a
-second at any rate (operator, 14 Dec: "We should try to be smooth at any hz, smooth, slow and cheap"): `N = max(1,
-ceil(rate / 30 - 0.25))` (60 Hz every 2nd frame, 144 every 5th, 165 every 6th). The rate is the animation's measured one
-(`smoothFrameTime`), not the display's: Qt's animation driver can tick at another display's rate (the 60 Hz TV's ticks
-follow the 165 Hz monitor's). N changes only at 37.5, 67.5, 97.5, 127.5 and 157.5 Hz, away from every common rate, so
-frame-time jitter never flips it. The frames between return at once. A working tick moves PAUSED only once it has
-      travelled a quarter of a 1080p pixel on either axis (the grid: `max(1, round(device height / 1080))` device
-      pixels, 1 at 1080 and 1440, 2 at 2160), and then on both axes together, to its exact place: a fractional position
-      the scene draws between pixels. Whole-pixel moves on each axis at its own time drew a staircase, the wobble the
-      operator saw (14 Dec). Slow Float therefore draws fewer frames than 30 a second (about 16 at speed 1 on the 4K
-      TV). The speed and the grid both scale with the height, so a display draws the same frames a second whatever its
-      resolution. Float off adds nothing. No Python per frame, no timer, no change to the pacer, vsync or any cadence.
-    - The 10-minute moves (decision 16) do not run while Float is on.
-    - Measured (14 Dec, `performance/pause_float/20261214_before_s1` against `_after2_s1`, and the same at speed 10:
-      hidden D1 harness, display 1 (the LG TV, 3840x2160 at 60 Hz; Qt's animation driver ticks there at the 165 Hz
-      monitor's rate), frozen profile, AUTO-PAUSE at 1 min, Motion Trail 3, CPU by thread over 80-140 s after the
-      reveal, each window holding two paused crossfades). At speed 1: process 23.8 to 13.6 % of a core, render thread
-      13.4 to 5.4 %; Float-only time 17.0 to 16.1 frames a second; a paused crossfade 163 to 108 frames a second and 199
-      to 104 render-thread ms a second. At speed 10: process 27.4 to 17.7 %, render thread 17.9 to 8.2 %; Float-only
-      time 56 to 30 frames a second (63 to 37 render ms a second); a paused crossfade 163 to 107 frames a second.
-      Machine-wide GPU use was 38-48 % in every run (other load; 2.2-2.8 GHz). The crossfade's remaining frames are the
-      pacer's own transition demand, which mixed refresh rates keep as it is (R-86). Float's whole paused cost at Motion
-      Trail 10 (14 Dec, `performance/pause_memory/20261214_float_off` against `_float_trail10`, the usage sampler over
-      14 paused samples): CPU 4.5 to 8.2 %, dedicated VRAM +15 MB, main-process private memory unchanged.
+15. **PAUSED Float** (operator, 13 Dec: an easter egg, "only if it will be light"; cost accepted 14 Dec, closed on a
+    clean overnight soak).
+    - With Float on, PAUSED and its border drift from the centre toward the screen's edges, ease to a stop at each edge
+      and head back; the axes move independently (`x = Rx * (1 + sin px) / 2`, the same for y, R the free room), so the
+      path wanders over the whole screen. Off by default.
+    - Settings (Accessibility, Pause, Indicator): Float, Float Speed 1-10 (default 3), Motion Trail 0-10 (default 3, 0
+      shows Off), the two spinboxes only while Float is on. Live with the look (`HUD_PAUSE_LOOK`).
+    - Speed: each axis averages `speed * 0.3 %` of the display's height a second (6.5 device px/s at 1 and 65 at 10 on a
+      2160-high display); the phase advances with elapsed time, so a live change alters pace, never position.
+    - Trail: fading, blurred copies of the label and border, a fixed path distance apart (independent of speed),
+      `0.2 * (3 / n)^0.8` of the label's height for n copies. The copies are one image, drawn and blurred once by a
+      `MultiEffect` (about 20 px at 1080, scaled with height), made again only when look or display size changes and
+      only while a trail shows (`Loader`). The glow is not copied.
+    - Fade, never vanish: a copy fades in as it leaves and out when the trail shortens (2 copies a second). Float off
+      while shown glides PAUSED home over 1.5 s; on again, it reaches the centre first. A pause that ends fades PAUSED
+      where it is; the next starts at the centre.
+    - Cost bound (R-110): the one tick is a QML `FrameAnimation`, running only while Float is on and PAUSED shows (and
+      for the glide and trail fade), paused while the window is hidden or the displays are off. It works about 30 times
+      a second at most, evenly: every Nth animation frame, `N = max(1, ceil(rate / 30 - 0.25))` from the animation's
+      measured `smoothFrameTime` (Qt may tick at another display's rate; the thresholds stay away from common rates).
+      PAUSED moves only when it has travelled a quarter of a 1080p pixel (grid `max(1, round(device height / 1080))`
+      device pixels), then both axes together to the exact fractional place; separate whole-pixel moves drew a staircase
+      wobble. No Python per frame, no timer, no cadence change. The 10-minute moves do not run while Float is on.
+    - Measured (14 Dec, `performance/pause_float/`, hidden D1 harness at 4K 60 Hz): at speed 1 the paused process went
+      from 23.8 to 13.6 % of a core (render thread 13.4 to 5.4 %), a paused crossfade from 163 to 108 frames a second;
+      at speed 10, 27.4 to 17.7 %. Float's whole cost at Motion Trail 10: CPU 4.5 to 8.2 %, VRAM +15 MB, private memory
+      unchanged.
 
-16. **PAUSED moves (burn-in; operator, 13 Dec: "move to a different screen quadrant every 10 minutes or so"; opt-in,
-    operator 14 Dec; landed 14 Dec, closed 16 Dec).**
-    - Why: PAUSED and its border sit outside the pixel-shift layer, so a long pause (the soak's 8 h 50 min) held them in
-      one place. Pixel Shift is off by default and moves 4 px at most, so tying PAUSED to it would protect nobody.
-    - What: every 10 minutes while PAUSED is fully shown, PAUSED's own opacity dips out and back in (the dim stays) and
-      it reappears at the next spot: the centre, then the quadrant centres top left, top right, bottom right, bottom
-      left (+-25 % of the width and height from the centre, on whole device pixels), then the centre again. A PAUSED
-      too large for a quadrant moves only as far as it stays inside the display, its padding in from the edge. Every
-      pause starts at the centre: the spot resets once the overlay has faded out.
-    - Setting: Move Every 10 Minutes (decision 10), off by default, live with the look (`HUD_PAUSE_LOOK`); hidden and
-      inert while Float (decision 15) is on. Switched off, or Float switched on, away from the centre, PAUSED makes one
-      move home first, and Float's tick waits for the centre, so nothing jumps.
-    - Owner: the display manager, beside the glow's pulse. One single-shot deadline (`PAUSED_MOVE_INTERVAL_MS`, 10 min,
-      the ThreadManager's generation-owned `single_shot`) is armed when the overlay is fully in, the move is on and
-      Float is off (both read through the look's `resolve_paused_look`, the one reader of the PAUSED settings), and
-      disarmed on the pause edge, the move or Float switched, the displays going off, and retirement. Dark displays get
-      no moves (audit, 14 Dec: the deadline used to fire and run a move nobody could see): the power-off edge also ends
-      a running move with PAUSED whole at the spot it reached, and the power-on edge arms a fresh deadline. Due, one
-      move runs on the start-up reveal's coordinator (`PAUSED_MOVE_MS`, 2.4 s, no delay): opacity
-      `(1 + cos 2 pi v) / 2`, the spot changed at the bottom of the dip, the next deadline armed when it ends. The scene
-      takes `pausedSpot` and `pausedIndicatorOpacity` (`QuickSceneController.set_paused_spot`) and places PAUSED by its
-      anchors' offsets.
-    - Cost: one timer wake every 10 minutes and 2.4 s of frames per move; nothing per frame in between, no thread, no
-      polling, no change to any cadence.
-    - Proof: `tests/test_paused_move.py` (the spots and the clamp, the deadline's arm and disarm, the dip without a cut,
-      the power-off disarm and the running move it ends, the five-move cycle, the reset, the Float handover, the opt-in,
-      the tab row and order); a contact sheet of the spots over the operator's wallpapers
-      (`.artifacts/evidence/pause_move/contact_sheet/`).
+16. **PAUSED moves** (burn-in; operator, 13 Dec: "move to a different screen quadrant every 10 minutes or so"; opt-in).
+    - Why: PAUSED sits outside the pixel-shift layer (off by default, 4 px at most), so a long pause held it in place.
+    - Every 10 minutes while fully shown, PAUSED's own opacity dips out and in (the dim stays, 2.4 s, `PAUSED_MOVE_MS`)
+      and it reappears at the next spot: centre, then the quadrant centres top left, top right, bottom right, bottom
+      left (+-25 %), on whole device pixels, kept inside the display. Every pause starts at the centre.
+    - Setting: Move Every 10 Minutes, off by default, live; hidden and inert while Float is on. Switched off, or Float
+      on, away from the centre, one move home comes first.
+    - One generation-owned single-shot deadline (`PAUSED_MOVE_INTERVAL_MS`), armed when the overlay is fully in with the
+      move on and Float off (settings read by `resolve_paused_look`), disarmed on the pause edge, settings change,
+      displays off (a running move ends whole where it is) and retirement; power on arms a fresh one. No thread, polling
+      or cadence change. Proof: `tests/test_paused_move.py`, sheets in `.artifacts/evidence/pause_move/`.
 17. **Clicking PAUSED resumes (landed 14 Dec, closed 16 Dec).**
     - What: while a user or `auto_*` reason holds and the Settings session's does not, a left click on the PAUSED box is
       the one manual resume (decision 11), the same as Space, and the cursor over it is a pointing hand. During the
@@ -484,12 +336,7 @@ frame-time jitter never flips it. The frames between return at once. A working t
       tap emits the scene's `pausedResumeClicked`, routed through `live_unit_route` to `_route_paused_click`, which asks
       again and checks the owner's `manually_resumable` (a late click changes nothing).
     - Cost: nothing per frame; one property write per display when the answer changes.
-    - Proof: `tests/test_paused_click_resume.py`: who may resume, the write on change only, the route, the input gate,
-      the QML structure; a real QTest click on the scene's own handler text in a window shown through
-      `keep_off_screen` (never on screen; a never-shown display window and the native hidden host deliver no pointer
-      input); the scene's signal through the real manager (a user and an auto pause resume, the Settings pause
-      stays); the shield and the wake: `tests/test_waking_input.py`, every Qt key's exit answer included.
-    - **The input that wakes the displays only wakes them (16 Dec, C5).** The first key or click that arrives while they
+    - Cost: nothing per frame. Proof: `tests/test_paused_click_resume.py`, `tests/test_waking_input.py`.
       are off, and any within 700 ms of it or of their return, does nothing else: the waking Space neither resumes nor
       plays, and in interaction mode (or with Ctrl) the waking click, double click or wheel reaches nothing. Windows may
       deliver it before or after it says the displays are on, so both sides are covered; only the first one of a dark
@@ -514,10 +361,7 @@ frame-time jitter never flips it. The frames between return at once. A working t
     - Other platforms: an explicit inert path (no answer), keeping the saver-window stamp until they get their own probe
       (Current_Plan, Linux compatibility).
     - Cost: two system calls (about 10 us) per idle deadline; nothing runs between deadlines.
-    - Proof: `tests/test_auto_pause.py` with an injected probe (activity elsewhere moves the deadline, a held display
-      keeps it moving, no answer keeps the stamp, a failing probe changes nothing, no probe call before the deadline),
-      the Windows probe itself (a held display reads as active) and the static guard.
-
+    - Proof: `tests/test_auto_pause.py` (injected probe) and the static guard.
 
 19. **Display loss: selected displays only, a grace for a power-on, and the same display's return (the return is the
     operator's, 13 Dec; landed 14 Dec, closed 16 Dec).**
@@ -543,9 +387,7 @@ frame-time jitter never flips it. The frames between return at once. A working t
       manual resume, Settings taking the pause over, or the trigger switched off, forgets the lost displays; a grace
       that ends while Settings holds gives no pause.
     - Cost: nothing between edges; one screen-list read per edge, and only while a loss is pending or held.
-    - Proof: `tests/test_auto_pause.py`: the manager's edges (a selected display's removal and count loss emit its key,
-      an unselected one's nothing), the grace (back within it: no pause; past it: the pause), the return (the same
-      display clears it, a different one does not, a user pause stays), the forgetting at a manual resume and the
+    - Proof: `tests/test_auto_pause.py`.
       trigger's switch-off, the ready edge.
 
 20. **Auto-Resume (operator, 17 Dec): the counters to AUTO-PAUSE, off by default.**
@@ -589,17 +431,9 @@ frame-time jitter never flips it. The frames between return at once. A working t
     - Other platforms: no PC-wide input source yet, so On Activity goes by movement over the saver, exactly as their
       idle pause does. On GNOME, Mutter's `IdleMonitor.AddUserActiveWatch` is the event to use when Linux gets its own.
       On Display Wake follows the display-power backend.
-    - Proof: `tests/test_auto_resume.py` (the rule on an injected clock, random event orders, the guard, the settle, the
-      live display manager, the real registration and its one message), `tests/test_accessibility_pause_section.py`,
-      `tests/test_waking_input.py` (the spent click on a real scene), `tests/test_screen_labels.py`. Real runs on
-      Display 1, 17 Dec (`.artifacts/evidence/display/d1_run/20261217_auto_resume_*`): an idle pause ended by a real
-      mouse move on the other monitor, by a key in another program, by a click on the Pause glyph and by Space, each
-      doing nothing else; a manual pause kept through both; a real sleep and wake, resumed 5.0 s after the displays came
-      back; the TV lost for 18 s and returned under the MSI's name, recognised, all 5 widget families back. On a private
-      desktop, as the secure screen saver runs (`20261217_private_*`, the displays' state simulated): a wake under open
-      Settings left its pause alone, and Auto-Resume switched on there ended the next automatic pause 5 s after its
-      wake. The watch costs nothing measurable: over the same first 24 s of a pause the saver used 5.5 % of a core
-      without it and 5.3 % with it, 648 and 649 thread switches a second.
+    - Proof: `tests/test_auto_resume.py`, `tests/test_accessibility_pause_section.py`, `tests/test_waking_input.py`,
+      `tests/test_screen_labels.py`; real runs on Display 1 (`.artifacts/evidence/display/d1_run/20261217_auto_resume_*`
+      and `20261217_private_*`). The input watch costs nothing measurable.
 
 21. **The Screensaver over the Dashboard (operator, 23 Dec):** "we only ever want one visualizer and one audio core
     going at once. If the screensaver overlaps with the dashboard, the dashboard enters our pause mode." `[~]`
@@ -655,140 +489,50 @@ frame-time jitter never flips it. The frames between return at once. A working t
     - **Bars:** `tests/test_visualizer_nothing_plays.py`, `tests/test_visualizer_nothing_plays_at_the_desk.py` (the
       display manager's side), `tests/test_visualizer_when_nothing_plays_setting.py`.
 
-## 4. Proof
+## 5. The owner as built
 
-- **Resource effect.** Measured on the hidden harnesses, before and after, with no visible windows on D0:
-  - main-process CPU % and wakeups a second;
-  - provider fetch counts;
-  - frames rendered per minute while paused, and while covered by the fullscreen Visualizer.
-- **Live edits.** Every edit still applies and renders while Settings is open.
-- **The glyphs and the indicator.**
-  - A 3x contact sheet of the top-right control area and the PAUSED indicator at 1080, 1440 and 2160, over the
-    operator's wallpapers and over the fullscreen Visualizer.
-  - The fade in and out as a WebP.
-  - Each glyph's action proved by a test through its owner.
-- **AUTO-PAUSE.** Each trigger proved through the owner with an injected clock and injected edges. No test reads or
-  edits a preset.
-- **Pause composition.** One reason clearing never unparks another (Settings open during a user pause; display-off
-  during Settings).
-- **Manual unpausing.** Space, the menu row and the glyph each clear the user and auto reasons and never
-  `settings_session`, `minimized` or display power; Space is media Play/Pause only while unpaused.
-
-## 5. The owner as built (steps 13.3 and 13.4)
-
-- **The owner.** `engine/pause_owner.py`: `PauseOwner` on the application kernel (`engine.pause_owner` reads it),
-  outliving display generations.
-  - `set_reason(reason, active)` for the seven reasons (`PAUSE_REASONS`; an unknown one raises `ValueError`).
-  - `set_display_power(on, generation=)`: the engine's display power edge registers here.
-  - `bind(sink)` / `unbind(sink)`: the live `DisplayManager` binds at construction and is brought to the current
-    state at once; the teardown unbinds it.
-  - The composed `PauseState` (reasons, display power) goes to the one sink, `DisplayManager.apply_pause_state(state,
-    previous)`. It applies display power through `set_display_power` (unchanged effects) and the paused edge as one
-    edge however many reasons compose it.
-- **The Settings session** adds and clears `settings_session` (`engine/settings_session._set_session_pause`); the
-  park, the readied PAUSED fade the session starts, and the timings are unchanged. A rebuild close clears it after
-  the old generation unbinds, so the new generation starts unpaused.
-- **The paused edge** (`apply_pause_state`):
-  - the Visualizer owner's park reasons (`VisualizerHostBinding.apply_paused`; an owner built while paused has its
-    reasons before it starts, and parks at its first fully shown frame, `_park_frame_owed`; built while a Settings
-    session holds the only pause it starts parked): `settings_session` for the Settings session's pause, `paused` for
-    every other reason. 6B-1, built 14 Dec and closed 16 Dec (`visualizer_park.py`,
-    `SESSION_ENDING_PARK_REASONS`):
-    - `paused` and `display_power` end the session. The first of them (`_end_session_for_park`) keeps the newest frame
-      on screen, frozen (also under a warm park: the Settings session's frame stays shown; nothing while the displays
-      are off, A7-L3, and the displays going off later drop it), and begins the recovery phase (one already fading its
-      held frame out goes on from the fade drawn then, its clock restarting at the renewal): no mode or preset request
-      is admitted while paused, and its deadline is armed only at the renewal. On the engine worker the link retires
-      (`VIS_STOP`: capture, compute lane and mapping released, the helper exits with its last lease) with the frame
-      completion's wallpaper; in process the logical side parks and `BeatEngine.end_session` resets the analysis with a
-      new activation.
-    - The session stays ended while any reason holds, except for the one frame a wake owes a paused card (above). The
-      last reason's end renews it (`_renew_session`): on the worker a new session is configured and started (never
-      counted as a failure: its deadline falls back in process for that activation only), in process the logical side
-      unparks on the engine's new activation and takes Media's state (Media's edges while ended only record it, so
-      nothing wakes capture). The held frame fades out on the new session's own frames, then the new session fades in
-      (0.25 s each, a mode change's half); with nothing held it is revealed from hidden.
-    - `settings_session` and `covered` park warm (`_apply_park`): the session is kept, and the Settings close's
-      presentation renewal replaces the owner on the kept helper.
-    - Tests: `tests/test_visualizer_pause_session_renewal.py` (the real owner on both paths, negative controls),
-      `tests/test_settings_session_l1.py` (the composition), `tests/test_display_power.py`;
-  - the PAUSED fade (started at once for every reason but the session's open);
-  - every display's `QuickSceneController.set_ordinary_widgets_held` (paused or dark), which joins the Expanded cover in
-    the ordinary host's one suspension edge (`work_suspended` = covered or held; nothing is hidden by a pause);
-  - image batches opened while paused run as the Crossfade on every display (`DisplayManager.crossfade_screens`,
-    `PauseState.crossfade_screens`, read once at batch open).
-- **The Settings exit reveal** (13.6): its PAUSED lift ends at full while another reason holds at Settings close
-  (Minimize; a user or AUTO-PAUSE pause ended when Settings opened) and at zero when nothing does; the end follows the
-  state as it changes during the lift, rebased from where the overlay stands. A reason clearing during the reveal lets
-  the lift carry it; it never starts its own fade.
-- **Manual unpausing** (13.6, decision 11): `PauseOwner.manual_resume()` clears `user` and every `auto_*` reason in one
-  edge (`MANUAL_RESUME_REASONS`) and nothing else; `manually_resumable` says whether it would. The owner hands itself to
-  its sink (`attach_pause_owner`). Space on the display manager (`_route_space`) resumes and is consumed while one of
-  those reasons holds, else it is media Play/Pause; it never starts a pause.
-- **AUTO-PAUSE** (13.6, decision 9; `engine/auto_pause.py`, default OFF, `accessibility.pause.auto_*`): three triggers
-  enter through the owner. `auto_time`: N minutes after start, `auto_idle`: N minutes since the last activity on the PC
-  (decision 18), both on one single-shot deadline (below); `auto_display`: a display disconnecting, on
-  `DisplayManager.display_lost` (the `screenRemoved` edge and the reconcile's count loss, for a display SRPSS is shown
-  on, after a grace; decision 19). The idle stamp is one float per move (`pointer_moved`, from the runtime input's move
-  handler). With the master switch off nothing is armed and nothing is evaluated. The settings are read when evaluated
-  (a live edit applies at once, group `AUTO_PAUSE_READ`). The time trigger fires once per run and does not re-pause
-  after a manual resume; the idle trigger holds until a manual resume, which restarts the idle clock (decision 12). What
-  ends each reason: a manual resume, and for `auto_display` also the lost display's return (decisions 11, 12 and 19);
-  `manual_resume` reports each reason it clears to the owner's observers, as `set_reason` does. The pause reads its keys
-  from the store directly, as the other Accessibility readers do (`_apply_quick_dimming`, `_apply_quick_pixel_shift`):
-  the `AccessibilitySettings` dataclass is not a runtime read path. Of decision 11's resumers, this box wires Space; the
-  context menu's Pause row and the overlay glyph are their own boxes. The two time triggers run on one single-shot
-  deadline (decision 9). The rotation timer keeps running while paused (decision 2) and stops only with the displays'
-  power; the deadline is disarmed with them. While Settings holds its pause neither time trigger runs: the idle clock
-  restarts at the exit edge (`PauseOwner.observe`), the deadline re-arms there and `auto_time` fires at the first check
-  after it. Boolean switches are read through `SettingsManager.to_bool` (a stored string "false" is off); the store's
-  change connection is kept and dropped at cleanup.
-- **The PAUSED look** (13.6, decisions 5 and 10; `rendering/quick/paused_look.py`, `DisplayScene.qml`
-  `pausedIndicator`): text white at 80 %, one rounded white border at 80 % (one `Rectangle` border: a single continuous
-  path, no seams), over the Paused Dim (default 45 %). The border is `clamp(round(device height / 180), 6, 12)` device
-  pixels (6 at 1080, 8 at 1440, 12 at 2160), one binding on the display's device-pixel height, or the fixed thickness
-  when "Scale Border With Resolution" is off. Precedence: the user's stored value (when it differs from the default)
-  over the Widget Theme role (`overlay.paused.text`, `overlay.paused.border`; optional roles) over the default. Live
-  group `HUD_PAUSE_LOOK` (`_apply_quick_paused_look` with the HUD presentation). The Accessibility tab's Pause section
-  is table-driven from the spec defaults; rows are hidden by condition, never merely disabled. Pause is a
-  closed-by-default bucket (two leaf buckets, Auto-Pause and Indicator, one accordion; not persisted, so it opens closed
-  every time) with one sentence and a tooltip on every row. The idle clock does not run toward `auto_idle` while
-  Settings holds its pause and restarts at the exit; switching AUTO-PAUSE or one trigger off clears the reason it holds,
-  live (`on_setting_changed`, from the store's change signal; a `user` pause stays). The pause glow is decision 13.
-- **Families on the suspension edge.**
-  - The Clock's tick stops, as under the cover.
-  - Weather, Gmail, Feeds and NEWS, Reddit, Games You Follow, Friend Pulse, System Stats, Abandonment Issues and
-    Achievement Pulse stop their provider through its reusable `stop()`/`start()`
-    (`rendering/quick/widgets/work_suspension.ProviderWorkSuspension`).
-  - A shared provider keeps its cadence for an unsuspended consumer. At resume its own activation rule refreshes once
-    when a refresh fell due, never a replay.
-  - Abandonment Issues and Achievement Pulse (step 13.5): their `start()` without the activation fade is the resume.
-    The runtime keeps the accepted presentation, and at resume it re-arms its own cadence without the fade: the
-    rotation timer (Abandonment only) with the remainder of the interval that was running when it stopped, and one
-    activation-rule refresh with the cache's age advanced by the time spent stopped (none when still fresh). A cache
-    load the stop dropped runs again and its content arrives as a content transition, never a bare swap; an
-    activation fade the stop pre-empted is still owed and runs at resume.
-  - **Admitted while suspended** (step 13.5; a Settings session's live edit included): a model activated on a suspended
-    display starts its provider, because it must show its real content, and the provider stops at the first change after
-    which the model shows a loaded state: content, empty or error (each family's `_admission_settled`). An initial
-    loading state or a refreshing flag alone does not count, and a failed fetch waits for the family's error state. The
-    stop is never inside the delivery that settled the model: it is queued past it (`work_suspension._defer_call`), so
-    that delivery's own follow-ups (the Steam cards' fade request, Achievement Pulse's artwork schedule) run first. The
-    Steam cards' settledness is the runtime's own cache-load-complete event (`is_settled`, artwork loads included),
-    never the card state (`connect_required` is both the placeholder and the final no-connection card); Games You Follow
-    settles on the snapshot's acceptance (`check()`), as an unchanged display emits nothing. A lift, a repeated
-    suspension or a retirement (every model's `retire()` drops the wait and the queued stop) before that cancels the
-    stop. The next lift starts the stopped provider like any other.
-- **Not on the edge** (13.5 candidates):
-  - Media: it feeds the Visualizer and Expanded Now Playing; the session wakes it on purpose. Its 30 s reconcile alone
-    waits while paused or dark (`set_media_reconcile_held`).
-- **Measured** (`.artifacts/evidence/pause_owner/`; hidden D1 harness, Display 1 at 4K, `--noupdates`, main process,
-  before = `dca70a935`):
-  - Paused by the Settings session, 20-60 s: CPU 13.07 % to 0.61 %, context switches 407.5/s to 180.5/s, Quick
-    frames 576/min to 18/min.
-  - Covered by the fullscreen Visualizer, 15-55 s: CPU 75.1 % to 77.1 % (the Visualizer's own cadence, untouched),
-    context switches 2306/s to 1935/s.
-  - Provider fetch counts are proved by `tests/test_widget_work_suspension.py` with an injected clock: none while
-    every consumer is suspended, one at resume when one fell due. `tests/test_widget_work_suspension_families.py`
-    does the same for each of the other families through its real runtime service (fetches or ticks counted while
-    suspended and at resume), with a negative control each.
+- **The owner.** `engine/pause_owner.py`: `PauseOwner` on the application kernel (`engine.pause_owner`), outliving
+  display generations. `set_reason(reason, active)` for the seven `PAUSE_REASONS` (an unknown one raises),
+  `set_display_power` for the engine's power edge, `bind(sink)`/`unbind(sink)` for the live `DisplayManager` (brought to
+  the current state at once). The composed `PauseState` goes to the one sink,
+  `DisplayManager.apply_pause_state(state, previous)`, one paused edge however many reasons compose it. The Settings
+  session sets `settings_session` (`engine/settings_session._set_session_pause`); a rebuild close clears it after the
+  old generation unbinds.
+- **The paused edge** gives the Visualizer owner its park reasons (`VisualizerHostBinding.apply_paused`:
+  `settings_session` for the Settings pause, `paused` for every other; `visualizer_park.py`). `paused` and
+  `display_power` are `SESSION_ENDING_PARK_REASONS`: the first keeps the newest frame on screen frozen (none while the
+  displays are off) and admits no mode or preset request until the renewal; `_renew_session` runs when the last reason
+  ends, never counted as a failure, and Media's state is taken at unpark. `settings_session` and `covered` park warm.
+  The edge also starts the PAUSED fade, calls every display's `set_ordinary_widgets_held` (joining the Expanded cover in
+  the ordinary host's one suspension edge, `work_suspended` = covered or held; nothing is hidden), and opens image
+  batches as the Crossfade (`DisplayManager.crossfade_screens`, read once at batch open). Tests:
+  `tests/test_visualizer_pause_session_renewal.py`, `tests/test_settings_session_l1.py`, `tests/test_display_power.py`.
+- **The Settings exit lift** ends at full while another reason holds at close and at zero when none does, following the
+  state as it changes; a reason clearing during the reveal never starts its own fade.
+- **AUTO-PAUSE** (`engine/auto_pause.py`, `accessibility.pause.auto_*`; decisions 9, 12, 18, 19): the time trigger fires
+  once per run and does not re-pause after a manual resume. Switching the master or one trigger off clears its reason,
+  live. The rotation timer keeps running while paused and stops only with the displays' power. The keys are read from
+  the store (`SettingsManager.to_bool` for switches), not from the `AccessibilitySettings` dataclass, which is no
+  runtime read path.
+- **The PAUSED look** (decisions 5 and 10; `rendering/quick/paused_look.py`, `DisplayScene.qml` `pausedIndicator`): one
+  `Rectangle` border (no seams). Precedence: the user's stored value when it differs from the default, over the Widget
+  Theme role (`overlay.paused.text`, `overlay.paused.border`), over the default. The Accessibility Pause section is
+  table-driven from the spec defaults; rows are hidden, never merely disabled; Pause is a closed-by-default, unpersisted
+  bucket (Auto-Pause and Indicator).
+- **Families on the suspension edge.** The Clock's tick stops. Weather, Gmail, Feeds and NEWS, Reddit, Games You Follow,
+  Friend Pulse, System Stats, Abandonment Issues and Achievement Pulse stop their provider through
+  `rendering/quick/widgets/work_suspension.ProviderWorkSuspension`; a shared provider keeps its cadence for an
+  unsuspended consumer; at resume one refresh runs if one fell due, never a replay. Abandonment and Achievement Pulse
+  resume without the activation fade (rotation keeps the remainder of its interval, a dropped cache load arrives as a
+  content transition, a pre-empted fade is still owed). **Admitted while suspended** (a model activated on a suspended
+  display, a Settings live edit included): it starts, shows real content, and stops at the first change that shows
+  content, empty or error (`_admission_settled`), queued past that delivery (`work_suspension._defer_call`); the Steam
+  cards settle on cache-load completion (`is_settled`), Games You Follow on snapshot acceptance. A lift, a repeated
+  suspension or `retire()` drops the queued stop.
+- **Not on the edge:** Media, which feeds the Visualizer and Expanded Now Playing (only its 30 s reconcile waits,
+  `set_media_reconcile_held`).
+- **Measured** (`.artifacts/evidence/pause_owner/`, hidden D1 at 4K): paused by Settings, CPU 13.07 to 0.61 %, context
+  switches 407.5 to 180.5/s, Quick frames 576 to 18 a minute; covered by the fullscreen Visualizer, context switches
+  2306 to 1935/s with the Visualizer's cadence untouched. Fetch counts are proved by
+  `tests/test_widget_work_suspension.py` and `tests/test_widget_work_suspension_families.py`, each with a negative
+  control.

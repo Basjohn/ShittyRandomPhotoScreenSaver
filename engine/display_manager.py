@@ -6253,7 +6253,7 @@ class DisplayManager(QObject):
 
     @Slot(int)
     def _admit_idle_warm_step(self, serial: int) -> None:
-        """GUI owner: admit one GL operation only for the current reservation."""
+        """GUI owner: admit one preparation step, only for the current reservation."""
         self._idle_warm_shot = None
         if not self._idle_warm_valid(serial):
             return

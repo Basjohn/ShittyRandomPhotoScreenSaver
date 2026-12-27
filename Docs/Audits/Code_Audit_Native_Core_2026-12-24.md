@@ -19,7 +19,7 @@ Findings 1, 2, 3 (the files), 5 and 9 were checked against the source before dec
 | Order | What | Why here |
 | --- | --- | --- |
 | 1, extra slot, after the older theme pairs | 2 (packs without Direct3D and Metal, SPIR-V alone for a Vulkan-only mode), 3's files through `shader_packs`, 5 (the capture primes before it warms all), 17, 11 | No core build, no 3D run beyond the named tests; each mode and transition change gets shorter |
-| 2, one change of the core with one ABI step: [the plan](../Tasks/NativeCoreOneBuild.md) | 1 with 9 (measured first by a scripted resize), 8, 18, 16's one admission and the checks of its four lists, the seven constants named by `runtime_info()` | Small, and each is built when it stands (operator, 26 Dec: a core build costs nothing) |
+| 2, one change of the core with one ABI step: [the plan](../Historical_Work/NativeCoreOneBuild.md) | 1 with 9 (measured first by a scripted resize), 8, 18, 16's one admission and the checks of its four lists, the seven constants named by `runtime_info()` | Small, and each is built when it stands (operator, 26 Dec: a core build costs nothing) |
 | 3 | 6 (the count), then 7 with 14's first cut | The count proves 7 and all that follows; 7 needs the program's half apart |
 | 4, built 27 Dec (ABI 98) | 3's clock: the next transition's program is made ready while the photo before it stands; then 3's photos | The start is seen in full instead of ended later |
 | With the player | 4: `keep_window_devices` once the player's window has its picture; the lent item between hosts; 10 before the host of 8.5 | Written into [Hosts](../Future_Work/ShittyMusicPlayer/Hosts.md) 8.0 |
@@ -275,7 +275,7 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
   Each frame writes and reads JSON and checks passes, samplers, blocks and targets of a program that did not change. It
   also raises the build's generation, the key under which a failed build is remembered, so such a build is tried again
   in each frame. The modes are not affected: what moves in them travels in the record.
-- **What changes:** what finding 2 of the [waste audit](../Tasks/Vulkan_Waste_Audit.md) did for the record: for the same
+- **What changes:** what finding 2 of the [waste audit](../Historical_Work/Vulkan_Waste_Audit.md) did for the record: for the same
   program and the same names and shapes, a kept list says where each number goes, and only numbers are copied. Anything
   else takes today's way.
 - **Gain:** GUI time in each frame of a transition, on each display. **Measured by:** `composite_mode_settings` timed
@@ -318,7 +318,7 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
 - **What changes:** plain fields; `state()` makes the JSON. **Gain:** small, in every frame on every display.
   **Measured by:** the phase stamps between sync and rendering. **Risk:** very low. **Size:** S. **Collides:** nothing.
 - **Built, 26 Dec,** [step
-  2](../Tasks/NativeCoreOneBuild.md#step-2-facts-are-plain-fields-and-state-makes-the-json-finding-8) of the small
+  2](../Historical_Work/NativeCoreOneBuild.md#step-2-facts-are-plain-fields-and-state-makes-the-json-finding-8) of the small
   changes; proved the same day.
 
 ### 9. A refused DLSS feature is asked for again in every frame
@@ -362,13 +362,13 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
   it should move out of scratch under a name of its own. **Risk:** very low. **Size:** S. **Collides:** nothing.
 - **Built, 24 Dec:** folder, test file and the one test are gone, the rest moved as described. Seven comments in the
   core's own sources still name it: they are part of what makes a built module current, so they wait for
-  [order 2](../Tasks/NativeCoreOneBuild.md).
+  [order 2](../Historical_Work/NativeCoreOneBuild.md).
 
 ### 12. The checks' reference halves
 
 The question of C2 step 4. Vulkan's picture is held against the core's own OpenGL picture and against computed values;
 the old stage was the third opinion while modes were ported. They are ported, and the rule since is "native before
-against native after" ([proof guide](../Guides/Native_Parity_And_Timing_Proof.md)). The old stage can only find what
+against native after" ([proof guide](../Guides/Visualizer_Proofs.md)). The old stage can only find what
 both backends share and the computed values miss, and there it no longer says what is right. So these rounds should be
 deleted rather than taught to import `tools/gl_reference`.
 
@@ -422,7 +422,7 @@ deleted rather than taught to import `tools/gl_reference`.
   without a card (`MAX_BATCHES`, `MAX_STORAGE_BUFFERS`, `MAX_COMPUTE_BINDINGS`, `MAX_TARGET_COLOUR`,
   `MAX_TARGET_SAMPLES`, `MAX_ENVIRONMENT_SIDE`, `SCENE_BUCKET`). `runtime_info()` could name them and one test compare.
   **Built, 26 Dec,** all 22 of them, [step
-  4](../Tasks/NativeCoreOneBuild.md#step-4-the-core-names-the-limits-python-repeats) of the small changes, proved on 26
+  4](../Historical_Work/NativeCoreOneBuild.md#step-4-the-core-names-the-limits-python-repeats) of the small changes, proved on 26
   December (ABI 91).
 - **Size:** M for the cut, S for the constants. **Risk:** low. **Collides:** any core change under way.
 - **The first cut is made, 26 Dec:** `mode_program.h` and `.cpp` hold the program's description, 5,600 lines moved and
@@ -455,7 +455,7 @@ deleted rather than taught to import `tools/gl_reference`.
   driver's failure stays unseen on Windows until something later misses an extension.
 - **Gain:** a change to the device's life is written once. **Risk:** low, but both cores must be built. **Size:** S.
   **Collides:** nothing. The rest of the core differs only where the systems do.
-- **Built, 26 Dec,** [step 3](../Tasks/NativeCoreOneBuild.md#step-3-one-admission-on-both-systems-finding-16) of the
+- **Built, 26 Dec,** [step 3](../Historical_Work/NativeCoreOneBuild.md#step-3-one-admission-on-both-systems-finding-16) of the
   small changes; proved the same day.
 
 ### 17. The upscaler probe costs a whole state each time
@@ -466,16 +466,15 @@ deleted rather than taught to import `tools/gl_reference`.
 - **What changes:** a small entry with the probe's answer alone. And if every display goes before the answer came, the
   next one should be asked; now a card without DLSS counts as having it for that run. **Gain:** a little GUI time in the
   start's busiest seconds. **Risk:** very low. **Size:** S. **Collides:** nothing.
-- **Built, 26 Dec,** [step 5](../Tasks/NativeCoreOneBuild.md#step-5-the-upscaler-probes-own-answer-finding-17) of the
+- **Built, 26 Dec,** [step 5](../Historical_Work/NativeCoreOneBuild.md#step-5-the-upscaler-probes-own-answer-finding-17) of the
   small changes, proved on 26 December (ABI 91): the card itself is asked, so no display has to live for the answer.
 - **Built in part, 24 Dec:** the next display is asked. The small entry needs a build of the core: no entry of today's
   gives the answer alone (`vulkan_device_facts` has none, `upscale_state` knows only devices asked to start,
-  `upscaler_facts` runs the whole probe while the caller waits), so it is a step of [order
-  2](../Tasks/NativeCoreOneBuild.md).
+  `upscaler_facts` runs the whole probe while the caller waits), so it is a step of [order 2](../Historical_Work/NativeCoreOneBuild.md).
 
 ### 18. Small ones, for when the file is open
 
-**Built, 26 Dec,** but for the barriers, [step 6](../Tasks/NativeCoreOneBuild.md#step-6-the-small-ones-finding-18) of
+**Built, 26 Dec,** but for the barriers, [step 6](../Historical_Work/NativeCoreOneBuild.md#step-6-the-small-ones-finding-18) of
 the small changes, proved on 26 December (ABI 91).
 
 - **A view kept under a number.** `SceneUpscale::ensureView` (`:104`) keeps an image view while the image's handle is

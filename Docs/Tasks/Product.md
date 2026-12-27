@@ -35,27 +35,32 @@ stall checks), the Expanded Visualizer M2 onward items, and card and theme legib
   - [ ] The accepted `native_render_parity.json` used by `--against` predates the card quad (ABI 31/32), so no frame
     keeps its verdict and every guard judges all frames; take a fresh accepted Bubble baseline on main, with input 22's
     tracked exception, and point the guide's Bubble guard command at it.
+
 ### Item 3. Expanded Visualizer M2 onward (plan 01; operator's M1 amendment: a mode switch never re-expands)
 
 Context
 
 - Contract and phase ladder: `Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md` (§0.6
   capable modes, cycling and inset; §G overlays; M3c Fullscreen Edit).
-- Next: M2b, then M3 and M3b/M3c follow-ups.
+- M2b, M3, M3b and M3c are built; what is left is below. The plan itself holds no boxes.
 
 Checklist
 
-- [x] M2b, Spectrum's bar count at full display (operator, 8 Nov: "20% more if fullscreen and horizontal"): the display
-  rule is built (`widgets/spotify_visualizer/spectrum_display_bar_count.py`, round(1.2 x) bars, cap 64, resampled by the
-  renderer), and that is all of it: the count by the width's ratio with its own DSP, of 7 Nov, is overtaken by that
-  later word and would change how Spectrum reacts (closed by the lead, 27 Dec).
 - [ ] Bright-area text switch (operator's long-term item, plan 01 §G): overlay text white with a soft shadow should turn
       black where the Visualizer behind it is bright, with no per-frame read-back (a `ShaderEffect` on the text sampling
       the already-rendered frame, or a tiny luminance probe only while an overlay shows). Not built.
-- [ ] M4 (plan 01 `02_E0_Covered_Display_Admission.md`): the GPU/render-thread measurement with photo changes on the
-  other display.
-- [ ] M4: the two-monitor look, as a D1 run (1B.14 harness, Expanded Visualizer on D1 with a hidden D0-side owner); what
-  truly needs both displays visible is listed in that report, not assumed.
+- [ ] Plan 01 M4 ([admission](../Future_Work/Expanded_Visualizer/02_E0_Covered_Display_Admission.md)): the GPU and
+      render thread are measured with photo changes on the other display; the covered display has no backlog or stalled
+      batch across staggered transitions and a collapse rejoins safely; the look over two monitors is one hidden Display
+      1 run with a hidden owner on the other side. No unmeasured claim of dormancy.
+- [ ] Plan 01 M5: capable to capable and to incapable, a failed activation, the double-click cycle, context-menu mode
+      and middle-click preset; a transfer across different DPI, size and refresh keeps one owner and retires exactly;
+      cold launch expanded, repeated Settings open and close, a CUSTOM draft Save and Cancel, hotplug, restart and
+      shutdown; event traces and flat resource counts, on the private hidden displays.
+- [ ] Plan 01 M6: the focused tests, a live check of representative modes expanded at 4K against plan 01 0.7 (Waveform
+      Ribbon is already over budget at the card), stored reactions unchanged.
+- [ ] Plan 01 M2 to M3c looks (card inset, widget cover, overlays, Fullscreen Edit, display styles, the moves between
+      displays): the lead looks at native-pixel stills and films from a hidden Display 1 run.
 
 ### Item 5. Card/theme legibility beyond item 1.7 (details at section 4)
 

@@ -1,7 +1,7 @@
-"""Neon Lake's native shader texts (Current_Plan.md N5.5, "The port": the mode program; persisted id
-``shockwave_grid``; Native_Port_Playbook.md checklist 16: the native core draws the Python renderer's own texts).
+"""Neon Lake's native shader texts (N5.5: the mode program; persisted id
+``shockwave_grid``; Native_Port_Playbook.md checklist 16: one source for every text).
 
-The Python renderer (``rendering.quick.visualizer.implementations.shockwave_grid``) draws three programs
+The mode is three programs
 (``rendering.gl_programs.neon_lake_basin_program``: the basin, the skyline and the sky, each one std140 pass block)
 in a grown and an ungrown build (``neon_program``), and its scene target's light shafts
 (``rendering.gl_programs.scene3d_shafts``: a downsample and two gathers). Each native pack here is one of those texts with

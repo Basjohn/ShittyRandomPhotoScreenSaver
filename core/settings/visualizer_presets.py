@@ -5,7 +5,7 @@ a trailing Custom slot that reflects the user's live settings. Authored preset
 slot numbers may be sparse and counts may grow or shrink freely; callers must
 not assume a fixed count or contiguous filenames.
 
-Presets are orthogonal to the global widget presets in core/settings/presets.py.
+Presets are orthogonal to the global widget presets.
 Global presets control *which widgets are visible*; visualizer presets control
 *how a visualizer mode looks/behaves*.
 

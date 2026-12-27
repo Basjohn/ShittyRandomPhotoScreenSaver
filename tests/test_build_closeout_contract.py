@@ -20,16 +20,17 @@ def test_build_families_explicitly_carry_current_quick_runtime_dependencies() ->
         "--include-package=sounddevice",
         "--include-data-files=SRPSS.ico=SRPSS.ico",
         "--include-qt-plugins=qml",
-        "--include-qt-plugins=multimedia",
         "--include-module=PySide6.QtQuick",
         "--include-module=PySide6.QtQml",
-        "--include-module=PySide6.QtMultimedia",
+        "Get-SRPSSAppSoundNuitkaArguments -RepoRoot $Root",
+        "$argsList += $AppSoundArguments",
     )
     # ``rendering.gl_compositor_pkg`` was removed in the Qt Quick cutover. Nuitka
     # fatals on a non-existent --include-package, so the build families must never
     # reference it again. PyOpenGL draws for tools and tests only (``test_product_imports_no_pyopengl.py``); the Linux
-    # build takes its packages from the first of these scripts.
-    forbidden = ("rendering.gl_compositor_pkg", "--include-package=OpenGL")
+    # build takes its packages from the first of these scripts. The app's sounds have a module of their own (27 Dec):
+    # neither Qt Multimedia nor the FFmpeg that it needs is shipped.
+    forbidden = ("rendering.gl_compositor_pkg", "--include-package=OpenGL", "multimedia", "Multimedia")
     for relative in (
         "scripts/venv/build_nuitka.ps1",
         "scripts/venv/build_nuitka_dashboard_onedir.ps1",

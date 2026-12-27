@@ -1,8 +1,7 @@
 """Expanded Visualizer M3, Suspension: presentation-only work under a covered display pauses and resumes exactly.
 
 Operator (8 Nov): "I see in the logs that widgets are still doing work when they are not visible because of
-fullscreen visualizer". What exists only to draw pauses at the cover edge (and while the saver is paused, Current_Plan
-step 13) and resumes at the uncover edge (events, no timer or poll). Provider cadence suspends at the same edge through
+fullscreen visualizer". What exists only to draw pauses at the cover edge (and while the saver is paused) and resumes at the uncover edge (events, no timer or poll). Provider cadence suspends at the same edge through
 each family's reusable service stop and start (``tests/test_widget_work_suspension.py``); Media keeps running (it
 feeds the Visualizer and Expanded Now Playing):
 

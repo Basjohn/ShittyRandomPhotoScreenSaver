@@ -1,4 +1,4 @@
-"""N3.6's device-loss rebuild (Current_Plan.md item 8b, "N3.6 Lifetime"; native/core/src/host_adapter.cpp,
+"""N3.6's device-loss rebuild ("N3.6 Lifetime"; native/core/src/host_adapter.cpp,
 vulkan_context.cpp; rendering/native/hosts.py; native/core/python/device_loss_check.py), the parts that need no built
 module: the harness's judges against records with one fact changed, the order of the hidden host's lost path and the
 window record's guards read from the source (each reading with its negative control in the test), and the Python face.

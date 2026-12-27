@@ -15,11 +15,9 @@ deferred maintenance items and ideas moved out of the plan. Landed items move to
   - [Primitives after the ice (deferred, 27 Dec 2026)](#primitives-after-the-ice-deferred-27-dec-2026)
   - [Usu Moonscape: character/world foundations (deferred)](#usu-moonscape-characterworld-foundations-deferred)
 - [4. Deferred maintenance / product work](#4-deferred-maintenance--product-work)
-  - [EB composition-lab clean](#eb-composition-lab-clean)
-  - [2.5 SMP: promoted (23 Dec 2026)](#25-smp-promoted-23-dec-2026)
-  - [Remaining non-code organization](#remaining-non-code-organization)
   - [Qt distance-field antialiasing set through the environment (moved from the 6
     Dec…](#qt-distance-field-antialiasing-set-through-the-environment-moved-from-the-6-dec-foundations-audit-11-dec-2026)
+  - [Neon Lake water, deferred](#neon-lake-water-deferred)
 - [5. Boundary](#5-boundary)
   - [Shared widget glyph reveal / developer captures: R38 follow-up (not
     closed)](#shared-widget-glyph-reveal--developer-captures-r38-follow-up-not-closed)
@@ -28,8 +26,6 @@ deferred maintenance items and ideas moved out of the plan. Landed items move to
     2026-10-31)](#eb-vectorised-logical-simulation-deferred-by-the-operator-2026-10-31)
   - [EB glass at the surface: the surround approach (parked 19 Dec
     2026)](#eb-glass-at-the-surface-the-surround-approach-parked-19-dec-2026)
-  - [Orthographic camera projection — removed 5 Nov 2026 (operator), not
-    deferred](#orthographic-camera-projection--removed-5-nov-2026-operator-not-deferred)
 - [Moved from the plan, 5 Dec 2026](#moved-from-the-plan-5-dec-2026)
 
 ## Scope and status
@@ -40,11 +36,7 @@ The single router for **deferred** work. `Current_Plan.md` owns active sequencin
 Nothing in this file is automatically admitted. The operator or `Current_Plan.md` must promote an item before
 implementation.
 
-The Settings PAUSED presentation (former live Settings L4-g) is implemented (`Spec.md`, `Docs/Contracts.md`). The one
-pause owner, PAUSED's resource work, the overlay control glyphs and AUTO-PAUSE were promoted (operator, 11 Dec) and
-built; the glyphs' optional remainder is in `Docs/Tasks/QoL.md`, design
-`Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`. The overlay glyphs'
-Minimize is parked, built but not drawn, until SMP needs it (operator, 14 Dec); its options are in
+The overlay glyphs' Minimize is built but not drawn, until the player needs it (operator, 14 Dec); its options are in
 `Docs/Future_Work/Minimize_Options.md`.
 
 ## 1. Admission rules
@@ -64,29 +56,19 @@ future docs should not encode a cardinality that becomes stale when another effe
 
 ## 2. Graphics API horizon.
 
-The [graphics decision](Docs/Future_Work/Graphics_Backend_Decision_2026-11-05.md) records the original trade-offs.
-Vulkan is the default and OpenGL remains selectable. Follow the [live order](Current_Plan.md) for optimisation and the
-[performance contract](Docs/Guardrails/Performance_Optimization_Contract.md) for any upscaling proposal. Player
-admission is separate (§2.5).
+Vulkan is the product's default and new work is Vulkan only; OpenGL is kept working as the fallback
+([rule](Docs/Guardrails.md#non-negotiable-boundaries),
+[why](Docs/Historical_Work/Graphics_Backend_Decision_2026-11-05.md)). An upscaling proposal follows the [performance
+contract](Docs/Guardrails/Performance_Optimization_Contract.md).
 
 ## 3. Visual concepts
 
 Accepted transition membership belongs to the canonical registry and `Docs/Reference/Transitions.md`.
 
-The [live plan](Current_Plan.md) routes [Waveform](Docs/Tasks/Waveform.md), [shared
-primitives](Docs/Tasks/Design/README.md) and [new modes](Docs/Tasks/NewModes.md). Concrete Rain precedes SMP; Reactive
-Liquid / Audio Melt Pool is deferred with no slot (operator, 22 Dec: Concrete Rain, which it was to be the basis for,
-already has the higher fidelity). Usu Moonscape remains a separate long-term concept with no bearing on SMP entry.
-Expanded Visualizer is already accepted. The cross-backend port-readiness rules remain binding on legacy mode ports;
-N6.7 governs explicitly Vulkan-only new content. Their contracts: `Docs/Future_Work/Waveform_Ribbon.md`,
-`Docs/Future_Work/Melt_Pool.md`, `Docs/Future_Work/Concrete_Rain.md`, `Docs/Future_Work/Usu_Moonscape.md` (with
-`Usu_Blender_Work.md`). **23 Nov 2026 implementation refinement:** existing modes retain OpenGL/native-Vulkan port
-parity; *new* modes after the Vulkan-default flip, Concrete Rain first, may be Vulkan-only and use the N6.7 mesh-shader
-route without a forced OpenGL twin. N6.7 is built and first used by Waveform's Rain Slick stones (24 to 26 Dec), then by
-Extruded Bubble's ice; optional Kelp Cathedral in accepted Extruded Bubble may consume the same service later or
-opportunistically earlier if independently scheduled, but it is not the mesh-shader foundation or a prerequisite for a
-new mode. Other mode concepts were dropped on 2026-10-25; the architecture they called for is the shared step in
-`Docs/Tasks/Design/README.md`.
+New modes after Concrete Rain are not admitted. Reactive Liquid, the Audio Melt Pool (`Docs/Future_Work/Melt_Pool.md`),
+is deferred with no slot (operator, 22 Dec: Concrete Rain already has the higher fidelity). Usu Moonscape
+(`Docs/Future_Work/Usu_Moonscape.md`, `Usu_Blender_Work.md`) is a separate long-term concept. Other concepts were
+dropped on 25 Oct.
 
 ### Primitives after the ice (deferred, 27 Dec 2026)
 
@@ -99,7 +81,7 @@ on ([plan](Current_Plan.md)). Each page keeps what is known, so nothing has to b
 | --- | --- |
 | [Smoke](Docs/Tasks/Design/N6_3_Smoke.md), Waveform's Smoke Signals | two designs refused, a third drafted and never compiled. The preset is out of the app (operator, 27 Dec); the first design is left behind the Studio's Smoke switch |
 | [Fine fog](Docs/Tasks/Design/N4_f2_Reduced.md) with its [first half](Docs/Tasks/Design/N4_f1_Fog.md), for Veil Study | the coarse fog exists, the fine one is not begun |
-| [Photo shells](Docs/Tasks/Design/N6_4_Photo.md), [deformable sheet](Docs/Tasks/Design/N6_5_Sheet.md), [lightning](Docs/Tasks/Design/N6_6_Lightning.md) | no preset asks for them |
+| [Photo shells, deformable sheet, lightning](Docs/Tasks/Design/N6_Parked.md) | no preset asks for them |
 | [Standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) | designed, not built |
 | The small study presets of the [gallery](Docs/Tasks/Design/Mockups.md) that are not built (Bias Cut, Lightwell, Contour Map, First Drops and others) | pictures only |
 | [Ice](Docs/Tasks/Design/N6_8_Frost.md#what-comes-next-on-top-of-the-checkpoint): lumps that fall apart, a size for the bubble that leads (it has a switch), Atmosphere below .4 on frosted bubbles, a slight turn, the closed sheet and the water under it, the lanterns' light on the ice | each described on the page as built and as wanted |
@@ -158,30 +140,13 @@ Keep these deferred unless new evidence or an explicit request promotes them:
 - Steam asset-cache/catalog reconciliation if missing-image requests recur: the 2026-10-07 loaded RUN received HTTP 404
   for asset hashes `4b349d51e996` and `3f5b734df3c5`. Resolve the source identities and verify failure backoff before
   changing asset admission;
-- Steam Release Calendar card: **dropped** (operator, 23 Dec 2026). Too thin (one well-known name in four weeks) and it
-  would rest on one undocumented Store page; wishlists were already out. The research is in git history;
+- Steam Release Calendar card: **dropped** (operator, 23 Dec 2026); never proposed again;
 - bindless/sparse texture extension research only for a concrete consumer and without a permanent duplicate renderer
   path.
 - optional long-tail test-oracle cleanup from the completed durability tranche: manually review remaining default-pin,
   source-string and exact-UI-copy advisory candidates only when touched or when they obscure a real contract. Preserve
   deliberate compatibility mappings, goldens, geometry/state oracles, architecture-negative bars and wording contracts;
   do not turn the advisory queues into a standing release blocker or a project-wide rewrite campaign.
-
-### EB composition-lab clean
-
-Clean up scratch and no longer needed files related to labs unless they explicitly help a future visualizer lab
-implementation.
-
-### 2.5 SMP: promoted (23 Dec 2026)
-
-The music player is step 15 of the [live plan](Current_Plan.md). Only what [plan
-02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) lists under "Later" is still
-deferred.
-
-### Remaining non-code organization
-
-- Dated reports: [Documentation Maintenance](Docs/Guides/Documentation_Maintenance.md#historical-document-policy) says
-  when one goes. No review of them is open in the plan.
 
 ### Qt distance-field antialiasing set through the environment (moved from the 6 Dec foundations audit, 11 Dec 2026)
 
@@ -190,6 +155,20 @@ commit `395341905`).
 It is an upstream Qt configuration variable, not a new application configuration channel, but it affects all Quick
 text and conflicts in spirit with the no-environment-variable rule. Not decided: evaluate it against that rule and
 visual acceptance; do not claim a visual regression from source alone. Admission follows section 1.
+
+### Neon Lake water, deferred
+
+Operator-authorised 18 Oct, deferred; the accepted graphics and Preset 1 are not reopened. One basin surface and the
+existing Settings owners. Design the height representation first; each part is measured on its own.
+
+- [ ] Taller water with a connected splash. The crest cap is `WATER_PEAK` .36; offer a higher, tier-bounded reach with
+  splash that respects depth, reflections, shore taper and orbit; no bright-line-only fake, no global gain that breaks
+  low settings; cost at the highest settings.
+- [ ] A water-height brush with falloff (cones, basins, fountains). Version 1 heights cannot say it: exact 0 is water,
+  positive is land. Needs its own explicit, migrated water elevation and mask, undo and preset compatible; never raised
+  water that is really land.
+- [ ] A water-edge glow with its own strength and colour along the true wet/dry contour, also round raised water.
+  Shore Glow covers flat water; Water Line Glow keeps its meaning.
 
 ## 5. Boundary
 
@@ -206,10 +185,8 @@ pixels before treating it as an accepted substitute for Snipping Tool. The UI pr
 
 ### No animation catalogue
 
-The README's animations were a one-off (operator, 20 Dec 2026): no animated catalogue of transitions or Visualizer
-modes is kept, maintained, regenerated or reconciled, before a release or after graphics change, and nothing here is
-deferred work. `tools/release_media.py` makes one showcase only when one is asked for (a primitive's or a transition's
-look). Guided Setup's still previews are maintained per `Docs/Reference/Guided_Setup.md`.
+No animated catalogue of transitions or modes is kept or regenerated (operator, 20 Dec 2026). `tools/release_media.py`
+makes one showcase when one is asked for. Guided Setup's stills: `Docs/Reference/Guided_Setup.md`.
 
 ### EB vectorised logical simulation (deferred by the operator, 2026-10-31)
 
@@ -244,12 +221,6 @@ findings, kept on the local branch `park/eb-glass-surround` (`51e176a8d`, tools 
 - Unmeasured risks: the probe's shafts are analytic where the frame's are marched; the surround has no kelp or specks;
   coarse texels weaken `behindSoft`'s bright-hold weighting over the ripple band.
 
-### Orthographic camera projection — removed 5 Nov 2026 (operator), not deferred
-
-The former "optional EB Orthographic appearance parity" entry is withdrawn: Orthographic was removed from the whole
-project ("its awful everywhere"). Perspective is the only projection for EB, Waveform and all future 3D modes;
-there is nothing to reopen here.
-
 ## Moved from the plan, 5 Dec 2026
 
 Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only with a named consumer.
@@ -268,13 +239,8 @@ Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only 
   whether `UsedAsTransferSource` stays on every storage image.
 - Harness readback ban (N3.3 L5): a test that no module under `rendering/`, `widgets/`, `core/` or `ui/` calls
   `NativeMode.read_storage` or `storage_data` (the harness's only), with its control.
-- N6.4 Photo-textured shells and planes with real depth: low potential until a consumer (a transition or a mode built
-  round the user's photos).
-- N6.5 The opt-in deformable sheet: low potential until a consumer.
-- N6.6 Lightning, procedural bolt geometry and its light: low potential until a consumer (one effect).
-- N6.9 Render scale and temporal resolve landed as the Render Method (DLSS and FSR, accepted 19 Dec: [Upscalers
-  guide](Docs/Guides/Upscalers_DLSS_FSR.md)). Still deferred: a per-layer upscale (measured not worth shipping) and a
-  render scale for the other modes.
+- A per-layer upscale (measured, not worth shipping) and a render scale for the modes that have none
+  ([guide](Docs/Guides/Upscalers_DLSS_FSR.md)).
 - Studio shape instrument extras (operator's call): a pop-out larger canvas; Spline Curve's layer nodes and Voxel
   Sphere's zone boundaries on the same instrument; Shift axis lock, snapping and double-click reset.
 - Dead evidence references (`tools/artifact_migration.py refs` lists them): `logs/evidence_chest/08_*` in

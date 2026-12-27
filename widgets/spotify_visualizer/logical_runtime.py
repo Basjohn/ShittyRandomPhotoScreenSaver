@@ -1,6 +1,6 @@
 """The visualizer's authoritative logical cadence owner.
 
-Current_Plan section 7. The logical simulation used to be driven by a recurring
+The logical simulation used to be driven by a recurring
 GUI-thread `QTimer`, so every ordinary Qt event-loop stall became a hole in the
 authored simulation itself: the installed runs show logical cadence falling to
 ~60-66 Hz against a ~90-100 Hz target with recurring 40-85 ms gaps, while

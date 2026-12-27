@@ -37,22 +37,10 @@ stale harnesses.
 
 ## Visualizer geometry preflight
 
-Do not collapse these operations:
-
-```text
-wheel / corner handles -> uniform_visual_scale
-left/right edge        -> viewport width
- top/bottom edge       -> viewport height
-```
-
-Every registered mode must remain viewport-resize-capable through its declared policy. CARD + CARD_INTERIOR modes use
-the shared card geometry contract; FRAMELESS + VIEWPORT_RECT modes use their frameless viewport policy. Bubble viewport
-changes are spatial configuration and remain subordinate to the stored Bubble references
-(`Docs/Guides/Fast_Reactivity_Baselines.md`); they are not grounds for algorithm/cadence retuning.
-
-R-69 is a hard preflight veto: do not make wide/tall geometry look tidier by globally shrinking authored response
-amplitude, Bubble head radius, motion or already-normalized Ghost/history displacement. Apply the same principle to
-every mode. Extreme-tail polish must target only the proven visual tail.
+Wheel and corner handles scale; side handles change the viewport's width or height; nothing stretches finished pixels.
+The rules are [Visualizer presentation
+9](Visualizer_Presentation.md#9-geometry-one-baseline-aspect-scale-and-viewport-extent-are-distinct), and R-69 (section
+14 there) is a hard veto: never tidy a wide or tall shape by shrinking authored response.
 
 ## Before changing a renderer
 
@@ -80,8 +68,8 @@ one is found.
 
 ## What the music player will need from presentation code (operator, 11 and 23 Nov 2026)
 
-**SMP is step 15 of the live plan since 23 Dec 2026:** its audio core is built now, its panels and windows after the
-other steps. Until then these bind every change to presentation code as interfaces only; none asks for a player
+SMP is step 15 of the live plan: its audio core is built now, its panels and windows after the other steps. Until then
+these bind every change to presentation code as interfaces only; none asks for a player
 service, a library, a skin system, a second host or a profile switch today.
 
 The player ([plan 02](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)) will run in two
@@ -128,7 +116,7 @@ corruption), and the change names that case and why.
 Use the relevant subset:
 
 - deterministic/source contract tests;
-- visual fidelity/goldens;
+- visual fidelity (how: `Docs/Guides/Visualizer_Proofs.md`);
 - authored scheduler health;
 - source freshness/state age;
 - physical p95/p99/max gaps;
@@ -138,17 +126,13 @@ Use the relevant subset:
 - Settings/recreate/topology;
 - CUSTOM Save/Cancel and scale/viewport round-trip;
 - Bubble's stored reference (L) and the T layer whenever Bubble is affected
-  (`Docs/Guides/Fast_Reactivity_Baselines.md`, `Docs/Guides/Native_Parity_And_Timing_Proof.md`).
+  (`Docs/Guides/Visualizer_Proofs.md`).
 
 Average FPS alone never closes a presentation gate.
 
-## Additional binding safeguards by subject
-These requirements belong to this subsystem. They are not a second global guardrail or a work queue.
+## Stop-and-reassess triggers
 
-### Stop-and-reassess triggers
-
-
-Stop/reassess when:
+Stop and reassess when:
 
 - Bubble/Spectrum/another mode loses authored fidelity/reactivity or a stored Bubble reference fails;
 - visualizer wide/tall viewport support is replaced by final-pixel anisotropic stretch;
@@ -166,11 +150,11 @@ Stop/reassess when:
 - architecture cleanup casually redesigns working family interaction/visual behavior without product intent.
 
 
-### Validation and fallback discipline
+## Validation and fallback discipline
 
 **Work is to at most be marked `[~] AWAITING VALIDATION` until a log, the operator, or an extremely high-confidence test
 proves the required behavior.** Authored code, compilation, source inspection or a plausible mechanism is not `[x]`
-product closure by itself. If acceptance depends on physical Windows/Qt/GL/provider behavior, keep the item awaiting
+product closure by itself. If acceptance depends on physical Windows/Qt/GPU/provider behavior, keep the item awaiting
 validation until that evidence exists.
 
 Prefer event-owned state and explicit lifecycle edges over polling, debounce timers, periodic probes or speculative

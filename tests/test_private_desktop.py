@@ -83,8 +83,8 @@ def test_the_display_listener_is_a_real_window_that_is_never_shown(qt_app):
     holder.pop().destroy()
 
 
-@pytest.mark.parametrize("name", ["Default", "default", "Winlogon", "Screen-saver"])
-def test_windows_own_desktops_are_refused(name):
+@pytest.mark.parametrize("name", ["Default", "default", "Winlogon", "Screen-saver", "Harness"])
+def test_a_desktop_that_a_product_would_not_know_for_ours_is_refused(name):
     from tools.private_desktop import PrivateDesktop
 
     with pytest.raises(ValueError):

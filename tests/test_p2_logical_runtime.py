@@ -1,4 +1,4 @@
-"""The Qt-free logical cadence owner (Current_Plan section 7).
+"""The Qt-free logical cadence owner.
 
 These bars cover the runtime and its mailbox as a mechanism: the thread contract,
 the deadline sequence, generation fencing and lifecycle. Mode fidelity is covered

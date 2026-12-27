@@ -1,4 +1,4 @@
-"""The native core's build guards (native/core, Current_Plan.md item 8b N2.1, decision D5.7).
+"""The native core's build guards (native/core, N2.1, decision D5.7).
 
 Nothing here compiles: the module is built only on GitHub. The CMake file, the module's C++ and the build script are
 read as text, and each guard is checked twice: the real source has it, and the same reading of the source with the

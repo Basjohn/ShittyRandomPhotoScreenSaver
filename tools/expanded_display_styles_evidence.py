@@ -1,4 +1,4 @@
-"""Offscreen renders of the Fullscreen Visualizer's display styles (Current_Plan 1D.2) for the lead's pixel review.
+"""Offscreen renders of the Fullscreen Visualizer's display styles for the lead's pixel review.
 
     .venv/Scripts/python tools/expanded_display_styles_evidence.py --label review
 

@@ -4,7 +4,7 @@ On Vulkan the native core draws inside Qt's frame and writes no Python render or
 ``tools/visualizer_live_check.py`` reports ``frames_per_s 0`` there (20 Nov 2026). This reads Qt Quick's own frame
 cycles instead: the intervals between ``quick_before_frame_begin`` events, outside the lifecycle windows (startup and
 teardown are reported apart, never counted). It is layer T's presentation measure on native paths
-(``Docs/Guides/Native_Parity_And_Timing_Proof.md`` section 4) until the live check reads frame cycles itself, and it
+(``Docs/Guides/Visualizer_Proofs.md`` section 7) until the live check reads frame cycles itself, and it
 works the same on OpenGL, so a Vulkan run and an OpenGL control compare like for like.
 
     python tools/quick_frame_cadence.py TRACE [TRACE ...] [--phases] [--split] [--requests] [--late-ms 16.7]

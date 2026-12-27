@@ -1,10 +1,10 @@
-"""N2.5's proof of the native Spectrum item (Current_Plan.md item 8b), through ``rendering.native``.
+"""N2.5's proof of the native Spectrum item, through ``rendering.native``.
 
 The module (``release/native_module``, built on GitHub) is loaded the product's way, in one child process per graphics
 API (Qt Quick's API is process-wide): OpenGL first, then Vulkan on the module's own instance and devices (D6). No window
 is ever visible: the native item draws into the module's hidden host.
 
-The records are the product route's own (one renderer, Current_Plan.md phase 4): the OpenGL child runs Spectrum's span
+The records are the product route's own (one renderer): the OpenGL child runs Spectrum's span
 of the parity script on the shipped clip GPU-free (``delivered_records``: the deliveries ``native_record_identity.py``
 writes and ``native_stream_player.py`` plays) and keeps them for the Vulkan child. The block, the drawn pixels and
 Vulkan against OpenGL are judged by the stored baselines (``tools/visualizer_replay/reactivity_store.py``, layers L and

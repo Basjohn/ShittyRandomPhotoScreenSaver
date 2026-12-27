@@ -22,7 +22,7 @@ NO_RUNTIME_CONSUMER_KEYS = frozenset({"appearance.favourites", "appearance.conve
 #: Leaves inside a structured change key that nothing outside the Settings window reads: ``{change key: leaf names}``.
 #: The store names a structured root one level down (``widgets.global``), so the leaf is judged inside the net
 #: comparison (``same_ignoring_inert_leaves``). ``widgets`` itself is not loosened; an unknown leaf still counts.
-#: ``settings_opacity_adjust``: read only by the Settings theme and dialog (Live_Settings_L2_Readiness sec. 8, D1).
+#: ``settings_opacity_adjust``: read only by the Settings theme and dialog.
 #: L7-a, family leaves with no runtime reader (audit 7 Dec): Gmail's ``account_slot`` and Reddit's ``exit_on_click``
 #: (their Settings tabs and the layout slots only), the Clock's ``shared_tick`` (parsed into the settings model, read by
 #: nothing) and the preferred sizes no card reads (Abandonment Issues and Achievement Pulse both, Friend Pulse's and
@@ -52,7 +52,7 @@ NEXT_START_KEYS = frozenset({
     "cache.max_items", "cache.max_memory_mb", "cache.max_concurrent", "cache.prefetch_ahead", "queue.history_size",
 })
 
-#: ``ui`` leaves that are user settings (the Settings theme group of Live_Settings_L2_Readiness sec. 2). Every other
+#: ``ui`` leaves that are user settings (the Settings theme group). Every other
 #: ``ui`` leaf is the dialog's own view state (remembered tab, geometry, bucket open states): a session's revert writes
 #: it back like any journaled key, but Revert Changes does not count it as a changed setting.
 UI_USER_SETTINGS = frozenset({"ui.prepare_visualizers", "ui.settings_borders", "ui.window_motion.fade",

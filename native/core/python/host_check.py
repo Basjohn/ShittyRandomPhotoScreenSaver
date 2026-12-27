@@ -1,4 +1,4 @@
-"""N2.2's proof (Current_Plan.md item 8b): the host interface and the frame driver, through ``rendering.native``.
+"""N2.2's proof: the host interface and the frame driver, through ``rendering.native``.
 
 The module (``release/native_module``, built on GitHub) is loaded the product's way and driven in one child process per
 graphics API (Qt Quick's API is process-wide): OpenGL, Vulkan on the module's own instance and devices (D6), D3D11 and

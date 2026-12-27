@@ -5,7 +5,7 @@ render loop and QML root can be fixed before importing Qt.  Graphics and
 surface selection must still happen before QApplication and before any Quick
 window or scene graph is created.
 
-The one backend owner (D10 point 1, Current_Plan.md item 8b N2.7). This module chooses the process's Qt Quick
+The one backend owner (D10 point 1, N2.7). This module chooses the process's Qt Quick
 graphics backend once, and every answer about it comes from here (:func:`active_quick_backend`):
 
 - The product start (``main.py``'s RUN and CONFIG, never PREVIEW, which shows nothing:
@@ -614,7 +614,7 @@ def _learn_upscalers() -> None:
 
 def prepare_upscalers(method: str) -> bool:
     """``method``'s initialisation ("dlss": NGX's; "fsr": FFX's warm context) on every device of the process's native
-    core, now and on each it makes after (ABI 75, 79's ``upscale_prepare``; the Upscalers guide's P3, P4), once a
+    core, now and on each it makes after (ABI 75, 79's ``upscale_prepare``; the Upscalers guide), once a
     process. Whether it was asked now."""
     if method in _owner.upscalers_prepared or _owner.core is None:
         return False
@@ -1282,7 +1282,7 @@ def _admit_gpu_pass_timing(window: Any, host: Any) -> None:
 
 
 def _admit_native_frame_trace(window: Any, host: Any) -> None:
-    """A frame trace: the host's frame phases stamped in C++ (Native_Parity_And_Timing_Proof, a stall's kind, ABI 81),
+    """A frame trace: the host's frame phases stamped in C++ (Visualizer_Proofs 7, a stall's kind, ABI 81),
     switched on here at the host's attach so they run before the scene's own Python trace slots on each signal, and what
     the core recorded (ABI 94, which it counts always), both drained into the trace on the GUI thread at each presented
     frame (queued). No frame trace, nothing is switched on or connected."""

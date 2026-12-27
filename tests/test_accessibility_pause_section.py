@@ -1,4 +1,4 @@
-"""The Accessibility tab's PAUSE section (Current_Plan 13.6; design decision 10): rows come from the spec owner's defaults,
+"""The Accessibility tab's PAUSE section (design decision 10): rows come from the spec owner's defaults,
 are hidden by condition (never merely disabled), commit through the store, and reload from it."""
 from __future__ import annotations
 

@@ -16,6 +16,8 @@ def payload_fixture(tmp_path):
     for relative in (linux_build.BINARY, "install.sh", "srpss.png", "resources/tutuogg.ogg",
                      "resources/jedimodeyall.mp3", "rendering/native/_srpss_native_core.abi3.so",
                      "rendering/native/remote_build_manifest.json", "rendering/native/product_native_identity.json",
+                     "core/audio/_srpss_app_sound.abi3.so", "core/audio/remote_build_manifest.json",
+                     "core/audio/product_native_identity.json",
                      "third_party_notices/README.txt", "third_party_notices/SRPSS/LICENSE.txt"):
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)

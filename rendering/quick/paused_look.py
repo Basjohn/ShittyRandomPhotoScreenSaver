@@ -1,4 +1,4 @@
-"""The PAUSED indicator's look (Current_Plan 13.6; ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` decisions 5
+"""The PAUSED indicator's look (``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` decisions 5
 and 10): a centred label, white at 80 %, inside one rounded white border at 80 %, over the 0.45 dim.
 
 One owner resolves the look from three sources, in this order (the Widget Theme rule ``rendering/quick/widgets/

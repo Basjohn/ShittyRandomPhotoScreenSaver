@@ -1,5 +1,5 @@
 """N5.1's proof of Bubble on the native core as generic mode content with its ambient target and streams (D12, D14,
-D15; Current_Plan.md, N5.1 Bubble), through ``rendering.native``: the item's contract, with the rounds of
+D15; N5.1 Bubble), through ``rendering.native``: the item's contract, with the rounds of
 ``devcurve_check.py`` (the generic modes' harness) and Bubble's own pieces.
 
 The records are the product route's own (``delivered_records``: Bubble's span of the parity script on the shipped clip,
@@ -117,7 +117,7 @@ def _control_pack(filename: str, line: str, replacement: str, *more: tuple[str, 
 def use_control_pack(filename: str, baked: bytes) -> None:
     """The program draws ``baked`` for ``filename`` (``native_stream_player.py``'s shader controls): the card's pass
     (``bubble.frag``) through ``program_values.mode_fragment_pack``, any other pass (the tile pass's
-    ``bubble_tiles.frag``, Current_Plan.md 8.2) through the route's ``_shader_pack``."""
+    ``bubble_tiles.frag``) through the route's ``_shader_pack``."""
     from rendering.native import program_values
     from rendering.quick.visualizer import native_route
 

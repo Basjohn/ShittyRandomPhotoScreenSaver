@@ -1,4 +1,4 @@
-"""Work the native core never does for nothing (Docs/Tasks/Vulkan_Waste_Audit.md, 21 Dec): the wiring, read from the
+"""Work the native core never does for nothing (Docs/Historical_Work/Vulkan_Waste_Audit.md, 21 Dec): the wiring, read from the
 core's sources, and the built core's own answers. The pictures (each saving against the same scene without it) are
 ``native/core/python/spared_work_check.py``'s, on a GPU."""
 from __future__ import annotations

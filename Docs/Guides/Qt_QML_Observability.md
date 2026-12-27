@@ -1,5 +1,10 @@
 # Qt / QML Observability Contract
 
+Python logging is not enough evidence for a Qt Quick application: binding failures, component warnings, signal/slot
+complaints and scene-graph diagnostics travel through Qt's own message handler (a real Clock retirement failure hid
+there while the Python logs looked clean). The capture is permanent, always-on product infrastructure
+(`core/logging/qt_message_capture.py`). Logging families and rotation: [Logging Guide](Logging_Guide.md).
+
 ## Bounded native visual probes
 
 Use isolated CLI/sidecar settings and an external process-tree deadline. On Windows a `.venv` launcher can redirect
@@ -21,16 +26,6 @@ speculating about user launch flags. The Python argv and Windows native process 
 launchers. Failed open/priority/writer paths must log a classified failure; absence of records is a diagnostic problem,
 not proof the operator disabled tracing.
 
-## Purpose
-
-SRPSS has more than one diagnostic plane. Python logging alone is not sufficient evidence for a Qt Quick application.
-
-Qt/QML binding failures, component warnings, signal/slot complaints, scene-graph diagnostics and other Qt messages
-travel through Qt's own message-handler path. This blind spot previously hid a real Clock retirement failure even while
-the Python logs looked clean.
-
-The capture is now **permanent always-on product infrastructure**.
-
 ## Diagnostic planes
 
 | Plane | Primary artifact | Scope |
@@ -44,55 +39,18 @@ Do not silently treat these as interchangeable.
 
 ## Always-on Qt/QML capture
 
-Implementation: `core/logging/qt_message_capture.py`.
-
-Required lifecycle:
-
-```text
-ordinary logging path resolved
--> install Qt message capture
--> configure Quick graphics
--> create QApplication
--> create QQmlEngine / QQuickWindows
--> run application
--> retire all Quick/QML objects
--> return from main / destroy QApplication
--> atexit closes Qt capture
-```
-
-The handler must be installed **before `QApplication` and any `QQmlEngine` are created** and remain active through final
-Qt destruction.
+The handler is installed **before `QApplication` or any `QQmlEngine` exists** (after the log path is resolved, before
+Quick graphics are configured), stays through retirement of every Quick and QML object, and is closed at exit.
 
 ## Sidecar existence is itself evidence
 
-A successful install must eagerly create `screensaver_qml.log` and write a `session_start` marker.
-
-This removes the former ambiguity caused by `RotatingFileHandler(delay=True)`:
+A successful install creates `screensaver_qml.log` at once with a `session_start` marker, so:
 
 ```text
-old clean run:
-main log says capture active
-+ Qt emits zero messages
-+ sidecar file never opens
-=> missing file could mean either "clean" or "capture unavailable"
+file exists + session_start + zero messages  => capture was alive and the Qt/QML plane was clean
+file does not exist                          => setup, path or packaging problem; claim no Qt/QML evidence
+file exists + messages                       => classify every runtime-relevant warning and error
 ```
-
-New contract:
-
-```text
-file exists + session_start + zero messages
-=> capture was alive and Qt/QML plane was clean
-
-file does not exist
-=> capture/setup/path/packaging problem; do not claim Qt/QML evidence
-
-file exists + messages
-=> inspect and classify every runtime-relevant warning/error
-```
-
-The 2026-08-30 17:37–17:40 physical source-mode sidecar is a concrete clean example: `session_start` and `session_end`
-are present, with `messages=0`, empty category/level maps and `write_errors=0`. An almost-empty file is therefore a
-successful clean capture, not missing evidence.
 
 ## Record schema
 
@@ -154,15 +112,6 @@ For any source-mode or installed physical claim involving Quick/QML:
 This does **not** mean every third-party informational Qt line is automatically a product failure. It means the
 diagnostic plane must be intentionally classified rather than ignored.
 
-## Examples of first-class Qt/QML evidence
-
-- `Cannot read property ... of null` during retained model teardown;
-- `QML Image: Failed to get image from provider: image://mediaartwork/...`;
-- required property/component creation errors;
-- invalid signal/slot connection diagnostics;
-- shader/component load failures;
-- scene-graph warnings tied to the current runtime transition.
-
 These messages may identify a functional/lifecycle seam even when Python owners report normal completion.
 
 ## Correlation
@@ -204,22 +153,10 @@ Do not use `os.dup2` merely because it sounds more comprehensive.
 
 ## Tests
 
-Permanent coverage should prove:
-
-- successful install eagerly creates the sidecar;
-- clean session writes start/end markers with zero-message summary;
-- warning/error callback records category + source context;
-- previous Qt message handler is delegated/restored;
-- log-dir relocation does not install a second Qt callback;
-- sidecar metrics count messages/severities/categories;
-- callback exceptions never escape into Qt;
-- capture remains independent of ordinary logger queue state;
-- a real `QQmlEngine` warning reaches the sidecar through Qt's actual message-handler path
-  (`tests/test_qt_message_capture_qml_runtime.py`).
-
-The fake-handler tests exercise callback ownership without requiring a live QML engine. The real-QML probe requires
-PySide6 and must be run in a compatible Windows/runtime environment whenever this capture path changes. Physical/frozen
-acceptance remains separate because even a local `QQmlEngine` probe cannot prove every scene-graph/driver path.
+`tests/test_qt_message_capture_contract.py` (fake handler: eager sidecar, markers, category and source, previous handler
+kept and restored, no second callback on log-dir relocation, counts, no exception into Qt, independence from the logging
+queue) and `tests/test_qt_message_capture_qml_runtime.py` (a real `QQmlEngine` warning; needs PySide6). Run them when
+the capture path changes; a local probe cannot prove every scene-graph or driver path.
 
 ## Native presentation-mode diagnosis (PresentMon / ETW) — ephemeral only
 
@@ -231,70 +168,23 @@ cannot see the present path. Diagnose that with PresentMon **ephemerally, outsid
 the repository** — do not add a presentation-mode logger, tool, or env var to the
 product.
 
-Reusable method (installed at `C:\tools\PresentMon\PresentMon.exe`):
+PresentMon's path and command line are [Tooling](../Reference/Tooling.md) section 4.1. Run it for every present with
+`--qpc_time` (unelevated it reports SwapChainAddress 0x0 and cannot split windows). Correlate:
 
 ```text
-capture-all (works unelevated):
-  PresentMon.exe --timed N --qpc_time --output_file f.csv --stop_existing_session --no_console_stats
-  -> per present: Application, ProcessID, PresentMode, AllowsTearing, TimeInQPC
-  -> unelevated caveat: SwapChainAddress reports 0x0 (cannot split multiple windows apart)
-
-correlate with a composed-desktop detector:
-  dxcam (DXGI Desktop Duplication) captures the actual composed output of one monitor;
-  classify near-black and stale (old-frame-resurface) frames; timestamp each via
-  QueryPerformanceCounter (same QPC clock as PresentMon --qpc_time).
-  For each detected frame, inspect PresentMode within +/-250 ms: did it transition
-  (e.g. "Composed: Copy with GPU GDI" <-> "Hardware: Legacy Flip"), or stay stable?
-
-drive interaction without exiting the screensaver:
-  Win32 SetForegroundWindow (+ AttachThreadInput) changes activation with NO cursor
-  motion, so the mouse-move exit gesture never fires. Never automate real mouse moves.
-
-interpretation:
-  run >=3 launches per condition — launch-to-launch present behavior is variable.
-  flash AT a PresentMode transition -> the transition/promotion is the seam (fix by
-    keeping the window in a stable mode, e.g. the 1px overscan of R-63);
-  flash while PresentMode stays stable -> the transition is NOT the cause; look elsewhere.
+composed-desktop detector: dxcam (DXGI Desktop Duplication) captures one monitor's composed output; classify near-black
+and stale frames and timestamp each with QueryPerformanceCounter (the clock of --qpc_time). For each, read PresentMode
+within +/-250 ms.
+drive interaction without ending the saver: SetForegroundWindow (with AttachThreadInput) changes activation with no
+cursor motion; never automate real mouse moves.
+read: run 3 or more launches per condition (present behaviour varies between launches). A flash at a PresentMode
+transition: that promotion is the seam (keep the window in a stable mode, as R-63's 1 px overscan does). A flash while
+PresentMode stays stable: look elsewhere.
 ```
 
 Do not treat tearing as proof of presentation mode; prove it from the PresentMon
 `PresentMode` column. Independent/hardware flip is an optimization, not a
 correctness requirement — the product must stay correct under ordinary composition.
-
-## Native Media event observation (GSMTC / WinRT) — durable facts
-
-The shared Media runtime (`_SharedMediaRuntimeOwner` + `WindowsGlobalMediaController`)
-is event-driven rather than polled: native GSMTC dirty edges feed the existing
-accepted-snapshot pipeline, with one ~30s reconcile/liveness watchdog. Facts
-proven on the installed projection (re-verify with an ephemeral harness — never
-commit a polling harness, and never add a Media diagnostic env var to the
-product):
-
-```text
-package: pywinrt `winrt` (snake_case projection); event token = EventRegistrationToken
-Manager (GlobalSystemMediaTransportControlsSessionManager, retained after request_async):
-  add/remove_current_session_changed, add/remove_sessions_changed
-Session (GlobalSystemMediaTransportControlsSession, the observed session retained):
-  add/remove_playback_info_changed, add/remove_media_properties_changed,
-  add/remove_timeline_properties_changed
-remove_*(token) cleanly stops delivery.
-callbacks arrive on a NON-main WinRT thread-pool thread ("Dummy-N") -> hop to the UI
-  thread (ThreadManager.run_on_ui_thread) and coalesce; never query/await/decode or
-  touch Qt from the callback.
-the manager AND the observed session must be RETAINED or their subscriptions die
-  (the retired poll path requested a fresh manager per query and discarded it).
-steady Spotify playback: timeline_properties_changed ~0.24 Hz; zero playback/
-  media-properties events while unchanged; zero events when paused/idle.
-```
-
-Coalescing contract: at most one refresh in flight + one pending dirty edge
-(unified with command confirmation; command wins). A timeline coalescing floor
-bounds a chatty provider without a recurring cadence. Observation failure logs a
-loud `[MEDIA_EVENT][DEGRADED]` and relies on the watchdog — the old 1–2.5s active
-poll is never reactivated. The watchdog logs `[MEDIA_EVENT][MISSED_EVENT]` when it
-finds a non-position change no native event delivered. Progress position is not
-interpolated locally, so timeline edges (~4s for Spotify) are the progress-bar
-freshness source — acceptable and comparable to the retired ~2.5s poll.
 
 ## Guardrails
 

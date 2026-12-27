@@ -13,6 +13,7 @@ Negative control (R-184): without the retained-frame drop in ``_activate_pending
 keeps drawing the outgoing mode's last consumed frame for the input at which its fade-out completes, whenever the
 switch changes layout profile (Voxel Sphere, Extruded Spectrum, Waveform Ribbon here): tens of thousands of pixels,
 up to 31 levels, logical digests equal.
+On 27 Dec 2026 those three passed with the drop removed, so R-184 has no live control here.
 """
 import sys
 

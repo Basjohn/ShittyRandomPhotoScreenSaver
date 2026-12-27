@@ -1,4 +1,4 @@
-"""The stored reactivity baselines (``Docs/Guides/Native_Parity_And_Timing_Proof.md`` section 6): per accepted run of
+"""The stored reactivity baselines (``Docs/Guides/Visualizer_Proofs.md`` section 10): per accepted run of
 a mode, layer L's per-input digests and layer P's per-frame pixel hashes per backend, from native-only runs, kept
 compressed under ``tools/baselines/reactivity/`` (never shipped: no build or installer script names ``tools``).
 
@@ -53,10 +53,10 @@ SIDES = ("native", "python")
 ZERO = "00" * DIGEST_BYTES
 L_COLUMNS = ("record", "settings", "card", "blocks", "geometry")
 #: The columns a capture stored before names (format 1) cannot judge: every feature added after it moves them from the
-#: first input, even with that feature off (Fast_Reactivity_Baselines.md 11.2). Reported, never judged, until the
+#: first input, even with that feature off (Visualizer_Proofs.md 10). Reported, never judged, until the
 #: operator's re-baseline converts the capture.
 UNNAMED_NOT_JUDGED = ("settings", "card", "blocks")
-NOT_JUDGED_WHY = "the capture predates names (Fast_Reactivity_Baselines.md 11.2): reported, not judged"
+NOT_JUDGED_WHY = "the capture predates names (Visualizer_Proofs.md 10): reported, not judged"
 RECORD_LAYOUT_WHY = ("the record's layout gained or lost members since the capture (its response view's layout "
                      "fingerprint or schema id is not today's): reported, not judged until the capture is converted")
 #: The guide's margin over the two-run noise floor (OpenGL multisampled frames).
@@ -76,7 +76,7 @@ def speckle_frames(mode: str) -> int:
     return int(ACCEPTED_SPECKLE.get(mode, {}).get("frames", 0))
 
 # ------------------------------------------------------------------------------------------------- tiers and material
-# ``Docs/Guides/Fast_Reactivity_Baselines.md`` sections 3-5 and 8. The recordings and their fixed windows (input
+# ``Docs/Guides/Visualizer_Proofs.md`` section 10. The recordings and their fixed windows (input
 # indices) are the committed manifest's (``tools/recording_corpus.py``); this names which material each mode is judged on.
 
 #: Every native Visualizer mode's tier: 1 high risk, 2 lower risk. A mode not listed is Tier 1 (``tier``): the agent
@@ -91,7 +91,7 @@ DEFERRED_MODES = {
     'sphere': 'Operator 1 Dec: current Sphere reactivity is poor; intentionally unprotected placeholder until it improves.',
     'concrete_rain': 'No baseline yet: its music mapping is a placeholder (Docs/Tasks/Design/Concrete_Rain.md, step 6).',
 }
-_TIER2_DECISION = ("Fast_Reactivity_Baselines.md section 3, 30 Nov 2026 (operator): simpler reaction/render path for "
+_TIER2_DECISION = ("Visualizer_Proofs.md section 10, 30 Nov 2026 (operator): simpler reaction/render path for "
                    "which a lighter permanent fingerprint has proven sufficient")
 #: The recorded decision for every mode below Tier 1 (a demotion is a lead/operator decision, never an agent's).
 TIER_DECISIONS: dict[str, str] = {mode: _TIER2_DECISION for mode, level in TIERS.items() if level == 2}
@@ -179,7 +179,7 @@ def _branch_sentinels(mode: str, window: tuple[str, str]) -> tuple[Sentinel, ...
 SENTINELS: dict[str, tuple[Sentinel, ...]] = {
     # Candidate: literal finite High representatives; native aggregate gate remains open (guide18.11).
     # Neon Lake's branch runs are a pairwise covering set of its eight switches (reactivity_settings._neon_edges): the
-    # settings own the set, the names are theirs without the colon (Fast_Reactivity_Baselines 1.2).
+    # settings own the set, the names are theirs without the colon (Visualizer_Proofs 10).
     "shockwave_grid": _branch_sentinels("shockwave_grid", ("human_heavy1", "neon_branch")),
     "waveform_ribbon": (
         Sentinel("waveform_stages", "", ("anything_mixed2", "waveform_stages"), ("L", "P")),
@@ -548,7 +548,7 @@ def _es_switches(variant: tuple) -> tuple:
     return tuple(variant)
 
 
-#: The modes whose branch runs are a pairwise covering set (Fast_Reactivity_Baselines 1.2) and their tuple as switches:
+#: The modes whose branch runs are a pairwise covering set (Visualizer_Proofs 10) and their tuple as switches:
 #: ``uncovered_variants`` asks for every pair of switch values the mode can draw, not for every program variant.
 PAIRWISE_SWITCHES = {"shockwave_grid": _neon_switches, "extruded_spectrum": _es_switches}
 
@@ -660,7 +660,7 @@ def select_material(mode: str, *, recording: str | None = None, window: str | No
 
 def path(mode: str, layer: str, api: str | None = None, store: Path | None = None) -> Path:
     if layer == "P" and (store is None or Path(store).resolve() == STORE):
-        raise Refused("pixels are not stored in the repository (Fast_Reactivity_Baselines.md 9): compare the tree before "
+        raise Refused("pixels are not stored in the repository (Visualizer_Proofs.md 2): compare the tree before "
                       "a change with the changed one, owner_render_parity.py --native-only --against")
     folder = Path(store) if store is not None else STORE
     name = f"{mode}_{layer}" if layer == "L" else f"{mode}_{layer}_{api}"

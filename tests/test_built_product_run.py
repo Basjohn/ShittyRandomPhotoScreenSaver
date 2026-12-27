@@ -193,6 +193,8 @@ def test_the_first_draw_is_counted_from_the_modes_own_first_second():
 
 @pytest.mark.parametrize("name, unwanted", [
     ("_srpss_audio_core.pyd", True), ("_srpss_audio_listener.pyd", True), ("first.APE", True), ("client_secrets.json", True),
+    ("Qt6Multimedia.dll", True), ("QtMultimedia.pyd", True), ("ffmpegmediaplugin.dll", True), ("avcodec-63.dll", True),
+    ("_srpss_app_sound.pyd", False), ("libavif-16.dll", False),
     ("settings_v3.json", True), ("_srpss_native_core.pyd", False), ("_portaudiowpatch.pyd", False), ("tutuogg.ogg", False),
     ("SystemAudioOSDPresentation.qml", False), ("media-player-nine.srappearance", False)])
 def test_the_music_players_parts_and_private_files_are_unwanted_and_the_products_own_are_not(name, unwanted):

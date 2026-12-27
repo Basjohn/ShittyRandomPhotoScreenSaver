@@ -61,9 +61,10 @@ and features must be very gentle on SSDs but still get the job done."
 
 - [ ] Every test, tool and measurement plays into **memory**: the core has an output that renders on a test clock. It is
   the default everywhere outside the finished product.
-- [ ] No real output device is opened on the operator's machine, shared, exclusive or silent, without their yes for that
-  one run. The core refuses unless the caller names the run's consent; no test, script or agent can give it. The yes is
-  asked for with what will play, how loud and how long.
+- [ ] No test, script or builder opens a real output device on the operator's machine, not even silently. The lead may,
+  for a technical reading that memory cannot give (their standing yes, 27 Dec 2026): rarely, softly, briefly, shared
+  with what else plays, and recording our own program's output only, never another's. Exclusive use needs their yes to
+  that one run. The core refuses unless the caller names the run's consent.
 - [ ] A run with consent is **soft**: a limiter behind everything holds it at -40 dBFS peak or less, it starts from
   silence with a fade, and the system's and other programs' volume are never changed.
 - [ ] Exclusive output takes the device from everything else, so it needs a yes of its own that says so.

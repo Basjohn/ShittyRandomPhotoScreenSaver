@@ -15,7 +15,7 @@ stalk's own bent point, so it never comes loose). The bend is worked out from th
 
 Everything is lit from the bright window in the surface over the valley. A leaf is thin: light behind it comes through
 it. The water between the eye and a surface veils it toward the backdrop's own water (``basinMedium``, the one function
-both read). Vulkan only: the Python OpenGL renderer draws the mode without it.
+both read). Vulkan only: on OpenGL the mode is drawn without it.
 """
 from __future__ import annotations
 

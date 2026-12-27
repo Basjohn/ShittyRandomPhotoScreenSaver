@@ -2,13 +2,10 @@
 
 ## Summary
 
-The lead's design (25 Dec 2026) for the box of that name in [QoL](../QoL.md): the app notes every pipeline it ever asks
-the driver for, a finished list ships with it, and a small process of its own compiles what is on the lists before
-anyone waits for it, quietly while Settings is open. The saver says what it waits for when it must. Being built. It is
-built after step 7 of the core's small changes, which carries the six things it needs of the core. The next public
-release waits for it. Rewritten the same day after an audit against the code ([what
-changed](#what-the-first-audit-changed)); a second audit found the approach sound, and its points are in the text (26
-Dec).
+The app notes every pipeline it ever asks the driver for, a finished list ships with it, and a small process of its own
+compiles what is on the lists before anyone waits for it, quietly while Settings is open; the saver says what it waits
+for when it must. The box it answers is in [QoL](../QoL.md). Built and in main; the app's own list is not made yet. Left
+before the next public release: the whole list made and proved by the lead, then `--check` in the release build.
 
 ## Index
 
@@ -162,76 +159,37 @@ preparer finds another card than the head names, it prepares nothing.
 
 ## What the core gives
 
-Goes into [step 7](../NativeCoreOneBuild.md) of the core's small changes:
+In the core (ABI 92 and 93; what Python calls is in `rendering/native/pipelines.py`):
 
-1. **One door for every pipeline.** Some thirty places in the core make one, most of them outside the warm-up; each goes
-   through one function, the mesh passes' too. It takes the recipe, its key, the time, and whether a frame waited for
-   it. It also says who asked (window, twin, list). Once a pipeline, nothing in a frame that makes none: a shader is
-   hashed once, when it is unpacked, because a transition builds its program anew at every run; keys already known are
-   dropped in memory. A test over the source refuses `newGraphicsPipeline`, `newComputePipeline` and
-   `vkCreate...Pipelines` outside the door's file.
-2. **A recipe as bytes,** written and read back, the mesh kind included (all of `MeshPipelineState` with its stage
-   limits, which has no recipe yet), with a key that is the same in every process and on every start: a hash over all of
-   it, the shaders by the code the driver gets. Today's key of the shaders alone stays beside it, because it keeps two
-   threads from compiling the same shaders at once.
-3. **Compile these recipes,** without a content or a scene. In two places: in a process with nothing but a device, on a
-   card with a single queue too; and on the compile
-   threads of a running app, so that the next transition is ready while the photo before it stands ([finding
-   3](../../Audits/Code_Audit_Native_Core_2026-12-24.md#3-the-start-of-a-transition)). Each answers: made, skipped,
-   failed, how long, why. **The core finds its own built-in shaders by the same hash:** about fifty are in no pack,
-   `mode.vert`, under nearly every mode, among them. **On a running app a list gives way:** its batches start only when
-   no content's batch waits, never on the last free compile thread, can be dropped, and with a single compile thread
-   there are none; with several displays one of them takes the list.
-4. **Who asked.** The call that hands over a program carries a label (mode, preset or transition), and a content reports
-   the keys it uses, not only those it made: a second preset with the same pipelines makes none and would never be
-   named.
-5. **How many compiles are in flight,** one new count for the process, those on the drawing thread included, so that the
-   app can end without waiting for them. The rest of that is Python's (`core/process_end.py` learns to end with the true
-   exit code, 0 included). Where the seconds go at the end today is measured first; the core's own teardown is not where
-   they are.
-
-6. **A salt for the proof,** a harness entry: a number that changes what the driver gets after the key is made. A salted
-   pack has a hash no list knows, so the proof would prepare nothing; and the built-in shaders are in no pack.
-
-With these, mesh pipelines are prepared like the others (step 7's first box).
+- **One door for every pipeline**, which takes the recipe, its key, the time and whether a frame waited, and says who
+  asked. A test over the source refuses `newGraphicsPipeline`, `newComputePipeline` and `vkCreate...Pipelines` outside
+  the door's file.
+- **A recipe as bytes**, the mesh kind included, keyed by a hash that is the same in every process and start.
+- **Recipes compiled without a content or a scene**: in a process with nothing but a device, and on a running app's
+  compile threads, where a list gives way (never on the last free thread, can be dropped, none with a single thread).
+  Each answers made, skipped, failed, how long, why. The core finds its built-in shaders by the same hash.
+- **Who asked**, a count of compiles in flight (`core/process_end.py` ends with the true exit code), and a salt for the
+  proof.
 
 ### Where the core differs from these words
 
-Built on 26 December as ABI 92, and changed by its audit as ABI 93; what Python calls is in
-`rendering/native/pipelines.py`. All six are given. These are the places where the app's side must not go by the words
-above:
-
-- **A label belongs to the item, not to the call that hands over a program** (`CompositeItem.label`). A second preset
-  often keeps the program that stands and only changes its settings, and a transition's fields go to the core before its
-  program does; neither would have been named. It is set just before the settings, the fields or the program, and what
-  the item draws with from then on is told under it, whoever made it.
-- **Four can have asked, not three:** `job` is a field's pipeline, made on the job thread; no frame waits for it. What
-  the OpenGL warmer links counts as `list`.
-- **Notes are fetched** (`take_notes`), at the app's own quiet moments: the first pipeline of each key that each asker
-  made, and each label's keys, each told once a process.
-- **A shader is hashed at its first use,** once a process and by its code, not when it is unpacked: a program built anew
-  at every transition costs a look-up.
-- **An entry is its key, its bytes and its packs** (`Listed`), so a list of a hundred modes is never in memory as a
-  whole, and the app decides what it reads. A pack too many does no harm. Bytes that are not the key's are refused, so a
-  damaged file costs its entry and nothing else.
-- **The code decides, not the recipe:** what is asked of the card is read from the shaders that were found. A recipe
-  that says anything else of them is skipped, and so is one that no pipeline can be like.
-- **A list on a running app has a ticket** and is asked how far it is; it calls nobody. When its window goes it is
-  dropped, and says so: who still wants it gives it to the next window. What it compiles is kept by the driver alone,
-  never in the core's own cache files.
-- **A capability the core does not know is a skip** with its reason, never a try: a driver may crash on it. "Skipped"
-  always means that no driver was asked, "failed" that one refused.
+- **A label belongs to the item** (`CompositeItem.label`), set before the settings, the fields or the program.
+- **Four can have asked:** `job` is a field's pipeline made on the job thread. The OpenGL warmer counts as `list`.
+- **Notes are fetched** (`take_notes`) at the app's quiet moments, each key and label once a process.
+- **A shader is hashed at its first use**, not when unpacked. **An entry is its key, bytes and packs** (`Listed`), so a
+  list is never whole in memory; bytes that are not the key's are refused.
+- **The code decides, not the recipe:** what is asked of the card is read from the shaders found. A capability the core
+  does not know is a skip with its reason, never a try. "Skipped" means no driver was asked.
+- **A list on a running app has a ticket** and is asked how far it is. It is dropped with its window, and its compiles
+  are kept by the driver alone.
 
 ### What the first audit changed
 
-The first design had the preparer play each mode on a hidden host "through the product's own route". Read against the
-code by someone who did not write it (25 Dec), that asks for other pipelines than the saver does, in more ways than one
-could list for good: what the card can do is learned only by a real window, the shading rate and the upscaler come from
-the display manager, programs follow bar counts, card styles and a loaded picture, and most pipelines are made outside
-the part it would have waited for. Each new mode would have brought its own exception. Noting what was really asked ends
-the whole kind, needs less of the core, and serves the transitions besides. Kept from the audit too: no file of ours in
-the preparer, no record of a start, the running saver's real name, one compile at a time, and who notices a forgetful
-driver.
+The first design had the preparer play each mode on a hidden host. That asks for other pipelines than the saver does
+(what the card can do is learned by a real window, programs follow bar counts, card styles and pictures, most pipelines
+are made outside any part one could wait for), and each new mode would have brought its own exception. Noting what was
+really asked ends the whole kind. Kept: no file of ours in the preparer, no record of a start, the running saver's real
+name, one compile at a time, and who notices a forgetful driver.
 
 ## As built
 
@@ -428,136 +386,44 @@ This is what the code does; only the NVIDIA card here has been seen doing it.
 
 ## Steps
 
-- [x] The core's six, with step 7, each with its control (ABI 92, in main since 26 December).
-- [x] [What its audit
-  asks](../NativeCoreOneBuild.md#step-7-mesh-pipelines-are-made-ahead-and-the-core-notes-and-remakes-its-pipelines) of
-  the core before the first list is handed over (ABI 93, in main since 26 December).
-- [~] The two lists and their one owner ([how](#as-built)): read, joined, written, a changed head, an entry without its
-  shader, a wrong mark. An index from a shader's hash to its pack, made where the packs are baked; what is in no pack
-  the core finds itself. No graphics in its tests.
-- [~] The tool that makes the app's list ([how](#as-built)). It says beforehand how many runs and minutes; by default
-  only the parts that changed. The lead runs it before a release.
+- [x] The core's side, each with its control (ABI 92 and 93).
+- [~] The two lists and their one owner ([how](#as-built)).
+- [~] The tool that makes the app's list; the lead runs it before a release.
 - [ ] The release build asks it (`--check`), once the first list is in ([where](#for-a-release)).
-- [~] The preparer ([how](#as-built)), started by hand first, killed at random moments and started again.
-- [~] The saver's call that ends it, and the app's end that waits for nothing ([how](#as-built)).
+- [~] The preparer, started by hand first, killed at random moments and started again.
+- [~] The saver's call that ends it, and the app's end that waits for nothing.
 - [~] [The proof](#proof): three Visualizers and one transition, then every mode's first preset at another size and
-      scale.
+  scale.
 - [ ] The whole list, made and proved [for a release](#for-a-release). The lead's.
-- [~] Who compiles and who judges ([how](#as-built)), with the audit's eleven points on the first part. Its
-  [first proof](#proof) did not hold, so nothing is compiled while a Visualizer runs; beside Settings it holds.
-- [~] The strip in Settings and in Guided Setup, and the one setting ([how](#as-built)).
-- [~] The saver's line and bar on the card ([how](#as-built)).
-- [x] The next transition's recipes during the photo before it: [not built](#left-out-on-purpose).
-- [ ] An audit by someone who did not build it, before the merge.
+- [~] Who compiles and who judges; nothing is compiled while a Visualizer runs.
+- [~] The strip in Settings and Guided Setup, and the one setting.
+- [~] The saver's line and bar on the card.
 
 ## Proof
 
-- **Nothing is asked for that was not ready.** Shaders no driver has seen (the door's salt, one number for the preparer
-  and the saver, and empty cache folders), the preparer, then every mode's first preset in the saver's own window at
-  another size, scale and display: the door counts how many pipelines took their full time, twins too, and it is none.
-  This is the proof that matters. Control: one entry taken out of the list gives exactly one.
-  - *First part, 26 December: it holds* (`tools/shader_preparation_proof.py`,
-    `.artifacts/evidence/native_core/shader_preparation/20261226_first_proof`). The list was made in the Visualizers'
-    card, the savers showed them over the whole display, 15 seconds each. 94 pipelines were prepared in 18 seconds, one
-    after the other.
+**Nothing is asked for that was not ready.** Shaders no driver has seen (the door's salt and empty cache folders), the
+preparer, then the shown presets in the saver's own window at another size, scale and display: no pipeline takes its
+full time. Control: one entry taken out of the list gives exactly one. The tool is `tools/shader_preparation_proof.py`
+(`--show`, `--as-display`, `--control`, `--beside`), under a program name of its own. Held on 26 December:
 
-    | Shown | Asked for | In the list, s | Took, s | Longest, ms | In full | Not in the list |
-    | --- | --- | --- | --- | --- | --- | --- |
-    | Extruded Bubble, Night Water | 52 | 6.5 | 0.3 | 30 | 0 | 0 |
-    | Waveform, Rain Slick | 52 | 12.4 | 0.4 | 25 | 0 | 0 |
-    | Spectrum, Organs | 8 | 0.4 | 0.0 | 5 | 0 | 0 |
-    | Exploding Tiles | 18 | 0.4 | 0.1 | 26 | 0 | 0 |
-    | Control: Night Water without its longest | 52 | 6.5 | 1.2 | 963 | 1, that one | 0 |
+- every Visualizer's first preset and Exploding Tiles, listed at 3840x2160 and 150% and shown at 1920x1080 and 100%:
+  nothing in full, nothing unlisted (161 pipelines, 49 s); a list made at one size and scale serves another
+  (`.artifacts/evidence/native_core/shader_preparation/20261226_first_presets_other_size`). Not shown: a real second
+  monitor.
+- the running app compiling beside its open Settings: the interface thread is silent no longer than without it (99 of
+  100 within 13 to 15 ms), and a Visualizer's first frame after Settings closes comes as fast; frames are late only
+  until what was in flight ends, at most the longest pipeline (4.7 s, Concrete Rain's) (`20261226_settings_itself`,
+  `20261226_beside_settings`).
 
-    The first try did not hold, and showed [two of one name](#two-of-one-name): another tool's Python ran beside it. The
-    proof runs under a name of its own since.
-  - *Every mode's first preset at another size and scale, 26 December: it holds, and **a list made at one size and scale
-    serves another.*** The list of 161 was made in the Visualizers' card on a 3840 x 2160 display at 150%; the savers
-    showed each over the whole of a 1920 x 1080 one at 100% (`--as-display`: the saver takes its display for a smaller
-    one, and its window is that size). Prepared in 49 seconds
-    (`.artifacts/evidence/native_core/shader_preparation/20261226_first_presets_other_size`).
+**It did not hold while a Visualizer plays,** so the app does not compile then: some 80 of 3,600 frames came late
+(99 of 100 within 23 ms against 13). The cause was not found; it is not the compile threads' priority, which stays usual
+(a low thread could not be raised again on Linux) (`20261226_running_app`, `20261226_priority`).
 
-    | Shown | Asked for | In the list, s | Took, s | Longest, ms | In full | Not in the list |
-    | --- | --- | --- | --- | --- | --- | --- |
-    | Spectrum, Organs | 8 | 0.4 | 0.0 | 6 | 0 | 0 |
-    | Oscilloscope, Phosphor | 14 | 0.2 | 0.0 | 6 | 0 | 0 |
-    | Bubble, Deep Sea Abyss | 13 | 0.5 | 0.0 | 7 | 0 | 0 |
-    | Spline Curve, Deep Blue | 8 | 0.2 | 0.0 | 7 | 0 | 0 |
-    | Voxel Sphere, Mirror Ball | 12 | 0.5 | 0.0 | 7 | 0 | 0 |
-    | Extruded Spectrum, Silver Shine | 13 | 0.3 | 0.1 | 26 | 0 | 0 |
-    | Neon Lake, Cloud Haven | 31 | 9.5 | 0.5 | 63 | 0 | 0 |
-    | Extruded Bubble, Night Water | 52 | 6.4 | 0.3 | 23 | 0 | 0 |
-    | Waveform, Night Drive | 52 | 12.2 | 0.6 | 34 | 0 | 0 |
-    | Concrete Rain, Amber Night | 36 | 18.7 | 0.7 | 94 | 0 | 0 |
-    | Exploding Tiles | 18 | 0.4 | 0.1 | 35 | 0 | 0 |
-
-    No entry differs: a size is a number the shaders are given, and no pipeline is made for one. Not shown: a real
-    second monitor.
-  - *The running app compiles for itself beside its Settings, 26 December: it holds* (the same tool with `--beside`,
-    `.artifacts/evidence/native_core/shader_preparation/20261226_beside_settings`). Settings is open over a hidden saver
-    that shows Spectrum's Organs over the whole display, parked, while 161 pipelines new to the driver compile. Every
-    page is shown and scrolled, twice without the compile and once with it; the interface thread's silences, in ms:
-
-    | | 99 of 100 within | Longest | Above 33 |
-    | --- | --- | --- | --- |
-    | Without, two walks | 13.4 | 79.2 (Guided Setup's page) | 2 |
-    | While it compiles | 14.8 | 45.0 (the same page) | 1 |
-
-    No page is silent for longer than 33 ms that is not so by itself.
-    - *Settings closes in the middle of it:* the Visualizer's first frame comes after 71 ms (148 without), and the hole
-      while its session is renewed is the same (284 and 295 ms). Of its first five seconds' frames 16 are late (5
-      without), nearly all of the difference within the first 0.6 seconds and none above 27 ms: until what was in flight
-      had ended, after 0.7 seconds. **That can be two pipelines, for as long as they take:** the longest of this list is
-      one of Concrete Rain's, 4.7 seconds.
-    - *A second program of the name* beside it neither judged nor prepared, and left the marks alone.
-    - *Again once Settings gives the orders itself* (`20261226_settings_itself`): 13.0 and 13.5 ms, the longest 83.4
-      without and 26.5 with it, nothing above 33 ms only with it; the first frame after the close 139 and 74 ms.
-  - *The running app compiles while a Visualizer plays, 26 December: it did not hold,* and is not done since.
-    (`.artifacts/evidence/native_core/shader_preparation/20261226_running_app`.) Two runs: a hidden saver shows
-    Spectrum's Organs over the whole display, 15 seconds without and then some 41 seconds while it compiles a list of
-    161 pipelines.
-    - What it is for holds: Night Water, Amber Night and Exploding Tiles, each in a new saver after the first run, had
-      nothing in full and nothing that was not listed (6.4, 18.7 and 0.4 s in the list; 0.4, 0.4 and 0.1 s taken).
-    - **The frames do not:** a frame counts as late above one and a half times the usual gap.
-
-      | Run | Late without | Longest without, ms | Late while it compiles | Longest, ms | 99 of 100 within, ms |
-      | --- | --- | --- | --- | --- | --- |
-      | 1 | 0 of 1350 | 13.8 | 83 of 3589 | 63.3 | 12.8, then 23.1 |
-      | 2 | 0 of 1349 | 16.2 | 80 of 3709 | 64.1 | 13.0, then 22.4 |
-
-      In run 2, 29 of the 80 lie within 20 ms of the moment one helping is counted and the next handed over, 17 of the
-      23 above 30 ms among them; chance would put some five there. The other 51 lie elsewhere, 6 of them above 30 ms. In
-      most late ones it is the Visualizer's own next step that comes late, not the drawing. The Python of a change of
-      helpings took up to 116 ms; that is mended. The core's `submit` takes 0.2 ms at most.
-    - **It is not the compile threads' priority, so they keep the usual one** (26 December,
-      `.artifacts/evidence/native_core/shader_preparation/20261226_priority`). Four runs one after the other, no other
-      run beside them: the same saver, 15 seconds without, then the same list with its three compile threads at
-      the usual or at the lowest priority.
-
-      | Run | Priority | Late without | Late while it compiles | Longest, ms | 99 of 100 within, ms | List, s |
-      | --- | --- | --- | --- | --- | --- | --- |
-      | 1 | usual | 0 of 1350 | 68 of 3451 | 72.0 | 13.5, then 23.0 | 39.1 |
-      | 2 | lowest | 0 of 1350 | 68 of 3141 | 62.1 | 13.4, then 25.6 | 35.7 |
-      | 3 | lowest | 1 of 1350 | 68 of 3106 | 59.2 | 13.6, then 27.6 | 35.3 |
-      | 4 | usual | 0 of 1351 | 85 of 3119 | 58.5 | 13.2, then 28.0 | 35.5 |
-
-      Two runs of one priority lie as far apart as the two priorities. The processor is not what is short: the three
-      threads together used about one of its 24. A low thread that holds a lock of the driver did not show either, but
-      there is nothing to win by the risk. On Linux it could not be taken back: a program without rights may lower a
-      thread and never raise it, so a pipeline somebody begins to wait for would stay slow. What makes the frames late
-      is not found; it does not press, for the app does not compile beside a playing Visualizer.
-- **The app's list is not stale:** every shader it names exists, every shipped mode and transition is in it. A changed
-  preset or a pass's state alters a pipeline without touching a pack, so the list also stores a fingerprint of the
-  packs, the core with its built-in shaders, `rendering/native` and the presets, and the release step refuses another.
-  No graphics, so it runs with every change of a pack.
-- **Killed in mid-compile** and started again: it goes on, and repeats at most the compile that was in flight.
-- **A cold start** of every mode with and without preparation: time to the first picture, beside a warm start.
-- **The saver starts while it compiles:** no frame of the saver is later than without it.
-- **The strip and the line** as pictures in a light and a dark theme, and at the narrowest Settings window.
-
-*Before it is sent off* (the lead's gate, run again when the core's build is in): the cold runs salt the shaders and
-never touch the driver's own store or the user's cache. The likeliest waste is polishing the strip before the first
-proof holds.
+Also held: **the app's list is not stale** (every shader it names exists, every shipped mode and transition is in it,
+with a fingerprint of packs, core, `rendering/native` and presets). Still to prove: killed in mid-compile and started
+again it repeats at most the compile in flight; a cold start of every mode with and without preparation; the saver
+starts while it compiles with no frame later; the strip and line as pictures in a light and a dark theme at the
+narrowest Settings width.
 
 ## Left out on purpose
 

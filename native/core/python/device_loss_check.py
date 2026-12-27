@@ -1,4 +1,4 @@
-"""N3.6's lifetime proofs: the device-loss rebuild and the release timing (Current_Plan.md item 8b, "N3.6 Lifetime";
+"""N3.6's lifetime proofs: the device-loss rebuild and the release timing ("N3.6 Lifetime";
 research ``Docs/Future_Work/Native_Core_QRhi_Research_N3.md`` sections 11 and 12; ``native/core/src/host_adapter.cpp``,
 ``frame_driver.cpp``, ``vulkan_context.cpp``).
 

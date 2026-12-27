@@ -67,29 +67,9 @@ Raw `print()`/stdout written outside Python logging is outside this formatter co
 
 ## Always-On Qt / QML Diagnostic Plane
 
-Qt/QML messages do **not** originate in the ordinary Python logging pipeline. A clean `screensaver.log` is therefore not
-sufficient Quick-runtime evidence.
-
-`core/logging/qt_message_capture.py` installs one process-scoped Qt message handler before `QApplication` / `QQmlEngine`
-creation and writes a direct, bounded `screensaver_qml.log`. The capture remains alive through final Qt teardown.
-
-The sidecar is always on, even when no optional logging flags are enabled. A successful install eagerly creates the file
-and writes `session_start`; final atexit writes `session_end` plus severity/category counts. This deliberately
-distinguishes a clean Qt/QML run from a failed/missing capture.
-
-The Qt/QML sidecar records milliseconds, severity, PID, thread, sequence, category, source file/line/function when
-available, and message. It is synchronous/direct rather than routed through `SRPSSLogWriter`, because the channel exists
-specifically to retain Qt/QML diagnostics that may occur during queue saturation/closing/native failure.
-
-For source-mode/installed Quick acceptance, inspect `screensaver.log` and `screensaver_qml.log` together. Unexpected QML
-binding/component/provider/signal/slot/scene warnings are first-class evidence.
-
-Permanent capture tests: `tests/test_qt_message_capture_contract.py` (fake-handler contract) and
-`tests/test_qt_message_capture_qml_runtime.py` (real QQmlEngine warning path; requires PySide runtime).
-
-The capture is **not** a process-level stderr redirect. Raw non-Qt native fd-2 writes remain outside ordinary
-release-file capture; Diagnostic `faulthandler` is a separate direct fatal plane. See
-`Docs/Guides/Qt_QML_Observability.md` before adding an OS-level stderr tee.
+Qt/QML messages do not come through Python logging, so a clean `screensaver.log` is not Quick-runtime evidence. A
+process-wide handler always writes `screensaver_qml.log` (capture, fields, tests and the raw-stderr boundary:
+[Qt/QML observability](Qt_QML_Observability.md)); acceptance reads both logs.
 
 ## Dedicated Families
 
@@ -224,18 +204,6 @@ count over making every individual rotation huge.
 
 `diagnostic_crash.log` is a separate bounded direct crash channel and is not part of the
 ordinary queued retention table.
-
-## Cache Routing
-
-The GL program-cache producer declares structured `cache` ownership. Its visible
-`[GL CACHE]` text remains for people and parsers, but no longer controls routing.
-
-Routine `[GL CACHE]` INFO belongs in `screensaver_cache.log` and is absent from main when
-that sidecar is active. Genuine `[GL CACHE]` WARNING+ remains visible in both unless a
-producer deliberately classifies a warning as diagnostic-only with the sidecar-only marker.
-
-Unmigrated cache producers retain compatible token/name fallback. Do not regress them by
-lowering useful records to DEBUG or deleting evidence.
 
 ## Execution Architecture
 
@@ -393,29 +361,3 @@ The main log is the spine. The sidecars are the detailed forensic payload. And t
 - no console formatting that becomes a persistence dependency;
 - no Quick/QML physical acceptance based only on the Python log;
 - no OS-level stderr tee without explicit crash/subprocess/console semantics.
-
-## Additional binding safeguards by subject
-These requirements belong to this subsystem. They are not a second global guardrail or a work queue.
-
-### Diagnostic screenshot and Edit glyph gate
-
-
-- A diagnostic screenshot is a **single explicit operator key edge** (`\`) in Python source or the exact dedicated
-  diagnostic executable only. The standard frozen executable must not register a screenshot action, hook render/frame
-  callbacks, create a screenshot worker at idle or write captures. One-off QScreen grabs may return QPixmap at the Qt
-  boundary; convert to an owned QImage immediately, then perform PNG encoding away from the GUI thread. `captures/` is
-  ignored and excluded from distributed source payloads. Verify actual OpenGL scene pixels on Windows instead of
-  assuming a successful PNG is correct.
-- **Ctrl+\\** (operator, 18 Dec) saves the **whole display** the focused SRPSS window is on, uncropped, under the same
-  gate (`capture_allowed`) and the same one-at-a-time lock and detached writer (`rendering/quick/diagnostic_capture.py`
-  `capture_whole_screen`): from a saver display through its input controller, from Settings through a window shortcut
-  (`attach_screen_capture_shortcut`, holding its dialog weakly) that a frozen release never installs, and from the
-  Studio through its shell's key handler (`StudioBridge.captureScreen`, asked only where `screenCaptureAllowed`). Ctrl
-  with Alt (AltGr layouts) stays the widget capture. `\` alone still crops to the hovered widget. Tests:
-  `tests/test_r38_capture_native.py`.
-- Glyph visibility is subject to **Interaction Mode or Ctrl-held admission**, never the ordinary exit-click path. Hover
-  is event-driven and independent of Widget Glow on Hover/Jedi Mode. Every Edit-only glyph must eventually dispatch via
-  the existing CustomLayoutSession and model, with one identity/generation, entry acknowledgment and fail-closed
-  cancellation. Never duplicate Edit/session/geometry owner, use fake clicks, show the Edit Hide Controls wedge outside
-  Edit, or install timers/polling. The initial R38 hover wiring covers the Camera Reset glyph only; do not infer full
-  action parity until implemented and tested.

@@ -1,4 +1,4 @@
-"""The block arena's layout (Current_Plan.md item 8b, N3.2; decision D15 point 3; ``native/core/src/mesh_buffers.h``
+"""The block arena's layout (N3.2; decision D15 point 3; ``native/core/src/mesh_buffers.h``
 ``arenaLayout``), mirrored GPU-free so a test can hold the core's plan to it.
 
 Every block a content draws with (each pass's own, a batched pass's one copy a batch, the conventions, the clears', the

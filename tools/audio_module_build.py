@@ -3,8 +3,9 @@ download: the part of the remote build contract that differs from the graphics c
 counts is what the file depends on, its ABI and that it passed its own check.
 
 ``tools/github_remote_build.py`` owns everything else (its targets ``audio_module`` and ``audio_module_linux``,
-dispatch, download, hashes, publication into ``release/``) and calls this module for those two. Each builds two modules:
-the audio core, and beside it the test player's own (``tools/smp_player.py``), in which a press on Play opens a device.
+dispatch, download, hashes, publication into ``release/``) and calls this module for those two. Each builds three modules
+from the same sources: the audio core, the test player's own (``tools/smp_player.py``), in which a press on Play opens a
+device, and the one the products carry (``core/audio/app_sounds.py``), in which the app plays its own short sounds.
 
     python tools/audio_module_build.py stage --target audio_module --build-dir DIR      (the workflow's own step)
 """
@@ -28,7 +29,10 @@ from rendering.native.runtime_check import read_imports  # noqa: E402
 from tools.linux_native_inventory import glibc_problems  # noqa: E402
 
 SOURCE = "native/audio"
-MODULE_NAME, LISTENER_NAME = "_srpss_audio_core", "_srpss_audio_listener"
+MODULE_NAME = "_srpss_audio_core"
+#: The modules beside it, by the report of each one's own check: its name and its folder beside the core's.
+BESIDE = {"listener": ("_srpss_audio_listener", "audio_listener"), "app": ("_srpss_app_sound", "app_sound")}
+MODULES = {"check": MODULE_NAME, **{report: name for report, (name, _) in BESIDE.items()}}
 #: Licence texts of the code compiled in, copied from the sources by the build and carried beside the module.
 LICENCES_DIR = "licences"
 
@@ -73,15 +77,16 @@ def file_problems(path: Path, platform: str) -> list[str]:
     return problems + glibc_problems(facts, GLIBC_FLOOR)
 
 
-def listener_folder(payload: str) -> str:
-    """Where the test player's module goes: a folder beside the core's."""
-    return str(PurePosixPath(payload).with_name("audio_listener"))
+def folders(payload: str) -> tuple[str, ...]:
+    """Where the modules go: the core's folder, and those of the others beside it."""
+    return (payload, *(str(PurePosixPath(payload).with_name(folder)) for _, folder in BESIDE.values()))
 
 
 def modules(target: Any) -> dict[str, str]:
     """What a target publishes, below ``release/``: the report of each module's own check, and its file."""
-    beside = Path(target.primary).name.replace(MODULE_NAME, LISTENER_NAME)
-    return {"check": target.primary, "listener": f"{target.payload_dirs[1]}/{beside}"}
+    file = PurePosixPath(target.primary).name
+    return {report: f"{folder}/{file.replace(MODULE_NAME, name)}"
+            for (report, name), folder in zip(MODULES.items(), folders(str(PurePosixPath(target.primary).parent)))}
 
 
 def stage(root: Path, build_dir: Path, target: Any) -> list[Path]:
@@ -101,15 +106,16 @@ def stage(root: Path, build_dir: Path, target: Any) -> list[Path]:
 
 
 #: What the runner writes besides the compiler's log, and what in each must be true of every entry. The check of the module
-#: itself (``native/audio/check.py``) and of the test player's, the core's own tests (``srpss_audio_tests``), FFmpeg's
+#: itself (``native/audio/check.py``) and of the two beside it, the core's own tests (``srpss_audio_tests``), FFmpeg's
 #: verdict on files of many encoders (``native/audio/judge.py``), on Windows what the system says about its sound devices
 #: (``srpss_audio_listing``), and on Linux the player on a sound server that leads nowhere (``srpss_audio_null_sink``),
 #: the tests once more under a memory checker, and the proof that they can fail (``native/audio/controls.py``).
-REPORTS = {"check": ("checks", None), "listener": ("checks", None), "tests": ("tests", "ok"), "judge": ("files", "agrees"),
+REPORTS = {**{report: ("checks", None) for report in MODULES}, "tests": ("tests", "ok"), "judge": ("files", "agrees"),
            "listing": ("tests", "ok"), "null_sink": ("tests", "ok"),
            "tests_checked": ("tests", "ok"), "controls": ("controls", "caught")}
-#: Of each module's own check: what only it can say, and it has to be there.
-SAYS = {"check": "nobody's press opens a device", "listener": "without a press nothing is opened"}
+#: Of each module's own check: what it must have said. The last one is asked on GitHub's own machines only.
+SAYS = {report: ("it has no other module's way to a device", *(("it opens nothing before it is told to",) if report in BESIDE else ()))
+        for report in MODULES}
 
 
 def _report(root: Path, target: Any, token: str, kind: str) -> dict[str, Any]:
@@ -167,15 +173,16 @@ def validate(root: Path, manifest: Mapping[str, Any], target: Any, token: str, e
     for kind in REPORTS:
         if f"{target.key}_{kind}_{{token}}.json" in target.reports:
             _report(root, target, token, kind)
-    for (kind, file), name in zip(modules(target).items(), (MODULE_NAME, LISTENER_NAME)):
+    for kind, file in modules(target).items():
         report, module = _report(root, target, token, kind), root / "release" / file
         info = report.get("runtime_info")
         if not module.is_file() or report.get("module_sha256") != hashlib.sha256(module.read_bytes()).hexdigest():
             raise AudioModuleError(f"the runner checked another file than the {module.name} it published")
-        if not isinstance(info, dict) or (info.get("module"), info.get("abi")) != (name, expected["native_abi"]):
+        if not isinstance(info, dict) or (info.get("module"), info.get("abi")) != (MODULES[kind], expected["native_abi"]):
             raise AudioModuleError(f"{module.name} is not the module of this commit")
-        if SAYS[kind] not in report["checks"]:
-            raise AudioModuleError(f"nobody has checked of {module.name}: {SAYS[kind]}")
+        for said in SAYS[kind]:
+            if said not in report["checks"]:
+                raise AudioModuleError(f"nobody has checked of {module.name}: {said}")
         problems = file_problems(module, target.platform)
         if problems:
             raise AudioModuleError(f"{module.name} asks for more than a system has to have: {'; '.join(problems)}")

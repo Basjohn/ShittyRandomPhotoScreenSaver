@@ -1,4 +1,4 @@
-"""Provider work under a suspended display (Current_Plan step 13.4; ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md``
+"""Provider work under a suspended display (``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md``
 decisions 2-3): ``rendering.quick.widgets.work_suspension.ProviderWorkSuspension`` over the real shared Feeds owner.
 
 * A provider shared with an unsuspended consumer keeps its cadence; with every consumer suspended it holds no

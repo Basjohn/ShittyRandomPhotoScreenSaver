@@ -1,4 +1,4 @@
-"""Sphere's native values (Current_Plan.md N5.3, "Sphere's port": worker record and settings): every member of the
+"""Sphere's native values (N5.3: worker record and settings): every member of the
 frame block (``sphere_voxel._SPHERE_FRAME_BLOCK``, read by both Python programs, the hero and the shadow) as the Python
 renderer sets it at each draw (``QuickSphereVoxelRenderer.render`` and ``_draw_scene_shadow``), split by what decides
 it:

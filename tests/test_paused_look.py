@@ -1,4 +1,4 @@
-"""The PAUSED indicator's look owner (Current_Plan 13.6; design decisions 5 and 10): defaults, the resolution-scaled border
+"""The PAUSED indicator's look owner (design decisions 5 and 10): defaults, the resolution-scaled border
 thickness (6 / 8 / 12 device pixels at 1080 / 1440 / 2160), and the precedence user value > Widget Theme role > default."""
 from __future__ import annotations
 

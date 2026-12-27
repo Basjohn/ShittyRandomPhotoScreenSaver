@@ -214,7 +214,7 @@ Local source in `references/Reactive_Liquid_Audio_Melt_Pool_Concept_Needs-Vulkan
 
 **Kerbside · [N6.7](N6_7_Mesh.md).** Frame the gutter, grate and warm window reflections from pavement
 height. Stop accent impacts. Check the drain flow and light positions hold while the nearest crowns
-fall and the reflections settle. [Mode brief](../../Future_Work/Concrete_Rain.md)
+fall and the reflections settle. [Construction plan](Concrete_Rain.md)
 
 ![Warm and cool lights break across puddles beside a rain-soaked kerb and drain](Plates/Concrete_Rain.jpg)
 
@@ -222,7 +222,7 @@ Local source in `references/Concrete Rain V4 Annotated.zip` · `Rain-Soaked City
 
 ## Violet Storm
 
-**Parked illustration · [N6.6](N6_6_Lightning.md).** Neon Lake serves only as a scale and lighting
+**Parked illustration · [N6.6](N6_Parked.md).** Neon Lake serves only as a scale and lighting
 example. No consumer is admitted. A single fork reaches an offset ridge beneath a heavy sky.
 Suppress the local flash while retaining the bolt to isolate its effect on nearby points and water.
 [Lake references](#source-views)

@@ -1,4 +1,4 @@
-"""A settings write costs what it changes and never changes a stored value in place (Current_Plan 1C.2).
+"""A settings write costs what it changes and never changes a stored value in place.
 
 A display move's Save wrote the whole widgets root from the GUI thread at the fade's midpoint, and the store
 deep-copied all 300 KB of it on every write (inflated by every GIL hand-off to the render threads). The store now

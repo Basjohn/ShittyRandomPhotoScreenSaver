@@ -884,7 +884,7 @@ def _github_jobs(repo_root: Path) -> tuple[Job, ...]:
     the Linux Screensaver is never built) uses ``scripts/linux/build_from_windows.ps1`` with its own profile,
     artifact and GitHub run, on the pre-flight's pinned commit (``_job_arguments``).
 
-    The native modules compile on GitHub through their one workflow (``native-module.yml``, Current_Plan.md item 8b)
+    The native modules compile on GitHub through their one workflow (``native-module.yml``)
     and are validated and published into ``release/<key>`` like a product: ``native_module`` is the product's native
     core (``native/core``). Both cores are defaults with the Linux Dashboard (the operator, 8 Dec 2026: "Build runners
     defaults needs to include both cores and the linux dashboard"); no standalone module installer is offered."""

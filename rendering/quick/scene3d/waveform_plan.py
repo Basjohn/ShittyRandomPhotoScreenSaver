@@ -1,9 +1,8 @@
-"""Waveform Ribbon's frame plan: every per-frame value its passes draw with, GL-free (Current_Plan.md N5.4).
+"""Waveform Ribbon's frame plan: every per-frame value its passes draw with, GL-free (N5.4).
 
-Why it exists: the native core draws Waveform from a record and settings filled by name, while the Python renderer
-(``tools.gl_reference.waveform.WaveformScene``) computed its values inside its GL calls. This module is the one
-owner of that arithmetic, and both read it: the Python scene draws with these values, and the native record and
-settings are packed from them, so the two renderers draw from the same numbers.
+Why it exists: the native core draws Waveform from a record and settings filled by name, and this module is
+the one owner of the arithmetic behind them: the record and the settings are packed from its values. The reference stage
+of the checks (``tools.gl_reference.waveform.WaveformScene``) reads it too.
 
 ``frame_geometry`` is the frame's cameras, history mirror, scroll, culled span and the ribbons' shared draw inputs
 (the scene's ``_render_packet``); the other functions give one program's members each: the world field's receivers

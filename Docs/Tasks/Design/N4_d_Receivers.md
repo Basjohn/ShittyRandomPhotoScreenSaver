@@ -35,63 +35,42 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
 
 ## Rain-Slick Floor
 
-- [ ] **How it is built** (lead, 22 Dec, before code). It starts when N4.h closes, as Concrete Rain's first ground.
-  - *Made for Concrete Rain too* (operator, 22 Dec: "check the concrete rain mock as well first so we cover all bases";
-    [plate](Plates/Concrete_Rain.jpg) and its annotated study). That street is wet everywhere: a thin film with pools in
-    its seams, dips and gutter, on slabs, a kerb and a cambered road, with paint under the water. So the shared piece
-    owns no ground and no flat plane.
-  - *The shared piece* (`wet_ground`, no mode's name in it) is given a point's height, its water level, the ground's own
-    normal, colour and roughness, and a ripple slope. It answers with the depth of water there, and from that depth
-    alone: the colour (paint and grain darken under water, never vanish), the roughness and the normal (the grain's own
-    through a thin film, flat water's in a pool). Depth runs on from dry through damp and film to pool, so nothing is a
-    cut-out mask.
-  - *Where water lies.* Each mode gives its height. Waveform: broad seeded hollows with a ragged edge from the
-    concrete's own grain, still. Concrete Rain: its slabs, seams, camber and gutter. More water widens the same pools
-    and never moves them.
-  - *Ripples* are a slope the shared piece is given, never its own: Waveform's fine shimmer, and rain's rings, which
-    spread, cross and add up. The rings are N6.1's strikes (a seed, a clock, a rate and a strength), first drawn there.
-  - *Reflections* bend by the final normal, so rings break a lamp's streak as the plate shows. The street's lamps and
-    windows draw out into long streaks on film and stay whole in pools: the depth sets how long. Wet grain near a lamp
-    glitters.
-  - *What each ground does in Waveform.* Water: flat, dark, sharp; it shows the ribbons' true mirror image (Soft
-    Mirror's picture, little softened) and fine ripples bend it. Rim: darker concrete, a tight highlight. Dry: today's
-    concrete, rough and lit by the ribbons, with next to no reflection, so a reflected arc breaks at the water's edge as
-    the plate shows.
-  - *Music.* Ripples alone: a steady level and a beat's burst, each its own control. Pools, edges and stones never move.
-  - *Controls.* Puddles (0: off, and the picture is today's), Puddle Size, Shore Roughness, Ripples (quiet to beat, one
-    range like every other such pair).
-  - *Limits.* The floor's program has its mirror picture already on Vulkan; the field is worked out per pixel each
-    frame, which costs nothing that shows. Ceiling: 0.4 ms at 4K over the same scene with Soft Mirror, still camera; 0.7
-    ms turning. OpenGL shares the shader and draws them too, with Streaks.
-  - *Judged by* the plate beside it, whole shape first, and the operator's "car lights over wet asphalt".
-- [~] **Built 22 Dec, a candidate** (`rendering/gl_programs/wet_ground.py`, `puddle_values` in `waveform_plan.py`), with
-  **Preset 12 Rain Slick**: lime and violet ribbons, Soft Mirror, Puddles 52%. Stills in
-  `.artifacts/evidence/visualizers/waveform_ribbon/rain_slick/20261222/`. What the pictures taught:
+Built as a candidate `[~]` (22 Dec): `rendering/gl_programs/wet_ground.py`, `puddle_values` in `waveform_plan.py`,
+**Preset 12 Rain Slick** (lime and violet ribbons, Soft Mirror, Puddles 52 %). Stills in
+`.artifacts/evidence/visualizers/waveform_ribbon/rain_slick/`.
+
+- **The shared piece** (`wet_ground`, no mode's name in it, operator: "check the concrete rain mock as well first so we
+  cover all bases") owns no ground and no flat plane. It is given a point's height, its water level, the ground's
+  normal, colour and roughness and a ripple slope, and answers from the depth of water alone: colour (paint and grain
+  darken under water, never vanish), roughness and normal (the grain's through a thin film, flat water's in a pool).
+  Depth runs on from dry through damp and film to pool, so nothing is a cut-out mask. Each mode gives its height; more
+  water widens the same pools and never moves them. Ripples are a slope it is given, never its own. Reflections bend by
+  the final normal; streaks are long on film and stay whole in pools.
+- **Music** moves the ripples alone (a steady level and a beat's burst, each its own control). Controls: Puddles (0 is
+  the old picture), Puddle Size, Shore Roughness, Ripples (one quiet-to-beat range).
+- **Ceiling:** .4 ms at 4K over the same scene with Soft Mirror and a still camera, .7 ms turning.
+- **Cost** ([at 4K](../../Reference/Benchmarks.md#what-each-visualizer-costs), camera still, 27 Dec, card held): 3.83 ms
+  for the whole picture, 1.4 of them the stones. The field costs nothing that shows; the dry ground's stones cost .25
+  ms, and [kept while the camera holds](../Performance.md#8w-waveform-reference) they moved a pixel, so they are worked
+  out each frame. Turning is not timed.
+- **What the pictures taught:**
   - Grey dry ground beside black water reads as camouflage. Dry ground stays dark and shows itself by glints.
   - One bright line round every pool reads as a map. The shore catches light only where the grain faces it.
-  - A crisp Mirror with ripples breaks into islands; a little softness turns the same ripples into light on water.
-  - Texture slopes cannot make stones: no outline, no depth, no wet face (operator, 22 Dec: "extremely far"). They stay
-    as the quiet far ground; near ground becomes [real stones](N6_7_Mesh.md#stones-its-first-use).
-  - **Four rounds of 22 Dec** (audited 5.5/7, 6.5/7.5, 6.5/8, 7/8 against the plate and on its own; stills in
-    `rain_slick/20261222_silk/`, the last in `fourth/` not audited). What made the difference: water that keeps a
-    ribbon's bright edges and lets the cloth between them sink, so light lies on black water; silk ribbons without the
-    diagonal net; pools 4 wide at 52% water, which leaves a near bank and spits across; stones of very uneven size on a
-    shallow shore; a lower peak light, so crossings keep both colours.
-  - **Light on the water, 23 Dec** (the operator: "I'd say its not a loss change if our reflections are still up to
-    scratch"): larger, brighter and more colourful than before, with soft edges, and no speckle. A ripple's flank throws
-    neighbouring pixels up to twenty of the picture's apart, so a pixel gathers what lies between them (`mirrorDrawn`),
-    by more places read, not from a blurred picture: that holds a rim's light as little more than white and lost it. The
-    waves lean further, so lights lie long and soft (`WATER_LEAN`), and the curve that lets dim light sink is gentle:
-    the steep one cut every soft light out with a hard edge. Far off that lean averaged the waves into an even grey
-    sheet (auditor: "read as wet" before), so a light is drawn out by so much at most (`WATER_DRAWN`) and silver and
-    dark lie beside each other there again: judge far water by the spread of its brightness, never by its mean alone.
-  - Left: a thin broken rim of colour along the waterline, rain rings on the pools (N6.1's field), form on the near
-    right bank, the lone boulder on its edge.
-  - [The cost at 4K](../../Reference/Benchmarks.md#what-each-visualizer-costs), camera still (26 Dec): 5.05 ms for the
-    whole picture, 2.1 of them the stones. Measured on 27 Dec, the card held at its clocks: 3.83 ms, 1.4 of them the
-    stones. The field itself costs nothing that shows; the dry ground's stones beside it cost .25 ms, and [kept while
-    the camera holds](../Performance.md#8w-waveform-reference) they moved a pixel, so they are worked out each frame.
-    Turning is not timed.
+  - A crisp mirror with ripples breaks into islands; a little softness turns the same ripples into light on water.
+  - Texture slopes cannot make stones (no outline, depth or wet face; operator: "extremely far"). They stay as the quiet
+    far ground; near ground is [real stones](N6_7_Mesh.md#stones-its-first-use).
+  - What carries the plate: water that keeps a ribbon's bright edges and lets the cloth between them sink; silk ribbons
+    without a diagonal net; pools 4 wide at 52 % water; stones of very uneven size on a shallow shore; a lower peak
+    light, so crossings keep both colours.
+  - **Light on the water** (operator: "I'd say its not a loss change if our reflections are still up to scratch"):
+    large, bright, colourful, soft edged, no speckle. A pixel gathers what lies between its neighbours' reflections by
+    more places read (`mirrorDrawn`), not from a blurred picture, which holds a rim's light as little more than white. A
+    steep dimming curve cut soft lights out with a hard edge. Far off, the lean averaged the waves into a grey sheet, so
+    a light is drawn out by so much at most (`WATER_DRAWN`): judge far water by the spread of its brightness, never by
+    its mean.
+- Left: a thin broken rim of colour along the waterline, rain rings on the pools (N6.1's field), form on the near right
+  bank, the lone boulder on its edge.
+
 - [ ] Implement the [demonstration controls and review](README.md#shared-proof-for-primitive-sheets) for wet/dry
   material, placement and independent sustained/transient breakup. Prove moving ribbons change their reflections while
   puddles stay fixed through pan and music. Reject sliding highlights, black mirror patches and lost dry texture.

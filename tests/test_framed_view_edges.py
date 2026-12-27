@@ -1,6 +1,6 @@
 """N0.4 in the worker, box 3: the framed view costs nothing per frame; it is resolved and sent at its edges only.
 
-The worker tick's camera cost itself is measured outside the suite (``Current_Plan.md``, the N0.4 box).
+The worker tick's camera cost itself is measured outside the suite.
 """
 from __future__ import annotations
 

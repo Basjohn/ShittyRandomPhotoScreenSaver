@@ -366,7 +366,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         # The full-display overlays (plan 01 §G, M3b) exist only while the display-wide card is drawn and the displays
         # are on; the last value projected to the scene, so it is written at its edges only.
         self._expanded_overlays_drawn = False
-        # The display-wide card's display style (Current_Plan 1D.2; Settings' ``fullscreen_overlays.display_style``,
+        # The display-wide card's display style (Settings' ``fullscreen_overlays.display_style``,
         # pushed by the display manager): what the display-wide route draws. A change while expanded retargets the
         # card in place through the expanded-to-expanded fade-through; a change while collapsed applies at the next
         # expansion. The ordinary record never depends on it.
@@ -1067,7 +1067,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         on_fade_in: Callable[[bool], None] | None = None,
         on_complete: Callable[[bool], None] | None = None,
     ) -> bool:
-        """Move the live view to ``target_host``'s display as one fade-through (Current_Plan 1C.2).
+        """Move the live view to ``target_host``'s display as one fade-through.
 
         Nothing is torn down: this owner, its controller, logical runtime and engine (worker session) stay; only the
         presentation edge moves. In order, each step at a publication edge (no timer): the target's renderer is
@@ -3268,8 +3268,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         hidden runtime with it) and the rebuilt one fades in, as in process. As in process, the reconstruction is
         neither capped nor guaranteed: a reload the engine refuses (Settings owns runtime recreation, a recreation is
         pending, a stale request) leaves this owner in ``failed`` at fade 0 with its runtime running, and an
-        activation that never reveals reloads about every deadline (checkpoint audit 9, A9-L3; a general follow-up in
-        ``Current_Plan.md``, not an engine-worker one)."""
+        activation that never reveals reloads about every deadline (checkpoint audit 9, A9-L3)."""
         if self._retired or self._transition_request_serial != serial or not self._unparked:
             return
         phase = self._mode_transition_phase

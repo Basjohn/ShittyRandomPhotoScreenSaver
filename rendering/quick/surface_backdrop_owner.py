@@ -7,7 +7,7 @@ the Context Menu, and forwards the controller's existing edges (image published,
 transition started/cleared, geometry changed, dimming changed) as backdrop refreshes.
 It has no timer, no frame request and no per-frame work of its own.
 
-Its source (Current_Plan.md N5.7b, N5.2h): on every backend the core's pyramid built from
+Its source (N5.7b, N5.2h): on every backend the core's pyramid built from
 its background layer (``render.native_surface_backdrop``), whose item the same
 ``MaterialSurface`` samples. Without a core (the degraded display) there is no backdrop and
 the cards keep their Normal fill (``backdrop_available``).

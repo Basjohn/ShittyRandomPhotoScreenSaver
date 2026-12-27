@@ -1,4 +1,4 @@
-"""Extruded Bubble's native program (Current_Plan.md N5.6, "Native record and route"): the Python renderer's frame
+"""Extruded Bubble's native program (N5.6): the Python renderer's frame
 (``rendering/quick/visualizer/implementations/extruded_bubble.py``, ``QuickExtrudedBubbleRenderer.render``) as one
 declared program of the generic mode, drawn from its packs (``extruded_bubble_shaders``, ``extruded_bubble_drift``).
 

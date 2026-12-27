@@ -1,4 +1,4 @@
-"""Manual unpausing (Current_Plan 13.6; ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` decision 11), through the
+"""Manual unpausing (``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` decision 11), through the
 one pause owner and the Space route on the display manager.
 
 One owner call clears ``user`` and every ``auto_*`` reason and nothing else; Space is media Play/Pause while unpaused,

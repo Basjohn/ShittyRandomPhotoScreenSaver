@@ -1,32 +1,23 @@
 # Performance Optimization Contract
 
-This document is the canonical admission/acceptance contract for SRPSS performance work on the accepted Qt Quick
-runtime.
+The admission and acceptance contract for SRPSS performance work on the Qt Quick runtime. Read it before changing
+cadence, scheduling, GC policy, resource lifetime, Quick presentation, Visualizer analysis, caching or instrumentation
+in the name of performance. Safety priority: `Docs/Guardrails.md`. Visualizer presentation and reactivity:
+`Docs/Guardrails/Visualizer_Presentation.md`. Histories:
+`Docs/Historical_Bugs/R-69_Bubble_Extreme_Viewport_Global_Radius_Compression.md`,
+`Docs/Historical_Bugs/R-71_Visualizer_Audio_Per_Frame_Task_And_DSP_State_Allocation.md`,
+`Docs/Historical_Work/Performance_Measurements_2026.md`.
 
-Read it before changing cadence, scheduling, GC policy, resource lifetime, Quick presentation, Visualizer analysis,
-caching, or instrumentation in the name of performance.
+## Rejected ways (R-100 and the legacy repaint failures)
 
-Cross-links:
+Do not re-propose without new measured evidence: forced swap interval 1, arbitrary GIL switch or GC tuning,
+render-thread priority boosts, visualizer cadence or Update coalescing, speculative per-frame presentation caches, a
+Python display-refresh timer or `frameSwapped -> requestUpdate()` rescue, pending-paint or paint-ack throttles, or the
+old QWidget/GL overlay repaint machinery. Small theoretical CPU savings never justify weakening logical freshness,
+Bubble fidelity or Qt Quick's scheduling authority. No Python-driven Vulkan or D3D port: rendering belongs to the
+compiled native core. An old repair's 30-second/no-paint workaround is not current policy.
 
-- live sequence/checklists: `Current_Plan.md`
-- global safety priority: `Docs/Guardrails.md`
-- Visualizer presentation/reactivity: `Docs/Guardrails/Visualizer_Presentation.md`
-- R-69 failed viewport-compression lesson:
-  `Docs/Historical_Bugs/R-69_Bubble_Extreme_Viewport_Global_Radius_Compression.md`
-- R-71 audio-allocation/GC history:
-  `Docs/Historical_Bugs/R-71_Visualizer_Audio_Per_Frame_Task_And_DSP_State_Allocation.md`
-- final installed/physical acceptance: the feature's own Reference/Future_Work/Historical_Bugs doc + `Docs/TestSuite.md`
-
-## Retired audit proposals (R-100 and legacy repaint failures)
-
-The September 2026 runtime audit explicitly rejected treating small theoretical CPU savings as permission to weaken the
-accepted logical freshness, Bubble fidelity, or Qt Quick scheduling authority. Do **not** re-propose, without new
-measured evidence, forced swap interval 1, arbitrary GIL switch/GC tuning, render-thread priority boosts, visualizer
-cadence/Update coalescing, speculative per-frame presentation caches, a Python display-refresh timer or
-`frameSwapped → requestUpdate()` rescue, legacy pending-paint/paint-ack throttles, or restoring the old QWidget/GL
-overlay repaint machinery. These ideas were tested or rejected for architecture/fidelity reasons, not merely forgotten.
-The prohibition on a Python-driven Vulkan/D3D port remains: rendering belongs to the compiled native core. Keep
-diagnostic deep traces opt-in and outside normal frame work.
+## Lossy rendering
 
 **Vulkan lossy-optimisation policy (operator override 1 Dec; VRS/quality-UX refinement 4 Dec 2026):** the earlier
 DLSS/FSR prohibition is withdrawn now that the native Vulkan core is in use, and Render Method (Native | DLSS | FSR) is
@@ -55,8 +46,10 @@ on a full display at high refresh, its delay measured, never on by default (`Sce
 Keep the earlier thin-line, particle, transparency and temporal-response concerns as risks to measure on affected
 content rather than categorical bans on all future techniques. Any VRS, reduced-resolution, sample-count or
 reconstruction admission still requires this contract's fidelity, reactivity, cadence and lifecycle proof; permission
-to investigate does not accept a visual change or alter Qt Quick's scheduling authority. An old repair's
-**30-second/no-paint** workaround is not current Qt Quick policy.
+
+The thin-line, particle, transparency and temporal-response concerns are risks to measure on the affected content, not
+categorical bans. Every VRS, reduced-resolution, sample-count or reconstruction admission still needs this contract's
+fidelity, reactivity, cadence and lifecycle proof; permission to investigate does not accept a visual change.
 
 ## 1. Definition of good performance
 
@@ -80,45 +73,44 @@ A change that improves a lower item by damaging a higher item is a regression.
 
 Before any performance patch, confirm every relevant box remains binding:
 
-- [ ] Visualizer authored/logical evolution remains approximately the intended ~90 Hz class when active.
-- [ ] Newest-state semantics remain intact; do not add FIFO/catch-up queues or deliberately present stale history.
-- [ ] Source/snapshot age remains healthy; a prettier FPS/GC/CPU number with materially older visible state is not an
+- Visualizer authored/logical evolution remains approximately the intended ~90 Hz class when active.
+- Newest-state semantics remain intact; do not add FIFO/catch-up queues or deliberately present stale history.
+- Source/snapshot age remains healthy; a prettier FPS/GC/CPU number with materially older visible state is not an
       optimization.
-- [ ] Bubble preserves R-69: no global viewport-dependent compression of head/radius response, motion, Ghost/history
+- Bubble preserves R-69: no global viewport-dependent compression of head/radius response, motion, Ghost/history
       displacement or other authored reaction.
-- [ ] Spectrum/Oscilloscope/Spline Curve (`devcurve`) geometry adaptation may reframe/reflow/smooth presentation but may
+- Spectrum/Oscilloscope/Spline Curve (`devcurve`) geometry adaptation may reframe/reflow/smooth presentation but may
       not quietly weaken musical response.
-- [ ] Bubble temporal fidelity/integration remains intact; do not skip authored logical steps to reduce work.
-- [ ] If Bubble itself is touched, idle traces are not acceptance: require an active-music physical lane proving source
+- Bubble temporal fidelity/integration remains intact; do not skip authored logical steps to reduce work.
+- If Bubble itself is touched, idle traces are not acceptance: require an active-music physical lane proving source
       freshness, attack/settle, elasticity/breathing, loud-passage expansion, ghost/tail motion and operator feel.
-- [ ] The persistent `visualizer.audio_analysis` lane remains one-in-flight + newest-pending, with no per-frame generic
+- The persistent `visualizer.audio_analysis` lane remains one-in-flight + newest-pending, with no per-frame generic
       Future/task fallback.
-- [ ] Media remains native-event-owned plus slow reconciliation/watchdog; no fast polling resurrection.
-- [ ] Cursor Halo passive pointer motion remains native `QCursor` presentation; do not turn pointer motion back into QML
+- Media remains native-event-owned plus slow reconciliation/watchdog; no fast polling resurrection.
+- Cursor Halo passive pointer motion remains native `QCursor` presentation; do not turn pointer motion back into QML
       scene invalidation.
-- [ ] R-63 keeps `black=0`; a harmless bounded shared-edge device-pixel overshoot is preferable to exact-cover logic
+- R-63 keeps `black=0`; a harmless bounded shared-edge device-pixel overshoot is preferable to exact-cover logic
       that can revive fullscreen-flip black flashes.
-- [ ] Ordinary CUSTOM uniform scale remains absolute/persisted with the shared 40% floor. Any admitted family
+- Ordinary CUSTOM uniform scale remains absolute/persisted with the shared 40% floor. Any admitted family
       `content_extent` remains orthogonal session-owned reflow state and must not become a second
       scale/normalization/cadence authority. Visualizer keeps independent scale vs viewport extent.
-- [ ] No silent performance fallback changes renderer, presenter, source owner, cadence owner, analysis owner, or
+- No silent performance fallback changes renderer, presenter, source owner, cadence owner, analysis owner, or
       degraded observation semantics.
 
 ## 3. What performance work should target
 
 ### P1 — rare latency tails first
 
-The current primary performance debt is **rare stall severity**, not sustained GPU saturation or a generally stale
-Visualizer.
+The primary performance debt is **rare stall severity**, not sustained GPU saturation or a stale Visualizer.
 
 Target, in order:
 
-- [ ] attribute repeatable >100 ms active stalls to GC, GUI/event loop, provider work, synchronization, transition/image
+- attribute repeatable >100 ms active stalls to GC, GUI/event loop, provider work, synchronization, transition/image
       work, or render/presentation ownership;
-- [ ] reduce p95/p99/max and severe-gap counts without worsening median freshness/reactivity;
-- [x] distinguish recreation/teardown intervals from ordinary steady-state stalls (lifecycle windows, section 5);
-- [ ] fix instrumentation that carries stale timestamps across runtime recreation before tuning from those numbers;
-- [ ] prefer removing a named allocation/lifetime/work source over changing GC thresholds or hiding pauses.
+- reduce p95/p99/max and severe-gap counts without worsening median freshness/reactivity;
+- distinguish recreation/teardown intervals from ordinary steady-state stalls (lifecycle windows, section 5);
+- fix instrumentation that carries stale timestamps across runtime recreation before tuning from those numbers;
+- prefer removing a named allocation/lifetime/work source over changing GC thresholds or hiding pauses.
 
 ### P1A — prefetch and widget completion admission
 
@@ -168,10 +160,10 @@ every Settings exit and start-up reveal). With `--frame-trace` every collection 
 exists without the trace. The original thresholds and frozen set are restored on policy stop. Resource retirement must
 still break its own references.
 
-- [ ] Do not tune GC thresholds merely to reduce collection counts.
-- [ ] Do not trade immutable/stable input snapshots for shared mutable state without a correctness proof.
-- [ ] Do not reduce publication cadence or transient fidelity to reduce tracked allocations.
-- [ ] Do not defer cleanup indefinitely just to move a pause outside the measured window.
+- Do not tune GC thresholds merely to reduce collection counts.
+- Do not trade immutable/stable input snapshots for shared mutable state without a correctness proof.
+- Do not reduce publication cadence or transient fidelity to reduce tracked allocations.
+- Do not defer cleanup indefinitely just to move a pause outside the measured window.
 
 ### P3 — resource plateau / recreation stability
 
@@ -179,22 +171,22 @@ Resource optimization targets **growth and bad lifetime**, not arbitrary small n
 
 Track across settings/CUSTOM/runtime recreation and long soak:
 
-- [ ] RSS and USS plateau rather than generation-over-generation growth;
-- [ ] dedicated/shared VRAM returns toward the expected teardown floor and rebuilds to a stable runtime range;
-- [ ] thread/handle counts remain bounded and return toward their ordinary range after temporary work;
-- [ ] provider/image workers have explicit owners and retire when required;
-- [ ] caches remain bounded by intentional caps; do not destroy useful hot caches merely to make Task Manager numbers
+- RSS and USS plateau rather than generation-over-generation growth;
+- dedicated/shared VRAM returns toward the expected teardown floor and rebuilds to a stable runtime range;
+- thread/handle counts remain bounded and return toward their ordinary range after temporary work;
+- provider/image workers have explicit owners and retire when required;
+- caches remain bounded by intentional caps; do not destroy useful hot caches merely to make Task Manager numbers
       smaller.
 
 ### P4 — CPU/GPU/task efficiency after freshness is safe
 
-- [ ] remove no-op property churn, duplicate provider/model work, redundant scene invalidation, unnecessary task/future
+- remove no-op property churn, duplicate provider/model work, redundant scene invalidation, unnecessary task/future
       construction, and needless resource regeneration;
-- [ ] attribute CPU work to GUI, Python/GIL, logical runtime, provider, Quick render thread or OS presentation before
+- attribute CPU work to GUI, Python/GIL, logical runtime, provider, Quick render thread or OS presentation before
       changing architecture;
-- [ ] attribute GPU cost to actual active presentation/effects rather than blaming the currently visible Visualizer by
+- attribute GPU cost to actual active presentation/effects rather than blaming the currently visible Visualizer by
       association;
-- [ ] lower stable CPU/GPU only when the same visible output and reaction/freshness contract is preserved.
+- lower stable CPU/GPU only when the same visible output and reaction/freshness contract is preserved.
 
 ### P5 — zero-work, isolation and ownership hygiene
 
@@ -266,86 +258,6 @@ than fixed-sleep-owned. Drawing and the work derived from it belong to the nativ
 first](../Guardrails.md#non-negotiable-boundaries)); other native code still needs a measured local bottleneck. Both
 stay inside the one Quick-window-per-display topology.
 
-## 4. 2026-09-01 reference envelopes — evidence, not hard SLAs
-
-These numbers are reference points from the accepted Quick architecture. Different hardware/load/topology can
-legitimately differ. Use them to recognize **shape changes**, not to fail a machine for missing an exact number.
-
-### Heavy-load acceptance reference
-
-```text
-Visualizer logical publication: ~89-90 Hz when active
-Typical snapshot age:           ~18-22 ms
-Audio analysis mean compute:    ~1.86 ms
-Audio callback work:            ~0.067 ms
-Generic per-frame Future path:  0
-Gen-0 collection rate:          ~9.8/s
-Gen-2 collection rate:          ~0.39/min
-Residual deep gen-2 pauses:     ~130-146 ms
-```
-
-Interpretation: the architecture remained fresh/reactive under deliberately heavy external load, but rare deep latency
-tails remained.
-
-### Modest-load quality reference
-
-The later modest-load run felt very good physically and provides a useful healthy-quality envelope:
-
-| Metric | Reference observation | Meaning |
-| --- | ---: | --- |
-| active Visualizer rendered cadence | ~59.99 FPS median on the 60 Hz Visualizer display | presentation tracks the physical panel without redefining authored time |
-| active Visualizer logical revisions | ~89.92 Hz median | authored cadence remains intact |
-| active Visualizer snapshot age | ~19.71 ms median | newest state normally reaches presentation quickly |
-| Bubble revisions | ~89.94 Hz median | Bubble retains the golden authored cadence |
-| Bubble snapshot age | ~20.27 ms median; ~31.13 ms p95 | useful freshness reference; rare recreation/stall outliers must be classified separately |
-| geometry mismatches | 0 in ordinary active samples | presentation authority is coherent |
-| audio lane | 18,771 accepted/completed/published; 0 busy/stopped rejects/cancels | persistent lane is keeping up |
-| audio lane execution | 1.325 ms mean | analysis is not a steady-state bottleneck |
-| audio callback | 0.049 ms mean | callback delivery is cheap |
-| retained DSP state | 18,763 reuses / 8 rebuilds | ordinary frames avoid full-state reconstruction |
-| gen-2 pauses | 48.75 / 56.18 / 50.66 / 67.69 ms | pause severity was dramatically below the heavy-run 130-146 ms tail |
-| app process CPU | 94.68% mean (Windows process convention; roughly one logical CPU) | reasonable for the active dual-display/runtime workload; not a reason to sacrifice reactivity |
-| whole-system CPU | 28.61% mean | system retained headroom |
-| GPU busy | 2.61% mean; 1.7% median; 4.61% p95; 19.9% max | sustained GPU pressure is currently low |
-| RSS | 854 MB mean; 941 MB max | moderately heavy but stable/explicable |
-| USS | 755 MB mean; 841 MB max | unique resident usage is below RSS and stable |
-| private commit | ~2.59 GB mean | virtual/private committed space; do not confuse with physical resident RAM |
-| dedicated VRAM | ~436 MB median while active; observed ~7 MB teardown floor | graphics resources demonstrably release/rebuild across recreation |
-| threads | ~95 mean | inventory/cleanup candidate only if ownership/growth proves waste |
-| handles | ~2,089 mean | same: stability/lifetime matters more than an arbitrary target count |
-
-Important comparison: raw GC collection frequency can move independently of perceived quality. The modest run did not
-win every collection-count statistic, yet the worst deep pause was ~67.7 ms instead of ~130-146 ms and the run felt
-materially better. **Optimize latency tails and freshness, not collection count in isolation.**
-
-### 2026-09-01 paired Bubble hitch / Gen2 evidence
-
-A later operator comparison of two runs at different overall load provides a stronger attribution seam than aggregate
-collection counts:
-
-- every observed generation-2 collection in both sampled runs coincided with a Bubble **wall-clock inter-tick gap** of
-  the same order;
-- the newer/lighter sample contained Gen2 pauses of roughly **47.3 ms and 41.2 ms**, paired with Bubble gaps around
-  **50.7 ms and 46.1 ms**; both Gen2 scans collected **zero objects**;
-- the older sample showed the same shape with roughly **49–68 ms** Gen2 pauses;
-- Gen2 recurrence in those samples remained roughly on the same ~75–79 second scale despite the newer run carrying less
-  load;
-- the compared builds contain no Bubble runtime change across the relevant seam, so this recurrent hitch class predates
-  the lifecycle-fade slice;
-- non-GC stalls also exist, so GC is a proven recurring hitch class rather than a complete explanation for every visible
-  hitch.
-
-Interpretation: a stop-the-world pause can be highly visible while Bubble's measured compute cost, FPS/cadence and
-rolling ms counters remain healthy, because the process is paused **outside** the measured Bubble work and the next
-calculation resumes cheaply. A zero-yield Gen2 pause also proves that "objects collected" is not a useful proxy for
-pause cost; long-lived tracked graph scanning/lifetime shape remains a candidate.
-
-If GC mechanism hunting is reopened, instrumentation should correlate GC callback start/stop timestamps,
-generation/duration/yield, process wall-clock inter-tick gaps and active GUI/Quick presentation timing in one epoch.
-When mechanism hunting is needed, prefer bounded tracked-object/type/lifetime evidence around the pause over
-collector-threshold experiments. Do not remove the scalar Bubble fades, lower authored cadence, or move forced
-collections merely because aggregate counters look cleaner.
-
 ## 5. Telemetry interpretation guardrails
 
 Do not optimize a number until its semantics are understood.
@@ -358,18 +270,18 @@ cold start, Settings pause and every `teardown_display_runtime`; closed by the c
 Visualizer's dt-spike, slow-tick and latency warnings and the event-loop stall recorder stay silent, and `--frame-trace`
 records `lifecycle_begin`/`lifecycle_end`, from which `tools/frame_trace_report.py` prints steady-state swap spacing
 without the windows and a `post_lifecycle_2s` poisoning line.
-- [ ] **Demand-light `dt_max`:** a display with nothing to redraw may intentionally go a long time between swaps. A
+- **Demand-light `dt_max`:** a display with nothing to redraw may intentionally go a long time between swaps. A
       multi-second `dt_max` on that surface is not automatically a multi-second active rendering stall. Pair it with
       demand/activity, active-display timing and visible behavior.
-- [ ] **High-refresh pacer skip:** overdue target deadlines can be collapsed into freshest-state presentation.
+- **High-refresh pacer skip:** overdue target deadlines can be collapsed into freshest-state presentation.
       `skip_pct` is not automatically “that percentage of visible frames dropped.” Pair it with physical cadence,
       Visualizer logical revision rate and snapshot age.
-- [ ] **Quick presentation authority:** do not treat raw ``frameSwapped`` rate or generic VSync doctrine as a sufficient
+- **Quick presentation authority:** do not treat raw ``frameSwapped`` rate or generic VSync doctrine as a sufficient
       performance oracle. The installed mixed-refresh A/B rejected forcing Quick ``swapInterval=1`` and restored the
       known-good release-era interval-0 policy. Any future surface/pacer change must be compared against 5.0.0/5.0.1 on
       real single- and multi-display hardware and judged by operator-visible pacing, freshness, interaction latency and
       transition smoothness together—not one counter in isolation.
-- [ ] **A multi-second stall that ends at the same instant in two unrelated owners is a held lock, not the GIL.** A
+- **A multi-second stall that ends at the same instant in two unrelated owners is a held lock, not the GIL.** A
       GUI-thread callback and the usage sampler's first sample that block and release together are waiting on one shared
       lock and are only its victims. Tell it from a GIL-holding C call by the pure-Python Visualizer logical thread: its
       tick metrics keep full rate through a lock wait (it never touches the lock) and stop dead for a GIL hold. The 6
@@ -379,10 +291,10 @@ without the windows and a `post_lifecycle_2s` poisoning line.
       `get_image_worker_usage_snapshot()` both queued behind it. A state lock is held for dictionary work only: anything
       that waits on a child process runs under the per-role lifecycle lock, and a role mid-transition reports "not
       available" instead of blocking its callers (`tests/test_process_supervisor_availability.py`).
-- [ ] **GPU cost across graphics APIs:** compare Vulkan with OpenGL only by `nvidia-smi`'s utilisation at its clock, or
+- **GPU cost across graphics APIs:** compare Vulkan with OpenGL only by `nvidia-smi`'s utilisation at its clock, or
       by each API against itself. Windows' GPU engine counters (Task Manager, `gpu_busy_pct`, `--process-samples`) read
       OpenGL at about half of its real GPU time on the RTX 4090 machine.
-- [ ] **The Windows counter doubles a display-wide Vulkan window that is really on a display (21 Dec):** Kelp Cathedral
+- **The Windows counter doubles a display-wide Vulkan window that is really on a display (21 Dec):** Kelp Cathedral
       Soft Focus at 4K read `gpu_busy_pct` 70-75 visible and 23-24 hidden, while the driver read 38 and 37 % (197 W at
       2745 MHz, 175 W at 2528) and `gpu_frame` 3.83 and 3.84 ms. As a card both agree (39 and 37 %). Judge load by
       `gpu_nvidia_pct` at `gpu_clock_mhz` with `gpu_power_w`, and by `gpu_frame`; never turn `gpu_busy_pct` into
@@ -391,25 +303,25 @@ without the windows and a `post_lifecycle_2s` poisoning line.
       but Windows adds both packets' whole lifetimes (sum 73 %, overlap removed 37 %; a hidden window has one packet, 37
       %). The R-63 overscan plays no part: the same present mode, `Composed: Copy with GPU
       GDI`, and the same GPU time without it (`--no-overscan`).
-- [ ] **A GPU percentage needs its clock:** the driver lowers the clock on a quiet machine, so the same frame reads 80 %
+- **A GPU percentage needs its clock:** the driver lowers the clock on a quiet machine, so the same frame reads 80 %
       there and far less once other load raises it. Compare milliseconds a frame at a named clock, never bare
       percentages.
-- [ ] **GPU timestamps are elapsed time, not busy time:** waits inside the queue count, and under another process's GPU
+- **GPU timestamps are elapsed time, not busy time:** waits inside the queue count, and under another process's GPU
       load they read about twice too high. They are absolute only on a quiet GPU; otherwise use them to rank parts of
       one run.
-- [ ] **A hidden run leaves out what Windows spends composing a visible window,** so it makes no claim about a visible
+- **A hidden run leaves out what Windows spends composing a visible window,** so it makes no claim about a visible
       one. The measurements behind these four rules: `Docs/Historical_Work/Native_Core_Vulkan_Audit.md`.
-- [ ] **Recreation latency:** stale pre-recreation timestamps can create absurd multi-second latency warnings
+- **Recreation latency:** stale pre-recreation timestamps can create absurd multi-second latency warnings
       immediately after a runtime rebuild. Fix/reset telemetry epochs before using those warnings as performance
       evidence.
-- [ ] **GC count:** frequent cheap collections can feel better than rare 150 ms collections. Track generation, duration,
+- **GC count:** frequent cheap collections can feel better than rare 150 ms collections. Track generation, duration,
       yield and correlation with visible/event-loop stalls.
-- [ ] **Process CPU:** Windows process CPU may exceed 100% because 100% is approximately one logical processor, not the
+- **Process CPU:** Windows process CPU may exceed 100% because 100% is approximately one logical processor, not the
       entire machine.
-- [ ] **Private commit vs RSS/USS:** committed virtual/private address space is not equivalent to physical resident RAM.
-- [ ] **Cache memory:** bounded decoded/scaled image caches intentionally exchange RAM for lower latency. Optimize
+- **Private commit vs RSS/USS:** committed virtual/private address space is not equivalent to physical resident RAM.
+- **Cache memory:** bounded decoded/scaled image caches intentionally exchange RAM for lower latency. Optimize
       leak/growth or bad eviction, not the existence of a useful bounded cache.
-- [ ] **Named-window metric history:** a causal/steady window may not score a rolling metric whose retained samples
+- **Named-window metric history:** a causal/steady window may not score a rolling metric whose retained samples
       cross the window boundary unless that history is explicitly sliced/reset. A post-boundary delay is not a
       substitute when the metric's retention horizon is longer than the delay. Keep ordinary rolling diagnostics if
       useful, but causal harnesses must consume window-local evidence and fail stale/unsliceable logs closed (R-80).
@@ -475,7 +387,6 @@ Lake: "already surprisingly expensive at times"): a mode over its design note's 
 expensive, is worked on without a stall to show for it. Any reopened work still owes the full
 freshness/reactivity/latency-tail acceptance contract above.
 
-
 ## Instrumentation/tool ownership
 
 - Built-in PERF/usage/QML instrumentation is the primary runtime evidence plane when a real issue warrants diagnostics.
@@ -493,7 +404,7 @@ freshness/reactivity/latency-tail acceptance contract above.
 - Tool output cannot authorize any change forbidden by the reactivity/freshness/latency-tail checklist above.
 
 The operator-authorized Bubble equal-area response correction is documented in `Docs/Reference/Visualizer_Reference.md`
-and protected by R-69 and the stored Bubble references (`Docs/Guides/Fast_Reactivity_Baselines.md`); since R-170 it
+and protected by R-69 and the stored Bubble references (`Docs/Guides/Visualizer_Proofs.md`); since R-170 it
 sizes the canonical card's radius unit, which every card shape uses (times the capacity zoom `world_scale`). It does not
 authorize viewport-dependent performance caps, aspect speed/count modifiers, DSP attenuation, temporal smoothing changes
 or compression of already projected Ghost/history.
@@ -525,19 +436,12 @@ including the case where a worker completion cannot reach the GUI dispatcher.
 Do not fence unrelated cache persistence, audio DSP, QML painting or passive
 sampling. Do not add polling, speculative work or a second cache/cadence owner.
 
-## Additional binding safeguards by subject
-These requirements belong to this subsystem. They are not a second global guardrail or a work queue.
+## Binding safeguards by subject
 
-### Admission priority
-
-
-Admission follows the priority order in section 1 ("Definition of good performance"), which is the one list.
-
-Never improve counters by silently reducing authored work/fidelity.
-
+Admission follows the one priority list in section 1. Never improve counters by silently reducing authored work or
+fidelity.
 
 ### Qt Quick pacing and hot paths
-
 
 Do not infer a Qt Quick surface/pacing policy from documentation or pre-Quick history alone. SRPSS owns multiple
 top-level Quick windows and may run mixed refresh rates; a 2026-09-14 installed two-display A/B **rejected forcing
@@ -563,10 +467,14 @@ a heavyweight helper process or normal-priority shared COMPUTE lane by assumptio
 only when semantics tolerate delay, keep it one-thread/bounded/QImage-only, and fail closed on Windows if native
 demotion is unavailable.
 
-**Cutting a logical tick without changing a bit (Extruded Bubble (`extruded_bubble`), 6 Nov 2026).** Every Python call
-on the logical thread holds the GIL against the render thread, so a mode's tick is cut at its owner, but an accepted
-mode's published frames must stay byte-identical: prove it with a full-replay digest of every published frame against
-main (several recordings and presets), and keep the straightforward forms in tests as the oracle
+### Cutting a logical tick without changing a bit
+
+Every Python call on the logical thread holds the GIL against the render thread, so a mode's tick is cut at its owner,
+but an accepted mode's published frames stay byte-identical: prove it with a full-replay digest of every published frame
+against the parent (several recordings and presets), and keep the straightforward forms in tests as the oracle
+(`tests/test_extruded_bubble_logical_tick_exactness.py`, `tests/test_waveform_logical_tick_exactness.py`,
+`tests/test_logical_capture_settings_token.py`).
+
 (`tests/test_extruded_bubble_logical_tick_exactness.py`). Lessons that will recur:
 - `sum()` of floats is compensated (Neumaier) since Python 3.12: writing it out as `a + b + c` changes last bits.
   Keep `sum()` (over a list rather than a generator) when rewriting; left-to-right products and sums otherwise
@@ -579,59 +487,23 @@ main (several recordings and presets), and keep the straightforward forms in tes
   actually read (`ExtrudedBubbleFrameRuntime.controls_for`) rather than a hand-kept key list that drifts.
 - A skip is exact only when the skipped branch provably has no effect: EB's contact loop skips pairs beyond the
   1.03 re-contact reach before any other work because every response needs an overlap first.
+- Stored controls are read again only when a settings epoch moved (`config_applier.bump_settings_epoch`, written by
+  `_apply_spec_controls` and `apply_presentation_inputs`, the only writers); a host without an epoch is read in full.
 
-**Extruded Bubble tick cut, measured (6 Nov 2026, moved from the plan).** Cuts: contact discovery and far-pair skip,
-cluster motion and layout, cached phase terms, steer with no closure, the wake fast path, snapshot records, controls
-re-resolved only on a read value's change, a strict-equality memo for the renderer parameters, struct-packed wake
-floats, presentation attrs resolved once per spec. Every published frame matched main on 4 recordings x 6 cases (24
-replays, 130,926 frames, per-frame digests). Offline P1 tick (`tools/eb_logical_cost_probe.py`, paired with main)
-2.50 -> 2.13 ms median (p90 3.25 -> 2.78); the tick is now spread thin (contacts 0.38, wakes 0.42 with NumPy flow 0.2,
-rest of the simulation 0.62, capture 0.45). Live under game60, quiet machine, alternated rounds (before -> after,
-round 1 / round 2): P1 fps 44.9 -> 45.5 / 57.3 -> 63.8, late frames 32 -> 24.5% / 6.0 -> 2.0%; P5 fps 42.3 -> 52.9 /
-62.9 -> 69.2, late frames 36 -> 8.2% / 2.3 -> 1.5%. Better in every pair, yet the live tick is only 2-4% lower
-(5.3-5.6 ms, GIL ~0.5): most of it lies outside the simulation. Evidence
-`.artifacts/evidence/performance/live_check/20261106_live/`,
-`.artifacts/evidence/visualizers/extruded_bubble/logical_tick/20261106_logical_tick/`.
+### Optional worker start
 
-**Waveform Ribbon (`waveform_ribbon`) tick cuts (7 Nov 2026, moved from the plan; both byte-identical, merged).**
-Profile of the tick: ~1.8 ms of many small NumPy/Python calls (snapshot ~1.0, surge ~0.37, pulse transport ~0.2, scene
-~0.1, burst admission 2-4 ms on admitting ticks only); no steady GIL-held C call above ~2.5 ms. First cut: shared
-spring terms, cached source Gaussians and shifted grid, direct surge gathers, one float32 fade column,
-`uniform_gradient` for Group Wave, scene and capture reads resolved once per configuration/spec, RibbonMaterial's
-check without `astuple`; identity on 31 recorded replays (169,136 frames, every preset and Reaction Mode) against
-main, `tests/test_waveform_logical_tick_exactness.py` against the pre-cut forms with an fp64-fade negative control;
-offline P4 min-of-3 median 3.01 -> 2.94 ms on a loaded machine. Second cut (per-line `sys.monitoring` profile: snapshot
-~0.7 ms, capture ~0.3 ms, burst admission ~2.3 ms per admitting tick because the emitter's cloth evaluation continued
-an empty side on every in-anchor call, routing clamped every source per target): packet-only terms and surge windows
-once per packet (~6 Hz), crest/weight and HSV columns once per card set, exact remainder forms (`unit_remainder`,
-`sector_remainder`), take/put surge gathers, no empty-side continuation, sources clamped once, a camera-admission
-memo and `FrozenFieldsMemo` on the runtime, the frame's imports resolved once; identity on 24 recorded replays
-(8 recordings with native capture history x P1/P4/P7, 130,944 frames); offline tick median -13..-16% in the cleanest
-pair (P1 1.70 -> 1.45, P4 1.75 -> 1.48, P7 1.74 -> 1.50 ms; p90 -6..-9%), calls per tick 3,137 -> 2,848;
-`overhead_baseline` (preview render path) branch = main (gl 182, py 7010). The other 11 recordings cannot be replayed by
-the Waveform tick on either tree. Evidence
-`.artifacts/evidence/visualizers/waveform_ribbon/logical_tick/20261107_logical_tick/` and
-`.../20261107_tick_cut2/` (main checkout, local, git-ignored). Third cut (19 Dec 2026, the cut's side findings): the
-capture's ~160 control reads and whole-configuration comparison run only when a settings epoch moved
-(`config_applier.bump_settings_epoch`, written before and after by `_apply_spec_controls` and
-`apply_presentation_inputs`, the only writers of the stored controls; a host that keeps no epoch is read in full), and
-the common style freezes through the capture host's `FrozenFieldsMemo`; micro-benchmark per tick, reads 26.7 -> 2.3 us
-(x11.5), style freeze 8.6 -> 5.6 us; `tests/test_logical_capture_settings_token.py` (mutation-checked).
+The engine init thread never waits for an OPTIONAL child's ready signal (the image_prefetch worker):
+`_start_optional_worker` queues that start on a ThreadManager IO worker. The required IMAGE worker keeps its inline
+ready wait, supervisor `shutdown()` aborts the wait, and the engine stops the supervisor before the ThreadManager
+(`tests/test_optional_worker_startup.py`).
 
-**Optional worker start (6 Nov 2026, moved from the plan).** The engine init thread no longer waits up to 10 s for the
-OPTIONAL image_prefetch child's ready signal: `_start_optional_worker` queues that start on a ThreadManager IO worker
-(the required IMAGE worker keeps its inline ready wait; supervisor `shutdown()` aborts the wait and the engine stops the
-supervisor before the ThreadManager; `tests/test_optional_worker_startup.py`).
+### OpenGL state reads
 
-**GL state reads are not free on the render thread.** Every `glGet*`, `glIsEnabled*` and `glGetUniformLocation` is a
-round trip to the driver thread: ~20-25 us quiet, up to milliseconds when the CPU is saturated (a game, parallel work),
-and the GPU idles until the frame's next commands arrive. Waveform Ribbon (`waveform_ribbon`) made ~170 per frame
-(uniforms by name, per-pass save/restore fences); at the operator's TV card that alone held its render thread at 11-50
-ms a frame (5 Nov 2026). Look uniform locations up once per program, and let a mode that owns its frame's state use the
-shared primitives' `restore=False` contracts (`Docs/Reference/Scene3D_Resources.md`, "Owned frames") instead of reading
-state back per pass. Every state read that remains goes through `tools/gl_reference/gl_query.py` (the raw entry point
-into a ctypes buffer, 3.6 us against 14 us for PyOpenGL's checked getter): no module keeps a private reader. (The Python
-Visualizer host's fences and the `node_path` overhead case that measured them went with the Python Visualizer draw.)
+Every `glGet*`, `glIsEnabled*` and `glGetUniformLocation` is a round trip to the driver thread (about 20 us quiet,
+milliseconds with the CPU saturated) while the GPU idles. Code that still reads GL state (the references under
+`tools/gl_reference/`) reads through `gl_query.py`, looks uniform locations up once per program, and lets an owned frame
+use `restore=False` (`Docs/Reference/Scene3D_Resources.md`, "Owned frames";
+`tests/test_waveform_render_thread_queries.py`).
 
 **No readback in the product.** Nothing the product draws or computes on the GPU is read back to the CPU, and no
 frame waits on a fence for it (the native core's rule, `Docs/Future_Work/Native_Core_P3_Decisions.md` D5's "What a
@@ -659,7 +531,6 @@ never matches fails silently into a render-thread rebuild (R-95).
 The R-63 overscanned window is protected (operator, 15 Nov 2026): it is the only measure that has stopped flicker and
 artefacts while windows initialise. An edge or placement defect is fixed by placing content on the monitor's
 device-exact rectangle inside that window, never by removing, shrinking or reshaping the overscan.
-
 
 ### Resource ownership and thread-churn containment
 

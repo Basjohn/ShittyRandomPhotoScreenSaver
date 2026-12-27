@@ -1,4 +1,4 @@
-"""The Studio's own Quick window is gone before the loop ends on any exit, on Vulkan (Current_Plan.md item 8b, N2.7
+"""The Studio's own Quick window is gone before the loop ends on any exit, on Vulkan (N2.7
 leftovers: the Studio window was not among the windows ``release_quick_windows_then`` releases).
 
 ``release_quick_windows_then`` releases the display windows only. The Studio's window needs no release of its own:

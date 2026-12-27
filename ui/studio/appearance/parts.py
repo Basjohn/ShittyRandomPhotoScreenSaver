@@ -148,7 +148,7 @@ _PLACES: Final = (
 _SETTINGS_COLOURS: Final = "settings.colors."
 _WIDGETS_COLOURS: Final = "widgets.colors."
 #: What the format of a theme has a place for and nothing SRPSS draws takes: a theme keeps what it says there, and nobody
-#: is asked for it. (Every control has another role by now; ``Docs/Tasks/SideDefects.md`` has each one's story.)
+#: is asked for it. (Every control has another role by now; ``Docs/Tasks/SideDefects.md`` lists them.)
 WITHOUT_EFFECT: Final = frozenset({"settings.shadows.scrollbar", *(_WIDGETS_COLOURS + role for role in (
     "gmail.action.hover", "media.mute.border", "media.mute.inner_border", "media.transport.separator",
     "steam.panel.alt_surface", "steam.artwork.surface", "steam.artwork.stripe", "system_audio_osd.icon", "context.menu.disabled_text",

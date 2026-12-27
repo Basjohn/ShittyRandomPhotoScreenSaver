@@ -960,16 +960,11 @@ class _SharedGmailRuntimeOwner(SharedRuntimeOwner):
         if not new_ids or not self._config.play_sound_on_new_mail:
             return
         try:
-            from core.audio.notification_sound import NotificationSoundPlayer
+            from core.audio.app_sounds import app_sounds
 
-            player = NotificationSoundPlayer.instance()
-            if player.file_path != self._config.sound_file_path:
-                player.set_file_path(self._config.sound_file_path)
-            if player.volume_percent != self._config.sound_volume_percent:
-                player.set_volume(self._config.sound_volume_percent)
-            player.play()
+            app_sounds().mail(self._config.sound_file_path, self._config.sound_volume_percent)
             logger.info(
-                "[GMAIL] New mail detected (%d new) - sound played", len(new_ids)
+                "[GMAIL] New mail detected (%d new) - sound asked for", len(new_ids)
             )
         except Exception as exc:
             logger.warning("[GMAIL] Notification sound failed: %s", exc)

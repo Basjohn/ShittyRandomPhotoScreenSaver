@@ -1,4 +1,4 @@
-"""The generic pairwise helper behind Neon Lake's and Extruded Spectrum's branch sets (Fast_Reactivity_Baselines 1.2)."""
+"""The generic pairwise helper behind Neon Lake's and Extruded Spectrum's branch sets (Visualizer_Proofs 10)."""
 from itertools import combinations, product
 
 import pytest

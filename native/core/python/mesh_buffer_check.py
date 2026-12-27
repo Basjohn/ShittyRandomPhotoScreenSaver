@@ -1,4 +1,4 @@
-"""N3.2's proof of the native core's meshes and buffers (Current_Plan.md item 8b, N3.2; decision D15;
+"""N3.2's proof of the native core's meshes and buffers (N3.2; decision D15;
 ``native/core/src/mesh_buffers.h``), through ``rendering.native``, on the harness-only scenes
 ``native/core/python/mesh_buffers`` (passes with their own vertex stage drawing into a surface-sized RGBA8 scene target
 ``scene`` the harness reads back).

@@ -474,7 +474,7 @@ def configure_offline_controller(controller, mode, preset: int = 0, overrides=No
     checkpoint audit 6, A6-L5); the engine-worker identity gates compare against it.
 
     ``settings``: a complete resolved settings mapping (or ``mode -> mapping``) used instead of the curated
-    ``preset``; tests pass frozen copies so authored presets never decide them (Current_Plan N2). ``seed``: the mode
+    ``preset``; tests pass frozen copies so authored presets never decide them (N2). ``seed``: the mode
     generators' seed (Bubble's spawn; ``REPLAY_SEED`` unless the caller names another, None leaves them on OS
     entropy as production), so an offline replay is reproducible without seeding the process RNG.
 

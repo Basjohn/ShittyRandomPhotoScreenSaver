@@ -33,8 +33,9 @@ A running kernel does load `rendering.quick.widgets` (and with it Qt Quick), `re
 ## Ended
 
 **The end** (`ApplicationKernel.end`) is one fixed order, run once: sound analysis, telemetry, display power, running
-apps, worker processes, the network fence, services, threads. No new network request may begin once services give theirs
-up, and a service may still need the threads when it is retired.
+apps, worker processes, the network fence, services, the app's own sounds, threads. No new network request may begin
+once services give theirs up, and a service may still need the threads when it is retired. A sound that is still heard
+fades, its engine is closed on one of the threads, and no new one is taken (`core/audio/app_sounds.py`).
 
 | Way out | Order |
 | --- | --- |

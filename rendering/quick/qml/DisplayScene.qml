@@ -127,7 +127,7 @@ Item {
     // own opacity during a move's dip, both written by the display manager's move; the dim keeps the overlay's.
     property int pausedSpot: 0
     property real pausedIndicatorOpacity: 1.0
-    // Clicking PAUSED resumes (Soak_Followups.md, "Clicking PAUSED resumes"): the manager says whether a click would
+    // Clicking PAUSED resumes: the manager says whether a click would
     // resume (a user or AUTO-PAUSE reason holds, Settings' does not), the input state whether clicks reach the scene
     // at all (interaction mode or Ctrl, the widgets' own gate). Both are written on their edges; nothing per frame.
     property bool pausedResumable: false

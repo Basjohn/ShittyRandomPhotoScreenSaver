@@ -1,4 +1,4 @@
-"""N3.1's harness scene (Current_Plan.md item 8b, N3.1; decision D14): the scene targets as data, harness-only and never
+"""N3.1's harness scene (N3.1; decision D14): the scene targets as data, harness-only and never
 registered (like ``probe_rings``). A still (no stream): its program, settings and card are its frame.
 
 - ``scene``: surface-sized, two attachments (``colour`` RGBA16F, the HDR intermediate; ``emission`` RGBA16F) and a depth,

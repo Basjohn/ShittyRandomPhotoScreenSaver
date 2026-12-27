@@ -1,7 +1,7 @@
-"""Sphere's native shader texts (Current_Plan.md N5.3, "Sphere's port"; Native_Port_Playbook.md checklist 16: the
-native core draws the Python renderer's own texts).
+"""Sphere's native shader texts (N5.3; Native_Port_Playbook.md checklist 16: one
+source for every text).
 
-The Python renderer (``rendering.quick.visualizer.implementations.sphere_voxel``) draws two programs over one std140
+The mode is two programs over one std140
 frame block (``SphereFrameBlock``): the hero (the lit voxels) and the shadow (the same vertex stage, one flat colour),
 the shadow up to twice a frame (its soft layer, then its core), each layer once more with ``uRenderPass`` 1 while a
 cohort departs; it patches five members between the layers (``sphere_values.LAYERED_MEMBERS``). Each native pack here

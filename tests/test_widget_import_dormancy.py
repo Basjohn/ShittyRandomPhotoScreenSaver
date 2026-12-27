@@ -92,7 +92,8 @@ forbidden = {
     "core.gmail.gmail_backend",
     "core.gmail.gmail_imap",
     "core.gmail.gmail_oauth",
-    "core.audio.notification_sound",
+    "core.audio.app_sounds",
+    "core.audio.core_module",
 }
 print(json.dumps(sorted(forbidden & set(sys.modules))))
 """

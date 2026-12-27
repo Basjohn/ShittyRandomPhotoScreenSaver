@@ -4,10 +4,11 @@
 
 ## Summary
 
-The single live list of Waveform Ribbon failures, proposed corrections and required evidence, awaiting native validation
-or operator judgement. It leads with two side defects (slow streams throwing tall arcs, travel never rebased) and
-reactivity findings that need the operator's word, then covers the recovery baseline, four-ribbon Preset 3, particles,
-strands, floor, atmosphere, camera and the loaded render budget. Tests establish mechanisms, not visual acceptance.
+The single live list of Waveform Ribbon failures, proposed corrections and required evidence, open until a
+recorded-music run and the lead's judgement of the pictures close it. It leads with two side defects (slow streams
+throwing tall arcs, travel never rebased) and reactivity findings that need the operator's word, then covers the
+recovery baseline, four-ribbon Preset 3, particles, strands, floor, atmosphere, camera and the loaded render budget.
+Tests establish mechanisms, not visual acceptance.
 
 ## Index
 
@@ -28,19 +29,21 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
   - [Unified atmosphere (candidate)](#unified-atmosphere-candidate)
   - [Live performance and truthful evidence](#live-performance-and-truthful-evidence)
   - [Loaded render budget](#loaded-render-budget)
+  - [Camera, retirement and cost gates (from the port)](#camera-retirement-and-cost-gates-from-the-port)
+  - [From the lab](#from-the-lab)
 
 ### 7.1 Waveform Ribbon
 
 **Context**
 
-- This is the single live list of reported failures, proposed corrections and required evidence (Awaiting native
-  validation/operator judgement).
+- This is the single live list of reported failures, proposed corrections and required evidence (proven by runs and
+  judged by the lead; reactivity is the operator's).
 - Tests establish mechanisms, not visual acceptance.
 - Work first on body/audio/accents, then grounded camera/viewport and replacement atmosphere.
 - Binding references: `Docs/Guides/Visualizer_Reactivity_Authoring.md` sections 13A-13C; control/design ownership
-  `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` (recorded measurements: its section 8); motion targets and recorded
-  bake-off `Docs/Reference/Waveform_Ribbon_Lab_Plan.md` section 5.1.
-- Keep C-primary elastic response and A's accumulated twisting.
+  [Waveform Ribbon](../Reference/Waveform_Ribbon.md) (measurements: its section 7); targets
+  and motion bake-off, history: [lab plan](../Historical_Work/Waveform_Ribbon_Lab_Plan.md) section 5.1.
+- Keep the travelling pulse and the accumulated twist (the reference's reaction model).
 - [ ] **Slow streams throw tall arcs past the frame's top (side defect, 12 Dec).** At a constant 0.8 (equal ends, the
   former code path) the ribbon reaches the frame's top row at 4K; at 1.6 it stays more than 600 px below it
   (`display/d1_run/20261212_wf_stream_eq08` against `20261212_wf_stream_eq16`, recorded music). Stream Speed's quiet end
@@ -113,7 +116,7 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
 
 **Context**
 
-- Evidence `studio_20261105/floor4/`; measurements in Migration Plan section 8.
+- Evidence `studio_20261105/floor4/`; measurements in Waveform Ribbon reference section 7.
 
 - [~] Lead review on rendered sheets: lattice sheets (V3).
 - [~] Lead review on rendered strips: wet concrete with stable soft coloured reflection mass (no horizon line, no
@@ -130,7 +133,7 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
 - Operator, 5 Nov: "the floor can deform inwards, allowing crests"; awaiting the lead's review
 
 - Evidence `.artifacts/evidence/visualizers/waveform_ribbon/floor_deform/20261107_floor_deform/`; design in the
-  Migration Plan's Floor bucket.
+  reference's Floor bucket.
 
 - [~] Lead review on rendered stills and a WebP: where a lower edge comes down onto the floor the wet floor yields in
   a soft dent, so troughs stay round and dip in instead of flattening: in the visible frame P2 reaches the floor
@@ -156,7 +159,7 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
 - Operator, 5 Nov: "Travel Direction ... chosen in the studio ... an important basic need"; awaiting the lead's review
 
 - Evidence `.artifacts/evidence/visualizers/waveform_ribbon/travel_direction/20261107_travel_direction/`; design in the
-  Migration Plan's Flow bucket.
+  reference's Flow bucket.
 
 - [~] Lead review on a rendered WebP of a live change: it fades out, swaps while hidden and fades back (0.6 s each
   way).
@@ -303,10 +306,9 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
 **Context**
 
 - Offline GPU at the live card size: P2 7.2-7.6 ms with strands, 6.0-6.6 without (strands ~1.1 ms); logical tick budget
-  2.5 ms (measured history: Migration Plan section 8).
+  2.5 ms (measured history: Waveform Ribbon reference section 7).
 
-- [ ] Preset 2 with persistent strands currently exceeds the render budget (~14 ms median under game60): reduce
-  repeated submission/preparation and prove tails without weakening the approved strands.
+- Today's cost: [Benchmarks](../Reference/Benchmarks.md#what-each-visualizer-costs).
 
 #### Loaded render budget
 
@@ -315,8 +317,28 @@ strands, floor, atmosphere, camera and the loaded render budget. Tests establish
 - The prior run labelled fog-OFF rendered fog because preset activation overwrote its CLI values; it is a failed fog-ON
   run, not an A/B.
 
-- [ ] One post-optimisation run, after the Preset 2 strand work above and step 8's Waveform Preset 4 box: the corrected
+- [ ] One post-optimisation run, after step 8's Waveform Preset 4 box: the corrected
   actual-config live check under game60 on Presets 2 and 4. Verify the applied configuration, audible input and rendered
   features first (curated activation can overwrite CLI values), then packet lease/GPU envelope/culling retirement and
   finite-consumer parity, the body/birth/floor cost with the rejected volume disabled (CPU reduction as a test oracle;
   no readback or duplicate live preparation), and the replacement atmosphere's own measured budget.
+
+#### Camera, retirement and cost gates (from the port)
+
+- [ ] History, continuation and persistent strand retirement across the widest admitted view and the slowest stream.
+- [ ] Four ribbons in geometry, transformed clearance, accents, light, collision and reflection.
+- [ ] One program prewarmed per preparation opportunity; no shader burst on first playback or a feature switched on.
+- [ ] Atmosphere, strands, sparks and reflection Off retire their own work and resources.
+- [ ] Whole-frame median and tails by quality tier at 1080p, 1440p and 4K and on several displays, with the applied
+  settings and recorded source.
+- [ ] Slow motion: world anchoring, smooth density, floor detail and reflections, persistent strands.
+- [ ] Replay recorded wide and yawed views with living particles and held strands: body and accent coverage, resize
+  stability and reflections without exposed ends or phase jumps.
+
+#### From the lab
+
+- [ ] Floor reflection: roughness, filtering and material scale until smooth concrete, gentle blur and coloured dark
+  gaps agree with the references.
+- [ ] Reflection registration under a moving eye (an off-centre coloured light; the same logical snapshot, no lag).
+- [ ] Fine strands and points at native pixels, several subpixel offsets and small cards: nothing sparkles or crawls.
+- [ ] Bloom-off and emission-only pictures: crossings neither wash out nor clip the dark gaps.

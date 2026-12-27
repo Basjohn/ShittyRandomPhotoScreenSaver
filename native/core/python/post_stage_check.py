@@ -1,4 +1,4 @@
-"""N3.4's proof of the native core's shared stages (Current_Plan.md item 8b, N3.4; decision D17;
+"""N3.4's proof of the native core's shared stages (N3.4; decision D17;
 ``native/core/src/post_stages.h``): transparency targets with the core's resolve, bloom chains, the composite step with
 the HDR tone map, the defocus step and the device gate, through ``rendering.native`` on the harness-only scenes
 ``native/core/python/post_stages`` (stills: Extruded Bubble's shape, the Oscilloscope's, an opaque scene with glow, and
@@ -1705,7 +1705,7 @@ SHOWCASE_FRAMES = 72
 
 
 def round_showcase(core, engine, app, api: str, packs: dict, out: Path) -> dict:
-    """The primitive's showcase WebP (item 8b's standing rule): the EB scene at 4x, its three transparent discs
+    """The primitive's showcase WebP: the EB scene at 4x, its three transparent discs
     drifting through one another, the near disc's circle of confusion swelling and easing back, the glow on; frames read
     from the hidden host, one animated WebP at 24 fps."""
     import math

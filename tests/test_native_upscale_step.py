@@ -1,4 +1,4 @@
-"""The core's upscale step (ABI 70, Docs/Guides/Upscalers_DLSS_FSR.md P2.1), GPU-free: Extruded Bubble's on variant parses
+"""The core's upscale step (ABI 70, Docs/Guides/Upscalers_DLSS_FSR.md), GPU-free: Extruded Bubble's on variant parses
 with its step, the out's attachment derived load/store and the scene's depth sampled; each malformed step is refused."""
 from __future__ import annotations
 

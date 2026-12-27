@@ -54,11 +54,10 @@ justify reuse here. Before each step:
 
 ### 0A.1 Prerequisites by consumer
 
-Assess the architecture checklist at M0. Close actual P1 and P2 gaps before M1,
-P4 before M3, P3 before M7 and P5 before M8. No item is a current assignment. The [architecture
-checklist](../../Reference/Architecture_Checklist.md) supplies historical intent. P3's named deliverable is the
+Assess these phases at M0. Close actual P1 and P2 gaps before M1,
+P4 before M3, P3 before M7 and P5 before M8. No item is a current assignment. P3's named deliverable is the
 host-neutral Visualizer surface item ([Hosts §8.5](Hosts.md#85-one-visualizer-surface-many-hosts)). The window host of
-M7 has one prerequisite more, not in that checklist: today every process-long owner is created by `ScreensaverEngine`
+M7 has one prerequisite more, not among those: today every process-long owner is created by `ScreensaverEngine`
 ([Hosts §8.1](Hosts.md#81-profile--settingsstorage--packaging)).
 
 ## 0. Repo audit: accepted contracts and gaps
@@ -127,21 +126,23 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 - [~] **Ordinary builds stay shippable all the way (operator, 23 Dec 2026):** "gate the development (to the smp profile)
   so that builds can continue to be produced until this is production ready". So the gate starts with the audio core,
   not at M1: `_srpss_audio_core` and its decoder files are a build target of their own, in no Screensaver or Dashboard
-  payload, and those builds [refuse to finish](../../Guides/GitHub_Remote_Build.md#the-players-audio-core) if one of
+  payload, and those builds [refuse to finish](../../Guides/GitHub_Remote_Build.md#the-audio-core) if one of
   them is found inside. No setting, menu row, tab, default or startup cost of theirs changes. Only the SMP profile, or a
-  source run with `--smp`, loads the player.
+  source run with `--smp`, loads the player. From [step
+  2b](08_FFmpeg_Leaves.md) on the products carry the core once, for the
+  app's own two sounds, as a module of its own (`_srpss_app_sound`), and still nothing of the player.
 - [ ] **What it gates:** the `music_workspace` family's availability in `core/settings/widget_family_catalog.py`
   (absent from the catalog's available set, so no Settings row, no capability activation, no CUSTOM slot, no
-  import); the SMP Settings tab descriptor's `available()` (§14); the internal `smp` Media provider; the SMTC
+  import); the `available()` of the player's Settings tabs (§14); the internal `smp` Media provider; the SMTC
   publisher; the SMP desktop host entry point. With the gate off, every one of these is unreachable and
   `test_smp_cross_product_dormancy.py` proves zero cost.
 - [ ] **What it never gates:** existing Standard/Dashboard behaviour, defaults, presets or layouts. A profile that saved
   `widgets.music_workspace.*` while gated-on keeps the values when gated-off (inert, not deleted).
 
 - [ ] At M9 lift the development flag only after release acceptance. Enable Dashboard and SMP by default and remove the
-  temporary flag. The later [three-build direction, P1 and P8](04_Full_Player_Mock_2026-11-11.md) requires Standard to
-  support the full feature in its compositor too. Record the Standard rollout/default decision explicitly before
-  removal. Capability availability never starts playback or activates a family by itself. Preserve inert saved data.
+  temporary flag. The Screensaver never gets the player: it stays a remote control
+  ([2B](#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)). Capability availability never starts
+  playback or activates a family by itself. Preserve inert saved data.
 
 ### 0A.4 SSOT owners
 
@@ -157,7 +158,7 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 | real-time PCM delivery, DSP, device clock and output | independent native C++ SMP audio engine leased by `PlaybackService` | Python callbacks, Qt Multimedia, QML or the QRhi render core |
 | decoded-PCM analysis source | `AudioAnalysisSource` adapter into the one controller-owned BeatEngine source boundary (P4) | a second engine, a loopback of SMP's own output |
 | Media provider kind (`external_gsmtc` / `internal_service`) | `core/media/provider_registry.py` typed descriptor | an AUMID spoof |
-| SMP Settings tab and pills | the tab registry descriptor (P1), §14 | per-tab if/elif chains |
+| the player's Settings tabs | the tab registry descriptor (P1), §14 | per-tab if/elif chains |
 | icon and artwork precedence | §15 (`images/SMP.ico`; `core/media` artwork resolver) | per-widget copies |
 | pane and panel arrangement | Dashboard: the ordinary CUSTOM owner and layout slots; SMP host: one Full section tree with semantic slots (§16) | pixel rects alone |
 
@@ -205,7 +206,7 @@ SRPSS Standard / Dashboard / future SMP entry point (profile + host selection)
   |  canonical SettingsManager/defaults/schema/repair (profile-scoped)
   |  canonical capability catalog + lazy registry (no service startup)
   |
-  +-- MusicWorkspace feature activation [Dashboard first, then all admitted profiles]
+  +-- MusicWorkspace feature activation [Dashboard and SMP; never the Screensaver]
   |     +-- LibraryRepository (shared DB/index/search/metadata/art)
   |     +-- MusicWorkspaceDisplayAdapter (display-local, no DB ownership)
   |            +-- music_library pane [its own rect/edit/route/visibility]

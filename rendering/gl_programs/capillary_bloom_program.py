@@ -143,7 +143,7 @@ CAPILLARY_BLOOM_VERTEX_SOURCE, CAPILLARY_BLOOM_FRAGMENT_SOURCE, CAPILLARY_BLOOM_
     samplers={"uOldTex": 0, "uNewTex": 1, "uArrival": 2, "uExtent": 3})
 
 #: N5.2g: the sign the native core's dFdy takes in the front's gradient (Python's is -1: its rows run bottom first).
-#: Measured on both backends (``Current_Plan.md`` N5.2g, the dFdy box): the core's rows run top first.
+#: Measured on both backends (N5.2g, the dFdy box): the core's rows run top first.
 CAPILLARY_NATIVE_DFDY_SIGN = 1.0
 
 

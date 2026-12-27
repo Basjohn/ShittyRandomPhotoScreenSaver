@@ -26,7 +26,7 @@ for a caller whose wakes stop on purpose (a transition run's end): the
 observer disarms instead of reading the quiet that follows as a stall.
 
 A Settings session parks the Visualizer, so its wakes stop and this sampler
-hears nothing there. ``start_gui_heartbeat`` (Current_Plan 13.2t) is the
+hears nothing there. ``start_gui_heartbeat`` is the
 attribution route for such a stretch: with the same admission, a GUI-thread
 timer feeds a sampler of its own (its own log, no lifecycle suppression: the
 lifecycle window is a display runtime's startup and teardown, which it never

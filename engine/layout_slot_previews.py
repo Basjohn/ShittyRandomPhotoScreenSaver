@@ -1,4 +1,4 @@
-"""The number keys' layout slots: a slot shows itself before it loads or is replaced (``Docs/Tasks/QoL.md``).
+"""The number keys' layout slots: a slot shows itself before it loads or is replaced (``Spec.md``, layout slots).
 
 ``LayoutSlotPreviews`` belongs to one display generation. It turns a slot key into the display's preview, or, on the
 second press, into the existing load and save owners (``DisplayManager._load_layout_slot`` and ``_save_layout_slot``,

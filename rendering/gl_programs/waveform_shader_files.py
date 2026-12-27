@@ -1,12 +1,12 @@
-"""Waveform Ribbon's shader files, one text for both renderers (Current_Plan.md N5.4; Native_Port_Playbook.md checklist
-16: the Python renderer draws these texts, the native core draws the same files).
+"""Waveform Ribbon's shader files, written from the texts in Python (N5.4; Native_Port_Playbook.md
+checklist 16).
 
-Why it exists: the Python renderer composes its programs from Python texts (``rendering.gl_programs.ribbon``,
+Why it exists: the programs are composed from Python texts (``rendering.gl_programs.ribbon``,
 ``waveform_ribbon``, ``waveform_atmosphere``, ``ribbon_bursts``, ``fog_volume``, ``waveform_floor_give``), converted
 portable (N1.6: one std140 pass block a program); the native core loads ``.qsb`` packs baked from the shader folder
 (``widgets/spotify_visualizer/shaders``, ``tools/regen_qrc.py --shaders``). Each program's converted text is written
 there as a body (``waveform_*.glsl``, its version line left to the pass file) and a test holds every file equal to its
-text (``tests/test_waveform_shader_files.py``), so the two renderers draw one source.
+text (``tests/test_waveform_shader_files.py``), so there is one source.
 
 The pass files: the core fills a block member by its name, from one source for every pass that declares it
 (``native/core/src/mode_program.cpp``), while Waveform's programs share member names that hold other values in other
@@ -14,7 +14,7 @@ passes (``uMvp`` is the ribbons' rebased clip matrix, the floor's world one and 
 camera's passes and the floor's reduced pre-pass draw a program with other values again). So each pass file is
 ``#version``, a ``#define`` per member of its block giving it its pass's prefix (``uMvp`` -> ``ribbon_uMvp``), and
 the body's ``#include``: the arithmetic is the body's, only the names differ, and each pass's values reach its own
-members (``member_name``). The Python renderer packs by its layout's offsets, which the renames leave as they are.
+members (``member_name``).
 
 Every block of a file has an instance name, the same in every stage (``instanced``), as every other mode's packs have:
 OpenGL links the translated stages by name, and an anonymous block's is a number two different blocks may share (R-255).
@@ -49,8 +49,8 @@ void sceneTransparent(vec3 premultiplied, float alpha, float viewDepth) {
 
 def sorted_body(body: str) -> str:
     """The ribbon body's sorted pack text: its order-independent outputs replaced by ``SORTED_GLSL`` and its emission
-    moved to location 1 (the owner's emission attachment), nothing else changed. The Python renderer always draws the
-    order-independent form; the native core draws this only where its gate refuses order independence."""
+    moved to location 1 (the owner's emission attachment), nothing else changed. The native core
+    draws this only where its gate refuses order independence."""
     from rendering.gl_programs.ribbon import CLOTH_OIT_GLSL, CLOTH_SORTED_GLSL
     from rendering.gl_programs.scene3d import SCENE_OIT_GLSL
 
@@ -61,7 +61,7 @@ def sorted_body(body: str) -> str:
 
 
 def _bodies() -> dict[str, str]:
-    """Body name -> the converted text the Python renderer compiles (its version line first)."""
+    """Body name -> the converted text (its version line first)."""
     from rendering.gl_programs import (ribbon, ribbon_bursts, waveform_atmosphere, waveform_beads, waveform_cloth_mirror,
                                        waveform_floor_give, waveform_ribbon, waveform_smoke, waveform_stones)
     from rendering.gl_programs.fog_volume import FOG_INTEGRATE_COMPUTE
@@ -249,8 +249,7 @@ def body_text(text: str) -> str:
 
 
 #: The defines of the pass files drawn into a target with fewer attachments than the scene's (the native core requires a
-#: program to write exactly its target's attachments; OpenGL drops the rest, so the Python renderer draws either form
-#: alike): ``SRPSS_NO_EMISSION`` for one without emission (the planar reflection, the floor's pre-pass: the write
+#: program to write exactly its target's attachments; OpenGL drops the rest): ``SRPSS_NO_EMISSION`` for one without emission (the planar reflection, the floor's pre-pass: the write
 #: lands in a plain variable, ``target.SCENE_EMISSION_OUTPUT_GLSL``), ``SRPSS_NO_DEPTH`` for one without depth (the
 #: pre-pass: the floor leaves ``gl_FragDepth`` unwritten).
 FILE_DEFINES = {name: ("SRPSS_NO_EMISSION", "SRPSS_GL_FORM_TARGET") for name in (

@@ -1,4 +1,4 @@
-"""Sphere's native program (Current_Plan.md N5.3, "Sphere's port": the program; ``sphere_program``): its passes
+"""Sphere's native program (N5.3: the program; ``sphere_program``): its passes
 against the Python renderer's frame (which layers a scene draws, in its order, each with its outtake draw and its
 depth clear, its depth, cull and blend state), the front face by the core's backend, its record fields read and unread
 within the core's limit, its packs' block as the core packs it (the cohorts' int arrays as float arrays, read through

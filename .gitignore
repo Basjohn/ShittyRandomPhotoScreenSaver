@@ -86,6 +86,8 @@ release/
 # The native core placed in its package for the frozen product builds (tools/build_layout.ps1)
 /rendering/native/*.pyd
 /rendering/native/*.dll
+# And the module that plays the app's own sounds, in its own
+/core/audio/*.pyd
 *.exe
 *.scr
 *.msi

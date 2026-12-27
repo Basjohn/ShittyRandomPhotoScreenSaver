@@ -4,7 +4,7 @@ A value the settings store holds is frozen (``FrozenDict``/``FrozenList`` below:
 raises), and every reader receives it with no copy; a caller that edits takes ``thaw`` of it. A write therefore need not
 copy the whole value it is handed: the parts equal to the stored value can be the stored value's own objects, and
 only the containers on a changed path are new. That keeps a write that changes one route of a 300 KB widgets root
-as cheap as the change (Current_Plan 1C.2: a whole-root ``deepcopy`` on the GUI thread, inflated by every GIL
+as cheap as the change (a whole-root ``deepcopy`` on the GUI thread, inflated by every GIL
 hand-off to the render threads, stalled a display move's fade).
 
 The scans below find the values that are not the same objects with C iterators (``map``/``compress`` over

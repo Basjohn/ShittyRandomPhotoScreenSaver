@@ -1,4 +1,4 @@
-"""N3.9's proof (``Current_Plan.md`` N3.9): a display move carries a mode's GPU-held history (its storage buffers) from
+"""N3.9's proof (N3.9): a display move carries a mode's GPU-held history (its storage buffers) from
 the source's native item to the target's inside the core, so Extruded Bubble's drift after the move equals an
 uninterrupted run.
 

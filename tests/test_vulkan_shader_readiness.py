@@ -1,4 +1,4 @@
-"""Port-readiness rule 5 (Docs/Future_Work/Graphics_Backend_Decision_2026-11-05.md): every shader the product renders
+"""Shader rule 5 (Docs/Guides/Native_Port_Playbook.md section 1): every shader the product renders
 with compiles with ``qsb`` for every shipped backend's target (SPIR-V, GLSL 430, HLSL 5.0, MSL 1.2; GLSL ES is loaded
 by no backend we ship and is not baked, lead's decision 12 Nov 2026).
 

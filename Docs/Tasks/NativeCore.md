@@ -4,11 +4,10 @@
 
 ## Summary
 
-The temporary checklist for the native core (item 8b): one C++ core for everything drawn, Vulkan by default and OpenGL
-selectable. Its context lists the decisions and records, and its standing rules say the native module is built only by
-the GitHub workflow. The open work is the remainders of the worker, N0 decisions and proofs, what is left of N1's old
-stage, N2 and N2b, and the N3 3D substrate (capture cost, trigger handling, lifetime and device loss). Section 1's Order
-is the only global order.
+The open remainders of the native core (item 8b): one C++ core for everything drawn, Vulkan by default and OpenGL the
+fallback. Left are remainders of the worker, N0's decisions and proofs, the end of the old OpenGL stage, leftovers of N2
+and N2b, and the N3 3D substrate (capture cost, trigger handling, lifetime and device loss). The global order is the
+live plan's.
 
 ## Index
 
@@ -32,26 +31,21 @@ is the only global order.
 **Context**
 
 - Decisions with their reasons: `Docs/Future_Work/Native_Core_P3_Decisions.md` (D1 to D11 decided) and
-  `Docs/Future_Work/Graphics_Backend_Decision_2026-11-05.md` (its 12 Nov addendum says what is superseded).
-- Records: P1 `Docs/Historical_Work/Native_Core_P1_Spike.md`; P2 `Docs/Future_Work/Native_Core_P2_Engine_Design.md` (its
-  audits and closeout are in git history); attribution baseline `tools/baselines/overhead/2026-11-11_4658981b.json`.
-- Research outside the repository: `D:\Temp\Scratch\SRPSS\research\20261112\native_core_capability_matrix.md` (which
-  mode uses what) and `native_core_qrhi_gaps_and_conventions.md` (every OpenGL dependency with its routes; the
-  conventions).
-- Order: section 1's Order is the only global order. N0 to N3 are done but for their leftovers; the boxes below sit in
-  their tracks (modes, background, primitives), and a track's own listing is not a schedule.
+  `Docs/Historical_Work/Graphics_Backend_Decision_2026-11-05.md` (its 12 Nov addendum says what is superseded).
+- Records: P1 `Docs/Historical_Work/Native_Core_P1_Spike.md`; P2 `Docs/Future_Work/Native_Core_P2_Engine_Design.md`;
+  attribution baseline `tools/baselines/overhead/2026-11-11_4658981b.json`.
+- N0 to N3 are done but for the leftovers below, in their tracks (modes, background, primitives); a track's own listing
+  is not a schedule.
 
 #### Standing rules of this item (not boxes)
 
-- Owned elsewhere: `Docs/Reference/Primitives.md` section 1, rules 1 to 8 (when a port is done, primitives proved on
-  their own harness, high and low potential, no new 3D primitive in the Python renderer, the preset test ban, dormancy
-  at rest, the OpenGL-twin rule, the old S3D ids) and `Docs/Guides/Native_Port_Playbook.md` (the port checklist and the
+- Owned elsewhere: `Docs/Reference/Primitives.md` section 1 (when a port is done, primitives proved on their own
+  harness, dormancy at rest, the preset test ban) and `Docs/Guides/Native_Port_Playbook.md` (the checklist and the
   standard proof).
-- The native module is compiled only by the GitHub workflow (operator, 12 Nov; handbook section 8; N0.9): an agent
-  commits, the lead pushes its branch and runs the build, the agent never starts one. Frozen builds stay the lead's.
-- The shared 3D architecture is decided and built inside this item, never afterwards and never twice (operator,
-  12 Nov: "definitely put in the 3D work needed into the native work plan, in detail and order"); the Python substrate
-  it ports is inventoried in `Docs/Reference/Scene3D_Resources.md` ("Shared Scene3D capability inventory").
+- The native module is compiled only by the GitHub workflow (operator, 12 Nov; handbook section 8): an agent commits,
+  the lead pushes its branch and runs the build.
+- The shared 3D architecture is built inside this item, never afterwards and never twice (operator, 12 Nov: "definitely
+  put in the 3D work needed into the native work plan, in detail and order").
 
 #### P2 remainders (the worker is the default; none of these holds N0 to N2 open)
 
@@ -84,6 +78,16 @@ is the only global order.
   over it. Proof on Display 1, no load: one frame-by-frame capture of a swap into the worst 3D mode (Neon Lake), no
   faded-in empty or partial frame; control: the old start-on-swap. The way there: N5.2g's field-job machinery (off-frame
   preparation with a ready edge).
+- [ ] D5 device loss, point 5: the bound (a second loss within 3,600 presented frames parks the Visualizer on that
+  window and remembers the failed start) is decided and not built; the core only counts losses
+  (`native/core/src/host_adapter.cpp`, `device_losses`). Belongs with N3.6.
+- [ ] D1 liveness: the reader keeps `copies_started` and `copies_finished`; no product code reads them, so a reader
+  stalled inside a copy is not reported.
+- [ ] D3 point 2: the frame slot is still sized with the drift geometry that now travels in the arena
+  (`core/visualizer_engine/frame_capacity.py`). Shrink it, or say why it stays.
+- [ ] D4: the drift pair check runs only in the harness (`eb_core_check.py --rounds readback`); the product program
+  leaves it out (`rendering/native/extruded_bubble_program.py`), so a device whose compiler drops `precise` is not
+  reported. Decide: run it once at warm-up, or accept it.
 
 #### N0. Decisions, contracts and proofs (design and harness only; can start now)
 
@@ -109,7 +113,7 @@ is the only global order.
   - [ ] One helper beside `configure_offline_controller` sets the framed view of the card a host models
     (`resolve_framed_view`); each host above calls it (the worker gates send it as `VIS_SET_VIEW`).
   - [ ] Guard: a Waveform tick in each of those hosts has a view span (negative control: today's hosts have none).
-- [ ] N0.6 D6's proof (the record is D6's "As proved" in the decisions document; evidence
+- [ ] N0.6 D6's proof (the record is in `Docs/Historical_Work/Native_Core_P3_Decisions_History.md`, "From D6"; evidence
   `.artifacts/evidence/native_core/n06/`). The validation layer (Khronos's Windows build) is given to the harness
   process alone with `--layer-path`: no registry entry, nothing persistent. Validation is clean apart from Qt 6.12.0's
   own defects A, B and D, each excused only by its id, text and Qt caller (`native/core/python/vk_validation.py`; owners
@@ -117,7 +121,7 @@ is the only global order.
   - [ ] A Qt 6.12.1 native-mode check on Display 1 (1B.14's D1 session) with the explicit validation layer. Runtime
     pins, venv and module are upgraded; no bump or build is pending. Host/composite receipts:
     `.artifacts/evidence/native_core/n2_2/20261201_qt6121_host/`, `n2_4/20261201_qt6121_composite/`. Settings runs
-    without the layer do not close it; compare reactivity through `Fast_Reactivity_Baselines.md` section 11, never
+    without the layer do not close it; compare reactivity through `Visualizer_Proofs.md` section 4, never
     restamp or recapture.
 
 - [ ] N0.7 remaining Qt 6.12 checks (the rest of 6.12 is researched in `Docs/Future_Work/Qt_6_12_Gains.md`; qtbase and
@@ -137,10 +141,9 @@ is the only global order.
 
 #### N1. Every shader portable: done; what is left of the old stage
 
-**Closed as a stage (23 Dec).** Every shader the product draws is the native core's. What the open boxes here were
-about, the Python OpenGL stage, now `tools/gl_reference/`, is drawn by no product path: labs, reference tools and tests
-still read it. **`rendering/quick/scene3d/` is not that stage any more:** since 24 Dec it holds values and shader texts
-the product imports, and nothing in it is to be deleted as old. The boxes are in git at `491ebdec6`.
+Every shader the product draws is the native core's. The Python OpenGL stage, now `tools/gl_reference/`, is drawn by no
+product path: labs, reference tools and tests read it. **`rendering/quick/scene3d/` is not that stage:** it holds values
+and shader texts the product imports, and nothing in it is deleted as old.
 
 - [ ] The end of `tools/gl_reference/` is item 8 of the core's line in the live plan.
 
@@ -149,13 +152,15 @@ the product imports, and nothing in it is to be deleted as old. The boxes are in
 **Context**
 
 - Order inside N2 (the numbers stay stable for the documents that cite them): N2.1 to N2.4, N2.6, N2.7, N2.5, then N2.8.
-- Leftovers (N2.2, N2.4, N2.5, N2.9, N2.8): Backlog section, "Native core leftovers".
+- Leftovers (N2.2, N2.4, N2.5, N2.9, N2.8):
+  [Parked](Parked.md#native-core-leftovers-n24-to-n57c-item-8b-keeps-one-verdict-line-each).
 
 #### N2b. The background layer, natively, and the first full rehearsal
 
 **Context**
 
-- Leftovers (N3.8, N5.7b, N5.2a, N5.7c): Backlog section, "Native core leftovers".
+- Leftovers (N3.8, N5.7b, N5.2a, N5.7c):
+  [Parked](Parked.md#native-core-leftovers-n24-to-n57c-item-8b-keeps-one-verdict-line-each).
 
 #### N3. The 3D substrate core (C++; harness scenes, no mode yet)
 
@@ -180,7 +185,7 @@ the product imports, and nothing in it is to be deleted as old. The boxes are in
     removes it, then fix what the scopes show: if Vulkan's 4K 4x minus 1x reaches the Python path's or below with exact
     parity and clean validation, done; otherwise the figure and cause go to the lead with the operator's look question
     (4K defaulting to fewer samples).
-- [ ] N3.3 leftovers: checkpoint audit 5's findings that D16's "As built after checkpoint audit 5" leaves to the plan
+- [ ] N3.3 leftovers: checkpoint audit 5's findings left to the plan (`git show 66e64a363:Docs/Future_Work/Checkpoint_Audits_Nov15.md`, "Checkpoint audit 5")
   (still open in source):
   - [ ] L2, a trigger consumed by a record that dispatches nothing: `ModeContent::decideDispatches` advances
     `lastTrigger`, `dispatches` and the fresh key before `recordCompute` may skip the entry (no pipeline, a group count
@@ -190,8 +195,7 @@ the product imports, and nothing in it is to be deleted as old. The boxes are in
   - [ ] M3's draw-side form: one render pass reading a storage buffer two ways (as `storage` and as `instance_from` or
     `indirect`, in one draw or two draws of a run) is admitted, and QRhi keeps one access a resource a pass. Refuse it
     at admission with the reason (or split the run), proved under validation with shader accesses on.
-- N3.4 Transparency and post-processing (D17): source/proof complete; remaining investigation is non-blocking
-  (operator, 16 Nov). Consumers retain their own parity, lifecycle and measured-cost requirements.
+- N3.4 Transparency and post-processing (D17) is built; what remains is non-blocking (operator, 16 Nov).
   - At Qt upgrades, recheck the private QRhi outside-pass `beginExternal`/`endExternal` contract against Qt source.
 - [ ] N3.6 Lifetime: lazy creation on first use, release at retirement and at a mode switch, device loss rebuilt
   from the last packet, every state combination a pipeline built ahead and warmed gradually (Qt's pipeline cache

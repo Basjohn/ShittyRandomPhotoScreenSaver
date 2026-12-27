@@ -1,4 +1,4 @@
-"""Extruded Spectrum's native program (Current_Plan.md N5.3, "The port, Extruded Spectrum first"): the Python
+"""Extruded Spectrum's native program (N5.3): the Python
 renderer's frame (``rendering/quick/visualizer/implementations/extruded_spectrum.py``,
 ``QuickExtrudedSpectrumRenderer.render``) as one declared program of the generic mode, drawn from its packs
 (``extruded_spectrum_shaders``).

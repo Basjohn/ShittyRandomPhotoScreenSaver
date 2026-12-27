@@ -243,9 +243,8 @@ def spectrum_settings_values(logical, presentation, *, item_size: Sequence[float
                              content_rotation_quarters: int, content_rect: Sequence[float],
                              item_from_window: Sequence[float], window_from_target: Sequence[float],
                              target_px: Sequence[float]) -> dict[str, object]:
-    """Every SpectrumDraw member that comes from Settings or the card, by name, as ``QuickSpectrumRenderer.render``
-    writes it (the same helpers, the same arithmetic): the values the native core packs by reflected name (N2.5's
-    standing port rule; ``native/core/src/program_blocks.h``). ``presentation`` is the drawn one (the snapshot's);
+    """Every SpectrumDraw member that comes from Settings or the card, by name: the values the native core packs by
+    reflected name (N2.5's standing port rule; ``native/core/src/program_blocks.h``). ``presentation`` is the drawn one (the snapshot's);
     the placement (``item_from_window`` rows x then y, ``window_from_target``, ``target_px``) and the item's sizes
     are the card's. uMatrix is the Python quad's (zeros: the core draws its own triangle)."""
     mode_state = logical.mode_state

@@ -257,7 +257,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         # Expanded Visualizer (operator, 7 Nov). Until its bar-count milestone (plan 01 M2b) the bars widen.
         supports_expanded_display=True,
         # N2.5: the native core draws it on Vulkan (rendering.quick.visualizer.native_route), at parity with the
-        # Python renderer (rules (a), (b), (c), (e): Current_Plan.md item 8b).
+        # Python renderer (rules (a), (b), (c), (e)).
         renderer_backends=("opengl", "vulkan"),
     ),
     VisualizerModeDescriptor(
@@ -284,7 +284,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         prepared_reveal=True,
         supports_expanded_display=True,                # Expanded Visualizer (operator, 7 Nov)
         # N5.1: the native core draws it on Vulkan as generic mode content, its Glow a program variant
-        # (rendering.quick.visualizer.native_route, D12), accepted by the operator 21 Nov (Current_Plan.md item 8b).
+        # (rendering.quick.visualizer.native_route, D12), accepted by the operator 21 Nov.
         renderer_backends=("opengl", "vulkan"),
     ),
     VisualizerModeDescriptor(
@@ -309,7 +309,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         technical_hidden_suffixes=("agc_strength", "dynamic_range_enabled", "kick_lane_gain"),
         supports_expanded_display=True,                # Expanded Visualizer (operator, 7 Nov)
         # N5.1: the native core draws it on Vulkan as generic mode content with its ambient target and streams
-        # (rendering.quick.visualizer.native_route, D12), at parity with the Python renderer (Current_Plan.md item 8b).
+        # (rendering.quick.visualizer.native_route, D12).
         renderer_backends=("opengl", "vulkan"),
     ),
     VisualizerModeDescriptor(
@@ -330,7 +330,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         technical_hidden_suffixes=("agc_strength", "dynamic_range_enabled", "kick_lane_gain", "transient_pulse_gain"),
         supports_expanded_display=True,                # Expanded Visualizer (operator, 7 Nov)
         # N5.1: the native core draws it on Vulkan as generic mode content (rendering.quick.visualizer.native_route,
-        # D12), at parity with the Python renderer (Current_Plan.md item 8b).
+        # D12).
         renderer_backends=("opengl", "vulkan"),
     ),
     VisualizerModeDescriptor(
@@ -375,7 +375,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         layout_profile="3d:sphere",
         supports_expanded_display=True,
         # N5.3: the native core draws it on Vulkan as generic mode content (rendering.quick.visualizer.native_route,
-        # D12), at parity with the Python renderer.
+        # D12).
         renderer_backends=("opengl", "vulkan"),
     ),
     # The first Visualizer on the shared Scene3D foundation. It reuses Spectrum's frame
@@ -422,7 +422,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         layout_profile="3d:extruded_spectrum",
         supports_expanded_display=True,
         # N5.3: the native core draws it on Vulkan as generic mode content with its box mesh, Mirror Faces' wallpaper
-        # textures and its reach past the card (rendering.quick.visualizer.native_route; Current_Plan.md N5.3).
+        # textures and its reach past the card (rendering.quick.visualizer.native_route; N5.3).
         renderer_backends=("opengl", "vulkan"),
     ),
     # A framed neon basin with an internal 3D view. Framed 3D uses the exact
@@ -468,7 +468,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         layout_profile="planar",
         supports_expanded_display=True,                # Expanded Visualizer (operator, 7 Nov)
         # N5.5: the native core draws it on Vulkan as generic mode content with its float terrain textures, instanced
-        # marks and the shafts composite (rendering.quick.visualizer.native_route; Current_Plan.md N5.5).
+        # marks and the shafts composite (rendering.quick.visualizer.native_route; N5.5).
         renderer_backends=("opengl", "vulkan"),
     ),
     # Its own mode (not original Bubble): a framed underwater volume of traced glass bubbles with its own simulation
@@ -519,7 +519,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         # The first mode admitted to the Expanded Visualizer (plan 01).
         supports_expanded_display=True,
         # N5.6: the native core draws it on Vulkan as generic mode content with its drift compute and D3 geometry
-        # arena (rendering.quick.visualizer.native_route), at parity with the Python renderer (Current_Plan.md N5.6).
+        # arena (rendering.quick.visualizer.native_route).
         renderer_backends=("opengl", "vulkan"),
     ),
     VisualizerModeDescriptor(
@@ -555,8 +555,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         # Expanded Visualizer (operator, 7 Nov): capable with no perf gate on the flag; its full-display figures are
         # recorded at plan 01 M6 (already over budget under game load at the card).
         supports_expanded_display=True,
-        # N5.4: the native core draws it on Vulkan (rendering.quick.visualizer.native_route), at parity with the
-        # Python renderer (rules (a) and (b); layer T waits for Display 1).
+        # N5.4: the native core draws it on Vulkan (rendering.quick.visualizer.native_route).
         renderer_backends=("opengl", "vulkan"),
     ),
     # Concrete Rain (Docs/Tasks/Design/Concrete_Rain.md), native only: a night street marched once, its water drawn every

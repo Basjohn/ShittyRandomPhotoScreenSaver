@@ -40,8 +40,7 @@ Related records that bind the design:
   from the render target the node is drawing, never from `display_bounds()` or the monitor rectangle.
 - **R-74** (shadow overpaint) and R-108 (card chrome parity): card shadows sit beneath every card surface in their own
   lane; a material must not move shadows or re-stack cards.
-- Compositor_Architecture §6-7: one `QQuickWindow`, `QSGRenderNode` direct GL is the only custom primitive, the
-  Visualizer clip host is render-node-local and protected (CHK26 optimisations, commits ce07b991/07486d83/985b9d53).
+- One `QQuickWindow`; custom drawing is the native core's items (`Docs/Architecture/Compositor_Architecture.md`).
 
 ## 2. Invariants a material must never touch
 
@@ -55,37 +54,35 @@ Related records that bind the design:
 4. **Mixed DPR and multi-display.** One owner per display scene, sized from that display's own render target; no
    cross-display sharing.
 5. **Secure desktop / helper / Dashboard.** Same scene code; no native window calls, no DWM, no AccentPolicy.
-6. **Visualizer freshness.** The Visualizer's GL content is never read back; nothing runs per Visualizer frame.
-7. **Dormancy.** With every card Normal for the whole generation, the owner, its item, its render node and every
-   card-side material item do not exist. Once some surface used a material in a generation and the last one goes
-   Normal again, the item is parked: no GL objects, never traversed, no Python call (section 3.2).
+6. **Visualizer freshness.** The Visualizer's content is never read back; nothing runs per Visualizer frame.
+7. **Dormancy.** With every card Normal for the whole generation, the owner, its item and every card-side material item
+   do not exist. Once some surface used a material in a generation and the last one goes Normal again, the owner is
+   parked and builds nothing (section 3.2).
 
 ## 3. Design: read the frame that was already drawn
 
 ```text
 DisplayScene root
-  z0  BackgroundRenderItem          (unchanged: wallpaper / transitions into the window target)
-  z1  backgroundDimming             (unchanged)
-  z2  SurfaceBackdropSource         (NEW, only while some surface is non-Normal)
-        render(): blit the window target -> 1/2 res, dual-filter blur pyramid,
-                  write a 2-level mip texture (level 0 light blur 1/4 res, level 1 heavy blur 1/8 res)
+  z0  wallpaper / transitions (the core's background layer)
+  z1  backgroundDimming
+  z2  SurfaceBackdropSource    only while some surface is non-Normal: a blur pyramid of the layer, 2 mip levels
+                               (light blur at 1/4 resolution, heavy at 1/8)
   z5  pixelShiftLayer -> cards: MaterialSurface ShaderEffect samples that texture through each card's rounded mask
   z300 ContextMenu -> the same MaterialSurface under its surfaces
 ```
 
-The backdrop source is **downstream** of the compositor: it reads the pixels the background renderer has already
-written into the window target this frame (render order is z order: render nodes without depth awareness put the
-scene in the in-order alpha pass), and draws nothing into the window. The background renderer never knows it exists.
+The source is **downstream** of the compositor: it reads what the background layer has drawn and draws nothing into the
+window.
 
-- **Blur once, share it.** One blit and one pyramid per display, at most once per refreshed frame. Cards and the
+- **Blur once, share it.** One pyramid per display, at most once per refreshed frame. Cards and the
   Context Menu sample it; there is no per-card capture, blur or owner.
 - **Screen-space sampling.** Each `MaterialSurface` derives its backdrop coordinate in the vertex shader from
-  `qt_Matrix * vertex` (normalised device coordinates of the actual render target). It follows pixel shift, Edit
-  drags, uniform CUSTOM scale and any ancestor transform with no binding, and samples the same window space the blit
-  copied. No `mapToItem` binding, no per-move update.
-- **Fail closed to Normal.** The backdrop texture starts transparent; every refresh writes alpha 1. A card shader
-  mixes `Normal surface -> material` by the sampled alpha, so before the first refresh, after a resize before the
-  next refresh, or when a refresh is refused (multisampled target, GL failure) the card is exactly its Normal colour.
+  `qt_Matrix * vertex` (normalised device coordinates of the actual render target). It follows pixel shift, Edit drags,
+  uniform CUSTOM scale and any ancestor transform with no binding, and samples the same window space as the wallpaper.
+  No `mapToItem` binding, no per-move update.
+- **Fail closed to Normal.** The backdrop texture starts transparent; every refresh writes alpha 1. A card shader mixes
+  `Normal surface -> material` by the sampled alpha, so before the first refresh, after a resize before the next
+  refresh, or when a refresh is refused (no core layer frame, a build failure) the card is exactly its Normal colour.
 - **Wallpaper layer only.** The backdrop is the wallpaper/transition layer plus dimming, not other cards and not the
   Visualizer. A card overlapping another card, or the Context Menu over a card, shows the wallpaper beneath. That is
   the price of never resampling the Visualizer or any card content; with the materials' tint it reads as a frosted
@@ -100,38 +97,28 @@ the separate evidence-based Context Menu decision or add a second backdrop owner
 
 ### 3.1 Cadence
 
-The source node sits under an opacity node that is 0 (not traversed, no Python call) except while armed:
-
-- **One-shot** on edges the scene controller already owns: presentation image published (new wallpaper, startup
-  desktop capture, adoption after a transition), transition run cleared, root/window size or DPR changed, dimming
-  changed, owner created. The node refreshes on the next rendered frame and reports back once (queued signal); the
-  item then disarms at the next sync.
-- **Continuous** while a transition run is set: the node is traversed on every frame the display renders anyway
-  (the transition's own gated frames or the Visualizer frames that ride it) and refreshes when at least the
-  measured minimum interval has passed since its last refresh (render-thread monotonic time; no timer). Frames in
-  between reuse the last backdrop.
-- Nothing else re-arms it: card moves, fades, hover, text and Visualizer frames never refresh the backdrop.
+The core builds the pyramid from its background layer, in the frame the layer draws a new frame and only while the
+owner's demand is above zero: a new photo, a resize and every transition frame reach it through the layer itself. The
+owner's one-shot edges (image published, dimming, geometry, owner created) hand the core the dimming over the wallpaper.
+There is no timer and no frame request; card moves, fades, hover, text and Visualizer frames never rebuild it.
 
 ### 3.2 Dormancy and ownership
 
-`SurfaceBackdropOwner` (Python, GUI thread, at most one per `QuickSceneController`) is created on the first
-non-Normal surface of a generation. Demand is computed at style-application edges: the ordinary widget host knows
-the materials of its live cards (`surface_materials`, maintained on create, restyle, retire, transfer and unexpected
-Qt death), and the Context Menu adds its baseline material. The owner creates the source item (z 2), hands it to the
-host (which sets it on every card) and to the Context Menu, and receives the controller's edges.
+`SurfaceBackdropOwner` (GUI thread, at most one per `QuickSceneController`) is created on the first non-Normal surface
+of a generation. Demand is computed at style-application edges: the ordinary widget host knows its live cards' materials
+(`surface_materials`, kept on create, restyle, retire, transfer and unexpected Qt death), and the Context Menu adds its
+baseline material. The owner creates the source item (z 2), hands it to the host and the Context Menu and forwards the
+controller's edges. Its source is the core's (`rendering/quick/render/native_surface_backdrop.py`,
+`rendering/native/backdrop.py`): there is no Python backdrop on any backend, and without a core the cards keep their
+Normal fill.
 
-When demand returns to zero the controller unbinds every consumer and **parks** the owner: at the next sync the
-render node frees every GL object (the consumers' shader nodes were cleaned up at the start of that sync) and the
-opacity node stays 0, so the node is never traversed. A later material in the same generation wakes it. The item is
-never deleted mid-generation; it dies with the scene root. (Deleting the Python item mid-generation through its
-queued render-thread signal corrupted later QML objects in the hidden render-control harness; parking avoids the
-deletion entirely.) GL is also released on `sceneGraphInvalidated` (direct connection, render thread); without a
-current context the names are dropped without GL calls. Python keeps its paint nodes referenced for the item's life
-and always returns the same root, so Qt never deletes a node Python still owns.
+When demand returns to zero the controller unbinds every consumer, then **parks** the owner; a later material in the
+same generation wakes it. The item is never deleted mid-generation (doing so through its queued render-thread signal
+corrupted later QML objects) and dies with the scene root.
 
-On the card side, `OverlayCard` gains one inactive `Loader` (the only Normal-path change, an inert QML object per
-card, no scene-graph node); it loads `MaterialSurface` only when the card's material is not Normal and a source is
-bound. While loaded, the card's `Rectangle` keeps its border and drops its fill (the material paints the fill).
+On the card side `OverlayCard` has one inactive `Loader` (the only Normal-path change, no scene-graph node). It loads
+`MaterialSurface` only when the card's material is not Normal and a source is bound; while loaded the card's `Rectangle`
+keeps its border and drops its fill.
 
 ### 3.2.1 Material border ring
 
@@ -149,7 +136,6 @@ first-class properties in the unified Appearance Theme. Settings and Widget may 
 selected theme. User Style Overrides remain relative to the theme's authored baseline; neutral 0 must not erase authored
 bias. Never add a second capture/blur pass or make an SMP-only border renderer. The later SMP skin layer may override
 admitted presentation roles but cannot replace the global material owner. Details: SMP document 05.
-
 
 ### 3.3 Legibility
 
@@ -290,24 +276,10 @@ authored colour; before, every run was judged on the bare card panel, so Midnigh
 (#668cff on their dark metric panel, 4.95:1 where they sit) were lightened to #7e9eff, and runs on a light tile fill
 could pass on the panel while the tile itself was the harder surface. The run's ink plate takes the same fill.
 
-**Historical faint-run measurement (7 Nov, encoded-RGB floor; superseded by the actual-ink guard above).** Runs drawn at
-55-76 % of their colour (Gmail's dates and menu glyph, Media's PLAYING, Feed sources and ages, System Stats' notes) have
-no plate of their own, so the panel's floor must carry them. Measured on Glass (Default Dark [Single], PERSONALSET
-859804, 656207 and 670483; the run's colour composited at its effective opacity over the glyph-hidden frame, WCAG, 5th
-percentile over the glyph pixels; worst small faint run across Media, Gmail, Reddit, World News, Weather and System
-Stats):
-
-| Design | Worst faint small run | Where |
-| --- | ---: | --- |
-| main (per-line rows and per-run plates) | 4.67 | World News source/age |
-| one panel, floor 5:1 | 3.88 | Gmail date |
-| one panel, floor 5.7:1 | 4.25 | Gmail date |
-| one panel, floor 6.5:1 | 4.57 | Gmail date |
-| **one panel, floor 7:1 (shipped)** | **4.70** | Gmail date |
-
-Full-colour small runs are 5.6:1 or better at 7:1. The one run below was a Feed's refresh sign at 32 %, as strong as the
-other cards' since 23 Dec. Bar: `test_card_panel_holds_faint_small_runs_at_4_5` (Gmail and Media over a seeded busy
-backdrop; Gmail fails at 5:1).
+Full-colour small runs are 5.6:1 or better at the 7:1 floor, and the faint runs that have no plate of their own
+(Gmail's dates, Media's PLAYING, Feed sources and ages, System Stats' notes, drawn at 55 to 76 %) are held at 4.5 or
+better by `test_card_panel_holds_faint_small_runs_at_4_5` (Gmail and Media over a seeded busy backdrop; Gmail fails at
+5:1).
 
 **Child controls.** Media's transport bar, mute button (`mute_button`) and volume track (`spotify_volume`, the external
 rail) are material too (`ChildMaterialSurface.qml`, operator 7 Nov: "the volume child widgets inside layer should be
@@ -428,7 +400,7 @@ timing-sensitive item for little visible gain"); the operator then saw Spectrum'
 - **What it is.** `VisualizerPresentation.qml` has one inactive `Loader` (`visualizerCardSurfaceMaterial`) at the card
   background's z, under the content host; it loads the same `MaterialSurface` while the card shell is on, the
   material is not Normal and the backdrop is bound, and the authored background `Rectangle` hides meanwhile. The
-  border, the clip host and the render node are untouched (the protected CHK26 path, commits
+  border and the clip are untouched (the protected CHK26 path, commits
   ce07b991/07486d83/985b9d53, is not edited). The material is a static quad: nothing runs per Visualizer frame; it
   samples the shared backdrop, which is captured below z 20, so the Visualizer's own pixels are never read.
 - **Which material.** The Widget Theme baseline (`resolve_global_surface_material`, the same value the Context Menu
@@ -538,35 +510,25 @@ Sep 2026 keys (`card_material_override`, `default_card_material_mode`) remain st
 
 ## 5. Acceptance plan
 
-(Written 6 Nov. Its two `tools/overhead_baseline.py` figures, the `surfaces` section and the call counts, went with the
-Python backdrop at N5.2h; what the tool measures now is in [Benchmarks](../Reference/Benchmarks.md).)
+- **Captures** (`tools/surface_material_capture.py`, hidden `QQuickRenderControl`): the production scene and families on
+  real wallpapers, each material beside Normal, dark and light Widget Theme, still and mid-transition, busy and flat.
+- **Dormancy:** nothing material-related exists while everything is Normal (tests above).
+- **Compositor safety:** the compositor, lifecycle and transition suites unchanged; `BackgroundRenderItem` stays at z 0
+  directly under the root with no layer.
+- **Live:** the lead's live check under game load, then the operator's eyes; open proof is in `Docs/Tasks/Materials.md`.
 
-- **Captures** (`tools/surface_material_capture.py`, hidden `QQuickRenderControl`, no window): the production
-  `DisplayScene`, real `BackgroundRenderItem`, real family presentations, on the operator's wallpapers. Each material
-  beside Normal, a dark and a light Widget Theme, a still frame, and mid-transition frames across several
-  transitions including 3D ones; cards over busy and flat regions.
-- **Cadence measurement:** per transition, the mean/max error between the backdrop refreshed every frame and at
-  candidate intervals, to pick the smallest refresh rate that looks right.
-- **Cost:** backdrop refresh (GPU `GL_TIME_ELAPSED`, render-thread CPU, GL call count) relative to the Crossfade
-  control in `tools/overhead_baseline.py`; whole-frame GPU per material against Normal in the capture scene.
-- **Dormancy:** `tools/overhead_baseline.py --compare` against the newest baseline, unchanged GL/Python call counts,
-  and source/runtime tests that nothing material-related exists while everything is Normal.
-- **Compositor safety:** the existing compositor, lifecycle, transition and render-node suites unchanged; a test
-  that `BackgroundRenderItem` stays at z 0 directly under the root with no layer.
-- **Live:** the lead's live check under game load, then the operator's eyes. Until then the plan item stays
-  `[~] AWAITING VALIDATION`.
+## 6. Measurements (RTX 4090)
 
-## 6. Measurements (6 Nov 2026, RTX 4090)
+**Cost (9 Nov 2026).** Sixteen still-wallpaper samples of five cards at 1600x900: whole-frame GPU 0.0374 to 0.0527 ms
+with a material, the largest rise over the earlier shader about 0.020 ms (Glass). Active cost is not neutral; this does
+not prove game-load cost or the Settings and Studio transparency cost. **All Normal costs zero:** no backdrop item,
+material or row exists and nothing runs in Python per frame (`tests/test_surface_materials.py`,
+`tests/test_surface_material_style.py`).
 
-**9 Nov isolated current-shader qualification.** Sixteen bounded still-wallpaper samples of five cards at
-1600x900 used the existing `GL_TIME_ELAPSED` capture target. Current material whole-frame GPU times were
-0.0374–0.0527 ms, versus 0.0323–0.0369 ms with the old shader; the largest raw rise was about 0.020 ms for Glass.
-Active cost is not neutral. This does not prove game-load cost or native Settings/Studio transparency cost.
-The older tables below remain dated historical measurements, not current-shader results.
-
-**Cadence.** Worst case: a card drawn over a backdrop one full refresh interval old. Six transitions (Wipe, Slide,
-Block Spins, Glass Shatter, Cube Turn, Page Curl), five points each. The figure is the p99 of the per-pixel 8-bit
-difference inside the cards (`tools/surface_material_capture.py --cadence`):
+**Staleness (6 Nov 2026, the Python backdrop).** A card drawn over a backdrop one refresh interval old, six transitions,
+five points each; p99 of the per-pixel 8-bit difference inside the cards (`tools/surface_material_capture.py
+--cadence`), judged at about 12 levels. The per-material intervals in `surface_material.py`
+(`TRANSITION_REFRESH_INTERVAL_S`) come from it; the native backdrop follows every frame the layer draws instead.
 
 | Material | 165 Hz | 120 Hz | 60 Hz | 30 Hz | 20 Hz | Chosen |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
@@ -575,84 +537,3 @@ difference inside the cards (`tools/surface_material_capture.py --cadence`):
 | Frosted | 1-4 | 1-6 | 2-12 | 4-24 | 6-29 | 60 Hz |
 | Smoked | 2-4 | 3-5 | 5-10 | 10-18 | 14-25 | 60 Hz |
 | Mica | 1-2 | 1-2 | 1-3 | 2-6 | 3-9 | 20 Hz |
-
-Criterion: at most about 12 levels. Refresh runs only while a transition runs, on frames the display renders anyway;
-at rest the node is not traversed.
-
-**Backdrop refresh** (`tools/overhead_baseline.py`, `surface backdrop/refresh`, control-relative):
-
-| Target | GPU | in Crossfade frames | render-thread CPU | GL calls | Python calls |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 2560x1440 | 0.058 ms | 3.2 | 0.154 ms | 67 | 176 |
-| 3840x2160 | 0.045 ms | 2.0 | 0.111 ms | 67 | 176 |
-
-**Card quads**, steady, still wallpaper, five cards on a 1600x900 scene: Normal frame 0.055 ms GPU. Each material
-adds 0.006-0.008 ms (Acrylic +0.006, Glass +0.007, Frosted +0.008, Mica +0.006, Smoked +0.008), with no per-frame
-Python.
-
-**Full cost with rows (6 Nov evening, RTX 4090; the lead reports it to the operator).** Steady frame: the hidden
-production scene on a still wallpaper (no backdrop refresh), each material against Normal measured alternately beside
-it, median of best-of-4 frames; GPU is `GL_TIME_ELAPSED` around the scene render, CPU the render thread's wall time
-for sync + render. "5 cards" is Weather, Media, Reddit, System Stats and a Clock; "4 list cards" is Gmail, a news
-Feed, Friend Pulse and System Stats (about 45 legibility rows). 1440p and 4K are the 1600x900 layout at DPR 1.6 and
-2.4 (`tools/surface_material_capture.py --cost --dpr D --card-set main|lists`). Backdrop refresh:
-`tools/overhead_baseline.py --only surfaces --size WxH` (control-relative; refresh happens only on image edges and
-during transitions, see 3.1).
-
-| Cost over Normal | Acrylic | Glass | Frosted | Mica | Smoked |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 1440p, 5 cards: GPU / CPU ms | 0.030 / 0.047 | 0.032 / 0.048 | 0.033 / 0.047 | 0.024 / 0.049 | 0.046 / 0.048 |
-| 1440p, 4 list cards | 0.075 / 0.069 | 0.064 / 0.063 | 0.092 / 0.064 | 0.075 / 0.065 | 0.090 / 0.061 |
-| 4K, 5 cards | 0.055 / 0.050 | 0.058 / 0.046 | 0.059 / 0.048 | 0.046 / 0.046 | 0.057 / 0.048 |
-| 4K, 4 list cards | 0.091 / 0.070 | 0.103 / 0.071 | 0.095 / 0.066 | 0.093 / 0.065 | 0.117 / 0.082 |
-
-| Backdrop refresh | GPU | Crossfade frames | render-thread CPU | GL calls | Python calls |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 2560x1440 | 0.080 ms | 8.2 | 0.103 ms | 67 | 176 |
-| 3840x2160 | 0.042 ms | 1.8 | 0.102 ms | 67 | 176 |
-
-All Normal: zero. Normal measured against itself reads 0.000 ms GPU and 0.00 ms CPU (within ±0.006 ms noise), and with
-every card Normal no backdrop item, material or row exists (`tests/test_surface_materials.py`,
-`tests/test_surface_material_style.py`). Nothing runs in Python per frame. The full overhead benchmark against
-`2026-11-06_90f65ee9` is unchanged in GL and Python calls for every transition and Visualizer except Extruded Bubble
-and Shockwave Grid, the same two main changed before this work (above). Rows first computed their tone per pixel
-(+0.14-0.16 ms GPU at 1440p); the tone is now computed once per row in the vertex stage (18 surface samples, 4
-vertices) and each pixel only checks its own surface, which also made rows cheaper on the CPU than the per-run chips
-they replace (chips: +0.11-0.19 ms render-thread CPU at 1440p, one unbatched node per run).
-
-**Legibility, per text run** (`tools/surface_material_capture.py --legibility` and `--compare-legibility`): the
-WCAG contrast of each run's own colour against the pixels under its glyphs (the frame re-rendered with all glyphs and
-shadows hidden), 5th percentile over the glyph pixels, worst run over three wallpapers including the busiest:
-
-| Material | Light theme small text, before → after | Dark theme small text, before → after |
-| --- | --- | --- |
-| Normal | 4.27 → 4.27 (the theme's own muted label) | 5.24 → 5.24 |
-| Acrylic | 3.89 → 4.89 | 4.64 → 4.93 |
-| Glass | 2.11 → 4.58 | 3.37 → 4.93 |
-| Frosted | 2.64 → 4.91 | 3.67 → 4.92 |
-| Mica | 4.47 → 4.90 | 5.02 → 5.19 |
-| Smoked | 2.70 → 4.90 | 4.71 → 5.01 |
-
-Large text stays at 4.0 or better everywhere (floor 3:1).
-
-**Rows (style pass, 6 Nov evening; superseded 7 Nov by the one card panel, 3.3).** Same measurement, now over nine cards
-(Weather, Media, Reddit, System Stats, Clock; then Gmail, World News feed, Friend Pulse, System Stats) and three
-wallpapers (busy 859804, mixed 670483, light 656207); worst run per cell, before (per-run chips) → after (rows):
-
-| Theme, text | Normal | Acrylic | Glass | Frosted | Mica | Smoked |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Light, small | 4.27 → 4.27 | 4.88 → 4.76 | 4.58 → 4.93 | 4.90 → 4.72 | 4.87 → 4.94 | 4.57 → 4.90 |
-| Light, large | 5.97 → 5.97 | 5.08 → 5.19 | 3.28 → 4.01 | 3.45 → 4.44 | 6.46 → 6.46 | 3.28 → 4.39 |
-| Dark, small | 5.24 → 5.24 | 4.68 → 4.86 | 4.91 → 4.92 | 4.60 → 4.83 | 5.19 → 5.02 | 4.91 → 4.93 |
-| Dark, large | 6.64 → 6.64 | 3.77 → 6.84 | 3.31 → 5.73 | 3.73 → 6.83 | 5.94 → 7.08 | 4.43 → 6.98 |
-
-(The Normal 4.27 is the light theme's own muted System Stats label on its panel; Normal is not touched.) Crops at 1x and
-3x, busy/flat/mid-transition, dark and light: `.artifacts/evidence/widgets/surfaces_style/20261106_surfaces_style/`.
-Normal frames differ from before only by the renderer's run-to-run jitter (at most 2 levels on about 1,200 pixels, the
-same signature as two runs of identical code); dark material frames are unchanged outside the text runs.
-
-**Dormancy.** The full overhead benchmark against `2026-11-06_90f65ee9` (baseline `2026-11-06_e61647f5.json`) shows
-every transition and Visualizer case unchanged in GL and Python calls except Shockwave Grid and Extruded Bubble. Their
-deltas (+1 GL, about +50 Python calls) come from main's own changes to those modes since that baseline; this branch has
-no diff against main in any Visualizer path. With every card Normal, the scene contains no backdrop item and no
-material shader (`tests/test_surface_materials.py`).

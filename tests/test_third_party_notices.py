@@ -52,7 +52,7 @@ def test_a_report_names_its_owners_and_the_folder_carries_their_licences(tmp_pat
     assert (notices / "SRPSS" / "LICENSE.txt").read_bytes() == (ROOT / "LICENSE").read_bytes()
     for name in tpn.VENDORED_TEXTS:
         assert (notices / "licenses" / name).read_bytes() == (tpn.LICENSE_TEXTS / name).read_bytes()
-    assert not list(notices.glob("FFmpeg-*")) and not (tmp_path / "product" / "third_party_notices.partial").exists()
+    assert not (tmp_path / "product" / "third_party_notices.partial").exists()
     with pytest.raises(tpn.NoticeError, match="already exists"):
         tpn.write_notices(tmp_path / "product", report, version="9.9.9", linux=False)
 
@@ -187,40 +187,64 @@ def test_every_unowned_file_is_named_in_one_refusal(tmp_path: Path) -> None:
     assert "a.so" in str(refused.value) and "b.so" in str(refused.value)
 
 
-def _ffmpeg(tmp_path: Path, *, licence: str = "LGPL version 2.1 or later", configure: str = "") -> Path:
-    library = tmp_path / "avcodec-63.dll"
-    configure = configure or "--prefix=/x --disable-programs --enable-shared --disable-static"
-    library.write_bytes(b"\x00junk\x00libavcodec license: " + licence.encode() + b"\x00FFmpeg version 9.0.2\x00"
-                        + configure.encode() + b"\x00")
-    return library
+def _repo_with_app_sound(tmp_path: Path, *, without: str = "") -> tuple[Path, Path]:
+    repo = tmp_path / "repo"
+    module = repo / "core/audio/_srpss_app_sound.pyd"
+    for path in (module, repo / tpn.APP_SOUND_LIBRARIES, repo / "LICENSE"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    module.write_bytes(b"x")
+    (repo / "LICENSE").write_text("SRPSS licence", encoding="utf-8")
+    (repo / tpn.APP_SOUND_LIBRARIES).write_bytes((ROOT / tpn.APP_SOUND_LIBRARIES).read_bytes())
+    for folder in tpn.APP_SOUND_LICENCES:
+        (repo / folder).mkdir(parents=True)
+        for name in tpn.APP_SOUND_OWNERS:
+            if name != without:
+                (repo / folder / f"{name}.txt").write_text(f"licence of {name}", encoding="utf-8")
+    return repo, module
 
 
-def test_the_ffmpeg_notice_reads_its_licence_version_and_configure_line(tmp_path: Path) -> None:
-    text, texts = tpn.ffmpeg_notice([_ffmpeg(tmp_path)])
-    assert texts == ["LGPL-2.1.txt"]
-    assert text.startswith("FFmpeg 9.0.2") and "ffmpeg-9.0.2.tar.xz" in text and "--enable-shared" in text
-    _text, texts = tpn.ffmpeg_notice([_ffmpeg(tmp_path, licence="LGPL version 3 or later")])
-    assert texts == ["LGPL-3.0.txt", "GPL-3.0.txt"]
+@pytest.mark.parametrize("linux", [False, True])
+def test_the_libraries_inside_the_module_for_the_apps_sounds_come_with_their_licences(tmp_path: Path, linux) -> None:
+    repo, module = _repo_with_app_sound(tmp_path)
+    product = tmp_path / "product"
+    if linux:                               # placed after Nuitka: its report never names it
+        (product / tpn.APP_SOUND_DIR).mkdir(parents=True)
+        (product / tpn.APP_SOUND_DIR / "_srpss_app_sound.abi3.so").write_bytes(b"x")
+    report = _report(tmp_path, sources=[] if linux else [str(module)], distributions={})
+    notices = tpn.write_notices(product, report, version="1", cwd=repo, linux=linux)
+    readme = (notices / "README.txt").read_text(encoding="utf-8")
+    for key, (name, _licence, _homepage) in tpn.APP_SOUND_OWNERS.items():
+        folder = next(notices.glob(f"{name}-*"))
+        assert (folder / "LICENSE.txt").read_text(encoding="utf-8") == f"licence of {key}" and f"- {name} " in readme
+    assert "FLAC 1.5.0" in readme
+    (product / "_srpss_app_sound.pyd").write_bytes(b"x")
+    tpn.assert_notices(product)
+    next(notices.glob("Opus-*/LICENSE.txt")).unlink()
+    with pytest.raises(tpn.NoticeError, match="Opus"):
+        tpn.assert_notices(product)
 
 
-@pytest.mark.parametrize("licence, configure, message", [
-    ("GPL version 2 or later", "", "not the LGPL"),
-    ("LGPL version 2.1 or later", "--prefix=/x --enable-gpl --enable-shared", "--enable-gpl"),
-    ("LGPL version 2.1 or later", "--prefix=/x --enable-nonfree --enable-shared", "--enable-nonfree"),
-])
-def test_ffmpeg_with_gpl_or_non_free_parts_is_refused(tmp_path: Path, licence, configure, message) -> None:
-    with pytest.raises(tpn.NoticeError, match=message):
-        tpn.ffmpeg_notice([_ffmpeg(tmp_path, licence=licence, configure=configure)])
+def test_a_library_of_the_module_without_its_licence_or_unknown_to_the_notices_is_refused(tmp_path: Path) -> None:
+    repo, module = _repo_with_app_sound(tmp_path, without="wavpack")
+    report = _report(tmp_path, sources=[str(module)], distributions={})
+    with pytest.raises(tpn.NoticeError, match="WavPack without its licence"):
+        tpn.build_owners(report, cwd=repo, linux=False)
+    table = json.loads((repo / tpn.APP_SOUND_LIBRARIES).read_text(encoding="utf-8"))
+    table["another"] = {"version": "1", "ships": True}
+    (repo / tpn.APP_SOUND_LIBRARIES).write_text(json.dumps(table), encoding="utf-8")
+    with pytest.raises(tpn.NoticeError, match="another"):
+        tpn.build_owners(report, cwd=repo, linux=False)
 
 
-def test_ffmpeg_without_its_licence_string_is_refused(tmp_path: Path) -> None:
-    library = tmp_path / "libavutil.so.61"
-    library.write_bytes(b"no strings here")
-    with pytest.raises(tpn.NoticeError, match="was not found"):
-        tpn.ffmpeg_notice([library])
+@pytest.mark.parametrize("name", ["avcodec-63.dll", "libswresample.so.7"])
+def test_a_build_that_ships_a_library_of_ffmpeg_is_refused(tmp_path: Path, name) -> None:
+    library = tmp_path / name
+    library.write_bytes(b"x")
+    with pytest.raises(tpn.NoticeError, match="library of FFmpeg"):
+        tpn.build_owners(_report(tmp_path, sources=[str(library)], distributions={}), linux=False)
 
 
-def test_a_product_shipping_ffmpeg_or_qt_without_their_notice_is_refused(tmp_path: Path) -> None:
+def test_a_product_shipping_ffmpeg_or_qt_without_its_notice_is_refused(tmp_path: Path) -> None:
     product = tmp_path / "product"
     (product / "third_party_notices" / "licenses").mkdir(parents=True)
     (product / "third_party_notices" / "README.txt").write_text("index", encoding="utf-8")
@@ -230,8 +254,7 @@ def test_a_product_shipping_ffmpeg_or_qt_without_their_notice_is_refused(tmp_pat
     (product / "avcodec-63.dll").write_bytes(b"x")
     with pytest.raises(tpn.NoticeError, match="FFmpeg"):
         tpn.assert_notices(product)
-    (product / "third_party_notices" / "FFmpeg-9.0.2").mkdir()
-    (product / "third_party_notices" / "FFmpeg-9.0.2" / "NOTICE.txt").write_text("n", encoding="utf-8")
+    (product / "avcodec-63.dll").unlink()
     (product / "libQt6Core.so.6").write_bytes(b"x")
     with pytest.raises(tpn.NoticeError, match="Qt"):
         tpn.assert_notices(product)
@@ -281,7 +304,7 @@ def _repo_with_runtimes(tmp_path: Path, *, licences: bool = True) -> tuple[Path,
 def test_the_upscaler_runtimes_get_their_owners_with_version_and_staged_licence(tmp_path: Path) -> None:
     repo, sources = _repo_with_runtimes(tmp_path)
     report = _report(tmp_path, sources=sources, distributions={})
-    owners, _ = tpn.build_owners(report, cwd=repo, linux=False)
+    owners = tpn.build_owners(report, cwd=repo, linux=False)
     dlss, fsr = (next(o for o in owners if o.key == key) for key in ("nvidia-dlss", "amd-fidelityfx-fsr"))
     assert (dlss.name, dlss.version) == ("NVIDIA DLSS", "310.9.16") and (fsr.version) == "3.1.6"
     assert {Path(s).name for s in dlss.shipped} == {"nvngx_dlss.dll", "srpss_ngx.dll"}
@@ -297,7 +320,7 @@ def test_the_upscaler_runtimes_get_their_owners_with_version_and_staged_licence(
 
 def test_one_upscaler_vendor_ships_only_its_own_owner(tmp_path: Path) -> None:
     repo, sources = _repo_with_runtimes(tmp_path)
-    owners, _ = tpn.build_owners(_report(tmp_path, sources=sources[2:], distributions={}), cwd=repo, linux=False)
+    owners = tpn.build_owners(_report(tmp_path, sources=sources[2:], distributions={}), cwd=repo, linux=False)
     assert [o.key for o in owners if o.key in ("nvidia-dlss", "amd-fidelityfx-fsr")] == ["amd-fidelityfx-fsr"]
 
 

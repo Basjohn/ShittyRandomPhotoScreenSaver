@@ -1,4 +1,4 @@
-"""The one pause owner (Current_Plan step 13.3; design ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` section 3).
+"""The one pause owner (design ``Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`` section 3).
 
 One engine-scoped owner holds every reason the saver is paused, and the console display power, as one composed
 state. Every trigger enters and leaves through ``set_reason`` (display power through ``set_display_power``); no

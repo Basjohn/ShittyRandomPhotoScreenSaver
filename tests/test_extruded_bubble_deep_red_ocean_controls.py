@@ -1,7 +1,7 @@
 """The deep red ocean controls (Lit Glass, Stream Lanes, Ember Band, Wake Tint): each reaches the native
 pixels when raised and is dormant at 0. Inputs are test-owned (a short simulation run on synthetic music); no preset
 values and no pixel goldens. HEAD pixel identity of the accepted presets is recorded evidence
-(Extruded_Bubble/Investigation.md section 73), not a golden here."""
+(Historical_Work/Investigation.md section 73), not a golden here."""
 from __future__ import annotations
 
 import dataclasses

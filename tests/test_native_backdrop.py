@@ -1,4 +1,4 @@
-"""N5.7b, the card-material backdrop pyramid on the native core (Current_Plan.md section N2b; D7 points 2 to 6), GPU-free:
+"""N5.7b, the card-material backdrop pyramid on the native core (N2b; D7 points 2 to 6), GPU-free:
 
 - every core shader's pack is staged (N5.2h: the Python pyramid the passes were proved against is deleted; the GPU proof
   is ``native/core/python/backdrop_pyramid_check.py``);

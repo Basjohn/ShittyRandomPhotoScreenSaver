@@ -1,4 +1,4 @@
-"""The expanded card's display styles (Current_Plan 1D.2; plan 01 M3c "Display styles of the expanded card").
+"""The expanded card's display styles (plan 01 M3c "Display styles of the expanded card").
 
 A style changes only two inputs of the display-wide resolver (``resolve_expanded_visualizer_presentation``): the
 margin (the card's inset from the display's visible rect) and the frame (border width, corner radius, and the card

@@ -1,4 +1,4 @@
-"""N5.6's built proofs of Extruded Bubble's core boxes (``Current_Plan.md`` N5.6), through ``rendering.native``,
+"""N5.6's built proofs of Extruded Bubble's core boxes (N5.6), through ``rendering.native``,
 on harness scenes of their own: the module (``release/native_module``, built on GitHub) loaded the product's way in one
 child process per graphics API (OpenGL, then Vulkan on the module's own instance and device under validation). No window
 is ever visible (hidden hosts only).

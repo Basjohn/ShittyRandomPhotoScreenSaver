@@ -1185,7 +1185,7 @@ class ResolvedVisualizerPresentation:
     # True only for the Expanded Visualizer's display-wide record (``resolve_expanded_visualizer_presentation``);
     # a mode may draw it differently (Spectrum: ``spectrum_display_bar_count``). Never persisted.
     expanded_display: bool = False
-    # The display-wide record's display style (Current_Plan 1D.2: ``core.settings.fullscreen_overlays.DISPLAY_STYLES``;
+    # The display-wide record's display style (``core.settings.fullscreen_overlays.DISPLAY_STYLES``;
     # "default" for every other record). Its margin and frame are already resolved into the geometry above; consumers
     # read it only for what follows from the card meeting the display's edges (a renderer's overflow is held to the
     # card). Never persisted.

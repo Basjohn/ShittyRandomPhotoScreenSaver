@@ -1,4 +1,4 @@
-"""N3.4, transparency and post-processing as shared stages on the native core (Current_Plan.md item 8b; decision D17),
+"""N3.4, transparency and post-processing as shared stages on the native core (decision D17),
 GPU-free:
 
 - the core's stage shaders are the Python stages' arithmetic (``native/core/shaders/scene_oit_resolve*.frag`` against

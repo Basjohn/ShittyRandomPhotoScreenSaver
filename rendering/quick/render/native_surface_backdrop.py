@@ -1,4 +1,4 @@
-"""The card surface backdrop on the native core (Current_Plan.md N5.7b; D7 points 2 to 6).
+"""The card surface backdrop on the native core (N5.7b; D7 points 2 to 6).
 
 On both APIs (``native_background.native_background_wanted``; the Python blit backdrop is deleted, N5.2h) the display's
 wallpaper is the core's background layer (N5.7a), and ``SurfaceBackdropOwner`` takes this source: the core's pyramid (``rendering.native.backdrop``), built from the layer in the frame the layer drew a new frame and only
@@ -28,7 +28,7 @@ logger = get_logger(__name__)
 
 def native_backdrop_core() -> Any:
     """The process's native core when the display's backdrop comes from it (the native background's backend with the
-    core loaded), else None (the Python backdrop)."""
+    core loaded), else None: the cards then have no backdrop to sample."""
     from .native_background import native_background_wanted
 
     if not native_background_wanted():

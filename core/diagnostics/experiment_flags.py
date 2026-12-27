@@ -38,7 +38,7 @@ Admissions:
   selection for the run; nothing is persisted). ``main.py`` refuses a malformed value, or an index no screen has, at
   RUN startup with exit code 2; a display that disappears mid-run leaves the selection empty and never moves the
   saver to another display. Absent, nothing changes (:func:`only_display_index` is ``None``).
-* ``--gpu-pass-timing`` — admit the native core's per-pass GPU timer (D8 plus 2, Current_Plan.md item 8b N2.6;
+* ``--gpu-pass-timing`` — admit the native core's per-pass GPU timer (D8 plus 2, N2.6;
   ``rendering.native.gpu_timing``): GPU time per pass written into the frame trace, so it takes effect only together
   with ``--frame-trace`` (``gpu_pass_timing_wanted``). Without it a host's timer is never switched on and the core
   holds no timer, no query object and no per-frame call for it (:func:`gpu_pass_timing_admitted`). Its consumer is
@@ -53,6 +53,9 @@ Admissions:
   core's device, D6). Tools pass it to pin a run's backend (``tools/d1_run.py --app-arg=--graphics-backend=vulkan``).
   Absent or any other value: the product start runs the setting, every other caller the default, Vulkan
   (:func:`graphics_backend_request`). Only the ``=`` form is one token.
+* ``--app-sounds=on`` / ``--app-sounds=off``: whether this run may play the app's own sounds, a new mail's and Jedi
+  Mode's. Absent, a product has them and a run from source is silent; ``core/audio/admission.py`` has the whole rule. Only
+  a person types ``on``. Our tools that start a product say ``off``. Anything else counts as ``off``.
 
 All are ordinary argv tokens in the ``=`` form, so a harness that launches a
 child passes them as arguments; nothing is read from the environment.
@@ -100,6 +103,8 @@ class ExperimentFlags:
     # ``--graphics-backend=<name>``: the Qt Quick graphics backend asked for (one of GRAPHICS_BACKENDS); None is the
     # default (Vulkan). The backend owner (``rendering.quick.bootstrap``) decides what the process actually runs.
     graphics_backend: str | None = None
+    # ``--app-sounds=on|off``: the app's own sounds (``core.audio.admission``); None is what the kind of run has by itself.
+    app_sounds: bool | None = None
 
     @property
     def lifecycle_telemetry_admitted(self) -> bool:
@@ -115,6 +120,7 @@ ONLY_DISPLAY_FLAG = "--only-display"
 GPU_PASS_TIMING_FLAG = "--gpu-pass-timing"
 NO_OVERSCAN_FLAG = "--no-overscan"
 GRAPHICS_BACKEND_FLAG = "--graphics-backend"
+APP_SOUNDS_FLAG = "--app-sounds"
 #: The backends ``--graphics-backend`` may name (``rendering.quick.bootstrap.QUICK_BACKENDS`` is the same pair).
 GRAPHICS_BACKENDS = ("opengl", "vulkan")
 
@@ -170,6 +176,7 @@ def parse_experiment_flags(argv: Sequence[str]) -> ExperimentFlags:
     gpu_pass_timing = False
     no_overscan = False
     graphics_backend: str | None = None
+    app_sounds: bool | None = None
     for index, arg in enumerate(args):
         if arg == "--viz-switch-telemetry":
             viz_switch_telemetry = True
@@ -177,6 +184,9 @@ def parse_experiment_flags(argv: Sequence[str]) -> ExperimentFlags:
         if arg.startswith(GRAPHICS_BACKEND_FLAG + "="):
             requested = arg.split("=", 1)[1].strip().lower()
             graphics_backend = requested if requested in GRAPHICS_BACKENDS else None
+            continue
+        if arg.startswith(APP_SOUNDS_FLAG + "="):
+            app_sounds = app_sounds is not False and arg.split("=", 1)[1].strip().lower() == "on"      # one off is enough
             continue
         if arg == GPU_PASS_TIMING_FLAG:
             gpu_pass_timing = True
@@ -248,6 +258,7 @@ def parse_experiment_flags(argv: Sequence[str]) -> ExperimentFlags:
         gpu_pass_timing=gpu_pass_timing,
         no_overscan=no_overscan,
         graphics_backend=graphics_backend,
+        app_sounds=app_sounds,
     )
 
 
@@ -276,6 +287,7 @@ def experiment_flag_tokens(argv: Sequence[str]) -> tuple[str, ...]:
             or arg.startswith("--abc-exclude-seconds=")
             or arg.startswith(ONLY_DISPLAY_FLAG + "=")
             or arg.startswith(GRAPHICS_BACKEND_FLAG + "=")
+            or arg.startswith(APP_SOUNDS_FLAG + "=")
         ):
             tokens.append(arg)
         elif arg in ("--abc-drive", "--abc-layout-slot", "--abc-exclude-seconds", ONLY_DISPLAY_FLAG):
@@ -406,6 +418,7 @@ __all__ = [
     "gpu_pass_timing_admitted",
     "GRAPHICS_BACKEND_FLAG",
     "GRAPHICS_BACKENDS",
+    "APP_SOUNDS_FLAG",
     "graphics_backend_request",
     "override_active_flags_for_testing",
 ]

@@ -17,13 +17,13 @@ runtime lease, including generation 0; final lease retirement removes the shared
 owner without shutting down the process-wide backend.
 
 Operator music capture and replay format are documented in `Docs/Reference/Harness_Index.md`;
-`Docs/Guides/Fast_Reactivity_Baselines.md` owns the Vulkan reactivity fingerprint method, local recording-corpus
+`Docs/Guides/Visualizer_Proofs.md` owns the Vulkan reactivity fingerprint method, local recording-corpus
 protection, durable reference compatibility across driver, Windows and ABI updates, warm-window proof budgets and native
 timing identity/coverage limits; `Current_Plan.md` owns any remaining proof work. Native performance admission and
 Vulkan upscaling eligibility are owned by `Docs/Guardrails/Performance_Optimization_Contract.md`; investigate waste and
 churn before upscaling. Spectrum's display-filter ownership, physical motion-span transport and retained family behavior
 are documented in `Docs/Reference/Visualizer_Reference.md` under Spectrum display filtering; measured evidence and
-acceptance limits live in `Docs/Diagnostics/Spectrum_Filter_Reproduction.md`. `tools/music_recorder.py` is the
+acceptance limits live in `Docs/Historical_Work/Spectrum_Filter_Reproduction.md`. `tools/music_recorder.py` is the
 standalone DPR-aware 60-second clip UI. Capture remains private to the tool, with no added runtime owner or idle
 recorder timer. GODZIP Foundry's FOUNDRIES page starts the operator's tools; its entries and launch contract live in
 that same Harness Index.
@@ -54,7 +54,7 @@ ports, sharing the Qt/QRhi renderer. Windows remains independently buildable and
 including interrupted Linux work; environment/artifact isolation and regression gates are binding in the Linux
 guardrail. `Linux_Plan.md` owns the detailed port, Debian WSL2 verification and Linux package-format work;
 `Current_Plan.md` owns its priority; bounded source findings and environment limits live in
-`Docs/Future_Work/Linux_Native_Core_Investigation.md`. The per-profile Linux payload is the shared distribution source,
+`Docs/Historical_Work/Linux_Native_Core_Investigation.md`. The per-profile Linux payload is the shared distribution source,
 not another renderer. Compile, runtime and physical-desktop evidence remain distinct.
 
 ## Accepted runtime presentation
@@ -72,20 +72,11 @@ Hard: one accelerated runtime surface per selected display; standalone `QQuickWi
 Quick scene graph; Settings may remain QWidget; business/runtime ownership remains Python; transition+visualizer drawing
 remains the native core's items inline in the one Quick scene; no permanent old/software presenter fallback.
 
-Visualizer process model (native core P2): the Visualizer's audio capture, DSP and
-logical tick run in one engine worker process (`WorkerType.VISUALIZER`, leased by the display's Visualizer owner and
-retired with it); the main process sends control edges and presents the worker's frames from shared memory, so the
-tick no longer holds the main process's GIL. In process is the bounded fallback when the worker cannot run or keeps
-failing, and the `--viz-in-process` diagnostic control. Automatic fallbacks log their reason at WARNING/ERROR;
-capacity-contract violations remain terminal. The worker is the default on every platform; it is measured and
-accepted on Windows. On Linux it has run in Debian under WSL2 (its start, its wake pipe, a killed and a suspended
-worker: `Docs/Future_Work/Linux_Native_Core_Investigation.md`); a physical Linux desktop and PipeWire stay unproved,
-and the in-process fallback is the safety net there.
-A session whose cadence stops stepping while its process still answers heartbeats fails closed and is recovered like
-any failed session. The worker path draws the in-process path's pixels (gate 2, recorded 11 Nov 2026 at non-default
-settings for every mode). The session's wake pipe crosses to the worker as a pipe handle on Windows and as a name on
-POSIX; no control message registers a descriptor with the multiprocessing resource sharer.
-Contract: `Docs/Contracts.md` "Process path".
+The Visualizer's audio capture, DSP and logical tick run in one engine worker process, on every platform by default;
+the main process presents its frames from shared memory. In process is the bounded fallback and the `--viz-in-process`
+diagnostic control; automatic fallbacks log their reason, and capacity-contract violations stay terminal. Measured and
+accepted on Windows; on Linux run only under WSL2, a physical desktop and PipeWire unproved. Contract:
+`Docs/Contracts.md` "Process path".
 
 The exact PySide6/Qt runtime pin is owned by `requirements.txt`; the native SDK/private headers must match it.
 Vulkan (the native core) is the default production graphics API since the flip
@@ -114,8 +105,8 @@ repair, not a choice) reads as the default once and is stamped. The key is per m
 transfer.
 
 The native core's current ABI is owned by `native/core/src/abi.h`. It probes `VK_EXT_mesh_shader`, reports it in the
-device facts and draws mesh-shader passes (`Docs/Tasks/Design/N6_7_Mesh.md`; Waveform's floor stones are the first use,
-the ice ceiling is the next), and it recovers from device loss on Qt's threaded render loop.
+device facts and draws mesh-shader passes (`Docs/Tasks/Design/N6_7_Mesh.md`; first used by Waveform's floor stones), and it recovers from device loss on Qt's
+threaded render loop.
 
 Native program, shader-interface, target, mesh/buffer, compute and post-stage contracts are in
 `Docs/Future_Work/Native_Core_P3_Decisions.md` D12–D17. `Docs/Tasks/NativeCore.md` and `NativeModes.md` own their
@@ -130,93 +121,22 @@ one-way migration and quality/cost measurements live in `Docs/Reference/Image_Qu
 
 ## Build control and products
 
-**Build execution owner:** Agents may edit/review build source and inspect reports. The lead has standing
-authorization for **GitHub native-module builds** through `tools/build_runner.py --mode github --run --select <jobs>`;
-native compilation never runs locally. Frozen product/helper/installer builds, publication and live/load runs follow
-the current operator authorization in `Current_Plan.md`; the standing native-module authorization does not authorize
-those gates. Subagents do not dispatch builds. Use focused checks in proportion to a change rather than automatically
-requesting a full suite. `Docs/Guides/Python314_Cutover.md` owns current interpreter/toolchain details.
+**Who builds what.** Agents edit and review build source and read reports. Native modules are built on GitHub only
+(`tools/build_runner.py --mode github --run --select <jobs>`, the lead's standing authorization); native compilation
+never runs locally. Frozen products (saver, Dashboard, installers) are built on GitHub only, on the operator's word; the
+one local build left is the operator's own Reddit Helper. Publication and live or load runs need the operator too.
+Builders do not dispatch builds. `Docs/Guides/Python314_Cutover.md` owns interpreter and toolchain details,
+`Docs/Guides/GitHub_Remote_Build.md` the remote build, its checks, output and installers.
 
-
-`tools/build_runner.py` owns build execution and dispatch. One active process owner places the Windows build root in a
-kill-on-close Job Object before resuming it; Emergency Stop and runner shutdown cancel that tree and prevent queued jobs
-from starting. Operator abort is distinct from compiler failure. A new run creates a fresh owner. The Screensaver job
-compiles once and publishes the same binary twice: `release/screensaver/SRPSS_Screensaver.scr` and
-`release/diagnostic/SRPSS_Screensaver_Diagnostic.scr` (checked byte-for-byte against the compiled binary). The published
-file's name selects the diagnostic flavour at startup (`core/build_profile.py`: exactly `SRPSS_Screensaver_Diagnostic`,
-read from the launched binary's long path), so there is no Diagnostic job or second compile (operator direction,
-2026-10-10). Builds compile without a console; the diagnostic flavour opens a terminal only with `--debug`, so
-installing it from Explorer or running a soak never pops one. Screensaver and Dashboard each have an installer; what
-each is and does is described once, in `core/product.py` (Contracts, "Products"). Build concurrency remains
-script-owned. The Linux Dashboard job uses the GitHub CLI and runs `scripts/linux/build_from_windows.ps1`, which builds
-on a GitHub Ubuntu runner and downloads `release/linux/SRPSS-<version>-linux-dashboard-x86_64.tar.gz` (the Linux
-Screensaver is never built). The Linux job compiles on GitHub (`Docs/Guides/Linux_Guide.md` §7). The **GitHub Remote**
-tab builds Screensaver and Dashboard on GitHub-hosted Windows runners through the same venv workers, downloads them to
-staging, validates them against a manifest and the requested pushed commit, and only then publishes them into
-`release\`; its opt-in local installers package only builds validated in the same run whose repository installer inputs
-equal the built commit (`Docs/Guides/GitHub_Remote_Build.md`). Dashboard uses its own Settings profile and shares the
-Screensaver data root for caches and credentials. Credential protection is owned by `core/windows/dpapi.py`: Windows
-DPAPI and Linux Secret Service AES-GCM. Linux authenticates the credential purpose (Steam, Gmail IMAP or Gmail OAuth),
-refuses locked keyrings without invoking prompts, and keeps GUI credential status checks free of D-Bus calls.
-`core/gmail/imap_credentials.py` owns IMAP worker persistence and Linux plaintext adoption/removal; the GUI backend
-commits prepared state after its lifetime fence. Legacy-token compatibility is maintained in
-`Docs/Architecture/Persisted_Input_Compatibility.md`; native Linux keyring validation is tracked in `Linux_Plan.md`.
-Linux per-user application-directory identities and migration/refusal rules are maintained in
-`Docs/Guides/Linux_Guide.md` §2; they do not rename the Settings profiles or shared data root. Settings storage and
-migration: Settings state, below.
-
-Installed acceptance does not block source work.
-The canonical runtime dependency probe reads the four exact Qt pins from `requirements.txt` and checks both
-distribution metadata and loaded PySide/Qt/shiboken versions before compilation, in Normal and Venv modes.
-Build Runner owns the QRC prerequisite before any selected runtime-product jobs. It delegates deterministic
-generation to `tools/regen_qrc.py` using the selected mode's interpreter; resource child processes share its existing
-cancellation owner. Direct build scripts invoke the same prerequisite. A generation failure prevents compilation;
-unchanged resources do not recompile for each job. Before any expensive PowerShell product compilation, Build Foundry
-and the direct worker both clear that job's canonical `release/<product>` directory. A locked old artifact therefore
-fails before compilation rather than after a full Nuitka run, and publication retains one bounded four-attempt retry for
-a transient Windows handle race. Every Screensaver and Dashboard runtime build also
-writes a persistent Nuitka compilation report and a compact footprint JSON into `logs/`: artifact/published bytes,
-file count, largest payload files/top-level buckets, and QRC source-vs-generated-module reference sizes. These reports
-describe the current build only and exist to identify real package/dependency bloat before exclusions are added.
-Themes and presets retain their loose editable packaging.
-
-The frozen QML package contract is evidence-gated rather than `qml`-means-everything. Project-authored QML currently
-imports `QtQuick` and `QtQuick.Effects` (the saver scene and everything shared) plus `QtQuick.Controls.Basic` and
-`QtQuick.Shapes`, which are the Settings-side Studio's only (`ui/studio/qml`, never the saver scene); the shared
-build-layout authority checks both QML trees and rejects any other external QML namespace until the package contract is
-deliberately reviewed. Nuitka's broad QML scan is therefore pruned for source-proven unused families, including
-WebEngine, QML PDF and the `qpdf` image plugin, VirtualKeyboard, Qt3D/Quick3D, the non-Basic Controls styles (the Basic
-closure the Studio imports is kept), Charts/Graphs/DataVisualization and Location/Positioning. Screensaver, Dashboard
-and their Venv workers use the same exclusion authority; the diagnostic file is the Screensaver binary itself. Native Qt
-Multimedia remains packaged because notification/Jedi playback uses `QMediaPlayer`/`QAudioOutput`; QtQuick/Qml/Effects,
-QtGui's OpenGL context surface, NumPy/OpenBLAS and other currently owned runtime dependencies are not removed merely for
-size. The PySide6 QtQuick binding has a binding-level dependency on `PySide6.QtOpenGL`, even though SRPSS application
-source obtains `QOpenGLContext`/`QSurfaceFormat` from QtGui and queries the current context through Qt-resolved function
-addresses. Therefore `PySide6.QtOpenGL` and the native `Qt6OpenGL` substrate are mandatory frozen dependencies and must
-not be pruned by source-import reasoning alone. `Qt6OpenGLWidgets` remains outside the runtime contract because the
-QWidget/QOpenGLWidget presentation path is retired. `opengl32sw.dll` is retained unless a frozen-runtime acceptance
-probe proves that this particular PySide/Qt Windows package does not require the fallback loader path; hardware OpenGL
-4.6 remains the actual runtime floor, but that policy is not evidence that a Qt deployment support DLL is loader-safe to
-remove. Linked framework DLLs belonging solely to QML namespaces rejected by the authored-import allowlist may be denied
-only when the current frozen dependency graph and runtime acceptance both agree. WGL remains a valid Windows OpenGL
-platform surface and must not be confused with WebGL. A new dependency cut requires a fresh current-build report plus
-runtime acceptance of the affected surface.
-
-Screensaver and Dashboard each have an installer. Their two canonical `.iss` files are self-contained and each requires
-Inno Setup 6.7.2 or newer, deletes the previous expected `Setup_*.exe` before compilation so failure cannot masquerade
-as success, and owns the same fixed SRPSS installer visual language (`modern dark slate includetitlebar hidebevels` plus
-a charcoal wizard surface). No third installer-visual include is an authority. This is an installer-specific VCL
-presentation contract, not a second Settings Theme renderer and not a user-selectable theme. The existing transparent
-`SRPSS.ico` is the single brand asset: `SetupIconFile` owns the executable/window icon while each installer loads that
-ICO into Setup and Uninstall's small wizard bitmap plane with transparent background handling. The explicit ICO
-`[Files]` entry is first so early extraction does not traverse the solid runtime payload. Build Foundry discovers Inno 7
-before 6, retains explicit override/PATH fallback, and removes stale expected installer output before invocation. The
-Screensaver installer preserves immutable imagery in the QRC package. The Dashboard installer's recursive release
-wildcard is the one app-payload copy. The obsolete `ui/assets/installer/LogoBMP.bmp` has no remaining installer or Build
-Foundry owner and is retired rather than retained as dead source baggage.
-
-For venv products, the Foundry first invokes the existing worker's preparation-only mode, which returns before
-build-directory mutation or compilation.
+**Products.** Screensaver and Dashboard each have an installer; what each is and does is described once, in
+`core/product.py` (Contracts, "Products"). The Screensaver compiles once and publishes the same binary as the saver and
+as `SRPSS_Screensaver_Diagnostic.scr`: the file's name alone selects the diagnostic flavour
+(`core/build_profile.py`; operator, 10 Oct), which opens a terminal only with `--debug`. The Linux Dashboard is built on
+a GitHub runner; the Linux Screensaver is never built. Dashboard has its own Settings profile and shares the data root.
+Credentials are protected by `core/windows/dpapi.py` (Windows DPAPI; Linux Secret Service, the purpose authenticated, a
+locked keyring refused without prompts). Themes and presets stay loose, editable files. The frozen package keeps
+`PySide6.QtOpenGL` and `Qt6OpenGL` (the QtQuick binding depends on them); any new dependency cut needs a fresh build
+report and runtime acceptance of the affected surface. Installed acceptance does not block source work.
 
 ## Retired presentation architecture
 
@@ -247,143 +167,36 @@ names the test that holds each. What the product promises:
 
 ## Settings themes / native backdrop
 
-Static UI paint evidence for unification is indexed in
-`Docs/Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md`; it does not assign new roles or establish runtime pixels.
-
-One **Appearance Theme** sets the Settings window and the widgets together (`[~]`, 22 Dec 2026): one document
-(`.srappearance`), one list on the Themes page and one stored choice, `appearance.selected_id`. An older profile's pair
-of themes, Custom and own files are converted once at settings load without changing a look, after a verified backup.
-Contract: `Docs/Architecture/Settings_Theme_Architecture.md` → One Appearance Theme.
-
-The list has four-colour palette previews and a favourite star. Favourites stay above the rest without selecting or
-activating another theme; previews and favourites do not change theme files.
-
-Light semantic palettes use a shared, reversible font-weight presentation policy in Settings and runtime text.
-It preserves the stored font choice and dark-theme matching, with actual variable weight rather than a rounded static
-face request. Ownership and native-validation boundaries live in `Docs/Architecture/Settings_Theme_Architecture.md`.
-
-Settings disclosure rails use the existing widget/layout hierarchy through shared bucket builders. Connect only
-visible relevant rows and nested headers, terminate at the last child and exclude explanatory/status annotations.
-Use semantic border colours and a shared child gutter; preserve values, lazy loading, accordion persistence and
-sibling alignment. Layout/paint events own updates, without polling, refresh timers or a duplicate hierarchy.
-Widgets → General → Appearance owns the global Show Glyphs and default-on Show 3D Control Hints preferences.
-The latter reveals noninteractive RCC artwork briefly in eligible bordered 3D views, with one five-second
-physical-hover visit and smooth fades. Suppressed/disabled/retired presentation cannot leave an active observer
-or restart the same visit through menu/Ctrl changes. Settings collection remains with the existing deferred save.
-
-Settings remains a frameless translucent QWidget top-level. `SettingsThemeSpec`, the theme's Settings half, is the
-semantic visual authority and compiled Default Dark is the unconditional no-file fallback. A theme may request `off`,
-`acrylic`, `glass`, `frosted`, `mica` or `smoked` and must pass strict whole-theme validation. The shared runtime
-composition derives material density and ink from the authored recipe without mutating it:
-`Docs/Architecture/Settings_Theme_Architecture.md`. Schema v6 owns `about.art.liquid`, the explicit Settings-only colour
-used to recolour only the masked liquid/background field in the two About artworks while preserving source shading,
-alpha and all unmasked artwork. Every shipped theme seeds this role from its own primary accent (`chrome.outer_border`
-RGB at full alpha); Nocturne Split therefore uses its pink-red primary accent while other themes use their own primary
-colour. Schema-v5 user themes migrate the new role from that same existing primary accent rather than failing
-whole-theme load.
-
-The current Windows Settings top-level is a layered HWND. Enabled materials use the proven
-`SetWindowCompositionAttribute` AccentPolicy blur family:
-
-```text
-Glass/Acrylic/Frosted/Mica/Smoked -> ACCENT_ENABLE_BLURBEHIND (state 3), no native tint
-Off                             -> ACCENT_DISABLED        (state 0)
-```
-
-`ui/settings_surface_composition.py` owns the cached combined-stack projection. `SettingsThemeSpec.window_surface()`
-composes the resolved material tint and semantic shell once in Qt; Glass has no material tint. Settings, Studio and
-Foundry share that fill and native request. Non-Windows uses an explicit neutral underlay with the same Qt fill.
-The native adapter retains its exercised state-4 primitive, but product composition does not select it.
-Native rounded-corner clipping remains a separate open acceptance gate. AccentPolicy state 3 is
-not the documented `DwmEnableBlurBehindWindow` API and must not be reasoned about as though those mechanisms were the
-same.
-
-DWM system-backdrop/redirection-bitmap experiments are not part of the current Settings contract. Reintroducing them
-requires an intentional window/presentation architecture change and new physical proof, not a theme tweak. Native
-activation is not repaired by timers, duplicate calls or QSS replay.
-
-`themes/dark.qss` is retired and physically absent, not theme authority. Production Settings/tray code has severed the
-loader/caller dependency; the surviving structure is owned by narrow renderers and semantic visual values remain in
-`SettingsThemeSpec`. The file-absent runtime/build matrix is accepted. Do not restore a loader, copy the QSS
-blob/literals elsewhere, use native-backdrop workarounds, or add a fail-open theme path. The complete permanent contract
-is `Docs/Architecture/Settings_Theme_Architecture.md`.
+One **Appearance Theme** (`.srappearance`) sets the Settings window and the widgets together (`[~]`): one list on the
+Themes page, one stored choice (`appearance.selected_id`), favourites first, older profiles converted once without a
+change of look. Compiled Default Dark is the unconditional no-file fallback. A theme may ask for `off`, `acrylic`,
+`glass`, `frosted`, `mica` or `smoked`; its name ends with that material's tag and its ID holds none (operator,
+8 Nov: one material per theme, window and cards alike). The shipped documents are their own source and the folder owns
+membership. A user's own themes lie in `%APPDATA%\SRPSS\themes`; installers replace the shipped ones and never empty the
+folder. Light palettes use a reversible font-weight step that keeps the user's stored font. Settings disclosure rails
+follow the real widget hierarchy. Widgets → General → Appearance owns Show Glyphs and Show 3D Control Hints (on by
+default: artwork in eligible bordered 3D views for one five-second hover, never restarted by a menu or Ctrl).
+`themes/dark.qss` is retired. Contract: `Docs/Architecture/Settings_Theme_Architecture.md` (themes, files, native
+backdrop, painting).
 
 ## Guided Setup / Quick Start
 
-With no picture source Settings opens Guided Setup after its show, always; closing without a source is refused by the No
-Image Sources popup. Quick Start reruns it by hand. Both use normal Settings owners and shared source/account/theme
-operations. Guided Setup edits a draft: nothing persists until Finish (or Keep Changes when leaving early). Account
-setup requires the calling thread's interactive Default desktop. Arrange stages the canonical CUSTOM session and shared
-commit (Settings → Layout, or Guided Setup's Arrange step), with content-sized anchored placements and Runtime Edit's
-own sizing functions (one gesture saves one entry in either editor). It draws the saver's own geometry: sizes measured
-through each family's QML on detached items, placement by the saver's anchor, stacking and Media-docking functions; once
-anything is placed, Apply saves the whole canvas because CUSTOM is global. It admits no provider, scene or audio
-runtime. Static previews are release assets, never live render work in Settings. Product and ownership details:
-`Docs/Reference/Guided_Setup.md`.
+With no picture source Settings opens Guided Setup after its show, always; closing without a source is refused. Quick
+Start reruns it by hand. It edits a draft: nothing persists until Finish (or Keep Changes when leaving early). Its
+Arrange step, and Settings → Layout's, draw the saver's own geometry and admit no provider, scene or audio runtime.
+Contract: `Docs/Contracts.md` "Guided Setup / Quick Start ownership"; product detail: `Docs/Reference/Guided_Setup.md`.
 
 ## Runtime Widget Themes / semantic visuals
 
-The runtime Widget Theme is the widget half of the selected Appearance Theme (`WidgetThemeSpec`); its renderers never
-read the Settings half. The Themes page's second section, Style Overrides, has a row for each shared surface (Cards,
-Card Borders, Headers, Media Bar, Settings Window) with its colour, surface and opacity, and Card Border Width: a colour
-edit makes a working copy of the theme in settings (`appearance.custom`), everything else is the user's own value on top
-of the theme's, one key and one Undo step a control. One resolver admits the stored width for every card (ordinary
-families, the Visualizer card, the Studio's live card chrome):
-`core/settings/default_contract.py::resolve_card_border_width_px` clamps a finite number to 0-12 px and draws a fraction
-as stored; anything else (missing, non-numeric, NaN, infinite) is the canonical default. The page's integer spin shows
-and saves whole pixels through the same module (`resolve_card_border_width_setting_px`, the drawn width truncated); no
-consumer restates the clamp. Branded-header family colour swatches are retired; header Fill/Text/Border resolve through
-Widget Theme semantics instead of a Media/Gmail/Reddit/Steam Settings bucket. Existing non-header per-family colour
-swatches remain higher-precedence only when intentionally authored. `Reset All Colours to Theme` asks, then puts every
-ordinary widget's colour fields (and card alpha fields that make a colour explicit) back to canonical implicit-Inherit
-values, in one write that Undo takes back; it never runs at startup and never changes the selected theme or its working
-copy. Specialized optional visual roles are sparse and inherit through one resolver
-(`intentional family override -> exact role -> semantic parent -> local/current semantic value -> preserved fallback`);
-`local.*` roles are presentation context and never persistence. Visualizer-authored colours remain outside this generic
-reset/theme authority. The retained Context Menu has no family override and consumes the generation-scoped Widget Theme
-palette directly.
-
-Clock is semantic through shared `card.text` when its family swatch remains canonical.
-Abandonment Issues' archive/BACKLOG accent is the specialized `abandonment_issues.accent -> widget.accent` role; the
-block consumes that accent while its label consumes ordinary themed text for contrast.
-
-Live Settings theme publication must distinguish Python wrapper lifetime from C++ QObject lifetime. Registries may use
-weak references for ownership, but before applying live QSS they must verify that the PySide wrapper still owns a valid
-C++ QObject and prune stale wrappers. A stale deleted wrapper is cleanup, not a renderer failure; an exception from a
-still-live renderer remains transaction-fatal and rolls the theme back.
-
-Runtime card surfaces: **superseded decision (6 Nov 2026).** The Sep 2026 Glass/Acrylic card experiment stays rejected
-(no schema field in Widget Theme files, no card-material Loader, no background capture/layer, mask tree or material
-cadence callback; its record is `a36fd32d:Docs/QtQuick_Migration/Rejected_Card_Material_Experiments_2026-09-02.md`), and
-the wallpaper and its transitions (the native core's background layer) stay directly composited under the display scene.
-Card surface materials returned through a different design, `Docs/Architecture/Card_Surface_Materials.md`:
-the surface of Cards under `Themes -> Style Overrides` (Theme default, then Normal, Acrylic, Glass, Frosted, Mica,
-Smoked) is inherited by ordinary cards and the Context Menu, with an explicit `widgets.<id>.surface_material` winning.
-Theme follows the active theme's `card.material` (Card_Surface_Materials.md section 4). Non-Normal surfaces sample one
-per-display backdrop that reads the already-drawn frame. Settings-window Glass/Acrylic is drawn by the native
-QWidget/HWND backdrop; a theme names the same material for its cards (AC-17, 7 Nov 2026), so the runtime reads only the
-widget half.
-
-The opacities under Style Overrides are stored in `widgets.global`, each bounded to -1..1 with neutral zero. They adjust
-surface density through `core/settings/surface_opacity.py`, leaving text, borders, shadows and authored theme files
-independent. Settings solves combined layers before deriving readable semantic ink; widget materials retain their
-actual-ink contrast guard. One shared backdrop per display remains the only runtime card capture owner. Contract:
-`Docs/Guides/Custom_Style_Implementation.md`.
-
-The shipped themes are `.srappearance` documents and their own source, including deliberately light/white-adjacent and
-silver/metal palettes; `tools/ship_theme.py` takes one that the Theme Studio exported into the pack. The
-folder owns membership; documentation does not pin the editable pack count. A theme's name ends with its material tag
-(`[Glass]`, `[Acrylic]`, `[Frosted]`, `[Mica]` or `[Smoked]`; operator, 8 Nov 2026: one material per theme, the Settings
-window and the cards alike), and its ID holds none, so a theme that changes material stays the chosen one. Source/dev
-reads `<repo-root>/themes`, every Windows frozen/installed flavour `%ProgramData%\SRPSS\themes`; a user's own themes lie
-in `%APPDATA%\SRPSS\themes`. Both installers replace the shipped documents and never empty the folder; frozen runtime
-does not merge the bundled extraction/app-local copy into the active catalogue.
-
-Linux maps the shared curated family to the user's XDG data home through `core/platform_paths.py`. Immutable
-package launchers deploy missing curated data through the Linux deployment owner before product startup, preserving
-existing authored catalogues and keeping theme discovery read-only; details and acceptance are in
-`Docs/Contracts.md` and `Linux_Plan.md`.
-
+The Widget Theme is the widget half of the selected Appearance Theme. The Themes page's Style Overrides has a row for
+each shared surface (Cards, Card Borders, Headers, Media Bar, Settings Window) with colour, surface and opacity, and
+Card Border Width: a colour edit makes a working copy of the theme, everything else is the user's own value on top of it,
+one key and one Undo step a control. Reset All Colours to Theme asks first, is one Undo step and never runs at startup.
+Card Border Width has one resolver (`core/settings/default_contract.py::resolve_card_border_width_px`, 0-12 px,
+fractions kept). Visualizer-authored colours stay outside theme authority. Card surfaces (Theme, Normal, Acrylic, Glass,
+Frosted, Mica, Smoked; a widget's own `surface_material` wins) are drawn over one per-display backdrop of the
+already-drawn frame: `Docs/Architecture/Card_Surface_Materials.md`, which keeps the rejected card-material experiment
+of September as rejected. Theme publication validates the C++ QObject of each registered root and prunes stale wrappers.
 Immutable application assets are Qt resources. Their canonical sources live under `ui/assets/`, grouped by ownership;
 `ui/resources/assets.qrc` embeds ordinary fonts, UI icons, branding and widget imagery under `:/srpss/...`.
 Qt image APIs use that path; QML uses `qrc:/srpss/...`. Consumers must not resolve install directories or extract
@@ -402,6 +215,10 @@ transfer. The `.qrc` manifests are the GODZIP handoff authority for resource mem
 Python QRC modules are retired rather than retained as fallback. Themes, presets, user content, caches, credentials and
 replaceable notification/Jedi sounds retain filesystem ownership. Installer artwork is a compile-time Inno Setup input,
 not loose runtime imagery.
+
+Qt Multimedia and the FFmpeg it needs are in no product: the app's two sounds (a new mail, Jedi Mode) play through its
+own audio core, `core/audio/app_sounds.py` with the module `_srpss_app_sound`, and only in an app that somebody has
+started ([who may open a device](Docs/Future_Work/ShittyMusicPlayer/08_FFmpeg_Leaves.md#who-may-open-a-device)).
 
 Clock named-zone authority is `PySide6.QtCore.QTimeZone`, already present through QtCore. SRPSS must not bundle
 `pytz`, `tzdata`, or a loose world `zoneinfo` tree merely for Clock display. Local detection uses Qt's system timezone
@@ -424,20 +241,13 @@ Common Quick scene/host imports must not eagerly import inactive family business
 implementation resolves at actual family caller/activation. Static presentation-only registry metadata is fine.
 Common Quick import must not bootstrap provider/controller/runtime/backend singletons.
 
-Lazy Settings family bodies follow the same lifetime discipline as runtime families. Before a section is retired or its
-QObjects receive `deleteLater()`, invalidate queued/coalesced UI callbacks that were admitted under the old section
-generation and remove retained references to its labels/combos/anchors/other child controls. Any later generic refresh
-must validate the underlying C++ QObject (`shiboken6.isValid()` or equivalent) and fail closed on a stale wrapper. Do
-not solve deleted-object failures with timers, event-loop pumping, leaked hidden sections or family-specific unload
-exceptions.
+Lazy Settings family bodies follow the runtime families' lifetime discipline (`Docs/Contracts.md`, "Lazy
+Settings-section lifetime").
 
 ## Shared 3D rendering foundation / dormancy
 
-Usu character authoring material lives in the local working checkout under `assets/usu/` (see its Windows-local
-`README.md`, not bundled in normal GODZIP handoffs). The Blender source and review renders are authoring assets; they do
-not admit a runtime Visualizer, rig, animation or engine export. Asset modelling and approval notes stay in the
-Windows-local `assets/usu/README.md`; they do not belong in `Current_Plan.md`.
-
+Usu character authoring material is local, under `assets/usu/` (its `README.md` holds modelling and approval notes); it
+admits no runtime feature.
 SRPSS already has a bounded **real-3D foundation inside the accepted Qt Quick scene**; future 3D work must inspect and
 reuse/extend this foundation where appropriate rather than creating a second renderer stack.
 Shared mesh, reflection and scene/post resource ownership, immutable storage, multi-bind and state restoration are
@@ -504,126 +314,24 @@ demanded by their actual materials. Shared work stays import-safe/dormant for no
 not blanket prerequisites. `Current_Plan.md` owns active sequencing/acceptance, `Future_Work.md` routes deferred
 consumers, and `Docs/Reference/Scene3D_Resources.md` / `Docs/Reference/Visualizer_Reference.md` own shared contracts.
 
-The operator's authorized 28 October drift, stream, framing, visibility and ray-control follow-up lives in
-`Docs/Reference/Extruded_Bubble/Motion_Reactivity_Viewport_Plan.md`; that scoped follow-up is accepted reference
-material and reopens only for a concrete new defect. Framed edge resize changes the observed aperture of a fixed world,
-preserving authored lens/eye and the basic rectangle; stream transport is independent of bubble size/fusion. Rays have
-honest strength endpoints, independent modulation and shimmer. Drift uses signed per-consumer gains on the sole logical
-clock; free populations default0 while wakes retain parent path/history/inertia. Combined recorded/native and later
-performance gates remain distinct.
+**Extruded Bubble** (`extruded_bubble`) is its own mode with its own population, evolution, settings and frame runtime
+on the sole Visualizer clock; original Bubble stays independent and is its minimum response-scale reference. What it
+promises:
 
-**Extruded Bubble** (`extruded_bubble`) owns its logical 3D population, reactive evolution, Settings and frame runtime
-on the sole Visualizer clock, using existing audio feeds. Original Bubble remains independent and supplies the minimum
-musical response-scale reference. Large-body phrase-edge support must not outlive the current positive body change and
-pin size through falling music. In idle every reactive aspect settles slowly into its collapsed/resting state, leaving
-room for expansion on music return; an autonomous idle oscillator is not the target. Size, drift/sway, stream, rays,
-emission and ambient/surface motion must all remain gentle while idle. Authored particles remain visible while losing
-glow and most of their active size. Ordinary/fused bubbles remain at their smallest resting size without breathing and
-keep slow physical source births, travel, surface breach where applicable and scene exit. Idle must not freeze their
-lifecycle or hide the population. Free bead chains instead fade out smoothly and fade back in with musical activity; a
-stalled visible chain is not an acceptable idle state. Small free-chain bubbles need only modest musical size
-contraction; their idle disappearance uses opacity. Ordinary size reaction resolves quiet contraction independently of
-loud expansion, with distinct large/small rest calibrations. Particle Amount controls squared density at constant
-per-point radiance; existing logical activity separately releases displayed particle radius and glow. Subpixel energy
-retains the authored radius when display contraction reaches the existing raster floor; SCENE physical fades still use
-the contracted radius. Zero authored amount still draws no particles. BEAM lighting preserves the pre-regression
-artistic fan, Source→End axial fades and selective four-bubble attenuation. Beam Width1x retains the accepted footprint;
-changes scale its angular spread/concentration. SCENE uses a fixed-world march: Surface density backprojects to the
-actual water plane and shares the sun's broad structure; Deep density radiates from the physical Light Source. Its
-selective shadow sample uses the contribution centroid and ignores blockers behind the emitter. These are two explicit
-lighting choices, not a fallback. Further physical-field experiments are confined to SCENE; do not retune BEAM to force
-that model. Shared positional-light optics, moving all-angle quality and complete diffusion remain acceptance work. The
-restored BEAM equations are an explicit artistic baseline: its fixed-depth masks/attenuation are retained
-approximations. SCENE physical-light experiments must not replace them or migrate P1 to another coverage mode. Minimum
-size is a separate requirement from excursion, particularly for the big population. The scene exists independently of
-camera pose; projection and material lifetime opacity must not relocate populations or replace transparency with
-geometric shrinking. Detailed requirements: `Docs/Reference/Extruded_Bubble/Target.md`; measured failures and native
-2D/EB comparison: `Docs/Reference/Extruded_Bubble/Investigation.md`. EB's fixed orbit target is the fixed tank centre,
-at the nominal 15-world-unit reference distance for a reset view. It never follows stream nodes or populations. Authored
-orbit/pan/dolly/offset values remain independent of physical simulation; camera reset must look into the authored tank
-rather than begin in its inlet plane. The finite populated-world option is operator-authorized: movement stops before
-the eye leaves useful populated water. A joint pure resolver admits the actual eye with three world units of clearance
-from every tank face; the effective existing XYZ offset is shared by hydration, flight/orbit/pan/dolly, Aim and all
-special 3D editors. No separate rendered eye, camera-following actors, count multiplication or artificial tank walls
-implement this boundary. Legal canonical home remains unchanged. Domain containment does not establish visual density or
-idle readability. Preset starting-view metadata owns pose; independently admitted Camera Field of View remains an
-authorable mode control in the normal preset snapshot. A reset's canonical lens policy does not prohibit that authored
-value. **Perspective is the only camera projection** for every framed 3D mode (Extruded Bubble, Waveform Ribbon
-(`waveform_ribbon`), Neon Lake and future modes). Orthographic was removed outright on 5 Nov 2026 (operator: "you can
-kill it"): there is no Projection control, no per-mode `*_camera_projection` key and no parallel-ray code path. A saved
-or authored `Orthographic` value is forward-stripped on load as a retired key
-(`core/settings/visualizer_retired_modes.py`) and the scene renders through its own Perspective camera with every other
-authored camera value unchanged (`Docs/Architecture/Persisted_Input_Compatibility.md`). The Perspective camera applies
-consistently to geometry, ray origins, footprints and optics; cubemap probes are Perspective too. No post-image warp,
-per-bubble roundness patch or separate camera cache.
+- It is reactive both ways: large bodies breathe clearly downward in soft passages and hold body through loud ones; in
+  idle everything settles slowly to a gentle resting state, without an idle oscillator, while bubbles keep being born,
+  travelling and leaving. Free bead chains fade out in idle and back in with the music.
+- One emitter authority lights medium, glows, glints and rays (Surface or Deep). Lighting Coverage BEAM (the accepted
+  stylized look, the default) and SCENE (physical) are two explicit choices, never a fallback; no preset is migrated.
+- The world is physical: a fixed tank; the camera never moves or re-populates it and stays inside the water. Pops are
+  gentle opacity fades.
+- Perspective is the only projection of every framed 3D mode (operator: Orthographic was killed).
 
-EB lighting is subject to the physical-authority repair contract in
-`Docs/Reference/Extruded_Bubble/Lighting_Authority_Repair.md` (partially implemented, visually unaccepted): one
-directional Surface or positional Deep emitter governs medium light, core glow, bubble glints, world-space ray
-scattering and attenuation. Ray Source/End can author the illuminated region but not a contradictory second emitter.
-BEAM retains its accepted stylized footprint; SCENE scattering is bounded by the fixed physical tank. `Light Type`
-remains Surface/Deep. Independent `Lighting Coverage` BEAM/SCENE defaults to BEAM for existing presets; Beam Width
-defaults to1x and scales the BEAM light footprint. SCENE scattering uses the fixed tank, directional sunlight or actual
-Deep Light Source, ignoring the unused beam path/width. Motion `Emission Geometry` remains independent. No preset/Custom
-overwrite or automatic coverage migration is permitted. Physical lighting, broad-beam fidelity, native all-angle
-quality, SCENE grouping and surface retirement remain active visual acceptance work, not blanket spec compliance.
+Target and acceptance: `Docs/Reference/Extruded_Bubble/Target.md`, the builder's page `README.md` beside it; measured
+failures (history): `Docs/Historical_Work/Investigation.md`.
 
-EB positions/radii, sources and stream bases use physical world units before contact and immutable capture.
-SCENE refill derives its passage length from the same selected physical inlet faces and actual box tracks;
-the longest tank dimension is not a substitute for the stream's residence geometry. Existing admission pacing,
-source-only births, overlap rejection and authored population ceilings remain authoritative.
-Rendering packs them directly; authored global counts never multiply by camera sector. Reacted radii govern
-contacts and wake attachment, while nominal size remains independent for mass and modest bead dimensions.
-Ordinary/fused geometry shares projection/depth and the existing near-defocus owner. Lifetime alpha is material
-opacity, including coherent union weights; a pop is a gentle opacity retirement with musical radius independent.
-Stochastic tiny-shell material membership is stable-ID-owned; a breathing radius must not reseed sparkle state.
-Optical wall thickness remains authored geometry; pixel-footprint filtering must not thicken the traced wall
-or erase its air core as a bubble recedes.
-The water-plane exit applies only to Sunlit Surface. Deep Light retains physical world bounds and,
-for BEAM emission, its authored End; an invisible Surface ceiling must not retire Deep identities.
-SCENE procedural opacity fades at physical entry/exit and wall crossing over distances tied to the actor's
-footprint. A broad fraction of the tank's transverse width must not hide valid interior populations.
-Existing Light Strength owns glint-proxy radiance, analytic and tiny-shell/bead/snow glints, water glow/caustics,
-shaft compositing and particle direct scattering exactly once. Already-lit proxies bypass a second particle gain.
-Independent environmental fill and the particles' faint ambient phase remain when direct strength is zero.
-Deep particle phase uses Source at each physical particle; the eye's source direction cannot substitute for it.
-Surface analytic glass highlights share the refracted sunlight direction used by particle lighting
-and probe glint placement. Translating directional-light endpoints together must not move that emitter.
-Deep analytic glass uses Source direction at each local traced interface or matching homogeneous
-lens exit, transformed through the actual camera eye/basis. Light End must not redirect a fixed positional
-Source's glass highlight. This is positional direction ownership; shared attenuation/finite-source optics
-and the existing fused tangent-sphere approximation remain separately subject to visual acceptance.
-Near-lens ordinary and fused shells have render-only footprint protection: around half the viewport
-they require strong defocus even at low aperture; near-full-viewport/extreme proximity must gently
-fade/cull rather than become a sharp screen-filling wall. Sensor-clipped extent and per-member union
-handling preserve off-axis slivers and smaller neighbours. The physical identities, radii, contacts,
-motion and wake ownership continue independently of this temporary presentation opacity.
-
-EB large bodies breathe significantly downward in softer passages and carry sustained body specifically during
-sustained loud passages. Ordinary small size follows changing vocal/high body rather than a bass/transient-held
-plateau; emission, drift, stream and rays retain changing authority beneath held bass. Counts remain normalized
-passage occupancy. Sustained Response must strengthen loud large support and change responsiveness without
-inflating held ordinary smalls. Preset/Range controls must produce meaningful, separately verified effects.
-EB derives passage at its frame-runtime boundary from the same admitted fixed-scale body tuple used for breathing;
-it never reads the shared bar-loudness passage scalar. Existing simulation shaping/followers then place Range
-endpoints. Recorded PCM reanalysis must exercise this same boundary, without mixing historical passage with new
-body bands. Original Bubble and the shared analysis remain independent.
-Tiny traced shells use a perpendicular-distance sphere discriminant, avoiding subtraction of large squared
-camera distances. Idle/subpixel stability must be verified through real reflection/transmission and composition,
-not coverage alone; do not conceal numerical flicker by dimming, changing radius or increasing samples.
-
-EB view-aware overlap interactions supplement physical contacts using the existing camera's derived projection;
-they must not redefine the population around the camera or teleport separated geometry. Pops are extremely
-gentle opacity fades. Correct world/source placement, perspective, transparency, depth attenuation and near DoF
-must first make depth-separated overlaps readable, as in the copper mock. Preserve convincing crossings;
-projected intersection alone is not an automatic interaction trigger. Fixed-camera crossing proof comes before
-the later Auto Rotate challenge; detailed
-interaction and class/count acceptance gates remain in the focused target and current plan.
-
-Future 3D modes/effects should therefore begin by inventorying the files above, then add the smallest missing substrate
-needed by the real vertical feature. Do not cargo-cult Block Spins' transition-specific projection/math, and do not
-distort an existing helper merely to claim reuse.
-
+Future 3D modes and effects begin by inventorying the files above, then add the smallest missing substrate the vertical
+feature needs. Do not copy Block Spins' transition-specific projection, or distort a helper to claim reuse.
 ## Ordinary widgets
 
 Ordinary CUSTOM semantics are divided between family-owned retained QML paint/reflow and the shared session-owned
@@ -635,9 +343,8 @@ handles: System Stats uses header, top separator and one complete metric stack; 
 representatives. No parallel geometry owner, polling, normal-render Edit observer or per-pointer Settings writes are
 allowed.
 
-Gmail and Reddit/Reddit2 expose widget-wide semantic columns: top grips reorder, while the solid spans' endpoints
-adjust text start/width and truncation through shared child geometry. The existing CUSTOM transaction retains both
-order and geometry across Save/Cancel, Undo and layout slots. `Docs/Guides/Custom_Child_Geometry.md` owns the contract.
+Gmail and Reddit/Reddit2 expose widget-wide semantic columns (reorder, start, width, truncation), kept through
+Save/Cancel, Undo and layout slots. `Docs/Guides/Custom_Child_Geometry.md` owns the contract.
 
 ```text
 provider/backend/runtime/cadence/actions
@@ -645,63 +352,22 @@ provider/backend/runtime/cadence/actions
 -> retained Quick pixels
 ```
 
-Current proven patterns are deliberately heterogeneous:
+The families' runtime owners are deliberately heterogeneous (`Docs/Contracts.md`, "Ordinary widgets"); do not create
+services or managers for naming symmetry. Achievement Pulse's **Progress Pulse** is one presentation edge when the
+Total rises (2 s build, 3 s decay, QML only) and **Shelf Style** a presentation-only alternate. Friend Pulse has no
+Steam chat or message backend. All Feeds cards share one refresh interval, each source on its own slot of it
+(`Docs/Reference/Feeds.md`).
 
-- Clock: shared `GlobalClockTicker` + stable models; no invented service;
-- Weather: neutral manager-owned runtime service + retained model;
-- Media: runtime-generation shared owner with display leases, separate narrow volume/mute owners and a process-engine
-  artwork provider;
-- Reddit/Reddit2: separate configured member runtime services/models using shared family policy;
-- Gmail: runtime-generation shared Gmail owner/backend with per-display lease; with no saved sign-in method it uses
-  IMAP with an app password (`core/gmail/gmail_bootstrap.py` `DEFAULT_BACKEND_MODE`; `Docs/Contracts.md`
-  owns the rule);
-- Achievement Pulse: neutral Steam runtime/preparation/cache/selection ownership. `Progress Pulse` is a presentation of
-  the existing Total field: the first numeric value establishes baseline, later numeric changes emit one presentation
-  edge, and the 2 s build / 3 s decay is QML animation frame demand only—no second refresh, polling, worker, thread or
-  application timer. `Shelf Style` is a presentation-only alternate for the supporting fields and reuses existing Steam
-  metric/accent/text semantics;
-- Abandonment Issues: neutral Steam runtime/data/cache/rotation ownership;
-- Friend Pulse: one runtime-generation Steam friend/cache/avatar owner shared by display leases; cache-first FriendList
-  + bounded PlayerSummaries, account-private pin persistence and retained Grid/Rows presentation. No
-  Steam-chat/message-session backend is part of the product;
-- System Stats: one runtime-generation low-priority sampler shared by display leases; CPU/Memory/Uptime/Network/GPU
-  selection suppresses unused underlying observations inside that same owner rather than creating per-metric
-  timers/services.
-- FEEDS CUSTOM 1–4: one generation-scoped family owner with endpoint-deduplicated source leases, endpoint-isolated
-  durable last-good state, retained List/Grid/Compact QML and event-admitted local artwork. It uses the ordinary shared
-  `content_extent` and child-geometry/Edit owners; repeated article artwork shares one stable semantic geometry role
-  rather than persisting article identities.
-- FEEDS NEWS (World, US, Politics, Gaming, Tech, Anime): each card is one ordinary lease per selected publisher on that
-  same family owner, merged newest first; no NEWS scheduler or downloader. Every Feeds card shares one family refresh
-  cadence (`widgets.feeds.refresh_minutes`), and each source refreshes on its own slot of that interval, so publishers
-  never refresh as one train (`Docs/Reference/Feeds.md`).
-
-Do not create services/managers merely for naming symmetry.
-
-App volume is a Media-dependent scene-local accessory, not an independent widget-family capability. Its default
-presentation is an **external right accessory lane inside the same retained `OverlayWidget` root** as the Media card.
-`OverlayWidget.rightAccessoryExtent/rightAccessoryContent` reserves authored width beside the card; the card then keeps
-its accepted ordinary content width while the accessory receives its own visible bounds/hit target and the whole Media
-presentation still shares one outer geometry/session, lifecycle and display route. Corner/wheel CUSTOM resize applies
-the one uniform transform to card + accessory. Media's shared horizontal `content_extent` changes only the card's
-logical content width and does **not** widen the accessory lane; vertical extent changes the shared presentation height,
-so the already top/bottom-anchored volume track length follows that height. The display-level ordinary-card shadow uses
-the card-only visual width and therefore does not expand over the accessory lane. The lane exists only while Media plus
-provider app-volume capability are effective and is default-enabled by the Media setting. It consumes the existing Media
-presentation model plus its one `MediaVolumeRuntimeService` lease/action seam. It does **not** persist an independent
-CUSTOM child rect, own an independent monitor, create another retained presentation root, or gain its own
-model/controller/poller/service. A future independently movable volume child would require a separately approved
-geometry contract rather than being inferred from this accessory lane. Moving volume back inside the card is likewise an
-explicit presentation option/feature, not a parity fallback, and must not steal the reclaimed Media card content width.
+App volume is a Media-dependent accessory, not a widget family: an external lane to the right of the Media card inside
+the same root, sharing its geometry, lifecycle and display route. Corner and wheel resize scale both; Media's width
+extent reflows only the card, its height also the volume track; the card shadow stays card-wide. On by default, it
+exists only while Media and the provider's app volume are effective. An independently movable volume, or volume back
+inside the card, would be a new explicit feature (`Docs/Contracts.md`, "Scene-local accessory lane").
 
 ### Last-good cache / freshness policy
 
-For network/provider features with a durable cache, **freshness is metadata, not expiry authority**. A coherent
-successful cache record remains eligible for cache-first presentation regardless of age. Freshness decides whether a
-refresh is due and whether presentation is marked cached/stale; a failed/private/rate-limited/malformed refresh must not
-overwrite, freshen, or delete the last-good record. Cache removal requires an explicit user/account/cache reset, schema
-rejection/corruption, or a proven semantic identity change. Do not improve nominal freshness by blanking useful stale
-content. Friend Pulse, Games You Follow and FEEDS use this cache-first rule.
+For network features with a durable cache, freshness decides whether a refresh is due and whether the card says stale;
+it never expires content. Rules: `Docs/Contracts.md`, "Last-good cache / freshness".
 
 ## State / actions
 
@@ -854,7 +520,6 @@ ineligible. The canonical Media action names are `play`, `previous`, `next`; do 
 boundary or emit commands on multiple displays. P is the overlay Pause glyph's toggle
 (`Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decision 11), never media.
 
-
 ## Dynamic images
 
 Use stable identity and bounded presentation image ownership. Proven Media shape:
@@ -904,46 +569,21 @@ restores authored size as space returns. Clock and fixed Media/Visualizer obstac
 are excluded from shrink. No-fit remains an explicit overfull diagnostic. Global
 CUSTOM disables this derived planner; first Edit preserves the visible footprint.
 
-
-Ordinary card CUSTOM resize starts with one retained whole-card transform, with Settings-authored baseline values
-unchanged. A family may additionally opt into the **shared `content_extent` presentation-reflow contract** on selected
-side axes. Side handles then change one logical family content axis at constant uniform scale; an optional
-selected-parent diagonal corner may change both admitted content axes through the same owner; existing square
-corners/wheel still resize the whole retained presentation uniformly. The descriptor/session/owner is the sole
-persistence authority for that extent. Family QML/models may consume it to reflow rows, spacing, metadata or artwork,
-but may not persist geometry, mutate product Settings, create a placement solver, or add a resize timer/debounce/poller.
-Family-owned logical side-drag floors are allowed only through the shared content-extent policy and must not replace the
-generic whole-card uniform shrink floor.
-
-Restore Size is a separate shared edit action. It uses the canonical preferred geometry captured **before CUSTOM payload
-hydration** and retained separately from effective/committed CUSTOM geometry. It restores only the selected widget's
-authored size/shape, clears family `content_extent`, preserves current X/Y + display, remains in CUSTOM, and does not
-invoke stacking or ordinary auto-fit/shrink. Uniform emergency reduction is allowed only when the authored rectangle
-itself cannot fit the owning display. A live CUSTOM side resize must never redefine that authored restore target.
+Ordinary card CUSTOM resize is one whole-card transform with authored values unchanged. A family may also reflow one or
+both content axes from side handles and a diagonal corner (`content_extent`); square corners and the wheel stay uniform.
+**Restore Size** restores the selected card's authored size and shape, keeps its place and display, and stays in CUSTOM.
+Owners and the edit-only controls: `Docs/Contracts.md`, "Ordinary CUSTOM geometry / normalization"; new widgets start
+with the [authoring checklist](Docs/Guides/10_WIDGET_GUIDELINES.md#whole-card-custom-resize-default).
 
 Wheel resize shows nearby peer-alignment guides but never snaps; the generic edit grid remains 1 px while authored
-alignment/centre/gutter guides use the thicker guide treatment. Clock retains variant-aware sizing; Visualizer retains
-separate viewport and visual-scale intents. New-widget implementation starts with the
-[authoring checklist](Docs/Guides/10_WIDGET_GUIDELINES.md#whole-card-custom-resize-default).
+alignment, centre and gutter guides are thicker. Clock keeps variant-aware sizing; the Visualizer keeps separate
+viewport and visual-scale intents.
 
-Outer geometry is Python/session-owned. Variant key supports `(widget_id, display_identity, geometry_variant)`. Clock
-digital/analogue are the first required example. **That existing variant axis is also the only admitted persistence seam
-for Visualizer pose compatibility.** Visualizer descriptor `geometry_kind` selects mechanics (`planar` / `freeform_3d`)
-while `layout_profile` selects the existing CUSTOM variant slot. Current profiles are `planar`, `3d:extruded_spectrum`
-and `3d:sphere`. All framed Visualizers, including framed 3D modes such as Neon Lake (`shockwave_grid`) and Extruded
-Bubble (`extruded_bubble`), share the exact `planar` rectangle/viewport and resize rules; only frameless/freeform 3D
-modes own separate `3d:*` stage profiles. Future freeform modes may share a profile only by explicit descriptor choice
-when their stage geometry is compatible. The split remains inside the same `custom_layout` map, `CustomLayoutSession`
-and commit/hydration owner; it may not introduce parallel 2D/3D roots, per-mode X/Y settings or a second geometry
-service. When source and target share the same layout profile, activation leaves the committed rectangle/viewport
-untouched and does not perform a sibling-profile lookup or copy; this is the framed-2D ↔ framed-3D `planar` path. Only a
-true cross-profile activation restores the target profile, and it never borrows outgoing geometry.
-Turn/tilt/camera/material/preset values remain mode-presentation state and are never serialized into layout profiles.
-Legacy `default` / `freeform_3d` variants are one-way interpretation input only. Read-only projected 3D Edit
-envelope/cage paint and migration/transaction semantics are defined in `Docs/Contracts.md`'s CUSTOM contract; The
-operator accepts implemented geometry/profile authoring; reopen from the specific R-111–R-113 incident only if new
-symptoms are reported.
-
+Outer geometry is session-owned, keyed `(widget_id, display_identity, geometry_variant)`: Clock's digital and analogue
+faces, and the Visualizer's layout profiles. All framed Visualizers, framed 3D ones included, share the `planar`
+rectangle; only the frameless 3D modes have their own `3d:*` profiles, and a switch never borrows the outgoing mode's
+geometry. View pose, material and presets never enter layout profiles. Rules: `Docs/Contracts.md`, "Geometry / CUSTOM".
+The operator accepts the implemented authoring; reopen from R-111 to R-113 only on new symptoms.
 Edit-mode X changes working session only: duplicate removal or singleton ordinary-enabled OFF. Never family capability
 deactivation. Save/Enter commits; Cancel restores pre-edit geometry/instances/enabled state.
 
@@ -1061,7 +701,7 @@ Camera Position, while explicit preset activation seeds it. Frozen saves use the
 (installed with ordinary-user Modify on that data tree) and report read-only failures without an alternate root.
 `Docs/Reference/Visualizer_Studio.md` owns save/draft details.
 
-Every registered descriptor must explicitly declare how it supports the two CUSTOM operations:
+Every registered descriptor declares how it supports the two CUSTOM operations:
 
 ```text
 uniform_visual_scale
@@ -1133,57 +773,15 @@ Line-visualizer glow spreads perpendicular to the curve and scales with visible 
 420x280. A huge saved world at a small uniform scale must not weaken a halo on the same visible footprint.
 Glow size/intensity and line-core antialiasing remain independent.
 
-Voxel Sphere (`sphere`) is a **standard registered Visualizer mode** with the same canonical per-mode
-activation/selection semantics as other modes; registry growth must not require rewriting this contract. The current
-representation is **Voxel Sphere**: a frameless transparent stepped-voxel shell using one static cube mesh and one
-static instance buffer with vertex-shader deformation. Its current musical behaviour—32 small zones owned by five parts
-of the spectrum with vocals first, event-owned fragmentation/cohorts, stable per-voxel population identity, sustained
-body growth, event-stepped tracer travel, continuous rotation and vocal-linked intake recoil—is a golden preservation
-target. Presentation or maintenance work may not reduce its reactivity/freshness or introduce ambient/private cadence.
-
-Sphere uses the shared Scene3D resource/ring substrate while its reaction remains mode-owned. Its descriptor lazily
-resolves its Settings builder, capture, frame runtime and renderer; heavy resources stay dormant while disabled and
-retire through the normal render-context lifecycle. Canonical `sphere_*` state owns the descriptor-declared consumed
-technical inputs and selected frequency splits. Missing old values are promoted once from the former RAW Spectrum
-profile before defaults, including Custom-cache and SST inputs; there is no live Spectrum dependency. Only Spectrum
-(`spectrum`), Extruded Spectrum and Neon Lake (`shockwave_grid`) enter the Spectrum-authored bar-shaping pipeline; Neon
-Lake preserves that frequency profile for its midband light, while Growth and Indents read the passage and the hits,
-never the bars; the terrain editor owns spatial height authoring. Bubble (`bubble`) and Voxel Sphere consume shared
-FFT/zone/control/transient analysis without Spectrum shape nodes or lane interpolation. Spline Curve (`devcurve`) gets
-pre-AGC musical energy independently of bar shapes and owns its separate layer editor. Activation fencing carries the
-policy across the existing shared BeatEngine and detached compute snapshots. The original Sphere isolation was
-operator-accepted in R150, expanded here to all mode capabilities. Direct fill/edge/tracer RGBA and Sphere-local Rainbow
-speed/extent retain their renderer consumers without opting into unused shared Rainbow/bar-appearance controls. Product
-admission is standard: Settings and Guided Setup expose Voxel Sphere normally, while renderer/runtime imports and heavy
-resources remain lazy and dormant whenever the mode is disabled or inactive. `Docs/Reference/Sphere_Visualizer.md` owns
-the detailed settings contract.
-
-The reusable architectural asset is the **experimental host/isolation seam**—descriptor-driven lazy wiring, independent
-dormancy/retirement, private setting prefix and explicit shared-family opt-outs. It is suitable for future experimental
-modes. Sphere audio logic, voxel settings, shader semantics and mode-specific capability memberships are not a shared
-foundation and must not be generalized merely to make that seam look cleaner. Any future experimental mode begins
-isolated; sharing beyond the host seam requires an explicitly scoped promotion.
-
-Curated Sphere presentations (for example an intake/transparent snapshot, or an outtake/opaque snapshot with shadow
-enabled) are operator-authored, editable, renameable and renumberable content, and **must never be frozen as test
-oracles**. Any historical behaviour snapshot used by a test must be test-owned and not regenerated from today's curated
-files. Dead experimental-era controls Block Relief, Bass Response, Mid Response, High Response, Energy Curve and Idle
-Drift are retired and stale state is forward-stripped; Base Rotation owns continuous idle rotation. The former
-Deformation × Block Reactivity coupling is migrated exactly to one Fragment Strength control plus independent Particle
-Distance, while Particle Amount changes only post-admission cohort population. Rainbow Ghosting is retired; Sphere-local
-Taste The Rainbow can independently colour Surfaces and Edges without shared-family ownership. Perspective Strength is
-Sphere-local and bounded `0..1`, where `1.0` is the accepted projection exactly and lower values only flatten toward
-orthographic. Edge Weight (`1.0`), Voxel Size Variation (`0.35`) and Tracer Color (`[255,242,194,255]`) expose the
-renderer's accepted pre-existing constants as Sphere-local presentation controls; those baseline values are visually
-equivalent to the previous hard-coded path. Optional Depth Shading may only darken rear voxels from already-transformed
-depth in the existing draw; it adds no neighbouring-voxel sampling, extra pass or audio/geometry authority. Sphere Drop
-Shadow is now a flat-colour **projected voxel silhouette** that compiles the exact hero vertex shader, so
-rotation/deformation/tracer-local turns and detached intake/outtake positions cannot drift from the visible voxel
-geometry. Sphere-local Shadow Opacity (`1.0`), Softness (`0.18`), Distance (`1.0`) and Size (`1.0`) parameterize that
-pass; softness is one optional expanded instanced layer, not an FBO blur or shadow map. Recommended slider marks remain
-UI guidance matching Glass Current, not defaults. The accepted Sphere preservation/isolation contract lives in
-`Docs/Reference/Sphere_Visualizer.md`.
-
+Voxel Sphere (`sphere`) is a **standard registered Visualizer mode**: a frameless transparent stepped-voxel shell on
+one static cube mesh and one instance buffer. Its musical behaviour (32 zones owned by five parts of the spectrum with
+vocals first, event-owned fragmentation and cohorts, stable per-voxel identity, sustained body growth, event-stepped
+tracer travel, continuous rotation, vocal-linked recoil) is a golden preservation target: presentation or maintenance
+work may not reduce its reactivity or freshness or introduce a private cadence. It reads no Spectrum bar shaping; only
+Spectrum, Extruded Spectrum and Neon Lake (`shockwave_grid`) enter that pipeline, and the policy is fenced per
+activation. Its host seam (lazy wiring, independent dormancy, private settings prefix) suits future experimental modes;
+its audio logic, settings and shaders are no shared foundation. Curated Sphere snapshots are the operator's and are
+**never test oracles**. Settings contract: `Docs/Reference/Sphere_Visualizer.md`.
 ## Visualizer Settings declarations
 
 Future modes use the lab-first method and shared offscreen target described in `Docs/Guides/Visualizer_Labs.md`.
@@ -1207,7 +805,7 @@ open (`Docs/Tasks/Performance.md` 8.10c).
 
 **Waveform Ribbon (`waveform_ribbon`)** is a registered, native mode with descriptor-owned capture, runtime and renderer
 and spec-driven Settings. What the product promises (how it works:
-[Visualizer Reference](Docs/Reference/Visualizer_Reference.md) and `Docs/Reference/Waveform_Ribbon_Migration_Plan.md`,
+[Visualizer Reference](Docs/Reference/Visualizer_Reference.md) and `Docs/Reference/Waveform_Ribbon.md`,
 "Current reaction model"; what is open: `Docs/Tasks/Waveform.md`):
 - **The reaction is a travelling energy pulse** (operator, 5 November): beats launch swells that travel along the
   waveform and amplify its own crests and troughs, and a swell never reverses curvature or bends a curve inward. A
@@ -1221,25 +819,17 @@ and spec-driven Settings. What the product promises (how it works:
   only when nothing direct or reflected still shows it.
 - **One atmosphere:** a single integrated night fog across ground, ribbons, sky and mirror, displaced by the waveform;
   Off leaves no separate floor haze. The older layered mist is rejected
-  (`Docs/Reference/Waveform_Ribbon_Mist_Failure_and_Replacement.md`).
+  (`Docs/Historical_Work/Waveform_Ribbon_Mist_Failure_and_Replacement.md`).
 - **Camera:** a restrained long-lens Perspective view, the only projection. Navigating moves no population and
   re-authors no fog. Surface smoothness, reflection blur and source light are separate controls.
 - The path, its transported width frames and the shared planar reflection are in `Docs/Reference/Ribbon_Path.md` and
   `Docs/Reference/Scene3D_Resources.md`; the CPU versions are test oracles, never a renderer. Mock custody and visual
-  evidence: `Docs/Reference/Waveform_Ribbon_Lab_Plan.md`.
+  evidence: `Docs/Historical_Work/Waveform_Ribbon_Lab_Plan.md`.
 
-Every registered original mode declares its body controls once in `core/settings/visualizer_mode_settings.py`; canonical
-defaults and editable presets remain value authorities. Lazy Settings bodies, model serialization and consumer-specific
-appliers use that spec. Bespoke shape/layer editors remain Custom entries at their existing owner. Reference → Settings
-declarations describes the boundaries, including descriptor source-profile projection, runtime aliases, authoring-only
-metadata and conditional availability. A declaration migration preserves rendering, saved intent, explicit runtime
-failure contracts and musical response. Bubble keeps one persisted drift/Swirl choice, one versioned gradient-direction
-input migration and one ghost-enable intent feeding both existing consumers. Slider, stored and runtime bounds are
-distinct declarations where required; the precise Bubble ranges and external accessory owners live in Reference →
-Settings declarations. Bubble's Appearance group offers a shared two-node Custom Gradient editor. Its single endpoint
-field is active only for Custom; existing directional/radial recipes retain their literal inputs and appearance. A node
-gesture selects Custom, while session undo restores recipe and nodes together. `Docs/Reference/Bubble_Gradient.md` owns
-the endpoint, aspect, import and native compatibility contract. This changes no Bubble audio or motion input.
+Every registered original mode declares its body controls once in `core/settings/visualizer_mode_settings.py`;
+canonical defaults and editable presets stay the value authorities, and a declaration migration preserves rendering and
+saved intent (Visualizer Reference, "Settings declarations"). Bubble's custom gradient changes no audio or motion input
+(`Docs/Reference/Bubble_Gradient.md`).
 
 ## Theme Studio
 
@@ -1306,8 +896,8 @@ every loop rejects there, so the cull changes no pixel: OpenGL frames are byte-i
 Vulkan's differ only where the driver's codegen of the changed source moves an isolated rounding tie by one level. No
 C++ is Bubble-specific.
 
-No frosted or glass material is drawn over the live Visualizer. The Context Menu keeps its current material and Now
-Playing stays Normal; frosted and glass materials are for ShittyMusicPlayer (SMP), where they sample the desktop.
+No frosted or glass overlay is drawn on top of the live Visualizer: the Context Menu keeps its material and Now Playing
+stays Normal. Frosted and glass overlays that sample the desktop are for ShittyMusicPlayer (SMP).
 
 ## Visualizer interactions
 
@@ -1343,31 +933,13 @@ acquiring fresh image work, then restores normally when a selected display retur
 unavailable choices; explicit display selection or import/reset changes the assignment. The canonical owner and
 persistence shape are in Contracts → Geometry / CUSTOM.
 
-Outside CUSTOM, the Visualizer follows Media's effective position/monitor route. In committed CUSTOM, the Visualizer's
-own persisted position, monitor and geometry are authoritative and may place it on a different selected display from
-Media. A live `QuickDisplayUnit` participates when it is not retired and has no display-binding loss; Media presence on
-that unit is not an admission condition. Numbered widget routes bind to physical display identity; Windows renumbering
-does not reassign them. An unavailable assignment suppresses its widgets until that display returns or the user
-explicitly changes the route. Saved CUSTOM geometry is retained on its original display. `DisplayManager` decides which
-unit hosts the Visualizer, with no delayed relocation; ALL continues to select its first participating display.
-Fullscreen can temporarily draw the same Visualizer on another display. Collapsing with `V` or the down glyph returns it
-to its last ordinary display and placement. The ordinary CUSTOM record remains the placement authority. Everything that
-binds the one owner to a host unit lives in one host-neutral binding,
-`widgets/spotify_visualizer/visualizer_host_binding.py`: construction (the only construction site, and the rejection of
-a second owner), bind/start, committed-CUSTOM hydration, authored placement and Media docking, the double-click /
-middle-click / wheel input admissions, the transactional cross-host transfer, route release (which clears the
-admissions) and Edit retirement. A host is any unit with the display-unit surface the binding names. Of the place the
-Visualizer is shown in, the owner and the binding know one written interface and nothing behind it, `VisualizerHost`
-(`widgets/spotify_visualizer/visualizer_host.py`): the rectangle, the item that draws, what the place tells the owner, a
-move, the input. A display's runtime is the only one there is. The caller keeps only the admitted (owner, unit) record
-and reaches the binding through `VisualizerHostServices`, whose callables hold it weakly.
-`DisplayManager` never imports or builds the owner; a future host (Expanded Visualizer, SMP dock or Pop Out)
-binds through the same binding and never adds a second construction site. Whether music plays the Visualizer hears
-itself: its owner holds a lease on the shared Media runtime (`widgets/media_runtime.py::MediaPlaybackLease`, given to it
-through `VisualizerHostServices.playback_lease`), so it moves on any display, with a Media card, without one, and on
-while a card is closed. It is told before every card, because its capture opens with that edge. Only the full-display
-Now Playing reads a Media card: its own display's, else the next one's; no second card is built for it.
-
+Outside CUSTOM, the Visualizer follows Media's effective position and monitor route. In committed CUSTOM its own
+position, monitor and geometry are authoritative and may put it on another selected display. Numbered widget routes bind
+to the physical display: Windows renumbering does not reassign them, and an unavailable assignment suppresses its
+widgets until that display returns or the user changes the route. ALL picks the first participating display. Fullscreen
+may draw the same Visualizer on another display; collapsing (`V` or the down glyph) returns it to its last ordinary
+placement. It moves on any display by the music itself, with or without a Media card. Host ownership:
+`Docs/Contracts.md`, "Visualizer ownership".
 ## Transitions
 
 Transition membership is owned by the canonical transition registry and lazy Quick implementation host; this
@@ -1388,60 +960,27 @@ Slide adds no effect-local timer, clock, worker or resource owner; true Perspect
 
 ## Optional feature extension contracts
 
-- The independently enabled system-master-volume/mute OSD (on by canonical default) is an ordinary retained Qt Quick
-  widget inside the single display scene. It shares the event-driven Core Audio endpoint/action authority with Media,
-  coalesces notifications onto GUI publication, uses one event-owned visibility deadline/fade and the ordinary CUSTOM
-  owner, and has no separate audio poll/endpoint/window. The old import-owned process-global mute runtime/poll is
-  retired; do not restore it. See `Docs/Reference/System_Volume_OSD.md`.
-- Games You Follow is the default-off `steam_progress`-identity ordinary Steam card for explicitly followed games. Its
-  source uses the existing linked identity/key, globally date-ranked discovered news, secure identity-derived article
-  action, verified cached art and a bounded account-private last-good cache. Initial complete coverage is followed by
-  persisted-cursor maintenance of up to eight apps per refresh session. One retained Quick model and four grouped CUSTOM
-  roles own presentation; no surrogate follow source or second Steam backend. See
+- The system-volume OSD (`system_audio_osd`, on by default) is an ordinary card sharing Media's Core Audio endpoint:
+  `Docs/Reference/System_Volume_OSD.md`.
+- Games You Follow (`steam_progress`, default off) shows news of followed games only, never a surrogate list:
   `Docs/Reference/Steam_Games_You_Follow.md`.
-- FEEDS CUSTOM 1–4 are the four fixed CUSTOM feed identities, admitted through one
-  adapter/descriptor/presentation/Settings path. It reads RSS, Atom, JSON Feed, JF2 and IndieWeb h-feed into one model.
-  Its address may be a feed or a website; the site's feed is found by standards-based discovery (no per-site rules) and
-  found again if it moves. It uses the bounded shared Feed transport/parser/cache/source runtime, local-only optional
-  artwork, secure HTTP/S and validated-magnet product actions, shared `BrandedHeader`, independent X/Y `content_extent`,
-  and shared semantic child geometry. Semantic colour is the resting border/state language; admitted active clickable
-  boundaries/text use the product-wide bright-white cue, while dense List rows remain borderless with a neutral-white
-  surface wash. See `Docs/Reference/Feeds.md`.
-- FEEDS NEWS are six fixed category cards (`feeds_news_world`, `_us`, `_politics`, `_gaming`, `_tech`, `_anime`) on the
-  same adapter/descriptor/presentation/Settings path. Each merges the selected official no-signup publisher feeds of its
-  category (at least twelve independent publishers per category in the data-table catalog, stable provider IDs in
-  `core/feeds/news.py`) newest first, with exact-URL deduplication only and the publisher named on every row. A failed
-  publisher keeps its last-good stories and never blanks the others. SRPSS does not rank, score or filter stories. See
-  `Docs/Reference/Feeds.md` § NEWS.
-- FEEDS refresh stays busy from accepted request through queued publishers and optional artwork. Terminal failures
-  retain last-good content and settle the request; NEWS waits for every accepted publisher even when none has usable
-  stories. Manual requests respect provider backoff. Runtime completion and admission contracts live in
+- Feeds: four CUSTOM cards (RSS, Atom, JSON Feed, JF2, h-feed; a feed or a website address, found by standards, no
+  per-site rules) and six NEWS category cards over at least twelve official no-signup publishers each. SRPSS does not
+  rank, score or filter stories; a failed publisher or refresh keeps last-good content and never blanks the others:
   `Docs/Reference/Feeds.md`.
-- A new transition identity enters the one canonical transition registry and lazy Quick render host. Effect-local
-  resources remain removable/dormant, canonical Settings owns persistence, and neither a parallel experimental engine
-  nor permanent second architecture is required. Existing Slide modifiers stay in Slide. Accepted Voxel Sphere isolation
-  and Bubble/Visualizer goldens are unaffected by this transition extension rule.
-
+- A new transition enters the one transition registry and lazy Quick render host, with removable, dormant resources; no
+  parallel engine. Slide's modifiers stay in Slide.
 ## Lifecycle
 
-**Current implementation (source reviewed 7 Dec 2026):** every RUN with an initialized display generation (Dashboard,
-ordinary saver and the Diagnostic build, on the user's desktop, Winlogon's or a secure saver's; operator, 16 Dec) uses
-the engine-owned asynchronous session in `engine/settings_session.py`, selected by `engine/engine_handlers.py` /
-`use_session_route`. Canonical SettingsManager remains the value authority. While Settings is open every display shows
-PAUSED and edits apply live through their owners. Every kept exit is the gentle partial rebuild: the compositor stays,
-every family instance and the Visualizer are admitted fresh from the store, and one coordinated reveal fades them in
-behind the held PAUSED dim. Only which displays are shown, a key the classifier does not name or a failed renewal take
-the logged destruction-barrier rebuild; keys read only at the start apply at the next start, and the dialog says so. L1
-to L7 are implemented, with no validation box open (closed 7 Dec). This is partial implementation, not physical or
-frozen-build acceptance. Only a runtime without a display generation keeps the stop-and-restart route; CONFIG has none.
-Neither the build nor the desktop decides (R-291). The current profile/nested-editor route table is in
-`Docs/Future_Work/Live_Settings_L2_Readiness.md` ("Current route inventory"). Widget theme/card retention and failure
-recovery are owned by `Docs/Contracts.md` and the readiness document's "Current fade ownership and Widget theme
-boundary"; a theme change alone no longer requires a display rebuild. The common design is in
-`Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`. They admit no player, audio-source or library
-work: SMP has a plan and a gate of its own. Account setup is the same on every desktop (operator, 16 Dec); only a
-browser is never started on the saver's own desktop (`Docs/Contracts.md`, "Winlogon URL handoff authority"). Both scoped
-retirement and rebuild retain legal Qt/render ownership and fail-closed barriers.
+Every RUN with a display generation, in every build and on every desktop (R-291), opens Settings in the live session:
+the displays show PAUSED, edits apply through their owners, and every kept exit is the gentle partial rebuild (the
+compositor stays; widgets and the Visualizer are admitted fresh and fade in). Only a change of the displays shown, an
+unclassified key or a failed renewal rebuilds the display generation behind the destruction barrier; keys read only at
+the start apply at the next start and the dialog says so. CONFIG has no generation. Owner of the mechanics:
+`Docs/Contracts.md`, "Physical presentation". This is partial implementation, not physical or frozen-build acceptance;
+open checks are in `Docs/Tasks/Validation.md` and `Watchlist.md`. Account setup is the same on every desktop (operator,
+16 Dec), but a browser is never started on the saver's own desktop (Contracts, "Winlogon URL handoff authority"). Both
+scoped retirement and rebuild keep legal Qt and render ownership and fail-closed barriers.
 
 Old generation loses admission before replacement gains authority; generation 0 is valid. GPU resources are
 created/used/destroyed by legal render/context owner. No `glFinish()`, `DwmFlush()`, GUI sleeps or nested event pumping
@@ -1488,40 +1027,15 @@ writes, EOF at its death), so both platforms and every start method behave alike
 - Bars: `tests/test_worker_parent_death.py` (a real supervised parent hard-killed, every child gone within 5 s; the
   negative control with the watch disabled in its children only outlives the bound).
 
-**Application services.** The application kernel’s `core.application_services.ApplicationServices` registry
-(`engine/application_kernel.py`, `Docs/Architecture/Application_Kernel.md`) owns services that outlive display
-generations. Its production catalogue is empty.
-[SMP](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) will use this boundary for its
-library, playback and queue services.
-- **Lifetime:** the registry is created when the kernel starts. No non-terminal stop touches it (Settings, CUSTOM,
-  monitor topology). Terminal shutdown retires it once, in reverse creation order, after the display teardown and before
-  the ThreadManager shutdown; on the terminal stop path the network admission fence closes first.
-- **Every exit retires the terminal tier once:** the terminal stop's finalization retires the process-scoped resources
-  (beat engine audio, usage sampler, display power, ProcessSupervisor, network fence, application services,
-  ThreadManager) through one once-only `ApplicationKernel.end`. A bare `QCoreApplication.exit` (a replacement barrier's
-  timeout, a failed Settings single-shot cancellation) ends the loop without that finalization, so
-  `ApplicationKernel.run`, which holds the event loop, ends the kernel on the UI thread once `app.exec()` returns: the
-  engine first disarms any pending barrier (`drop_pending_rebuild`), and after a normal terminal stop nothing is left to
-  do (`tests/test_fatal_exit_backstop.py`).
-- **Leases, not ownership:** a display generation is admitted in `_initialize_display` and a Settings dialog
-  generation before the dialog is built. Each leases services by name. `teardown_display_runtime` (beside the
-  generation's single-shot and queued-callback cancellation) and the dialog's `cancel_scheduled_single_shots` edge
-  revoke that generation's leases; the service itself stays. A revoked lease resolves to nothing, and a retired
-  generation cannot lease again, so a late callback that escaped single-shot cancellation still cannot reach a
-  service. Consumers resolve `lease.service` per command and never cache the instance. The registry holds no strong
-  reference to a lease, so the destruction barrier's strict refcount judgement of the retiring generation is
-  unchanged.
-- **Dormancy:** registration stores a factory only, filtered at the kernel's start by each descriptor's launch-time
-  product gate. The first lease creates the instance, and only while its capability is active; factories import their
-  implementation inside the call. Screensaver declares no service and creates nothing.
-- **Service rules:** every service exposes `retire()`. A service never tags its own delayed work with a display or
-  Settings generation; it uses `service_owner_key(name)` and cancels that key itself.
-- **Settings-teardown failure stays fatal.** When `stop(reason="settings")` raises, no half-retired generation can be
-  proven gone, so there is no safe host for a replacement. Live services are retired first (exactly once, on the UI
-  thread) so devices and database handles close deterministically, then the process exits with code 1.
-  The existing live Settings session (`engine/settings_session.py`) can retain a healthy display generation.
-  Future SMP Settings must revalidate that session’s supported routes and failure boundaries before extending them.
+**Application services.** State that outlives display generations (SMP's library, playback and queue, later) belongs to
+the kernel's one service registry; its production catalogue is empty. Owners and leases: `Docs/Contracts.md`,
+"Application services"; `Docs/Architecture/Application_Kernel.md`. Terminal shutdown retires every process-scoped
+resource exactly once through `ApplicationKernel.end`, a bare `QCoreApplication.exit` included
+(`tests/test_fatal_exit_backstop.py`).
 
+**Settings-teardown failure stays fatal.** When `stop(reason="settings")` raises, no half-retired generation can be
+proven gone, so there is no safe host for a replacement: live services are retired first (exactly once, on the UI
+thread) so devices and database handles close, then the process exits with code 1.
 ## Production authority
 
 The accepted Quick destination is the sole production owner:
@@ -1551,158 +1065,56 @@ lives in `Current_Plan.md`.
 - `Current_Plan.md`: active work/next acceptance debt;
 - `Spec.md`: durable product/architecture;
 - focused docs/guardrails: durable subsystem contracts;
-- `Docs/TestSuite.md`: live test inventory/status ledger;
+- `Docs/TestSuite.md`: test rules, how to run, subject to test files;
 - `Docs/Architecture/Persisted_Input_Compatibility.md`: persisted-input compatibility-bridge guard (user-data
   protection, horizon-gated);
 - `Future_Work.md`: deferred features, their admission rules and dormant order;
 - `Docs/Historical_Bugs/`: durable regression/failed-method history; ordinary chronology remains in source control.
 
-
 ## Runtime integration details
 
-### Voxel Sphere orbit, authored alpha and quarantined Extruded cast shadows
+### Voxel Sphere orbit, authored alpha and Extruded cast shadows
 
-Voxel Sphere's (`sphere`) instanced voxel shells project through the shared Scene3D camera with one CPU mirror for Edit
-bounds. The operator accepted normal Sphere orbit/spin in runtime; an Alt+left-drag release adds a **finite** momentum
-tail evaluated against the existing logical capture clock. The transient velocity is not preset state or a second
-camera/animation owner. Persist only the analytically resolved endpoint; re-grab, held-key orbit and preset activation
-cancel the old tail. Sphere's authored perpetual base spin continues independently. Momentum was physically accepted on
-Windows (R132); Sphere is operator-accepted; any later loaded-GPU-tail anomaly belongs to `Docs/Tasks/Watchlist.md`.
+An Alt+left-drag release on Voxel Sphere adds a finite momentum tail on the logical capture clock; only the resolved
+endpoint persists, and a re-grab, held-key orbit or preset activation cancels it (R132). Extruded bodies take the fill
+swatch's alpha and their edge lines the border swatch's. **Extruded cast shadows are disabled**; stored settings
+cannot bring them back (`Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`).
 
-Extruded bodies consume fill-swatch alpha and their independent edge lines consume border-swatch alpha; the retired Body
-Alpha multiplier has no authority. **Extruded cast shadows are disabled** across the renderer, Edit bounds and
-greyed-out Settings. Historical shadow settings survive for compatibility but cannot reactivate the GL pass. The
-disabled feature's failed implementations belong in
-`Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`; no shadow physics acceptance is claimed.
+### Persistent Ban Image
 
-### Persistent Ban Image admission
+The context menu's Ban Image bans the original local path or remote URL for good; Clear restores without a rescan, and
+rotation never checks a ban per pick. Contract: `Docs/Contracts.md`, "Ban Image admission".
 
-The image menu's Ban Image acts on the original local path or stable remote URL, never the decoded/cache derivative.
-`core/sources/image_bans.py` persists SHA-256-named empty sentinels in the Settings profile. When `.active` is absent,
-nothing is hashed or enumerated; when bans exist, digest filenames are read **once per runtime generation** into an
-in-memory membership set. The `ImageQueue` keeps all original source metadata for Clear while active local/RSS/combined
-queues contain *only eligible images*. Initial hydration and explicit Ban/Clear reindex these queues; normal
-Next/Peek/Preview/Wrap never call a ban predicate, hash an image, probe the filesystem or loop over banned candidates.
-All-banned returns immediately; incoming source updates are filtered once, and Clear restores eligibility without
-source-provider rescan. Multi-display/worker retries and history also use the in-memory membership gate. Only explicit
-actions write/delete persistent bans. Memory and one-time index work scale with bans/source count; the active rendering
-and rotation paths do not. No Settings list, polling, new scheduler or GPU work. Implementation is operator-accepted;
-reopen only from a concrete regression.
+### Idle transition preparation
 
+- The next transition may be prepared only after all selected displays finished the current batch. The display manager
+  owns one serial stream for the runtime, in display order, never two monitors at once: steps 200 ms apart, at most 96
+  per display, each one GUI-thread unit of work after a frame that was rendered anyway (a module, a shader file, a
+  table). A new admission, a different reservation, a retirement or a generation change cancels the rest. A failed
+  preparation never strands the transition or image delivery.
+- **No repaint for warm-up.** The one exception (27 Dec): the last unit draws the next run once on a small stage out of
+  sight (`rendering/quick/render/transition_rehearsal.py`), and for that unit alone the core asks for frames, 4 to 8 and
+  up to about 30 while the driver compiles. A run ends its rehearsal at once.
+- The 200 ms one-shot (`ThreadManager.single_shot` on the bound `DisplayManager._admit_idle_warm_step`) is an accepted
+  exception to "timers are a last resort" (lead, 6 Nov): displays that render nothing have no frame edge to pace on, and
+  pacing on frames left them cold. No other timer, `threading.Timer` or recurring clock.
+- First-image starts are 200 ms apart; later multi-display starts 400 ms, with duration compensation for the later
+  display, never changing the authored durations.
 
-### Off-frame transition preparation contract
+**A run begins with its first drawn frame** (27 Dec). It stands 1 ms into its course until the core has drawn its
+program; its course and whole duration start there, and the standing photo stays until then. After 5 s without such a
+frame, or when it cannot be drawn, it begins by the clock. A window that shows nothing keeps to the clock from the
+start.
 
-Reserved Random and explicitly selected upcoming transitions may be prepared only after *all selected displays* have
-finished the current foreground transition batch. The display manager owns one serial bounded Qt render-job stream for
-the entire runtime; display GL preparation never overlaps across monitors. Each step is scheduled with
-`QQuickWindow.scheduleRenderJob` at `NoStage` in the owning window's current GL context, never through
-`QQuickItem.update()`, forced frames, redraw loops, or independent polling. Steps are spaced using the existing
-generation-owned GUI one-shot authority (200 ms, at most 96 per display), in display order. New transition admission, a
-different reservation, window retirement or generation changes cancel delayed steps and invalidate queued results;
-completion from an old job cannot start a sibling display. If optional preparation fails, the actual transition retains
-the authoritative render-time compilation path; it must not strand liveness or foreground image delivery. First-image
-startup remains 200 ms apart; subsequent multi-display starts use 400 ms and duration compensation for the later
-display, without modifying user-authored transition durations.
+### Image cache, prefetch and render-thread rules
 
-### Wallpaper cache lock containment
-
-The cache serializes only LRU/accounting/protected-key decisions. Its shared mutex is never held while logging or
-releasing the final cache reference to a large QImage. Speculative completions and foreground lookups must remain
-mutually consistent, while diagnostics and deallocation may finish after unlocking. No new cache, worker, timer, copy or
-eviction-policy authority is introduced. The previously severe dual-display physical performance regression was reported
-recovered only after a Windows restart (2026-10-09); root cause remains unproven. See
-`Docs/Historical_Bugs/R-134_to_R-145_Dual_Display_Reboot_Recovery.md`. The cache contention fix remains a useful bounded
-safeguard, not a proved cause of the recovery.
-
-### Speculative response CPU ownership and foreground admission (R144)
-
-The separate IMAGE_PREFETCH worker process remains the authorized source of scaled derivatives. Its supervisor-side
-**response listener also performs full-resolution RGBA shared-memory transfers/cache admission** inside the parent
-process; this existing listener must run at Windows below-normal/no-boost priority, using
-`core.windows.thread_priority.apply_best_effort_thread_priority()` **on that listener thread**. Other listeners,
-foreground image processing, Qt GUI and Qt Quick render-thread priorities must not be demoted. Priority tuning is best
-effort and cannot strand a response or kill the listener if denied by the OS.
-
-The owned `ImagePrefetcher` may begin a new source batch only when the runtime is active and the owning GUI has neither
-foreground loading nor a pending multi-display image-change/transition batch. The gate reads only already-published
-scalar state; it does not call GUI-owned Qt objects from the speculative response listener. It is checked *at each new
-source admission*, not just at the initial resume, so a previous derivative finishing during a new transition cannot
-spawn further work. **An already-admitted derivative may finish**; retain queued intents and byte budgets, do not
-invalidate a generation or cancel the prefetch worker. The existing final-display transition-complete resume reopens the
-pump **even when the latest lookahead adds no new requests** and retains bounded source ordering and 100 ms source
-spacing. No new timer, thread, periodic polling or reduced lookahead is permitted. This removes unnecessary CPU
-scheduling contention but does not prove that the larger, pre-existing dual-display regression is solved.
-
-### Render-thread GL job QObject lifetime (R140)
-
-`QQuickWindow.scheduleRenderJob(..., NoStage)` takes ownership of its `QRunnable` and deletes it on Qt's render thread,
-including after an optional one-shot. A Python QRunnable may retain only Python-owned GL retirement state, scalar
-reservation fields, and a thread-safe cancellation token. **Do not store a strong reference to any GUI-affine Qt object
-(`QQuickWindow`, GUI signal reporter, QObject parent, timer, or bound GUI slot) in such a job**: PySide wrapper
-refcounts can release on the render thread and invoke destruction of Qt timer-bearing GUI wrappers from the wrong
-thread. Resolve GUI-owned window/reporter through weak references only at execution, and fail closed if the
-runtime/window/receiver has retired. Render-thread completion may signal the GUI receiver through its existing
-explicitly queued Qt connection; stale reservation serials/generations are ignored. Never poll or cause a repaint to
-compensate. R139's weak-reference-only Python `QRunnable` subclass did not resolve the startup abort:
-`logs13afa0ec418.zip` reproduces the paired `QBasicTimer::stop` wrong-thread warnings and `Fatal Python error: Aborted`.
-**R140 MUST NOT pass a Python-defined QRunnable subclass into Qt-owned render-thread deletion**. Use
-`QRunnable.create(payload.run)` where `payload` is a plain Python object holding weak references to GUI-affine QObjects
-and a non-QObject scenegraph retirement owner. The GUI manager retains reporter and window lifetime; a queued job that
-Qt drops without executing cannot make a stale GUI callback. Qt remains the owner of the native runnable. R141 received
-operator-confirmed Windows clean-startup acceptance with no Qt timer warning; source tests alone would not have
-sufficed. Preserve the same weak-reference/Qt-native runnable design and continue the separate performance
-investigation.
-
-### First-use GL and texture attribution (R142–R143)
-
-**Correctness invariant (R143):** Every event name used inside Qt Quick `updatePaintNode()` must resolve in that module
-at actual execution, not merely parse and appear in a text assertion. R142 omitted the `FrameTraceEvent` import in
-`background_item.py`, so `--frame-trace` could prevent node creation with no logged Python traceback while Qt continued
-its frame cycles. The traced node-construction path is now executable under GPU-boundary doubles, and
-`tools/frame_trace_report.py` decodes paired first-use durations and reports a no-background-render anomaly when Qt
-cycles are present. This diagnostic repair must never change QSG node/GL ownership.
-
-The existing opt-in binary `FrameTraceEvent` v1 adds event IDs **66–73** for paired retained scenegraph node creation,
-first background GL initialization, first frame of each transition run, and native image identity changes. Native
-completion's auxiliary field differentiates **1 = adopted existing GPU texture** from **2 = upload/new texture**.
-**Nothing emits these eight any more**: the code that did was the Python presenter and its texture bridge, deleted when
-the native core took over drawing (N5.2h); the report still decodes them in older traces. The rules they were added
-under bind any new first-use marker: only the already-enabled frame-trace path emits it; ordinary frame rendering, image
-selection and widget work must incur no new tracing computation. No new frame request, QTimer, worker, GL allocation or
-synchronous texture upload may be introduced just to collect evidence. Compare first-use spans against
-`QT_SYNC`/`QT_RENDER_PASS`, worker completion and per-display transition admission before attributing the observed
-dual-display regression. The operator accepted R141's crash fix; the dual-display regression it did not touch recovered
-after a reboot, cause unknown (`Docs/Historical_Bugs/R-134_to_R-145_Dual_Display_Reboot_Recovery.md`).
-
-### Bounded idle transition-preparation ownership (R138)
-
-**On Vulkan** (all that ships) each step of the idle warm-up is one unit of work on the GUI thread after a frame that
-was rendered anyway: a module, a transition's shader files, a table. Its last unit draws the next run once on a small
-stage out of sight (`rendering/quick/render/transition_rehearsal.py`), once for a transition and its settings in a
-window. For that unit alone the core asks for frames itself, as it does for every still picture whose pipelines are not
-made yet: 4 to 8, and up to about 30 while the driver compiles. That is the one exception to "no repaint-for-warmup"
-below (27 Dec). A run ends its rehearsal at once.
-
-**A run begins with its first drawn frame** (27 Dec). It stands at its first place, 1 ms into its course, until the core
-has drawn its program; its course and its whole duration start there. The standing photo stays until then. After 5 s
-without such a frame, or when it cannot be drawn, it begins by the clock. A window that shows nothing keeps to the clock
-from the start.
-
-What follows was written for the OpenGL renderer; its rules about timers and about who may start the warm-up still bind.
-
-The serial idle GL warm-up is optional, batch-idle-only and Qt `NoStage`-owned. Its 200 ms step spacing uses **only**
-`ThreadManager.single_shot` on the GUI thread. **This timer is an accepted exception to "timers are a last resort" (lead
-decision, 6 Nov).** The warm-up's `NoStage` jobs run on the render thread without a frame, so they reach displays that
-render nothing (wallpaper only, no ticking widget). Pacing them on rendered frames instead (tried 6 Nov, reverted in
-8708a87b) left those displays cold for their first transition. It also slowed a once-a-second clock display to one step
-per second, up to 96 s for 96 steps. There is no frame edge to pace on, so a one-shot is the only clock. Schedule the
-bound `DisplayManager._admit_idle_warm_step` slot (never an anonymous closure) so the QTimer is parented to the runtime
-owner and registered against its generation. Retire its one pending handle on new reservations, active transitions and
-runtime teardown. No OS-thread `threading.Timer`, no independent recurring clock, and no repaint-for-warmup. Prefetch
-source-batch delayed callbacks are generation-tagged and checked at execution; stale-runtime deferrals must be
-cancellable through the same central timer registry. Preserve the historical deferred-Qt-delete callback-release
-guardrail (R-89). Do not attribute the 2026-10-09 reboot-dependent dual-display recovery to this preparation path; see
-the historical incident.
+- The cache's lock covers only LRU, accounting and protected keys, never logging or a large image's release
+  (R-134 to R-145). The prefetch response listener runs below normal priority and a new source batch waits for
+  foreground work: `Docs/Contracts.md`, "Wallpaper image cache and prefetch".
+- A render-thread job, if one is ever scheduled again, is `QRunnable.create(payload.run)` with a plain Python payload
+  holding only weak references to GUI-affine objects: never a Python `QRunnable` subclass or a strong Qt reference
+  (R140, the startup abort).
+- A first-use trace marker is emitted only on the opt-in frame-trace path and adds no frame, timer, worker or upload.
 
 **Delayed runtime callbacks join the single-shot registry (AC-10, 7 Nov).** Every delayed callback a display-generation
 owner schedules is a `ThreadManager.single_shot` on a bound slot (held weakly) whose owner reports the generation

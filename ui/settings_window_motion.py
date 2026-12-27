@@ -1,4 +1,4 @@
-"""Settings' Window Motion: its fade and its slide (``Current_Plan.md`` step 7 rungs 4-5; Spec.md "Window Motion").
+"""Settings' Window Motion: its fade and its slide (rungs 4-5; Spec.md "Window Motion").
 
 The choices (``core.settings.window_motion``) are read at the first show and at each close. While Fade or Slide is
 on, Windows' own show transition is turned off before the first show, so it never stacks on ours; with both off

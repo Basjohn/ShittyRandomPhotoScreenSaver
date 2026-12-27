@@ -1,4 +1,4 @@
-"""Only the terminal ThreadManager cancels every pending ``single_shot`` (checklist AC-13).
+"""Only the terminal ThreadManager cancels every pending ``single_shot`` (AC-13).
 
 ``ThreadManager.single_shot`` callbacks are process-wide (owned by their runtime generation, not by any manager).
 A Settings/CONFIG helper manager's shutdown used to call ``cancel_all_scheduled_single_shots()`` and so cancelled

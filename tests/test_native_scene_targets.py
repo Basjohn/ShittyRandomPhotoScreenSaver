@@ -1,4 +1,4 @@
-"""N3.1's scene targets (Current_Plan.md item 8b; decision D14), GPU-free.
+"""N3.1's scene targets (decision D14), GPU-free.
 
 - The rules in Python (``rendering.native.scene_targets``, the reference the module is held to): the bucket is the
   Python renderer's; the allocation grows at once and shrinks only two or more buckets below (a drag across one bucket

@@ -1,4 +1,4 @@
-"""The pause glow (Current_Plan 13.7; design decision 13): one gentle pulse at each pause edge, placed around the
+"""The pause glow (design decision 13): one gentle pulse at each pause edge, placed around the
 darkening layer's fade. Pausing, the dim and PAUSED fade in, then the pulse plays; resuming, the pulse plays at full,
 then the dim fades out. The display manager sequences it with the fades it owns; a pulse always settles on its own and
 nothing runs while held. Routes are driven on the real manager, stepped; pixels through the hidden host."""

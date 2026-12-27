@@ -1,4 +1,4 @@
-"""N3.2's harness scenes (Current_Plan.md item 8b, N3.2; decision D15; ``native/core/src/mesh_buffers.h``): passes with
+"""N3.2's harness scenes (N3.2; decision D15; ``native/core/src/mesh_buffers.h``): passes with
 their own vertex stage, meshes, streams, sprites and batched draws, as data, harness-only and never registered (like
 ``probe_rings`` and ``scene_targets``). Each scene is a program on one item bound to a frame stream of its own schema (a
 mode code outside ``packet_abi.MODE_CODES``), drawing into a surface-sized RGBA8 scene target ``scene`` the harness reads

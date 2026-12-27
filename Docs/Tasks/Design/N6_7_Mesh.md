@@ -4,8 +4,8 @@
 
 The checklist for dense procedural geometry using Vulkan mesh shaders (the last of step 10's primitives), proved by a
 native harness. It verifies capability plumbing and refusal, adds mesh and task shader compilation, owns the pipeline
-inside the existing frame graph, and runs a deterministic triangle-count scene. Waveform's stones use it, the ice
-ceiling's plates are next (26 Dec), and Concrete Rain may.
+inside the existing frame graph, and runs a deterministic triangle-count scene. Waveform's stones use it, so does the
+ice ceiling, and Concrete Rain may.
 
 ## Index
 
@@ -23,7 +23,7 @@ ceiling's plates are next (26 Dec), and Concrete Rain may.
 [Molten Crown concept](Mockups.md#melt-pool) · [Kerbside](Mockups.md#concrete-rain)
 
 **Step 10 closes with this native harness (operator, 16 Dec: every planned primitive before Melt Pool).** [Concrete
-Rain](../../Future_Work/Concrete_Rain.md) is the first new mode (operator, 22 Dec) and may use it where the street gains
+Rain](Concrete_Rain.md) is the first new mode (operator, 22 Dec) and may use it where the street gains
 from it; [Melt Pool](../../Future_Work/Melt_Pool.md), planned after it, is deferred. Preserve the separate compatibility
 cases in [Primitives](../../Reference/Primitives.md). Fidelity can justify admission.
 
@@ -247,4 +247,4 @@ is admitted.
   close relief or crown silhouettes warrant it. Vary [wet receivers](N4_d_Receivers.md) by surface,
   connect local impulses to crown, rebound and ripples, then expose density, impact energy, damping and
   reflection disturbance separately. Compare quiet and busy impacts, suppress bursts with gutter flow
-  intact, then orbit to check depth and reflected light against the [street brief](../../Future_Work/Concrete_Rain.md).
+  intact, then orbit to check depth and reflected light against the [street plan](Concrete_Rain.md#the-picture).

@@ -1,4 +1,4 @@
-"""N3.6's release-timing box (Current_Plan.md item 8b, "N3.6 Lifetime"; research N3 section 12): retirement calls
+"""N3.6's release-timing box ("N3.6 Lifetime"; research N3 section 12): retirement calls
 deleteLater at once (``native/core/src/rhi_owned.h``), QRhi::finish() only at an edge no frame follows and never inside a
 frame (``frame_driver.cpp``), raw Vulkan objects to the device's deferred queue (``vulkan_context.cpp``,
 ``gpu_timer.cpp``). The parts that need no built module: the sources read for each rule (each reading with its negative

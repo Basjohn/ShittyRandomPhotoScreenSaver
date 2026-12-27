@@ -1,4 +1,4 @@
-"""The core's spared work, picture for picture (Docs/Tasks/Vulkan_Waste_Audit.md, 21 Dec; ABI 82): each thing the core no
+"""The core's spared work, picture for picture (Docs/Historical_Work/Vulkan_Waste_Audit.md, 21 Dec; ABI 82): each thing the core no
 longer does, against the same scene with it done. Every comparison is byte for byte. The wiring is
 ``tests/test_native_core_spared_work.py``'s; this is the GPU's side, about a minute an API.
 

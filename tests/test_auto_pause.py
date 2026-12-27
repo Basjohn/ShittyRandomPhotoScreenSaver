@@ -1,4 +1,4 @@
-"""AUTO-PAUSE (Current_Plan 13.6; design decisions 9, 11, 12, 18): three triggers through the one pause owner, default
+"""AUTO-PAUSE (design decisions 9, 11, 12, 18): three triggers through the one pause owner, default
 OFF, the time triggers on ONE single-shot deadline (armed only while needed), nothing evaluated while off. An injected
 clock, an injected scheduler, an injected PC activity probe and injected edges prove each trigger; no real N-minute
 run."""

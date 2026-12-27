@@ -1,5 +1,5 @@
 """The operator's real-music recordings as proof input: the committed manifest, the protected master and the working copy
-(``Docs/Guides/Fast_Reactivity_Baselines.md`` section 2).
+(``Docs/Guides/Visualizer_Proofs.md`` section 10).
 
 The recordings are the operator's copyrighted audio (full native PCM): they never enter Git, Godzip, CI or uploads. Git
 holds only ``tools/baselines/reactivity/recordings.json``: per admitted recording its SHA-256, byte count, schema, input
