@@ -503,7 +503,8 @@ commits; check that what it marked done really is" (section 5).
 
 - **Finished work is merged the same hour** (operator, 23 Dec: "we've been holding too much back from merging lately"):
   after the lead's look and the item's narrow tests, never kept for a batch, a build or a question. Only a change to a
-  look the operator has approved is shown to them first.
+  look the operator has approved is shown to them first. A fault an auditor or a builder finds in such a look goes to
+  the lead as a finding, never onto a list of work ([the rule](../Guardrails.md#accepted-looks)).
 
 
 - **The lead's own scripted edits keep LF** (11 Dec: the lead's `Path.write_text` turned five docs CRLF in the working
