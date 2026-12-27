@@ -1041,7 +1041,7 @@ def frosted_vertex(vertex: str) -> str:
     if alone in vertex:
         vertex = _put(vertex, alone, "layout(location=4) in vec4 aAway;\nflat out vec4 vAway;\n" + alone)
         return _put(vertex, "void main() {\n", "void main() {\n    vAway = aAway;\n")
-    vertex = _put(vertex, among, "layout(location=5) in vec4 aAway0;\nlayout(location=6) in vec4 aAway1;\nlayout(location=7) in vec4 aAway2;\nlayout(location=8) in vec3 aJoins;\n"
+    vertex = _put(vertex, among, "layout(location=6) in vec4 aAway0;\nlayout(location=7) in vec4 aAway1;\nlayout(location=8) in vec4 aAway2;\nlayout(location=9) in vec3 aJoins;\n"
                   "flat out vec4 vAway[3];\nflat out vec3 vJoins;\nflat out vec3 vGaps[2];\n" + among)
     return _put(vertex, "void main() {\n", SCENE3D_SKY_GLSL + FROST_OWN_GLSL + _GROOVES + "void main() {\n    vAway[0] = aAway0;\n    vAway[1] = aAway1;\n    vAway[2] = aAway2;\n    vJoins = aJoins;\n    frostGrooves();\n")
 

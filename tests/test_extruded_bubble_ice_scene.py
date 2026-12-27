@@ -127,31 +127,40 @@ def test_where_one_leads_a_small_bubble_near_the_eye_is_never_larger_than_it():
     assert alike[1] > alike[0] and led[1] < 0.6 * led[0] and led[0] == pytest.approx(alike[0])
 
 
-def test_a_fused_bubble_is_held_by_its_largest_body_wherever_it_stands_in_the_row():
-    """By a small first body the large one beside it outgrew the hold on a beat, and the lens let it go until the next."""
-    from rendering.gl_programs.extruded_bubble_scene import CLUSTER_FLOATS
-    from rendering.native.extruded_bubble_shelf import held_small
+def _seen_from(at, *, held=0.36, leads=0.0):
+    from widgets.spotify_visualizer.extruded_bubble_lens import Eye
 
-    small, large = (0.0, 0.0, -10.0, 0.5), (1.0, 0.0, -10.0, 5.0)
-    rows = np.zeros((2, CLUSTER_FLOATS), np.float32)
-    rows[0, :8], rows[1, :8] = (*large, *small), (*small, *large)
-    held = held_small(rows, (0.0, 0.0, 0.0), 0.5, places=(0, 4, 8), radii=(3, 7, 11), widest=0.3, largest=True)
-    assert held[0, 3] == pytest.approx(held[1, 7]) and held[0, 7] == pytest.approx(held[1, 3])
-    assert held[1, 7] <= 0.3 * np.linalg.norm(held[1, 4:7]) * 0.5 * 1.001
-    assert held[1, 4:7] == pytest.approx(large[:3])                        # and the large one stays where it is
+    return Eye(at, (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 0.9, 0.5, 3.0, 1.0, held, leads)
+
+
+def test_joining_changes_neither_the_size_nor_the_place_of_a_bubble_near_the_eye():
+    """A joined one was held by another rule than one alone, and pulled together: near the eye it snapped to another size."""
+    from rendering.gl_programs.extruded_bubble_scene import bubble_instances, cluster_instances
+    from rendering.native.extruded_bubble_values import _held_small
+
+    none = np.zeros((0, 50), np.float32)
+    for swell in (0.0, 0.6):                                                # at rest and on a beat
+        def records(cluster):
+            return tuple(float(v) for v in (0.0, 0.0, -4.0, 2.0 * (1.0 + swell), 1.0, swell, 7, cluster, 1.9, 0.3, -5.0, 1.2 * (1.0 + swell), 1.0, swell, 8, cluster))
+
+        apart, _no, _tails = _held_small(_seen_from((0.0, 0.0, 0.0)), bubble_instances(records(-1.0)), none, none)
+        _no, joined, _tails = _held_small(_seen_from((0.0, 0.0, 0.0)), none, cluster_instances(records(3.0), (2.0, 0.0, 1.0, -1.0)), none)
+        assert apart[0, 3] < 0.8 * records(-1.0)[3]
+        for k, alone in enumerate(apart):
+            assert joined[0, 4 * k:4 * k + 4] == pytest.approx(alone[:4]) and joined[0, 19 + k] == pytest.approx(alone[7])
 
 
 def test_a_tail_is_as_narrow_as_its_bubble_is_drawn():
     from core.constants.extruded_bubble_world import WAKE_RADIUS, WAKE_STRIDE
     from rendering.gl_programs.extruded_bubble_scene import CLUSTER_FLOATS, bubble_instances
-    from rendering.native.extruded_bubble_values import _held_small
+    from rendering.native.extruded_bubble_values import _held_small, eye_of
 
-    looks = _parameters(ice=True, light_type="Sunlit Surface", ice_sheet=0.5, emission_geometry="SCENE")
-    shells = bubble_instances(tuple(float(v) for v in (0.0, 0.0, -4.0, 2.0, 1.0, 0.0, 7, -1)))
+    eye = eye_of(_parameters(ice=True, light_type="Sunlit Surface", ice_sheet=0.5, emission_geometry="SCENE"), 16.0 / 9.0, 1.0)
+    near = np.asarray(eye.at) - 4.0 * np.asarray(eye.back)
+    shells = bubble_instances(tuple(float(v) for v in (*near, 2.0, 1.0, 0.0, 7, -1)))
     wakes = np.zeros((1, WAKE_STRIDE), np.float32)
-    wakes[0, 2], wakes[0, (3, 7, WAKE_RADIUS)] = -4.0, 2.0
-    pose = {"uEye": (0.0, 0.0, 0.0), "uViewToWorld": (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)}
-    held, _none, tail = _held_small(looks, {"aperture": 1.0, "size": (1920, 1080)}, pose, shells, np.zeros((0, CLUSTER_FLOATS), np.float32), wakes, pale=False)
+    wakes[0, :3], wakes[0, (3, 7, WAKE_RADIUS)] = near, 2.0
+    held, _none, tail = _held_small(eye, shells, np.zeros((0, CLUSTER_FLOATS), np.float32), wakes)
     assert held[0, 3] < 0.9 * shells[0, 3]
     assert tail[0, (3, 7, WAKE_RADIUS)] == pytest.approx(held[0, 3])
 

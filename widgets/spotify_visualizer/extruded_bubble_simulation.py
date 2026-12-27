@@ -42,11 +42,19 @@ from itertools import chain
 
 from core.abyssal_lanterns import LanternControls
 from core.extruded_ice import IceControls, own_way
-from core.constants.extruded_bubble_world import WAKE_POINTS
+from core.constants.extruded_bubble_world import LENS_COVERS, WAKE_POINTS
 from widgets.spotify_visualizer.extruded_bubble_material_paths import CHAIN_FADE_RATE, CHAINS_PER_STEP
 from widgets.spotify_visualizer.large_body_breathing import (
     LARGE_REACTION as _LARGE_REACTION, LargeBodyBreath, body_level, follow as _follow,
     reaction_scale as _reaction_scale, soft_top as _soft_top,
+)
+from widgets.spotify_visualizer.extruded_bubble_lens import (
+    FAREWELL,
+    FAREWELL_AHEAD,
+    FAREWELL_FROM,
+    Eye,
+    held_share,
+    lets_go,
 )
 from widgets.spotify_visualizer.extruded_bubble_wake import WakeField, trails as wake_trails
 from widgets.spotify_visualizer.extruded_bubble_geometry import (
@@ -60,7 +68,6 @@ BUBBLE_STRIDE = 8          # x, y, z, radius, alpha, breath, identity, cluster (
 CLUSTER_STRIDE = 4         # members, then up to three member slots (indices into the bubble records), -1 if unused
 _FADE_IN = 0.6             # seconds
 FADE_OUT_SECONDS = 0.9     # the mode's fade-out: a bubble's, and a drift layer that cannot advance (the renderer's)
-_FADE_OUT = FADE_OUT_SECONDS
 _CHAIN_FADE_IN = 0.35       # free-chain opacity only; preserve the existing logical-level release
 _CHAIN_DRIVE_ATTACK, _CHAIN_DRIVE_RELEASE = 1.5, 3.0  # the chain drive follows phrases, not beats
 _STREAM_DRIVE_MIDPOINT = 0.68  # fixed midpoint of the combined stream body signal
@@ -207,7 +214,8 @@ class _Bubble:
     z: float
     radius: float
     phase: float
-    current_radius: float = 0.0  # physical target: contacts and collision authority
+    current_radius: float = 0.0  # physical target
+    touch: float = 0.0           # and with ``hold`` on it, as it is seen: contacts and collision authority
     visual_radius: float = 0.0   # display-only drawn radius per stable ID (display_radius_filter)
     display_latch: float = 0.0   # the filter's reversal deadband: its held radius
     display_dir: int = 0         # the way the drawn radius last moved (+1 grow, -1 shrink)
@@ -222,6 +230,8 @@ class _Bubble:
     dissolves: bool = False     # it leaves at the surface and was whole then: its fade is how much of it still stands
     popping: float = -1.0       # seconds into its pop, -1 when not popping
     pop_alpha: float = 1.0
+    hold: float = 1.0           # the share of its radius it is drawn with, held small near the camera (extruded_bubble_lens)
+    fades: float = FADE_OUT_SECONDS      # how long its fade takes once it leaves
     cluster: int = -1
     offset: tuple[float, float, float] = (0.0, 0.0, 0.0)   # from its cluster's centre
     push: tuple[float, float, float] = (0.0, 0.0, 0.0)     # decaying contact separation velocity
@@ -432,8 +442,9 @@ def _stream_drive(intensity: float) -> float:
 
 
 def _shown_radius(bubble) -> float:
-    """The radius the bubble is drawn with (its smoothed display radius), for laying out fused shapes."""
-    return bubble.visual_radius if bubble.visual_radius > 0.0 else bubble.current_radius
+    """The radius the bubble is drawn with (its smoothed display radius, held small near the camera), for laying out fused
+    shapes."""
+    return (bubble.visual_radius if bubble.visual_radius > 0.0 else bubble.current_radius) * bubble.hold
 
 
 def _decayed(vector: tuple[float, float, float], dt: float) -> tuple[float, float, float]:
@@ -516,6 +527,7 @@ class ExtrudedBubbleSimulation:
         self._clusters: dict[int, _Cluster] = {}
         self._contacts: dict[tuple[int, int], str] = {}
         self._next_ident = 1
+        self._asked = 0               # which third of the bubbles the lens is asked about (``_let_go``)
         self._leader = 0              # which bubble leads (``led``); 0: none yet
         self._led_lumps = None        # the ice scene's lumps, and what its places are held against within a step (``_led_all``)
         self._led_seen: _LedSeen | None = None
@@ -913,7 +925,8 @@ class ExtrudedBubbleSimulation:
 
     # -- one step ----------------------------------------------------------------------------------------------------
 
-    def advance(self, music: MusicInput, controls: ExtrudedBubbleControls) -> ExtrudedBubbleSnapshot:
+    def advance(self, music: MusicInput, controls: ExtrudedBubbleControls, eye: Eye | None = None) -> ExtrudedBubbleSnapshot:
+        """``eye``: the camera of the card that is drawn, which holds bubbles small and lets them go; None: there is none."""
         dt = max(0.0, min(0.1, float(music.dt)))
         self._time += dt
         # Musical analysis, activity, flow, emission, and contacts must NEVER use the display smoother.
@@ -1222,6 +1235,7 @@ class ExtrudedBubbleSimulation:
         # eases toward it and never passes it.
         big_top = _reaction_scale(controls.breathing, 1.0, *_LARGE_REACTION)
         small_top = _reaction_scale(controls.small_pulse, 1.0, *_SMALL_REACTION)
+        self._hold(eye)
         # Per-identity visual radius is display-only (display_radius_filter: a reversal deadband, then a speed-aware
         # low-pass): no oscillators, no smoothing of music or of the instantaneous physical collision radius.
         visual_smoothing = max(0.0, min(1.0, float(controls.smoothing)))
@@ -1251,6 +1265,7 @@ class ExtrudedBubbleSimulation:
                 scale = rest + _soft_top(scale - rest, headroom, 0.85)
             previous_target = b.current_radius
             current = b.current_radius = b.radius * scale
+            b.touch = current * b.hold
             shown = b.visual_radius
             if shown <= 0.0 or not smoothing_on:
                 b.visual_radius = b.display_latch = b.display_filtered = current
@@ -1367,6 +1382,9 @@ class ExtrudedBubbleSimulation:
                 if passed_end >= 0.0:
                     b.leaving = True
 
+        if eye is not None:
+            self._let_go(eye, stream)
+
         # Fades, pops and leaving.
         kept: list[_Bubble] = []
         # _outside(b), written out with its per-axis bounds (each `half + WORLD_MARGIN`, as summed there) hoisted.
@@ -1402,7 +1420,7 @@ class ExtrudedBubbleSimulation:
                                or abs(b.z - cz) > bz + r or (surface_scene and b.y - r > WATER_SURFACE_Y)):
                 b.leaving = True
                 share = leave_share.get(b.ident)
-                b.alpha = max(0.0, b.alpha - dt / _FADE_OUT if share is None else b.alpha - dt / _FADE_OUT * share)
+                b.alpha = max(0.0, b.alpha - dt / b.fades if share is None else b.alpha - dt / b.fades * share)
             else:
                 b.alpha = min(1.0, b.alpha + dt / _FADE_IN)
             if b.alpha > 0.0 or (b.popping < 0.0 and not b.leaving):
@@ -1412,6 +1430,38 @@ class ExtrudedBubbleSimulation:
         self._bubbles = kept
         self._prune_clusters()
         return self._snapshot(direction, speed, controls, dt)
+
+    def _hold(self, eye: Eye | None) -> None:
+        """How small each bubble is held near the camera: it touches and joins others as it is drawn."""
+        if eye is None or eye.held <= 0.0 or not self._bubbles:
+            for b in self._bubbles:
+                b.hold = 1.0
+            return
+        import numpy as np
+
+        rows = np.array([(b.x, b.y, b.z, b.radius) for b in self._bubbles])
+        held = held_share(rows[:, :3], rows[:, 3], eye.at, eye.high, eye.held, eye.leads, (eye.right, eye.up, eye.back), eye.wide / eye.high)
+        for b, share in zip(self._bubbles, held.tolist()):
+            b.hold = share
+
+    def _let_go(self, eye: Eye, stream: tuple[float, float, float]) -> None:
+        """A bubble that the lens would blur into a smear, now or a moment on, fades out for good: it leaves, as one at the end
+        of its way does. A formation is one body and goes as one. A third of the bubbles is asked each step: it is early enough."""
+        ex, ey, ez = eye.at
+        ahead = tuple(FAREWELL_AHEAD * v for v in stream)
+        on, widest = eye.focus + math.hypot(*ahead), 1.0 + 1.0 / (LENS_COVERS[0] * min(eye.wide, eye.high))
+        self._asked = (self._asked + 1) % 3
+        for b in self._bubbles[self._asked::3]:
+            x, y, z, near = b.x - ex, b.y - ey, b.z - ez, on + widest * b.radius
+            if b.leaving or x * x + y * y + z * z > near * near:      # farther off the lens leaves all of it
+                continue
+            place, own, held = (b.x, b.y, b.z), b.radius, b.radius * b.hold
+            if (lets_go(eye, place, own, held) >= FAREWELL_FROM
+                    and lets_go(eye, tuple(p + a for p, a in zip(place, ahead)), own, held) >= 0.5):
+                continue
+            for m in self._bubbles if b.cluster >= 0 else (b,):
+                if m is b or m.cluster == b.cluster:
+                    m.leaving, m.popping, m.fades = True, -1.0, FAREWELL
 
     def _advance_surface(self, dt: float, idle_rate: float) -> None:
         """The surface over a floor: its travel by its own slow clock, its swells' height after the level, its glints after
@@ -1505,7 +1555,7 @@ class ExtrudedBubbleSimulation:
             return
         fuse, pop = fuse / total, pop / total
         # Neighboring cells suffice only when a cell covers the largest contact diameter.
-        cell = max(.1, 2.0 * max((b.current_radius for b in self._bubbles), default=0.0))
+        cell = max(.1, 2.0 * max((b.touch for b in self._bubbles), default=0.0))
         every, big = scope == "all", scope == "big"
         candidates = _contact_candidates(
             # _admitted(b) or _obstacle(b), written out: a live bubble needs alpha >= 0.6, a fading pop alpha > 0.05.
@@ -1518,7 +1568,7 @@ class ExtrudedBubbleSimulation:
             # respond, since each needs an overlap first (a pop's separation too): skip them before any other work.
             dx, dy, dz = b.x - a.x, b.y - a.y, b.z - a.z
             distance2 = dx * dx + dy * dy + dz * dz
-            reach = a.current_radius + b.current_radius
+            reach = a.touch + b.touch
             wide = reach * 1.03
             if distance2 >= wide * wide:
                 continue
@@ -1546,7 +1596,7 @@ class ExtrudedBubbleSimulation:
                 if choice < fuse:
                     response = "fuse" if self._fuse(a, b) else "bounce"
                 elif choice < fuse + pop:
-                    loser = a if a.current_radius < b.current_radius else b
+                    loser = a if a.touch < b.touch else b
                     loser.pop_alpha = loser.alpha
                     loser.popping = 0.0
                     response = "pop"
@@ -1642,7 +1692,7 @@ class ExtrudedBubbleSimulation:
         """
         dx, dy, dz = b.x - a.x, b.y - a.y, b.z - a.z
         distance = math.sqrt(dx * dx + dy * dy + dz * dz)
-        overlap = (a.current_radius + b.current_radius) - distance
+        overlap = (a.touch + b.touch) - distance
         if overlap <= 0.0:
             return False
         groups = [([m for m in (self._find(i) for i in self._clusters[bubble.cluster].members) if m is not None]
@@ -1678,7 +1728,7 @@ class ExtrudedBubbleSimulation:
                 # Losing a tree's middle member may separate the remaining surfaces.
                 a, b = (live[i] for i in cluster.members)
                 distance = math.dist((a.x, a.y, a.z), (b.x, b.y, b.z))
-                if distance < a.current_radius + b.current_radius:
+                if distance < a.touch + b.touch:
                     axis = tuple((v - u) / distance for u, v in zip((a.x, a.y, a.z), (b.x, b.y, b.z))) \
                         if distance > 1e-9 else (1., 0., 0.)
                     cluster.edges.append((a.ident, b.ident, axis, distance / (_shown_radius(a) + _shown_radius(b))))

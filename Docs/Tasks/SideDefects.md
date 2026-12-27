@@ -20,18 +20,17 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 ## Extruded Bubble
 
 - [ ] **A bubble before the lens may cover half the view on a loud beat.**
-      R-219 lets the solo shell nearest to the lens fade once it takes more than 0.30 of the view (gone at 0.52), but
-      `ebLens` (`rendering/gl_programs/extruded_bubble_shade_glsl.py`) measures the steady radius while the shell is
-      drawn with its breath on it (`bubble_instances`, `rendering/gl_programs/extruded_bubble_scene.py`; on purpose
-      since 24 Oct: a breath must not refocus the lens). With a wide breathing range the drawn radius is up to 3.3 times
-      the steady one (Indie Gogo over 14 seconds of the showcase's recording: median 1.45, one frame in twenty 2.9), so
-      a shell drawn over half of the view counts as a small one and stands there whole. Fused groups already go by the
-      drawn radius. Cure to weigh: judge the fade by the radius at the top of the preset's breath, which is as steady
-      over a beat as today's. Beside it (26 Dec, both looks on the ice's orbit): a bubble that eases out before the lens
-      leaves its brightest highlight behind as a loose pale smudge, because that light is many times brighter than white
-      and still shows at a twentieth of its strength; ice on it turns into a dark veil. Cure to weigh: the highlight
-      fades with the square of the glass's share. Owner: Extruded Bubble's builder, together with the
-      [dissolve](VisualImprovements.md) (box 13): the same glass, one film for the operator.
+      R-219 fades a bubble that takes more than 0.30 of the view (gone at 0.52), but by its steady radius (on purpose: a
+      breath must not refocus the lens), while it is drawn with its breath on it: up to 3.3 times as large with a wide
+      breathing range (Indie Gogo over 14 seconds of the showcase's recording: median 1.45, one frame in twenty 2.9).
+      Cure to weigh: judge the fade by the radius at the top of the preset's breath, which is as steady over a beat as
+      today's. Tried and taken out on 27 Dec: letting such a bubble go on the beat itself, since a loud hit then decides
+      which bubbles there are. Owner: as the next one's.
+- [ ] **A bubble that eases out before the lens leaves its brightest highlight behind** as a loose pale smudge (26 Dec,
+      both looks on the ice's orbit), because that light is many times brighter than white and still shows at a
+      twentieth of its strength; ice on it turns into a dark veil. Rarer since 27 Dec, when such a bubble is let go for
+      good. Cure to weigh: the highlight fades with the square of the glass's share. Owner: Extruded Bubble's builder,
+      together with the [dissolve](VisualImprovements.md) (box 13): the same glass, one film for the operator.
 - [ ] **Hidden solids may be shaded all the same.** A
       fragment drawn into the scene's shared target ends in `srpssItemOnly`, which may throw the pixel away; with a
       depth write the driver then tests depth after shading, so drawing front to back saves nothing. Extruded Bubble's
@@ -52,12 +51,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       Where a pace comes from a setting (Extruded Bubble's surface way, light width, path length), a new value applies
       to the whole way gone so far, so the pattern jumps while the slider moves. Cure: keep the way gone at a change and
       count from there. Owner: Extruded Bubble's next builder.
-- [ ] **A whole bubble dims and comes back** (ice scene; older than the open bowls): the large low ball of the orbit's
-      view 7 loses about a third of its light from 12 s on and has it back within .65 s. No strobe, but it draws the
-      eye. For a ball alone the fade near the lens takes its steady size (`aLensRadius`), so swelling cannot do it. Look
-      first whether the ball belongs to a fused group there: a group's fade (`lensFade`,
-      `rendering/gl_programs/extruded_bubble_glass_glsl.py`) takes the size that swells with the music and should take
-      the steady one. Mend it by the size it reads, never by easing the swelling.
 - [ ] **Ice Sheet leaving 0 changes the shafts and Light Veils in one step,** from the open water's to the ice's (45 of
       255 apart on average); the water, the sun and the floes change smoothly.
 - [ ] **One ice lump grows a stretched, glassy neck** (back view at 28 s of the test song, pixels 1470-1540 x 760-835

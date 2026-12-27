@@ -37,7 +37,7 @@ from core.settings.extruded_bubble_camera import camera_axes, resolve_camera_pos
 FOV_Y_DEGREES = 45.0  # narrower photographic comparison; operator visual acceptance still open
 NEAR, FAR = 0.05, 200.0
 SURFACE_Y = WATER_SURFACE_Y
-SHELL_FLOATS, CLUSTER_FLOATS, PROXY_FLOATS = 8, 19, 8
+SHELL_FLOATS, CLUSTER_FLOATS, PROXY_FLOATS = 8, 22, 8
 #: What a row has beside that where frost is drawn (N6.8): the way each shell is turned from the light, and the joins' growth.
 SHELL_ICE, CLUSTER_ICE = 4, 15
 # What a Light Type implies (the lab's "surface" and "deep" modes) and what every scene shares.
@@ -92,6 +92,11 @@ def focal_depth(focus: float) -> float:
     slider can soften the near bubbles of the actual view instead of never touching anything."""
     focus = max(0.0, min(1.0, float(focus)))
     return 2.5 + 3.0 * focus if focus <= 0.5 else 4.0 + 28.0 * (focus - 0.5)
+
+
+def lens_of(parameters: Mapping[str, object]) -> tuple[float, float]:
+    """The depth nearer than which bubbles blur, and how strongly (Focus and Aperture)."""
+    return focal_depth(float(_p(parameters, "focus"))), 0.3 + 2.7 * float(_p(parameters, "aperture"))
 
 
 def scene_light_support(mode: str, light_path, ray_path, sun_below) -> dict[str, object]:
@@ -190,7 +195,7 @@ def scene_knobs(parameters: Mapping[str, object]) -> dict[str, object]:
     knobs.update(cloud_contrast=1.5 + 2.5 * float(_p(parameters, "band_contrast")) if banded else 1.5,
                  cloud_floor=0.03 if banded else 0.12, cloud_glow=1.8 if banded else 1.3, band_freq=9.0,
                  band_gather=float(_p(parameters, "band_gather")) if banded else 0.0)
-    knobs.update(focus=focal_depth(float(_p(parameters, "focus"))), aperture=0.3 + 2.7 * float(_p(parameters, "aperture")))
+    knobs["focus"], knobs["aperture"] = lens_of(parameters)
     return knobs
 
 
@@ -313,7 +318,8 @@ def wake_instances(records) -> np.ndarray:
 
 
 def cluster_instances(records, clusters, beside=None, joins=()) -> np.ndarray:
-    """Physical union members, blend/seed, who the members are and each member's lifetime opacity.
+    """Physical union members, blend/seed, who the members are, each member's lifetime opacity and its steady lens radius (as a
+    bubble's of its own: ``bubble_instances``).
 
     ``beside``: a row for each bubble, its members' at the end of a formation's own; then ``joins``, three numbers a formation
     (both the ice's)."""
@@ -328,10 +334,11 @@ def cluster_instances(records, clusters, beside=None, joins=()) -> np.ndarray:
         blend = .15 * max(m[3] for m in members)
         padded = members + [(0.0, 0.0, 0.0, 0.0)] * (3 - len(members))
         alphas = [row[4] for row in rows] + [0.0] * (3 - len(rows))
+        steady = [row[3] / max(1.0 + row[5], 0.05) for row in rows] + [0.0] * (3 - len(rows))
         # A byte a member: a 256th of the seed it has as a bubble of its own (``bubble_instances``), exact in a float.
         who = sum(int(float(np.float32(row[6] * 0.6180339887 % 1.0)) * 256.0) % 256 << 8 * i for i, row in enumerate(rows))
         out.append(tuple(float(v) for m in padded for v in m) + (float(len(members)), blend,
-                   (rows[0][6] * .618) % 1.0, float(who)) + tuple(alphas))
+                   (rows[0][6] * .618) % 1.0, float(who)) + tuple(alphas) + tuple(steady))
         if beside is not None:
             own = [tuple(beside[j // 8]) for j in slots]
             more.append([float(v) for row in own + own[:1] * (3 - len(own)) for v in row]

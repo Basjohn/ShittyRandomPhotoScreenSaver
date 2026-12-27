@@ -234,12 +234,12 @@ Light the valley is drawn. The habitat's own texts are used with these parts of 
   blades read the same map, softly. The valley keeps `waterCaustics`.
 - **Haze** (`_CLEAR`): the shelf is seen through a little of the water near the stand and through nearly all of it far
   out, so its far edge goes into the water's blue and the reef is a shape in it.
-- **Bubbles near the eye** (`held_small`): none covers more than `WIDEST_SEEN` of the picture's height. A nearer one is
-  drawn smaller about its middle, by its steady radius, its distance and its place in the picture, so it stays a whole
-  bright bubble and its breathing keeps its share. Toward the picture's edge that limit comes down (`EASED`), or the
-  music would swell one there past the frame. Beads are not drawn against the ledge (`uBirthEdge`): a speck before the
-  rock looks printed on it. `uOpenSun` gives the glass a bright edge and more glints here, and each bead a light of its
-  own.
+- **Bubbles near the eye** (`held_small`, the rule in `extruded_bubble_lens.py`): none covers more than `WIDEST_SEEN` of
+  the picture's height. A nearer one is drawn smaller about its middle, by its steady radius, its distance and its place
+  in the picture, so it stays a whole bright bubble and its breathing keeps its share. Toward the picture's edge that
+  limit comes down (`EASED`), or the music would swell one there past the frame. Beads are not drawn against the ledge
+  (`uBirthEdge`): a speck before the rock looks printed on it. `uOpenSun` gives the glass a bright edge and more glints
+  here, and each bead a light of its own.
 - **The surface seen from below** (`shelfSwell`) is seven octaves of long swell. The sky comes through only where a face
   is turned to the eye past the angle at which water mirrors, judged on a calmer copy of the waves so that chop breaks a
   window's edge and does not cut it up, and dimmer toward that edge. All else mirrors the water and the ledge.

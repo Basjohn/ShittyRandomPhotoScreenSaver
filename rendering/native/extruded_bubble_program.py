@@ -35,7 +35,7 @@ DRIFT_OUT = "drift_out"
 #: The record's instance streams: (stream, its count field, its layout's attributes as (name, components)).
 INSTANCE_STREAMS = {
     "shells": (("aSphere", 4), ("aExtra", 2), ("aOpacity", 1), ("aLensRadius", 1)),
-    "clusters": (("aS0", 4), ("aS1", 4), ("aS2", 4), ("aInfo", 4), ("aAlphas", 3)),
+    "clusters": (("aS0", 4), ("aS1", 4), ("aS2", 4), ("aInfo", 4), ("aAlphas", 3), ("aLensRadii", 3)),
     "proxies": (("aPoint", 4), ("aLook", 4)),
 }
 #: What their rows have at the end where frost is drawn (``extruded_bubble_scene.SHELL_ICE``, ``CLUSTER_ICE``).

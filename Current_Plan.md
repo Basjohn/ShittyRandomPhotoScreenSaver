@@ -95,7 +95,8 @@ builders' next tasks always comes from the second line. If the week's usage runs
      newer ones.
   3. [ ] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13) is on in Ice
      Passage; where else is the lead's choice by the Visual Auditor's comparison. With it the [bubble before the
-     lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat.
+     lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat, and the highlight one leaves behind
+     there.
   4. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
 - **Interface, side defects and quality of life:**
   1. [ ] Spline Curve's three [ghost controls that do nothing](Docs/Tasks/SideDefects.md) go; saved values are dropped

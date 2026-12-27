@@ -55,7 +55,7 @@ def _lens(at, radius: float, frame: dict) -> tuple[float, float, bool]:
 
 def _in_layer(shells, clusters, frame: dict) -> bool:
     """Whether the glass draws anything there: a shell by its steady radius, seen in its square (1.05 of its radius); a fused
-    one by its members' widest circle while none of them has faded out."""
+    one by its members' widest circle, of their steady radii too, while none of them has faded out."""
     turned, eye = np.asarray(frame["pose"]["uViewToWorld"]).reshape(3, 3), np.asarray(frame["pose"]["uEye"])
 
     def seen(place, radius):
@@ -66,8 +66,9 @@ def _in_layer(shells, clusters, frame: dict) -> bool:
         if row[5] < 0.5 and row[6] * opacity > 0.0 and circle > 1.5 and seen(row[:3], 1.05 * row[3])[2]:
             return True
     for row in clusters:
-        said = [seen(row[4 * k:4 * k + 3], row[4 * k + 3]) for k in range(int(row[12]))]
-        if min(s[1] for s in said) > 0.0 and max(s[0] for s in said) > 1.5 and any(s[2] for s in said):
+        said = [seen(row[4 * k:4 * k + 3], row[19 + k]) for k in range(int(row[12]))]
+        if min(s[1] for s in said) > 0.0 and max(s[0] for s in said) > 1.5 and any(
+                seen(row[4 * k:4 * k + 3], row[4 * k + 3])[2] for k in range(int(row[12]))):
             return True
     return False
 
@@ -95,13 +96,14 @@ def _frames(count: int, seed: int):
             row[3] = rng.uniform(0.05, 2.0)
             row[:3], row[5], row[6] = ball(row[3]), float(rng.random() < 0.1), float(rng.random() > 0.1)
             row[7] = row[3] * rng.uniform(0.6, 1.4)
-        clusters = np.zeros((int(rng.random() < 0.3), 19), np.float32)
+        clusters = np.zeros((int(rng.random() < 0.3), 22), np.float32)
         for row in clusters:
             members, middle, radius = int(rng.integers(2, 4)), None, rng.uniform(0.1, 1.2)
             row[12], row[13] = members, rng.uniform(0.0, 0.5) * radius
             for k in range(members):
                 middle = ball(radius) if middle is None else middle + rng.normal(size=3) * radius
                 row[4 * k:4 * k + 4] = (*middle, radius * rng.uniform(0.6, 1.2))
+                row[19 + k] = row[4 * k + 3] * rng.uniform(0.6, 1.4)
         yield shells, clusters, frame
 
 

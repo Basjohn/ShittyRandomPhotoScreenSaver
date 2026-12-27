@@ -37,6 +37,14 @@ the snapshot's numbers: no per-bead CPU work. No renderer-owned clock or simulat
 - **Audio.** The body bands are Extruded Bubble's own feed, independent of Dynamic Floor and normalised to the 256
   block (`get_extruded_bubble_body_bands`): with 2D Bubble's feed and the floor off, the lanes sat on their ceilings.
 - **Fused bubbles** ease to 0.72 of the touching separation over 0.35 s and are laid out from the drawn radius.
+- **Near the camera** one module holds the rule for the simulation and the drawing
+  (`widgets/spotify_visualizer/extruded_bubble_lens.py`); the simulation gets the drawn card's own camera.
+  - *Held small* (the ice scene and the kelp shelf): a bubble and its trail are drawn smaller the nearer they are, by
+    its steady radius. Bubbles touch, fuse and bounce as they are drawn, each at its own hold, so joining changes no
+    size and no place.
+  - *Let go* (every look): one in the picture that the lens would dissolve, now or .45 s on, fades out within .55 s and
+    never comes back; another sets out at the inlet. One that only softens stays. All of it, and the glass's own fade
+    there, reads the steady radius, a fused bubble's too, so no beat switches it.
 - **Motion, framing, rays.** The Motion section and per-layer speed (1.2a), the framed viewport (1.3) and the ray
   control model (1.5) of the [motion plan](Motion_Reactivity_Viewport_Plan.md).
 - **BEAM and SCENE** (Emission Geometry and Lighting Coverage, independent choices). BEAM is the default and keeps the

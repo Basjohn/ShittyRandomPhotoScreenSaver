@@ -286,7 +286,7 @@ the run. That explains, it does not judge.
 | Waveform | 22 Dec, 26 Dec | Camera and framing, the floor's lift; then a ribbon divided in 16 across for 8 |
 | Neon Lake | 22 Dec, 26 Dec | Rain and Crescent Gap by intent; then clocks in whole ticks |
 | Extruded Spectrum | 25 Dec | Its cast shadow, drawn since 22 Dec |
-| Extruded Bubble | 22 Dec, 27 Dec | A retired setting; then [the five forms of section 5](#5-a-worked-example) |
+| Extruded Bubble | 22 Dec, 27 Dec twice | A retired setting; [the five forms of section 5](#5-a-worked-example); a bubble is let go for good at the lens, by intent |
 | Bubble, Spectrum, Oscilloscope, Spline Curve | 19 Dec | Named values, on Vulkan |
 
 How each mode's stretches were chosen on 1 Dec, and the build of these tools, is in this guide's older text

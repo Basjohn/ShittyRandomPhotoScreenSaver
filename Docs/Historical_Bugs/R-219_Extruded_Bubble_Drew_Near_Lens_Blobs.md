@@ -21,6 +21,9 @@ and fused clusters. It now eases a shell out as its lens circle grows past `EB_L
 The shell fades and never vanishes at once. Mild near defocus is kept. The logical simulation (radii, identities,
 motion) is untouched.
 
+Since 27 Dec 2026 the simulation goes by the same rule and lets such a bubble go for good: by this fade alone each one
+came back as it left the lens ([Near the camera](../Reference/Extruded_Bubble/README.md)).
+
 Regression bar: `tests/test_extruded_bubble_world_gpu.py`, with the contract rewritten on the operator's rule. These
 assertions replace the old "a near giant draws as full-opacity bokeh" ones:
 - a shell spanning half the view draws in neither pass, on every card size, tall cards included;

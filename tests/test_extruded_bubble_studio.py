@@ -201,7 +201,8 @@ def _direct(fixture_id, values, times):
     for step in SyntheticInputs(fixture_id).steps(max(wanted)):
         snapshot = runtime.advance(onsets=step.onsets, now_ts=step.now, playing=step.playing,
                                    identity=step.identity, source_identity=step.source_identity, controls=controls,
-                                   body_bands=step.body_bands, play_ramping=step.play_ramping)
+                                   body_bands=step.body_bands, play_ramping=step.play_ramping,
+                                   eye=runtime.eye_for(parameters, None))
         for t in wanted:
             if t not in out and step.now >= t - 1e-9:
                 out[t] = frame_digest(build_frame(snapshot, parameters))

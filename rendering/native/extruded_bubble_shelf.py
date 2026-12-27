@@ -30,9 +30,6 @@ SURFACE_FIELD = "shelf_surface"
 CURRENT_WAY = (0.94, 0.342)
 #: The most of the picture's height a bubble covers, however near it drifts.
 WIDEST_SEEN = 0.21
-#: Toward the picture's edge that comes down: from and to where (a share of the way from its middle to its edge), and to
-#: how much of it, so that a bubble the music swells there is not cut off and does not fill the picture.
-EASED_FROM, EASED_TO, EASED = 0.50, 0.80, 0.25
 #: The water over the ledge that bubbles rise in, as the home view sees it (``OpenWater``'s numbers, in order).
 WATER_SEEN = (15.0, 6.5, 32.0, 1.08, 17.0, (-1.5, 12.5))
 #: The haze takes a bubble's glass: from and to how far off, and how much of it.
@@ -221,41 +218,23 @@ def shelf_values(parameters: Mapping[str, Any]) -> dict[str, Any]:
             "shelf_map": (fit.reach / (fit.texel * side), WIDEST, taps, taps)}
 
 
-def held_small(rows, eye, tangent: float, places: tuple[int, ...] = (0,), radii: tuple[int, ...] = (3, 7), axes=None,
-               aspect: float = 1.0, widest: float = WIDEST_SEEN, leads: float = 0.0, largest: bool = False):
+def held_small(rows, eye, tangent: float, bodies: tuple[tuple[int, ...], ...] = ((0, 7, 3),), axes=None, aspect: float = 1.0,
+               widest: float = WIDEST_SEEN, leads: float = 0.0):
     """Instance rows whose bubbles never cover more of the picture than ``widest`` of its height: one that comes
     nearer is drawn smaller about its middle, the more the nearer, so it stays a whole bright bubble and never becomes a
-    ring round the eye. By its steady radius (the last of ``radii``), its distance and where its middle is in the picture
-    (``axes``: the camera's right, up and back; ``aspect``: the picture's), so its breathing keeps its own share. ``places``: where its bodies' places stand in a row (a fused one is drawn in about its first).
-    ``leads``: the steady radius from which one may be seen that wide, a smaller one so much less (0: all alike): what
-    leads a picture leads it from every side, and a small one that comes near is no larger than it. ``largest``: a fused
-    one goes by the largest of its bodies (``places`` and ``radii`` in the same order), wherever it stands in the row: by a
-    small first one the large beside it outgrew the hold on every beat, and was gone at the lens until the next."""
+    ring round the eye (``extruded_bubble_lens.held_share``). ``bodies``: of each body of a row, where its place stands, where
+    its steady radius, and where every other radius that shrinks with it. A fused one's bodies are held each on its own, as they
+    were before they met: the simulation lays them out by the same share, so meeting never changes their size."""
     import numpy as np
+
+    from widgets.spotify_visualizer.extruded_bubble_lens import held_share
 
     if not len(rows):
         return rows
     rows = np.array(rows, dtype=np.float32)
-    middle, own = rows[:, :3].copy(), rows[:, radii[-1]].copy()
-    if largest:
-        which, every = rows[:, list(radii)].argmax(1), np.arange(len(rows))
-        middle = np.stack([rows[:, at:at + 3] for at in places], 1)[every, which]
-        own = rows[:, list(radii)][every, which]
-    toward = middle - np.asarray(eye, dtype=np.float32)
-    away = np.linalg.norm(toward, axis=1)
-    if leads > 0.0:
-        widest = widest * np.clip((own / leads) ** 0.8, 0.1, 1.0)
-    if axes is not None:
-        right, up, back = (toward @ np.asarray(axis, dtype=np.float32) for axis in axes)
-        out = np.maximum(np.abs(right) / aspect, np.abs(up)) / (np.maximum(-back, 0.05) * tangent)
-        t = np.clip((out - EASED_FROM) / (EASED_TO - EASED_FROM), 0.0, 1.0)
-        widest = widest * (1.0 - (1.0 - EASED) * t * t * (3.0 - 2.0 * t))
-    much = own / np.maximum(away * tangent * widest, 1e-3)
-    share = (1.0 + much ** 3) ** (-1.0 / 3.0)
-    for at in places:
-        rows[:, at:at + 3] = middle + (rows[:, at:at + 3] - middle) * share[:, None]
-    for at in radii:
-        rows[:, at] *= share
+    for at, steady, *others in bodies:
+        share = held_share(rows[:, at:at + 3], rows[:, steady], eye, tangent, widest, leads, axes, aspect)
+        rows[:, [steady, *others]] *= share[:, None]
     return rows
 
 

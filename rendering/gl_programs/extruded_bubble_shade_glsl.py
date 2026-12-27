@@ -5,14 +5,13 @@ Pure text, assembled by ``rendering.gl_programs.extruded_bubble_glass_glsl`` and
 """
 from __future__ import annotations
 
+from core.constants.extruded_bubble_world import LENS_COVERS, LENS_FADE as EB_LENS_FADE
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 
 
-# A shell's lens circle, as a share of the near layer's budget, over which it eases out as it nears the camera (no
-# near-lens blobs): fully drawn below the first, gone at the second.
-EB_LENS_FADE = (0.15, 0.45)
 EB_LENS_GLSL = f"""
 const vec2 EB_LENS_FADE = vec2({EB_LENS_FADE[0]}, {EB_LENS_FADE[1]});
+const vec2 EB_LENS_COVERS = vec2({LENS_COVERS[0]}, {LENS_COVERS[1]});
 """ + """
 // Render-only proximity protection. Physical radii, identities and motion stay logical-owned.
 vec2 ebLensAxis(float coordinate, float depth, float radius, float tangent) {
@@ -51,7 +50,7 @@ vec2 ebLens(vec4 sphere, mat4 projection, vec2 frameSize, float focus,
     vec2 extent = max(vec2(0.0), clamp(upper, -1.0, 1.0) - clamp(lower, -1.0, 1.0))
                   * 0.5 * frameSize;
     float share = sqrt(extent.x * extent.y) / max(min(frameSize.x, frameSize.y), 1.0);
-    float wide = smoothstep(0.30, 0.52, share);
+    float wide = smoothstep(EB_LENS_COVERS.x, EB_LENS_COVERS.y, share);
     float circle = max(sceneNearCircle(depth - sphere.w, focus, aperture, circleScale),
                        maxCircle * wide);
     float opacity = 1.0 - smoothstep(0.78, 1.0, share);

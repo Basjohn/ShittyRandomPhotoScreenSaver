@@ -317,6 +317,7 @@ layout(location=1) in vec4 aS1;
 layout(location=2) in vec4 aS2;
 layout(location=3) in vec4 aInfo;     // count, blend, seed, unused
 layout(location=4) in vec3 aAlphas;   // lifetime opacity for each union member
+layout(location=5) in vec3 aLensRadii; // their steady radii for the lens: breathing never refocuses, nor fades one there
 uniform mat3 uWorldToView;
 uniform vec3 uEye;
 uniform mat4 uProjection;
@@ -356,7 +357,7 @@ void main() {
         vSpheres[i] = vec4(uWorldToView * (world[i].xyz - uEye), world[i].w);
         if (i < count) {
             bound = max(bound, distance(centre, world[i].xyz) + world[i].w);
-            vec2 lens = ebLens(vSpheres[i], uProjection, uFrameSize,
+            vec2 lens = ebLens(vec4(vSpheres[i].xyz, aLensRadii[i]), uProjection, uFrameSize,
                               uFocus, uAperture, uNearCoc, uNearMax);
             lensFade = min(lensFade, lens.y);
             circles[i] = lens.x;

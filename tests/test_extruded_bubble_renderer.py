@@ -99,7 +99,10 @@ def test_fused_members_and_faded_bubbles_are_not_shells_and_clusters_carry_physi
     assert clusters[0,:4] == pytest.approx(records[:4])
     assert clusters[0,4:8] == pytest.approx(records[8:12])
     assert clusters[0,8:12].tolist() == [0.]*4
-    assert clusters[0,16:] == pytest.approx((1.,.25,0.))
+    assert clusters[0,16:19] == pytest.approx((1.,.25,0.))
+    assert clusters[0,19:] == pytest.approx((1.,1.,0.))                 # their steady radii, for the lens
+    swelled = scene.cluster_instances((0.,0.,-10.,1.4,1.,.4,1.,1.) + _record(x=1., ident=2., cluster=1.),(2.,0.,1.,-1.))
+    assert swelled[0,3] == pytest.approx(1.4) and swelled[0,19:21] == pytest.approx((1.,1.))
 
 
 def test_ordinary_physical_shells_reach_shared_focus_without_synthetic_near_population():

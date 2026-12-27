@@ -10,6 +10,12 @@ WORLD_MARGIN = 0.25 * WORLD_UNIT
 WATER_SURFACE_Y = 9.0
 SPECKS_FULL = 216000
 SNOW_FULL = 2500
+#: The lens circle, as a share of the widest one, over which a bubble eases out as it nears the camera: whole below the first,
+#: gone at the second (no near-lens blobs). The simulation lets a bubble go by the two and the glass draws by them.
+LENS_FADE = (0.15, 0.45)
+#: How much of the picture a bubble covers (the root of its share of both sides) when that circle begins to widen for it, and
+#: when it is widest.
+LENS_COVERS = (0.30, 0.52)
 
 
 def particle_amount(emission: float) -> float:

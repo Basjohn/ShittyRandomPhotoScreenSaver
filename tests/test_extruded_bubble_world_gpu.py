@@ -123,6 +123,7 @@ def sphere_pixels(qt_app, request):
                 gl.glVertexAttrib4f(2,0,0,0,0)
                 gl.glVertexAttrib4f(3,2,blend,.3,0)
                 gl.glVertexAttrib3f(4,*(alphas or (alpha,alpha,0.)))
+                gl.glVertexAttrib3f(5,radius,second[3] if second else 1e-6,0.)  # the steady radii: the drawn ones
             (gl.glEnable if depth else gl.glDisable)(gl.GL_DEPTH_TEST)
             gl.glDepthMask(True);gl.glDepthFunc(gl.GL_LESS);gl.glClearDepth(occluder_depth)
             gl.glClearColor(0,0,0,0);gl.glClear(gl.GL_COLOR_BUFFER_BIT | gl.GL_DEPTH_BUFFER_BIT)

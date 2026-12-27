@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from operator import is_, itemgetter
 
 from core.abyssal_lanterns import LanternClock, LanternControls
 from core.extruded_ice import IceClock, IceControls
 from core.settings.visualizer_paths import admit_path, direction_of
 from widgets.spotify_visualizer.extruded_bubble_geometry import scene_track_length
+from widgets.spotify_visualizer.extruded_bubble_lens import Eye
 from widgets.spotify_visualizer.extruded_bubble_simulation import (
     ExtrudedBubbleControls,
     ExtrudedBubbleSimulation,
@@ -121,9 +123,6 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
     )
 
 
-_ABSENT = object()
-
-
 class _ReadRecorder:
     """The parameters as ``controls_from_parameters`` reads them, noting every key it reads and what it found."""
 
@@ -131,11 +130,11 @@ class _ReadRecorder:
 
     def __init__(self, values) -> None:
         self._values = values
-        self.reads: list[tuple[str, object]] = []
+        self.reads: dict[str, object] = {}
 
     def __getitem__(self, key):
         value = self._values[key]
-        self.reads.append((key, value))
+        self.reads[key] = value
         return value
 
 
@@ -155,7 +154,7 @@ class ExtrudedBubbleFrameRuntime(RetirableFrameRuntime):
         self._identity: tuple | None = None
         self._last_ts: float | None = None
         self._latest = ExtrudedBubbleSnapshot()
-        self._controls: tuple[tuple[tuple[str, object], ...], ExtrudedBubbleControls] | None = None
+        self._resolved: dict[str, tuple] = {}      # ``_kept``: what else it is of, what it read of the parameters, and what it gave
         # The capture's renderer parameters, frozen on the logical thread (unchanged fields are not refrozen).
         self.parameter_fields = FrozenFieldsMemo()
 
@@ -168,20 +167,27 @@ class ExtrudedBubbleFrameRuntime(RetirableFrameRuntime):
         resolving afresh then fails on it). A pure function of what it read, so the result is always what resolving
         afresh returns.
         """
-        cached = self._controls
-        if cached is not None:
-            reads, controls = cached
-            get = parameters.get
-            for key, value in reads:
-                now = get(key, _ABSENT)
-                if now is _ABSENT or not strictly_equal_render_value(now, value):
-                    break
-            else:
-                return controls
+        return self._kept("controls", controls_from_parameters, parameters)
+
+    def eye_for(self, parameters, view) -> Eye:
+        """The camera the card is drawn with (``extruded_bubble_values.eye_of``), kept as the controls are. ``view``: the drawn
+        card's ``FramedView``; None before one is drawn, which is then taken to be a wide one."""
+        from rendering.native.extruded_bubble_values import eye_of
+
+        aspect, aperture = (16.0 / 9.0, 1.0) if view is None else (view.pixel_aspect, view.extent_aperture_scale)
+        return self._kept("eye", eye_of, parameters, aspect, aperture)
+
+    def _kept(self, name: str, resolve, parameters, *rest):
+        cached = self._resolved.get(name)
+        if cached is not None and cached[0] == rest:
+            _rest, pick, read, fixed, found = cached
+            now = pick(parameters)
+            if fixed and all(map(is_, now, read)) or all(map(strictly_equal_render_value, now, read)):
+                return found
         recorder = _ReadRecorder(parameters)
-        controls = controls_from_parameters(recorder)
-        self._controls = (tuple(recorder.reads), controls)
-        return controls
+        found, read = resolve(recorder, *rest), tuple(recorder.reads.values())
+        self._resolved[name] = (rest, itemgetter(*recorder.reads), read, all(map(strictly_equal_render_value, read, read)), found)
+        return found
 
     def reset(self) -> None:
         self._simulation.reset()
@@ -210,7 +216,7 @@ class ExtrudedBubbleFrameRuntime(RetirableFrameRuntime):
                 identity: tuple[int, int, int], source_identity: tuple[int, int],
                 controls: ExtrudedBubbleControls,
                 body_bands: tuple[float, float, float],
-                play_ramping: bool = False) -> ExtrudedBubbleSnapshot | None:
+                play_ramping: bool = False, eye: Eye | None = None) -> ExtrudedBubbleSnapshot | None:
         now = float(now_ts)
         if not math.isfinite(now):
             raise ValueError("Extruded Bubble capture time must be finite")
@@ -236,7 +242,7 @@ class ExtrudedBubbleFrameRuntime(RetirableFrameRuntime):
         music = MusicInput(dt, live, passage_intensity_from_body_bands(body_bands) if live else 0.0, tuple(taken) if live else (),
                            tuple(body_bands) if live else (0.0, 0.0, 0.0),
                            bool(play_ramping) if live else False)
-        self._latest = self._simulation.advance(music, controls)
+        self._latest = self._simulation.advance(music, controls, eye)
         if controls.lanterns is not None:
             self._latest = replace(self._latest, lanterns=self._lanterns.advance(
                 dt, controls.lanterns, live, music.body_bands, music.onsets))

@@ -479,7 +479,7 @@ def _capture_extruded_bubble(
         play_ramping=bool(ramp_getter()) if context.playing and callable(ramp_getter) else False,
         identity=(context.runtime_generation, context.engine_generation, context.activation_id),
         source_identity=(context.source_generation, context.source_activation_id),
-        controls=runtime.controls_for(parameters),
+        controls=runtime.controls_for(parameters), eye=runtime.eye_for(parameters, controller.framed_view),
     )
     if snapshot is None or controller.peek_logical_mode_state("extruded_bubble") is not runtime:
         return None

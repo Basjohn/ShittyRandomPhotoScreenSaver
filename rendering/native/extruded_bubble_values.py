@@ -311,17 +311,18 @@ def near_layer_holds(shells, clusters, pose: Mapping[str, Any], tan, knobs: Mapp
     """Whether any body of the frame may stand in the glass's near layer: while none does the layer is neither drawn nor
     spread over the picture. By the glass's own rule (``ebLens`` and the two vertex stages that read it): a body whose lens
     circle is over 1.5 pixels, for its nearness or for the share of the picture it covers, until the circle comes to
-    EB_LENS_FADE's end and the body has faded out; a fused one by all its members. ``widest``: the layer's widest circle
+    LENS_FADE's end and the body has faded out; a fused one by all its members. ``widest``: the layer's widest circle
     (``_near_spread``). The shells are sifted together by their depth alone; the few left are asked one by one."""
     import numpy as np
 
-    from rendering.gl_programs.extruded_bubble_shade_glsl import EB_LENS_FADE
+    from core.constants.extruded_bubble_world import LENS_COVERS, LENS_FADE
+    from widgets.spotify_visualizer.extruded_bubble_lens import covers, nearness_circle
 
     (wide, high), turned = tan, pose["uViewToWorld"]
     (rx, ry, rz), (ux, uy, uz), (bx, by, bz), (ex, ey, ez) = turned[0:3], turned[3:6], turned[6:9], pose["uEye"]
     over, up = math.hypot(1.0, wide), math.hypot(1.0, high)
-    scale = max(widest / 1.6 * float(knobs.get("aperture", 3.0)) / 3.0, 1e-6)      # ``settings_values``: near_coc
-    focus, aspect, least, gone = float(knobs.get("focus", 4.2)), wide / high, NEAR_CIRCLE / widest, 1.02 * EB_LENS_FADE[1]
+    focus, aperture = float(knobs.get("focus", 4.2)), float(knobs.get("aperture", 3.0))
+    scale, least, gone = max(widest * aperture / 4.8, 1e-6), NEAR_CIRCLE / widest, 1.02 * LENS_FADE[1]     # ``settings_values``: near_coc
 
     def front_at(circle: float) -> float:
         """How near the front of a body is whose circle is this share of the widest."""
@@ -336,21 +337,10 @@ def near_layer_holds(shells, clusters, pose: Mapping[str, Any], tan, knobs: Mapp
         return abs(at[0]) - wide * at[2] < over * reach and abs(at[1]) - high * at[2] < up * reach
 
     def circle(at: tuple[float, float, float], size: float) -> float:
-        """The lens circle of one body as a share of the widest."""
-        away, span = at[2], 1.0
-        front, under = away - size, away * away - size * size
-        for middle, t in ((at[0], wide), (at[1], high)):
-            if away > size * 1.00001:
-                root = size * math.sqrt(middle * middle + under)
-                low, top = max((middle * away - root) / (under * t), -1.0), min((middle * away + root) / (under * t), 1.0)
-            elif (off := math.hypot(middle, away)) <= size:          # round the eye: all of the picture
-                low, top = -1.0, 1.0
-            else:                                                    # across the lens's plane beside it: by its angles
-                aside, half, edge = math.atan2(middle, away), math.asin(size / off), math.atan(t)
-                low, top = (math.tan(min(max(v, -edge), edge)) / t for v in (aside - half, aside + half))
-            span *= max(top - low, 0.0)
-        share = min(max((0.5 * math.sqrt(span * aspect) / min(aspect, 1.0) - 0.30) / 0.22, 0.0), 1.0)
-        return max(scale * max(focus - front, 0.0) / max(front, 2.5) / widest, share * share * (3.0 - 2.0 * share))
+        """The lens circle of one body as a share of the widest one: for its nearness or for what it covers of the picture."""
+        begins, full = LENS_COVERS
+        share = min(max((covers(*at, size, wide, high) - begins) / (full - begins), 0.0), 1.0)
+        return max(nearness_circle(at[2] - size, focus, aperture), share * share * (3.0 - 2.0 * share))
 
     steady, large = shells[:, 7], math.sqrt(over * up) / (0.29 * min(tan))           # nearer than large of it, it covers .30
     front = (ex * bx + ey * by + ez * bz) - shells[:, :3] @ np.array((bx, by, bz), np.float32) - steady
@@ -360,18 +350,15 @@ def near_layer_holds(shells, clusters, pose: Mapping[str, Any], tan, knobs: Mapp
         if on_picture(at, NEAR_SQUARE * radius) and kind < 0.5 and opacity > 0.0 and least < circle(at, size) < gone:
             return True
     for row in clusters.tolist():
-        members = [(place(*row[k:k + 3]), row[k + 3]) for k in range(0, 4 * int(row[12]), 4)]
-        if (any(on_picture(at, size + row[13]) for at, size in members)              # its blend swells it
-                and least < max(circle(at, size) for at, size in members) < gone):
+        members = [(place(*row[4 * k:4 * k + 3]), row[4 * k + 3], row[19 + k]) for k in range(int(row[12]))]
+        if (any(on_picture(at, size + row[13]) for at, size, _rest in members)              # its blend swells it
+                and least < max(circle(at, rest) for at, _size, rest in members) < gone):
             return True
     return False
 
 
 #: How much of the picture's height a bubble of the ice scene covers at most: its largest are far larger than the rest.
 ICE_WIDEST = 0.36
-#: And a fused one: the lens lets a bubble go from 0.38 of the picture on, a fused one by the size it is drawn, swelled, where
-#: one alone goes by its size at rest. So with its swell and the widening toward the picture's edge it stays under that.
-ICE_FUSED_WIDEST = 0.30
 #: And a bead: a string's or a trail's keeps the size it has in the middle distance.
 ICE_BEAD_WIDEST = 0.013
 #: A string of beads begins to fade so far under the lowest of the floes (units), and is gone where that hangs.
@@ -391,37 +378,52 @@ def beads_under_ice(parameters, tangent: float) -> tuple[float, float, float]:
     return (gone - ICE_STRINGS_FADE, gone, ICE_BEAD_WIDEST * tangent)
 
 
-def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clusters, wakes, pale: bool = True) -> tuple:
-    """The shelf's bubbles as near as they may come (``extruded_bubble_shelf.held_small``), and as pale as they are far; the ice
-    scene's (without ``pale``) only the first, and each one's tail with its beads as small as it is."""
+def _hold(parameters) -> tuple[float, float]:
+    """How much of the picture's height a bubble of this scene covers at most near the eye, and the steady radius that may be seen
+    that wide (``extruded_bubble_lens.held_share``); (0, 0) where none is held."""
+    from rendering.native.extruded_bubble_shelf import WIDEST_SEEN, on_shelf
+
+    if on_shelf(parameters):
+        return WIDEST_SEEN, 0.0
+    if not {"sheet", "lumps"} & {*ice_parts(parameters)}:
+        return 0.0, 0.0
+    if not ice_ordered(parameters):          # led or not: the switch moves no bubble that is there
+        return ICE_WIDEST, 0.0
+    from widgets.spotify_visualizer.extruded_bubble_simulation import LEADS
+
+    return ICE_WIDEST, LEADS * max(0.5, min(2.0, float(_own(parameters, "large_size"))))
+
+
+def _eye(parameters, at, turned, tan) -> Any:
+    from rendering.gl_programs.extruded_bubble_scene import lens_of
+    from widgets.spotify_visualizer.extruded_bubble_lens import Eye
+
+    return Eye(tuple(at), tuple(turned[0:3]), tuple(turned[3:6]), tuple(turned[6:9]), float(tan[0]), float(tan[1]), *lens_of(parameters), *_hold(parameters))
+
+
+def eye_of(parameters, aspect: float, aperture: float) -> Any:
+    """The camera a card of pixel ``aspect`` and ``aperture`` is drawn with, for the simulation (``extruded_bubble_lens.Eye``)."""
+    from rendering.gl_programs.extruded_bubble_scene import parameter_camera
+
+    turned, _view, at, tan, _projection = parameter_camera(parameters, aspect, aperture)
+    return _eye(parameters, at, turned, tan)
+
+
+def _held_small(eye: Any, shells, clusters, wakes) -> tuple:
+    """The bubbles of a scene that holds them near the eye as they are drawn there (``extruded_bubble_shelf.held_small``), each
+    one's tail with its beads as small as it is, and what joins a fused one's bodies as small as its largest."""
     import numpy as np
 
     from core.constants.extruded_bubble_world import WAKE_RADIUS
-    from rendering.native.extruded_bubble_shelf import WIDEST_SEEN, held_small, paled
+    from rendering.native.extruded_bubble_shelf import held_small
 
-    tangent = math.tan(math.radians(0.5 * float(_own(parameters, "camera_fov")))) * float(geometry["aperture"])
-    card_w, card_h = geometry.get("card_size", geometry["size"])
-    turned = pose["uViewToWorld"]
-    seen = {"axes": (turned[0:3], turned[3:6], turned[6:9]), "aspect": card_w / card_h}
-    seen["widest"] = WIDEST_SEEN if pale else ICE_WIDEST
-    if not pale and ice_ordered(parameters):          # led or not: the switch moves no bubble that is there
-        from widgets.spotify_visualizer.extruded_bubble_simulation import LEADS
-
-        seen["leads"] = LEADS * max(0.5, min(2.0, float(_own(parameters, "large_size"))))
-    # A fused one by one of its bodies, then what joins them (its blend) by the same: the shelf's by its first, the ice scene's
-    # by its largest.
-    shells = held_small(shells, pose["uEye"], tangent, **seen)
-    if not pale:
-        blend = clusters[:, 13] / np.maximum(clusters[:, 3], 1e-6) if len(clusters) else None
-        clusters = held_small(clusters, pose["uEye"], tangent, places=(0, 4, 8), radii=(3, 7, 11), largest=True,
-                              **{**seen, "widest": ICE_FUSED_WIDEST})
-        if blend is not None:
-            clusters[:, 13] = blend * clusters[:, 3]
-    else:
-        clusters = held_small(clusters, pose["uEye"], tangent, places=(0, 4, 8), radii=(7, 11, 13, 3), **seen)
-    if pale:
-        return paled(shells, pose["uEye"], (6,)), paled(clusters, pose["uEye"], (16, 17, 18)), wakes
-    return shells, clusters, held_small(wakes, pose["uEye"], tangent, radii=(3, WAKE_RADIUS, 7), **seen)
+    seen = {"axes": (eye.right, eye.up, eye.back), "aspect": eye.wide / eye.high, "widest": eye.held, "leads": eye.leads}
+    shells = held_small(shells, eye.at, eye.high, **seen)
+    if len(clusters):
+        own = clusters[:, (3, 7, 11)].max(1)
+        clusters = held_small(clusters, eye.at, eye.high, ((0, 19, 3), (4, 20, 7), (8, 21, 11)), **seen)
+        clusters[:, 13] *= clusters[:, (3, 7, 11)].max(1) / np.maximum(own, 1e-6)
+    return shells, clusters, held_small(wakes, eye.at, eye.high, ((0, 7, 3, WAKE_RADIUS),), **seen)
 
 
 @functools.lru_cache(maxsize=1024)
@@ -782,7 +784,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import extruded_bubble as eb
     from rendering.quick.visualizer.implementations.extruded_bubble_drift_solver import drift_layout
-    from rendering.native.extruded_bubble_shelf import on_shelf, surface_fields, surface_travel
+    from rendering.native.extruded_bubble_shelf import on_shelf, paled, surface_fields, surface_travel
     from widgets.spotify_visualizer.extruded_bubble_geometry import scene_source_face_weights, stream_basis
     from widgets.spotify_visualizer.extruded_bubble_material_paths import chain_draw_count
 
@@ -798,10 +800,11 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     clusters = cluster_instances(state.bubbles, state.clusters, away, state.ice_joins)
     pose, view_pose, speck_pose, tan = _pose_values(parameters, scene, geometry)
     wakes = came = wake_instances(state.wakes)
-    if on_shelf(parameters):
-        shells, clusters, wakes = _held_small(parameters, geometry, pose, shells, clusters, wakes)
-    elif iced & {"sheet", "lumps"}:                          # no bubble of the ice scene fills the view (operator, 23 Dec)
-        shells, clusters, wakes = _held_small(parameters, geometry, pose, shells, clusters, wakes, pale=False)
+    eye = _eye(parameters, pose["uEye"], pose["uViewToWorld"], tan)
+    if eye.held > 0.0:                                       # no bubble of the ice scene fills the view (operator, 23 Dec)
+        shells, clusters, wakes = _held_small(eye, shells, clusters, wakes)
+    if on_shelf(parameters):                                 # and the shelf's are as pale as they are far
+        shells, clusters = paled(shells, eye.at, (6,)), paled(clusters, eye.at, (16, 17, 18))
     rows = {"shells": shells[:eb._SHELL_CAPACITY],
             "wakes": wakes[:eb.MAX_BUBBLES * 2],
             "soft_tails": soft_tails(came, wakes, scene["soft_tails"], state.stream, leans_of(state))[:eb.MAX_BUBBLES * 2],

@@ -504,7 +504,8 @@ class ExtrudedBubbleStudioEvaluator(ExactReplay):
         snapshot = self._runtime.advance(onsets=step.onsets if onsets is None else onsets, now_ts=step.now,
                                          playing=step.playing, identity=step.identity,
                                          source_identity=step.source_identity, controls=self._controls,
-                                         body_bands=step.body_bands, play_ramping=step.play_ramping)
+                                         body_bands=step.body_bands, play_ramping=step.play_ramping,
+                                         eye=self._runtime.eye_for(self._frozen, None))
         self.steps_run += 1
         return snapshot
 
@@ -541,8 +542,8 @@ class ExtrudedBubbleStudioEvaluator(ExactReplay):
         ``exact``: the production runtime replayed from the fixture start with these values' simulation controls,
         so equal fixture/values/time give equal frames; with a frame budget the replay may take several evaluations
         (``converging``), the last frame shown staying meanwhile. A values change that leaves the simulation controls
-        equal (light, water, glass, lens, camera...) only re-presents the same logical instant: the simulation would
-        step identically. ``exact=False`` (a live gesture) re-publishes the current step with new controls (dt = 0,
+        equal (light, water, glass...) only re-presents the same logical instant: the simulation would step identically.
+        The camera and its lens do so too and reach the bubbles near it from the next step on, as in the saver. ``exact=False`` (a live gesture) re-publishes the current step with new controls (dt = 0,
         no time moves) instead of replaying, and so does any change while playing (``PassRestart``)."""
         deadline = self._deadline()
         time = self._history_time(time)
