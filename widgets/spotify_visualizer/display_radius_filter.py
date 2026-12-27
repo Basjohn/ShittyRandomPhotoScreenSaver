@@ -37,9 +37,9 @@ WOBBLE_DECAY_HZ = 0.7
 # decay speed might also help"). A beat is never held back; the down-and-up churn between beats becomes a gentle sag.
 DECAY_MAX_S = 0.35
 # Soft Fall (optional, 0 = off; Extruded Bubble's large ones): the deadband holds a size until the music has clearly
-# fallen and then lets it go at full speed, which on a large bubble is a stand and a jerk on every beat (operator, 27 Dec:
-# "judders on the way down"). With it there is no band: the drawn radius follows a rise at once, as ever, and a fall
-# gathers its speed over up to SOFT_FALL_MAX_S. What a wobble does in between, that slow start swallows.
+# fallen and Decay then lets it go at its full speed: a small jerk, the larger the bubble is seen (operator, 27 Dec:
+# "judders on the way down"). With it a fall gathers its speed over up to SOFT_FALL_MAX_S. The filter before it is the same,
+# band and all: without the band every small tremor of the music came through and each swell ended in a corner.
 SOFT_FALL_MAX_S = 0.24
 
 
@@ -79,7 +79,7 @@ def decay_step(drawn: float, filtered: float, dt: float, decay: float) -> float:
 
 def soft_fall(drawn: float, speed: float, filtered: float, dt: float, decay: float, soft: float) -> tuple[float, float]:
     """``decay_step`` with a fall that begins gently: (the radius to draw, how fast it falls now, a second). ``soft``: 0..1
-    (> 0)."""
+    (> 0). A rise is drawn at once, as ever."""
     if filtered >= drawn or dt <= 0.0:
         return filtered, 0.0
     wanted = (drawn - filtered) / max(DECAY_MAX_S * min(1.0, decay), dt)

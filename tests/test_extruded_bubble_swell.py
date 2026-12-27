@@ -15,13 +15,14 @@ STREAM = ExtrudedBubbleControls(large_count=(0.0, 0.0), mid_count=(0.0, 0.0), em
                                 decay=0.8, collision_scope="off")
 
 
-def _run(controls, *bubbles, clusters=None, beats=True, seconds=6.0):
-    """Each step's bubbles, who -> (x, how large it is drawn, its pace), through music that beats or is held loud."""
+def _run(controls, *bubbles, clusters=None, beats=True, seconds=6.0, tremor=0.0):
+    """Each step's bubbles, who -> (x, how large it is drawn, its pace), through music that beats or is held loud, and trembles."""
     made = ExtrudedBubbleSimulation(3)
     made._filled, made._bubbles, made._clusters = True, list(bubbles), dict(clusters or {})
     said = []
     for step in range(round(seconds / STEP)):
         loud = 0.9 if not beats else 0.25 + 0.7 * (math.fmod(step * STEP, 0.75) < 0.2)
+        loud += tremor * math.sin(step * 0.9)
         made.advance(MusicInput(STEP, True, loud, body_bands=(loud, 0.6 * loud, 0.4 * loud)), controls)
         said.append({b.ident: (b.x, b.visual_radius, b.pace) for b in made._bubbles})
     return said
@@ -85,6 +86,18 @@ def test_a_formation_goes_as_one_by_its_largest():
     assert all(step[1][2] == step[4][2] for step in said) and said[-1][1][2] > 1.3
 
 
+def test_a_formation_is_carried_on_by_its_largest_shrinking_too():
+    def pair():
+        return (_big(cluster=1), _Bubble(4, False, -8.8, 0.0, 0.0, 0.5, 0.0, alpha=1.0, current_radius=0.5, visual_radius=0.5, cluster=1))
+
+    def joined():
+        return {1: _Cluster(1, -9.9, 0.0, 0.0, [1, 4], [(1, 4, (1.0, 0.0, 0.0), 0.72)])}
+
+    still, pushed = (_run(replace(STREAM, swell_push=push), *pair(), clusters=joined()) for push in (0.0, 1.0))
+    breathed = sum(abs(b[1][1] - a[1][1]) for a, b in zip(still, still[1:]))
+    assert breathed > 2.0 and _way(pushed) - _way(still) == pytest.approx(breathed, rel=0.2)
+
+
 def test_one_that_is_held_quicker_is_let_go_at_the_lens_sooner_and_a_beat_decides_nothing():
     """It is asked about where it will be. A push is over in a moment: taken for its pace, a loud beat sent bubbles away that
     would never have come near."""
@@ -102,5 +115,5 @@ def test_one_that_is_held_quicker_is_let_go_at_the_lens_sooner_and_a_beat_decide
     plain = leaves_at()
     assert leaves_at(1.8, swell_pace=1.0) == pytest.approx(plain - 0.9, abs=0.15)      # three times as fast: .45 s of that much more way
     assert leaves_at(1.8, pace=20.0, swell_push=1.0) == plain                          # in the middle of a push
-    assert leaves_at(owed=0.4, swell_push=1.0) == pytest.approx(plain - 0.4, abs=0.1)  # but for the way it still has to give
+    assert leaves_at(owed=0.4, swell_push=1.0) == pytest.approx(plain - 0.2, abs=0.1)  # but for what comes of its way by then
     assert leaves_at(1.8, pace=5.0, owed=0.4) == plain                                 # and nothing is left of either once they are off

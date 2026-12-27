@@ -74,6 +74,7 @@ _STREAM_DRIVE_MIDPOINT = 0.68  # fixed midpoint of the combined stream body sign
 _STREAM_SPEED_ATTACK = 0.22    # seconds, with a continuous rise even on a full-energy step
 _POP_SECONDS = 2.4         # extremely gentle opacity retirement, never geometric implosion
 _PUSH_EASES = 0.60         # seconds over which a breath's push reaches the bubble: about as long as a big one takes to shrink
+_PUSHED_BY_THEN = 1.0 - math.exp(-FAREWELL_AHEAD / _PUSH_EASES)      # how much of what is owed has come when the farewell looks ahead
 # Contact separation: a bounced (or popped) pair moves apart along its contact normal with a decaying
 # separation velocity, and any remaining overlap is corrected within about a tenth of a second.
 _SEPARATION_SPEED = (0.15, 0.6)   # x WORLD_UNIT per second, scaled by overlap
@@ -152,8 +153,8 @@ class ExtrudedBubbleControls:
     ice: IceControls | None = None           # the ice's, the same way
     led: bool = False                        # the ice scene's order: one bubble leads, the rest keep ways of their own
     drift_ice: tuple[float, float] | None = None   # Drift's share for the ice's lumps and its finest bubbles; None: there are none
-    soft_fall: float = 0.0                  # how gently a big bubble begins to shrink after a swell; 0: held, then let go
-    swell_push: float = 0.0                 # how much of a big bubble's breath carries it on: at 1 its front edge never comes back as it shrinks
+    soft_fall: float = 0.0                  # how gently a big bubble begins to shrink after a swell; 0: at full speed
+    swell_push: float = 0.0                 # how much of a big bubble's breath carries it on: at 1 its front edge hardly comes back as it shrinks
     swell_pace: float = 0.0                 # how much faster it goes the larger the music makes it: at 1 as much as it grows
     dissolves: bool = False                  # a bubble that meets the surface dissolves there and does not fade
     fades_down: bool = False                 # or it fades there from its top down, and not all of it alike
@@ -1324,12 +1325,12 @@ class ExtrudedBubbleSimulation:
                 (filtered, b.display_latch, b.display_dir, b.display_speed, b.display_hold,
                  _held) = filter_step(filtered, b.display_latch, b.display_dir, b.display_speed, b.display_hold, current,
                                       b.radius, visual_smoothing,
-                    filter_dt, 0.0 if soft > 0.0 and b.large else DISPLAY_REVERSAL_BAND, move_alpha, 0.75 + 0.5 * size_t, 1e-6, extra)
+                    filter_dt, DISPLAY_REVERSAL_BAND, move_alpha, 0.75 + 0.5 * size_t, 1e-6, extra)
                 b.display_filtered = filtered
                 if soft > 0.0 and b.large:
                     b.visual_radius, b.display_fall = soft_fall(shown, b.display_fall, filtered, filter_dt, decay, soft)
                 else:
-                    b.visual_radius = decay_step(shown, filtered, filter_dt, decay)
+                    b.visual_radius, b.display_fall = decay_step(shown, filtered, filter_dt, decay), 0.0
         t = self._motion_phase
         steering = controls.drift_direction if controls.drift_direction in DRIFT_DIRECTIONS else "wander"
         meander = 1.0 if steering == "wander" else _STEERED_WANDER
@@ -1494,7 +1495,7 @@ class ExtrudedBubbleSimulation:
             """How many times as far as the water a swell takes it until then: by the pace it holds and by what is left of a push,
             never by a push's own speed, which is over long before: a beat would decide who goes."""
             more = controls.swell_pace * max(0.0, b.visual_radius / b.radius - 1.0) if b.large else 0.0
-            owed = (self._clusters[b.cluster] if b.cluster >= 0 else b).owed if controls.swell_push > 0.0 else 0.0
+            owed = _PUSHED_BY_THEN * (self._clusters[b.cluster] if b.cluster >= 0 else b).owed if controls.swell_push > 0.0 else 0.0
             return 1.0 + more + (owed / reach if reach > 0.0 else 0.0)
 
         on = eye.focus + reach * max(map(farther, self._bubbles), default=1.0)

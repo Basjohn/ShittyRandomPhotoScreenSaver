@@ -2121,7 +2121,7 @@ _EXTRUDED_BUBBLE = ModeSettings(
         Slider("extruded_bubble_swell_push", "Swell Push:", 0.0, 2.0, bucket="reaction", suffix="x",
                tooltip='How far its breath carries a large bubble on, the way it already goes, over about as long as it takes to '
                        'shrink. At 0 it breathes to all sides alike, so its front edge comes back whenever it shrinks and it '
-                       'seems to stand; at 1x that edge never comes back; above that each breath is a stroke forward.'),
+                       'seems to stand; at 1x that edge hardly comes back; above that each breath is a stroke forward.'),
         Slider("extruded_bubble_swell_pace", "Swell Pace:", 0.0, 2.0, bucket="reaction", suffix="x",
                tooltip='How much faster a large bubble goes while the music holds it large, stream and drift alike. 0 moves it as fast as the small ones, which looks slow for its size; 1x quickens it as much as it has grown. For sustained passages; Swell Push is for the beats.'),
         Slider("extruded_bubble_idle", "Idle Energy:", 0.0, 1.0, bucket="reaction",

@@ -21,19 +21,17 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 <a id="ice-passage-breath"></a>
 - [~] **Ice Passage's bubbles react worse than Preset 1's** (operator, 27 Dec: "when the newly added push triggers it is
-      too fast to decay and the breathing that does occur judders on the way down"). Built, waits for the operator's eye
-      on their own music. Measured on recorded songs, big bubbles only:
-      - *The judder:* after a swell the size stood still and was then let go at full speed, twice as hard as in Preset 1
-        (the operator saw it first, in the curve's flat pieces). **Soft Fall**, a control of its own beside Decay, lets
-        it ease into the fall: the edge's jump there from 42 px/s a step to 5 (Preset 1: 31), a swell as large and as
-        early as before.
-      - *The push:* it was spent in a tenth of a second and braked the bubble four times as hard as Preset 1 ever moves.
-        Swell Push now lasts about as long as the fall and carries on by the shrinking too, so the front edge no longer
-        runs backwards (a fifth to a quarter of every fall before).
-      - Ice Passage has Soft Fall at 50 % and Swell Push at .35x (it was .18x, of the old kind). Presets 1 to 12 give
-        the same snapshots to the bit.
-      - Not touched, the operator's own choice: Breathing begins at .14 there and at .3 in Preset 1. Up to .5 a higher
-        start makes the quiet bubble smaller, so the same beat reads as a larger swell.
+      too fast to decay and the breathing that does occur judders on the way down"; Preset 1 "has the ideal smooth yet
+      very reactive motion"). Built, waits for the operator's eye on their own music. Big bubbles on two recorded songs,
+      Preset 1, Ice Passage before, Ice Passage now:
+      - *How far a swell goes:* 2.4 to 2.5 times the size at rest, 1.9 to 2.1, 2.4 to 2.5. Its Breathing rested at .14;
+        it rests at .30 now, as Preset 1's.
+      - *The jolt as the push runs out:* 44 to 48 px/s², 127 to 152, 34 to 59. It was spent in a tenth of a second; it
+        now lasts about as long as the bubble shrinks and carries on by the shrinking too. Swell Push .30x (it was .18x,
+        of the old kind).
+      - *The jerk as a bubble begins to shrink:* 30, 32, 7 px/s a step. **Soft Fall**, a control of its own beside
+        Decay, 30 % there and 0 everywhere else.
+      - Presets 1 to 12 give the same snapshots to the bit.
 - [ ] **A bubble before the lens may cover half the view on a loud beat.**
       R-219 fades a bubble that takes more than 0.30 of the view (gone at 0.52), but by its steady radius (on purpose: a
       breath must not refocus the lens), while it is drawn with its breath on it: up to 3.3 times as large with a wide

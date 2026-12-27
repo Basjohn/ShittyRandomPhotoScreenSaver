@@ -111,13 +111,13 @@ def test_softer_begins_slower_and_the_frame_rate_does_not_matter():
     assert _fall(0.5)[-1] == pytest.approx(_fall(0.5, DT / 2.0)[-1], abs=0.01)
 
 
-def _large_and_small(**changes):
+def _large_and_small(tremor=0.0, **changes):
     from tests.test_extruded_bubble_swell import STREAM, _big, _run, _small
 
-    return _run(replace(STREAM, **changes), _big(), _small())
+    return _run(replace(STREAM, **changes), _big(), _small(), tremor=tremor)
 
 
-def test_a_large_bubble_no_longer_stands_and_is_let_go_and_its_swells_arrive_as_they_did():
+def test_a_large_bubble_begins_to_shrink_gently_and_its_swells_arrive_as_they_did():
     now, soft = _large_and_small(), _large_and_small(soft_fall=0.5)
 
     def lets_go(said):
@@ -134,3 +134,21 @@ def test_a_large_bubble_no_longer_stands_and_is_let_go_and_its_swells_arrive_as_
     assert swells(now) and min(swells(soft)) <= min(swells(now))
     assert max(step[1][1] for step in soft) >= 0.97 * max(step[1][1] for step in now)
     assert [step[2] for step in soft] == [step[2] for step in now]        # a small one is drawn as it was, to the bit
+
+
+def test_a_tremor_in_the_music_shows_no_more_with_a_soft_fall():
+    """Tried without the filter's band, the small rises inside a fall came through and each began the fall anew."""
+    def rises(said):
+        size = [step[1][1] for step in said]
+        return sum(1 for a, b, c in zip(size, size[1:], size[2:]) if b < a - 1e-6 and c > b + 1e-6)
+
+    now, soft = _large_and_small(tremor=0.05), _large_and_small(tremor=0.05, soft_fall=0.5)
+    assert rises(soft) <= rises(now) + 1
+
+
+def test_the_presets_value_reaches_the_bubbles():
+    from core.settings.default_contract import require_canonical_default
+    from widgets.spotify_visualizer.extruded_bubble_frame_runtime import controls_from_parameters
+
+    own = dict(require_canonical_default("widgets.spotify_visualizer"))
+    assert controls_from_parameters({**own, "extruded_bubble_soft_fall": 0.7}).soft_fall == 0.7

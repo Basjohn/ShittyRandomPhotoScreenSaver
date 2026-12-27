@@ -58,10 +58,10 @@ the snapshot's numbers: no per-bead CPU work. No renderer-owned clock or simulat
   to shrink (27 Dec: given out in a tenth of a second and for the growing alone it was over at once, and the front edge
   ran backwards in every fall); Swell Pace quickens stream and drift by as much as it is larger than its nominal size. A
   formation goes by its largest; births and the farewell at the lens reckon with the pace.
-- **Soft Fall** (`display_radius_filter.soft_fall`, large bubbles, 0 = off; on in Ice Passage): the display filter holds
-  a size until the music has clearly fallen and then lets it go at full speed. On Ice Passage's large bubbles that stand
-  and jerk showed as a judder on every beat (operator, 27 Dec), twice as hard as in Night Water. With it there is no
-  band: a swell arrives at once as ever, and a fall gathers its speed. A preset with it at 0 draws the same to the bit.
+- **Soft Fall** (`display_radius_filter.soft_fall`, large bubbles, 0 = off; .3 in Ice Passage): Decay lets a held size
+  go at its full speed at once; with this the fall gathers it, five times as gently, and a swell arrives as early and as
+  large as ever. The filter before it stays whole: trying it without the band (27 Dec) let every tremor of the music
+  through and gave each swell a corner at its top. A preset with it at 0 draws the same to the bit.
 - **Motion, framing, rays.** The Motion section and per-layer speed (1.2a), the framed viewport (1.3) and the ray
   control model (1.5) of the [motion plan](Motion_Reactivity_Viewport_Plan.md).
 - **BEAM and SCENE** (Emission Geometry and Lighting Coverage, independent choices). BEAM is the default and keeps the
