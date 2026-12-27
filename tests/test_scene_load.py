@@ -54,11 +54,14 @@ def test_a_clip_that_fills_the_time_of_a_picture_is_the_whole_card():
         scene_load.clip_row_of("a:1", {"gpu_megacycles": 0.0, "step_ms": 1.0, "frames": 0, "clock_mhz": 0})
 
 
-def test_a_clip_beside_a_game_gives_no_figure():
-    result = {"gpu_megacycles": 10.0, "step_ms": 1.0, "frames": 120, "clock_mhz": 900, "others_pct": 21.0}
-    with pytest.raises(ValueError, match="other programs took 21 %"):
-        scene_load.clip_row_of("a:1", result)
-    assert scene_load.clip_row_of("a:1", {**result, "others_pct": 0.3})["card_pct"] > 0
+def test_a_game_beside_a_clip_is_left_out_and_the_figure_is_given():
+    from tools.visualizer_replay.mode_load import own_part, work_of
+
+    alone = work_of([(0.0, 6.0)] * 9, [(0.0, 2000)], own_part([(90.0, 90.0)] * 5))[2]
+    beside = work_of([(0.0, 10.0)] * 9, [(0.0, 2000)], own_part([(60.0, 100.0)] * 5))[2]     # the card served both in turn
+    assert beside == pytest.approx(alone)
+    assert own_part([]) == own_part([(0.0, 40.0)]) == 1.0        # no reading of our own use: the time as it was told
+    assert scene_load.clip_row_of("a:1", {"gpu_megacycles": beside, "step_ms": 1.0, "frames": 9, "clock_mhz": 2000})["card_pct"] > 0
 
 
 def test_each_picture_counts_at_the_clock_it_was_drawn_at():

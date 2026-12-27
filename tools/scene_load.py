@@ -6,7 +6,7 @@
 Each ``MODE:PRESET`` is drawn from the middle of a recorded song (``visualizer_replay/mode_load.py``: the song's first
 eight seconds run through the mode undrawn, then two are drawn on a hidden host at 4K), so its bubbles, trails and light
 are there from the first picture and every run sees the same moment. Two and four drawn seconds agree within a point.
-While another program uses the card (a game: 20 points too many, 27 Dec) no figure is given.
+Whatever else uses the card, a game too, is left out by this process's own part of the card's use.
 
 ``--app`` plays it in the real app instead, unseen (``tools/visualizer_live_check.py``: Display 1, no sound), for what a
 clip cannot tell: the processor's whole part, and whether the app keeps its rate. A card left at a low clock can miss it
@@ -51,12 +51,9 @@ def row_of(scene: str, summary: dict) -> dict:
 def clip_row_of(scene: str, result: dict) -> dict:
     """What a clip run's result says: the card's work for one picture against all it can do in the time of one."""
     from tools.visualizer_live_check import FULL_CLOCK_MHZ
-    from tools.visualizer_replay.mode_load import OTHERS_PCT
 
     if not result.get("gpu_megacycles"):
         raise ValueError(f"{scene}: the run has no reading of the card")
-    if (result.get("others_pct") or 0.0) > OTHERS_PCT:
-        raise ValueError(f"{scene}: no figure, other programs took {result['others_pct']:.0f} % of the card meanwhile")
     card = 100.0 * result["gpu_megacycles"] / (FULL_CLOCK_MHZ / RATE)
     return {"scene": scene, "card_pct": round(card, 1), "slower_card_pct": round(card * SLOWER),
             "of_one_thread_pct": round(result["step_ms"] * RATE / 10.0, 1), "pictures": result["frames"],
