@@ -37,6 +37,7 @@ import filecmp
 import os
 import shutil
 import stat
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -65,8 +66,9 @@ def running_from(worktree: Path) -> list[str]:
     """Processes whose command line names the worktree (Windows; reported, never stopped)."""
     if sys.platform != "win32":
         return []
-    script = ("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('"
-              + worktree.name + "') -and $_.Name -ne 'powershell.exe' -and $_.Name -ne 'pwsh.exe' -and -not $_.CommandLine.Contains('agent_handover') } | "
+    # The whole folder name: "lead-dead-code" stands in the command lines of "lead-dead-code-4" too.
+    script = ("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine -match '"
+              + re.escape(worktree.name) + "(?![\\w-])' -and $_.Name -ne 'powershell.exe' -and $_.Name -ne 'pwsh.exe' -and -not $_.CommandLine.Contains('agent_handover') } | "
               "ForEach-Object { \"$($_.ProcessId) $($_.Name) $($_.CommandLine.Substring(0, "
               "[Math]::Min(120, $_.CommandLine.Length)))\" }")
     done = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True)
