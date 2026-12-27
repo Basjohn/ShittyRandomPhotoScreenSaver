@@ -12,8 +12,7 @@ host, nothing shown and nothing heard. Read for each mode:
 
 * the graphics card's time for a whole record (the core's timer), and that time multiplied by the card's clock while it was
   taken. A light load leaves a card at its idle clocks, where milliseconds say nothing; megacycles compare. ``at 2.5 GHz``
-  is the same figure as a time again. What other programs take of the card meanwhile is left out by this process's part
-  of its use, so a game may run beside it;
+  is the same figure as a time again. A game may run beside it: only this process's own work counts (``work_of``);
 * the processor's time for one step of the mode, with nothing drawn.
 
 Run it through ``tools/run_turn.py --alone``. The figures are of this machine; what carries over is how the modes stand to
@@ -39,8 +38,9 @@ WHOLE_RECORD = 2         # the timer's kind for a whole record (native_stream_co
 COMMON_GHZ = 2.5
 
 
-def watch_clock(stop: threading.Event, seen: list, use_of_card: list) -> None:
-    """The card's clock, and beside it (this process's use of the card, every program's), in percent of its time."""
+def watch_card(stop: threading.Event, readings: list) -> None:
+    """(when, the card's clock in MHz, this process's use of the card in percent of its time or ``None``), ten a second.
+    Windows counts the use for each process while its own work runs, so another program's never falls into it."""
     from tools.visualizer_live_check import _ProcessGpu
 
     use = _ProcessGpu()
@@ -48,32 +48,27 @@ def watch_clock(stop: threading.Event, seen: list, use_of_card: list) -> None:
         line = subprocess.run(["nvidia-smi", "--query-gpu=clocks.gr", "--format=csv,noheader,nounits"],
                               capture_output=True, text=True).stdout.strip().splitlines()
         if line and line[0].strip().isdigit():
-            seen.append((time.perf_counter(), int(line[0])))
-        split = use.split({os.getpid()}, set())
-        if split.get("all_3d_pct") is not None:
-            use_of_card.append((split["tree_3d_pct"], split["all_3d_pct"]))
+            readings.append((time.perf_counter(), int(line[0]), use.split({os.getpid()}, set()).get("tree_3d_pct")))
         stop.wait(0.1)
 
 
-def own_part(use_of_card: list) -> float:
-    """This process's part of all the work the card did meanwhile (1 when nothing else used it). The core's timer runs on
-    while the card serves another program, so a picture's time beside a game holds the game's part too; the scene's own
-    is the time by this part. Whatever else runs, a figure is given."""
-    own, everyone = sum(o for o, _ in use_of_card), sum(a for _, a in use_of_card)
-    return min(1.0, own / everyone) if own > 0.0 and everyone > 0.0 else 1.0
+def work_of(samples: list, readings: list) -> tuple[float, float]:
+    """(megacycles of the mean picture, MHz). ``samples`` are (when, ms by the core's timer), ``readings`` ``watch_card``'s.
 
-
-def work_of(samples: list, clocks: list, part: float = 1.0) -> tuple[float, float, float]:
-    """(ms, MHz, megacycles) of the usual picture, by the process's own ``part`` of the card. ``samples`` are (when, ms), ``clocks`` (when, MHz): each picture counts
-    at the clock read nearest to it, for a card changes its clock within the two seconds of a run, and the middle of the
-    times with the middle of the clocks is no picture that was drawn."""
-    import statistics
-
-    if not samples or not clocks:
-        return 0.0, 0.0, 0.0
-    paired = [(ms * part, min(clocks, key=lambda c: abs(c[0] - when))[1]) for when, ms in samples]
-    return (statistics.median(ms for ms, _ in paired), statistics.median(mhz for _, mhz in paired),
-            statistics.median(ms * mhz / 1000.0 for ms, mhz in paired))
+    Two counts, each at the clock of its moment, and the smaller stands, because either can only be too high: the core's
+    timer runs on while the card serves another program (Ice Passage beside a game: 19 to 24 megacycles for 13), and
+    Windows' count of this process's own work holds the copy of each picture back to memory too. So a figure is always
+    given, whatever else runs."""
+    if not samples or not readings:
+        return 0.0, 0.0
+    timed = sum(ms * min(readings, key=lambda r: abs(r[0] - when))[1] for when, ms in samples) / len(samples) / 1000.0
+    first, last = samples[0][0], samples[-1][0]
+    spans = [(max(before[0], first), min(now[0], last), now[1], now[2]) for before, now in zip(readings, readings[1:])
+             if now[2] is not None and now[0] > first and before[0] < last]
+    held = sum(end - start for start, end, _mhz, _use in spans)
+    counted = sum((end - start) * use / 100.0 * mhz for start, end, mhz, use in spans) * (last - first) / held if held > 0.0 else 0.0
+    clock = sorted(r[1] for r in readings)[len(readings) // 2]
+    return (min(timed, counted / (len(samples) - 1)) if counted > 0.0 and len(samples) > 1 else timed), clock
 
 
 def child(args) -> dict:
@@ -99,8 +94,8 @@ def child(args) -> dict:
         quality = {"scene3d_detail": args.details[0], **({"scene3d_vrs": True} if coarse else {}),
                    **({"scene3d_render_method": method} if method != "Native" else {})}
         clip = load_jsonl(ROOT / "logs" / "visualizer_recordings" / f"{args.recording}.jsonl")
-        samples, clocks, use_of_card, count, upscaled, stop = [], [], [], [0], [0], threading.Event()
-        eyes = threading.Thread(target=watch_clock, args=(stop, clocks, use_of_card), daemon=True)
+        samples, readings, count, upscaled, stop = [], [], [0], [0], threading.Event()
+        eyes = threading.Thread(target=watch_card, args=(stop, readings), daemon=True)
 
         def on_frame(_index, _seconds, _rows) -> None:
             from rendering.quick import bootstrap
@@ -128,11 +123,10 @@ def child(args) -> dict:
         step = (time.process_time() - before) * 1000.0 / len(short.frames)
         if method != "Native" and upscaled[0] < len(samples):
             samples = []                                 # it was not the upscaler that drew them
-        part = own_part(use_of_card)
-        gpu, clock, work = work_of(samples, clocks, part)
+        work, clock = work_of(samples, readings)
+        gpu = work * 1000.0 / clock if clock else 0.0
         return {"mode": mode, "detail": args.details[0], "method": method, "coarse": coarse, "frames": len(samples), "gpu_ms": round(gpu, 3), "clock_mhz": clock,
-                "gpu_megacycles": round(work, 3), "own_part": round(part, 3),
-                "step_ms": round(step, 3)}
+                "gpu_megacycles": round(work, 3), "step_ms": round(step, 3)}
 
 
 def main(argv=None) -> int:

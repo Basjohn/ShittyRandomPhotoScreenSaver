@@ -169,10 +169,11 @@ Context
       app drew 49 pictures a second while the music's side ran at 90. The card was 34 to 37 % busy at 1,320 to 1,590 MHz
       (2,775 at full load), some 7 ms a picture where a 90 Hz picture has 11.1, so the card's work alone does not
       explain it; Canopy Cut, as heavy, ran at 2,760 MHz and kept 87. The cause is not known. A second run (41 pictures,
-      14.2 ms of the card each) counts for nothing: a game took 35 % of the card beside it. First repeat it on a free
-      card, with Preset 1 beside it, and find which stretch of a frame the missing pictures wait in. The rate, vsync and
-      the pacer stay as they are. A cheaper picture helps in any case: the floor's first pass (.9 ms), the clear and the
-      scene's reload, exact to the bit. Evidence: `.artifacts/evidence/performance/scene_load/20261227_heavy/`.
+      14.2 ms of the card each) counts for nothing: a game took 35 % of the card beside it. With the core builder since
+      27 Dec: repeat it with Preset 1 beside it and find which stretch of a frame the missing pictures wait in. The
+      rate, vsync and the pacer stay as they are. A cheaper picture helps in any case: the floor's first pass (.9 ms),
+      the clear and the scene's reload, exact to the bit. Evidence:
+      `.artifacts/evidence/performance/scene_load/20261227_heavy/`.
 
 Waveform performance was closed before that. What was done, measured and disproved:
 `Docs/Historical_Work/Waveform_Performance_Investigation.md`.

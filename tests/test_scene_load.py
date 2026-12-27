@@ -54,20 +54,24 @@ def test_a_clip_that_fills_the_time_of_a_picture_is_the_whole_card():
         scene_load.clip_row_of("a:1", {"gpu_megacycles": 0.0, "step_ms": 1.0, "frames": 0, "clock_mhz": 0})
 
 
-def test_a_game_beside_a_clip_is_left_out_and_the_figure_is_given():
-    from tools.visualizer_replay.mode_load import own_part, work_of
-
-    alone = work_of([(0.0, 6.0)] * 9, [(0.0, 2000)], own_part([(90.0, 90.0)] * 5))[2]
-    beside = work_of([(0.0, 10.0)] * 9, [(0.0, 2000)], own_part([(60.0, 100.0)] * 5))[2]     # the card served both in turn
-    assert beside == pytest.approx(alone)
-    assert own_part([]) == own_part([(0.0, 40.0)]) == 1.0        # no reading of our own use: the time as it was told
-    assert scene_load.clip_row_of("a:1", {"gpu_megacycles": beside, "step_ms": 1.0, "frames": 9, "clock_mhz": 2000})["card_pct"] > 0
+def _run(pictures, ms_by_timer, own_use, mhz=2000, every=0.05):
+    """A run's samples and readings: ``pictures`` one ``every`` seconds, the card read ten times a second."""
+    samples = [(i * every, ms_by_timer) for i in range(pictures)]
+    return samples, [(t / 10.0, mhz, own_use) for t in range(-1, int(pictures * every * 10) + 2)]
 
 
-def test_each_picture_counts_at_the_clock_it_was_drawn_at():
+def test_a_game_beside_a_clip_does_not_make_the_scene_heavier():
+    from tools.visualizer_replay.mode_load import work_of
+
+    alone, _mhz = work_of(*_run(41, 5.0, 12.0))                  # 5 ms of each 50 for the picture, 1 for its copy back
+    beside, _mhz = work_of(*_run(41, 11.0, 12.0))                # the timer ran on while the game had the card
+    assert alone == pytest.approx(10.0)
+    assert beside == pytest.approx(12.0)
+
+
+def test_each_picture_counts_at_the_clock_it_was_drawn_at_and_a_figure_is_always_given():
     from tools.visualizer_replay.mode_load import work_of
 
     slow, fast = [(t, 20.0) for t in (0.0, 0.1, 0.2)], [(t, 5.0) for t in (1.0, 1.1, 1.2, 1.3)]
-    _ms, _mhz, work = work_of(slow + fast, [(0.1, 500), (1.1, 2000)])
-    assert work == 10.0                                          # the same work at either clock
-    assert work_of([], [(0.0, 500)]) == (0.0, 0.0, 0.0)
+    assert work_of(slow + fast, [(0.1, 500, None), (1.1, 2000, None)])[0] == pytest.approx(10.0)     # the counter unread
+    assert work_of([], [(0.0, 500, 1.0)]) == (0.0, 0.0)
