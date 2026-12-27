@@ -250,11 +250,29 @@ def test_no_judge_lets_a_sound_pass_that_is_no_number(judges, kind):
         def wrong(sound):
             return judges.compared(file, judges.replace(mine, data=sound), judges.Unpacked(rate, 3, song))["wrong"]
 
-        assert not set(judges.unnoticed(file, mine, judges.Unpacked(rate, 3, song))) & set(judges.no_numbers(song))
+        let_pass = judges.unnoticed(file, mine, judges.Unpacked(rate, 3, song))
+        assert not [name for name in let_pass if name.startswith(tuple(judges.no_numbers(song)))]
     assert wrong(song) == []
     spoiled = judges.no_numbers(song)
     assert len(spoiled) == 2 and all(not np.isfinite(sound[-1, 0]) and wrong(sound) for sound in spoiled.values())
     assert judges.no_numbers(np.zeros((9, 2), np.int16)) == {}                       # there everything is a number
+
+
+def test_the_judge_of_noise_hears_the_very_end_and_a_second_time_that_is_no_number(judges):
+    """How far two sounds may be apart is told by what the core gives the second time: were that no number, all would pass."""
+    rate, random = 44100, np.random.default_rng(1)
+    song = random.normal(0, 0.1, (40 * 1152 + 700, 2)).astype(np.float32)
+    file = judges.judge_files.File("song", Path("song"), "", "aac", rate=rate)
+    other, good = judges.Unpacked(rate, 3, song), judges.Unpacked(rate, 3, song, noise=random.normal(0, 1e-3, song.shape))
+    assert judges.compared(file, good, other)["wrong"] == []
+    for place in (0, len(song) // 2, -1):
+        for none in (np.nan, np.inf, -np.inf):
+            noise = good.noise.copy()
+            noise[place, 1] = none
+            assert judges.compared(file, judges.replace(good, noise=noise), other)["wrong"]
+    for end in (np.zeros((700, 2)), random.normal(0, 0.3, (700, 2))):
+        spoiled = np.concatenate([song[:-700], end.astype(np.float32)])
+        assert judges.compared(file, judges.replace(good, data=spoiled), other)["wrong"]
 
 
 def test_the_judge_of_loudness_refuses_a_height_that_is_no_number(judges):
@@ -263,6 +281,10 @@ def test_the_judge_of_loudness_refuses_a_height_that_is_no_number(judges):
     for spoiled in ({"peak": np.nan}, {"peak": np.inf}, {"loudness": np.nan}, {"loudness": np.inf}):
         assert judges.judge_loudness.wrong({**song, **spoiled}, other)
     assert judges.judge_loudness.wrong(song, (other[0], np.nan))
+    quiet = (other[0], judges.judge_loudness.LOWEST - 4.0)                           # there FFmpeg only says that it is no higher
+    assert judges.judge_loudness.wrong({**song, "peak": 0.001}, quiet) == []
+    for spoiled in (0.5, np.nan, np.inf):
+        assert judges.judge_loudness.wrong({**song, "peak": spoiled}, quiet)
 
 
 def test_both_systems_bring_the_judges_report_and_each_its_own():

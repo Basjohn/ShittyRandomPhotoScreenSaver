@@ -233,9 +233,11 @@ def shift(one: np.ndarray, other: np.ndarray) -> int:
 
 
 def energy(data: np.ndarray, many: int, wide: int) -> np.ndarray:
-    """In pieces of ``many`` times 1024 frames and bands of ``wide`` lines, 1024 of which reach up to half the rate."""
+    """In pieces of ``many`` times 1024 frames and bands of ``wide`` lines, 1024 of which reach up to half the rate. The last
+    piece ends where the sound does."""
     window = np.hanning(2048)[:, None]
-    blocks = np.stack([np.abs(np.fft.rfft(data[at:at + 2048] * window, axis=0)) ** 2 for at in range(0, len(data) - 2048, 1024)])
+    blocks = np.stack([np.abs(np.fft.rfft(data[at:at + 2048] * window, axis=0)) ** 2
+                       for at in (*range(0, len(data) - 2048, 1024), len(data) - 2048)])
     return np.add.reduceat(np.add.reduceat(blocks, np.arange(0, len(blocks), many), axis=0), np.arange(0, 1025, wide), axis=1)
 
 
@@ -312,12 +314,15 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
     figures["level"] = float((one * two).sum() / max((two * two).sum(), 1e-30))
     if not math.isfinite(figures["mean"]):  # every limit below would let it pass
         wrong.append("some of it is no number")
+    if mine.noise is not None and not np.isfinite(mine.noise).all():  # it tells how far apart two sounds may be
+        wrong.append("some of what the core gave the second time is no number")
+        return figures
     figures["shift"] = shift(one, two)
     if figures["shift"]:
         wrong.append(f"begins {figures['shift']} frames later than FFmpeg's")
     if mine.noise is not None:
         figures["further"], louder = beside_noise(one, mine.noise[:n], two, mine.rate)
-        if figures["further"] > FURTHER:
+        if not figures["further"] <= FURTHER:
             wrong.append(f"somewhere {figures['further']:.1f} dB further from FFmpeg's than noise explains")
         if louder is not None:
             figures["louder"] = louder
@@ -363,6 +368,7 @@ def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked) -> list[s
         spoiled["left and right changed"] = replace(mine, data=data[:, [1, 0, *range(2, data.shape[1])]])
     if mine.noise is not None:  # the mean of two noises is 3 dB quieter than each, and all the rest is as it was
         spoiled["its noise too quiet"] = replace(mine, data=(data - mine.noise / 2).astype(data.dtype))
+        spoiled |= {name + ", the second time": replace(mine, noise=sound) for name, sound in no_numbers(mine.noise).items()}
     # By FFmpeg alone, as where the original is not known; and by the original alone, where FFmpeg errs in the same way.
     alone = replace(file, sha256="")
     missed = [name for name, bad in spoiled.items() if not compared(alone, bad, other)["wrong"]]
