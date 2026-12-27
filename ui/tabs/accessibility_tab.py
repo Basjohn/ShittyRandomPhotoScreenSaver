@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QGroupBox, QCheckBox, QScrollArea, QSpinBox,
 )
-from PySide6.QtCore import Signal, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 
 from core.settings.settings_manager import SettingsManager
@@ -36,7 +36,6 @@ class AccessibilityTab(SectionPills, QWidget):
     """Accessibility configuration tab."""
     
     # Signals
-    accessibility_changed = Signal()
     
     _VALUE_LABEL_WIDTH = 72
     
@@ -524,7 +523,6 @@ class AccessibilityTab(SectionPills, QWidget):
             return
         try:
             self._settings.set(key, value)
-            self.accessibility_changed.emit()
             logger.debug("Accessibility setting committed: %s", key)
         except Exception as e:
             logger.warning("Failed to save accessibility setting %s: %s", key, e, exc_info=True)

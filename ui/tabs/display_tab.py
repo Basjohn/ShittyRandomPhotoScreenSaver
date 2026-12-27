@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QLabel,
     QSpinBox, QGroupBox, QCheckBox, QScrollArea,
 )
-from PySide6.QtCore import Signal, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 
 from core.product import current_product, effective_interaction_mode
@@ -58,7 +58,6 @@ class DisplayTab(SectionPills, QWidget):
     """Display configuration tab."""
     
     # Signals
-    display_changed = Signal()
     
     def __init__(self, settings: SettingsManager, parent: Optional[QWidget] = None):
         """
@@ -911,7 +910,6 @@ class DisplayTab(SectionPills, QWidget):
                                                               self._settings.get_application_name()))
 
         self._settings.save()
-        self.display_changed.emit()
 
         logger.info(
             f"Saved display settings: mode={selected_mode}, "

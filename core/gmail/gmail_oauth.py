@@ -110,7 +110,6 @@ class _CallbackServerContext:
 
 
 class GmailOAuthManager(QObject):
-    auth_started = Signal()
     auth_completed = Signal(object)
     auth_failed = Signal(str)
     auth_revoked = Signal()
@@ -265,7 +264,6 @@ class GmailOAuthManager(QObject):
                 "prompt": "consent",
             }
             auth_url = f"{GOOGLE_AUTH_URL}?{urlencode(params)}"
-            self.auth_started.emit()
             self._open_browser(auth_url)
             logger.info("[GMAIL_OAUTH] Auth flow started")
             return True

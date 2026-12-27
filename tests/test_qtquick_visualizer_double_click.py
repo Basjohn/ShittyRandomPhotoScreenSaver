@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from rendering.quick.visualizer.double_click_admission import (
     QuickVisualizerDoubleClickAdmission,
-    compose_semantic_double_click_hit_tests,
     next_visualizer_mode_id,
 )
 from core.settings.visualizer_mode_registry import (
@@ -57,31 +56,3 @@ def test_inactive_visualizer_declines_even_inside_region() -> None:
     )
     assert admission.handles_semantic_double_click_at("inside") is False
     assert cycled == []
-
-
-def test_composition_orders_ordinary_before_visualizer_before_fallback() -> None:
-    calls = []
-
-    def ordinary(pos):
-        calls.append("ordinary")
-        return pos == "clock"
-
-    cycled = []
-    admission = QuickVisualizerDoubleClickAdmission(
-        region_contains=lambda pos: pos == "visualizer",
-        is_active=lambda: True,
-        cycle_mode=lambda: cycled.append(True),
-    )
-    composed = compose_semantic_double_click_hit_tests(
-        ordinary, admission.handles_semantic_double_click_at
-    )
-
-    # Family region wins first refusal; visualizer not consulted for its own action.
-    assert composed("clock") is True
-    assert cycled == []
-    # Visualizer region: ordinary declines, visualizer consumes + cycles.
-    assert composed("visualizer") is True
-    assert cycled == [True]
-    # Neither: unhandled -> falls through to the global next-image fallback.
-    assert composed("elsewhere") is False
-    assert cycled == [True]

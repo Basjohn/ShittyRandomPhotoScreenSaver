@@ -116,29 +116,7 @@ class QuickVisualizerDoubleClickAdmission:
         return True
 
 
-def compose_semantic_double_click_hit_tests(
-    *hit_tests: Callable[[Any], bool] | None,
-) -> Callable[[Any], bool]:
-    """Compose ordered semantic double-click hit tests (first-handled wins).
-
-    The ordinary-family host is passed first (families keep first refusal), the
-    visualizer admission after it, so the composition is tried before the neutral
-    runtime input owner's global next-image fallback. ``None`` entries are skipped.
-    """
-
-    tests = [test for test in hit_tests if test is not None]
-
-    def _composed(scene_position: Any) -> bool:
-        for test in tests:
-            if test(scene_position):
-                return True
-        return False
-
-    return _composed
-
-
 __all__ = [
     "QuickVisualizerDoubleClickAdmission",
-    "compose_semantic_double_click_hit_tests",
     "next_visualizer_mode_id",
 ]

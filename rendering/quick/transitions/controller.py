@@ -28,9 +28,7 @@ FIRST_FRAME_LIMIT_MS = 5000
 class QuickTransitionController(QObject):
     """Own deadlines/completion; render code only samples immutable runs."""
 
-    run_started = Signal(object)
     run_changed = Signal(object)
-    run_finalized = Signal(object)
 
     def __init__(
         self,
@@ -124,7 +122,6 @@ class QuickTransitionController(QObject):
         current = self._active_run
         if current is not None and current.begun_from(run):
             run = current                         # it could not be drawn, so it begins at once, by the clock
-        self.run_started.emit(run)
         return run
 
     def begin_if_current(
@@ -326,7 +323,6 @@ class QuickTransitionController(QObject):
         self._completion_count += 1
         try:
             self.run_changed.emit(None)
-            self.run_finalized.emit(completion)
             if callback is not None:
                 callback(completion)
         except Exception as exc:
