@@ -289,7 +289,9 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   the target is cleared by its run). A run with a refused draw (or a source gone) holds nothing and is drawn whole
   again. Limit: the hold is noted when the run is recorded; a submit Qt drops without a device loss would leave it
   claiming content (none observed; a device loss rebuilds and holds nothing). Trap: before ABI 60 a `when`-skipped
-  pass's target was still begun and cleared.
+  pass's target was still begun and cleared. Trap: to the bit it holds only for a reader that meets the same pixels, one
+  sample and shading rate. Kept for a scene of several samples, Rain Slick's stones moved one pixel in 24 pictures at an
+  odd size and none at 4K (27 Dec): prove it at both.
 - ABI 61 (8.W): a pass takes at most 16 samplers (`kMaxPassSamplers`, was 8: every device's per-stage minimum), so
   the Waveform floor reads its cache's four attachments beside its eight maps; 17 are refused at the parse.
 - ABI 62 (8.3): a hidden host's Qt Quick target is cleared at every frame to a transparent window colour, as a

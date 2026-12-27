@@ -201,14 +201,14 @@ def _switched(text, on):
     return "".join(kept)
 
 
-def _floor_cache_reads(fragment):
-    """Every uniform the floor cache's program reads on its way to its write, in the floor's main and in every helper it
-    calls, followed transitively."""
+def _floor_cache_reads(fragment, file="waveform_floor_cache.frag", write="vec3 cache="):
+    """Every uniform a floor cache's program (``file``) reads on its way to its write, in the floor's main and in every
+    helper it calls, followed transitively."""
     import re
 
     from rendering.gl_programs.waveform_shader_files import FILE_DEFINES
 
-    text = _switched(fragment, FILE_DEFINES["waveform_floor_cache.frag"])
+    text = _switched(fragment, FILE_DEFINES[file])
 
     def body(name):
         match = re.search(r"\n\s*\w+\s+" + name + r"\s*\([^)]*\)\s*\{", text)
@@ -223,7 +223,7 @@ def _floor_cache_reads(fragment):
 
     # The pass's own code: the floor's main from its start through the cache's write (its `return`).
     start = text.index("void main() {") + len("void main() {")
-    path = text[start:text.index("return;", text.index("vec3 cache=", start))]
+    path = text[start:text.index("return;", text.index(write, start))]
     # Gated: the cache is off (never read) while the yielding floor is on (uFloorGive.y > 0), so its helpers' values
     # need no key.
     gated = {"floorGiveGradient", "floorGiveDepth"}
@@ -242,7 +242,7 @@ def _floor_cache_reads(fragment):
 _FLOOR_CACHE_NEEDS_NONE = {
     "uViewport", "u_target_px",        # a content size or allocation change redraws the target in the core
     "uSpecMode",                       # the gate itself (the cache variant's `cached` is constant false)
-    "uAlbedo", "uSlope",               # the maps: keyed by their paths (fixed assets; see floor_cache_key)
+    "uAlbedo", "uSlope", "uRoughness",  # the maps: keyed by their paths (fixed assets; see floor_cache_key)
     "uCacheRise",                      # the cache's own output: FLOOR_CACHE_READ is 0.0 in the program that writes it
 }
 
@@ -258,8 +258,11 @@ def test_the_floor_cache_key_covers_every_value_its_pass_reads():
     keyed = {member for member, _components in schema.FLOOR_CACHE_INPUTS}
     assert read - keyed - _FLOOR_CACHE_NEEDS_NONE == set(), read - keyed - _FLOOR_CACHE_NEEDS_NONE
     assert keyed <= read | {"uMvp"}        # uMvp: the hit's depth only; keyed, never stale
+    # The pre-pass's cache holds by the same key: it may read nothing that key leaves out.
+    beside_it = _floor_cache_reads(FLOOR_FRAGMENT, "waveform_floor_prepass_cache.frag", "KeptSlopeX=")
+    assert {"uSlope", "uRoughness"} <= beside_it and beside_it - keyed - _FLOOR_CACHE_NEEDS_NONE == set(), beside_it
     # Negative controls: the water's reads let into the cache's program, and one on the side it alone compiles.
-    guard, other = "#ifndef SRPSS_FLOOR_CACHE\n", "#else\n    const bool puddled=false;"
+    guard, other = "#ifndef SRPSS_NO_WATER\n", "#else\n    const bool puddled=false;"
     main = FLOOR_FRAGMENT.index("void main() {")
     assert FLOOR_FRAGMENT.count(guard, main) == 1 == FLOOR_FRAGMENT.count(other, main)
     unguarded = FLOOR_FRAGMENT[:main] + FLOOR_FRAGMENT[main:].replace(guard, "#ifndef SRPSS_NEVER_DEFINED\n")

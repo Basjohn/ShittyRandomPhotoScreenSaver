@@ -2,6 +2,7 @@
 // Waveform Ribbon (rendering/gl_programs/waveform_shader_files.py): waveform_floor_fragment for the floor_cache pass, its block's members named for it (the arithmetic the body's)
 #define SRPSS_NO_EMISSION
 #define SRPSS_NO_DEPTH
+#define SRPSS_NO_WATER
 #define SRPSS_FLOOR_CACHE
 #define SRPSS_SCENE_ITEM_ONLY
 #define uViewport floor_u_viewport

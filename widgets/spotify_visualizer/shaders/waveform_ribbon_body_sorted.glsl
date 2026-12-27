@@ -598,6 +598,26 @@ vec3 ribbonLight(out vec3 net) {
     return light*outline;
 }
 
+const float RIBBON_LIGHT_CEILING=1024.0;
+// The write scaled down (its hue kept) so its largest channel stays at most the ceiling; below it, unchanged.
+vec3 ribbonLightCeiling(vec3 light) {
+    float largest=max(max(light.r,light.g),light.b);
+    return largest>RIBBON_LIGHT_CEILING?light*(RIBBON_LIGHT_CEILING/largest):light;
+}
+// A reflection target adds every write's luminance-weighted height in its half-float alpha: Group Wave's stacked
+// light passed 65504 there (human input 252; OpenGL's blend went infinite, its mips NaN, the floor's reflection dark
+// where Vulkan's saturated). Kept to one ceiling a write, so 63 stacked writes stay finite; only light far past
+// white is weighted less (its contact hardening reads it a little lower, as Vulkan's saturated alpha did).
+float ribbonHeightWeight(float weighted) {
+    return clamp(weighted,-RIBBON_LIGHT_CEILING,RIBBON_LIGHT_CEILING);
+}
+// What a sheet of this glow sends to the bloom. The lattice keeps its own (smaller) share: a lit net must stay a net, not a
+// white haze.
+vec4 ribbonBloom(vec3 glow, vec3 net) {
+    vec3 glowing=ribbonLightCeiling((glow-net*(1.0-blk_RibbonDraw.uLatticeTone.y))*blk_RibbonDraw.uGlow.x);
+    return vec4(glowing,dot(glowing,vec3(0.2126,0.7152,0.0722)));
+}
+
 // How far a thread's gleam is spread over its neighbours even close by: at none of it lit cloth was a comb of bright and
 // black lines.
 const float THREADS_BLEND=0.6;
@@ -643,6 +663,7 @@ vec3 clothPaintCeiling(vec3 light) {
 
 void main() {
     srpssItemOnly(blk_RibbonDraw.uViewport,blk_RibbonDraw.u_target_px);
+    Emission=vec4(0.0);
     float alpha=clamp((1.0-pow(1.0-blk_RibbonDraw.uBody.x,pathLength()))*clamp(vCoverage,0.0,1.0)*endFade()
                       *mistTransmittance(vWorld+blk_RibbonDraw.uMistOrigin)*clamp(vColour.a,0.0,1.0),0.0,0.95);
     vec3 body=ribbonColour()*blk_RibbonDraw.uBody.y;
@@ -654,8 +675,11 @@ void main() {
         // Its light is painted on it here, so a sheet in front dims what glows behind it.
         vec3 net;
         body=mix(body,weaveLit(across,body,threads),blk_RibbonDraw.uWeave.x);
-        vec3 paint=clothPaintCeiling(ribbonLightWhole(net))*weaveLightOutline(across);
+        float left=weaveLightOutline(across);
+        vec3 paint=clothPaintCeiling(ribbonLightWhole(net))*left;
         clothTransparent(body*alpha+paint*blk_RibbonDraw.uWeave.x,alpha,before);
+        // All cloth leaves the light pass nothing but its bloom, made of the light just worked out: written here, the light
+        // pass draws no sheet (``light_draws``).
+        if(blk_RibbonDraw.uWeave.x>=1.0) Emission=ribbonBloom(ribbonGlow*left,net);
     } else sceneTransparent(body*alpha,alpha,viewDepth());
-    Emission=vec4(0.0);
 }

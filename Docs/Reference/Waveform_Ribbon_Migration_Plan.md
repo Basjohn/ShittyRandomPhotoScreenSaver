@@ -747,7 +747,8 @@ Studio pass to `advance(auto_zoom=)`.
   camera operation (no hold).
 - **The floor cache (8.W)** is on only while the zoom is exactly 1 and the truck exactly 0
   (`waveform_native_schema.project`; its key reads the eye and matrices, which the truck moves), so it stays off
-  whenever the view moves.
+  whenever the view moves. The floor's first pass keeps what it reads of the maps in a target of its own by the same key
+  (`prepass_cache`, 27 Dec); neither is used under a yielding floor.
 - Measured (12 Dec, default Preset 3, nine recorded songs back to back without a reset, 49 095 ticks; Amount 20 %,
   Focus 70 %): Off and Follow Loudness hash byte for byte as the former off and on (every tick's packet, sparks,
   strands, pulse field, drives, zoom; Amount 21 % and Follow Pulse differ), rerun with the truck and after the audit

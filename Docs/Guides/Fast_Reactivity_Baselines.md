@@ -62,7 +62,7 @@ own flags:
 | A known challenge regression (for example `samesea`) | The layer that owns it (4.2) | Canonical run, scoped to that window | Every edit that can reach it |
 | Render thread, uploads, synchronisation, threads, scheduling | T (live process); no L, no P | Live cadence proof | When the change touches them |
 | One mode's pass ends (its plan boxes pass, `Docs/Tasks/Performance.md` 8.8) | L: all admitted material, challenge windows and sentinels | `--stored --layers L`, with `--full` over 10 minutes | Once per mode pass, before the merge that closes it, on the module that merges; never after each build |
-| Milestone: a Vulkan, Qt, driver or shader-compiler change; a native ABI or core packet change that reaches every mode; a shared DSP or reactivity owner with verified broad reach | L, every protected mode, one command per mode, and one real frame of each looked at | `--stored --layers L`, `--full`, and `--milestone-reason` over 15 minutes; `pixel_keys.py check` for all modes, 45 s | Once per milestone, never after every agent or build |
+| Milestone: a Vulkan, Qt, driver or shader-compiler change; a native ABI or core packet change that reaches every mode; a shared DSP or reactivity owner with verified broad reach | L, every protected mode, one command per mode, and one real frame of each looked at | `--stored --layers L`, `--full`, and `--milestone-reason` over 15 minutes; `pixel_keys.py check` for all modes, two to three minutes | Once per milestone, never after every agent or build |
 | A mode-local change | Never all modes | The scoped rows above | Always |
 | A change that can touch the OpenGL fallback | The fallback API, explicitly | Scoped, `--apis opengl` | Only then; Vulkan is the routine backend |
 | Sphere | None (intentionally unprotected, 8) | Refused | Never |
@@ -420,7 +420,7 @@ Decided by the operator on 27 Dec 2026: every mode with no suspected fault in it
 to prove again. A mode whose fault is closed joins them. What went on 26 Dec was whole takes, frame by frame, that
 nobody kept up to date; that does not come back.
 
-**What is kept** (`tools/visualizer_replay/pixel_keys.py`; `tools/baselines/pixels/<mode>.json`, 5 to 16 kB each). Two
+**What is kept** (`tools/visualizer_replay/pixel_keys.py`; `tools/baselines/pixels/<mode>.json`, 5 to 21 kB each). Two
 pictures at 1920x1080 for each key, drawn from the frozen settings of the mode's reactivity proof and from recorded
 music, over a mid grey, on which a shadow shows. Of a picture only the sums of its 32 parts are stored, so a difference
 says where it is. The keys: `bare` (every feature off), one per feature (that one on, with what it stands under: clouds
@@ -428,7 +428,7 @@ need a sky) and `all` (the frozen settings as they are).
 
 | What changes | What is done, in the same commit |
 | --- | --- |
-| Nothing in the look: an optimisation, a new core module, a tidier shader | `check MODE` (3 to 15 s a mode, Extruded Bubble 35, Concrete Rain 50; all nine in 130). It must say SAME |
+| Nothing in the look: an optimisation, a new core module, a tidier shader | `check MODE` (3 to 15 s a mode, Waveform and Extruded Bubble 35, Concrete Rain 50; all ten in 165). It must say SAME |
 | One feature's look, as asked for | `take MODE --feature NAME all --why "..."`, with the keys that stand under it; then `check MODE`: every other key must be as it was |
 | A new feature | Its key in `FEATURES`, then `take` that key. The older ones hold it at its off value (11.2) and are not taken again |
 | A feature goes | Its key out of `FEATURES`, `drop MODE --feature NAME`, then `take` of `all` |
@@ -444,12 +444,16 @@ need a sky) and `all` (the frozen settings as they are).
 - Concrete Rain has no frozen settings of a reactivity proof, so its store keeps its own (`own`), and a new default
   moves nothing. Each of its keys waits for a finished street, hence the 50 s. Its keys stand still: a view that moves
   is held by its tests.
+- Frozen settings can make a poor picture: Waveform's burn its ribbons white, and white hides whatever moves in them.
+  Such a mode wears a quieter look in every key (`LOOK`). Look for it whenever keys are first taken: a key protects only
+  what can be seen in it. Waveform's smoke has none, because it grows from picture to picture and these are drawn alone.
 - Extruded Bubble has 19 keys; its `bare` is still, dark water. The frozen settings draw the traced glass, and
   `clear_glass` the other. Every ice key holds the ice's other parts at none, so each part is seen alone; `near_layer`
   has a wide lens and great bubbles, or nothing would stand before the sharp plane.
-- **Not in yet:** Waveform (its cost is being worked on, and the stepped edge of a ribbon's sheet is a question to the
-  operator in [the side defects](../Tasks/SideDefects.md)). Few pixels show Neon Lake's nebula and star glow, so those
-  two keys are the weakest; Extruded Bubble's is `clear_glass`, a soft change over the whole of each bubble.
+- Every mode has its keys since 27 Dec. The weakest: Neon Lake's nebula and star glow, which few pixels show, and
+  Extruded Bubble's `clear_glass`, a soft change over the whole of each bubble. Two looks are stored with a fault that
+  is a question to the operator in [the side defects](../Tasks/SideDefects.md): the stepped edge of a ribbon's sheet and
+  the stepped inner ring of a near bubble. A yes to one of them takes only its own keys again.
 
 **Before against after** is the closer look for a change that puts pixels at risk where the keys do not reach: another
 size, a longer passage, a mode without keys. A P that differs from an older run is no finding.

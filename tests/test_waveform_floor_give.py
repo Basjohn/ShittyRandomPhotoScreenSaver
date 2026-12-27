@@ -188,6 +188,23 @@ hits[int(gl_FragCoord.y)*int(uTestWidth)+int(gl_FragCoord.x)]=vec4(world,depth);
         target.close()
 
 
+def test_beyond_a_dents_reach_the_floor_is_level_to_the_last_bit():
+    """The floor leaves its search out there, so what it would have read must be 0 itself, not merely small."""
+    import re
+
+    from rendering.gl_programs.waveform_floor_give import FLOOR_GIVE_REACH_COMPUTE
+
+    reach = float(re.search(r"const float FAR=([\d.]+);", FLOOR_GIVE_REACH_COMPUTE).group(1))
+
+    def depth(radii, cap):                      # floorGiveDepth on 32 bits: the four dents at once, each at its deepest
+        cap, one = np.float32(cap), np.float32(1.)
+        total = np.float32(4.)*cap*np.exp(-np.float32(radii)**2)
+        return cap*(one-np.exp(-total/cap))
+    for cap in (.05, .9, 4.):
+        assert depth(reach, cap) == 0.
+        assert depth(.6*reach, cap) > 0.        # nearer it is not: the reach is needed
+
+
 def test_floor_give_is_one_canonical_setting_resolved_into_the_scene():
     from core.settings.visualizer_mode_settings import require_mode_settings
     from widgets.spotify_visualizer.waveform_ribbon_parameters import CompiledWaveformSettings

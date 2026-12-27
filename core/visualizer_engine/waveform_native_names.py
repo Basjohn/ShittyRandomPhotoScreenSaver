@@ -17,6 +17,9 @@ _SMOKE_LOOK = frozenset({"uSmokeFrame", "uSmokeLook", "uSmokeColour"})
 #: fields); the floor cache's pass (8.W) draws them all.
 SHARED_MEMBERS = {"floor_prepass": ("floor", frozenset({"uViewport", "uSpecMode"})),
                   "floor_cache": ("floor", frozenset()),
+                  "give_reach": ("give_blur", frozenset()),
+                  # The pre-pass's own cache draws the pre-pass's.
+                  "floor_prepass_cache": ("floor_prepass", frozenset()),
                   # The stones lie on the floor, in its light (N6.7).
                   "stones": ("floor", frozenset({"uStoneTiles"})),
                   # The ribbons' light again, small, for the Bead's glass to bend.
