@@ -70,9 +70,10 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
 - [~] Built, the same picture to the bit: each path weighed as it is found and the light's aim found once a pixel (the
   glass step a tenth to a sixth less). Built after it, one level apart at most: the eight rays' reads taken in turns,
   only for a bubble over 60 px radius (a great bubble's glass x.76 of the first cut). Night Water from 71 % of the card
-  to 53 in its loudest moment. Not yet run in the real app. The operator's condition (27 Dec): "It better examine every
-  bubble in night water and kelp when it does, especially that it does not degrade them when they line up against the
-  surface of the water behind them." Evidence: `.artifacts/evidence/visualizers/extruded_bubble/glass/`.
+  to 53 in its loudest moment. Run in the app on Display 1 (`.artifacts/evidence/display/d1_run/20261227_night_water/`).
+  The operator's condition (27 Dec): "It better examine every bubble in night water and kelp when it does, especially
+  that it does not degrade them when they line up against the surface of the water behind them." Evidence:
+  `.artifacts/evidence/visualizers/extruded_bubble/glass/`.
 - **Tried and not built, not exact:** a quarter of the reads per ray (up to 35 of 255 levels in 1.5 % of pixels); one
   ray to three quarters of the disc for bubbles over 100 px (21 levels, .9 %); both. Kelp Cathedral, Abyssal Lanterns
   and Ice Passage draw the clear look (one ray): nothing exact was found.
@@ -87,7 +88,8 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
   water gives the same: the water costs 1.79 ms for 2.24 in the corner and 1.28 for 1.78 in the alley at 4K, 17 and 27 %
   less under DLSS and FSR. The alley's low cloud is worked out only where it stands, the lamps are asked only where a
   spark or froth is, rings, hits, drumming, mist and the gutter's run only within their reach, and two long loops stay
-  loops ([why that counts](Design/Concrete_Rain.md#budget)). Not yet run in the real app. Evidence:
+  loops ([why that counts](Design/Concrete_Rain.md#budget)). Run in the app on Display 1 at 4K, both streets at 89
+  pictures a second (`.artifacts/evidence/display/d1_run/20261227_rain_water_*/`). Evidence:
   `.artifacts/evidence/performance/concrete_rain_passes/20261227_cuts/` and
   `.artifacts/evidence/visualizers/concrete_rain/exact_cuts/`. **Not made:** the nearest depth of four kept beside the
   street (.08 ms, an image more), more loops kept as loops (none brings 2 % now, most round otherwise), the air's light
@@ -96,7 +98,8 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
   two kept loops are as good on AMD, Intel and Mesa; the cuts save work on any card.
 
 - [~] Ice Passage takes 39 % of the card for 46, the same picture to the bit: the floes' rims are found once a line and
-  a patch beside the frame ends early (`ice_masses` 2.65 to 1.87 ms at 4K). Not yet run in the real app. Evidence:
+  a patch beside the frame ends early (`ice_masses` 2.65 to 1.87 ms at 4K). Run in the app on Display 1
+  (`.artifacts/evidence/display/d1_run/20261227_ice_passage/`). Evidence:
   `.artifacts/evidence/visualizers/extruded_bubble/ice/20261227_lead_check_rims/`. Tried and not built: the ceiling
   depth first (saves .06 of .50, and the picture changes), noises left out where they weigh nothing, the lumps' dust by
   a mesh stage (.17 ms, not to the bit: `.artifacts/evidence/performance/glass/20261227_ice/`), a coarser net for the
@@ -113,7 +116,9 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
   `.artifacts/evidence/performance/scene_load/20261227_slick_*/`.
 - [~] Waveform's picture costs the card a tenth to a quarter less in all twelve presets at 4K, the same to the bit (fog
   read once, the floor's first pass kept while the camera holds, cloth bloomed with its paint, a yielding floor searched
-  only within its dents' reach). Not yet run in the real app. Evidence:
+  only within its dents' reach). Run in the app on Display 1
+  (`.artifacts/evidence/display/d1_run/20261227_night_drive/`,
+  `.artifacts/evidence/display/d1_run/20261227_rain_slick/`). Evidence:
   `.artifacts/evidence/performance/scene_load/20261227_waveform_after/` and
   `.artifacts/evidence/visualizers/waveform_ribbon/exact_cuts/`. **Not made:** Rain Slick's dry-ground stones kept while
   the camera holds (.25 ms, one pixel in 24 pictures moves at an odd size, 100 MB at 4K), the many-sampled clear and

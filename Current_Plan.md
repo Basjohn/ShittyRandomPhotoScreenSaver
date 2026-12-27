@@ -108,8 +108,8 @@ builders' next tasks always comes from the second line. If the week's usage runs
      branch `worktree-agent-a3d72fe66bbbd711e` (`3b3d43418`, `5557f7734`): its new files into `CMakeLists.txt`, then the
      judge. v1 first, v2 in mono until 10 December 2028, when the last patent on its stereo ends. The next release needs
      both: a mail sound in v2 is heard today.
-  2. [ ] [Concrete Rain's water](Docs/Tasks/Performance.md#upscalers-that-do-not-save), at work; then its [street kept
-     on the disk](Docs/Tasks/Design/Concrete_Rain_Handover.md#left-open). Nothing may get worse than today.
+  2. [ ] Concrete Rain's [street kept on the disk](Docs/Tasks/Design/Concrete_Rain_Handover.md#left-open). Nothing may
+         get worse than today.
   3. [ ] Extruded Bubble's shafts where no light falls (Ice Passage's dearest step, 1.9 of 4.4 ms) and kelp behind rock
      ([the candidates](Docs/Tasks/Performance.md#8v-vulkan-path)).
   4. [ ] What is left of a resize: a slow drag that costs 1.1 to 1.6 ms a frame more, and the one long frame that makes
