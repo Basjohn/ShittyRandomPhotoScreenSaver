@@ -75,14 +75,11 @@ def _record(
     pivot: tuple[float, float],
     *,
     cage_points: tuple[tuple[float, float], ...] = (),
-    north_face: tuple[float, float, float] | None = None,
 ) -> dict[str, object] | None:
     left, top, right, bottom = (float(value) for value in reach)
     pivot_x, pivot_y = (float(value) for value in pivot)
     values = [left, top, right, bottom, pivot_x, pivot_y]
     values.extend(component for point in cage_points for component in point)
-    if north_face is not None:
-        values.extend((float(north_face[0]), float(north_face[1]), float(north_face[2])))
     if not all(math.isfinite(value) for value in values):
         return None
     if right <= left or bottom <= top:
@@ -104,28 +101,7 @@ def _record(
         record["cage_points"] = tuple(
             {"x": float(x), "y": float(y)} for x, y in cage_points
         )
-        if north_face is not None:
-            record["north_x"] = float(north_face[0])
-            record["north_y"] = float(north_face[1])
-            record["north_angle"] = float(north_face[2])
     return record
-
-
-def _north_face_pose(points: tuple[tuple[float, float], ...]) -> tuple[float, float, float]:
-    """Project a direction marker onto the world -Z face, aligned to its 4→5 edge.
-
-    Position and angle derive exclusively from the *same eight cage vertices*;
-    there is no separately authored compass, camera or renderer. The cage uses
-    world -Z as North consistently for every 3D mode, even when viewed edge-on.
-    """
-    x = sum(points[index][0] for index in (4, 5, 6, 7)) / 4.0
-    y = sum(points[index][1] for index in (4, 5, 6, 7)) / 4.0
-    dx = points[5][0] - points[4][0]
-    dy = points[5][1] - points[4][1]
-    # Degenerate screen-space edges provide no reliable tangent: do not invent
-    # an unrelated angle merely because a user has turned the stage edge-on.
-    degrees = math.degrees(math.atan2(dy, dx)) if math.hypot(dx, dy) > 1e-6 else 0.0
-    return (x, y, degrees)
 
 
 def _extruded_envelope(
@@ -212,7 +188,6 @@ def _extruded_envelope(
         )
         guide = _record(
             "extruded_spectrum", bounds, pivot, cage_points=cage,
-            north_face=_north_face_pose(cage),
         )
         if guide is not None:
             guide["admitted"] = False
@@ -244,7 +219,6 @@ def _extruded_envelope(
 
     return _record(
         "extruded_spectrum", reach, pivot, cage_points=cage,
-        north_face=_north_face_pose(cage),
     )
 
 
@@ -285,7 +259,6 @@ def _shockwave_envelope(
     reach = (0.0,0.0,float(presentation.outer_rect[2]),float(presentation.outer_rect[3]))
     return _record(
         "shockwave_grid", reach, pivot, cage_points=cage,
-        north_face=_north_face_pose(cage),
     )
 
 
@@ -318,7 +291,7 @@ def _sphere_envelope(
     cage = tuple(project(point) for point in world)
     return _record(
         "sphere", sphere_reach(presentation, parameters), (centre_x, centre_y),
-        cage_points=cage, north_face=_north_face_pose(cage),
+        cage_points=cage,
     )
 
 

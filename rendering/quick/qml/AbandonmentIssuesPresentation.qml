@@ -556,10 +556,6 @@ OverlayWidget {
                 readonly property real artworkY:
                     abandonmentRoot.canonicalArtworkY
                         + abandonmentRoot.backlogLayoutHeightDelta
-                readonly property real textLeft:
-                    abandonmentRoot.canonicalTextLeft
-                        + (abandonmentRoot.abandonmentModel.showArtwork
-                            ? abandonmentRoot.artworkLayoutWidthDelta : 0.0)
                 readonly property real textWidth: abandonmentRoot.canonicalTextWidth
 
                 Item {

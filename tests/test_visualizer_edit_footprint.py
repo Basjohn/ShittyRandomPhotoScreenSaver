@@ -210,7 +210,6 @@ def test_empty_audio_scene_shows_projected_3d_cage_without_claiming_mesh_reach(e
         "admitted": False, "cage_admitted": True,
         "orbit_admitted": True, "mode": "extruded_spectrum",
         "cage_points": tuple({"x": float(x), "y": float(y)} for x, y in points),
-        "north_x": 190.0, "north_y": 90.0, "north_angle": 0.0,
     })
     edit.qt_app.processEvents()
     frame = _one(edit.scene.scene_root, "customLayoutContentEnvelope-spotify_visualizer")

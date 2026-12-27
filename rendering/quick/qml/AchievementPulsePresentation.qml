@@ -75,8 +75,6 @@ OverlayWidget {
     readonly property real canonicalArtworkX: canonicalVerticalArtwork
         ? 491.0 - canonicalArtworkWidth / 2.0 : 402.0
     readonly property real canonicalArtworkY: 14.0
-    readonly property real canonicalMetricY: canonicalVerticalArtwork
-        ? canonicalArtworkY + canonicalArtworkHeight + 6.0 : 108.0
     readonly property real canonicalTitleWidth: !achievementModel.showArtwork
         ? Math.max(120.0, baseAuthoredWidth - 36.0)
         : Math.max(120.0, canonicalArtworkX - 32.0)
