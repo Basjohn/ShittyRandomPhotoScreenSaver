@@ -249,11 +249,18 @@ and wait for their audit. Nothing plays HE-AAC yet: every such file is refused a
 
   | Where | Ours | FFmpeg | Songs that then differ |
   | --- | --- | --- | --- |
-  | the last piece that is copied is too narrow and falls away, so the limits end below the last bands | these bands are played at their level | they are empty, or of another level | 4 of 54 |
+  | the last piece that is copied is too narrow and falls away | the piece before it counts up to the top for the limits, so every band has one. **Settled by Windows' decoder,** see below | the limits end where that piece ends; what lies above is empty, or of another level | 4 of 54 |
   | another header divides the bands anew, while tones go on until a sudden sound | a tone goes on if one sounded in the same band | another choice | 4 of 54 |
   | a pair whose file says "all bands mixed", and in it bands where one side is told by the other (the lower half: AAC-LC does the same today) | the second side keeps its sign | it has the other sign, equally loud | 27 of 54 |
 
   Step 5 can look for them in the published files and the encoders'. If one of those has such a place, it decides.
+- **The limits' last edge was wrong until 28 Dec** (audit of steps 1 to 4, finding 1): ended below the top as FFmpeg's,
+  in 52,375 of 969,231 headers. Two cures fitted. Songs were drawn in which they differ, and Windows' own decoder, which
+  reads mono up to 48 kHz, took ours in 36 of 36: where they differ it lies 16 to 56 dB below the sound from ours, and 7
+  to 17 dB from the other cure. In 48 more headers the limits already ended at the top and only one inside was too many;
+  FFmpeg has that fault too, and Windows is ours in 16 of 16 songs. The drawn songs for FFmpeg leave out just the
+  headers for which its rule gives other limits.
+
 - **What a new header changes and what not.** Where it divides the upper half anew, the noise's table begins again, but
   the tones go on turning. The strengths of the filter that takes tones out outlive it, too: bands that the new header
   does not have only wait. A jump **onto** such a packet must still count it as new, or the noise begins in the wrong
