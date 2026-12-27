@@ -49,5 +49,3 @@ release-media side defect for Waveform Ribbon showcases is also listed.
 - [ ] The lower right is far too busy (the mock's band fades out there).
 - [ ] The shaft corner lacks its bright glittering core.
 - [ ] Faint surface ripples at the top.
-- [ ] Side defect: the near (defocus) layer stair-steps the rim of a large near shell on some frames (seen with Lit
-  Glass off as well).

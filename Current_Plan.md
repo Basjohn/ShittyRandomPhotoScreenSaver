@@ -69,8 +69,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   still need a request.
 - What a mode draws is held by its [pixel
   keys](Docs/Guides/Fast_Reactivity_Baselines.md#9-pixels-a-few-keyed-sums-and-before-against-after) (operator, 27 Dec):
-  eight modes have them; Extruded Bubble follows after its glass, Waveform after Rain
-  Slick's held entries.
+  eight modes have them; Extruded Bubble follows after its glass, Waveform once its cost is down.
 - Visual work is judged on rendered pixels against its target (`Docs/Guides/Visualizer_Visual_Tuning.md`), and any claim
   of "fixed" needs the failure reproduced first.
 
@@ -140,9 +139,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
 - **At work now (operator, 26 Dec, evening):** the ice, the core and the player's audio core, one builder each. The
-  player's goes on in its order: the FLAC jump is mended, Night Mode is at work. The code-only line waits until the use
-  is back on the week's pace. The operator was offered the player itself earlier and kept the order: Night Mode, the
-  fixed level, FFmpeg out, HE-AAC, then the player.
+  player's goes on in its order: the FLAC jump is mended, Night Mode is in main, and what follows it is at work. The
+  code-only line waits until the use is back on the week's pace. The operator was offered the player itself earlier and
+  kept the order: Night Mode, the fixed level, FFmpeg out, HE-AAC, then the player.
 - **Shown to the operator, no reaction yet (never nag):** Sphere's line gloss and single blocks; the dark themes'
   shadows (`.artifacts/evidence/settings/20261226_dark_shadows_series/`); System Stats over the fullscreen Visualizer;
   Idle or Pause with a real player running; the strip that tells shaders are being prepared, and the line on the card;
@@ -280,10 +279,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        lamp in the player, and the operator's first listening could not judge it, because their PC levels the sound a
        second time. [x] [The way past the PC's own sound
        effects](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-operators-listening) (operator, 27 Dec)
-       works on their PC: what comes out is what the player sends. [ ] **Next, with the first builder that is free:**
-       [Night Mode planned ahead](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#night-mode-planned-ahead)
-       from the whole song, one level for each section, in place of the one that follows (operator, 27 Dec); then they
-       listen to it with the PC's effects skipped. [ ] Behind it, a trial of a small [Vocal
+       works on their PC: what comes out is what the player sends. [~] [Night Mode planned
+       ahead](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#night-mode-planned-ahead) from the whole song,
+       one level for each section, in place of the one that followed: in main since 27 Dec (ABI 15), one refinement at
+       work. The operator has three pairs of WAVs to hear, and then listens in the player with the PC's effects skipped.
+       [ ] Behind it, a trial of a small [Vocal
        Boost](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones)
        without any AI model (operator, 26 Dec: "if it is reliable"), by one amount for the whole song.
     4. [ ] One fixed level of every song for the Visualizers.

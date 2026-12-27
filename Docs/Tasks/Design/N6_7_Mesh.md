@@ -173,9 +173,6 @@ it.
   from the cut ball (`stoneFace`, already worked out there). *Foot:* a stone's bank can be far wider than the stone, and
   the fineness goes by the stone; choose by the wider of the two where the grit is gone. Both need a look and one
   timing.
-- [ ] **Seen in the stones before and after alike** (Visual Auditor, 26 Dec, at 3x): bright dashes in steps at the
-  water's edge; large stones like cones with pointed tops and hard creases where they cut into each other; a checkered
-  weave on the ground near the ribbon. Places in `.artifacts/evidence/performance/stones/20261226_after/AUDIT.md`.
 
 ## The ice, its second use
 

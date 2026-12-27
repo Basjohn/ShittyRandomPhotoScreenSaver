@@ -444,9 +444,9 @@ need a sky) and `all` (the frozen settings as they are).
 - Concrete Rain has no frozen settings of a reactivity proof, so its store keeps its own (`own`), and a new default
   moves nothing. Each of its keys waits for a finished street, hence the 50 s. Its keys stand still: a view that moves
   is held by its tests.
-- **Not in yet:** Extruded Bubble (its glass is being worked on) and Waveform (Rain Slick's held entries in [the side
-  defects](../Tasks/SideDefects.md)). Few pixels show Neon Lake's nebula and star glow, so those two keys are the
-  weakest.
+- **Not in yet:** Extruded Bubble (its glass is being worked on) and Waveform (its cost is being worked on, and the
+  stepped edge of a ribbon's sheet is a question to the operator in [the side defects](../Tasks/SideDefects.md)). Few
+  pixels show Neon Lake's nebula and star glow, so those two keys are the weakest.
 
 **Before against after** is the closer look for a change that puts pixels at risk where the keys do not reach: another
 size, a longer passage, a mode without keys. A P that differs from an older run is no finding.

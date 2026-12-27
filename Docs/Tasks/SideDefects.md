@@ -15,14 +15,6 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 
 ## 3. Side defects
 
-- [ ] **Held until the lead has looked, then a question to the operator** (27 Dec, [the
-      rule](../Guardrails.md#accepted-looks)). Nobody works on these; what is only light, water or a reflection goes.
-  - Concrete Rain, only while the view turns: the corner's far pavement ([its
-    page](Design/Concrete_Rain_Handover.md#left-open)).
-  - Waveform: Rain Slick's dark hole edged in magenta; the stepped sheet edges on the ribbons (both below); Rain Slick's
-    stones, two entries ([N6.7](Design/N6_7_Mesh.md)).
-  - Extruded Bubble: the lit glass's small points; the dashed line in a fused pair with ice (both below); the rim of a
-    large near shell ([Runtime](Runtime.md)).
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
@@ -79,28 +71,15 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       leaves, stems, rock and shelf solids (`extruded_bubble_program.py`, `extruded_bubble_shelf.py`) are drawn that
       way. Cure: `layout(early_fragment_tests) in;` in each such fragment that neither writes its own depth nor cuts a
       shape out by throwing pixels away; measure before and after. Owner: Extruded Bubble's builder.
-- [ ] **A dark hole edged in magenta in Rain Slick's water (23 Dec, Visual Auditor).** Left of the ribbon's foot at
-      (1430-1530, 975-990) at 1080p, 22.0 s of `1985_loud1`: a ripple's flank throws those pixels past the end of the
-      ribbon's mirror image, so the hole has the image's own edge. Smaller since `cdf8146e8`, not gone. Owner:
-      Waveform's water (`mirrorDrawn` in `waveform_cloth_mirror.py`), with its next pass.
-- [ ] **Stair-stepped sheet edges on Waveform's ribbons (22 Dec, Visual Auditor, seen on Bead Me Up at 1600x900).** The
-      lower edge of a steep sheet shows steps under the rim where a bright strand crosses it. Old and new builds alike.
-      Checked 23 Dec: the threads and rims beside it are clean now, the body's own cut edge still steps (the same
-      preset, 1920x1080, 22.0 s of `1985_loud1` at 1700, 730 and 940, 560): its Filament Body of 0.7 fades only partly
-      at its end. Owner: Waveform's ribbon shader (`weaveOutline`), with the bead's next pass.
-- [ ] **The lit glass's small points are short dashes on single shells far off the axis (22 Dec).** They are laid out by
-      the view-space normal's x and y, and there that place all but stands still from one pixel to the next one way
-      (fused formations were cured the same day by `glassRoundness`);
-      it is not the lanterns' light: `litGlassLight` in
-      `extruded_bubble_shade_glsl.py` (`embers`, `glimmer`), which a single shell draws with `glassRound` at 1. Left
-      alone, for its cure moves every lit preset's points: lay them out across the view ray, as `clearGlass` does
-      its glints. Owner: Extruded Bubble's glass, with its next pass.
-- [ ] **A dashed dark line one pixel wide inside a fused pair with ice (24 Dec, on main as well).** Where the nearer
-      shell's outline crosses the other's rime, every few pixels one shows the dark water ((224 to 232, 430 to 530) of
-      the ice proof's scene, 3840x2160, 9.5 s of `1985_loud1`). Seen in the picture; the cause is not proven: probably
-      `frostOver` (`rendering/gl_programs/extruded_bubble_frost.py`), which lets the rime go by nearly half at the very
-      outline so that the glass keeps its hairline, also where the outline is one of the pair's inner ones. Cure to try:
-      ask there whether water or the other shell lies behind. Owner: the ice's builder, with the crystals.
+- [ ] **Stair-stepped sheet edges on Waveform's ribbons (22 Dec, Visual Auditor, seen on Bead Me Up at 1600x900): a
+      question to the operator since 27 Dec, nobody works on it before their yes** ([the
+      rule](../Guardrails.md#accepted-looks)). The lead looked: visible in normal size at 1920x1080, hard to see at 4K;
+      the picture is in `.artifacts/evidence/visualizers/shared/held_faults/20261227_lead_look/for_operator/`. The other
+      seven faults on hold were light, water or gone, and are off the list (`AUDIT.md` there). The lower edge of a steep
+      sheet shows steps under the rim where a bright strand crosses it. Old and new builds alike. Checked 23 Dec: the
+      threads and rims beside it are clean now, the body's own cut edge still steps (the same preset, 1920x1080, 22.0 s
+      of `1985_loud1` at 1700, 730 and 940, 560): its Filament Body of 0.7 fades only partly at its end. Owner:
+      Waveform's ribbon shader (`weaveOutline`), with the bead's next pass.
 - [ ] <a id="stored-proofs"></a>**One of the eight stored reactivity checks can judge nothing yet: Extruded Bubble's
       (four on 25 Dec, each mode's 60 s take `nightsolong_acousticsoft1`, layer L, on main).** Bubble, Spectrum,
       Oscilloscope and Spline Curve were the same as their stores; Extruded Spectrum, Neon Lake and Waveform are taken
