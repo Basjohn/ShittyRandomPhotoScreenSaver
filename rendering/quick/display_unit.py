@@ -24,7 +24,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 import weakref
 
-from PySide6.QtCore import QObject, QSize
+from PySide6.QtCore import QObject, QPoint, QPointF, QSize
 from PySide6.QtGui import QScreen
 
 from core.logging.logger import get_logger
@@ -279,6 +279,12 @@ class QuickDisplayUnit:
         presentation = self._presenter.presentation_for_widget_id("media")
         request = getattr(presentation, "request_system_mute_toggle", None)
         return bool(callable(request) and request())
+
+    def card_at(self, global_point: QPoint) -> str:
+        """The widget id of the card on top at a desktop point, or ""."""
+
+        return self._runtime.scene_controller.card_at(
+            QPointF(self._runtime.window.mapFromGlobal(global_point)))
 
     def configure_context_menu(
         self,
