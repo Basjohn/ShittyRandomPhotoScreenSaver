@@ -165,7 +165,7 @@ void fail(const char *file, int line, const std::string &text)
 
 int program(int argc, char **argv)
 {
-    std::string json, from, to, again;
+    std::string json, from, to, again, drawn;
     std::vector<std::string> only;
     int jumps = 0;
     uint64_t part = 0;
@@ -195,10 +195,12 @@ int program(int argc, char **argv)
             jumps = std::atoi(value.c_str());
         else if (option == "--part")
             part = std::strtoull(value.c_str(), nullptr, 10);
+        else if (option == "--draw")
+            drawn = value;
     }
-    if (!from.empty()) {
+    if (!from.empty() || !drawn.empty()) {
         try {
-            return unpack(from, to, again, jumps, part);
+            return from.empty() ? draw(drawn, 54) : unpack(from, to, again, jumps, part);
         } catch (const Failure &caught) {
             std::printf("%s\n", caught.text.c_str());
             return 1;

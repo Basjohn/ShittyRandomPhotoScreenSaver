@@ -3,10 +3,11 @@
 ``libraries.json`` is its one list: each library is a pinned release with its sha256, or a commit where a project makes no
 releases. ``ships`` says whether it goes into the module or only into the tests. Every download is checked before
 anything is unpacked, and a shipping library whose licence text is not the one that was read and pinned is refused.
-``only_licence``: nothing of it is compiled, but something in our own code comes from it.
+``only_licence``: nothing of it is compiled in, but something in our own code comes from it. ``program``: an encoder of its that
+makes files for the judge, on Linux, where the judge has its other programs too.
 
-The result is one folder with ``include/``, ``lib/`` (static libraries), ``src/<name>/`` (the sources) and
-``licences/<name>.txt`` for what ships.
+The result is one folder with ``include/``, ``lib/`` (static libraries), ``src/<name>/`` (the sources), ``bin/`` (the programs)
+and ``licences/<name>.txt`` for what ships.
 """
 from __future__ import annotations
 
@@ -113,6 +114,13 @@ def prepare(prefix: Path, work: Path, run: Run, generator: list[str], *, memory_
         try:
             source = _fetch(name, pin, work)
             _licence(name, pin, source, prefix)
+            if "program" in pin and os.name != "nt" and not memory_checked and not searched:
+                build = work / f"{name}_build"
+                run(["cmake", "-S", str(source), "-B", str(build), *generator, "-DCMAKE_BUILD_TYPE=Release",
+                     "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"])
+                run(["cmake", "--build", str(build), "--target", pin["program"]])
+                (prefix / "bin").mkdir(exist_ok=True)
+                shutil.copy2(build / pin["program"], prefix / "bin")
             if pin.get("only_licence"):
                 continue
             if "cmake" in pin:
