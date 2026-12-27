@@ -1,12 +1,12 @@
-# Throwaway: made out of the product workflows, builds no product, publishes nothing, and leaves the branch again. One source changed, this time a real one.
-name: Trial of the earlier build
-run-name: Trial of the earlier build
+# Throwaway: made out of the product workflows, builds no product, publishes nothing, and leaves the branch again. One source changed.
+name: Trial of the earlier build, linux
+run-name: Trial of the earlier build, linux
 'on':
   push:
     branches:
     - worktree-agent-a3d72fe66bbbd711e
     paths:
-    - .github/workflows/trial-earlier-build.yml
+    - .github/workflows/trial-earlier-linux.yml
 permissions:
   contents: read
   actions: read
@@ -29,13 +29,6 @@ jobs:
       commit: ${{ github.sha }}
       token: ${{ needs.start.outputs.audio_token }}
       target: audio_module_linux
-  windows-audio:
-    uses: ./.github/workflows/audio-module.yml
-    with:
-      commit: ${{ github.sha }}
-      token: ${{ needs.start.outputs.audio_token }}
-      target: audio_module
-    needs: start
   linux-build:
     runs-on: ubuntu-22.04
     timeout-minutes: 120
@@ -78,54 +71,6 @@ jobs:
         find release -type f -exec ls -l {} +
         cat release/linux/app_sound/product_native_identity.json
         python -c 'from tools.linux_build import app_sound_payload; import pathlib, subprocess; print(app_sound_payload(pathlib.Path.cwd(), subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()))'
-  windows-build:
-    runs-on: windows-2025
-    timeout-minutes: 180
-    defaults:
-      run:
-        shell: pwsh
-    env:
-      TARGET: screensaver
-      COMMIT: ${{ github.sha }}
-      SRPSS_BUILD_RUN_ID: ${{ needs.start.outputs.audio_token }}
-    needs:
-    - start
-    - windows-audio
-    if: ${{ !cancelled() && needs.windows-audio.result == 'success' }}
-    steps:
-    - name: Validate inputs
-      run: |
-        if ($env:COMMIT -notmatch '^[0-9a-f]{40}$') { throw "commit must be a full 40-character SHA: $env:COMMIT" }
-        if ($env:SRPSS_BUILD_RUN_ID -notmatch '^\d{8}_\d{6}_\d{6}$') { throw "token must be yyyyMMdd_HHmmss_ffffff" }
-        if ($env:TARGET -notin @('screensaver', 'dashboard')) { throw "unknown target: $env:TARGET" }
-    - uses: actions/checkout@v4
-      with:
-        ref: ${{ github.sha }}
-        persist-credentials: false
-    - name: Verify the checked-out commit
-      run: |
-        $head = (git rev-parse HEAD).Trim()
-        if ($head -ne $env:COMMIT) { throw "Checked out $head, but $env:COMMIT was requested" }
-        Write-Host "Building $head"
-    - uses: actions/setup-python@v5
-      with:
-        python-version: '3.14'
-        architecture: x64
-    - name: Create the repo-root venv
-      run: python -m venv .venv
-    - name: Place the module for the app's own sounds in the release tree
-      env:
-        GH_TOKEN: ${{ github.token }}
-        AUDIO_RUN: ${{ needs.windows-audio.outputs.run_id }}
-        AUDIO_DIGEST: ${{ needs.windows-audio.outputs.digest }}
-      run: |
-        .venv\Scripts\python.exe tools\github_remote_build.py place-sound --target audio_module `
-          --commit $env:COMMIT --run-id $env:AUDIO_RUN --digest $env:AUDIO_DIGEST
-        if ($LASTEXITCODE -ne 0) { throw "The module for the app's own sounds failed its validation" }
-    - name: What stands in the release tree
-      run: |
-        Get-ChildItem -Recurse -File release | Select-Object Length, FullName | Format-Table -AutoSize -Wrap
-        Get-Content release\app_sound\product_native_identity.json
   wrong-digest:
     needs:
     - start
