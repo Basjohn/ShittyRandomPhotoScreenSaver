@@ -5,8 +5,9 @@
 
 Each ``MODE:PRESET`` is drawn from the middle of a recorded song (``visualizer_replay/mode_load.py``: the song's first
 eight seconds run through the mode undrawn, then two are drawn on a hidden host at 4K), so its bubbles, trails and light
-are there from the first picture and every run sees the same moment. Two and four drawn seconds agree within a point.
-A game may run beside it: only the scene's own work on the card counts (its figure then lies some three points high).
+are there from the first picture and every run sees the same moment. The card is held at its working clocks meanwhile, by a
+known load of our own between the pictures, so the same scene reads the same within a point; the clocks it was read at stand
+beside the figure. A game may run beside it: what it held up is taken out.
 
 ``--app`` plays it in the real app instead, unseen (``tools/visualizer_live_check.py``: Display 1, no sound), for what a
 clip cannot tell: the processor's whole part, and whether the app keeps its rate. That can be missed with a small load:
@@ -15,8 +16,9 @@ Dec). Of its 16 seconds some ten are read; their mean lies within two points of 
 in its card, ``--after`` leaves out the first seconds (Concrete Rain works on its street for some 100 s after a start; a
 clip has it finished).
 
-A share of the card counts its clock: Task Manager's figure reads several times too high while a lightly loaded card
-saves power. *A fifth as fast* is that share on such a card, over 100 % when it cannot keep the picture's rate: what the
+A clip's share is of the card at its full clocks, core and memory: what weighs one scene against another. The app's is of
+the card as it is then: it counts the core's clock and not the memory's, which sleeps under a light scene and makes it
+look several times heavier. *A fifth as fast* is that share on such a card, over 100 % when it cannot keep the picture's rate: what the
 load pill's five steps are made for (``Docs/Reference/Benchmarks.md``)."""
 from __future__ import annotations
 
@@ -58,12 +60,14 @@ def clip_row_of(scene: str, result: dict) -> dict:
     card = 100.0 * result["gpu_megacycles"] / (FULL_CLOCK_MHZ / RATE)
     return {"scene": scene, "card_pct": round(card, 1), "slower_card_pct": round(card * SLOWER),
             "of_one_thread_pct": round(result["step_ms"] * RATE / 10.0, 1), "pictures": result["frames"],
-            "clock_mhz": result["clock_mhz"]}
+            "clock_mhz": result["clock_mhz"], "memory_mhz": result.get("memory_lowest_mhz"), "held_up": result.get("held_up")}
 
 
 def clip_table(rows: list[dict]) -> str:
-    lines = ["| Scene | Whole card | A card a fifth as fast | Its music work, of one processor thread |", "| --- | --- | --- | --- |"]
-    lines += [f"| {r['scene']} | {r['card_pct']:.0f} % | {r['slower_card_pct']} % | {r['of_one_thread_pct']:.0f} % |"
+    lines = ["| Scene | Whole card | A card a fifth as fast | Its music work, of one processor thread | Read at, core and memory |",
+             "| --- | --- | --- | --- | --- |"]
+    lines += [f"| {r['scene']} | {r['card_pct']:.0f} % | {r['slower_card_pct']} % | {r['of_one_thread_pct']:.0f} % | "
+              f"{r['clock_mhz']:.0f}, {r['memory_mhz'] or 0:.0f} MHz |"
               for r in sorted(rows, key=lambda r: -r["card_pct"])]
     return "\n".join(lines)
 

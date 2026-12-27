@@ -117,11 +117,15 @@ kept. The operator weighs a scene by these figures and not
 by milliseconds (27 Dec 2026), and by 4K: the size of a card (`--card`) is looked at only to see that the cost shrinks
 with the picture as it should, and a scene where it does not has a defect.
 
-A share of the card counts the clock it ran at against the 2775 MHz it holds at full load. Task Manager's figure does
-not, so it reads several times too high while a lightly loaded card saves power. *A card a fifth as fast* is the same
-share times five; above 100 % such a card cannot keep 90 pictures a second.
+A clip's share is of the card at its full clocks, 2775 MHz and its memory's 10501: a known load of our own between the
+pictures holds it there while it is read, and the clocks stand beside the figure. This is the one to weigh scenes by.
+The app's share (`--app`) is of the card as it is then: it counts the core's clock and not the memory's, which can sleep
+at 405 to 5001 MHz under a light scene, and the same picture then takes twice the cycles (Violet Ice 10 million for
+4.5). So a light scene looks heavier in the app than it is; a heavy one keeps the card's clock up by itself. *A card a
+fifth as fast* is the same share times five; above 100 % such a card cannot keep 90 pictures a second.
 
-27 Dec 2026, RTX 4090, 4K, Native with Variable Rate Shading; the same scenes from a clip and in the app:
+27 Dec 2026, RTX 4090, 4K, Native with Variable Rate Shading; the same scenes from a clip and in the app (the clips read
+before the card was held at its clocks; to be read again):
 
 | Scene | Card, clip | Card, app | Processor, app | Pictures a second |
 | --- | --- | --- | --- | --- |
