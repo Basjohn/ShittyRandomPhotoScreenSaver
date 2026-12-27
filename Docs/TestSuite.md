@@ -2105,12 +2105,13 @@ High-value permanent guards include:
   presenting); without the limit it recovers on the worker again;
 - the phase-boundary audit's 11 Nov items (the audit was deleted 11 Dec 2026; in git history):
   `tests/test_visualizer_owner_render_parity.py` (M4 / gate 2: per mode, the production owner's drawn pixels on a real
-  worker equal the in-process path's at settings moved off every default, scene targets single-sampled, exact; about
-  30 s a mode; fails for Sphere, Extruded Spectrum and Waveform Ribbon without R-184's fix; the settings generator
-  must move every ranged control and differ between its variants). The tool behind it,
-  `tools/visualizer_replay/owner_render_parity.py`, also reports the product's sampling beside a same-path repeat and
-  is never in the suite; both draw the Visualizer through the native route (the one renderer).
-  `tests/test_live_check_resources.py` (M5: memory over mode switches is
+  worker equal the in-process path's at settings moved off every default, scene targets single-sampled, exact; about 30
+  s a mode; fails for Sphere, Extruded Spectrum and Waveform Ribbon without R-184's fix when written, but not on 27 Dec,
+  when those three passed with the owner's retained-frame drop removed, so R-184 has no live control here
+  (`tests/test_qtquick_visualizer_item.py` still holds the item's own drop); the settings generator must move every
+  ranged control and differ between its variants). The tool behind it, `tools/visualizer_replay/owner_render_parity.py`,
+  also reports the product's sampling beside a same-path repeat and is never in the suite; both draw the Visualizer
+  through the native route (the one renderer). `tests/test_live_check_resources.py` (M5: memory over mode switches is
   judged per mode from the second visit; a memory-map file never names an NTFS alternate data stream).
   `tests/test_visualizer_live_check.py` (L2: wall and CPU shares under their own names, the waiting count None on the
   worker path). `tests/test_usage_sampler.py` (L3: the collector never runs psutil's GIL-held working-set walk, the
