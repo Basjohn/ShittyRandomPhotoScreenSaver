@@ -285,8 +285,8 @@ OSD owns volume), no permanent timer or poller, no second transport controller.
   over bright content without a per-frame read-back is an open item (Product.md).
 - **Options** ([Fullscreen Mode](#settings-home)): any of four corners each, same-corner stacking with the newer nearer
   the edge; Always Show (content still crossfades; off by default); Media Controls (the Media card's one transport bar,
-  `bar` or `floating` style; off); Seek Bar (off); Show On Hover, Now Playing only, one non-blocking hover handler, no
-  timer (off); a theme card around an overlay (off).
+  `bar` or `floating` style; off); Seek Bar (off); Show On Hover, Now Playing (off) and System Stats (on), one
+  non-blocking hover handler each, no timer; a theme card around an overlay (off).
 - **Fades** are one-shot QML animations from the event, never vanishing, never looping.
 - **Priority:** the volume OSD over the overlay (which fades aside), then collapse, camera and preset controls, then the
   overlays; nothing steals focus, drag or wheel from the card. Overlays keep inside a safe area (border plus

@@ -44,7 +44,8 @@ layout, so a value stored before it reads as it always drew (no bridge). It is p
 System Stats (``system_stats``) is the rows of the user's System Stats card. Whether it is shown at all is that widget's
 own setting (``widgets.system_stats.show_over_fullscreen``, on its page, and only with the widget on): one page writes one
 value. Here it has the members the preset toast has. It has no event of its own (no preset, no track): without
-``always_show`` it comes and goes with the others' events. Without the card (``card``) each row stands on
+``always_show`` it comes and goes with the others' events and, with ``hover_reveal`` (Show On Hover, as Now Playing's),
+with the pointer resting where it is placed. Without the card (``card``) each row stands on
 a small card of its own. ``border`` and ``card_fill_opacity_adjust`` shape either.
 
 The Volume OSD's placement over the expanded card (``volume_osd``; Fullscreen Edit, operator 8 Nov) mirrors the
