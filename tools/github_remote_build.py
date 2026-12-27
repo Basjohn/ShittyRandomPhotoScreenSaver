@@ -29,11 +29,12 @@ native target writes ``release/native_module`` locally, so it can never disagree
 
 It carries the audio core's module for the app's own sounds (``_srpss_app_sound``) in the same way: ``place-sound`` and
 ``release/app_sound`` (``CARRIED`` names both). That module, like the Linux product's native core, may be of an earlier run
-whose inputs were the same (``EARLIER``): ``find-build`` names it, ``admit_build`` compares the two commits and refuses what
-is not what it says it is, and the identity it writes beside the manifest is what the product is checked by. The audio core (``native/audio``) has targets of its own, ``audio_module``
-and ``audio_module_linux``, and one workflow, ``audio-module.yml``. It has no Qt and Build Runner does not list it; what
-its build has to be is ``tools/audio_module_build.py``'s. The same run builds the coming player's module and the test
-player's, each into a folder of its own, and no product carries either.
+whose inputs were the same (``EARLIER``): ``find-build`` names it, ``admit_build`` compares the two commits and
+refuses what is not what it says it is, and the identity it writes beside the manifest is what the product is checked
+by. The audio core (``native/audio``) has targets of its own, ``audio_module`` and ``audio_module_linux``, and one
+workflow, ``audio-module.yml``. It has no Qt and Build Runner does not list it; what its build has to be is
+``tools/audio_module_build.py``'s. The same run builds the coming player's module and the test player's, each into a
+folder of its own, and no product carries either.
 
 After a whole batch succeeded, ``collect_gitpack`` moves the items the operator normally publishes into the flat
 ``release/gitpack`` (``GITPACK_KINDS``): its last stage, run by Build Runner once every compile, validation, probe and

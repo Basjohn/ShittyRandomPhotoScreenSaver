@@ -215,8 +215,10 @@ Files" or was typed. It then lists what the core plays.
        and no run of ours is admitted, the real screensaver on Windows' own desktop is. Settings, onboarding and the
        mail's own path ask the same owner.
 3. [x] **Old and new compared** (the lead, 27 Dec, in memory; nothing waited for the operator's ear): both files end to
-       end the same within 0.00 dB of loudness and of peak, no shift, start and end equal. What differs lies above
-       12 kHz, 55 dB and more under the sound: the new way leaves out a mirror that Qt's resampler made there.
+       end the same within 0.00 dB of loudness and of peak, no shift, start and end equal. What differs lies above 12
+       kHz, 55 dB and more under the sound: the new way leaves out a mirror that Qt's resampler made there. Then once on
+       the real speakers, at 6 %, through the products' own module: open 59 ms after the call, over by itself, nothing
+       left behind.
 4. [~] **The builds,** in the same branch: no product ever carries both, and main never has one without the other. The
        guards refuse a wrong product by themselves. The frozen proof (loads, plays into memory, contents, notices, size)
        comes with the next product build that is ordered; this step orders none.

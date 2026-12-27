@@ -162,10 +162,10 @@ class AppSounds:
         except Exception as exc:        # no such module, no sounds in this run, or a system that gives no way to one
             self._fail(sound, str(exc))
             return
-        self._sounds.append(sound)
         # The application is its parent: Python alone would destroy it in its own signal, when its sound is over.
         sound.awake = notifier(sound.engine.event(), partial(self._news, sound), QCoreApplication.instance())
         sound.late = ThreadManager.single_shot(within, partial(self._late, sound))
+        self._sounds.append(sound)         # only now, with both ways to its end
         sound.engine.command(_TRACK, "track", track=1, path=str(sound.path))
 
     def _news(self, sound: _Sound) -> None:
