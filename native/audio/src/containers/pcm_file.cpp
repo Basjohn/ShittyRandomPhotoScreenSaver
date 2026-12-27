@@ -90,7 +90,7 @@ public:
             uint64_t size = le32(head + 4);
             if (isTag(head, "ds64") && size >= 16) {
                 if (const uint8_t *p = window_.at(body, 16))
-                    longData = le64(p + 8);
+                    longData = le64(p + 8) / 2;
             } else if (isTag(head, "fmt ") && !described) {
                 reason = readFormat(body, size, layout, format);
                 if (reason.failed())
@@ -102,7 +102,7 @@ public:
                 const uint8_t *file = size == 0 ? window_.at(0, 8) : nullptr;
                 if (size == 0xFFFFFFFFu || (file && uint64_t(le32(file + 4)) + 8 <= body))
                     size = longData ? longData : reader_.size() - body;
-                found = true, dataAt = body, dataBytes = reader_.size() - body;
+                found = true, dataAt = body, dataBytes = size;
             } else if (isTag(head, "id3 ") || isTag(head, "ID3 ")) {
                 readId3Tag(window_, body, notes_);
             } else if (isTag(head, "bext")) {

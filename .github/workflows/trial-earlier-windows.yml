@@ -1,4 +1,4 @@
-# Throwaway: made out of the product workflows, builds no product, publishes nothing, and leaves the branch again. with a source that is broken
+# Throwaway: made out of the product workflows, builds no product, publishes nothing, and leaves the branch again. with a source that is broken where no control looks
 name: Trial of the earlier build, windows
 run-name: Trial of the earlier build, windows
 'on':
