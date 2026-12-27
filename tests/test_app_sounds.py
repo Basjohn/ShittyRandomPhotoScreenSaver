@@ -287,6 +287,22 @@ def test_behind_the_last_sound_nothing_is_left(sounds):
     assert listening() == before and not sounds._sounds
 
 
+@needs_module
+def test_the_proof_of_a_product_plays_both_sounds_and_tells_of_one_that_does_not_play(monkeypatch, no_music):
+    """``--app-sound-probe``, here with the module that every test has: they are the same but for the way to a device."""
+    from core.audio import core_module, probe
+
+    monkeypatch.setattr(sys, "argv", ["main.py", gate.SMP_FLAG])
+    core = loader.load()
+    monkeypatch.setattr(core_module, "load", lambda: core)
+    report = probe.probe()
+    assert report["ok"] and len(report["checks"]) == 3 and set(report["checks"].values()) == {"ok"}, report["checks"]
+    monkeypatch.setattr(probe, "JEDI_MODE_SOUND_RELATIVE", no_music)
+    report = probe.probe()
+    assert not report["ok"] and [name for name, is_ in report["checks"].items() if is_ != "ok"] == [Path(no_music).name]
+    assert "FAILED" in report["checks"][Path(no_music).name] and "[]" not in report["checks"][Path(no_music).name], report["checks"]
+
+
 def test_a_dead_disk_holds_up_no_window_and_gets_no_more_than_a_few_engines(sounds, monkeypatch):
     """Each engine that is closed waits for its disk, on a thread of the manager's."""
     from core.threading.manager import ThreadManager

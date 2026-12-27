@@ -24,10 +24,11 @@ def _heard(core: core_module.AudioCore, path: Path) -> str:
     engine = core.module.Engine(rate=RATE)
     try:
         engine.command(1, "track", track=1, path=str(path))
-        while engine.state()["phase"] == "opening":
+        state = engine.state()          # the engine may not even have looked at the command yet
+        while state["phase"] in ("empty", "opening") and all(one["kind"] == "done" for one in state["results"]):
             if not wait(engine.event(), 20):
                 return "FAILED: it is not opened"
-        state = engine.state()
+            state = engine.state()
         if state["phase"] != "paused":
             return f"FAILED: {[one['reason'] for one in state['results']]}"
         engine.command(2, "play")
