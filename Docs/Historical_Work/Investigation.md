@@ -1,142 +1,701 @@
-# Extruded Bubble | Physical Reactivity, Bead/Wake and Optics Failure Ledger
+# HISTORICAL WORK: Extruded Bubble investigation
 
-> **Orthographic removed 5 Nov 2026 (operator):** Perspective is the only camera projection in the whole project. Orthographic, its Projection control, raster-slab fit and parallel-ray paths are deleted; any Orthographic passage below is historical and superseded.
+## Summary
 
-**STRONG RETENTION VALUE DOCUMENT**  
-**Live, source-backed historical bug record.** All statuses below remain `[~]` until the operator expressly accepts a visual result.  
-**Owner of requirements/physical acceptance:** [`Target.md`](Target.md) §§7–11A; sequencing: [`../../../Current_Plan.md`](../../../Current_Plan.md) §4B. This file holds attempted mechanisms, rejected outcomes, and still-unverified repairs. It does **not** replace the target checklist, weaken `Spec.md`, or become a chronological changelog.
+The record of how Extruded Bubble reached its accepted look: attempts, measurements, logs and failures, with the
+operator's verdicts in their words. The mode is accepted; "failed", "open" and "unaccepted" below are the state at
+their date. To go on: reproduce a concrete defect first, then read the rejected ways. The builder's page is
+[Extruded Bubble](../Reference/Extruded_Bubble/README.md). Two sections are numbered 65 and two 66; there is no 35.
 
-**Classification key:** `COMPLETELY FUCKED` = operator-confirmed physical failure; `PARTIAL (BARELY)` = code path exists or a narrow defect changed, but the actual intended visual outcome has not passed. Both deliberately use `[~]`, not `[x]`; neither is clearance. A passing synthetic test is never evidence of displayed reactivity. Every preset is operator-authored and mutable; no retuning a preset simply to mask an implementation failure.
+## Index
+
+- [Rejected ways](#rejected-ways)
+- [38. All-angle world lighting audit and agent-first validation protocol
+  (unaccepted)](#38-all-angle-world-lighting-audit-and-agent-first-validation-protocol-unaccepted)
+- [37. Three cumulative log archives and R37 source candidates (2026-10-21; ALL
+  UNACCEPTED)](#37-three-cumulative-log-archives-and-r37-source-candidates-2026-10-21-all-unaccepted)
+- [36. Live Settings tooltip inventory and explicit audit markers (2026-10-21; no
+  behavioral…](#36-live-settings-tooltip-inventory-and-explicit-audit-markers-2026-10-21-no-behavioral-acceptance)
+- [34. EB oblique camera look direction, light-emitter coherence and physical
+  spread…](#34-eb-oblique-camera-look-direction-light-emitter-coherence-and-physical-spread-candidates-2026-10-21-all-)
+- [33. Nine EB music-linked Range handles: source-to-pixel authority audit (2026-10-21;
+  all…](#33-nine-eb-music-linked-range-handles-source-to-pixel-authority-audit-2026-10-21-all-)
+- [32. Framed camera input expansion and recurrent native Settings crash (2026-10-21;
+  all…](#32-framed-camera-input-expansion-and-recurrent-native-settings-crash-2026-10-21-all-)
+- [1. Live failure checklist: audio and motion](#1-live-failure-checklist-audio-and-motion)
+- [2. Live failure checklist: visual population, continuity and optical
+  parity](#2-live-failure-checklist-visual-population-continuity-and-optical-parity)
+- [3. Negative controls and future admission](#3-negative-controls-and-future-admission)
+- [4. Live open regression inventory: full-dynamic source and Settings owner
+  (2026-10-19)](#4-live-open-regression-inventory-full-dynamic-source-and-settings-owner-2026-10-19)
+- [5. Live evidence gate: full Settings sweep + binary frame trace
+  (`logs3a0d4fa1177.zip`…](#5-live-evidence-gate-full-settings-sweep--binary-frame-trace-logs3a0d4fa1177zip-2026-10-19)
+- [6. Native recorded-audio forensic report (2026-10-20; investigation
+  only)](#6-native-recorded-audio-forensic-report-2026-10-20-investigation-only)
+  - [6.1 Correct target: collapsed idle, strong musical
+    excursions](#61-correct-target-collapsed-idle-strong-musical-excursions)
+  - [6.2 Evidence and fidelity checks](#62-evidence-and-fidelity-checks)
+  - [6.3 Measured response loss: input varies, size transfer is much too
+    restricted](#63-measured-response-loss-input-varies-size-transfer-is-much-too-restricted)
+  - [6.4 Two control failures and the actual idle violation](#64-two-control-failures-and-the-actual-idle-violation)
+  - [6.5 Settings/log forensics and the limits of PCM
+    reanalysis](#65-settingslog-forensics-and-the-limits-of-pcm-reanalysis)
+  - [6.6 Independent geometry, optics, lifecycle and performance
+    findings](#66-independent-geometry-optics-lifecycle-and-performance-findings)
+- [7. First recovery candidate and native minimum-size/ray attribution
+  (2026-10-20)](#7-first-recovery-candidate-and-native-minimum-sizeray-attribution-2026-10-20)
+  - [7.1 Owning-boundary changes](#71-owning-boundary-changes)
+  - [7.2 Evidence and measured limits](#72-evidence-and-measured-limits)
+  - [7.3 Rays: dead softness consumer and compressed visible
+    response](#73-rays-dead-softness-consumer-and-compressed-visible-response)
+- [8. Ray consumer correction (2026-10-20 candidate)](#8-ray-consumer-correction-2026-10-20-candidate)
+- [9. Bounded bead size and visible slow rest (2026-10-20
+  candidate)](#9-bounded-bead-size-and-visible-slow-rest-2026-10-20-candidate)
+- [10. Latest log, population limits and sustained small-size comparison
+  (2026-10-20)](#10-latest-log-population-limits-and-sustained-small-size-comparison-2026-10-20)
+  - [10.1 Two separate count-admission defects](#101-two-separate-count-admission-defects)
+  - [10.2 Real-passage scale versus controlled held support](#102-real-passage-scale-versus-controlled-held-support)
+- [11. Lower-left distortion: independent native coverage
+  audit](#11-lower-left-distortion-independent-native-coverage-audit)
+- [12. Emission/Range and quality audit: concrete next consumer
+  defects](#12-emissionrange-and-quality-audit-concrete-next-consumer-defects)
+- [13. Emission consumer candidate and depth-first overlap
+  clarification](#13-emission-consumer-candidate-and-depth-first-overlap-clarification)
+- [14. Next geometry boundary: fixed metric, population domain and depth
+  readability](#14-next-geometry-boundary-fixed-metric-population-domain-and-depth-readability)
+- [15. Fixed physical world checkpoint and bounded native
+  evidence](#15-fixed-physical-world-checkpoint-and-bounded-native-evidence)
+  - [15.1 Follow-up audit and obsolete-path retirement](#151-follow-up-audit-and-obsolete-path-retirement)
+- [16. Clean-body phrase correction and fresh matched
+  comparison](#16-clean-body-phrase-correction-and-fresh-matched-comparison)
+- [17. Latest operator rejection, passage roles and central
+  organization](#17-latest-operator-rejection-passage-roles-and-central-organization)
+- [18. Passage-role source candidate after the clarification](#18-passage-role-source-candidate-after-the-clarification)
+- [19. Latest live rejection — overshoot, judder and near-field
+  pixels](#19-latest-live-rejection--overshoot-judder-and-near-field-pixels)
+- [20. Godzip `96d5408a09` independent follow-up: startup reference overshoot
+  (2026-10-20)](#20-godzip-96d5408a09-independent-follow-up-startup-reference-overshoot-2026-10-20)
+- [21. Camera projection, judder branches and other-lane attribution
+  (2026-10-20…](#21-camera-projection-judder-branches-and-other-lane-attribution-2026-10-20-source-level-only)
+  - [21.1 Intentional projection choices versus an actual postprocess lens
+    warp](#211-intentional-projection-choices-versus-an-actual-postprocess-lens-warp)
+  - [21.2 A hard 1.5px branch in near-focus appearance](#212-a-hard-15px-branch-in-near-focus-appearance)
+  - [21.3 The other reactions still share saturating driver
+    paths](#213-the-other-reactions-still-share-saturating-driver-paths)
+  - [21.4 Offscreen capability correction and reproducer](#214-offscreen-capability-correction-and-reproducer)
+- [22. 2026-10-20 superseding implementation candidates, never visual
+  acceptance](#22-2026-10-20-superseding-implementation-candidates-never-visual-acceptance)
+  - [22.1 Historical Bubble Temporal Fidelity and causation](#221-historical-bubble-temporal-fidelity-and-causation)
+  - [22.2 Large-bubble startup: implemented, numerically guarded, still
+    unaccepted](#222-large-bubble-startup-implemented-numerically-guarded-still-unaccepted)
+  - [22.3 True bucket-lazy EB UI and independent size
+    authorship](#223-true-bucket-lazy-eb-ui-and-independent-size-authorship)
+  - [22.4 Camera distortion: concrete removal of off-axis shift, unaccepted
+    framing](#224-camera-distortion-concrete-removal-of-off-axis-shift-unaccepted-framing)
+  - [22.5 Offscreen GPU capability is real, not native parity](#225-offscreen-gpu-capability-is-real-not-native-parity)
+- [23. Camera semantic correction, physical world-space eye, and bounded Settings
+  work…](#23-camera-semantic-correction-physical-world-space-eye-and-bounded-settings-work-2026-10-20)
+- [24. 2026-10-20 evening: camera reset, recovered pan signs, 10% rest motion,
+  renewed…](#24-2026-10-20-evening-camera-reset-recovered-pan-signs-10-rest-motion-renewed-reaction-rejection)
+  - [24.1 Camera reset semantics and the avoidable pan
+    reversal](#241-camera-reset-semantics-and-the-avoidable-pan-reversal)
+  - [24.2 Additional operator observations, not already
+    accepted](#242-additional-operator-observations-not-already-accepted)
+  - [24.3 Source-owner audit and bounded new numerical
+    evidence](#243-source-owner-audit-and-bounded-new-numerical-evidence)
+  - [24.4 Narrow +10% idle motion source candidate](#244-narrow-10-idle-motion-source-candidate)
+  - [24.5 Native falsification and remaining status](#245-native-falsification-and-remaining-status)
+- [25. P7 particle controls and split audio-vs-visual smoothing audit
+  (2026-10-20)](#25-p7-particle-controls-and-split-audio-vs-visual-smoothing-audit-2026-10-20)
+  - [25.1 P7's visible particulate: the exact authoring/renderer
+    wiring](#251-p7s-visible-particulate-the-exact-authoringrenderer-wiring)
+  - [25.2 Source-confirmed control contract mismatch: Smoothing changes
+    MUSIC](#252-source-confirmed-control-contract-mismatch-smoothing-changes-music)
+  - [25.3 Why 2D Bubble is meaningfully different](#253-why-2d-bubble-is-meaningfully-different)
+  - [25.4 Specific next falsifiers and candidate direction (NO source fix
+    yet)](#254-specific-next-falsifiers-and-candidate-direction-no-source-fix-yet)
+- [26. Interrupted recovery checkpoint: visual-only radius, count admission and ray
+  plateau…](#26-interrupted-recovery-checkpoint-visual-only-radius-count-admission-and-ray-plateau-2026-10-20-unaccepted)
+  - [26.1 Candidate changes (not visually verified)](#261-candidate-changes-not-visually-verified)
+  - [26.2 Unresolved new count saturation symptom](#262-unresolved-new-count-saturation-symptom)
+  - [26.3 Rays and source/endpoint remain open](#263-rays-and-sourceendpoint-remain-open)
+  - [26.4 Validation status](#264-validation-status)
+  - [26.5 Separate population occupancy candidate (NOT visually
+    accepted)](#265-separate-population-occupancy-candidate-not-visually-accepted)
+- [27. Two-ended real-world source controls and ray transport proxy (2026-10-20;
+  **NOT…](#27-two-ended-real-world-source-controls-and-ray-transport-proxy-2026-10-20-not-visually-accepted)
+  - [27.1 Implementation boundaries](#271-implementation-boundaries)
+  - [27.2 What passed and what has NOT](#272-what-passed-and-what-has-not)
+- [28. Ragdoll 256/512 temporal clue, ray musical contrast, particles and recurring
+  Settings…](#28-ragdoll-256512-temporal-clue-ray-musical-contrast-particles-and-recurring-settings-survivor-2026-10-20-unaccepted)
+  - [28.1 Evidence, not acceptance](#281-evidence-not-acceptance)
+  - [28.2 Ray signal-path candidate, exact changes](#282-ray-signal-path-candidate-exact-changes)
+  - [28.3 Particles were moving, but not from the authored stream
+    source](#283-particles-were-moving-but-not-from-the-authored-stream-source)
+  - [28.4 Gates, remaining work](#284-gates-remaining-work)
+- [29. Uniform vec4 production crash and shared procedural Stream Source/End
+  (2026-10-20…](#29-uniform-vec4-production-crash-and-shared-procedural-stream-sourceend-2026-10-20-unaccepted)
+  - [29.1 Operator crash, confirmed causal mismatch](#291-operator-crash-confirmed-causal-mismatch)
+  - [29.2 What a spatial fade does and does not guarantee](#292-what-a-spatial-fade-does-and-does-not-guarantee)
+  - [29.3 Regression / operator gates](#293-regression--operator-gates)
+- [30. Oblique world editor, independently translatable camera and operator
+  log/suite…](#30-oblique-world-editor-independently-translatable-camera-and-operator-logsuite-forensic-2026-10-21-unaccepted)
+  - [30.1 Camera-distance reconstruction](#301-camera-distance-reconstruction)
+  - [30.2 Volume editor architecture and open checks](#302-volume-editor-architecture-and-open-checks)
+  - [30.3 Chunk result triage / accurate status](#303-chunk-result-triage--accurate-status)
+  - [30.4 Validation and accountability](#304-validation-and-accountability)
+- [31. Mode-scoped physical flight and EB Settings failure (2026-10-21;
+  UNACCEPTED)](#31-mode-scoped-physical-flight-and-eb-settings-failure-2026-10-21-unaccepted)
+  - [31.1 Operator intent and routing](#311-operator-intent-and-routing)
+  - [31.2 Native first-open crash](#312-native-first-open-crash)
+  - [31.3 Evidence, limits, acceptance gates](#313-evidence-limits-acceptance-gates)
+- [39. SCENE floor inlet distribution and alleged early bubble death (22 October;
+  all…](#39-scene-floor-inlet-distribution-and-alleged-early-bubble-death-22-october-all-unaccepted)
+- [40. 22 October source audit: lighting authority, finite beam width and
+  persistently…](#40-22-october-source-audit-lighting-authority-finite-beam-width-and-persistently-clustered-scene-unaccepted)
+- [41. Native idle comparison against 2D Bubble (22 October;
+  FAILED)](#41-native-idle-comparison-against-2d-bubble-22-october-failed)
+- [42. Retained SCENE pose and physical fade isolation (22 October; coverage still
+  FAILED)](#42-retained-scene-pose-and-physical-fade-isolation-22-october-coverage-still-failed)
+- [43. Surface analytic direction and controlled MC activation (22 October;
+  narrow…](#43-surface-analytic-direction-and-controlled-mc-activation-22-october-narrow-candidates)
+- [44. Glint-proxy intensity authority (22 October; native
+  candidate)](#44-glint-proxy-intensity-authority-22-october-native-candidate)
+- [45. Deep analytic direction at physical glass points (22 October; partial
+  candidate)](#45-deep-analytic-direction-at-physical-glass-points-22-october-partial-candidate)
+- [46. Same-world SCENE retained pose versus explicit reset (22 October; coverage
+  still…](#46-same-world-scene-retained-pose-versus-explicit-reset-22-october-coverage-still-failed)
+- [47. Native idle release and recorded recovery (22 October; scoped
+  evidence)](#47-native-idle-release-and-recorded-recovery-22-october-scoped-evidence)
+- [48. Tiny-shell radius-dependent sparkle discontinuity (22 October; native
+  candidate)](#48-tiny-shell-radius-dependent-sparkle-discontinuity-22-october-native-candidate)
+- [49. Latest saved-pose active/idle rejection reproduced (22 October; both
+  FAILED)](#49-latest-saved-pose-activeidle-rejection-reproduced-22-october-both-failed)
+- [50. Authored small-shell wall and native camera sweep (22 October; partial
+  material…](#50-authored-small-shell-wall-and-native-camera-sweep-22-october-partial-material-candidate)
+- [51. Shared finite-world camera admission (22 October; native coverage
+  candidate)](#51-shared-finite-world-camera-admission-22-october-native-coverage-candidate)
+- [52. Class-specific quiet size and particle Amount ownership (partial; idle still
+  rejected)](#52-class-specific-quiet-size-and-particle-amount-ownership-partial-idle-still-rejected)
+- [53. Modest ray/particle release extension (native candidate; visual acceptance
+  open)](#53-modest-rayparticle-release-extension-native-candidate-visual-acceptance-open)
+- [54. Bound large phrase-edge support by actual body change (native
+  candidate)](#54-bound-large-phrase-edge-support-by-actual-body-change-native-candidate)
+- [55. Authored lens metadata versus starting pose](#55-authored-lens-metadata-versus-starting-pose)
+- [56. Lower-frame ordinary coverage and physical SCENE throughput (partial native
+  repair)](#56-lower-frame-ordinary-coverage-and-physical-scene-throughput-partial-native-repair)
+- [57. Idle particle display radius and authored energy
+  (2026-10-23)](#57-idle-particle-display-radius-and-authored-energy-2026-10-23)
+- [58. Finite lateral shaft envelope, not complete world lighting
+  (2026-10-23)](#58-finite-lateral-shaft-envelope-not-complete-world-lighting-2026-10-23)
+- [59. World-field replacement pilot and next constraints
+  (2026-10-23)](#59-world-field-replacement-pilot-and-next-constraints-2026-10-23)
+- [60. One world shaft field and contribution-weighted proxy sample
+  (2026-10-23)](#60-one-world-shaft-field-and-contribution-weighted-proxy-sample-2026-10-23)
+- [61. One direct-light gain across the existing consumers
+  (2026-10-23)](#61-one-direct-light-gain-across-the-existing-consumers-2026-10-23)
+- [62. Operator rejects broadened ray structure (2026-10-23)](#62-operator-rejects-broadened-ray-structure-2026-10-23)
+- [63. Restore accepted BEAM; isolate SCENE lighting (23
+  October)](#63-restore-accepted-beam-isolate-scene-lighting-23-october)
+- [64. Held-left orbit, black startup and release ownership (23
+  October)](#64-held-left-orbit-black-startup-and-release-ownership-23-october)
+- [65. Floor-independent body feed and 2D-ON breathing parity (24 October; candidate,
+  visual…](#65-floor-independent-body-feed-and-2d-on-breathing-parity-24-october-candidate-visual-acceptance-open)
+- [66. Block-size-normalised feed and wider large span (24 October; candidate,
+  visual…](#66-block-size-normalised-feed-and-wider-large-span-24-october-candidate-visual-acceptance-open)
+- [67. Collision rubbing (24 October; candidate)](#67-collision-rubbing-24-october-candidate)
+- [68. Drift Direction (24 October; candidate)](#68-drift-direction-24-october-candidate)
+- [69. Live cohorts and passage-following flow (24 October;
+  candidate)](#69-live-cohorts-and-passage-following-flow-24-october-candidate)
+  - [2026-10-23 replay tooling cleanup annotation](#2026-10-23-replay-tooling-cleanup-annotation)
+- [65. Control audit on recorded music (24 October)](#65-control-audit-on-recorded-music-24-october)
+- [66. Fusing rubbed instead of merging (24 October)](#66-fusing-rubbed-instead-of-merging-24-october)
+- [67. Passage-driven Ranges, breathing depth and tiny-shell shimmer (25
+  October)](#67-passage-driven-ranges-breathing-depth-and-tiny-shell-shimmer-25-october)
+- [68. Fidelity pass toward the preset goals (25 October)](#68-fidelity-pass-toward-the-preset-goals-25-october)
+- [69. Lab parity for presets 3-7 (25 October)](#69-lab-parity-for-presets-3-7-25-october)
+- [70. Doublets, ember smoke and P7's copper shafts (25
+  October)](#70-doublets-ember-smoke-and-p7s-copper-shafts-25-october)
+- [71. Trails, floor, beat motion, lens proximity; P7 accepted (25
+  October)](#71-trails-floor-beat-motion-lens-proximity-p7-accepted-25-october)
+- [72. Deep red ocean: Preset 9 toward `Preset7Goal.png` (6
+  November)](#72-deep-red-ocean-preset-9-toward-preset7goalpng-6-november)
+- [73. Deep red ocean, second pass: lit glass, lanes, ember band, hero shell (6
+  November)](#73-deep-red-ocean-second-pass-lit-glass-lanes-ember-band-hero-shell-6-november)
+
+## Rejected ways
+
+Each was tried in Extruded Bubble and refused, by the operator's eye or by measurement; the sections below hold it.
+
+- Camera-locked giant bubbles, then a separate simulation-owned near-field cohort: overwhelming and first in focus
+  (section 2). No near-lens blobs, ever; the Hero Shell was removed for the same reason (73).
+- A large bubble held at a loud size through a passage instead of breathing; a tiny-breath directional hold or dead
+  band against judder (R-105); an even 0.4 s ease of the held body (less range, same swings).
+- Retiming idle motion by a multiple of the stream's travel: idle looked faster than music.
+- Turning each point about the camera's heading so the world wraps: bubbles moved up to 29 units with the camera.
+- Radius standing in for alpha in entries and exits, and a radius that cancels depth.
+- The 2D Bubble band feed with Dynamic Floor off: its lanes sat on their ceilings (65).
+- A transverse ray cone and separate columns for BEAM: the broad structured fan was lost.
+- Thresholded dust for embers (72); doubling the bead frame for thousands of beads (8 to 16 ms).
+- Lengthening or bypassing the strict Settings retirement barrier: never.
+
+**STRONG RETENTION VALUE DOCUMENT** **Live, source-backed historical bug record.** All statuses below remain `[~]` until
+the operator expressly accepts a visual result. **Owner of requirements/physical acceptance:**
+[`Target.md`](../Reference/Extruded_Bubble/Target.md) §§7–11A; sequencing:
+[`../../../Current_Plan.md`](../../Current_Plan.md) §4B. This file holds attempted mechanisms, rejected outcomes, and
+still-unverified repairs. It does **not** replace the target checklist, weaken `Spec.md`, or become a chronological
+changelog.
+
+**Classification key:** `COMPLETELY FUCKED` = operator-confirmed physical failure; `PARTIAL (BARELY)` = code path exists
+or a narrow defect changed, but the actual intended visual outcome has not passed. Both deliberately use `[~]`, not
+`[x]`; neither is clearance. A passing synthetic test is never evidence of displayed reactivity. Every preset is
+operator-authored and mutable; no retuning a preset simply to mask an implementation failure.
 
 
 ## 38. All-angle world lighting audit and agent-first validation protocol (unaccepted)
 
-**Question:** At a physical camera position just beneath Sunlit Surface, if the camera turns to look *down* along the underwater sun shafts, will shafts occupy the same world space as when observed looking upward or from the side? **Source answer: partial true 3D plus a deliberate view-direction approximation; native all-angle behavior not verified.**
+**Question:** At a physical camera position just beneath Sunlit Surface, if the camera turns to look *down* along the
+underwater sun shafts, will shafts occupy the same world space as when observed looking upward or from the side?
+**Source answer: partial true 3D plus a deliberate view-direction approximation; native all-angle behavior not
+verified.**
 
-- `rendering/gl_programs/extruded_bubble_scene.py::physical_camera` supplies world eye, rotation and unchanged projection/FOV; the surface-bound camera eye is clipped beneath `SURFACE_Y - 0.5`. The backdrop in `rendering/gl_programs/extruded_bubble_program.py::basinWater` intersects view rays with `SURFACE_Y` for positive ray Y, shading an actual fixed *plane* with noisy/rippled surface normals. It is not separate polygonal displaced water geometry. Changing the normals can shift the apparent glint/bright patch; don't confuse that view appearance with a different physical Y plane.
-- The shaft pass `labShafts` ray-marches **world positions** `uEye + ray*s`, checks each against the authored `surfaceY`, samples water/shaft patterns in world X/Z and fades below the surface. `beamExtent` uses the physical Ray Source→End segment, and the renderer receives the same eye from the physical camera contract. This gives a real physical basis for a downward view, but does not prove the final pixel appearance.
-- In the **same shader**, `labShaftFan` builds an angular sun-relative pattern from `ray`, not a ray-marched 3D scatterer; its visibility is gated by `max(beamExtent(uEye+ray*12), beamExtent(uEye+ray*23))`. The march also has the view weight `(0.25 + pow(max(dot(ray,uSunBelow),0),2))`; the backdrop additionally applies an even stronger look-toward-light factor through `uRayFocus`. The fan may strongly diminish when looking *away* from the light. Both masks can make physically present shafts appear absent, alter their apparent direction or follow the camera view more than the scene. This is a **known approximation, not cleared geometry parity**.
-- In **Sunlit Surface**, distant sun illumination and independently authored `Ray Source→End` are two different semantics, so do not assume a real positional lamp at Light Source. In **Deep Light**, renderer explicitly links its shaft origin to authored Light Source and leaves Ray End independent. The earlier operator Light/Ray mismatch remains an active source/UI/renderer parity check, despite this intended distinction.
-- The renderer's `sceneTransmittance` attenuates shafts with at most four dominant shell proxies and a bounded **aggregate** dust term; this is not full per-shell or per-particle path tracing. Do not call it correct geometry simply because a GL program links or one screenshot looks plausible.
+- `rendering/gl_programs/extruded_bubble_scene.py::physical_camera` supplies world eye, rotation and unchanged
+  projection/FOV; the surface-bound camera eye is clipped beneath `SURFACE_Y - 0.5`. The backdrop in
+  `rendering/gl_programs/extruded_bubble_program.py::basinWater` intersects view rays with `SURFACE_Y` for positive ray
+  Y, shading an actual fixed *plane* with noisy/rippled surface normals. It is not separate polygonal displaced water
+  geometry. Changing the normals can shift the apparent glint/bright patch; don't confuse that view appearance with a
+  different physical Y plane.
+- The shaft pass `labShafts` ray-marches **world positions** `uEye + ray*s`, checks each against the authored
+  `surfaceY`, samples water/shaft patterns in world X/Z and fades below the surface. `beamExtent` uses the physical Ray
+  Source→End segment, and the renderer receives the same eye from the physical camera contract. This gives a real
+  physical basis for a downward view, but does not prove the final pixel appearance.
+- In the **same shader**, `labShaftFan` builds an angular sun-relative pattern from `ray`, not a ray-marched 3D
+  scatterer; its visibility is gated by `max(beamExtent(uEye+ray*12), beamExtent(uEye+ray*23))`. The march also has the
+  view weight `(0.25 + pow(max(dot(ray,uSunBelow),0),2))`; the backdrop additionally applies an even stronger
+  look-toward-light factor through `uRayFocus`. The fan may strongly diminish when looking *away* from the light. Both
+  masks can make physically present shafts appear absent, alter their apparent direction or follow the camera view more
+  than the scene. This is a **known approximation, not cleared geometry parity**.
+- In **Sunlit Surface**, distant sun illumination and independently authored `Ray Source→End` are two different
+  semantics, so do not assume a real positional lamp at Light Source. In **Deep Light**, renderer explicitly links its
+  shaft origin to authored Light Source and leaves Ray End independent. The earlier operator Light/Ray mismatch remains
+  an active source/UI/renderer parity check, despite this intended distinction.
+- The renderer's `sceneTransmittance` attenuates shafts with at most four dominant shell proxies and a bounded
+  **aggregate** dust term; this is not full per-shell or per-particle path tracing. Do not call it correct geometry
+  simply because a GL program links or one screenshot looks plausible.
 
-**Mandatory falsifier G06:** hold scene, song instant, 3D rays, Light/End path, FOV and ray Range fixed. Capture from four eye poses (below sun facing upward, same eye looking downward, near the surface looking down, oblique/cross-axis) and project Ray Source/End and any occluding bubble to the actual rendered frame. Separate and, if necessary, temporarily isolate march-only and fan-only terms using test-owned diagnostic shader arguments **without introducing a second production lighting path**. Verify that brightness/visibility can vary naturally with scattering angle while the underlying physical shaft region does **not** teleport, vanish unreasonably or flip direction. Report time-coded final HDR pixels and cost. A proper downward render is **unproven** until visually compared at the same world points.
+**Mandatory falsifier G06:** hold scene, song instant, 3D rays, Light/End path, FOV and ray Range fixed. Capture from
+four eye poses (below sun facing upward, same eye looking downward, near the surface looking down, oblique/cross-axis)
+and project Ray Source/End and any occluding bubble to the actual rendered frame. Separate and, if necessary,
+temporarily isolate march-only and fan-only terms using test-owned diagnostic shader arguments **without introducing a
+second production lighting path**. Verify that brightness/visibility can vary naturally with scattering angle while the
+underlying physical shaft region does **not** teleport, vanish unreasonably or flip direction. Report time-coded final
+HDR pixels and cost. A proper downward render is **unproven** until visually compared at the same world points.
 
-**Queue and validation mapping:** `Current_Plan.md` G00–G33 and `Acceptance_Runbook.md` are the sole execution order and evidence protocol. This section only adds concrete source findings and does **not** replace old investigations or revise any acceptance state. No runtime/shader change was made during this audit.
+**Queue and validation mapping:** `Current_Plan.md` G00–G33 and `Acceptance_Runbook.md` are the sole execution order and
+evidence protocol. This section only adds concrete source findings and does **not** replace old investigations or revise
+any acceptance state. No runtime/shader change was made during this audit.
 
 ## 37. Three cumulative log archives and R37 source candidates (2026-10-21; ALL UNACCEPTED)
 
-The user supplied `logs814d70270a.zip`, `logs814d70270a2.zip`, and `logs814d70270a3.zip`. The latter archives extend the earlier logs: the distinct errors in the final cumulative `screensaver_lifecycle.log` are at 01:38:41, 02:48:48, 02:50:37 and 02:55:10 (four distinct Settings barrier failures, not 2+3+4=9). The newest run includes multiple `screensaver_spotify_vis.log` entries `loopback frame: samples=512`; neither pixel brightness nor per-ID physical vs displayed radii are logged, and the user earlier observed ~80% better judder at 256 on Ragdoll. Therefore no faithful quantitative within-song reactivity improvement/worsening can be deduced from these logs. Periodic callback/tick spikes do not prove the cause of continuous body-size judder. Recorded music comparison remains necessary.
+The user supplied `logs814d70270a.zip`, `logs814d70270a2.zip`, and `logs814d70270a3.zip`. The latter archives extend the
+earlier logs: the distinct errors in the final cumulative `screensaver_lifecycle.log` are at 01:38:41, 02:48:48,
+02:50:37 and 02:55:10 (four distinct Settings barrier failures, not 2+3+4=9). The newest run includes multiple
+`screensaver_spotify_vis.log` entries `loopback frame: samples=512`; neither pixel brightness nor per-ID physical vs
+displayed radii are logged, and the user earlier observed ~80% better judder at 256 on Ragdoll. Therefore no faithful
+quantitative within-song reactivity improvement/worsening can be deduced from these logs. Periodic callback/tick spikes
+do not prove the cause of continuous body-size judder. Recorded music comparison remains necessary.
 
-Across those four failures the destruction barrier has no surviving Qt objects, tracked resources, work or subscriptions; precisely one `QuickDisplayUnit` and one `QuickDisplayVisualizerOwner` survive; `QuickDisplayPresenter` has retired. This reproduces a Python strong-reference problem at the strict 8s deadline, **not** a demonstrated slow Settings bucket construction. No failure-only `[PYTHON_OWNER_REFS]` attribution appears because the supplied production logs did not enable diagnostic ownership snapshots. Trace true referrers in a diagnostic build on failing barriers, then repair the smallest strong edge. No timeout increase, forced collection, bypass or eager Settings fallback.
+Across those four failures the destruction barrier has no surviving Qt objects, tracked resources, work or
+subscriptions; precisely one `QuickDisplayUnit` and one `QuickDisplayVisualizerOwner` survive; `QuickDisplayPresenter`
+has retired. This reproduces a Python strong-reference problem at the strict 8s deadline, **not** a demonstrated slow
+Settings bucket construction. No failure-only `[PYTHON_OWNER_REFS]` attribution appears because the supplied production
+logs did not enable diagnostic ownership snapshots. Trace true referrers in a diagnostic build on failing barriers, then
+repair the smallest strong edge. No timeout increase, forced collection, bypass or eager Settings fallback.
 
 R37 source candidate details and acceptance implications:
-- Camera `extruded_bubble_scene_scale` now admits 0.2..5.0, not 0.5..2.0; its real camera distance changes, `tan` and projection/FOV remain constant. A surface-bound eye still has its ceiling clip. Extreme proximity increases need for verified near-culling, outside/inside-lens behavior and fused near DoF. No preset JSON was retuned.
-- Count-target reduction used to immediately set arbitrary farthest-downstream bubbles `leaving = True` and alpha fall 0.9 seconds even if they were midstream. R37 instead freezes new admission and lets existing stable identities travel to the authored End plane (ordinary bubbles) or existing domain boundary, then start alpha fade; wake state follows the normal retirement path. In a stopped stream, the physical count can stay above the target until flow resumes. Reconcile with the user's desire to show reactivity through speed/drift rather than count deletion. Normal bounds/MAX_BUBBLES remain. Check actual EOL/fade alignment and whether source path changes cause abrupt release; separate this from procedural particle birth-age gaps.
-- Surface backdrop `window` previously gated nearly all lighting below upward ray Y=.56. R37 adds a continuous dim baseline (30%) to make the *entire* upward-facing surface region perceptible, while keeping strong highlights local. Test shader visually under multiple angles and presets, with total reflection and haze; current GL appearance is unknown.
-- Contact logic only fires after physical overlaps. Pop has a slow 2.4s fade with no explicit conspicuous impulse, Fuse builds multi-sphere cluster, Bounce corrects penetration weakly after contact begins. An operator seeing visible joins but neither pops nor obvious bounces fits this implementation, yet the actual selected action mix is unmeasured. Need native highlighted pair/action diagnostics and no fake screen-space collisions.
-- The 1.5px CoC switch is still present for ordinary large and fused near-layer draws. Inside or lens-filling giant bubble behavior has NOT been demonstrated as proper DoF or reliable culling. Camera proximity change increases the test's relevance, not its validity.
+- Camera `extruded_bubble_scene_scale` now admits 0.2..5.0, not 0.5..2.0; its real camera distance changes, `tan` and
+  projection/FOV remain constant. A surface-bound eye still has its ceiling clip. Extreme proximity increases need for
+  verified near-culling, outside/inside-lens behavior and fused near DoF. No preset JSON was retuned.
+- Count-target reduction used to immediately set arbitrary farthest-downstream bubbles `leaving = True` and alpha fall
+  0.9 seconds even if they were midstream. R37 instead freezes new admission and lets existing stable identities travel
+  to the authored End plane (ordinary bubbles) or existing domain boundary, then start alpha fade; wake state follows
+  the normal retirement path. In a stopped stream, the physical count can stay above the target until flow resumes.
+  Reconcile with the user's desire to show reactivity through speed/drift rather than count deletion. Normal
+  bounds/MAX_BUBBLES remain. Check actual EOL/fade alignment and whether source path changes cause abrupt release;
+  separate this from procedural particle birth-age gaps.
+- Surface backdrop `window` previously gated nearly all lighting below upward ray Y=.56. R37 adds a continuous dim
+  baseline (30%) to make the *entire* upward-facing surface region perceptible, while keeping strong highlights local.
+  Test shader visually under multiple angles and presets, with total reflection and haze; current GL appearance is
+  unknown.
+- Contact logic only fires after physical overlaps. Pop has a slow 2.4s fade with no explicit conspicuous impulse, Fuse
+  builds multi-sphere cluster, Bounce corrects penetration weakly after contact begins. An operator seeing visible joins
+  but neither pops nor obvious bounces fits this implementation, yet the actual selected action mix is unmeasured. Need
+  native highlighted pair/action diagnostics and no fake screen-space collisions.
+- The 1.5px CoC switch is still present for ordinary large and fused near-layer draws. Inside or lens-filling giant
+  bubble behavior has NOT been demonstrated as proper DoF or reliable culling. Camera proximity change increases the
+  test's relevance, not its validity.
 
-**Work ordering:** use `Current_Plan.md` EB-R37 P0..P7. All older failures and acceptance gates remain `[~]`/`[ ]`; do not rewrite the live checklist into a change log or touch authored presets. R37 tests are source-level and do not make visual claims. No EB Lab bulk was added to the Godzip.
+**Work ordering:** use `Current_Plan.md` EB-R37 P0..P7. All older failures and acceptance gates remain `[~]`/`[ ]`; do
+not rewrite the live checklist into a change log or touch authored presets. R37 tests are source-level and do not make
+visual claims. No EB Lab bulk was added to the Godzip.
 
 ## 36. Live Settings tooltip inventory and explicit audit markers (2026-10-21; no behavioral acceptance)
 
-**Source and scope:** Extracted R35 GODZIP. EB Settings uses one declarative spec in `core/settings/visualizer_mode_settings.py`; `ui/tabs/media/spec_mode_builder.py` consumes `control.tooltip` on real widgets and colour swatches, now additionally on EB row/label hover. The closed-bucket lazy builder remains unchanged. No preset, Settings default, audio/DSP/AGC, renderer, camera transformation or admission policy changed.
+**Source and scope:** Extracted R35 GODZIP. EB Settings uses one declarative spec in
+`core/settings/visualizer_mode_settings.py`; `ui/tabs/media/spec_mode_builder.py` consumes `control.tooltip` on real
+widgets and colour swatches, now additionally on EB row/label hover. The closed-bucket lazy builder remains unchanged.
+No preset, Settings default, audio/DSP/AGC, renderer, camera transformation or admission policy changed.
 
-**Inventory:** 57 visible EB bucket entries; 21 previously had nonempty tooltip strings and 36 had none. All 57 now contain intended-effect descriptions. Exactly 23 display `[NEEDS AUDIT]` after the initial human-readable explanation, to prevent declaring visually rejected or source-disputed controls working merely because they are wired. These markers are permanent *until relevant visual verification*, not permanent judgments. Hidden view-pose configuration entries (no bucket) are not part of the user-visible control inventory. The existing shared two-node editor remains reusable.
+**Inventory:** 57 visible EB bucket entries; 21 previously had nonempty tooltip strings and 36 had none. All 57 now
+contain intended-effect descriptions. Exactly 23 display `[NEEDS AUDIT]` after the initial human-readable explanation,
+to prevent declaring visually rejected or source-disputed controls working merely because they are wired. These markers
+are permanent *until relevant visual verification*, not permanent judgments. Hidden view-pose configuration entries (no
+bucket) are not part of the user-visible control inventory. The existing shared two-node editor remains reusable.
 
-**Disputed quiet→loud semantics:** All nine music-driven Ranges are marked: `rays`, `large_bubbles`, `mid_bubbles`, `bead_chains`, `stream_speed`, `drift`, `breathing`, `small_pulse`, `particles`. This flags actual source findings from R33: activity attenuation after interpolation, capped ray driver, population admission/response, sustained/rest-radius coupling and one-band chain saturation. A text change does not change the underlying curve or fulfill the R34 individual repairs.
+**Disputed quiet→loud semantics:** All nine music-driven Ranges are marked: `rays`, `large_bubbles`, `mid_bubbles`,
+`bead_chains`, `stream_speed`, `drift`, `breathing`, `small_pulse`, `particles`. This flags actual source findings from
+R33: activity attenuation after interpolation, capped ray driver, population admission/response, sustained/rest-radius
+coupling and one-band chain saturation. A text change does not change the underlying curve or fulfill the R34 individual
+repairs.
 
-**Additional flagged controls:** `light_direction`, `light_strength`, `ray_path`, `ray_flicker`, `stream_direction`, `sustained`, `smoothing`, `camera_position`, `clarity`, `rim_glow`, `sparkle`, `particle_glow_reactivity`, `focus`, `aperture`. These represent already-open Deep Light location/brightness parity, ray musical and physical transport, stream alignment and lifetime, temporal smoothing/plateaus, physical camera/native editing, glass highlights, optional glow modulation and near-focus visual fidelity. Do not infer a new cause or new shader capability solely from the tooltip wording.
+**Additional flagged controls:** `light_direction`, `light_strength`, `ray_path`, `ray_flicker`, `stream_direction`,
+`sustained`, `smoothing`, `camera_position`, `clarity`, `rim_glow`, `sparkle`, `particle_glow_reactivity`, `focus`,
+`aperture`. These represent already-open Deep Light location/brightness parity, ray musical and physical transport,
+stream alignment and lifetime, temporal smoothing/plateaus, physical camera/native editing, glass highlights, optional
+glow modulation and near-focus visual fidelity. Do not infer a new cause or new shader capability solely from the
+tooltip wording.
 
-**Verification:** Qt-free tooltip-model contract covers every visible control, explains first/marker second and checks all nine Ranges. Native bucket-expansion test now explicitly checks each editor/swatch widget AND its row/label tooltip. Qt-free coverage does not verify hover on the operator's Windows version. The narrow native test requires PySide6, no-env fixture and the user's repo-root `.venv`; no environment variables, giant suite or build needed. No operator visual issue was accepted, closed, collapsed or rewritten by this documentation-and-tooltip pass.
+**Verification:** Qt-free tooltip-model contract covers every visible control, explains first/marker second and checks
+all nine Ranges. Native bucket-expansion test now explicitly checks each editor/swatch widget AND its row/label tooltip.
+Qt-free coverage does not verify hover on the operator's Windows version. The narrow native test requires PySide6,
+no-env fixture and the user's repo-root `.venv`; no environment variables, giant suite or build needed. No operator
+visual issue was accepted, closed, collapsed or rewritten by this documentation-and-tooltip pass.
 
 ## 34. EB oblique camera look direction, light-emitter coherence and physical spread candidates (2026-10-21, all [~])
 
-**Source audit.** Existing Deep Light used a physically authored `light_source` for its visible emitter and glint proxies, but `ray_source` came from a second authored path, with the backdrop/shaft directional term using `sun_below`. Distinct path origins could place glow and shafts on opposing sides without any perspective/FOV error. R34 candidates: a Deep-only light-source→shaft-origin link, keep independent Ray End, derive deep ray direction toward the actual source from `eye`, and reflect linked origin in the oblique UI with a drag feeding the single Light Source owner. There is no hidden shader shadow subsystem and the surface case remains independent. Inspect final pixels for visual alignment; matching uniforms alone cannot prove alignment of bright bloom, fog or exposure.
+**Source audit.** Existing Deep Light used a physically authored `light_source` for its visible emitter and glint
+proxies, but `ray_source` came from a second authored path, with the backdrop/shaft directional term using `sun_below`.
+Distinct path origins could place glow and shafts on opposing sides without any perspective/FOV error. R34 candidates: a
+Deep-only light-source→shaft-origin link, keep independent Ray End, derive deep ray direction toward the actual source
+from `eye`, and reflect linked origin in the oblique UI with a drag feeding the single Light Source owner. There is no
+hidden shader shadow subsystem and the surface case remains independent. Inspect final pixels for visual alignment;
+matching uniforms alone cannot prove alignment of bright bloom, fog or exposure.
 
-**Camera ownership.** The three-quarter volume controller's existing camera diamond is the physical eye. Add a small draggable look dot plus paired guide rays; the dot edits the existing renderer `turn`/`tilt`, by calculating direction from physical eye to dragged world point, not lens FOV. `camera_only=False/True` cases share exact geometry. No new camera owner/timer/control class; the original two-node shared `ScenePathMapper` remains. Settings must persist final pose without rewriting curated preset JSON, reload without double-binding, and match renderer/capture pose. The oblique editor is deliberately an orientation aid, not a perspective preview. Angle estimation from a flattened image plane is **not full independent 3D target manipulation**; further depth affordance may be needed after operator evaluation. Pixel/capture parity is mandatory.
+**Camera ownership.** The three-quarter volume controller's existing camera diamond is the physical eye. Add a small
+draggable look dot plus paired guide rays; the dot edits the existing renderer `turn`/`tilt`, by calculating direction
+from physical eye to dragged world point, not lens FOV. `camera_only=False/True` cases share exact geometry. No new
+camera owner/timer/control class; the original two-node shared `ScenePathMapper` remains. Settings must persist final
+pose without rewriting curated preset JSON, reload without double-binding, and match renderer/capture pose. The oblique
+editor is deliberately an orientation aid, not a perspective preview. Angle estimation from a flattened image plane is
+**not full independent 3D target manipulation**; further depth affordance may be needed after operator evaluation.
+Pixel/capture parity is mandatory.
 
-**Spread and camera ceiling.** `Columns` configures lane preference, not physical volume breadth. Ordinary bubble Source patches were fixed ±0.55 `WORLD_UNIT` per transverse axis; specks, bead chains and snow use their own distinct physical half widths. New independent 0..4 multipliers, default 1.0, keep initial operator-authored visual balance; no change to attached fizz's parent geometry or stream speed. The camera Y ceiling formerly applied even when there was no surface in Deep Light; render path now gates that ceiling on `light_type == Sunlit Surface`. Surface-bound movement still needs a native no-hidden-accumulation check because the logical free-flight pose and clamped rendered eye are separate computations. A real no-breach policy should gate flight target admission as well if telemetry exposes accumulation.
+**Spread and camera ceiling.** `Columns` configures lane preference, not physical volume breadth. Ordinary bubble Source
+patches were fixed ±0.55 `WORLD_UNIT` per transverse axis; specks, bead chains and snow use their own distinct physical
+half widths. New independent 0..4 multipliers, default 1.0, keep initial operator-authored visual balance; no change to
+attached fizz's parent geometry or stream speed. The camera Y ceiling formerly applied even when there was no surface in
+Deep Light; render path now gates that ceiling on `light_type == Sunlit Surface`. Surface-bound movement still needs a
+native no-hidden-accumulation check because the logical free-flight pose and clamped rendered eye are separate
+computations. A real no-breach policy should gate flight target admission as well if telemetry exposes accumulation.
 
-**Actionable nine-range backlog.** `Current_Plan.md` R34 expands every R33 discrepancy into its own [ ] source-to-pixel task with recorded-music falsifiers. R34 DOES NOT change those nine energy transfer functions, does not close historical issues and does not rewrite the seven authored presets. Small reported improvement in untouched P1 after camera fixes is operator observation only.
+**Actionable nine-range backlog.** `Current_Plan.md` R34 expands every R33 discrepancy into its own [ ] source-to-pixel
+task with recorded-music falsifiers. R34 DOES NOT change those nine energy transfer functions, does not close historical
+issues and does not rewrite the seven authored presets. Small reported improvement in untouched P1 after camera fixes is
+operator observation only.
 
-**Verification and limits.** New R34 Qt-free tests cover canonical spread defaults, emitted-bubble source geometry with zero and widened spread, distinct surface/deep ceiling, Deep Light logical source parity and shader wiring. Native PySide6 Settings interaction, shader compilation/link/draw on GL4.6, frame times, ray pixel alignment, historical test triage and operator artistic acceptance are pending. The R33 synthetic audit remains [~].
+**Verification and limits.** New R34 Qt-free tests cover canonical spread defaults, emitted-bubble source geometry with
+zero and widened spread, distinct surface/deep ceiling, Deep Light logical source parity and shader wiring. Native
+PySide6 Settings interaction, shader compilation/link/draw on GL4.6, frame times, ray pixel alignment, historical test
+triage and operator artistic acceptance are pending. The R33 synthetic audit remains [~].
 
 ## 33. Nine EB music-linked Range handles: source-to-pixel authority audit (2026-10-21; all [~])
 
-- [~] **All nine declared EB `Range` controls have a musical data path, but their displayed left/right bounds do not share a literal quiet/loud semantics.** Reviewed descriptor → authored persistence → simulation/renderer consumer. `Range.admit` correctly sorts and clamps two values, but it cannot guarantee downstream musical reach. This non-invasive audit adds `tools/visualizer_replay/extruded_bubble_range_energy_audit.py` and `tests/test_extruded_bubble_range_energy_audit.py`; it does not modify DSP, smoothing, engine, shader, UI limits or any operator-authored preset. The exact complete table and sample outputs are in `Current_Plan.md` EB-R33.
-- [~] **Count ranges vs chain range:** Large and Small counts use weighted band-breadth occupancy with easing; Bead Chains uses `state.level` from max normalized band and detail-tier factors, so can saturate on very different content. Spawning and GPU quantization delay/distort apparent density. Counts may be correctly *requested* but not visibly realized within a finite recording. No visual acceptance.
-- [~] **Nonliteral quiet/loud:** Stream/Drift/Particles interpolate with composite `change_drive`, then multiply/add activity/sustain/flash, so controls are not output bounds. Ray Strength's separate `state.rays` driver is capped at 0.9, and the render-side 3%-to-100% activity multiplier means the left/right values are NOT raw endpoints. Breathing and Small Pulse compute their rest contraction from the **high handle** even at zero drive; this is a distinct, especially actionable mismatch. Their music response remains per-lane and displayed per ID, but maximum Smoothing cannot repair ill-defined low/high semantics.
-- [~] **Synthetic settled readout (90 Hz for 10 s, all-band=1.0, no events, handles .20 to .80):** normalized stream .65707, drift .66907, particles .62109, ray output .12657; silence .01320/.01320/.05000/.00600 respectively. Big/small count target reaches 16/48 under all-band full input with authored synthetic count handles 4→16 and 12→48; bead fill resolves 8 from 2→8. No temporal music sections, no HDR/bloom sampling, no actual Ragdoll, and none of these are proof of source quality or operator acceptance.
-- [ ] **Follow-ups (not implemented):** clarify whether "quiet" is musical silence or soft playing, ensure low/high endpoints have meaningful reach without flattening expressions, preserve musical lane separation and attack/release, retain 2D Bubble established temporal fidelity, and measure native rendered pixel variation using recorded slow→fast→slow input. Avoid adding another AGC, global floor, timer or per-renderer state. No checklist item closed.
+- **All nine declared EB `Range` controls have a musical data path, but their displayed left/right bounds do not share a
+  literal quiet/loud semantics.** Reviewed descriptor → authored persistence → simulation/renderer consumer.
+  `Range.admit` correctly sorts and clamps two values, but it cannot guarantee downstream musical reach. This
+  non-invasive audit adds `tools/visualizer_replay/extruded_bubble_range_energy_audit.py` and
+  `tests/test_extruded_bubble_range_energy_audit.py`; it does not modify DSP, smoothing, engine, shader, UI limits or
+  any operator-authored preset. The exact complete table and sample outputs are in `Current_Plan.md` EB-R33.
+- **Count ranges vs chain range:** Large and Small counts use weighted band-breadth occupancy with easing; Bead Chains
+  uses `state.level` from max normalized band and detail-tier factors, so can saturate on very different content.
+  Spawning and GPU quantization delay/distort apparent density. Counts may be correctly *requested* but not visibly
+  realized within a finite recording. No visual acceptance.
+- **Nonliteral quiet/loud:** Stream/Drift/Particles interpolate with composite `change_drive`, then multiply/add
+  activity/sustain/flash, so controls are not output bounds. Ray Strength's separate `state.rays` driver is capped at
+  0.9, and the render-side 3%-to-100% activity multiplier means the left/right values are NOT raw endpoints. Breathing
+  and Small Pulse compute their rest contraction from the **high handle** even at zero drive; this is a distinct,
+  especially actionable mismatch. Their music response remains per-lane and displayed per ID, but maximum Smoothing
+  cannot repair ill-defined low/high semantics.
+- **Synthetic settled readout (90 Hz for 10 s, all-band=1.0, no events, handles .20 to .80):** normalized stream .65707,
+  drift .66907, particles .62109, ray output .12657; silence .01320/.01320/.05000/.00600 respectively. Big/small count
+  target reaches 16/48 under all-band full input with authored synthetic count handles 4→16 and 12→48; bead fill
+  resolves 8 from 2→8. No temporal music sections, no HDR/bloom sampling, no actual Ragdoll, and none of these are proof
+  of source quality or operator acceptance.
+- **Follow-ups (not implemented):** clarify whether "quiet" is musical silence or soft playing, ensure low/high
+  endpoints have meaningful reach without flattening expressions, preserve musical lane separation and attack/release,
+  retain 2D Bubble established temporal fidelity, and measure native rendered pixel variation using recorded
+  slow→fast→slow input. Avoid adding another AGC, global floor, timer or per-renderer state. No checklist item closed.
 
 ## 32. Framed camera input expansion and recurrent native Settings crash (2026-10-21; all [~])
 
-- [~] **Traceback line-number fingerprint suggests a different source revision, but actual launch provenance is not yet established:** the operator's failing `spec_mode_builder.py:361` corresponds exactly to the previous R30 Godzip; R31 moved that exact label statement to line 363 and gave the volume mapper both `widget.setValue(value)` and `describe=control.text`. Operator subsequently observed unusual Foundry selection behavior; establish the launched source/build fingerprint instead of assuming a particular tree or attributing fault to user deployment. R32 uses unconditional formatter initialization before any control-type branch, and keeps the mode/bucket lazy construction system intact. Test the launch/build with the actual source path and subsequent Qt application entry before accepting it.
-- [~] **Native failure mechanism and test truth:** a signal-slot callback that throws during bucket opening can print a traceback while a test continues. A direct `_build_visual_control` constructor test for every EB visual-control descriptor catches `UnboundLocalError` and wrong initial label. A full `VisualizersTab` test expands all sections and verifies each newly built bucket's membership and all control rows, so swallowed Qt callback failures are red. Earlier R31 isolated two-control and source-text checks were insufficient coverage. No change to the destruction barrier or eager-loading policy.
-- [~] **Flight semantics:** ordinary WASD physically translates relative to current orientation; Shift+W/S pitches and Shift+A/D yaws, equivalent to Q/E. Q/E remains yaw when EB admitted, never global-exit. Modifier transitions while keys are held reassign the same intent without introducing a new logical step clock or affecting Sphere/Spectrum freeform WASD orbit. Native held-key, release/focus loss, Shift state, settings persistence, and no unwanted FOV/zoom changes still need operator/native validation.
-- [ ] **Test recommendation (focused only):** from repo/Godzip root, `py -3.14 -m pytest -q tests/test_extruded_bubble_flight_keyboard_native.py tests/test_extruded_bubble_lazy_bucket_ui.py`; no env variables, slow build or chunked run. If Settings traceback remains old line 361 after the test, determine which source/build the *launched* app actually uses. Keep the Qt-only result distinct from app launch and visual acceptance. All past EB temporal, optical, ray, particle, population and lifecycle failures remain open.
+- **Traceback line-number fingerprint suggests a different source revision, but actual launch provenance is not yet
+  established:** the operator's failing `spec_mode_builder.py:361` corresponds exactly to the previous R30 Godzip; R31
+  moved that exact label statement to line 363 and gave the volume mapper both `widget.setValue(value)` and
+  `describe=control.text`. Operator subsequently observed unusual Foundry selection behavior; establish the launched
+  source/build fingerprint instead of assuming a particular tree or attributing fault to user deployment. R32 uses
+  unconditional formatter initialization before any control-type branch, and keeps the mode/bucket lazy construction
+  system intact. Test the launch/build with the actual source path and subsequent Qt application entry before accepting
+  it.
+- **Native failure mechanism and test truth:** a signal-slot callback that throws during bucket opening can print a
+  traceback while a test continues. A direct `_build_visual_control` constructor test for every EB visual-control
+  descriptor catches `UnboundLocalError` and wrong initial label. A full `VisualizersTab` test expands all sections and
+  verifies each newly built bucket's membership and all control rows, so swallowed Qt callback failures are red. Earlier
+  R31 isolated two-control and source-text checks were insufficient coverage. No change to the destruction barrier or
+  eager-loading policy.
+- **Flight semantics:** ordinary WASD physically translates relative to current orientation; Shift+W/S pitches and
+  Shift+A/D yaws, equivalent to Q/E. Q/E remains yaw when EB admitted, never global-exit. Modifier transitions while
+  keys are held reassign the same intent without introducing a new logical step clock or affecting Sphere/Spectrum
+  freeform WASD orbit. Native held-key, release/focus loss, Shift state, settings persistence, and no unwanted FOV/zoom
+  changes still need operator/native validation.
+- **Test recommendation (focused only):** from repo/Godzip root,
+  `py -3.14 -m pytest -q tests/test_extruded_bubble_flight_keyboard_native.py tests/test_extruded_bubble_lazy_bucket_ui.py`;
+  no env variables, slow build or chunked run. If Settings traceback remains old line 361 after the test, determine
+  which source/build the *launched* app actually uses. Keep the Qt-only result distinct from app launch and visual
+  acceptance. All past EB temporal, optical, ray, particle, population and lifecycle failures remain open.
 
 ## 1. Live failure checklist: audio and motion
 
-- [~] **COMPLETELY FUCKED | All observable reactivity, across all attempted slices, INCLUDING THE FULL-DYNAMIC 2D-BAND REWORK (operator retest 2026-10-19; `logs3a0d4fa1176.zip`).** Music is not creating convincing visible changes. No response component is accepted: large-bubble breathing, acceleration, drift/sway, idle-to-playback contrast, bead motion, ambient/surface animation, emission or musical light-ray energy. The source's connected followers, passing unit tests, deterministic phase-rate improvements **and latest shared-2D-band source changes did not fix the operator's display**. **Big and small bubbles remain visually unchanged at normal controls.** With maximum Sensitivity or Dynamic Floor, a **small, rapid, regular pulse** sometimes appears, but it **does not follow musical changes**. Treat this as a *failed* breathing response, never partially accepted or a reason to require a floor. All reactivity, not just breathing, is operator-confirmed failed in this run. Preserve target §10 D→B→C→A, §11 complaints and real recordings `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings` as the acceptance oracle.
-- [~] **COMPLETELY FUCKED | Breathing: D.** Original measurements in target §10 D: large bubbles ~0.2–0.4 px/s, about 3–4% swell, sustained passages nearly flat, kick impact missing. The attempted integrated musical breathing cycle, sustain weighting, added visible kick swell and deterministic >4-px projected amplitude tests all **FAILED in actual rendering**. Source-level radius motion is not reliable evidence of what the card presents: projection, alpha, material, perceptual scale and music-input mapping must be traced together. Do not declare breathing partially corrected merely because the code has a nonconstant sine phase; do not blindly raise another multiplier or create a second clock.
-- [~] **COMPLETELY FUCKED | Idle and live contrast.** Initial idle surface/bead speeds >2× desired, music often indistinguishable; the first `12*travel` / `8*travel` retime *failed* and was reported to make idle look **faster** than playback. Second attempt integrated `motion_phase` for water/sky/veils/shafts and reduced bead travel to `5*travel`. Measured *logical phase* quiet ~0.24 vs music ~1.72 units/s; bead ~0.25 vs ~0.86 units/s. Despite these code-side numbers the operator confirmed **the entire reactive rework failed**. Do not call this an improvement. Diagnose actual on-screen optical flow and source-through-snapshot-through-shader, not clocks alone; keep the intended gentle quiet motion, continuous loud acceleration and attack/release behavior.
-- [~] **COMPLETELY FUCKED | Large/mid bubble stream, drift, sustained passages and transient response: C.** Speed envelope changed little within a track (target §10 C reports approximately ±10%); the prior motion-phase changes did not fix the visible problem. The simulation's own bubble movement still depends on raw elapsed logical `self._time` for sway/wander, unlike background phase; this is a concrete split in movement ownership. The inputs need a proven, inspectable mapping to rendered position, not another abstract follower-only test.
-- [~] **COMPLETELY FUCKED | Rays, emission, population response.** Light-ray intensity, fan, shimmer and transient response are visually absent despite `state.rays`, `state.shimmer`, `ray_strength` and `ray_motion` wiring. Particles are *technically* wired: `ExtrudedBubbleControls.emission` reads the **Particles Range** (`extruded_bubble_particles`); the follower yields `state.emission`. `speck_amount(parameters, state.emission)` reads the **same Particles Range again** and uses the follower as interpolation position, squares speck density and also changes brightness; bead population separately reads the Bead Chains Range at `state.emission`; fizz is governed by live emitter count and detail tier, **not an independently music-driven emission rate**. This is a double application of one range on specks, with no validation of actual quiet/loud brightness/particle counts. **Source connected ≠ reactive success.** Do not silently repurpose existing handles or add a parallel DSP source; audit single authority and each consumer's range semantics with the operator.
+- **COMPLETELY FUCKED | All observable reactivity, across all attempted slices, INCLUDING THE FULL-DYNAMIC 2D-BAND
+  REWORK (operator retest 2026-10-19; `logs3a0d4fa1176.zip`).** Music is not creating convincing visible changes. No
+  response component is accepted: large-bubble breathing, acceleration, drift/sway, idle-to-playback contrast, bead
+  motion, ambient/surface animation, emission or musical light-ray energy. The source's connected followers, passing
+  unit tests, deterministic phase-rate improvements **and latest shared-2D-band source changes did not fix the
+  operator's display**. **Big and small bubbles remain visually unchanged at normal controls.** With maximum Sensitivity
+  or Dynamic Floor, a **small, rapid, regular pulse** sometimes appears, but it **does not follow musical changes**.
+  Treat this as a *failed* breathing response, never partially accepted or a reason to require a floor. All reactivity,
+  not just breathing, is operator-confirmed failed in this run. Preserve target §10 D→B→C→A, §11 complaints and real
+  recordings `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\logs\visualizer_recordings` as the acceptance oracle.
+- **COMPLETELY FUCKED | Breathing: D.** Original measurements in target §10 D: large bubbles ~0.2–0.4 px/s, about 3–4%
+  swell, sustained passages nearly flat, kick impact missing. The attempted integrated musical breathing cycle, sustain
+  weighting, added visible kick swell and deterministic >4-px projected amplitude tests all **FAILED in actual
+  rendering**. Source-level radius motion is not reliable evidence of what the card presents: projection, alpha,
+  material, perceptual scale and music-input mapping must be traced together. Do not declare breathing partially
+  corrected merely because the code has a nonconstant sine phase; do not blindly raise another multiplier or create a
+  second clock.
+- **COMPLETELY FUCKED | Idle and live contrast.** Initial idle surface/bead speeds >2× desired, music often
+  indistinguishable; the first `12*travel` / `8*travel` retime *failed* and was reported to make idle look **faster**
+  than playback. Second attempt integrated `motion_phase` for water/sky/veils/shafts and reduced bead travel to
+  `5*travel`. Measured *logical phase* quiet ~0.24 vs music ~1.72 units/s; bead ~0.25 vs ~0.86 units/s. Despite these
+  code-side numbers the operator confirmed **the entire reactive rework failed**. Do not call this an improvement.
+  Diagnose actual on-screen optical flow and source-through-snapshot-through-shader, not clocks alone; keep the intended
+  gentle quiet motion, continuous loud acceleration and attack/release behavior.
+- **COMPLETELY FUCKED | Large/mid bubble stream, drift, sustained passages and transient response: C.** Speed envelope
+  changed little within a track (target §10 C reports approximately ±10%); the prior motion-phase changes did not fix
+  the visible problem. The simulation's own bubble movement still depends on raw elapsed logical `self._time` for
+  sway/wander, unlike background phase; this is a concrete split in movement ownership. The inputs need a proven,
+  inspectable mapping to rendered position, not another abstract follower-only test.
+- **COMPLETELY FUCKED | Rays, emission, population response.** Light-ray intensity, fan, shimmer and transient response
+  are visually absent despite `state.rays`, `state.shimmer`, `ray_strength` and `ray_motion` wiring. Particles are
+  *technically* wired: `ExtrudedBubbleControls.emission` reads the **Particles Range** (`extruded_bubble_particles`);
+  the follower yields `state.emission`. `speck_amount(parameters, state.emission)` reads the **same Particles Range
+  again** and uses the follower as interpolation position, squares speck density and also changes brightness; bead
+  population separately reads the Bead Chains Range at `state.emission`; fizz is governed by live emitter count and
+  detail tier, **not an independently music-driven emission rate**. This is a double application of one range on specks,
+  with no validation of actual quiet/loud brightness/particle counts. **Source connected ≠ reactive success.** Do not
+  silently repurpose existing handles or add a parallel DSP source; audit single authority and each consumer's range
+  semantics with the operator.
 
 ## 2. Live failure checklist: visual population, continuity and optical parity
 
-- [~] **PARTIAL (BARELY) | Artificial foreground shells removed; B still not accepted.** The originally fixed camera-space `near_giants()` were rejected. The attempted three independently simulated near-field replacements were also **rejected** as distracting and initially sharp. Both cohorts are now absent; that removal is operator-confirmed. Ordinary bubbles approach to near depth 2.8 and can enter the existing shared DoF layer by actual front-depth and aperture/focus; natural close-pass visual parity is not accepted. Do not reintroduce special giant cohorts. Original B requirement and camera/scene parallax evidence stay open.
-- [~] **PARTIAL (BARELY) | Fused-cluster DoF gap remains OPEN.** The ordinary-shell depth test and `DefocusLayer` do not currently route `CLUSTER_VERTEX`/`CLUSTER_FRAGMENT` members through equivalent near-focus selection. Fused bubbles can therefore appear too sharp near the lens. **Explicit future action:** shared depth-selected defocus for fused clusters, with coherent cluster SDF union, no duplicated draw or extra clock and proof on camera orbit, aperture/focus and all presets. Do not bury or remove this limitation.
-- [~] **PARTIAL (BARELY) | Bead-chain shimmer/flicker.** Operator: some traveling bead chains shimmer sharply, others remain stable. Likely root mechanisms: tiny bead size crosses the 1–2.5 px branch from a cheap glitter speck into full refractive `shadeBubble`; previous sparkles depended on changing world/projection radius `vSphere.w` and a discontinuous `fract > threshold` test. **Candidate 2026-10-19:** a bead-only stable seeded micro-glass branch samples a filtered scene probe and actual scene background, retains water tint/Fresnel/coverage/depth and OIT, with no unstable radius-dependent glint switch. This is not an unlit overlay. Need GPU playback/video before claiming relief; preserve tests for large-card and DPR shimmer, orbit and volume density.
-- [~] **PARTIAL (BARELY) | Source-attached fizz/wakes detach when parent pops, fuses, exits or hits surface.** Original source indexed the compacted **currently visible shell SSBO** (`ebShell[owner*6]`), with no stable emitter identity or retiring record. After a parent leaves, fizz disappears or reads a different shell slot, which is consistent with the visible disconnect/fall. **Candidate 2026-10-19:** simulation-owned `wakes` snapshot records stable source IDs plus separate, bounded retiring emitters; renderer uploads a wake-only SSBO (not the shell buffer); shader freezes the last valid source and wipes opacity from the travel-facing head toward the tail over ~1.1 seconds, rather than generating a detached falling trail. No second logical clock. Physical continuity is not yet operator-tested. **Important distinction:** procedural *free bead chains* have no parent bubble and must not be described as attached wakes.
-- [~] **PARTIAL (BARELY) | Whole-chain fade, curvature, 15% width.** Earlier `ceil(uChainFill)`/`vOpacity` fades, coherent sine arc and 1.15 lateral scaling compiled, but have not been accepted. Fractional draw-count changes can still remove whole integer chains abruptly because the shader cannot fade an instance it no longer draws; the source claim of whole-chain death fades must not be promoted to a proven fix. Preserve target §11.1 without shortening.
-- [~] **COMPLETELY FUCKED | Coin-like clear giants / imperfect roundness, especially Preset 7.** Analytic sphere intersection does not establish believable spherical glass. Film/rim/interior/refraction/defocus can flatten it; no root cause conclusively isolated. Mock comparison and all relevant diagnostic views remain needed.
-- [~] **PARTIAL (BARELY) | GPU shader crash (`vOpacity`) recovered, but native all-preset acceptance pending.** The prior clusters-vertex undeclared `vOpacity` stopped rendering; this was repaired, and operator ran **26 passing tests in 5.90s and confirmed rendering**. That is only crash recovery. The current micro-glass/wake candidate passes a GLSL 450 Mesa-compatible nine-pair compile/link gate; Windows NVIDIA OpenGL 4.6 revalidation is still required.
-- [~] **PARTIAL (BARELY) | Settings Direction midline opt-in.** Source includes a stronger shared-midpoint guide via typed `Direction` option; native paint/DPR/operator review open. Separately, the sporadic **Settings lifecycle destruction barrier timeout remains unresolved**: collect owner-ref paths rather than relaxing barrier, retrying on timeout or blaming builder without evidence.
-- [~] **COMPLETELY FUCKED | Mock fidelity A still incomplete.** Dense discrete bead rain, natural close-passing bubble softness, volume glints, trails, smoky wisps, copper/abyss scene art and all seven scene side-by-sides remain; preserve target §7 and §10 A findings, including explicit prohibitions on ribbon/sperm trails and a seabed.
+- **PARTIAL (BARELY) | Artificial foreground shells removed; B still not accepted.** The originally fixed camera-space
+  `near_giants()` were rejected. The attempted three independently simulated near-field replacements were also
+  **rejected** as distracting and initially sharp. Both cohorts are now absent; that removal is operator-confirmed.
+  Ordinary bubbles approach to near depth 2.8 and can enter the existing shared DoF layer by actual front-depth and
+  aperture/focus; natural close-pass visual parity is not accepted. Do not reintroduce special giant cohorts. Original B
+  requirement and camera/scene parallax evidence stay open.
+- **PARTIAL (BARELY) | Fused-cluster DoF gap remains OPEN.** The ordinary-shell depth test and `DefocusLayer` do not
+  currently route `CLUSTER_VERTEX`/`CLUSTER_FRAGMENT` members through equivalent near-focus selection. Fused bubbles can
+  therefore appear too sharp near the lens. **Explicit future action:** shared depth-selected defocus for fused
+  clusters, with coherent cluster SDF union, no duplicated draw or extra clock and proof on camera orbit, aperture/focus
+  and all presets. Do not bury or remove this limitation.
+- **PARTIAL (BARELY) | Bead-chain shimmer/flicker.** Operator: some traveling bead chains shimmer sharply, others remain
+  stable. Likely root mechanisms: tiny bead size crosses the 1–2.5 px branch from a cheap glitter speck into full
+  refractive `shadeBubble`; previous sparkles depended on changing world/projection radius `vSphere.w` and a
+  discontinuous `fract > threshold` test. **Candidate 2026-10-19:** a bead-only stable seeded micro-glass branch samples
+  a filtered scene probe and actual scene background, retains water tint/Fresnel/coverage/depth and OIT, with no
+  unstable radius-dependent glint switch. This is not an unlit overlay. Need GPU playback/video before claiming relief;
+  preserve tests for large-card and DPR shimmer, orbit and volume density.
+- **PARTIAL (BARELY) | Source-attached fizz/wakes detach when parent pops, fuses, exits or hits surface.** Original
+  source indexed the compacted **currently visible shell SSBO** (`ebShell[owner*6]`), with no stable emitter identity or
+  retiring record. After a parent leaves, fizz disappears or reads a different shell slot, which is consistent with the
+  visible disconnect/fall. **Candidate 2026-10-19:** simulation-owned `wakes` snapshot records stable source IDs plus
+  separate, bounded retiring emitters; renderer uploads a wake-only SSBO (not the shell buffer); shader freezes the last
+  valid source and wipes opacity from the travel-facing head toward the tail over ~1.1 seconds, rather than generating a
+  detached falling trail. No second logical clock. Physical continuity is not yet operator-tested. **Important
+  distinction:** procedural *free bead chains* have no parent bubble and must not be described as attached wakes.
+- **PARTIAL (BARELY) | Whole-chain fade, curvature, 15% width.** Earlier `ceil(uChainFill)`/`vOpacity` fades, coherent
+  sine arc and 1.15 lateral scaling compiled, but have not been accepted. Fractional draw-count changes can still remove
+  whole integer chains abruptly because the shader cannot fade an instance it no longer draws; the source claim of
+  whole-chain death fades must not be promoted to a proven fix. Preserve target §11.1 without shortening.
+- **COMPLETELY FUCKED | Coin-like clear giants / imperfect roundness, especially Preset 7.** Analytic sphere
+  intersection does not establish believable spherical glass. Film/rim/interior/refraction/defocus can flatten it; no
+  root cause conclusively isolated. Mock comparison and all relevant diagnostic views remain needed.
+- **PARTIAL (BARELY) | GPU shader crash (`vOpacity`) recovered, but native all-preset acceptance pending.** The prior
+  clusters-vertex undeclared `vOpacity` stopped rendering; this was repaired, and operator ran **26 passing tests in
+  5.90s and confirmed rendering**. That is only crash recovery. The current micro-glass/wake candidate passes a GLSL 450
+  Mesa-compatible nine-pair compile/link gate; Windows NVIDIA OpenGL 4.6 revalidation is still required.
+- **PARTIAL (BARELY) | Settings Direction midline opt-in.** Source includes a stronger shared-midpoint guide via typed
+  `Direction` option; native paint/DPR/operator review open. Separately, the sporadic **Settings lifecycle destruction
+  barrier timeout remains unresolved**: collect owner-ref paths rather than relaxing barrier, retrying on timeout or
+  blaming builder without evidence.
+- **COMPLETELY FUCKED | Mock fidelity A still incomplete.** Dense discrete bead rain, natural close-passing bubble
+  softness, volume glints, trails, smoky wisps, copper/abyss scene art and all seven scene side-by-sides remain;
+  preserve target §7 and §10 A findings, including explicit prohibitions on ribbon/sperm trails and a seabed.
 
-- [~] **COMPLETELY FUCKED | Camera-dependent world-space wrapping; sudden bubbles at oblique camera angles.** `extruded_bubble_scene._wrapped_turn` rotates ordinary shell, cluster and wake *world locations* in response to the camera, while GPU beads/snow replicate `wrapTurn`. This "endless field" was asserted safe by an old full-turn *screen* test; the operator rejects the camera deception and observes suddenly entering bubbles. New read-only probe over 361 yaw samples exposes up to 29.49 world-units relocation (single yaw step 28.95). This is a source-level physical violation, not proof every jump is onscreen. Replace with fixed physical world objects and stable stream through orbit/tilt. Do not merely turn off the wrap and accept an empty 180° view. See target §12.
-- [~] **COMPLETELY FUCKED | Bubble fade material disconnected; alpha changes size instead of transparency.** The logical simulator tracks 0.6-s birth / 0.9-s retirement alpha, yet renderer packs `r * sqrt(alpha)` and **no alpha attribute** for ordinary shells. Existing test explicitly demands this rejected behavior. Camera wrapping can additionally introduce already opaque bubbles without any transition; clusters do not share proper material lifetime opacity. Respect physical radius, material fade, cluster fusion and near DoF independently; operator/visual capture required.
-- [~] **COMPLETELY FUCKED | Depth and perspective cancel, making bubbles visually flat.** World radius is calculated as snapshot radius × view depth × tanY × sqrt(alpha). Its perspective projection then divides by view depth; equal base radii at 2.8 and 32 depth project to the same size. Old renderer test accepts "same share of view at any depth", which contradicts target T4. Restore true world-size perspective and stable camera independently of the still-failed breathing. Prove actual pixel displacement of *matched identities*, not follower amplitude.
-- [~] **COMPLETELY FUCKED | Bead paths split directions during orbit.** Operator screenshot contains distinct orientations. GPU procedural chains are born in turn-zero camera space and then rotated by camera-dependent `wrapTurn` per chain; ordinary bubbles and wakes use a different wrapped volume path. This supplies a strong mechanism for inconsistent headings, distinct from benign curved transverse drift. All flow families must use the same fixed world vector and preserve stable identity while camera turns.
-- [~] **PARTIAL (BARELY) | Read-only source audit available, no renderer cure claimed.** `tools/extruded_bubble_source_audit.py` reproduces camera relocation, perspective cancellation, fake fades and double application of the Particles Range without Qt or GPU. It deliberately **does not** patch production motion, camera or shader. All assertions that a fix *looks* better require the operator or a visually capable agent with an actual offscreen render/capture. Never use these numbers as visual acceptance.
-- [~] **PARTIAL (BARELY) | Micro-glass GPU budget unproven.** Stable micro-glass beads/wakes sample filtered probe and background, still lit/refractive enough for the scene. Before claiming success, a capture-capable agent must measure bead-pass GPU median/p90 and full frame at matched real music, quality tier, card size/DPR, and preserved presets, compared to the **pre-micro-glass** baseline; include 1672×941 and 2560×1440 and dense chain settings. Source-only performance estimates are not measurements. See target §12.
+- **COMPLETELY FUCKED | Camera-dependent world-space wrapping; sudden bubbles at oblique camera angles.**
+  `extruded_bubble_scene._wrapped_turn` rotates ordinary shell, cluster and wake *world locations* in response to the
+  camera, while GPU beads/snow replicate `wrapTurn`. This "endless field" was asserted safe by an old full-turn *screen*
+  test; the operator rejects the camera deception and observes suddenly entering bubbles. New read-only probe over 361
+  yaw samples exposes up to 29.49 world-units relocation (single yaw step 28.95). This is a source-level physical
+  violation, not proof every jump is onscreen. Replace with fixed physical world objects and stable stream through
+  orbit/tilt. Do not merely turn off the wrap and accept an empty 180° view. See target §12.
+- **COMPLETELY FUCKED | Bubble fade material disconnected; alpha changes size instead of transparency.** The logical
+  simulator tracks 0.6-s birth / 0.9-s retirement alpha, yet renderer packs `r * sqrt(alpha)` and **no alpha attribute**
+  for ordinary shells. Existing test explicitly demands this rejected behavior. Camera wrapping can additionally
+  introduce already opaque bubbles without any transition; clusters do not share proper material lifetime opacity.
+  Respect physical radius, material fade, cluster fusion and near DoF independently; operator/visual capture required.
+- **COMPLETELY FUCKED | Depth and perspective cancel, making bubbles visually flat.** World radius is calculated as
+  snapshot radius × view depth × tanY × sqrt(alpha). Its perspective projection then divides by view depth; equal base
+  radii at 2.8 and 32 depth project to the same size. Old renderer test accepts "same share of view at any depth", which
+  contradicts target T4. Restore true world-size perspective and stable camera independently of the still-failed
+  breathing. Prove actual pixel displacement of *matched identities*, not follower amplitude.
+- **COMPLETELY FUCKED | Bead paths split directions during orbit.** Operator screenshot contains distinct orientations.
+  GPU procedural chains are born in turn-zero camera space and then rotated by camera-dependent `wrapTurn` per chain;
+  ordinary bubbles and wakes use a different wrapped volume path. This supplies a strong mechanism for inconsistent
+  headings, distinct from benign curved transverse drift. All flow families must use the same fixed world vector and
+  preserve stable identity while camera turns.
+- **PARTIAL (BARELY) | Read-only source audit available, no renderer cure claimed.**
+  `tools/extruded_bubble_source_audit.py` reproduces camera relocation, perspective cancellation, fake fades and double
+  application of the Particles Range without Qt or GPU. It deliberately **does not** patch production motion, camera or
+  shader. All assertions that a fix *looks* better require the operator or a visually capable agent with an actual
+  offscreen render/capture. Never use these numbers as visual acceptance.
+- **PARTIAL (BARELY) | Micro-glass GPU budget unproven.** Stable micro-glass beads/wakes sample filtered probe and
+  background, still lit/refractive enough for the scene. Before claiming success, a capture-capable agent must measure
+  bead-pass GPU median/p90 and full frame at matched real music, quality tier, card size/DPR, and preserved presets,
+  compared to the **pre-micro-glass** baseline; include 1672×941 and 2560×1440 and dense chain settings. Source-only
+  performance estimates are not measurements. See target §12.
 
 ## 3. Negative controls and future admission
 
-- [~] Do not treat `test_extruded_bubble_motion_contract.py`, shader compilation, EGL compatibility, idle phase calculations or a music follower changing as acceptance. The operator's **confirmed opposite visual result** supersedes them. This ledger records known failed attempts so they are not accidentally repeated as recommendations.
-- [~] New work must declare which reactive layer owns **each** Range low/high, which logical audio driver and time integral it uses, the outgoing immutable snapshot field, renderer uniforms, expected scene-space/pixel motion and baseline quiet/music change. Record actual captured quiet→onset→sustained→silence output on the seven mutable presets. No secondary clock, redundant floor, driver or renderer simulation.
-- [~] Retire an item or shorten its target description **only after explicit operator instruction**. A code fix not yet visually proven remains `[~]`, regardless of test pass. The actual unsuccessful approaches must stay accessible here even after future acceptance, without converting the live checklist into a changelog.
+- Do not treat `test_extruded_bubble_motion_contract.py`, shader compilation, EGL compatibility, idle phase calculations
+  or a music follower changing as acceptance. The operator's **confirmed opposite visual result** supersedes them. This
+  ledger records known failed attempts so they are not accidentally repeated as recommendations.
+- New work must declare which reactive layer owns **each** Range low/high, which logical audio driver and time integral
+  it uses, the outgoing immutable snapshot field, renderer uniforms, expected scene-space/pixel motion and baseline
+  quiet/music change. Record actual captured quiet→onset→sustained→silence output on the seven mutable presets. No
+  secondary clock, redundant floor, driver or renderer simulation.
+- Retire an item or shorten its target description **only after explicit operator instruction**. A code fix not yet
+  visually proven remains `[~]`, regardless of test pass. The actual unsuccessful approaches must stay accessible here
+  even after future acceptance, without converting the live checklist into a changelog.
 
 
 ## 4. Live open regression inventory: full-dynamic source and Settings owner (2026-10-19)
 
-- [~] **COMPLETELY FUCKED | Original all-controls scalar pipeline.** An earlier operator run showed **zero perceptible big or small bubble breathing, no reliable idle/music contrast anywhere and no meaningful reactive rays or emission**, even though all prior logical tests passed. Switching on Dynamic Floor made small rapid continuously oscillating breathing, unrelated to notes; this is an unacceptable dependency. The new log disproves the previously suggested always-low energy assumption: the 01:11:33 recreation edge reports `energy_level=1.000` (bars/waveform zero only at that edge). Previous continuous-phase/sine, kick-envelope and idle-rate multiplier approaches are confirmed FAILURES; keep the earlier attempts above and the original detailed target §§10–12.
-- [~] **COMPLETELY FUCKED | Full-dynamic 2D band-source candidate RETESTED AND FAILED (`logs3a0d4fa1176.zip`; operator 2026-10-19).** This is **not** an unverified partial. After the source rewire, large and small bubbles **still do not visibly grow/shrink with the music**. At maximum Sensitivity or with Dynamic Floor enabled, the only detectable motion is a **weak, rapid, repeating pulse with no musical correlation**; ordinary settings look static. Idle versus playback, water/ambient, streams/drift, rays, beads, emission and every other attempted reactive feature remain wholly rejected. The runtime values and passing tests therefore cannot be presented as a successful music path. **Preserve the attempted source mechanics for diagnosis:** `logical_frame_capture` now reads original Bubble's `get_bubble_energy_bands()` **only when Extruded Bubble is playing**, through the existing generation-fenced capture. Simulation owns separate bass/body and mid/high delta+support followers, without extra clocks/floors. Big and mid sizes use their own authored low/high Ranges; the synthetic periodic radius oscillator does not run on production's band path. This is a source-backed candidate, **not evidence it looks any better**. Tests keep scalar 1.000 while driving changing bands and assert source-side changes/suppression of the production sine; **the real display contradicts any interpretation that these constitute visible musical breathing**. The older scalar-only tests remain numerical historical fixtures, not a passing pixel oracle. **Investigate the first broken stage**, including actual captured band tuples, control/Ranges, simulation radius, logical snapshots, projection/camera depth, material and tracked-id on-screen pixels across the *same real clip*. Compare Dynamic Floor OFF versus ON and low versus maximum Sensitivity only as diagnostics, not as accepted workarounds. Demand operator or full-resolution 2D/3D comparative offscreen rendering agent with real recorded music.
-- [~] **COMPLETELY FUCKED | Emission/rays/stream MUSIC RESPONSE; single-Range SOURCE CHANGE ALSO FAILED VISUAL RETEST.** Earlier: Particle Range → smoothed emission → same Particle Range again → squared GPU density. Current `speck_amount` removes the second interpolation, preserving author-defined endpoints and squared count curve. Even after the full-dynamic candidate, the operator **again confirmed ALL reactivity failed**; rays, bead-chain fill, fizz and visual speck emission all remain failed until recorded frames demonstrate correct changes. The source mapping correction may still be structurally sensible, but **is not an observable fix**. Do not downgrade these to merely awaiting first operator validation.
-- [~] **COMPLETELY FUCKED | Settings handoff owner survivor, not a barrier bug.** `logs3a0d4fa1175.zip`: 01:11:35 Settings queued, generation retired; 941 QObjects/3 Python owners initially in barrier; by 01:11:43 all QObjects, resources, thread work, subscriptions and other owners were gone, but `QuickDisplayVisualizerOwner:1` prevented closure. Neon Lake had a similar symptom, but its strong signal lambdas were a *different* identified cause; **not proven here**. Keep strict fail-closed barrier, preserve whole report. Runtime owner reference capture from diagnostic product (failure only) is the next falsifiable proof. Only fix the exact retaining reference. `extruded_bubble_builder.py` currently delegates generically and is not *yet* established as the retaining root, despite mode-specific reproduction.
-- [~] **COMPLETELY FUCKED | Camera wraps, material fade, perspective, free-chain direction and fused near DoF are NOT addressed by this candidate.** Keep their full existing source-audit numbers and visual acceptance. Need a world that exists independently of the camera, real geometric view-distance and genuine transparent birth/death without suddenly introducing already-opaque instances at orbit angles. No camera-relative replacements. These remain independent of any improved musical audio feature lane.
-- [~] **PARTIAL (BARELY) | Micro-glass GPU cost NOT measured.** Preserve same scene lighting and require offscreen visual agent's before/after pass GPU timings and 2560×1440/1672×941 comparison. Added band-feature capture also requires mode CPU tick-cost and source-call attribution; does not authorize always-on diagnostic polling.
+- **COMPLETELY FUCKED | Original all-controls scalar pipeline.** An earlier operator run showed **zero perceptible big
+  or small bubble breathing, no reliable idle/music contrast anywhere and no meaningful reactive rays or emission**,
+  even though all prior logical tests passed. Switching on Dynamic Floor made small rapid continuously oscillating
+  breathing, unrelated to notes; this is an unacceptable dependency. The new log disproves the previously suggested
+  always-low energy assumption: the 01:11:33 recreation edge reports `energy_level=1.000` (bars/waveform zero only at
+  that edge). Previous continuous-phase/sine, kick-envelope and idle-rate multiplier approaches are confirmed FAILURES;
+  keep the earlier attempts above and the original detailed target §§10–12.
+- **COMPLETELY FUCKED | Full-dynamic 2D band-source candidate RETESTED AND FAILED (`logs3a0d4fa1176.zip`; operator
+  2026-10-19).** This is **not** an unverified partial. After the source rewire, large and small bubbles **still do not
+  visibly grow/shrink with the music**. At maximum Sensitivity or with Dynamic Floor enabled, the only detectable motion
+  is a **weak, rapid, repeating pulse with no musical correlation**; ordinary settings look static. Idle versus
+  playback, water/ambient, streams/drift, rays, beads, emission and every other attempted reactive feature remain wholly
+  rejected. The runtime values and passing tests therefore cannot be presented as a successful music path. **Preserve
+  the attempted source mechanics for diagnosis:** `logical_frame_capture` now reads original Bubble's
+  `get_bubble_energy_bands()` **only when Extruded Bubble is playing**, through the existing generation-fenced capture.
+  Simulation owns separate bass/body and mid/high delta+support followers, without extra clocks/floors. Big and mid
+  sizes use their own authored low/high Ranges; the synthetic periodic radius oscillator does not run on production's
+  band path. This is a source-backed candidate, **not evidence it looks any better**. Tests keep scalar 1.000 while
+  driving changing bands and assert source-side changes/suppression of the production sine; **the real display
+  contradicts any interpretation that these constitute visible musical breathing**. The older scalar-only tests remain
+  numerical historical fixtures, not a passing pixel oracle. **Investigate the first broken stage**, including actual
+  captured band tuples, control/Ranges, simulation radius, logical snapshots, projection/camera depth, material and
+  tracked-id on-screen pixels across the *same real clip*. Compare Dynamic Floor OFF versus ON and low versus maximum
+  Sensitivity only as diagnostics, not as accepted workarounds. Demand operator or full-resolution 2D/3D comparative
+  offscreen rendering agent with real recorded music.
+- **COMPLETELY FUCKED | Emission/rays/stream MUSIC RESPONSE; single-Range SOURCE CHANGE ALSO FAILED VISUAL RETEST.**
+  Earlier: Particle Range → smoothed emission → same Particle Range again → squared GPU density. Current `speck_amount`
+  removes the second interpolation, preserving author-defined endpoints and squared count curve. Even after the
+  full-dynamic candidate, the operator **again confirmed ALL reactivity failed**; rays, bead-chain fill, fizz and visual
+  speck emission all remain failed until recorded frames demonstrate correct changes. The source mapping correction may
+  still be structurally sensible, but **is not an observable fix**. Do not downgrade these to merely awaiting first
+  operator validation.
+- **COMPLETELY FUCKED | Settings handoff owner survivor, not a barrier bug.** `logs3a0d4fa1175.zip`: 01:11:35 Settings
+  queued, generation retired; 941 QObjects/3 Python owners initially in barrier; by 01:11:43 all QObjects, resources,
+  thread work, subscriptions and other owners were gone, but `QuickDisplayVisualizerOwner:1` prevented closure. Neon
+  Lake had a similar symptom, but its strong signal lambdas were a *different* identified cause; **not proven here**.
+  Keep strict fail-closed barrier, preserve whole report. Runtime owner reference capture from diagnostic product
+  (failure only) is the next falsifiable proof. Only fix the exact retaining reference. `extruded_bubble_builder.py`
+  currently delegates generically and is not *yet* established as the retaining root, despite mode-specific
+  reproduction.
+- **COMPLETELY FUCKED | Camera wraps, material fade, perspective, free-chain direction and fused near DoF are NOT
+  addressed by this candidate.** Keep their full existing source-audit numbers and visual acceptance. Need a world that
+  exists independently of the camera, real geometric view-distance and genuine transparent birth/death without suddenly
+  introducing already-opaque instances at orbit angles. No camera-relative replacements. These remain independent of any
+  improved musical audio feature lane.
+- **PARTIAL (BARELY) | Micro-glass GPU cost NOT measured.** Preserve same scene lighting and require offscreen visual
+  agent's before/after pass GPU timings and 2560×1440/1672×941 comparison. Added band-feature capture also requires mode
+  CPU tick-cost and source-call attribution; does not authorize always-on diagnostic polling.
 
 ## 5. Live evidence gate: full Settings sweep + binary frame trace (`logs3a0d4fa1177.zip`; 2026-10-19)
 
-**Every item below stays `[~]`.** This supplements sections 1–4 and target §§10–14; it neither excuses nor retires a failure or converts this ledger into a chronological changes list.
+**Every item below stays `[~]`.** This supplements sections 1–4 and target §§10–14; it neither excuses nor retires a
+failure or converts this ledger into a chronological changes list.
 
-- [~] **COMPLETELY FUCKED | All reactivity, despite substantial operator `--set` experiments.** Visual result unchanged: no music-correlated large/small breathing, idle/live speeds wrong, rays/emission/beads/stream/drift still do not react convincingly. High Sensitivity or Dynamic Floor gives a tiny fast unmusical pulse, not a successful baseline. The 02:25–02:30 Settings sweep in `[VIS_TECH_CONFIG]` includes Sensitivity `2.160 → 0.910 → 0.770 → 2.070` and a Dynamic Floor-on trial (`02:30:40`), so “try higher Sensitivity” is a repeated failed suggestion. These are owner-configuration entries, not proof the final renderer consumed any Range.
-- [~] **PARTIAL (BARELY) | Presentation trace studied; root cause NOT established.** `screensaver_frame_trace.bin` is a 22,117,120-byte binary trace; the repository's decoder reads 614,364 events/348.70-s timestamp span. Counts: logical publish 15,012; Quick sync 12,693; draw/swap 12,245 each; audio analysis 11,572. Screen-1 lifecycle-aware steady swap median 11.503 ms, p99 19.202 ms, 23 >25 ms, max 124.832 ms (separately excludes lifecycle/not-rendering gaps). This disproves a generally dead renderer but includes **no** per-bubble output, bass/mid/high or GPU appearance data; no “input proven good” conclusion. Edge `energy_level` samples of 0.045 and 1.000 occur in different playback/recreation contexts and cannot substitute for synchronized input tracing.
-- [~] **COMPLETELY FUCKED | Breathing source/measurement blind spots.** Current production `_snapshot` radii are nonnegative `base*(1+swell+pop)`; `body*0.38 + positive delta*2.7` plus smoothing can favor a held expansion rather than real growth/relaxation. The `snapshot.breath` field is *not* the same as actual big/small `swell` at bubble record index 5. `tools/visualizer_replay/extruded_bubble_traces.py` omits `body_bands`; the frame runtime substitutes `(0,0,0)`, so its scalar/breath plots **cannot** prove full-dynamic production breathing. The offscreen GL capture tool has real images but lacks synchronized per-ID feature/instance/pixel evidence in `capture.json`. Existing passing synthetic tests targeted the wrong acceptance boundary.
-- [~] **COMPLETELY FUCKED | First response-loss point remains unknown.** Need same-sequence record of actual 2D Bubble-derived bass/mid/high, onset and source identity → authored low/high Ranges and smoothed simulation envelopes → SAME bubble identity (base radius, swell, alpha) → packed renderer instance/cluster, camera depth, projected pixel radius/DoF and material opacity → matching captured frames. Make the equivalent layer-by-layer measurement for ray-only pixels, chain/stream direction, motion speed, water-phase optical flow and counted/lit emission. Do not recommend additional blind multipliers, floors, timers, fake scene wrapping or preset edits. Follow target §14 and TestSuite's capture matrix.
-- [~] **PARTIAL (BARELY) | Agent-only measurement gates unchanged.** Require operator physical acceptance or full-resolution Windows OpenGL offscreen/capture-capable visual agent; benchmark micro-glass GPU passes against the previous stable bead shader at 1672×941 and 2560×1440, plus logical CPU source-read cost. Fused cluster near DoF, camera wrapping, false perspective, true fade, bead wake/direction/shimmer, seven-preset fidelity and Settings lifecycle owner survivor remain explicitly open as previously detailed, including the strict barrier's unchanged ownership requirement.
+- **COMPLETELY FUCKED | All reactivity, despite substantial operator `--set` experiments.** Visual result unchanged: no
+  music-correlated large/small breathing, idle/live speeds wrong, rays/emission/beads/stream/drift still do not react
+  convincingly. High Sensitivity or Dynamic Floor gives a tiny fast unmusical pulse, not a successful baseline. The
+  02:25–02:30 Settings sweep in `[VIS_TECH_CONFIG]` includes Sensitivity `2.160 → 0.910 → 0.770 → 2.070` and a Dynamic
+  Floor-on trial (`02:30:40`), so “try higher Sensitivity” is a repeated failed suggestion. These are
+  owner-configuration entries, not proof the final renderer consumed any Range.
+- **PARTIAL (BARELY) | Presentation trace studied; root cause NOT established.** `screensaver_frame_trace.bin` is a
+  22,117,120-byte binary trace; the repository's decoder reads 614,364 events/348.70-s timestamp span. Counts: logical
+  publish 15,012; Quick sync 12,693; draw/swap 12,245 each; audio analysis 11,572. Screen-1 lifecycle-aware steady swap
+  median 11.503 ms, p99 19.202 ms, 23 >25 ms, max 124.832 ms (separately excludes lifecycle/not-rendering gaps). This
+  disproves a generally dead renderer but includes **no** per-bubble output, bass/mid/high or GPU appearance data; no
+  “input proven good” conclusion. Edge `energy_level` samples of 0.045 and 1.000 occur in different playback/recreation
+  contexts and cannot substitute for synchronized input tracing.
+- **COMPLETELY FUCKED | Breathing source/measurement blind spots.** Current production `_snapshot` radii are nonnegative
+  `base*(1+swell+pop)`; `body*0.38 + positive delta*2.7` plus smoothing can favor a held expansion rather than real
+  growth/relaxation. The `snapshot.breath` field is *not* the same as actual big/small `swell` at bubble record index 5.
+  `tools/visualizer_replay/extruded_bubble_traces.py` omits `body_bands`; the frame runtime substitutes `(0,0,0)`, so
+  its scalar/breath plots **cannot** prove full-dynamic production breathing. The offscreen GL capture tool has real
+  images but lacks synchronized per-ID feature/instance/pixel evidence in `capture.json`. Existing passing synthetic
+  tests targeted the wrong acceptance boundary.
+- **COMPLETELY FUCKED | First response-loss point remains unknown.** Need same-sequence record of actual 2D
+  Bubble-derived bass/mid/high, onset and source identity → authored low/high Ranges and smoothed simulation envelopes →
+  SAME bubble identity (base radius, swell, alpha) → packed renderer instance/cluster, camera depth, projected pixel
+  radius/DoF and material opacity → matching captured frames. Make the equivalent layer-by-layer measurement for
+  ray-only pixels, chain/stream direction, motion speed, water-phase optical flow and counted/lit emission. Do not
+  recommend additional blind multipliers, floors, timers, fake scene wrapping or preset edits. Follow target §14 and
+  TestSuite's capture matrix.
+- **PARTIAL (BARELY) | Agent-only measurement gates unchanged.** Require operator physical acceptance or full-resolution
+  Windows OpenGL offscreen/capture-capable visual agent; benchmark micro-glass GPU passes against the previous stable
+  bead shader at 1672×941 and 2560×1440, plus logical CPU source-read cost. Fused cluster near DoF, camera wrapping,
+  false perspective, true fade, bead wake/direction/shimmer, seven-preset fidelity and Settings lifecycle owner survivor
+  remain explicitly open as previously detailed, including the strict barrier's unchanged ownership requirement.
 
 ## 6. Native recorded-audio forensic report (2026-10-20; investigation only)
 
-**Tree examined:** `da25970a16d11b0bf07098883cff1eea36e6beb8`, initially clean. No production code, presets,
-Settings, accepted 2D Bubble or lifecycle policy changed. No agents delegated. Evidence is retained locally at
-`.artifacts/evidence/visualizers/extruded_bubble/20261020/forensics/`; these ignored artifacts are not bundled into source control. Reproduction tooling
-is in `tools/visualizer_replay/{extruded_bubble_forensics,bubble_reference_capture,extruded_bubble_log_inventory}.py`.
-Current work and acceptance remain in `Docs/Tasks/Performance.md` 8.4. This report supersedes the earlier *unknown first
+**Tree examined:** `da25970a16d11b0bf07098883cff1eea36e6beb8`, initially clean. No production code, presets, Settings,
+accepted 2D Bubble or lifecycle policy changed. No agents delegated. Evidence is retained locally at
+`.artifacts/evidence/visualizers/extruded_bubble/20261020/forensics/`; these ignored artifacts are not bundled into
+source control. Reproduction tooling is in
+`tools/visualizer_replay/{extruded_bubble_forensics,bubble_reference_capture,extruded_bubble_log_inventory}.py`. Current
+work and acceptance remain in `Docs/Tasks/Performance.md` 8.4. This report supersedes the earlier *unknown first
 response-loss stage* for the measured offline cases only; it does not erase the operator's failed live retests.
 
 ### 6.1 Correct target: collapsed idle, strong musical excursions
@@ -348,7 +907,8 @@ not be mistaken for matching the newly expanded size range.
 
 ### 7.2 Evidence and measured limits
 
-Local evidence is under `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/` (ignored media/custody; retained on this workstation):
+Local evidence is under `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/` (ignored media/custody;
+retained on this workstation):
 
 - `minimum_p1`: opening 12 s of real `anything_mixed2`, 1,091 logical inputs, 360 native 1672×941 frames at
   30 fps, same-frame zero-swell controls, silent GIF/MP4, contact sheet, per-ID custody and source hashes.
@@ -432,12 +992,12 @@ At driver 0 P1 uploads 0.018 rather than 0.6; at driver 1 it still reaches its a
 0.003–0.2. This is a deliberate resting-activity contract, not a changed preset or additional audio floor.
 Continuous simulation followers preserve release/phase; disabled rays remain off.
 
-Evidence: `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/rays_fixed_p1`, `rays_fixed_p7`, `rays_fixed_p7_1440`, plus the real opening
-12-second `light_passage_p1` native sequence. Fixed-state central RGB mean at softness 0 now spans
-**93.36–114.66** for P1, compared with **111.50–116.63** before. At softness 1 P1 spans **95.27–161.16**.
-P7's scene is intentionally dominated by other light/particulate, so its central-region average remains a weak
-ray-isolation measure; retain the full native grids and inspect shaft regions rather than declaring global
-brightness a musical oracle. No authored Range, palette, particle count or surface-light setting was changed.
+Evidence: `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/rays_fixed_p1`, `rays_fixed_p7`,
+`rays_fixed_p7_1440`, plus the real opening 12-second `light_passage_p1` native sequence. Fixed-state central RGB mean
+at softness 0 now spans **93.36–114.66** for P1, compared with **111.50–116.63** before. At softness 1 P1 spans
+**95.27–161.16**. P7's scene is intentionally dominated by other light/particulate, so its central-region average
+remains a weak ray-isolation measure; retain the full native grids and inspect shaft regions rather than declaring
+global brightness a musical oracle. No authored Range, palette, particle count or surface-light setting was changed.
 
 **30 focused renderer checks pass**, including actual GL Deep Light softness pixels, driver ownership and
 prepared-frame allocation/resource retirement. The shader source is unchanged. These checks establish restored
@@ -547,10 +1107,11 @@ One operator-requested independent agent performed the read-only source audit an
 falsifier; the primary inspected its source, images and metadata. The still cannot establish the original
 offending shell's cluster membership, but the renderer discrepancy is independently reproduced.
 
-`.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/distortion_audit/` compares unmodified production ordinary/cluster shaders with
-`uDiag=5` at a fixed camera. A radius-0.6 sphere at depth 6 is compared at center and (-4,-2.4,-6). A coincident
-radius-1e-6 second member admits the cluster path without changing the SDF silhouette. Direct RGBA32F OIT
-readback isolates coverage from lighting/refraction/post effects. All four native RTX 4090 draws return GL error 0.
+`.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/distortion_audit/` compares unmodified production
+ordinary/cluster shaders with `uDiag=5` at a fixed camera. A radius-0.6 sphere at depth 6 is compared at center and
+(-4,-2.4,-6). A coincident radius-1e-6 second member admits the cluster path without changing the SDF silhouette. Direct
+RGBA32F OIT readback isolates coverage from lighting/refraction/post effects. All four native RTX 4090 draws return GL
+error 0.
 
 | Position | Ordinary axis ratio | Cluster axis ratio |
 | --- | ---: | ---: |
@@ -617,15 +1178,15 @@ This is a consumer correction, not an independent musical particle-birth model. 
 and density/lifetime appearance remain distinct open measurements.
 
 Actual `anything_mixed2.jsonl` native captures use unmodified preset activation:
-`.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/emission_final_p1` contains 16 paired frames over the opening 4 s at 1672×941;
-`emission_final_p7_1440` contains 12 paired frames over 3 s at 2560×1440. Each retains source hashes, clip/settings
-receipts, stable-ID custody and actual same-frame zero-swell controls. The primary inspected both contact
-sheets: onset opens the shell/particulate field, but P7's competing fine bright detail and limited depth hierarchy
-remain visibly short of the mock. These short 4-fps sequences cannot accept musical timing, birth/death, physical
-idle, or cadence/performance. They preserve the real recorded features, not reconstructed synchronized audio.
-No preset files, clocks, DSP, buffers or continuous instrumentation were added. At full emission High retains
-the former maximum per-owner budget; lower emission reduces work. Reduced tiers can allocate one fractional
-extra mote per owner due to ceil rather than discarding whole sources; fixed wake SSBO capacity is unchanged.
+`.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/emission_final_p1` contains 16 paired frames over the
+opening 4 s at 1672×941; `emission_final_p7_1440` contains 12 paired frames over 3 s at 2560×1440. Each retains source
+hashes, clip/settings receipts, stable-ID custody and actual same-frame zero-swell controls. The primary inspected both
+contact sheets: onset opens the shell/particulate field, but P7's competing fine bright detail and limited depth
+hierarchy remain visibly short of the mock. These short 4-fps sequences cannot accept musical timing, birth/death,
+physical idle, or cadence/performance. They preserve the real recorded features, not reconstructed synchronized audio.
+No preset files, clocks, DSP, buffers or continuous instrumentation were added. At full emission High retains the former
+maximum per-owner budget; lower emission reduces work. Reduced tiers can allocate one fractional extra mote per owner
+due to ceil rather than discarding whole sources; fixed wake SSBO capacity is unchanged.
 
 The operator's subsequent copper mock/product pair refines overlap policy. The mock has legitimate crossings
 that remain readable through softer large foreground forms, sharper smaller distant forms and restrained
@@ -737,19 +1298,20 @@ checked the boundary and the final speck change; no additional agents were used.
 
 Final-source native artifacts (ignored local evidence, with source/clip/settings receipts):
 
-- `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/world_final_p7`: 15 frozen real-recorded-snapshot views at 1672×941,
-  unmodified P7, 54 global bubble identities; ordinary yaw-view frustum candidates range 4–22.
-- `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/world_final_p1_1440`: 15 equivalent views at 2560×1440, unmodified P1,
-  56 global identities; ordinary yaw-view candidates range 2–9. Both include twelve yaw angles, two tilt views
-  and a zoom/pan view. No simulation advance occurs between views. Candidate counts are conservative ordinary
-  frustum estimates, not segmented pixels or procedural/union counts. The primary inspected both contact sheets.
-- `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/world_final_operator_ranges`: 10 paired frames at 2560×1440 from
-  `anything_mixed2`, 227 selected logical inputs over approximately 1.5–4 s. P7 is activated with selected retained
-  controls in memory: Large [0,4], Small [20,50], Particles [.85,1], Bead Chains [2,4], Ray Softness .81. This is
-  not an exact live-operator configuration reproduction. All logical records, including retirement, stay within
-  Large 0–4 and Small 24–45. This short cold-start interval has **zero mature, fully-forward ordinary large
-  frustum records**, so it cannot validate visible large-class response. A projected large-looking shape must
-  not be classified as a large owner. The primary inspected the contact sheet; excessive point detail remains.
+- `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/world_final_p7`: 15 frozen real-recorded-snapshot
+  views at 1672×941, unmodified P7, 54 global bubble identities; ordinary yaw-view frustum candidates range 4–22.
+- `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/world_final_p1_1440`: 15 equivalent views at
+  2560×1440, unmodified P1, 56 global identities; ordinary yaw-view candidates range 2–9. Both include twelve yaw
+  angles, two tilt views and a zoom/pan view. No simulation advance occurs between views. Candidate counts are
+  conservative ordinary frustum estimates, not segmented pixels or procedural/union counts. The primary inspected both
+  contact sheets.
+- `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/world_final_operator_ranges`: 10 paired frames at
+  2560×1440 from `anything_mixed2`, 227 selected logical inputs over approximately 1.5–4 s. P7 is activated with
+  selected retained controls in memory: Large [0,4], Small [20,50], Particles [.85,1], Bead Chains [2,4], Ray Softness
+  .81. This is not an exact live-operator configuration reproduction. All logical records, including retirement, stay
+  within Large 0–4 and Small 24–45. This short cold-start interval has **zero mature, fully-forward ordinary large
+  frustum records**, so it cannot validate visible large-class response. A projected large-looking shape must not be
+  classified as a large owner. The primary inspected the contact sheet; excessive point detail remains.
 
 The frozen native views prove a real surrounding population and reveal legitimately sparse directions; they do
 not justify repopulating views around the camera. P7 still lacks the target's restrained glow, convincing glass
@@ -794,22 +1356,23 @@ can be interior emitters. This is not camera spawning, but it is not proof of ac
 authoring for every family. Source/region unification remains active work. Raster coverage floors and defocus
 can also limit apparent pixel contraction below resolution; record those alongside physical reaction measurements.
 
-The operator identified `Docs/Reference/Extruded_Bubble/Lab/2026-10-18/presets_sheet.png` as valuable target evidence. The primary inspected it:
-mock/product pairs show a substantial remaining gap in depth hierarchy, dense fine bubble streams, near softness,
-coherent light and the diagonal scene's glowing particulate/wisps. Preserve the full `Docs/Reference/Extruded_Bubble/Lab/2026-10-18` provenance,
-especially `scenes.json`, `scenes.py`, lab/scenes/presets outputs and comparison/pair PNGs, alongside original
-`Docs/Reference/Extruded_Bubble/Targets/Originals` assets in the later canonical target organization. Specks remain an important target element;
-neither removal nor disabling is a substitute for correct placement, glow, depth and reachability.
+The operator identified `Docs/Reference/Extruded_Bubble/Lab/2026-10-18/presets_sheet.png` as valuable target evidence.
+The primary inspected it: mock/product pairs show a substantial remaining gap in depth hierarchy, dense fine bubble
+streams, near softness, coherent light and the diagonal scene's glowing particulate/wisps. Preserve the full
+`Docs/Reference/Extruded_Bubble/Lab/2026-10-18` provenance, especially `scenes.json`, `scenes.py`, lab/scenes/presets
+outputs and comparison/pair PNGs, alongside original `Docs/Reference/Extruded_Bubble/Targets/Originals` assets in the
+later canonical target organization. Specks remain an important target element; neither removal nor disabling is a
+substitute for correct placement, glow, depth and reachability.
 
 ## 16. Clean-body phrase correction and fresh matched comparison
 
-**Pending, uncommitted response attempt; latest operator feedback rejects its native appearance and requires
-further passage-role work before landing.** This is bounded source/native evidence, **not 2D response parity or visual acceptance**. The fixed
-world made response measurement more truthful but did not fix the remaining transfer. Fresh paired replay
-reproduced the first-window large deficit: mature EB identities had median minima/maxima 0.975–2.086× nominal
-against accepted 2D's 0.707–2.750× (individual 2D ID 1 reaches 2.782×). A later active 4–8 s window exposed a
-different small-body weakness: EB only spanned approximately 0.287–1.036×, despite impressive percentages when
-the recording's initial tiny rest was included. This is why opening-rest excursion alone cannot close the gate.
+**Pending, uncommitted response attempt; latest operator feedback rejects its native appearance and requires further
+passage-role work before landing.** This is bounded source/native evidence, **not 2D response parity or visual
+acceptance**. The fixed world made response measurement more truthful but did not fix the remaining transfer. Fresh
+paired replay reproduced the first-window large deficit: mature EB identities had median minima/maxima 0.975–2.086×
+nominal against accepted 2D's 0.707–2.750× (individual 2D ID 1 reaches 2.782×). A later active 4–8 s window exposed a
+different small-body weakness: EB only spanned approximately 0.287–1.036×, despite impressive percentages when the
+recording's initial tiny rest was included. This is why opening-rest excursion alone cannot close the gate.
 
 The primary and the same single read-only reviewer identified the owning mechanisms:
 
@@ -1428,8 +1991,8 @@ camera, judder, reactivity, optics or lifecycle failures.
 
 ## 24. 2026-10-20 evening: camera reset, recovered pan signs, 10% rest motion, renewed reaction rejection
 
-**Acceptance state:** **ALL [~] source candidates; ALL visual failures open.** This section does not replace
-§§20–23, the operator's source recordings, R-105, or `Bubble_Temporal_Fidelity.md` (retired 11 Dec 2026; in git history).
+**Acceptance state:** **ALL [~] source candidates; ALL visual failures open.** This section does not replace §§20–23,
+the operator's source recordings, R-105, or `Bubble_Temporal_Fidelity.md` (retired 11 Dec 2026; in git history).
 
 ### 24.1 Camera reset semantics and the avoidable pan reversal
 
@@ -1481,11 +2044,11 @@ produce useful desired framing. All failures including rectilinear peripheral st
 - Breathing is noticeably improved overall, **still unaccepted**; large bubbles appear pinned
   near maximum size far too frequently. Need per-ID percent-near-peak and minimum/peak/run-length
   compared with music phrase structure; a slower generic release could actually worsen pinning.
-- Small bubbles jump between two apparent size states rather than move continuously between
-  them. Disambiguate source envelope reversal/target discontinuity, direct `current_radius`
-  publishing without per-ID drawn state, representation gate crossing, and presentation
-  starvation. Compare accepted 2D `RENDER_SIZE_RELEASE_S=.10s` / actual BTF (Bubble Temporal Fidelity, retired 11 Dec 2026; in git history) contracts;
-  specifically do not restore R-105 rejected tiny-breath directional hold.
+- Small bubbles jump between two apparent size states rather than move continuously between them. Disambiguate source
+  envelope reversal/target discontinuity, direct `current_radius` publishing without per-ID drawn state, representation
+  gate crossing, and presentation starvation. Compare accepted 2D `RENDER_SIZE_RELEASE_S=.10s` / actual BTF (Bubble
+  Temporal Fidelity, retired 11 Dec 2026; in git history) contracts; specifically do not restore R-105 rejected
+  tiny-breath directional hold.
 - Light rays show **no perceptible musical reactivity**, including on strong music, regardless
   of existing source wiring. Need native ray-mask/shaft ROI signal/contrast evidence.
 - Stream/drift behave like one big idle→playing switch. A slow→fast→slow musical *section*
@@ -1726,169 +2289,469 @@ lead for musical contrast/pinning without claiming actual max clamp.
 
 ## 26. Interrupted recovery checkpoint: visual-only radius, count admission and ray plateau (2026-10-20; **UNACCEPTED**)
 
-**Archive scope.** The earlier interrupted agent's unarchived work was not available as a ready-to-ship working tree. This checkpoint is rebuilt from the last verified `EB_SPECKS_BREATHING_INVESTIGATION` Godzip, not from a live repository and not from verbal claims about an unverified later source. Only changes actually present in this full handoff count as implemented.
+**Archive scope.** The earlier interrupted agent's unarchived work was not available as a ready-to-ship working tree.
+This checkpoint is rebuilt from the last verified `EB_SPECKS_BREATHING_INVESTIGATION` Godzip, not from a live repository
+and not from verbal claims about an unverified later source. Only changes actually present in this full handoff count as
+implemented.
 
 ### 26.1 Candidate changes (not visually verified)
 
-- Smoothing multiplies **no musical/flow/light/emission follower**. `soft` in `ExtrudedBubbleSimulation.advance` is now constant 1.0 for these logical followers; `controls.smoothing` is used only for the displayed radius (per stable bubble ID): since 30 Nov (Current_Plan 8.13) `display_radius_filter`, shared with Bubble (a reversal deadband of 0.35 x the nominal radius x Smoothing, then a speed-aware low-pass), replacing the 10–95 ms rise / 12–177 ms release exponential, which drew swells 55–65 ms late at p90. The physical `current_radius` remains unsmoothed for collision and cluster resolution; displayed `visual_radius` feeds snapshot shell and wake emitter. These tau values are candidates, not copied or claimed accepted 2D values.
-- The held-large coefficient is tentatively `(0.22+0.70*sustain)` vs previous `(0.25+0.75*sustain)`. This does **not** duplicate 2D's soft ceiling and separated presentation/hero controls. Operator specifically questions reducing held support instead of making crest activation rarer, preserving continuous rise and fall; retain both hypotheses for visual comparison. Measure amplitude *and fraction of track* held near local peak.
-- Stream-speed musical attack is a fixed 0.68 s to maintain temporal continuity without coupling to display smoothing. Do not apply this visual change to the water-surface phase. Existing prescribed +10% idle motion remains.
-- New `tests/test_extruded_bubble_display_only_smoothing.py` compares 390 same-seed frames under `Smoothing=0` vs `Smoothing=1` for identical musical scalars, flow, rays, emissions, positions, stable IDs, physical sizes, contacts and clusters, allowing only visual radius variation. This is a logical test, not native render acceptance.
+- Smoothing multiplies **no musical/flow/light/emission follower**. `soft` in `ExtrudedBubbleSimulation.advance` is now
+  constant 1.0 for these logical followers; `controls.smoothing` is used only for the displayed radius (per stable
+  bubble ID): since 30 Nov (Current_Plan 8.13) `display_radius_filter`, shared with Bubble (a reversal deadband of 0.35
+  x the nominal radius x Smoothing, then a speed-aware low-pass), replacing the 10–95 ms rise / 12–177 ms release
+  exponential, which drew swells 55–65 ms late at p90. The physical `current_radius` remains unsmoothed for collision
+  and cluster resolution; displayed `visual_radius` feeds snapshot shell and wake emitter. These tau values are
+  candidates, not copied or claimed accepted 2D values.
+- The held-large coefficient is tentatively `(0.22+0.70*sustain)` vs previous `(0.25+0.75*sustain)`. This does **not**
+  duplicate 2D's soft ceiling and separated presentation/hero controls. Operator specifically questions reducing held
+  support instead of making crest activation rarer, preserving continuous rise and fall; retain both hypotheses for
+  visual comparison. Measure amplitude *and fraction of track* held near local peak.
+- Stream-speed musical attack is a fixed 0.68 s to maintain temporal continuity without coupling to display smoothing.
+  Do not apply this visual change to the water-surface phase. Existing prescribed +10% idle motion remains.
+- New `tests/test_extruded_bubble_display_only_smoothing.py` compares 390 same-seed frames under `Smoothing=0` vs
+  `Smoothing=1` for identical musical scalars, flow, rays, emissions, positions, stable IDs, physical sizes, contacts
+  and clusters, allowing only visual radius variation. This is a logical test, not native render acceptance.
 
 ### 26.2 Unresolved new count saturation symptom
 
-Operator observes that **both** large and small population counts reach authored loud-end quantities on minimal audible audio. Source `targets` linearly maps the already-normalized, quick-followed `_level` into `(low,high)` range; `_level` follows `intensity=max(bass, 0.7*mid+0.35*high)` with 80 ms attack. Distinct from particle emission (`extruded_bubble_particles`, governing speckle density). That is a concrete possible early-saturation mechanism, not proof of which source stages or presets force the count to maximum. Record target, live, retiring, spawn-credit, source normalized bands, and idle→playing→quiet/loud phrases; compare actual 2D count transfer and admission smoothness. Candidate intervention is an explicit monotonic response curve for *count* with high crest threshold and fast attack/slow decay. Do not conflate number of bubbles with bubble radius and never silently rewrite preset min/max endpoints.
+Operator observes that **both** large and small population counts reach authored loud-end quantities on minimal audible
+audio. Source `targets` linearly maps the already-normalized, quick-followed `_level` into `(low,high)` range; `_level`
+follows `intensity=max(bass, 0.7*mid+0.35*high)` with 80 ms attack. Distinct from particle emission
+(`extruded_bubble_particles`, governing speckle density). That is a concrete possible early-saturation mechanism, not
+proof of which source stages or presets force the count to maximum. Record target, live, retiring, spawn-credit, source
+normalized bands, and idle→playing→quiet/loud phrases; compare actual 2D count transfer and admission smoothness.
+Candidate intervention is an explicit monotonic response curve for *count* with high crest threshold and fast
+attack/slow decay. Do not conflate number of bubbles with bubble radius and never silently rewrite preset min/max
+endpoints.
 
 ### 26.3 Rays and source/endpoint remain open
 
-Rays rise conspicuously when playback begins but reportedly peg at a high visible brightness during ordinary playing, rather than moving within selected `Ray Strength` quiet/loud endpoints. Request transient-linked subtle lifts with graceful decay, without random rapid flicker. Measure simulation driver → uniform → HDR pixel → post-bloom pixel with the same recorded sections. No definitive bubble/particle shaft attenuation currently established, so test before claiming physical occlusion. Both directional and ray controls are **still one-point in this archive**, as in the verified baseline: the earlier discussion of fully wired two-node source/end controls is not a verified delivered artifact. Next slice requires Settings visual-widget, schema migrations without touching mutable presets, renderer/physics integration, and native coverage as a unit.
+Rays rise conspicuously when playback begins but reportedly peg at a high visible brightness during ordinary playing,
+rather than moving within selected `Ray Strength` quiet/loud endpoints. Request transient-linked subtle lifts with
+graceful decay, without random rapid flicker. Measure simulation driver → uniform → HDR pixel → post-bloom pixel with
+the same recorded sections. No definitive bubble/particle shaft attenuation currently established, so test before
+claiming physical occlusion. Both directional and ray controls are **still one-point in this archive**, as in the
+verified baseline: the earlier discussion of fully wired two-node source/end controls is not a verified delivered
+artifact. Next slice requires Settings visual-widget, schema migrations without touching mutable presets,
+renderer/physics integration, and native coverage as a unit.
 
 ### 26.4 Validation status
 
-A test that previously required smoother *musical flash* was explicitly corrected to assert equal flash and different displayed-radius response, because mutating musical flash violates the stated operator contract. The preexisting untagged playback-ramp gate remains red. All visual failures stay `[ ]` or `[~]` until operator or explicitly authorized local agent visual verification.
+A test that previously required smoother *musical flash* was explicitly corrected to assert equal flash and different
+displayed-radius response, because mutating musical flash violates the stated operator contract. The preexisting
+untagged playback-ramp gate remains red. All visual failures stay `[ ]` or `[~]` until operator or explicitly authorized
+local agent visual verification.
 
 
 ### 26.5 Separate population occupancy candidate (NOT visually accepted)
 
-`ExtrudedBubbleSimulation` now resolves **big/small count occupancy only** from a continuous composite of musical body-band breadth: 52% strongest normalized `max(bass,vocal_body)` plus 48% weighted bass/mid/high (`0.42/0.39/0.19`), raised to the 1.8 power. This deliberately prevents a lone near-peak band from immediately requesting both authored maximum counts. Count eligibility follows on the existing logical capture with 0.28 s fast attack / 1.05 s slow release. The first logical fill uses the current musical eligibility and then the usual bounded entry/fade path applies. Preset count endpoints remain untouched. Musical body energy, size, particles, rays, flow, and water phase are not retuned by this count control.
+`ExtrudedBubbleSimulation` now resolves **big/small count occupancy only** from a continuous composite of musical
+body-band breadth: 52% strongest normalized `max(bass,vocal_body)` plus 48% weighted bass/mid/high (`0.42/0.39/0.19`),
+raised to the 1.8 power. This deliberately prevents a lone near-peak band from immediately requesting both authored
+maximum counts. Count eligibility follows on the existing logical capture with 0.28 s fast attack / 1.05 s slow release.
+The first logical fill uses the current musical eligibility and then the usual bounded entry/fade path applies. Preset
+count endpoints remain untouched. Musical body energy, size, particles, rays, flow, and water phase are not retuned by
+this count control.
 
-**Source test trap caught before handoff:** the existing flow owner used `low, high = controls.stream_speed`, shadowing the earlier audio-band `high` name inside `advance`. The initial composite calculation incorrectly read the speed cap as treble, yielding only ~0.84 full-band population eligibility even for `(1,1,1)` synthetic input. Renaming `low_speed, high_speed` restored actual audio-band ownership, making the all-band max 1.0 and restoring all existing 36 tested admission invariants. This was a candidate-code bug discovered during verification, not evidence of a previously present production failure.
+**Source test trap caught before handoff:** the existing flow owner used `low, high = controls.stream_speed`, shadowing
+the earlier audio-band `high` name inside `advance`. The initial composite calculation incorrectly read the speed cap as
+treble, yielding only ~0.84 full-band population eligibility even for `(1,1,1)` synthetic input. Renaming
+`low_speed, high_speed` restored actual audio-band ownership, making the all-band max 1.0 and restoring all existing 36
+tested admission invariants. This was a candidate-code bug discovered during verification, not evidence of a previously
+present production failure.
 
-`tests/test_extruded_bubble_population_candidate.py` verifies all-band true maximum, absence of one-band count saturation, monotonically differentiated musical contents, smooth slow release, bounded per-frame target change and authored population limits. These are synthetic, not a substitute for actual AGC trace distributions. The 2D Bubble uses stable operator-authored counts rather than EB's audio-interpolated count ranges, so **no literal count transfer function can be copied from 2D**. The accepted 2D continuity and entry/fade principles remain comparison targets. No visual checklist closure permitted.
+`tests/test_extruded_bubble_population_candidate.py` verifies all-band true maximum, absence of one-band count
+saturation, monotonically differentiated musical contents, smooth slow release, bounded per-frame target change and
+authored population limits. These are synthetic, not a substitute for actual AGC trace distributions. The 2D Bubble uses
+stable operator-authored counts rather than EB's audio-interpolated count ranges, so **no literal count transfer
+function can be copied from 2D**. The accepted 2D continuity and entry/fade principles remain comparison targets. No
+visual checklist closure permitted.
 
 ## 27. Two-ended real-world source controls and ray transport proxy (2026-10-20; **NOT VISUALLY ACCEPTED**)
 
 ### 27.1 Implementation boundaries
 
-The source for this checkpoint is the superseding `EB_POPULATION_RESPONSE_CANDIDATE` Godzip, not the live repository and not the aborted, unarchived prior two-node work. `Current_Plan.md` EB-R27 is the ACTIVE checklist; prior §26's historical statement that two-node controls were absent was true of that earlier checkpoint, not a promise that anything in this candidate is accepted.
+The source for this checkpoint is the superseding `EB_POPULATION_RESPONSE_CANDIDATE` Godzip, not the live repository and
+not the aborted, unarchived prior two-node work. `Current_Plan.md` EB-R27 is the ACTIVE checklist; prior §26's
+historical statement that two-node controls were absent was true of that earlier checkpoint, not a promise that anything
+in this candidate is accepted.
 
-- **Schema and persistence:** `core/settings/visualizer_mode_settings.ScenePath` subclasses the existing typed Direction contract, persisted under original `extruded_bubble_stream_direction` and `extruded_bubble_light_direction` keys as normalized six-tuples (`source x,y,z; end x,y,z`). `extruded_bubble_ray_path` adds an independent canonical six-tuple, without changing seven preset files. `core/settings/visualizer_paths.py` validates finite noncoincident paths and migrates old `[around,height]` values to physical volume endpoints. Legacy migration preserves the prior world direction, accounting for the world box's nonuniform X/Y/Z extents. The sole volume dimensions now live in `core/constants/extruded_bubble_world.py` and are reexported by `extruded_bubble_geometry.py` rather than duplicated. No environmental configuration.
-- **UI:** `ui/widgets/visual_controls.ScenePathMapper` is a shared double-ended S/E disc (world X/Y, bottom=floor, top=ceiling) and two Z/depth rails, one for each endpoint. Full square→disc reversible mapping permits XY corners; naive circle clipping would mutate oblique preset directions. Node drag produces `valueChanged`, one `valueCommitted` on release; arrow/Page Up/Down and Tab target the chosen endpoint. `spec_mode_builder` chooses this visual control in the existing lazy EB bucket and unchanged persistence owner. **The full native Settings lazy load, preset switch, Reset, Custom and strict owner retirement must still be exercised.**
-- **Ordinary-bubble source ownership:** `extruded_bubble_frame_runtime.controls_from_parameters` projects a scene path into one `ExtrudedBubbleControls.stream_path`. `extruded_bubble_simulation.advance` derives the world-space direction; `_spawn` uses the source node plus a bounded transverse spread, locking exact boundary coordinates, instead of sampling arbitrary entry faces or inventing camera-space source points. The previous immediate `anywhere=True` mature first fill is skipped for path-enabled runtime so no initial bubbles spontaneously appear halfway through the scene. The existing emission-credit / fade admission is used on subsequent captures, without timers. **Risk:** the card may start too empty or spawn source-overlaps too densely; only native material and playback can judge. The free bead-chain, marine snow and particle shader populations still need their own physically coherent origin audit. This slice must NOT be described as solving all emergence locations.
-- **Light:** `scene_knobs` converts light endpoints to the existing directional `sun` for surface light, also carries `light_source` and `light_end` world points. The deep-light visible lobe uses true `uLightSource - uEye` so moving the light without rotating it changes its on-screen position. Deep bubble glint proxies similarly look toward that physical source. The full probe / analytic highlight source is still partly directional: **positional lighting parity is not complete**.
-- **Rays:** `ray_source/end` coordinates are passed into the true production half-res `SHAFT_FRAGMENT`. `beamExtent(p)` softly gates each marched sample to the finite ray segment, plus a separate fan extent evaluated along the translated eye's view ray. Old Ray Reach is not deleted or co-opted: it is relabelled **Ray Fan Spread** for its real angular purpose; potential redundancy can be reviewed AFTER visuals. Source and End form an independent authorable ray path; canonical initial vertical ray segment does **not** automatically inherit P7's angled light source. This is a deliberate unaccepted default and important P7 comparison point, not a hidden claim of perfect visual migration.
-- **Light loss through objects:** four largest ordinary visible bubbles from the current one-copy shell buffer are passed as `vec4(world xyz, radius)` proxies, each able to weaken the shaft by up to about 16% behind an approximate light-path shadow with softened edges. An aggregate 0–8% density-dependent dust attenuator is applied. This is only a bounded approximate **screen-space sampled** loss, not 3D per-particle shadow, no scene-depth voxelization, no direct shadow receiver or true volumetric multiple-scattering. Cost includes extra per-pixel maths at half resolution and selecting four shells in Python; compare GPU timing and screen image before accepting. The ray driver/range transfer itself is not changed, hence the operator's pegged intra-song luminosity failure remains open.
+- **Schema and persistence:** `core/settings/visualizer_mode_settings.ScenePath` subclasses the existing typed Direction
+  contract, persisted under original `extruded_bubble_stream_direction` and `extruded_bubble_light_direction` keys as
+  normalized six-tuples (`source x,y,z; end x,y,z`). `extruded_bubble_ray_path` adds an independent canonical six-tuple,
+  without changing seven preset files. `core/settings/visualizer_paths.py` validates finite noncoincident paths and
+  migrates old `[around,height]` values to physical volume endpoints. Legacy migration preserves the prior world
+  direction, accounting for the world box's nonuniform X/Y/Z extents. The sole volume dimensions now live in
+  `core/constants/extruded_bubble_world.py` and are reexported by `extruded_bubble_geometry.py` rather than duplicated.
+  No environmental configuration.
+- **UI:** `ui/widgets/visual_controls.ScenePathMapper` is a shared double-ended S/E disc (world X/Y, bottom=floor,
+  top=ceiling) and two Z/depth rails, one for each endpoint. Full square→disc reversible mapping permits XY corners;
+  naive circle clipping would mutate oblique preset directions. Node drag produces `valueChanged`, one `valueCommitted`
+  on release; arrow/Page Up/Down and Tab target the chosen endpoint. `spec_mode_builder` chooses this visual control in
+  the existing lazy EB bucket and unchanged persistence owner. **The full native Settings lazy load, preset switch,
+  Reset, Custom and strict owner retirement must still be exercised.**
+- **Ordinary-bubble source ownership:** `extruded_bubble_frame_runtime.controls_from_parameters` projects a scene path
+  into one `ExtrudedBubbleControls.stream_path`. `extruded_bubble_simulation.advance` derives the world-space direction;
+  `_spawn` uses the source node plus a bounded transverse spread, locking exact boundary coordinates, instead of
+  sampling arbitrary entry faces or inventing camera-space source points. The previous immediate `anywhere=True` mature
+  first fill is skipped for path-enabled runtime so no initial bubbles spontaneously appear halfway through the scene.
+  The existing emission-credit / fade admission is used on subsequent captures, without timers. **Risk:** the card may
+  start too empty or spawn source-overlaps too densely; only native material and playback can judge. The free
+  bead-chain, marine snow and particle shader populations still need their own physically coherent origin audit. This
+  slice must NOT be described as solving all emergence locations.
+- **Light:** `scene_knobs` converts light endpoints to the existing directional `sun` for surface light, also carries
+  `light_source` and `light_end` world points. The deep-light visible lobe uses true `uLightSource - uEye` so moving the
+  light without rotating it changes its on-screen position. Deep bubble glint proxies similarly look toward that
+  physical source. The full probe / analytic highlight source is still partly directional: **positional lighting parity
+  is not complete**.
+- **Rays:** `ray_source/end` coordinates are passed into the true production half-res `SHAFT_FRAGMENT`. `beamExtent(p)`
+  softly gates each marched sample to the finite ray segment, plus a separate fan extent evaluated along the translated
+  eye's view ray. Old Ray Reach is not deleted or co-opted: it is relabelled **Ray Fan Spread** for its real angular
+  purpose; potential redundancy can be reviewed AFTER visuals. Source and End form an independent authorable ray path;
+  canonical initial vertical ray segment does **not** automatically inherit P7's angled light source. This is a
+  deliberate unaccepted default and important P7 comparison point, not a hidden claim of perfect visual migration.
+- **Light loss through objects:** four largest ordinary visible bubbles from the current one-copy shell buffer are
+  passed as `vec4(world xyz, radius)` proxies, each able to weaken the shaft by up to about 16% behind an approximate
+  light-path shadow with softened edges. An aggregate 0–8% density-dependent dust attenuator is applied. This is only a
+  bounded approximate **screen-space sampled** loss, not 3D per-particle shadow, no scene-depth voxelization, no direct
+  shadow receiver or true volumetric multiple-scattering. Cost includes extra per-pixel maths at half resolution and
+  selecting four shells in Python; compare GPU timing and screen image before accepting. The ray driver/range transfer
+  itself is not changed, hence the operator's pegged intra-song luminosity failure remains open.
 
 ### 27.2 What passed and what has NOT
 
-- Qt-free `tests/test_extruded_bubble_source_end_candidate.py` includes legacy conversion for every EB preset (no file changes), nonfinite/coincident rejection, entire XY square↔disc reach, real floor/ceiling birth, zero halfway mature initial population, physical 3D stream direction, light position and ray path knob ownership and shader uniform-path assertions. The independent prior `test_extruded_bubble_population_candidate.py` and `test_extruded_bubble_display_only_smoothing.py` scripts remain passing. These tests do not run the actual QWidget controls.
-- Optional Linux/Mesa `python tools/visualizer_replay/eb_shaft_mesa_compile.py` compiles **and links** the production shaft vertex/fragment pair in a software OpenGL 4.5 core EGL context with only the `#version` downgraded for this diagnostic. This is neither product GL 4.6 on Windows nor a rendered A/B comparison; none of the material, FPS, occlusion, or ray-reactivity failures are accepted.
-- **Native validation sequence, mandatory before closure:** load all seven originals then move both nodes without accidental Custom value loss; launch from dormant mode and repeatedly open/close the lazy buckets while asserting one surviving Settings owner; test directional near/far and underside/ceiling/floor source placement, with 3D camera orbit/pan/zoom (especially P7); compare free chains, wakes and specks vs ordinary bubble emergence; ray-only HDR and post-bloom captures from fixed camera on the SAME slow→fast→slow recorded passage with independently moved ray endpoints and low/high Ray Strength; examine shadow proxy readability behind foreground glass rather than painted dark discs; record new shaft-pass GPU median/p90 at 1672×941 and 2560×1440 with same density/detail/DPR. Preserve physical camera projection parity, frame timing, water-surface resting speed exclusion and operator preset authoring.
+- Qt-free `tests/test_extruded_bubble_source_end_candidate.py` includes legacy conversion for every EB preset (no file
+  changes), nonfinite/coincident rejection, entire XY square↔disc reach, real floor/ceiling birth, zero halfway mature
+  initial population, physical 3D stream direction, light position and ray path knob ownership and shader uniform-path
+  assertions. The independent prior `test_extruded_bubble_population_candidate.py` and
+  `test_extruded_bubble_display_only_smoothing.py` scripts remain passing. These tests do not run the actual QWidget
+  controls.
+- Optional Linux/Mesa `python tools/visualizer_replay/eb_shaft_mesa_compile.py` compiles **and links** the production
+  shaft vertex/fragment pair in a software OpenGL 4.5 core EGL context with only the `#version` downgraded for this
+  diagnostic. This is neither product GL 4.6 on Windows nor a rendered A/B comparison; none of the material, FPS,
+  occlusion, or ray-reactivity failures are accepted.
+- **Native validation sequence, mandatory before closure:** load all seven originals then move both nodes without
+  accidental Custom value loss; launch from dormant mode and repeatedly open/close the lazy buckets while asserting one
+  surviving Settings owner; test directional near/far and underside/ceiling/floor source placement, with 3D camera
+  orbit/pan/zoom (especially P7); compare free chains, wakes and specks vs ordinary bubble emergence; ray-only HDR and
+  post-bloom captures from fixed camera on the SAME slow→fast→slow recorded passage with independently moved ray
+  endpoints and low/high Ray Strength; examine shadow proxy readability behind foreground glass rather than painted dark
+  discs; record new shaft-pass GPU median/p90 at 1672×941 and 2560×1440 with same density/detail/DPR. Preserve physical
+  camera projection parity, frame timing, water-surface resting speed exclusion and operator preset authoring.
 
-**Explicit acceptance status: ALL related entries remain `[~]` or `[ ]`.** Source improvements, Mesa compile/link and logical tests are evidence about implementation, never evidence that the operator's actual visual complaint is resolved.
+**Explicit acceptance status: ALL related entries remain `[~]` or `[ ]`.** Source improvements, Mesa compile/link and
+logical tests are evidence about implementation, never evidence that the operator's actual visual complaint is resolved.
 
 
 ## 28. Ragdoll 256/512 temporal clue, ray musical contrast, particles and recurring Settings survivor (2026-10-20; UNACCEPTED)
 
 ### 28.1 Evidence, not acceptance
 
-Incoming operator log: `logsbae635b6764.zip` (43 files; includes Spotify visualizer, audio, lifecycle, frame-trace binary). `screensaver.log` confirms `negotiated_block=512 requested=512` in earlier Oct 20 sessions and `negotiated_block=256 requested=256` at 22:40:34. The operator reports ~80% less judder with 256, not full correction; the hardest problem is still small-bubble reaction/visual continuity even with Smoothing=1.0. The final 256 session's `screensaver_spotify_vis.log` shows `Runtime stopped (generation=1 steps=12451 skipped_deadlines=8 slow_steps=1 failures=0 joined=True)` at 22:42:50 and overall tick period measurements with `dt_max=29.61 ms`; these aggregate observations are insufficient to identify individual judder events. Need correlate **capture timestamp, normalized bass/mid/high, onset, logical sample, bubble ID, physical target radius, displayed radius, render frame ID and draw interval** with both blocks on the identical recorded passage. A block-size change may alter **source freshness, event batching, spectral windowing, onset cadence or sample timing**; do NOT label one root cause until falsified, and do not conflate BTF source cadence with the near-focus or off-axis camera separately identified defects.
+Incoming operator log: `logsbae635b6764.zip` (43 files; includes Spotify visualizer, audio, lifecycle, frame-trace
+binary). `screensaver.log` confirms `negotiated_block=512 requested=512` in earlier Oct 20 sessions and
+`negotiated_block=256 requested=256` at 22:40:34. The operator reports ~80% less judder with 256, not full correction;
+the hardest problem is still small-bubble reaction/visual continuity even with Smoothing=1.0. The final 256 session's
+`screensaver_spotify_vis.log` shows
+`Runtime stopped (generation=1 steps=12451 skipped_deadlines=8 slow_steps=1 failures=0 joined=True)` at 22:42:50 and
+overall tick period measurements with `dt_max=29.61 ms`; these aggregate observations are insufficient to identify
+individual judder events. Need correlate **capture timestamp, normalized bass/mid/high, onset, logical sample, bubble
+ID, physical target radius, displayed radius, render frame ID and draw interval** with both blocks on the identical
+recorded passage. A block-size change may alter **source freshness, event batching, spectral windowing, onset cadence or
+sample timing**; do NOT label one root cause until falsified, and do not conflate BTF source cadence with the near-focus
+or off-axis camera separately identified defects.
 
-`screen saver lifecycle`: 22:42:50 `armed reason=settings retiring_generation=1 qobjects=948 python_owners=3`; at 22:42:58 `CRITICAL timeout ... qobjects={} python_owners={'QuickDisplayUnit':1,'QuickDisplayVisualizerOwner':1} resources=[] thread_work=[] global_subscriptions=[]`. Also 18:35:58→18:36:06 same two survivors. Successful 22:38:44→22:38:45 and 21:00:06 transitions retired in ~575 and ~533 ms respectively. This isolates surviving Python ownership after Qt teardown. Inspect `QuickDisplayUnit.runtime_retirement_roots`, `QuickDisplayUnit.retire`, `QuickDisplayVisualizerOwner.retire`, `DisplayManager` manager-unit-owner detach / pending lambda lifetimes; do NOT simply raise the eight-second barrier, force object destruction, call gc indiscriminately every frame, or attribute a Python owner leak to bucket construction. Run strict owner destruction tests after high 3D modes and ordinary modes; report exact surviving strong-reference edges and why only this generation retains them.
+`screen saver lifecycle`: 22:42:50 `armed reason=settings retiring_generation=1 qobjects=948 python_owners=3`; at
+22:42:58
+`CRITICAL timeout ... qobjects={} python_owners={'QuickDisplayUnit':1,'QuickDisplayVisualizerOwner':1} resources=[] thread_work=[] global_subscriptions=[]`.
+Also 18:35:58→18:36:06 same two survivors. Successful 22:38:44→22:38:45 and 21:00:06 transitions retired in ~575 and
+~533 ms respectively. This isolates surviving Python ownership after Qt teardown. Inspect
+`QuickDisplayUnit.runtime_retirement_roots`, `QuickDisplayUnit.retire`, `QuickDisplayVisualizerOwner.retire`,
+`DisplayManager` manager-unit-owner detach / pending lambda lifetimes; do NOT simply raise the eight-second barrier,
+force object destruction, call gc indiscriminately every frame, or attribute a Python owner leak to bucket construction.
+Run strict owner destruction tests after high 3D modes and ordinary modes; report exact surviving strong-reference edges
+and why only this generation retains them.
 
 ### 28.2 Ray signal-path candidate, exact changes
 
-Former ray target: `0.35 * level + 0.45 * body_small_envelope + 0.05 * sustain`; positive onsets primarily affected integrated `shimmer`, so the fan might look bright once and then visually unchanged despite music evolving. This pass adds an **independent ray-only body reference**, a bounded **positive phrase-difference follower** (0.07 s attack, 0.62 s release), event `ray_lift` admitted from real onsets once (0.42-s release, then 0.12-s brightness attack), and a held mix with reserved transient headroom (`0.24*level + 0.26*small_envelope + 0.06*sustain + 0.23*ray_phrase + 0.32*ray_lift`, followed 0.12-s attack / slow release). `snapshot.rays` is sent *directly* to existing `ray_strength`; no additional flash lift is added on snapshot and no new audio floor or clock. Synthetic uninterrupted segments (90 Hz, 2 s each, onsets every .5 s, `soft(.10,.10,.10)`, `loud(.72,.65,.58)`, `mid(.46,.48,.33)`, `fast(.85,.89,.70)`, `release(.32,.23,.15)`) show soft-section final driver ~.17 (with synthetic onsets), loud crest ~.76, loud held ~.50, lower section ~.29, fast crest ~.75, and final softer section ~.25. **These are logical uniform drivers, not measured visual intensity.** Need native ray-only frame luminance charts over the same song with stable camera/exposure, deep/surface lenses, Ray Strength endpoints, P1/P7 and bloom, including occlusion interactions. Transient lift must not become strobing. No accepted state change.
+Former ray target: `0.35 * level + 0.45 * body_small_envelope + 0.05 * sustain`; positive onsets primarily affected
+integrated `shimmer`, so the fan might look bright once and then visually unchanged despite music evolving. This pass
+adds an **independent ray-only body reference**, a bounded **positive phrase-difference follower** (0.07 s attack, 0.62
+s release), event `ray_lift` admitted from real onsets once (0.42-s release, then 0.12-s brightness attack), and a held
+mix with reserved transient headroom
+(`0.24*level + 0.26*small_envelope + 0.06*sustain + 0.23*ray_phrase + 0.32*ray_lift`, followed 0.12-s attack / slow
+release). `snapshot.rays` is sent *directly* to existing `ray_strength`; no additional flash lift is added on snapshot
+and no new audio floor or clock. Synthetic uninterrupted segments (90 Hz, 2 s each, onsets every .5 s,
+`soft(.10,.10,.10)`, `loud(.72,.65,.58)`, `mid(.46,.48,.33)`, `fast(.85,.89,.70)`, `release(.32,.23,.15)`) show
+soft-section final driver ~.17 (with synthetic onsets), loud crest ~.76, loud held ~.50, lower section ~.29, fast crest
+~.75, and final softer section ~.25. **These are logical uniform drivers, not measured visual intensity.** Need native
+ray-only frame luminance charts over the same song with stable camera/exposure, deep/surface lenses, Ray Strength
+endpoints, P1/P7 and bloom, including occlusion interactions. Transient lift must not become strobing. No accepted state
+change.
 
 ### 28.3 Particles were moving, but not from the authored stream source
 
-`SPECK_VERTEX` already generated up to `SPECKS_FULL=216000` glitter instances per frame. The vertex generated deterministic seeds, lit colours and `fract(seed + uStreamWorld * uSpeckTravel / (2 * uWorldHalf))`, which **does move** particles along stream direction and wraps at volume boundaries; unlike ordinary bubbles, each seed starts distributed throughout the box and not at the two-node physical Source. Particle colour and bloom were artistically useful, P7 especially. Candidate changes ONLY speck path progression: admitted legacy/new physical `Stream Source -> End`, progress fract around the finite path, broad seeded transverse scatter, 0.30× existing integrated stream distance (including idle), edge fade from origin and toward exit. No CPU per-particle step, new timers or extra buffer uploads; the vertex shader uses existing per-instance seed and uniforms. User may prefer a different width, density, or relative speed after viewing, particularly at short/diagonal paths. The existing independent procedural snow and fizz are **not** migrated in this slice and must not be claimed coherent. Existing `Particle Glow` remains exactly authored; `Glow Reactivity` default 0 allows optional positive glow lift from already-simulated ray/flash (without an extra envelope). Verify emission threshold temporal fade when the draw **instance count** changes, not only the path edge fade; the current draw count still changes with emission, potentially causing popping at both ends of the range. Compare real 3D movement, not just source-level motion assertions.
+`SPECK_VERTEX` already generated up to `SPECKS_FULL=216000` glitter instances per frame. The vertex generated
+deterministic seeds, lit colours and `fract(seed + uStreamWorld * uSpeckTravel / (2 * uWorldHalf))`, which **does move**
+particles along stream direction and wraps at volume boundaries; unlike ordinary bubbles, each seed starts distributed
+throughout the box and not at the two-node physical Source. Particle colour and bloom were artistically useful, P7
+especially. Candidate changes ONLY speck path progression: admitted legacy/new physical `Stream Source -> End`, progress
+fract around the finite path, broad seeded transverse scatter, 0.30× existing integrated stream distance (including
+idle), edge fade from origin and toward exit. No CPU per-particle step, new timers or extra buffer uploads; the vertex
+shader uses existing per-instance seed and uniforms. User may prefer a different width, density, or relative speed after
+viewing, particularly at short/diagonal paths. The existing independent procedural snow and fizz are **not** migrated in
+this slice and must not be claimed coherent. Existing `Particle Glow` remains exactly authored; `Glow Reactivity`
+default 0 allows optional positive glow lift from already-simulated ray/flash (without an extra envelope). Verify
+emission threshold temporal fade when the draw **instance count** changes, not only the path edge fade; the current draw
+count still changes with emission, potentially causing popping at both ends of the range. Compare real 3D movement, not
+just source-level motion assertions.
 
 ### 28.4 Gates, remaining work
 
-Standalone Qt-free gates `python tests/test_extruded_bubble_ray_particle_candidate.py`, `python tests/test_extruded_bubble_display_only_smoothing.py`, and `python tests/test_extruded_bubble_population_candidate.py`. Extend existing optional `python tools/visualizer_replay/eb_shaft_mesa_compile.py`: GLSL 4.5 offscreen syntax/link for **both** shaft pair and new particle pair. Native Windows GL 4.6 at real card sizes, Qt lazy UI/preset save/load, logged Ray Strength luminance A/B, GPU p50/p90/99 and *visual operator acceptance* are all outstanding. The full pytest harness cannot run in this tool container without PySide6. No original presets changed. All original failure checkboxes remain open; this is a source candidate/checkpoint, not a success report.
+Standalone Qt-free gates `python tests/test_extruded_bubble_ray_particle_candidate.py`,
+`python tests/test_extruded_bubble_display_only_smoothing.py`, and
+`python tests/test_extruded_bubble_population_candidate.py`. Extend existing optional
+`python tools/visualizer_replay/eb_shaft_mesa_compile.py`: GLSL 4.5 offscreen syntax/link for **both** shaft pair and
+new particle pair. Native Windows GL 4.6 at real card sizes, Qt lazy UI/preset save/load, logged Ray Strength luminance
+A/B, GPU p50/p90/99 and *visual operator acceptance* are all outstanding. The full pytest harness cannot run in this
+tool container without PySide6. No original presets changed. All original failure checkboxes remain open; this is a
+source candidate/checkpoint, not a success report.
 
 
 ## 29. Uniform vec4 production crash and shared procedural Stream Source/End (2026-10-20; UNACCEPTED)
 
 ### 29.1 Operator crash, confirmed causal mismatch
 
-The operator supplied an immediate renderer exception at 23:40:27 after the R28 ray-phrase/attenuation slice. The shaft program's `uBlock0` was a tuple `(x, y, z, radius) = (-10.840106010437012, 1.3623005151748657, -17.55120849609375, 0.052287131547927856)`. `rendering/quick/visualizer/implementations/extruded_bubble.py:_Uniforms.set` accepted 1, 2, 3, 9 or 16 values, not 4, and raised `ValueError` on a *valid* `vec4` uniform. The shader uses `uniform vec4 uBlock0/1/2/3`, introduced for bounded bubble light attenuation, so this is a host-dispatch error, not proof of faulty bubble coordinates, a bad GLSL shader or scene corruption. The code now dispatches length-4 tuples to `glProgramUniform4f` and moves the per-program value cache assignment to **after successful upload**, preventing a failed first attempt from concealing later retries. An exact-value Qt-free test executes the real `_Uniforms` class with a recording fake GL, repeats the upload for cache validation, and checks that unsupported values do not poison the cache. The full native shaft pass including zero-bubble filler and multi-bubble transitions remains `[~]` until native 4.6 render/visual acceptance.
+The operator supplied an immediate renderer exception at 23:40:27 after the R28 ray-phrase/attenuation slice. The shaft
+program's `uBlock0` was a tuple
+`(x, y, z, radius) = (-10.840106010437012, 1.3623005151748657, -17.55120849609375, 0.052287131547927856)`.
+`rendering/quick/visualizer/implementations/extruded_bubble.py:_Uniforms.set` accepted 1, 2, 3, 9 or 16 values, not 4,
+and raised `ValueError` on a *valid* `vec4` uniform. The shader uses `uniform vec4 uBlock0/1/2/3`, introduced for
+bounded bubble light attenuation, so this is a host-dispatch error, not proof of faulty bubble coordinates, a bad GLSL
+shader or scene corruption. The code now dispatches length-4 tuples to `glProgramUniform4f` and moves the per-program
+value cache assignment to **after successful upload**, preventing a failed first attempt from concealing later retries.
+An exact-value Qt-free test executes the real `_Uniforms` class with a recording fake GL, repeats the upload for cache
+validation, and checks that unsupported values do not poison the cache. The full native shaft pass including zero-bubble
+filler and multi-bubble transitions remains `[~]` until native 4.6 render/visual acceptance.
 
 ### 29.2 What a spatial fade does and does not guarantee
 
-A seeded GPU particle with `progress = fract(seed + integratedTravel / pathLength)` and opacity `smoothstep(0,begin,progress) * (1-smoothstep(end,1,progress))` is nearly invisible while wrapping from End to Source, provided it retains stable seed, identity and continuous travel. This is already the intended decorator-speck path, whose draw instance count is **fixed for a chosen detail tier**, not tied directly to music. Music affects speck brightness/glow and authored particle response. The earlier generic warning that musical emission changes the *speck instance count* was incorrect; correct that assumption in future investigation.
+A seeded GPU particle with `progress = fract(seed + integratedTravel / pathLength)` and opacity
+`smoothstep(0,begin,progress) * (1-smoothstep(end,1,progress))` is nearly invisible while wrapping from End to Source,
+provided it retains stable seed, identity and continuous travel. This is already the intended decorator-speck path,
+whose draw instance count is **fixed for a chosen detail tier**, not tied directly to music. Music affects speck
+brightness/glow and authored particle response. The earlier generic warning that musical emission changes the *speck
+instance count* was incorrect; correct that assumption in future investigation.
 
-Free chains and marine snow did NOT yet follow the operator's authored two-node Stream Source/End in R28: their GPU vertices seeded positions across the world and wrapped by axis. The new candidate supplies the same admitted `stream_path` world source/end to the bead generator used for **free** chains and marine snow. A stable per-chain transverse offset and coherent curvature accompany an integrated, finite path, with origin/end fade and world-bound clip. Free marine snow now uses the same physical source and travel direction and per-instance origin/end fade. Existing `uBeadTravel` and `uSnowDrift` retain their independent integrated-speed multipliers. `uChainFill` and `uSnowFill` still interpolate the last fractional allocation; this is not a new emitter owner or admission clock. Preset values are untouched. Camera remains a viewer of the fixed world, not the object-position authority.
+Free chains and marine snow did NOT yet follow the operator's authored two-node Stream Source/End in R28: their GPU
+vertices seeded positions across the world and wrapped by axis. The new candidate supplies the same admitted
+`stream_path` world source/end to the bead generator used for **free** chains and marine snow. A stable per-chain
+transverse offset and coherent curvature accompany an integrated, finite path, with origin/end fade and world-bound
+clip. Free marine snow now uses the same physical source and travel direction and per-instance origin/end fade. Existing
+`uBeadTravel` and `uSnowDrift` retain their independent integrated-speed multipliers. `uChainFill` and `uSnowFill` still
+interpolate the last fractional allocation; this is not a new emitter owner or admission clock. Preset values are
+untouched. Camera remains a viewer of the fixed world, not the object-position authority.
 
-**Important exception:** fizz is NOT an independent free stream and must stay attached to its parent bubble. Its producer reads the `EbWakes` stable owner records, already has a tail-progress source/exit fade plus retirement wipe and still travels relative to its parent. Reanchoring those fizz dots at a global scene Source would be a new disconnect bug. Test attached fizz separately from free chain/snow emission and count transitions.
+**Important exception:** fizz is NOT an independent free stream and must stay attached to its parent bubble. Its
+producer reads the `EbWakes` stable owner records, already has a tail-progress source/exit fade plus retirement wipe and
+still travels relative to its parent. Reanchoring those fizz dots at a global scene Source would be a new disconnect
+bug. Test attached fizz separately from free chain/snow emission and count transitions.
 
-**Open discontinuity:** when `ceil(uChainFill)` or `ceil(uSnowFill)` increases rapidly, GPU instance seeds added that capture already have a nonzero path phase. The path-edge fades do not guarantee a fade-in for such a newly admitted ID. Reducing a count can likewise retire more than the fractional final instance in one logical step. Test stable ID/world progress, active shader opacity and screen pixels across a population step. If observable, a per-ID birth/retirement age on the existing simulation clock or a bounded cohort owner would be needed to guarantee full fade, rather than simply changing two smoothstep cutoffs. Strictly avoid claiming EoL fades imply no pops.
+**Open discontinuity:** when `ceil(uChainFill)` or `ceil(uSnowFill)` increases rapidly, GPU instance seeds added that
+capture already have a nonzero path phase. The path-edge fades do not guarantee a fade-in for such a newly admitted ID.
+Reducing a count can likewise retire more than the fractional final instance in one logical step. Test stable ID/world
+progress, active shader opacity and screen pixels across a population step. If observable, a per-ID birth/retirement age
+on the existing simulation clock or a bounded cohort owner would be needed to guarantee full fade, rather than simply
+changing two smoothstep cutoffs. Strictly avoid claiming EoL fades imply no pops.
 
 ### 29.3 Regression / operator gates
 
-- **Crash regression:** `python tests/test_extruded_bubble_uniform_source_parity.py` executes the actual Python upload dispatcher in isolation and asserts the exact `uBlock0` tuple reaches `glProgramUniform4f`. It also verifies caching only after accepted uploads, shared path wiring, source/end fades and parent-fizz identity separation. The earlier `test_extruded_bubble_ray_particle_candidate.py` assertions are updated from separate speck path normalization to the stronger *one admitted shared path* contract. The existing native speck GPU test is likewise updated to supply actual physical source/end uniforms and test camera-independent live world positions (unrun here: native Qt/PySide6 missing); the former whole-box uniform-distribution oracle is no longer a legitimate requirement for a finite directed stream. Do not weaken native tests or visual checklist items.
-- **Shader diagnostic:** `python tools/visualizer_replay/eb_shaft_mesa_compile.py` compiles and links shaft and speck programs and the procedural bead vertex with a minimal diagnostic fragment on Mesa GL4.5; the diagnostic alone substitutes `#version 450`, plus it neutralizes fragment-only `fwidth` in an otherwise unreachable shared vertex function when testing bead stage. This is **not a production GLSL change** and says nothing about NVIDIA GL4.6, draw correctness, opacity, glass material or frame time.
-- **Native mandatory:** open P1/P7 from dormant and rapid Settings transitions; try finite ray attenuation over bubbles large/small and no-bubbles; test vertical surface↔floor, diagonal, reversed and oblique-depth physical stream paths with active drifting particles/free chains/snow/attached fizz; verify 30% speck carry, native pop-free birth/exit during fast music/count changes and source editing, and camera orbit/parallax. Compare identical Ragdoll 512 and 256 audio capture blocks with per-ID physical target/displayed radius + capture/render cadence; investigate surviving `QuickDisplayUnit` and `QuickDisplayVisualizerOwner` without extending the strict barrier. Entire reaction/art/lifecycle list remains open until visual operator or local-agent acceptance.
+- **Crash regression:** `python tests/test_extruded_bubble_uniform_source_parity.py` executes the actual Python upload
+  dispatcher in isolation and asserts the exact `uBlock0` tuple reaches `glProgramUniform4f`. It also verifies caching
+  only after accepted uploads, shared path wiring, source/end fades and parent-fizz identity separation. The earlier
+  `test_extruded_bubble_ray_particle_candidate.py` assertions are updated from separate speck path normalization to the
+  stronger *one admitted shared path* contract. The existing native speck GPU test is likewise updated to supply actual
+  physical source/end uniforms and test camera-independent live world positions (unrun here: native Qt/PySide6 missing);
+  the former whole-box uniform-distribution oracle is no longer a legitimate requirement for a finite directed stream.
+  Do not weaken native tests or visual checklist items.
+- **Shader diagnostic:** `python tools/visualizer_replay/eb_shaft_mesa_compile.py` compiles and links shaft and speck
+  programs and the procedural bead vertex with a minimal diagnostic fragment on Mesa GL4.5; the diagnostic alone
+  substitutes `#version 450`, plus it neutralizes fragment-only `fwidth` in an otherwise unreachable shared vertex
+  function when testing bead stage. This is **not a production GLSL change** and says nothing about NVIDIA GL4.6, draw
+  correctness, opacity, glass material or frame time.
+- **Native mandatory:** open P1/P7 from dormant and rapid Settings transitions; try finite ray attenuation over bubbles
+  large/small and no-bubbles; test vertical surface↔floor, diagonal, reversed and oblique-depth physical stream paths
+  with active drifting particles/free chains/snow/attached fizz; verify 30% speck carry, native pop-free birth/exit
+  during fast music/count changes and source editing, and camera orbit/parallax. Compare identical Ragdoll 512 and 256
+  audio capture blocks with per-ID physical target/displayed radius + capture/render cadence; investigate surviving
+  `QuickDisplayUnit` and `QuickDisplayVisualizerOwner` without extending the strict barrier. Entire
+  reaction/art/lifecycle list remains open until visual operator or local-agent acceptance.
 
-**Retained live status:** `[~]` candidate for the vec4 uploader, free-chain and marine-snow physical transport, no-pops property, ray material attenuation and persistent emission; all prior `[ ]` and `[~]` remain unclosed.
+**Retained live status:** `[~]` candidate for the vec4 uploader, free-chain and marine-snow physical transport, no-pops
+property, ray material attenuation and persistent emission; all prior `[ ]` and `[~]` remain unclosed.
 
 
 ## 30. Oblique world editor, independently translatable camera and operator log/suite forensic (2026-10-21; UNACCEPTED)
 
 ### 30.1 Camera-distance reconstruction
 
-`logsbae635b6766.zip/screensaver_verbose.log`: at 00:02:19, :24, :36 and :50 on 2026-10-21, the live view pose repeatedly persisted `extruded_bubble_scene_scale=2.0`. The spec range is `.5..2.0`, so native gestures hit their numerical ceiling. `physical_camera` had `ORBIT_DISTANCE=15`, one fixed pivot, no explicit XYZ eye input, pan [-.5,+.5], and a `SURFACE_Y-.5` ceiling. A centre dolly distance of 7.5 at Scale 2 doesn't guarantee proximity to particles throughout the world ±18 XZ, ±8 Y. This is a source-owned access restriction consistent with the operator's observation. Log does not contain a measured particle-to-camera range, so do not claim precise eye/pixel distance.
+`logsbae635b6766.zip/screensaver_verbose.log`: at 00:02:19, :24, :36 and :50 on 2026-10-21, the live view pose
+repeatedly persisted `extruded_bubble_scene_scale=2.0`. The spec range is `.5..2.0`, so native gestures hit their
+numerical ceiling. `physical_camera` had `ORBIT_DISTANCE=15`, one fixed pivot, no explicit XYZ eye input, pan [-.5,+.5],
+and a `SURFACE_Y-.5` ceiling. A centre dolly distance of 7.5 at Scale 2 doesn't guarantee proximity to particles
+throughout the world ±18 XZ, ±8 Y. This is a source-owned access restriction consistent with the operator's observation.
+Log does not contain a measured particle-to-camera range, so do not claim precise eye/pixel distance.
 
-Source candidate: `extruded_bubble_camera_position` is a default-zero normalized *physical translation offset* to the SAME renderer eye. The camera function computes ordinary orbit/pan/dolly first, then adds `offset[i]*WORLD_HALF[i]`, clamping only above the water ceiling. Range ±8 each axis leaves ability to reach any normalized scene point even from extreme legacy orbit positions; direct picker dragging restricts the desired eye to the actual authored scene. Pan translation becomes aspect-independent in world units, which changes world displacement per displayed card pixel relative to earlier builds: explicitly visual-check gestures. Lens FOV has not been modified and no lens-shift code is reintroduced. Shader eye origin already propagates through render passes. Camera Home `R`/glyph now also zeroes this translation and retains the selected operator-authored preset pose plus canonical FOV. (Superseded 22 Nov: Reset returns to the preset's saved pose, lens and offset through `framed_camera.home_view`; `Docs/Reference/Visualizer_Reference.md`, "One camera control contract".)
+Source candidate: `extruded_bubble_camera_position` is a default-zero normalized *physical translation offset* to the
+SAME renderer eye. The camera function computes ordinary orbit/pan/dolly first, then adds `offset[i]*WORLD_HALF[i]`,
+clamping only above the water ceiling. Range ±8 each axis leaves ability to reach any normalized scene point even from
+extreme legacy orbit positions; direct picker dragging restricts the desired eye to the actual authored scene. Pan
+translation becomes aspect-independent in world units, which changes world displacement per displayed card pixel
+relative to earlier builds: explicitly visual-check gestures. Lens FOV has not been modified and no lens-shift code is
+reintroduced. Shader eye origin already propagates through render passes. Camera Home `R`/glyph now also zeroes this
+translation and retains the selected operator-authored preset pose plus canonical FOV. (Superseded 22 Nov: Reset returns
+to the preset's saved pose, lens and offset through `framed_camera.home_view`; `Docs/Reference/Visualizer_Reference.md`,
+"One camera control contract".)
 
 ### 30.2 Volume editor architecture and open checks
 
-New EB-only `SceneVolumePath(ScenePath)` displays existing six-element path values through `SceneVolumeMapper`: oblique 3/4 cylindrical world cage, same XYZ SSOT as simulation and shaders, two marker handles in distinct colors, camera diamond, and neighbouring stream/light/ray paths shown faintly in each other's panel. Drag XY at unchanged Z, Shift/right-drag depth at unchanged XY; Tab selects which of the two endpoint nodes for keyboard arrows and PageUp/PageDown. On camera diamond drag in any panel, the same model-owned `extruded_bubble_camera_position` value goes to the existing `collect_spec_mode_settings` and save flow. Camera bucket separately exposes its camera-position editor. `_refresh_eb_volume` reuses the single renderer camera math and values in both built controls and unopened lazy-bucket cache; full preset load and first-open hydration explicitly repaint dependent editors. The older `ScenePathMapper` class remains untouched for future/non-EB consumers. No new time source/renderer ownership or update loop.
+New EB-only `SceneVolumePath(ScenePath)` displays existing six-element path values through `SceneVolumeMapper`: oblique
+3/4 cylindrical world cage, same XYZ SSOT as simulation and shaders, two marker handles in distinct colors, camera
+diamond, and neighbouring stream/light/ray paths shown faintly in each other's panel. Drag XY at unchanged Z,
+Shift/right-drag depth at unchanged XY; Tab selects which of the two endpoint nodes for keyboard arrows and
+PageUp/PageDown. On camera diamond drag in any panel, the same model-owned `extruded_bubble_camera_position` value goes
+to the existing `collect_spec_mode_settings` and save flow. Camera bucket separately exposes its camera-position editor.
+`_refresh_eb_volume` reuses the single renderer camera math and values in both built controls and unopened lazy-bucket
+cache; full preset load and first-open hydration explicitly repaint dependent editors. The older `ScenePathMapper` class
+remains untouched for future/non-EB consumers. No new time source/renderer ownership or update loop.
 
-Open: PySide6 is absent here, so actual native Qt first-open, hit testing, theme paint, signal connection lifetime, full preset-change/bucket-order saving, 3D perception, eye/near clipping, frame cost, physical particle approach, R reset, perceived pan scale and GL4.6 composition are **NOT** accepted. Source and input math tests only. Avoid adding polling or increasing lifecycle timeout. Preserve the live failures for peripheral perspective stretch and near-field changes that are unrelated to ability to translate the eye.
+Open: PySide6 is absent here, so actual native Qt first-open, hit testing, theme paint, signal connection lifetime, full
+preset-change/bucket-order saving, 3D perception, eye/near clipping, frame cost, physical particle approach, R reset,
+perceived pan scale and GL4.6 composition are **NOT** accepted. Source and input math tests only. Avoid adding polling
+or increasing lifecycle timeout. Preserve the live failures for peripheral perspective stretch and near-field changes
+that are unrelated to ability to translate the eye.
 
 ### 30.3 Chunk result triage / accurate status
 
-The 22:17–23:55 run results provided by operator collected fully, then all four chunks failed. Aggregate 102 failures, 7,993 passes, 1 skipped; complete logs retained in operator handoff, not inside the main Godzip to avoid bloat. Some contracts still expect eager EB buckets or two-value direction arrays and cannot reflect the new documented design. Others are concrete regressions requiring investigation: recorded-large/small breathing excursion under 1.8 threshold (measured median 1.7506), pause first-frame smooth-release failure, and GPU coverage discrepancy ~1.698 versus expected ~1.269. Do NOT unconditionally label these failures stale. The prior `uBlock0..3` four-float upload error was logged repeatedly (693 render-node errors); a candidate fix exists in R29 and needs a targeted native verification instead of re-running the entire suite. Frame-trace/HUD show occasional long frames but the log does not isolate them to camera navigation; no performance improvement can be concluded.
+The 22:17–23:55 run results provided by operator collected fully, then all four chunks failed. Aggregate 102 failures,
+7,993 passes, 1 skipped; complete logs retained in operator handoff, not inside the main Godzip to avoid bloat. Some
+contracts still expect eager EB buckets or two-value direction arrays and cannot reflect the new documented design.
+Others are concrete regressions requiring investigation: recorded-large/small breathing excursion under 1.8 threshold
+(measured median 1.7506), pause first-frame smooth-release failure, and GPU coverage discrepancy ~1.698 versus expected
+~1.269. Do NOT unconditionally label these failures stale. The prior `uBlock0..3` four-float upload error was logged
+repeatedly (693 render-node errors); a candidate fix exists in R29 and needs a targeted native verification instead of
+re-running the entire suite. Frame-trace/HUD show occasional long frames but the log does not isolate them to camera
+navigation; no performance improvement can be concluded.
 
-`logsbae635b6766.zip/screensaver_lifecycle.log` shows timeouts for Settings at 22:42:58 on Oct 20 and application exit at 00:03:21 on Oct 21: each records no remaining tracked Qt resources, but one Python `QuickDisplayUnit` and one `QuickDisplayVisualizerOwner`. Keep barrier strict and investigate referrers of the generation-scoped owners after tracked resources retire.
+`logsbae635b6766.zip/screensaver_lifecycle.log` shows timeouts for Settings at 22:42:58 on Oct 20 and application exit
+at 00:03:21 on Oct 21: each records no remaining tracked Qt resources, but one Python `QuickDisplayUnit` and one
+`QuickDisplayVisualizerOwner`. Keep barrier strict and investigate referrers of the generation-scoped owners after
+tracked resources retire.
 
 ### 30.4 Validation and accountability
 
-Candidate test: `tests/test_extruded_bubble_volume_camera_candidate.py` verifies every existing directional default migrates to same six-number path, world translation of real camera reaches representative physical interior source points without changing lens matrices or orbit basis, pan is aspect-independent in world coordinates, old shared widget is retained and camera Home has one canonical zero offset. The full chunked suite need not be rerun; use minimal Qt-native tests in the next operator/local-agent pass. Keep every visual checklist item `[ ]` or `[~]` until accepted by operator or local agent.
+Candidate test: `tests/test_extruded_bubble_volume_camera_candidate.py` verifies every existing directional default
+migrates to same six-number path, world translation of real camera reaches representative physical interior source
+points without changing lens matrices or orbit basis, pan is aspect-independent in world coordinates, old shared widget
+is retained and camera Home has one canonical zero offset. The full chunked suite need not be rerun; use minimal
+Qt-native tests in the next operator/local-agent pass. Keep every visual checklist item `[ ]` or `[~]` until accepted by
+operator or local agent.
 
 
 ## 31. Mode-scoped physical flight and EB Settings failure (2026-10-21; UNACCEPTED)
 
 ### 31.1 Operator intent and routing
 
-The prior Q exit bind was expressly revoked. EB framed only: Q/E rotate yaw left/right, Shift+W/S pitch up/down, and W/A/S/D physically translate the eye relative to current facing; forward includes the existing 16° home pitch and selected tilt, A/D use the true view-right basis. These key holds coexist with Alt-left orbit, Alt-right pan, card Alt-wheel scale and R reset; they are **different controls**. Lens FOV, camera scene scale, preset artistic geometry and input audio are never modified by flight. Spectrum and Sphere still use legacy WASD orbit. No Neon Lake behavioral change is authorized here, merely an audit requirement: future framed-flight admission for that landscape must keep the camera above terrain, retain its accepted vertical tilt/geometry bounds and prevent viewing the world from beneath the land surface.
+The prior Q exit bind was expressly revoked. EB framed only: Q/E rotate yaw left/right, Shift+W/S pitch up/down, and
+W/A/S/D physically translate the eye relative to current facing; forward includes the existing 16° home pitch and
+selected tilt, A/D use the true view-right basis. These key holds coexist with Alt-left orbit, Alt-right pan, card
+Alt-wheel scale and R reset; they are **different controls**. Lens FOV, camera scene scale, preset artistic geometry and
+input audio are never modified by flight. Spectrum and Sphere still use legacy WASD orbit. No Neon Lake behavioral
+change is authorized here, merely an audit requirement: future framed-flight admission for that landscape must keep the
+camera above terrain, retain its accepted vertical tilt/geometry bounds and prevent viewing the world from beneath the
+land surface.
 
-`RuntimeInputOwner` publishes one 4-component held-flight intent on actual press/release or shift-modifier edge, not OS repeat. `QuickDisplayRuntime` relays it through existing live display-generation routing to `DisplayManager._set_quick_framed_flight_rates`; only EB admits it. `widgets.spotify_visualizer.view_orbit.py` owns `FramedFlightMotion` and the same physical view-basis formula as `rendering/gl_programs/extruded_bubble_scene.py:camera`. At logical capture time, the immutable motion record maps world-space translation into the preexisting 3-component normalized `extruded_bubble_camera_position`; this is the *only* camera position attribute the shader reads. Simultaneous yaw+flight integrates facing over elapsed time in bounded substeps; no per-frame state writes or timer and no new renderer simulation. At each key transition, settle previous travel into the single presentation authority before rebasing the next record; when the last key/drag ends, persist orbit and real XYZ translation once through the existing Settings owner. Q is no longer a global exit key. The shortcut `R` and glyph clear held motion and position offset.
+`RuntimeInputOwner` publishes one 4-component held-flight intent on actual press/release or shift-modifier edge, not OS
+repeat. `QuickDisplayRuntime` relays it through existing live display-generation routing to
+`DisplayManager._set_quick_framed_flight_rates`; only EB admits it. `widgets.spotify_visualizer.view_orbit.py` owns
+`FramedFlightMotion` and the same physical view-basis formula as
+`rendering/gl_programs/extruded_bubble_scene.py:camera`. At logical capture time, the immutable motion record maps
+world-space translation into the preexisting 3-component normalized `extruded_bubble_camera_position`; this is the
+*only* camera position attribute the shader reads. Simultaneous yaw+flight integrates facing over elapsed time in
+bounded substeps; no per-frame state writes or timer and no new renderer simulation. At each key transition, settle
+previous travel into the single presentation authority before rebasing the next record; when the last key/drag ends,
+persist orbit and real XYZ translation once through the existing Settings owner. Q is no longer a global exit key. The
+shortcut `R` and glyph clear held motion and position offset.
 
 ### 31.2 Native first-open crash
 
-Operator stack at 2026-10-21 00:44: `_select_mode_page → VisualizerModeBodyHost.ensure → build_extruded_bubble_ui → build_spec_mode_ui → build_bucket → _build_control → _build_visual_control → QLabel(describe(widget.value()))` fails with `UnboundLocalError: describe`. When `SceneVolumeMapper` replaced the original path widget, its new `(SceneVolumePath, SceneCameraPosition)` branch omitted `describe = control.text` and `widget.setValue(value)`. Both are now initialized like the other visual controls before the label and signal subscriptions. Repeated failures explain inability to open EB; they are not evidence for a longer lifecycle timeout. Native construction and subsequent bucket-hydration/signal-retirement validation remain required; no barrier relaxation, eager rebuild or swallowed exception. The one QFont invalid point-size warning cannot be causally assigned from the stack and requires separate investigation if it recurs.
+Operator stack at 2026-10-21 00:44:
+`_select_mode_page → VisualizerModeBodyHost.ensure → build_extruded_bubble_ui → build_spec_mode_ui → build_bucket → _build_control → _build_visual_control → QLabel(describe(widget.value()))`
+fails with `UnboundLocalError: describe`. When `SceneVolumeMapper` replaced the original path widget, its new
+`(SceneVolumePath, SceneCameraPosition)` branch omitted `describe = control.text` and `widget.setValue(value)`. Both are
+now initialized like the other visual controls before the label and signal subscriptions. Repeated failures explain
+inability to open EB; they are not evidence for a longer lifecycle timeout. Native construction and subsequent
+bucket-hydration/signal-retirement validation remain required; no barrier relaxation, eager rebuild or swallowed
+exception. The one QFont invalid point-size warning cannot be causally assigned from the stack and requires separate
+investigation if it recurs.
 
 ### 31.3 Evidence, limits, acceptance gates
 
-Pure mathematical/source regression `tests/test_extruded_bubble_flight_navigation_candidate.py` covers camera-relative forward/strafe, reverse, simultaneous yaw+travel continuity, fixed FOV, settled single-owner offset, mode exclusion and the `describe` branch. `tests/test_extruded_bubble_flight_keyboard_native.py` is a focused Windows PySide6 keyboard/Settings-construction test: unrun here because PySide6 is absent. Also validate Windows native pressing Q/E and Shift+W/S from both displays, mouse-plus-key overlaps, key-auto-repeat and focus loss, Ctrl interaction and Edit mode, reset during held keys, mode/preset swapping, customized authored camera pose persistence and scene bounds. Test movement inside P1/P7 streams without unexpected FOV/zoom, and judge feel/constant-speed and clipping physically on-screen; synthetic records DO NOT amount to visual acceptance.
+Pure mathematical/source regression `tests/test_extruded_bubble_flight_navigation_candidate.py` covers camera-relative
+forward/strafe, reverse, simultaneous yaw+travel continuity, fixed FOV, settled single-owner offset, mode exclusion and
+the `describe` branch. `tests/test_extruded_bubble_flight_keyboard_native.py` is a focused Windows PySide6
+keyboard/Settings-construction test: unrun here because PySide6 is absent. Also validate Windows native pressing Q/E and
+Shift+W/S from both displays, mouse-plus-key overlaps, key-auto-repeat and focus loss, Ctrl interaction and Edit mode,
+reset during held keys, mode/preset swapping, customized authored camera pose persistence and scene bounds. Test
+movement inside P1/P7 streams without unexpected FOV/zoom, and judge feel/constant-speed and clipping physically
+on-screen; synthetic records DO NOT amount to visual acceptance.
 
-**No existing defect or milestone is marked accepted.** All EB size, temporal, reactivity, rays, particles, emission, projection, large/small bubble, native Settings lifecycle and previous log failures remain active exactly as documented in the live plan and preceding sections. Do not demand another chunked suite.
+**No existing defect or milestone is marked accepted.** All EB size, temporal, reactivity, rays, particles, emission,
+projection, large/small bubble, native Settings lifecycle and previous log failures remain active exactly as documented
+in the live plan and preceding sections. Do not demand another chunked suite.
 
 
 ## 39. SCENE floor inlet distribution and alleged early bubble death (22 October; all unaccepted)
 
-**Operator evidence.** Two SCENE captures at 00:52:32 and 00:53:12 show decorative particle groups remaining in conspicuously localized regions, only sparse physical bubbles across the frame, and an apparent absence of bubbles near the visible Sunlit Surface. The focused native Settings test reports 9 passes; it tests mode admission and controller construction, not whether pixels satisfy an aquarium-wide distribution or whether bubbles physically die at the observed screen height.
+**Operator evidence.** Two SCENE captures at 00:52:32 and 00:53:12 show decorative particle groups remaining in
+conspicuously localized regions, only sparse physical bubbles across the frame, and an apparent absence of bubbles near
+the visible Sunlit Surface. The focused native Settings test reports 9 passes; it tests mode admission and controller
+construction, not whether pixels satisfy an aquarium-wide distribution or whether bubbles physically die at the observed
+screen height.
 
-**Log provenance.** The 22 October run selected `extruded_bubble_emission_geometry='SCENE'`, an authored floor/upward stream (Source Y = -1; End Y about 0.87–1), Sunlit Surface, large-count handles [1,8], small-count handles [7,55], 256-sample audio. These current operator-authored values can legitimately leave a sparse 36×16×36 volume. Do not overwrite them or automatically raise `MAX_BUBBLES`. No per-ID world-position/exit-reason trace is available in the supplied runtime log, so it cannot prove a collision death or even true death rather than leaving the camera view.
+**Log provenance.** The 22 October run selected `extruded_bubble_emission_geometry='SCENE'`, an authored floor/upward
+stream (Source Y = -1; End Y about 0.87–1), Sunlit Surface, large-count handles [1,8], small-count handles [7,55],
+256-sample audio. These current operator-authored values can legitimately leave a sparse 36×16×36 volume. Do not
+overwrite them or automatically raise `MAX_BUBBLES`. No per-ID world-position/exit-reason trace is available in the
+supplied runtime log, so it cannot prove a collision death or even true death rather than leaving the camera view.
 
-**Confirmed shader shortcuts relevant to clumping.** The SCENE `sceneInlet` sampler previously generated a floor-face Z coordinate by applying `fract` to a mixture of independent UV samples; that introduces transverse correlation/nonuniformity absent from the CPU physical-face sampler. More importantly, the speck shader always applied BEAM's sine-cloud *visibility mask* on the global seed before sampling the actual SCENE path. Hence a world-wide source could still produce isolated bright cloud patches. The R45 source candidate maps each face's two transverse coordinates directly from separate uniform seed components and, for SCENE only, applies a bounded seed-based visibility threshold, retaining authored band/cloud variation in brightness rather than dropping spatial patches. BEAM math, source/exit identities and preset choices are unchanged. Tests must still inspect actual native pixels and costs. No new render passes, clocks or persistent allocations.
+**Confirmed shader shortcuts relevant to clumping.** The SCENE `sceneInlet` sampler previously generated a floor-face Z
+coordinate by applying `fract` to a mixture of independent UV samples; that introduces transverse
+correlation/nonuniformity absent from the CPU physical-face sampler. More importantly, the speck shader always applied
+BEAM's sine-cloud *visibility mask* on the global seed before sampling the actual SCENE path. Hence a world-wide source
+could still produce isolated bright cloud patches. The R45 source candidate maps each face's two transverse coordinates
+directly from separate uniform seed components and, for SCENE only, applies a bounded seed-based visibility threshold,
+retaining authored band/cloud variation in brightness rather than dropping spatial patches. BEAM math, source/exit
+identities and preset choices are unchanged. Tests must still inspect actual native pixels and costs. No new render
+passes, clocks or persistent allocations.
 
-**Early surface claim remains separate and serious.** Simulation logic normally starts Sunlit Surface departure when centre Y reaches the shared world plane `WATER_SURFACE_Y=9`, but camera projection, render-layer branch, world side bounds and logical death causes must be distinguished before concluding why large bubbles appear to vanish halfway up the screenshot. SCENE distribution means collision is not a credible default explanation; do not use it as one without a recorded Pop/contact. The R44 G04 and G09 gates require a captured stable ID, alpha and true world→pixel projection at the same time as the visible water. Do not move the surface Y, fiddle with FOV, weaken lifetime fades, or mark this accepted from the new distribution correction.
+**Early surface claim remains separate and serious.** Simulation logic normally starts Sunlit Surface departure when
+centre Y reaches the shared world plane `WATER_SURFACE_Y=9`, but camera projection, render-layer branch, world side
+bounds and logical death causes must be distinguished before concluding why large bubbles appear to vanish halfway up
+the screenshot. SCENE distribution means collision is not a credible default explanation; do not use it as one without a
+recorded Pop/contact. The R44 G04 and G09 gates require a captured stable ID, alpha and true world→pixel projection at
+the same time as the visible water. Do not move the surface Y, fiddle with FOV, weaken lifetime fades, or mark this
+accepted from the new distribution correction.
 
 
 ## 40. 22 October source audit: lighting authority, finite beam width and persistently clustered SCENE (UNACCEPTED)
 
-This section supplements §39 and all earlier measurements; it closes **nothing**.
-The operator supplied a new screenshot (preserved at `Evidence/2026-10-22_SCENE_operator_rejected_clustering.png`) showing SCENE emission **still visibly
-clumped** after the R45 handoff. Narrow bright islands across the lower water
-remain, with dark gaps; the larger bubbles are sparse. A still validates the
-visible grouping complaint, not physical world coordinates or the exact current
-exe commit. R45 source changes may or may not be the exact binary used: capture
-the native build/source provenance alongside screen and uniform evidence. The
-clustered visual result is rejected `[~]`; G07/G08/G09/G32 remain open.
+This section supplements §39 and all earlier measurements; it closes **nothing**. The operator supplied a new screenshot
+(preserved at `Evidence/2026-10-22_SCENE_operator_rejected_clustering.png`) showing SCENE emission **still visibly
+clumped** after the R45 handoff. Narrow bright islands across the lower water remain, with dark gaps; the larger bubbles
+are sparse. A still validates the visible grouping complaint, not physical world coordinates or the exact current exe
+commit. R45 source changes may or may not be the exact binary used: capture the native build/source provenance alongside
+screen and uniform evidence. The clustered visual result is rejected `[~]`; G07/G08/G09/G32 remain open.
 
 **Important correction to former reasoning:** low population demand explains
 sparsity, **not narrow groups of actually distributed points**. Do not present
@@ -2946,7 +3809,11 @@ little section contrast at fixed scale, so long-song section changes still need 
 
 ### 2026-10-23 replay tooling cleanup annotation
 
-Historical entries referring to `extruded_bubble_startup_probe.py` document what investigators used at the time, not a live required diagnostic. The one-off command was retired and the test-owned Qt-free simulation support moved into `tools/visualizer_replay/eb_simulation_support.py`; behavioral overshoot coverage now lives in normal tests. The authored preset references in the old probe were replaced by synthetic fixture profiles. This does not establish visual acceptance of breathing or real-music parity.
+Historical entries referring to `extruded_bubble_startup_probe.py` document what investigators used at the time, not a
+live required diagnostic. The one-off command was retired and the test-owned Qt-free simulation support moved into
+`tools/visualizer_replay/eb_simulation_support.py`; behavioral overshoot coverage now lives in normal tests. The
+authored preset references in the old probe were replaced by synthetic fixture profiles. This does not establish visual
+acceptance of breathing or real-music parity.
 
 ## 65. Control audit on recorded music (24 October)
 
@@ -3009,9 +3876,9 @@ crest) to its maximum, since the slider's handles cannot cross: presets stored [
 Presets keep their rests on the new scale, and idle deflates further (operator): small rest 0.78 -> 0.59, Preset 1
 large 0.54 -> 0.33, Preset 2 0.30 -> 0.22, Presets 3-7 at the deepest.
 
-**Tiny-shell shimmer (operator: the deepest-contracted bubbles shimmer at rest):** a shell a few pixels across read
-its antialiasing width from `fwidth`, which on so small a disc comes back far too small: total light jumped ~20% as
-it drifted by sub-pixels (3 px). Coverage now takes the pixel width analytically (`sceneSphereCoverage(..., pixelAngle)`)
+**Tiny-shell shimmer (operator: the deepest-contracted bubbles shimmer at rest):** a shell a few pixels across read its
+antialiasing width from `fwidth`, which on so small a disc comes back far too small: total light jumped ~20% as it
+drifted by sub-pixels (3 px). Coverage now takes the pixel width analytically (`sceneSphereCoverage(..., pixelAngle)`)
 and shells under 6 px average four rays per pixel: 3 px 1.1%, 4.5 px 1.9%
 (`tests/test_extruded_bubble_small_shell_steady.py`).
 
@@ -3106,14 +3973,15 @@ Steady GPU for P7 at 1672x941: 4.2-4.5 ms median. Presets 1/2 render pixel-ident
   state is bit-identical (15 s replay hash); logical tick and material GPU time unchanged within noise. Probe:
   `tools/visualizer_replay/eb_chain_population_probe.py`; tests in `test_extruded_bubble_chain_visibility.py`
   and `test_extruded_bubble_bead_gpu.py`. Not yet seen on a real display.
-Methods are in [Visualizer_Visual_Tuning.md](../../Guides/Visualizer_Visual_Tuning.md).
+Methods are in [Visualizer_Visual_Tuning.md](../Guides/Visualizer_Visual_Tuning.md).
 
 ## 72. Deep red ocean: Preset 9 toward `Preset7Goal.png` (6 November)
 
 Operator: make a truly deep red ocean preset like the mock; Preset 7 is good but "its own thing". Preset 9 (Deep Red
-Ocean) is new and Preset 7 is untouched. Evidence: `.artifacts/evidence/visualizers/extruded_bubble/deep_red_ocean/20261106_deep_red_ocean/`
-(full-resolution mock | P7 | P9 sheets and mock | P9 crops of stream, shell, shafts, bokeh and embers at five moments
-of two recordings; regional metrics; showcase WebP; motion captures; cost).
+Ocean) is new and Preset 7 is untouched. Evidence:
+`.artifacts/evidence/visualizers/extruded_bubble/deep_red_ocean/20261106_deep_red_ocean/` (full-resolution mock | P7 |
+P9 sheets and mock | P9 crops of stream, shell, shafts, bokeh and embers at five moments of two recordings; regional
+metrics; showcase WebP; motion captures; cost).
 
 - **Shared work: Ember Grain (Water, 0..1).** The mock's embers are burning grit and torn strands with dark water
   between them; the dust was smooth blurred fbm smears whatever its colour. Tried and rejected: a thresholded
@@ -3150,16 +4018,16 @@ of two recordings; regional metrics; showcase WebP; motion captures; cost).
 
 ## 73. Deep red ocean, second pass: lit glass, lanes, ember band, hero shell (6 November)
 
-*The Hero Shell (with Hero Across and Hero Height) was removed on 14 Nov 2026 at the operator's request ("a trash feature
-I never asked for"; no near-lens blobs, ever); its keys are retired. Every Hero Shell mention below is history.*
+*The Hero Shell (with Hero Across and Hero Height) was removed on 14 Nov 2026 at the operator's request ("a trash
+feature I never asked for"; no near-lens blobs, ever); its keys are retired. Every Hero Shell mention below is history.*
 
 Lead review of §72: keep the mood, water, shafts and ember hue; close, in order, the subject (large, clearly lit glass
 shells over dense chains of lit micro-bubbles in lanes), the embers (granular, in a band along the streams, top-middle
 dark), the foreground bokeh shell, then the faint surface and the cyan/violet wake strands. Evidence:
-`.artifacts/evidence/visualizers/extruded_bubble/deep_red_ocean_pass2/20261106_deep_red_ocean_pass2/` (`sheets/`: mock | before | after at full
-resolution and per-region crops for five moments of ragdoll and anything_mixed2; `regional_metrics.txt`;
-`motion_*`: 10 s at 12 fps through the production host with WebP and contact sheet; `webp/`: the release-media
-showcase; `reactivity_summary.txt`; `gpu_*` and `logical_*` cost).
+`.artifacts/evidence/visualizers/extruded_bubble/deep_red_ocean_pass2/20261106_deep_red_ocean_pass2/` (`sheets/`: mock |
+before | after at full resolution and per-region crops for five moments of ragdoll and anything_mixed2;
+`regional_metrics.txt`; `motion_*`: 10 s at 12 fps through the production host with WebP and contact sheet; `webp/`: the
+release-media showcase; `reactivity_summary.txt`; `gpu_*` and `logical_*` cost).
 
 - **Shared work, each dormant at 0** (repair-filled at 0 into Presets 1-8; Presets 1-8 rendered from a HEAD snapshot
   and from this tree on anything_mixed2 at 25/30/35 s: max difference 0 on every frame, except one level on one

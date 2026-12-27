@@ -1,94 +1,89 @@
-# Extruded Bubble — targets, lab and investigation
+# Extruded Bubble: the builder's page
 
-**Accepted baseline.** Extruded Bubble and its later scoped drift/viewport/ray follow-up are closed. This folder is the
-durable target/investigation/regression reference; reopen only a concrete reproduced defect. The accepted follow-up contract
-lives in [Motion, reactivity and viewport plan](Motion_Reactivity_Viewport_Plan.md), the performance investigation's
-acceptance rules below (the investigation itself, closed 31 Oct, was deleted 11 Dec and is in git history), and the
-explicitly deferred vectorised rewrite in `Future_Work.md`. The optional rock and kelp round the bubbles have their own
-page: [Kelp Habitat](Kelp_Habitat.md).
+Extruded Bubble (mode id `extruded_bubble`) is an accepted baseline: a framed 3D scene of glass bubbles in water, with
+its own logical simulation. Optional scenery has its own pages: [Kelp Habitat](Kelp_Habitat.md) (the rock and kelp),
+[frost and ice](../../Tasks/Design/N6_8_Frost.md) and the lanterns
+(`rendering/gl_programs/extruded_bubble_lanterns.py`). Work starts from a concrete fault or an entry in
+`Current_Plan.md`.
 
-The dated notices below are historical evidence. They do not restore the retired recovery queue or imply that an old
-source-level defect remains present today. [Additional source-audit findings and falsifiers](Additional_Source_Audit_2026-10-22.md)
-and the [Acceptance Runbook](Acceptance_Runbook.md) remain useful when reproducing a related regression.
+## What it must be
 
-**Historical review (23 October):** P1 is generally good and its latest shown idle capture is operator-accepted
-([Investigation §57](Investigation.md#57-idle-particle-display-radius-and-authored-energy-2026-10-23)).
-Those items were open at that checkpoint; they are preserved as historical evidence rather than current task status.
+- [Target](Target.md): the mocks (section 1), how it reacts (section 2), the operator's product rules (section 8).
+- **Its own mode** (operator 18 Oct): 2D Bubble is a guideline only; no code, settings or projection is shared, and
+  2D Bubble is never changed for it.
+- **A preset is a whole scene** from every direction the camera can reach (section 8).
+- No seabed (the shelf is the Kelp Habitat's own choice) and no near-lens blobs, ever (operator, 14 Nov).
+- The world never follows the camera: populations are world-fixed, nothing is copied, rehomed or respawned to fill a
+  view, and alpha, not radius, fades a bubble.
+- Perspective is the only projection.
 
-**This is the one home for EB images and investigation details.** Earlier live rejection: activation overshoot/
-yank-down, large/small size judder, unreliable close DoF/pixelation, and about 50% excessive active speck glow.
-Spherical form and readable overlap depth take priority over glow tuning. Details and solution plans:
-[Investigation §19](Investigation.md#19-latest-live-rejection--overshoot-judder-and-near-field-pixels). Reproducible startup/ramp attribution and unresolved DoF/lighting boundaries:
-[Investigation §20](Investigation.md#20-godzip-96d5408a09-independent-follow-up-startup-reference-overshoot-2026-10-20).
-New operator-rejected camera-orbit oblongness, the strict 1.5px near-layer switch and the
-other-lane driver audit are in [Investigation §21](Investigation.md#21-camera-projection-judder-branches-and-other-lane-attribution-2026-10-20-source-level-only).
-The latest **unaccepted Settings-size, source-ramp and centred-camera implementation candidates**
-are documented in [Investigation §22](Investigation.md#22-2026-10-20-superseding-implementation-candidates-never-visual-acceptance).
-A Qt-free [projection/near gate probe](../../../tools/visualizer_replay/extruded_bubble_projection_gate_probe.py)
-is numerical attribution only. Earlier camera, material, judder and reaction failures are not closed by the scoped P1 idle review.
-New work enters `Current_Plan.md` only when a concrete EB regression is reproduced. Earlier rejected native results remain in the ledger; the scoped P1 idle review above supersedes only its shown appearance. A physical world and passing checks do not establish spherical
-glass, depth, musical response or parity with these targets.
+## Owners
 
-## Performance acceptance rules (moved from the closed 29 Oct performance investigation, 11 Dec 2026)
+| Part | Where |
+| --- | --- |
+| Settings and controls | `core/settings/visualizer_mode_settings.py` (nested buckets, its own control set) |
+| Simulation (CPU, the sole logical clock) | `widgets/spotify_visualizer/extruded_bubble_simulation.py`, `..._geometry.py`, `..._drift.py`, `..._wake.py` |
+| Capture and fences | `widgets/spotify_visualizer/extruded_bubble_frame_runtime.py` |
+| Scene values from the snapshot (no GL) | `rendering/gl_programs/extruded_bubble_scene.py` |
+| Shaders and native program | `rendering/gl_programs/extruded_bubble_*.py`, `rendering/native/extruded_bubble_*.py` |
+| Breathing shared with Waveform's Bead | `widgets/spotify_visualizer/large_body_breathing.py` |
 
-- Preserve existing EB appearance, underwater scattering, glass, highlights, blur, reflections, motion history, composition, musical response, breathing, identity, continuity, fade, and frame pacing. No reduced simulation precision/rate, particle counts, sample counts, resolution or quality as a *claimed* optimization. Such reductions may be used temporarily as diagnostic ablations only; restore them.
-- **Lossless implementation improvements are unconditional implementation work, not user-facing quality knobs.** If the accepted result can be produced more cheaply with no meaningful fidelity/reactivity loss, make that the implementation and measure it; do not hide it behind a new setting.
-- **Fidelity/performance controls are a secondary deliverable, never an optimization escape hatch.** First exhaust and measure no-visible-loss improvements for the affected subsystem. Adding or planning a quality control does **not** close that subsystem's performance investigation; the accepted High/reference path must still be optimized independently.
-- Any measured, worthwhile fidelity/performance trade-off that the operator chooses to expose belongs in **Settings → 3D Visualizers** under that visualizer's quality card (no Custom tier exists: `Visualizer_Reference.md`). Keep Auto/High/Balanced/Performance uncluttered; show subordinate controls only within a compact per-visualizer reveal, so future 3D visualizers do not turn the tab into a permanent wall of controls. Preserve one Settings/capability/CUSTOM ownership path rather than adding EB-local UI authority.
+The simulation is pure and deterministic for a recorded clip, and owns only what music and collisions move (large and
+mid bubbles). Bead chains, fizz, small bubbles and particles are made on the GPU from fixed seeds, the logical time and
+the snapshot's numbers: no per-bead CPU work. No renderer-owned clock or simulation.
 
-## Slim GODZIP resource boundary (current handoff)
+## Contracts that hold
 
-Normal GODZIPs intentionally exclude root `assets/`, root `references/`, `ui/assets/` and operator themes; this EB reference also omits bulky local `Lab/2026-10-18/` and `.artifacts/evidence/visualizers/extruded_bubble/20261020/` payloads, some original mock image bytes, and the separate workstation 11.6 GB evidence archive. The paths below describe the **full local repository/reference collection**, not files guaranteed to exist in the slim archive. Do not treat an absent Lab/Evidence file as permission to delete its requirement, reconstruct a screenshot or fetch an unrelated checkout. Current source, text Investigation/Target and the live `Current_Plan.md` are sufficient for code/docs handoffs; request a specifically needed image or recording only for a visual acceptance gate. EB Lab remains deliberately out of the archive.
+- **Audio.** The body bands are Extruded Bubble's own feed, independent of Dynamic Floor and normalised to the 256
+  block (`get_extruded_bubble_body_bands`): with 2D Bubble's feed and the floor off, the lanes sat on their ceilings.
+- **Fused bubbles** ease to 0.72 of the touching separation over 0.35 s and are laid out from the drawn radius.
+- **Motion, framing, rays.** The Motion section and per-layer speed (1.2a), the framed viewport (1.3) and the ray
+  control model (1.5) of the [motion plan](Motion_Reactivity_Viewport_Plan.md).
+- **BEAM and SCENE** (Emission Geometry and Lighting Coverage, independent choices). BEAM is the default and keeps the
+  Source to End patch and the accepted broad fan at width 1x; no lateral cone or world-field march on it. SCENE emits
+  from the faces the Source selects and keeps the same identities, followers and counts; switching never deletes or
+  moves a living bubble.
+- **SCENE light extent** (`scene_light_support`, one owner for the shaft shader and both editors): a Surface light
+  enters through the water surface only and Ray End's depth is its reach (fade 0.9x to 1.3x); a Deep light stays at
+  Light Source, with Light Source to Ray End its range (0.5x to 1.1x) and aim; a zero range leaves the light
+  unshaped. `tests/test_extruded_bubble_scene_light_extent_gpu.py`.
+- **The strict Settings retirement barrier** is never lengthened or bypassed.
 
-## Start here
+## How to prove a change
 
-| Material | Canonical location | Meaning |
-| --- | --- | --- |
-| Original seven visual goals and two annotated mocks | [Targets/Originals](Targets/Originals) | Visual requirements; preserved original pixels |
-| Lab preset comparison sheet | `Lab/2026-10-18/presets_sheet.png` (local historical evidence; omitted here) | Mock/product comparisons that exposed the gap |
-| Complete historical lab material | `Lab/2026-10-18/` (local historical evidence; omitted here) | All 85 original files, including scene recipes and comparisons; reference, not current acceptance |
-| Durable visual/behavior contract and earlier findings | [Target.md](Target.md) | Required appearance, ownership and preserved design provenance |
-| Investigation, attempts, measurements and evidence limits | [Investigation.md](Investigation.md) | Full failure ledger; §§15–18 cover physical world, rejected response, clarification and passage-role candidate |
-| Independent visual audit | [Visual_Audit_2026-10-20.md](Visual_Audit_2026-10-20.md) | Concrete material/defocus leads and native falsifiers |
-| Original forensic captures | `.artifacts/evidence/visualizers/extruded_bubble/20261020/forensics/` (local historical evidence; omitted here) | 1,029 files moved from the former logs directory |
-| Recovery captures and paired response custody | `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/` (local historical evidence; omitted here) | 8,009 files moved from the former logs directory |
-| Asset provenance and move verification | [asset_manifest.json](asset_manifest.json) | Original paths, sizes, SHA-256 for all target/lab files and attachment deduplication |
+[Visualizer Proofs](../../Guides/Visualizer_Proofs.md) is the method. This mode adds:
 
-The target/lab images, recipes, manifest and documents are versioned. The 11.6 GB native evidence archive of
-20 October stays local and ignored in the evidence layout, `.artifacts/evidence/visualizers/extruded_bubble/20261020/`
-(formerly `Evidence/2026-10-20/` inside this folder; mapping in `tools/artifact_migration.py` `RELOCATED`). Capture receipts preserve the paths and producer hashes from their
-original runs; those historical receipt strings were not rewritten. The original recorded sound inputs stay
-with the recorder at `logs/visualizer_recordings`, not in a competing audio library.
+- Use the recordings in `logs/visualizer_recordings`, against accepted 2D Bubble at the same moments for response;
+  2D with Dynamic Floor on, Extruded Bubble with it off.
+- Change one thing at a time; follow the same bubble ids from band to logical value, snapshot, uniform and pixel, and
+  say where the first mismatch appears.
+- Judge fades, bounces, judder and speed in motion, never from stills.
+- Harnesses: `tools/waveform_studio_capture.py --mode extruded_bubble`, `tools/visualizer_replay/`
+  (`eb_control_audit.py`, `extruded_bubble_traces.py`, `eb_collision_probe.py`),
+  `tools/labs/extruded_bubble_ice_stage.py`. Tests are `tests/test_extruded_*.py`; run only the named ones.
 
-**Regression protocol:** [Execution & visual acceptance runbook](Acceptance_Runbook.md) preserves the old gate structure for
-reproducing related failures. It is not a live task queue; accepted EB status changes only when a concrete regression is
-reopened and physically evaluated.
+## Performance rules
 
-## 22 October active architectural repair and continued SCENE rejection
+The builder proves a saving with the keyed pictures (same pictures) and measured cost
+([Visualizer Proofs](../../Guides/Visualizer_Proofs.md)); the auditor checks them; the lead merges.
 
-The local historical screenshot `Evidence/2026-10-22_SCENE_operator_rejected_clustering.png` shows **SCENE visibly clustered** after the R45 handoff: bright islands and wide empty gaps. This is rejected native appearance `[~]`, not a passed SCENE distribution fix. New audit also establishes Surface's dominant view-angular fan, source/end shafts without lateral beam width, inconsistent Deep positional light/glow and approximate four-bubble attenuation. Lighting-authority consolidation **precedes** adding a distinct Lighting Coverage BEAM/SCENE control. Full new findings, exact code owners, mode-switch bubble-cohort hypothesis and the test matrix: [Lighting Authority Repair](Lighting_Authority_Repair.md). The [Acceptance Runbook](Acceptance_Runbook.md) preserves the native evidence protocol for this historical failure. R45's candidate and the full failure inventories remain historical evidence, not current work status.
 
-## Response roles — operator clarification, 2026-10-20
-
-| Passage | Large bubbles | Small bubbles and other lanes |
-| --- | --- | --- |
-| Softer/changing music | Significant breathing, especially downward contraction; do not maintain a generic inflated hold | Express vocal/high/body changes at a useful visible scale |
-| Sustained/loud music | Carry sustained body while retaining meaningful musical changes | Keep expressing changes within that passage; avoid a bass/transient-held small field or pinned emission/drift/speed/rays |
-| Silence/idle | Gently settle into tiny collapsed rest | Every lane remains extremely slow, with gentle release and visibly sparse living motion where authored |
-
-Accepted 2D Bubble is the response-scale comparator on **the same sections of recorded sound**. Its current
-small lane is not literally bass-free: it has bounded hot/body support, a separate mid/high running reference,
-clean positive changes and its own release. Its transient/event lane does not directly own ordinary size.
-Reproduce the useful role separation; do not copy a generic shared loudness hold. Controls and preset settings
-may be corrected where needed, with actual endpoint/Range effects proved. The passage-role source candidate
-and its captures are not an accepted physical response baseline.
-
-**Operator clarification, 22 October:** the ideal *visual* comparison is **2D Bubble with Dynamic Floor
-ON** (accepted reference) versus **Extruded Bubble with Dynamic Floor OFF** (required EB goal), at matching
-recorded musical timestamps. Dynamic Floor can even hurt response when song dynamics change, so EB must match
-the useful musical breathing, not blindly reproduce the floor's adaptive behavior. See the detailed `Target.md`
-reactivity contract and `Acceptance_Runbook.md` when reproducing a related regression. This paragraph records the
-historical comparison requirement, not current task status.
+- Preserve existing EB appearance, underwater scattering, glass, highlights, blur, reflections, motion history,
+  composition, musical response, breathing, identity, continuity, fade, and frame pacing. No reduced simulation
+  precision/rate, particle counts, sample counts, resolution or quality as a *claimed* optimization. Such reductions may
+  be used temporarily as diagnostic ablations only; restore them.
+- **Lossless implementation improvements are unconditional implementation work, not user-facing quality knobs.** If the
+  accepted result can be produced more cheaply with no meaningful fidelity/reactivity loss, make that the implementation
+  and measure it; do not hide it behind a new setting.
+- **Fidelity/performance controls are a secondary deliverable, never an optimization escape hatch.** First exhaust and
+  measure no-visible-loss improvements for the affected subsystem. Adding or planning a quality control does **not**
+  close that subsystem's performance investigation; the accepted High/reference path must still be optimized
+  independently.
+- Any measured, worthwhile fidelity/performance trade-off that the operator chooses to expose belongs in **Settings → 3D
+  Visualizers** under that visualizer's quality card (no Custom tier exists: `Visualizer_Reference.md`). Keep
+  Auto/High/Balanced/Performance uncluttered; show subordinate controls only within a compact per-visualizer reveal, so
+  future 3D visualizers do not turn the tab into a permanent wall of controls. Preserve one Settings/capability/CUSTOM
+  ownership path rather than adding EB-local UI authority.
 
 ## Target and lab registry
 
@@ -111,23 +106,14 @@ The executable composition lab `tools/labs/extruded_bubble_lab.py` resolves path
 creating GL resources. Missing/duplicate associations fail loudly; archived lab output is never substituted.
 Archived recipe payloads may be absent from slim handoffs and are not required by the current executable lab.
 
-## Historical recovery evidence (20 October; not current acceptance)
+## History
 
-- Historical passage-role candidate: `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/passage_roles_native_p1/contact.png`,
-  `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/passage_roles_native_p7_1440/contact.png`,
-  `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/passage_roles_final/summary.json`.
-  That checkpoint was unaccepted; it does not supersede the accepted baseline at the top of this document.
-- Rejected P1 at that checkpoint: `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/clean_body_native_p1/contact.png`,
-  `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/clean_body_native_p1/frame_0060.png`,
-  `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/clean_body_native_p1/motion.gif`.
-- Rejected P7 at that checkpoint: `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/clean_body_native_p7_1440/contact.png`,
-  `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/clean_body_native_p7_1440/frame_0090.png`.
-- Same-sound accepted 2D reference: `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/clean_body_2d_reference/contact.png`.
-- Paired source custody: `.artifacts/evidence/visualizers/extruded_bubble/20261020/recovery/matched_body_final/summary.json`.
-  Windowed logical ratios do not establish listening, display timing or visual acceptance.
-
-The annotated targets are direct acceptance references:
-
-Blue sphere/light/trail local reference: `Targets/Originals/Informational mock.png` (omitted from this handoff).
-
-Copper sphere/light/trail local reference: `Targets/Originals/Informational mock 2.png` (omitted from this handoff).
+[Investigation](../../Historical_Work/Investigation.md) (attempts and rejected ways),
+[target attempts](../../Historical_Work/Extruded_Bubble_Target_Attempts.md),
+[acceptance runbook](../../Historical_Work/Acceptance_Runbook.md),
+[lighting repair](../../Historical_Work/Lighting_Authority_Repair.md),
+[SCENE emission](../../Historical_Work/Scene_Emission_Candidate.md),
+[visual audit](../../Historical_Work/Visual_Audit_2026-10-20.md) and
+[source audit](../../Historical_Work/Additional_Source_Audit_2026-10-22.md). Lab files and native evidence of 18 to
+20 October stay local (`Lab/2026-10-18/`, `.artifacts/evidence/visualizers/extruded_bubble/20261020/`).
+`asset_manifest.json` holds original paths and hashes of the target and lab files.

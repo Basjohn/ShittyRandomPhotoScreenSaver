@@ -172,7 +172,7 @@ Geometry changes the spatial band, not a fullscreen time-constant multiplier. Au
 solid-bar hysteresis. Extruded Spectrum and Neon Lake retain their existing one-pole law.
 
 A wider adaptive band does not imply monotonic reduction in every final motion metric: the retained tiny-reversal
-control exposes a shared-law latch cycle. `Docs/Diagnostics/Spectrum_Filter_Reproduction.md` owns the measured
+control exposes a shared-law latch cycle. `Docs/Historical_Work/Spectrum_Filter_Reproduction.md` owns the measured
 response/quality evidence and limits; `Current_Plan.md` owns any further mechanism review and visible acceptance.
 
 ### Spectrum-family ghost and rainbow ownership
@@ -448,31 +448,15 @@ its own fit (Extruded Spectrum pivots at mid-bar; Neon Lake pivots about the bas
 screen-pixel coverage helpers; Neon adds curved surface wire coordinates through its dedicated reference. A new 3D
 mode reuses the shared projection instead of copying it. See [Neon Lake](Neon_Lake_Basin.md).
 
-**Prepared reveal.** A mode whose descriptor sets `prepared_reveal` (today Oscilloscope and every 3D mode) offers
-`prepare_step(frame)`: on a hidden frame (content fade 0) the render host lets it compile or allocate one unit of what
-its first visible frame of that activation would create (a program, a mesh, the stream ring, the target, the glow chain,
-the backdrop copy), at least `PREPARE_SPACING_S` (30 ms) apart, and records the (mode, activation) as prepared; a
-visible draw records it too. The owner keeps a mode or preset reveal in `waiting_target` (fade 0) until the render
-thread reports the activation prepared, and reveals anyway once `_PREPARED_REVEAL_DEADLINE_S` (1.5 s) passes with no
-preparation unit completed (counted from the commit or the last completed unit, `renderer_preparation_progress`), so a
-window that renders nothing cannot strand the activation and a long unit does not reveal the target into the rest of its
-compiles. Nothing is preloaded: only the incoming activation prepares, and only what its parameters need. Measured at a
-1600x900 card (RTX 4090), first visible frame: Extruded 6-8 ms -> 3-4 ms, Neon Lake with glow 22 ms -> 4 ms; the steps
-themselves cost 0.5-11 ms each on hidden frames with the driver's shader cache warm. The first hidden frame of a session
-also imports the renderer's modules (~20 ms once, shared with the 3D transitions once those have run). Bars:
+**Prepared reveal.** A mode whose descriptor sets `prepared_reveal`, and every mode the native route draws, is revealed
+only once its renderer is ready. The owner holds a mode or preset reveal in `waiting_target` (fade 0) while the native
+core warms the program's units (off the render thread; `renderer_preparation_progress` and `_running`), and reveals
+anyway once `_PREPARED_REVEAL_DEADLINE_S` (1.5 s) passes with no unit completed or running, so a window that renders
+nothing cannot strand the activation. A slow target's activation deadline is extended while it progresses
+(`_SLOW_TARGET_DEADLINE_EXTENSIONS`). `native_route.prepare_mode` starts a mode's first-entry work (`MODE_PREPARE`)
+ahead on the IO pool. Why a cold driver cache once failed a live activation:
+[R-180](../Historical_Bugs/R-180_Cold_Shader_Link_Failed_A_Live_Neon_Lake_Activation_Into_A_Display_Reload.md). Tests:
 `tests/test_visualizer_prepared_reveal.py`.
-
-**A cold driver shader cache (R-180).** NVIDIA keeps its GL program cache per executable path, so every new frozen
-build (a new onefile extraction folder) and every edited shader starts cold. Cold, one unit is the driver's whole
-link of that program, on the render thread, and Qt's threaded loop holds the GUI thread in its next sync for all of it
-(every display freezes; the clock ticker reports the gap). Measured 8 Nov (RTX 4090, driver 617.42, a nonce comment
-forcing the miss): Neon Lake's basin program links in 5.1-6.4 s (warm 39 ms), its sky 0.35-0.42 s and skyline 0.09-
-0.14 s; Extruded Bubble's programs 0.35-0.54 s each, Waveform Ribbon's two ribbon primitives ~1.0 s each. The 6 s
-activation deadline therefore extends while the committed target's render progress advances
-(`_SLOW_TARGET_DEADLINE_EXTENSIONS`, 4): a slow-but-alive target stays hidden and then fades in; only a target with no
-render progress in a whole window is reconstructed. The freeze itself is now paid once per machine and driver, not
-per build: every program link goes through the app-owned program binary cache (`Docs/Reference/Scene3D_Resources.md`
-"Program links and the program binary cache"), and a later process loads the same basin in ~33 ms.
 
 Audio analysis uses one persistent serial `visualizer.audio_analysis` compute lane with one in-flight packet plus
 newest-pending source replacement. Detached DSP state is retained across ordinary frames and rebuilt/fenced only at real
@@ -781,13 +765,9 @@ Normal Pause/Play must not turn into renderer/window recreation. Current timing/
 `Docs/Guides/Visualizer_Reactivity_Authoring.md`; the reactivity and timing proof (stored references, layers L/P/T/C) is
 `Docs/Guides/Visualizer_Proofs.md`.
 
-**Reactivity without Dynamic Floor:** no mode may depend on Dynamic Floor (it learns a level from the track and degrades
-as a song continues). `get_bubble_energy_bands` divides by `_raw_bass_avg`, which only adapts while the floor is ON;
-floor-OFF it equals the manual floor and pins the lanes. A mode needing floor-independent body response reads raw lanes
-on fixed real-scale references through its own getter, as Extruded Bubble does with `get_extruded_bubble_body_bands`,
-and is measured against 2D Bubble with Dynamic Floor ON (Parity+). Method, measurements and tools:
-`Docs/Guides/Visualizer_Reactivity_Authoring.md` §13A; general lessons for new modes (driver saturation, block size,
-authored maxima, collisions on kinematic motion, test thresholds): §13B.
+Pause holds more than a clock: [the presentation guardrail](../Guardrails/Visualizer_Presentation.md), section 13.
+Reactivity without Dynamic Floor, and what a new mode's response is measured against:
+[Reactivity Authoring](../Guides/Visualizer_Reactivity_Authoring.md) §13A and §13B.
 
 ## 14. CUSTOM / Edit
 
@@ -979,28 +959,6 @@ removed 5 Nov 2026); every mode keeps its positive clipping.
 - **Motion blur:** a mode writes its screen motion beside its colour, evaluating its points at the snapshot's logical t
   and t - shutter (never real time).
 
-## 16B. Neon Lake (`shockwave_grid`)
-
-[Neon Lake](Neon_Lake_Basin.md) owns the terrain/water authoring, curved wire rendering, growth, sky/sun, framed-card
-clipping, internal scene pose and resource contracts. The mode ID and settings prefix remain `shockwave_grid`; as a
-framed mode its CUSTOM geometry is the shared `planar` profile used by 2D framed Visualizers. Its internal 3D camera
-remains mode-owned and the scene always stays inside the rounded interior. The old overflow setting and flat-grid
-fit/reach path are retired.
-
-The existing musical source remains authoritative: the mode projects its owned technical and Spectrum frequency profile
-onto the shared source implementation. Its bounded onset ring consumes each serial once, spaces admission by passage
-intensity, preserves deterministic origins and onset strength, and ages/drops events on the logical capture clock. Water
-retains that travelling crest/trough/echo response. The land's reaction uses five lanes of the pre-AGC analysis
-spectrum; Growth and Indents follow the passage's intensity and the hits on fixed scales, never the bars. The renderer
-consumes immutable events and growth rather than owning another simulation or clock. Current visual acceptance and cost
-work remain in the live plan, not the retired flat-grid acceptance description.
-
-**Water Lines** (`shockwave_grid_water_lines`, Water bucket, 0..1, 1 as authored; 12 Nov 2026) fades the water's face
-lines (Water Reaction's whole net included) and its shoreline, with the glow that belongs to them, and at 0
-skips them (a branch on the `uWaterLines` uniform, and the mirrored-line pass is not issued); the water's body,
-Water Reaction's flat lift of the lake, and the land's own lines stay.
-See [Neon Lake](Neon_Lake_Basin.md), "Water Lines".
-
 ## 16A. Extruded Spectrum
 
 The first Visualizer on the shared foundation (`rendering/quick/visualizer/implementations/extruded_spectrum.py`,
@@ -1130,14 +1088,15 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   `view_orbit_turn_wraps` (False clamps turn: Neon Lake's landscape), `view_orbit_inertia` (a released drag coasts:
   Sphere), `scene_pan_envelope` (anchor x/y, upper reference y, left/right margins bounding pan at each zoom: Neon Lake;
   identical to its former bounds over a dense scale/pan grid) and `view_auto_rotate_settings` (Auto Rotate After
-  seconds, Speed degrees/s). Orbit is rotation of the view (turn/tilt); pan and zoom are the separate scene transform.
-  **Auto Rotate** swivels turn only, round a full circle (a mode may keep it to a width,
-  `view_auto_rotate_width_setting`: Waveform's Orbit Width; a turn that does not wrap sweeps its range), after that long
-  without camera input; a completed startup or mode/preset swap (the orbit-admission edge) starts it at once, so a
-  preset's starting view is where it begins. The GUI thread publishes one immutable `AutoRotate` record (armed at that
-  edge and when orbiting stops, dropped by any camera input, which first settles the swivelled turn so the view never
-  snaps); the logical capture evaluates it at its frame time. No timer, polling or per-frame write; the swivel is never
-  persisted. Tests: `test_visualizer_view_orbit.py` (swivel, wait, input takeover, off/clamped/undeclared).
+  seconds, Speed degrees/s); the `O` key starts or stops it for the run and leaves the setting as it is. Orbit is
+  rotation of the view (turn/tilt); pan and zoom are the separate scene transform. **Auto Rotate** swivels turn only,
+  round a full circle (a mode may keep it to a width, `view_auto_rotate_width_setting`: Waveform's Orbit Width; a turn
+  that does not wrap sweeps its range), after that long without camera input; a completed startup or mode/preset swap
+  (the orbit-admission edge) starts it at once, so a preset's starting view is where it begins. The GUI thread publishes
+  one immutable `AutoRotate` record (armed at that edge and when orbiting stops, dropped by any camera input, which
+  first settles the swivelled turn so the view never snaps); the logical capture evaluates it at its frame time. No
+  timer, polling or per-frame write; the swivel is never persisted. Tests: `test_visualizer_view_orbit.py` (swivel,
+  wait, input takeover, off/clamped/undeclared).
 - **One camera control contract across every orbiting mode (checklist AC-11, operator 7 Nov: "don't ruin the
   bordered 3D cameras so adjust the freeform Sphere").** Every mode that declares `view_orbit_settings` declares a
   Reset Camera path (`visualizer_camera_reset_path`): `framed` (the shared physical camera of
@@ -1214,14 +1173,86 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   outside the admitted Visualizer, or outside interaction/Ctrl/Edit admission, pointer behavior is unchanged.
 
 - **Cost** at a card filling a 2560x1440 display (the worst case; RTX 4090), median (p90): about 0.7 (0.8) ms CPU
-  submit and 0.09 (0.10) ms GPU per frame; Mirror Faces 0.10 (0.62) ms GPU, the p90 being every sixth frame's
-  backdrop copy.
+  submit and 0.09 (0.10) ms GPU per frame.
 - **Regression reference (accepted, not an open gate):** each preset with live music on both displays (Visualizer
   freshness alongside 3D transitions); edge lines at strong tilt/turn with Smooth Edges on and off; Mirror Faces'
   horizon and softboxes while orbiting; W/A/S/D feel (step size, held-key pace), the view surviving a restart
   independently of art presets; Extruded Allow Overflow near screen edges.
 - **Guided Setup preview:** rendered by the foundry through the production capture and renderer
   (`_RENDERED_VISUALIZER_PREVIEWS`); legacy screenshot sheets are not catalog authority.
+
+## 16B. Neon Lake (`shockwave_grid`)
+
+[Neon Lake](Neon_Lake_Basin.md) owns the terrain/water authoring, curved wire rendering, growth, sky/sun, framed-card
+clipping, internal scene pose and resource contracts. The mode ID and settings prefix remain `shockwave_grid`; as a
+framed mode its CUSTOM geometry is the shared `planar` profile used by 2D framed Visualizers. Its internal 3D camera
+remains mode-owned and the scene always stays inside the rounded interior. The old overflow setting and flat-grid
+fit/reach path are retired.
+
+The existing musical source remains authoritative: the mode projects its owned technical and Spectrum frequency profile
+onto the shared source implementation. Its bounded onset ring consumes each serial once, spaces admission by passage
+intensity, preserves deterministic origins and onset strength, and ages/drops events on the logical capture clock. Water
+retains that travelling crest/trough/echo response. The land's reaction uses five lanes of the pre-AGC analysis
+spectrum; Growth and Indents follow the passage's intensity and the hits on fixed scales, never the bars. The renderer
+consumes immutable events and growth rather than owning another simulation or clock. Current visual acceptance and cost
+work remain in the live plan, not the retired flat-grid acceptance description.
+
+**Water Lines** (`shockwave_grid_water_lines`, Water bucket, 0..1, 1 as authored; 12 Nov 2026) fades the water's face
+lines (Water Reaction's whole net included) and its shoreline, with the glow that belongs to them, and at 0
+skips them (a branch on the `uWaterLines` uniform, and the mirrored-line pass is not issued); the water's body,
+Water Reaction's flat lift of the lake, and the land's own lines stay.
+See [Neon Lake](Neon_Lake_Basin.md), "Water Lines".
+
+## 16C. Oscilloscope
+
+**Operator accepted and fully validated, 2026-10-12.** Reopen only for a concrete regression or a newly changed feature.
+
+Rebuilt from scratch on 2026-10-11 (operator: the old mode had very bad Settings UX and unreliable, disappointing
+output). An analog scope's phosphor beam drawing the music itself. Settings: its spec in
+`core/settings/visualizer_mode_settings.py`; trace math and reaction rules with GLSL in
+`rendering/gl_programs/oscilloscope_program.py`; state in `widgets/spotify_visualizer/oscilloscope_frame_runtime.py`;
+renderer `rendering/quick/visualizer/implementations/oscilloscope.py`.
+
+- **Audio:** while Oscilloscope is the mode (and only then: `set_waveform_history_demand`, declared per tick from
+  `mode_capabilities.consumes_waveform_samples`), the capture callback keeps a contiguous history of the newest 4096
+  samples across callbacks, taken from each whole block before analysis trims it, with the device's actual rate
+  (`get_waveform_history` / `get_waveform_history_rate`). Spans and delays convert at that rate. Paused, the engine's
+  idle waveform is drawn; replay serves a recording's full capture history (`tools/music_recorder.py` clips).
+- **Picture:** Trace (a triggered sweep: a rising zero crossing of the smoothed signal chosen among the recent ones
+  as the one that best continues the previous trace, so a steady tone stands still; spans longer than the trace's 384
+  points draw each bin's low and high in time order, never an aliased subsample; the sweep runs past both item
+  edges along its axis, so the card's inner clip cuts it under the border rather than it stopping short, while the
+  graticule keeps the screen's margin), Ring (the trace clockwise around a
+  circle, ends eased to the circle) or Phase (the signal against itself Phase Delay later, turned 45 degrees, its
+  narrow axis widened toward the other's spread: shape only). Detail low-passes the drawn audio (about 1.5 kHz at 0,
+  every sample at 1); Gain scales the DC-free signal on a fixed scale with a tanh soft limit (nothing learned from
+  the track).
+- **Afterglow:** earlier traces (one per 1/45 s, at most 15) kept by the frame runtime and fading on the logical
+  clock; the renderer keeps no history and no clock. A display change clears them.
+- **Reactions** (the shared musical rule, `transient_bus`): the beam's drive is `musical_weight` x `passage_ramp`
+  (quietest passage 0.3), eased up in 0.08 s and down in 0.7 s; each musical onset, taken once by serial, flares the
+  beam (`flare_strength`: weight x emphasis on the fixed loudness scale x hit size x the passage's share), decaying
+  over 0.3 s; the tone is the pre-AGC analysis spectrum's centroid, eased (Spectral Colour tints the beam warm for bass,
+  cool for treble). Hit Flare scales the flare's thickening and light; Loudness Glow how much the drive brightens.
+- **Rendering:** every trace's points (float32, back to back) go to one std430 array on a stream ring (binding 3) and
+  one instanced draw: each segment a quad whose fragment measures its distance to the segment (anti-aliased at any
+  width, with a white-hot centre), dimmer where the beam moves fast with Analog Beam up (a CRT's writing speed), faded
+  near the centre in Phase. Segments and traces combine by their maximum in a single-sample overlay `SceneTarget`
+  (joints never bead, the picture is bit-repeatable), with the optional graticule (Grid 10 x 8 with ticks, or Crosshair)
+  drawn first. The beam's light goes to the emission attachment and the target's bloom adds the glow; Glow 0 allocates
+  no emission attachment or bloom; the light combines by its maximum too, so overlaps and afterglow never stack glow.
+  The reveal waits for the program (`prepared_reveal`). CUSTOM quarter turns: everything is laid out in the rotated
+  content (the logical content rect) and only each vertex turns into the item's physical space, a rigid quarter turn, so
+  widths and anti-aliasing stay exact.
+- **Owned analysis controls:** Voxel Sphere's subset (bar count, block size, sensitivity, floors, input gain,
+  transient clamp), since the onsets and loudness it reacts to come from that analysis. It owns no Rainbow or shared bar
+  colours. Every pre-rework key is retired (`core/settings/visualizer_retired_modes.py`).
+- **Curated presets:** Phosphor (green Trace on a grid), Neon Halo (Ring, spectral tint), Lissajous (Phase, gold, long
+  afterglow), Amber Terminal (dense amber Trace, analog beam), Cobalt Terminal. Authored content: never test fixtures.
+- **Regression reference (accepted, not an open gate):** the look and the presets on real music on both displays (card
+  and wallpaper behind it), trigger steadiness on sustained notes, afterglow pace, flare and loudness-glow feel through
+  quiet and loud passages, Settings body UX, and cost against the other modes
+  (`tools/visualizer_replay/native_stream_cost.py`).
 
 ## 16D. Waveform Ribbon: cloth, folds, key light and camera (21 Dec 2026)
 
@@ -1321,55 +1352,3 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
   plays (`u_clock`, `u_water`); each is summed in the runtime, so none jumps when its pace changes.
 - **Raw signals.** It reads the fixed-scale body bands, the passage's intensity and the bus's onsets, so its Audio
   Analysis offers only the bands' count, the block size and the input gain.
-
-## 16C. Oscilloscope
-
-**Operator accepted and fully validated, 2026-10-12.** Reopen only for a concrete regression or a newly changed feature.
-
-Rebuilt from scratch on 2026-10-11 (operator: the old mode had very bad Settings UX and unreliable, disappointing
-output). An analog scope's phosphor beam drawing the music itself. Settings: its spec in
-`core/settings/visualizer_mode_settings.py`; trace math and reaction rules with GLSL in
-`rendering/gl_programs/oscilloscope_program.py`; state in `widgets/spotify_visualizer/oscilloscope_frame_runtime.py`;
-renderer `rendering/quick/visualizer/implementations/oscilloscope.py`.
-
-- **Audio:** while Oscilloscope is the mode (and only then: `set_waveform_history_demand`, declared per tick from
-  `mode_capabilities.consumes_waveform_samples`), the capture callback keeps a contiguous history of the newest 4096
-  samples across callbacks, taken from each whole block before analysis trims it, with the device's actual rate
-  (`get_waveform_history` / `get_waveform_history_rate`). Spans and delays convert at that rate. Paused, the engine's
-  idle waveform is drawn; replay serves a recording's full capture history (`tools/music_recorder.py` clips).
-- **Picture:** Trace (a triggered sweep: a rising zero crossing of the smoothed signal chosen among the recent ones
-  as the one that best continues the previous trace, so a steady tone stands still; spans longer than the trace's 384
-  points draw each bin's low and high in time order, never an aliased subsample; the sweep runs past both item
-  edges along its axis, so the card's inner clip cuts it under the border rather than it stopping short, while the
-  graticule keeps the screen's margin), Ring (the trace clockwise around a
-  circle, ends eased to the circle) or Phase (the signal against itself Phase Delay later, turned 45 degrees, its
-  narrow axis widened toward the other's spread: shape only). Detail low-passes the drawn audio (about 1.5 kHz at 0,
-  every sample at 1); Gain scales the DC-free signal on a fixed scale with a tanh soft limit (nothing learned from
-  the track).
-- **Afterglow:** earlier traces (one per 1/45 s, at most 15) kept by the frame runtime and fading on the logical
-  clock; the renderer keeps no history and no clock. A display change clears them.
-- **Reactions** (the shared musical rule, `transient_bus`): the beam's drive is `musical_weight` x `passage_ramp`
-  (quietest passage 0.3), eased up in 0.08 s and down in 0.7 s; each musical onset, taken once by serial, flares the
-  beam (`flare_strength`: weight x emphasis on the fixed loudness scale x hit size x the passage's share), decaying
-  over 0.3 s; the tone is the pre-AGC analysis spectrum's centroid, eased (Spectral Colour tints the beam warm for bass,
-  cool for treble). Hit Flare scales the flare's thickening and light; Loudness Glow how much the drive brightens.
-- **Rendering:** every trace's points (float32, back to back) go to one std430 array on a stream ring (binding 3) and
-  one instanced draw: each segment a quad whose fragment measures its distance to the segment (anti-aliased at any
-  width, with a white-hot centre), dimmer where the beam moves fast with Analog Beam up (a CRT's writing speed), faded
-  near the centre in Phase. Segments and traces combine by their maximum in a single-sample overlay `SceneTarget`
-  (joints never bead, the picture is bit-repeatable), with the optional graticule (Grid 10 x 8 with ticks, or
-  Crosshair) drawn first. The beam's light goes to the emission attachment and the target's bloom adds the glow;
-  Glow 0 allocates no emission attachment or bloom; the light combines by its maximum too, so overlaps and afterglow
-  never stack glow. `prepare_step` compiles, allocates the ring and the target on hidden frames before the reveal
-  (`prepared_reveal`). CUSTOM quarter turns: everything is laid out in the rotated content (the logical content rect)
-  and only each vertex turns into the item's physical space, a rigid quarter turn, so widths and anti-aliasing stay
-  exact.
-- **Owned analysis controls:** Voxel Sphere's subset (bar count, block size, sensitivity, floors, input gain,
-  transient clamp), since the onsets and loudness it reacts to come from that analysis. It owns no Rainbow or shared bar
-  colours. Every pre-rework key is retired (`core/settings/visualizer_retired_modes.py`).
-- **Curated presets:** Phosphor (green Trace on a grid), Neon Halo (Ring, spectral tint), Lissajous (Phase, gold, long
-  afterglow), Amber Terminal (dense amber Trace, analog beam), Cobalt Terminal. Authored content: never test fixtures.
-- **Regression reference (accepted, not an open gate):** the look and the presets on real music on both displays (card
-  and wallpaper behind it), trigger steadiness on sustained notes, afterglow pace, flare and loudness-glow feel through
-  quiet and loud passages, Settings body UX, and cost against the other modes
-  (`tools/visualizer_replay/native_stream_cost.py`).

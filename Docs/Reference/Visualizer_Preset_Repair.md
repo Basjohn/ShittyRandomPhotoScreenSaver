@@ -89,10 +89,8 @@ data: all newly added fields, default fill, rename precedence, payload shape, me
 failed atomic promotion, concurrent-edit rejection, wrong-mode rejection and multi-file Undo recovery.
 `tests/test_visualizer_preset_repair_integrity.py` retains slot/collision/paired-Undo guards.
 
-Read-only prospective repair of all80 current curated files preserved effective settings and starting views,
-with zero source writes (`tmp/eb28_preset_repair_audit/readonly_catalog_receipt.json`). This receipt identifies
-that audited source state; tests never pin mutable operator preset values. `--audit-curated` is the tool's
-non-mutating structural audit; `--repair-all` is explicitly mutating and is not an audit substitute.
+`--audit-curated` is the tool's non-mutating structural audit; `--repair-all` mutates and is no substitute for it. Tests
+never pin an operator preset's values.
 
 `tests/test_visualizer_preset_tree.py` proves invalid/ambiguous-source rejection before mutation, source immutability,
 startup duplicate preservation, explicit deletion ownership, rollback/recovery and concurrent-edit protection.

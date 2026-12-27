@@ -90,10 +90,10 @@ the rule with that line broken.
   keeps a playing stream's cadence its own (`warmAsksNextRecord`), and fails for one that is not. On the second module
   all three pass.
 - The one frame that makes the settled feature is still on the render thread
-  ([the plan](../Tasks/NativeCoreOneBuild.md), beside step 1).
+  ([the plan](../Historical_Work/NativeCoreOneBuild.md), beside step 1).
 - A drag of small steps costs 1.1 to 1.6 ms a frame more than Native's (above). Likely cause, not tested: the scaled
   scene's targets have the exact size and are made again at each step, where Native's keep an allocation in steps of 64
-  pixels ([the plan](../Tasks/NativeCoreOneBuild.md), 1d).
+  pixels ([the plan](../Historical_Work/NativeCoreOneBuild.md), 1d).
 - Single long frames in the drag of three seconds. Concrete Rain's 75 to 79 ms are the scene's own: Native has them too
   (its 95th percentile is 74 to 77 ms, [side defect](../Tasks/SideDefects.md)). Kelp Cathedral's 65 to 81 ms did not
   come back in twelve drags, where the longest was 18; their cause is not known.

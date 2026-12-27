@@ -608,7 +608,7 @@ shader texts and sizes from the thirteen.
 ### C3. Whole modules nobody loads
 
 - **Proof.** The reachability script, then each by hand (names in strings, `python -m`, `getattr`). It confirms the
-  list of [AC-14](../Reference/Architecture_Checklist.md) and adds `render_failure_log.py` and `streams.py`.
+  list of [AC-14](../Tasks/Hygiene.md) and adds `render_failure_log.py` and `streams.py`.
 
 | Module | Lines | Goes with |
 | --- | --- | --- |

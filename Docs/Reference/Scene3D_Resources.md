@@ -3,28 +3,28 @@
 The catalogue of every primitive and shared service (consumers, harnesses, native-ladder ids, potential classes, planned
 ones) is `Docs/Reference/Primitives.md`; this file keeps the resource-level detail.
 
-**The native core draws every mode and transition and owns their GPU resources** (since 28 Nov 2026,
-[the engine's design](../Future_Work/Native_Core_P2_Engine_Design.md)); shader texts written for it are GLSL 4.60 for
-Vulkan, with OpenGL as the fallback. `rendering/quick/scene3d/` holds what the core's passes are made of: shader texts,
-block layouts, sizes and values. The older Python OpenGL stage that drew them stands in `tools/gl_reference/` (since 24
-Dec): two labs, the core's checks and tests read it, and no product module may import it
-(`tests/test_product_imports_no_pyopengl.py`). Where a section below names its context-local resources, read it for the
-geometry, limits and rejected approaches, which still bind, and look up today's owner in `Primitives.md`.
+**The native core draws every mode and transition and owns their GPU resources** ([the engine's
+design](../Future_Work/Native_Core_P2_Engine_Design.md)); shader texts are GLSL 4.60 for Vulkan, with OpenGL as the
+fallback. `rendering/quick/scene3d/` holds what the core's passes are made of: shader texts, block layouts, sizes and
+values.
 
-Visualizer content quarter-turns use the shared scene-frame orientation and the target's existing final composite.
-The logical camera viewport swaps axes for odd turns, at unchanged uniform pixel scale; integer texels map back into
-the fixed physical stage without another target/pass or changing the immutable camera and world payload. Overflow
-reach remains in the oriented scene frame and clips to the same physical window. Transition frames remain unturned.
+**The sections that name Python GL owners describe the reference stage**, `tools/gl_reference/`: two labs, the core's
+checks and tests read it, and no product module may import it (`tests/test_product_imports_no_pyopengl.py`). Read them
+for the geometry, limits and rejected approaches, which still bind; the native owner of each is in `Primitives.md`.
+
+Visualizer content quarter-turns use the shared scene-frame orientation and the target's final composite. The logical
+camera viewport swaps axes for odd turns at unchanged pixel scale; integer texels map back into the fixed physical stage
+without another target or pass, or changing the camera and world payload. Overflow stays in the oriented scene frame and
+clips to the same physical window. Transition frames are not turned.
 
 ## Rejected Extruded cast-shadow receiver and Scene3D camera (R-120/R-121 consolidation)
 
-Early E8 receiver attempts produced triangular near-footprint casts or a corner-only sliver even at long distance. A
-translated top cap is **not** the requested cast: any future operator-approved design must sweep from the bar base
-footprint toward the shifted upper silhouette, stay visible without gigantic side smear, and respect screen-edge
-clipping and overflow without shrinking the authored Spectrum geometry. These experiments remain rejected/disabled; see
-`Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md` for the full negative history. Sphere's
-turn/tilt/box and Edit cage share the live Scene3D pose authority, not preset-managed camera copies. The E8-era Python
-3.13 sequencing and two-original WebP paths were superseded and are **not** current product instructions.
+Early receiver attempts produced triangular near-footprint casts or a corner-only sliver even at long distance. A
+translated top cap is **not** the requested cast: any future operator-approved design sweeps from the bar's base
+footprint toward the shifted upper silhouette, stays visible without gigantic side smear, and respects screen-edge
+clipping and overflow without shrinking the authored Spectrum geometry. These experiments stay rejected and disabled;
+the full history is `Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`. Sphere's turn, tilt, box and
+Edit cage share the live Scene3D pose authority, not preset-managed camera copies.
 
 ## Shared framed-camera and transparent-scene admission contract
 
@@ -43,27 +43,13 @@ superseded: Orthographic was removed from the whole project on 5 Nov 2026 (opera
 the parallel-ray branch of `rendering/gl_programs/framed_camera.py` and every per-mode Projection control. That GLSL
 supplies the explicit Perspective per-pixel ray origins/directions and footprints.
 
-Before a consumer with overlapping translucent geometry, prove these **separate, lazy shared primitives**:
-
-- **G1 attachments/depth:** context-local normal/material/depth/history only where used; exact target/format,
-  clear/resolve/state, resize and context-lifetime ownership. Render-to-card alpha, sky/foreground occlusion,
-  translucent depth ordering and GL-state restoration are validated on real pixels.
-- **G3A transparent compositor:** opt-in order-independent blending for multiple translucent surfaces, correct
-  opaque/depth interaction and emitted-light resolve. Rendering order is an explicit contract; do not transplant
-  Neon Lake's special-case glass logic into another mode or substitute an EB-only transparency path.
-- **G2 fitted real shadow maps:** one shared directional caster/receiver/depth-map owner with measured tiers,
-  independently proved after G1. This does **not** authorize reenabling the rejected Extruded Spectrum shadow.
-- **G3B optics:** opt-in, target-justified Fresnel/rough transmission, thickness/refraction and restrained
-  dispersion, following G3A. Existing material math should be reused; any omitted feature remains deferred,
-  not a silent EB-local implementation.
-
-G0 measures the exact existing delta before these additions. Their opt-in allocations, shaders and per-frame work must
-be absent for all inactive consumers. Validate opposite-order overlapping sphere renders, near-plane crossings,
-window/card resize and mixed DPR, alpha/depth/bloom agreement, context-loss/retirement, dual-display and CPU/GPU
-budgets. Shared primitives may be proved by small test scenes without shipping a fake consumer. G4 particle ribbons and
-G5 volumes are demand-driven separate gates. `Current_Plan.md` section 1, item 8b (stages N0 to N6: the 3D work inside
-the native core) is the live implementation checklist since 12 Nov 2026; `Docs/Reference/Visualizer_Reference.md` owns
-visible/view-pose semantics.
+A consumer with overlapping translucent geometry uses the shared primitives, never a mode-local copy: lazy attachments
+and depth, order-independent transparency (no transplanted special-case glass logic), the fitted shadow maps and the
+optics. Inactive consumers allocate and pay nothing for them. Validate opposite-order overlapping renders, near-plane
+crossings, card resize and mixed DPR, alpha/depth/bloom agreement, context loss and retirement, both displays and the
+CPU/GPU budget. A primitive may be proved by a small test scene without shipping a consumer. Particle ribbons and
+volumes are demand-driven. `Docs/Reference/Visualizer_Reference.md` owns visible and view-pose semantics. The rejected
+Extruded Spectrum shadow is not re-enabled by the shadow owner existing.
 
 ## Static meshes and per-draw image bindings
 
@@ -178,7 +164,7 @@ foreign-context rejection and lazy reuse/retirement; `test_ribbon_material.py` p
 Same-code floor draw at 820x718 on RTX 4090 (`wr05_wet_contact/floor_cost.json`): 0.162 to 0.222 ms median for the wet
 recipe; reflection generation medians are unchanged, and its p90 is spiky in both recipes and unexplained. Consumer
 OIT-body/volume inclusion, clipping, resize and failure-path proof, whole-scene cost and visual acceptance remain in the
-Waveform Lab Plan; existing focused checks must not be cited as completion of those gates.
+Waveform Ribbon work; existing focused checks must not be cited as completion of those gates.
 
 ## Fixed-size scene and post-process allocations
 
@@ -192,11 +178,7 @@ and binds; depth renderbuffers also use named storage. Rendering and resolve pas
 | `SceneTarget` depth texture and background | `depth_texture=True` makes the depth attachment a DEPTH_COMPONENT32F texture (multisampled with the colour) instead of the depth24 renderbuffer; drawing is pixel-identical. `background()` captures, mid-scope, what has been drawn so far into a plain RGBA8 colour (averaged over samples) and an R32F nearest window depth (the far plane without a depth texture), then hands drawing back where it was (draw framebuffer, viewport, colour masks 0-1, blend, depth test, program, units 0-1). Allocated on first use or by `warm(..., background=True)` as one unit; released with the target |
 | `SceneTarget` order-independent transparency | `oit=True` adds an RGBA16F accumulation and an R16F revealage (multisampled with the colour) in their own framebuffer, sharing the scene depth (tested, never written) and, with bloom, the emission attachment at location 2 (added). Passes inside `transparent_writes(frame, resources)` write `sceneTransparent(premultiplied, alpha, view_depth)` (`SCENE_OIT_GLSL`: weighted blended OIT, McGuire-Bavoil equation 10 on view depth); leaving resolves per sample (`gl_SampleID`) over attachment 0, premultiplied, alpha added on overlays (coverage) and only dimmed otherwise (emitted brightness), then restores blend (indices 0-2), colour masks, depth test and depth mask |
 | `SceneTarget` light shafts (2026-10-17) | `shafts=True` (overlays only) adds an R16F shaft-source attachment at location 2, written only inside `shaft_writes()` (colour and emission masked there); a `ShaftLight` set during the scope makes `end` run `LightShafts` (half-size resolve plus two 16-tap radial gathers into two R16F levels) and composite through `_with_shafts`, the one transform of the overlay composite that adds the rays where the scene drew. Without a light that frame, the overlay composites as before |
-| Native scene targets (N3.1, D14) | Declared in a mode's program (`ModeTarget`), owned by the mode's content in `native/core/src/scene_targets.*`: up to four colour attachments (rgba8, rgba16f, r16f or r32f, each with its own blend) and an optional sampled D32F depth texture; sized from the content (64-pixel buckets, each axis on its own: grow at once, shrink only two buckets below, event-driven) or by an explicit size; content drawn into image rows [H-h, H) through `contentViewport`; the sample count is the one request `scene3d.scene_samples` makes, clamped by the core to the largest supported count at or below it and reported as created. A pass with `capture` splits the render pass and hands later passes the colour and depth so far. A multisampled depth that is read gets the core's nearest resolve (D14 point 10: a pass taking the minimum over the samples into an R32F window depth, which samplers and the capture read; QRhi's depth resolve is never set), and an R32F attachment may declare `"resolve": "nearest"` for the same |
-| Native meshes (N3.2, D15) | Given by a mode's owner (`NativeMode.mesh`: interleaved f32 vertices and an optional per-instance stream, each with its `RecordLayout`), owned by the mode's content in `native/core/src/mesh_buffers.*`: one `Immutable` vertex buffer each (and one for its instances), uploaded at the first record that draws it and never again at rest; a replaced mesh is uploaded before the old one goes, a removed one is released at the next record, every one with the content. The built-in `quad` (the item quad's four `aPosition` vertices, as `frame.quad_vao` holds them) is made only for a program that draws it. Counted in `composite_live` (`mesh_buffers_meshes`, `_mesh_bytes`) |
-| Native streams and the block arena (N3.2, D15) | A program's streams (`ModeStream`) are record `f32` fields sized at the program's build from the field's capacity and never resized: instance (a `Dynamic` vertex buffer written by the fast path), storage (a `Static` storage buffer, `uploadStaticBuffer` from a `QByteArray` kept across records) and indirect (`Dynamic` commands); written only by a record that draws. Every block of the content (each pass's, the conventions, the clears, the captures, the nearest resolves) lives in one `Dynamic` uniform buffer at `ubufAligned` offsets, written whole once a record by the fast path and bound with dynamic offsets; a batched pass holds one copy of its block a batch and, where the device reports the draw-parameter features, its commands. Nothing is created per record (`mesh_buffers_buffers_created` flat) |
-| Native transparency and post-processing stages (N3.4, D17) | Declared in a mode's program, each absent unless declared (`native/core/src/post_stages.*`): a transparency target borrows its owner's depth and named attachments and owns an RGBA16F accumulation and an R16F coverage at the owner's allocation and samples (dormant, holding nothing, where the device gate falls back to the sorted packs); a bloom step owns four RGBA16F textures, one a level, each half the last from its source's allocation, made again with the source; a defocus step owns its read level's RGBA16F texture, and its layer (a mipped surface-sized target, two RGBA16F attachments) holds every level, generated each record by `generateMips`. Made at a build or an allocation step, never per record (`stage_objects_created` flat over a steady minute); released with the program that no longer declares them, the content and the scene graph's invalidation. Counted in `composite_live` (`stage_*`). What this makes possible: order-independent transparency, glow, the HDR tone map and depth of field for any native mode as data, the Python owners' look on both backends (showcase `native_core/n3_4/<date>_n34_showcase_4c0ee9b7/showcase_post_stages_vulkan.webp`) |
-| Native compute storage (N3.3, D16) | Declared in a mode's program (`StorageBuffer`, `StorageImage`), owned by the mode's content in `native/core/src/compute_passes.*` (`ModeStorage`): buffers `Static` with storage usage (plus vertex and indirect where a draw reads them), each a single buffer; images rgba8, rgba16f, rgba32f, r16f or r32f, 2D or 3D, load-store and sampled. Created zeroed (a buffer by the core's clear kernel, an image by one zero upload), sized by a number or a setting (a buffer) or explicitly or by `NativeMode.image_size` (an image), never resized per frame; a resize keeps the buffer's prefix through the core's copy kernel, the replaced buffer released at the next record (after the copy that reads it ran). A compute entry is its own QRhi compute pass, dispatched only when its trigger has new work. A content made again makes its storage zeroed and tells the owner once (`state:<name>` to `NativeMode.on_state_lost`). Counted in `composite_live` (`compute_buffers`, `_buffer_bytes`, `compute_images`, `_image_bytes`, `compute_objects_created`) |
+| Native targets, meshes, streams, storage and post stages | Declared in a mode's program and owned by the mode's content in the core: `native/core/README.md` |
 | Bloom | Four progressively halved RGBA16F levels, allocated with the requesting target |
 | Motion | One RGBA16F (.xy) compute-written tile-max image (no framebuffer) and one RGBA8 output, using existing tile and target sizes |
 | Motion Trails | Existing R8 mask, allocated only for its active requesting consumer |
@@ -204,11 +186,6 @@ and binds; depth renderbuffers also use named storage. Rendering and resolve pas
 Names enter their current owner before parameter/storage calls so an exception cannot strand an untracked resource.
 Resize and `park()` release the same owned names; size reuse creates no replacement allocations. Features that are
 Off acquire no resources. No second pool, background preparation cadence or binding cache is introduced.
-
-Focused real-context bars cover immutable storage, framebuffer completeness, inherited construction bindings,
-partial-allocation cleanup, resize/reuse and the existing disabled/parked lifecycle. Eighteen representative Block
-Spins / Exploding Tiles captures matched the preceding implementation byte-for-byte. These checks establish the
-allocation and pixel contracts; ordinary two-display loaded-desktop observation remains in `Current_Plan.md`.
 
 ## Per-frame stream ring and std430 storage (S14)
 
@@ -241,26 +218,11 @@ patched inside each. Program attachment is allocation free, prepared reveal warm
 the normal renderer retirement releases it. The detailed consumer/ownership contract is in `Sphere_Visualizer.md` →
 Shared frame upload and retirement.
 
-Measured (960x540 offscreen Exploding Tiles, three interleaved HEAD/new process pairs, 210 warm frames each, flush per
-frame; 28 frames across four setups byte-identical): GL calls per frame 215 -> 211 by default and 281 -> 267 with Motion
-Trails; CPU submit median 1.19-1.26 -> 1.23-1.27 ms by default (neutral), 1.80-1.84 -> 1.70-1.72 ms with trails and
-2.09-2.15 -> 1.94 ms with trails and motion blur (p90 2.79-2.97 -> 2.33-2.38 ms). The removed work is the per-frame
-buffer re-specification, the generic-binding query/restore and three sub-data writes per trail ghost.
+### Owned frames: `restore=False`
 
-### Owned frames: `restore=False` (5 Nov 2026)
-
-Every save/restore fence above reads GL state back, and each read is a round trip to the driver thread: ~20-25 us on a
-quiet machine, up to milliseconds when the CPU is saturated, and a GPU bubble either way. A scene that owns the GL state
-of its whole frame (the visualizer render host's fence hands Quick's state back afterwards, and every pass sets what it
-draws with) opts out per call: `StreamRing.bound(..., restore=False)` and `bound_image(..., restore=False)` read nothing
-and leave the point/unit unbound; `SceneTarget.transparent_writes(..., restore=False)` reads nothing and leaves a fixed
-state (blending off on its draw buffers, depth test on, depth writes off, buffer 0 written and the others masked as
-`begin` masks them); `FogVolume.update/bound`, `RibbonPrimitive.draw/packet_scope`, `RibbonBurstRenderer.draw`,
-`WaveformField.update` and `FloorGiveField.update` take the same flag, and the ribbon draws also take the known
-`viewport`. Uniform locations are looked up once per program. Defaults are unchanged for every other caller. The
-Waveform scene uses it throughout (`OWNED` in `waveform.py`): 169 -> 31 reads per frame (the rest is the host fence and
-the scene target's and reflection's fences of the caller's state); `tests/test_waveform_render_thread_queries.py` keeps
-a steady frame free of uniform lookups and within its read budget.
+Every save/restore fence reads GL state back, a round trip to the driver thread (20-25 us quiet, milliseconds on a
+saturated CPU). A scene that owns the GL state of its whole frame opts out per call (`bound(..., restore=False)`,
+`transparent_writes`, `bound_image` and the reference stage's other scoped calls take the flag); defaults are unchanged.
 
 ## Compute seam and first consumer (S15)
 
@@ -280,37 +242,13 @@ number. Storage-image formats are the shipped backends' (SPIR-V, GLSL 430, HLSL 
 half-float image is `r16f` (the edge field's luma, blur and strength images, the fog's steady share); GLSL ES is not a
 target.
 
-**First consumer: motion blur's tile max.** The candidates were measured first (2560x1440 offscreen, RTX 4090):
-
-- Particles: Exploding Tiles' 480 sparks are analytic and culled in the vertex shader; compute evaluation would add a
-  dispatch and a barrier to an already cheap pass.
-- Active-piece compaction / indirect counts: every 3D transition is at most 0.3 ms whole-frame GPU (median), its
-  instanced populations are single draws, and per-frame CPU (0.6-1.6 ms) is state save/restore, not draw loops.
-- Exploding Tiles' dominant body colour (0.93 ms of render-thread Python per run per display): a GPU result must be
-  bound every frame (about 8-15 us), more total CPU per run than the scan it removes.
-- Bloom: still one pass per level with a barrier each, so compute removes no calls.
-- Motion blur's separable tile max (two fragment passes into two targets) and neighbour max (a third) were the one
-  consumer where compute removes passes, targets and calls for every admitted shared-Scene3D transition that enables
-  Motion Blur.
-
-The tile max is one dispatch, one workgroup per K x K tile: an invocation per tile row finds the first strictly longest
-motion left to right, then the first invocation takes the first strictly longest row top to bottom, which is exactly the
-separable column-then-row scan (ties and partial edge tiles included). The gather takes the 3 x 3 neighbourhood maximum
-of the tile image itself (same scan order). Values are half-float velocity texels (.xy of an RGBA16F since N1.7) stored
-back unchanged. Tile rows are held in a fixed 256-row shared array; a target needing larger tiles (over ~10,000 px high)
-is a loud error. The dispatch issues `GL_TEXTURE_FETCH_BARRIER_BIT` for the gather's sampled read. Motion Blur Off
-compiles, allocates and dispatches nothing.
-
-Measured on the then-current shared-3D transition cohort: 84 frames across two sizes (2560x1440; 1366x768 with partial
-tiles) and Exploding Tiles' High/Balanced/trails setups are byte-identical to the fragment passes. GL calls per frame
-with Motion Blur fall by 14 (Tiles 260 -> 246, Glass 191 -> 177, Crumble 199 -> 185, Accretion 183 -> 169, Block Spins
-182 -> 168). Owned memory per motion target falls by two textures and three framebuffers (about 0.42 MB at 2560x1440).
-Separate-process timing was dominated by GPU clock state, so the accepted comparison alternates old and new reductions
-frame by frame on one renderer (two runs of 480 frames per transition): CPU submit median -0.05 to -0.07 ms (p90 -0.05
-to -0.09), reduction stage GPU -0.006 to -0.022 ms, whole-frame GPU -0.006 to -0.020 ms with lower p90.
-
-On this driver, dropping the barrier changed none of 30 frames: the hazard is not observable here, so the bar is the
-recorded dispatch -> barrier(texture fetch) -> gather order rather than a pixel failure.
+**First consumer: motion blur's tile max**, chosen as the one place where compute removed passes, targets and calls for
+every shared-Scene3D transition with Motion Blur (particles, piece compaction, Exploding Tiles' body colour and bloom
+were measured and gained nothing). One dispatch, one workgroup per K x K tile, exactly the separable column-then-row
+scan (ties and partial edge tiles included); the gather takes the 3 x 3 neighbourhood maximum of the tile image. Tile
+rows are held in a fixed 256-row shared array; a target over about 10,000 px high is a loud error. Motion Blur Off
+compiles, allocates and dispatches nothing. A dropped barrier showed in no frame on this driver, so the bar is the
+recorded dispatch, barrier, gather order.
 
 ## Compacted GPU populations (S16/S18)
 
@@ -336,23 +274,9 @@ Properties:
 - **Uniforms:** the population has its own dispatch block; the consumer's frame values stay its own
   (Disintegrate streams them as one uniform block).
 
-**First consumer: Disintegrate** (up to 600,000 grains). The alternative that already-shipped effects use is to draw
-the whole pool and evaluate each grain in the vertex shader, culling dead ones. The comparison below alternated that
-reference path with the compacted path frame by frame on one renderer (RTX 4090, pixels equal apart from isolated
-edge pixels in one Balanced case, where compute and vertex arithmetic round differently):
-
-| Size, grains | GPU, compacted / reference (median) | CPU submit, compacted / reference |
-| --- | --- | --- |
-| 2560x1440, 410k, High | 0.154 / 0.245 ms | 0.68 / 0.57 ms |
-| 2560x1440, 410k, Balanced | 0.130 / 0.224 ms | 0.49 / 0.39 ms |
-| 3840x2160, 518k, High | 0.244 / 0.342 ms | 0.66 / 0.55 ms |
-| 1920x1080, 518k, Balanced | 0.137 / 0.266 ms | 0.49 / 0.39 ms |
-
-Compaction removes 29-49% of the GPU work: each live grain is evaluated once instead of once per vertex, and dead
-grains never reach the vertex stage. That saving grows with the population and on GPUs where vertex work is
-expensive. It costs a fixed ~0.1 ms of CPU submit (about 20 calls: three dispatches, barriers, bindings). On this
-GPU the two paths are close in total; the decision rests on the GPU side scaling with hardware and population while
-the CPU side stays constant. A future consumer with a smaller pool should be measured the same way before using it.
+**First consumer: Disintegrate** (up to 600,000 grains). Against drawing the whole pool and culling dead grains in the
+vertex shader, compaction took 29-49 % off the GPU time (0.13-0.24 ms against 0.22-0.34 at 1440p to 4K, RTX 4090) for a
+fixed ~0.1 ms of CPU submit. A consumer with a smaller pool is measured the same way first.
 
 ## Edge fields (contour distance)
 
@@ -489,31 +413,10 @@ important consumer/proof source; this table is a durable capability inventory, n
 | G2 shadow map | none (planar/directional silhouettes in `shadows.py` only) | — | Built natively (N4.h, ABI 83, Vulkan only: `rendering/native/light_fit.py`; [as built](../Tasks/Design/N4_h_Shadows.md#what-is-built)); used by Waveform's key light and Extruded Bubble's Canopy Cut |
 | G3B optics | `scene3d_optics.py` (Fresnel, thin film, `sceneSpherePaths`, `sceneHollowSphereNext`), `scene3d_spheres.py` impostors, `probe.py`, `defocus.py`, `scene3d_water.py` | mirror tests for every traced path, probe and defocus pixel tests, HDR tone curve | Rough transmission and dispersion: evaluated, not needed by the target (recorded unnecessary) |
 
-**Baselines.** Overhead (1920x1080, all transitions and modes): `tools/baselines/overhead/2026-10-18_f4dbb4ab.json`;
-it caught one shared regression from the HDR change (an exposure uniform written per frame by every overlay composite)
-which is fixed. Extruded Bubble lab at 2560x1440, 4x MSAA, RTX 4090 (`--size=2560x1440`), GPU ms per pass, median:
-
-| Scene | shafts | backdrop + particulate | shells | clusters | OIT resolve | near defocus | bloom + composite |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Mock 1 | 0.25 | 0.24 | 2.03 | 0.20 | 0.08 | 1.07 | 0.12 |
-| Mock 2 | 0.23 | 0.23 | 1.83 | 0.36 | 0.08 | 0.84 | 0.11 |
-| Mock 3 | 0.23 | 0.24 | 1.89 | 0.34 | 0.08 | 0.91 | 0.11 |
-| Mock 4 | 0.26 | 0.27 | 2.10 | 0.28 | 0.08 | 1.17 | 0.12 |
-| Abyss | 0.30 | 0.92 | 0.77 | 0.25 | 0.05 | 3.30 | 0.11 |
-| Camera down | 0.30 | 0.12 | 0.90 | 0.25 | 0.06 | 0.75 | 0.11 |
-| Mock 6 | 0.32 | 1.23 | 1.57 | 0.42 | 0.07 | 1.09 | 0.13 |
-
-About 4.0–5.7 ms for a full-screen 1440p card plus the probe (0.18 ms GPU; its lab timestamp is Python submission).
-Only one Visualizer ever runs, so that is the whole cost: within a 165 Hz frame (6.06 ms) with little room. Budget work
-before EB3: near defocus (64 full-resolution taps; the
-abyss's 3.3 ms) and the shells' rim sub-rays (~2 ms) are the measured hot spots.
-An exact-looking gather early-out (skip where the coverage mip shows nothing within reach) saved <= 0.2 ms and was
-not exact (half-float mips flush tiny coverage to zero: 77 pixels differed): rejected. The abyss's near-defocus time
-is mostly the near giants' traced shells drawn into the layer, so the shell shading is the budget lever.
-Shell cost is mostly beads: mock 2 at 1440p spends 1.84 ms on 32k shells, 0.40 ms without its 25k bead-chain
-instances. Beads are 2-6 px and each runs the full 8-path hollow trace (skipping the trace only at <= 1 px, where it
-is mixed away, changed nothing: few beads are that small). The EB3/EB4 budget lever is a cheaper small-bead model
-(rim, light lobe and core) below a pixel threshold, judged against the mocks, worth about 1.4 ms per 1440p display.
+Measured limits (Extruded Bubble, 2560x1440, 4x MSAA, RTX 4090): a gather early-out that skips where the coverage mip
+shows nothing saved <= 0.2 ms and was not exact (half-float mips flush tiny coverage to zero): rejected. Shell cost is
+mostly beads (25k of 32k shells, 2-6 px each with the full eight-path trace): a cheaper small-bead model below a pixel
+threshold is the lever, judged against the mocks.
 
 ## State restoration
 

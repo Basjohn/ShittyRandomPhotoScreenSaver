@@ -6,8 +6,7 @@ Rock slopes with rooted kelp at both sides of an open valley, standing in the mo
 turned on by Kelp Habitat (Settings, Kelp Habitat bucket). The native core makes all of it: compute entries settle the
 ground, the plants and their fine relief once a change, two more work out each frame how much light arrives where, and
 three draws bend and light everything. It is Vulkan only; on OpenGL the
-mode draws as it always did and the control says why. The goal picture, the open work and the checks are in
-[N6.2](../../Tasks/Design/N6_2_Geometry.md).
+mode draws as it always did and the control says why. 
 
 ## Index
 

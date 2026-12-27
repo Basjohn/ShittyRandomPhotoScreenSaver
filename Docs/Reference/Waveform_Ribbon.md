@@ -1,87 +1,28 @@
-# Waveform Ribbon: migration plan (WR-08 controls, reactivity and production port)
+# Waveform Ribbon
 
-> **Orthographic removed 5 Nov 2026 (operator):** Perspective is the only camera projection in the whole project. Orthographic, its Projection control, raster-slab fit and parallel-ray paths are deleted; any Orthographic passage below is historical and superseded.
-
-Planning owner for **WR-08**, subordinate to [`Current_Plan.md`](../../Current_Plan.md) §7.1 and the lab plan's WR-08
-gates ([`Waveform_Ribbon_Lab_Plan.md`](Waveform_Ribbon_Lab_Plan.md)). The lab owns the look; this document owns the full
-production control design, production calibration and the order of the port. A registered production candidate now
-connects canonical Settings, the original two authored presets, candidate visual editors, the sole logical runtime and
-the retained scene. A finite user-triggered quiet/middle/peak preview renders that same production body/scene without a
-second clock or audio engine. Complete endpoint/framing audits and loaded live admission remain open in
-`Current_Plan.md`; existence of the candidate is not acceptance. Core geometry/motion evidence and timing belong to the
-lab plan §5.1. The 2 November selection of **C elastic dynamics as primary** is superseded (5 November) by the
-travelling energy pulse described in [Current reaction model](#current-reaction-model-5-november); A's accumulated
-twisting and the axial roll remain. Passages below that still describe C elastic bending as the primary response are
-historical design context. Values quoted are the lab recipes' current values, recorded for orientation: presets are
-operator-authored and never test oracles.
-
-**Operator direction (1 November):**
-- The migration is a **full Visualizer migration**: full controls, Settings and the preset/control systems, designed
-  as a whole. Nothing is half-built ahead of it in the lab.
-- **Everything a 3D Framed mode like Extruded Bubble has** (scaffolding, camera, presets, technical profile), with the
-  projection **defaulting to restrained long-lens Perspective**. Its reactivity and most of its controls are its own: a
-  waveform ribbon reacts very differently from EB's bubbles, and its visual editors are unique to it.
-- **Every look value is adjustable** in the builder through **user-friendly visual editors**, not raw numbers alone.
-- The **shape and reactivity tuner** is the most important new control. It is a tuner, not a free shape builder:
-  it can never break the smooth-curve rules. Musical history stays the dominant force.
-- **Mist is core** to every preset (the design direction) and becomes optional in Settings.
-
-**Selected implementation (2 November):** C drives elastic bending/lateral/torsional response; A supplies independently
-adjustable rolling twist. Add localized colour shifts in highest-power regions, controllable whole-waveform rotation
-whose angular speed attacks quickly and decays slowly, particles and rim-rooted strands. Rotation is a waveform
-deformation, separate from camera orbit and fixed history travel. Integrate angle from speed on the sole logical clock;
-the operator's clarified motion is axial roll, like a skewer turning on its stick (the longitudinal world-x axis in this
-scene), not rotation around another point. Its centre stays in place. All floor/reflection/accent/mist-clearance
-consumers use the same transformed geometry. Bend, torsion, stretch, twist, rotation magnitude/speed and visual accents
-remain customizable. Visual editors and quiet→peak range sliders expose their actual consumers, with audits of both
-handles. Smooth fog-fringe grain before the port; floor reflectivity, colour tint and brightness become settings rather
-than blocking visual polish. Retain the original primary/alternate presets and add Preset 3 from the new November 2
-references; preserve all shared framed-3D features and technical/preset systems.
-
-The single live operator-rejection checklist is `Current_Plan.md` section 7.1. It covers missing punch/shape response,
-weak particles, strand flicker, highlights/colour, idle/first-play blackout, floor/viewport, grounded near-flat
-navigation, rejected mist and deferred rejected UX. Working inputs or range tests do not constitute visual acceptance.
+The reference for the Waveform Ribbon visualizer: how it reacts, what it draws, its controls and their owners, and the
+measured figures and rejected ways behind them. Open work is in [Tasks/Waveform](../Tasks/Waveform.md). The visual
+authority is the [3 November page](Waveform_Ribbon_Visual_Authority_20261103.md). The lab that built the look is
+history ([lab plan](../Historical_Work/Waveform_Ribbon_Lab_Plan.md): target measurements, motion bake-off). Preset
+values are the operator's and never test values.
 
 ## Current reaction model (5 November)
 
-Operator direction: reactions feel like water waves, gentle but strong, always **with** the waveform's own shape.
-This supersedes the R1/R2 elastic body (standing bends and the retired axial stretch read as sideways bursts and
-twitch). Owner: `core/waveform_ribbon_dynamics.py` (`WaveformDynamics`, `PulseControls`, the named module
-constants); all state integrates on the sole logical clock and the projection only samples it. Decision record: the
-"Decisions of the 5 Nov audit" block below (moved from the Waveform Studio and Reactivity Audit, deleted 11 Dec; in
-git history). Visual/musical acceptance stays in `Docs/Tasks/Waveform.md` 7.1.
+Operator direction: reactions feel like water waves, gentle but strong, always **with** the waveform's own shape. The
+elastic body before it (standing bends, an axial stretch) read as sideways bursts and twitch and is rejected; so are
+wave-equation height fields and wavelet packets, which add their own crests against the ribbon's shape. Owner:
+`core/waveform_ribbon_dynamics.py` (`WaveformDynamics`, `PulseControls`, the named module constants); all state
+integrates on the sole logical clock and the projection only samples it.
 
-**Decisions of the 5 Nov audit** (moved here, wording kept):
-1. **Axial roll stays, but musical vertical response becomes roll-invariant.** Supersedes the 2 November projection
-   order (musical deformation applied before the roll). The operator's skewer roll remains a visible rotation of the
-   cloth and its helix phase; Height/Bend now act on the world-vertical after the roll, so the louder passage can no
-   longer hide its own excursion.
-2. **Quiet→peak range position follows a calibrated musical drive, not raw passage alone.** A fixed (never learned)
-   mapping widens real music's narrow passage window and blends in a medium-time body-energy envelope so phrases and
-   beats move ranges inside a passage. Anchors come from pooled recordings, like the existing raw references.
-3. **Bend travels with the cloth.** Spatial bend modes are evaluated in cloth (history) coordinates, so a bend is a
-   sweep carried by the ribbon rather than a stationary lump field.
-4. **Range-slider policy:** the design pack's control policy (§9) supersedes the 1 November "every pair is a range
-   slider" rule for the authoring UI. Serialized `[low, high]` data is unchanged.
-5. **The Settings Custom body for Waveform** becomes the sparse Studio launcher (button + camera-save checkbox).
-6. **Opt-in Auto-Zoom (operator request, 5 Nov as Dynamic Zoom; one Choice since 11 Dec)** supersedes "music never
-   changes the lens" for that option only. The rule and its controls are owned under Camera below (§ Auto-Zoom);
-   `physical_view(zoom=)` scales the lens extents only, frozen while `view_camera_operated`. Off by default in every
-   preset; tests in `tests/test_waveform_dynamic_zoom.py`.
-7. **Travelling energy pulse replaces the standing elastic bend (operator, 5 Nov).** The operator judged R1/R2 motion
-   "fundamentally wrong": reactions must feel like water waves, gentle but strong, always WITH the waveform's shape.
-   Root cause in source: Bend inflated a fixed spatial sine the travelling ribbon slid through. Alternatives weighed
-   (damped wave-equation height fields; Gaussian wavelet packets carrying `sin(kx-wt)`): both add their own
-   crest/trough oscillation on top of the ribbon, i.e. motion against its shape. Chosen: a travelling *envelope* that
-   multiplies the waveform's own displacement about its axis (sign never flips), plus width/light/colour. Beats inject
-   (typed hits + body-energy rises above 0.08), no steady baseline (it merged swells into a bulge); dense rhythms form
-   a moving swell train. Controls: direction, width, speed, colour shift, fade; Bend range = Pulse Strength.
-8. **Gates not yet met when the audit was retired (the plan's 7.1 owns the sequencing):** R2 punch and grace, kick
-   impulses visible as a fast vertical lift with a slow graceful settle, no twitch (attack ≤ 120 ms to 70% of peak
-   excursion, settle 0.5–1.2 s, second-difference p95 not worse than baseline × 1.5); V1 floor fidelity (continuous
-   textured wet foreground, long vertical streaked reflections, horizon dissolved; mock | ours sheets at matching
-   framing; reflection OFF still shows material; no hard horizon line); V2 particles and lattice (dense
-   crest-attached halos at peaks, few at quiet; fine lattice texture).
+Decisions that stand (5 Nov):
+
+- **Axial roll stays, and musical vertical response is roll-invariant:** the roll is a visible rotation of the cloth;
+  Height and Bend act on the world vertical after it, so a louder passage cannot hide its own excursion.
+- **The quiet-to-peak position follows a fixed, never learned musical drive** (the passage window widened, with a
+  medium-time body-energy envelope).
+- **Bend travels with the cloth** (spatial bend modes in history coordinates).
+- **The Settings Custom body is the Studio launcher.**
+- **Auto-Zoom** (opt-in) is the only way music changes the lens (§ Auto-Zoom).
 
 - **Travelling energy pulse.** Typed hits and body-energy rises inject energy at an origin set by Pulse Direction
   (Head To Tail, Tail To Head, Centre Out, Centre In: a pair from both ends that meets in the middle and passes through
@@ -156,7 +97,7 @@ git history). Visual/musical acceptance stays in `Docs/Tasks/Waveform.md` 7.1.
   two-stage cascade takes `CASCADE_SHARE` of Attack/Decay, the phrase energy settles over `PHRASE_RELEASE` (.6 s) and
   the body's attack floor is per stage (`GLOBAL_ATTACK`). Breathing is a faster release in soft passages
   (`BREATHING_REACH`), a function of the current passage only. The raw musical-signal path takes a fixed pre-FFT gain
-  (`bar_computation.RAW_SIGNAL_INPUT_GAIN`) instead of the block peak normaliser. Lead audit and evidence: `MEMORYLESS`
+  (`bar_computation.RAW_SIGNAL_INPUT_GAIN`) instead of the block peak normaliser. Evidence: `MEMORYLESS`
   in `core/waveform_ribbon_dynamics.py`, guide §2A/§13D, `Docs/Tasks/Waveform.md`. **Kick Accent** (0..1, .7 in every
   preset but Preset 4, which ships 0): when the bend drive has little headroom, or (7 Nov night, operator: "You can also
   twist, particle flair, strand and rotate when capped") a kick cannot launch its own pulse (Pulse Count full, or the
@@ -212,20 +153,14 @@ values). Probes: `tools/visualizer_replay/waveform_ribbon_breathing_probe.py` (c
 without a reset; kick response by time in song and passage, breathing contrast, reach) and
 `tools/visualizer_replay/waveform_ribbon_tail_probe.py`.
 
-## Latest target authority (2 November)
+## Targets
 
-The operator's maximum is **four ribbons**, including complete runtime/clearance/accent support. Add **Preset 3**
-using `references/Preset3Goal1.png` and `references/Preset3ReactivityGoalExample.png`; section 1.1 of the Lab Plan
-owns native dimensions and hashes. Its teal/orange lattice, flowing twists, strands/particles, continuous wet ground
-and clearly separated quiet/high geometric range are visual targets, not permission to optimize one still. The second
-board's four-ribbon low/high comparison and explicit user maximum override the first image's count label.
-
-`references/Mist Goal.png` is the new atmosphere/floor target: dark full-scene night fog, gentle near-ground diffusion,
-local waveform light, wet foreground extending into softly obscured distance, no horizon seam, raised banks or fringe.
-It replaces ALL older mist/fog mechanisms, including the separate legacy floor/distance mist. Migrate to one coherent
-world atmosphere; do not retain the rejected layers underneath or as fallbacks. The earlier ground-bank-zero instruction
-must not be read as permission to re-enable those banks; the new atmosphere alone supplies the target's soft ground
-haze.
+The operator's maximum is **four ribbons**, with full clearance and accent support. Preset 3 is built on
+`references/Preset3Goal1.png` and `references/Preset3ReactivityGoalExample.png`: teal and orange lattice, flowing
+twists, strands and particles, continuous wet ground, a clearly separate quiet and high range. They are visual targets,
+not a still to optimise. `references/Mist Goal.png` is the atmosphere and floor target: dark full-scene night fog,
+gentle near-ground diffusion, local waveform light, wet foreground fading into the distance, no horizon seam, banks or
+fringe.
 
 ## Production signal ownership and calibration
 
@@ -245,29 +180,16 @@ unit-velocity peak for the current frequency/damping. Those controls change timi
 hit's displacement. Authorable geometry remains smoothly bounded. Particle Admission selects eligible cohorts with
 deterministic continuous-rate admission; admitted count and light each follow their own range once, instead of
 multiplying count by the same musical strength repeatedly. Birth positions and halo strength are held world-space
-records with bounded lifetime/capacity. Strand look/flicker is now operator-approved; persistent travel and repeat
-pulses remain under validation.
+records with bounded lifetime/capacity. The strand look is the operator's approved one.
  Event reward uses unclipped magnitude above its recent per-kind onset mean and shared acoustic/passage weighting; typed
  kick/snare/vocal
 impulses have different elastic axes. Raw band routing follows the one eased passage; authorable idle motion is
 independent of acoustic rewards. A ready scene survives source-epoch and idle/play changes within its runtime.
 
-The controlled PCM audit (`tools/visualizer_replay/waveform_ribbon_signal_audit.py --mode-output`) produced
-identical floor-OFF/ON raw bands, passage statistics, exact typed events and complete body/birth publication hashes
-for all four captures. Passage medians at authored gain/block 256:
+`tools/visualizer_replay/waveform_ribbon_signal_audit.py --mode-output` checks that Dynamic Floor on and off give the
+same raw bands, passage statistics, events and published bodies.
 
-| Captured window | Median passage |
-| --- | ---: |
-| ragdoll_quiet_intro_loud_end1 | 0.617 |
-| nightsolong_acousticsoft1 | 0.744 |
-| human_heavy1 | 0.456 |
-| anything_mixed2 | 0.677 |
-
-All fourteen routed drivers retain headroom (no ceiling occupancy in this audit); do not classify these captures
-by filename or substitute this source evidence for native musical response. The captures are only 60 seconds,
-not full-song loud-section evidence. Remaining native acceptance and rejected UX are owned by Current_Plan.
-
-## 1. Mode shape (shared 3D Framed scaffolding)
+## 1. Mode shape
 
 - Canonical descriptor and implementation wiring with the framed scene capability; lazy imports; only the active
   mode does per-frame work (Visualizer guardrails).
@@ -279,29 +201,18 @@ not full-song loud-section evidence. Remaining native acceptance and rejected UX
   Open Waveform Studio). The former builder buckets are retired; `tests/test_visualizer_studio_parity.py` proves the
   Studio covers everything they built. Editing UX lives in the Studio (`Docs/Reference/Visualizer_Studio.md`).
 - Shared framed camera (`core/settings/framed_camera.py`) with a Waveform spec. **Long-lens Perspective is the only
-  projection** (Orthographic removed 5 Nov 2026). The candidate uses an 80-unit home radius, 64-104 physical dolly,
+  projection** (Orthographic removed 5 Nov 2026). The camera uses an 80-unit home radius, 64-104 physical dolly,
   stable 4.5-unit eye height and a 3-degree lens. Turn, tilt, Scene Scale and pan come from in-scene
   navigation as in EB (hidden sliders), with Camera Position as the scene editor.
 - Every new control is authored into every preset (preset repair fill plus the completeness guard). Presets stay
   freely operator-authored.
 
-## 2. Starting presets
+## 2. Presets and captures
 
-The lab's named recipes become the first presets, each one scene across quiet and loud:
-
-| Preset | Lab recipe | Look |
-|---|---|---|
-| 1 — Complete Scene | `complete` | Preserve cyan → blue-violet → magenta world grade and primary sheet identity; replace the rejected fog with the new unified atmosphere |
-| 2 — Silk Bands | `alternate` | Preserve per-band ribbon colours (quiet blue/teal/lavender, loud magenta/orange/blue-violet), luminous silk and approved free strands |
-| 3 — new operator target | new November 2 boards | Four ribbons; teal/orange lattice and twisting sweeps; high crests roughly twice quiet height, strongly richer geometric/particle response, continuous textured wet floor |
-
-Names are suggestions for the operator to rename.
-
-The shared preset store uses zero-based indices: displayed Preset 1/2/3 resolve stored 0/1/2. The native capture route
-is `tools/waveform_studio_capture.py --clip <recording stem> --preset 1 --time <seconds> --output <new-directory>` (the
-Python `tools/waveform_ribbon_capture.py` and its video flags are deleted; the hidden native Studio surface draws the
-frame). It reanalyses original recorded PCM through the production worker and captures the real
-logical/frame/retained-render path; audio is not shifted to conceal response latency.
+The presets are the operator's; the first two began as the lab's complete scene and silk bands, the third as the
+four-ribbon target above. The stored preset index is zero-based. `tools/waveform_studio_capture.py --clip <recording
+stem> --preset 1 --time <seconds> --output <new-directory>` reanalyses the recorded PCM through the production worker
+and captures the real logical and retained-render path; audio is never shifted to hide latency.
 
 ### Production ownership
 
@@ -327,23 +238,13 @@ axial roll, highlight packing) rather than retaining the discarded generic lab d
 
 ## 3. Controls by bucket
 
-Each bucket lists its controls and the editor that shows them. "Existing" editors are already in the codebase;
-"New" editors are built in this migration and shared by later modes where they fit. This is the 1 November control
-design: the canonical control list is the Waveform spec in `core/settings/visualizer_mode_settings.py` (the pulse
-controls sit in its Reaction bucket, elastic/attack/decay timing in the advanced Response bucket), and editing
-happens in the Studio, whose instrument choice follows the design pack's control policy (audit §5 item 4) with
-serialized `[low, high]` data unchanged.
+The canonical control list is the Waveform spec in `core/settings/visualizer_mode_settings.py`; editing happens in the
+Studio. Values are stored as written there.
 
-**Range sliders (operator, 1 November).** Every control that can be a range is one: the existing `Range` control
-(`core/settings/visualizer_mode_settings.py`, the shared range slider in `ui/widgets/visual_controls.py`), persisted
-as `[low, high]`. The meaning is strict:
-- **low** is the value with almost no sound (quiet music, the start of a fade-in);
-- **high** is the value at the peak (the loudest passage).
-- **In between:** the passage drive (§4.2) places the value; beats swing it inside the range and never past high.
-- Controls marked **(R)** below are ranges; the rest are single values.
-- A range never stands for anything else (for example, a random spread). Its tooltip says "quiet → peak".
-
-The Shape Tuner's per-target quiet/loud values are these same ranges, edited on the tuner and shown in the bucket.
+**Range sliders (operator, 1 November).** Every control that can be a range is one (`[low, high]`): **low** is the value
+with almost no sound, **high** the value at the loudest passage; the passage drive places it in between and beats swing
+it without passing high. Controls marked **(R)** are ranges, shown as "quiet -> peak"; a range never stands for
+anything else.
 
 ### Ribbons
 - **Ribbon Count:** 1-4 (operator maximum). Four retained cards share the logical/body/clearance/accent paths;
@@ -351,22 +252,20 @@ The Shape Tuner's per-target quiet/loud values are these same ranges, edited on 
   ribbon packet allows eight; that is not this mode's authoring maximum.
 - Former three-card state migrates forward by appending the canonical fourth card, preserving all original values
   and the visible count. Four-card output is canonical; no parallel legacy runtime. Presets 1/2 retain three visible
-  identities; Preset 3 authors four. The extra retained path has an open incremental cost gate.
+  identities; Preset 3 authors four. 
 - The body needs a spatial carrier before axial roll: turning a planar Y wave into depth collapsed its visible height.
-  Current candidate adds a quadrature depth carrier and stores local recorded amplitude/twist variation at admission,
+  A quadrature depth carrier supplies it and local recorded amplitude/twist variation is stored at admission,
   while C springs still punch the existing body immediately. Spring/body bounds leave more peak headroom; roll remains
-  physical, with no angle-dependent or viewport-dependent audio gain. Recheck actual preset quiet/peak envelopes at all
-  angles.
+  physical, with no angle-dependent or viewport-dependent audio gain. 
 - Vertical Lift positions the world-space skewer axis after axial rotation, so rotation cannot move that axis around
-  the floor. The candidate raises the resting axis to avoid a continuous flattened contact strip; troughs still deform
+  the floor. The resting axis is raised to avoid a continuous flattened contact strip; troughs still deform
   smoothly onto the floor. The night medium uses broader height diffusion and thinner camera-side foreground air
   within its SAME world-density function, keeping the long viewing path readable while distant fog thickens gently.
-- The operator delegates the visual route: use restrained long-lens Perspective as the primary candidate, with a farther
+- The operator delegates the visual route: use restrained long-lens Perspective as the primary view, with a farther
   physical eye and narrow field of view calibrated together. The shared edge-resize aperture contract is unchanged; the
   camera cannot excuse colour, material, fog or reaction defects. Defaults and native camera receipts own the concrete
   calibration. Production uses the scene's canonical fixed history head, not a second narrower head that exposes regular
-  endpoint continuation inside the baseline view. Full-scene reference likeness and small/extreme aperture behavior
-  remain open.
+  endpoint continuation inside the baseline view. 
 - Grounded camera calibration must show floor material and depth: use a stable above-floor eye, allow a near-flat
   endpoint, and tune the default downward view against the new reference. A visually rejected low, near-level default
   is not accepted merely because floor intersections and eye admission are mathematically valid.
@@ -395,7 +294,7 @@ must reach these realized targets rather than dead head controls.
   (alternate).
 - **Live preview:** a 3D or angled-2D ribbon driven by a synthetic sweep (bass, mids, highs, loud passage) so the user
   sees the result without music. The lab's `Shaping` dataclass prototypes ranges and source routing; it is not yet
-  the complete multi-source/curve model this editor needs. Finalize that model after the bake-off.
+  the complete multi-source/curve model this editor needs. 
 
 ### Stream (12 Dec)
 The stream is the whole ribbon travelling across the view, as in Bubble and Extruded Bubble; pulses (Pulse Speed,
@@ -495,8 +394,7 @@ The Studio shows the Stream bucket's rows in its Flow group (one entry in the ad
   occupied root preserves its birth/look and adds an approximately 20% temporary length extension plus glow/movement,
   then returns smoothly. Reactivation renews EoL and restores a partly faded strand gradually. Retriggers retain current
   fade/pulse envelope values instead of snapping them to zero. Validate gentle visible retirement and reactivation in
-  direct/reflected admitted views, including wide views. Operator approved the look; persistence/pulse and wider scene
-  acceptance remain explicit in the live checklist.
+  direct/reflected admitted views, including wide views. The operator approved the look.
 
 ### Sparks
 - **Sparks** toggle, then: Count (R), Size (a smallest/largest pair, not a quiet → peak range), Drift (R), Rise,
@@ -561,21 +459,15 @@ Small glass spheres that run down the ribbons (operator, 16 Dec).
   whatever the echo count. Off draws nothing and is pixel-identical to the version before it (`b94282876`).
 
 ### Mist
-- **Rejected 2 November:** the entire current shaped mist, including its band, side walls and fringe, is not an
-  accepted baseline. The desired replacement is full-scene night fog displaced by the actual moving waveform, with
-  reactive wake and light. Failure evidence, options and open validation are in
-  [Waveform Ribbon: mist failure and replacement](Waveform_Ribbon_Mist_Failure_and_Replacement.md).
-- Latest authority is `references/Mist Goal.png`; all previous fog/mist layers are superseded, including the old
-  separate analytic floor/distance mist. Replacement controls and previews follow one unified atmosphere. Mist Off
-  retires that atmosphere's passes/resources; old fringe/side-wall controls must be migrated away, not retained as
-  debris.
-- The replacement candidate uses one world medium for floor, sky, sheets, particles, strands and mirror: smooth
+- One full-scene night medium (the `Mist Goal` target); the shaped banks, side walls, fringe and separate floor and
+  distance haze are rejected ([why](../Historical_Work/Waveform_Ribbon_Mist_Failure_and_Replacement.md)). Mist Off
+  retires its passes and resources.
+- The medium covers for floor, sky, sheets, particles, strands and mirror: smooth
   height diffusion, gentle world-distance thickening behind the waveform, low-frequency drift, actual rolled/cambered
   floor-colliding cross-section clearance and local source light. The old envelope band, side walls, bake, detail march,
   fringe/crackle and independent analytic floor haze are removed. New controls: Density, Ground Diffusion,
   Displacement, Displacement Softness, Local Light, Soft Variation and Atmosphere Drift, with quiet/peak ranges.
-- Fog slices use an ordered asinh depth mapping about the camera pivot (positive Perspective depth; the signed
-  Orthographic slab was removed 5 Nov 2026).
+- Fog slices use an ordered asinh depth mapping about the camera pivot (positive Perspective depth).
   Floor samples integrated light/transmittance once to its hit; sky samples to far depth; additive actors sample
   transmittance; reflected rays use the same above-floor world medium. Off leaves no independent floor haze.
 - The long lens puts the subject far from the eye: ordinary logarithmic froxels were several world units thick
@@ -585,15 +477,14 @@ Small glass spheres that run down the ribbons (operator, 16 Dec).
 - `waveform_atmosphere.py` and `waveform_field.py` own the packet-derived GPU field. Beyond its fixed table, evaluate
   the same retained interior spline or endpoint continuation as the drawn cloth. No camera-dependent field resampling,
   CPU readback, side closure or hidden alternate fog. Same-x cross-section distance remains an approximation around
-  steep longitudinal bends; a retained moving-body wake is not yet implemented. Current status/gates remain in
-  Current_Plan.
+  steep longitudinal bends; a retained moving-body wake is not yet implemented. A retained moving-body wake is not
+  built.
 
 ### Floor
 - **Reflection Intensity (R)** (operator, 1 November): how strongly the floor mirrors the scene, quiet → peak.
-- Reflection columns are workable production refinement, not a bake-off blocker. A modest reduction in reflectivity is
+- Reflection columns are workable production refinement, not a blocker. A modest reduction in reflectivity is
   an admitted compromise. Expose highlight density and localized packing, including reactive density, after the core
-  geometry decision; comparisons use the same reactive accent mapping across candidates and retain body-only
-  diagnostics.
+  geometry decision; comparisons keep body-only diagnostics beside the full stack.
 - Wetness, Streak Length and Column Fade. The unified atmosphere's reflected light follows the same floor reflectivity.
 - **Floor Colour/Tint and Brightness:** independently editable surface tint and brightness alongside reflection
   strength.
@@ -609,7 +500,7 @@ Small glass spheres that run down the ribbons (operator, 16 Dec).
   bent through the dent; ribbons, strands and sparks ease their contact onto the same surface. Stateless and a smooth
   function of the cloth, so it moves as smoothly as the ribbons. Perspective only. Not consumed by the mist's cloth
   field (its plane-contact approximation is well inside its displacement softness).
-- Floor material must stay readable away from core reflections. The candidate uses the existing concrete albedo and
+- Floor material must stay readable away from core reflections. It uses the existing concrete albedo and
   roughness maps with restrained neutral ambient light, without the rejected artificial dark-blue patch modulation;
   reflection OFF and atmosphere OFF must
   still reveal the foreground material. Full foreground/far coverage alone does not establish this visual requirement.
@@ -622,7 +513,7 @@ noise-floor Sensitivity (it reads the raw lanes ahead of the floor); its Sensiti
   drive, §4.2).
 - **Beat Pulse:** how much a hit lifts height and light, and how gently it settles. About 45 ms rise / 0.65 s settle
   is an envelope starting point, not a visible-geometry timing claim; sampling, smoothness and travel are measured
-  separately under the lab plan §5.1.
+  separately.
 - **Accent Threshold:** how far an onset must stand out from the recent ones to throw sparks and strands.
 - **Idle Motion:** the head wave's own drift in silence (honest idle, no fake music).
 - **Sensitivity** (operator 11 Dec, lead decision 12 Dec; `waveform_ribbon_reaction_sensitivity`, 0.5-2.0, default 1.0;
@@ -652,10 +543,9 @@ These sit beside the Shape Tuner, which says *what* each source moves; these say
 
 ### Camera (advanced, shared framed camera)
 - Camera Position (Existing: `SceneCameraPosition`), FOV, Auto Orbit with After, Speed and Width (21 Dec: 180 degrees
-  goes all the way round), Auto-Zoom with Zoom Amount and Focus. (The Projection control was removed with Orthographic
-  on 5 Nov 2026; Perspective is the only projection.)
+  goes all the way round), Auto-Zoom with Zoom Amount and Focus.
 
-#### Auto-Zoom (operator 11 Dec; built 12 Dec)
+#### Auto-Zoom (operator 11 Dec)
 One Choice, **Auto-Zoom** (`waveform_ribbon_dynamic_zoom`, Off / Follow Loudness / Follow Pulse, default Off), with
 **Zoom Amount** (`waveform_ribbon_zoom_amount`, 5-50 %, default 20 %, enabled for both options) and **Focus**
 (`waveform_ribbon_zoom_focus`, 10-100 %, default 70 %, enabled for Follow Pulse). The options are mutually exclusive by
@@ -765,24 +655,12 @@ Studio pass to `advance(auto_zoom=)`.
 
 #### Infinite floor and continuous world coverage
 
-The physical eye, grounded admission, focus, editor inverse and persistence remain owned by
-`core/settings/framed_camera.py` and the Waveform policy in `core/settings/waveform_ribbon_camera.py`.
-The infinite opaque ground uses `FLOOR_WORLD_GLSL`: intersect the same camera's pixel line with world y=0 (a forward
-hit is required), then write its projected depth. The world material/reflection coordinates do not move with
-coverage. `tests/test_waveform_infinite_floor.py` protects complete coverage, actual world XZ, occlusion and the
-positive Perspective actor interval.
-
-> History (removed with Orthographic, 5 Nov 2026, operator): at nonzero yaw a fixed positive Orthographic actor slab
-> clipped a continuous axial field inside the card's aperture, because view depth varies with world x (a diagnosis
-> at yaw +35 degrees lost 2-5 world units per sheet). It was repaired with a camera-owned fitted raster depth slab
-> (`orthographic_raster_projection`, `orthographic_depth_interval`, `tests/test_waveform_orthographic_raster.py`).
-> None of that code exists now. Lesson kept: a clip boundary cannot be repaired by more history or smoother endpoint
-> continuation; fit the projection to the admitted support instead.
-
-- [ ] **Awaiting Validation:** replay recorded wide/yawed views with living particles and held strands; inspect complete
-  body/accent coverage, resize stability and reflections without exposing endpoints or phase jumps.
-- [ ] **Awaiting Validation:** measure actual fitting/cohort-support and whole-frame cost under game60, then obtain
-  operator judgement on attractive framing. A fitted slab does not establish musical response or artistic acceptance.
+The physical eye, grounded admission, focus, editor inverse and persistence are owned by
+`core/settings/framed_camera.py` and the Waveform policy in `core/settings/waveform_ribbon_camera.py`. The infinite
+opaque ground uses `FLOOR_WORLD_GLSL`: the camera's pixel line meets world y = 0 (a forward hit is required) and writes
+its projected depth, so world material and reflection coordinates do not move with coverage
+(`tests/test_waveform_infinite_floor.py`: coverage, world XZ, occlusion, actor depth interval). A clip boundary is
+never repaired by more history or smoother continuation: fit the projection to the admitted support.
 
 ### Lens (advanced)
 - Exposure, Bloom (R); Focus and Aperture only once shared defocus exists for this mode.
@@ -798,35 +676,15 @@ positive Perspective actor interval.
   the floor they ease onto is the yielding surface.
 - **Mist clearance:** a minimum the slider cannot go below; distant haze never pure black.
 - **Fade, never vanish:** anything that appears or disappears fades (count changes included).
-- **Flow speed:** never driven by music.
+- **The stream follows the level only through Stream Speed** (Stream bucket, above); Wave Rate and roll speed have
+  their own rules.
 
 ## 4. Reactivity
 
-Binding guide: `Docs/Guides/Visualizer_Reactivity_Authoring.md` (signal jobs §1-2, real-music scales §2A, loud
-passages §3, timescales §5, anti-patterns §11, new-mode workflow §12, passage ranges §13C). Waveform Ribbon is a
-flowing history plus an immediate projection (now the travelling pulse of the Current reaction model; the C-elastic
-wording in §4.1-4.2 is superseded there): new detail is written at the head and travels,
-while current bands, passage and typed accents deform the body already in view. Head travel must never delay
-visible musical force. Light, sparks and strands also need immediate responses.
-
-### 4.1 Waveform ribbon practice (research, 1 November)
-Waveform ribbon visualisers commonly render the signal or its band energies as a flowing 3D ribbon. Bass, mids and
-treble drive the geometry and colour, and hits drive bursts of light. Smoothing uses envelope followers with
-separate attack and release. Sources:
-- [3D Audio Visualizer, waveform as a flowing 3D ribbon (teamzlab)](https://tool.teamzlab.com/3d/audio-visualizer/)
-- [How to Make a 3D Music Visualizer (Violet Recording)](https://violetrecording.com/how-to-make-a-3d-music-visualizer/)
-- [Envelope detector (musicdsp)](https://www.musicdsp.org/en/latest/Analysis/97-envelope-detector.html),
-  [Faust analyzers](https://faustlibraries.grame.fr/libs/analyzers)
-
-**Selected response vocabulary; native strength and controls remain unaccepted:**
-- **C elastic body with A rolling twist.** Keep the smooth flowing carrier; apply band-specific bend/torsion/depth
-  and accented elastic impulses to visible geometry, plus accumulated twist and independent reactive axial roll.
-  Raw bands plotted directly as head height make jagged plateaus (lab plan §4A).
-- **One ribbon per band** (alternate board: bass, mid, high), each through the tuner; the complete scene's sheets
-  share all bands with different characters.
-- **Hits light things up immediately:** whole-ribbon light, sparks, free strands. Light needs no history, so it can
-  be fast.
-- **The passage sweeps the quiet → loud ranges**, slowly, never per beat.
+The guide is binding: [Visualizer Reactivity Authoring](../Guides/Visualizer_Reactivity_Authoring.md) (signal jobs,
+real-music scales, loud passages, timescales, anti-patterns, passage ranges). Waveform Ribbon is a flowing history plus
+an immediate projection (the travelling pulse above): new detail is written at the head and travels, while current
+bands, passage and typed accents move the body already in view. Head travel never delays visible musical force.
 
 ### 4.2 Reaction vocabulary (guide §12)
 
@@ -835,43 +693,24 @@ separate attack and release. Sources:
 | Idle / silence | Subtle body/flow drift; no new musical sparks, strands or pulses; sparks expire smoothly; strands keep travelling with their roots | presence from `musical_weight`; an explicit idle lane, never fake energy |
 | Sustained quiet passage | Ranges near their quiet handles: low waves, narrow sheets, quiet colours | one fixed-scale eased passage through authored attack/release; do not import another mode's constants |
 | Sustained loud passage | Ranges near their loud handles: tall sweeps, wide sheets, loud colours, more sparkle; beat contrast kept inside the chorus | same passage drive; beats multiply inside it, never add a floor (§13C) |
-| Kick / bass hit | Immediate C elastic bending/width with distinct kick impulse; A twist and history colour/light continue to flow | bounded passage-gated reward and consume-once typed onset; visible timing/attack must be judged in the recorded bake-off |
+| Kick / bass hit | A travelling pulse from the hit; twist, colour and light keep flowing | bounded passage-gated reward and consume-once typed onset; visible timing and attack are judged on recordings |
 | Snare / generic onset | Light flash along the ribbons, sparks; free strands peel off on accents | typed event bus, consume once; accents = onsets above the recent mean (§13C) |
 | Vocal rise / swell | Twist and depth sway grow; colour moves toward loud | mid/vocal lane, medium continuous envelope |
 | Highs | Fine shimmer: glints, sparkle density | fixed-reference raw high band and local crest/light, ramped by the one passage |
-| Release to calm | Ranges ease back over the passage stages; flow speed never changes | passage drive |
+| Release to calm | Ranges ease back over the passage stages; Stream Speed coasts down | passage drive |
 
 **History rules specific to this mode:**
 - **Written at the head, never rewritten.** Normalized musical detail, tint and light are sampled when a knot is
   admitted. Current body geometry is a model-specific logical projection over that immutable history, shared by
-  ribbons/accents/reflection/mist. Do not constrain the selected hybrid to head-only shape changes or a common global
-  pulse. A history-carried control changing over d seconds draws a feature flow speed × d long; band-limit it
-  appropriately (lab plan §4A). Projection remains pure; rendering never integrates elastic state or advances history.
+  ribbons/accents/reflection/mist. A history-carried control changing over d seconds draws a feature flow speed × d
+  long; band-limit it appropriately (lab plan §4A, history). Projection remains pure; rendering never integrates elastic
+  state or advances history.
 - **Immediate channels** (whole-ribbon light, sparks, strands, glow) may follow the beat directly; they need no
   history.
-- **Flow speed never follows the music** (gate A). DevCurve's lesson: a ±10% beat nudge on travel read as
-  fast/slow/fast/slow.
+- **Stream speed follows a slow follower, never the beat:** a ±10 % beat nudge on travel read as fast/slow/fast/slow.
 
-### 4.3 Calibration boundaries
-- **Visual admission and grammar selection: the lab.** The operator admits the current visual range with appearance
-  caveats; synthetic low/high recipes alone do not establish a multi-band response. Follow the lab plan's live
-  sequence, then §5.1 for the four-way comparison and
-  causal timing decision. C-primary/A-twist is selected; native response strength and editor usability remain open.
-- **WR-07 recorded-feature response calibration: the lab.** Replay existing recorded audio/analysis through its
-  canonical authority into explicit logical time with valid pre-roll. Calibrate the selected grammar's ranges,
-  smoothness and attack/settle against quiet, ordinary, hot and isolated-hit windows, including beat contrast over
-  a loud bed. Trace actual signal scales and visible realization; a single quiet/loud smoke is insufficient.
-- **WR-08 production calibration and reachability:** verify the same response through actual BeatEngine lanes,
-  shared sensitivity, technical profile, Settings and presets. Port the accepted lab response rather than replace
-  it with a second independently tuned mapping. Follow guide §12:
-  - neutral to maximum synthetic cases with monotonic ordering;
-  - silence, quiet song, ordinary, hot chorus and isolated hits over a loud bed;
-  - the share of frames at each driver's ceiling (pinned drivers, §13B);
-  - preset-to-source reachability;
-  - then `tools/visualizer_live_check.py` with recorded music and `--load game60`, and installed eyes-on review.
-
-### 4.4 Reactivity testing notes
-Taken from the guide (§3, §5, §7, §8, §12, §13A-C) and the lab plan's WR-07 checks, specific to a flowing history:
+### 4.3 What a reactivity proof of this mode adds
+How to prove a mode is in [Visualizer Proofs](../Guides/Visualizer_Proofs.md); what a flowing history adds:
 - **Fixtures, not presets:** test-owned ranges and synthetic sources (neutral, weak, medium, strong, maximum) with
   monotonic ordering of each target. Never assert preset values.
 - **Recorded music:** quiet song, ordinary, hot chorus, isolated kick/snare/vocal over a loud bed, from
@@ -882,7 +721,7 @@ Taken from the guide (§3, §5, §7, §8, §12, §13A-C) and the lab plan's WR-0
 - **History-specific checks:**
   - a bass hit written at the head travels across the hall unchanged (the knot never rewrites);
   - a control that changes faster than the band-limit allows shows no lump or kink in the drawn ribbon (crops);
-  - flow speed is identical across quiet, loud and silent windows.
+  - the stream speed moves only through its own follower.
 - **Silence and state:**
   - silence → music, music → silence, pause/resume (warm and cold), short dropouts;
   - no sparks, strands or pulses in silence;
@@ -896,32 +735,16 @@ Taken from the guide (§3, §5, §7, §8, §12, §13A-C) and the lab plan's WR-0
 - **Reachability:** preset → Settings → technical profile → audio lanes → mode capture, live, not only from
   pre-built features (guide §10).
 - **Floor independence:** reactions hold with Dynamic Floor off (guide §13A).
-- **Acceptance:** `tools/visualizer_live_check.py` with recorded music and `--load game60` (invisible saver), plus
-  installed eyes-on review; automated correlation alone never closes it.
+- **Acceptance:** recorded music through `tools/visualizer_live_check.py` under load, and the pictures judged in
+  motion by the lead.
 
-## 5. Current implementation and admission work
+## 5. Owners
 
-The retained scene is `tools/gl_reference/waveform.py:WaveformScene`; production supplies the existing Quick
-frame/context, while the lab supplies explicit diagnostic time/camera. Plain scene inputs live in
-`core/waveform_ribbon_scene.py`, appearance values in `core/ribbon_style.py`. No production owner imports the lab.
-Retirement stays context-owned, attempts independent cleanup and retains failed handles for retry.
+The retained scene is `tools/gl_reference/waveform.py:WaveformScene`; production supplies the Quick frame and context.
+Plain scene inputs are in `core/waveform_ribbon_scene.py`, appearance values in `core/ribbon_style.py`. No production
+owner imports the lab. Retirement is context-owned, attempts each cleanup on its own and keeps failed handles for retry.
 
-The single live visual rejection/acceptance checklist is `Docs/Tasks/Waveform.md` 7.1. Four-card migration, Preset 3,
-the unified replacement atmosphere and grounded long-lens camera are candidates under validation. Legacy fog layers
-are removed. Their existence or focused checks do not close the operator's visual, motion, UX or loaded-cost gates.
-
-## 6. Historical camera work: evidence only
-
-The 1 November sweep (`wr08_camera_sweep/`) used a behind-eye Orthographic near plane and shaped side walls. Those
-wall/fog treatments are now rejected. A later positive actor clip interval exposed the foreground/far-floor gap at
-near-level tilt; the opaque infinite world-plane path addresses that gap without reviving walls. The remaining
-Orthographic actor-slab diagnosis, fitted raster contract and remaining validation are owned by the Camera section
-above. Earlier promotion/parity captures do not establish the latest atmosphere, floor or musical target.
-
-The 3 November `wr_smooth_sparse_shortlife_v8_20261103` capture replays recorded PCM at 20–26 seconds with stable
-source hashes. The smoother broad carrier, sparse 3–5-second strands and larger particle population are visible, but
-the operator explicitly rejects small travelling dents. Floor texture/reflection, fog and colour remain below the
-references. Its GPU-only median 8.15 ms/p90 10.14 ms is scoped capture evidence, not a game60 whole-frame pass.
+## 6. Material baseline
 
 **Operator-selected material baseline (3 November):**
 [preserved exact image](Images/Waveform_Ribbon_Material_Baseline_20261103.png),
@@ -931,22 +754,9 @@ time 23 s. Source revision `51f7723d` plus the receipt's six explicit overrides 
 now incorporates them. Keep background at least this bright and preserve the floor colour level. The operator calls
 this a good direction, with remaining lumps; it does not approve full shape, musical motion, mist, floor texture or UX.
 
-## 7. Remaining technical gates
+## 7. Measurements and rejected mechanisms
 
-- [ ] Prove history/continuation and persistent strand retirement across the widest admitted view and lowest flow speed.
-- [ ] Cover four physical ribbons in geometry, transformed clearance, accents, light, collision and reflection.
-- [ ] Prewarm one program per existing preparation opportunity; no shader burst on first playback or an enabled feature.
-- [ ] Prove replacement atmosphere, strands, sparks and reflection Off paths retire their own work/resources.
-- [ ] Measure whole-frame median/tails by quality tier at 1080p/1440p/4K and multiple displays, including actual
-  applied settings, recorded source, CPU preparation, GPU work and uploads. The current strand preset is over budget.
-- [ ] Keep all authored preset fields complete and mutable. Quiet/peak ranges remain pairs, never repurposed as random
-  spreads, and all new visual editing must drive the same production renderer.
-- [ ] Inspect slow motion for world anchoring, smooth density, floor detail/reflections and persistent strands. No
-  screen-space fringe fibre test survives as a requirement to retain the rejected effect.
-
-## 8. Recorded measurements and rejected mechanisms (moved from `Current_Plan.md` section 7.1, 11 Nov 2026)
-
-Landed results of the reactivity work, kept so the plan holds only open steps. Evidence trees are under
+Evidence trees are under
 `.artifacts/evidence/visualizers/waveform_ribbon/`.
 
 - **Fixed-scale rework v7, lead review on whole recordings against main (6 Nov).** Crests clipped by the card's top:

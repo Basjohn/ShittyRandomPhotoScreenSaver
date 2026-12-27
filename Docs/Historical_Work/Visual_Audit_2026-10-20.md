@@ -1,4 +1,22 @@
-# EB visual audit — rejected native result
+# HISTORICAL WORK: Extruded Bubble visual audit, 20 October
+
+## Summary
+
+A dated audit of a rejected native result: six leads on defocus, refraction, reflections, silhouette and particles.
+Some were acted on; none was rechecked for this page. Recheck in today's code before using one.
+
+## Index
+
+- [Record](#record)
+- [1. Near-defocus highlight grid — strongest immediate
+  attribution](#1-near-defocus-highlight-grid--strongest-immediate-attribution)
+- [2. Conflicting background and light refraction](#2-conflicting-background-and-light-refraction)
+- [3. Refracted background omits rear bubbles and trails](#3-refracted-background-omits-rear-bubbles-and-trails)
+- [4. Reflection proxies and analytic light ownership](#4-reflection-proxies-and-analytic-light-ownership)
+- [5. Continuous union silhouette, approximate union optics](#5-continuous-union-silhouette-approximate-union-optics)
+- [6. Particulate depth and source organization](#6-particulate-depth-and-source-organization)
+
+## Record
 
 One user-authorized independent reviewer inspected the three supplied targets, the lab comparison sheet,
 P1/P7 full native frames and their contact sheets. No edits or new captures were made by the reviewer.

@@ -25,6 +25,8 @@ where the two disagree, that file wins. It is kept to show why a route was chose
   - [Lead decisions on the N0 drafts (12 Nov 2026)](#lead-decisions-on-the-n0-drafts-12-nov-2026)
 - [Where the audit of 12 Nov disagreed, in one place](#where-the-audit-of-12-nov-disagreed-in-one-place)
   - [Where the audit of 12 Nov disagreed, in one place](#where-the-audit-of-12-nov-disagreed-in-one-place-1)
+- [Measured figures and records the decisions page no longer
+  carries](#measured-figures-and-records-the-decisions-page-no-longer-carries)
 
 ## How to read it
 
@@ -576,3 +578,32 @@ recording is not a plus (D8).
 With the decision of 8 Nov: three sentences are superseded and recorded as such in the addendum of 12 Nov in
 `Graphics_Backend_Decision_2026-11-05.md` (a raw pass being Vulkan-only; Qt Quick owning the device; async compute
 as "not our bottleneck" and only a trigger). Everything else in it stands.
+
+## Measured figures and records the decisions page no longer carries
+
+The full dated records (rounds, ABI numbers, controls, evidence folders) are in git:
+`git show 65476be36:Docs/Future_Work/Native_Core_P3_Decisions.md`. Figures kept here because no other page has them
+(RTX 4090 unless said):
+
+- **D4.** Against the old `double` programs on the same logs, which recycled 4,431 to 31,524 motes on the wrong tick
+  (their spans were float32), the pairs stay within 3.6e-6 at one and eight hours. Worker cost 15 to 17 microseconds a
+  tick. Evidence `.artifacts/evidence/native_core/20261112_d4/`.
+- **D7.** Pyramid build p90: Vulkan 0.033 ms at 1440p, 0.050 at 4K; OpenGL 0.038 and 0.059.
+- **D9.** Cold switch with no cache: 19 units primed in 12.1 s off the render thread; the carried creates 168 ms in all,
+  the longest 43.5 ms; a warm switch primed 17 units in 2.1 ms. Before, one unit held the render thread 8.2 s (R-281).
+- **D12, Spline Curve.** Its pass was 1.97 ms on Vulkan against 0.030 on OpenGL until its curves were read in place.
+- **D12, Bubble** (`n5_1_bubble/20261117_cost_4k/`). The surface with its ambience on: 0.18 ms (Vulkan) and 0.24
+  (OpenGL) at 840 x 560; 2.6 and 3.1 ms at 3360 x 2240. The points and mask passes are under 0.02 ms.
+- **D12, Oscilloscope.** The bloom grid anchored at the target's origin differed from the Python renderer by up to 5
+  levels, and light past the item by 8 on the Trace display; anchoring the scene as the item fixed both (audit 10).
+- **D14.** Four samples minus one at 4K: OpenGL 0.45 ms, Vulkan 0.58 (the Python renderer 0.41). Of it, the first write
+  of every sample was the largest part. QRhi's depth resolve gave wrong values on both backends.
+- **D16.** A display move's storage capture cost the source's record 4 to 7 ms; the seed adds nothing measurable.
+  Carried: ten buffers, 11,681,760 bytes, for Extruded Bubble at its maximum.
+- **D10.** Vulkan became the default on the operator's word (29 Nov); the two gate rows then open (a frozen build, a
+  load session) are moot.
+
+**The comparison with the Python renderers is over.** They are deleted. One verdict was left open then: the Bubble
+masked tie at mode-switch input 337 (offer directions 2 and 6, adjacent two-level ties on the mask, after R-242). It can
+never be replayed now; no bound was changed for it.
+

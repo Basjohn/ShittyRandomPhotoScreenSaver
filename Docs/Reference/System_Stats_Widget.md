@@ -1,155 +1,54 @@
 # System Stats Widget — Current Product Contract
 
-Status: **CPU/MEMORY/UPTIME/NETWORK/GPU (NVIDIA) IMPLEMENTED / PUBLIC — CURRENT ARCHITECTURE REFERENCE**
-Current sequencing authority: `Current_Plan.md`
-Stable widget/family id: `system_stats`
+Stable widget/family id `system_stats`. A quiet glanceable card that answers "is the machine busy?" without becoming
+part of the load it measures: whole-system CPU and RAM, system uptime, aggregate network receive/transmit, and the
+graphics card's load at full clock where its driver tells it. It is not Task Manager and not SRPSS diagnostics;
+`--usage` is separate, broader telemetry and never the product sampler or its fallback.
 
 ## 0. Decision
 
-System Stats is admitted only while its measurement cost remains beneath meaningful product noise and it is
-completely dormant without an active card consumer. `--usage` is separate, broader diagnostic telemetry, not
-the System Stats product sampler.
+The widget is admitted only while its measurement cost stays beneath product noise and it is completely dormant without
+an active card. Every source rides one sampler pulse. The GPU is read through its driver's own library (4.5; operator
+lifted the refusal of the GPU on 24 Dec); what stays refused is Windows' counters (they returned `query_error` and took
+about 363 ms to set up). The family is activated by default so Setup and its pill are visible; the member is off by
+default. The former `--devstats` gate is retired, with a one-time profile admission that does not enable the member.
 
-The admitted source set is intentionally small, and every source rides the **same** sampler pulse: CPU, RAM, system
-uptime, aggregate network counters, and since 26 Dec 2026 the GPU through its driver's own library (4.5). The operator
-lifted the September refusal of the GPU on 24 Dec; what stays refused is the way tried then, Windows' counters.
+CPU and RAM source reads measured about 0.5–1.5 ms, idle and under contention.
 
-### 0.1 Current runtime behavior and source-cost boundary
+Out of scope: process memory and tables, process/thread/handle counts, per-process or disk IO, temperatures and fans,
+per-core graphs, history charts, log parsing, `--usage` topology refresh, frame-rate sampling and sub-10-second cadence.
+AMD and Intel GPUs are a box in [the quality of life list](../Tasks/QoL.md).
 
-Whole-system CPU/RAM source observations measured roughly 0.5–1.5 ms across idle and bounded CPU-contention runs. The
-persistent Windows GPU/VRAM counter candidate returned `query_error`, took about 363 ms on first setup and is **not** in
-the product. The driver's library costs 0.08 ms a reading (4.5). No diagnostic or PID-scoped fallback was added.
+## 3. One owner, its cadence and dormancy
 
-System Stats is implemented as a normal product family. The family is activated by default so Setup and its pill are
-visible; the member remains disabled by default. One runtime-generation owner submits a low-priority sample only while
-at least one real retained-card lease is active; additional displays share its immutable snapshot. The cadence is
-fixed-delay from completion with a canonical 10-second minimum/default (user-adjustable slower); one sample may be in
-flight, and final release fences completion and closes/clears source ownership. Settings construction stays
-source-inert.
+`SystemStatsRuntimeService`, one per runtime generation, holds the lease count, generation, current immutable snapshot,
+source handles and one low-priority worker pulse while the count is above zero. No sampler per display or card, no QML
+poll timer, no second scheduler or monitoring framework without another consumer.
 
-The retained card can show CPU load, RAM percentage plus used/total, system uptime, aggregate Network ↓/↑ throughput and
-the GPU's load. Each metric has a canonical default-on presentation/monitoring checkbox. Disabled metrics are skipped
-inside the **same single sampler pulse** rather than spawning alternate samplers or merely hiding work. Enabled metric
-panels reflow through the shared horizontal/vertical `content_extent`: extra width opens text/value lanes, extra height
-above the authored baseline distributes panel spacing, and reducing height hides complete trailing panels rather than
-shrinking them all. The fixed panel/step baseline and a single retained metric-stack Edit role use the shared
-OverlayCard content padding to convert the family-local Y rail into the physical card paint boundary; Edit handles and
-real panel bottoms must never cross the bottom inset on Save/reopen or after uniform corner scale. Panel selection
-persists while cards are temporarily hidden, and reversing Y reflow restores those complete cards without republishing
-outer geometry. Direct-axis CUSTOM changes remain presentation state rather than Settings geometry. The metric-panel
-outline uses the scale-aware 1.25 px baseline so it visually joins the authored 5 px accent block without changing that
-accent.
+- Admitted only when `widgets.family_activation.system_stats`, `widgets.system_stats.enabled` and at least one card
+  consumer all hold. First lease starts and warms; further displays share the snapshot; the last release cancels the
+  cadence, fences the in-flight sample by generation and closes source state. Family deactivation and card disable force
+  release; open Settings and descriptor import acquire and construct nothing.
+- With no consumer: no sample, worker reservation, open query, baseline, QML animation or diagnostic service. Test it by
+  counters and owner cardinality, not by invisibility.
+- **Cadence:** fixed delay from completion; 10 seconds is the canonical minimum and default, slower up to one hour. A
+  faster one is forbidden. Changing the interval alters only the next one-shot; Uptime and Network make no timers. One
+  collection is in flight; a due edge meanwhile is skipped, never queued.
+- **One early reading after a start:** CPU and network are rates, so the second follows the first by one second, once
+  per start, else the card says nothing for ten seconds each time it returns. The GPU's first reading is taken when the
+  card begins to show. That one samples everything, so a CPU or network reading less than 0.9 s after the last keeps its
+  baseline and result, and the early second reading stays owed until taken.
+- Never on the GUI or Visualizer logical thread; use the managed worker at low priority.
 
-The card uses semantic Widget Theme roles, ordinary stacking/global-CUSTOM normalization and an original packaged
-monochrome gear/spanner header asset. The Widgets-page family pill sizes to its actual label instead of clipping `System
-Stats`. The temporary `--devstats` feature gate and parser token are retired, with one-time profile compatibility admission for the formerly
-hidden family without enabling its member. Installed soak/visual debt lives only in `Current_Plan.md`.
+## 4. Admitted sources
 
-## 1. Product goal
-
-Provide a quiet glanceable card for the user-selected subset of exactly these admitted public metrics:
-
-- whole-system CPU usage;
-- whole-system RAM usage;
-- system uptime;
-- aggregate network receive/transmit throughput;
-- the graphics card's load at full clock, where its driver tells it.
-
-Other hardware telemetry is not pending. AMD and Intel are a box in [the quality of life list](../Tasks/QoL.md).
-
-This is not Task Manager and not SRPSS diagnostics.
-
-The card should help a user answer “is the machine busy?” without becoming part of the load being measured.
-
-## 2. Explicit non-goals
-
-The product sampler must not collect or display:
-
-- SRPSS process RSS/USS/private memory;
-- process tree / child enumeration;
-- process/thread/handle counts;
-- per-process CPU/GPU tables;
-- per-process or disk IO enumeration/counters;
-- temperatures/fan sensors;
-- per-core graphs;
-- historical database/long-lived charts;
-- top-process lists;
-- diagnostic log parsing;
-- `--usage` heavy topology refresh;
-- continuous frame-rate sampling;
-- arbitrary user-configurable 100 ms / 1 s monitoring cadence.
-
-Do not turn product Settings into a telemetry-profiler surface.
-
-## 3. Architectural principle — event-owned lifetime, sparse sampled values
-
-Activation/dormancy should be event-owned. Usage percentages themselves are rate measurements and require observations
-over time, so a tiny bounded periodic sample while a consumer exists is acceptable and more truthful than pretending
-CPU/network utilization can be fully event-driven.
-
-Design target:
-
-```text
-card admission / retirement events
-        -> acquire/release one runtime-generation-shared sampler lease
-        -> while lease_count > 0, sample cheap OS-maintained counters every ~10 s
-        -> immutable accepted snapshot
-        -> all retained cards consume same snapshot
-```
-
-No QML polling timer. No timer per monitor. No sampler when lease count is zero.
-
-### Cadence
-
-- **10 seconds is the canonical minimum/default interval.** Settings may make the shared sampler slower, up to one hour.
-- **One reading comes early after a start:** CPU and network are rates and need two readings, so the second follows the
-  first by one second, once per start. Without it the card says nothing for ten seconds each time it comes back. The
-  GPU's first reading is likewise taken when the card begins to show, not at the next pulse. That one samples
-  everything, so a CPU or network reading that comes less than 0.9 s after the last keeps its baseline and its result,
-  and the early second reading stays owed until it was taken.
-- Faster-than-10-second product sampling is forbidden; the UI enforces the same minimum.
-- There is still exactly one fixed-delay owner. Changing the interval alters only its next completion-relative one-shot;
-  Uptime and Network never create their own timers.
-- One collection may be in flight. If a cadence edge arrives while it is still running, skip it; never queue telemetry
-  samples.
-- Sampling phase does not need wall-clock exactness. Low priority and bounded drift are preferable to competing with
-  visual presentation.
-
-## 4. Admitted source set
-
-### 4.1 CPU — admitted
-
-Prefer a whole-system OS cumulative-counter source where one cheap read gives total/idle/kernel/user time. Compute usage
-from the delta between the previous accepted sample and the current sample.
-
-Requirements:
-
-- no process enumeration;
-- no per-core enumeration unless a later feature explicitly justifies it;
-- first sample is “warming / unavailable” rather than inventing a percentage;
-- negative/reset/wrap anomalies reject that sample rather than displaying nonsense.
-
-An existing cheap library helper may be used only if measurement proves it does not invoke the expensive process-tree
-paths used by `--usage`.
-
-### 4.2 RAM — admitted
-
-Read one whole-system memory-status snapshot on the same sampling pulse:
-
-- used/total or used percentage;
-- no USS/private/process memory;
-- no extra cadence.
-
-### 4.3 Uptime — admitted
-
-Capture boot time once when the admitted source is constructed and derive elapsed system uptime on the existing sample
-pulse. No polling source, history or per-frame clock is required.
-
-### 4.4 Network throughput — admitted
-
-Read one aggregate OS network byte-counter snapshot on the existing pulse. The first observation warms a private
-baseline; subsequent receive/transmit rates are deltas divided by actual monotonic elapsed time. This performs no
-network request, per-process enumeration or adapter rediscovery and owns no second cadence.
+- **CPU:** one whole-system cumulative-counter read, delta from the previous accepted sample; no process or core
+  enumeration; the first sample is warming; negative, reset or wrap anomalies reject the sample. A library helper only
+  if measured not to take `--usage`'s process-tree paths.
+- **RAM:** one whole-system memory status on the same pulse; used/total, no process memory.
+- **Uptime:** boot time read once, elapsed derived on the pulse.
+- **Network:** one aggregate byte counter on the pulse, rates from deltas over monotonic time; no network request or
+  adapter rediscovery.
 
 ### 4.5 GPU — the driver's library admitted, Windows counters rejected
 
@@ -164,10 +63,10 @@ way up is not held either, so the first such clock counts only at two readings i
 more; a faster one replaces it. Until one was seen the named one stands in and the figure reads an eighth low. One
 owner: `core/gpu_load/number.py`.
 
-**The cost** (26 Dec, RTX 4090, driver 610.88, the machine under other load): a reading as the card takes it 0.08 ms in
+**The cost** (RTX 4090, driver 610.88, the machine under other load): a reading as the card takes it 0.08 ms in
 the middle, 95 of 100 under 0.17, longest 0.45; the driver's four calls are 0.045 of it. Its start is 14 to 39 ms, once.
 Both on the sampler's worker. The library is opened only once a card with the row begins to show, after the first
-picture, and goes with the last lease.
+picture, and goes with the last lease. A maker's library that costs over 0.1 ms a reading is not used.
 
 **A moment, not an average.** The driver keeps a history of the busy % (0.21 ms to read) and of the power, none of the
 clock, and a busy average does not go with one moment's clock. So one reading scatters: under an even load around 31 %,
@@ -179,99 +78,11 @@ one fresh start at the next pulse (a driver reset) while the row stays as it is;
 sampler, so the row does not flap. A driver that gave no reading is remembered for the process until one comes, so no
 place is kept for the row the next time. A machine without the driver never sees the row.
 
-## 5. Sampler owner
-
-One small product sampler owner coordinates the admitted source set.
-
-Current owner:
-
-```text
-SystemStatsRuntimeService  (one per runtime generation)
-    lease_count
-    generation
-    current immutable snapshot
-    cheap source handles/counter query
-    one low-priority scheduled worker pulse while lease_count > 0
-```
-
-Do not create one sampler per display/card.
-
-### Lease rules
-
-- first admitted card lease starts/warms the sampler;
-- additional displays reuse the same accepted snapshot;
-- last lease release cancels future cadence and closes/clears the admitted System Stats source state;
-- in-flight completion carries generation and is discarded after last-release/recreation;
-- family deactivation forces lease release;
-- ordinary card disable forces that card’s lease release;
-- Settings being open does not acquire a lease;
-- catalogue/descriptor import does not construct the sampler.
-
-The single runtime-generation service already shares accepted snapshots among display leases. Do not build an
-additional generic monitoring framework without another demonstrated consumer.
-
-## 6. Dormancy contract
-
-Implemented admission:
-
-```text
-widgets.family_activation.system_stats
-AND widgets.system_stats.enabled
-AND at least one admitted presentation consumer
-```
-
-Because this is presently one widget, do not invent a broad speculative `system` family with unused members merely for
-future symmetry. A same-name singleton family is acceptable if that best fits current family-activation machinery.
-
-With zero effective consumers:
-
-- no recurring sample;
-- no worker reservation;
-- no open PDH/performance query;
-- no retained history/baseline beyond what is needed to safely shut down;
-- no QML animation/callback keeping the card alive;
-- no diagnostic `--usage` service activation.
-
-Dormancy must be tested by counters/owner cardinality, not inferred because the card is invisible.
-
-## 7. Threading / scheduling
-
-Sampling must not run on the GUI thread or Visualizer logical-cadence thread.
-
-Use the existing managed worker infrastructure at low priority if it can schedule a sparse one-shot without creating a
-new permanent worker/thread. The owner schedules the next sample only while it still has a lease.
-
-Prefer:
-
-- OS calls with bounded constant work;
-- no Python loop over processes/threads/adapters each pulse;
-- persistent counter handles only when they materially avoid rediscovery cost;
-- close/recreate handles cleanly on runtime generation change or source failure;
-- skipped sample over queue growth.
-
-Do not add a second general scheduler framework for this card.
-
 ## 8. Accepted snapshot
 
-The landed cross-thread payload is tiny and immutable:
-
-```text
-SystemStatsRuntimeSnapshot
-    revision
-    accepted_monotonic
-    CpuRamSample  # historical class name retained for compatibility
-        cpu_status / cpu_pct | None
-        ram_status / ram_used_bytes / ram_total_bytes | None
-        uptime_status / uptime_seconds | None
-        network_status / network_rx_bps / network_tx_bps | None
-        gpu_status / gpu_load_pct / gpu_clock_mhz / gpu_power_w | None
-```
-
-Formatting (GB strings, whole-number percentages, labels) belongs in neutral preparation/presentation, not the source
-collector.
-
-Unchanged values may still advance accepted age/revision if needed for freshness, but presentation should not rebuild
-its tree just because another 10-second sample arrived.
+`SystemStatsRuntimeSnapshot`: `revision`, `accepted_monotonic` and a `CpuRamSample` (name kept for compatibility) with a
+status and value each for CPU percent, RAM used/total, uptime seconds, network rx/tx and GPU load, clock and power.
+Formatting belongs to preparation and presentation. A new sample alone rebuilds no QML tree.
 
 ## 9. Product UI
 
@@ -291,6 +102,10 @@ NETWORK                          ↓ 6.20 MB/s
                                  ↑ 340 KB/s
 ```
 
+No graphs or history, integer percentages, optional finite easing between samples, no cadence or architecture commentary
+on the card. A value change never changes preferred geometry, and a warming or unavailable metric keeps the card's
+architecture; only the GPU's row leaves, whole.
+
 The rows' order has one owner, `ROW_ORDER` in `rendering/quick/widgets/system_stats.py` (the model's `rowOrder`), for
 the card and for the rows over the fullscreen Visualizer. The GPU stands second, so that it is seen: a card too low for
 every row drops them from the end, and the GPU's is among the last to go.
@@ -306,21 +121,6 @@ size saved without a logical box (corner, wheel, a moved part) holds the height 
 Edit and in Arrange (`entry_with_its_box`), so it is drawn at the scale it was given. The tooltip stands under the GPU's
 row, or over it where there is no room, in the theme's tooltip colours. UPTIME and NETWORK have no bar: their text
 stands in the middle of the row.
-
-No cadence/rejection/architecture commentary belongs on the user-facing card.
-
-Exact labels/layout are eyes-on work, but principles are binding:
-
-- no scrolling graphs/history in v1;
-- no twitchy decimal percentages; integer display is enough unless evidence says otherwise;
-- small presentation easing between accepted samples is optional, finite and purely visual;
-- displayed value changes do not change preferred geometry;
-- canonical metric-selection checkboxes decide which underlying observations are sampled and which panels are rendered;
-  they do not create a second sampler/cadence;
-- authored geometry remains stable, while shared CUSTOM `content_extent` may redistribute enabled panels horizontally or
-  vertically without mutating those settings;
-- the admitted metrics do not collapse into a different card architecture when one value is warming or unavailable; only
-  the GPU's row leaves, whole.
 
 ### 9.1 Over the fullscreen Visualizer
 
@@ -352,36 +152,22 @@ Opacity stand on the Fullscreen page, place and size in Fullscreen Edit.
   in beside it; the other overlays keep below the hint where System Stats does not stand (`topRightReserve`).
 - **Edit** has a part for it only while it is shown.
 
-## 10. Icon contract
+## 10. Icon
 
-System Stats uses the landed **project-owned monochrome gear + spanner icon** through the normal resource/build/package
-path. Tint/opacity follows existing header/icon semantics. Do not replace it with a fetched web icon, icon-font
-dependency or family-local loader.
+The project-owned monochrome gear and spanner asset, through the normal resource path, tinted by header/icon semantics.
+No web icon, icon font or family loader; it owns no animation or surface. The Widgets-page family pill sizes to its
+label.
 
-The icon is decorative identity only; it owns no animation cadence or accelerated surface.
+## 11. Card, scaling and child roles
 
-## 11. Retained Quick / ordinary normalization
+An ordinary retained card under the [widget guide](../Guides/10_WIDGET_GUIDELINES.md): uniform corner/wheel resize plus
+both `content_extent` axes, shared theme, stacking, global `CUSTOM` and edit mode, no family layout manager. The shared
+`OverlayWidget` authored-root transform is always enabled, but its **effective scale is 1.0** after an axis-only gesture
+has updated the logical extent; only a corner or wheel scale gives a non-unit outer/logical ratio. Never infer the
+gesture from two dimensions differing during separate Qt property updates: that can shrink the whole scene during a
+Y-only drag. Do not make a custom-GL card of it; QML rectangles, text and bars suffice.
 
-System Stats uses the same ordinary retained-card rules as the mature widgets:
-
-- one retained Quick component inside the existing engine/window;
-- stable item identity;
-- descriptor uses the shared uniform **corner/wheel** outer-resize contract plus horizontal/vertical `content_extent`
-  axes. The shared `OverlayWidget` authored-root transform is always enabled, but its **effective scale is 1.0** when an
-  axis-only gesture has updated the corresponding logical extent. Only a real corner/wheel scale produces a non-unit
-  outer/logical ratio. Do not infer the gesture from whether two dimensions happen to differ during separate Qt property
-  updates; that can make a Y-only drag temporarily shrink the whole scene;
-- side extent reflows enabled metric panels only; corners/wheel remain uniform and shared Restore Size clears extent
-  back to authored geometry without changing X/Y/display;
-- shared whole-card normalization/40% floor outside family side-drag policy;
-- global CUSTOM disables authored stacking/adjacency globally;
-- non-CUSTOM shared stacking/auto-fit;
-- shared Widget Theme/Style Overrides/card border/header/glow semantics;
-- shared edit-mode ownership;
-- no family-specific layout manager or theme cascade.
-
-CUSTOM child editing uses the same descriptor/session/persistence owner as the other retained widgets. The stable role
-set is:
+The stable child roles are:
 
 ```text
 header
@@ -389,91 +175,37 @@ header_separator
 metric_panels
 ```
 
-`header` owns the header position, size and semantic left/right orientation. Flipping it also reverses the authored
-label/detail/value/accent placement inside every enabled metric card without creating separately movable label or value
-proxies. `header_separator` owns the visible horizontal line; its larger Edit hit surface tracks the actual painted
-stroke. `metric_panels` is **one editable block** enclosing the entire visible CPU/Memory/Uptime/Network stack (and the
-GPU's row while it is there) and the gaps between enabled cards. Moving or scaling it projects the same geometry record
-onto all enabled cards and scales their shared gaps with their height. The metric internals retain their QML-authored
-positions relative to their own card; they do not have their own CUSTOM Edit handles or persisted role geometries.
+`header` owns header position, size and left/right orientation (flipping also reverses label/detail/value/accent
+placement inside every card). `header_separator` is the painted line, with a larger Edit hit surface tracking the
+stroke. `metric_panels` is **one block** round the whole visible stack and its gaps: moving or scaling it projects one
+geometry record onto all enabled cards and scales the gaps with their height. Metric internals have no handles or
+records of their own, and old per-metric records are not repurposed. The retained Edit delegate reads
+`childNormalizationWidth`/`childNormalizationHeight`; samples do not rebuild the role array.
 
-**Y compaction and complete-panel admission:** the selected metrics remain the canonical monitored set; reducing card
-height or resizing the grouped metric block must not change Settings or sampler selection. The family keeps each panel's
-baseline height/step while the logical height contracts, rather than recomputing panel height from the new outer extent;
-a taller-than-baseline card may expand panel spacing/height. It admits only complete leading panels that fit above the
-authored bottom margin. An incomplete trailing card is hidden as a whole, and reappears when the Y extent increases.
-This presentation-only count does **not** feed back into panel height, preferred outer size, a parent-growth requirement
-or the shared CUSTOM owner. The one retained grouped Edit target follows the requested stack continuously up to the same
-card paint boundary, retaining a resize surface while later panels are hidden; its visible rectangle may reserve empty
-space for a hidden trailing card. There is no per-panel handle, repeated delegate creation, poll or new persistence
-field. Save/reopen must agree with that painted boundary, not an unclipped logical stack.
+**Y compaction:** reducing height or resizing the block changes no Settings or sampler selection. Panels keep their
+baseline height and step while the logical height contracts (a taller card may expand them), only complete leading
+panels that fit above the bottom margin are shown, and an incomplete trailing one is hidden whole and returns with
+height. That count never feeds panel height, preferred size, parent growth or the `CUSTOM` owner. The grouped Edit
+target follows the requested stack up to the same paint boundary, so it may reserve empty space for a hidden panel. Edit
+handles and real panel bottoms never cross the bottom inset (converted from the family-local Y rail with the OverlayCard
+content padding), on Save, reopen or corner scale. The panel outline uses the scale-aware 1.25 px baseline so it joins
+the 5 px accent block.
 
-The three-role semantic array remains stable when the metric subset, panel extent or authored normalization changes. Its
-retained selected Edit delegate reads `childNormalizationWidth`/`childNormalizationHeight` on the family root; repeated
-CPU/Memory/Uptime/Network samples do not reconstruct Edit roles. All metric cards share the same family-owned group
-reflow and the shared CUSTOM owner persists only its block geometry.
+Samples emit `sampleChanged`, child edits `customGeometryChanged`, parent reflow only `contentExtentChanged`, which
+invalidates `authoredWidth`/`authoredHeight` without republishing labels or configuration. Dragging never wakes the
+sampler; a sample never republishes child geometry.
 
-These three roles persist through the ordinary CUSTOM `size_payload.child_geometry` carrier; Restore Size returns
-them to the authored geometry without changing metric-selection Settings. Old per-metric child edit records do not
-participate in the current layout. They are not repurposed as independent label/value/track layout authorities.
+## 12. Settings
 
-The sampling edge remains separate from editing: accepted runtime samples emit `sampleChanged`, child edits emit
-`customGeometryChanged`, and changes to the parent logical reflow box emit only `contentExtentChanged`. That last narrow
-signal invalidates `authoredWidth`/`authoredHeight` without republishing unchanged metric labels, font, colour or
-configuration values on each pointer sample. Dragging/resizing child roles must not start/stop/wake the sampler, and a
-10-second sample must not rebuild or republish child geometry.
+Family activation, Enabled, Position/Monitor, ordinary font controls, default-on CPU, Memory, Uptime, Network and GPU
+Load checkboxes (they decide what is sampled and rendered, inside the one pulse; panel selection persists while cards
+are hidden), one Update Interval (10 s to one hour) and Show Over Fullscreen Visualizer (off). Expose no worker
+priority, counter backend, diagnostic fields, history length or provider strategy. Defaults live only in
+`core/settings/default_settings.py`.
 
-Do not create a custom-GL card merely because the data resembles a performance HUD. QML rectangles/text/bars are
-sufficient.
+## 13. Failure
 
-## 12. Settings contract
-
-Canonical Settings/default state is landed and limited to:
-
-- family activation entry;
-- Enabled;
-- Position / Monitor;
-- ordinary font family/size controls consistent with other families;
-- default-on CPU, Memory, Uptime, Network and GPU Load metric checkboxes;
-- one user-facing Update Interval in seconds, canonical default/minimum 10 and maximum one hour;
-- Show Over Fullscreen Visualizer, off by default (9.1).
-
-Do not expose worker priority, counter backend, diagnostic process fields, history length or rejected hardware-provider
-strategy. The interval control changes the one existing shared fixed-delay owner; it does not create another timer.
-
-Defaults live only in `core/settings/default_settings.py`; derived snapshot/SST outputs must be regenerated/audit-gated.
-Any new bucket ids participate in canonical UI-state schema with closed-by-default, one-open local scope.
-
-## 13. Failure / fallback policy
-
-If the GPU does not read well, its row leaves and the rest stays (4.5). A maker's library that costs over 0.1 ms a
-reading is not used.
-
-If CPU/RAM itself cannot meet the burden bar:
-
-- shelve System Stats.
-
-Do **not** respond by:
-
-- sampling on the UI thread;
-- hiding expensive calls behind 30–60 second pauses and calling them free;
-- reducing Visualizer cadence/reactivity;
-- inventing a durable stale-cache layer for sampled values instead of retaining the last accepted in-memory snapshot
-  honestly;
-- using `--usage` diagnostics as a silent fallback;
-- leaving a warm sampler resident while the card is disabled.
-
-## 14. Acceptance summary
-
-Current implementation contract (installed validation status lives in `Current_Plan.md`):
-
-- one shared sampler feeds every card instance;
-- 10-second minimum/default cadence remains sufficient; slower user-selected intervals are allowed;
-- no consumer means literally no recurring product telemetry work;
-- CPU/RAM sources avoid process/thread enumeration;
-- the GPU is read through its driver's library alone, and nothing of it is loaded before a card shows it;
-- no diagnostic `--usage` service or heavy collector is reused;
-- ordinary widget normalization/theme/CUSTOM contracts are inherited;
-- the header has a canonical themed glyph or project-owned gear+spanner asset without a new icon subsystem;
-- contention A/B shows no meaningful Visualizer freshness/reactivity/presentation-tail regression;
-- the widget remains observably cheaper than the diagnostic system it was inspired by.
+A GPU that does not read well loses its row only (4.5). If CPU or RAM cannot meet the cost bar, shelve System Stats. Do
+**not** answer by sampling on the GUI thread, hiding a costly call behind a long pause, lowering Visualizer cadence,
+inventing a stale cache (the last accepted in-memory snapshot is kept honestly), falling back to `--usage`, or leaving a
+warm sampler while the card is off.

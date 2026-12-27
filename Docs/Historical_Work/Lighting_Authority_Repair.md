@@ -1,11 +1,32 @@
-# Extruded Bubble | Physical lighting authority and BEAM/SCENE coverage repair
+# HISTORICAL WORK: Extruded Bubble lighting authority repair
+
+## Summary
+
+The source audit and repair design for BEAM and SCENE lighting. Built: the independent Lighting Coverage choice and
+SCENE's light extent. Rejected: a lateral cone and world-field march on BEAM. The rules that hold are on the
+[builder's page](../Reference/Extruded_Bubble/README.md); going on starts from a concrete lighting fault.
+
+## Index
+
+- [Record](#record)
+- [Preserved BEAM/SCENE repair contract](#preserved-beamscene-repair-contract)
+- [Source audit, corrected owners and remaining
+  contradictions](#source-audit-corrected-owners-and-remaining-contradictions)
+- [Authoritative physical-light contract (repair design)](#authoritative-physical-light-contract-repair-design)
+- [Delivery boundaries and acceptance](#delivery-boundaries-and-acceptance)
+- [Separate and higher-confidence SCENE-cluster evidence
+  (G07/G08/G09/G32)](#separate-and-higher-confidence-scene-cluster-evidence-g07g08g09g32)
+- [SCENE controller geometry and remaining physical-light
+  work](#scene-controller-geometry-and-remaining-physical-light-work)
+
+## Record
 
 **Historical repair contract and regression evidence.** Extruded Bubble is accepted; this document retains the detailed
 lighting mechanisms, rejected alternatives and reproduction evidence. It is not a live checklist and does not recreate
 the retired recovery queue. Any "open", "current candidate" or unaccepted wording below describes the historical repair
-checkpoint, not present EB task status. Preserve the full EB-L/F/S/B/C/D/A/P failure inventories and the earlier R-series
-investigation as regression evidence. An implementation, compilation, plausible still, or GPU benchmark
-cannot become `[x]` without operator or capable local visual-agent acceptance.
+checkpoint, not present EB task status. Preserve the full EB-L/F/S/B/C/D/A/P failure inventories and the earlier
+R-series investigation as regression evidence. An implementation, compilation, plausible still, or GPU benchmark cannot
+become `[x]` without operator or capable local visual-agent acceptance.
 
 ## Preserved BEAM/SCENE repair contract
 
@@ -191,12 +212,12 @@ light coverage, P1/P7 and large/small cards. No narrow patch arrays, no camera
 following, no unexplained bubble loss, stable per-ID fades and native GPU
 p95/p99 within measured budget. A corrected RNG histogram alone is not enough.
 
-**Status:** lighting authority/optics [ ] (partial Surface/Deep analytic-direction and emitter/proxy-radiance candidates only);
-BEAM restoration [~] (working-tree shader comparison; historical mapping/full-backdrop and moving parity still open);
-SCENE world shaft density [~] (source/radial helper proof; continuous support, fan-only attenuation and moving art/cost still open);
-lighting coverage [~] (implemented independent selector/width; moving art and complete optics unaccepted); SCENE clustering [~] (operator visually
-rejected); inherited-cohort explanation [ ] (test hypothesis); surface exit [ ]
-(open independent regression); all legacy EB visual failures remain unchanged.
+**Status:** lighting authority/optics [ ] (partial Surface/Deep analytic-direction and emitter/proxy-radiance candidates
+only); BEAM restoration [~] (working-tree shader comparison; historical mapping/full-backdrop and moving parity still
+open); SCENE world shaft density [~] (source/radial helper proof; continuous support, fan-only attenuation and moving
+art/cost still open); lighting coverage [~] (implemented independent selector/width; moving art and complete optics
+unaccepted); SCENE clustering [~] (operator visually rejected); inherited-cohort explanation [ ] (test hypothesis);
+surface exit [ ] (open independent regression); all legacy EB visual failures remain unchanged.
 
 
 ## SCENE controller geometry and remaining physical-light work

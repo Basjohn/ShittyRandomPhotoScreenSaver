@@ -32,13 +32,13 @@ prepositions lowercase, short tags in ALL CAPS, user data (paths, URLs, addresse
   is listed with the resolution Windows shows and its scale (`2560 × 1440 · 150%`), read from the monitor
   (`core/windows/monitor_resolution.py`), never Qt's rounded logical size. Leaving the page (and Finish) with exactly
   one display selected routes every widget the saver could not show onto it (`route_widgets_to_single_monitor`: numbered
-  routes elsewhere move; `ALL` stays; authored restore routes follow). Below, one row each (26 Dec): how a picture fits
+  routes elsewhere move; `ALL` stays; authored restore routes follow). Below, one row each: how a picture fits
   (`display.mode`; the three names and their words are the Display page's own table,
   `ui/tabs/display_tab.py:PICTURE_FITS`), the same picture on every display (`display.same_image_all_monitors`; asked
   only with more than one display connected, greyed while only one is on) and Protect an OLED Screen
   (`accessibility.pixel_shift.enabled`; its rate stays on the Accessibility page).
 - Interaction: Dashboard builds keep interaction on, so the screensaver-only choice is greyed with a tooltip.
-- Pause (17 Dec, `ui/onboarding/pause_page.py`): Auto-Pause and Auto-Resume side by side, under a strip that draws the
+- Pause (`ui/onboarding/pause_page.py`): Auto-Pause and Auto-Resume side by side, under a strip that draws the
   result (Playing, what pauses it, PAUSED, what resumes it, Playing; by hand where nothing is chosen). The rows are the
   Accessibility page's own tables (`AccessibilityTab.AUTO_PAUSE_ROWS`, `AUTO_RESUME_ROWS`, `PAUSE_TIPS`), each with one
   line on what it does, so a trigger added there needs its line in `DETAILS`. A choice is hidden while the switch above
@@ -122,7 +122,7 @@ opens), where Apply saves directly; Layout Slots and Reset Widget Layouts sit be
 Layout** pill. Its second pill, **Context Menu** (`ui/onboarding/context_menu_section.py`), chooses the rows of the
 saver's right-click menu beside an inert preview of it (`ui/widgets/context_menu_preview.py`; Spec, "What the
 right-click menu holds"); the preview goes under the rows where both do not fit. Quick Start keeps only the setup
-summary, Run Guided Setup Again and Hide Guided Setup From Now On.
+summary and Run Guided Setup Again.
 
 The canvas uses the saver's own geometry, so boxes land where they are drawn:
 
@@ -235,7 +235,7 @@ imported or run by onboarding.
 - Visualizer mode previews (`visualizer_<mode>.png`) are cut from the operator's unshipped
   `tools/onboarding_sources/Visualizers.png`; Voxel Sphere has no card there, so it keeps its background inside a drawn
   frame. Without the sheet, a rebuild keeps the committed previews. Modes the sheet does not show render through the
-  production GL host (`_RENDERED_VISUALIZER_PREVIEWS`); Waveform Ribbon first primes its path history through the same
+  same native host (`_RENDERED_VISUALIZER_PREVIEWS`); Waveform Ribbon first primes its path history through the same
   capture on a fixture passage (`_PREVIEW_PRIMING_SECONDS`). Rendering only the Visualizer previews:
   `--widgets-only --family visualizers`, then `tools/onboarding_sheet_previews.py` (restores the sheet's
   `widget_visualizers.png` and assembles the manifest), then `tools/regen_qrc.py` after adding any new file to
@@ -248,9 +248,9 @@ imported or run by onboarding.
   `--visualizer-mode`, renders the recorded modes with them, a run's own options win for that run, and
   `onboarding_sheet_previews.py` leaves recorded modes alone. A recorded preset the catalogue no longer has falls back
   quietly to the mode's default; a recorded wallpaper missing on the machine keeps the committed preview. Every rendered
-  preview seeds its mode's generator (`_PREVIEW_SEED`), so Bubble's frame repeats. The 12 Nov 2026 Bubble, Extruded
-  Bubble and Extruded Spectrum previews are those runs (plan 1D.1); the committed Bubble PNG predates the seed. The page
-  shows a narrow mode list (sized to its longest name, never truncated) with the selected mode's preview beside it.
+  preview seeds its mode's generator (`_PREVIEW_SEED`), so Bubble's frame repeats. The committed Bubble PNG predates the
+  seed. The page shows a narrow mode list (sized to its longest name, never truncated) with the selected mode's preview
+  beside it.
 - Widget previews render at 2x device pixels (the sheet is a 2x screenshot and is cut at native size). Settings
   shows them at no more than one source pixel per physical pixel (`ImagePanel(..., upscale=False)`), so small cards
   stay sharp at their true size instead of being stretched.
@@ -264,18 +264,7 @@ imported or run by onboarding.
 - Captures wait for decoded logos, avatars and artwork and for artwork fades; a readiness failure is a capture failure,
   not permission to ship a blank placeholder. Lossless PNG, except the transition strips: photographs, JPEG at quality
   95 with full colour resolution (`STRIP_JPEG`; lossless they came to 42 MB, and WebP's halved colour smeared edges). 32
-  MiB budget (raised from 24 MiB on 2026-10-10: each transition strip adds about 1 MB and the planned T5-T10 transitions
-  must fit); a rebuild removes generated files the new set no longer contains.
-
-**Stills audit, 2026-10-31.** Consumers: `widget_<family>.png` (Widgets page), `visualizer_<mode>.png` (every registered
-mode is offered; none missing or orphaned), the manifest's 28 transition strips plus
-`transition_source/destination.png`. Fresh foundry renders matched every transition strip and `widget_clocks.png`
-byte-for-byte in effect (mean difference 0.00); the Ready page's menu was a capture too and is drawn live since 23 Dec
-2026 (`ContextMenuPreview(lit=...)`). The four rendered mode previews were stale against their modes' current look and
-were regenerated: Extruded Bubble (Ember Drift after the recovery), Extruded Spectrum (current first preset),
-Oscilloscope (trace under the card border) and Shockwave Grid (current terrain). Sheet-cut previews (other widgets;
-Spectrum, Bubble, Dev Curve, Sphere) follow the operator's unchanged sheets and were left as they are; refreshing them
-needs new operator screenshots.
+  MiB budget (each transition strip adds about 1 MB); a rebuild removes generated files the new set no longer contains.
 
 The build resource prerequisite checks the preview sources and operator-provided
 `ui/assets/onboarding/source/SRPSSWitch.png`, then regenerates the binary `ui/resources/onboarding_assets.rcc` pack when
@@ -284,53 +273,6 @@ stale. Runtime registers that pack through `QResource` only when Guided Setup ex
 content-sized CUSTOM downgrade behavior. The mechanisms behind the 2026-09-27 review's defects are recorded in
 `Docs/Contracts.md`.
 
-## Optional operator-triggered physical review
+## Physical review
 
-The implemented feature is operator-accepted. Use the following checklist only if reopening a specific Guided
-Setup/Quick Start concern or when requesting fresh installed proof:
-
-- [ ] fresh/no-source automatic Guided Setup; Witch artwork and exact welcome copy;
-- [ ] source requirement;
-- [ ] Just Make It Work → exact lazy prompt → both choices;
-- [ ] Skip from the header with unsaved changes: Keep Changes, Discard Changes (theme reverts), Stay In Setup;
-- [ ] nothing is saved before Finish (close Settings mid-way and reopen);
-- [ ] Welcome → Import Settings? by category (an import finishes the wizard);
-- [ ] Sources buckets, a custom feed address, clicking displays in the diagram, Interaction greyed on Dashboard;
-- [ ] Widget Setup: Clocks face/timezones, Weather location and Show 5-Day Forecast, Steam shows a saved connection,
-  Gmail notification sound + Test;
-- [ ] live Theme switch; monitor selection; Interaction demo; Pause choices and their strip;
-- [ ] widget previews and selections;
-- [ ] one Steam/Gmail/Weather/Reddit/FEEDS setup path, including the D1 message when started by Windows as the
-      screensaver;
-- [ ] transition and Visualizer mode previews (sharp at your DPR; the transition list does not scroll on hover);
-- [ ] saver right-click → Images → Save Image (first save adds Pictures/SRPSS Collections to sources);
-- [ ] Arrange geometry: after a full settings delete and the wizard, the boxes match the saver's cards on each display
-  and DPR (sizes, Visualizer docked to Media, stacked cards apart, Weather at its with-data height); move one, Apply,
-  and every widget lands where it was drawn; width-only/height-only on a card and on the Visualizer land exactly;
-  with two displays and Media on ALL there is one Visualizer; turning a display on while Arrange is open shows it;
-- [ ] Arrange: free-place and scale a never-moved widget (it keeps its real size on the saver); move, scale and
-  reassign the display of an already-customised widget; tick and untick Free placement; load a layout slot (Apply and
-  Cancel); save to a slot, then load it on the saver with its number key;
-- [ ] Arrange: move a widget and, without Apply, close Settings (and separately: switch tab, press Escape, start Guided
-  Setup) — the Apply/Discard/Stay popup appears each time; Stay keeps the draft and Layout in view; Apply shows the
-  move on the saver; Discard drops it. In Guided Setup's Arrange step the same popup appears on Back and on Next;
-- [ ] Finish & Run from standalone Settings (Windows Screen Saver Settings → Settings, or the Dashboard Settings
-  launch), from Settings opened on the running saver, and from a saver launch that opened Settings for missing sources:
-  each saves and starts (or resumes) the saver with the new settings; Finish only saves;
-- [ ] Runtime Edit on first run or offline (Weather still loading): Save without touching Weather; once data arrives,
-  Weather grows to its full card instead of shrinking inside a short box;
-- [ ] Ready step: the Settings / Edit Widget Layout menu sits beside the summary in the theme's colours, with no
-      scrollbar;
-- [ ] Widget Setup → Gmail: labelled rows with Steam's spacing, green "Connected" when a connection is saved, the volume
-  slider in the Settings style;
-- [ ] Reddit narrower than its header plus refresh glyph (a long subreddit name, ~340 px): the ↻ glyph hides instead of
-  overlapping, and comes back when widened;
-- [ ] Arrange sizing matches Runtime Edit: scale a card up with Ctrl+wheel in Edit mode, Save, then one Ctrl+wheel notch
-  down in Arrange returns it to the same place (top edge and centre fixed); a corner drag scales about the same point;
-  the Visualizer's corner changes width and height together; width/height on Reddit, Gmail or Friend Pulse stops where
-  the card still fills its box;
-- [ ] Runtime Edit sees Layout (Arrange) changes, and Layout sees a later Runtime Edit change;
-- [ ] child edits survive parent manipulation;
-- [ ] final runtime start;
-- [ ] Settings → QUICK START lazy reopen;
-- [ ] no network or provider work while Quick Start, Layout and Arrange are closed.
+The feature is accepted; its optional physical scenarios are one entry of [the watchlist](../Tasks/Watchlist.md).

@@ -1,55 +1,15 @@
 # Visualizer Studio
 
-Current owner reference for the reusable in-process authoring Studio (`ui/studio/`). It records what is true in
-source now; open acceptance work (mock parity, hardware window checks, further adapters) lives only in
-`Docs/Tasks/Waveform.md` 7.1. The viewport decision is recorded below ("Studio viewport decision"); the operator's
-interface concept was `Docs/Audits/SRPSS_Waveform_Studio_Design_Pack_2026-11-03.zip` (not in the repository today).
+The owner reference of the in-process authoring Studio (`ui/studio/`): what is true in the source now. Open work (mock
+parity, hardware window checks, further adapters) is in [Waveform](../Tasks/Waveform.md) 7.1.
 
-### Studio viewport decision (5 Nov 2026, moved here from the Waveform Studio and Reactivity Audit, deleted 11 Dec)
-
-**Superseded:** the Studio draws through the native route now (`ui/studio/native_viewport.py`, section 2's table); the
-Python render node chosen here is gone. The reasons against the production item still hold.
-
-Chosen then: **(a) a Studio-owned inline `QSGRenderNode`** (`ui/studio/viewport.py`) whose render-thread renderer is
-the mode adapter's; for Waveform that renderer wraps the production `QuickWaveformRibbonRenderer` (its own
-`WaveformScene`) and is fed a `WaveformRibbonFrame` built exactly as `capture_waveform_ribbon` builds it, from the
-Studio's own `WaveformRibbonFrameRuntime`/`WaveformDynamics`. This supersedes the "offscreen target + present as
-texture / readback" first slice.
-
-- **Why not (b) the production `VisualizerRenderItem`:** it is bound to a `VisualizerSnapshotBridge`, runtime
-  identities, `ResolvedVisualizerPresentation` card shell/clip SDF and mode registry resolution. A Studio bridge
-  would have to forge runtime identities and presentation for a non-runtime surface; the render node, mode
-  renderer and `WaveformScene` are the parts that carry visual truth, and (a) reuses exactly those.
-- **Why not `QQuickFramebufferObject`:** an extra FBO + texture node and a copy per frame; the production scene
-  already renders into its own scene target and composites through the item quad, so it can draw inline.
-- **No readback, no rebuild per edit:** pixels go straight to the window framebuffer. The GUI thread evaluates at most
-  once per Quick frame (`afterAnimating`), only when an edit, scrub or playback moved; a live drag re-publishes the
-  current instant (dt = 0) and the gesture end replays exactly (while playing it plays on). Renderer resources live
-  across edits; GL is released on `sceneGraphInvalidated` / node release with the scene-graph context current.
-- **Measured** (`tools/waveform_studio_capture.py`, hidden `QQuickRenderControl`, 1600×900, Preset 3, Peak fixture,
-  system load not controlled, glFinish per frame, playing): whole Studio frame p50 17.0 ms / p90 19.9 ms (QML shell +
-  production scene + one logical step); one logical evaluation step p50 2.9 ms / p90 6.5 ms. Relative only: GPU timer
-  queries and a no-scene control are still open. A backward scrub replays from the fixture start (≈1.3 ms per logical
-  step; a full 10 s synthetic fixture ≈0.9 s); forward scrubs are incremental. The threaded visible window was not
-  measured (no visible windows in probes).
-
-**Settings lifecycle (6 Dec source reconciliation):** the Dashboard now uses the engine-owned asynchronous Settings
-session; other profiles retain their existing route until promoted. The full target is in
-`Docs/Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md`; remaining nested-Studio and profile checks are
-owned by `Current_Plan.md` L5. References below to `QDialog.exec()` describe the legacy route, not a requirement to
-reintroduce it on the Dashboard. `WindowPresence` and the session must preserve **Settings-concealed-while-Studio-open**
-experience, not display two editor windows simultaneously. Settings remains visible until the Studio is revealed (the
-content-ready reveal, section 4 Lifecycle: its preview has drawn, at most 1.5 s after its first frame), then is fully
-concealed/non-interactive for the entire Studio lifetime; mode-to-mode Studio changes must not briefly reveal it. On
-exit restore the SAME Settings QWidget with page, scroll, preset and undo unchanged, using the existing one-transition
-under-Studio non-activating reveal, layered HWND repaint/exposure and foreground activation only after Studio
-destruction. Never replace concealment with ordinary OS minimization, a taskbar button or a second Settings window.
-Adapt the `exec()`-dependent modal/WindowPresence lifecycle to asynchronous Settings, keeping existing resource fences
-and the one logical Visualizer. **Automated real Qt GUI tests** must verify visibility, focus/Z-order, HWND identity,
-first present, each exit/failure path, lack of double flicker and absence of a frozen-but-clickable Settings window; no
-routine operator check. Preserve the operator's Studio previews, undo and editable presets; secure/ unknown desktop
-Settings keeps its current admission/exit route and cannot acquire an additional unproved live Studio window. All
-existing Studio focus, stop, frame and error tests continue to bind until replaced by stronger shared-controller proofs.
+- **The viewport draws through the native route** (`ui/studio/native_viewport.py`). Rejected: the production
+  `VisualizerRenderItem` (it needs forged runtime identities and card presentation for a surface that is no runtime) and
+  `QQuickFramebufferObject` (an extra texture and copy a frame).
+- **Settings stays concealed while a Studio is open**, never a second editor window, never minimised, and comes back as
+  the same window with page, scroll, preset and undo (section 4). Real Qt GUI tests prove visibility, focus and order
+  and every exit path; no operator check. The engine-owned Settings session:
+  [Live Settings](../Future_Work/Live_Settings_Transactional_Runtime_2026-11-23.md).
 
 ## 1. What it is
 
@@ -63,45 +23,12 @@ The framework is mode-neutral: nothing outside an adapter module names a mode's 
 registering an adapter; every other piece (shell, session, transport, viewport host, Settings link, theme) is shared
 and must not be copied per mode.
 
-## 2. Module ownership### Studio admission for the six approved primitive integrations (23 Nov 2026)
+## 2. Module ownership
 
-When the already-native Extruded Bubble, Waveform Ribbon and Neon Lake receive
-the **six optional** integrations documented in Current Plan's N4/N6 art box,
-the new features **must appear inside their existing registered Studios** as
-real production controls. This is not deferred UI polish. A feature is not
-finished with just shader flags, a screenshot or a saved demonstration preset.
-
-Every integration has one canonical typed mode-settings owner and proper
-Studio adapter bindings/instruments. The Studio must expose enable/availability,
-useful independent visual controls (geometry, distribution, material, light,
-colour, depth and quality as relevant), as well as **distinct controllable
-musical-response mappings** for the particular effects (quiet-to-peak
-influence, timing and motion/emission/intensity where physically meaningful).
-Group controls discoverably; resolve any unavailable Vulkan-only feature
-through the normal capability rules instead of silently dropping a control
-or disabling the whole legacy mode. Preview, response curves, live recorded
-music, undo/redo, Save/Cancel, Custom, Save To Preset and restart follow
-the same values through one production renderer/logical owner.
-Synthetic engine-owned fixture/control traces prove binding and dynamic
-response. Avoid fixed visualizer-specific DSP assumptions, invented clocks
-and UI-only defaults.
-
-**Presets are not tests (operator, 23 Nov):** the eventual six new
-demonstration presets are mutable artistic examples. No test may open,
-read, snapshot, count, hash, compare, pin or depend on the contents,
-schema, filename/slot or pixels of ANY real curated/operator preset,
-including the new six. Tests requiring save-as or schema cases must
-write their own synthetic ephemeral preset-shaped files and drive the
-real production Studio code through them. Real presets can be changed
-without changing tests. Any WebPs of real looks are optional human
-inspection records, not automated image goldens.
-
-**Ordering:** native port of the original host mode, N5.8 native
-Studio preview/capture path and NF must be accepted **before** these
-six integrations enter product work. Building/proving independent
-high-potential GPU primitives on the parallel track does not block NF.
-
-
+A new feature of a mode with a Studio appears in it as real controls: typed settings with adapter bindings, its
+availability by the capability rules (a Vulkan-only control is shown as such, never dropped), its own music-response
+controls where they mean something, and the same values through preview, undo, Save, Custom, Save To Preset and restart.
+No test opens or depends on any real preset, also not a new demonstration one (operator, 23 Nov).
 
 | Module | Owns |
 | --- | --- |
@@ -131,13 +58,14 @@ high-potential GPU primitives on the parallel track does not block NF.
 | `ui/studio/spectrum_shape.py` | The Spectrum family's shape by key prefix (`ShapeKeys`): admission of each stored value, the structural edits (add / remove node, lane swap), the family's `ShapeSpec` (`shape_properties`) and its preview (`profile`, the engine's own bar shaping). |
 | `ui/studio/theme.py`, `colour.py` | Chrome tokens derived from the active Settings theme with enforced contrast; display ↔ linear colour conversion for instruments. Scene colours never pass through the theme. |
 | `ui/studio/chrome.py` | The painted chrome items (`StudioFrame`, `StudioWindowEdge`, QML module `SRPSS.StudioChrome`), painting with Settings' own owners (below). |
+| `ui/studio/<mode>_adapter.py`, `<mode>_recorded_inputs.py` | One adapter per registered mode plus its recorded-clip extractor. |
 
 ### Chrome and theme
 
 The Studio's chrome follows the Settings theme (the Theme Studio's is fixed:
 [why](../Architecture/Settings_Theme_Architecture.md#theme-studio)); the scene never does: the viewport clears the
-scene's region to one fixed backing (`viewport.SCENE_BACKING`) before the mode draws, so a transparent background or a
-translucent rim composites onto it, never onto the themed surface under it
+scene's region to one fixed backing (`native_viewport.SCENE_BACKING`) before the mode draws, so a transparent background
+or a translucent rim composites onto it, never onto the themed surface under it
 (`tests/test_studio_scene_theme_independence.py` renders every registered Studio under the darkest and the lightest
 shipped theme and compares the scene pixels). The chrome reuses Settings' owners rather than restating them:
 
@@ -211,7 +139,6 @@ shipped theme and compares the scene pixels). The chrome reuses Settings' owners
   `tipMaxWidth` (420 px, never wider than the window less the popup's 12 px margins, which keep it inside). The
   instance belongs to the QML engine and outlives a Studio, so each shell restyles it with its own theme. No per-row
   tooltip styling (`tests/test_studio_tooltip.py`).
-| `ui/studio/<mode>_adapter.py`, `<mode>_recorded_inputs.py` | One adapter per registered mode plus its recorded-clip extractor. |
 
 ## 3. Adapter contract
 
@@ -977,36 +904,19 @@ out of being dragged in mid motion"; it reproduced on every mode at the first wo
   unclickable" stall: saves logged for 25 s after a clean reveal). `reveal` therefore follows the native show with
   `RedrawWindow(RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW)`, which makes Windows send the missing `WM_PAINT` so
   Qt exposes and repaints; the reveal log line carries `exposed=`. `tests/test_studio_exit_repaint.py` guards it.
-- **Post-close input record (one-shot).** The 6 Nov 21:56 report was a UI frozen after closing a Studio that
-  recovered by itself after ~18 s, with the process idle and Settings revealed `exposed=True`. Qt's own state
-  cannot reproduce it: an offscreen-QPA probe with a real application-modal `StudioWindowSurface`, closed by a click
-  on its Close button, leaves Settings active, unblocked and taking clicks. So each reveal arms
-  `presence.RevealWatch`, which logs `[STUDIO] after reveal +N ms ...` lines:
-  - Qt's and Windows' window state (modal, focus, active, mouse grab, foreground, capture, `WS_DISABLED`) at the
-    reveal and when the Studio window is destroyed;
-  - up to 12 native activation, button and key messages, with the window Windows sent each one to;
-  - the first input Qt delivers to Settings, and how long after the reveal it arrived.
-
-  It removes its filters at that first input (once Settings has painted after it), when Settings is hidden, closed or
-  destroyed, when Settings is concealed for the next Studio, or 60 s after the reveal, so nothing runs at rest; a reveal
-  of a Settings that is not shown arms none. (12 Nov, plan 1D.0: a record armed over a never-shown or closed Settings
-  lingered until its 60 s limit and logged its expiry in whatever ran next, a later test's drag included.) Its Qt filter
-  sits on Settings' own window, never the application. An application-wide Python filter is handed every Qt Quick item
-  an event visits, and wrapping items PySide had not wrapped yet deleted a live Studio item in a later test (7 Nov).
-- **Repaint at the reveal (7 Nov, moved from the plan).** The 6 Nov 21:56 freeze was the third round: 5 Nov (`da1b86fb`)
-  fixed a real deadlock with real-Studio tests; 6 Nov (`583401bd`, "re-expose so the layered window repaints") was
-  proven only on a bare stand-in window and the freeze returned that night. The 7 Nov field log (operator's source run)
-  of the 02:00:08 close (Neon Lake) showed Settings revealed, active, enabled and exposed, the first click delivered to
-  Settings at +853 ms, and **no Expose, UpdateRequest or Paint since the reveal** (the 01:56:26 close painted at +80
-  ms). Cause: Settings is a layered window, so the `RedrawWindow` re-expose produces no `WM_PAINT`, and when nothing
-  else dirtied Settings Qt scheduled no repaint: the screen kept the pre-Studio picture while clicks changed state
-  underneath. Remedy: `WindowPresence.repaint_revealed` asks Qt itself to repaint Settings at the reveal and again when
-  the Studio window is destroyed; the watch records Settings' first Expose, UpdateRequest and Paint after the reveal,
-  stays armed until the first Paint after the first input and logs `qt_exposed` ("repaint since reveal: none" is the
-  takes-input-but-never-repaints signature). Acceptance needs a field log and a fix proven on the real SettingsDialog
-  path, never a stand-in only. Also read from Qt 6.11's source: hiding the modal window unblocks Settings before the
-  native hide, and while Settings is still blocked, focus given to it is handed to the modal window (`handleFocusEvent`)
-  and the blocked window is natively `WS_DISABLED`.
+- **Post-close input record (one-shot).** Each reveal arms `presence.RevealWatch`, for a UI that looked frozen after a
+  close: `[STUDIO] after reveal +N ms ...` lines with Qt's and Windows' window state at the reveal and at the Studio's
+  destruction, up to 12 native activation, button and key messages with their windows, and Settings' first input,
+  Expose, UpdateRequest and Paint. It removes its filters once Settings has painted after the first input, when Settings
+  is hidden, closed, destroyed or concealed again, or after 60 s; a Settings not shown arms none. Its Qt filter sits on
+  Settings' own window, never the application (an application-wide Python filter wraps every Qt Quick item an event
+  visits and deleted a live Studio item).
+- **Repaint at the reveal.** Settings is a layered window, so the native re-expose produces no `WM_PAINT`, and when
+  nothing else dirtied it Qt scheduled no repaint: clicks changed state under a stale picture.
+  `WindowPresence.repaint_revealed` asks Qt to repaint at the reveal and again when the Studio window is destroyed.
+  "repaint since reveal: none" is the signature of the fault. A fix is proved on the real SettingsDialog path, never on
+  a stand-in alone (one passed and the freeze returned). While Settings is still blocked by a modal window, Qt hands
+  focus given to it to that window and the blocked one is natively `WS_DISABLED`.
 - **Never hide the window from Python.** PySide holds the GIL through `QWindow.hide()`, and Qt's threaded render
   loop waits inside it for the render thread, which runs the viewport's Python (render-node release,
   `sceneGraphInvalidated`) when the non-persistent scene graph is invalidated: calling it from Python deadlocked the
