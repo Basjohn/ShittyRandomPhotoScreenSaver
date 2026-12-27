@@ -439,7 +439,7 @@ def make_monkeys(maker: Maker, program: Path) -> None:
 
 def make_drawn(maker: Maker, program: Path) -> None:
     """Songs in HE-AAC whose packets the core's test program draws at random (tests/sbr_test.cpp)."""
-    if maker.only and "drawn_" not in maker.only:
+    if maker.only and "drawn" not in maker.only:
         return
     try:
         told = subprocess.run([str(program), "--draw", str(maker.folder)], check=True, capture_output=True, text=True, errors="replace")

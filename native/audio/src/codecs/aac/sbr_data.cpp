@@ -11,7 +11,7 @@ namespace srpss_audio {
 
 namespace {
 
-constexpr uint32_t kSlots = 16, kMostLate = 3;
+constexpr uint32_t kSlots = 16;
 constexpr int kMostNoise = 30;
 
 // Ten bits over everything behind them.

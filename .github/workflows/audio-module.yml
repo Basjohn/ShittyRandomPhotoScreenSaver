@@ -123,7 +123,7 @@ jobs:
       matrix:
         # "controls" take pieces out of the core one by one and let the named test fail. Each takes seconds, so the machines
         # share them. A bigger table needs only more of them: "finish" fails unless every control was tried on exactly one.
-        part: ${{ fromJSON(inputs.target == 'audio_module_linux' && '["build", "controls 1/4", "controls 2/4", "controls 3/4", "controls 4/4"]' || '["build"]') }}
+        part: ${{ fromJSON(inputs.target == 'audio_module_linux' && '["build", "controls 1/5", "controls 2/5", "controls 3/5", "controls 4/5", "controls 5/5"]' || '["build"]') }}
     defaults:
       run:
         shell: bash
