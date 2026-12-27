@@ -553,7 +553,8 @@ def test_the_worker_path_prepares_the_first_mode_too(monkeypatch):
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
     prepared: list = []
-    monkeypatch.setattr(native_route, "prepare_mode", lambda mode, pool: prepared.append((mode, pool)) or True)
+    monkeypatch.setattr(native_route, "prepare_mode",
+                        lambda mode, pool, parameters=None: prepared.append((mode, pool)) or True)
     owner = object.__new__(QuickDisplayVisualizerOwner)
     owner._retired, owner._configured, owner._engine_worker_admitted = False, False, True
     owner._controller = SimpleNamespace(mode_id="waveform_ribbon")

@@ -166,17 +166,33 @@ WindowWork FrameDriver::work() const
     return m_surfaces ? m_surfaces->work() : WindowWork();
 }
 
-int FrameDriver::timerBegin(QRhi *rhi, QRhiCommandBuffer *cb, GpuPassKind kind, int pass, int part)
+int FrameDriver::timerBegin(QRhi *rhi, QRhiCommandBuffer *cb, GpuPassKind kind, int pass, int part,
+                            GpuUnitCounts counts)
 {
     if (!m_timer)
         return -1;
     QMutexLocker lock(&m_timerMutex);
-    return m_timer->begin(rhi, cb, kind, pass, part);
+    return m_timer->begin(rhi, cb, kind, pass, part, counts);
 }
 
-int FrameDriver::unitBegin(void *owner, QRhi *rhi, QRhiCommandBuffer *cb, int pass, int part)
+int FrameDriver::unitBegin(void *owner, QRhi *rhi, QRhiCommandBuffer *cb, int pass, int part, GpuUnitCounts counts)
 {
-    return static_cast<FrameDriver *>(owner)->timerBegin(rhi, cb, GpuPassKind::ScenePass, pass, part);
+    return static_cast<FrameDriver *>(owner)->timerBegin(rhi, cb, GpuPassKind::ScenePass, pass, part, counts);
+}
+
+int FrameDriver::drawBegin(void *owner, void *commandBuffer)
+{
+    FrameDriver *const driver = static_cast<FrameDriver *>(owner);
+    QMutexLocker lock(&driver->m_timerMutex);
+    return driver->m_timer ? driver->m_timer->beginDraw(commandBuffer) : -1;
+}
+
+void FrameDriver::drawEnd(void *owner, void *commandBuffer, int query)
+{
+    FrameDriver *const driver = static_cast<FrameDriver *>(owner);
+    QMutexLocker lock(&driver->m_timerMutex);
+    if (driver->m_timer)
+        driver->m_timer->endDraw(commandBuffer, query);
 }
 
 void FrameDriver::unitEnd(void *owner, QRhi *rhi, QRhiCommandBuffer *cb, int scope)

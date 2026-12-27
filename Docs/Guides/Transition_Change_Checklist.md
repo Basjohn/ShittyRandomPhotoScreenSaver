@@ -114,6 +114,15 @@ renderer's own size (`QuickDisplayUnit.transition_logical_size()`), never on the
 matches and the render thread rebuilds it every run (R-95: Glass froze 43–141 ms). A prepared-work bar must prove a
 *hit* when the render size differs from `display_bounds()`, not just that preparation ran.
 
+## The start of a run
+
+A run waits at its first place, 1 ms into its course, until the core has drawn it once; its course and its whole
+duration begin with that frame. So the picture at the first place must already be the run's own, and all but still the
+old photo: `test_every_transition_moves_at_the_first_place_even_in_its_longest_run` holds the first half. The next run
+is drawn once ahead by its own start (`render/transition_rehearsal.py`), which needs nothing from a new transition. A
+parameter that changes with every run and changes no pass belongs in `RUN_SEED_FIELDS`, or the run is drawn ahead again
+for each value.
+
 ## GPU ownership
 
 The native core draws every transition and owns, warms and releases its GPU resources. A Python implementation only

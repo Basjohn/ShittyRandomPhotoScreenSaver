@@ -39,8 +39,8 @@ def test_display_manager_warms_only_after_both_displays_idle_and_serially(qt_app
         return SimpleNamespace(
             display_bounds=lambda: SimpleNamespace(x=0, y=0, width=1920, height=1080),
             transition_logical_size=lambda: (1920.0, 1081.0),
-            schedule_transition_warm_step=lambda transition, params, reporter, ticket:
-                (requests.append((name, transition, params, ticket)) or True),
+            schedule_transition_warm_step=lambda spec, reporter, ticket:
+                (requests.append((name, spec.transition_id, ticket)) or True),
             cancel_transition_warm_up=lambda: None,
         )
 
@@ -58,14 +58,14 @@ def test_display_manager_warms_only_after_both_displays_idle_and_serially(qt_app
         assert deferred[0][0] == IDLE_TRANSITION_WARM_STEP_SPACING_MS
         deferred.pop(0)[1]()
         assert [item[0] for item in requests] == ["D0"]
-        ticket = requests[-1][3]
+        ticket = requests[-1][2]
         manager._on_idle_warm_step_finished(ticket, False)
         deferred.pop(0)[1]()
         assert [item[0] for item in requests] == ["D0", "D0"]
-        manager._on_idle_warm_step_finished(requests[-1][3], True)
+        manager._on_idle_warm_step_finished(requests[-1][2], True)
         deferred.pop(0)[1]()
         assert [item[0] for item in requests] == ["D0", "D0", "D1"]
-        manager._on_idle_warm_step_finished(requests[-1][3], True)
+        manager._on_idle_warm_step_finished(requests[-1][2], True)
         assert not deferred and manager._idle_warm_seed is None
     finally:
         manager._cancel_idle_transition_warmup()
@@ -108,7 +108,7 @@ def test_the_next_batch_meets_the_spec_and_geometry_prepared_while_idle(qt_app):
         display_runtime_double(display_identity=quick_display_identity(0, "hidden-key-0", (0, 0, 1920, 1080))),
         display_bounds=lambda: SimpleNamespace(x=0.0, y=0.0, width=1920.0, height=1080.0),
         transition_logical_size=lambda: (1920.0, 1081.0),
-        schedule_transition_warm_step=lambda transition_id, parameters, reporter, ticket: (warmed.append(parameters) or True),
+        schedule_transition_warm_step=lambda spec, reporter, ticket: (warmed.append(dict(spec.parameters)) or True),
         cancel_transition_warm_up=lambda: None,
     )
     settings = _Settings()

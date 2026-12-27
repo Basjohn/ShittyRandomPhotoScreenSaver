@@ -6269,13 +6269,9 @@ class DisplayManager(QObject):
         try:
             if callable(request):
                 # The display warms its own run (its own seed, so its own geometry upload).
+                # A covered display warms the Crossfade it will run, never the authored effect.
                 own = self._display_transition_spec(display, self._idle_warm_spec, self._idle_warm_seed)
-                admitted = bool(request(
-                    # A covered display warms the Crossfade it will run, never the authored effect.
-                    self._idle_warm_transition_id if own is None else own.transition_id,
-                    self._idle_warm_parameters if own is None else dict(own.parameters),
-                    self._idle_warm_reporter, ticket,
-                ))
+                admitted = bool(request(own, self._idle_warm_reporter, ticket))
         except Exception:
             logger.debug("[TRANSITION] Idle GL warm-up step not admitted", exc_info=True)
         if not admitted:

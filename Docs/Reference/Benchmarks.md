@@ -110,14 +110,25 @@ Whole pictures at 3840x2160, High, camera still, two rounds each unless one figu
 
 ## How much of the computer a scene takes
 
-`tools/scene_load.py MODE:PRESET ...` plays each scene in the real app, unseen, over the whole 4K display, and gives the
-app's share of the whole graphics card and of the whole processor. The operator weighs a scene by these figures and not
+`tools/scene_load.py MODE:PRESET ...` draws two seconds from the middle of a recorded song at 4K, with everything the
+scene has gathered by then, and gives its share of the whole graphics card. With `--app` it plays the scene in the real
+app, unseen, for the app's whole part of the processor and for what a clip cannot tell: whether 90 pictures a second are
+kept. The operator weighs a scene by these figures and not
 by milliseconds (27 Dec 2026), and by 4K: the size of a card (`--card`) is looked at only to see that the cost shrinks
 with the picture as it should, and a scene where it does not has a defect.
 
 A share of the card counts the clock it ran at against the 2775 MHz it holds at full load. Task Manager's figure does
 not, so it reads several times too high while a lightly loaded card saves power. *A card a fifth as fast* is the same
 share times five; above 100 % such a card cannot keep 90 pictures a second.
+
+27 Dec 2026, RTX 4090, 4K, Native with Variable Rate Shading; the same scenes from a clip and in the app:
+
+| Scene | Card, clip | Card, app | Processor, app | Pictures a second |
+| --- | --- | --- | --- | --- |
+| Ice Passage | 42 % | 40 % | 2.8 % | 89 |
+| Canopy Cut | 40 % | 36 % | 3.0 % | 87 |
+| Rain Slick | 36 % | 22 % at its low rate, about 41 % at 90 | 5.3 % | [49](../Tasks/Performance.md#8w-waveform-reference) |
+| Amber Night | 26 %, street finished | 35 %, street being built | 1.7 % | 89 |
 
 ## Recorded sessions (moved from `Current_Plan.md`, 11 Nov 2026)
 

@@ -119,6 +119,39 @@ os._exit(0)
     assert asked, "the device lacks what NGX asked for, and the core does not say so"
 
 
+def test_a_driver_without_what_dlss_needs_is_told_and_dlss_never_starts():
+    """NVIDIA's card on a driver that does not offer what NGX asks for (the control
+    ``device_without_upscaler_extensions``): the device starts without it, and DLSS says what is missing instead of being
+    started and failing somewhere inside NVIDIA's library. FSR asks for nothing and is there as ever."""
+    if not next(MODULE_DIR.glob("*srpss_ngx*"), None):
+        pytest.skip("this module carries no NGX bridge")
+    code, lines = _run("""
+known = core.module.stage_control("device_without_upscaler_extensions", True)
+window = QQuickWindow()
+host = core.attach_host(window)
+facts = json.loads(core.module.vulkan_device_facts(int(host.state()["device"]["vk_device"])))
+card = int(host.state()["device"]["physical_device"])
+until = time.monotonic() + 20.0
+while any(entry.get("pending") for entry in core.upscale_availability(card).values()) and time.monotonic() < until:
+    app.processEvents()
+    time.sleep(0.02)
+print(json.dumps({"known": bool(known), "vendor": int(facts["vendor_id"]), "answers": core.upscale_availability(card),
+                  "extensions": facts["enabled_device_extensions"]}), flush=True)
+os._exit(0)
+""")
+    _skip_without_vulkan(lines)
+    assert lines, "the child said nothing"
+    seen = json.loads(lines[-1])
+    assert seen["known"], "the module does not know the control"
+    if seen["vendor"] != 0x10DE:
+        pytest.skip("DLSS is asked for on NVIDIA's cards alone")
+    dlss = seen["answers"]["dlss"]
+    assert not dlss["available"] and not dlss.get("pending")
+    assert "driver lacks" in dlss["why"] and "VK_NVX_" in dlss["why"]
+    assert not any(name.startswith("VK_NVX_") for name in seen["extensions"])
+    assert seen["answers"]["fsr"]["available"], seen["answers"]["fsr"]
+
+
 def test_no_upscaler_starts_before_the_windows_of_a_start_have_their_devices():
     """NGX's first call takes about two seconds and a device made meanwhile waits for it: the second display of a start
     would come that much later. Asked with FSR, which any card has, by the same order."""

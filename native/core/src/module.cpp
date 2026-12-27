@@ -31,6 +31,7 @@
 #include "item_notifier.h"
 #include "job_service.h"
 #include "mesh_buffers.h"
+#include "mesh_shader_pass.h"
 #include "mode_content.h"
 #include "mode_schema.h"
 #include "packet_reader.h"
@@ -48,6 +49,7 @@
 #include "upscalers.h"
 #include <QtGui/QVulkanInstance>
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QHash>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
@@ -1702,7 +1704,51 @@ PyObject *composite_mode_card(PyObject *, PyObject *args)
     Py_RETURN_NONE;
 }
 
-// N4.a: an item's texture from pixels Python holds (RGBA8, rows top first, tight); copied once into the core.
+// ABI 98: a Python bytes object an image points into, held while any thread may still read it. The core lets it go on
+// the render or a job thread; the reference is given back by the GUI thread at its next turn, with the GIL taken there
+// (D5.4: neither of the others ever takes it).
+class PyBytesOwner
+{
+public:
+    explicit PyBytesOwner(PyObject *bytes) : m_bytes(bytes) { Py_INCREF(m_bytes); }
+    ~PyBytesOwner()
+    {
+        PyObject *bytes = m_bytes;
+        if (QCoreApplication *app = QCoreApplication::instance())
+            QMetaObject::invokeMethod(app, [bytes] { giveBack(bytes); }, Qt::QueuedConnection);
+        else
+            giveBack(bytes); // no application: no window and no other thread either (the GPU-free checks)
+    }
+    PyBytesOwner(const PyBytesOwner &) = delete;
+    PyBytesOwner &operator=(const PyBytesOwner &) = delete;
+
+private:
+    static void giveBack(PyObject *bytes)
+    {
+        if (!Py_IsInitialized())
+            return; // the interpreter went first: nothing of it may be touched
+        const PyGILState_STATE state = PyGILState_Ensure();
+        Py_DECREF(bytes);
+        PyGILState_Release(state);
+    }
+
+    PyObject *m_bytes;
+};
+
+// Below this an image is copied, as before ABI 98: the copy costs less than the turn that gives a reference back.
+constexpr qsizetype kLentPixelBytes = 256 * 1024;
+
+srpss_core::PixelBytes pixelBytes(PyObject *bytes)
+{
+    const char *data = PyBytes_AsString(bytes);
+    const qsizetype size = qsizetype(PyBytes_Size(bytes));
+    if (size < kLentPixelBytes)
+        return QByteArray(data, size);
+    return srpss_core::PixelBytes(data, size, std::make_shared<PyBytesOwner>(bytes));
+}
+
+// N4.a: an item's texture from pixels Python holds (RGBA8, rows top first, tight); ABI 98: a photo's are read where they
+// are, a small image's are copied.
 PyObject *composite_mode_texture(PyObject *, PyObject *args)
 {
     long long handle = 0;
@@ -1725,12 +1771,8 @@ PyObject *composite_mode_texture(PyObject *, PyObject *args)
         PyErr_SetString(PyExc_TypeError, "a texture's pixels are bytes (RGBA8, rows top first, tight)");
         return nullptr;
     }
-    const char *data = PyBytes_AsString(pixels);
-    const Py_ssize_t size = PyBytes_Size(pixels);
-    if (!data || size < 0)
-        return nullptr;
     QString error;
-    if (!item->textureMode(QByteArray(name), QByteArray(data, qsizetype(size)), QSize(width, height), mips != 0,
+    if (!item->textureMode(QByteArray(name), pixelBytes(pixels), QSize(width, height), mips != 0,
                            &error, inFrame != 0, halfFloat != 0, fullFloat != 0, redFloat != 0)) {
         PyErr_SetString(PyExc_ValueError, error.toUtf8().constData());
         return nullptr;
@@ -1886,13 +1928,13 @@ PyObject *composite_mode_field(PyObject *, PyObject *args)
     srpss_core::CompositeItem *item = compositeOf(handle);
     if (!item)
         return nullptr;
-    QByteArray bytes;
+    srpss_core::PixelBytes bytes;
     if (pixels != Py_None) {
         if (!PyBytes_Check(pixels)) {
             PyErr_SetString(PyExc_TypeError, "a field's input pixels are bytes (RGBA8, rows top first, tight) or None");
             return nullptr;
         }
-        bytes = QByteArray(PyBytes_AsString(pixels), qsizetype(PyBytes_Size(pixels)));
+        bytes = pixelBytes(pixels);           // ABI 98: the picture its texture reads too, not another copy
     }
     auto recipe = std::make_shared<srpss_core::FieldRecipe>();
     if (!recipeArguments(json, length, packs, blocks, recipe.get()))
@@ -2624,8 +2666,9 @@ PyObject *composite_content_status(PyObject *, PyObject *args)
     // units done (lifetime) and pending, the current build's creates (count, total, longest, fast), then (M2) the
     // build's ordinal, its units, its records spent warming, and the lifetime creates and their total. ABI 59: the
     // build's primes (primed, their compile time, waited, fallen back, skipped), the source's prime edges and units not
-    // ended yet.
-    return Py_BuildValue("(LLLOLLLLLLLLLLLLLLLLLLLL)", (long long)s.draws, (long long)s.failures,
+    // ended yet. ABI 98: whether the last drawn record drew the program the mode was last given.
+    const bool programDrawn = item->mode() && item->mode()->programDrawn();
+    return Py_BuildValue("(LLLOLLLLLLLLLLLLLLLLLLLLO)", (long long)s.draws, (long long)s.failures,
                          (long long)s.refusedRun, s.failing ? Py_True : Py_False, (long long)s.binds,
                          (long long)s.drawnBind, (long long)s.warmDone, (long long)s.warmPending,
                          (long long)s.pipelinesCreated, (long long)s.createNs, (long long)s.maxCreateNs,
@@ -2633,7 +2676,7 @@ PyObject *composite_content_status(PyObject *, PyObject *args)
                          (long long)s.warmRecords, (long long)s.totalCreated, (long long)s.totalCreateNs,
                          (long long)s.primed, (long long)s.primeNs, (long long)s.primeWaits,
                          (long long)s.primeFallbacks, (long long)s.primeSkipped, (long long)s.primeEdges,
-                         (long long)s.primeUnfinished);
+                         (long long)s.primeUnfinished, programDrawn ? Py_True : Py_False);
 }
 
 srpss_core::StreamSource *traceSource(long long handle)
@@ -3284,6 +3327,10 @@ PyObject *stage_control(PyObject *, PyObject *args)
         srpss_core::setDeviceWithoutIndependentBlend(value);
     else if (control == "device_without_mesh_shader") // ABI 50 (D6 / N6.7 readiness): the extension treated as absent
         srpss_core::setDeviceWithoutMeshShader(value);
+    else if (control == "device_without_upscaler_extensions") // ABI 98: as a driver older than what NGX asks for
+        srpss_core::setDeviceWithoutUpscalerExtensions(value);
+    else if (control == "skip_mesh_reads_ready")  // ABI 98: no barrier before what a run's mesh stages read
+        srpss_core::setSkipMeshReadsReady(value);
     else if (control == "device_with_one_graphics_queue") // ABI 88: as AMD's and Intel's drivers usually offer
         srpss_core::setDeviceWithOneGraphicsQueue(value);
     else if (control == "skip_read_chain")
@@ -4404,7 +4451,8 @@ PyMethodDef methods[] = {
       "None: the item's texture of that name (N4.a): RGBA8 rows top first, tight (ABI 33, half_float: RGBA16F half "
       "floats, 8 bytes a texel; ABI 37, full_float: RGBA32F floats, 16 bytes a texel, no mips; ABI 48, red_float: R32F "
       "floats, 4 bytes a texel, no mips; a linear sampler over either refused where the device does not filter 32-bit "
-      "floats), copied once into the core and uploaded from the next record (mips "
+      "floats), read where they are (ABI 98: from 256 KB on the bytes object is held until its upload has read it, a "
+      "smaller one is copied) and uploaded from the next record (mips "
       "generated on the GPU): by the device's job service where it has one (N3.8), else in the frame; in_frame is the "
       "harness control of the in-frame form. ValueError for a bad name, size or byte count, too many textures, or mips "
       "the program samples that it lacks." },
@@ -4640,6 +4688,8 @@ PyMethodDef methods[] = {
       "flush_defocus_between_draws, flush_defocus_after_sprites, declare_defocus_external, "
       "disable_defocus_compute_tracking (OpenGL; latter requires no compute passes), device_without_independent_blend, "
       "device_without_mesh_shader (ABI 50: VK_EXT_mesh_shader treated as not offered), "
+      "device_without_upscaler_extensions (ABI 98: what the upscalers ask a device for treated as not offered), "
+      "skip_mesh_reads_ready (ABI 98: no barrier before what a run's mesh stages read), "
       "device_with_one_graphics_queue (ABI 88: no uploads off the frame, compiles on another family's queues): read at the next device's "
       "creation; time_scene_passes (N5.2h: while the GPU timer is on, each surface's record is timed per unit as "
       "ScenePass figures in place of its whole Surface figure, read at the next frame); time_scene_run_parts (N5.2h, "

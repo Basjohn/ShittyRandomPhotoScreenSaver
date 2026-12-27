@@ -892,6 +892,9 @@ Each foundation slice adds what it learned here.
 - Prepare while the displays are idle, never at the image change: that resolves its transition ~14 ms before the
   first frame. The next transition is settled when the previous one completes (a reserved Random pick and a batch
   seed), so the batch meets the spec that was warmed and the geometry COMPUTE built.
+- The last unit of the idle warm-up draws the next run once, small and out of sight, so its pipelines stand at its first
+  frame; and a run begins with its first drawn frame, whatever was prepared (27 Dec 2026; `Spec.md`, "Bounded idle
+  transition-preparation ownership").
 - Seeds are per display (1D.15, 15 Nov 2026). A batch shares one type, its Settings and its direction; each
   display's run re-draws its run seeds (`RUN_SEED_FIELDS`) from the batch seed and that display's `screen_key`
   (`ResolvedQuickTransitionSpec.for_display`), never its index, so Liquid Lens, Glass Shatter, Crumble, Jigsaw,

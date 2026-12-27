@@ -142,11 +142,9 @@ class QuickDisplayUnit:
         _x, _y, width, height = self._runtime.display_identity.geometry
         return OverlayWidgetGeometry(0.0, 0.0, float(width), float(height))
 
-    def schedule_transition_warm_step(self, transition_id: str, parameters, reporter, ticket: int) -> bool:
-        """One context-owned idle render job; the display manager owns spacing."""
-        return self._runtime.scene_controller.schedule_transition_warm_step(
-            transition_id, parameters, reporter, ticket,
-        )
+    def schedule_transition_warm_step(self, spec, reporter, ticket: int) -> bool:
+        """One idle unit of this display's next run; the display manager owns spacing."""
+        return self._runtime.scene_controller.schedule_transition_warm_step(spec, reporter, ticket)
 
     def cancel_transition_warm_up(self) -> None:
         self._runtime.scene_controller.cancel_transition_warm_up()

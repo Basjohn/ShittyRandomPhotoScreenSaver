@@ -101,6 +101,9 @@ extern const quint32 kDrawStages;            // a QRhi draw's two, the vertices'
 // Outside any render pass, the record's uploads flushed: every one of `reads` is brought to the stages that read it, by
 // at most one barrier and only what is not there yet.
 void makeMeshReadsReady(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshRead> &reads);
+// ABI 98, harness only (skip_mesh_reads_ready): that barrier noted and never recorded, so the validation layer's
+// shader-access checks can be seen to miss it, and what it costs a record can be timed.
+void setSkipMeshReadsReady(bool skip);
 // After the run: a QRhi draw in it may have left one of them noted as read by an earlier stage alone.
 void noteMeshReads(const QList<MeshRead> &reads);
 

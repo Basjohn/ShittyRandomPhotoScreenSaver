@@ -101,12 +101,16 @@ class TransitionSessionDriver:
             return prepare(engine, *args, **kwargs)
 
         rest_stall_sampler = None
+        under_way: dict[int, int] = {}      # a run is handed over again once its first frame was drawn: counted once
 
         def recorded_run(scene, run, *args, **kwargs):
             result = set_run(scene, run, *args, **kwargs)
             if run is not None and result:
-                driver.record_run(run)
+                if under_way.get(id(scene)) != run.run_id:
+                    under_way[id(scene)] = run.run_id
+                    driver.record_run(run)
             elif run is None and result:
+                under_way.pop(id(scene), None)
                 driver.run_ended()
                 if rest_stall_sampler is not None:
                     rest_stall_sampler()
