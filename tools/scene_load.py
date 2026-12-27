@@ -9,10 +9,11 @@ are there from the first picture and every run sees the same moment. Two and fou
 Whatever else uses the card, a game too, is left out by this process's own part of the card's use.
 
 ``--app`` plays it in the real app instead, unseen (``tools/visualizer_live_check.py``: Display 1, no sound), for what a
-clip cannot tell: the processor's whole part, and whether the app keeps its rate. A card left at a low clock can miss it
-with a load that looks small (Rain Slick, 27 Dec). Of its 16 seconds some ten are read; their mean lies within two points
-of a longer run's. ``--card`` leaves the scene in its card, ``--after`` leaves out the first seconds (Concrete Rain works
-on its street for some 100 s after a start; a clip has it finished).
+clip cannot tell: the processor's whole part, and whether the app keeps its rate. That can be missed with a small load:
+Rain Slick drew 49 pictures a second because the interface's thread worked most of a picture's time for each (mended 27
+Dec). Of its 16 seconds some ten are read; their mean lies within two points of a longer run's. ``--card`` leaves the scene
+in its card, ``--after`` leaves out the first seconds (Concrete Rain works on its street for some 100 s after a start; a
+clip has it finished).
 
 A share of the card counts its clock: Task Manager's figure reads several times too high while a lightly loaded card
 saves power. *A fifth as fast* is that share on such a card, over 100 % when it cannot keep the picture's rate: what the

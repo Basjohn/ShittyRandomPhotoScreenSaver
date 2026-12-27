@@ -327,6 +327,14 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   layer reports the missing barrier). A texture that an ordinary pass samples too costs a mesh pass its barrier in every
   record; timed in turns over 40 pairs it does not show (1,735 against 1,724 microseconds a scene, the dearer one 21
   times of 40), so it stays.
+- ABI 99 (27 Dec): `mode_shaders_ahead(packs)` unpacks the shaders of a program that is about to be given, on the
+  caller's thread and without Python's lock (`ShadersAhead` in `mode_program.h`). `native_route.prepare_mode` asks for
+  it on the pool; the item's program takes what is there and unpacks the rest itself, so a wrong guess or a late pool
+  costs what it did before. The process holds one set, until as many programs took from it as asked for it.
+- What a picture asks of the interface's thread counts like the card's time: Qt delivers the next frame's request on
+  that thread, so a mode whose record takes most of a picture's time loses pictures with card and processor far from
+  full (R-NEW, Rain Slick: 8 ms a picture, 49 pictures a second). Keep what holds while the camera holds, and count the
+  calls of a picture in a test (`tests/test_native_waveform_route.py`).
 - An upscaler writes the card's pixels only. Its out is allocated in steps of 64, and what lies beyond the card is
   the clear colour: a program whose bloom reads there lays the picture's edge itself, as Concrete Rain's `open` does,
   or the glow of the first rows is short (up to 22 levels).
