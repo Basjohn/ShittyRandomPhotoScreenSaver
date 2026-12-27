@@ -344,7 +344,8 @@ no device's answer can stop the app's own threads. If it proves wrong after a re
 rest of the app is untouched.
 
 **Decided at the audit (lead, 27 Dec):** HE-AAC stays the step behind this one. Both come before the next release, so no
-user sees the gap.
+user sees the gap: [its steps 1 to 7](06_Audio_Core_Design.md#the-order-of-commits), since a mail sound in v2 plays
+today, too.
 
 ## 10. Strict milestone ladder and completion criteria
 
