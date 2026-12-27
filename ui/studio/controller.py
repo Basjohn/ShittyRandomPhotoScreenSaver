@@ -1626,9 +1626,17 @@ class StudioController(EditorController):
         self.state = "idle"
         self.open()
 
+    def _on_presented(self) -> None:
+        super()._on_presented()
+        self._load_the_other_modes_ahead()                  # the reveal's ceiling may have shown the window before this
+
     def _on_shown_in_full(self) -> None:
         super()._on_shown_in_full()
-        if self.state != "presented":
+        self._load_the_other_modes_ahead()
+
+    def _load_the_other_modes_ahead(self) -> None:
+        """Once the window is on screen and its first frame has been drawn, whichever comes last."""
+        if self.state != "presented" or not self._shown_in_full:
             return
         from core.threading.manager import ThreadManager
         from rendering.quick.visualizer.native_route import load_ahead

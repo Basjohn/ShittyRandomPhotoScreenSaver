@@ -693,10 +693,12 @@ class EngineWorkerLink:
     # -------------------------------------------------------------------------------------------------------------
 
     def prepare_mode(self, mode: str) -> None:
-        """``VIS_PREPARE_MODE``: ``mode`` is asked for, so the engine loads its modules while the shown one fades out."""
+        """``VIS_PREPARE_MODE``: ``mode`` is asked for, so the engine loads its modules while the shown one fades out.
+        Only a head start: where it fails, the session goes on and the switch loads them itself."""
         from core.process.types import MessageType
 
-        self._send(MessageType.VIS_PREPARE_MODE, {"mode": str(mode)})
+        self._send(MessageType.VIS_PREPARE_MODE, {"mode": str(mode)}, on_failed=lambda failure: logger.debug(
+            "[SPOTIFY_VIS][ENGINE_WORKER] %s was not loaded ahead: %s", mode, failure))
 
     def set_mode(self, mode: str, activation: Mapping[str, Any], *,
                  on_committed: Callable[[tuple[int, int], dict], None],

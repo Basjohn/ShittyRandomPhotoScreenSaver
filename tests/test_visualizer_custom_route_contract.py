@@ -174,7 +174,7 @@ def test_now_playing_shows_the_media_card_of_the_other_live_display(
             return None
 
         def when_first_shown(self, call) -> None:
-            del call                                  # nothing is drawn here
+            self.first_shown = call
 
         def set_playing(self, playing: bool, **_kwargs) -> None:
             self.playing.append(bool(playing))
@@ -193,6 +193,9 @@ def test_now_playing_shows_the_media_card_of_the_other_live_display(
         assert len(owners) == 1
         owner = owners[0]
         assert manager._quick_visualizer_owner is owner
+        # The first click is prepared once the first frame is shown, not while the start still loads.
+        assert owner.first_shown == manager._prepare_quick_visualizer_next_steps
+        assert manager._quick_visualizer_settle_edge is None
         assert manager._quick_visualizer_unit is visualizer_unit
         assert visualizer_unit._visualizer_owner is owner
         assert media_unit._visualizer_owner is None

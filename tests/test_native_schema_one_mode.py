@@ -184,15 +184,61 @@ def test_the_studio_loads_the_other_modes_once_its_first_is_on_screen(monkeypatc
     asked, pool = [], object()
     monkeypatch.setattr(ThreadManager, "get_app_shared", classmethod(lambda cls: pool))
     monkeypatch.setattr(native_route, "load_ahead", lambda modes, manager: asked.append((modes, manager)))
-    monkeypatch.setattr(EditorController, "_on_shown_in_full", lambda self: asked.append("shown"))
-    studio = StudioController.__new__(StudioController)
-    studio.adapter, studio.state = SimpleNamespace(mode_id="spectrum"), "presented"
+    monkeypatch.setattr(EditorController, "_on_shown_in_full", lambda self: setattr(self, "_shown_in_full", True))
+    monkeypatch.setattr(EditorController, "_on_presented", lambda self: setattr(self, "state", "presented"))
     monkeypatch.setattr(StudioController, "modes", lambda self: (("spectrum", "S"), ("sphere", "O"), ("bubble", "B")))
-    studio._on_shown_in_full()
-    assert asked == ["shown", (["sphere", "bubble"], pool)]
+    for first, second in (("_on_presented", "_on_shown_in_full"), ("_on_shown_in_full", "_on_presented")):    # a slow open: the other way round
+        studio = StudioController.__new__(StudioController)
+        studio.adapter, studio.state, studio._shown_in_full = SimpleNamespace(mode_id="spectrum"), "opening", False
+        getattr(studio, first)()
+        assert asked == []
+        getattr(studio, second)()
+        assert asked == [(["sphere", "bubble"], pool)]
+        asked.clear()
     studio.state = "closed"
     studio._on_shown_in_full()
-    assert asked[2:] == ["shown"]
+    assert asked == []
+
+
+def test_a_pool_that_refuses_the_job_leaves_the_modes_to_be_asked_for_again(monkeypatch):
+    from types import SimpleNamespace
+
+    from rendering.quick.visualizer import native_route
+
+    monkeypatch.setattr(native_route, "_loaded_ahead", set())
+    jobs = []
+
+    def refuse(_job):
+        raise RuntimeError("the pool has ended")
+
+    with pytest.raises(RuntimeError):
+        native_route.load_ahead(["sphere"], SimpleNamespace(submit_io_task=refuse))
+    native_route.load_ahead(["sphere"], SimpleNamespace(submit_io_task=jobs.append))
+    assert len(jobs) == 1
+
+
+def test_a_mode_asked_for_is_told_to_the_engine_at_once_and_a_failure_costs_no_session(monkeypatch):
+    from types import SimpleNamespace
+
+    from core.process.types import MessageType
+    from rendering.quick.visualizer import native_route
+    from widgets.spotify_visualizer.engine_worker_link import EngineWorkerFailure, EngineWorkerLink
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+
+    monkeypatch.setattr(native_route, "prepare_mode", lambda mode, manager: False)
+    link = EngineWorkerLink.__new__(EngineWorkerLink)
+    sent = []
+    link._send = lambda message, payload, **ways: sent.append((message, payload, ways))
+    link._report_lost = lambda failure: pytest.fail("a head start that fails ended the session")
+    link._closed = False
+    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    owner._worker, owner._thread_manager, owner._preparation_held = link, None, False
+    owner._prepare_requested_mode("sphere", "sphere")
+    assert sent == []                                        # the mode in use has all it needs
+    owner._prepare_requested_mode("sphere", "bubble")
+    (message, payload, ways), = sent
+    assert message == MessageType.VIS_PREPARE_MODE and payload == {"mode": "sphere"}
+    ways["on_failed"](EngineWorkerFailure("not sent"))
 
 
 def test_the_engine_loads_what_a_coming_mode_steps_with_when_it_is_told_and_keeps_its_session():

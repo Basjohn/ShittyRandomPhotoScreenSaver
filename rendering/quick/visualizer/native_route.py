@@ -1061,13 +1061,13 @@ def load_ahead(mode_ids: Iterable[str], thread_manager: Any | None) -> None:
     coming = [mode_id for mode_id in dict.fromkeys(map(str, mode_ids)) if mode_id not in _loaded_ahead]
     if thread_manager is None or not coming:
         return
-    _loaded_ahead.update(coming)
 
     def load() -> None:
         for mode_id in coming:
             _run_preparation(mode_id, functools.partial(_prepare_first_draw, mode_id, None))
 
     thread_manager.submit_io_task(load)
+    _loaded_ahead.update(coming)                            # a pool that refuses the job raises: they may be asked for again
 
 
 def waveform_resources(snapshot: Any) -> tuple[Any, Callable[[Any], None]]:
