@@ -1435,6 +1435,13 @@
     "test": "sbr_the_upper_half_is_what_the_formulas_give"
   },
   {
+    "name": "sbr: the filter remembers its mode while a header has fewer bands of noise",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "    for (uint32_t i = 0; i < bands.noises; ++i) { // the others",
+    "without": "    std::fill(flattened_ + bands.noises, flattened_ + kSbrMostNoises, uint8_t(0));\n    for (uint32_t i = 0; i < bands.noises; ++i) { // the others",
+    "test": "sbr_each_side_of_a_pair_remembers_its_own_filter"
+  },
+  {
     "name": "sbr: a filter that would get too loud is left out",
     "file": "src/codecs/aac/sbr_upper.cpp",
     "code": "if (!(power(one) < 16 && power(two) < 16))",

@@ -303,6 +303,17 @@ double fromFormulas(const WholeSong &song)
     return most;
 }
 
+// Also under a header that has fewer bands of noise, and where a coupled packet gives both sides the same modes. FFmpeg's second side
+// takes the first one's memory over; Windows' decoder is ours (07_HE_AAC.md, "What steps 1 to 4 found").
+TEST(sbr_each_side_of_a_pair_remembers_its_own_filter)
+{
+    int far = 0;
+    for (int number = 0; number < 6; ++number)
+        far += !(fromFormulas(WholeSong(uint32_t(kRates[number]), kArrangements[1], 60, uint64_t(500 + number), { .changing = true })) < 1e-9);
+    note(std::to_string(far) + " of 6 songs are not the formulas'");
+    CHECK(far == 0);
+}
+
 TEST(sbr_a_packet_that_begins_too_early_takes_nothing_from_the_one_before)
 {
     int early = 0;
