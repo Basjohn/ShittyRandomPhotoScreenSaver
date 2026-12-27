@@ -9,6 +9,11 @@ activation model.
 
 from __future__ import annotations
 
+import json
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from core.diagnostics import experiment_flags as ef
@@ -39,6 +44,45 @@ def test_the_apps_sounds_are_as_asked_for_and_silent_in_doubt(argv, wish):
     argv = ["main.py", "/s", *argv]
     assert ef.parse_experiment_flags(argv).app_sounds is wish
     assert ef.experiment_flag_tokens(argv) == tuple(arg for arg in argv if arg.startswith("--app-sounds="))
+
+
+#: An entry's own start as far as the question whether it may be heard. The question is written down, the answer is always
+#: no, and the start ends right behind it: nobody is admitted here, nothing is loaded and nothing is played.
+_STARTED = """
+import json, sys
+import main
+from core.audio import admission
+
+class Asked(BaseException):
+    pass
+
+def refusal(**facts):
+    print("ASKED " + json.dumps(facts))
+    return "this is a test"
+
+def over():
+    raise Asked
+
+admission.refusal, main.log_source_head = refusal, over
+entry, sys.argv = sys.argv[1], sys.argv[1:]
+try:
+    __import__(entry).main()
+except Asked:
+    print("REFUSED " + str(admission.refused()))
+"""
+
+
+@pytest.mark.parametrize("entry, typed, wish", [
+    ("main", ["--app-sounds=on"], True), ("main", ["/s", "--app-sounds=on", "--viz"], True), ("main", ["/c", "--app-sounds=off"], False),
+    ("main", [], None), ("main_dashboard", ["--app-sounds=on"], True), ("main_dashboard", ["/s", "--app-sounds=off"], False)])
+def test_what_is_typed_about_the_apps_sounds_has_arrived_when_a_start_asks_who_may_be_heard(entry, typed, wish, tmp_path):
+    """Through the entry's own order: parsing, activating, admitting. A flag that is only parsed says nothing to the admission."""
+    run = subprocess.run([sys.executable, "-c", _STARTED, entry, *typed, f"--log-dir={tmp_path}"], cwd=Path(__file__).parents[1],
+                         capture_output=True, text=True, errors="replace", timeout=120,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    asked = [json.loads(line.removeprefix("ASKED ")) for line in run.stdout.splitlines() if line.startswith("ASKED ")]
+    assert len(asked) == 1 and "REFUSED this is a test" in run.stdout, run.stdout + run.stderr
+    assert asked[0]["wish"] is wish and asked[0]["compiled"] is False
 
 
 def test_viz_switch_telemetry_flag_admits_only_telemetry():
