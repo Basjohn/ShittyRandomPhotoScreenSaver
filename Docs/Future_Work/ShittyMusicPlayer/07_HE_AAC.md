@@ -208,24 +208,29 @@ behind it, which today only tells us to refuse. New are, for each channel:
 
 ## The order of commits
 
-Each stands behind the app's sounds and touches the AAC decoder, its readers and its tests only, so that it can go to
-main without them.
+Each touches the AAC decoder, its readers and its tests only. **Steps 1 to 4 are built and judged on both systems** (27
+Dec, `a3d178561`: runs 52165704949 for Windows and 52165709809 for Linux, with the memory checker and all 668 controls)
+and wait for their audit. Nothing plays HE-AAC yet: every such file is refused as before.
 
-- [ ] **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
+- [~] **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
       FFmpeg may give two equal sides, and `he_aac_v2` (audit, 1 and 8). Beside Apple's and Fraunhofer's encoders comes
       libxaac's, pinned as its tables are, if its program builds on the runner: v1, v2, mono and six channels. Its
       decoder is no judge, because the rules were read in it. All these files are still refused at that point, and the
-      judge must say so.
-- [ ] **2. The filterbank alone.** Both halves behind each other must give the sound back, as well as the format's own
+      judge must say so. *Found:* libxaac's encoder builds on the runner and makes all six kinds; 27 files of the three
+      encoders are refused.
+- [~] **2. The filterbank alone.** Both halves behind each other must give the sound back, as well as the format's own
       window allows; the figure is computed from the window first. Each half is held to the plain sums. No packet is
-      read yet.
-- [ ] **3. The reading.** Packets are drawn at random with every tool in every mixture, as for AAC-LC, and read back; a
+      read yet. *Found:* 1.7 × 10⁻¹³ of full scale from the sums; the sound comes back within the 0.0026 that the window
+      alone allows.
+- [~] **3. The reading.** Packets are drawn at random with every tool in every mixture, as for AAC-LC, and read back; a
       wrong checksum, a border outside the band and a code that does not exist leave the upper half empty and nothing
-      else.
-- [ ] **4. The upper half.** The same random packets against the formulas written down plainly in the test, slow and in
+      else. *Found:* all 81,129 headers that can be divide the bands as the formulas do. Of 13,160 damaged packets 9,327
+      were refused whole; the others made sense by chance and stay within what a packet can say.
+- [~] **4. The upper half.** The same random packets against the formulas written down plainly in the test, slow and in
       float64. And the test program writes them as ADTS files, which FFmpeg unpacks: the one judge that shares nothing
       with us (audit, 9). The limit is computed and written down before our decoder is measured. Still nothing reaches
-      the player.
+      the player. *Found:* 1.4 × 10⁻¹² of the loudest from the formulas, and all 54 songs [agree with
+      FFmpeg](#how-far-two-decoders-may-be-apart).
 - [ ] **5 and 6, one commit: v1 plays** (audit, 1). The two counts of time in both readers, with the length, the join,
       the jump and the first five packets, and the refusal goes. The judge compares samples, in stereo, mono and six
       channels. **v2 stays refused,** announced or found in its packets, with a sentence of its own. Before it is
@@ -255,6 +260,11 @@ main without them.
   place.
 - **A fill element whose first four bits are 0xB** is read on by FFmpeg as more payloads behind it. The drawn songs have
   none. Step 5 decides how our reader takes several payloads in one element.
+- **AAC-LC is what it was,** though its transform now lies in a file of its own, for both filterbanks. 202 files of
+  every rate, tool and arrangement give the same samples to the bit as main's core, noise and jumps included, and in the
+  judge the 121 files of the encoders have the same errors as before. What one costs is the same within the
+  measurement's 1.3 % at the module's own optimisation (`-O3`). At `-O2`, which only a trial by hand uses, the transform
+  is 5 % slower.
 - **The upper half's checksum has no judge but our own test.** Nobody has tried whether FFmpeg minds a wrong one.
 - **What the drawn songs do not have:** v2's part, a packet without an upper half, and a header that comes late. Our own
   tests have the last two.
@@ -336,6 +346,10 @@ at the furthest); nothing here is taken from it.
   failure, for then the songs prove too little.
 - **Where nothing is, nothing may be:** a band more than 95 dB below the loudest one counts as empty. It is held to the
   same room and is in no share.
+- **What came out** (27 Dec, the same on both systems): FFmpeg is nowhere nearer than 21 dB to what may differ. 147,000
+  places have sound in them, and 4,740 of them, 3.2 %, prove nothing. What must be refused is refused, by so many places
+  and at most so far over the limit: the noise's table one place later 1,686 and 71 dB, one level a step higher 477 and
+  53 dB, one sample late in every song, at least 58 dB.
 - **An encoder's file has no such second making.** If one breaks the limits, the place is looked at and written down
   here, and the limit stays. One good reason is known: where a pure tone is copied upwards and its own tone is taken
   out, what is left is nearly nothing, and it is then brought up to its level with all of its rounding.
