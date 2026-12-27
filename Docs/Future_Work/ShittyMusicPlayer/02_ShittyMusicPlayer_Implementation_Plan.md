@@ -251,7 +251,7 @@ Not in this step: D2, D3, D4 and D6 belong to the music's own process, which thi
 | --- | --- | --- |
 | Picked mail sound: Ogg Vorbis, Opus, MP3, WAV, FLAC, AAC, ALAC, AIFF, WavPack, Monkey's Audio | plays | plays |
 | WMA | plays | refused by its name; the default sound plays (decided 23 December) |
-| HE-AAC | plays | the same, until step 6 of the order brings it |
+| HE-AAC | plays | the same, until [its own step](06_Audio_Core_Design.md#he-aac-report-and-plan) brings it; v2 then plays in mono |
 | Rare ones: MPEG layer I and II, AC-3, DTS, AMR, Speex, CAF, AU, MKV and WebM | play | the same |
 | A file that cannot be played | silence until the next start, one line in the log | the default sound, the reason in the log, and a plain sentence in Settings at Browse and Test |
 | Begin of a sound | after loading some 30 ms, then Qt fills up to 64 ms ahead | not later: some 6 ms for the file, then one period of the device |

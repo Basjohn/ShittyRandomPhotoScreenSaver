@@ -138,7 +138,7 @@ stands on belongs to FFmpeg, AAC included, and FFmpeg's place is in the tests.
 | WavPack | its own library | BSD-3-Clause | 23 Dec; take only the library's files |
 | APE | own ([how](06_Audio_Core_Design.md#monkeys-audio-how-it-is-built)), from version 3.93 on. The SDK starts threads and reads files by itself; it makes the test files | ours (SDK 13.72 in the tests: BSD-3-Clause) | 23 Dec |
 | AAC-LC | own, after the open formats ([how](06_Audio_Core_Design.md#aac-a-decoder-of-our-own)) | ours | - |
-| HE-AAC (v1 and v2) | own, as the last format; refused with a reason until then | open: its patents and the terms of 3GPP's reference are read at that step | - |
+| HE-AAC (v1 and v2) | own, as the last format; refused with a reason until then ([report and plan](06_Audio_Core_Design.md#he-aac-report-and-plan)) | ours; rules and tables from libxaac (Apache-2.0), 3GPP's code stays closed | 27 Dec, the patents too |
 | WMA | none: dropped by the operator, refused with a reason | - | 23 Dec |
 
 Built `[~]`: all of them but HE-AAC. What is left of a format's rarer kinds and is refused stands [on page
