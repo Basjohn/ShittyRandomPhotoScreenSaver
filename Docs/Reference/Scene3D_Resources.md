@@ -464,12 +464,12 @@ straight and spreading the rest, wave gradients equal to finite differences, a t
 overhead and the deep past the window, the medium's colour with distance).
 
 Light paths through spheres (2026-10-17, `scene3d_optics.py`): `sceneSpherePaths` (a homogeneous sphere: front
-reflection, through, one inner bounce, exact Fresnel weights) and `sceneHollowSphereTrace` (a ray traced through a shell
+reflection, through, one inner bounce, exact Fresnel weights) and `sceneHollowSphereNext` (a ray traced through a shell
 between two concentric spheres, outside/shell/core indices: every interface splits by Fresnel, the reflected share
 handed back as a path and the refracted share followed, total internal reflection followed without loss, so light
 entering a glass wall near the silhouette is guided round inside it; up to eight direction/weight paths with matching
-local interface/exit points, the last the ray that leaves). GLSL returns `paths[8]` and `points[8]`;
-`capturePoints=false` omits unused point metadata for directional consumers, which must not read those outputs. the CPU
+local interface/exit points, the last the ray that leaves). GLSL hands them out one
+a call, never as an array (that cost a sixth of a near bubble's time, 27 Dec); the CPU
 mirror returns `(direction, weight, point)` triples. `sceneSphereRefraction` also returns its matching unit-sphere chord
 exit via `exitNormal`, including the front point on entry TIR. EB uses these points to evaluate the physical Deep Source
 direction; directional/probe consumers retain their ray directions. Tests hold both to CPU mirrors on the GPU,
@@ -487,7 +487,7 @@ important consumer/proof source; this table is a durable capability inventory, n
 | FC framed camera | descriptor `view_orbit_settings` / `scene_transform_settings`, `widgets/spotify_visualizer/view_orbit.py`, `core/settings/visualizer_view_orbit.py` | Neon Lake, Sphere, Extruded Spectrum orbit through it | Neon Lake's policies are keyed on its mode id (clamped turn, `_bounded_basin_pose` lake/sky anchors); FC needs them as per-mode declared bounds/fit/pivot so a second framed mode declares its own |
 | G3A transparency | `SceneTarget(oit=True)`, `SCENE_OIT_GLSL` | `test_scene3d_target.py`: either draw order gives the same picture at 1/4 samples (ordinary blending differs by >40 levels), nearer outweighs farther, opaque depth respected, state restored, nothing allocated without `oit` | Context loss is the renderer owner's (`visualizer/item.py` retires on `sceneGraphInvalidated`; the target releases completely), proven per consumer at its EB3 (near-plane crossing proven 2026-10-18: bright HDR layers at the eye overflowed the half-float accumulation to NaN; each layer's weighted light is now capped at 2048) |
 | G2 shadow map | none (planar/directional silhouettes in `shadows.py` only) | — | Built natively (N4.h, ABI 83, Vulkan only: `rendering/native/light_fit.py`; [as built](../Tasks/Design/N4_h_Shadows.md#what-is-built)); used by Waveform's key light and Extruded Bubble's Canopy Cut |
-| G3B optics | `scene3d_optics.py` (Fresnel, thin film, `sceneSpherePaths`, `sceneHollowSphereTrace`), `scene3d_spheres.py` impostors, `probe.py`, `defocus.py`, `scene3d_water.py` | mirror tests for every traced path, probe and defocus pixel tests, HDR tone curve | Rough transmission and dispersion: evaluated, not needed by the target (recorded unnecessary) |
+| G3B optics | `scene3d_optics.py` (Fresnel, thin film, `sceneSpherePaths`, `sceneHollowSphereNext`), `scene3d_spheres.py` impostors, `probe.py`, `defocus.py`, `scene3d_water.py` | mirror tests for every traced path, probe and defocus pixel tests, HDR tone curve | Rough transmission and dispersion: evaluated, not needed by the target (recorded unnecessary) |
 
 **Baselines.** Overhead (1920x1080, all transitions and modes): `tools/baselines/overhead/2026-10-18_f4dbb4ab.json`;
 it caught one shared regression from the HDR change (an exposure uniform written per frame by every overlay composite)
