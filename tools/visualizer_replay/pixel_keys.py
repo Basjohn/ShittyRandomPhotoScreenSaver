@@ -6,7 +6,7 @@
     pixel_keys.py list                                   what is stored, and what has no key yet
 
 A mode's proof is a few pictures from recorded music, drawn from the frozen settings of its reactivity proof, never from
-a preset. Each entry is keyed to one feature: ``bare`` has every feature off, a feature's key has that one on (and what it
+a preset; a mode without such a proof (Concrete Rain) keeps its own settings in its store. Each entry is keyed to one feature: ``bare`` has every feature off, a feature's key has that one on (and what it
 stands ``under``: clouds need a sky), ``all`` has the frozen settings as they are. So a change to one feature moves its
 own key, those under it and ``all``; any other key that moves is damage. Of each picture only the sums of its parts are kept (``PARTS``), a few hundred letters.
 
@@ -119,6 +119,17 @@ FEATURES: dict[str, dict[str, Key]] = {
         "rain": Key({"shockwave_grid_rain": 0.0}, {"shockwave_grid_rain": 0.6}),
         "terrain_reaction": Key({"shockwave_grid_terrain_reaction_enabled": False}),
     },
+    "concrete_rain": {
+        "waves": Key({"concrete_rain_waves": 0.0, "concrete_rain_surge": 0.0, "concrete_rain_voice_ripples": 0.0}),
+        "rain": Key({"concrete_rain_rain": 0.0, "concrete_rain_rain_reactivity": 0.0}, {"concrete_rain_rain": 0.6}),
+        "splashes": Key({"concrete_rain_splashes": 0.0}, {}, "rain"),
+        "leaves": Key({"concrete_rain_leaves": 0.0}, {"concrete_rain_leaves": 1.0}),
+        "grass": Key({"concrete_rain_grass": 0}, {"concrete_rain_grass": 3}),
+        "haze": Key({"concrete_rain_haze": 0.0}, {"concrete_rain_haze": 1.0}),
+        "lamps": Key({"concrete_rain_flares": 0.0, "concrete_rain_window_beat": 0.0, "concrete_rain_glitter": 0.0}),
+        "silhouette": Key({"concrete_rain_silhouette": "None"}, {"concrete_rain_silhouette": "Human"}),
+        "alley": Key({"concrete_rain_street": "Corner"}, {"concrete_rain_street": "Alley"}),
+    },
     "sphere": {
         "rainbow": Key({"sphere_taste_the_rainbow_enabled": False}),
         "incoming": Key({"sphere_fade_incoming_blocks": False},
@@ -176,6 +187,8 @@ def entry_settings(mode: str, feature: str, known: list[str] | None = None) -> d
     from tools.visualizer_replay.reactivity_settings import resolved_settings
 
     settings = dict(resolved_settings(mode))
+    if path_of(mode).is_file():
+        settings.update(stored(mode).get("own", {}))
     table = FEATURES[mode]
     if feature != ALL:
         frozen, own = dict(settings), []
@@ -278,12 +291,17 @@ def check(mode: str, features: list[str], pictures: Path | None) -> int:
 
 
 def take(mode: str, features: list[str], why: str, pictures: Path | None) -> int:
+    from tools.visualizer_replay import reactivity_store
+
     today, begun = mode_keys(mode), time.perf_counter()
     store = stored(mode) if path_of(mode).is_file() else {"mode": mode, "music": [MUSIC[0], MUSIC[1], list(MUSIC[2])], "size": list(SIZE),
                                                           "parts": list(PARTS), "card": {}, "packs": "", "settings": [], "entries": {}}
     if features == ["every"]:
         features = [BARE, *FEATURES[mode], ALL]
     store["settings"] += [key for key in today if key not in store["settings"]]
+    if reactivity_store.fixture(mode) is None:                  # no frozen settings anywhere: they are kept here, else a new default would move every key
+        now = entry_settings(mode, ALL)
+        store["own"] = {key: now[key] for key in store["settings"] if key.startswith(mode + "_")}
     sums, on = drawn(mode, dict.fromkeys(features), store["music"], pictures)
     for feature in features:
         store["entries"][feature] = {"taken": date.today().isoformat(), "why": why, "settings": len(store["settings"]), "pictures": sums[feature]}

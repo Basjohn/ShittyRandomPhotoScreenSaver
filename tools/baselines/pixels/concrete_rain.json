@@ -1,0 +1,251 @@
+{
+ "mode": "concrete_rain",
+ "music": [
+  "anything_mixed2",
+  1620,
+  [
+   180,
+   300
+  ]
+ ],
+ "size": [
+  1920,
+  1080
+ ],
+ "parts": [
+  8,
+  4
+ ],
+ "card": {
+  "device_name": null,
+  "driver_version": null
+ },
+ "packs": "f2d79a2d75ddfba4",
+ "settings": [
+  "concrete_rain_audio_block_size",
+  "concrete_rain_bar_count",
+  "concrete_rain_camera_fov",
+  "concrete_rain_camera_position",
+  "concrete_rain_far_lamp_color",
+  "concrete_rain_flares",
+  "concrete_rain_glitter",
+  "concrete_rain_grass",
+  "concrete_rain_haze",
+  "concrete_rain_input_gain",
+  "concrete_rain_kick_size",
+  "concrete_rain_lamp_brightness",
+  "concrete_rain_leaf_drift",
+  "concrete_rain_leaves",
+  "concrete_rain_rain",
+  "concrete_rain_rain_reactivity",
+  "concrete_rain_scene_pan_x",
+  "concrete_rain_scene_pan_y",
+  "concrete_rain_scene_scale",
+  "concrete_rain_side_lamp_color",
+  "concrete_rain_signal_light_color",
+  "concrete_rain_silhouette",
+  "concrete_rain_silhouette_rock",
+  "concrete_rain_snare_size",
+  "concrete_rain_splashes",
+  "concrete_rain_stir",
+  "concrete_rain_street",
+  "concrete_rain_street_lamp_color",
+  "concrete_rain_surge",
+  "concrete_rain_tilt",
+  "concrete_rain_turn",
+  "concrete_rain_voice_ripples",
+  "concrete_rain_waves",
+  "concrete_rain_wetness",
+  "concrete_rain_window_beat",
+  "enabled",
+  "expanded_display_requested",
+  "fullscreen_overlays",
+  "mode",
+  "mode_activation",
+  "monitor",
+  "position",
+  "preset_bubble",
+  "preset_concrete_rain",
+  "preset_devcurve",
+  "preset_extruded_bubble",
+  "preset_extruded_spectrum",
+  "preset_oscilloscope",
+  "preset_references",
+  "preset_shockwave_grid",
+  "preset_spectrum",
+  "preset_sphere",
+  "preset_waveform_ribbon",
+  "rainbow_enabled",
+  "rainbow_speed",
+  "spectrum_mirrored",
+  "spectrum_notch_positions_linear",
+  "spectrum_notch_positions_mirrored",
+  "visualizers_enabled",
+  "when_nothing_plays"
+ ],
+ "entries": {
+  "bare": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cables' cure",
+   "settings": 60,
+   "pictures": [
+    "e4ad93b4048b135efc250245d256a71cd79ec85ef0b3f84be01c28ac4a09f0e3014bd26bdf8699d4a4b9886cdb2f45c2831877483d84c0f45df2b2d006e5f619f05ffbf327538ef6c7764ce99a03d49b48d31465cba974279d3930069defcaa297a5c42cd2ea20bae420673242b7bc7c40f766795d9a830dd3499a647a1dcd7d",
+    "a111b681668fda903b59c448cf47fca7143317578bd0cc1f39411e6f3ee8979e8663480ff50013d3755e4d25b02f12546fa6b4843a884fd1bf398fc5df7d2d868d7de20226f166901aecf755e5e6d22cfad86e9a7632b206f9cdbc2cc478c72f5e0715226ff6df8e5345c2c6101685d5ea36d87a42e8fa6df0026c0630fe29cb"
+   ]
+  },
+  "waves": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cables' cure",
+   "settings": 60,
+   "pictures": [
+    "e4ad93b4048b135efc250245d256a71cd79ec85ef0b3f84be01c28ac4a09f0e3014bd26bf3293f711b0cb6152f2b1471ae932ce5c07eb1dd3b7827231d88b59f0010abaa6a26df479ee65aa52c7f743ad042309a9ff3f102e92a6d671274f578a1045a8ff472452051f3f0f54e55bbddb32e455098cab369e42d67ca72a1688c",
+    "a111b681668fda903b59c448cf47fca7143317578bd0cc1f39411e6f3ee8979e8663480f7f90a60e865e3b50a0a3bd4346a178b79629438a9157231ff151aef1a4b1117fdc9010515fbca37c7d263c1a0cd469dc19c457d3ff1ae63de2eddc29b7ca10075843ae4b97df8fff03b145a76534b099d82cb3be3b7587bea1c27dcb"
+   ]
+  },
+  "rain": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cables' cure",
+   "settings": 60,
+   "pictures": [
+    "4de660df30c710105620cfe4f106255d6b2bfcdf24164f3fe6fbab8dac2c20f51ec6b24553ff3cd8999a3095d33af5604763317d24c7f9f6b02b1cef09f3bd51b2e9348c5957319f3e1b9049120d801ae4981406527c3b2aacf1959e45e16b278a28d159fa647cbc2a86b403006e5219fcc5f94798d6b9c8438872cd5aef6f37",
+    "ffc00e38f3d799489562e94dcdfc268f7ca7feb86892ca3c2b8dbd6d52a509a71722f9cda2576987e28bea08c634e50aec947254ff8508ffb031f5787532bcb1e4aa1012596408591a47cb6f6e8e46659023dac8bcf431ed27dd3cddc51ff164dc855bf9457a7335f0f97dfa4dedd80ecd6bad4d70fc5292bd97eb4d0423271d"
+   ]
+  },
+  "splashes": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cables' cure",
+   "settings": 60,
+   "pictures": [
+    "4de660df30c710105620cfe4f106255d6b2bfcdf24164f3fe6fbab8dac2c20f51ec6b245ac3be24fa53f66c435a425f5b0c4e2b379d68952e47fa198aab3a31875164f121f38f701c7b57203c3f2a9c231e056cbef0f4c56c8988e2ac3897c17ed8e10f56b76e87ac8ad1ebd1656ce30c497accfbfdf4384409b20bf525736b7",
+    "ffc00e38f3d799489562e94dcdfc268f7ca7feb86892ca3c2b8dbd6d52a509a71722f9cd3874e4f8df3e3b6b9d71261c8a1407257f654fec7f6fb1ef0776dac827b908cb0a3be89e72333e9b4f78f268db1d9e0af1c8423df02f3e645c9f3d3930deebc231b5a6d15d65e70597cace6efc264f531bad0909752102ecbd039758"
+   ]
+  },
+  "leaves": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cables' cure",
+   "settings": 60,
+   "pictures": [
+    "e4ad93b4048b135efc250245d256a71cd79ec85ef0b3f84be01c28ac4a09f0e3014bd26bdf8699d4934b4034db2f45c26defe49c8201bcbede9e61f706e5f619e4cd760857ba89713357a662702c5ccde6d03da1c00eebc3af3b562509102f6ccb6c3d98251a928dc3e1e684375c2f7bcc4d5a1b5d9a830d6321f6be56d2726d",
+    "a111b681668fda903b59c448cf47fca7143317578bd0cc1f39411e6f3ee8979e8663480f6603195299971f7bb02f1254e171447064598ab7cf858196df7d2d86958a5399daab2d3141df273712231c4b104c66931a003a3d2337db9d24955cf32af768a04019d9cb0527ca0f73a83b7e8d7f3ffb42e8fa6d5260bbedfbf122d2"
+   ]
+  },
+  "grass": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cables' cure",
+   "settings": 60,
+   "pictures": [
+    "e4ad93b4048b135efc250245d256a71cd79ec85ef0b3f84be01c28ac4a09f0e3014bd26bdf8699d4a4b9886cdb2f45c2831877483d84c0f45df2b2d006e5f6191923dec0c3a98c53c7764ce99a03d49b48d31465cba974279d3930069defcaa2342481b95caeefa4e420673242b7bc7c40f766795d9a830dd3499a647a1dcd7d",
+    "a111b681668fda903b59c448cf47fca7143317578bd0cc1f39411e6f3ee8979e8663480ff50013d3755e4d25b02f12546fa6b4843a884fd1bf398fc5df7d2d86f2dc03677dc11c1b1aecf755e5e6d22cfad86e9a7632b206f9cdbc2cc478c72fc3f873c0aa29f2d35345c2c6101685d5ea36d87a42e8fa6df0026c0630fe29cb"
+   ]
+  },
+  "haze": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cables' cure",
+   "settings": 60,
+   "pictures": [
+    "c413ad49c1db49b13744fa01e645c3d2ea72f8c8424861dc2d2d0dbd7e54b8d17420f4239c6983ea614715880122e4afa7000a86c78e0aae3c471420e03cabcb57d21ca93b1fb1f16b73143d914a94bc1261342c3b4571b136b5c745bde44cdbc0ad34d83e587960f72fe2630835a39a16915aaada934a63f55658f8bd9ebe5e",
+    "f3b72708a78c13a9e563eb65b85c955cf802cab8296ea4a60a143655e9e9bc39d28abb942a8ad904d817e6bb890a0547c554ed552819a9cba8ddd044160a17fbb3f5dbaec94df7c0ccdf234376d67920815ab94a04190beec01eaa19dc8a23804264b2f121f537b0c4b97570f6c09bd0aa3474834a2eca839160e7ae8bb8a1ce"
+   ]
+  },
+  "lamps": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cables' cure",
+   "settings": 60,
+   "pictures": [
+    "8c75f9a7e3b0dfb0c8c03fa8b4b1789b4af7bda20999e97ab4aab4ed5cbf4a71c2f4fa23197543f4cea36eb869c4739a9b73cddcf1956d9eb606f7ddce879a6cf05ffbf3475d9b22676f26b71417d7745e53212e2d16ba5d54fe57410631fce697a5c42c0e2823689153b28e187b88b80a238dbf41ad4e82a3319b1ad072302b",
+    "d8e0b042547348dd74f0b8251d863d978535ed42f9a4affa0d1cedcd3e5d74b48663480f3662b1377f418dab44ca85738e9acce91290623f11663f8eac24d2418d7de202a08143a1849938462396fa0287e991db36712a89ad12d70ec9a710d15e071522aa6bb23dd980219201c09bf0b85d8962578e694db815fab978903076"
+   ]
+  },
+  "silhouette": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cables' cure",
+   "settings": 60,
+   "pictures": [
+    "e4ad93b4048b135efc250245d373560c30c6db8cf0b3f84be01c28ac4a09f0e3014bd26bdf8699d4a4b9886cdb2f45c2831877483d84c0f45df2b2d006e5f619f05ffbf327538ef6c7764ce99a03d49b48d31465cba974279d3930069defcaa297a5c42cd2ea20bae420673242b7bc7c40f766795d9a830dd3499a647a1dcd7d",
+    "a111b681668fda903b59c448198c2dd55aba92088bd0cc1f39411e6f3ee8979e8663480ff50013d3755e4d25b02f12546fa6b4843a884fd1bf398fc5df7d2d868d7de20226f166901aecf755e5e6d22cfad86e9a7632b206f9cdbc2cc478c72f5e0715226ff6df8e5345c2c6101685d5ea36d87a42e8fa6df0026c0630fe29cb"
+   ]
+  },
+  "alley": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cables' cure",
+   "settings": 60,
+   "pictures": [
+    "5da45ca8a782524bc373e4226ff92cdd33a164c7a06a36ef8274bce8b839af7e30e72cbfcde2e747d986fc7767c0d47c77eaac43d3d9ccb3f29bfa6d3c0ea3c69aec09ff1a27e6f8c8807dbdfcdb4d4d603b3a7202085fe7e596c4fdc0925f0710a1c77461ff27ba29ebf2ebadd4da16e2d0b1c2106be4e07912cf839efb3ee8",
+    "f3bd95b3333c63872a6ecbb5473d3ab0b63b1ca48d98caff68fb2cc61bf1cce31d163e1c19978d8c656e7ba4b312647b3cbcc4d3bd8335ac92a2c73baa2ca70e5f0c5b0b67e89ed5ee96a286b1e0acc136aeccc2bd436f999b0fb90a1c7aae753ab7b9064de33455e31370cd3aa9186dd01602d205f340161d2a1aad32c80fc2"
+   ]
+  },
+  "all": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cables' cure",
+   "settings": 60,
+   "pictures": [
+    "ae498524d06452602e13351413a1b041cc4435546dea54434710a4baa8c2a4bf85ffe2a5061c7fb97eed8376e2f4750e4d9125633c441dd73431f183e92682c29aa9308f920556f0532fc72c56d89ca7bd6bd1e67190b1871788ab30e48a73ef333c01e301aa87aa235dc5595215b3fc59f386a95cc6127b37ab27a555e5d17f",
+    "6cbdc7dd685506e4c78f17df15908b15ec5b2307a7508c3e91ea1eca4dbb9d606af1e6fcf4e372a983c0c217be24564b6f729990890bd82f5f130150c04b5b77203b69f7fb4d69f4b3e5f7c0b65276e2fa0f818c42d2530a8b07d9ff4eb03ed4a9521fdb447b29b1672cb8d7c4db49ba2d9f1e8f1a4528707d41ccc15e6b7add"
+   ]
+  }
+ },
+ "own": {
+  "concrete_rain_audio_block_size": 128,
+  "concrete_rain_bar_count": 41,
+  "concrete_rain_camera_fov": 39.25,
+  "concrete_rain_camera_position": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "concrete_rain_far_lamp_color": [
+   208,
+   96,
+   48,
+   255
+  ],
+  "concrete_rain_flares": 0.74,
+  "concrete_rain_glitter": 0.74,
+  "concrete_rain_grass": 1,
+  "concrete_rain_haze": 0.37,
+  "concrete_rain_input_gain": 0.7715000000000001,
+  "concrete_rain_kick_size": 0.74,
+  "concrete_rain_lamp_brightness": [
+   1.236,
+   1.236
+  ],
+  "concrete_rain_leaf_drift": 0.37,
+  "concrete_rain_leaves": 0.37,
+  "concrete_rain_rain": 0.37,
+  "concrete_rain_rain_reactivity": 0.37,
+  "concrete_rain_scene_pan_x": -0.02600000000000001,
+  "concrete_rain_scene_pan_y": -0.02600000000000001,
+  "concrete_rain_scene_scale": 0.9795,
+  "concrete_rain_side_lamp_color": [
+   208,
+   96,
+   48,
+   255
+  ],
+  "concrete_rain_signal_light_color": [
+   208,
+   96,
+   48,
+   255
+  ],
+  "concrete_rain_silhouette": "Human",
+  "concrete_rain_silhouette_rock": 0.37,
+  "concrete_rain_snare_size": 0.74,
+  "concrete_rain_splashes": 0.74,
+  "concrete_rain_stir": 0.37,
+  "concrete_rain_street": "Alley",
+  "concrete_rain_street_lamp_color": [
+   208,
+   96,
+   48,
+   255
+  ],
+  "concrete_rain_surge": 0.74,
+  "concrete_rain_tilt": -0.10400000000000004,
+  "concrete_rain_turn": -0.31199999999999994,
+  "concrete_rain_voice_ripples": 0.74,
+  "concrete_rain_waves": 0.74,
+  "concrete_rain_wetness": 0.37,
+  "concrete_rain_window_beat": 0.37
+ }
+}
