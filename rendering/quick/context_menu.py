@@ -206,7 +206,8 @@ def project_quick_context_menu_palette() -> QuickContextMenuPaletteStyle:
 @dataclass(frozen=True, slots=True)
 class QuickContextMenuEntry:
     """One immutable menu row or submenu descriptor. ``glyph`` names the icon drawn in a box of its own before the label
-    (``rendering/quick/menu_icons.py``); a character typed into the label would push it about."""
+    (``rendering/quick/menu_icons.py``); a character typed into the label would push it about. ``needs_card``: it shows
+    only over a card, and the row's label is the model's ``cardLabel``."""
 
     action_id: str
     label: str
@@ -216,6 +217,7 @@ class QuickContextMenuEntry:
     checked: bool = False
     glyph: str = ""
     children: tuple["QuickContextMenuEntry", ...] = ()
+    needs_card: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -227,6 +229,7 @@ class QuickContextMenuEntry:
             "enabled": self.enabled,
             "checked": self.checked,
             "children": [child.as_dict() for child in self.children],
+            "needsCard": self.needs_card,
         }
 
 
@@ -251,6 +254,7 @@ def build_quick_context_menu_entries(
     pause_available: bool = True,
     pause_resumes: bool = False,
     hidden_rows: Collection[str] = (),
+    card_row: bool = False,
 ) -> tuple[QuickContextMenuEntry, ...]:
     """The one composition of the menu: the saver's displays and the preview in Settings both call it.
 
@@ -258,7 +262,9 @@ def build_quick_context_menu_entries(
     nothing to show (no Visualizer, no preset to pick, no saved slot) is left out like a hidden one, and a separator
     stands only between two sections that both show something. ``preset_entries`` are Select Preset's rows
     (``QuickPresetMenuRows``), ``layout_slot_entries`` Select Layout Slot's (``QuickLayoutSlotMenuRows``).
-    ``pause_resumes``: the Pause row ends a pause (a user or AUTO-PAUSE one) instead of starting it."""
+    ``pause_resumes``: the Pause row ends a pause (a user or AUTO-PAUSE one) instead of starting it.
+    ``card_row``: a pointer can be over a card (a display outside Edit, never a preview): the row of that card's settings
+    is there, and the model shows it over a card alone (``QuickContextMenuModel.set_card``)."""
 
     transitions = (
         QuickContextMenuEntry(
@@ -322,6 +328,8 @@ def build_quick_context_menu_entries(
         "visualizer": submenu("change", "Change Visualizer", visualizers if runs else ()),
         "preset": submenu("change", "Select Preset", tuple(preset_entries) if runs else ()),
         "layout_slot": submenu("change", "Select Layout Slot", tuple(layout_slot_entries)),
+        "card_settings": ((QuickContextMenuEntry(CARD_SETTINGS_ACTION, "", glyph="settings", needs_card=True),)
+                          if card_row else ()),
         "settings": (QuickContextMenuEntry("settings", "Settings", glyph="settings", enabled=bool(settings_available)),),
         "layout": layout_entries,
         "pause": (QuickContextMenuEntry(
@@ -338,13 +346,16 @@ def build_quick_context_menu_entries(
     for section in CONTEXT_MENU_SECTIONS:
         shown = [entry for row in section if row.row_id not in hidden_rows for entry in rows[row.row_id]]
         if shown and entries:
-            entries.append(QuickContextMenuEntry("", "", kind="separator"))
+            of_card = any(all(entry.needs_card for entry in side) for side in (shown, entries))
+            entries.append(QuickContextMenuEntry("", "", kind="separator", needs_card=of_card))
         entries.extend(shown)
     return tuple(entries)
 
 
 #: The Pause row's action: the Pause glyph's and P's toggle (``DisplayManager._toggle_user_pause``).
 PAUSE_ACTION = "toggle_pause"
+#: The card's own Settings row: the model hands on the id of the card it was opened over.
+CARD_SETTINGS_ACTION = "card_settings"
 #: Select Layout Slot's action: its payload is the slot's id.
 SELECT_LAYOUT_SLOT_ACTION = "layout_slot"
 #: Select Preset's action: its payload is ``"<mode>:<index>"``, so a pick made after the mode changed is refused.
@@ -446,6 +457,7 @@ class QuickContextMenuModel(QObject):
     stateChanged = Signal()
     entriesChanged = Signal()
     anchorChanged = Signal()
+    cardChanged = Signal()
     visibilityChanged = Signal(bool)
 
     def __init__(
@@ -468,6 +480,7 @@ class QuickContextMenuModel(QObject):
         self._visible = False
         self._anchor_x = 0.0
         self._anchor_y = 0.0
+        self._card_id = self._card_label = ""
         self._admission_open = True
         self._action_handler: Callable[[str, str], bool] | None = None
 
@@ -491,6 +504,30 @@ class QuickContextMenuModel(QObject):
     def anchorY(self) -> float:
         return self._anchor_y
 
+    @Property(str, notify=cardChanged)
+    def cardLabel(self) -> str:
+        """What the card's own Settings row says; empty away from every card, and the row is not there."""
+        return self._card_label
+
+    @property
+    def card_id(self) -> str:
+        return self._card_id
+
+    def set_card(self, card_id: str, label: str) -> bool:
+        """The card the menu stands over, or two empty strings. A value of its own and not part of the entries: other
+        entries make QML build every row and submenu row anew at the open (16 ms against 0.6, measured 27 Dec)."""
+        card = (str(card_id), str(label)) if card_id and label else ("", "")
+        if card == (self._card_id, self._card_label):
+            return False
+        self._card_id, self._card_label = card
+        self.cardChanged.emit()
+        if self._visible and not self._shows_anything():
+            self.dismiss()
+        return True
+
+    def _shows_anything(self) -> bool:
+        return any(self._card_id or not entry.needs_card for entry in self._entries)
+
     @property
     def screen_index(self) -> int:
         return self._screen_index
@@ -513,7 +550,7 @@ class QuickContextMenuModel(QObject):
         self._entries_published = False
         if self._visible:
             self._publish_entries()
-            if not normalized:      # every row was turned off under an open menu: nothing is left to show
+            if not self._shows_anything():      # every row was turned off under an open menu
                 self.dismiss()
         self.stateChanged.emit()
         return True
@@ -531,7 +568,7 @@ class QuickContextMenuModel(QObject):
         self._action_handler = handler
 
     def open_at(self, x: float, y: float) -> bool:
-        if not self._admission_open or not self._entries:
+        if not self._admission_open or not self._shows_anything():
             return False
         # The rows are current before the menu shows (a no-op when nothing changed since the last open).
         self._publish_entries()
@@ -568,6 +605,8 @@ class QuickContextMenuModel(QObject):
             return False
         if entry.kind == "toggle":
             normalized_payload = "true" if bool(checked) else "false"
+        elif entry.needs_card:
+            normalized_payload = self._card_id
         handler = self._action_handler
         accepted = bool(
             handler is not None and handler(normalized_action, normalized_payload)
@@ -617,6 +656,7 @@ class QuickContextMenuModel(QObject):
                     entry.action_id == action_id
                     and entry.payload == payload
                     and entry.enabled
+                    and (self._card_id or not entry.needs_card)
                     and entry.kind not in {"separator", "submenu"}
                 ):
                     return entry
@@ -657,6 +697,7 @@ def enforce_single_visible_context_menu(
 
 
 __all__ = [
+    "CARD_SETTINGS_ACTION",
     "QuickContextMenuEntry",
     "QuickContextMenuPaletteStyle",
     "QuickContextMenuShadowStyle",

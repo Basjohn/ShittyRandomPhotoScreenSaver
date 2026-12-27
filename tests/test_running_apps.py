@@ -284,7 +284,7 @@ def test_the_screensavers_exit_frees_the_dashboard_before_its_workers_end(engine
     assert heard == [True]
 
 
-@pytest.mark.parametrize("fails", ["initialize", "start"])
+@pytest.mark.parametrize("fails", ["initialize", "pictures", "start"])
 def test_a_screensaver_that_failed_to_start_pauses_nobody_behind_its_message(engine, make, monkeypatch, fails):
     """Its message stands ten seconds and Settings after it as long as the user likes, with no saver on the screen."""
     import main
@@ -292,14 +292,16 @@ def test_a_screensaver_that_failed_to_start_pauses_nobody_behind_its_message(eng
     watcher = make(DASHBOARD)
     saver = engine(SCREENSAVER)
     assert _until(lambda: watcher.is_running(SCREENSAVER))
-    saver.initialize, saver.start = (lambda: fails != "initialize"), (lambda: fails != "start")
-    seen = []
+    saver.initialize, saver.start = (lambda: fails == "start"), (lambda: fails != "start")
+    saver.no_pictures = fails == "pictures"
+    seen, said, opened = [], [], []
 
     class Message:
         class Icon:
             Warning = 0
 
-        def __init__(self, *_args) -> None:
+        def __init__(self, _icon, _title, text) -> None:
+            said.append(text)
             seen.append(_until(lambda: not watcher.is_running(SCREENSAVER)))
 
         def exec(self) -> None: ...
@@ -313,10 +315,15 @@ def test_a_screensaver_that_failed_to_start_pauses_nobody_behind_its_message(eng
 
             return Qt.WindowType.Dialog
 
-    monkeypatch.setattr(main, "SettingsManager", lambda: type("S", (), {"get_bool": lambda self, key: False})())
+    stored = {"sources.folders": ["Z:/no such folder"]}
+    monkeypatch.setattr(main, "SettingsManager", lambda: type("S", (), {
+        "get_bool": lambda self, key: False, "get": lambda self, key: stored.get(key)})())
     monkeypatch.setattr(main, "ScreensaverEngine", lambda _kernel: saver)
     monkeypatch.setattr(main, "_message_box_class", lambda: Message)
-    monkeypatch.setattr(main, "run_config", lambda _app: 7)
+    monkeypatch.setattr(main, "run_config", lambda _app, target=None: opened.append(target) or 7)
     monkeypatch.setattr("core.sources.readiness.has_image_sources", lambda _settings: True)
     assert main.run_screensaver(object()) == 7
     assert seen == [True]
+    # Without a picture it names the folder, and Settings opens where folders are chosen.
+    assert (stored["sources.folders"][0] in said[0]) is (fails == "pictures")
+    assert opened == ["picture_sources" if fails == "pictures" else None]

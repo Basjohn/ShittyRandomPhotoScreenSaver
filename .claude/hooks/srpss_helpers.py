@@ -105,7 +105,7 @@ CORE_RULES = (
     "In a worktree of your own commit on its branch at every working stage and before every stop (`--allow-empty` if nothing tracked "
     "changed): a worktree without a commit is deleted when you stop, .artifacts/handover with it. Never commit in the main checkout, never "
     "git stash, checkout or reset; a negative control copies the file aside, breaks it, runs, copies it back and checks with cmp.",
-    "One task, then you are done: report, and a successor takes the next. Past about 200k tokens of context hand over at the next "
+    "One task, then you are done: report, and a successor takes the next. Past about 400k tokens of context hand over at the next "
     "working stage (.artifacts/handover/REPORT.md). If you have tried the same thing twice, stop and say so.",
     "If this brief goes against Docs/Guardrails.md or against what it says the operator asked for, stop before any work and say "
     "which line: that is worth more than a finished wrong thing.",
@@ -370,13 +370,13 @@ def only_waits(command):
 
 #: Where a successor takes over. As a rule on a page it was passed by 125 of 186 helpers (21 to 27 Dec 2026), so it is said
 #: when it happens, and again every ``HANDOVER_AGAIN``.
-HANDOVER_AT = 200_000
+HANDOVER_AT = 400_000
 HANDOVER_AGAIN = 50_000
-HANDOVER_HELPER = ("Your context holds {k}k tokens: the handover point is 200k. Take on nothing new. If a step or two are left, finish them; "
+HANDOVER_HELPER = ("Your context holds {k}k tokens: the handover point is 400k. Take on nothing new. If a step or two are left, finish them; "
                    "otherwise end the stage you are in, commit, write .artifacts/handover/REPORT.md (what is done, what was tried and "
                    "failed, the next action) and end with your report: a successor takes the rest. An auditor reports what it found "
                    "and names what it has not read.")
-HANDOVER_LEAD = ("{to} holds {k}k tokens, past the 200k handover point. Only a correction to its own unmerged task still goes to it; "
+HANDOVER_LEAD = ("{to} holds {k}k tokens, past the 400k handover point. Only a correction to its own unmerged task still goes to it; "
                  "anything else goes to a successor with its handover page.")
 
 def context_tokens(path):

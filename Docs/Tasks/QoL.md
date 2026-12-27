@@ -19,16 +19,14 @@ box leaves this page. New ideas are collected in [QoL Suggestions](../QoLSuggest
 
 What a user would feel most, first. Each line leads to its box.
 
-1. [The first Visualizer of a run loads only its own mode](#first-visualizer).
-2. [Words and window buttons that vanish on clear glass](SideDefects.md#clear-glass).
-3. [Right-click a card, open its settings](#card-settings).
-4. [Find a setting](#find-a-setting).
-5. [One switch for the Visualizer, not two](#one-switch).
-6. [Presets by picture, in one's own order](#presets-by-picture).
-7. [A run on OpenGL says so where one sees it](#opengl-says-so).
-8. [Spline Curve's ghost switch does nothing](SideDefects.md#spline-ghost) (the lead's, with the dead settings).
-9. [About lists every key](SideDefects.md#about-keys).
-10. [Steam: last seen, players now, release and discount](#steam-lines).
+1. [Words and window buttons that vanish on clear glass](SideDefects.md#clear-glass).
+2. [Find a setting](#find-a-setting).
+3. [One switch for the Visualizer, not two](#one-switch).
+4. [Presets by picture, in one's own order](#presets-by-picture).
+5. [A run on OpenGL says so where one sees it](#opengl-says-so).
+6. [Spline Curve's ghost switch does nothing](SideDefects.md#spline-ghost) (the lead's, with the dead settings).
+7. [About lists every key](SideDefects.md#about-keys).
+8. [Steam: last seen, players now, release and discount](#steam-lines).
 
 ## Rules of this round
 
@@ -130,24 +128,6 @@ What a user would feel most, first. Each line leads to its box.
 
 ## To build
 
-- [ ] <a id="first-visualizer"></a>**The first Visualizer of a run loads only its own mode.**
-  `core/visualizer_engine/native_schema.py` gathered every mode's record schema at the first question about one, which
-  the core asks as it loads: about 305 ms of the interface's thread at a start (27 Dec, median of five hidden starts
-  with Bubble; 340 with Extruded Bubble). The engine's process never had a part in it: its stream is the tagged codec,
-  and a real worker held none of the ten schema modules after a start and two switches. **Built:** the asked mode's
-  alone loads (3 and 26 ms), ahead on the pool with `native_route.prepare_mode`, and with `load_ahead` where the Studio
-  switches. **Left:** a switch is a little slower than it was where the pool has not finished within the fade-out
-  (Extruded Bubble's modules take about 340 ms there). The job that resolves the next click once the window has settled
-  (`DisplayManager._submit_quick_visualizer_next_steps`) is to load the modes a click may ask for; measured with it,
-  the switch waits for no module and the start stays shorter.
-- [ ] <a id="card-settings"></a>**Right-click a card, open its settings** (accepted by the operator,
-  24 Dec). Settings always opens where it was last. The way to one page exists (`settings_target_requested`, page names
-  in `ui/settings_launch_targets.py`); Weather's place, Gmail's sign-in and the Studio glyph use it. Decided by the
-  lead: over a card the menu has one more row right above Settings, with the card's name ("Weather Settings"), which
-  opens that card's own page; the Visualizer's opens the page of the mode that runs. Settings itself stays as it is, and
-  away from every card the row is not there. It is a row like the others in `core/settings/context_menu_rows.py`, so it
-  can be turned off. Which page belongs to which card comes from where the cards are declared already, never from a
-  second list. Area: `rendering/quick/context_menu.py`, `engine/display_manager.py`.
 - [ ] <a id="find-a-setting"></a>**Find a setting.** One box at the top of Settings that jumps to the control and marks
   it; well over a hundred pages and folders have none. Area: `ui/settings_dialog.py`; the labels are known
   (`visualizer_mode_settings.py`, the widgets' specs).

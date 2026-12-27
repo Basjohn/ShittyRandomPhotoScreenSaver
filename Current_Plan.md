@@ -68,7 +68,9 @@ builders' next tasks always comes from the second line. If the week's usage runs
   1. [ ] **[Dead code](Docs/Tasks/DeadCode.md)** (operator, 27 Dec: "much more valuable than the plan had it"): it
      clears the ground for the player. It fills all the time the lead has beside orders, audits and merges, and holds up
      no builder.
-  2. [ ] Every `[~]` that only waited for the operator's look is judged by the Visual Auditor and the lead: what passes
+  2. [ ] [Ice Passage's bubbles](Docs/Tasks/SideDefects.md#ice-passage-breath) (operator, 27 Dec): they react worse than
+     Preset 1's, the new push is over too soon and the breath judders on the way down. After the dead code's first cut.
+  3. [ ] Every `[~]` that only waited for the operator's look is judged by the Visual Auditor and the lead: what passes
      is closed, what does not becomes a box. Among them: [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md), [Crescent
      Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the [Theme Studio](Docs/Tasks/Design/Theme_Studio.md),
      the slots' previews and layout loads ([QoL](Docs/Tasks/QoL.md)), the Settings pages' alignment, Extruded Spectrum's
@@ -76,11 +78,8 @@ builders' next tasks always comes from the second line. If the week's usage runs
      System Stats over the fullscreen Visualizer, [Idle or
      Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec), the strip that tells shaders
      are being prepared, the new sources page, the two opaque Neon Lake looks.
-  3. [ ] Night Mode is judged from the loudness of its three pairs; Vocal Boost gets one strength from its trial, or is
+  4. [ ] Night Mode is judged from the loudness of its three pairs; Vocal Boost gets one strength from its trial, or is
          dropped.
-  4. [ ] The stepped lower edge of [Bead Me Up's sheet](Docs/Tasks/SideDefects.md): the cause is read, one place in
-         the ribbon's shader. An accepted look, so only the edge's own pixels change ([the
-         rule](Docs/Guardrails.md#accepted-looks)).
   5. [ ] All shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`): the switch
          stands ready.
   6. [ ] [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night.
@@ -99,11 +98,11 @@ builders' next tasks always comes from the second line. If the week's usage runs
      there.
   3. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
 - **Interface, side defects and quality of life:**
-  1. [ ] The improvements a user would feel most, in the order at the top of [QoL](Docs/Tasks/QoL.md): the first two
-         that are a builder's go out together, the [first Visualizer's load](Docs/Tasks/QoL.md#first-visualizer) and the
-         [card's settings](Docs/Tasks/QoL.md#card-settings).
-  2. [ ] [The GPU's row on the System Stats card](Docs/Tasks/QoL.md) for AMD and Intel.
-  3. [ ] [The slowest tests](Docs/Tasks/Hygiene.md).
+  1. [ ] [System Stats comes back on hover](Docs/Tasks/SideDefects.md#stats-hover) over the fullscreen Visualizer, as
+         Now Playing does (operator, 27 Dec): quick, to the next free builder.
+  2. [ ] The improvements a user would feel most, in the order at the top of [QoL](Docs/Tasks/QoL.md).
+  3. [ ] [The GPU's row on the System Stats card](Docs/Tasks/QoL.md) for AMD and Intel.
+  4. [ ] [The slowest tests](Docs/Tasks/Hygiene.md).
 - **The cores** ([what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes)); the picture stays
   the same, the lead times each before and after, and what counts is 4K:
   1. [ ] [HE-AAC](Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md#the-order-of-commits), last of the formats, on the

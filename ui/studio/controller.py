@@ -1300,7 +1300,8 @@ class StudioBridge(EditorBridge):
         return {"id": prop.id, "label": label, "instrument": prop.instrument,
                 "min": float(prop.minimum), "max": float(prop.maximum), "decimals": int(prop.decimals),
                 "units": prop.units, "choices": list(prop.choices), "tooltip": prop.tooltip,
-                "integer": bool(prop.integer), "enabled": bool(prop.enabled), "shownScale": float(prop.shown_scale),
+                "recommended": prop.recommended, "integer": bool(prop.integer), "enabled": bool(prop.enabled),
+                "shownScale": float(prop.shown_scale),
                 "notes": list(prop.choice_notes), "icon": prop.icon, "actions": self._actions(prop.actions),
                 "releaseOnly": prop.path[0] in self._c.release_only_keys}
 

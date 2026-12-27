@@ -72,6 +72,8 @@ class StudioProperty:
     choice_notes: tuple[str, ...] = ()
     # A small glyph name (StudioIcon) shown before the row label where a canonical icon exists.
     icon: str = ""
+    # SCALAR only: the stored value a small mark on the slider's track points at; None: no mark.
+    recommended: float | None = None
     # CHOICE only: the stored value of each choice (e.g. 256 for "256 samples"); empty: the label is the value (a
     # mode's own row may say so; every spec control's row names its values, ``spec_properties``).
     choice_values: tuple = ()

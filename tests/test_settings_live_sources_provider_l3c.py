@@ -251,7 +251,7 @@ def _engine(settings):
         folder_sources=[], image_queue=None, rss_coordinator=None, _image_cache=None, _prefetcher=None,
         _rss_refresh_timer=None, _sources_changed_during_settings=False, _image_sources_waiting_for_display=True,
         _image_ban_store=None, _running=True, _shutting_down=False, _prefetch_ahead=2, _runtime_generation=1,
-        error_occurred=SimpleNamespace(emit=lambda *_a: None), states=[], rss_loads=0)
+        states=[], rss_loads=0)
     for name in ("_initialize_image_sources", "_initialize_rss_source", "_initialize_sources", "_build_image_queue",
                  "_initialize_cache_prefetcher", "_start_rss_background_refresh_if_needed"):
         setattr(engine, name, types.MethodType(getattr(E, name), engine))

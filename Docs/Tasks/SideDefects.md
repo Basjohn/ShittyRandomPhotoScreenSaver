@@ -19,6 +19,27 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Extruded Bubble
 
+<a id="ice-passage-breath"></a>
+- [ ] **Ice Passage's bubbles react worse than Preset 1's** (operator, 27 Dec, after setting many of its controls anew:
+      "do not react as well as Preset 1's bubbles, when the newly added push triggers it is too fast to decay and the
+      breathing that does occur judders on the way down. I must stress No other preset has these issues"). Three faults,
+      asked for in the operator's own words, so the reaction may change here, and here only: the weaker reaction, the
+      push that is over too soon, the judder while a bubble shrinks. Preset 1 and every other preset stay to the bit.
+      Known so far, from the code and the two presets; none of it is proven to be the cause:
+      - Same in both: Sensitivity, audio block (512), Decay .8, Sustained .6, Extra Calm 1. So the music reaches both
+        alike; look at what is made of it.
+      - Swell Push and Swell Pace (27 Dec) are above 0 in no other preset. The push is handed out with a time constant
+        of a tenth of a second (`_PUSH_EASES`) and has no slower way out. The pace follows the drawn radius at once, so
+        a bubble that shrinks also slows down, by the same steps.
+      - A drawn radius turns back only after .35 x Smoothing of the bubble's radius: .21 at Ice Passage's .60, .19 at
+        Preset 1's .55, on bubbles 1.6 times as large, so each held step and its release is wider on screen.
+      - Ice Passage alone has Leader off, collisions between small ones only, 21 to 27 small bubbles (Preset 1: 110 to
+        150), Breathing .14 to .67 (.3 to .6), a steered Diagonal drift with a wandering stream, and frost, chunks and
+        dust that grow with the passage.
+      First step: both presets through the simulation on the recorded songs, the drawn radius, its speed and the way
+      gone of each big bubble frame by frame; then one difference at a time from Ice Passage's value to Preset 1's until
+      the judder goes, Swell Push and Pace at 0 first. Reversals and uneven steps are counted on the way down only.
+      Then in motion on the operator's settings, beside Preset 1. Owner: the lead.
 - [ ] **A bubble before the lens may cover half the view on a loud beat.**
       R-219 fades a bubble that takes more than 0.30 of the view (gone at 0.52), but by its steady radius (on purpose: a
       breath must not refocus the lens), while it is drawn with its breath on it: up to 3.3 times as large with a wide
@@ -74,17 +95,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same
       to the bit. Left as it was: the lit window behind them is a blot until the view stands still. Evidence
       `.artifacts/evidence/visualizers/concrete_rain/turning_cables/20261227_assessment/`.
-- [ ] **Stair-stepped sheet edges on Waveform's ribbons: to be
-      smoothed (decided by the lead, 27 Dec)** ([the rule](../Guardrails.md#accepted-looks)). The lead looked: visible
-      in normal size at 1920x1080, hard to see at 4K; the picture is in
-      `.artifacts/evidence/visualizers/shared/held_faults/20261227_lead_look/for_operator/`. The other seven faults on
-      hold were light, water or gone, and are off the list (`AUDIT.md` there). The lower edge of a steep sheet shows
-      steps under the rim where a bright strand crosses it. Old and new builds alike. Checked 23 Dec: the threads and
-      rims beside it are clean now, the body's own cut edge still steps (the same preset, 1920x1080, 22.0 s of
-      `1985_loud1` at 1700, 730 and 940, 560): its
-      Filament Body of 0.7 fades only partly at its end. Read in the code: `weaveOutline` and `weaveLightOutline`
-      (`rendering/gl_programs/ribbon.py`) multiply the edge's fade by that same Filament Body, so 0.7 leaves about a
-      third of the sheet standing at its last pixel; at 1 the edge is whole. Owner: the lead.
 - [ ] **The bars hear other frequencies on a device that does not run at 48 kHz.** The capture opens at the device's own
       rate (`utils/audio_capture.py`), but `widgets/spotify_visualizer/bar_computation.py` spreads the bars over the
       transform's bins by number, so for one block size a bar lies about 8 % lower at 44.1 kHz and twice as high at 96
@@ -129,6 +139,15 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Settings, themes and widgets
 
+<a id="stats-hover"></a>
+- [ ] **System Stats over the fullscreen Visualizer does not come back on hover** (operator, 27 Dec: "only fade in on
+      changing modes/presets and not if you hover over where it was which is not the fucking now playing parity I asked
+      for"). Cause: only Now Playing has a hover region and a Show On Hover option (`now_playing.hover_reveal`);
+      `ExpandedVisualizerOverlays.qml` gives System Stats an event from the others alone. Cure: the same region, the
+      same hold while the pointer rests and the same fade after it leaves, from one shared piece and not a second copy;
+      the same option on System Stats' own part of Visualizers → Fullscreen Mode, on by default, because it was asked
+      for. Nothing runs at rest, no click or wheel is taken, and in Edit it does nothing. The file's head and [System
+      Stats](../Reference/System_Stats_Widget.md) 9.1 say otherwise today. Owner: the next free builder.
 - [ ] **Porcelain Cobalt shows two chosen things too faintly.** The dot of
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
@@ -231,6 +250,13 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   spread: some 24 ms of that thread's other first work and 10 of the render thread's first records. The frame of 300 to
   480 ms at the transition's end lies on a still picture and is seen by nobody. Evidence:
   `.artifacts/evidence/native_core/transition_start/20261227_n_ahead1` to `3` (1 and 3 without the step).
+- [ ] **With only online sources and nothing to fetch, the saver shows no picture and never says why** (27 Dec, read in
+  the code, not yet seen). `DisplayManager.show_error("No images available")` writes a line into the log and draws
+  nothing, so a first start without a network is a dark screen with cards on it. Local folders without a picture are
+  told by a message since 27 Dec, and Settings opens on Sources. Cure: one quiet line on the display while no picture
+  is there ("Waiting for the first picture", and after a failed fetch "No connection to the picture sources"), in the
+  cards' own style, gone with the first picture; no timer. First step: start with one online source and the network
+  off, look. Owner: the next free builder.
 - [ ] **On a display where nothing moves the next transition is not prepared.** The idle warm-up takes its
   steps after frames that are rendered anyway. With only a clock it goes on about once a second, so its last step, the
   run drawn ahead, came 3 to 7 s after a change (two of nine not within 9 s); without a clock or a Visualizer it stands

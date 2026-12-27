@@ -48,6 +48,8 @@ Item {
     readonly property real shadowBaseBottom: Math.max(0.0, shadowOffsetY)
     property int activeSubmenuIndex: -1
     readonly property var submenuArrowIcon: contextMenuModel ? contextMenuModel.submenuArrowIcon : null
+    // The card the menu was opened over; empty away from every card, where the rows that need one take no place.
+    readonly property string cardLabel: contextMenuModel && contextMenuModel.cardLabel ? contextMenuModel.cardLabel : ""
     readonly property real menuWidth: 292.0
     readonly property real menuHeight: menuColumn.implicitHeight + 16.0
 
@@ -222,6 +224,7 @@ Item {
                     required property int index
                     width: menuColumn.width
                     height: modelData.kind === "separator" ? 7.0 : 38.0
+                    visible: !modelData.needsCard || menuRoot.cardLabel !== ""
 
                     function dismissSubmenuIfPointerLeftPath() {
                         if (menuRoot.activeSubmenuIndex !== menuRow.index)
@@ -298,7 +301,7 @@ Item {
                             anchors.right: rowEnd.left
                             anchors.rightMargin: 6.0
                             anchors.verticalCenter: parent.verticalCenter
-                            text: menuRow.modelData.label
+                            text: menuRow.modelData.needsCard ? menuRoot.cardLabel : menuRow.modelData.label
                             color: menuRoot.textColor
                             elide: Text.ElideRight
                             sourceFont.family: "Jost"

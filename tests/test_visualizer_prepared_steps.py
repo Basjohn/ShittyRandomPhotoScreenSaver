@@ -377,6 +377,41 @@ def test_with_no_window_the_preparation_starts_at_once(tmp_path, qt_app):
     assert compute.submitted == ["visualizer_next_click"]
 
 
+def test_every_mode_a_click_may_ask_for_is_loaded_in_the_same_job_the_next_one_first(tmp_path, monkeypatch, qt_app):
+    """The first Visualizer loads its own mode alone, so a switch must not be the one to import another's."""
+    from rendering.quick.visualizer import native_route
+    from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
+
+    loaded = []
+    monkeypatch.setattr(native_route, "_prepare_first_draw", lambda mode_id, parameters: loaded.append((mode_id, parameters)))
+    mode = _steppable_modes()[0]
+    manager, _owner, _compute = _saver(_manager(tmp_path, mode), mode)
+    manager._quick_visualizer_unit = None
+    manager._prepare_quick_visualizer_next_steps()
+    names = [name for name, _parameters in loaded]
+    assert names and names[0] == str(next_visualizer_mode_id(mode, None)) and mode not in names
+    assert len(names) == len(set(names)) and str(next_visualizer_mode_id(names[-1], None)) == mode      # the whole round
+    assert all(parameters is None for _name, parameters in loaded)                                      # no packs are held
+
+
+def test_a_mode_that_cannot_be_loaded_ahead_costs_the_others_and_the_steps_nothing(tmp_path, monkeypatch, qt_app):
+    from rendering.quick.visualizer import native_route
+
+    loaded = []
+
+    def prepare(mode_id, _parameters):
+        loaded.append(mode_id)
+        if len(loaded) == 1:
+            raise ImportError("broken")
+
+    monkeypatch.setattr(native_route, "_prepare_first_draw", prepare)
+    mode = _steppable_modes()[0]
+    manager, _owner, compute = _saver(_manager(tmp_path, mode), mode)
+    manager._quick_visualizer_unit = None
+    manager._prepare_quick_visualizer_next_steps()
+    assert len(loaded) > 1 and compute.submitted == ["visualizer_next_click"]
+
+
 def QCoreApplication_process():
     from PySide6.QtCore import QCoreApplication
 

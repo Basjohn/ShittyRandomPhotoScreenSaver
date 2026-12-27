@@ -12,7 +12,7 @@ from core.settings.default_contract import require_canonical_default
 from tests._invisible_windows import keep_off_screen  # real but never on screen
 from PySide6.QtCore import QObject, QSize, QUrl
 from PySide6.QtGui import QColor
-from PySide6.QtQml import QQmlComponent, QQmlEngine
+from PySide6.QtQml import QQmlComponent, QQmlEngine, qmlEngine
 from PySide6.QtQuick import QQuickItem, QQuickWindow
 
 from core.gmail.gmail_client import EmailMetadata
@@ -292,7 +292,7 @@ def _create_retained_host(factory: QuickSceneFactory, owner: QObject):
     )
     host_item = root.findChild(QQuickItem, "ordinaryWidgetHost")
     assert host_item is not None
-    engine = QQmlEngine.contextForObject(root).engine()
+    engine = qmlEngine(root)
     component = QQmlComponent(
         engine, QUrl.fromLocalFile(str(QML_ROOT / "GmailPresentation.qml"))
     )
@@ -692,7 +692,7 @@ def test_real_gmail_runtime_drives_registered_scene_host_actions_and_state_in_pl
             on_open_inbox_requested=lambda: opened_inbox.append("inbox") or True,
         )
         item = presentation.item
-        engine = QQmlEngine.contextForObject(item).engine()
+        engine = qmlEngine(item)
         row_model = model.row_model
         assert model.viewState == "loading"
 
@@ -756,7 +756,7 @@ def test_real_gmail_runtime_drives_registered_scene_host_actions_and_state_in_pl
         assert presentation.item is item
         assert presentation.model is model
         assert model.row_model is row_model
-        assert QQmlEngine.contextForObject(item).engine() is engine
+        assert qmlEngine(item) is engine
         assert _find_visual_item(item, "gmailMessageRow_0") is first_row
         assert row_model.rowCount() == 3
         assert model.contentHeight > two_row_height  # Settings limit, not live count.
@@ -893,7 +893,7 @@ def test_gmail_qml_keeps_popup_and_dynamic_height_out_of_row_identity(qt_app) ->
         assert _find_visual_item(item, "gmailMessageRow_0") is first_row
         # Mail population changes the rows, never the authored parent height.
         assert float(item.property("committedContentHeight")) == pytest.approx(one_row_height)
-        assert QQmlEngine.contextForObject(item).engine() is engine
+        assert qmlEngine(item) is engine
 
         model.on_gmail_runtime_snapshot(_snapshot(3, (_email("two"),), unread=0))
         qt_app.processEvents()
@@ -978,7 +978,7 @@ def test_retained_gmail_wrapper_routes_semantic_actions_without_recreation(
         on_auth_requested=lambda: auth_settings.append("settings") or True,
     )
     item = presentation.item
-    engine = QQmlEngine.contextForObject(item).engine()
+    engine = qmlEngine(item)
     try:
         presentation.activate("tm")
         model.on_gmail_runtime_snapshot(_snapshot(1, (_email("one"),)))
@@ -1035,7 +1035,7 @@ def test_retained_gmail_wrapper_routes_semantic_actions_without_recreation(
         assert presentation.item is item
         assert model.row_model is row_model
         assert _find_visual_item(item, "gmailMessageRow_0") is first_row
-        assert QQmlEngine.contextForObject(item).engine() is engine
+        assert qmlEngine(item) is engine
         assert item.x() == pytest.approx(40.0)
         assert item.y() == pytest.approx(50.0)
         assert item.width() == pytest.approx(580.0)
