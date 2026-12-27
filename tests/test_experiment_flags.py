@@ -29,6 +29,18 @@ def test_no_flags_admits_nothing():
     assert flags.lifecycle_telemetry_admitted is False
 
 
+@pytest.mark.parametrize("argv, wish", [
+    ([], None), (["--app-sounds=on"], True), (["--app-sounds=ON"], True), (["--app-sounds=off"], False),
+    (["--app-sounds=yes"], False), (["--app-sounds="], False),                      # a slip of the hand is silent
+    (["--app-sounds=on", "--app-sounds=off"], False), (["--app-sounds=off", "--app-sounds=on"], False),
+    (["--app-sounds"], None),                                                        # no such flag: what the run has by itself
+])
+def test_the_apps_sounds_are_as_asked_for_and_silent_in_doubt(argv, wish):
+    argv = ["main.py", "/s", *argv]
+    assert ef.parse_experiment_flags(argv).app_sounds is wish
+    assert ef.experiment_flag_tokens(argv) == tuple(arg for arg in argv if arg.startswith("--app-sounds="))
+
+
 def test_viz_switch_telemetry_flag_admits_only_telemetry():
     flags = ef.parse_experiment_flags(["main.py", "/s", "--viz-switch-telemetry"])
     assert flags.abc_drive is None

@@ -6,6 +6,9 @@ from ctypes import wintypes
 from typing import Protocol
 
 _UOI_NAME = 2
+#: What the names of our own hidden desktops begin with (``tools/private_desktop.py`` makes no other). Nobody sees or hears what
+#: runs on one.
+OUR_DESKTOPS = "SRPSS_"
 
 
 class DesktopWin32(Protocol):
@@ -57,6 +60,11 @@ def desktop_name(win32: DesktopWin32 | None = None) -> str:
         return (win32 or _NativeDesktopWin32()).current_thread_desktop_name() or "unknown"
     except Exception:
         return "unknown"
+
+
+def is_our_hidden_desktop(name: str) -> bool:
+    """Whether a desktop of this name is one of our own harnesses'. Every other one, Windows' secure ones too, is a user's."""
+    return name.casefold().startswith(OUR_DESKTOPS.casefold())
 
 
 def is_interactive_user_desktop(win32: DesktopWin32 | None = None) -> bool:

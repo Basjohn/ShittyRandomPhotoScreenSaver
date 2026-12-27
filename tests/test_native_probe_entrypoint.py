@@ -24,6 +24,30 @@ def test_native_probe_dispatch_is_settings_free(entry, monkeypatch):
     assert sys.argv[-1] == "offscreen"  # Dashboard must not append /s.
 
 
+@pytest.mark.parametrize("entry", ["main", "main_dashboard"])
+def test_the_proof_of_the_apps_sounds_is_a_worker_that_is_never_admitted(entry, monkeypatch, tmp_path):
+    """Its report is written, nothing of an ordinary start runs, and nobody has asked for a way to a sound device."""
+    import importlib
+    import json
+    from core.audio import admission, probe
+
+    module = importlib.import_module(entry)
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("the proof entered ordinary startup")
+
+    monkeypatch.setattr("core.settings.settings_manager.SettingsManager.__init__", forbidden)
+    monkeypatch.setattr(module, "parse_screensaver_args", forbidden)
+    monkeypatch.setattr(admission, "admit", forbidden)
+    said = {"ok": True, "frozen": False, "checks": {"load": "ok"}}
+    monkeypatch.setattr(probe, "probe", lambda: said)
+    monkeypatch.setattr(sys, "argv", [entry, "--app-sound-probe", str(tmp_path / "new/report.json")])
+    assert module.main() == 0 and admission.refused()
+    assert json.loads((tmp_path / "new/report.json").read_text(encoding="utf-8")) == said
+    said["ok"] = False
+    assert module.main() == 1
+
+
 @pytest.mark.parametrize('finder_error', [False, True])
 def test_failure_diagnostics_report_candidates_suffixes_and_default_finder_without_loading(tmp_path, monkeypatch, finder_error):
     import importlib.machinery

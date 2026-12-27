@@ -778,6 +778,7 @@ def default_diagnostic_launch_to_run() -> None:
 STUDIO_CLIP_WORKER_FLAG = "--studio-clip-worker"      # ui.studio.waveform_recorded_inputs.WORKER_FLAG
 THEME_PREVIEW_HOST_FLAG = "--theme-preview-host"      # ui.studio.appearance.preview_link.PREVIEW_HOST_FLAG
 PREPARE_SHADERS_FLAG = "--prepare-shaders"            # core.shader_preparation.preparer.FLAG
+APP_SOUND_PROBE_FLAG = "--app-sound-probe"            # tools.github_remote_build.CARRIED
 
 
 def main(*, entrypoint: str = "main"):
@@ -786,6 +787,10 @@ def main(*, entrypoint: str = "main"):
         from rendering.native.probe import main as native_probe_main
 
         return native_probe_main(["--out", *sys.argv[2:]])
+    if len(sys.argv) > 1 and sys.argv[1] == APP_SOUND_PROBE_FLAG:
+        from core.audio.probe import main as app_sound_probe_main
+
+        return app_sound_probe_main(sys.argv[2:])
     # A frozen build is its own Visualizer Studio clip-analysis worker (no ``python -m`` there): the Studio
     # starts this executable with the worker flag, and nothing else in this function runs for it. Ordinary
     # launches never import the Studio here.
@@ -981,6 +986,7 @@ def main(*, entrypoint: str = "main"):
         entrypoint_name = "main_diagnostic"
     else:
         entrypoint_name = "main"
+    desktop = desktop_name()
     logger.info(
         "[STARTUP] entrypoint=%s mode=%s frozen=%s executable=%s build_flavour=%s desktop=%s",
         entrypoint_name,
@@ -988,8 +994,12 @@ def main(*, entrypoint: str = "main"):
         _is_frozen_build(),
         Path(getattr(sys, "executable", "") or "").name or "<unknown>",
         get_build_flavour(),
-        desktop_name(),
+        desktop,
     )
+    # Every worker has returned above: this process is the app itself. The one place that lets it play its own sounds.
+    from core.audio import admission
+
+    admission.admit(desktop)
     if diagnostic_record is not None:
         diagnostic_record(
             "main_mode_parsed",

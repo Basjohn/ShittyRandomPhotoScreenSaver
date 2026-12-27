@@ -1,13 +1,15 @@
-"""No sound comes out of anybody's computer while the audio core is built and tested. Read from the sources; nothing is
+"""No sound comes out of anybody's computer while the audio core is built and tested, and none while the app is. Read from the sources; nothing is
 compiled, started or asked. The null-sink program (``native/audio/tests/null_sink``) plays on a real sound server, so it
 is held to GitHub's own machines, a server of its own and a sink that leads nowhere; the listing program
 (``native/audio/tests/listing``) asks Windows for its devices, so it is held to GitHub's own machines and to questions
 that open none; and nothing here consents to a device. Two roads need no consent, each in a module of its own that the
 workflow alone builds. The test player (``tools/smp_player.py``) has the one: its listener's own press on Play opens the
-device, and nobody else presses. The products have the other, for the app's own short sounds.
+device, and nobody else presses. The products have the other, for the app's own short sounds: one owner takes it
+(``core/audio/app_sounds.py``), if ``main.main()`` has admitted its process.
 Every rule has a control: a source that breaks it is found."""
 from __future__ import annotations
 
+import ast
 import json
 import re
 import subprocess
@@ -38,7 +40,7 @@ FILES = (CMAKE, WORKFLOW, PROGRAM, GUARD, CONTROLS, LISTING, LIST_GUARD, WASAPI,
 
 def _naming(word: str, *where: str) -> set[str]:
     """The files that contain this very text. Aside: the documents, this test, and the list of how long each test file takes."""
-    found = subprocess.run(["git", "grep", "--untracked", "-l", "-F", word, "--", *where, ":!Docs", ":!*.md",
+    found = subprocess.run(["git", "grep", "--untracked", "-l", "-F", "-e", word, "--", *where, ":!Docs", ":!*.md",
                             ":!tests/chunk_duration_baseline.json", f":!tests/{Path(__file__).name}"],
                            cwd=ROOT, capture_output=True, text=True)
     assert found.returncode in (0, 1), found.stderr
@@ -107,7 +109,7 @@ def null_sink_problems(sources: dict[str, str]) -> list[str]:
         found.append("a refusal does not end the program")
 
     # Its own server, with the null sink and nothing else, spoken to by name.
-    if program.count("pulseDevices(") != 1 or "pulseDevices(server, host)" not in program:
+    if program.count("pulseDevices(") != 1 or "pulseDevices(server, program)" not in program:
         found.append("a server is spoken to that has not been named")
     if re.findall(r"pa_simple_new\(([^,]+),", program) != ["server.name().c_str()"]:
         found.append("the recorder speaks to a server that has not been named")
@@ -145,7 +147,7 @@ BROKEN = {
     "never looks": (PROGRAM, "refusedPlace(here()); !why.empty()", "refusedPlace(here()); false"),
     "any sink": (PROGRAM, "        if (const std::string why = refusedSinks(sinks); !why.empty())\n"
                           "            refuse(why);\n", ""),
-    "the user's server": (PROGRAM, "devices_(pulseDevices(server, host))", "devices_(pulseDevices({}, host))"),
+    "the user's server": (PROGRAM, "devices_(pulseDevices(server, program))", "devices_(pulseDevices({}, program))"),
     "the user's server, recorded": (PROGRAM, "pa_simple_new(server.name().c_str(),", "pa_simple_new(nullptr,"),
     "a public socket": (PROGRAM, 'return "unix:" + folder_ + "/socket"', 'return "tcp:localhost"'),
     "the system's modules": (PROGRAM, '"pulseaudio", "-n",', '"pulseaudio",'),
@@ -394,3 +396,96 @@ def test_another_way_to_the_listeners_device_is_found(how):
 def _names_the_core(name: str) -> bool:
     text = (ROOT / name).read_text(encoding="utf-8")
     return "_srpss_audio_core" in text or "smp.audio" in text or "native/audio" in text or name.startswith(("native/audio/", "smp/"))
+
+
+OWNER, ADMISSION, MAIN = "core/audio/app_sounds.py", "core/audio/admission.py", "main.py"
+FLAG = "core/diagnostics/experiment_flags.py"
+WISH = "--app-sounds="
+#: What starts a product, which would have its sounds if nobody said a word.
+LAUNCHERS = ("tools/linux_smoke_dist.py", "tools/built_product_run.py", "tools/visualizer_switch_abc_harness.py")
+
+
+def _app() -> dict[str, str]:
+    """Every source that says anything of the app's own sounds, and what starts a product."""
+    names = {MAIN, OWNER, ADMISSION, FLAG, *LAUNCHERS}
+    for word in ("Engine(", "admission", "app_sounds", WISH):
+        names |= _naming(word, "*.py", "*.ps1", "*.sh", "*.yml", "*.iss", "*.json")
+    return {name: (ROOT / name).read_text(encoding="utf-8") for name in names}
+
+
+def app_problems(sources: dict[str, str]) -> list[str]:
+    """How these sources would let the app's own sounds be heard from anything but an app that somebody has started."""
+    found = []
+    # One place makes such an engine, right behind the question whether this process may have it.
+    makers = {name for name, text in sources.items()
+              if re.search(r"Engine\([^)]*\bapp\s*=", text) and not name.startswith("native/audio/")}
+    if makers != {OWNER} or not re.search(
+            r"    if \(why := admission\.refused\(\)\) is not None:\n        raise [^\n]+\n"
+            r"    return core_module\.load\(\)\.module\.Engine\(app=NAME, volume=level\)\n", sources[OWNER]):
+        found.append(f"an engine for the app's sounds is made by {sorted(makers)}, or without asking first")
+    # One place admits, behind the return of the last worker. (The rule's own test does it for a moment and plays nothing.)
+    ours = r"(?s)from core\.audio(?:\.admission)? import [^\n]*\badmi.*(?:\badmit\(|\badmission\._refusal\s*=)"
+    admitting = {name for name, text in sources.items() if re.search(ours, text)} - {"tests/test_app_sounds.py"}
+    if admitting != {MAIN} or sources[MAIN].count("admission.admit(") != 1:
+        found.append(f"a process is admitted by {sorted(admitting)}")
+    body = next(node for node in ast.parse(sources[MAIN]).body if isinstance(node, ast.FunctionDef) and node.name == "main").body
+    admits = [index for index, node in enumerate(body)
+              if isinstance(node, ast.Expr) and ast.unparse(node.value).startswith("admission.admit(")]
+    workers = [index for index, node in enumerate(body)
+               if isinstance(node, ast.If) and "sys.argv[1] ==" in ast.unparse(node.test) and isinstance(node.body[-1], ast.Return)]
+    if len(admits) != 1 or len(workers) < 4 or admits[0] < max(workers):
+        found.append("a worker is admitted")
+    # Nobody but a person types the word that lets a run from source be heard, and what starts a product says the other one.
+    typing = {name for name, text in sources.items() if WISH + "on" in text or re.search(r"\bapp_sounds\s*=\s*True", text)}
+    if typing - {FLAG, ADMISSION, "tests/test_experiment_flags.py"}:
+        found.append(f"the word is typed by {sorted(typing)}")
+    for name in LAUNCHERS:
+        if f'"{WISH}off"' not in sources[name]:
+            found.append(f"{name} starts a product that may be heard")
+    return found
+
+
+def test_the_apps_own_sounds_are_for_an_app_that_somebody_has_started():
+    assert app_problems(_app()) == []
+
+
+APP_BROKEN = {
+    "nobody asks": (OWNER, "    if (why := admission.refused()) is not None:\n", "    if (why := None) is not None:\n"),
+    "somebody else makes one": (MAIN, "    admission.admit(desktop)\n",
+                                "    admission.admit(desktop)\n    module.Engine(rate=0, app='SRPSS', volume=1)\n"),
+    "the owner admits itself": (OWNER, "    from core.audio import core_module\n\n",
+                                "    from core.audio import core_module\n\n    admission.admit('Default')\n"),
+    "a worker is admitted": (MAIN, "    entrypoint_token = str(entrypoint).strip().lower()\n",
+                             "    if sys.argv[1] == '--another-worker':\n        return 0\n"),
+    "a tool types the word": (LAUNCHERS[0], f'"{WISH}off", "--frame-trace"', f'"{WISH}on", "--frame-trace"'),
+    "a tool forgets it": (LAUNCHERS[1], f'"{WISH}off", ', ""),
+    "a tool sets the wish": (LAUNCHERS[2], f'        "{WISH}off", ', f'        "{WISH}off", ExperimentFlags(app_sounds=True), '),
+}
+
+
+@pytest.mark.parametrize("how", APP_BROKEN)
+def test_a_sound_of_the_app_that_could_be_heard_unasked_is_found(how):
+    name, code, instead = APP_BROKEN[how]
+    sources = _app()
+    assert sources[name].count(code) == 1
+    broken = sources[name].replace(code, instead)
+    if how == "a worker is admitted":           # behind the admission instead of before it
+        broken = sources[name].replace("    admission.admit(desktop)\n", "    admission.admit(desktop)\n" + instead)
+    assert app_problems({**sources, name: broken})
+
+
+def _with_qt(texts: dict[str, str]) -> set[str]:
+    """Python code that has Qt play something, and with it FFmpeg in every product."""
+    return {name for name, text in texts.items()
+            if re.search(r"^\s*(?:from|import)\b[^#\n]*\bQtMultimedia|import_module\([^)]*QtMultimedia", text, re.MULTILINE)
+            or re.search(r"\b(?:QSoundEffect|QMediaPlayer|QAudioSink|QAudioOutput)\(", text)}
+
+
+def test_nothing_plays_with_qt_multimedia_any_more():
+    texts = {name: (ROOT / name).read_text(encoding="utf-8")
+             for name in _naming("QtMultimedia", "*.py", "*.qml") | _naming("QSoundEffect", "*.py", "*.qml")}
+    assert _with_qt(texts) == set()
+    for code in ("from PySide6 import QtCore, QtMultimedia\n", "    from PySide6.QtMultimedia import QMediaPlayer\n",
+                 "import PySide6.QtMultimedia as sounds\n", "importlib.import_module('PySide6.QtMultimedia')\n",
+                 "effect = QSoundEffect(parent)\n"):
+        assert _with_qt({"widget.py": code}) == {"widget.py"}

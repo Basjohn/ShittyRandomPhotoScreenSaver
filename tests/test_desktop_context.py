@@ -1,7 +1,7 @@
 """Desktop identity is a fail-closed D1 boundary and needs no visible Qt surface."""
 from __future__ import annotations
 
-from core.windows.desktop_context import desktop_name, is_interactive_user_desktop
+from core.windows.desktop_context import desktop_name, is_interactive_user_desktop, is_our_hidden_desktop
 
 
 class FakeWin32:
@@ -27,6 +27,11 @@ def test_non_default_unknown_and_failed_desktop_checks_are_denied() -> None:
     assert is_interactive_user_desktop(FakeWin32("Winlogon")) is False
     assert is_interactive_user_desktop(FakeWin32(None)) is False
     assert is_interactive_user_desktop(FakeWin32("Default", raises=True)) is False
+
+
+def test_only_our_harnesses_desktops_are_ours() -> None:
+    assert all(is_our_hidden_desktop(name) for name in ("SRPSS_Tests", "SRPSS_Harness_17", "srpss_harness_17"))
+    assert not any(is_our_hidden_desktop(name) for name in ("Default", "Screen-saver", "Winlogon", "unknown", "session", "SRPSS"))
 
 
 def test_the_startup_line_names_the_desktop_or_says_it_is_unknown() -> None:
