@@ -54,8 +54,8 @@ ports, sharing the Qt/QRhi renderer. Windows remains independently buildable and
 including interrupted Linux work; environment/artifact isolation and regression gates are binding in the Linux
 guardrail. `Linux_Plan.md` owns the detailed port, Debian WSL2 verification and Linux package-format work;
 `Current_Plan.md` owns its priority; bounded source findings and environment limits live in
-`Docs/Historical_Work/Linux_Native_Core_Investigation.md`. The per-profile Linux payload is the shared distribution source,
-not another renderer. Compile, runtime and physical-desktop evidence remain distinct.
+`Docs/Historical_Work/Linux_Native_Core_Investigation.md`. The per-profile Linux payload is the shared distribution
+source, not another renderer. Compile, runtime and physical-desktop evidence remain distinct.
 
 ## Accepted runtime presentation
 
@@ -105,8 +105,8 @@ repair, not a choice) reads as the default once and is stamped. The key is per m
 transfer.
 
 The native core's current ABI is owned by `native/core/src/abi.h`. It probes `VK_EXT_mesh_shader`, reports it in the
-device facts and draws mesh-shader passes (`Docs/Tasks/Design/N6_7_Mesh.md`; first used by Waveform's floor stones), and it recovers from device loss on Qt's
-threaded render loop.
+device facts and draws mesh-shader passes (`Docs/Tasks/Design/N6_7_Mesh.md`; first used by Waveform's floor stones), and
+it recovers from device loss on Qt's threaded render loop.
 
 Native program, shader-interface, target, mesh/buffer, compute and post-stage contracts are in
 `Docs/Future_Work/Native_Core_P3_Decisions.md` D12–D17. `Docs/Tasks/NativeCore.md` and `NativeModes.md` own their
@@ -190,17 +190,17 @@ Contract: `Docs/Contracts.md` "Guided Setup / Quick Start ownership"; product de
 
 The Widget Theme is the widget half of the selected Appearance Theme. The Themes page's Style Overrides has a row for
 each shared surface (Cards, Card Borders, Headers, Media Bar, Settings Window) with colour, surface and opacity, and
-Card Border Width: a colour edit makes a working copy of the theme, everything else is the user's own value on top of it,
-one key and one Undo step a control. Reset All Colours to Theme asks first, is one Undo step and never runs at startup.
-Card Border Width has one resolver (`core/settings/default_contract.py::resolve_card_border_width_px`, 0-12 px,
+Card Border Width: a colour edit makes a working copy of the theme, everything else is the user's own value on top of
+it, one key and one Undo step a control. Reset All Colours to Theme asks first, is one Undo step and never runs at
+startup. Card Border Width has one resolver (`core/settings/default_contract.py::resolve_card_border_width_px`, 0-12 px,
 fractions kept). Visualizer-authored colours stay outside theme authority. Card surfaces (Theme, Normal, Acrylic, Glass,
 Frosted, Mica, Smoked; a widget's own `surface_material` wins) are drawn over one per-display backdrop of the
-already-drawn frame: `Docs/Architecture/Card_Surface_Materials.md`, which keeps the rejected card-material experiment
-of September as rejected. Theme publication validates the C++ QObject of each registered root and prunes stale wrappers.
+already-drawn frame: `Docs/Architecture/Card_Surface_Materials.md`, which keeps the rejected card-material experiment of
+September as rejected. Theme publication validates the C++ QObject of each registered root and prunes stale wrappers.
 Immutable application assets are Qt resources. Their canonical sources live under `ui/assets/`, grouped by ownership;
-`ui/resources/assets.qrc` embeds ordinary fonts, UI icons, branding and widget imagery under `:/srpss/...`.
-Qt image APIs use that path; QML uses `qrc:/srpss/...`. Consumers must not resolve install directories or extract
-resources back to disk. Frozen products do not ship duplicate loose imagery.
+`ui/resources/assets.qrc` embeds ordinary fonts, UI icons, branding and widget imagery under `:/srpss/...`. Qt image
+APIs use that path; QML uses `qrc:/srpss/...`. Consumers must not resolve install directories or extract resources back
+to disk. Frozen products do not ship duplicate loose imagery.
 
 Guided Setup previews have one separate `onboarding_assets.qrc`, registered on the first explicit asset request. The
 split follows measured import cost of the consolidated resource family; importing Settings/onboarding helpers must not
@@ -440,15 +440,25 @@ folder when the user ever chose one, else `Pictures/SRPSS Collections`. The firs
 image is already in rotation). No timer, poll, extra size or cache change is involved.
 
 **What the right-click menu holds.** Its rows and their order are one table, `core/settings/context_menu_rows.py`:
-Images | Change Transition, Change Visualizer, Select Preset, Select Layout Slot | Settings, Edit Widget Layout (Save,
-Cancel and Reset while editing), Pause | Background Dimming, Interaction Mode | Exit Screensaver. Settings → Layout →
-Context Menu turns each row on or off; `input.context_menu_hidden_rows` stores the ids turned **off**, so a row added
-later shows by default and an unknown id is kept. `build_quick_context_menu_entries` is the one composition: a hidden
-row leaves no entry and so no action to ask for, a submenu with nothing to pick is left out, a separator stands only
-between two sections that show something, and with every row off a right click opens nothing. Keys, glyphs and action
-owners do not change. The preview beside the checkboxes paints the same entries: both sides take the settings' share
-of the facts from `rendering/quick/context_menu_facts.py`; it holds no action.
+Images | Change Transition, Change Visualizer, Select Preset, Select Layout Slot | the card's own Settings (over a
+card), Settings, Edit Widget Layout (Save, Cancel and Reset while editing), Pause | Background Dimming, Interaction Mode
+| Exit Screensaver. Settings → Layout → Context Menu turns each row on or off; `input.context_menu_hidden_rows` stores
+the ids turned **off**, so a row added later shows by default and an unknown id is kept.
+`build_quick_context_menu_entries` is the one composition: a hidden row leaves no entry and so no action to ask for, a
+submenu with nothing to pick is left out, a separator stands only between two sections that show something, and with
+every row off a right click opens nothing. Keys, glyphs and action owners do not change. The preview beside the
+checkboxes paints the same entries: both sides take the settings' share of the facts from
+`rendering/quick/context_menu_facts.py`; it holds no action.
 
+- **The card's own Settings** ("Weather Settings") stands right above Settings while the menu was opened over a card,
+  and opens Settings on that card's page. The card is the one painted on top at the pointer
+  (`QuickSceneController.card_at`: the volume display over the Visualizer over the cards; what is drawn inside the
+  fullscreen Visualizer is the Visualizer). Its page is the one its family declares
+  (`WidgetFamilyDescriptor.settings_section_id`, through `card_settings_target` in `ui/settings_launch_targets.py`);
+  the Visualizer's is the page of the mode that runs at the click. No row away from cards, for a family switched off,
+  in any Edit (it would throw the draft away) or in a preview. Which card it is lies outside the entries
+  (`QuickContextMenuModel.set_card`), so another card changes one label and QML builds no row anew (16 ms an open
+  against 0.6).
 - **Pause** is P's toggle (`DisplayManager._toggle_user_pause`): it reads Resume while a user or auto pause holds, and
   is disabled while Settings holds the pause and in Edit, whose draft a pause would discard.
 - **Select Layout Slot** lists the saved slots with the widgets each shows and loads one through the number keys' own

@@ -115,13 +115,13 @@ any locally owned helper manager.
 
 `ui/onboarding/arrange_model.py` stages a `CustomLayoutSession`; `rendering/custom_layout_commit.py` is the shared
 commit owner for Settings Arrange and Runtime Edit. The canvas is a projection of selected screens in Qt logical
-coordinates. Merely opening, selecting or dragging does not persist. In Guided Setup, Apply/Next applies the
-arrangement to the wizard draft, which Finish saves; Discard drops it. The Settings **Layout** tab
-(`ui/onboarding/layout_page.py`, after Widgets) reuses the same editor (created only when its Arrange Widgets bucket
-opens), where Apply saves directly; Layout Slots and Reset Widget Layouts sit beside it there, all in the tab's **Widget
-Layout** pill. Its second pill, **Context Menu** (`ui/onboarding/context_menu_section.py`), chooses the rows of the
-saver's right-click menu beside an inert preview of it (`ui/widgets/context_menu_preview.py`; Spec, "What the
-right-click menu holds"); the preview goes under the rows where both do not fit. Quick Start keeps only the setup
+coordinates. Merely opening, selecting or dragging does not persist. In Guided Setup, Apply/Next applies the arrangement
+to the wizard draft, which Finish saves; Discard drops it. The Settings **Layout** tab (`ui/onboarding/layout_page.py`,
+after Widgets) reuses the same editor (created only when its Arrange Widgets bucket opens), where Apply saves directly;
+Layout Slots and Reset Widget Layouts sit beside it there, all in the tab's **Widget Layout** pill. Its second pill,
+**Context Menu** (`ui/onboarding/context_menu_section.py`), chooses the rows of the saver's right-click menu beside an
+inert preview of it (`ui/widgets/context_menu_preview.py`; Spec, "What the right-click menu holds"), which stands over
+no card and says so in its note; the preview goes under the rows where both do not fit. Quick Start keeps only the setup
 summary and Run Guided Setup Again.
 
 The canvas uses the saver's own geometry, so boxes land where they are drawn:

@@ -95,12 +95,16 @@ class ContextMenuSection(QWidget):
         self.show_all.setEnabled(bool(hidden))
         menu = self.menu.read(self.settings)
         self.preview.set_entries(menu.entries)
+        over_a_card = "card_settings" not in hidden
         if not menu.entries:
-            note = "Right-click opens nothing now. Esc still leaves the saver."
+            note = ("Right-click opens this menu only over a card now, for that card's settings."
+                    if over_a_card else "Right-click opens nothing now.") + " Esc still leaves the saver."
         elif menu.absent:
             note = "Not in the menu yet: " + "; ".join(f"{row.label} needs {row.needs}" for row in menu.absent) + "."
         else:
             note = "Point at a row to see its list."
+        if menu.entries and over_a_card:
+            note += " Over a card there is one more row, which opens that card's settings."
         self.note.setText(note)
 
     def _toggle(self, row_id: str, shown: bool) -> None:

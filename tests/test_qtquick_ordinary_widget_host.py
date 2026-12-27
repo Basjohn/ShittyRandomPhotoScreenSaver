@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from PySide6.QtGui import QColor
 from PySide6.QtCore import QObject, QPointF
-from PySide6.QtQml import QQmlComponent, QQmlEngine
+from PySide6.QtQml import QQmlComponent, QQmlEngine, qmlEngine
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QTest
 
@@ -152,8 +152,8 @@ def test_host_creates_updates_and_retires_synthetic_item_without_new_engine_or_w
 
     # Creating a retained item must reuse the display's engine/context, never a
     # second QQmlEngine or top-level runtime window.
-    item_engine = QQmlEngine.contextForObject(item).engine()
-    root_engine = QQmlEngine.contextForObject(root).engine()
+    item_engine = qmlEngine(item)
+    root_engine = qmlEngine(root)
     assert item_engine is root_engine
     assert len(qt_app.topLevelWindows()) == windows_before
 
@@ -611,7 +611,7 @@ def test_direction_change_updates_retained_shadow_without_recreating_item(qt_app
     item = widget.item
     card = item.findChild(QQuickItem, "overlayWidgetCard")
     assert (card.property("shadowOffsetX"), card.property("shadowOffsetY")) == (4.0, 6.0)
-    engine_before = QQmlEngine.contextForObject(item).engine()
+    engine_before = qmlEngine(item)
 
     nw_x, nw_y = _card_offsets(ShadowDirection.NW)
     widget.set_card_style(OverlayCardStyle(shadow_offset_x=nw_x, shadow_offset_y=nw_y))
@@ -619,7 +619,7 @@ def test_direction_change_updates_retained_shadow_without_recreating_item(qt_app
     # Same retained item, updated retained properties, no new engine/window.
     assert widget.item is item
     assert (card.property("shadowOffsetX"), card.property("shadowOffsetY")) == (-4.0, -6.0)
-    assert QQmlEngine.contextForObject(item).engine() is engine_before
+    assert qmlEngine(item) is engine_before
     assert len(qt_app.topLevelWindows()) == windows_before
     assert host.live_count == 1
 

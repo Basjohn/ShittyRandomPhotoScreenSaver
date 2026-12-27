@@ -2525,6 +2525,16 @@ class QuickSceneController(QObject):
             return ("visualizer", screen_rect(self._visualizer_root))
         return None
 
+    def card_at(self, scene_position: Any) -> str:
+        """The widget id of the card painted on top at a scene point, or "". All that is drawn inside the fullscreen
+        Visualizer is the Visualizer."""
+        host = self._ordinary_widget_host
+        found = host.diagnostic_widget_at(scene_position) if host is not None else None
+        if self.visualizer_contains_scene_position(scene_position) and (
+                found is None or not self._plain_orbit_item_blocks(found.item, self._visualizer_root)):
+            return "spotify_visualizer"
+        return found.model_identity or "" if found is not None else ""
+
     def visualizer_contains_scene_position(self, scene_position: Any) -> bool:
         """Return whether the live retained visualizer owns this scene point."""
 

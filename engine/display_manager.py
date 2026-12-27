@@ -34,6 +34,7 @@ from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SAVER, PAUSE_SETTING
 from engine.renewal_fades import RenewalFade, RenewalFades
 from rendering.display_modes import DisplayMode
 from rendering.quick.context_menu import (
+    CARD_SETTINGS_ACTION,
     PAUSE_ACTION,
     SELECT_LAYOUT_SLOT_ACTION,
     SELECT_PRESET_ACTION,
@@ -2406,9 +2407,10 @@ class DisplayManager(QObject):
             self._announce_expanded_overlay_preset()
             coordinator.mode_activated()
 
-    def _refresh_quick_context_menu(self, unit: QuickDisplayUnit) -> None:
+    def _refresh_quick_context_menu(self, unit: QuickDisplayUnit, opens_at: QPoint | None = None) -> None:
         """Refresh one retained menu from current product authorities: what the settings say
-        (``context_menu_facts``, the preview's source too) plus what only this run knows."""
+        (``context_menu_facts``, the preview's source too) plus what only this run knows. ``opens_at``: the desktop
+        point it is about to open at, whose card gets its own Settings row; an open menu keeps its card."""
 
         from rendering.quick.context_menu_facts import stored_menu_facts, visualizer_menu_modes
 
@@ -2436,13 +2438,14 @@ class DisplayManager(QObject):
                                               get_active_preset_index(settings, current_visualizer))
         fullscreen_edit = _fullscreen_edit_open(self)
         # Select Layout Slot: a load rebuilds the runtime, so Fullscreen Edit refuses it (``_load_layout_slot``).
-        from core.settings.widget_family_catalog import given_widget_names
+        from core.settings.widget_family_catalog import get_widget_member_label, given_widget_names
 
+        given_names = given_widget_names(settings.get("widgets")) if settings is not None else {}
         slot_rows = vars(self).setdefault("_quick_layout_slot_menu_rows", QuickLayoutSlotMenuRows())
         layout_slot_entries = slot_rows.rows(
             settings.get("widgets.layout_slots") if settings is not None
             else require_canonical_default("widgets.layout_slots"),
-            names=given_widget_names(settings.get("widgets")) if settings is not None else None,
+            names=given_names,
             enabled=not fullscreen_edit)
         pause_available, pause_resumes = _pause_menu_row(self)
         entries = build_quick_context_menu_entries(
@@ -2462,6 +2465,8 @@ class DisplayManager(QObject):
             layout_slot_entries=layout_slot_entries,
             pause_available=pause_available,
             pause_resumes=pause_resumes,
+            # In no Edit, not even another display's: opening Settings would throw its draft away.
+            card_row=not self._quick_custom_layout_owner.is_editing,
         )
         unit.configure_context_menu(
             entries,
@@ -2469,6 +2474,29 @@ class DisplayManager(QObject):
                 self._handle_quick_context_action(display, action_id, payload)
             ),
         )
+        model = unit.runtime.context_menu_model
+        if opens_at is not None or model.menuVisible:
+            card = unit.card_at(opens_at) if opens_at is not None else model.card_id
+            # A feed or a subreddit by the name its header shows; the player's page is Media's, whatever plays.
+            name = given_names.get(card) if card != "media" else None
+            model.set_card(card, f"{name or get_widget_member_label(card)} Settings"
+                           if self._card_settings_target(card) else "")
+
+    def _card_settings_target(self, card: str) -> str:
+        """The Settings page of a card as things stand now ("" without one): the Visualizer's is the running mode's."""
+        from rendering.quick.context_menu_facts import visualizer_menu_modes
+        from ui.settings_launch_targets import card_settings_target
+
+        visualizer, mode = self._quick_visualizer_owner, ""
+        if (card == "spotify_visualizer" and visualizer is not None and visualizer.is_started
+                and not visualizer.is_retired):
+            running = str(visualizer.controller.mode_id)
+            shown = visualizer_menu_modes(
+                getattr(getattr(visualizer.controller, "settings_model", None), "mode_activation", None))
+            mode = running if running in dict(shown) else ""
+        settings = self.settings_manager
+        families = settings.get("widgets.family_activation") if settings is not None else None
+        return card_settings_target(card, {"family_activation": families}, mode)
 
     def _refresh_all_quick_context_menus(self) -> None:
         self._refresh_quick_visualizer_transfer_glyphs()
@@ -2567,6 +2595,10 @@ class DisplayManager(QObject):
                     return False
             self.settings_requested.emit()
             return True
+        if action == CARD_SETTINGS_ACTION:
+            # Asked again at the click: the mode may have changed under the open menu, or an Edit begun.
+            return not self._quick_custom_layout_owner.is_editing and self._open_settings_at(
+                self._card_settings_target(payload))
         if action == "exit":
             self._on_exit_requested()
             return True
@@ -3171,7 +3203,7 @@ class DisplayManager(QObject):
             )
         self._configure_quick_visualizer_input_admission(unit)
         runtime.context_menu_requested.connect(
-            lambda _position: live_unit_route(self._refresh_quick_context_menu)
+            lambda position: live_unit_route(self._refresh_quick_context_menu, position)
         )
         # Exactly one product context menu globally: when this display's retained
         # menu becomes visible, retire any menu still open on another display.
@@ -5635,8 +5667,8 @@ class DisplayManager(QObject):
         target = str(target_id or "").strip()
         if not target or self._fullscreen_edit_holds_draft("Settings"):
             return False
-        if self._quick_custom_layout_owner.is_active:
-            self.cancel_custom_layout_session()
+        if self._quick_custom_layout_owner.is_active and not self.cancel_custom_layout_session():
+            return False
         self.settings_target_requested.emit(target)
         return True
 

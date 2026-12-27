@@ -36,7 +36,9 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   `tests/test_lifecycle_hygiene_guards.py` enforces the scans, with reasoned allowlists.
 - **`metaObject()` of a model that its C++ parent deletes:** in PySide the answer of `model.metaObject()` ends with that
   model, and the class's own `staticMetaObject` with it, for the rest of the process ("Internal C++ object (QMetaObject)
-  already deleted" in a later test). Ask the class for its meta object.
+  already deleted" in a later test). Ask the class for its meta object. The same with a context's engine:
+  `contextForObject(item).engine()` lets every item of that engine go for Python; `PySide6.QtQml.qmlEngine(item)` does
+  not.
 - Qt Quick owns scheduling; preserve latest-wins state, transition admission, render-thread safety and bounded lifetime.
   No unnecessary dormant work or GUI blocking.
 - Keep visualizers musically faithful and geometrically correct. Performance changes cannot reduce authored fidelity.

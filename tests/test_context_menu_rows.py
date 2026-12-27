@@ -30,6 +30,7 @@ from engine.pause_owner import (
     PAUSE_USER,
 )
 from rendering.quick.context_menu import (
+    CARD_SETTINGS_ACTION,
     PAUSE_ACTION,
     SELECT_LAYOUT_SLOT_ACTION,
     QuickContextMenuEntry,
@@ -89,14 +90,14 @@ def test_with_nothing_turned_off_the_menu_is_the_one_before_plus_the_approved_ro
 
 def test_every_subset_keeps_the_order_and_only_separates_what_shows():
     """All on, all off, every single row off, every pair off and every single row alone."""
-    everything = [entry for entry in _menu() if entry.kind != "separator"]
+    everything = [entry for entry in _menu(card_row=True) if entry.kind != "separator"]
     every = set(CONTEXT_MENU_ROW_IDS)
     assert len(everything) == len(CONTEXT_MENU_ROW_IDS)
     subsets = [set(), every, *({row} for row in every), *(set(pair) for pair in combinations(every, 2)),
                *(every - {row} for row in every)]
     of_row = dict(zip(CONTEXT_MENU_ROW_IDS, everything))
     for hidden in subsets:
-        entries = _menu(hidden_rows=frozenset(hidden))
+        entries = _menu(card_row=True, hidden_rows=frozenset(hidden))
         assert [entry for entry in entries if entry.kind != "separator"] == [
             of_row[row] for row in CONTEXT_MENU_ROW_IDS if row not in hidden]
         shown_sections = [sum(row.row_id not in hidden for row in section) for section in CONTEXT_MENU_SECTIONS]
@@ -104,7 +105,26 @@ def test_every_subset_keeps_the_order_and_only_separates_what_shows():
         runs = "".join("-" if entry.kind == "separator" else "r" for entry in entries)
         assert [len(run) for run in runs.split("-") if run] == shown_sections
         assert runs.count("-") == max(0, len(shown_sections) - 1)
-    assert _menu(hidden_rows=frozenset(every)) == ()
+    assert _menu(card_row=True, hidden_rows=frozenset(every)) == ()
+
+
+def test_only_what_the_card_brings_goes_with_it():
+    """The card's row and the separators that stand for it alone; what is left keeps one separator between sections."""
+    others = ["settings", "layout", "pause"]
+    for hidden in ([], others, [*others, "images", "transition", "visualizer", "preset", "layout_slot"]):
+        with_row = _menu(card_row=True, hidden_rows=hidden)
+        assert [entry for entry in with_row if not entry.needs_card] == list(_menu(hidden_rows=hidden))
+        assert [entry.kind for entry in with_row if entry.needs_card and entry.kind != "separator"] == ["action"]
+
+
+def test_the_cards_row_asks_for_the_card_and_for_nothing_without_one():
+    asked = []
+    model = QuickContextMenuModel(screen_index=0, runtime_generation=1)
+    model.set_action_handler(lambda action, payload: asked.append((action, payload)) or True)
+    model.replace_entries(_menu(card_row=True))
+    assert model.open_at(1.0, 1.0) and not model.requestAction(CARD_SETTINGS_ACTION, "", True) and asked == []
+    model.set_card("weather", "Weather Settings")
+    assert model.requestAction(CARD_SETTINGS_ACTION, "", True) and asked == [(CARD_SETTINGS_ACTION, "weather")]
 
 
 def test_a_submenu_without_rows_is_left_out_and_editing_swaps_the_layout_row():
@@ -366,7 +386,7 @@ def test_the_preview_composes_what_a_running_display_does(frig):
         m.manager._refresh_all_quick_context_menus()
         preview = [entry.as_dict() for entry in StoredContextMenu().read(store).entries]
         for unit in m.manager.displays:
-            shown = [dict(entry) for entry in unit.runtime.context_menu_model.entries]
+            shown = [dict(entry) for entry in unit.runtime.context_menu_model.entries if not entry["needsCard"]]
             for entry in shown:                 # this rig binds no pause owner: the one run-only fact in the menu
                 if entry["actionId"] == PAUSE_ACTION:
                     entry["enabled"] = True

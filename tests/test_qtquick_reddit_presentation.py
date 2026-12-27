@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QObject
-from PySide6.QtQml import QQmlEngine
+from PySide6.QtQml import qmlEngine
 from PySide6.QtQuick import QQuickItem
 
 from core.reddit_post_provider import RedditProviderResult
@@ -308,7 +308,7 @@ def test_real_reddit_runtime_drives_current_scene_host_actions_and_geometry_in_p
             on_open_requested=lambda url: opened.append(url) or True,
         )
         item = presentation.item
-        engine = QQmlEngine.contextForObject(item).engine()
+        engine = qmlEngine(item)
         presentation.activate(_ImmediateThreadManager())
         presentation.apply_input_state(
             {
@@ -348,7 +348,7 @@ def test_real_reddit_runtime_drives_current_scene_host_actions_and_geometry_in_p
         )
         qt_app.processEvents()
         assert presentation.item is item
-        assert QQmlEngine.contextForObject(item).engine() is engine
+        assert qmlEngine(item) is engine
         assert item.x() == pytest.approx(80.0)
         assert item.y() == pytest.approx(95.0)
         assert item.width() == pytest.approx(540.0)
@@ -388,7 +388,7 @@ def test_reddit_family_mutates_rows_style_and_actions_without_recreation(qt_app)
         on_refresh_requested=lambda: refreshes.append("refresh") or True,
     )
     item = presentation.item
-    engine = QQmlEngine.contextForObject(item).engine()
+    engine = qmlEngine(item)
     try:
         presentation.activate()
         qt_app.processEvents()
@@ -442,7 +442,7 @@ def test_reddit_family_mutates_rows_style_and_actions_without_recreation(qt_app)
         assert presentation.item is item
         assert presentation.model is model
         assert model.row_model is row_model
-        assert QQmlEngine.contextForObject(item).engine() is engine
+        assert qmlEngine(item) is engine
         assert _find_visual_item(item, "redditPostRow_0") is first_row
         assert model.fontSize == 24.0
         assert model.showBackground is False
@@ -566,7 +566,7 @@ def test_reddit_content_extent_drives_visible_count_and_spread(qt_app) -> None:
         on_refresh_requested=lambda: True,
     )
     item = presentation.item
-    engine = QQmlEngine.contextForObject(item).engine()
+    engine = qmlEngine(item)
     try:
         presentation.activate()
         qt_app.processEvents()
@@ -595,7 +595,7 @@ def test_reddit_content_extent_drives_visible_count_and_spread(qt_app) -> None:
         qt_app.processEvents()
         assert model.row_model.rowCount() == 4
         assert int(item.property("effectiveVisibleCount")) == 4
-        assert QQmlEngine.contextForObject(item).engine() is engine
+        assert qmlEngine(item) is engine
     finally:
         host.retire_all()
         root.setParentItem(None)

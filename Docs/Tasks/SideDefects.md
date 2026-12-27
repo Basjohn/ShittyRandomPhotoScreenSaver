@@ -95,17 +95,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same
       to the bit. Left as it was: the lit window behind them is a blot until the view stands still. Evidence
       `.artifacts/evidence/visualizers/concrete_rain/turning_cables/20261227_assessment/`.
-- [ ] **Stair-stepped sheet edges on Waveform's ribbons: to be
-      smoothed (decided by the lead, 27 Dec)** ([the rule](../Guardrails.md#accepted-looks)). The lead looked: visible
-      in normal size at 1920x1080, hard to see at 4K; the picture is in
-      `.artifacts/evidence/visualizers/shared/held_faults/20261227_lead_look/for_operator/`. The other seven faults on
-      hold were light, water or gone, and are off the list (`AUDIT.md` there). The lower edge of a steep sheet shows
-      steps under the rim where a bright strand crosses it. Old and new builds alike. Checked 23 Dec: the threads and
-      rims beside it are clean now, the body's own cut edge still steps (the same preset, 1920x1080, 22.0 s of
-      `1985_loud1` at 1700, 730 and 940, 560): its
-      Filament Body of 0.7 fades only partly at its end. Read in the code: `weaveOutline` and `weaveLightOutline`
-      (`rendering/gl_programs/ribbon.py`) multiply the edge's fade by that same Filament Body, so 0.7 leaves about a
-      third of the sheet standing at its last pixel; at 1 the edge is whole. Owner: the lead.
 - [ ] **The bars hear other frequencies on a device that does not run at 48 kHz.** The capture opens at the device's own
       rate (`utils/audio_capture.py`), but `widgets/spotify_visualizer/bar_computation.py` spreads the bars over the
       transform's bins by number, so for one block size a bar lies about 8 % lower at 44.1 kHz and twice as high at 96

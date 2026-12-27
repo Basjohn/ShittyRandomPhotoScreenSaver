@@ -80,13 +80,10 @@ builders' next tasks always comes from the second line. If the week's usage runs
      are being prepared, the new sources page, the two opaque Neon Lake looks.
   4. [ ] Night Mode is judged from the loudness of its three pairs; Vocal Boost gets one strength from its trial, or is
          dropped.
-  5. [ ] The stepped lower edge of [Bead Me Up's sheet](Docs/Tasks/SideDefects.md): the cause is read, one place in
-         the ribbon's shader. An accepted look, so only the edge's own pixels change ([the
-         rule](Docs/Guardrails.md#accepted-looks)).
-  6. [ ] All shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`): the switch
+  5. [ ] All shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`): the switch
          stands ready.
-  7. [ ] [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night.
-  8. [ ] Before the next public release: the whole [list of shaders](Docs/Tasks/Design/Shader_Preparation.md) made on an
+  6. [ ] [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night.
+  7. [ ] Before the next public release: the whole [list of shaders](Docs/Tasks/Design/Shader_Preparation.md) made on an
      idle machine (36 minutes, last of all, because every change of the core makes it stale), then `--check` in the
      release build.
 - **Visual,** one heavy visualizer job at a time. Box 3 goes to a builder; 1 and 2 are looks and so the lead's own,
@@ -103,9 +100,8 @@ builders' next tasks always comes from the second line. If the week's usage runs
 - **Interface, side defects and quality of life:**
   1. [ ] [System Stats comes back on hover](Docs/Tasks/SideDefects.md#stats-hover) over the fullscreen Visualizer, as
          Now Playing does (operator, 27 Dec): quick, to the next free builder.
-  2. [ ] The improvements a user would feel most, in the order at the top of [QoL](Docs/Tasks/QoL.md): the first two
-         that are a builder's go out together, the [first Visualizer's load](Docs/Tasks/QoL.md#first-visualizer) and the
-         [card's settings](Docs/Tasks/QoL.md#card-settings).
+  2. [ ] The improvements a user would feel most, in the order at the top of [QoL](Docs/Tasks/QoL.md). The [first
+         Visualizer's load](Docs/Tasks/QoL.md#first-visualizer) is being built.
   3. [ ] [The GPU's row on the System Stats card](Docs/Tasks/QoL.md) for AMD and Intel.
   4. [ ] [The slowest tests](Docs/Tasks/Hygiene.md).
 - **The cores** ([what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes)); the picture stays
