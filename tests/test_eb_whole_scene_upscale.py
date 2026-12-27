@@ -176,6 +176,7 @@ def test_the_ice_tells_the_upscaler_its_own_motion():
     order, moved = list(passes), passes["ice_lumps_move"]
     assert passes["scene_motion"].pack == _pack("eb_motion_floes.frag")
     assert moved.target == "motion" and moved.geometry.instances == passes["ice_lumps"].geometry.instances
+    assert moved.geometry.storage == passes["ice_lumps"].geometry.storage      # what Drift made of a lump's way, both frames from the same rows
     assert order.index("scene_motion") < order.index("ice_lumps_move") < order.index("scene_dlss")
     bare, _ = _built((4, True, False, "upscale"))
     assert "ice_lumps_move" not in bare and bare["scene_motion"].pack == _pack("eb_motion.frag")
@@ -196,6 +197,7 @@ def test_a_lump_moves_by_the_scenes_own_text():
     assert re.sub(r"\s+", "", ran.split("{", 1)[1].replace("held_", "")).startswith(re.sub(r"\s+", "", drawn.split("{", 1)[1])[:-1])
     assert not re.search(r"(?<!held_)\b(?:ice_now|ice_drift|specks_u_eye|specks_u_world_to_view)\b", ran)
     assert vertex.count("lumpMain();") == 2
+    assert "clockRuns(held_ice_drift.xy, 1.0)" in vertex                      # and how far along them it is, by its own frame
     assert vertex.index("held_ice_drift = prev_ice_drift;") < vertex.index("held_ice_drift = ice_drift;")
     assert "prev_specks_u_projection" in fragment and "u_upscale_jitter" in fragment
 

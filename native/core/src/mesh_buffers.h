@@ -54,7 +54,7 @@ struct Schema;
 class RuntimeSchema;
 
 constexpr int kMaxModeMeshes = 8;
-constexpr int kMaxModeStreams = 8;
+constexpr int kMaxModeStreams = 16; // Extruded Bubble with all its parts on has nine; what a pass reads is held below
 constexpr int kMaxPassStorage = 4;
 // ABI 37 (N5.2d): a layout holds up to 16 attributes (8 before): Glass Shatter's shards carry 16 per vertex and
 // Crumble's chunks 11 (rendering/quick/transitions/run_geometry.py). A pass still reads at most kMaxPassInputs vertex

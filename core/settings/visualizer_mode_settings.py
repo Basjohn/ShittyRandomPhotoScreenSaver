@@ -2035,13 +2035,16 @@ _EXTRUDED_BUBBLE = ModeSettings(
                tooltip='Set how much of each wake trail shows: its sheet of water and the strands in it. Its beads stay as they are. 1 shows a trail as strong as Wake Trails makes it, 0 leaves only the beads. Soft Tails are not changed.'),
         Slider("extruded_bubble_soft_tails", "Soft Tails:", 0.0, 1.0, bucket="bubbles",
                needs=Needs(VULKAN, off=0.0, optional=True),
-               tooltip='Let bubbles trail a short soft glow of stirred water: without edges or beads, brightest at the bubble and straight down the stream, where Wake Trails are long clear sheets along the way it came. A bubble can have both. Higher values give more bubbles a tail and, up to two thirds, make it stronger. 0 draws none.'),
+               tooltip='Let bubbles trail a short soft glow of stirred water: without edges or beads, brightest at the bubble and straight behind it, where Wake Trails are long clear sheets along the way it came. A bubble can have both. Higher values give more bubbles a tail and, up to two thirds, make it stronger. 0 draws none.'),
         Slider("extruded_bubble_wake_tint", "Wake Tint:", 0.0, 1.0, bucket="bubbles",
                tooltip="Colour the fine strands of the wake trails and the soft tails with the Light Colour instead of their own cyan and violet glass tint. 0 keeps the glass tint."),
         Slider("extruded_bubble_doublets", "Doublets:", 0.0, 1.0, bucket="bubbles",
                tooltip='Set the chance that a bubble rises already fused with a smaller companion, now and then two, as merged doublets and triplets.'),
         Slider("extruded_bubble_size_variety", "Size Variety:", 0.0, 1.0, bucket="bubbles",
                tooltip='Vary individual bubble birth sizes within a population; low values are more uniform, high values produce a wider range.'),
+        Toggle("extruded_bubble_leader", "", "One Bubble Leads", bucket="bubbles",
+               enabled_when=(_EB_ICE, ("extruded_bubble_emission_geometry", "SCENE")),
+               tooltip='Let one large bubble lead through the middle of the picture, the others smaller and clear of its way and of the ice chunks. Off, all of them come as they do in a scene without ice. A bubble under way stays as it is; the change comes with the next ones. Needs Ice Sheet or Ice Chunks above 0.'),
         Slider("extruded_bubble_columns", "Columns:", 0.0, 1.0, bucket="bubbles", enabled_when=_EB_BEAM_EMISSION,
                tooltip='In BEAM, gather a share of bubble births into stream-aligned columns. SCENE uses full-area inlet faces and does not quantize them into columns.'),
         Slider("extruded_bubble_bubble_spread", "Bubble Spread:", 0.0, 4.0, bucket="bubbles",
@@ -2076,6 +2079,10 @@ _EXTRUDED_BUBBLE = ModeSettings(
               tooltip="Fused bubbles' share of Drift, moving each joined group as one: 1 follows it fully, 2 doubles "
                       "it, 0 stays with the stream, below 0 goes the other way. Quiet passages use the left handle, "
                       "loud ones the right."),
+        Range("extruded_bubble_drift_ice", "Ice Chunk Drift:", -1.0, 2.0, bucket="drift", suffix="x", when=_EB_ICE,
+              tooltip="The ice chunks' share of Drift, with the dust behind them and the finest bubbles of Ice Dust: 1 "
+                      "follows it fully, 2 doubles it, 0 stays with the stream, below 0 goes the other way. Large "
+                      "chunks are carried a little less. Quiet passages use the left handle, loud ones the right."),
         Range("extruded_bubble_drift_chains", "Free Microbubble Drift:", -1.0, 2.0, bucket="drift", suffix="x",
               tooltip="Free microbubbles' share of Drift (the rising chains and their plumes): 1 follows it fully, 2 "
                       "doubles it, 0 stays with the stream, below 0 goes the other way. Wakes follow their own bubble "
@@ -2160,6 +2167,8 @@ _EXTRUDED_BUBBLE = ModeSettings(
                tooltip="Adjust the bright specular glints on the bubbles' glass (and the sparkle of glittering specks); 0 removes them, 1 is the original look."),
         Slider("extruded_bubble_lit_glass", "Lit Glass:", 0.0, 1.0, bucket="glass",
                tooltip="Light the bubbles' glass in the Light Colour: burning rims brightest on the side facing the light, an inset hot spot, a warm crescent inside and a faint inner glow, on bubbles and beads alike. 0 keeps the traced glass alone."),
+        Toggle("extruded_bubble_dissolve", "", "Dissolve At The Surface", bucket="glass", when=_EB_SURFACE,
+               tooltip='Let a bubble that reaches the surface open at its top and dissolve down to its bottom, with a wet edge running over it. Frosted bubbles start where they are least frozen, and their thickest ice goes last. Off, the whole bubble fades evenly.'),
         Range("extruded_bubble_particles", "Particles:", 0.0, 1.0, percent=True, bucket="particles",
                tooltip='Set quiet-to-loud particle density: quiet passages sit near the left handle, loud ones near the right. Individual speck radiance stays constant while size and glow release separately.'),
         Slider("extruded_bubble_particle_spread", "Particle Spread:", 0.0, 4.0, bucket="particles",
@@ -2260,6 +2269,8 @@ _EXTRUDED_BUBBLE = ModeSettings(
               tooltip='Set how much of the bubbles is frozen: the lower handle in quiet passages, the upper one in loud ones. It grows on the side turned away from the light, so moving the light moves it; the side that faces the light stays clear. No two bubbles freeze alike. Both at 0 leave the glass bare.'),
         Slider("extruded_bubble_freeze_speed", "Freeze Speed:", 0.2, 4.0, bucket="ice", suffix="x", when=_EB_ICE,
                tooltip='Set how fast the frost creeps over the glass and draws back. Every drum hit gives it a small push.'),
+        Slider("extruded_bubble_frost_grows", "Grows On The Way:", 0.0, 1.0, bucket="ice", when=_EB_ICE,
+               tooltip='Set how clear a bubble sets out: at 1 it starts as bare glass and freezes as it travels, at 0 it arrives as frozen as the rest. Frost still decides how much of it is frozen in the end, with the music, and Freeze Speed how soon that is.'),
         Slider("extruded_bubble_rime_sparkle", "Rime Sparkle:", 0.0, 2.0, bucket="ice", suffix="x", when=_EB_ICE,
                tooltip='Set how brightly single grains in the frost catch the light. High notes wake more of them. 0 leaves the frost still.'),
         Colour("extruded_bubble_rime_colour", "Rime Colour:", "Rime Colour", bucket="ice", alpha=False, when=_EB_ICE,

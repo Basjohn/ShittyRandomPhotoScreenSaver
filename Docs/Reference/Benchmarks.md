@@ -108,6 +108,17 @@ Whole pictures at 3840x2160, High, camera still, two rounds each unless one figu
 | Extruded Bubble, Canopy Cut | 4.79, 5.08 ms | |
 | Neon Lake, Rainfall Echo | 1.70 ms (1.05 at 2560x1440) | 1.48 ms (.85) without rain |
 
+## How much of the computer a scene takes
+
+`tools/scene_load.py MODE:PRESET ...` plays each scene in the real app, unseen, over the whole 4K display, and gives the
+app's share of the whole graphics card and of the whole processor. The operator weighs a scene by these figures and not
+by milliseconds (27 Dec 2026), and by 4K: the size of a card (`--card`) is looked at only to see that the cost shrinks
+with the picture as it should, and a scene where it does not has a defect.
+
+A share of the card counts the clock it ran at against the 2775 MHz it holds at full load. Task Manager's figure does
+not, so it reads several times too high while a lightly loaded card saves power. *A card a fifth as fast* is the same
+share times five; above 100 % such a card cannot keep 90 pictures a second.
+
 ## Recorded sessions (moved from `Current_Plan.md`, 11 Nov 2026)
 
 **7 Nov quiet-machine session** (stopped early by the lead; receipts under

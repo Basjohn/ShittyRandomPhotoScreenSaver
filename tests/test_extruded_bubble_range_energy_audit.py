@@ -22,7 +22,7 @@ EXPECTED = {
 }
 # Signed per-family Drift multipliers (quiet/loud on the same passage), scaling the Drift Range above.
 DRIFT_FAMILIES = {
-    f"extruded_bubble_drift_{family}" for family in ("large", "small", "fused", "chains", "snow", "specks")
+    f"extruded_bubble_drift_{family}" for family in ("large", "small", "fused", "ice", "chains", "snow", "specks")
 }
 # Each layer's quiet-to-loud multiple of the stream's speed (1B.10a), riding the same passage follower.
 LAYER_SPEEDS = {"extruded_bubble_particle_reactivity", "extruded_bubble_microbubble_reactivity"}

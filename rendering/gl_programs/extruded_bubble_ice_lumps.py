@@ -33,12 +33,14 @@ import math
 from functools import lru_cache
 
 from core.extruded_ice import MIDDLE, WAYS, WINDS
+from widgets.spotify_visualizer.extruded_bubble_drift import COURSE_AXIS, COURSE_PLACES, carried
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.extruded_bubble_ice_body import ICE_BODY_GLSL
 from rendering.gl_programs.extruded_bubble_program import EB_SAMPLERS
 from rendering.gl_programs.extruded_bubble_water_glsl import BASIN_MEDIUM_GLSL, SHAFT_SAMPLING_GLSL
 from rendering.gl_programs.scene3d_optics import SCENE3D_OPTICS_GLSL
 from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL
+from rendering.gl_programs.steady_clock import PACES
 
 #: The most lumps under way at once (half of them stand out of the picture), the sides and rings of one's mesh, and the
 #: grains of one's trail.
@@ -138,13 +140,55 @@ vec2 ownWay(vec2 at) {
     return out_ * vec2(cos(angle), sin(angle));
 }
 """
-_PATH_GLSL = OWN_WAY_GLSL + f"""
-const int LUMPS = {LUMPS}, SIDES = {SIDES}, RINGS = {RINGS}, GRAINS = {GRAINS};
+#: How far up its way a body sets out at most where Drift goes steadily one way (units).
+EASES = 9.0
+#: The stream's two sides, as the bubbles have them (``stream_basis``), and Drift for what is never stored: the course's rows
+#: (``DriftCourse``) and what a body of ``phase`` is carried by them (``carried``), across the stream and in depth.
+DRIFT_COURSE_GLSL = f"""
+layout(std430, binding = 6) readonly buffer EbIceCourse {{ vec4 iceCourse[]; }};
+const int COURSE_PLACES = {COURSE_PLACES};
+const float COURSE_AXIS = {COURSE_AXIS}, EASES = {EASES};
 """ + """
-struct Lump { vec3 entry; vec3 stream; vec3 side; vec3 deep; vec4 sway; float whole; float gone; float pace; float full; float size; float near; float worn; float large; int life; };
-// Where a lump is when it has come ``s`` units from where the stream comes in.
+vec3 streamSide(vec3 stream) { return dot(stream.xy, stream.xy) > 1e-12 ? normalize(cross(stream, vec3(0.0, 0.0, 1.0))) : vec3(1.0, 0.0, 0.0); }
+// How far the stream has come since the course's newest place, by the clock the lumps go by.
+float courseNow() { return clockRound(clockRuns(ice_drift.xy, 1.0) - iceCourse[0].x); }
+mat4 courseRows(int at) { return mat4(iceCourse[1 + 4 * at], iceCourse[2 + 4 * at], iceCourse[3 + 4 * at], iceCourse[4 + 4 * at]); }
+// The sums when the stream had come to ``reached`` past the newest place (below 0: before it).
+mat4 courseAt(float reached) {
+    if (reached >= 0.0) return courseRows(1) + (courseRows(0) - courseRows(1)) * (iceCourse[0].y > 0.0 ? clamp(reached / iceCourse[0].y, 0.0, 1.0) : 1.0);
+    float place = min(-reached / iceCourse[0].z, float(COURSE_PLACES) - 1.0);
+    int low = min(int(place), COURSE_PLACES - 2);
+    return courseRows(1 + low) + (courseRows(2 + low) - courseRows(1 + low)) * (place - float(low));
+}
+vec2 carried(mat4 sums, float phase, vec2 from) {
+    float lag = 0.35 * sin(phase), side = sums[0].x * cos(phase) + sums[0].y * sin(phase) + sums[0].z * cos(2.1 * phase) + sums[0].w * sin(2.1 * phase);
+    side += sums[1].z + sums[2].x * cos(phase) + sums[2].y * cos(lag) - sums[2].z * sin(lag);
+    float down = sums[1].x * cos(1.7 * phase) + sums[1].y * sin(1.7 * phase) + sums[1].w + sums[2].x * sin(phase) + sums[2].w * cos(lag) - sums[3].x * sin(lag);
+    if (sums[3].y == 0.0 && sums[3].z == 0.0) return vec2(side, down);
+    float out_ = max(length(from), COURSE_AXIS), wide = max(out_ + sums[3].z, COURSE_AXIS) / out_, angle = sums[3].y * (abs(sums[3].z) > 1e-4 ? log(wide) / sums[3].z : 1.0 / out_);
+    return vec2(side, down) + (mat2(cos(angle), sin(angle), -sin(angle), cos(angle)) * wide - mat2(1.0)) * from;
+}
+// Where drift goes steadily one way a body sets out as far up its way as it will be taken down it in half its time, and where it
+// winds outward so much nearer to the axis, so that no part of the water is left empty. ``from``: where it would set out without;
+// ``born``: where the stream was then; ``lasts``: how far it comes in the body's time; ``share``: how much Drift moves it.
+vec2 courseEased(vec2 from, float born, float lasts, float share) {
+    mat4 goes = (courseAt(born + 0.75) - courseAt(born - 2.25)) * (0.5 * share * lasts / 3.0);
+    vec2 back = goes[1].zw;
+    if (goes[3].z == 0.0 && back == vec2(0.0)) return from;
+    float out_ = max(length(from), COURSE_AXIS);
+    return from * (out_ / (out_ + max(goes[3].z, 0.0))) - back * min(1.0, EASES / max(length(back), 1e-6));
+}
+"""
+_PATH_GLSL = OWN_WAY_GLSL + DRIFT_COURSE_GLSL + f"""
+const int LUMPS = {LUMPS}, SIDES = {SIDES}, RINGS = {RINGS}, GRAINS = {GRAINS};
+const float PACES = {float(PACES)};
+""" + """
+struct Lump { vec3 entry; vec3 stream; vec3 side; vec3 deep; vec4 sway; float whole; float gone; float pace; float full; float size; float near; float worn; float large; int life; vec2 from; float phase; float runs; float reached; mat4 born; };
+// Where a lump is when it has come ``s`` units from where the stream comes in: what Drift has made of its way until then too, so
+// what it left there stays there. The large ones, slower, are carried less.
 vec3 lumpPath(Lump one, float s) {
-    return one.entry + one.stream * s + one.side * one.sway.x * sin(0.43 * s + one.sway.z) + one.deep * one.sway.y * sin(0.31 * s + one.sway.w);
+    vec2 drifts = one.pace * carried(courseAt(one.reached + s / one.runs) - one.born, one.phase, one.from);
+    return one.entry + one.stream * s + one.side * (one.sway.x * sin(0.43 * s + one.sway.z) + drifts.x) + one.deep * (one.sway.y * sin(0.31 * s + one.sway.w) + drifts.y);
 }
 // Many are small and few large, and of any number of them the same share: sizes, lanes and places on the way are dealt out in
 // turn, so the large ones never stand together.
@@ -160,7 +204,7 @@ Lump lumpUnderWay(int lump, out float come) {
     one.full = mix(0.12, 2.10, one.large);
     one.pace = mix(1.0, 0.70, sqrt(one.large)) * mix(0.92, 1.08, own.x);
     one.stream = normalize(specks_u_stream_world);
-    one.side = normalize(cross(one.stream, abs(one.stream.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0)));
+    one.side = streamSide(one.stream);
     one.deep = cross(one.stream, one.side);
     one.sway = vec4(mix(0.55, 0.28, one.large) * vec2(1.0, 0.7), 6.2831853 * kind.yz);
     one.whole = 2.0 * dot(abs(one.stream), backdrop_u_world_half);
@@ -172,7 +216,12 @@ Lump lumpUnderWay(int lump, out float come) {
     // Each has a lane of its own, evenly spread over the water and a little otherwise each time, so no two crowd one another.
     vec3 lane = fract(vec3(0.8566749, 0.7338919, 0.6287067) * float(lump) + 0.37);
     vec3 at = (fract(lane + 0.16 * (where_.xyz - 0.5)) * 2.0 - 1.0) * backdrop_u_world_half;
-    vec2 crosses = ownWay(vec2(dot(at, one.side), dot(at, one.deep)));
+    one.phase = 6.2831853 * kind.w;
+    one.runs = floor(one.pace / one.whole * PACES + 0.5) / PACES * one.whole;     // its pace as the clock keeps it
+    one.reached = courseNow() - come / one.runs;               // when it set out, by the course
+    one.born = courseAt(one.reached);
+    vec2 crosses = courseEased(ownWay(vec2(dot(at, one.side), dot(at, one.deep))), one.reached, one.whole / one.runs, one.pace);
+    one.from = crosses;
     one.entry = backdrop_u_world_center + one.side * crosses.x + one.deep * crosses.y - one.stream * 0.5 * one.whole;
     // It is whole at first, and gone at a place of its own.
     one.gone = mix(0.62, 0.97, where_.w);
@@ -205,16 +254,17 @@ def _lumps_of(along: tuple):
 
     from core.constants.extruded_bubble_world import WORLD_HALF
 
+    from widgets.spotify_visualizer.extruded_bubble_geometry import stream_basis
+
     n, along = np.arange(LUMPS), np.asarray(along) / math.hypot(*along)
-    side = np.cross(along, (0.0, 0.0, 1.0) if abs(along[2]) < 0.9 else (0.0, 1.0, 0.0))
-    side /= np.linalg.norm(side)
+    side = np.asarray(stream_basis(along)[0])
     own, kind = (_chances(n, np.zeros(LUMPS, int), salt) for salt in (821, 861))
     dealt = np.array([int(f"{(5 * k + 3) & 0xFFFFFFFF:032b}"[::-1], 2) >> 8 for k in range(LUMPS)])
     large = ((dealt + 0.5) / 16777216.0) ** 3.6
     whole = 2.0 * float(np.abs(along) @ np.asarray(WORLD_HALF))
-    pace = (1.0 - 0.30 * np.sqrt(large)) * (0.92 + 0.16 * own[:, 0]) / whole
+    pace = np.floor((1.0 - 0.30 * np.sqrt(large)) * (0.92 + 0.16 * own[:, 0]) / whole * PACES + 0.5) / PACES       # as the clock keeps it
     lane = (np.array([0.8566749, 0.7338919, 0.6287067]) * n[:, None] + 0.37) % 1.0
-    return along, side, np.cross(along, side), whole, pace, 7.5385973 * n + 0.06 * own[:, 1], lane, large, 0.55 - 0.27 * large, math.tau * kind
+    return along, side, np.cross(along, side), whole, pace, 7.5385973 * n + 0.06 * own[:, 1], lane, large, 0.55 - 0.27 * large, math.tau * kind, (1.0 - 0.30 * np.sqrt(large)) * (0.92 + 0.16 * own[:, 0])
 
 
 class LumpsUnderWay:
@@ -230,7 +280,7 @@ class LumpsUnderWay:
         share, large = (np.arange(LUMPS) + 0.5) / LUMPS, each[3]
         many = (0.12 + 1.98 * large) * _eased(share - 0.10, share + 0.02, 1.02 * float(loud))
         self._which = np.arange(LUMPS) if all_of_them else np.flatnonzero(many)
-        self._pace, self._begun, self._lane, _large, self._sway, self._kind = (v[self._which] for v in each)
+        self._pace, self._begun, self._lane, _large, self._sway, self._kind, self._own = (v[self._which] for v in each)
         self._many, self.most = many[self._which], (0.030 + 0.115 * large)[self._which]   # the most of its distance each is ever seen wide
         self._axes, self._life = np.stack([self._side, self._deep, self._along]), np.empty((0, 0), np.int64)
 
@@ -250,9 +300,24 @@ class LumpsUnderWay:
         angle = ((lie + 0.5 * (turn - lie) + 0.5) / WAYS - WINDS * out) * math.tau
         self._across[new], self._down[new], self._gone[new] = out * np.cos(angle), out * np.sin(angle), 0.62 + 0.35 * where[..., 3]
 
-    def at(self, travel):
+    def _drifted(self, course, travel, s):
+        """Where they cross now that Drift has carried them (``lumpPath``): from the course as it is, also for a time to come."""
+        import numpy as np
+
+        pace = self._pace * self._whole
+        born = travel - s / pace
+        own, across, down = self._own, self._across, self._down
+        if course.steady():
+            goes = (course.at(born + 0.75, slice(6, 15)) - course.at(born - 2.25, slice(6, 15))) * (own * 0.5 * self._whole / pace / 3.0)[..., None]
+            out = np.maximum(np.hypot(across, down), COURSE_AXIS)
+            nearer, hold = out / (out + np.maximum(goes[..., 8], 0.0)), np.minimum(1.0, EASES / np.maximum(np.hypot(goes[..., 0], goes[..., 1]), 1e-6))
+            across, down = across * nearer - goes[..., 0] * hold, down * nearer - goes[..., 1] * hold
+        aside, inward = carried(course.at(travel) - course.at(born), self._kind[:, 3], across, down)
+        return across + own * aside, down + own * inward
+
+    def at(self, travel, course=None):
         """Places (each way, each lump, 3) and half widths (0: none) at one or more ways the stream has come (units). Those close
-        under the surface are there too, where the shader has none."""
+        under the surface are there too, where the shader has none. ``course``: what Drift has done (``DriftCourse``)."""
         import numpy as np
 
         from core.constants.extruded_bubble_world import WORLD_CENTER
@@ -268,8 +333,9 @@ class LumpsUnderWay:
             self._life = life
             self._cross(new)
         s = on * self._whole
-        aside = self._across + self._sway * np.sin(0.43 * s + self._kind[:, 1])
-        inward = self._down + 0.7 * self._sway * np.sin(0.31 * s + self._kind[:, 2])
+        across, down = (self._across, self._down) if course is None else self._drifted(course, np.asarray(travel, float).reshape(-1, 1), s)
+        aside = across + self._sway * np.sin(0.43 * s + self._kind[:, 1])
+        inward = down + 0.7 * self._sway * np.sin(0.31 * s + self._kind[:, 2])
         places = np.stack([aside, inward, s - 0.5 * self._whole], -1) @ self._axes + WORLD_CENTER
         return places, self._many * _eased(0.0, 0.05, on) * np.sqrt(np.maximum(1.0 - _eased(0.35 * self._gone, self._gone, on), 0.0))
 
@@ -521,13 +587,13 @@ void main() {
 FREE_BUBBLES = 2600
 #: The bubbles' own trails: the same grains, behind each bubble along the way the stream carried it. A row a bubble in the
 #: record's ``ice_wakes``: its place and radius at rest; its seed, how much of it is there, its radius as
-#: drawn, and how much smaller it is drawn for standing near the eye.
+#: drawn, and how much smaller it is drawn for standing near the eye; and how far aside Drift takes it a unit of the stream.
 WAKE_GRAINS = 1800
 #: The pieces of a lump's trough, along it.
 TROUGH_PIECES = 28
 WAKE_VERTEX = "#version 460 core\n" + _BLOCK + """
 layout(std430, binding = 7) readonly buffer EbIceWakes { vec4 iceWake[]; };
-""" + SCENE3D_WATER_GLSL + _LIGHT_GLSL + _GRAIN_GLSL + f"const int WAKE_GRAINS = {WAKE_GRAINS}, FREE_BUBBLES = {FREE_BUBBLES};" + """
+""" + SCENE3D_WATER_GLSL + _LIGHT_GLSL + _GRAIN_GLSL + DRIFT_COURSE_GLSL + f"const int WAKE_GRAINS = {WAKE_GRAINS}, FREE_BUBBLES = {FREE_BUBBLES};" + """
 vec4 chances(int body, int grain, uint salt) {
     return vec4(skyLattice2(ivec2(body, grain), salt), skyLattice2(ivec2(body, grain), salt + 1u), skyLattice2(ivec2(body, grain), salt + 2u), skyLattice2(ivec2(body, grain), salt + 3u));
 }
@@ -539,7 +605,14 @@ void freeBubble(int who) {
     vec3 along = normalize(specks_u_stream_world), box = 2.0 * backdrop_u_world_half, pace = along / box * mix(0.45, 0.95, b.x);
     vec3 at = fract(a.xyz + vec3(clockFract(ice_drift.xy, pace.x), clockFract(ice_drift.xy, pace.y), clockFract(ice_drift.xy, pace.z)));
     vec3 edge = smoothstep(vec3(0.0), vec3(0.06), at) * smoothstep(vec3(0.0), vec3(0.06), 1.0 - at);
+    // Drift carries them too, each since it came in where it last did: the edge where it does is dark.
+    vec3 since = mix(at, 1.0 - at, lessThan(pace, vec3(0.0))) / max(abs(pace), vec3(1e-4));
+    float lasts = 1.0 / max(abs(pace.x), max(abs(pace.y), abs(pace.z))), born = courseNow() - min(since.x, min(since.y, since.z));
     at = backdrop_u_world_center + (at - 0.5) * box;
+    vec3 aside = streamSide(along), inward = cross(along, aside);
+    vec2 stood = vec2(dot(at - backdrop_u_world_center, aside), dot(at - backdrop_u_world_center, inward)), drifts = courseEased(stood, born, lasts, 1.0);
+    drifts += carried(courseAt(courseNow()) - courseAt(born), 6.2831853 * a.z, drifts) - stood;
+    at += aside * drifts.x + inward * drifts.y;
     at += 0.35 * vec3(skyNoise2(vec2(dot(at, along) * 0.35, float(who)), 981u), skyNoise2(vec2(dot(at, along) * 0.35, float(who)), 983u), 0.5) - 0.175;
     vec3 seen = specks_u_world_to_view * (at - specks_u_eye);
     float far = -seen.z, pixel = specks_u_pixel * max(far, 0.1);
@@ -564,7 +637,8 @@ void main() {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     if (gl_InstanceIndex < FREE_BUBBLES) { freeBubble(gl_InstanceIndex); return; }
     int of = gl_InstanceIndex - FREE_BUBBLES, nth = of / WAKE_GRAINS, grain = of - nth * WAKE_GRAINS;
-    vec4 body = iceWake[2 * nth], more = iceWake[2 * nth + 1];
+    vec4 body = iceWake[3 * nth], more = iceWake[3 * nth + 1];
+    vec3 leans = iceWake[3 * nth + 2].xyz;
     float many = ice_dust.x * clamp(0.25 + 1.0 * body.w, 0.0, 1.0);
     if (body.w <= 0.0 || float(grain) > float(WAKE_GRAINS) * many) return;
     int who = int(more.x);
@@ -574,16 +648,16 @@ void main() {
     float reach = min(1.8, 6.0 * body.w) + 8.5 * body.w, goes = close ? 0.35 * reach : reach, behind = fract(a.x + clockFract(ice_drift.xy, 1.0 / goes)) * goes, age = behind / goes / (close ? 1.0 : grainLasts(a.w));
     if (age >= 1.0) return;
     if (close) b.x *= 0.80;
-    vec3 along = normalize(specks_u_stream_world), side = normalize(cross(along, abs(along.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0))), deep = cross(along, side);
+    vec3 along = normalize(specks_u_stream_world), side = streamSide(along), deep = cross(along, side);
     float angle = 6.2831853 * a.y, spread = sqrt(-2.0 * log(max(a.z, 1e-4)));
     vec2 stands = vec2(cos(angle), sin(angle)) * spread * 0.62 * trailWide(behind / reach);
     if (b.z < 0.82) stands = 0.85 * streamAt(who, int(b.z / 0.82 * 7.0), dot(body.xyz, along) - body.w - behind, body.w, behind / reach, vec2(cos(angle), sin(angle)) * spread);
     float out_ = length(stands);
     // From the bubble's own lee side on, never from inside it.
     float skin = sqrt(max(1.0 - out_ * out_, 0.0));
-    vec3 at = body.xyz - along * (body.w * skin + behind) + (side * stands.x + deep * stands.y) * body.w + vec3(0.0, 0.03 * behind, 0.0);
+    vec3 at = body.xyz - (along + leans) * (body.w * skin + behind) + (side * stands.x + deep * stands.y) * body.w + vec3(0.0, 0.03 * behind, 0.0);
     if (more.w * distance(at, body.xyz) < more.z) return;            // the bubble has swelled over it
-    at += mix(0.6, 0.25, behind / reach) * stirred(at - body.xyz + along * dot(body.xyz - at, along), dot(at, along), behind, body.w, along, side, deep, who);     // round and smooth, it stirs less
+    at += mix(0.6, 0.25, behind / reach) * stirred(at - body.xyz + (along + leans) * dot(body.xyz - at, along), dot(at, along), behind, body.w, along, side, deep, who);     // round and smooth, it stirs less
     at = body.xyz + more.w * (at - body.xyz);
     grainDrawn(at, b, behind / reach, more.w * body.w, (1.0 - smoothstep(0.55, 1.0, age)) * more.y * ice_now.w);
 }

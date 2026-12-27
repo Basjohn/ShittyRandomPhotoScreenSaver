@@ -279,6 +279,7 @@ def test_full_extruded_bubble_geometry_step_wake_and_body_frame_reproduces_old_o
         DriftFamily, CHAIN_GEOMETRY_BYTES, CLOUD_GEOMETRY_BYTES, KNOT_DECISION_BYTES, STEP_HISTORY, STEP_FLOATS,
         STEP_INDEX,
     )
+    from widgets.spotify_visualizer.extruded_bubble_drift import DriftCourse
     from widgets.spotify_visualizer.extruded_bubble_material_paths import CHAIN_PATHS
     from widgets.spotify_visualizer.extruded_bubble_simulation import MAX_BUBBLES, BUBBLE_STRIDE, CLUSTER_STRIDE
     from widgets.spotify_visualizer.feature_replay import offline_activation_request
@@ -309,7 +310,8 @@ def test_full_extruded_bubble_geometry_step_wake_and_body_frame_reproduces_old_o
                    wakes=b'\0'*(2*MAX_BUBBLES*WAKE_STRIDE*4), bubbles=(0.,)*(MAX_BUBBLES*BUBBLE_STRIDE),
                    clusters=(0.,)*((MAX_BUBBLES//2)*CLUSTER_STRIDE),
                    # The ice's own rows follow the bubbles and the joins, so a full frame carries all of them.
-                   ice_ways=(0.,)*(3*MAX_BUBBLES), ice_joins=(0.,)*(3*(MAX_BUBBLES//2))))
+                   ice_ways=(0.,)*(4*MAX_BUBBLES), ice_joins=(0.,)*(3*(MAX_BUBBLES//2)),
+                   ice_course=DriftCourse().rows(), leans=(0.,)*(4*2*MAX_BUBBLES), dissolved=(.5,)*MAX_BUBBLES))
     old = PacketMailbox()
     admitted = PacketMailbox(slot_bytes=required_slot_bytes('extruded_bubble', activation['logical_kwargs']))
     try:

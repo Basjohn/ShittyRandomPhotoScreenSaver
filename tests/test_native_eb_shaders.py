@@ -124,11 +124,11 @@ def test_every_vertex_output_is_read_by_each_fragment_it_feeds():
                 unread[f"eb_{program}.vert -> {fragment}"] = sorted(outs - ins)
     assert unread == {}
     # Control: the near layer's vertex stage (the shared text with its lens circle) feeding a glass fragment is the
-    # defect, found at location 5; the near fragment reads it.
+    # defect, found at location 6; the near fragment reads it.
     near_ins, _ = _interface_locations(pack("eb_near.frag"))
     _, near_outs = _interface_locations(pack("eb_near.vert"))
     shells_ins, _ = _interface_locations(pack("eb_shells.frag"))
-    assert near_outs - shells_ins == {5} and 5 in near_ins
+    assert near_outs - shells_ins == {6} and 6 in near_ins
 
 
 _GL_UNIFORM = re.compile(r"^uniform\s+(\w+)\s+(\w+)\s*;", re.M)
