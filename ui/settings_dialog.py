@@ -1792,7 +1792,7 @@ class SettingsDialog(QDialog):
             except Exception:
                 logger.debug("Failed to choose the entry view for tab %s", key, exc_info=True)
         if not visited and self._launch_target is not None and self._launch_target.tab_key == key:
-            return
+            view_state = dict(self._launch_target.view_state)
         if not view_state:
             return
         restorer = getattr(widget, "restore_view_state", None)

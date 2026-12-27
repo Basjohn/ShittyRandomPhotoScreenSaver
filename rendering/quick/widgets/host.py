@@ -1257,11 +1257,12 @@ class OrdinaryWidgetPresentationHost:
         return False
 
     def diagnostic_widget_at(self, scene_position: QPointF) -> RetainedOverlayWidget | None:
-        """One-shot top visible ordinary card hit; no hover polling or new owner."""
+        """One-shot top visible ordinary card hit (the volume display's lane is above the cards'); no hover polling or
+        new owner."""
         if self._retired:
             return None
         for widget in sorted(reversed(self._live),
-                             key=lambda w: w.item.z(), reverse=True):
+                             key=lambda w: (not self._in_cover_lane(w), w.item.z()), reverse=True):
             if not widget.is_qt_alive:
                 continue
             item = widget.item

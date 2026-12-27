@@ -42,6 +42,39 @@ _TARGETS = {
 }
 
 
+def card_settings_target(widget_id: str, widgets: Mapping[str, object], visualizer_mode: str = "") -> str:
+    """The target of the page a card is set up on, or "" when Settings shows none. The page is the one its family
+    declares (``WidgetFamilyDescriptor.settings_section_id``); a family switched off has none. ``widgets`` is the stored
+    root or its ``family_activation`` alone; ``visualizer_mode`` is the mode that runs, whose page the Visualizer's is."""
+    from core.settings.capability_activation import is_widget_family_effective
+    from core.settings.widget_family_catalog import get_family_id_for_widget
+
+    family_id = get_family_id_for_widget(widget_id)
+    if family_id is None or not is_widget_family_effective(widgets, family_id):
+        return ""
+    target = f"mode:{visualizer_mode}" if family_id == "visualizers" else f"card:{widget_id}"
+    return target if resolve_settings_launch_target(target) is not None else ""
+
+
+def _page_target(key: str) -> SettingsLaunchTarget | None:
+    """``card:<widget id>`` and ``mode:<visualizer mode>``."""
+    kind, _, name = key.partition(":")
+    if kind == "mode":
+        from core.settings.visualizer_mode_registry import iter_visualizer_mode_descriptors
+
+        if name not in {descriptor.mode_id for descriptor in iter_visualizer_mode_descriptors()}:
+            return None
+        return SettingsLaunchTarget(key, "visualizers", MappingProxyType({"page": "mode", "mode_id": name}))
+    from core.settings.widget_family_catalog import get_family_id_for_widget, get_widget_family_descriptor
+    from rendering.widget_descriptors import get_widgets_tab_settings_section_descriptors
+
+    family = get_widget_family_descriptor(get_family_id_for_widget(name) or "")
+    if family is None or family.settings_section_id not in {
+            section.section_id for section in get_widgets_tab_settings_section_descriptors()}:
+        return None
+    return SettingsLaunchTarget(key, "widgets", MappingProxyType({"subtab_id": family.settings_section_id}))
+
+
 def _studio_pose(mode: str, values: Mapping[str, object]) -> dict[str, object]:
     """Restrict runtime handoff to finite, current-mode camera values. No persistence."""
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
@@ -109,7 +142,9 @@ def resolve_settings_launch_target(target_id: object) -> SettingsLaunchTarget | 
             view_state=MappingProxyType({"page": "mode", "mode_id": mode}),
             studio_mode=mode, studio_pose=MappingProxyType(clean),
         )
+    if key.startswith(("card:", "mode:")):
+        return _page_target(key)
     return _TARGETS.get(key.lower())
 
 
-__all__ = ["SettingsLaunchTarget", "make_studio_launch_target", "resolve_settings_launch_target"]
+__all__ = ["SettingsLaunchTarget", "card_settings_target", "make_studio_launch_target", "resolve_settings_launch_target"]

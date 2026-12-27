@@ -50,6 +50,9 @@ CONTEXT_MENU_SECTIONS: tuple[tuple[ContextMenuRow, ...], ...] = (
                        "Load a saved widget layout.", "The number keys still load slots.", needs="a saved slot"),
     ),
     (
+        ContextMenuRow("card_settings", "Card Settings (over a card)",
+                       "Open the settings of the card you right-clicked.",
+                       "It stands right above Settings, with the card's name, and only over a card."),
         ContextMenuRow("settings", "Settings", "Open Settings over the saver."),
         ContextMenuRow("layout", "Edit Widget Layout",
                        "Move and resize widgets on the saver.", "While editing, this is Save, Cancel and Reset instead."),
