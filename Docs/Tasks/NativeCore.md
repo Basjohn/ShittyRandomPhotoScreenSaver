@@ -78,12 +78,20 @@ is the only global order.
 - [ ] **"Visualizer swaps are pretty bad into 3D modes (they fade back in long before they are ready to show frames)"**
   (operator, 22 Nov). Built since 30 Nov: the fade-in starts on the incoming mode's first drawn frame
   (`_reveal_waits_for_renderer`). Left: until then the outgoing mode holds (fade, never vanish); today it is hidden
-  before the wait. Proof on Display 1, no load: one frame-by-frame capture of a swap into the worst 3D mode (Neon Lake),
-  no faded-in empty or partial frame; control: the old start-on-swap. Later helper: N5.2g's field-job machinery
-  (off-frame preparation with a ready edge) to warm the incoming mode before the swap.
+  before the wait. The item holds one program and the engine changes over at once, so holding needs the incoming mode
+  made ready before that change, and that comes first (plan audit, 27 Dec). Meanwhile the outgoing mode goes on living
+  to the music: a last picture that stands still for ten seconds looks like a hang. The card's "Preparing" line shows
+  over it. Proof on Display 1, no load: one frame-by-frame capture of a swap into the worst 3D mode (Neon Lake), no
+  faded-in empty or partial frame; control: the old start-on-swap. The way there: N5.2g's field-job machinery (off-frame
+  preparation with a ready edge).
 
 #### N0. Decisions, contracts and proofs (design and harness only; can start now)
 
+- [ ] **First the lead decides whether this is still wanted** (plan audit, 27 Dec). D5.5 (12 Nov) moved the camera to
+      take Python off the render thread; it has left that thread since, and stands cached in the value owner. A worker
+      is always one step behind a card that is being resized, so the test "resize edge" below would hold the picture
+      still during the drag. The lead leans to closing it but for its last box, one function for the renderer and the
+      test.
 - [ ] N0.4's remainder (D5.5 points 2 and 5): the worker's tick calls `widgets/spotify_visualizer/framed_view_camera.py`
   (today Waveform's native value owner calls it, `implementations/waveform_ribbon.py`) and publishes the finished camera
   in the mode's native schema; the renderer stops building one.
