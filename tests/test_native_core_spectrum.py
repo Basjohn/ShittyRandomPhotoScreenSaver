@@ -187,7 +187,7 @@ def test_the_card_maps_the_targets_pixel_to_the_items_oriented_coordinate(quarte
 
 
 def test_the_cards_window_pixel_is_where_the_composite_shows_the_target_pixel() -> None:
-    """R-NEW: the card's item is the Python renderer's, which lies in the content host at the drawn card, the display
+    """R-217: the card's item is the Python renderer's, which lies in the content host at the drawn card, the display
     itself two logical rows down its window (Display 1's R-63 overscan at 150 %). Each target pixel's window pixel (the
     Python renderer's gl_FragCoord) is where the composite, placed in that host, shows it. Control: the card taken at
     the record's outer origin with the display at the window's origin (before the fix) maps it elsewhere."""

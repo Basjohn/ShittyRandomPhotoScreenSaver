@@ -441,8 +441,9 @@ need a sky) and `all` (the frozen settings as they are).
 - The pictures are looked at before a key is taken (`--pictures DIR`): a sum protects whatever is in the picture.
 - Another card or driver may round otherwise. The check then names both, and the tree before the change is drawn on the
   new one to tell them apart.
-- **Not in yet:** Extruded Bubble (its glass is being worked on), Concrete Rain (the alley's cables while turning) and
-  Waveform (Rain Slick's held entries), each once its entry in [the side defects](../Tasks/SideDefects.md) is settled.
+- **Not in yet:** Extruded Bubble (its glass is being worked on), Concrete Rain (its cables are
+  mended since 27 Dec: its keys are next) and Waveform (Rain Slick's held entries in [the side
+  defects](../Tasks/SideDefects.md)).
   Few pixels show Neon Lake's nebula and star glow, so those two keys are the weakest.
 
 **Before against after** is the closer look for a change that puts pixels at risk where the keys do not reach: another

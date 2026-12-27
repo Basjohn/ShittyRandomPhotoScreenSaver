@@ -1,4 +1,4 @@
-# R-NEW: the interface's thread had no turn left for Rain Slick's pictures (2026-12-27)
+# R-320: the interface's thread had no turn left for Rain Slick's pictures (2026-12-27)
 
 **Status:** [~] Fixed 27 Dec 2026 (`rendering/gl_programs/stones.py`, `core/ribbon_continuation.py`,
 `core/visualizer_engine/native_schema.py`, `waveform_native_schema.py`, `waveform_native_names.py`,

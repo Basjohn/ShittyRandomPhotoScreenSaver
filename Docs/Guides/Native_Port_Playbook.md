@@ -333,7 +333,7 @@ Every port, on the primitive's own harness in `native/core/python/*_check.py`, o
   costs what it did before. The process holds one set, until as many programs took from it as asked for it.
 - What a picture asks of the interface's thread counts like the card's time: Qt delivers the next frame's request on
   that thread, so a mode whose record takes most of a picture's time loses pictures with card and processor far from
-  full (R-NEW, Rain Slick: 8 ms a picture, 49 pictures a second). Keep what holds while the camera holds, and count the
+  full (R-320, Rain Slick: 8 ms a picture, 49 pictures a second). Keep what holds while the camera holds, and count the
   calls of a picture in a test (`tests/test_native_waveform_route.py`).
 - An upscaler writes the card's pixels only. Its out is allocated in steps of 64, and what lies beyond the card is
   the clear colour: a program whose bloom reads there lays the picture's edge itself, as Concrete Rain's `open` does,

@@ -178,7 +178,7 @@ Context
 
 - [~] **Rain Slick keeps its rate at 4K: 89 pictures a second, 49 before (27 Dec).** The cause was neither the card nor
       its clock but the interface's thread
-      ([R-NEW](../Historical_Bugs/R-NEW_The_Interfaces_Thread_Had_No_Turn_Left_For_Rain_Slicks_Pictures.md)): between a
+      ([R-320](../Historical_Bugs/R-320_The_Interfaces_Thread_Had_No_Turn_Left_For_Rain_Slicks_Pictures.md)): between a
       picture's arrival and Qt's request for a frame it worked 7.9 ms (median; up to 10.8 on a busy PC), so the next
       picture came before Qt had its turn, and two of them got one frame. 5 ms of it searched the ground's tiles for the
       stones, in every picture anew though the camera held; no other preset has stones. The rest was Waveform's record.

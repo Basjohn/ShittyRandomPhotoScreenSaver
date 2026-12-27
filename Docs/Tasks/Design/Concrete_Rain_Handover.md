@@ -123,6 +123,14 @@ Until 23 Dec a new view began with an empty street, so the scene was black for a
 - **`carry_text` and `carry_mirror_text`** lay that out at full size. Then the steps go on as ever. The kept light's
   alpha says how many samples a place is worth (`LIVE_GLSL` in `concrete_view.py`), so a round mixes into a carried
   place and never replaces it by one raw sample, and only places nobody has seen are smoothed.
+- **The alley's cables** are thinner than the small picture's places (464 across at 4K, so 8 pixels each) and stood in
+  steps, the thinnest in pieces: the whole time of a turn, .5 s after it, 1 s after a new size. Since 27 Dec
+  `carry_text` draws them by their own numbers (`CABLES` in `concrete_alley.py`, which the street has too): each hangs
+  in an upright plane, which a pixel's ray meets once. The small picture's places on a cable are left out, so the wall
+  behind keeps its own light. .2 ms at 4K, only while the view moves; the corner's text is unchanged. Tried before it
+  and dropped: guessing the edge from the small picture or from the copy, four ways; each left steps or put pale patches
+  on the wall. Anything else that thin wants the same way. Test:
+  `test_a_turning_view_shows_the_alleys_cables_where_they_hang`.
 - **What hangs in the air** before a place (a lamp's glow, the far lights) is taken out as the copy's eye had it and put
   in as this eye has it (`aired`).
 

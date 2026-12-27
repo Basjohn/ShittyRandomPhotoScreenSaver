@@ -53,7 +53,7 @@ oracle's noise floor is zero), and the mode's Sliders moved a further step must 
 oracle sees a Settings change; ``single`` only).
 
 ``--native`` draws the widened run set through the native route at the rig's own placement and variants a and b again
-at ``overscan`` (``PLACEMENTS``: Display 1's R-63 window with the card half a device pixel off the grid, N2.8 R-NEW),
+at ``overscan`` (``PLACEMENTS``: Display 1's R-63 window with the card half a device pixel off the grid, N2.8 R-217),
 each frame's hash written as it is drawn; with ``--against``, every frame whose hash changed from an accepted run's
 (native before against native after). Rule (a) of N2.5, the native item against the Python renderer under the
 composite's tolerance, went with the Python renderer (one renderer); its tolerance (``composite_tolerance``,
@@ -440,7 +440,7 @@ class SceneMirror:
         host.close()
 
 
-#: Where a rule (a) run puts the card (N2.8, R-NEW). "display": the rig's own (the owner's origin at the display's
+#: Where a rule (a) run puts the card (N2.8, R-217). "display": the rig's own (the owner's origin at the display's
 #: corner, the window exactly the display). "overscan": Display 1's R-63 window, the display ``OVERSCAN_ROWS`` logical
 #: rows down inside a taller window, and the card's authored origin half a device pixel off the grid on both axes:
 #: the record's outer origin at k + 0.5 device pixels, so the scene draws the card on the nearest whole pixels and

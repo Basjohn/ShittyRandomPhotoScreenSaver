@@ -17,8 +17,8 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 
 - [ ] **Held until the lead has looked, then a question to the operator** (27 Dec, [the
       rule](../Guardrails.md#accepted-looks)). Nobody works on these; what is only light, water or a reflection goes.
-  - Concrete Rain, both only while the view turns: Back Alley's cables (below); the corner's far pavement
-    ([its page](Design/Concrete_Rain_Handover.md#left-open)).
+  - Concrete Rain, only while the view turns: the corner's far pavement ([its
+    page](Design/Concrete_Rain_Handover.md#left-open)).
   - Waveform: Rain Slick's dark hole edged in magenta; the stepped sheet edges on the ribbons (both below); Rain Slick's
     stones, two entries ([N6.7](Design/N6_7_Mesh.md)).
   - Extruded Bubble: the lit glass's small points; the dashed line in a fused pair with ice (both below); the rim of a
@@ -41,13 +41,11 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
       generation labels name the old host. Owner: the next onboarding media regeneration, proposed to the operator
       first.
-- [ ] **Back Alley's cables stand in steps while the view is turned (26 Dec, the lead, seen beside DLSS's pictures).**
-      The thin cable breaks off and the lit window behind them becomes a blot, by Native as by DLSS and FSR; a quarter
-      of a second after a quick drag both are still there in part. At rest all is clean. Cause, read and not tried: a
-      moving view is carried over from a copy of the finished street, and what is one or two pixels wide falls between
-      its places. Not the "comb" at the corner's lit wall, which is known. Evidence
-      `.artifacts/evidence/visualizers/concrete_rain/native/20261226_turning_cables/`. Owner: the next work on Concrete
-      Rain's moving view.
+- [~] **Back Alley's cables stood in steps while the view moved: mended 27 Dec, to be seen by the operator, who had
+      called the stills jagged.** Each cable is now drawn where it hangs, by its own numbers ([a moving
+      view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same
+      to the bit. Left as it was: the lit window behind them is a blot until the view stands still. Evidence
+      `.artifacts/evidence/visualizers/concrete_rain/turning_cables/20261227_assessment/`.
 - [ ] **Porcelain Cobalt shows two chosen things too faintly (24 Dec, seen on the wallpaper sources' page).** The dot of
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground

@@ -1974,7 +1974,7 @@ class NativeVisualizerRoute:
         window_size, window_pixels = metrics
         geometry = composite_geometry(presentation, quad_aligned=True,
                                       pixel_ratio=window_pixel_ratio(window_size, window_pixels))
-        # The native item is placed in its content host, which lies where the scene draws the card (R-NEW: never the
+        # The native item is placed in its content host, which lies where the scene draws the card (R-217: never the
         # record's exact outer origin, half a device pixel away from it at most).
         origin = content_host_origin(presentation)
         placed = (geometry, origin)
@@ -2092,7 +2092,7 @@ class NativeVisualizerRoute:
         from rendering.native.spectrum import spectrum_presentation
 
         window_size, window_pixels = metrics if metrics is not None else self._window_metrics(presentation)
-        # The Python renderer's item lies in the content host (R-NEW): at the drawn card on the display, and wherever
+        # The Python renderer's item lies in the content host (R-217): at the drawn card on the display, and wherever
         # the display lies in the window (an R-63 overscan above it).
         placement = {"host_origin": content_host_origin(presentation), "item_origin": self._host_window_origin()}
         overflow = self._overflow(presentation, snapshot, (window_size, window_pixels)) \
@@ -2741,7 +2741,7 @@ def content_host_origin(presentation: Any) -> tuple[float, float]:
     """The content host's top-left, display-logical: where the scene places the Visualizer's loader, the drawn card
     (``resolve_card_drawn_rect``, 1C.4: the record's outer rect on whole device pixels; a frameless shell's is its outer
     rect). The composite's rect is on whole device pixels in display coordinates, so relative to this origin the native
-    item lies on whole device pixels too. Relative to the record's exact outer origin instead (R-NEW) the item sat up
+    item lies on whole device pixels too. Relative to the record's exact outer origin instead (R-217) the item sat up
     to half a device pixel off them, and at a half pixel the composite's pixel lookup fell on its texel thresholds: the
     two triangles of the item's quad rounded apart and the bars broke along its diagonal (Vulkan, Display 1)."""
     from widgets.spotify_visualizer.presentation_geometry import resolve_card_drawn_rect

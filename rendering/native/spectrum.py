@@ -236,7 +236,7 @@ def spectrum_presentation(presentation: Any, geometry: CompositeGeometry, *, win
     at ``host_origin`` (display-logical: the content host, where the scene draws the card, ``native_route.
     content_host_origin``; None: the outer rect's origin) and at ``item_origin`` in the window (window-logical: the
     display's own place in the window added, an R-63 overscan above it; None: ``host_origin``, the display at the
-    window's origin). R-NEW: an item taken at the outer origin while the host lies at the drawn card put the native
+    window's origin). R-217: an item taken at the outer origin while the host lies at the drawn card put the native
     content half a device pixel off the Python renderer's.
 
     The pixel arithmetic is the Python renderer's own (N2.5 rule (a), lead 14 Nov): ``window_from_target`` rebuilds the
