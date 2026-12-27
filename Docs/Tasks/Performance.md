@@ -153,8 +153,11 @@ Context
         other only). So Extruded Bubble is dearest exactly when the music hits. First find what a glass pixel pays for:
         the parts of the shader this preset has off, the back wall and the front one, the pixels of the quad round the
         circle, whether the coarse rate reaches it. The picture stays the same to the bit; the bubble's size and its
-        answer to the music are not touched. Evidence and the script that times the step:
-        `.artifacts/evidence/performance/scene_load/20261227_night_water_glass/`.
+        answer to the music are not touched. Its condition (operator, 27 Dec): "It better examine every bubble in night
+        water and kelp when it does, especially that it does not degrade them when they line up against the surface of
+        the water behind them." So every bubble is compared by itself before and after, those before the surface
+        counted, and the lead compares other moments with a script of their own before the merge. Evidence and the
+        script that times the step: `.artifacts/evidence/performance/scene_load/20261227_night_water_glass/`.
   - [ ] **Ice Passage's ceiling drawn depth first (lead, 27 Dec; not tried; after Rain Slick's rate and the glass).**
         The dearest preset there is, and `ice_masses` is 2.42 of its 5.02 ms. 95 floes overlap, and each pixel of a floe
         that a nearer one hides is shaded all the same. The core can draw such a pass's depth alone first ([a depth-only
