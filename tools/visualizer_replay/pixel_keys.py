@@ -22,6 +22,7 @@ import sys
 import tempfile
 import time
 import zlib
+from contextlib import nullcontext
 from datetime import date
 from itertools import islice
 from pathlib import Path
@@ -337,11 +338,14 @@ def main(argv: list[str] | None = None) -> int:
             store["entries"] = {name: entry for name, entry in store["entries"].items() if name not in args.feature}
             write(mode, store)
         return 0
-    if args.do == "take":
-        if not (args.modes and args.feature and args.why):
-            parser.error("take names its mode, its --feature and --why")
-        return sum(take(mode, args.feature, args.why, args.pictures) for mode in modes)
-    return min(sum(check(mode, args.feature, args.pictures) for mode in modes), 1)
+    if args.do == "take" and not (args.modes and args.feature and args.why):
+        parser.error("take names its mode, its --feature and --why")
+    from tools.evidence_media import evidence_workspace
+
+    with evidence_workspace("pixel_keys", args.pictures) if args.pictures else nullcontext() as pictures:
+        if args.do == "take":
+            return sum(take(mode, args.feature, args.why, pictures) for mode in modes)
+        return min(sum(check(mode, args.feature, pictures) for mode in modes), 1)
 
 
 if __name__ == "__main__":

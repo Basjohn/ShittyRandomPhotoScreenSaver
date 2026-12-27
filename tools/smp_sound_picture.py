@@ -167,6 +167,7 @@ def picture(seen: list[dict[str, Any]], wish: str, path: Path) -> None:
 
 def main() -> int:
     from tools.artifact_paths import evidence_dir
+    from tools.evidence_media import evidence_workspace
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("wish", choices=WISHES)
@@ -180,10 +181,11 @@ def main() -> int:
         print(f"{Path(one['song']).stem}: {told}")
     good = [one for one in seen if not one["reason"]]
     if good:
-        path = evidence_dir("media", f"sound_{args.wish}", args.label) / f"{args.wish}_off_and_on.png"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        picture(good, args.wish, path)
-        print(path)
+        folder, name = evidence_dir("media", f"sound_{args.wish}", args.label), f"{args.wish}_off_and_on.png"
+        with evidence_workspace("sound_picture", folder) as work:
+            work.mkdir(parents=True)
+            picture(good, args.wish, work / name)
+        print(folder / name)
     return 0 if len(good) == len(seen) else 1
 
 
