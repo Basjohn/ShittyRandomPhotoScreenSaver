@@ -158,8 +158,8 @@ Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, af
       text stands 8-11 px from the frame, far closer than any other card's.
 - [~] **13. Extruded Bubble: a bubble dissolves into the surface from its top down** (operator, 24 Dec: "I do like our
   default fade but I'm wondering if there's a cheap dissolve style fade that looks better and basically fades from the
-  part reaching the surface down? If this is expensive don't worry about getting it"). Its place is the live plan's
-  visual line, item 4, by a fresh builder.
+  part reaching the surface down? If this is expensive don't worry about getting it"). Built with the ice (the live
+  plan's visual line, item 4).
   - *Built (27 Dec), off by default and on in Ice Passage alone:* Dissolve At The Surface, in the Studio under Water &
     Glass. Films of fade beside dissolve on Night Water, Canopy Cut and Ice Passage are in
     `.artifacts/evidence/visualizers/extruded_bubble/ice/20261227_drift_growth_dissolve/`. As wanted below but for one

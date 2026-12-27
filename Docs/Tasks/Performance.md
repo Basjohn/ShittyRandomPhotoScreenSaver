@@ -147,6 +147,12 @@ Context
   - [~] **Found with it and mended:** Ice Passage's floes and lumps drifted without the upscalers being told, and the
         water behind a lump was bent by the card's pixel in the smaller picture ([the
         guide](../Guides/Upscalers_DLSS_FSR.md#what-the-upscalers-are-told-of-motion-22-dec)).
+  - [ ] **Ice Passage's ceiling drawn depth first (next cut, lead, 27 Dec; not tried).** The dearest preset there is,
+        and `ice_masses` is 2.42 of its 5.02 ms. 95 floes overlap, and each pixel of a floe that a nearer one hides is
+        shaded all the same. The core can draw such a pass's depth alone first ([a depth-only first
+        run](Design/N6_7_Mesh.md#what-the-core-learns-next)), and the ceiling does not use it; the stones lost by it,
+        for there the bodies are the cost and not their pixels. The picture stays the same to the bit, or it is not
+        done. First count how many pixels are shaded twice, then time it beside main in turns.
   - [ ] **Ice Passage's floes hold it back (a proposal, nothing built).** The pass `ice_masses` falls from 2.42 to 1.52
         ms under DLSS where the rule says about 1.08. Likely cause, not proven: it works out how fine to cut and march
         the ice with the card's pixel (`specks_u_pixel` in `extruded_bubble_ice_masses.py`), so the smaller picture is
