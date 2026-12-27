@@ -84,6 +84,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   evidence; an unresolved assumption is reported instead of guessed through.
 - No agent autonomously rewrites storage/lifecycle/concurrency architecture, bulk-deletes or renames a subsystem,
   changes migration semantics, relaxes a proof/tolerance or invents a new SSOT to make a task pass.
+- Before a large item its plan is [audited for traps, guardrails and
+  rules](Docs/Guides/Orchestrator_Handbook.md#plan-audit) (operator, 27 Dec).
 - Settings/storage/lifecycle slices get an independent audit of the receipt, with the negative controls rerun, before
   merge.
 - This is not a reason to bloat every task or repeat the full suite after every edit.
@@ -212,10 +214,13 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     5. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones are done (26 Dec: 1.36 ms at 4K, 2.01
        before; [the page](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use) has two small faults left). Next, by what
        they may give: first [Rain Slick, which misses its rate at 4K](Docs/Tasks/Performance.md#8w-waveform-reference),
-       then Ice Passage's [ceiling drawn depth first](Docs/Tasks/Performance.md#upscalers-that-do-not-save) (2.4 of the
-       dearest preset's 5.0 ms), Waveform's floor and its cleared scene, Extruded Bubble's shafts where no light falls
-       and kelp behind rock ([the candidates](Docs/Tasks/Performance.md#8v-vulkan-path)). The lead times each before and
-       after; the picture stays the same. With them [the upscalers that do not
+       then [a big bubble's glass near the eye](Docs/Tasks/Performance.md#upscalers-that-do-not-save), which costs Night
+       Water three quarters of a picture on a loud beat, then what a new size costs in Concrete Rain, then its [finished
+       street kept on the disk](Docs/Tasks/Design/Concrete_Rain_Handover.md#left-open), then what Ice Passage costs at
+       any size (19 % of the card at 1080p for 43 at 4K, where Night Water goes from 38 to 8) and its ceiling drawn
+       depth first (2.4 of the dearest preset's 5.0 ms), Waveform's floor and its cleared scene, Extruded Bubble's
+       shafts where no light falls and kelp behind rock ([the candidates](Docs/Tasks/Performance.md#8v-vulkan-path)).
+       The lead times each before and after; the picture stays the same. With them [the upscalers that do not
        save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): since 27 Dec both make Extruded Bubble and Concrete
        Rain lighter, DLSS with its light model.
     6. [ ] What is left of a [resize](Docs/Tasks/NativeCoreOneBuild.md#beside-step-1): a slow drag that costs 1.1 to 1.6
@@ -264,11 +269,14 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     3. [~] Night Mode: loud places down and quiet ones up inside a song, for listening at low volume. Off by default.
        Not the same as ReplayGain, which gives a whole song one level and is built. In the core since 27 Dec; it has no
        lamp in the player, and the operator's first listening could not judge it, because their PC levels the sound a
-       second time. [ ] **Next, with the first builder that is free:** [a way past the PC's own sound
-       effects](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#night-mode) (operator, 27 Dec), then the same
-       listening again. [ ] Behind it, a trial of a small [Vocal
+       second time. [x] [The way past the PC's own sound
+       effects](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-operators-listening) (operator, 27 Dec)
+       works on their PC: what comes out is what the player sends. [ ] **Next, with the first builder that is free:**
+       [Night Mode planned ahead](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#night-mode-planned-ahead)
+       from the whole song, one level for each section, in place of the one that follows (operator, 27 Dec); then they
+       listen to it with the PC's effects skipped. [ ] Behind it, a trial of a small [Vocal
        Boost](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones)
-       without any AI model (operator, 26 Dec: "if it is reliable").
+       without any AI model (operator, 26 Dec: "if it is reliable"), by one amount for the whole song.
     4. [ ] One fixed level of every song for the Visualizers.
     5. [ ] [FFmpeg leaves all
        products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss).

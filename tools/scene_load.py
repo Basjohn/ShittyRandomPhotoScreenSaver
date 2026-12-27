@@ -6,7 +6,7 @@
 Each ``MODE:PRESET`` is drawn from the middle of a recorded song (``visualizer_replay/mode_load.py``: the song's first
 eight seconds run through the mode undrawn, then two are drawn on a hidden host at 4K), so its bubbles, trails and light
 are there from the first picture and every run sees the same moment. Two and four drawn seconds agree within a point.
-Whatever else uses the card, a game too, is left out by this process's own part of the card's use.
+A game may run beside it: only the scene's own work on the card counts (its figure then lies some three points high).
 
 ``--app`` plays it in the real app instead, unseen (``tools/visualizer_live_check.py``: Display 1, no sound), for what a
 clip cannot tell: the processor's whole part, and whether the app keeps its rate. That can be missed with a small load:

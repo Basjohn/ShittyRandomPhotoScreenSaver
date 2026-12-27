@@ -15,6 +15,14 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 
 ## 3. Side defects
 
+- [ ] **Held until the lead has looked, then a question to the operator** (27 Dec, [the
+      rule](../Guardrails.md#accepted-looks)). Nobody works on these; what is only light, water or a reflection goes.
+  - Concrete Rain, both only while the view turns: Back Alley's cables (below); the corner's far pavement
+    ([its page](Design/Concrete_Rain_Handover.md#left-open)).
+  - Waveform: Rain Slick's dark hole edged in magenta; the stepped sheet edges on the ribbons (both below); Rain Slick's
+    stones, two entries ([N6.7](Design/N6_7_Mesh.md)).
+  - Extruded Bubble: the lit glass's small points; the dashed line in a fused pair with ice (both below); the rim of a
+    large near shell ([Runtime](Runtime.md)).
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.

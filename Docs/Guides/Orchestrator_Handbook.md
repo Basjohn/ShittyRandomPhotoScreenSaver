@@ -96,6 +96,13 @@ real work that week):
   An Opus test the lead reported as a matter of when a song ends had found bursts of noise.
 - **A figure told to the operator names its case,** and the everyday case is measured beside the hard one. "A drag costs
   the same as Native" held for coarse steps only and had to be taken back.
+- <a id="plan-audit"></a>**Before every large plan item its plan is audited for traps, guardrails and rules** (operator,
+  27 Dec). The usual Auditor reads the item against today's architecture and the planned one, and the lead checks every
+  finding before the plan changes and before a builder gets it. It asks what today's way makes on the side that the new
+  one skips; what happens in the middle of it (fullscreen and card, several displays, another view, a change of
+  settings, music playing, the saver ended, saver and Dashboard at once, a lost device, a full disk, Linux); which rule
+  it breaks; and what it contradicts. The example is Concrete Rain's
+  [street kept on the disk](../Tasks/Design/Concrete_Rain_Handover.md#left-open): it sounded right and had ten traps.
 - **Whoever did not build it audits it.** The three code audits and the audits of A3 and A4 found faults that every test
   had passed. Reading costs the machine nothing, so an audit is what runs beside a heavy visualizer job.
 - **Branches land in slices.** Concrete Rain stood for days on a branch, and the operator could judge none of it in
@@ -503,7 +510,8 @@ commits; check that what it marked done really is" (section 5).
 
 - **Finished work is merged the same hour** (operator, 23 Dec: "we've been holding too much back from merging lately"):
   after the lead's look and the item's narrow tests, never kept for a batch, a build or a question. Only a change to a
-  look the operator has approved is shown to them first.
+  look the operator has approved is shown to them first. A fault an auditor or a builder finds in such a look goes to
+  the lead as a finding, never onto a list of work ([the rule](../Guardrails.md#accepted-looks)).
 
 
 - **The lead's own scripted edits keep LF** (11 Dec: the lead's `Path.write_text` turned five docs CRLF in the working

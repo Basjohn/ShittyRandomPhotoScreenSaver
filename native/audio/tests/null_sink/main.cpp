@@ -130,7 +130,8 @@ public:
     Answer list(std::vector<Endpoint> &all) override { return devices_->list(all); }
     std::string standard() override { return devices_->standard(); }
     bool present(const std::string &device) override { return devices_->present(device); }
-    Answer mix(const std::string &device, Format &format) override { return devices_->mix(device, format); }
+    Answer bypasses(const std::string &device) override { return devices_->bypasses(device); }
+    Answer mix(const std::string &device, bool raw, Format &format) override { return devices_->mix(device, raw, format); }
     bool worn(const std::string &device) override { return devices_->worn(device); }
     Answer takes(const Setup &setup) override { return devices_->takes(setup); }
     Answer open(const Setup &setup, std::unique_ptr<Stream> &stream) override
@@ -283,6 +284,7 @@ TEST(a_real_server_is_given_every_number_of_the_song)
     CHECK(std::abs(pace - 1.0) < 0.01);
     CHECK(state.pure && state.open && state.output.ready && !state.output.trouble.failed());
     CHECK_SAME(state.output.device, std::string(kNullSink));
+    CHECK(!state.output.raw && !state.output.effects.empty()); // no such way here, and it says so
     CHECK(state.given.rate == 48000 && state.given.type == SampleType::F32 && state.given.channels == 2);
     CHECK(state.output.delay > 5000000 && state.output.delay < 300000000);
     rest(0.3);

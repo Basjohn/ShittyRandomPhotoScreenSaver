@@ -37,6 +37,18 @@ class _Heard:
     def __init__(self, engine) -> None:
         self._engine = engine
         self.sound = array.array("f")
+        self.device: dict = {}                  # what it says of its device, in place of having none
+        self.routes: list[dict] = []            # where the sound was sent
+
+    def state(self) -> dict:
+        state = self._engine.state()
+        state["device"].update(self.device)
+        return state
+
+    def command(self, number: int, kind: str, **wish) -> None:
+        if kind == "output":
+            self.routes.append(wish)
+        self._engine.command(number, kind, **wish)
 
     def advance(self, frames: int) -> bytes:
         sound = self._engine.advance(frames)
@@ -246,6 +258,35 @@ def test_night_mode_lifts_what_is_soft_and_comes_and_goes_without_a_jump(player,
     state = player.wait(2)
     assert not state["sound"]["night"] and abs(abs(sound[-1]) / soft - 1.0) < 1e-3
     assert not [result for result in state["results"] if result["kind"] == "refused"]
+
+
+@needs_module
+def test_the_pcs_effects_can_be_skipped_only_where_the_device_offers_it(player, tmp_path):
+    window, engine, skip = player.window, player.engine, player.window.skip
+    assert [skip.itemText(i) for i in range(skip.count())] == list(smp_player.SKIPS) and skip.currentText() == "Off"
+    player.wait(0.1)
+    assert not skip.isEnabled() and skip.toolTip()                  # in memory there is no device
+    everything = [("a", "Headphones", True), ("b", "Loudspeakers", False)]
+    engine.device = {"id": "a", "all": everything}
+    player.wait(0.1)
+    assert skip.isEnabled() and not skip.toolTip() and not engine.routes    # nobody has asked for anything yet
+    skip.setCurrentText("On")
+    assert engine.routes == [{"raw": True}]
+    engine.device["raw"] = True
+    player.wait(0.1)
+    assert skip.isEnabled() and not window.notes.text()
+
+    engine.device.update(raw=False, effects="It refused.")          # it plays on, and the listener is told
+    player.wait(0.1)
+    assert skip.isEnabled() and "It refused." in window.notes.text()
+    skip.setCurrentText("Off")
+    engine.device["effects"] = ""
+    player.wait(0.1)
+    assert engine.routes[1:] == [{"raw": False}] and not window.notes.text()
+
+    engine.device.update(id="b", effects="Not with this one.")
+    player.wait(0.1)
+    assert not skip.isEnabled() and skip.toolTip() == "Not with this one." and not window.notes.text()
 
 
 @needs_module

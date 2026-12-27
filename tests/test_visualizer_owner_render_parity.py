@@ -55,15 +55,40 @@ def no_device(monkeypatch):
         engine_worker_link.reset_run_state_for_testing()
 
 
+#: The mode the paired oracle's fault control draws: its own case and the control compare against one worker run.
+_CONTROL_MODE = "sphere"
+
+
+@pytest.fixture(scope="module")
+def worker_runs():
+    """The control mode's drawn worker run, drawn once and only read after."""
+    return {}
+
+
+def _sharing_the_worker_run(worker_runs, draw):
+    """``draw`` (``parity.drawn_run``) with the control mode's worker run drawn once for the module: the case and the
+    control ask for the same mode, settings, clip and script."""
+    def drawn_run(mode, script, **kwargs):
+        if not kwargs["worker"] or mode != _CONTROL_MODE:
+            return draw(mode, script, **kwargs)
+        if mode not in worker_runs:
+            worker_runs[mode] = draw(mode, script, **kwargs)
+        return worker_runs[mode]
+
+    return drawn_run
+
+
 @pytest.mark.qt
 @pytest.mark.skipif(sys.platform != "win32", reason="the hidden production scene needs the Windows QPA GL")
 @pytest.mark.parametrize("mode", _modes())
-def test_the_worker_path_draws_the_in_process_pixels_at_non_default_settings(qt_app, supervisor, no_device, mode):
+def test_the_worker_path_draws_the_in_process_pixels_at_non_default_settings(qt_app, supervisor, no_device,
+                                                                             monkeypatch, worker_runs, mode):
     import tools.expanded_visualizer_evidence as evidence
     from tools.visualizer_replay import owner_render_parity as parity
 
     if qt_app.platformName().strip().lower() != "windows":
         pytest.skip("the hidden production scene needs the Windows QPA GL")
+    monkeypatch.setattr(parity, "drawn_run", _sharing_the_worker_run(worker_runs, parity.drawn_run))
     verdict = parity.rendered_parity(mode, "a", evidence.shipped_clip(5.5).frames, supervisor, sampling="single",
                                      controls=False)
     summary = {key: value for key, value in verdict.items() if key != "region"}
@@ -86,8 +111,11 @@ def test_a_drawn_run_does_not_depend_on_the_wall_time_it_takes(qt_app, no_device
     worker none before the commit's reply). Here the deadline is shorter than the wait instead of the run slower: the
     frames must equal a run under the product's deadline, and no activation fails. Red before the fix: the target
     failed at the deadline and every later frame differed."""
+    import contextlib
+
     import tools.expanded_visualizer_evidence as evidence
     from tools.visualizer_replay import owner_render_parity as parity
+    from tools.visualizer_replay import owner_worker_gate as gate
     from widgets.spotify_visualizer import engine_worker_link
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 
@@ -98,21 +126,32 @@ def test_a_drawn_run_does_not_depend_on_the_wall_time_it_takes(qt_app, no_device
     settings = parity.section_settings(mode, "a")
     failures: list = []
     signal = owner_module.QuickDisplayVisualizerOwner._signal_transition_failure
+    expired = owner_module.QuickDisplayVisualizerOwner._on_transition_deadline
+    deadlines_reached: list = []
 
     def recording(self, reason):
         failures.append(str(reason))
         return signal(self, reason)
 
+    def reached(self, serial):
+        deadlines_reached.append(self._mode_transition_phase)
+        return expired(self, serial)
+
     monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_signal_transition_failure", recording)
+    monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_on_transition_deadline", reached)
     with parity.single_sample_scene_targets():
         reference = parity.drawn_run(mode, script, worker=False, supervisor=None, namespace=None, settings=settings)
         assert failures == []
         # A window shorter than the target's hidden wait (its reveal is 1.5 s of the replay after a 0.25 s fade-out,
-        # ~150 drawn frames, several seconds drawn here) and longer than the fade-out's 22 frames.
+        # ~150 drawn frames, several seconds drawn here) and longer than the fade-out's 22 frames. The replay's hang
+        # guard stands aside for this run: it raises every deadline armed inside it to 120 s, this window too.
         monkeypatch.setattr(owner_module, "_ACTIVATION_TRANSACTION_DEADLINE_MS", 2500)
+        monkeypatch.setattr(gate, "replay_hang_deadline", contextlib.nullcontext)
+        deadlines_reached.clear()
         engine_worker_link.reset_run_state_for_testing()
         hurried = parity.drawn_run(mode, script, worker=False, supervisor=None, namespace=None, settings=settings)
     assert failures == []
+    assert deadlines_reached, "the window never passed: the run was not slower than it, so nothing was tried"
     from tools.visualizer_replay.owner_worker_gate import PARTNER
 
     assert reference["final_mode"] == hurried["final_mode"] == PARTNER[mode]
@@ -296,14 +335,15 @@ def test_diagnostic_warm_all_is_only_for_paired_generic_pixel_items(monkeypatch,
 
 @pytest.mark.qt
 @pytest.mark.skipif(sys.platform != "win32", reason="the hidden production scene needs the Windows QPA GL")
-def test_paired_pixel_oracle_rejects_one_changed_native_readback(qt_app, supervisor, no_device, monkeypatch):
+def test_paired_pixel_oracle_rejects_one_changed_native_readback(qt_app, supervisor, no_device, monkeypatch,
+                                                                 worker_runs):
     """A one-level pixel fault on the in-process native readback must fail the exact paired oracle."""
     import tools.expanded_visualizer_evidence as evidence
     from tools.visualizer_replay import owner_render_parity as parity
 
     if qt_app.platformName().strip().lower() != "windows":
         pytest.skip("the hidden production scene needs the Windows QPA GL")
-    original = parity.drawn_run
+    original = _sharing_the_worker_run(worker_runs, parity.drawn_run)
     changed = []
 
     def with_fault(*args, **kwargs):
@@ -324,7 +364,7 @@ def test_paired_pixel_oracle_rejects_one_changed_native_readback(qt_app, supervi
             return original(*args, **kwargs)
 
     monkeypatch.setattr(parity, "drawn_run", with_fault)
-    verdict = parity.rendered_parity("sphere", "a", evidence.shipped_clip(5.5).frames, supervisor,
+    verdict = parity.rendered_parity(_CONTROL_MODE, "a", evidence.shipped_clip(5.5).frames, supervisor,
                                      sampling="single", controls=False)
     assert changed == [True]
     assert verdict["digests_identical"] and verdict["stayed_on_worker"] and verdict["meaningful"]

@@ -390,7 +390,7 @@ class SceneMirror:
         """Top-down RGBA of ``region`` (left, top, width, height in device pixels) of the frame drawn last: the hidden
         host reads its whole target back once per frame (``HiddenDisplayHost.read``), every region is cut from it."""
         if self._rows is None:
-            self._rows = self.host.read()
+            self._rows = self.host.read(copy=False)
         left, top, width, height = region
         return self._rows[top:top + height, left:left + width]
 
@@ -415,7 +415,9 @@ class SceneMirror:
         record = {"region": list(region), "hash": hashlib.sha256(raw).hexdigest()}
         self.modes.append(self._drawing_mode())  # the mode whose frame this is: judged under its own bounds
         if self.measure_lit:
-            self.lit.append(float((pixels[..., :3].max(axis=2) > LIT_LEVEL).mean()))
+            # Any colour channel past the level (the same pixels as ``max(axis=2)``, several times sooner).
+            lit = (pixels[..., 0] > LIT_LEVEL) | (pixels[..., 1] > LIT_LEVEL) | (pixels[..., 2] > LIT_LEVEL)
+            self.lit.append(float(lit.mean()))
         self.frames.append((pixels.shape, zlib.compress(raw, 1)))
         if index % FULL_EVERY == 0:
             record["full"] = hashlib.sha256(self._read((0, 0, *host.pixels)).tobytes()).hexdigest()
@@ -1337,8 +1339,9 @@ def rendered_parity(mode: str, variant: str, clip_frames, supervisor: Any, *, sa
                 stack.enter_context(native_single_sampled(drawn_mode))
         worker = drawn_run(mode, script, worker=True, supervisor=supervisor, namespace=None,
                            settings=settings, paired_pixels=True)
+        # The lit share is read from the worker's run alone (``verdict``), so no other run measures it.
         in_process = drawn_run(mode, script, worker=False, supervisor=None, namespace=worker["namespace"],
-                               settings=settings, paired_pixels=True)
+                               settings=settings, paired_pixels=True, lit=False)
         accepted = accepted_from(worker, in_process)        # NONREPEATING_MODES: reported from there, not judged
         paths = pair_difference(worker, in_process, accepted)
         if paths["first"] is not None:
@@ -1376,14 +1379,15 @@ def rendered_parity(mode: str, variant: str, clip_frames, supervisor: Any, *, sa
         pixels_ok = verdict["pixels_identical"]
         if controls or sampling == "product":
             repeat = drawn_run(mode, script, worker=False, supervisor=None, namespace=worker["namespace"],
-                               settings=settings, paired_pixels=True)
+                               settings=settings, paired_pixels=True, lit=False)
             verdict["repeat"] = pair_difference(in_process, repeat, accepted_from(in_process, repeat))
             verdict["reproducible"] = verdict["repeat"]["first"] is None
             del repeat
         if sampling == "single":
             if controls:
                 nudged = drawn_run(mode, script, worker=False, supervisor=None, namespace=worker["namespace"],
-                                   settings=section_settings(mode, variant, nudge=True), paired_pixels=True)
+                                   settings=section_settings(mode, variant, nudge=True), paired_pixels=True,
+                                   lit=False)
                 verdict["nudged_frames_changed"] = pair_difference(in_process, nudged)["frames"]
                 del nudged
                 verdict["controls_ok"] = bool(verdict["reproducible"] and verdict["nudged_frames_changed"] > 0)

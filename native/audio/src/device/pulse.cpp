@@ -392,7 +392,8 @@ public:
         return name == kNowhere ? std::string() : name;
     }
     bool present(const std::string &device) override { return !sinks(device.c_str()).empty(); }
-    Answer mix(const std::string &device, Format &format) override
+    Answer bypasses(const std::string &) override { return Answer::Barred; } // effects are sinks of their own here
+    Answer mix(const std::string &device, bool, Format &format) override
     {
         const std::vector<Sink> found = sinks(device.c_str());
         if (found.empty())
@@ -412,7 +413,7 @@ public:
     Answer takes(const Setup &) override { return Answer::Barred; } // the server never steps aside
     Answer open(const Setup &setup, std::unique_ptr<Stream> &stream) override
     {
-        if (setup.alone)
+        if (setup.alone || setup.raw)
             return Answer::Barred;
         auto made = std::make_unique<PulseStream>(pulse_);
         const Answer answer = made->open(server_, setup);

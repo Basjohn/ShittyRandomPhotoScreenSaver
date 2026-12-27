@@ -147,11 +147,22 @@ Context
   - [~] **Found with it and mended:** Ice Passage's floes and lumps drifted without the upscalers being told, and the
         water behind a lump was bent by the card's pixel in the smaller picture ([the
         guide](../Guides/Upscalers_DLSS_FSR.md#what-the-upscalers-are-told-of-motion-22-dec)).
-  - [ ] **Ice Passage's ceiling drawn depth first (lead, 27 Dec; not tried; after Rain Slick's rate).** The dearest
-        preset there is, and `ice_masses` is 2.42 of its 5.02 ms. 95 floes overlap, and each pixel of a floe that a
-        nearer one hides is shaded all the same. The core can draw such a pass's depth alone first ([a depth-only first
-        run](Design/N6_7_Mesh.md#what-the-core-learns-next)), and the ceiling does not use it; the stones lost by it,
-        for there the bodies are the cost and not their pixels. The picture stays the same to the bit, or it is not
+  - [ ] **A big bubble's glass near the eye (found 27 Dec; before the ceiling below).** In Night Water at 4K the step
+        `shells` goes from 1.2 to 23 ms within 70 pictures of a loud passage, as the bass bubble grows to four fifths of
+        the picture's height; all other steps together stay at 5 to 6 (beside a game, so the times hold against each
+        other only). So Extruded Bubble is dearest exactly when the music hits. First find what a glass pixel pays for:
+        the parts of the shader this preset has off, the back wall and the front one, the pixels of the quad round the
+        circle, whether the coarse rate reaches it. The picture stays the same to the bit; the bubble's size and its
+        answer to the music are not touched. Its condition (operator, 27 Dec): "It better examine every bubble in night
+        water and kelp when it does, especially that it does not degrade them when they line up against the surface of
+        the water behind them." So every bubble is compared by itself before and after, those before the surface
+        counted, and the lead compares other moments with a script of their own before the merge. Evidence and the
+        script that times the step: `.artifacts/evidence/performance/scene_load/20261227_night_water_glass/`.
+  - [ ] **Ice Passage's ceiling drawn depth first (lead, 27 Dec; not tried; after Rain Slick's rate and the glass).**
+        The dearest preset there is, and `ice_masses` is 2.42 of its 5.02 ms. 95 floes overlap, and each pixel of a floe
+        that a nearer one hides is shaded all the same. The core can draw such a pass's depth alone first ([a depth-only
+        first run](Design/N6_7_Mesh.md#what-the-core-learns-next)), and the ceiling does not use it; the stones lost by
+        it, for there the bodies are the cost and not their pixels. The picture stays the same to the bit, or it is not
         done. First count how many pixels are shaded twice, then time it beside main in turns.
   - [ ] **Ice Passage's floes hold it back (a proposal, nothing built).** The pass `ice_masses` falls from 2.42 to 1.52
         ms under DLSS where the rule says about 1.08. Likely cause, not proven: it works out how fine to cut and march
@@ -169,10 +180,11 @@ Context
       app drew 49 pictures a second while the music's side ran at 90. The card was 34 to 37 % busy at 1,320 to 1,590 MHz
       (2,775 at full load), some 7 ms a picture where a 90 Hz picture has 11.1, so the card's work alone does not
       explain it; Canopy Cut, as heavy, ran at 2,760 MHz and kept 87. The cause is not known. A second run (41 pictures,
-      14.2 ms of the card each) counts for nothing: a game took 35 % of the card beside it. First repeat it on a free
-      card, with Preset 1 beside it, and find which stretch of a frame the missing pictures wait in. The rate, vsync and
-      the pacer stay as they are. A cheaper picture helps in any case: the floor's first pass (.9 ms), the clear and the
-      scene's reload, exact to the bit. Evidence: `.artifacts/evidence/performance/scene_load/20261227_heavy/`.
+      14.2 ms of the card each) counts for nothing: a game took 35 % of the card beside it. With the core builder since
+      27 Dec: repeat it with Preset 1 beside it and find which stretch of a frame the missing pictures wait in. The
+      rate, vsync and the pacer stay as they are. A cheaper picture helps in any case: the floor's first pass (.9 ms),
+      the clear and the scene's reload, exact to the bit. Evidence:
+      `.artifacts/evidence/performance/scene_load/20261227_heavy/`.
 
 Waveform performance was closed before that. What was done, measured and disproved:
 `Docs/Historical_Work/Waveform_Performance_Investigation.md`.

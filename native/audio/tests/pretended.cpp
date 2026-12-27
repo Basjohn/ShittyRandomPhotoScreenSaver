@@ -166,14 +166,25 @@ public:
         std::lock_guard lock(world_->mutex_);
         return there(device) != nullptr;
     }
-    Answer mix(const std::string &device, Format &format) override
+    Answer bypasses(const std::string &device) override
+    {
+        std::lock_guard lock(world_->mutex_);
+        const Unit *unit = there(device);
+        return unit ? unit->offers : Answer::Unfit;
+    }
+    Answer mix(const std::string &device, bool raw, Format &format) override
     {
         std::lock_guard lock(world_->mutex_);
         Unit *unit = there(device);
         if (!unit)
             return Answer::Gone;
         ++unit->asked;
-        format = unit->mix;
+        checkRaw(*unit, raw);
+        if (raw && unit->forthright && unit->raw != Answer::Done) {
+            ++unit->refused;
+            return unit->raw;
+        }
+        format = mixOf(*unit, raw);
         return Answer::Done;
     }
     bool worn(const std::string &device) override
@@ -189,6 +200,7 @@ public:
         if (!unit)
             return Answer::Gone;
         ++unit->asked;
+        checkRaw(*unit, setup.raw);
         if (world_->stream_)
             world_->wrong_ = "asked a device that is playing";
         return unit->takes(setup) ? Answer::Done : Answer::Unfit;
@@ -202,11 +214,16 @@ public:
         ++unit->asked;
         if (world_->stream_)
             world_->wrong_ = "opened a second stream";
+        checkRaw(*unit, setup.raw);
         if (unit->opening)
             unit->opening(*unit);
         if (setup.alone && unit->alone != Answer::Done)
             return unit->alone;
-        if (setup.alone ? !unit->takes(setup) : !(setup.format == unit->mix))
+        if (setup.raw && unit->raw != Answer::Done) {
+            ++unit->refused;
+            return unit->raw;
+        }
+        if (setup.alone ? !unit->takes(setup) : !(setup.format == mixOf(*unit, setup.raw)))
             return Answer::Unfit;
         unit->setup = setup;
         ++unit->opened;
@@ -244,6 +261,13 @@ private:
     {
         const auto found = world_->units.find(device);
         return found != world_->units.end() && found->second.there && !world_->off ? &found->second : nullptr;
+    }
+
+    static Format mixOf(const Unit &unit, bool raw) { return raw && unit.rawMix ? *unit.rawMix : unit.mix; }
+    void checkRaw(const Unit &unit, bool raw)
+    {
+        if (raw && unit.offers != Answer::Done)
+            world_->wrong_ = "asked for a way past the system's effects that the device does not offer";
     }
 
     const std::shared_ptr<World> world_;
@@ -287,6 +311,13 @@ void World::remix(const std::string &id, const Format &mix)
     units.at(id).mix = mix;
     if (!units.at(id).converts)
         end(id);
+    shake();
+}
+
+void World::offer(const std::string &id, Answer answer)
+{
+    std::lock_guard lock(mutex_);
+    units.at(id).offers = answer;
     shake();
 }
 
