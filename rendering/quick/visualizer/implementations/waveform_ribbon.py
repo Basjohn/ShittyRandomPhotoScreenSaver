@@ -1,6 +1,8 @@
 """Waveform's pass values, as the native route draws them: every pass's block members of a logical frame (its plan's
 owners, ``rendering.quick.scene3d.waveform_plan``), the packs in the scene's order and the framed camera."""
 from __future__ import annotations
+from functools import lru_cache
+
 from core.waveform_ribbon_view import physical_view  # noqa: F401  the camera owner; re-exported for its consumers
 
 #: The ribbons' history capacity the renderer draws with (``_draw``'s ``capacity``).
@@ -63,9 +65,17 @@ def waveform_camera(state):
     (``framed_view_camera.waveform_ribbon_camera``, the renderer's own ``physical_view``), or None before a card is
     drawn (no framed view)."""
     if not state.framed_view:return None
+    return _camera_of(state.parameters.entries,tuple(state.framed_view),state.zoom,state.truck)
+
+
+@lru_cache(maxsize=4)                                        # a card on each of four displays
+def _camera_of(fields,framed_view,zoom,truck):
+    """One camera's matrices: its picture asks for them twice, and a camera that holds with every picture."""
     from core.framed_view import FramedView
     from widgets.spotify_visualizer.framed_view_camera import waveform_ribbon_camera
-    return waveform_ribbon_camera(state.parameters,FramedView(*state.framed_view),zoom=state.zoom,truck=state.truck)
+    camera=waveform_ribbon_camera(dict(fields),FramedView(*framed_view),zoom=zoom,truck=truck)
+    for matrix in camera[:3]:matrix.setflags(write=False)
+    return camera
 
 
 def waveform_pass_values(state,size,*,camera=None,values=None):

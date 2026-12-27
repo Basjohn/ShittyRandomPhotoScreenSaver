@@ -52,6 +52,34 @@ def test_the_routes_card_values_are_the_pass_values(size):
     assert waveform_settings_values(drawn, (size[0] + 40, size[1])) != settings
 
 
+def test_the_kept_camera_is_the_one_its_settings_give_now():
+    """A camera that holds is kept from picture to picture: whatever moves it gives the camera a fresh look gives."""
+    import numpy as np
+
+    from core.framed_view import FramedView
+    from core.waveform_ribbon_scene import SPEC
+    from core.waveform_ribbon_view import DEPTH_KEY, RAISE_KEY, SHIFT_KEY, physical_view
+    from rendering.quick.visualizer.implementations.waveform_ribbon import waveform_camera
+    from widgets.spotify_visualizer.render_state import freeze_render_fields
+
+    values, configuration, _model, snapshot = _settled()
+    state = replace(_state(values, configuration, snapshot), framed_view=(1.5, 1.0, 1.0), zoom=1.0, truck=0.0)
+    settled = dict(state.parameters)
+    seen = []
+    for settings, others in (({}, {}), ({}, {"zoom": 0.8}), ({}, {"zoom": 0.8, "truck": 0.4}), ({}, {"framed_view": (2.5, 1.2, 1.2)}),
+                             ({SPEC.key("turn"): 30.0}, {}), ({RAISE_KEY: 12.0}, {}), ({SHIFT_KEY: 0.1}, {}),
+                             ({DEPTH_KEY: 0.5}, {}), ({SPEC.key("camera_fov"): 40}, {}), ({}, {})):
+        assert set(settings) <= set(settled)
+        shown = replace(state, parameters=freeze_render_fields({**settled, **settings}), **others)
+        view = FramedView(*shown.framed_view)
+        fresh = physical_view(shown.parameters, view.pixel_aspect, view.aperture_scale, zoom=shown.zoom, truck=shown.truck)
+        kept = waveform_camera(shown)
+        assert all(np.array_equal(a, b) for a, b in zip(kept, fresh, strict=True))
+        assert waveform_camera(shown) is kept
+        seen.append(b"".join(np.asarray(part).tobytes() for part in kept))
+    assert len(set(seen)) == len(seen) - 1 and seen[0] == seen[-1]
+
+
 def test_the_beads_draw_with_the_frames_own_cameras_and_only_while_there_are_some():
     """The Bead's passes: none without a record; with records, the glass and its glow share the scene's camera, the
     mirrored glow the reflection's, and the look is the settings'."""

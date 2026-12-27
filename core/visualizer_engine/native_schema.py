@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import hashlib
 import struct
-from dataclasses import dataclass
+from dataclasses import dataclass, field as dataclass_field
 from importlib import import_module
 from typing import Any, Callable, Literal
 
@@ -137,6 +137,16 @@ class NativeField:
 class NativeLayout:
     fields: tuple[NativeField, ...]
     size: int
+    #: The one ``struct`` format that writes the record: each field at its offset, an ``f32`` stream as its bytes.
+    format: str = dataclass_field(init=False, compare=False, repr=False)
+
+    def __post_init__(self) -> None:
+        text, at = ["<"], 0
+        for f in self.fields:
+            numbers = 4 * f.count if f.kind == "f64x4" else f.count
+            text.append(f"{f.offset - at}x" + (f"{f.size}s" if f.kind == "f32" else f"{numbers}{_KINDS[f.kind][0][-1]}"))
+            at = f.offset + f.size
+        object.__setattr__(self, "format", "".join(text) + f"{self.size - at}x")
 
     @classmethod
     def build(cls, fields: tuple[tuple[str, str, int], ...]) -> "NativeLayout":
@@ -191,29 +201,32 @@ class NativeLayout:
         return "\n".join(rows)
 
     def pack(self, schema: int, values: dict[str, Any]) -> bytes:
-        out = bytearray(self.size)
-        struct.pack_into("<II", out, 0, int(schema), self.size)
+        """The record of ``values``, written in one go: a frame of every mode is packed with every picture."""
+        numbers: list = [int(schema), self.size]
         for f in self.fields[2:]:
             value = values[f.name]
-            element = _KINDS[f.kind][0]
             if f.kind == "f64x4":
                 # One vec4, or an array of them (Bubble's positions: N5.1) given flat or as four-number rows.
                 flat = (tuple(float(v) for row in value for v in row)
                         if f.count > 1 and value and not isinstance(value[0], (int, float)) else tuple(value))
                 if len(flat) != 4 * f.count:
                     raise NativeSchemaError(f"{f.name}: {len(flat)} numbers for {f.count} four-number element(s)")
-                struct.pack_into(f"<{4 * f.count}d", out, f.offset, *flat)
-            elif f.kind == "f32" and isinstance(value, (bytes, bytearray, memoryview)):
+                numbers.extend(flat)
+            elif f.kind == "f32":
                 # A stream's bytes as the renderer packed them (D15 choice B): copied verbatim, the rest zero.
-                data = bytes(value)
+                data = (value if isinstance(value, bytes) else bytes(value)
+                        if isinstance(value, (bytearray, memoryview))
+                        else struct.pack(f"<{f.count}f", *(value if f.count > 1 else (value,))))
                 if len(data) > f.size or len(data) % 4:
                     raise NativeSchemaError(f"{f.name}: {len(data)} bytes do not fit its {f.count} f32 elements")
-                out[f.offset:f.offset + len(data)] = data
+                numbers.append(data)
             elif f.count > 1:
-                struct.pack_into(f"<{f.count}{element}", out, f.offset, *value)
+                if len(value) != f.count:            # one writing for the whole record: a miscount would shift the rest
+                    raise struct.error(f"{f.name}: {len(value)} numbers for its {f.count}")
+                numbers.extend(value)
             else:
-                struct.pack_into(f"<{element}", out, f.offset, value)
-        return bytes(out)
+                numbers.append(value)
+        return struct.pack(self.format, *numbers)
 
     def unpack(self, payload, *, names: tuple[str, ...] | None = None) -> dict[str, Any]:
         """Fields by name (all, including headers, by default); the caller validated the size.
