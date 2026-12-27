@@ -1,4 +1,4 @@
-# Throwaway: made out of the product workflows, builds no product, publishes nothing, and leaves the branch again. One source changed.
+# Throwaway: made out of the product workflows, builds no product, publishes nothing, and leaves the branch again. One source changed, this time a real one.
 name: Trial of the earlier build
 run-name: Trial of the earlier build
 'on':
