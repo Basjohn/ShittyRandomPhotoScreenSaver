@@ -530,9 +530,9 @@ def test_scene_controller_applies_one_geometry_record_to_lazy_shell_and_item(
     assert item.height() == 420.0
     assert controller.visualizer_contains_scene_position(QPointF(208.0, 311.0)) is True
     assert controller.visualizer_contains_scene_position(QPointF(10.0, 10.0)) is False
-    controller.set_visualizer_presentation_active(False)
+    controller._visualizer_root.setProperty("presentationActive", False)
     assert controller.visualizer_contains_scene_position(QPointF(208.0, 311.0)) is False
-    controller.set_visualizer_presentation_active(True)
+    controller._visualizer_root.setProperty("presentationActive", True)
 
     bridge = VisualizerSnapshotBridge()
     identity = bridge.begin_activation(

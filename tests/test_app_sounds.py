@@ -14,7 +14,9 @@ from PySide6.QtCore import QCoreApplication, QEvent, QEventLoop, QTimer
 from core import smp as gate
 from core.audio import admission, app_sounds as module
 from core.audio.app_sounds import AppSounds
-from core.audio.sound_paths import default_jedi_mode_sound_path, default_notification_sound_path
+from core.audio.sound_paths import (
+    DEFAULT_NOTIFICATION_SOUND_RELATIVE, default_jedi_mode_sound_path, resolve_notification_sound_path,
+)
 from smp.audio import loader
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -127,9 +129,13 @@ def _as_it_is(sounds: _Sounds, path: str, seconds: float) -> tuple[np.ndarray, i
     return sound, channels
 
 
+def _mail_sound_path() -> Path:
+    return resolve_notification_sound_path(DEFAULT_NOTIFICATION_SOUND_RELATIVE)
+
+
 @pytest.mark.parametrize("ask, path, level", [
-    (lambda sounds: sounds.mail("", 37), default_notification_sound_path, 0.37),
-    (lambda sounds: sounds.mail("resources/tutuogg.ogg", 100), default_notification_sound_path, 1.0),
+    (lambda sounds: sounds.mail("", 37), _mail_sound_path, 0.37),
+    (lambda sounds: sounds.mail("resources/tutuogg.ogg", 100), _mail_sound_path, 1.0),
     (lambda sounds: sounds.jedi(), default_jedi_mode_sound_path, 0.70),
 ])
 def test_a_sound_is_heard_from_its_first_frame_to_its_last_as_loud_as_it_was_asked_for(sounds, ask, path, level):

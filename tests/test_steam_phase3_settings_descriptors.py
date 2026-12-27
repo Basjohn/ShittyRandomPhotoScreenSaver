@@ -11,12 +11,9 @@ from PySide6.QtWidgets import QDialog, QGroupBox, QLabel, QLineEdit, QToolButton
 from core.settings.capability_activation import is_widget_switched_on
 from core.settings.defaults import get_default_settings
 from rendering.widget_descriptors import (
-    STEAM_SERVICE_RUNTIME_CONTRACTS,
     STEAM_WIDGET_IDS,
     build_widget_stack_preview_config,
     collect_widget_section_save_result,
-    get_factory_widget_descriptors,
-    get_service_runtime_contracts,
     get_widget_custom_position_option_descriptors,
     get_widget_custom_resize_lock_descriptors,
     get_widget_runtime_descriptors,
@@ -46,18 +43,15 @@ def _steam_settings_module():
 
 def test_all_steam_members_have_public_runtime_and_custom_descriptors() -> None:
     substantive = set(STEAM_WIDGET_IDS)
-    factory_ids = {descriptor.settings_key for descriptor in get_factory_widget_descriptors()}
     runtime_ids = {descriptor.widget_id for descriptor in get_widget_runtime_descriptors()}
     preview_ids = {descriptor.widget_id for descriptor in get_widget_stack_preview_descriptors()}
     custom_ids = {descriptor.widget_id for descriptor in get_widget_custom_position_option_descriptors()}
 
-    assert not substantive.intersection(factory_ids)
     assert substantive.issubset(runtime_ids & preview_ids & custom_ids)
     assert "steam" in {descriptor.section_id for descriptor in get_widget_settings_section_descriptors()}
 
 
 def test_steam_descriptors_remain_complete() -> None:
-    factory_keys = [descriptor.settings_key for descriptor in get_factory_widget_descriptors()]
     runtime_ids = [descriptor.widget_id for descriptor in get_widget_runtime_descriptors()]
     custom_ids = [descriptor.widget_id for descriptor in get_widget_custom_position_option_descriptors()]
     preview_ids = [descriptor.widget_id for descriptor in get_widget_stack_preview_descriptors()]
@@ -67,20 +61,13 @@ def test_steam_descriptors_remain_complete() -> None:
         if descriptor.section_id == "steam"
     )
 
-    assert not set(STEAM_WIDGET_IDS).intersection(factory_keys)
     for widget_id in {"achievement_pulse", "abandonment_issues"}:
         assert widget_id in runtime_ids
         assert widget_id in custom_ids
         assert widget_id in preview_ids
-        assert get_service_runtime_contracts(widget_id) == STEAM_SERVICE_RUNTIME_CONTRACTS
     assert "friend_pulse" in runtime_ids
     assert "friend_pulse" in custom_ids
     assert "friend_pulse" in preview_ids
-    assert {
-        "shared_generation_owner",
-        "privacy_reprojection",
-        "visible_row_avatar_hydration",
-    }.issubset(get_service_runtime_contracts("friend_pulse"))
     assert "steam_progress" in runtime_ids
     assert "steam_progress" in custom_ids
     assert "steam_progress" in preview_ids

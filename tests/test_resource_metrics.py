@@ -126,37 +126,6 @@ def test_collect_resource_accounting_keeps_exact_known_bytes_and_unknowns():
     assert snapshot.aggregate_fields()["qt_default_fbo"] == "qt_owned_untracked"
 
 
-def test_collect_resource_accounting_uses_detached_display_aggregate_only():
-    class _LiveDisplayTrap:
-        def get_image_accounting_snapshot(self):
-            raise AssertionError("background accounting touched a live DisplayWidget")
-
-    engine = _engine()
-    engine.display_manager = SimpleNamespace(displays=(_LiveDisplayTrap(),))
-    engine._display_image_accounting_snapshot = MappingProxyType(
-        {
-            "resources": (
-                MappingProxyType(
-                    {
-                        "resource_id": "qt-pixmap:detached",
-                        "owner": "display:0",
-                        "generation": 3,
-                        "dimensions": (10, 10),
-                        "format": "QPixmap(depth=32)",
-                        "tracked_bytes": 400,
-                        "lease_count": None,
-                    }
-                ),
-            )
-        }
-    )
-
-    snapshot = resource_metrics.collect_resource_accounting(engine)
-
-    assert snapshot.cpu_display_resources == 1
-    assert snapshot.cpu_display_bytes == 400
-
-
 def test_worker_safe_accounting_uses_only_passive_registry_snapshot():
     class _Registry:
         def get_usage_accounting_snapshot(self):

@@ -149,7 +149,6 @@ class GmailOAuthManager(QObject):
         # QObject receives one detached worker snapshot through GmailBackend.
         self._credentials_path = Path(credentials_path) if credentials_path is not None else None
         self._token_path = Path(token_path) if token_path is not None else None
-        self._legacy_token_path: Optional[Path] = None
         self._initialized = False
 
     @property
@@ -169,7 +168,6 @@ class GmailOAuthManager(QObject):
             raise TypeError("Expected PreparedGmailBootstrap")
         self._credentials_path = snapshot.oauth_credentials_path
         self._token_path = snapshot.oauth_token_path
-        self._legacy_token_path = snapshot.oauth_legacy_token_path
         self.install_prepared_client_config(snapshot.oauth_client_config)
         prepared = snapshot.oauth_credentials
         self._credentials = (
@@ -194,9 +192,6 @@ class GmailOAuthManager(QObject):
             raise TypeError("Expected PreparedOAuthClientConfig")
         self._client_id = config.client_id
         self._client_secret = config.client_secret
-
-    def set_client_id(self, client_id: str) -> None:
-        self._client_id = client_id
 
     @property
     def is_authenticated(self) -> bool:

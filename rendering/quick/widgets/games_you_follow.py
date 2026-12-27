@@ -356,10 +356,6 @@ class GamesYouFollowPresentationModel(CustomChildren, QObject):
         return max(0, len(self._snapshot.stories) - len(self._display.rows))
 
     @Property(int, notify=displayChanged)
-    def checkedCount(self) -> int:
-        return self._display.checked_count
-
-    @Property(int, notify=displayChanged)
     def coveredCount(self) -> int:
         return self._display.covered_count
 

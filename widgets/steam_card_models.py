@@ -59,30 +59,6 @@ class SteamCardViewModel:
     def enabled_field_ids(self) -> tuple[str, ...]:
         return tuple(field.field_id for field in self.fields if field.enabled)
 
-    def content_fingerprint(self) -> tuple[object, ...]:
-        return (
-            self.card_id,
-            self.appid,
-            self.header,
-            self.title,
-            self.subtitle,
-            self.metric_label,
-            self.metric_value,
-            self.status,
-            self.accent,
-            tuple(field.fingerprint() for field in self.fields),
-            self.latest_unlocks,
-            self.latest_unlock_icon_url,
-            self.state,
-            self.action_text,
-            self.action_label,
-            self.settings_target,
-            self.show_connection_info,
-            self.connection_info_target,
-            self.connection_info_tooltip,
-            self.cache_age_seconds,
-        )
-
 
 def build_mock_steam_view_model(card_id: str) -> SteamCardViewModel:
     """Return deterministic fixture content for a Steam card id."""

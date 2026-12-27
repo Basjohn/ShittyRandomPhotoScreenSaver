@@ -37,8 +37,8 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
   [Parked](Parked.md#native-core-leftovers-n24-to-n57c-item-8b-keeps-one-verdict-line-each).
   - [ ] Side defect: the legacy `widgets/spotify_visualizer/shaders/oscilloscope.frag` (and
     its `.qsb`) is drawn by no renderer (its own header says so; the beam files are the mode's shaders now), yet it is
-    still the mode's registered fragment (`shaders._ALL_SHADER_FILES["oscilloscope"]`): `preload_fragment_shaders`
-    composes it at startup, the route's `_ModeContent.load` reads its pack at every Oscilloscope bind (the program
+    still the mode's registered fragment (`shaders._ALL_SHADER_FILES["oscilloscope"]`): the
+    route's `_ModeContent.load` reads its pack at every Oscilloscope bind (the program
     ignores it), and `generic_mode_check.py`'s product-pack round admits it as "the Oscilloscope's" pack. Retire it with
     its registry entry once the route no longer reads a mode's pack for a mode with its own program, and move the
     harness's admission check to the beam's packs.

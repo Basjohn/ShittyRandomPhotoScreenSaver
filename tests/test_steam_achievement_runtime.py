@@ -634,12 +634,6 @@ print(json.dumps(sorted(forbidden & set(sys.modules))))
 
 
 def test_retired_qwidget_achievement_paths_have_no_production_caller() -> None:
-    from rendering.widget_descriptors import FACTORY_WIDGET_DESCRIPTORS
-
-    assert all(
-        descriptor.settings_key != "achievement_pulse"
-        for descriptor in FACTORY_WIDGET_DESCRIPTORS
-    )
     # These pre-Quick owners were deleted in the cutover; a missing file is the
     # strongest possible proof of "no production caller". If one still exists it
     # must not reference the retired QWidget achievement widget.

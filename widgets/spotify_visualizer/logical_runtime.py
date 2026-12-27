@@ -393,7 +393,6 @@ class VisualizerLogicalRuntime:
         self._slow_steps = 0
         self._step_failures = 0
         self._reported_step_failure = False
-        self._last_step_ts = 0.0
 
     # -- identity ------------------------------------------------------
     @property
@@ -645,7 +644,6 @@ class VisualizerLogicalRuntime:
             if elapsed_ms >= _SLOW_STEP_MS:
                 self._slow_steps += 1
             self._steps += 1
-            self._last_step_ts = now
 
     # -- accounting ----------------------------------------------------
     @property

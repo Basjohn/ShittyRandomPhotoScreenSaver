@@ -121,18 +121,6 @@ class _SharedMediaVolumeRuntimeOwner(SharedRuntimeOwner):
     def target_generation(self) -> int:
         return self._target_generation
 
-    @property
-    def read_request_id(self) -> int:
-        return self._read_request_id
-
-    @property
-    def write_request_id(self) -> int:
-        return self._write_request_id
-
-    @property
-    def pending_volume(self) -> float | None:
-        return self._pending_volume
-
     def current_snapshot(self) -> MediaVolumeRuntimeSnapshot:
         return MediaVolumeRuntimeSnapshot(
             revision=self._revision,

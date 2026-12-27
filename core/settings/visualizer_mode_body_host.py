@@ -27,24 +27,9 @@ from __future__ import annotations
 from typing import Any, Callable, Optional
 
 from core.settings.visualizer_mode_registry import (
-    get_visualizer_mode_descriptor,
     resolve_admissible_enabled_modes,
 )
 
-SETUP_PILL_ID = "SETUP"
-
-
-def visualizer_pill_model(mode_activation: object) -> tuple[tuple[str, str], ...]:
-    """Return ordered ``(pill_id, label)`` pairs for the Visualizers tab.
-
-    Always leads with the SETUP pill, then one pill per *effective enabled* mode
-    in canonical descriptor order (never activation order). A disabled mode
-    contributes no pill. Pure — no construction, no Qt.
-    """
-    pills: list[tuple[str, str]] = [(SETUP_PILL_ID, "Setup")]
-    for mode_id in resolve_admissible_enabled_modes(mode_activation):
-        pills.append((mode_id, get_visualizer_mode_descriptor(mode_id).display_name))
-    return tuple(pills)
 
 
 class VisualizerModeBodyHost:

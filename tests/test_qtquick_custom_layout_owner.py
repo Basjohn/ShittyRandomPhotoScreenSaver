@@ -2088,7 +2088,6 @@ def test_flip_wheel_restore_repeatedly_returns_authored_shape_and_clears_stale_e
         assert owner.flip_child_alignment(item, "header")
         assert owner.resize_wheel(item, 120)
         assert item.current_size_payload["child_geometry"]["header"]["alignment"] == "right"
-        item.child_content_requirement = (760.0, 410.0)
         position_before_reset = item.current_global_rect.topLeft()
         assert owner.restore_item_size(item)
         assert item.current_global_rect.topLeft() == position_before_reset
@@ -2097,7 +2096,6 @@ def test_flip_wheel_restore_repeatedly_returns_authored_shape_and_clears_stale_e
         assert item.current_size_payload.get("content_extent") is None
         assert item.current_child_sizes == {}
         assert item.current_content_extent is None
-        assert item.child_content_requirement is None
         assert item.resize_scale == pytest.approx(1.0)
 
 
@@ -2246,7 +2244,6 @@ def test_restore_size_clears_child_size_placement_and_floor_but_preserves_parent
         current_child_sizes={
             "artwork": CustomChildSize(1.8, 1.4, 0.22, 0.11)
         },
-        child_content_requirement=(900.0, 550.0),
         size_reset_capable=True,
         authored_reference_size=(700.0, 400.0),
         authored_size_payload={},
@@ -2274,36 +2271,6 @@ def test_restore_size_clears_child_size_placement_and_floor_but_preserves_parent
     assert (item.current_global_rect.width(), item.current_global_rect.height()) == (700, 400)
     assert CUSTOM_CHILD_GEOMETRY_PAYLOAD_KEY not in item.current_size_payload
     assert item.current_child_sizes == {}
-    assert item.child_content_requirement is None
-
-
-def test_child_requirement_cannot_change_parent_extent_without_an_outer_handle() -> None:
-    owner = QuickCustomLayoutOwner(
-        settings_manager=_Settings({}),
-        participants_provider=lambda: (),
-        visualizer_provider=lambda: (None, None),
-        reload_request=lambda _kind: None,
-    )
-    item = CustomLayoutSessionItem(
-        source_key=CustomLayoutKey("abandonment_issues", "display:a"),
-        model_identity="abandonment_issues",
-        baseline_global_rect=QRect(100, 100, 700, 400),
-        current_global_rect=QRect(100, 100, 700, 400),
-        baseline_size_payload={}, current_size_payload={},
-        baseline_enabled=True, current_enabled=True, resize_capable=True,
-        content_extent_axes=frozenset({"vertical", "horizontal"}),
-        baseline_content_extent=(700.0, 400.0),
-        custom_child_roles=(freeform_artwork_child_role(resize_handles=("bottom_right",)),),
-    )
-    before = (QRect(item.current_global_rect), item.current_content_extent,
-              dict(item.current_size_payload))
-    for requirement in ((900.0, 550.0), (760.0, 460.0), (5000.0, 10000.0)):
-        assert owner.ensure_child_content_extent(item, *requirement) is False
-        assert item.current_global_rect == before[0]
-        assert item.current_content_extent == before[1]
-        assert item.current_size_payload == before[2]
-        assert item.child_content_requirement is None
-    assert owner.clear_child_content_extent(item) is False
 
 
 def test_child_edit_selection_change_retires_previous_transient_state_by_object_identity() -> None:
@@ -2322,7 +2289,6 @@ def test_child_edit_selection_change_retires_previous_transient_state_by_object_
         current_enabled=True,
         resize_capable=True,
         custom_child_roles=(role,),
-        child_content_requirement=(760.0, 460.0),
     )
     second = CustomLayoutSessionItem(
         source_key=CustomLayoutKey("media", "display:a"),
@@ -2352,7 +2318,6 @@ def test_child_edit_selection_change_retires_previous_transient_state_by_object_
     owner._on_child_edit_selection_changed(second)
 
     assert first.source_key not in owner._child_move_origins
-    assert first.child_content_requirement is None
     assert owner._selected_child_edit_item is second
 
 

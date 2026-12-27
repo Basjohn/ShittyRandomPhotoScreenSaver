@@ -67,14 +67,6 @@ class ImageMetadata:
         if not self.image_id:
             raise ValueError("ImageMetadata must have an image_id")
     
-    def is_local(self) -> bool:
-        """Check if image is available locally."""
-        return self.local_path is not None and self.local_path.exists()
-    
-    def is_remote(self) -> bool:
-        """Check if image is from a remote source."""
-        return self.url is not None
-    
     def get_display_name(self) -> str:
         """Get a human-readable name for this image."""
         if self.title:
@@ -156,19 +148,6 @@ class ImageProvider(ABC):
             True if source is available, False otherwise
         """
         pass
-    
-    def get_source_info(self) -> dict:
-        """
-        Get information about this source.
-        
-        Returns:
-            Dictionary with source information
-        """
-        return {
-            'source_id': self.source_id,
-            'source_type': self.source_type.value,
-            'available': self.is_available()
-        }
     
     def __str__(self) -> str:
         """String representation."""

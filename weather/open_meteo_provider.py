@@ -427,8 +427,3 @@ class OpenMeteoProvider:
         except Exception as e:
             logger.exception(f"Unexpected error fetching weather for {city}: {e}")
             return self._get_stale_cache(city)
-
-    def clear_cache(self) -> None:
-        """Clear geocoding cache."""
-        self._cached_coords.clear()
-        logger.debug("Geocoding cache cleared")

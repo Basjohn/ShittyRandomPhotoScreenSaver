@@ -46,7 +46,6 @@ def test_every_feed_card_runs_the_same_runtime_descriptor():
     first = get_widget_runtime_descriptor("feeds_custom_1")
     assert first is not None
     assert first.settings_section_id == "feeds"
-    assert first.service_backed is True
     assert first.supports_layout_edit_mode is True
     assert first.content_extent_axes == ("horizontal", "vertical")
     assert first.content_extent_minimum_size == (320, 180)

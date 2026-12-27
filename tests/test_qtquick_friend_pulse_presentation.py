@@ -329,7 +329,6 @@ def test_friend_pulse_registry_runtime_and_qml_are_retained_only() -> None:
     descriptor = get_widget_runtime_descriptor("friend_pulse")
     assert descriptor is not None
     assert descriptor.custom_layout_resize_mode == "ordinary_uniform"
-    assert descriptor.service_backed is True
     assert get_runtime_service_spec("friend_pulse") is not None
     component = ordinary_widget_family_component("friend_pulse")
     assert component.qml_filename == "FriendPulsePresentation.qml"

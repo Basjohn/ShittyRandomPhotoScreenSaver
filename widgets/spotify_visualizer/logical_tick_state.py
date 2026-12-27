@@ -299,18 +299,11 @@ def install_default_logical_tick_state(state: Any, *, bar_count: int) -> None:
     state._last_tick_spike_log_ts = 0.0
 
     # Bubble runtime state (the simulation owns its own interior state).
-    state._bubble_count = 0
-    state._bubble_pos_data = []
-    state._bubble_trail_data = []
-    state._bubble_extra_data = []
     state._bubble_last_perf_diag = {}
     state._bubble_last_tick_ts = 0.0
     state._bubble_dispatch_energy_snapshot = {}
     state._bubble_dispatch_pulse_params = {}
     state._bubble_dispatch_settings = {}
-    state._bubble_visible_render_state_ts = 0.0
-    state._bubble_visible_simulation_ts = 0.0
-    state._bubble_visible_source_ts = 0.0
 
     # Display bars mirror + source identity.
     state._display_bars = [0.0] * max(1, int(bar_count))
@@ -325,8 +318,6 @@ def install_default_logical_tick_state(state: Any, *, bar_count: int) -> None:
     state._has_pushed_first_frame = False
     state._fallback_logged = False
     state._mode_teardown_block_until_ready = False
-    state._mode_teardown_state = "idle"
-    state._mode_teardown_target_generation = -1
     state._mode_transition_phase = 0
     state._mode_transition_ready = False
 

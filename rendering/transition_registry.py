@@ -9,7 +9,7 @@ several unrelated lists by hand. Product names and internal spellings (Ripple's
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable, Optional
+from typing import Optional
 
 from core.animation.types import EasingCurve
 
@@ -315,16 +315,6 @@ def get_transition_descriptor_for_runtime_identity(value: object) -> Optional[Tr
     if normalized in _LEGACY_TO_SETTING:
         return _BY_SETTING_NAME.get(_LEGACY_TO_SETTING[normalized])
     return None
-
-
-def resolve_transition_pool_names(names: Iterable[str]) -> list[str]:
-    resolved: list[str] = []
-    for name in names:
-        descriptor = get_transition_descriptor(name)
-        if descriptor is None:
-            continue
-        resolved.append(descriptor.random_pool_name or descriptor.setting_name)
-    return resolved
 
 
 def is_transition_available_for_hw(setting_name: str, hw_accel_enabled: bool) -> bool:

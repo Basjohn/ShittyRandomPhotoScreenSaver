@@ -81,29 +81,6 @@ def boosted_to_spectrum_bar(boosted: float, *, height_scale: float) -> float:
     return _clamp01(uploaded / _SPECTRUM_UPLOAD_SCALE)
 
 
-def spectrum_bar_to_segment_index(
-    bar_value: float,
-    *,
-    segments: int,
-    height_scale: float,
-) -> int:
-    segs = max(1, int(segments))
-    boosted = spectrum_bar_to_boosted(bar_value, height_scale=height_scale)
-    return max(0, min(segs, int(round(boosted * segs))))
-
-
-def segment_index_to_spectrum_bar(
-    segment_index: int,
-    *,
-    segments: int,
-    height_scale: float,
-) -> float:
-    segs = max(1, int(segments))
-    idx = max(0, min(segs, int(segment_index)))
-    boosted = float(idx) / float(segs)
-    return boosted_to_spectrum_bar(boosted, height_scale=height_scale)
-
-
 def spectrum_bar_to_segment_float(
     bar_value: float,
     *,
@@ -134,12 +111,6 @@ def reset_spectrum_solid_hysteresis_state(owner: Any) -> None:
     owner._spectrum_solid_hysteresis_segments = 0
     owner._spectrum_solid_hysteresis_bar_count = 0
     owner._spectrum_solid_last_signal_ts = 0.0
-
-
-def reset_overlay_spectrum_solid_hysteresis_state(overlay: Any) -> None:
-    """Legacy spelling retained while the compositor presenter still exists."""
-
-    reset_spectrum_solid_hysteresis_state(overlay)
 
 
 def _ensure_hysteresis_state(owner: Any, *, count: int, segments: int) -> None:
@@ -246,22 +217,3 @@ def apply_spectrum_solid_hysteresis(
         )
 
     return output
-
-
-def apply_overlay_spectrum_solid_hysteresis(
-    overlay: Any,
-    bars: Sequence[float],
-    *,
-    segments: int,
-    render_height: float,
-    now_ts: float,
-) -> List[float]:
-    """Legacy adapter for the old overlay caller."""
-
-    return apply_spectrum_solid_hysteresis(
-        overlay,
-        bars,
-        segments=segments,
-        render_height=render_height,
-        now_ts=now_ts,
-    )

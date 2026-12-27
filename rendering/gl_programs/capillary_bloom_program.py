@@ -59,11 +59,6 @@ def capillary_reach(extent: float, progress: float) -> float:
     return extent * max(0.0, min(1.0, progress / CAPILLARY_FILL)) ** CAPILLARY_GROWTH
 
 
-def capillary_settle(progress: float) -> float:
-    x = max(0.0, min(1.0, (progress - CAPILLARY_SETTLE[0]) / (CAPILLARY_SETTLE[1] - CAPILLARY_SETTLE[0])))
-    return 1.0 - x * x * (3.0 - 2.0 * x)
-
-
 # The paper's cost for the propagation field (its seed stage), with the fibre helpers it needs.
 CAPILLARY_COST_GLSL = (SCENE3D_GLSL + CAPILLARY_FIELD_GLSL
                        + "uniform vec2 uGrain;\nuniform float uFibres;\nuniform float uSeed;\n"

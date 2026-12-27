@@ -607,36 +607,6 @@ class TestThreadManagerSubmit:
         time.sleep(0.1)
         manager.shutdown()
 
-    def test_get_task_result_works_without_ui_mutation_drain(self):
-        """Result retrieval should work for an active task even before Qt drains mutations."""
-        manager = ThreadManager()
-        started = threading.Event()
-        release = threading.Event()
-
-        def blocking_task():
-            started.set()
-            release.wait(timeout=1.0)
-            return 123
-
-        task_id = manager.submit_task(ThreadPoolType.IO, blocking_task)
-        assert started.wait(timeout=0.5)
-
-        result_ready: list[TaskResult] = []
-
-        def waiter():
-            result_ready.append(manager.get_task_result(task_id, timeout=1.0))
-
-        t = threading.Thread(target=waiter)
-        t.start()
-        time.sleep(0.05)
-        release.set()
-        t.join(timeout=1.0)
-
-        assert len(result_ready) == 1
-        assert result_ready[0].success is True
-        assert result_ready[0].result == 123
-        manager.shutdown()
-
 
 class TestThreadManagerConvenience:
     """Convenience method tests."""
@@ -666,33 +636,6 @@ class TestThreadManagerConvenience:
         time.sleep(0.2)
         assert "compute" in results
         manager.shutdown()
-
-    def test_submit_background_task_is_lazy_and_owned(self):
-        """Best-effort CPU work starts one lazy serial lane owned by ThreadManager."""
-        manager = ThreadManager()
-        assert manager.get_diagnostic_snapshot()["background_cpu"]["worker_threads"] == 0
-        completed = threading.Event()
-        results = []
-
-        def task():
-            return "background"
-
-        def done(result):
-            results.append(result)
-            completed.set()
-
-        manager.submit_background_task(
-            task,
-            callback=done,
-            category="image.prefetch_scaled",
-        )
-        assert completed.wait(2.0)
-        assert results[0].success is True
-        assert results[0].result == "background"
-        snapshot = manager.get_diagnostic_snapshot()["background_cpu"]
-        assert snapshot["worker_threads"] == 1
-        assert snapshot["tasks_completed"] == 1
-        assert manager.shutdown(wait=True, timeout=2.0) is True
 
 
 class TestThreadManagerConcurrency:

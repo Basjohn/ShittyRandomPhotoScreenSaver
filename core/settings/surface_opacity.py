@@ -100,12 +100,6 @@ def settings_surface_density(mode: str, density: float, *, dark_surface: bool = 
     return adjusted_surface_density(calibrated, settings_opacity_adjust() if adjustment is None else adjustment)
 
 
-def settings_surface_alpha(mode: str, alpha: int, *, dark_surface: bool = True) -> int:
-    """Map one independent fill; alpha-zero structural surfaces remain absent."""
-    return 0 if alpha == 0 else round(255.0 * settings_surface_density(mode, alpha / 255.0,
-                                                                    dark_surface=dark_surface))
-
-
 def is_surface_role(token: str) -> bool:
     """Semantic fills only; typography, edges, shadows and slider ink are independent."""
     return (token == "window.dialog_glass" or token.endswith(".surface")

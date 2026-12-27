@@ -1085,20 +1085,10 @@ class SpotifyVisualizerAudioWorker(QObject):
     # FFT Processing
     # ------------------------------------------------------------------
 
-    def _get_zero_bars(self) -> List[float]:
-        """Delegates to widgets.spotify_visualizer.bar_computation."""
-        from widgets.spotify_visualizer.bar_computation import get_zero_bars
-        return get_zero_bars(self)
-
     def _fft_to_bars(self, fft) -> List[float]:
         """Delegates to widgets.spotify_visualizer.bar_computation."""
         from widgets.spotify_visualizer.bar_computation import fft_to_bars
         return fft_to_bars(self, fft)
-
-    def _maybe_log_floor_state(self, **kwargs) -> None:
-        """Delegates to widgets.spotify_visualizer.bar_computation."""
-        from widgets.spotify_visualizer.bar_computation import maybe_log_floor_state
-        maybe_log_floor_state(self, **kwargs)
 
     def make_compute_snapshot(self) -> SimpleNamespace:
         """Return detached DSP state for one serial-lane admission epoch.

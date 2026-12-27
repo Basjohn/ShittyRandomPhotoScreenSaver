@@ -131,13 +131,13 @@ def test_queue_wraparound(sample_images):
     queue.next()
 
     assert queue.size() == 0
-    assert queue.get_wrap_count() == 0
+    assert queue.get_stats()['wrap_count'] == 0
     
     # Next should wrap around
     img4 = queue.next()
     
     assert img4 is not None
-    assert queue.get_wrap_count() == 1
+    assert queue.get_stats()['wrap_count'] == 1
     assert queue.size() == 2  # 3 - 1
 
 
@@ -287,23 +287,6 @@ def test_preview_upcoming_matches_next_for_mixed_source_mode(mixed_source_images
     advanced = [queue.next() for _ in range(len(previewed))]
 
     assert [img.image_id for img in previewed] == [img.image_id for img in advanced]
-
-
-def test_set_images_replaces_all(sample_images):
-    """Test set_images replaces existing images."""
-    queue = ImageQueue(shuffle=False)
-    queue.add_images(sample_images[:5])
-    
-    assert queue.total_images() == 5
-    
-    # Replace with different set
-    queue.set_images(sample_images[5:])
-    
-    assert queue.total_images() == 5
-    assert queue.size() == 5
-    
-    img = queue.next()
-    assert img.local_path.as_posix() == "/test/image_5.jpg"
 
 
 def test_remove_image(sample_images):

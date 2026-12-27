@@ -102,7 +102,6 @@ class ProcessSupervisor:
         self,
         resource_manager: Optional[Any] = None,
         settings_manager: Optional[Any] = None,
-        event_system: Optional[Any] = None,
     ):
         """
         Initialize the process supervisor.
@@ -110,7 +109,6 @@ class ProcessSupervisor:
         Args:
             resource_manager: Optional ResourceManager for lifecycle tracking
             settings_manager: Optional SettingsManager for worker enable/disable
-            event_system: Optional EventSystem for health broadcasts
         """
         # ``_lock`` guards supervisor state and is only ever held for short,
         # non-blocking sections. Anything that waits on a child process (ready
@@ -130,7 +128,6 @@ class ProcessSupervisor:
 
         self._resource_manager = resource_manager
         self._settings_manager = settings_manager
-        self._event_system = event_system
         
         # Worker tracking
         self._workers: dict[str, mp.Process] = {}
@@ -285,7 +282,6 @@ class ProcessSupervisor:
                 logger.exception("Failed to start %s worker: %s", worker_type.value, e)
                 self._health[worker_type].state = WorkerState.ERROR
                 self._health[worker_type].error_message = str(e)
-                self._broadcast_health(worker_type)
                 return False
 
         # Spawning and the ready wait take as long as the child needs (seconds
@@ -335,7 +331,6 @@ class ProcessSupervisor:
                     )
                     self._health[worker_type].state = WorkerState.ERROR
                     self._health[worker_type].error_message = "Worker never signalled ready"
-                    self._broadcast_health(worker_type)
                     return False
 
                 self._health[worker_type].state = WorkerState.RUNNING
@@ -345,9 +340,6 @@ class ProcessSupervisor:
                 # Start heartbeat monitoring if not already running
                 self._ensure_heartbeat_monitoring()
 
-                # Broadcast health update
-                self._broadcast_health(worker_type)
-
                 return True
 
         except Exception as e:
@@ -355,7 +347,6 @@ class ProcessSupervisor:
             with self._lock:
                 self._health[worker_type].state = WorkerState.ERROR
                 self._health[worker_type].error_message = str(e)
-                self._broadcast_health(worker_type)
             return False
         finally:
             with self._lock:
@@ -1707,7 +1698,6 @@ class ProcessSupervisor:
         self._health[worker_type].state = WorkerState.STOPPED
         self._health[worker_type].pid = None
         self._abandoned_correlations[worker_type].clear()
-        self._broadcast_health(worker_type)
     
     def _ensure_heartbeat_monitoring(self) -> None:
         """Start heartbeat monitoring if not already running.
@@ -1811,23 +1801,3 @@ class ProcessSupervisor:
                     self.restart(worker_type, judged=process)
             except Exception as e:
                 logger.exception("Failed to restart %s worker: %s", worker_type.value, e)
-    
-    def _broadcast_health(self, worker_type: WorkerType) -> None:
-        """Broadcast health status change via EventSystem."""
-        if not self._event_system:
-            return
-        
-        try:
-            health = self._health[worker_type]
-            self._event_system.publish(
-                "worker.health_changed",
-                data={
-                    "worker_type": worker_type.value,
-                    "state": health.state.name,
-                    "is_healthy": health.is_healthy(),
-                    "pid": health.pid,
-                },
-                source=self,
-            )
-        except Exception as e:
-            logger.debug("Failed to broadcast health: %s", e)

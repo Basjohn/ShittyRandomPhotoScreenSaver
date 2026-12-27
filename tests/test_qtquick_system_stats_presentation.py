@@ -229,7 +229,6 @@ def test_system_stats_family_is_public_and_default_leaves_are_explicit() -> None
         for role in descriptor.custom_child_roles
         for metric in ("cpu", "ram", "uptime", "network")
     )
-    assert descriptor.service_backed is True
     assert section is not None and section.persisted_widget_keys == (
         "system_stats",
     )

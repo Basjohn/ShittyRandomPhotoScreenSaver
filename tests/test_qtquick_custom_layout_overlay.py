@@ -1561,7 +1561,6 @@ def test_parent_resize_and_floor_do_not_advance_child_edit_revision(qt_app) -> N
 
     child.current_global_rect = QRect(30, 40, 750, 440)
     child.current_content_extent = (750.0, 440.0)
-    child.child_content_requirement = (810.0, 460.0)
     session.notify_item_changed(child)
     assert model.data(idx, roles["childStateRevision"]) == revision
 

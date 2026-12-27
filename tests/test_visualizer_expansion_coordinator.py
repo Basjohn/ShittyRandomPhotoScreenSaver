@@ -880,7 +880,6 @@ _MANAGER_METHODS = ("_expanded_display", "_visualizer_section", "_visualizer_set
                     "_expanded_display_mode_capable", "_cycle_quick_visualizer_mode",
                     "_expanded_display_requested", "_persist_expanded_display_requested",
                     "_quick_custom_layout_session_active", "_expanded_display_ready",
-                    "_expanded_display_blocks_layout",
                     # M3b: the coordinator's creation publishes the full-display overlays' inputs to the scene.
                     "_publish_expanded_overlays", "_overlay_inputs", "_active_preset_name_inputs",
                     "_publish_expanded_overlay_media", "_publish_expanded_overlay_stats", "_card_model",
@@ -930,7 +929,6 @@ def test_an_incapable_visualizer_without_intent_creates_no_coordinator():
     manager, owner, published = _manager(INCAPABLE, requested=False)
     manager._expanded_display_ready()
     assert manager._expanded_display_coordinator is None and published == [] and owner.calls == []
-    assert manager._expanded_display_blocks_layout() is False
     # M3b: nor any full-display overlay input (they exist only where a takeover can draw them).
     assert manager.overlay_publications == []
 
@@ -959,7 +957,6 @@ def test_a_capable_visualizer_gets_one_coordinator_at_admission(mode, requested,
     assert manager.overlay_publications[1][2] is False
     manager._expanded_display_ready()                         # a re-admission reuses the one coordinator
     assert manager._expanded_display_coordinator is coordinator
-    assert manager._expanded_display_blocks_layout() is (requested is True)
     # ...and republishes them (a re-admitted owner may sit on another unit).
     assert [entry[0] for entry in manager.overlay_publications] == kinds * 2
 

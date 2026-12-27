@@ -17,9 +17,7 @@ from core.settings.shadow_direction import (
     DEFAULT_SHADOW_DIRECTION,
     SHADOW_DIRECTION_SETTING_KEY,
     ShadowDirection,
-    get_shadow_direction,
     resolve_shadow_direction,
-    resolve_shadow_offsets,
     resolve_directional_extensions,
     resolve_signed_offset,
     shadow_direction_signs,
@@ -89,43 +87,6 @@ def test_resolve_accepts_canonical_and_case_insensitive_tokens(token, expected) 
 )
 def test_malformed_or_unknown_token_resolves_to_canonical_default(token) -> None:
     assert resolve_shadow_direction(token) is DEFAULT_SHADOW_DIRECTION
-
-
-def test_resolve_shadow_offsets_preserves_distinct_class_magnitudes() -> None:
-    # card/text/header carry distinct authored magnitudes; one direction applies
-    # to all, and the per-class distinction survives resolution.
-    magnitudes = {
-        "card": (4.0, 6.0),
-        "text": (3.0, 3.0),
-        "header": (2.0, 2.0),
-    }
-    resolved = resolve_shadow_offsets(ShadowDirection.NW, magnitudes)
-    assert resolved == {
-        "card": (-4.0, -6.0),
-        "text": (-3.0, -3.0),
-        "header": (-2.0, -2.0),
-    }
-    # Distinct magnitudes stay distinct.
-    assert len({resolved["card"], resolved["text"], resolved["header"]}) == 3
-
-
-def test_get_shadow_direction_reads_canonical_key_with_default_fallback() -> None:
-    class _Settings:
-        def __init__(self, store):
-            self._store = store
-
-        def get(self, key, default=None):
-            return self._store.get(key, default)
-
-    assert get_shadow_direction(_Settings({SHADOW_DIRECTION_SETTING_KEY: "NW"})) is (
-        ShadowDirection.NW
-    )
-    # Missing/malformed/non-settings state resolves through canonical authority.
-    assert get_shadow_direction(_Settings({})) is DEFAULT_SHADOW_DIRECTION
-    assert get_shadow_direction(_Settings({SHADOW_DIRECTION_SETTING_KEY: "??"})) is (
-        DEFAULT_SHADOW_DIRECTION
-    )
-    assert get_shadow_direction(object()) is DEFAULT_SHADOW_DIRECTION
 
 
 def test_shadow_settings_model_round_trips_direction() -> None:

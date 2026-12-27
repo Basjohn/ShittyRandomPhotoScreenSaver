@@ -17,9 +17,7 @@ import pytest
 
 from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
 from core.settings.visualizer_mode_body_host import (
-    SETUP_PILL_ID,
     VisualizerModeBodyHost,
-    visualizer_pill_model,
 )
 
 _DISABLED = ("oscilloscope", "devcurve", "sphere")
@@ -197,24 +195,6 @@ def test_save_load_serialization_constructs_no_body():
 
     VisualizerSettings.from_settings(_Dummy())
     assert constructions == []
-
-
-def test_pill_model_is_setup_plus_enabled_in_canonical_order():
-    pills = visualizer_pill_model(
-        build_visualizer_mode_activation(("bubble", "spectrum"))
-    )
-    assert pills[0] == (SETUP_PILL_ID, "Setup")
-    # Canonical order (spectrum before bubble), disabled modes absent.
-    assert [pid for pid, _label in pills[1:]] == ["spectrum", "bubble"]
-    assert dict(pills)["spectrum"] == "Spectrum"
-    assert dict(pills)["bubble"] == "Bubble"
-    # Absent persisted map resolves through canonical current defaults (which
-    # are operator-owned, so derive the expectation instead of hard-coding it).
-    from core.settings.default_contract import require_canonical_default
-    from core.settings.visualizer_mode_registry import iter_visualizer_mode_descriptors
-    defaults = require_canonical_default("widgets.spotify_visualizer.mode_activation")
-    expected = [d.mode_id for d in iter_visualizer_mode_descriptors() if defaults.get(d.mode_id)]
-    assert expected and [pid for pid, _ in visualizer_pill_model(None)[1:]] == expected
 
 
 def test_importing_registry_imports_no_mode_settings_builder():

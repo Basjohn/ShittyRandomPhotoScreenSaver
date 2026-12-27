@@ -461,16 +461,6 @@ def child_role_map(
     return {role.role_id: role for role in roles}
 
 
-def clamp_child_size(
-    role: CustomChildRoleDescriptor,
-    width_scale: object,
-    height_scale: object,
-) -> CustomChildSize:
-    """Normalize and clamp one child role size at authored placement."""
-
-    return clamp_child_geometry(role, width_scale, height_scale, 0.0, 0.0)
-
-
 def clamp_child_geometry(
     role: CustomChildRoleDescriptor,
     width_scale: object,
@@ -660,7 +650,6 @@ __all__ = [
     "ResolvedChildResize",
     "child_role_map",
     "clamp_child_geometry",
-    "clamp_child_size",
     "flip_child_alignment",
     "freeform_artwork_child_role",
     "freeform_layout_block_child_role",
