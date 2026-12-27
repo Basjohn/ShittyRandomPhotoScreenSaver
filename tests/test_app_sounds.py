@@ -32,6 +32,8 @@ class _Engine:
         self.deaf = False               # its file does not answer
         self.without_a_device = False
         self.holds = None               # an event: its close() waits for it
+        self.closing = False
+        self.opens = True               # its device does, as soon as it is told to play
 
     def command(self, number: int, kind: str, **wish) -> None:
         self.told.append((kind, wish))
@@ -42,12 +44,13 @@ class _Engine:
         state = self._engine.state()
         if self.without_a_device and any(kind == "play" for kind, _wish in self.told):
             state["results"] = [{"of": 1, "kind": "output_failed", "fault": "device", "reason": "There is no sound device."}]
-        return state
+        return {**state, "open": self.opens and state["phase"] == "playing"}
 
     def heard(self, seconds: float) -> np.ndarray:
         return np.frombuffer(self._engine.advance(round(RATE * seconds)), np.float32).reshape(-1, 2)
 
     def close(self) -> None:
+        self.closing = True
         if self.holds is not None:
             assert self.holds.wait(20)
         self.closed = True
@@ -246,6 +249,17 @@ def test_a_sound_that_is_heard_in_time_is_not_cut_off_by_it(sounds, monkeypatch)
     assert not engine.closed
 
 
+def test_a_device_that_takes_too_long_to_open_is_given_up_too(sounds, monkeypatch):
+    """The core says "playing" as soon as it was told to, which is before the device is open."""
+    monkeypatch.setattr(module, "MAIL_WITHIN", 400)
+    said: list[str] = []
+    sounds.next = {"opens": False}
+    sounds.mail("", 50, said.append)
+    engine, = sounds.engines
+    _until(lambda: engine.closed)
+    assert _plays(engine) and said == ["The sound device does not answer."]
+
+
 def test_without_a_device_nothing_is_heard_later_and_no_other_file_is_tried(sounds):
     said: list[str] = []
     sounds.next = {"without_a_device": True}
@@ -304,7 +318,7 @@ def test_the_proof_of_a_product_plays_both_sounds_and_tells_of_one_that_does_not
 
 
 def test_a_dead_disk_holds_up_no_window_and_gets_no_more_than_a_few_engines(sounds, monkeypatch):
-    """Each engine that is closed waits for its disk, on a thread of the manager's."""
+    """One thread of the manager's waits for the disk, however many engines are behind it: feeds and mail need the others."""
     from core.threading.manager import ThreadManager
 
     opened, before = threading.Event(), ThreadManager.get_app_shared()
@@ -318,8 +332,10 @@ def test_a_dead_disk_holds_up_no_window_and_gets_no_more_than_a_few_engines(soun
             sounds.jedi()
             _until(lambda: not sounds._sounds)
         assert len(sounds.engines) == module.MOST_CLOSING and not any(engine.closed for engine in sounds.engines)
+        assert [engine.closing for engine in sounds.engines] == [True, False, False, False]
+        assert all(engine.told[-1][0] == "pause" for engine in sounds.engines[1:]), "nothing of them may still be heard"
         opened.set()
-        _until(lambda: all(engine.closed for engine in sounds.engines) and sounds._closing == 0)
+        _until(lambda: all(engine.closed for engine in sounds.engines) and not sounds._closes)
         sounds.next = {}
         sounds.jedi()
         _until(lambda: _plays(sounds.engines[-1]))

@@ -6,7 +6,8 @@ reads the file, and only then it is told to play: whoever is refused by the file
 The engine's event brings the news, so nobody looks again and again.
 
 No sound comes late. One that is not heard in time is given up, and so is one whose device is not there or goes away. A disk
-may sleep for seconds, so no engine is waited for on the window's thread: a thread of the ThreadManager closes it.
+may sleep for seconds, so no engine is waited for on the window's thread: one thread of the ThreadManager closes them, one
+behind the other, and a disk that never answers holds that one and no other.
 
 Which process may play at all is ``admission.py``'s, asked in the one place that makes such an engine.
 """
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import math
 import threading
+from collections import deque
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -46,7 +48,7 @@ ONE_CHANNEL = math.sqrt(0.5)
 #: So many engines may still wait for their disk to let them go. With that many the disk is dead, and no new one is made.
 MOST_CLOSING = 4
 
-_TRACK, _VOLUME, _PLAY = 1, 2, 3        # an engine's commands, by their numbers
+_TRACK, _VOLUME, _PLAY, _HUSH = 1, 2, 3, 4        # an engine's commands, by their numbers
 
 
 def _engine(level: float | None) -> Any:
@@ -87,7 +89,7 @@ class AppSounds:
         self._said: set[str] = set()
         self._over = False
         self._lock = threading.Lock()
-        self._closing = 0               # guarded by the lock
+        self._closes: deque[Any] = deque()      # engines to be closed, the first one at this moment; guarded by the lock
         app = QCoreApplication.instance()
         if app is not None:
             app.aboutToQuit.connect(self.stop)
@@ -151,7 +153,7 @@ class AppSounds:
         if self._over:
             return
         with self._lock:
-            stuck = self._closing >= MOST_CLOSING
+            stuck = len(self._closes) >= MOST_CLOSING
         if stuck:
             self._fail(sound, "The files of earlier sounds still do not answer.")
             return
@@ -178,7 +180,8 @@ class AppSounds:
         elif phase == "ended" or (phase == "paused" and sound.kind == "check"):
             self._end(sound)
         elif phase == "playing":
-            sound.late.cancel()
+            if state["open"]:           # told to play is not yet heard: a device may take long to open
+                sound.late.cancel()
         elif phase == "paused" and not sound.plays:     # the file is open
             sound.plays = True
             sound.engine.command(_VOLUME, "volume", level=sound.level * (ONE_CHANNEL if state["format"]["channels"] == 1 else 1.0))
@@ -205,22 +208,30 @@ class AppSounds:
         sound.awake.setEnabled(False)   # before the engine takes the event with it
         sound.awake.deleteLater()
         with self._lock:
-            self._closing += 1
-
-        def close() -> None:
-            try:
-                engine.close()
-            finally:
-                with self._lock:
-                    self._closing -= 1
-
+            self._closes.append(engine)
+            waits = len(self._closes) > 1
+        if waits:                       # whoever closes the one before it closes this one too; until then it is silent
+            engine.command(_HUSH, "pause")
+            return
         manager = ThreadManager.get_app_shared()
         try:
             if manager is None:
                 raise RuntimeError("the threads are gone")
-            manager.submit_io_task(close, category="app_sounds.close")
+            manager.submit_io_task(self._close, category="app_sounds.close")
         except RuntimeError:            # at the program's end, where nothing is left to be held up
-            close()
+            self._close()
+
+    def _close(self) -> None:
+        """Closes the engines that wait for it, until there is none."""
+        while True:
+            try:
+                self._closes[0].close()
+            except Exception:
+                logger.warning("[NOTIFY_SOUND] An engine did not close", exc_info=True)
+            with self._lock:
+                self._closes.popleft()
+                if not self._closes:
+                    return
 
     # ------------------------------------------------------------------------------------------------------- the end
 
