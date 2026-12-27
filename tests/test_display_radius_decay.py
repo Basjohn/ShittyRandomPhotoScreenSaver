@@ -106,6 +106,15 @@ def test_a_soft_fall_rises_at_once_begins_gently_and_never_goes_below_the_target
     assert max(abs(b - a) for a, b in zip(steps, steps[1:])) < 0.15 * plain
 
 
+def test_a_soft_fall_is_never_faster_than_decay_alone_so_it_never_catches_the_target_up():
+    """Carried past Decay's speed it reached the filter's size, and every small rise inside a fall showed (audit, 27 Dec)."""
+    drawn, speed, plain = 1.0, 0.0, 1.0
+    for tick in range(90):
+        target = 0.5 + (0.03 if tick % 12 > 8 else 0.0)                    # small rises while it falls
+        before, (drawn, speed), plain = drawn, f.soft_fall(drawn, speed, target, DT, 0.8, 0.5), f.decay_step(plain, target, DT, 0.8)
+        assert target < drawn <= before and drawn >= plain - 1e-12
+
+
 def test_softer_begins_slower_and_the_frame_rate_does_not_matter():
     assert _fall(1.0)[9] > _fall(0.5)[9] > _fall(0.1)[9]
     assert _fall(0.5)[-1] == pytest.approx(_fall(0.5, DT / 2.0)[-1], abs=0.01)

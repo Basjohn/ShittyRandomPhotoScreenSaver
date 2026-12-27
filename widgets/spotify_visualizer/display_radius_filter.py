@@ -79,12 +79,16 @@ def decay_step(drawn: float, filtered: float, dt: float, decay: float) -> float:
 
 def soft_fall(drawn: float, speed: float, filtered: float, dt: float, decay: float, soft: float) -> tuple[float, float]:
     """``decay_step`` with a fall that begins gently: (the radius to draw, how fast it falls now, a second). ``soft``: 0..1
-    (> 0). A rise is drawn at once, as ever."""
+    (> 0). A rise is drawn at once, as ever. It never falls faster than Decay alone: carried past that, the drawn size caught
+    the filter's up, and from then on every small rise in a fall showed (audit, 27 Dec)."""
     if filtered >= drawn or dt <= 0.0:
         return filtered, 0.0
-    wanted = (drawn - filtered) / max(DECAY_MAX_S * min(1.0, decay), dt)
-    speed += (wanted - speed) * (1.0 - math.exp(-dt / (SOFT_FALL_MAX_S * min(1.0, soft))))
-    return max(filtered, drawn - speed * dt), speed
+    wanted = (drawn - decay_step(drawn, filtered, dt, decay)) / dt
+    if wanted > speed:
+        speed += (wanted - speed) * (1.0 - math.exp(-dt / (SOFT_FALL_MAX_S * min(1.0, soft))))
+    else:
+        speed = wanted
+    return drawn - speed * dt, speed
 
 
 def step(shown: float, latch: float, direction: int, speed: float, hold: float, target: float, base: float,

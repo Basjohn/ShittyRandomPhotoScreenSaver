@@ -2114,9 +2114,9 @@ _EXTRUDED_BUBBLE = ModeSettings(
                        'quick shrink-and-grow between beats becomes a gentle sag. 0% = falls as fast as the music. '
                        'Display-only. Works only where Smoothing is above 0%.'),
         Slider("extruded_bubble_soft_fall", "Soft Fall:", 0.0, 1.0, bucket="reaction",
-               tooltip='How gently a large bubble begins to shrink after a swell. At 0 it keeps its size until the music '
-                       'has clearly fallen and is then let go at once, which can look like a judder on a very large one; '
-                       'higher, it eases into the fall. Swells still arrive at once. Decay says how slowly it falls. '
+               tooltip='How gently a large bubble begins to shrink after a swell. At 0 it is let go at Decay’s full '
+                       'speed at once, which can look like a judder on a very large one; higher, it eases into the fall. '
+                       'Swells still arrive at once. Decay says how slowly it falls. '
                        'Display-only. Works only where Smoothing is above 0%.'),
         Slider("extruded_bubble_swell_push", "Swell Push:", 0.0, 2.0, bucket="reaction", suffix="x",
                tooltip='How far its breath carries a large bubble on, the way it already goes, over about as long as it takes to '
