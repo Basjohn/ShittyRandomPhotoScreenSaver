@@ -131,13 +131,15 @@ What a user would feel most, first. Each line leads to its box.
 ## To build
 
 - [ ] <a id="first-visualizer"></a>**The first Visualizer of a run loads only its own mode.**
-    `core/visualizer_engine/native_schema.py` gathers every mode's record schema at the first question about one: 275 ms
-  on the GUI thread at the first admission of a start, and once more in the engine's process (27 Dec: asked for Bubble's
-  alone it loads 160 modules of ours, Waveform's and Neon Lake's among them). Load the asked mode's alone, by its name
-  or by the code in a record's head. **What today's way gives on the side must not be lost:** after the first load no
-  mode switch imports anything, in either process. So a later mode's schema loads ahead: here on the pool with
-  `native_route.prepare_mode`, in the engine's process before its first record is due, never inside a tick. Measure a
-  start and a mode switch before and after, in both processes.
+  `core/visualizer_engine/native_schema.py` gathered every mode's record schema at the first question about one, which
+  the core asks as it loads: about 305 ms of the interface's thread at a start (27 Dec, median of five hidden starts
+  with Bubble; 340 with Extruded Bubble). The engine's process never had a part in it: its stream is the tagged codec,
+  and a real worker held none of the ten schema modules after a start and two switches. **Built:** the asked mode's
+  alone loads (3 and 26 ms), ahead on the pool with `native_route.prepare_mode`, and with `load_ahead` where the Studio
+  switches. **Left:** a switch is a little slower than it was where the pool has not finished within the fade-out
+  (Extruded Bubble's modules take about 340 ms there). The job that resolves the next click once the window has settled
+  (`DisplayManager._submit_quick_visualizer_next_steps`) is to load the modes a click may ask for; measured with it,
+  the switch waits for no module and the start stays shorter.
 - [ ] <a id="card-settings"></a>**Right-click a card, open its settings** (accepted by the operator,
   24 Dec). Settings always opens where it was last. The way to one page exists (`settings_target_requested`, page names
   in `ui/settings_launch_targets.py`); Weather's place, Gmail's sign-in and the Studio glyph use it. Decided by the
