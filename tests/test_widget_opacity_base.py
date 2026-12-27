@@ -21,7 +21,7 @@ def _manager(tmp_path, name):
 
 def _reload(manager, tmp_path, name):
     from core.settings.settings_manager import SettingsManager
-    return SettingsManager(organization=manager.get_organization_name(),
+    return SettingsManager(organization=manager._organization,
                            application=manager.get_application_name(), storage_base_dir=tmp_path / name)
 
 

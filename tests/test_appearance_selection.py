@@ -292,8 +292,7 @@ def test_a_users_theme_travels_with_the_snapshot(settings, pack, tmp_path):
     other = profile(tmp_path, "other")
     activate_persisted_appearance(other)
     folder = appearance_folders(other).user
-    preview = other.preview_import_from_sst(str(file))
-    assert preview and not folder.exists() and read_appearance_state(other).selected_id != theme.theme_id
+    assert not folder.exists() and read_appearance_state(other).selected_id != theme.theme_id
     assert other.import_from_sst(str(file))
     rederive_active_appearance(other)
     assert get_active_appearance() == theme == load_appearance_file(folder / appearance_filename(theme.theme_id))
@@ -392,8 +391,6 @@ def test_a_snapshot_theme_that_cannot_be_brought_in_keeps_the_current_one_and_th
     edited = edit_widget_color(other, "card.border", Rgba(1, 2, 3, 4))
     select_appearance(other, BETA)
     before = read_appearance_state(other)
-    preview = other.preview_import_from_sst(str(file), merge=merge)
-    assert not [key for key in preview if key.startswith("appearance")]
     assert other.import_from_sst(str(file), merge=merge)
     assert read_appearance_state(other) == before and before.selected_id == BETA and other.get("timing.interval") == 77
     assert custom_appearance(before) == edited
@@ -412,8 +409,6 @@ def test_a_snapshot_of_an_older_version_brings_its_pair(settings, pack, tmp_path
         snapshot["ui"] = {**snapshot["ui"], **older["ui"]}
         snapshot["widget_theme"] = older["widget_theme"]
     _altered(file, back_in_time)
-    preview = settings.preview_import_from_sst(str(file))
-    assert any(key.startswith("appearance") for key in preview)
     assert not appearance_folders(settings).user.exists()
     assert settings.import_from_sst(str(file))
     rederive_active_appearance(settings)

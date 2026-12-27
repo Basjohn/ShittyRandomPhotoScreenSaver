@@ -212,7 +212,7 @@ def test_replace_visualizer_runtime_preset_state_round_trips_the_intent(tmp_path
     assert manager.flush(timeout=5.0) is True
     reloaded = _manager(tmp_path / "store", app)
     assert reloaded.get(DOTTED) is value
-    assert reloaded.get_spotify_visualizer_settings().expanded_display_requested is value
+    assert VisualizerSettings.from_settings(reloaded).expanded_display_requested is value
 
 
 def test_a_later_widgets_root_write_keeps_the_intent(tmp_path):
@@ -224,28 +224,10 @@ def test_a_later_widgets_root_write_keeps_the_intent(tmp_path):
     assert manager.get(DOTTED) is _flipped()
 
 
-def test_typed_settings_write_round_trips_the_intent(tmp_path):
-    manager = _manager(tmp_path)
-    model = manager.get_spotify_visualizer_settings()
-    assert model.expanded_display_requested is _canonical()
-    # The model is a value: the write is given one holding the flipped intent.
-    flipped = VisualizerSettings.from_mapping({**model.to_dict(), DOTTED: _flipped()}, apply_preset_overlay=False)
-    manager.set_spotify_visualizer_settings(flipped)
-    assert manager.get(DOTTED) is _flipped()
-    assert manager.get_spotify_visualizer_settings().expanded_display_requested is _flipped()
-
-
 def test_reset_to_defaults_returns_the_canonical_intent(tmp_path):
     manager = _manager(tmp_path)
     manager.set(DOTTED, _flipped())
     manager.reset_to_defaults()
-    assert manager.get(DOTTED) is _canonical()
-
-
-def test_visualizer_reset_returns_the_canonical_intent(tmp_path):
-    manager = _manager(tmp_path)
-    manager.set(DOTTED, _flipped())
-    manager.reset_visualizers_to_defaults()
     assert manager.get(DOTTED) is _canonical()
 
 
@@ -286,7 +268,7 @@ def test_an_older_profile_without_the_intent_loads_the_canonical_default(tmp_pat
 
     reloaded = _manager(tmp_path / "store", app)
     assert reloaded.get(DOTTED) is _canonical()
-    assert reloaded.get_spotify_visualizer_settings().expanded_display_requested is _canonical()
+    assert VisualizerSettings.from_settings(reloaded).expanded_display_requested is _canonical()
 
 
 def test_visualizer_schema_migration_keeps_a_stored_intent(tmp_path):
@@ -307,9 +289,9 @@ def test_visualizer_schema_migration_keeps_a_stored_intent(tmp_path):
 def test_a_hand_edited_spelling_reads_through_the_typed_model(tmp_path):
     manager = _manager(tmp_path)
     manager.set(DOTTED, "on")
-    assert manager.get_spotify_visualizer_settings().expanded_display_requested is True
+    assert VisualizerSettings.from_settings(manager).expanded_display_requested is True
     manager.set(DOTTED, "nonsense")
-    assert manager.get_spotify_visualizer_settings().expanded_display_requested is _canonical()
+    assert VisualizerSettings.from_settings(manager).expanded_display_requested is _canonical()
 
 
 def test_standard_and_dashboard_profiles_keep_independent_intents(tmp_path):
@@ -371,18 +353,3 @@ def test_a_settings_double_without_the_key_falls_back_to_the_engine_snapshot():
     assert display._expanded_display_requested() is _flipped()
     display._widgets_config_snapshot = {}
     assert display._expanded_display_requested() is models.normalize_expanded_display_requested(False)
-
-
-def test_a_composite_built_for_one_activation_is_refused_whole_section_write(tmp_path):
-    """Audit of settings steps 2-3 (20 Dec): storing a ``for_activation`` composite would reset every mode it lacks."""
-    from core.settings.models.visualizer import VisualizerSettings
-
-    manager = _manager(tmp_path)
-    whole = manager.get_spotify_visualizer_settings()
-    before = manager.get("widgets.spotify_visualizer", None)
-    partial = VisualizerSettings.for_activation(before)
-    assert set(partial.modes) < set(whole.modes)
-    with pytest.raises(ValueError, match="lacks"):
-        manager.set_spotify_visualizer_settings(partial)
-    assert manager.get("widgets.spotify_visualizer", None) == before
-    manager.set_spotify_visualizer_settings(whole)                    # every mode: accepted

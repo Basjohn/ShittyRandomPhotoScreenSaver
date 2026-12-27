@@ -48,7 +48,6 @@ def test_a_structured_leaf_and_a_whole_root_rewritten_unchanged_publish_nothing(
     # The section writers Settings tabs re-save whole groups through (Visualizers: set_widgets_map).
     manager.set_widgets_map(manager.get_widgets_map())
     manager.set_section("transitions", manager.get_section("transitions"))
-    manager.set_spotify_visualizer_settings(manager.get_spotify_visualizer_settings())
     manager.remove(f"ac07_probe.missing_{uuid.uuid4().hex[:8]}")
     assert published == []
 

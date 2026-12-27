@@ -19,7 +19,7 @@ def _manager(base):
 
 
 def _reload(manager, base):
-    return SettingsManager(organization=manager.get_organization_name(),
+    return SettingsManager(organization=manager._organization,
                            application=manager.get_application_name(), storage_base_dir=base)
 
 

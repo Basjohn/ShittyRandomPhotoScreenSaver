@@ -516,7 +516,7 @@ def import_from_sst(mgr: "SettingsManager", path: str, merge: bool = True, categ
 
     try:
         from ui.appearance_transport import incoming_snapshot
-        normalized_root = incoming_snapshot(mgr, normalized_root, write=True)
+        normalized_root = incoming_snapshot(mgr, normalized_root)
         with mgr._lock:
             projected = _project_import_state(mgr, normalized_root, merge=merge)
             with mgr._settings.change_set():
@@ -535,52 +535,6 @@ def import_from_sst(mgr: "SettingsManager", path: str, merge: bool = True, categ
     except Exception:
         logger.exception("Failed to apply settings snapshot from %s", path)
         return False
-
-
-def preview_import_from_sst(mgr: "SettingsManager", path: str, merge: bool = True) -> Dict[str, Any]:
-    """Preview the effect of importing an SST snapshot without mutating settings.
-
-    Returns a mapping of setting keys to ``(old_value, new_value)`` tuples for
-    every key that would change if :meth:`import_from_sst` were invoked with
-    the same arguments.
-    """
-    try:
-        raw = _read_text(path)
-        loaded = json.loads(raw)
-    except Exception:
-        logger.exception("Failed to read settings snapshot for preview from %s", path)
-        return {}
-
-    root: Any
-    if isinstance(loaded, Mapping) and 'snapshot' in loaded:
-        root = loaded.get('snapshot', {})
-    else:
-        root = loaded
-
-    if not isinstance(root, Mapping):
-        logger.warning("Settings snapshot root is not a mapping for preview: %r", type(root))
-        return {}
-
-    stripped_root = _strip_steam_secrets_from_snapshot(root)
-    normalized_root = normalize_sst_snapshot(stripped_root)
-
-    try:
-        from ui.appearance_transport import incoming_snapshot
-        normalized_root = incoming_snapshot(mgr, normalized_root, write=False)
-        with mgr._lock:
-            old_state = _current_store_state(mgr)
-            new_state = _project_import_state(mgr, normalized_root, merge=merge)
-
-            diffs: Dict[str, Any] = {}
-            for key in sorted(set(old_state) | set(new_state)):
-                old_value = old_state.get(key)
-                new_value = new_state.get(key)
-                if old_value != new_value:
-                    diffs[key] = (old_value, new_value)
-            return diffs
-    except Exception:
-        logger.exception("Failed to compute settings snapshot preview from %s", path)
-        return {}
 
 
 def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:

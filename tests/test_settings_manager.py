@@ -454,28 +454,6 @@ class TestSettingsManagerCacheInvalidation:
         assert "gmail_imap_creds.enc" not in exported
         assert "gmail_token.enc" not in exported
 
-    def test_preview_import_from_sst_replace_mode_reports_removed_sections(
-        self,
-        tmp_path: Path,
-    ) -> None:
-        manager = _make_manager(tmp_path)
-        manager.set("widgets", {"clock": {"enabled": True}, "gmail": {"enabled": True}})
-
-        snapshot_path = tmp_path / "replace_preview.sst"
-        snapshot_payload = {
-            "snapshot": {
-                "widgets": {"clock": {"enabled": False}},
-            }
-        }
-        snapshot_path.write_text(json.dumps(snapshot_payload), encoding="utf-8")
-
-        diffs = manager.preview_import_from_sst(str(snapshot_path), merge=False)
-
-        assert "widgets" in diffs
-        old_widgets, new_widgets = diffs["widgets"]
-        assert old_widgets["gmail"]["enabled"] is True
-        assert "gmail" not in new_widgets
-
 
 class TestSettingsManagerChangeNotifications:
     def test_settings_changed_signal_emitted(self, tmp_path: Path) -> None:
@@ -598,7 +576,7 @@ class TestSettingsManagerDefaults:
         manager._settings.sync()
 
         reloaded = SettingsManager(
-            organization=manager.get_organization_name(),
+            organization=manager._organization,
             application=manager.get_application_name(),
             storage_base_dir=manager._storage_base_dir,
         )
@@ -611,89 +589,6 @@ class TestSettingsManagerDefaults:
             reloaded.get("input.hard_exit")
         with pytest.raises(KeyError, match="Retired setting key"):
             reloaded.set("input.hard_exit", False)
-
-    def test_reset_visualizers_to_defaults_replaces_stale_visualizer_section(self, tmp_path: Path) -> None:
-        from core.settings.defaults import get_default_settings
-        from core.settings.visualizer_settings_snapshot import normalize_visualizer_section_mapping
-
-        manager = _make_manager(tmp_path)
-        # A stale stored section (raw store: a retired key never passes a write, which refuses it).
-        manager._settings.setValue(
-            "widgets",
-            {
-                "spotify_visualizer": {
-                    "mode": "bubble",
-                    "bubble_growth": 9.9,
-                    "obsolete_custom_key": "remove-me",
-                }
-            },
-        )
-
-        manager.reset_visualizers_to_defaults()
-
-        widgets = manager.get("widgets")
-        vis = widgets["spotify_visualizer"]
-        expected = normalize_visualizer_section_mapping(
-            get_default_settings()["widgets"]["spotify_visualizer"],
-            apply_preset_overlay=False,
-        )
-        assert vis == expected
-        assert "obsolete_custom_key" not in vis
-
-    def test_reset_visualizers_restores_all_current_3d_defaults_without_erasing_custom_cache(self, tmp_path: Path) -> None:
-        from core.settings.defaults import get_default_settings
-
-        manager = _make_manager(tmp_path)
-        defaults = get_default_settings()["widgets"]["spotify_visualizer"]
-        widgets = manager.get("widgets")
-        visualizer = dict(widgets["spotify_visualizer"])
-        visualizer.update(
-            mode="sphere",
-            extruded_spectrum_depth=2.73,
-            extruded_spectrum_bar_count=61,
-            shockwave_grid_wave_height=0.91,
-            shockwave_grid_bar_count=59,
-            sphere_gloss=0.11,
-            sphere_bar_count=57,
-            sphere_analysis_notch_positions=[
-                [0.0, "Bass"], [0.18, "Mid"], [0.81, "Treble"], [1.0, "End"]
-            ],
-        )
-        widgets = dict(widgets)
-        widgets["spotify_visualizer"] = visualizer
-        manager.set("widgets", widgets)
-
-        custom_cache = {
-            "extruded_spectrum": {"mode": "extruded_spectrum", "extruded_spectrum_depth": 1.73},
-            "shockwave_grid": {"mode": "shockwave_grid", "shockwave_grid_wave_height": 0.63},
-            "sphere": {"mode": "sphere", "sphere_gloss": 0.47},
-        }
-        manager.set("visualizer_custom_presets", custom_cache)
-        # This generic Settings root stores the caller's nested mapping as-is.
-        # Runtime preset transactions canonicalize snapshots through their own
-        # dedicated owner; Reset's contract here is simply not to mutate this
-        # separate user-authored root at all.
-        preserved_cache = deepcopy(manager.get("visualizer_custom_presets"))
-        assert preserved_cache == custom_cache
-
-        manager.reset_visualizers_to_defaults()
-
-        reset = thaw(manager.get("widgets.spotify_visualizer"))
-        for key in (
-            "extruded_spectrum_depth",
-            "extruded_spectrum_bar_count",
-            "shockwave_grid_wave_height",
-            "shockwave_grid_bar_count",
-            "sphere_gloss",
-            "sphere_bar_count",
-            "sphere_analysis_notch_positions",
-        ):
-            assert reset[key] == defaults[key], key
-        assert reset["mode"] == defaults["mode"]
-        # Custom snapshots are a separate preset authority and intentionally
-        # survive a Visualizer-default reset; reset must not destroy user-authored
-        # Custom state merely because the visible live section returns to defaults.
-        assert manager.get("visualizer_custom_presets") == preserved_cache
 
     def test_fresh_defaults_keep_visualizer_enabled_without_repair(self, tmp_path: Path) -> None:
         from core.settings.defaults import get_default_settings

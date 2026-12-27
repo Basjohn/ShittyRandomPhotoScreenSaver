@@ -442,9 +442,9 @@ def _choice(work: _Conversion, selection: OlderSelection, pair: OlderPair, missi
     return _root(selected, map(work.favourite, favourites), "", custom), name
 
 
-def convert_snapshot(*, ui: Any, widget_theme: Any, folders: AppearanceFolders, write: bool = True) -> ConversionReport:
+def convert_snapshot(*, ui: Any, widget_theme: Any, folders: AppearanceFolders) -> ConversionReport:
     """The same for an imported older snapshot: its file is its own backup, and its themes are this machine's files and
-    documents. ``write=False`` says what it would become and writes nothing."""
+    documents, written here."""
     selection = OlderSelection.read(ui, widget_theme)
     if selection is None:
         raise ConversionHeld("the snapshot holds no older theme", None)
@@ -458,8 +458,7 @@ def convert_snapshot(*, ui: Any, widget_theme: Any, folders: AppearanceFolders, 
             raise ValueError("; ".join(filter(None, (pair.fault, *shut))))
         _require_folders(work.shipped, folders)
         root, name = _choice(work, selection, pair, "", "", {})
-        if write:
-            _write_documents(work.documents, folders.user)
+        _write_documents(work.documents, folders.user)
     except (OSError, TypeError, ValueError) as exc:
         raise ConversionHeld(str(exc), None) from exc
     return ConversionReport(root={**root, "conversion": "new"}, selected_name=name,

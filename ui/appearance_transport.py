@@ -72,7 +72,7 @@ def _is_here(folders: AppearanceFolders, theme_id: str) -> bool:
                                     if folder is not None)
 
 
-def _saved_document(text: str, selected: str, folders: AppearanceFolders, *, write: bool):
+def _saved_document(text: str, selected: str, folders: AppearanceFolders):
     """The snapshot's own copy of its selected theme, saved here under the ID its content gives: the one it came with,
     unless its user edited the file by hand. A file of that name which holds something else keeps its place, and the
     theme gets a name and an ID of its own."""
@@ -84,18 +84,17 @@ def _saved_document(text: str, selected: str, folders: AppearanceFolders, *, wri
     if document_is_here(theme, folders.user):              # the edited file itself, imported where it came from
         return theme
     theme = placed_document(user_document(theme), folders.user)
-    if write:
-        save_user_document(theme, folders.user)
+    save_user_document(theme, folders.user)
     return theme
 
 
-def _bring_in(root: Mapping[str, Any], folders: AppearanceFolders, *, write: bool) -> tuple[dict[str, Any], list]:
+def _bring_in(root: Mapping[str, Any], folders: AppearanceFolders) -> tuple[dict[str, Any], list]:
     """(the ``appearance`` values to import, the user documents now saved here), or an error that says why not."""
     stored = root.get("appearance")
     if isinstance(stored, Mapping) and stored.get("selected_id"):
         values = {key: stored[key] for key in _CARRIED if key in stored}
         selected, document = str(values["selected_id"]), stored.get("document")
-        saved = [_saved_document(document, selected, folders, write=write)] if isinstance(document, str) else []
+        saved = [_saved_document(document, selected, folders)] if isinstance(document, str) else []
         if selected == CUSTOM_APPEARANCE_ID:
             appearance_from_json(values.get("custom"))     # a working copy nobody can read never replaces a theme
         if not saved and not _is_here(folders, selected):
@@ -110,13 +109,13 @@ def _bring_in(root: Mapping[str, Any], folders: AppearanceFolders, *, write: boo
         return {}, []
     if isinstance(widgets, Mapping):
         widgets, _changed = promote_legacy_widget_theme_state(widgets)
-    report = convert_snapshot(ui=ui, widget_theme=widgets, folders=folders, write=write)
+    report = convert_snapshot(ui=ui, widget_theme=widgets, folders=folders)
     return {key: report.root[key] for key in _CARRIED}, list(report.saved)
 
 
-def incoming_snapshot(settings, root: Mapping[str, Any], *, write: bool) -> dict[str, Any]:
-    """The normalised snapshot with its theme as this profile stores it. ``write=False`` is the preview: it touches no
-    file. Call it before taking the store's lock."""
+def incoming_snapshot(settings, root: Mapping[str, Any]) -> dict[str, Any]:
+    """The normalised snapshot with its theme as this profile stores it, its document saved here. Call it before taking
+    the store's lock."""
     result = {key: value for key, value in root.items() if key not in ("appearance", OLDER_WIDGET_ROOT)}
     if isinstance(result.get("ui"), Mapping):
         result["ui"] = {key: value for key, value in result["ui"].items() if key not in OLDER_SETTINGS_KEYS}
@@ -125,14 +124,13 @@ def incoming_snapshot(settings, root: Mapping[str, Any], *, write: bool) -> dict
 
     def bring_in():
         folders = appearance_folders(settings)             # finding them touches the disk too
-        return folders, *_bring_in(root, folders, write=write)
+        return folders, *_bring_in(root, folders)
 
     try:
         folders, values, saved = run_file_action(bring_in)
     except (ConversionHeld, OSError, TypeError, ValueError) as exc:
         logger.warning("[APPEARANCE] The snapshot's theme was not imported: %s", exc)
-        if write:
-            _notes[settings.get_storage_path()] = f"Your current theme was kept: {exc}."
+        _notes[settings.get_storage_path()] = f"Your current theme was kept: {exc}."
         # Said out loud, or an import that replaces everything would put the default theme in its place.
         current = settings.get("appearance")
         if isinstance(current, Mapping):
@@ -140,9 +138,8 @@ def incoming_snapshot(settings, root: Mapping[str, Any], *, write: bool) -> dict
         return result
     if values:
         result["appearance"] = values
-    if write:
-        for theme in saved:
-            admit_user_appearance(folders.user / appearance_filename(theme.theme_id), theme)
+    for theme in saved:
+        admit_user_appearance(folders.user / appearance_filename(theme.theme_id), theme)
     return result
 
 
