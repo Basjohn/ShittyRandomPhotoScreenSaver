@@ -453,7 +453,7 @@ PyObject *create(PyTypeObject *type, PyObject *args, PyObject *names)
     try {
         if (record == Py_None && !listener && !app) {
             *player = std::make_shared<Player>(fixed);
-        } else if (auto devices = systemDevices(app ? Host { app, false } : Host {})) {
+        } else if (auto devices = systemDevices(app ? Program { app, false } : Program {})) {
             *player = app        ? std::make_shared<Player>(roadsOf.app(std::move(devices), volume))
                       : listener ? std::make_shared<Player>(roadsOf.listener(std::move(devices)))
                                  : std::make_shared<Player>(std::move(devices), std::move(consent));

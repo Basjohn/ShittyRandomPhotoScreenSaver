@@ -126,7 +126,7 @@ private:
 // The server's devices, and nobody hears them. That is made sure of before every stream.
 class Nowhere final : public Devices {
 public:
-    explicit Nowhere(const std::string &server, const Host &host = {}) : devices_(pulseDevices(server, host))
+    explicit Nowhere(const std::string &server, const Program &program = {}) : devices_(pulseDevices(server, program))
     {
         CHECK(devices_ != nullptr);
     }
@@ -351,7 +351,7 @@ TEST(an_apps_sound_goes_to_a_real_server_at_its_volume_and_under_the_apps_name)
     Recorder recorder(server);
     const Sound song = makeLoud(48000, 2, 16, 2 * kSecond);
     {
-        Road road = appsRoad(std::make_unique<Nowhere>(server.name(), Host { "SRPSS", false }), 0.5);
+        Road road = appsRoad(std::make_unique<Nowhere>(server.name(), Program { "SRPSS", false }), 0.5);
         PlayerOf<DeviceOutput> player(std::move(road.devices), std::nullopt, road.volume);
         player.track(makeWav(song), 1);
         player.send(Kind::Play);

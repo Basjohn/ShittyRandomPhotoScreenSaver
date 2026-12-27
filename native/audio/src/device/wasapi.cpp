@@ -306,7 +306,7 @@ private:
 
 class WasapiDevices final : public Devices {
 public:
-    explicit WasapiDevices(const Host &host) : music_(host.music), watcher_(new Watcher)
+    explicit WasapiDevices(const Program &program) : music_(program.music), watcher_(new Watcher)
     {
         // The core's threads belong to no apartment of their own; this keeps the common one they are all in.
         if (FAILED(CoIncrementMTAUsage(&apartment_)))
@@ -538,7 +538,7 @@ private:
         return client;
     }
 
-    static Com<IAudioClient> shared(IMMDevice *device, const Setup &setup, HRESULT &result)
+    Com<IAudioClient> shared(IMMDevice *device, const Setup &setup, HRESULT &result) const
     {
         auto client = introduced(device, setup.raw, result);
         const auto mix = client ? mixOf(client.get(), result) : nullptr;
@@ -554,7 +554,7 @@ private:
         return SUCCEEDED(result) ? std::move(client) : nullptr;
     }
 
-    static Com<IAudioClient> alone(IMMDevice *device, const Setup &setup, HRESULT &result)
+    Com<IAudioClient> alone(IMMDevice *device, const Setup &setup, HRESULT &result) const
     {
         WAVEFORMATEXTENSIBLE wave = described(setup);
         do {
@@ -595,6 +595,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Devices> systemDevices(const Host &host) { return std::make_unique<WasapiDevices>(host); }
+std::unique_ptr<Devices> systemDevices(const Program &program) { return std::make_unique<WasapiDevices>(program); }
 
 } // namespace srpss_audio

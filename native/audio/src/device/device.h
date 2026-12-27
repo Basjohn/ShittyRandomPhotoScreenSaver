@@ -89,12 +89,12 @@ public:
 };
 
 // What a system is told of whoever plays.
-struct Host {
+struct Program {
     std::string name = "ShittyMusicPlayer"; // where the system cannot see it by itself
     bool music = true;                      // else it is told of no kind
 };
 
 // This computer's. Null: the system gives no way to its sound.
-std::unique_ptr<Devices> systemDevices(const Host &host);
+std::unique_ptr<Devices> systemDevices(const Program &program);
 
 } // namespace srpss_audio
