@@ -236,8 +236,8 @@ def equalized(core, folder: Path) -> bool:
 
 
 def at_night(core, folder: Path) -> bool:
-    """The soft half of a song is lifted by Night Mode, the loud one is not, and a second after that has gone the song is the
-    file's own again."""
+    """The soft half of a song is lifted by Night Mode, the loud one is as loud as the whole and stays, and a second after Night
+    Mode has gone the song is the file's own again."""
     rate, file = 48000, folder / "audio_check_night.wav"
     loud, soft = (array.array("h", (round(height * math.sin(i * math.tau / 48)) for i in range(48))) for height in (8000, 800))
     tone = loud * (12 * rate // 48) + soft * (12 * rate // 48)
@@ -261,7 +261,7 @@ def at_night(core, folder: Path) -> bool:
         file.unlink()
     begins = 18 * rate + rate * 11 // 10
     return (on["sound"]["night"] and not on["pure"] and len(found["line"]) == 2 * 48
-            and max(lifted[:12 * rate]) < 8000 and 2 * 800 < max(lifted[17 * rate:]) < 4 * 800
+            and max(lifted[:12 * rate]) == 8000 and 2 * 800 < max(lifted[17 * rate:]) < 4 * 800
             and off["pure"] and not off["sound"]["night"] and own == tone[begins:begins + rate])
 
 
