@@ -1,7 +1,8 @@
 """Proof that the audio core's tests can fail, on GitHub's runner only (``.github/workflows/audio-module.yml``).
 
 ``controls.json`` names pieces of code and, for each, a test that must notice when it is gone. Each is taken out of a copy
-of the sources, the copy is compiled, and the test has to fail; then the piece goes back in.
+of the sources, the copy is compiled, and the test has to fail, which it must not have done before anything was taken out.
+The piece goes back in together with the next one's change, so each costs one build.
 
     python native/audio/controls.py --work DIR --libraries DIR --json FILE [--only WORD] [--part 2/4] [--first]
     python native/audio/controls.py --merge FILE... --json FILE
@@ -109,39 +110,43 @@ def main() -> int:
     shutil.rmtree(args.work, ignore_errors=True)
     shutil.copytree(SOURCE, copy)
     tools, prefix = Tools(), args.libraries.resolve()
-    if libraries.prepare(prefix, prefix.with_name(prefix.name + "_work"), tools.run, tools.generator):
+    if libraries.prepare(prefix, prefix.with_name(prefix.name + "_work"), tools.run, tools.generator, programs=False):
         return 1
     compile_it = ["cmake", "--build", str(build), "--target", PROGRAM]
     tools.configure(copy, build, prefix)
     tools.run(compile_it)
     program = build / (PROGRAM + (".exe" if os.name == "nt" else ""))
 
+    # Each test once, while every piece is in place.
+    whole = {test: run_test(program, test, args.work) for test in dict.fromkeys(entry["test"] for entry in table)}
     results: dict[str, dict] = {}
+
+    def tell(entry: dict, caught: bool, said: str) -> None:
+        results[entry["name"]] = {"file": entry["file"], "test": entry["test"], "caught": caught, "said": said}
+        print(f"{'caught' if caught else 'MISSED'}  {entry['name']}  [{entry['test']}]\n{said}", flush=True)
+
+    for entry in table:
+        code, said = whole[entry["test"]]
+        if code != 0:
+            tell(entry, False, f"the test fails with the code in place: {said}")
+    before = None
     for entry in table:
         if args.first and not all(result["caught"] for result in results.values()):
             break
-        result = results[entry["name"]] = {"file": entry["file"], "test": entry["test"], "caught": False}
-        code, said = run_test(program, entry["test"], args.work)
-        if code != 0:
-            result["said"] = f"the test fails with the code in place: {said}"
-            print(f"MISSED  {entry['name']}  [{entry['test']}]\n{result['said']}", flush=True)
+        if entry["name"] in results:
             continue
-        file = copy / entry["file"]
-        whole = file.read_bytes()
-        file.write_bytes(whole.decode("utf-8").replace(entry["code"], entry["without"]).encode("utf-8"))
-        try:
-            tools.run(compile_it)
-            code, said = run_test(program, entry["test"], args.work)
-            result["caught"], result["said"] = code != 0, said
-        except subprocess.CalledProcessError:
-            result["said"] = "the sources without it do not compile"
-        file.write_bytes(whole)
-        print(f"{'caught' if result['caught'] else 'MISSED'}  {entry['name']}  [{entry['test']}]\n{result['said']}", flush=True)
+        if before:  # goes back in together with the next change: one build for both
+            shutil.copyfile(SOURCE / before, copy / before)
+        before = entry["file"]
+        text = (SOURCE / before).read_bytes().decode("utf-8")
+        (copy / before).write_bytes(text.replace(entry["code"], entry["without"]).encode("utf-8"))
         try:
             tools.run(compile_it)
         except subprocess.CalledProcessError:
-            print("the sources do not compile any more", file=sys.stderr)
-            break
+            tell(entry, False, "the sources without it do not compile")
+            continue
+        code, said = run_test(program, entry["test"], args.work)
+        tell(entry, code != 0, said)
     ok = len(results) == len(table) and all(result["caught"] for result in results.values())
     args.json.write_text(json.dumps({"ok": ok, "controls": results}, indent=2) + "\n", encoding="utf-8")
     print(f"{sum(result['caught'] for result in results.values())} of {len(table)} caught")

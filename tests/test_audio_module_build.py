@@ -299,7 +299,7 @@ def test_a_machine_stops_at_the_first_control_that_is_not_caught_only_where_that
 
     tried = []
     monkeypatch.setattr(controls, "Tools", Tools)
-    monkeypatch.setattr(controls.libraries, "prepare", lambda *_args: [])
+    monkeypatch.setattr(controls.libraries, "prepare", lambda *_args, **_how: [])
     monkeypatch.setattr(controls.shutil, "copytree", lambda _source, copy: [
         (copy / entry["file"]).parent.mkdir(parents=True, exist_ok=True) or (copy / entry["file"]).write_text(entry["code"], encoding="utf-8")
         for entry in json.loads(controls.TABLE.read_text(encoding="utf-8"))])
@@ -309,6 +309,80 @@ def test_a_machine_stops_at_the_first_control_that_is_not_caught_only_where_that
                                       "--part", "1/100", *(["--first"] if first else [])])
     assert controls.main() == 1
     assert (len(json.loads(report.read_text(encoding="utf-8"))["controls"]) == 1) == first and len(set(tried)) >= 1
+
+
+def test_a_control_counts_only_where_its_own_change_fails_a_test_that_passed_before(controls, tmp_path, monkeypatch):
+    """The compiler and the test program are pretended: a test needs a word in what was compiled last."""
+    source, work, report = tmp_path / "core", tmp_path / "work", tmp_path / "report.json"
+    source.mkdir()
+    pieces = {"one.cpp": "first second", "two.cpp": "third fourth"}
+    for name, text in pieces.items():
+        (source / name).write_text(text, encoding="utf-8")
+    needs = {"first?": "first", "second?": "second", "third?": "third", "never": "a word that is nowhere"}
+    tried = [("one.cpp", "first", "", "first?", True),
+             ("two.cpp", "third", "", "first?", False),         # the change before this one is gone again
+             ("one.cpp", "second", "broken", "second?", False),  # does not compile, which proves nothing
+             ("two.cpp", "fourth", "", "second?", False),       # nor does it for the next one
+             ("one.cpp", "second", "", "second?", True),
+             ("one.cpp", "first", "", "second?", False),        # in the same file as the one before
+             ("two.cpp", "fourth", "", "never", False),         # fails with everything in place
+             ("two.cpp", "third", "", "third?", True)]
+    table = [{"name": str(i), "file": file, "code": code, "without": without, "test": test}
+             for i, (file, code, without, test, _caught) in enumerate(tried)]
+    (tmp_path / "table.json").write_text(json.dumps(table), encoding="utf-8")
+    compiled, builds, runs = {}, [], []
+
+    class Tools:
+        generator: list[str] = []
+
+        def configure(self, *_args) -> None: ...
+
+        def run(self, _command) -> None:
+            now = {name: (work / "source" / name).read_text(encoding="utf-8") for name in pieces}
+            builds.append([name for name in pieces if now[name] != pieces[name]])
+            if any("broken" in text for text in now.values()):
+                raise controls.subprocess.CalledProcessError(1, "a compiler")
+            compiled.update(now)
+
+    def run_test(_program, test, _scratch):
+        runs.append((len(builds), test))
+        return int(needs[test] not in " ".join(compiled.values())), "said"
+
+    asked = []
+    monkeypatch.setattr(controls, "SOURCE", source)
+    monkeypatch.setattr(controls, "TABLE", tmp_path / "table.json")
+    monkeypatch.setattr(controls, "problems", lambda _table: [])
+    monkeypatch.setattr(controls, "Tools", Tools)
+    monkeypatch.setattr(controls, "run_test", run_test)
+    monkeypatch.setattr(controls.libraries, "prepare", lambda *_args, **how: asked.append(how) or [])
+    monkeypatch.setattr(sys, "argv", ["controls.py", "--work", str(work), "--libraries", str(tmp_path / "libraries"), "--json", str(report)])
+    assert controls.main() == 1
+    results = json.loads(report.read_text(encoding="utf-8"))["controls"]
+    assert {name: result["caught"] for name, result in results.items()} == {str(i): one[-1] for i, one in enumerate(tried)}
+    assert builds == [[]] + [[file] for file, _code, _without, test, _caught in tried if test != "never"]
+    assert sorted(test for built, test in runs if built == 1) == sorted(needs)          # each once, before the first change
+    assert asked == [{"programs": False}]
+
+
+def test_libraries_with_the_judges_encoders_serve_who_needs_none_but_not_the_other_way(controls, tmp_path, monkeypatch):
+    libraries, commands = controls.libraries, []
+    prefix, work = tmp_path / "libraries", tmp_path / "work"
+
+    def run(command):
+        commands.append(command)
+        if "--build" in command:
+            Path(command[2]).mkdir(parents=True, exist_ok=True)
+            (Path(command[2]) / "encoder").write_text("a program", encoding="utf-8")
+
+    monkeypatch.setattr(libraries, "os", types.SimpleNamespace(name="posix"))
+    monkeypatch.setattr(libraries, "table", lambda: {"one": {"program": "encoder", "only_licence": True}})
+    monkeypatch.setattr(libraries, "_fetch", lambda name, _pin, folder: folder / name)
+    monkeypatch.setattr(libraries, "_licence", lambda *_args: None)
+    for programs, builds in ((False, False), (False, False), (True, True), (True, False), (False, False)):
+        commands.clear()
+        assert libraries.prepare(prefix, work, run, [], programs=programs) == []
+        assert bool(commands) == builds
+    assert (prefix / "bin" / "encoder").is_file()
 
 
 def test_what_several_machines_have_tried_is_one_whole_list_or_none(controls, tmp_path):
