@@ -39,7 +39,15 @@ Item {
                                                                                  : defaultCorner
     readonly property bool alwaysShow: options.alwaysShow === true
     readonly property bool editing: stage ? stage.editing === true : false
-    // The pointer rests where the overlay is placed (Show On Hover; the stage's HoverHandler edges set it through
+    // The pointer is on the overlay as it stands. The handler is passive; as the slot's own it leaves its controls
+    // their hover, and it keeps the hover from the places of faded overlays beneath (HoverRegion of the stage).
+    readonly property alias pointerOn: ground.hovered
+    HoverHandler {
+        id: ground
+        objectName: "expandedOverlayGround"
+        blocking: false
+    }
+    // The pointer rests where the overlay is placed (Show On Hover; the stage's regions set it through
     // hoverEnter/hoverExit).
     property bool hoverHeld: false
     // Holds at full once revealed: Always Show, Fullscreen Edit, or the pointer resting on it.
@@ -149,7 +157,7 @@ Item {
     // Holds this overlay's place in its corner from its reveal until its fade-out ends.
     property bool shown: false
     // Appearance order (a newer overlay sits nearer the corner's edge); set when an event makes it appear, not on a
-    // content swap, nor by Show On Hover (it comes back where the pointer found it).
+    // content swap. Show On Hover fits it in between those that stand (the stage's takePlace).
     property int order: 0
     // The OSD keeps priority: an overlay under a showing OSD steps aside (fades) until it hides (not in Fullscreen
     // Edit, where it stays to be grabbed).
@@ -222,7 +230,7 @@ Item {
 
     // Show Again from where it is, without swapping the content: the reveal's own one finite cycle (fade in, hold,
     // fade out), holding at full instead while something holds it (Always Show, Edit, the pointer resting on it).
-    // ``keepPlace``: in a shared corner it keeps its place in the stack instead of moving to the edge.
+    // ``keepPlace``: in a shared corner it comes back at its old place, beside what stands, instead of at the edge.
     function _showAgain(keepPlace) {
         editPresenceFade.stop()
         editContentFade.stop()
@@ -230,8 +238,10 @@ Item {
         hideAnimation.stop()
         const showing = presence > 0.001
         if (!showing) {
-            if (keepPlace !== true || order === 0)
+            if (keepPlace !== true || !stage)
                 order = stage ? stage.nextRevealOrder(slot) : order + 1
+            else if (!shown)
+                stage.takePlace(slot)
             contentOpacity = 1.0
         }
         shown = true

@@ -555,6 +555,11 @@ def _draw_stats(display, card, *, now_playing=None, media=None, font_size=None, 
     _open(display)
 
 
+def _on(display, rect: QRectF) -> QPointF:
+    """The middle of a rectangle of the card, as a point of the window."""
+    return _root(display).mapToScene(rect.center())
+
+
 def _hidden(display, name) -> bool:
     return _prop(_slot(display, name), "shown") is False
 
@@ -700,6 +705,104 @@ def test_in_a_shared_corner_a_hover_brings_an_overlay_back_where_it_had_stepped_
     _settle(display, lambda: _hidden(display, hovered))
 
 
+def _enter_together(display, card, corner, *, always, later_track=False, **now_playing) -> None:
+    """Both in one corner, ``always`` standing; on entering the rows are the newer, a later track is newer than them."""
+    options = {name: {"corner": corner, "hover_reveal": True, "always_show": name == always}
+               for name in (NOW_PLAYING, STATS)}
+    options[NOW_PLAYING].update(now_playing)
+    media = _Media(hasTrack=not later_track)
+    _draw_stats(display, card, now_playing=options[NOW_PLAYING], media=media, font_size=16, **options[STATS])
+    _settle(display, lambda: _prop(_slot(display, STATS), "shown") is True)
+    media.update(hasTrack=True)
+    passing = STATS if always == NOW_PLAYING else NOW_PLAYING
+    _settle(display, lambda: float(_prop(_slot(display, passing), "presence")) >= 1.0)
+    _settle(display, lambda: _hidden(display, passing) and float(_prop(_slot(display, always), "presence")) >= 1.0)
+    _run(display, 3 * FAST["stackGlideMs"])
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("corner", ["bottom_left", "top_right"])
+@pytest.mark.parametrize("always, later_track", [(NOW_PLAYING, False), (NOW_PLAYING, True), (STATS, True),
+                                                 (STATS, False)],
+                         ids=["track-rows_newer", "track-rows_older", "rows-track_newer", "rows-track_older"])
+def test_what_stands_keeps_its_ground_under_the_pointer(display, stats_card, corner, always, later_track):
+    """One stands by Always Show, the other faded in the same corner: with the pointer on the standing one nothing
+    comes up and nothing moves, whichever of them was the newer."""
+    _enter_together(display, stats_card, corner, always=always, later_track=later_track, media_controls=True)
+    other, root = STATS if always == NOW_PLAYING else NOW_PLAYING, _root(display)
+    still = _rect(_slot(display, always), root)
+    points = [_on(display, still)]
+    if always == NOW_PLAYING:
+        play = next(item for item in _visual(_slot(display, always))
+                    if item.objectName() == "expandedOverlayTransport_play")
+        points.append(_on(display, _rect(play, root)))
+    for point in points:
+        _pointer(display, point)
+        _run(display, 400)
+        assert _prop(_slot(display, always), "hoverHeld") is True
+        assert _hidden(display, other) and _rect(_slot(display, always), root) == still
+    _pointer(display, AWAY)
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("corner", ["bottom_left", "top_right"])
+def test_a_place_partly_taken_brings_the_faded_one_back_beside_what_stands(display, stats_card, corner):
+    _enter_together(display, stats_card, corner, always=NOW_PLAYING)
+    root, rows, track = _root(display), _slot(display, STATS), _slot(display, NOW_PLAYING)
+    still, old = _rect(track, root), _rect(_region(display, STATS), root)
+    assert old.intersects(still) and not still.contains(old)
+    free = QRectF(old)
+    if corner.startswith("bottom"):
+        free.setBottom(still.top() - 1.0)
+    else:
+        free.setTop(still.bottom() + 1.0)
+    _pointer(display, _on(display, free))
+    _settle(display, lambda: float(_prop(rows, "presence")) >= 1.0)
+    _run(display, 3 * (FAST["holdMs"] + FAST["fadeOutMs"]))
+    assert float(_prop(rows, "presence")) >= 1.0
+    assert _rect(track, root) == still and not _rect(rows, root).intersects(still)
+    _pointer(display, AWAY)
+    _settle(display, lambda: _hidden(display, STATS))
+    assert _rect(track, root) == still
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("change", [{"card": True}, {"border": False}], ids=["card", "border"])
+def test_an_option_changed_under_the_resting_pointer_leaves_the_overlay_there(display, stats_card, change):
+    _two_in_one_corner(display, stats_card)
+    _settle(display, lambda: _up(display, NOW_PLAYING, STATS))
+    _settle(display, lambda: _hidden(display, NOW_PLAYING) and _hidden(display, STATS))
+    track = _slot(display, NOW_PLAYING)
+    _pointer(display, _centre(track))
+    _settle(display, lambda: _up(display, NOW_PLAYING))
+    options = {"corner": "bottom_left", "always_show": False, "hover_reveal": True}
+    display.scene.set_visualizer_expanded_overlay_config(
+        {**_config(now_playing=options, system_stats={**options, **change}), "fontSize": 16})
+    lowest = [1.0]
+    _run(display, 5 * (FAST["holdMs"] + FAST["fadeOutMs"]),
+         lambda: lowest.append(float(_prop(track, "presence"))))
+    assert min(lowest) >= 1.0 and float(_prop(track, "stackShift")) > 0.0
+    _pointer(display, AWAY)
+    _settle(display, lambda: _hidden(display, NOW_PLAYING))
+
+
+@pytest.mark.qt
+def test_edit_that_ends_under_the_resting_pointer_leaves_the_rows_standing(display, stats_card):
+    _draw_stats(display, stats_card, always_show=False, hover_reveal=True)
+    slot = _slot(display, STATS)
+    _settle(display, lambda: _prop(slot, "shown") is True)
+    _root(display).setProperty("expandedOverlayEditing", True)
+    _settle(display, lambda: float(_prop(slot, "presence")) >= 1.0)
+    _pointer(display, _centre(slot))
+    lowest = [1.0]
+    _root(display).setProperty("expandedOverlayEditing", False)
+    _run(display, 3 * (FAST["holdMs"] + FAST["fadeOutMs"]),
+         lambda: lowest.append(float(_prop(slot, "presence"))))
+    assert min(lowest) >= 1.0
+    _pointer(display, AWAY)
+    _settle(display, lambda: _hidden(display, STATS))
+
+
 def _region(display, name):
     return _named(_layer(display), "expandedOverlay%sHoverRegion" % name.removeprefix("expandedOverlay"))
 
@@ -768,6 +871,14 @@ def test_two_that_faded_at_the_same_place_come_back_together_and_both_stay(displ
     _settle(display, lambda: _hidden(display, NOW_PLAYING) and _hidden(display, STATS))
     shared = _rect(_region(display, STATS), root).intersected(_rect(_region(display, NOW_PLAYING), root))
     assert not shared.isEmpty()
+
+    # Where only the taller one stood only that one comes back.
+    tall = _rect(_region(display, STATS), root)
+    _pointer(display, _on(display, QRectF(tall.x(), tall.y(), tall.width(), shared.top() - tall.top())))
+    _settle(display, lambda: _up(display, STATS))
+    assert _hidden(display, NOW_PLAYING)
+    _pointer(display, AWAY)
+    _settle(display, lambda: _hidden(display, STATS))
 
     _pointer(display, root.mapToScene(shared.center()))
     _settle(display, lambda: _up(display, NOW_PLAYING, STATS))
@@ -940,9 +1051,12 @@ def test_the_overlays_sit_below_the_cards_controls_the_osd_lane_and_the_menu(dis
     takers = [item for item in takers if item not in seek_areas]
     # The handlers are Show On Hover's, one for each overlay that has it: passive (never blocking, never a press) and
     # off unless the option is on and there is something to show (no System Stats card here).
-    assert len(takers) == 3 and sorted(handler.objectName() for handler in handlers) == [
+    # Beside them each overlay has one that says the pointer is on it as it stands.
+    names = [handler.objectName() for handler in handlers]
+    assert len(takers) == 3 and sorted(names) == 3 * ["expandedOverlayGround"] + [
         "expandedOverlayNowPlayingHover", "expandedOverlaySystemStatsHover"]
-    assert all(handler.property("blocking") is False and handler.property("enabled") is False for handler in handlers)
+    assert all(handler.property("blocking") is False for handler in handlers)
+    assert not any(handler.property("enabled") for handler in handlers if handler.objectName().endswith("Hover"))
     # Each press area is its segment's (the shared bar loads it into the segment).
     assert all(item.parentItem().parentItem().objectName().startswith("expandedOverlayTransport_") for item in takers)
     assert all(item.property("consumesDoubleClick") is True for item in takers)
