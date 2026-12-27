@@ -16,6 +16,7 @@ from tests.test_visualizer_owner_engine_worker import _pump
 from tests.test_visualizer_owner_engine_worker_liveness import _record_fades
 from tests.test_visualizer_pause_session_renewal import (  # noqa: F401  (fixtures)
     _handover, _in_process_rig, _no_device_and_a_fresh_run, _sent, _stand_in_rig, pcm)
+from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 from widgets.spotify_visualizer import visualizer_park
 from widgets.spotify_visualizer.visualizer_park import (
     PARK_REASON_DISPLAY_POWER, PARK_REASON_NOTHING_PLAYS, PARK_REASON_PAUSED, PARK_REASON_SETTINGS_SESSION, ParkState)
@@ -26,6 +27,9 @@ HOLD_MS = 120
 @pytest.fixture(autouse=True)
 def _short_hold(monkeypatch):
     monkeypatch.setattr(visualizer_park, "NOTHING_PLAYS_HOLD_MS", HOLD_MS)
+    # These rigs' windows are never shown, so nothing is drawn and the frame a parked card is owed is always given up
+    # for at the owner's bound (the pause renewal's test holds that bound): short here, or each one waits 1.5 s.
+    monkeypatch.setattr(owner_module, "_PREPARED_REVEAL_DEADLINE_S", 0.1)
 
 
 @pytest.fixture
