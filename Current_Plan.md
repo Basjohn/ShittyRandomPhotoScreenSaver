@@ -84,6 +84,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   evidence; an unresolved assumption is reported instead of guessed through.
 - No agent autonomously rewrites storage/lifecycle/concurrency architecture, bulk-deletes or renames a subsystem,
   changes migration semantics, relaxes a proof/tolerance or invents a new SSOT to make a task pass.
+- Before a large item its plan is [audited for traps, guardrails and
+  rules](Docs/Guides/Orchestrator_Handbook.md#plan-audit) (operator, 27 Dec).
 - Settings/storage/lifecycle slices get an independent audit of the receipt, with the negative controls rerun, before
   merge.
 - This is not a reason to bloat every task or repeat the full suite after every edit.
