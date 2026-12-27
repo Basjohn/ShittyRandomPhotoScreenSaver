@@ -537,7 +537,9 @@ float frostChance(float seed, float n) { return skyLattice2(ivec2(int(seed * 819
 // it climbs, the way turned from the sun (``away``); the middle of the two (``side``); how far its front has come
 // (radians from there), and whether it is one of the few that froze in plates.
 struct FrostOwn { mat3 turn; vec3 side; vec3 low; vec3 away; float front; float salt; float plates; };
-FrostOwn frostSettle(float who, vec3 away) {
+// ``away``: the way it is turned from the light, and how much of its frost it has by now (0 where it set out, 1 all).
+FrostOwn frostSettle(float who, vec4 turned) {
+    vec3 away = turned.xyz;
     float seed = fract((who + 0.5) / 256.0 * 17.31);
     FrostOwn own;
     own.salt = 40.0 * frostChance(seed, 9.0);
@@ -558,6 +560,8 @@ FrostOwn frostSettle(float who, vec3 away) {
     float level = clamp(mix(frost_share.x, frost_share.y, ice_now.x), 0.0, 1.0), unlike = frost_share.z * (frostChance(seed, 7.0) - 0.5) * 2.0 * level * (1.0 - level);
     float frozen = clamp(level + unlike, 0.0, 1.0);
     own.front = mix(-0.60, mix(-0.60, max(-0.36 + (4.30 - 2.30 * frozen) * frozen, 0.70 + 0.68 * frozen), smoothstep(0.0, 0.04, level)), ice_now.w);
+    // On its way the front itself comes on, from the middle out: the same twigs grown on, never a bowl that comes at once.
+    if (turned.w < 1.0) own.front = mix(-0.60, own.front, turned.w);
     own.plates = step(0.90, frostChance(seed, 8.0));
     return own;
 }
@@ -601,10 +605,10 @@ FROST_GLSL = (_PLACE_GLSL + FROST_OWN_GLSL + f"const float ICE_WHOLE = {ICE_WHOL
 const vec3 RIME_DEEP = vec3(0.140, 0.240, 0.320), RIME_MID = vec3(0.680, 0.820, 0.930), RIME_PALE = vec3(1.780, 1.890, 1.980);
 const vec3 RIME_CYAN = vec3(0.13, 0.64, 0.90), RIME_TEAL = vec3(0.13, 0.70, 0.86), RIME_WARM = vec3(1.0, 0.955, 0.885);
 // A shell as its ice sees it: who it is (a 256th of its seed); the way it is turned from the light (world), which it keeps for
-// life; the way from its middle to this place (view) and how many pixels that is; and up to two joins with other shells: the way
+// life, and how much of its frost it has by now; the way from its middle to this place (view) and how many pixels that is; and up to two joins with other shells: the way
 // to the other (world) and how far round this shell the groove runs from there (radians), how far the ice has grown out of it
 // (0 none, 1 whole), how wide a collar it makes and how far it is from there to the cap (radians).
-struct FrostShell { float who; vec3 away; vec3 from; float span; vec4 join[2]; vec3 grown[2]; };
+struct FrostShell { float who; vec4 away; vec3 from; float span; vec4 join[2]; vec3 grown[2]; };
 const vec4 NO_JOIN = vec4(0.0);
 // This place's shell, and near a groove the shell beyond it: ``frostShare`` is how much of the place is the first one's.
 FrostShell frostMine, frostNext;
@@ -964,7 +968,7 @@ FrostShell frostOf(int i, vec4 s[4], vec3 point, float depth_) {
     for (int j = 0, n = 0; j < 3; ++j) {
         if (j == i || j >= int(vInfo.x)) continue;
         vec3 to = s[j].xyz - s[i].xyz;
-        float far = max(length(to), 1e-4), meets = far / (s[i].w + s[j].w), grew = vJoins[i + j - 1] * much * smoothstep(1.03, 0.97, meets);
+        float far = max(length(to), 1e-4), meets = far / (s[i].w + s[j].w), grew = vJoins[i + j - 1] * much * min(vAway[i].w, vAway[j].w) * smoothstep(1.03, 0.97, meets);
         shell.join[n] = vec4(uViewToWorld * (to / far), acos(clamp((far * far + s[i].w * s[i].w - s[j].w * s[j].w) / (2.0 * far * s[i].w), -1.0, 1.0)));
         shell.grown[n] = vec3(grew, 0.22 * min(s[i].w, s[j].w) / s[i].w, vGaps[n][i]);
         ++n;
@@ -1015,15 +1019,30 @@ void frostGrooves() {
 """
 
 
+#: Where frosted glass that dissolves at the surface goes first: where it is least frozen, the side of it that looks at the surface and
+#: the sun; the bowl after that, and of the ice what lies deepest in it last. A bubble that froze little goes as clear glass does.
+_THAWS = """float frostLast(FrostShell shell) {
+    FrostOwn own = frostSettle(shell.who, shell.away);
+    vec3 world = uViewToWorld * shell.from;
+    float side = clamp(0.5 + 0.5 * frostMost(dot(world, own.low), dot(world, own.away), 0.30), 0.0, 1.0);
+    // Most of a frozen ball lies in its bowl: drawn apart, so that it goes over the whole time and not all at its end.
+    float ice = smoothstep(-0.30, 0.50, own.front);
+    ice *= ice * ice;                          // one that froze little is glass, and has the whole time too
+    return pow(mix(side, 0.72 * side + 0.28 * smoothstep(0.0, 0.50, frostReach(own, world)), ice), 1.0 + 2.2 * ice);
+}
+float dissolveLast(vec3 world) { return frostShare < 1.0 ? mix(frostLast(frostNext), frostLast(frostMine), frostShare) : frostLast(frostMine); }
+"""
+
+
 def frosted_vertex(vertex: str) -> str:
     """A clear bubble's own vertex stage that hands on what its row says of its ice: the way each shell is turned from the light,
     a formation's joins too."""
     alone, among = "layout(location=3) in float aLensRadius;", "layout(location=4) in vec3 aAlphas;"
     if alone in vertex:
-        vertex = _put(vertex, alone, "layout(location=4) in vec3 aAway;\nflat out vec3 vAway;\n" + alone)
+        vertex = _put(vertex, alone, "layout(location=4) in vec4 aAway;\nflat out vec4 vAway;\n" + alone)
         return _put(vertex, "void main() {\n", "void main() {\n    vAway = aAway;\n")
-    vertex = _put(vertex, among, "layout(location=5) in vec3 aAway0;\nlayout(location=6) in vec3 aAway1;\nlayout(location=7) in vec3 aAway2;\nlayout(location=8) in vec3 aJoins;\n"
-                  "flat out vec3 vAway[3];\nflat out vec3 vJoins;\nflat out vec3 vGaps[2];\n" + among)
+    vertex = _put(vertex, among, "layout(location=5) in vec4 aAway0;\nlayout(location=6) in vec4 aAway1;\nlayout(location=7) in vec4 aAway2;\nlayout(location=8) in vec3 aJoins;\n"
+                  "flat out vec4 vAway[3];\nflat out vec3 vJoins;\nflat out vec3 vGaps[2];\n" + among)
     return _put(vertex, "void main() {\n", SCENE3D_SKY_GLSL + FROST_OWN_GLSL + _GROOVES + "void main() {\n    vAway[0] = aAway0;\n    vAway[1] = aAway1;\n    vAway[2] = aAway2;\n    vJoins = aJoins;\n    frostGrooves();\n")
 
 
@@ -1050,12 +1069,13 @@ def frosted_glass(fragment: str) -> str:
     if size in fragment:
         fragment = _put(fragment, size, size + _FUSED)
         formation = "vec3 clusterNormal(vec3 p, vec4 s[4]) {\n"
-        fragment = _put(fragment, formation, "flat in vec3 vAway[3];\nflat in vec3 vJoins;\nflat in vec3 vGaps[2];\n" + _FUSED_SHELL + formation)
+        fragment = _put(fragment, formation, "flat in vec4 vAway[3];\nflat in vec3 vJoins;\nflat in vec3 vGaps[2];\n" + _FUSED_SHELL + formation)
     else:
         alone = "    glassStandsAt(vSphere.xyz, vExtra.x);\n"
         fragment = _put(fragment, alone, alone + "    vec3 place_ = normalize(front - vSphere.xyz);\n    frostMine = FrostShell(floor(vExtra.x * 256.0), vAway, place_, pixels, "
                         "vec4[2](NO_JOIN, NO_JOIN), vec3[2](vec3(0.0), vec3(0.0)));\n")
-        fragment = _put(fragment, "flat in vec3 vExtra;\n", "flat in vec3 vExtra;\nflat in vec3 vAway;\n")
+        fragment = _put(fragment, "flat in vec3 vExtra;\n", "flat in vec3 vExtra;\nflat in vec4 vAway;\n")
+    fragment = _put(fragment, "float dissolveLast(vec3 world) { return 0.5 - 0.5 * world.y; }\n", _THAWS)
     if "(1.0 - frostDulls) * coverage" not in fragment:
         raise ValueError("Lit Glass is held back where the glass is iced")
     line = "    glow = glow * mix(0.6, 1.0, sqrt(glassLight)) + spark * (0.30 + 0.70 * glassLight);\n"

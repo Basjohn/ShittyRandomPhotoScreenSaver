@@ -39,7 +39,7 @@ NEAR, FAR = 0.05, 200.0
 SURFACE_Y = WATER_SURFACE_Y
 SHELL_FLOATS, CLUSTER_FLOATS, PROXY_FLOATS = 8, 19, 8
 #: What a row has beside that where frost is drawn (N6.8): the way each shell is turned from the light, and the joins' growth.
-SHELL_ICE, CLUSTER_ICE = 3, 12
+SHELL_ICE, CLUSTER_ICE = 4, 15
 # What a Light Type implies (the lab's "surface" and "deep" modes) and what every scene shares.
 ENGINE = dict(shell=0.03, iors=(1.15, 2.0, 1.0), lens=1.0)
 MODES = {

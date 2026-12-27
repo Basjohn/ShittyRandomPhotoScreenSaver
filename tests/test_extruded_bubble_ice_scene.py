@@ -85,7 +85,7 @@ def _leaving(*bubbles, clusters=(), breathing=(0.2, 0.6)):
     from rendering.native.extruded_bubble_values import ice_wakes
 
     records = tuple(float(v) for x, y, z, r, swell, who, cluster in bubbles for v in (x, y, z, r, 1.0, swell, who, cluster))
-    state = SimpleNamespace(bubbles=records, clusters=clusters, parameters=_parameters(breathing=list(breathing), small_pulse=[0.1, 0.2]))
+    state = SimpleNamespace(bubbles=records, clusters=clusters, leans=(), parameters=_parameters(breathing=list(breathing), small_pulse=[0.1, 0.2]))
     return state, bubble_instances(records), cluster_instances(records, clusters), ice_wakes
 
 
@@ -216,6 +216,48 @@ def test_one_bubble_leads_through_the_middle_distance_and_there_is_always_a_next
         alone += any(abs(place @ along) < 9.0 for place in leads)
         sizes.append(large[0][0])
     assert np.ptp(sizes) < 1e-6 and alone > 0.85 * len(sizes)                 # the same size at any time, and nearly always in sight
+
+
+def _switched(first, then, *, seconds=30.0, after=60.0, seed=11):
+    """A voyage whose bubble that leads is switched while they are under way: what is there just before, just after, and to the end."""
+    from dataclasses import replace
+
+    from widgets.spotify_visualizer.extruded_bubble_simulation import ExtrudedBubbleControls, ExtrudedBubbleSimulation, MusicInput
+
+    controls = ExtrudedBubbleControls(large_count=(6.0, 9.0), mid_count=(30.0, 40.0), large_size=1.75, small_size=0.75, size_variety=1.0, collision_scope="off",
+                                      stream_path=(-1.0, -0.78, 0.0, 1.0, 0.78, 0.0), emission_geometry="SCENE", surface_scene=True, stream_speed=(0.1, 0.2), lumps=0.42)
+    made, seen = ExtrudedBubbleSimulation(seed), []
+    for step in range(round((seconds + after) * 30)):
+        made.advance(MusicInput(1.0 / 30.0, True, 0.5, body_bands=(0.5, 0.25, 0.2)), replace(controls, led=first if step < seconds * 30 else then))
+        seen.append({b.ident: (b.large, np.array([b.x, b.y, b.z]), b.radius, b.alpha) for b in made._bubbles if b.popping < 0 and not b.leaving})
+    at = round(seconds * 30)
+    return seen[at - 1], seen[at], seen[at:]
+
+
+def _a_leaders_size():
+    from widgets.spotify_visualizer.extruded_bubble_simulation import LEADS
+
+    return pytest.approx(1.75 * LEADS)
+
+
+@pytest.mark.parametrize("first", [True, False])
+def test_switching_the_leader_moves_no_bubble_that_is_under_way(first):
+    before, after, _rest = _switched(first, not first, after=0.1)
+    stay = before.keys() & after.keys()
+    assert len(stay) >= len(before) - 2 and len(after) <= len(before) + 2                # one step's comings and goings, no new water
+    for who in stay:
+        (_, was, size, seen), (_, now, still, shown) = before[who], after[who]
+        assert np.linalg.norm(now - was) < 0.4 and still == size and abs(shown - seen) < 0.2
+
+
+def test_switched_off_the_last_that_led_goes_its_way_and_none_follows_and_switched_on_the_next_comes():
+    size = _a_leaders_size()
+    led = lambda bubbles: {who for who, (large, _at, radius, _a) in bubbles.items() if large and radius == size}
+    before, _after, rest = _switched(True, False)
+    assert led(before) and led(rest[0]) >= led(before) and not set().union(*map(led, rest)) - led(before)
+    assert not led(rest[-1]) and sum(large for large, *_ in rest[-1].values()) >= 3       # the others go on coming
+    before, _after, rest = _switched(False, True)
+    assert not led(before) and led(rest[-1]) and len(set().union(*map(led, rest))) >= 2    # and there is always a next
 
 
 def _covers(made, there):
@@ -369,7 +411,7 @@ def test_the_order_of_the_ice_scene_is_only_the_ice_scenes():
 
     ice = {"ice": True, "light_type": "Sunlit Surface", "emission_geometry": "SCENE", "ice_sheet": 0.5}
     assert ice_leads(_parameters(**ice))
-    assert not any(ice_leads(_parameters(**{**ice, **off})) for off in ({"ice": False}, {"ice_sheet": 0.0, "ice_chunks": [0.0, 0.0]}, {"emission_geometry": "BEAM"}))
+    assert not any(ice_leads(_parameters(**{**ice, **off})) for off in ({"ice": False}, {"ice_sheet": 0.0, "ice_chunks": [0.0, 0.0]}, {"emission_geometry": "BEAM"}, {"leader": False}))
 
 
 @pytest.mark.qt
@@ -505,7 +547,7 @@ def test_drawn_a_lump_is_pale_and_lighter_than_the_water_behind_it(drawn):
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_a_lump_is_lit_on_the_side_toward_the_sun(drawn):
-    scene = {"identity": None, "frost": (0.0, 0.0), "light_type": "Sunlit Surface", "light_fixed": True, "tilt": 0.1}
+    scene = {"identity": None, "frost": (0.0, 0.0), "light_type": "Sunlit Surface", "light_fixed": True, "tilt": 0.1, "drift_ice": (0.0, 0.0)}      # the lumps this was measured on
     light = (drawn(1.0, ice_chunks=(1.0, 1.0), **scene) - drawn(1.0, ice_chunks=(0.0, 0.0), **scene)).sum(-1)
     lumps = np.abs(light) > 40
     # The sun stands over the water: the upper edges of the lumps beside their lower ones, a few pixels in.

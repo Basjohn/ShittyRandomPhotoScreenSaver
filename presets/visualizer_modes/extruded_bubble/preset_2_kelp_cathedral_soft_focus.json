@@ -62,6 +62,10 @@
                     1.0,
                     1.0
                 ],
+                "extruded_bubble_drift_ice": [
+                    1.0,
+                    1.0
+                ],
                 "extruded_bubble_drift_large": [
                     1.0,
                     1.0
@@ -155,6 +159,7 @@
                     0.6
                 ],
                 "extruded_bubble_freeze_speed": 1.0,
+                "extruded_bubble_frost_grows": 0.0,
                 "extruded_bubble_rime_sparkle": 1.0,
                 "extruded_bubble_rime_colour": [
                     214,
@@ -195,6 +200,7 @@
                 "extruded_bubble_light_type": "Sunlit Surface",
                 "extruded_bubble_lighting_coverage": "SCENE",
                 "extruded_bubble_lit_glass": 0.0,
+                "extruded_bubble_dissolve": false,
                 "extruded_bubble_manual_floor": 0.12,
                 "extruded_bubble_microbubble_reactivity": [
                     1.0,
@@ -244,6 +250,7 @@
                 "extruded_bubble_rim_glow": 0.2,
                 "extruded_bubble_sensitivity": 0.4,
                 "extruded_bubble_size_variety": 0.6,
+                "extruded_bubble_leader": true,
                 "extruded_bubble_small_pulse": [
                     0.2,
                     0.8
