@@ -228,6 +228,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     _undrawn: tuple[Any, float] | None = None
     _says_preparing = False
     _first_preparation_held = False     # plan 13.2t: the first mode's preparation, released at retire if never taken
+    _first_shown: "weakref.WeakMethod | None" = None    # ``when_first_shown``: called once, then dropped
     # Engine-worker path class defaults (in process until __init__ reads the path); the worker path owns the values.
     _engine_worker_admitted = False
     _retiring = False            # set first by retire(), joined or not (A9-L1)
@@ -393,7 +394,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._playback_lease: Any = None                # who says whether music plays (``follow_playback``)
         # A mode preparation this owner started (``native_route.prepare_mode``), released once its transition settles.
         self._preparation_held = False
-        self._first_shown: weakref.WeakMethod | None = None      # ``when_first_shown``
         # Slice 5.5: a hidden activation's commit in flight (its reply binds the target), a first bind waiting for the
         # configure's reply, and the recovery's deadline stage (0 none, 1 the replacement, 2 after the fallback).
         self._worker_commit: dict[str, Any] | None = None
