@@ -85,18 +85,18 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       of `1985_loud1` at 1700, 730 and 940, 560): its Filament Body of 0.7 fades only partly at its end. Owner:
       Waveform's ribbon shader (`weaveOutline`), with the bead's next pass.
 - [ ] <a id="documents"></a>**The documents have outgrown their readers** (460 files, 100,600 lines; 244 of the files
-      are historical records). The operator asked on 27 Dec whether a consolidation pass and a general audit are needed;
-      the lead's answer is yes, and nothing is started before their word. Seen the same day in the [proof
-      guide](../Guides/Fast_Reactivity_Baselines.md) alone:
+      are historical records). The operator asked on 27 Dec whether a consolidation pass and a general audit are needed,
+      and chose: the proof guides first, then the read-only audit of the rest (the lead's own work; no builder gets new
+      work for now). Seen the same day in the [proof guide](../Guides/Fast_Reactivity_Baselines.md) alone:
       - about half of its 1,900 lines are finished checklists, old build numbers and evidence paths (17, 18.3 to 18.12);
       - 4.1, 4.2, 10, 14.2 and 18 still order picture proofs of whole takes, which went on 26 Dec;
       - [the parity guide](../Guides/Native_Parity_And_Timing_Proof.md) repeats its layers, its triggers and its
         before-and-after method in other words;
       - the lead wrote a third page beside the two before reading them to the end (folded back in as its section 0).
 
-      Proposed: (1) the proof guides become one short guide, as the pattern for the rest; (2) a read-only audit of every
-      other document but the historical records, one verdict each: keep, merge, shorten, out of date; (3) then one area
-      after the other, each rule kept in one place, finished history out (git keeps it).
+      The order: (1) the proof guides become one short guide, as the pattern for the rest; (2) a read-only audit of
+      every other document but the historical records, one verdict each: keep, merge, shorten, out of date; (3) then one
+      area after the other, each rule kept in one place, finished history out (git keeps it).
 - [ ] <a id="stored-proofs"></a>**One of the eight stored reactivity checks can judge nothing yet: Extruded Bubble's
       (four on 25 Dec, each mode's 60 s take `nightsolong_acousticsoft1`, layer L, on main).** Bubble, Spectrum,
       Oscilloscope and Spline Curve were the same as their stores; Extruded Spectrum, Neon Lake and Waveform are taken
