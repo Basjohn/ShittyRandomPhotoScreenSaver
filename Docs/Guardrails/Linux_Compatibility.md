@@ -130,6 +130,10 @@ that stay true.
   on Windows (`tests/test_credential_protection.py`). Real AES-GCM uses the Linux-marked dependency when
   available and otherwise skips only those cases; Windows DPAPI/format checks still run. These source
   contract tests do not establish native Linux D-Bus, keyring prompts or `flock` execution.
+- **The key of stored credentials** (`core/secret_service_key.py`) is looked up for each operation, never kept in
+  memory. Deleting or replacing it makes the existing files unreadable, and the user signs in again: a read never
+  creates a replacement, a later save may. A missing default collection is refused, never quietly created. A locked
+  keyring is refused without a prompt, and what a page shows of the credentials' state asks no D-Bus on the GUI thread.
 - A Linux test never reaches the developer's own Secret Service, which D-Bus starts on demand once a provider is
   installed. A test that saves or loads credentials gives itself a test key (patch
   `core.secret_service_key.user_key`) unless it owns a private bus. The native gate

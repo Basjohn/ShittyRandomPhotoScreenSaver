@@ -12,8 +12,9 @@ Local Debian WSL2 is a separate, on-demand Linux verification lane, not a depend
 and Windows continuity. Existing Windows jobs, defaults, paths and artifact validation must stay unchanged.
 
 Owners: `tools/github_remote_build.py` (the remote contract, both sides), `.github/workflows/windows-build.yml` (the
-runner job), `tools/build_runner.py` (the tab). Normal and Repo Venv are unchanged. The product's native core
-has its own workflow on the same contract (section "The native core module").
+runner job), `tools/build_runner.py` (the tab). Normal and Repo Venv are unchanged. The native core has its own workflow
+on the same contract ([below](#the-native-core-module-job-native_module)). Who may build what: native modules as often
+as useful; a frozen product or an installer only on the operator's word ([handbook](Orchestrator_Handbook.md) 7).
 
 ## One-time setup
 
@@ -73,17 +74,15 @@ python tools/github_remote_build.py run --target screensaver --target dashboard
 
 Ctrl+C cancels the runs on GitHub. Installers are compiled from the Build Runner tab.
 
-### The run GitHub returns at dispatch (20 Dec 2026)
+### The run GitHub returns at dispatch
 
-GitHub's dispatch API returns the run it created (February 2026; `gh` 2.87+ asks for it and prints the run's URL).
-Both runners (`tools/github_remote_build.py` and `scripts/linux/build_from_windows.ps1`) follow that run at once: its
-workflow path, dispatch event and commit are checked (a later commit on the branch that descends from the requested one
-is the same request, since the workflow checks out `inputs.commit` and the manifest records it), and a title GitHub
-has not filled in yet (the workflow's declared `name:`) is accepted. The title lookup below runs only when GitHub
-returns no run. Why: on 20 Dec GitHub held accepted runs in its queue for 5 to 10 minutes, listed only by the bare
-workflow name, so the 2-minute title lookup gave up on green builds three times. The API's `name` field follows a
-filled-in title, so it never stands for "not processed yet". A run stuck before GitHub's queue (no jobs, "has not been
-queued yet") can be neither cancelled nor deleted through the API; it uses no runner time.
+GitHub's dispatch API returns the run it created (`gh` 2.87+ prints its URL). Both runners
+(`tools/github_remote_build.py`, `scripts/linux/build_from_windows.ps1`) follow that run at once after checking its
+workflow path, dispatch event and commit (a later commit that descends from the requested one is the same request, since
+the workflow checks out `inputs.commit` and the manifest records it); an unfilled title is accepted. The title lookup
+runs only when GitHub returns no run, because GitHub can hold an accepted run in its queue for 5 to 10 minutes listed
+only by the bare workflow name (green builds were given up on three times on 20 Dec). A run stuck before the queue (no
+jobs, "has not been queued yet") can be neither cancelled nor deleted through the API; it uses no runner time.
 
 ### Recovering a dispatch whose run appeared late
 
@@ -121,20 +120,12 @@ still belongs to Build Runner.
   requested product, commit, version (read from that commit's `versioning.py`) and run token. Every payload and
   report file must match its recorded size and SHA-256; no unlisted file may be present; the diagnostic copy must
   be the same binary as `SRPSS_Screensaver.scr`; the primary binary's Windows product version must equal the version.
-- **The native core it carries** (N2.1). Each product run first runs the native workflow for the same commit and token
-  (the job `native`; a core that does not compile or fails its import check fails the product run). The build job
-  validates that artifact against its checkout and places it in `release\native_module` with its own manifest
-  (`tools/github_remote_build.py place-native`) before the compile, the worker embeds it, and
-  `tools/windows_product_native_probe.py` launches the produced executables (the Screensaver and its Diagnostic
-  companion, or the Dashboard) with the staging tree and the build-tree copy hidden, requiring each to load the core
-  from its own payload (`build_evidence\native_core_frozen_probe_<product>_<token>.json`, one required report per
-  product so the products' reports cannot overwrite each other). Locally the download is refused unless the carried
-  core's manifest names this commit, version, token, source, the commit's pinned Qt and shader sources, lists exactly
-  the files the product publishes in `release\native_module`, and the report says every executable loaded the core from
-  its own runtime root with the staging tree out of sight. Each product job carries its own compile of the core in its
-  artifact and manifest, and that copy is never published locally: `release\native_module` is written only by the
-  `native_module` target (the Native Core Module job), so it cannot disagree with the product beside it by last writer
-  (each distributable carries its own bytes; a local build reads `release\native_module` as the core to embed).
+- **The native core it carries.** Each product run first runs the native workflow for the same commit and token (the job
+  `native`; a core that does not compile or import fails the product run), places the validated artifact in
+  `release\native_module` before the compile, and requires the produced executables to load the core from their own
+  payload ([the gate](#windows-frozen-product-native-core-gate)). The download is refused unless the carried core's
+  manifest names this commit, version, token, source, Qt and shader sources and every report says so. That copy is never
+  published locally: `release\native_module` is written only by the `native_module` target.
 - **Publishing.** Only then are `release\screensaver` + `release\diagnostic` (Screensaver) or `release\dashboard`
   swapped in. If a swap fails (for example a running `.scr` locks the folder,
   or a Python process holds the native core) the previous payload is restored. A failed run, download or validation
@@ -164,14 +155,9 @@ evidence ZIP (in `build_evidence\`) bundles them.
 
 ## Installers (local)
 
-The stock `windows-2025` runner [software
-inventory](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md) was checked on 3 Dec
-2026: it lists Inno Setup **6.7.1**, below the scripts' **6.7.2** minimum. Keep compilation local until the hosted
-compiler meets that minimum; do not weaken the `.iss` guard or assume the runner has the latest upstream release. A
-future migration must validate the compiler before the expensive product build, carry installer hashes/provenance
-through the remote manifest, and compile only after the matching payload/native probe and Screensaver helper are
-available. Reuse the existing workers and admission owner; do not create another dispatcher or an unpinned automatic
-compiler upgrade.
+The hosted `windows-2025` runner had Inno Setup 6.7.1 (checked 3 Dec), below the scripts' 6.7.2 minimum, so compilation
+stays local; do not weaken the `.iss` guard. A future move to the runner validates the compiler before the product
+build, carries installer hashes through the remote manifest and reuses the existing workers and admission owner.
 
 The installers are local jobs, exactly the venv tab's own: the same Inno Setup path (`ISCC.exe` from the Inno Setup 7
 then 6 install folders, else PATH; `--iscc <path>` on `tools/build_runner.py` is the only override, no environment
@@ -210,6 +196,30 @@ AppImage only. The Linux Screensaver is never collected. Nothing else lands ther
 - A moved item is no longer at its old path (`release\installers\`, `release\linux\`): a Linux Dashboard tarball for the
   WSL lane (`Docs/Guides/Linux_Guide.md`) is then read from `release\gitpack\`. The pre-flight does not warn about a
   missing installer that sits in `gitpack`.
+
+## Product packaging rules
+
+What the builds must keep (Build Runner owns execution; Contracts "Products" says what each product is):
+
+- **Build Runner** has one active process owner, which puts the Windows build root in a kill-on-close Job Object before
+  resuming it; Emergency Stop and shutdown cancel that tree. An operator abort is not a compiler failure.
+- **The Screensaver compiles once** and publishes the same binary twice, `SRPSS_Screensaver.scr` and
+  `release/diagnostic/SRPSS_Screensaver_Diagnostic.scr`; the published file's name selects the diagnostic flavour
+  (`core/build_profile.py`; operator, 10 Oct). Builds compile without a console; the diagnostic flavour opens a terminal
+  only with `--debug`.
+- **Before compiling:** the runtime dependency probe reads the four Qt pins from `requirements.txt` and checks
+  distribution metadata and the loaded versions; the QRC prerequisite runs first (`tools/regen_qrc.py`); each job's
+  `release/<product>` is cleared (a locked old artifact fails early). Every runtime build writes a Nuitka report and a
+  footprint JSON into `logs/`. Themes and presets stay loose, editable files.
+- **The frozen QML contract is evidence-gated.** The saver imports `QtQuick` and `QtQuick.Effects`; the Studio also
+  `QtQuick.Controls.Basic` and `QtQuick.Shapes`. The build-layout authority refuses any other QML namespace, and
+  Nuitka's QML scan is pruned of the unused families (WebEngine, PDF, VirtualKeyboard, 3D, other Controls styles,
+  Charts, Location). Kept: Multimedia (notification sounds), `PySide6.QtOpenGL` and `Qt6OpenGL` (QtQuick's binding
+  depends on them), NumPy, and `opengl32sw.dll` until a frozen probe proves it unneeded. A new cut needs a fresh build
+  report and runtime acceptance of the surface it touches.
+- **Installers:** the two `.iss` files are self-contained, need Inno Setup 6.7.2, delete the previous `Setup_*.exe`
+  first, and own one installer look (`modern dark slate includetitlebar hidebevels`); `SRPSS.ico` is the one brand
+  asset, listed first in `[Files]`.
 
 ## The native core module (job `native_module`)
 
@@ -388,93 +398,17 @@ Linux desktop behavior, frozen product support or package installation; `Linux_P
 
 ## The player's audio core
 
-`_srpss_audio_core` (`native/audio`) is the coming player's sound engine
-([design](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md)). It is a module of its own with two targets and one
-workflow, `.github/workflows/audio-module.yml`:
+`_srpss_audio_core` (`native/audio`) has its own two targets and workflow and is in no product:
+[the design page](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md).
 
 ```
 python tools/github_remote_build.py run --target audio_module --target audio_module_linux --branch BRANCH
 ```
 
-- **Build Runner does not list it and no product carries it.** The targets live in `AUDIO_TARGETS`, apart from
-  `MODULE_TARGETS`, so the products, the installers and the gitpack never see them.
-- **It has no Qt.** To compile, the runner installs only ninja. `native/audio/build.py` compiles it on Windows
-  (`windows-2025`, its own C++ runtime built in) and Linux (Ubuntu 22.04), `native/audio/check.py --smp` loads and
-  checks it there. The check looks into the ring as a Visualizer does, so the runner gets numpy for it, pinned with its
-  hashes in `requirements_check.txt`; the module itself needs nothing but Python.
-- **The outside libraries** are listed with address and hash in `native/audio/libraries.json`; `libraries.py` fetches,
-  checks and compiles them on the runner, and a cache keeps the result.
-- **Every build runs the core's own tests** (`native/audio/tests`), on both systems. Linux then runs them again under a
-  memory checker with many more broken files. No output device is opened anywhere. The broken files are drawn from the
-  run's token, so each build tries others; a failure names the word and the round that
-  [make its file again](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#damaged-files-made-by-chance).
-- **Four more Linux machines prove beside it that the tests can fail:** the code of every control
-  (`native/audio/controls.json`) is taken out in turn, and the named test must fail. Each machine takes every fourth
-  one; more of them are more numbers in the workflow's `matrix`. The last job, `finish`, makes one list of their
-  reports (`controls.py --merge`), refuses it unless every control was tried on exactly one machine and caught, and puts
-  the artifact and its manifest together.
-- **Beside it the test player's module is built,** `_srpss_audio_listener` for `tools/smp_player.py`, from the same
-  object files with a CMake switch only this workflow sets. In it alone a listener's press on Play opens a device. The
-  check loads it too, lets it play into memory, and sees that without a press it opens nothing. A build without it, or
-  with one that failed, is not accepted.
-- **On Windows the module is also asked for the list of sound devices** (`native/audio/tests/listing`): a program of
-  its own that only this workflow builds, that opens nothing and refuses every computer but GitHub's own machines.
-- **On Linux the player also plays on a sound server that leads nowhere** (`native/audio/tests/null_sink`): a program
-  of its own with a CMake switch only the workflow sets. It refuses every machine but GitHub's, and
-  `tests/test_smp_no_sound_here.py` holds it to that. PulseAudio comes from Ubuntu's packages, for this step and for
-  the headers the module is compiled against; the module opens the client library by itself when it needs it.
-- **FFmpeg is the second judge,** in this step only: `native/audio/judge.py` makes files with many encoders
-  (`judge_files.py`), unpacks each with the core and with FFmpeg, and compares them. FFmpeg comes as a Python package
-  with its hash in `requirements_judge.txt`; on Linux the formats' usual programs come from Ubuntu's packages. Nothing
-  of either is linked, shipped or fetched to this machine. Every file must agree, or the build is not accepted. Its
-  `ebur128` filter also judges the loudness and the peak the core measures (`judge_loudness.py`).
-- **Monkey's Audio has no other encoder than its own SDK.** It is compiled into the test program and nowhere else
-  (`libraries.json`, `"ships": false`) and makes the judge's files too (`--pack`). What the SDK no longer writes comes
-  from FFmpeg's own test files: `native/audio/tests/outside.json` pins them by hash, the runner fetches them for the
-  judge, and only the verdicts stay. The FLAC decoder testbench and the MPEG vectors stand there, too, each from a
-  pinned commit. Some are songs, so none of them, nor their sound, may go into an artifact, a cache or Git.
-- **Apple's own files** come from a job of their own, started by hand and only when they must change: target
-  `apple_files` of `audio-module.yml`, on a macOS runner (free for a public repository). Its artifact is kept in
-  `native/audio/tests/apple`, and the judge takes the files from there on both systems.
-
-  ```text
-  gh workflow run audio-module.yml --ref BRANCH -f commit=FULL_SHA -f token=yyyyMMdd_HHmmss_ffffff -f target=apple_files
-  ```
-- **Before it is placed,** `tools/audio_module_build.py` compares ABI and Python API with the built commit's sources,
-  the run's identity with GitHub, the checked file with the published one, and refuses a file that needs anything beyond
-  Windows' own kernel, COM, `advapi32.dll` and `avrt.dll` and `python3.dll`, or beyond glibc 2.35, libstdc++ and libgcc.
-- **It lands in** `release/audio_module/` and `release/linux/audio_module/`, with its licence texts and its manifest,
-  the test player's in `audio_listener/` beside each. Reports are `build_evidence/<target>_build_<token>.log` and
-  `<target>_{check,listener,tests,judge}_<token>.json`, on Linux also `_null_sink_`, `_tests_checked_` and `_controls_`,
-  Windows also `_listing_`. A failed run places no module and keeps the same reports in its artifact
-  `srpss-<target>-failure-logs`.
-- **A Screensaver or Dashboard that contains the player is refused,** twice: from Nuitka's report
-  (`frozen_build_audit.refuse_player`, both Windows products and the Linux Dashboard) and by name on disk
-  (`build_layout.ps1`, both Dashboards).
-
 ### The search in damaged files
 
-`.github/workflows/audio-search.yml` lets a fuzzer look for files that the core cannot bear
-([design](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-search-that-learns)). It builds nothing that is
-shipped, belongs to no target of `github_remote_build.py`, and is started by hand, best before the ABI of the core is
-built for a product. GitHub starts it only once the workflow's file is on `main`:
-
-```text
-gh workflow run audio-search.yml --ref main -f commit=FULL_SHA -f kind=all -f minutes=20
-```
-
-- **`commit`** has to lie on a branch of this repository. GitHub finds the commits of strangers' copies by their number,
-  too, and those are refused.
-- **`kind`** is `all` or one of `pcm`, `flac`, `mp3`, `opus`, `vorbis`, `alac`, `wavpack`, `aac` and `ape`; `minutes` (1
-  to 45) counts for each. One machine builds, then one searches in each kind: about four hours of machine time for all
-  of them at 20 minutes, which cost nothing for a public repository, and half an hour by the clock. Behind the search
-  each machine has up to 16 minutes more for the files it has found.
-- **Red means that a file was found,** or that a machine has not searched at all; the last lines of its log say which.
-  For a file it names the cause, and the artifact `failing-KIND` (30 days) has a folder for each cause: `file`, and
-  `what.txt` with the words and the way there. In a searched build on a Linux with clang
-  `python native/audio/search.py again FILE --build-dir DIR` asks it again.
-- **What was learnt** stays in GitHub's cache under `audio-search-KIND-…`, and the next run goes on from the newest. A
-  cache that nobody asks for in seven days is thrown away; then the search begins anew with the tests' own files.
+Its own workflow (`audio-search.yml`), started by hand:
+[how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md).
 
 ## Limitations
 
@@ -491,8 +425,9 @@ gh workflow run audio-search.yml --ref main -f commit=FULL_SHA -f kind=all -f mi
 - Each run reinstalls `requirements.txt` into a fresh `.venv`; Nuitka's compile cache is kept between runs.
 - No installer is compiled on GitHub; the lead's installers are the Build Runner's Inno step over the downloaded
   payloads, and the operator may compile them locally too. The Linux job is the other tabs' own
-  (`Docs/Guides/Linux_Guide.md` §7); here it builds the pre-flight's commit, and its tarball is downloaded as is (no
-  manifest validation like the Windows products; the runner's smoke test is its gate). Only this tab's Linux dispatch
+  (`Docs/Guides/Linux_Guide.md` §7); here it builds the pre-flight's commit. Its tarball, DEB and AppImage come from one
+  run and must name one version; there is no manifest validation as for the Windows products, so the runner's smoke test
+  is its gate. Only this tab's Linux dispatch
   sends the workflow's `commit` and `token` inputs (`-Commit`): GitHub refuses inputs a branch's `linux-build.yml` does
   not declare (HTTP 422), so the other tabs keep the plain dispatch and find their run by commit and start time, and an
   older branch still builds there. On this tab a branch whose `linux-build.yml` predates the inputs fails its Linux

@@ -5,8 +5,8 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
 
 ## Non-negotiable boundaries
 
-- Work from the operator-provided tree; never reset or overwrite unrelated changes, authored presets, themes or mutable
-  Settings.
+- Work from the operator-provided tree; never reset, stash, clean or overwrite unrelated changes, authored presets,
+  themes or mutable Settings.
 - **Mutable authored content is never a test golden.** Test functionality, code-owned contracts, schema, SSOT,
   test-owned inputs and round-trips, never current authored values; code-owned geometry may warrant exact checks. No
   routine GUI/style tests for subjective side tools.
@@ -34,6 +34,9 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   inside one generation, so the generation's cancel edge never runs), and a closure over an owner is never stored on
   that owner's own child (hold it weakly). Raw `QTimer.singleShot` is for 0 ms deferrals only.
   `tests/test_lifecycle_hygiene_guards.py` enforces the scans, with reasoned allowlists.
+- **`metaObject()` of a model that its C++ parent deletes:** in PySide the answer of `model.metaObject()` ends with that
+  model, and the class's own `staticMetaObject` with it, for the rest of the process ("Internal C++ object (QMetaObject)
+  already deleted" in a later test). Ask the class for its meta object.
 - Qt Quick owns scheduling; preserve latest-wins state, transition admission, render-thread safety and bounded lifetime.
   No unnecessary dormant work or GUI blocking.
 - Keep visualizers musically faithful and geometrically correct. Performance changes cannot reduce authored fidelity.
@@ -63,7 +66,7 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
 - **Vulkan first, OpenGL is only the fallback (operator, 17 Dec 2026: "Vulkan is the primary, OGL is only a fallback for
   everything new we skip OGL. Only keeping it alive and stable as an existing fallback. We do not let OGL hobble us and
   make full use of Vulkan and the native core for best fidelity and performance").** How the core reaches the window and
-  why: [the decision](Future_Work/Graphics_Backend_Decision_2026-11-05.md).
+  why: [the decision](Historical_Work/Graphics_Backend_Decision_2026-11-05.md).
   - **New work the core draws is Vulkan only:** a mode, transition, primitive, effect or control is designed for Vulkan
     and everything the core can do there, with no OpenGL version, proof or cost figure. Never choose a smaller design,
     format, count or shader feature so that OpenGL could follow.
@@ -117,11 +120,12 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   change.
 - Settings remembers only the active tab/pill editing path and necessary ancestors. Inactive buckets close; Settings
   values and presets remain freely editable.
-- Use the present virtual environment and bounded focused tests. **No environment-variable flags or toggles (feature
-  switches, A/B, exports into the operator's shell); setting a spawned child process's own environment for isolation or
-  rendering (offscreen QPA, QT_QPA_FONTDIR, PYTHONDONTWRITEBYTECODE) is allowed. No local frozen builds.** Prefer
-  agent-executable verification: the lead verifies (frozen GitHub builds, real-product runs on Display 1, renders), and
-  the operator gives only final sign-off.
+- Use the repository's virtual environment and bounded focused tests. **No environment-variable flags or toggles**
+  (feature switches, A/B, exports into the operator's shell); setting a spawned child process's own environment for
+  isolation or rendering (offscreen QPA, QT_QPA_FONTDIR, PYTHONDONTWRITEBYTECODE) is allowed. **No frozen product is
+  built on this machine**: GitHub only, on the operator's word
+  ([handbook](Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Verification is the lead's: hidden runs,
+  Display 1, renders; nothing is handed to the operator to check.
 - Treat source-only validation as source evidence. Do not close an unverified functional or visual failure.
 - **No load runs by agents (operator, 7 Nov 2026).** `game60` / `tools/gpu_load_generator.py` / `--load` is the rare
   end-of-chain worst-case proof, never a baseline or a routine check ("it is hard on my entire system"). Only the lead
@@ -131,13 +135,11 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   ratio against recent history may size a response; attack/release followers, simulation history and event-admission
   thresholds remain valid (`Guides/Visualizer_Reactivity_Authoring.md` §2B). Proof replays preserve existing pipeline
   state from input 0; a passing hash neither permits new adaptive gain nor closes a known authoring violation.
-- **Reactivity proof:** `Guides/Visualizer_Proofs.md` owns immutable local recordings, frozen acceptance
-  fixtures, fixed warm windows, layer L's material and proof budgets. The picture is protected by a few stored sums a
-  mode, keyed by feature (operator, 27 Dec; the guide's 9): a change of a look takes its own feature's keys again in the
-  same commit, and any other key that moves is damage. Never edit a mutable preset to repair an oracle, reselect a
-  passing window, silently replace a recording or recapture an unexplained mismatch. Timing/freshness is a separate T
-  gate; absent native revision identity is unavailable evidence, never zero repeats/age. When each proof runs: the
-  guide's 1.1. Re-baselining (extremely rare, operator only): its 9.2.
+- **Proof:** [Visualizer proofs](Guides/Visualizer_Proofs.md) owns what a mode draws (a few stored sums, keyed by
+  feature), how it reacts (stored numbers, recordings, frozen settings) and its timing: which proof, when, how long, and
+  when a store is taken again (its cause explained to the last number, the lead only). A change of a look takes its own
+  feature's keys again in the same commit; any other key that moves is damage. Never edit a preset to repair an oracle,
+  pick another window until one passes, silently replace a recording or take a mismatch that nobody can explain.
 - **Evidence and scratch hygiene (operator, 7 Nov 2026: "agents have littered").**
   - **PNGs are not barred.** Stills (screenshots, contact sheets, comparisons) stay PNG, and tools and compare
     steps produce and read PNG as they need. Only a sequence of single frames used to show motion is replaced, by
@@ -151,17 +153,12 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
     writes into owner scratch and its output is published unchanged when it succeeds; a failed tool keeps its
     scratch for debugging and `python tools/artifact_paths.py prune-scratch --apply` clears it later. Nothing
     deletes `logs/`. Guard: `tests/test_artifact_paths_contract.py`; details: `Docs/Reference/Harness_Index.md` §0.
-  - **Never leave anything in `%TEMP%`:** tests use `tmp_path` (pytest keeps its last 3 runs), tools
-    use owner scratch, never `tempfile.mkdtemp()`/`delete=False`/`gettempdir()` without guaranteed removal. Agents
-    keep ad-hoc scripts and stdout captures in their worktree's `.artifacts/scratch/<task>/`, because the harness
-    refuses paths outside the worktree; the lead uses the session scratchpad and deletes only its own files. Every
-    one cleans up before finishing. Heavy output (renders, live checks,
-    worktrees, profiles) goes to `.artifacts/scratch/<owner>/`, never `%TEMP%` or the scratchpad.
-  - Delete your own throwaway scripts, temporary worktrees and `tmp/` items before reporting; a step's raw frames
-    and work folders stay until the lead approves the step (`Docs/Guardrails/Agent_Worktree_Rules.md`, Evidence).
+  - **Never leave anything in `%TEMP%`:** tests use `tmp_path` (pytest keeps its last 3 runs); tools use owner scratch,
+    never `tempfile.mkdtemp()`, `delete=False` or `gettempdir()` without guaranteed removal; agents use their worktree's
+    `.artifacts/scratch/<task>/`, the lead the session scratchpad for small things. Heavy output (renders, live checks,
+    worktrees, profiles) goes to `.artifacts/scratch/<owner>/`. Everyone deletes their own throwaway files before
+    finishing; a step's raw frames stay until the lead approves the step.
   - Never touch the operator's recordings (`logs/visualizer_recordings`), `release/` or `.venv`.
-  - Listing of the 7 Nov conversion:
-    `.artifacts/evidence/architecture/frame_webps/20261107_conversion/frame_webps_20261107.md`.
 
 ## Focused owners (read the relevant ones)
 
@@ -175,8 +172,8 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   discipline.
 - [CUSTOM Child Geometry](Guides/Custom_Child_Geometry.md), [Widget Guidelines](Guides/10_WIDGET_GUIDELINES.md): Edit,
   reflow, containment and nested ownership.
-- [Documentation Maintenance](Guides/Documentation_Maintenance.md): source discipline, document roles and build
-  delegation.
+- [Documentation Maintenance](Guides/Documentation_Maintenance.md): document roles, one owner for each rule, plans.
+- [Visualizer proofs](Guides/Visualizer_Proofs.md): how a change of a Visualizer is proved.
 - [Test Durability](Guides/Test_Durability.md) and [Test Suite](TestSuite.md): exact-value limits, prohibited tests and
   suite inventory.
 - [Logging Guide](Guides/Logging_Guide.md): diagnostic captures and evidence logging.

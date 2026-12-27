@@ -3,9 +3,10 @@
 `tools/ordinary_widget_resize_capture.py` is maintained tooling, retained beyond
 the resize normalization project. Production code must not import it.
 
-Run from the repository root with the project's Python/PySide6, Pillow and NumPy
-dependencies. A visible local OpenGL Quick window is required. No environment
-variables, network access, provider activation or real account data are needed.
+Run from the repository root with the project's Python/PySide6, Pillow and NumPy dependencies. **The tool shows a real
+Qt Quick window on the primary screen**, so agents do not run it: only the lead, on Display 1, through the hidden routes
+([Orchestrator Handbook](Orchestrator_Handbook.md) section 7). No environment variables, network access, provider
+activation or real account data are needed.
 
 ```powershell
 python -m tools.ordinary_widget_resize_capture --output .artifacts/scratch/<owner>/resize_before
@@ -63,12 +64,12 @@ provider/topology or performance acceptance.
 
 ## Side-axis content-extent companion
 
-The fixed matrix above is primarily a **uniform normalization** harness. Families using shared `content_extent_axes` need
-additional live/PySide evidence for left/right and top/bottom side gestures because presentation reflow is intentionally
-family-specific while geometry ownership remains shared. At minimum capture canonical, widened, narrowed, tall and short
-logical extents, then Restore Size from each shape. Prove corners/wheel still scale the complete result uniformly, direct
-side floors remain axis-only, Restore Size preserves X/Y/display and clears extent, and no side-resize publication rewrites
-the authored preferred geometry.
+The fixed matrix above is primarily a **uniform normalization** harness. Families using shared `content_extent_axes`
+need additional live/PySide evidence for left/right and top/bottom side gestures because presentation reflow is
+intentionally family-specific while geometry ownership remains shared. At minimum capture canonical, widened, narrowed,
+tall and short logical extents, then Restore Size from each shape. Prove corners/wheel still scale the complete result
+uniformly, direct side floors remain axis-only, Restore Size preserves X/Y/display and clears extent, and no side-resize
+publication rewrites the authored preferred geometry.
 
 Do not add family-specific runtime capture timers to obtain this evidence. Extend maintained tooling or focused retained
 fixtures at the presentation boundary; provider/network work remains disabled.

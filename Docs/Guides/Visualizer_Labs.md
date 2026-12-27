@@ -29,21 +29,17 @@ do not quietly retain a stale image and call that success.
 
 ## Scene and renderer composition
 
-- For legacy OpenGL-era experiments, the retained labs may still own local recipe/program resources where that is
-  historical architecture. **Do not copy that pattern into newly authored native modes.**
-- For a new post-flip mode, first put reusable primitives and mode-owned renderer/simulation components in their
-  final native owner. The Lab composes them through the core's hidden/harness host with explicit camera/time/replay
-  inputs. Free Lab knobs are exploratory inputs only; only controls proven useful graduate into durable Settings.
-- For an existing mode, draw through the native core with immutable snapshots (the process's hidden host, as
-  `tools/_native_snapshot_capture.py` does); admission, drawing and retirement stay with the native route. Never
-  monkeypatch module globals or copy a renderer into the lab.
-- Promotion to production binds the **same** components to registration, the sole logical clock, typed Settings,
-  mutable presets, capability/lifecycle admission and Studio. There is no later phase whose job is to rewrite or
-  port a finished Lab implementation into production.
+- A new mode puts its reusable primitives and its renderer and simulation in their final native owner first. The lab
+  composes them through the core's hidden host with explicit camera, time and replay inputs; its free knobs are
+  exploratory, and only controls proven useful become Settings.
+- An existing mode is drawn through the native core with immutable snapshots (the process's hidden host, as
+  `tools/_native_snapshot_capture.py` does). Never monkeypatch module globals or copy a renderer into a lab.
+- Admission to the product binds the **same** components to registration, the one logical clock, typed Settings,
+  presets, the lifecycle and Studio; nothing is rewritten on the way.
+- Labs written before the native core keep their own programs; do not copy that into a new one.
 
-Time is explicit fixture/replay input. Production admission later uses the sole Visualizer logical clock. No lab
-scheduler, DSP pipeline, Settings schema, palette, presets store or renderer-side simulation becomes a second authority.
-There is no universal lab recipe schema: mode-specific scene inputs remain at their focused owner.
+Time is an explicit fixture or replay input. No lab scheduler, DSP, Settings schema, palette, preset store or second
+simulation becomes an authority.
 
 ## Execution and proof
 
@@ -58,22 +54,9 @@ cost; a successful FBO read is not visual or musical acceptance. Native Settings
 acceptance remain separate gates. Adopters include the release-media Visualizer cases,
 Foundry's production visualizer captures and the Extruded Bubble composition lab.
 
-## Bubble two-node gradient
+## Waveform Ribbon's labs
 
-The interactive lab (`tools/labs/bubble_gradient_mapper_lab.py`) was deleted with the Python Bubble renderer, and the
-control it drove on 24 Dec: the Studio edits the Dark and Light nodes as four numbers. Normalized top-left content
-endpoints project through the actual content aspect: zero/one occur at Dark/Light and the physical blend normal matches
-their line. A minimum span prevents undefined coincident endpoints. Geometry is Qt-free in `core/gradient_geometry.py`.
-
-Named
-recipes retain their existing pixels; custom endpoint persistence and compound recipe/node Undo are implemented.
-See `Docs/Reference/Bubble_Gradient.md` for the current contract.
-
-## Waveform Ribbon entry point
-
-`tools/labs/waveform_ribbon_preflight.py` performs reference/projection preparation only. The detailed live boundaries
-requirements are in `Docs/Reference/Waveform_Ribbon_Lab_Plan.md` (Perspective only; Orthographic removed 5 Nov 2026).
-The scene lab is `tools/labs/waveform_ribbon_lab.py` (flat landmark renders and lit renders beside the mock; status in
-Lab Plan WR-03). Its `Lab` owns only the offscreen target, fixture and explicit camera around the shared retained
-`tools/gl_reference/waveform.py:WaveformScene` (the native core draws the product's). Use
-`.artifacts/evidence/` for explicit retained output and `.artifacts/scratch/` for disposable checks.
+`tools/labs/waveform_ribbon_lab.py` renders flat landmarks and lit pictures beside the mock around the retained
+`tools/gl_reference/waveform.py:WaveformScene` (the native core draws the product's); `waveform_ribbon_preflight.py`
+prepares reference and projection. Explicit output goes to `.artifacts/evidence/`, disposable checks to
+`.artifacts/scratch/`.

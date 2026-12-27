@@ -65,7 +65,7 @@ reversible policy through existing root/shared/lazy style edges, including toolt
 notifying typography input and shared text primitives. The retained display generation (Dashboard and ordinary saver)
 receives a resolved Widget-theme commit at the Settings exit through its scene owners, and the exit's renewal admits the
 family cards fresh with it; the older stop-and-restart route still constructs a fresh factory. See `Docs/Contracts.md`
-and the readiness document's current Widget-theme boundary. No extra theme watcher or frame-time font scan exists.
+(the Settings session). No extra theme watcher or frame-time font scan exists.
 Repeated projection must not accumulate weight, replace the stored font choice or change dark glyph pixels.
 
 Runtime text/header-logo shadow softness is an explicit global Settings choice,
@@ -101,8 +101,7 @@ for a bounded resting control and a screen-capped list that can show longer entr
 their existing change signals, without a timer. `ui/widgets/two_line_button.py::ThemeChoiceButton` owns the two-line
 border buttons of the Themes page: the first line names the target, the second what is drawn, with `Theme:` before it
 while the theme decides. A click leaves the theme's choice for the unlike one first, then the like one, then returns;
-the button is latched only on a choice of the user's own. Current visual acceptance debt is tracked only in
-`Current_Plan.md`.
+the button is latched only on a choice of the user's own. Open acceptance is tracked in the task pages.
 
 ## Schema-v6 contract: the Settings half and the older `.srtheme` file
 
@@ -185,6 +184,20 @@ permission to recreate hidden header authority.
 
 IDs are portable and never hold a path.
 
+On Linux, immutable DEB and AppImage launchers deploy missing curated assets through the Linux packaging owner before
+the product starts: absence-only, serialized across profiles, replacing nothing; an existing themes folder only gains
+the `.srappearance` files and `shipped-older-themes.txt` it lacks. The per-user installer replaces those files like the
+Windows ones. This is deployment, not a catalogue fallback: a failed deployment refuses launch loudly. Package
+installation never seeds root's home or writes settings, and removing one profile preserves peer and user data. The
+Linux plan owns implementation and acceptance; this does not establish shipping.
+
+A colour edit is the only per-theme override: the theme's file is never changed, every unedited value of both halves
+survives, and there are no hidden per-property override inheritances. A surviving specialized family field that holds
+its default is an implicit Inherit; only a really changed value is an explicit override. Visualizer's own line system is
+outside the generic decorative-stroke projection. The retained Context Menu takes the widget half's palette, projected
+once per display generation with the global card-shadow snapshot, never at menu open or per frame; optional indicator
+and arrow roles may inherit.
+
 ### One choice for the window and the widgets
 
 A user chooses one Appearance Theme; there is no second selection to link, unlink or mismatch.
@@ -236,30 +249,20 @@ by making the shell nearly opaque, which hid the material entirely (the light th
 role of a light theme and of every Frosted/Mica/Smoked theme holds 4.5:1 small / 3:1 large over its surface stack, over
 its material, over a black and a white desktop (`tools/theme_legibility.py`; compositing is affine in the desktop
 colour, so those two bound every wallpaper). Bar: `tests/test_theme_material_legibility_contract.py`. Dark themes on
-untinted Glass or a light Acrylic tint do not meet that bar over a bright wallpaper; that is recorded in
-`Current_Plan.md`, not hidden. (The four made on 22 Dec do meet it, through a half-dense `content.surface`.)
-Mirrors use the same stable-ID projection authority as the original pack. Dark-text
-light/light-metal Widget mirrors also establish a high-opacity light runtime card floor because, unlike the Settings
-HWND, runtime cards sit directly over arbitrary wallpaper. Regeneration must remain deterministic; mirrors change only
-when their semantic source/mapping intentionally changes.
-
-**Light themes reworked (22 Dec 2026, operator: "light themes have always looked bad").** They looked bad over dark
-wallpapers for one measured reason: the -20 % density calibration, right for dark Frosted and Mica, thinned a pale
-window until the desktop turned it mid-grey and took its colour. A pale material now keeps 90 %
-(`LIGHT_DENSITY_BASELINE`, the same table in `SurfaceContrast.js`, so cards follow). The recipe every light theme
-shares, for the next one: tint alpha about 236 and a saturated pale hue; near-white controls on it; **one solid deep
-colour with white text for the selected page**, a pale wash of it for the open bucket and selected row; one second hue
-for checked pills; borders, shadows and text in the theme's own dark hue, never neutral grey or black. The pack holds
-ten: the seven older ones keep their names and hues, and Porcelain Cobalt, Washi Vermilion and Garden Raspberry are new.
-Every text role holds its bar over black and white desktops; body text went from about 5:1 to 8:1 and better.
-
-What the whole family needed besides colours: a control that only follows a pale card keeps its own fill instead of
-sampling the wallpaper again (`ChildMaterialSurface.onPaleCard`; a material the user picked for it still applies);
-Weather's rain, humidity and wind glyphs have dark twins for dark ink; Borderless fields on pale themes lift toward
-white; the Studio's accent is the most saturated colour *that reads on a panel* (a pastel used to win and was darkened
-to grey, in two dark themes too) and its selected fill on a pale theme is a clean pastel of that accent; a light Widget
-mirror draws the media progress track in the border colour. Evidence:
-`.artifacts/evidence/settings/light_themes/20261222_rework/`.
+untinted Glass or a light Acrylic tint do not meet that bar over a bright wallpaper: that is the material, not a colour.
+(The four made on 22 Dec do meet it, through a half-dense `content.surface`.) **Light themes over dark wallpapers.** A
+pale material keeps 90 % density (`LIGHT_DENSITY_BASELINE`, the same table in `SurfaceContrast.js`, so cards follow):
+the -20 % calibration that suits dark Frosted and Mica turns a pale window mid-grey. The recipe every light theme
+shares: tint alpha about 236 and a saturated pale hue; near-white controls on it; **one solid deep colour with white
+text for the selected page**, a pale wash of it for the open bucket and selected row; one second hue for checked pills;
+borders, shadows and text in the theme's own dark hue, never neutral grey or black. Evidence:
+`.artifacts/evidence/settings/light_themes/20261222_rework/`. What the whole family needed besides colours: a control
+that only follows a pale card keeps its own fill instead of sampling the wallpaper again
+(`ChildMaterialSurface.onPaleCard`; a material the user picked for it still applies); Weather's rain, humidity and wind
+glyphs have dark twins for dark ink; Borderless fields on pale themes lift toward white; the Studio's accent is the most
+saturated colour *that reads on a panel* (a pastel used to win and was darkened to grey, in two dark themes too) and its
+selected fill on a pale theme is a clean pastel of that accent; a light Widget mirror draws the media progress track in
+the border colour. Evidence: `.artifacts/evidence/settings/light_themes/20261222_rework/`.
 
 ## One Appearance Theme
 
@@ -267,7 +270,6 @@ mirror draws the media progress track in the border colour. Evidence:
 (`ui/appearance_theme.py`, `.srappearance`), one catalogue (`ui/appearance_catalog.py`) and one stored choice
 (`appearance.selected_id`), with independently authored `settings.*` and `widgets.*` scopes. The native Windows Settings
 window and the retained Qt Quick widgets stay separate renderers; neither invents backdrop pixels to imitate glass.
-
 
 **Opening the catalogue** (`open_appearance_catalog`) reads the selected theme's file only, found by its name, before
 the first widget. The rest is read at Settings' idle in short slices, or by the first reader that needs the whole list.
@@ -293,9 +295,8 @@ the theme. Current theme work has no dependency on player packages or player scr
 
 ## Settings and Studio lifecycle
 
-The Dashboard and interactive saver already use `engine/settings_session.py`. Consult the
-[route inventory](../Future_Work/Live_Settings_L2_Readiness.md) and [contracts](../Contracts.md)
-for in-place application, targeted changes, fades and rebuild boundaries. Preserve strict teardown barriers.
+The Dashboard and interactive saver use `engine/settings_session.py`; [Contracts](../Contracts.md#physical-presentation)
+owns in-place application, fades and rebuild boundaries. Preserve strict teardown barriers.
 Keep the QWidget Settings shell and layered native backdrop. Project edits through the existing surface owners.
 
 Both Studios must conceal Settings after the first presented editor frame, keep it invisible and non-interactive
@@ -451,8 +452,8 @@ Off. The raw `NativeBackdropStyle.native_tint()` recipe and authoring files rema
 Settings, Studio and Foundry chrome consume this shared native request and combined Qt window fill. The explicit
 non-Windows underlay represents only the neutral blurred-desktop base; the same Qt fill applies the tint once.
 Analytic tools model the material tint and semantic stack once. One bounded per-theme projection cache is invalidated
-by the admitted override, so paint-time lookups perform no contrast search. Native visual acceptance belongs in
-`Current_Plan.md`; this transparency contract does not establish native rounded-corner clipping.
+by the admitted override, so paint-time lookups perform no contrast search. Native visual acceptance belongs to
+the task pages; this transparency contract does not establish native rounded-corner clipping.
 
 All enabled Settings materials use `SetWindowCompositionAttribute` / `WCA_ACCENT_POLICY` state 3 on the existing
 layered Qt HWND. The native adapter still exposes state 4 as a primitive, but the shared Settings composition request
@@ -640,31 +641,13 @@ a square corner's is 0). Evidence: `.artifacts/evidence/settings/native_corners/
 `20261111_summary/corner_table.json`; corner crops and comparison sheets only); real wallpapers (`uwyTD.jpg`,
 `Usu_Underwater_Lab_1440p.png`), Alpine Observatory (Mica, dark) and Pearl Blush (Frosted, light).
 
-Forged edge, by border width (per corner, all four theme/background cases alike):
+**Rejected: thicker borders.** Within +2 px they shrink the old corner-colour wedge only by squaring the outer corner,
+and remove it only at 100 %, where the corner is then square. The width stays 4 px.
 
-| DPR | width | escape px (all forged camouflage) | painted-edge leg | nominal-arc changed px |
-|---|---|---|---|---|
-| 150% (real) | 4 px / +1 / +2 device px | 5 / 3 / 1 | 3.27 / 2.42 / 1.62 px (nominal 9.75) | 21 / 21 / 21 |
-| 100% (emulated) | 4 px / +1 / +2 | 3 / 1 / **0** | 2.18 / 1.34 / **0.58** px (nominal 6.5) | 8 / 8 / 8 |
-| 200% (emulated) | 4 px / +1 / +2 | 8 / 6 / 3 | 4.36 / 3.50 / 2.69 px (nominal 13) | 34 / 34 / 34 |
+**Rejected: a native rounded region**, before or after the AccentPolicy call: Windows clips Qt's painting to it with an
+aliased staircase but still composes the material across the whole rectangle.
 
-The worst escape difference stayed 224-251 on light themes and 62-72 on dark themes until the last pixel went.
-**Rejected: thicker borders.** Within the operator's +2 px they shrink the camouflage wedge only by squaring the
-outer corner; they remove it only at 100%, where the corner is then square (leg 0.58 px). The width stays 4 px.
-
-**Rejected: a native rounded region set before the AccentPolicy call** (`CreateRoundRectRgn` at the nominal radius,
-`SetWindowRgn`, then Accent on the regioned HWND; `GetWindowRgn` reports COMPLEXREGION). Windows clips Qt's painting
-to the region with an aliased staircase but still composes the material across the whole rectangle (worst
-difference 57-58 on the light wallpaper, 12-13 on the dark). Same result as the region applied after Accent (9 Nov).
-
-**Shipped: see-through corners** (above). Native, 150%, the same four cases (`20261111_settings_150_see_through`,
-`*_forged_vs_see_through.png`): the corner outside the border shows only the material, the border is round and
-antialiased, the camouflage speck and the inner line are gone; worst escape difference falls from 225-251 to 71-86 in
-the three cases with a light theme or a light wallpaper and from 72 to 41 in the dark/dark case (what remains is
-material plus the border's antialiasing). The Studio is proven off-screen (`20261111_offscreen_see_through`, a
-never-shown render of the real shell): its corner alpha outside the border is 1 where it was 255. Its native capture
-showed no Quick scene until 22 Dec: the tool never revealed the cloaked window. It does now.
-
+**Shipped: see-through corners** (above). The Studio is proven off-screen: its corner alpha outside the border is 1.
 Settings shadows remain under `ui/widgets/control_shadow.py`; ThemeSpec supplies their semantic visual parameters.
 Runtime screensaver widget shadow authority is separate. A control's body cast (`_BodyShadowEffect`) draws the control
 through `drawSource` (exact), except inside another effect (a `StyledPopup`'s body carries a drop shadow): there
@@ -845,51 +828,5 @@ across the row's free space.
 
 ## M4 Unified Appearance Theme: design detail
 
-(The live boxes are `Docs/Tasks/Design/M4_Appearance.md` and `Docs/Tasks/Appearance.md`. Status: the schema, roles,
-projections, catalogue, single choice and conversion are built, `[~]`; the colour fixes and the Themes page controls are
-planned.)
-
-- **Semantic completeness alongside unification (operator, 18 Nov):** use the [static source
-  inventory](../Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md) to review fixed colours, alpha, tint and
-  independent Settings/widget/fullscreen surfaces, then give missing eligible elements typed roles **where the
-  element genuinely has an authored surface/ink purpose**, especially the Media Control Bar (distinct from the Media
-  card), volume child, branded headers, seekbar track/fill and overlay controls. Seed every new role with the
-  **effective visual value the element renders today**, including existing style overrides, so the default unified
-  theme is visually unchanged unless the operator explicitly requests a change. Preserve fullscreen Now Playing’s
-  two fill-opacity biases as neutral-zero adjustments on the resolved Normal semantic alpha, not new standalone
-  colour authority or preset metadata. Preserve shared renderer/semantic ownership and per-element
-  inheritance/Normal overrides; avoid indiscriminate material passes for decorative lines, tiny fills or
-  already-correct surfaces. Prove baseline parity with before/after pixels before re-authoring aesthetics.
-- **Media application-volume child border thickness becomes semantic at M4 (operator, 19 Nov):** introduce an
-  authored, typed `media.volume.outline.width` thickness role shared by both the vertical track and its filled-level
-  outline, and use the current **2.5 logical px** as the unified-theme baseline. The Widgets → Media → Volume
-  Control **Outline Width** setting, added before M4, must then become an explicit override of that role; an
-  untouched/default value must inherit the theme instead of freezing all users at 2.5 px. Preserve non-default
-  user-authored widths across migration, including zero (intentional no outline). Keep the material-border 20% alpha
-  adjustment and the single-stroke clipping behavior independent of thickness. Confirm round-trip, theme
-  switch/reset, DPI scaling, both alignment sides, Normal/material states and no new renderer or capture.
-- **Hierarchical sub-semantics (operator, 20 Nov), if architecture and cost allow.** Each role (for example
-  border: colour, thickness, surface) has an overarching semantic, and each element (a widget's border, the volume
-  child's outline) may carry an optional sub-semantic that takes authority for that element when provided.
-  - Design check first: resolve the hierarchy once, at theme load and on change, into flat per-element values,
-    so drawing reads one value with no per-frame lookup chain. Record the cost (zero recurring work) and the
-    precedence: element sub-semantic, then role semantic, then theme default, then user Style Override where exposed.
-  - Defaults: no sub-semantic is authored where today's look comes from the role. Where an element differs today,
-    its sub-semantic reproduces that, so the regenerated themes render as now (pixel comparison per theme).
-- **Theme-authored legibility guard per eligible surface:** evaluate a typed semantic on/off (and inheritance
-  precedence) for the guard/legibility panel, resolving theme default -> user Style Override if that component
-  exposes one -> material child, with no duplicate shader or capture. Defaults mirror **current effective
-  per-component states**: the ordinary Media card keeps its guard; the volume child and Media Control Bar do not
-  have theirs restored by accident. Do not apply a global switch that disables guards on unrelated cards or
-  sacrifices necessary contrast; prove light/dark/bright-scene ink accessibility and independently configurable
-  card/child guards.
-- The curated themes, the user's own and Custom are converted without any change of look (22 Dec). **The colours were
-  corrected after that, on their own [~]:** in 40 of the 117 shipped widget pairs the accent stayed under 4.5:1 on the
-  card or its panel (Royal Orchard 1.56, Tungsten Brass 2.08, Lantern Grove 2.39), and three headers' labels just under
-  it on their fill. Each accent became lighter in a perceptual space (Oklab) until it read, as strongly coloured for its
-  new lightness as before; the roles that carry the same colour as an ink or a graphic went with it (progress, volume
-  fill, menu marks), borders and surfaces of that colour stayed. The accent is now a graphic well over 3:1 everywhere,
-  and the ink correction has little left to do, so an accent no longer collapses toward the card text.
-  `tools/theme_legibility.py` finds no failing card role in any shipped theme. Its Settings part still names the text
-  over see-through windows (Glass and Acrylic over a white desktop): that is the material, not a colour. Pictures:
-  `.artifacts/evidence/settings/theme_studio/20261222_colour_corrections/`.
+`Docs/Tasks/Design/M4_Appearance.md` and `Docs/Tasks/Appearance.md` own the design, the operator's words on semantic
+completeness, sub-semantics, legibility guards and the Media volume outline, and the open boxes.

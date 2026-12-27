@@ -16,7 +16,6 @@ No generated copy of the defaults is checked in; `defaults_snapshot_builder.py` 
 stored, migrated and changed: [Settings architecture](../Architecture/Settings_Architecture.md). Normal/Screensaver
 defaults are base authority; Dashboard is base plus compact differences.
 
-
 ## Canonical-default authority rules
 
 A user-facing product default exists in exactly one place: `core/settings/default_settings.py` (plus the
@@ -55,17 +54,13 @@ Retain a literal only when its exact value is independently contractual. Annotat
 or cadence; if it could be mistaken for a product default, label it `TEST INPUT, NOT A DEFAULT GOLDEN` and calculate
 later expectations from the fixture value.
 
-Collapsible Settings bucket identity is canonical under `ui.gmail_bucket_states`, `ui.widget_bucket_states` and
-`ui.visualizer_bucket_states`, and every canonical bucket starts closed. Those three maps are deliberately **sparse
-persisted state**: canonical defaults enumerate valid identities, while storage contains only the currently open
-identity for each local accordion scope. Missing entries mean closed. `SettingsManager` must not deep-fill these sparse
-subtrees on startup. Fresh runtime-store projection, Reset and SST replace-import likewise omit the all-closed maps
-rather than re-emitting a full false representation. Legacy full boolean maps are accepted and normalized to one winner
-per local scope; the next bucket interaction writes the sparse form. Nested card buckets (for example Steam
-Layout/Appearance/Content) coordinate inside their parent card rather than closing that parent. The Visualizer Technical
-AGC/Transient leaves and the outer Advanced / Technical disclosures are retired (`ui.visualizer_tech_bucket_states`,
-`ui.visualizer_tech_states`, `ui.visualizer_adv_states`; AC-23): no builder constructs them, and
-`project_settings_bucket_context` drops their stored members once.
+Settings bucket identity is canonical under `ui.gmail_bucket_states`, `ui.widget_bucket_states` and
+`ui.visualizer_bucket_states`, and every bucket starts closed. The maps are **sparse persisted state**: the canonical
+defaults enumerate valid identities, storage holds only what is open (one editing path, the current one:
+[Settings bucket persistence](../Architecture/Settings_Bucket_Persistence_Contract.md)), a missing entry means closed,
+and `SettingsManager` must not deep-fill these subtrees. Fresh projection, Reset and SST replace-import omit all-closed
+maps. Old full boolean maps and retired disclosure maps are input only
+([Persisted input](../Architecture/Persisted_Input_Compatibility.md)).
 
 ### Schema admission is not runtime initialization
 
@@ -95,8 +90,7 @@ own owner-specific tests.
 The reviewed standard/Screensaver baseline is intentionally conservative about screen space and capability cost:
 
 - Theme: `appearance.selected_id`, the shipped `Default Dark [Single] [Glass]`;
-- all canonical Settings bucket state starts collapsed; sparse bucket persistence begins with no remembered open
-  identity;
+- every Settings bucket starts closed;
 - every ordinary/Visualizer widget monitor route in the standard profile starts on **Display 1**; changing a route does
   not change that widget's `enabled` state;
 - Dashboard is a deliberate profile exception and preserves its established monitor routes through
@@ -104,11 +98,9 @@ The reviewed standard/Screensaver baseline is intentionally conservative about s
 - Weather remains enabled with blank location (`""`), leaving location discovery/onboarding user-specific rather than
   baking a city into product defaults;
 - Gmail remains enabled and starts on Display 1;
-- Spotify Visualizer remains enabled and starts in **Bubble**; its existing Media/now-playing admission keeps it dormant
-  when there is nothing to visualize. Which modes start enabled is `widgets.spotify_visualizer.mode_activation` in
-  `default_settings.py` (22 Dec: Bubble, Extruded Bubble, Oscilloscope, Spectrum and Waveform Ribbon). The others, Voxel
-  Sphere and Neon Lake (`shockwave_grid`) included, are standard registered modes that start disabled, not hidden
-  product exceptions;
+- the Visualizer is enabled, and its Media/now-playing admission keeps it dormant when there is nothing to visualize.
+  The mode a new profile opens on and the modes that start enabled are values of `default_settings.py`
+  (`widgets.spotify_visualizer.mode`, `.mode_activation`); a mode that starts disabled is a standard registered mode;
 - Transitions start in Random mode through canonical `transitions.random_always=True`; `transitions.type` remains the
   remembered manual selection and must not be rewritten to the retired `"Random"` sentinel.
 
@@ -146,7 +138,6 @@ Transition repair is canonical settings repair, never renderer substitution: zer
 repairs Crossfade activation; Random + empty effective saved pool disables Random and persists deterministic
 activated manual selection while preserving saved pool membership; final runtime admission revalidates.
 
-
 ## Adding/removing capability defaults without losing dormancy
 
 ### Widget family
@@ -178,19 +169,18 @@ Adding/removing a transition updates those authorities together and keeps regist
 parity tests green. Dynamic import dormancy does **not** exempt the implementation module/resources from
 frozen-build packaging visibility.
 
-## 5.0.0 installer reset/import compatibility
+## Installer reset and old input
 
-For the 5.0.0 compatibility boundary, the Standard and Dashboard installer `resetsettings` task defaults ON. A selected
-reset must remove both the profile's settings files (`settings_v3.json`, `settings_v3.visualizer.json`,
-`settings_v3.terrain.json`, `settings_v3.commit.json` and the older `settings_v2.json`) and that profile's pre-JSON Qt
-`QSettings` registry tree; deleting JSON alone is not a reset because first launch can import the legacy registry state
-again. Diagnostic deliberately remains opt-in because it consumes the ordinary Screensaver profile.
+The Standard and Dashboard installer `resetsettings` task is offered and is off by default
+(`tests/test_installer_v5_reset_policy.py`). A selected reset must remove both the profile's settings files
+(`settings_v3.json`, `settings_v3.visualizer.json`, `settings_v3.terrain.json`, `settings_v3.commit.json` and the older
+`settings_v2.json`) and that profile's pre-JSON Qt `QSettings` registry tree; deleting JSON alone is not a reset because
+first launch can import the legacy registry state again.
 
 If reset is not selected, valid legacy state is intentionally migrated, canonical missing leaves are filled, known
 aliases/schema are normalized, and validation repairs known invalid values. Malformed JSON or a non-mapping snapshot is
 treated as a load failure and regenerates canonical defaults. A syntactically valid historical value outside known
-migration/validation rules can survive by design, so v5's default-checked installer reset is the safe compatibility
-baseline rather than a substitute for ongoing schema validation.
+migration/validation rules can survive by design; the reset does not replace ongoing schema validation.
 
 ## Reset / import safety
 
@@ -296,10 +286,5 @@ Authored widget defaults remain baseline under CUSTOM; committed CUSTOM geometry
 start empty in checked-in defaults. Family deactivation preserves saved layout/detail. Preview Cancel restores
 prior live state when not committed.
 
-## Post-sanitization settings authority
-
-The Quick-era family/transition activation defaults, Random/pool defaults and retired-presentation schema handling are
-current destination behavior. Duplicate/shadow product-default owners are forbidden and the whole-first-party-Python
-anti-fragmentation audit enforces that boundary. Cleanup may delete caller-dead residue only after exact use/caller
-proof; it must not silently redefine reset/default behavior. Any future default change follows the safe-default workflow
-above.
+Cleanup may delete caller-dead residue only after exact use and caller proof, and never silently redefines reset or
+default behaviour.

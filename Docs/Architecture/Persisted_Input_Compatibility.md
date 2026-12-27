@@ -405,10 +405,11 @@ without the safe path below.
   hard rejection (`load_custom_layout_map` drops any `version != 2`); there is
   **no** v1 migration path to remove, and adding one would *widen* compatibility.
   `CUSTOM_LAYOUT_RESTORE_VERSION = 1` is current, not debt.
-- **Settings bucket normalization.** Sparse-true on disk, fully enumerated /
-  fail-loud in memory, one open bucket per scope
-  (`core.settings.ui_bucket_state.normalize_single_open_bucket_states()`). Do
-  not complicate it to reject harmless old `false` members.
+- **Settings bucket normalization.** Sparse-true on disk, fully enumerated / fail-loud in memory. Old input with
+  several open members is cut to one per scope (`core.settings.ui_bucket_state.normalize_single_open_bucket_states()`);
+  what Settings then remembers is one editing path
+  ([Settings bucket persistence](Settings_Bucket_Persistence_Contract.md)). Do not complicate it to reject harmless old
+  `false` members.
 - **Retired Visualizer disclosure schemas (7 Nov, AC-23).** `ui.visualizer_adv_states`,
   `ui.visualizer_tech_states` and `ui.visualizer_tech_bucket_states` (and the `:rainbow` / `:bar_appearance` members
   of `ui.visualizer_bucket_states`) had no live builder. Canonical defaults no longer declare them; an old profile's

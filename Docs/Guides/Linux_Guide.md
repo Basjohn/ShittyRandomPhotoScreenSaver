@@ -400,24 +400,20 @@ socket, which can belong to a different daemon than the D-Bus name, and a refuse
 
 ### Isolated source and testing
 
-Use a Linux-native directory under the Debian home (for example `~/SRPSS-testing/<task>/<commit>`); the
-lead chooses and records the actual path. Stage an exact commit (or a separately recorded working diff)
-from the lead's assigned Windows worktree, using a controlled archive/export or clone. Do not execute
-Linux tooling against `/mnt/f/Programming/Apps/ShittyRandomPhotoScreenSaver` or copy `.git` worktree
-pointers, Windows `.venv`, junctions, generated binaries, credentials or real Settings. Stage only needed
-source and explicitly approved test resources; use synthetic profiles and approved test-owned fixtures.
-Record the commit, source provenance, Python/Qt, native ABI, module hash and target backend. Do not
-push or create an external branch merely to move files. The normal lead worktree remains the source owner.
+The isolation rules are [the guardrail's section
+9](../Guardrails/Linux_Compatibility.md#9-wsl--windows-host-development-isolation). Use a Linux-native directory under
+the Debian home (for example `~/SRPSS-testing/<task>/<commit>`) and stage an exact commit (or a separately recorded
+working diff) with a controlled archive, export or clone; never run Linux tooling against `/mnt/f/...`. Record the
+commit, source provenance, Python/Qt, native ABI, module hash and target backend.
 
-Enter Debian from PowerShell with `wsl -d Debian`, then from the staged directory run the applicable
-commands in §6/§8. For noninteractive agent invocation, call the staged interpreter or a checked-in/
-task-owned script by explicit Linux path using `wsl.exe -d Debian -- <command> <arguments>`; use simple
-foreground calls within existing agent execution rules. Run `--help` before a tool's first use.
-Use a separately staged GitHub-built Linux native module once the port admits one. No local agent native
-compilation or frozen product build. The private Xvfb harness is preferred; visible WSLg windows use the
-operator's existing visible-run approval rule. Do not launch competing tests on the same Xvfb display or
-profile. Treat accelerated WSLg and software Xvfb as different evidence, neither as native desktop
-performance/pacing. Use only test-owned audio/DBus sessions where feasible.
+Enter Debian from PowerShell with `wsl -d Debian`, then from the staged directory run the applicable commands in §6/§8.
+For noninteractive agent invocation, call the staged interpreter or a checked-in/ task-owned script by explicit Linux
+path using `wsl.exe -d Debian -- <command> <arguments>`; use simple foreground calls within existing agent execution
+rules. Run `--help` before a tool's first use. Use a separately staged GitHub-built Linux native module. No local agent
+native compilation or frozen product build. The private Xvfb harness is preferred; visible WSLg windows use the
+operator's existing visible-run approval rule. Do not launch competing tests on the same Xvfb display or profile. Treat
+accelerated WSLg and software Xvfb as different evidence, neither as native desktop performance/pacing. Use only
+test-owned audio/DBus sessions where feasible.
 
 ### Health check at head (lead)
 
@@ -448,30 +444,23 @@ test stage and verify its commit/profile/hash before extraction. Use `tools/linu
 product (private HOME/XDG profile); the native-aware smoke now verifies carried native identity/Qt origins and runtime
 bytes, native visualizer draw/swap plus interior native background observations and a nonfailed completed transition
 outcome in a clean trace, detailed wallpaper and Settings liveness. It uses explicit xcb on private Xvfb, not a WSLg
-window. Choose `--backend vulkan|opengl` to run only the needed case. Cumulative background observations
-are smoke evidence, not exact transition pixel parity; actual frozen execution remains unproved until a product is built
-and this check passes. Do not run a destructive install/uninstall on the operator's real Debian home. DEB
-package-manager tests belong in a disposable clean runner/container or specifically approved isolated instance.
-AppImage's [FUSE fallback](https://docs.appimage.org/user-guide/troubleshooting/fuse.html) is extraction, which does not
-establish normal mount/launch; Flatpak's [sandbox
-permissions](https://docs.flatpak.org/en/latest/sandbox-permissions.html) must be verified per feature rather than
-assumed. These formats are planned, not existing SRPSS CLI options.
+window. Choose `--backend vulkan|opengl` to run only the needed case. Cumulative background observations are smoke
+evidence, not exact transition pixel parity; a frozen product is proved only by running this check on that build. Do not
+run a destructive install/uninstall on the operator's real Debian home. DEB package-manager tests belong in a disposable
+clean runner/container or specifically approved isolated instance. AppImage's [FUSE
+fallback](https://docs.appimage.org/user-guide/troubleshooting/fuse.html) is extraction, which does not establish normal
+mount/launch; Flatpak's [sandbox permissions](https://docs.flatpak.org/en/latest/sandbox-permissions.html) must be
+verified per feature rather than assumed. DEB and AppImage are built products (§7); Flatpak is not built.
 
 ### Release the resources when finished
 
-Close only the task's processes, reap its private display/IPC, copy the small evidence receipts through
-the lead, and verify no other agent or operator is using Debian. Then, from Windows:
+Ownership, cleanup and what never to touch: [the guardrail's section
+9](../Guardrails/Linux_Compatibility.md#9-wsl--windows-host-development-isolation). When the task is done, from Windows:
 
 ```powershell
 wsl --terminate Debian
 wsl -l -v
 ```
-
-WSL2 may retain VM memory while running; closing a terminal is not proof it stopped. Termination releases
-Debian's workload, but other distributions may still keep the shared VM resident. Never use `wsl --shutdown`
-for this task, terminate other distributions, alter global memory/CPU settings or disturb the operator's
-Android emulator. If Debian is in use, defer termination and journal the remaining processes/ownership.
-On interruption the next lead checks the journal and cleans up only the task's resources.
 
 ### Packaged native diagnostic
 

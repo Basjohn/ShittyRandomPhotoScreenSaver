@@ -28,7 +28,7 @@ Do not ask one scalar to mean all of these things:
 
 A source that is excellent for one job may be actively harmful for another. Sphere became healthy only after admission,
 particle velocity, particle population, sustained fullness and visual interpolation stopped sharing false authority.
-Bubble/Blob repeatedly hit the same class of error through support/overdrive/event coupling.
+Bubble (and the retired Blob) repeatedly hit the same class of error through support/overdrive/event coupling.
 
 ---
 
@@ -85,9 +85,9 @@ passed through Spectrum-oriented shaping, temporal bar smoothing and AGC/play-ra
 onset detector depend on another mode's display signal. The accepted path uses the already-computed, temporally
 unsmoothed, pre-shape/pre-AGC analysis spectrum instead.
 
-Conversely, raw/pre-AGC is **not** automatically better everywhere. Bubble/Blob proved that pushing hotter raw pressure
-through downstream math tuned for a cooler smoothed signal simply changes “dead” into “blown out.” Source choice and
-response math must be calibrated together.
+Conversely, raw/pre-AGC is **not** automatically better everywhere. Bubble (and the retired Blob) proved that pushing
+hotter raw pressure through downstream math tuned for a cooler smoothed signal simply changes “dead” into “blown out.”
+Source choice and response math must be calibrated together.
 
 ### 2B. No adaptivity: the same music draws the same response (binding)
 
@@ -342,13 +342,12 @@ Nothing per-beat touches speed: a ±10% transient nudge on travel still made it 
 operator read it as fast/slow/fast/slow (2026-10-04). Classify passages by 2 s windows when measuring, not by single
 frames.
 
-**The pulse is height, and it settles gently (DevCurve, operator 2026-10-04).** Each layer's reaction rises with a
-hit within ~45 ms and settles over ~0.65 s, timed in seconds. A per-frame blend (0.30) fell as fast as it rose
-(~50 ms), so every beat pumped the swing 14–29% and the curves read fast/slow/fast/slow. Measured on the recordings,
-the asymmetric envelope halves the beat-scale pumping and makes the steepest falls ~3× gentler, at ~15–25% more
-mean swing (the height lingers between hits). Never convert a per-frame blend factor into "smoothing" without dt:
-it changes with frame rate. (Superseded in part 2026-11-05: the heights now pass two cascaded stages — see
-§13D "DevCurve" — because that envelope's input was pinned and its single fast attack jumped the velocity.)
+**The pulse is height, and it settles gently (DevCurve, operator 2026-10-04).** Each layer's reaction rises with a hit
+within ~45 ms and settles over ~0.65 s, timed in seconds. A per-frame blend (0.30) fell as fast as it rose (~50 ms), so
+every beat pumped the swing 14–29% and the curves read fast/slow/fast/slow. Measured on the recordings, the asymmetric
+envelope halves the beat-scale pumping and makes the steepest falls ~3× gentler, at ~15–25% more mean swing (the height
+lingers between hits). Never convert a per-frame blend factor into "smoothing" without dt: it changes with frame rate.
+DevCurve's heights pass two cascaded stages (§13D "DevCurve"): one fast attack made velocity jump.
 
 ### Slow sustained response
 
@@ -410,9 +409,9 @@ when an explicit idle lane can own that behavior honestly.
 
 One-shot events must remain one-shot.
 
-Bubble/Blob historically reused recent scheduler events with `peek_latest(...)` every frame. One valid event then
-behaved like a sustained level for its entire max-age window, repeatedly re-authorizing burst/overdrive/stage lanes. The
-result looked “reactive” in logs but was actually a fake permanently-hot state.
+Bubble (and the retired Blob) historically reused recent scheduler events with `peek_latest(...)` every frame. One valid
+event then behaved like a sustained level for its entire max-age window, repeatedly re-authorizing burst/overdrive/stage
+lanes. The result looked “reactive” in logs but was actually a fake permanently-hot state.
 
 Rule:
 
@@ -658,9 +657,9 @@ moved, and the replacement of stored references, belong to `Docs/Guides/Visualiz
 - **The quiet handle sets the floor of contraction.** Breathing's quiet handle 0.05 puts large rest at 0.71 of
   nominal, so no envelope change can contract further; measure presets at their own handles and report it.
 
-State (2026-10-24, after block normalisation and the knee/gate change): at block 512 large p95/p05 is
+After block normalisation and the knee and gate change, at block 512 large p95/p05 is
 2.5–4.6× (2D 2.6–9×), range 0.62–1.93 vs 2D 0.73–1.01, top reversals 0. anything_mixed2 stays below 2D range
-(0.62 vs 0.88) because its median sits high. Evidence: `Docs/Reference/Extruded_Bubble/Investigation.md` §65–66.
+(0.62 vs 0.88) because its median sits high. Evidence: `Docs/Historical_Work/Investigation.md` §65–66.
 
 ---
 
@@ -729,9 +728,8 @@ These held across EB's input, breathing, flow, collision and drift work. Each co
   passages but moved 2-4% with the beats. A separate surge (onsets that stand out from the recent ones, eased in
   over ~0.1 s, released over ~0.3 s) pushes toward the loud handle; leave headroom under the handle for it.
 - **Music sends ~10 onsets a second.** A response to every onset with a half-second release is a constant offset,
-  not pulses: respond to accents (weight above the recent mean). **Superseded 7 Nov for sizing (§2B):** standing
-  out from the recent onsets may ADMIT an accent; its size is read on the fixed scale, never from its weight above
-  the recent mean (per-kind running-mean contrast muted mid-song kicks, §13D).
+  not pulses: respond to accents. Standing out from the recent onsets may ADMIT an accent; its size is read on the
+  fixed scale, never from its weight above the recent mean (§2B; a running mean per kind muted mid-song kicks).
 - **Rank quiet/loud by the passage, not the instantaneous value** (it snaps to 0 between beats, so its "quietest
   fifth" is beat gaps inside loud music).
 - **Handles that cannot cross must hold one ordered quantity.** A rest depth and a crest on one Range forced the
@@ -740,7 +738,7 @@ These held across EB's input, breathing, flow, collision and drift work. Each co
 ## 13D. Motion, reach, texture and cost lessons (Waveform Ribbon, 2026-11-05)
 
 Mode-neutral lessons from making Waveform Ribbon's reaction and look acceptable. The Waveform-specific mechanism,
-constants and gates are in `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` → Current reaction model; the owner is
+constants and gates are in `Docs/Reference/Waveform_Ribbon.md` → Current reaction model; the owner is
 `core/waveform_ribbon_dynamics.py`.
 
 **Judge motion in time, not in stills**
@@ -791,23 +789,17 @@ constants and gates are in `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` �
   the view. Normalise what is published to the energy one swell carries, and check the share of rim pixels at 255 and
   the response's swell-to-elsewhere contrast per preset, not only the peak. Size every view-dependent quantity (birth,
   floor lift, its lookahead) from the same visible span, in units of the mode's own envelope.
-- **Clear an obstacle with placement, never by shrinking the reaction.** When swells reached the view at strength,
-  their troughs hit the floor; bounding the swell's gain kept them clear but cut peak kicks by up to a third. Raising
-  the whole-object lift's limit cleared the same troughs with kicks identical per kick (the lift is a pure offset).
-  Classify residual contact by cause (limit reached vs follower still easing) before changing the follower.
-  **Measure every edge the placement moves toward:** that higher limit pushed crests out of the card's top (lead review
-  6 Nov: clipped frames 9% -> 66%), which no floor measure showed. A whole-frame "bright pixels in the top rows" count
-  also counts sparks drifting up; separate crest clipping (a wide bright run) from spark density before tuning the
-  ribbon against it.
-  **Superseded 7 Nov: floor first, the top takes back a bounded share.** The 6 Nov rule (top edge first, floor second:
-  keep the limit the top allows, accept brief floor contact) left the visible lower edge through the floor on 7-72% of
-  music ticks, and the operator ranks that worse: "We'd rather it goes a bit higher when it has to than clips." The
-  rule now: the lift may rise as far as the floor needs (Waveform: `TROUGH_LIFT_MAX` 3), and the card's real top edge
-  may take back at most a fixed share of that lift (`TOP_GIVE_BACK` 1.5), chosen by sweeping it on recorded continuous
-  play at the smallest card you support while measuring **both** edges per preset (floor contact, and crests above the
-  top in the model and on rendered frames). When a preset's body is taller than the card holds, no placement fixes
-  both edges: report it as authoring, never shrink the reaction to fit. A floor meant to yield (Waveform's Floor Give)
-  keeps its former limit.
+- **Clear an obstacle with placement, never by shrinking the reaction.** When swells reached the view at strength, their
+  troughs hit the floor; bounding the swell's gain kept them clear but cut peak kicks by up to a third. Raising the
+  whole-object lift's limit cleared the same troughs with kicks identical per kick (the lift is a pure offset). Classify
+  residual contact by cause (limit reached vs follower still easing) before changing the follower. **Measure every edge
+  the placement moves toward** (a higher limit once pushed crests out of the card's top, which no floor measure showed);
+  separate crest clipping (a wide bright run) from spark density. **The order is floor first** (the operator: "We'd
+  rather it goes a bit higher when it has to than clips"): the lift may rise as far as the floor needs (Waveform:
+  `TROUGH_LIFT_MAX` 3), and the card's real top edge may take back at most a fixed share of it (`TOP_GIVE_BACK` 1.5),
+  chosen on recorded continuous play at the smallest card supported, measuring **both** edges per preset. Keeping the
+  top edge first left the lower edge through the floor on 7-72 % of music ticks. Where a preset's body is taller than
+  the card, report it as authoring, never shrink the reaction. A floor meant to yield (Floor Give) keeps its own limit.
 - **Keep the travelling feature legible.** Geometry and look should follow the *fresh* energy (a short-fade copy of
   the field), or overlapping old energy piles into a uniform inflation or a glow parked at the emitter. Check the
   feature's median/max over the visible span on dense real music, and that successive beats stay separate bands.
@@ -844,21 +836,15 @@ constants and gates are in `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` �
 - **Measure drive distributions, not one song:** p05/p50/p95 and time above 0.9 of every geometry drive, as a
   fraction of its authored Range, on several real recordings including sustained loud and soft passages. A drive
   that never leaves the middle of its Range wastes the authoring.
-- **Superseded 6 Nov: no adaptive response gain.** Dividing a geometry drive by a remembered recent peak is the
-  "slowly falling peak" §2A rejects: on recorded music with a spliced 5 s break it sized the following 10 s 5-9% up,
-  and it re-normalises a long quieter passage. Map the routed target with a FIXED function on the real-music scale and
-  let each target's Range be the authored reactivity. Calibrate it to what the replaced path VISIBLY did, not hotter:
-  fit gain x target^curve to the paired output/target quantiles on long recordings played back to back, ease the top
-  toward where it landed sustained loud passages (Waveform: .92). **Superseded 7 Nov:** the phrase-scale swings were
-  then "restored" by widening each drive about a learned 3 s mean of itself, behind a learn-rate gate that collapsed
-  at every presence dip (below .5 on 39% of music ticks): the same soft->loud step drew x1.0 to x3.4 depending on that
-  gate, and a loud passage started big and shrank as the mean caught up. Removed; swings come from a release that lets
-  go (below) and fixed placement, never from a mean. A hotter curve (lead review
-  6 Nov) pinned Pulse Strength (3 s contrast -34..-39%), flattened passages and pushed crests out of the card; a drive
-  parked in the easing knee loses contrast even when it never pins, so check each drive's own 3 s contrast, not only the
-  visible size. Gate the result per preset against main: visible size p10/p50/p90, 3 s contrast, time near the top,
-  kicks per time bin, the card's top edge. Waveform's remembered-peak path and its opt-in Adaptive Response control
-  were retired 7 Nov (`visualizer_retired_modes`); add no adaptive path (§2B).
+- **No adaptive response gain** (§2B). Dividing a drive by a remembered recent peak or widening it about a learned mean
+  re-normalises a long quieter passage ("it swelled up to full power when the song went quieter"), and no hold on that
+  memory rescues it. Map the routed target with a FIXED function on the real-music scale and let each target's Range be
+  the authored reactivity. Calibrate it to what the replaced path VISIBLY did, not hotter (fit gain x target^curve to
+  paired quantiles on long recordings played back to back; ease the top toward where sustained loud passages landed): a
+  hotter curve pinned Pulse Strength, flattened passages and pushed crests out of the card, and a drive parked in the
+  easing knee loses contrast even when it never pins, so check each drive's own 3 s contrast. Swings come from a release
+  that lets go (below) and fixed placement, never from a mean. Gate per preset: visible size p10/p50/p90, 3 s contrast,
+  time near the top, kicks per time bin, the card's top edge.
 - **A break is a test of every running reference.** Splice 2-5 s of near-silence into recorded music (scale the PCM,
   re-analyse it through the production chain) and compare what follows against the unbroken clip per layer: engine
   adaptive sensitivity (Waveform's raw lanes and bus loudness are before it: no effect), the bus (its passage level
@@ -869,19 +855,6 @@ constants and gates are in `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` �
   eased roll-speed impulse, spark births on the swell), on the fixed reward scale, never a clamped confidence. Bound
   any continuous channel per kick against its own base (Waveform: at most 15% of the roll's speed): unbounded, dense
   kicks overlapped into a sustained ~2x spin. Measure the mean and the acceleration tail in loud songs, not one kick.
-- **Historical (the opt-in Adaptive Response this applied to was retired 7 Nov; there is no gain memory to hold, §2B).**
-  Kept as the record of why holding a memory does not rescue an adaptive gain. It held the gain's memory through a
-  quieter PASSAGE, never through beat gaps. A 30 s relaxation re-normalises a
-  quieter passage back up to loud reach within one verse (a passage at 70% of the loud input reached Pulse Strength .88
-  against the loud passage's .87 after 25 s): "it swelled up to full power when the song went quieter". Keying a
-  longer memory to the drive being below its peak is wrong: a drive sits below its peak between almost every pair of
-  beats, so that held ALL music (a global retune; Preset 1's late kicks fell .58 -> .45). Key it to a slow level that
-  never dips between beats (Waveform: the published passage held over seconds, against the loud level the peaks were
-  set at; held only below .8 of it, fully at .7). On five recorded songs back to back it engaged on 15% of music ticks,
-  sustained-loud kicks stayed identical to no hold at every time in song, and quieter-section kicks moved 1-4%. The 60 s
-  clips hold little long-form contrast (the memory sat near its floor on them): prove the benefit with a long synthetic
-  quieter passage after loud phrases, with a negative control, and the no-mute side on the recorded clips. Also keep
-  the gain itself honest: with it off (fixed calibrated targets) every kick on the same clips was 30-50% smaller.
 - **Judge reactivity in continuous play, not in a song's first seconds.** Replay whole songs back to back without a
   reset and tabulate each onset's response by time in song and by passage. Two stacked adaptations (an onset already
   measured against an adaptive threshold, then judged again against a running mean of its own kind) muted every
@@ -1001,12 +974,11 @@ Read these for the cases behind this guide rather than copying their old impleme
 - R-69 / Bubble viewport evidence — viewport adaptation may not globally damp authored reaction.
 - R-76 / tall Spectrum evidence — physical-pixel flicker caused by delivery/temporal scaling must not be “fixed” by
   reducing response.
-- `Docs/Reference/Extruded_Bubble/Investigation.md` §65 — floor-independent fixed-scale body feed, sustained-lane
+- `Docs/Historical_Work/Investigation.md` §65 — floor-independent fixed-scale body feed, sustained-lane
   knee/timing and per-identity breathing measured against 2D with Dynamic Floor ON (§13A).
-- `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` → Current reaction model and its "Decisions of the 5 Nov audit" —
-  travelling pulse, flow rule, adaptive gain, floor lift and no-twitch evidence (§13D); negative-control tests
-  `tests/test_waveform_no_twitch.py`, `tests/test_waveform_reaction_modes.py`,
-  `tests/test_waveform_trough_clearance.py`.
+- `Docs/Reference/Waveform_Ribbon.md` → Current reaction model: travelling pulse, flow rule, the removed adaptive gain,
+  floor lift and no-twitch evidence (§13D); negative-control tests `tests/test_waveform_no_twitch.py`,
+  `tests/test_waveform_reaction_modes.py`, `tests/test_waveform_trough_clearance.py`.
 - `.artifacts/evidence/visualizers/waveform_ribbon/memoryless_reactivity/` (`20261107_lead/README.md`,
   `20261107_bands/`) — the adaptive stages removed and what replaced them (§2B), pulse bands and the cloth-fixed freeze
   (§13D), and the vocals-first routing (§2C, commit 683042e0); tests `tests/test_waveform_memoryless_response.py`,

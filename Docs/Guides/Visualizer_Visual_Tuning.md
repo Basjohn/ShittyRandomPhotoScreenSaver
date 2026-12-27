@@ -61,13 +61,9 @@ question is pixel-level (edges, aliasing, a bead's shading).
 
 ## 4. Prove what must not change
 
-- **Accepted looks are pixel-identical, not "similar".** Capture the unchanged revision from a separate read-only
-  snapshot or authorized isolated checkout, then the candidate with identical inputs, and require a zero max difference.
-  Never stash/reset/clean unrelated dirty work to obtain a baseline. New options default to the value that
-  reproduces the previous look exactly (Bead Scatter 0, Light Tint at the former fixed share, Band Gathering 0,
-  Doublets 0, Wake Trails 0, Floor 0); an option that is 0 must not even draw from a random stream.
-- Simulation changes move every later frame, so pixel identity only holds for render-only changes; for simulation
-  changes, assert behaviour with test-owned inputs instead.
+Accepted looks are pixel-identical, not "similar", and a new option's default reproduces the old look exactly; an option
+at 0 does not even draw from a random stream. How to prove it, and what a simulation change is judged by instead:
+[Visualizer Proofs](Visualizer_Proofs.md).
 
 ## 5. Debugging a render
 

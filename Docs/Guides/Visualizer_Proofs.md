@@ -17,7 +17,7 @@ speaks for another. Everything is judged on Vulkan with the native core.
 
 | Your change | Prove it with | Time |
 | --- | --- | --- |
-| Faster or tidier drawing, the look unchanged: a shader, a pass, culling, a new core module | The mode's pixel keys (2). Then before against after (3), where the keys do not show the case | 3 to 50 s a mode, all ten in 165 s; 1 to 2 minutes a passage |
+| Faster or tidier drawing, the look unchanged: a shader, a pass, culling, a new core module | The mode's pixel keys (2). Then before against after (3), where the keys do not show the case | 3 to 50 s a mode, every mode in about 3 minutes; 1 to 2 minutes a passage |
 | Logic, reactivity, settings, packing | One stored stretch that your change can break (4) | .5 to 2 minutes |
 | A look changed on purpose, as the operator asked | Look at before and after; then take that feature's own keys again (2) | a minute |
 | A mode's pass ends | Every stored stretch, once, by the lead (4, 8) | 1 to 20 minutes |
@@ -41,7 +41,7 @@ python tools/visualizer_replay/pixel_keys.py take extruded_bubble --feature lant
 
 | What changes | What is done, in the same commit |
 | --- | --- |
-| Nothing in the look: an optimisation, a new core module, a tidier shader | `check MODE` (3 to 15 s a mode, Waveform and Extruded Bubble 35, Concrete Rain 50; all ten in 165). It must say SAME |
+| Nothing in the look: an optimisation, a new core module, a tidier shader | `check MODE` (3 to 15 s a mode, Waveform and Extruded Bubble 35, Concrete Rain 50; every mode in about 3 minutes). It must say SAME |
 | One feature's look, as asked for | `take MODE --feature NAME all --why "..."`, with the keys that stand under it; then `check MODE`: every other key must be as it was |
 | A new feature | Its key in `FEATURES`, then `take` that key. The older ones hold it at its off value (10) and are not taken again |
 | A feature goes | Its key out of `FEATURES`, `drop MODE --feature NAME`, then `take` of `all` |
@@ -302,5 +302,18 @@ those sections and is left as it is: its own sum is part of every stored proof.
   recorded and played again, to find where a difference begins. Diagnosis, no proof. Playing stored *takes* of pictures
   (`--layers P`) is retired and refuses on the repository's store; its code goes with the old stage's reference code.
 - OpenGL with several samples a pixel is not the same twice, by one level. Judge on Vulkan.
-- Bubble's own: [its diagnostics](Native_Bubble_Diagnostics.md). A port's proof:
+- A port's proof:
   [the port playbook](Native_Port_Playbook.md#2-the-standard-proof-named-standard-in-each-section).
+
+Bubble's own tools:
+
+- **L:** `tools/visualizer_replay/bubble_parity.py` save/compare and the real-music byte-parity lock (the
+  `bubble_fidelity.py` observer), for any change to the simulation, settings or packing; the stored digests through
+  `native_record_identity.py --mode bubble --store compare`.
+- **T:** `bubble_judder.py` and `bubble_breathing_continuity.py` on recorded music.
+- **C:** `bubble_cost_matrix.py` (per pass and stage), `native_stream_cost.py`.
+- **A/B of backends or the HUD (Display 1):** `tools/visualizer_live_check.py --mode bubble --display 1` with recorded
+  audio, paired runs with `--app-arg=--graphics-backend=vulkan` or `=opengl`; `--no-perf-hud-text` suppresses the HUD
+  text and keeps sampling (check that `GUI_PERF_HUD_UPDATE` records vanish).
+- **Ambient brightness:** `tools/bubble_particle_brightness_probe.py` isolates the ambient points (`--roundtrip` for the
+  boost edges); Glow Brightness above 1x selects a variant program and 1x keeps the stock packs byte for byte.
