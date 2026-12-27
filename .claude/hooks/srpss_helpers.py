@@ -1,62 +1,35 @@
-"""SRPSS standing-helper hooks (operator, 11 Dec 2026; lean rules checks 12 Dec). Zero model tokens.
+"""SRPSS hooks: local scripts, no model tokens. Rules: Docs/Guides/Orchestrator_Handbook.md section 1b.
 
 Modes:
-  compact  SessionStart(matcher "compact"): rebuilds the plan outline, then one line telling the lead what to reread.
-  check    PreToolUse(Agent|SendMessage|Bash|PowerShell|SendUserFile): no model, no denial (operator, 20 Dec: "minimal and
-           helpful"; a check by a small model cost 50-70k tokens and a resend per brief). A work brief (Agent) gets the standing
-           rules that bear on it appended (``BRIEF_RULES``); a command or a message gets a one-line reminder of a slip
-           it commits. [rules-ok] skips it.
-           The first denial (operator, 21 Dec: agreed after a push whose tests had failed, and a batch that never ran behind
-           a pipe): a git push while tests of this checkout stand failed, or one in the same command as pytest with
-           nothing between them that stops it on a failure. [tests-ok] lets a push through, the reason said beside it.
-           A picture that goes to the operator (SendUserFile) with no AUDIT.md beside it, or an older one, gets a reminder and
-           goes out (it was refused until the operator asked why, 26 Dec).
-           The second (operator, 26 Dec: "how do I ensure you don't go on a confusing rampage again? ... I don't want to nanny
-           you"): a brief or a message to a builder that asks for what the operator has ruled out (``RULED_OUT``), and a
-           builder's brief that does not say what the operator asked for or what a shape is drawn with
-           (``brief_refusal``). "[operator-ok: <what they allowed>]" in the text lets it through.
+  compact  SessionStart(matcher "compact"): rebuilds the plan's outline, then one line telling the lead what to reread.
+  check    PreToolUse(Agent|SendMessage|Bash|PowerShell|SendUserFile):
+           - refuses a git push while tests of this checkout stand failed, or in one command with pytest whose failure would not
+             stop it ([tests-ok] with a reason lets it through);
+           - refuses a brief or a message that asks for what the operator has ruled out (``RULED_OUT``), and a builder's brief that
+             does not say what was asked for or what a shape is drawn with (``brief_refusal``; "[operator-ok: <what they allowed>]"
+             lets it through);
+           - refuses a helper's sleep of a guessed length;
+           - appends the standing rules that bear on a work brief (``brief_rules``; [rules-ok] skips it);
+           - reminds of a slip that a command itself commits, each reminder once for a context.
+           - says at each sending which picture goes out without a note of what was seen (``unjudged_pictures``).
   tested   PostToolUse(Bash|PowerShell): notes the test files a pytest run left failed, and clears those that pass.
-  digest   rebuild srpss_plan_toc.md (the plan's outline).
-  push     PostToolUse(Bash|PowerShell), wired only while the doc keeper is on: silent unless the keeper is
-           enabled and the command was a git push from the main checkout and the unsynced range on origin/main
-           holds a deleted or renamed file, or BATCH counted commits (not "Docs sync", not only the three kept
-           docs); then one line naming the range for the doc-keeper helper. A smaller range waits; the
-           next compaction line flushes it (only while the keeper is enabled).
-  substop  SubagentStop: a helper ending its turn only to wait on a run (a short final text about waiting) is
-           blocked once with how to wait in the foreground instead; every helper stop wakes the lead's far larger
-           context (operator, 12 Dec: "It is costing us usage. Keep us lean"). stop_hook_active lets the next stop
-           through, so it can never loop.
-  enable doc_keeper           turn the doc keeper on and arm it at origin/main (then merge the push hook, below).
-  disable doc_keeper          turn it off: no push or compaction line names it (operator, 13 Dec: off by default).
-  set doc_keeper <agent_id>   record the spawned keeper's id.
-  clear doc_keeper            forget it (retired or dead).
-  init     set the synced sha to origin/main (arm after setup or a gap).
-  show     print the state.
+  substop  SubagentStop: a helper that ends its turn only to wait on a run is sent back once with how to wait (every stop wakes the
+           lead's larger context). stop_hook_active lets the next stop through, so it can never loop.
+  digest   rebuilds the plan's outline (srpss_plan_toc.md) by hand.
+  show     prints the state.
 
-Rules live in Docs/Guides/Orchestrator_Handbook.md section 1b. Wiring: .claude/hooks/hooks.settings.json (merge its
-"hooks" into .claude/settings.local.json); the doc keeper's push hook is the separate
-.claude/hooks/doc_keeper.hooks.settings.json, merged only while the keeper is enabled. State, digest and plan outline:
-~/.claude/hooks/.
+Counted on 27 Dec 2026 over two weeks: 42 pushes and 6 briefs refused, 22 stops sent back, and some 1,300 reminders, most of them the same
+one again; since then a reminder comes once, and none hangs on a message that has already gone out. Wiring:
+.claude/hooks/hooks.settings.json (merge its "hooks" into .claude/settings.local.json). State and outline: ~/.claude/hooks/.
 """
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 
 REPO = os.path.normcase(os.path.normpath(r"F:\Programming\Apps\ShittyRandomPhotoScreenSaver"))
-SCRIPT = os.path.abspath(__file__).replace("\\", "/")
-PY = r"F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.venv/Scripts/python.exe"
-HANDBOOK = "Docs/Guides/Orchestrator_Handbook.md section 1b"
-ROTATE_AFTER = 8
-BATCH = 6  # counted commits that make a push fire the keeper without a structural change
-KEPT_DOCS = {"Index.md", "Docs/Contracts.md", "Current_Plan.md"}
 PUSH_RE = re.compile(r"\bgit\b(?:\s+-C\s+\S+)?(?:\s+-c\s+\S+)*\s+push\b")
-# The doc keeper is off unless explicitly enabled (operator, 13 Dec: switched off, kept ready to turn back on).
-DEFAULT = {"doc_keeper": {"agent_id": None, "uses": 0, "enabled": False},
-           "synced_sha": None, "last_push_check": None}
-KEEPER_HOOKS = ".claude/hooks/doc_keeper.hooks.settings.json"
 # The script is versioned in the repo (.claude/hooks); its state and generated files stay outside it, per user.
 HERE = os.path.join(os.path.expanduser("~"), ".claude", "hooks")
 os.makedirs(HERE, exist_ok=True)
@@ -81,7 +54,6 @@ WAIT_REASON = (
     "running, end with your final report.")
 LOOKUP_TYPES = {"Explore", "web-fetch", "claude-code-guide", "statusline-setup"}
 
-
 def build_digest():
     """srpss_plan_toc.md: the plan's headings with line numbers, for whoever looks for a section of it."""
     toc = [f"# Current_Plan.md outline (generated {time.strftime('%Y-%m-%d %H:%M')}; grep the plan for detail)\n"]
@@ -94,63 +66,27 @@ def build_digest():
         toc.append("(plan unreadable)\n")
     _write(PLAN_TOC, "".join(toc))
 
-
 def _write(path, text):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
     os.replace(tmp, path)
 
-
-def digest_fresh():
-    """Rebuild when the plan changed after its outline."""
-    try:
-        if os.path.getmtime(PLAN) <= os.path.getmtime(PLAN_TOC):
-            return
-    except OSError:
-        pass
-    build_digest()
-
-
-# Known slips (12 Dec: two agents ran the whole suite at once for over an hour; saver runs took the operator's focus).
-# Each: (applies to the text, satisfied by the text, message, denies an Agent work brief).
 def _named_tests(t):
-    return re.search(r"tests[/\\][\w./\\*-]+", t) is not None
+    """Whether a run_chunked command names what it runs: a test file or a folder of tests, not only the runner itself."""
+    return re.search(r"\btests[/\\](?!run_chunked\b)[\w./\\*-]+", t) is not None
 
-
-CHECKS = [
-    (lambda t: re.search(r"run_chunked|\b(whole|full|chunked|wide) (test )?suite\b|pytest tests\b", t),
-     _named_tests,
-     "Tests: name the paths. An agent runs the relevant set (`tests/run_chunked.py --chunks 8 --jobs 2 --log "
-     "<paths>`), never the whole suite; the lead's wide gate is once per milestone (srpss-tests; operator 12 Dec).",
-     True),
-    (lambda t: "--isolated" in t,
-     lambda t: re.search(r"(no|not|never|don't|do not)\W[^.\n]{0,25}--isolated|--isolated[^.\n]{0,60}hang", t),
-     "`--isolated` only to find a hang, never with the whole suite (operator 29 Nov, 12 Dec: it takes hours).",
-     True),
-    (lambda t: re.search(r"studio_harness|d1_run|live_check|run the saver|saver run|main_dashboard", t),
-     lambda t: "hidden" in t,
-     "Saver runs: hidden routes only (`--hidden`), no visible window, never D0; console children with "
-     "CREATE_NO_WINDOW (srpss-verification-and-saver-runs; the operator lost focus to a run, 12 Dec).",
-     True),
-    (lambda t: re.search(r"run_chunked|suite|build_runner|studio_harness|d1_run|capture|soak", t),
-     lambda t: "background" in t,
-     "Long runs: run_in_background, no polling loop, no short timeout.",
-     False),
-    (lambda t: re.search(r"qt_qpa_platform\s*=", t),
-     lambda t: re.search(r"(no|never|not)\W[^.\n]{0,20}qt_qpa_platform", t),
-     "Never force QT_QPA_PLATFORM (srpss-tests).", False),
-    (lambda t: re.search(r"\bpreset", t) and re.search(r"\btest_|\bassert\b|pytest", t),
-     lambda t: re.search(r"never test (the )?presets|presets are mutable", t),
-     "Presets are mutable authored content: never test, list or build around them (srpss-tests).", False),
-    (lambda t: re.search(r"vsync|pacer|refresh rate|90 ?hz|swap ?interval|\bcadence\b", t),
-     lambda t: re.search(r"off limits|do not touch|never (touch|change)", t),
-     "Cadence, vsync, pacer and presentation are off limits (core rule).", False),
-    (lambda t: re.search(r"reactiv|\bagc\b", t),
-     lambda t: re.search(r"(never|do not|don't) (change|touch)[^.\n]{0,30}reactiv", t),
-     "Never change or touch reactivity unless the operator asks (srpss-reactivity-judging).", False),
-]
-
+#: The slips a command can commit by itself: (name, whether it does, what to say). Each is said once for a context.
+SLIPS = (
+    ("poll", lambda t: re.search(r"\b(until|while)\b[^;\n]*;\s*do\b[^\n]*\bsleep\b", t),
+     "No polling loop: run the long command itself in the background and wait for its notice."),
+    ("saver", lambda t: _runs_saver(t) and "--hidden" not in t and "--help" not in t,
+     "Saver runs: hidden routes only (`--hidden`), no visible window, never D0; console children with CREATE_NO_WINDOW."),
+    ("suite", lambda t: re.search(r"python[\w.]*\"?\s[^;|&\n]*run_chunked\.py", t) and not _named_tests(t) and "--help" not in t,
+     "That is the whole suite: name the test files the change touches."),
+    ("isolated", lambda t: "--isolated" in t, "`--isolated` only to find a hang: it takes hours."),
+    ("qpa", lambda t: re.search(r"qt_qpa_platform\s*=", t), "Never force QT_QPA_PLATFORM."),
+)
 
 def _runs_saver(command):
     """A segment that executes a saver harness script (python ... tools/<harness>.py), not one naming it (grep, sed)."""
@@ -161,15 +97,15 @@ def _runs_saver(command):
             return True
     return False
 
-
 STANDING_HEADER = "Standing rules (appended by the lead's hook; they bind unless the brief above says otherwise):"
 #: Every work brief (operator rules that every helper meets). Keep it short: each line is read on every turn the
 #: helper takes.
 CORE_RULES = (
-    "No commits, git stash, checkout or reset unless the brief says so; a negative control copies the file aside, "
-    "breaks it, runs, copies it back and checks with cmp.",
-    "In a worktree of your own, never end a turn without a commit on its branch (allowed for this, `git commit --allow-empty` if "
-    "nothing tracked changed): a worktree without one is deleted when you stop, .artifacts/handover with it.",
+    "In a worktree of your own commit on its branch at every working stage and before every stop (`--allow-empty` if nothing tracked "
+    "changed): a worktree without a commit is deleted when you stop, .artifacts/handover with it. Never commit in the main checkout, never "
+    "git stash, checkout or reset; a negative control copies the file aside, breaks it, runs, copies it back and checks with cmp.",
+    "One task, then you are done: report, and a successor takes the next. Past about 200k tokens of context hand over at the next "
+    "working stage (.artifacts/handover/REPORT.md). If you have tried the same thing twice, stop and say so.",
     "If this brief goes against Docs/Guardrails.md or against what it says the operator asked for, stop before any work and say "
     "which line: that is worth more than a finished wrong thing.",
     "Run only named test files (`.venv/Scripts/python.exe -m pytest <files> -q -p no:cacheprovider`), never the whole "
@@ -185,8 +121,8 @@ CORE_RULES = (
     "never loosen an assertion to pass.",
     "Shell: call Python by its absolute path (F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.venv/Scripts/python.exe, "
     "or your worktree's); write any multi-line script with the Write tool and run the file, never a heredoc.",
-    "Product defects: report file:line, the mechanism and a proposed fix; the lead fixes product code unless the brief "
-    "hands you the fix. Never degrade Windows behaviour. Scratch under D:/Temp/Scratch/SRPSS/scratch, deleted before "
+    "A defect outside your task: report file:line, the mechanism and a proposed fix, and leave it. What you replace goes with your change: no "
+    "dead code, stale comment or debris. Never degrade Windows behaviour. Scratch under D:/Temp/Scratch/SRPSS/scratch, deleted before "
     "you finish.",
 )
 #: (words in the brief, the rule it then gets). Patterns match the lower-cased brief.
@@ -211,8 +147,7 @@ TOPIC_RULES = (
      "write it on any list (Docs/Guardrails.md, accepted looks). Say whether it shows at normal size and in motion, and "
      "whether it may be only light, water or a reflection."),
     (r"proof preset|uplift",
-     "Be very critical: a new proof preset or an older preset's uplift stays open below the mock's detail; only the "
-     "operator closes it below the bar."),
+     "Be very critical: a new proof preset or an older preset's uplift stays open below the mock's detail."),
     (r"shader|glsl|primitive|geometry|\bmesh|vulkan|opengl",
      "Vulkan only and one version of everything: no OpenGL version, proof or run, no thought for cards that lack something, "
      "and nothing that works today is taken away. A body with edges is mesh shader geometry, never a height map."),
@@ -228,11 +163,9 @@ TOPIC_RULES = (
     (r"--isolated", "`--isolated` only to find a hang, never with a wide set."),
 )
 
-
 def brief_rules(text):
     """The standing rules for a brief: the core, then each topic rule whose words the brief uses."""
     return list(CORE_RULES) + [rule for pattern, rule in TOPIC_RULES if re.search(pattern, text)]
-
 
 #: What the operator has ruled out and the lead's briefs asked for all the same (26 Dec 2026: the rule on OpenGL and lesser
 #: cards had stood in Docs/Guardrails.md since 17 Dec, and the ice went eight rounds without mesh shaders). (what is asked for,
@@ -288,10 +221,8 @@ def brief_refusal(raw, tool, title=""):
                 "\"nothing new is drawn\".")
     return None
 
-
 CRLF_NOTE = ("Doc edit: normalise \\r\\n to \\n first; match each anchor word by word with \\s+ between words "
              "(doc_wrap reflows lines); check every anchor before writing anything; doc_wrap only the .md you touched.")
-
 
 def _anchored_doc_edit(command):
     """A script that edits a doc by anchored replacement (the heredoc body included) without normalising CRLF."""
@@ -301,11 +232,9 @@ def _anchored_doc_edit(command):
         return False
     return "\\r\\n" not in command
 
-
 LOOKUP_NOTE = ("Looking for a code name? `python tools/code_lookup.py NAME [NAME ...]` gives each one's source, what it "
                "calls, its uses, tests and docs in one call (a PATH gives its outline). Put several questions in one "
                "call: every turn re-reads the whole context.")
-
 
 def _searches_a_code_name(command):
     """A grep or rg whose pattern is a code name (snake_case or camelCase), not aimed only at docs."""
@@ -318,34 +247,34 @@ def _searches_a_code_name(command):
                 return True
     return False
 
-
-def _lookup_told(payload, command):
-    """True the first time a context searches for a code name in a checkout that has the tool (told once, 16 Dec)."""
-    if not _searches_a_code_name(command):
-        return False
+def _has_lookup(payload):
+    """Whether the checkout this runs in has the lookup tool."""
     here = os.path.abspath(str(payload.get("cwd") or REPO))
     while not os.path.exists(os.path.join(here, "tools", "code_lookup.py")):
         if os.path.dirname(here) == here:
             return False
         here = os.path.dirname(here)
-    scope = f"{payload.get('session_id') or ''}:{payload.get('agent_id') or 'lead'}"
-    state = load()
-    told = {k: t for k, t in (state.get("lookup_told") or {}).items() if time.time() - t < 2 * 86400}
-    if scope in told:
-        return False
-    told[scope] = int(time.time())
-    state["lookup_told"] = told
-    save(state)
     return True
 
+def _not_yet_told(payload, notes):
+    """The texts of ``notes`` (name, text) that this context has not had yet; a context is told each one once in two days."""
+    if not notes:
+        return []
+    scope = f"{payload.get('session_id') or ''}:{payload.get('agent_id') or 'lead'}"
+    state = load()
+    told = {k: t for k, t in (state.get("told") or {}).items() if time.time() - t < 2 * 86400}
+    fresh = [(name, text) for name, text in notes if f"{scope}:{name}" not in told]
+    if fresh:
+        told.update({f"{scope}:{name}": int(time.time()) for name, _text in fresh})
+        state["told"] = told
+        save(state)
+    return [text for _name, text in fresh]
 
 PYTEST_RE = re.compile(r"\bpytest\b|run_chunked\.py")
 _COUNT = lambda word, out: any(int(n) for n in re.findall(rf"\b(\d+) {word}\b", out))
 
-
 def _failed_path():
     return os.path.join(HERE, "srpss_failed_tests.json")
-
 
 def _failed_tests():
     try:
@@ -354,17 +283,14 @@ def _failed_tests():
     except (OSError, ValueError):
         return {}
 
-
 def _checkout(payload):
     return os.path.normcase(os.path.normpath(str(payload.get("cwd") or REPO)))
-
 
 def _without_prose(command):
     """A command without its prose (a heredoc's body, a commit message, an echo): what it runs."""
     command = re.sub(r"<<-?\s*['\"]?(\w+)['\"]?.*?\n\1\b", " ", command, flags=re.S)
     command = re.sub(r"@'.*?\n'@", " ", command, flags=re.S)
     return re.sub(r"(-m|--message|echo|printf|Write-Output)\s+(\"(?:[^\"\\]|\\.)*\"|'[^']*')", " ", command, flags=re.S)
-
 
 def push_unguarded(command):
     """Whether ``command`` pushes after tests whose failure would not stop it: anything but ``&&`` (or ``if ...; then``)
@@ -386,7 +312,6 @@ def push_unguarded(command):
             return True
     return False
 
-
 def mode_tested(payload):
     command = _without_prose(str((payload.get("tool_input") or {}).get("command") or ""))
     command = re.sub(r"\bpytest\b[^\n;&|]*--help", " ", command)      # pytest's own help runs nothing; another tool's says nothing
@@ -407,8 +332,9 @@ def mode_tested(payload):
         here -= (named - failed) | {"*"}
     here |= failed
     everything[_checkout(payload)] = sorted(here)
-    _write(_failed_path(), json.dumps({k: v for k, v in everything.items() if v}, indent=1))
-
+    # a checkout that is gone, or a test file that is, can never pass again
+    standing = {k: [f for f in v if f == "*" or os.path.exists(os.path.join(k, f))] for k, v in everything.items() if os.path.isdir(k)}
+    _write(_failed_path(), json.dumps({k: v for k, v in standing.items() if v}, indent=1))
 
 def push_refusal(payload, command):
     """Why this push may not go, or None."""
@@ -424,14 +350,12 @@ def push_refusal(payload, command):
                 "push's, say why and add [tests-ok] to the command.")
     return None
 
-
 WAIT_NOTE = ("Refused: a sleep of a guessed length wakes you too early or too late, and each wake reads your whole context "
              f"again. First do what needs no run. Then wait with {HOW_TO_WAIT}. Do not end your turn to wait.")
 _SLEEP_RE = re.compile(r"\b(?:sleep|start-sleep(?:\s+-(?:seconds|s))?)\s+(\d+)", re.I)
 _POLL_RE = re.compile(r"\b(?:until|while)\b[^\n]*\bsleep\b", re.I)
 _STARTS_RE = re.compile(r"(?:^|[;&|\n(]\s*)[\"']|\bpython(?:\.exe)?\b|\bpytest\b|\S\.exe\b|\bstart-process\b|\b(?:bash|sh|cmake|"
                         r"ninja|gh|ffmpeg)\s", re.I)
-
 
 def only_waits(command):
     """Whether ``command`` sleeps half a minute or more, or polls, and has started nothing that it could be waiting for:
@@ -443,9 +367,7 @@ def only_waits(command):
     before = command[:min(waits)]
     return not _STARTS_RE.search(re.sub(r"(?<=[\w\s(=])(\"[^\"]*\"|'[^']*')", " ", before))
 
-
 PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif")
-
 
 def unjudged_pictures(files):
     """The pictures among ``files`` that nobody but the lead has judged: no AUDIT.md beside them, or one older than they are."""
@@ -458,11 +380,9 @@ def unjudged_pictures(files):
                 left.append(os.path.basename(path))
     return left
 
-
 def _deny(reason):
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                              "permissionDecisionReason": reason}}))
-
 
 def mode_check(payload):
     tool = payload.get("tool_name") or ""
@@ -499,27 +419,17 @@ def mode_check(payload):
         if refusal:
             _deny(refusal)
             return
-    if "[rules-ok]" in text or "[rules-checker]" in text:
+    if "[rules-ok]" in text:
         return
     if tool in ("Bash", "PowerShell"):
-        # A command is not a brief: only the slips it can commit itself, and never a denial (the lead's own call).
-        notes = []
-        if re.search(r"\b(until|while)\b[^;\n]*;\s*do\b[^\n]*\bsleep\b", text):
-            notes.append("No polling loop: run the long command itself in the background and wait for its notice.")
-        if _runs_saver(text) and "--hidden" not in text:
-            notes.append(CHECKS[2][2])
-        if re.search(r"run_chunked", text) and not _named_tests(text):
-            notes.append("Whole suite: the lead's wide gate, once per milestone, in the background (srpss-tests).")
-        if "--isolated" in text:
-            notes.append(CHECKS[1][2])
-        if re.search(r"qt_qpa_platform\s*=", text):
-            notes.append(CHECKS[4][2])
+        notes = [(name, said) for name, slips, said in SLIPS if slips(text)]
         if _anchored_doc_edit(full):
-            notes.append(CRLF_NOTE)
-        if _lookup_told(payload, raw):
-            notes.append(LOOKUP_NOTE)
-        if notes:
-            emit("PreToolUse", "Rules check: " + " ".join(notes))
+            notes.append(("crlf", CRLF_NOTE))
+        if _searches_a_code_name(raw) and _has_lookup(payload):
+            notes.append(("lookup", LOOKUP_NOTE))
+        fresh = _not_yet_told(payload, notes)
+        if fresh:
+            emit("PreToolUse", "Rules check: " + " ".join(fresh))
         return
     if tool == "Agent":
         if inp.get("subagent_type") in LOOKUP_TYPES or STANDING_HEADER in raw:
@@ -530,10 +440,6 @@ def mode_check(payload):
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
                                                  "updatedInput": amended}}))
         return
-    notes = [message for applies, satisfied, message, _denies in CHECKS if applies(text) and not satisfied(text)]
-    if notes:
-        emit("PreToolUse", "Rules check: " + " ".join(notes))
-
 
 def load():
     try:
@@ -541,14 +447,7 @@ def load():
             data = json.load(f)
     except (OSError, ValueError):
         data = {}
-    out = json.loads(json.dumps(DEFAULT))
-    for k, v in data.items():
-        if isinstance(v, dict) and isinstance(out.get(k), dict):
-            out[k].update(v)
-        else:
-            out[k] = v
-    return out
-
+    return data if isinstance(data, dict) else {}
 
 def save(state):
     tmp = STATE + ".tmp"
@@ -557,118 +456,14 @@ def save(state):
         f.write("\n")
     os.replace(tmp, STATE)
 
-
-def git(*args):
-    r = subprocess.run(["git", "-C", REPO, *args], capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", timeout=20)
-    return r.stdout.strip() if r.returncode == 0 else None
-
-
 def emit(event, text):
     print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}))
 
-
-def record_cmd(role):
-    return f'"{PY}" -I "{SCRIPT}" set {role} <agent_id>'
-
-
-def mode_compact(state):
+def mode_compact():
     build_digest()
-    text = (f"After compaction (lead session only; a subagent ignores this): reread only the sections the task in hand "
-            f"needs: the plan's order entry and its box ({FWD(PLAN_TOC)} has the outline with line numbers), "
-            f"handoff.md if present, and the memory files whose index lines bear on it. No helper agent.")
-    if not keeper_enabled(state):  # keeper off: no flush, and the synced sha is left alone until `enable`
-        save(state)
-        emit("SessionStart", text)
-        return
-    got = pending(state)  # a compaction flushes whatever range is still below the batch size
-    if got is not None and got[2]:
-        old, new, counted, _ = got
-        text += " " + keeper_line(state, old, new, counted, "flushed at compaction")
-    elif got is not None:
-        state["synced_sha"] = got[1]
-    save(state)
-    emit("SessionStart", text)
-
-
-def pending(state):
-    """The unsynced range on origin/main: (old, new, counted commits, structural?) or None.
-
-    Counted: non-merge commits that are not "Docs sync" and touch something besides the three kept docs (the lead's
-    own upkeep of those docs cannot leave them stale against the code). Structural: a commit deletes or renames a
-    tracked file, the commonest source of dangling pointers.
-    """
-    new = git("rev-parse", "refs/remotes/origin/main")
-    old = state.get("synced_sha")
-    if not new or not old or new == old:
-        if new and not old:
-            state["synced_sha"] = new
-        return None
-    log = git("log", "--no-merges", "--name-status", "--format=%x01%h %s", f"{old}..{new}")
-    if log is None:
-        return old, new, [f"{old[:9]}..{new[:9]} (log unreadable)"], True
-    counted, structural = [], False
-    for block in log.split("\x01")[1:]:
-        lines = [l for l in block.splitlines() if l.strip()]
-        if not lines or lines[0].split(" ", 1)[-1].startswith("Docs sync"):
-            continue
-        entries = [l.split("\t") for l in lines[1:]]
-        paths = {e[-1].replace("\\", "/") for e in entries}
-        if any(e[0][:1] in ("D", "R") for e in entries):
-            structural = True
-        if paths - KEPT_DOCS:
-            counted.append(lines[0])
-    return old, new, counted, structural
-
-
-def keeper_line(state, old, new, counted, why):
-    h = state["doc_keeper"]
-    rng = f"{old[:9]}..{new[:9]}"
-    if h["agent_id"]:
-        how = f"SendMessage to agent {h['agent_id']}: \"sync {rng}\" (if the send fails, clear doc_keeper and spawn anew"
-    else:
-        how = f"spawn it with the range {rng} (the Workhorse's model, worktree"
-    text = (f"Doc-keeper helper (lead session only; a subagent ignores this): {len(counted)} commit(s) in {rng} to "
-            f"check ({why}). {how} per {HANDBOOK}; record a new id with {record_cmd('doc_keeper')}). Don't wait on "
-            f"it; merge its Docs sync commit with --no-ff when its notice comes, push with your next batch.")
-    if h["agent_id"]:
-        h["uses"] += 1
-        if h["uses"] >= ROTATE_AFTER:
-            text += (f" It has synced {h['uses']} times: after this sync retire it (tools/agent_handover.py --retire, "
-                     f"never a worktree holding a junction) and clear doc_keeper.")
-    state["synced_sha"] = new
-    return text
-
-
-def keeper_enabled(state):
-    return bool(state["doc_keeper"].get("enabled"))
-
-
-def mode_push(state, payload):
-    if not keeper_enabled(state):
-        return
-    cmd = str((payload.get("tool_input") or {}).get("command") or "")
-    if not PUSH_RE.search(cmd):
-        return
-    cwd = os.path.normcase(os.path.normpath(payload.get("cwd") or os.getcwd()))
-    if cwd != REPO:
-        return
-    state["last_push_check"] = time.strftime("%Y-%m-%d %H:%M:%S")
-    got = pending(state)
-    if got is None:
-        save(state)
-        return
-    old, new, counted, structural = got
-    if not counted:
-        state["synced_sha"] = new  # only Docs sync or doc upkeep: nothing to check
-    elif structural or len(counted) >= BATCH:
-        why = "a file was deleted or renamed" if structural else f"{BATCH}+ commits batched"
-        text = keeper_line(state, old, new, counted, why)
-        save(state)
-        emit("PostToolUse", text)
-        return
-    save(state)  # below the batch size: the range waits for more pushes or the next compaction
-
+    emit("SessionStart", "After compaction (lead session only; a subagent ignores this): read handoff.md if present, then only the sections the "
+                         f"task in hand needs: the plan's order entry and its box ({FWD(PLAN_TOC)} has the outline with line numbers), and the "
+                         "memory files whose index lines bear on it. No helper agent.")
 
 def _last_assistant_text(payload):
     text = payload.get("last_assistant_message")
@@ -699,7 +494,6 @@ def _last_assistant_text(payload):
             return found
     return ""
 
-
 def mode_substop(payload):
     if payload.get("stop_hook_active"):
         return
@@ -707,69 +501,26 @@ def mode_substop(payload):
     if text and (len(text) <= 400 and WAIT_RE.search(text) or WAKES_RE.search(text)):
         print(json.dumps({"decision": "block", "reason": WAIT_REASON}))
 
-
 def main(argv):
     mode = argv[1] if len(argv) > 1 else ""
-    state = load()
-    if mode == "compact":
-        mode_compact(state)
-    elif mode == "check":
+    reading = {"check": mode_check, "tested": mode_tested, "substop": mode_substop}
+    if mode in reading:
         try:
             payload = json.loads(sys.stdin.read() or "{}")
         except ValueError:
             return 0
-        mode_check(payload)
-    elif mode == "tested":
-        try:
-            payload = json.loads(sys.stdin.read() or "{}")
-        except ValueError:
-            return 0
-        mode_tested(payload)
-    elif mode == "substop":
-        try:
-            payload = json.loads(sys.stdin.read() or "{}")
-        except ValueError:
-            return 0
-        mode_substop(payload)
+        reading[mode](payload)
+    elif mode == "compact":
+        mode_compact()
     elif mode == "digest":
         build_digest()
         print(f"{os.path.getsize(PLAN_TOC)} bytes {PLAN_TOC}")
-    elif mode == "push":
-        try:
-            payload = json.loads(sys.stdin.read() or "{}")
-        except ValueError:
-            return 0
-        mode_push(state, payload)
-    elif mode == "set" and len(argv) == 4 and argv[2] == "doc_keeper":
-        state[argv[2]].update(agent_id=argv[3], uses=0)  # keeps the on/off switch
-        save(state)
-        print(f"{argv[2]} = {argv[3]}")
-    elif mode == "clear" and len(argv) == 3 and argv[2] == "doc_keeper":
-        state[argv[2]].update(agent_id=None, uses=0)
-        save(state)
-        print(f"{argv[2]} cleared")
-    elif mode == "enable" and len(argv) == 3 and argv[2] == "doc_keeper":
-        state["doc_keeper"]["enabled"] = True
-        state["synced_sha"] = git("rev-parse", "refs/remotes/origin/main")  # start clean, never a stale backlog
-        save(state)
-        print(f"doc_keeper enabled, armed at {state['synced_sha']}. Merge the \"hooks\" of {KEEPER_HOOKS} into "
-              f".claude/settings.local.json so pushes reach it ({HANDBOOK}).")
-    elif mode == "disable" and len(argv) == 3 and argv[2] == "doc_keeper":
-        state["doc_keeper"]["enabled"] = False
-        save(state)
-        print(f"doc_keeper disabled. Remove the PostToolUse block of {KEEPER_HOOKS} from "
-              f".claude/settings.local.json if it is merged ({HANDBOOK}).")
-    elif mode == "init":
-        state["synced_sha"] = git("rev-parse", "refs/remotes/origin/main")
-        save(state)
-        print(f"synced_sha = {state['synced_sha']}")
     elif mode == "show":
-        print(json.dumps(state, indent=2))
+        print(json.dumps(load(), indent=2))
     else:
         print(__doc__)
         return 2
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))
