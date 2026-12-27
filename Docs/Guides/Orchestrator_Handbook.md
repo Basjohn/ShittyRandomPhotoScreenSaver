@@ -25,12 +25,15 @@ a successor could take over, audits had slackened, and agents went in circles. S
 
 **One task, one agent.** Every turn reads the whole context again, so a new task goes to a fresh successor with a short
 brief and the last one's handover page, also when it is related. Only corrections to its own unmerged task go back to a
-builder. **The task is cut to fit,** an audit too: a helper starts at about 50k tokens and hands over at 400k (raised
-from 200k on 27 Dec, the operator's yes: three helpers in a row had filled 200k by reading alone and built nothing).
-What it has to read stays under some 100k tokens (400 KB of files): **the brief names the functions and parts to read,
-never a large file as a whole,** and a larger task goes out as several. At 400k the hook tells the helper, and the lead
-when it writes to one; the next working stage is then its last. A builder that repeats itself is stopped, and the lead
-plans the task anew before anyone goes on.
+builder, and only while it has room for them. **Where an agent would fill up (400k), it is not carried on: it journals,
+and a successor gets the remaining work** (operator, 27 Dec: "instead of bloating an agent over and over"). So the lead
+looks at an agent's size before writing to it: from 300k on, a correction goes to a successor too, who gets the branch,
+the journal and the findings; a few lines the lead mends itself. **The task is cut to fit,** an audit too: a helper
+starts at about 50k tokens and hands over at 400k (raised from 200k on 27 Dec, the operator's yes: three helpers in a
+row had filled 200k by reading alone and built nothing). What it has to read stays under some 100k tokens (400 KB of
+files): **the brief names the functions and parts to read, never a large file as a whole,** and a larger task goes out
+as several. At 400k the hook tells the helper, and the lead when it writes to one; the next working stage is then its
+last. A builder that repeats itself is stopped, and the lead plans the task anew before anyone goes on.
 
 **Side defects and quality of life run along all the time:** one of the two builders' next tasks comes from
 [SideDefects](../Tasks/SideDefects.md) or is an improvement a user would feel. Every task is weighed by what it does for
