@@ -9,7 +9,6 @@ import math
 import weakref
 from copy import deepcopy
 from dataclasses import asdict, replace
-from types import MappingProxyType
 from typing import Any, Callable, Iterable, Dict, Optional, Set, Mapping
 from PySide6.QtCore import QEvent, QObject, QPoint, Signal, Slot, Qt
 from PySide6.QtGui import QGuiApplication, QScreen
@@ -585,7 +584,6 @@ class DisplayManager(QObject):
         resource_manager: ResourceManager | None = None,
         thread_manager=None,
         runtime_generation: int | None = None,
-        image_accounting_publisher=None,
         desktop_startup_crossfade_enabled: bool = False,
     ):
         """
@@ -618,28 +616,6 @@ class DisplayManager(QObject):
         )
         self._thread_manager = thread_manager
         self._process_supervisor = None
-        self._image_accounting_publisher_ref = None
-        if image_accounting_publisher is not None:
-            try:
-                self._image_accounting_publisher_ref = weakref.WeakMethod(
-                    image_accounting_publisher
-                )
-            except TypeError:
-                try:
-                    self._image_accounting_publisher_ref = weakref.ref(
-                        image_accounting_publisher
-                    )
-                except TypeError:
-                    self._image_accounting_publisher_ref = None
-        self._display_image_accounting_by_id: dict[int, Any] = {}
-        self._display_image_accounting_snapshot = MappingProxyType(
-            {
-                "generation": self._runtime_generation,
-                "total_tracked_bytes": 0,
-                "resource_count": 0,
-                "resources": (),
-            }
-        )
         self._runtime_signal_connections: list[tuple[str, Any]] = []
         self.displays: list[QuickDisplayUnit] = []
         self._quick_scene_factory: QuickSceneFactory | None = None
@@ -777,29 +753,6 @@ class DisplayManager(QObject):
         self._setup_monitor_detection()
         
         logger.info("DisplayManager initialized (mode=%s, same_image=%s)" % (display_mode, same_image_mode))
-
-        self._publish_display_image_accounting()
-
-    def _publish_display_image_accounting(self) -> None:
-        """Publish one immutable, display-deduplicated GUI capture."""
-
-        from rendering.quick.image_accounting import (
-            aggregate_presentation_image_accounting,
-        )
-
-        self._display_image_accounting_snapshot = aggregate_presentation_image_accounting(
-            self._display_image_accounting_by_id.values(),
-            generation=self._runtime_generation,
-        )
-        publisher_ref = self._image_accounting_publisher_ref
-        publisher = publisher_ref() if publisher_ref is not None else None
-        if publisher is not None:
-            publisher(self._display_image_accounting_snapshot)
-
-    def get_image_accounting_snapshot(self):
-        """Return the latest GUI-captured aggregate without touching widgets."""
-
-        return self._display_image_accounting_snapshot
 
     def track_runtime_signal_connection(
         self,
@@ -7401,8 +7354,6 @@ class DisplayManager(QObject):
         self._transition_work_pending = False
         self._reset_quick_transition_batch()
         self._quick_readiness_by_screen.clear()
-        self._display_image_accounting_by_id.clear()
-        self._publish_display_image_accounting()
         if cleanup_errors:
             raise RuntimeError(
                 "Quick display retirement incomplete: "
@@ -7440,9 +7391,6 @@ class DisplayManager(QObject):
         self._monitor_resume_revalidation_pending = False
         self._transition_work_pending = False
         self._reset_quick_transition_batch()
-        self._display_image_accounting_by_id.clear()
-        self._publish_display_image_accounting()
-        self._image_accounting_publisher_ref = None
 
         self._quick_custom_layout_owner.retire()
         self._layout_slot_previews.retire()

@@ -1,8 +1,4 @@
-"""Canonical widget descriptor registry for factory-backed overlay widgets.
-
-This module centralizes the metadata for monitor gating, parent attribute reuse,
-factory routing, inheritance wiring, and startup-stage intent.
-"""
+"""The canonical descriptors of the overlay widgets: their Settings sections, positions, resizing and live changes."""
 from __future__ import annotations
 
 from dataclasses import dataclass

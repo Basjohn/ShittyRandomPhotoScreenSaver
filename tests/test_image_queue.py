@@ -131,13 +131,13 @@ def test_queue_wraparound(sample_images):
     queue.next()
 
     assert queue.size() == 0
-    assert queue.get_wrap_count() == 0
+    assert queue.get_stats()['wrap_count'] == 0
     
     # Next should wrap around
     img4 = queue.next()
     
     assert img4 is not None
-    assert queue.get_wrap_count() == 1
+    assert queue.get_stats()['wrap_count'] == 1
     assert queue.size() == 2  # 3 - 1
 
 

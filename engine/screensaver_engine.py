@@ -309,12 +309,6 @@ class ScreensaverEngine(QObject):
         # A sources.* key this engine is writing itself (see _register_collection_folder).
         self._own_sources_write: Optional[str] = None
         self._pending_monitor_replay_image: Optional[ImageMetadata] = None
-        self._display_image_accounting_snapshot = {
-            "generation": None,
-            "total_tracked_bytes": 0,
-            "resource_count": 0,
-            "resources": (),
-        }
         self._display_initializing: bool = False
         self._pending_displays_ready_generation: Optional[tuple[int, object, int]] = None
         self._settings_dialog_active: bool = False
@@ -381,11 +375,6 @@ class ScreensaverEngine(QObject):
         """Legacy compatibility: True if engine is in RUNNING state."""
         return self._state == EngineState.RUNNING
 
-    def _set_display_image_accounting_snapshot(self, snapshot) -> None:
-        """Accept one detached GUI-thread capture for background telemetry."""
-
-        self._display_image_accounting_snapshot = snapshot
-    
     @property
     def _initialized(self) -> bool:
         """Legacy compatibility: True if engine has been initialized."""
@@ -1036,7 +1025,6 @@ class ScreensaverEngine(QObject):
                 resource_manager=self.resource_manager,
                 thread_manager=self.thread_manager,
                 runtime_generation=self._runtime_generation,
-                image_accounting_publisher=self._set_display_image_accounting_snapshot,
                 desktop_startup_crossfade_enabled=(self._runtime_generation == 0),
             )
             

@@ -1,6 +1,6 @@
 """L2-b, the REAL bodies of the display manager's live entries, over a real offscreen manager with two displays.
 
-The close-path tests fake the manager; these run `has_visualizer_card`, `apply_live_card_chrome`,
+The close-path tests fake the manager; these run `apply_live_card_chrome`,
 `apply_live_family_appearance`, `apply_live_hud_presentation` and `apply_live_expanded_overlays` as written. Two Quick units are built from the one offscreen screen (the suite's
 screen list is widened to two entries, the way the cutover tests build units); a widget is retired on one of them to
 get "bound on one display only". Values are moved from the canonical defaults, never pinned.

@@ -143,7 +143,7 @@ activated manual selection while preserving saved pool membership; final runtime
 ### Widget family
 
 `core/settings/widget_family_catalog.py` owns stable family membership/dependencies.
-`rendering/widget_descriptors.py` owns factory/settings/runtime capability metadata. A new family therefore
+`rendering/widget_descriptors.py` owns the settings and runtime capability metadata. A new family therefore
 adds one canonical `widgets.family_activation.<family_id>` default and its ordinary member defaults, then
 extends descriptor/catalog truth instead of adding handwritten Settings/runtime branches. A deactivated
 family preserves its detailed settings, ordinary enabled state and committed CUSTOM data, but must not

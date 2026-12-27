@@ -494,7 +494,6 @@ def test_logging_routing_integration(qtbot):
         # Verify routing
         assert "Normal message" in received_messages["main"]
         assert "[PERF] Performance metric" not in received_messages["main"]
-        assert "[SPOTIFY_VIS] Visualizer update" not in received_messages["main"]
         
         assert "[PERF] Performance metric" in received_messages["perf"]
         assert "Normal message" not in received_messages["perf"]

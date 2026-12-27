@@ -30,7 +30,6 @@ from core.settings.visualizer_mode_registry import (
     resolve_admissible_enabled_modes,
 )
 
-SETUP_PILL_ID = "SETUP"
 
 
 class VisualizerModeBodyHost:

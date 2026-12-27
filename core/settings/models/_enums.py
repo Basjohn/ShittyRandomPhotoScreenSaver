@@ -67,7 +67,7 @@ def parse_widget_position(value: Any) -> WidgetPosition:
 
 
 def normalize_widget_position(value: Any, fallback: WidgetPosition) -> WidgetPosition:
-    """Repair a persisted widget position through ``core.settings.normalization`` (logging, statistics).
+    """Repair a persisted widget position through ``core.settings.normalization`` (which logs it).
 
     The models are the lower layer: ``normalization`` imports them at module level, so the models reach it only
     when a persisted value is repaired, never at import or class definition."""

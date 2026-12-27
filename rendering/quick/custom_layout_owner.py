@@ -3041,8 +3041,8 @@ class QuickCustomLayoutOwner:
             payload.pop("content_extent", None)
             if item.child_geometry_capable:
                 # One session method owns the authored child reset transaction:
-                # working cache + persisted carrier + transient containment floor
-                # are cleared together. Position/display remain untouched by the
+                # working cache and persisted carrier are cleared together.
+                # Position/display remain untouched by the
                 # outer Restore Size contract.
                 payload = item.restore_authored_child_geometry(payload)
             item.restore_authored_size(

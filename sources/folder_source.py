@@ -56,7 +56,6 @@ class FolderSource(ImageProvider):
         super().__init__(source_id, ImageSourceType.FOLDER)
         
         self._images: List[ImageMetadata] = []
-        self._last_scan: datetime | None = None
         
         self._logger.info(f"Created FolderSource for '{self.folder_path}' "
                          f"(recursive={recursive})")
@@ -121,7 +120,6 @@ class FolderSource(ImageProvider):
             
             # Update cache
             self._images = images
-            self._last_scan = datetime.now()
             
             scan_duration = (datetime.now() - start_time).total_seconds()
             self._logger.info(f"Scan complete: {found_images} images found "

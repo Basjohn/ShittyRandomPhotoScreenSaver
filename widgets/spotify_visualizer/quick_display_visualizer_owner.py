@@ -237,7 +237,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     _recovery_held: "tuple[Any, float] | None" = None
     _activation_inputs: "dict[str, Any] | None" = None
     _configure_services: Mapping[str, Any] = {}
-    _view_dirty = False
     _in_sync_present = False
     _worker_commit: "dict[str, Any] | None" = None
     _bind_deferred = False

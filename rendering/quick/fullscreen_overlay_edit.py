@@ -216,8 +216,7 @@ class FullscreenOverlayEdit:
     """The overlays' part of one Fullscreen Edit session (owned by the ``QuickCustomLayoutOwner`` for its duration).
 
     ``geometry`` reads the live overlays (the scene controller's ``expanded_overlay_edit_geometry``); ``project``
-    publishes a value's QML projection onto them; ``guides`` publishes (vertical, horizontal) guide lists on the
-    expanded display's Edit layer.
+    publishes a value's QML projection onto them.
     """
 
     def __init__(
