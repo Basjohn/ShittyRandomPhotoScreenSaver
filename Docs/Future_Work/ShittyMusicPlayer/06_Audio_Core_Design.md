@@ -1621,7 +1621,8 @@ minute. The hand that is gone is there to compare. Evidence: `.artifacts/evidenc
 - **A place that only slid** stood in song 3 until 27 December: up by 12.6 dB in 4 s, 2 s at that level, down again by
   5. Now it has the level of the quiet ending behind it. None of the 360 other songs has such a place. In one of them
   silence at its end is no longer counted to the loud part before it, which nobody can hear.
-- **Judged by** the operator's ear, with the PC's effects skipped. Three pairs of 40 s lie there for that, without and
+- **Judged by** the lead, from the loudness line of each pair (27 Dec: nothing waits for the operator's ear; they may
+  listen whenever they like). Three pairs of 40 s lie there, without and
   with Night Mode, equally loud, each round the greatest change of level in its song: up into a quiet ending (1), down
   before a loud part (2), and up by 7.7 dB within 2.6 s into a quiet ending (3).
 - *Keeps open:* another strength, if somebody has a use for it; a way that follows the volume and not a switch.
@@ -1725,16 +1726,18 @@ too: `.artifacts/handover/engine_trial/` (not in Git, the lead has it). What Pyt
 
 ### Sound and devices
 
-- **Nothing of ours is ever heard on the operator's computer** without their yes to that one run, then softly. No test,
+- **Nothing of ours is heard on the operator's computer** but the lead's own technical plays: rare, soft, short, shared
+  with what else plays, and recording only our program's output (their standing yes, 27 Dec). Exclusive use of a device
+  still needs their yes to that one run. No test,
   tool or script opens a device, asks it for its formats or changes a volume, not even silently, and WSL plays on the
   same speakers. Everything plays into the memory output. A consent holds at most -40 dBFS, and none lies in the
   repository.
-- **The one road to a device** is the listener's own press on Play in `tools/smp_player.py`
-  ([11](#11-both-systems)). Its module is the only one that has it. Nobody but the operator starts that tool without
-  `--memory`. `tests/test_smp_no_sound_here.py` holds all of it and reads the sources as text.
-- **Published test files** wait for the operator's yes to one list of them; Monkey's Audio's, the FLAC testbench and the
-  MPEG vectors have it. The last two lie in `D:/SRPSS_Keep/Audio Test Sets`, too, for trials here. Heavy output goes
-  to D:.
+- **The one road to a device** is the listener's own press on Play in `tools/smp_player.py` ([11](#11-both-systems)).
+  Its module is the only one that has it. Nobody but the operator and the lead starts that tool without `--memory`.
+  `tests/test_smp_no_sound_here.py` holds all of it and reads the sources as text.
+- **Published test files** are fetched by a list with source and size; Monkey's Audio's, the FLAC testbench, the MPEG
+  vectors and the five HE-AAC files of FFmpeg's collection (27 Dec, about 32 MB) are admitted. The last two lie in
+  `D:/SRPSS_Keep/Audio Test Sets`, too, for trials here. Heavy output goes to D:.
 
 ### A deck is not a song
 

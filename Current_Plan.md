@@ -164,14 +164,31 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
   that touches settings, new primitives' controls included; the [primitive
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
-- **Who works on what:** at most three do real work at any time (operator, 26 Dec). Once the three at work that evening
-  have ended their tasks, they are one builder for the cores and complex tasks, one for everything else and the
-  Workhorse, whose milestones are audited ([roster](Docs/Guides/Orchestrator_Handbook.md#which-model-takes-which-role)).
-  One heavy visualizer job runs at a time. The lines below stay the order of the work, so the free line that stands
-  higher in this list starts first and the rest wait. Auditors, captures and runs do not count. Each new task in a slot
-  goes to a fresh successor with the last one's handover page. The order in each slot is the lead's, agreed with the
-  operator on 25 Dec. If the week's usage runs ahead, the player's slot pauses first, for it is the last step of this
-  plan.
+- **Who works on what:** two builders at once, and a third only for the cores and what is extremely delicate or tricky
+  (operator, 27 Dec; [roster](Docs/Guides/Orchestrator_Handbook.md#which-model-takes-which-role)). Significant work is
+  audited before it is merged. One heavy visualizer job runs at a time. The lines below stay the order of the work, so
+  the free line that stands higher in this list starts first and the rest wait. Auditors, captures and runs do not
+  count. Each new task goes to a fresh successor with the last one's handover page; one of the two builders' next tasks
+  is always a side defect or something a user would feel. The order in each slot is the lead's, agreed with the operator
+  on 25 Dec. If the week's usage runs ahead, the player's slot pauses first, for it is the last step of this plan.
+    - *First: what waited for the operator, settled by the lead on 27 Dec* (operator: "This project is largely
+      automated.
+    You have permission. But stop hanging things on my plays"). Each is shown to them afterwards; none waits:
+    1. [ ] Both [stepped edges](Docs/Tasks/SideDefects.md) get smooth, the inner ring of a big near bubble and the
+           sheet of Bead Me Up. Only the edge's own pixels may change ([the rule](Docs/Guardrails.md#accepted-looks)).
+    2. [ ] Spline Curve's three [ghost controls that do nothing](Docs/Tasks/SideDefects.md) go.
+    3. [ ] The app's own sounds without FFmpeg: the lead compares old and new by measuring, then the branch merges.
+    4. [ ] Night Mode is judged by the lead from the loudness of the three pairs. Vocal Boost gets one strength from its
+           trial, or is dropped if it is not reliable.
+    5. [ ] The player starts at -10 dB the first time, the level the operator chose for their last run, and later where
+           it was left.
+    6. [ ] The five published HE-AAC test files are fetched for step 6 of the player's core.
+    7. [ ] One hidden run of the real app over the new glass, ice, Waveform and Rain Slick's start: the lead's, as soon
+           as Display 1 is on.
+    8. [ ] Every `[~]` on this plan that only waited for the operator's look is looked at by the Visual Auditor and the
+           lead: what passes is closed, what does not becomes a box.
+    - Still the operator's own word: product builds, releases and uploads, the card's power limits, exclusive use of
+      a sound device.
   - *Visual and general,* one heavy visualizer job at a time:
     1. [x] The ice on the bubbles and in their joins is the one of 23 Dec again, off in every preset (operator, 26 Dec:
            "The first image is better than all the work any of you have done"). Its look is
@@ -194,8 +211,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        Theatre's shadow edges and brown slab, Canopy Cut's stand, Rainfall Echo in orbit and in long silences, and what
        older presets can take from newer ones.
     4. [~] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13): built with the
-       ice, on in Ice Passage; the operator chooses where else. [ ] Left: the [bubble before the
-       lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat.
+       ice, on in Ice Passage; the lead chooses where else, by the Visual Auditor's comparison. [ ] Left: the [bubble
+       before the lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat.
     5. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
   - *The native core, a job always in it* (operator, 26 Dec: core builds are always fine when they are a real gain; the
     core is to be improved and refined, which is why it was built). Each change is built when it is ready and waits for
@@ -283,20 +300,18 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        effects](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-operators-listening) (operator, 27 Dec)
        works on their PC: what comes out is what the player sends. [~] [Night Mode planned
        ahead](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#night-mode-planned-ahead) from the whole song,
-       one level for each section, in place of the one that followed: in main since 27 Dec (ABI 15). The operator has
-       three pairs of WAVs to hear, and then listens in the player with the PC's effects skipped. [ ] Behind it, a trial
-       of a small [Vocal
+       one level for each section, in place of the one that followed: in main since 27 Dec (ABI 15). Three pairs of WAVs
+       show it. [ ] Behind it, a trial of a small [Vocal
        Boost](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones)
        without any AI model (operator, 26 Dec: "if it is reliable"), by one amount for the whole song.
     4. [x] One fixed level of every song for the Visualizers: it was in the reader already; 60 songs from the player lie
            where the ten recordings lie (27 Dec).
     5. [~] [FFmpeg leaves all
            products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss):
-           built on the branch `worktree-agent-a3d72fe66bbbd711e` (27 Dec). It goes to main only after the operator has
-       heard both sounds, old and new, in one run with their yes; the run is ready in a copy of its own
-       (`D:/Temp/Scratch/SRPSS/hearing/.artifacts/hearing/hear.py --app-sounds=on`; `--dry` plays nothing). At work
-       beside it: product builds take an audio core of the same inputs that is already proven instead of waiting for a
-       new one.
+           built on the branch `worktree-agent-a3d72fe66bbbd711e` (27 Dec). It goes to main once the lead has compared
+           both sounds (above; the run is ready in a copy of its own,
+       `D:/Temp/Scratch/SRPSS/hearing/.artifacts/hearing/hear.py`; `--dry` plays nothing). Built, to be audited: product
+       builds take an audio core of the same inputs that is already proven instead of waiting for a new one.
     6. [ ] HE-AAC, last of the formats: its report and plan are written on that branch (page 06) and audited (27 Dec,
        twelve findings, all taken: `.artifacts/evidence/audits/plans/20261227_he_aac/REPORT.md`); v1 first, v2 in mono
        until 10 December 2028, when the last patent on its stereo ends. The next release needs both, because a mail
@@ -412,17 +427,17 @@ system as it is. When simulated load is needed, use the game60 harness. Disclose
 - [ ] **15 — The music player (SMP), after the steps above; its audio core now** (operator, 23 Dec: "an extra reasoning
   agent can build that, test it, build more while other agents handle earlier tasks"). [Decisions and
   order](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#decided-by-the-operator-23-december-2026).
-  Nothing of it is in a Screensaver or Dashboard build until the operator calls it production ready. No sound leaves the
-  operator's machine and no output device is opened without a yes for that one run
+  Nothing of it is in a Screensaver or Dashboard build until the operator calls it production ready. Sound on the
+  operator's machine is the lead's alone: rare, soft, technical, and only our own is recorded
   ([rules](Docs/Future_Work/ShittyMusicPlayer/Verification.md#0a5a-the-operators-sound-and-drives)).
   - [x] Steps 0 and 1: the core's design page; the empty core built on GitHub for both systems; proof that ordinary
     builds do not contain it.
   - [~] Step 2: sound, in main and proven in memory (23 Dec): the decoders with FFmpeg as judge, volume, dither, our own
     resampler, both systems' outputs on pretended devices, the limiter, and the small test player the operator uses
-    (`python tools/smp_player.py`). APE and the odd files of two test sets are in too. HE-AAC comes last, WMA is
-    out. Owed: [the first runs on a real
-    device](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#owed-on-a-real-device), each with the operator's
-    yes.
+    (`python tools/smp_player.py`). APE and the odd files of two test sets are in too. HE-AAC comes last, WMA is out.
+    Owed: [the first runs on a real
+    device](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#owed-on-a-real-device), the lead's, softly and
+    shared; exclusive use stays proven on pretended devices.
   - [ ] Step 3: gapless joins, ReplayGain, fades and the
     [equalizer](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-equalizer) are in main `[~]`, and so are
     the [speakers and

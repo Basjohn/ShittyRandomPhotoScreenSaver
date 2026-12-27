@@ -6,21 +6,32 @@ which two usage cut-offs, a session change and duplicated historical-bug numbers
 
 ## 1. Roles and roster
 
-**Current roster (operator, 23 Dec 2026, the team of three 26 Dec; supersedes every earlier roster, slot table, cap and
-provider below until the operator changes it).** The lead orchestrates, plans deep and reviews critically: it reads
-every branch against the operator's own words, sends what needs an audit and relays the findings, and decides what
-merges and when, with the last say after the operator. It builds nothing a builder can, but small fixes, debugging and
-research into errors, problems and proposals are its own. Beside it:
-- **Three at once, each in its own worktree** (operator, 26 Dec), from when the three helpers at work that evening have
-  ended their tasks:
-  - **one builder on extra effort** for the cores, C++ and complex tasks;
-  - **one builder on high effort** for everything else, visual work included;
-  - **the Workhorse, on high effort**: code, fixes, merges and test runs. Its milestones are audited by another agent,
-    or the lead reads them somewhat more carefully than a builder's.
-- Auditors, captures and runs do not count against the three, and one heavy visualizer job runs at a time. **A new task
-  in a slot goes to a fresh successor** with a short brief and the last one's handover page (operator: "For changing
-  tasks though on the same builder we should be using successors as you know"); corrections to its own task stay with
-  the builder that did it;
+**Current roster (operator, 27 Dec 2026; supersedes every earlier roster, slot table, cap and provider below until the
+operator changes it).** Before it, the same agents were used over and over, in contexts far past the point where a
+successor could have taken over, audits had slackened and agents went in circles: "an abomination". The lead stays on
+extra effort. It is a pro-active orchestrator: it plans in detail what it understands, watches the agents' course and
+turns them early, is critical of what they report, reviews with care and decides what merges and when, with the last
+say after the operator. It writes down what it knows before a compaction (`handoff.md`, the plan). Small fixes,
+debugging and research are its own. Beside it, each in its own worktree:
+- **two builders at once, on medium effort,** for everything that is not in the next line, visual work included;
+- **one builder on extra effort, only for** the cores, C++ and what is extremely delicate, foundational or tricky:
+  mostly the player's core, and faults or improvements we find in the drawing core. Without such work the slot is empty.
+
+**One task, one agent.** A new task always goes to a fresh successor with a short brief and the last one's handover
+page, also when it is related. Only corrections to its own task, before that is merged, go back to the builder that did
+it. Within a task a successor takes over at the next working stage once about 200k tokens are passed. A builder that
+repeats itself or goes in circles is stopped, and the lead plans the task anew before anyone goes on.
+
+**Side defects and quality of life run along all the time** (operator, 27 Dec): one of the two builders' next tasks
+comes from [SideDefects](../Tasks/SideDefects.md) or is an improvement a user would feel, and every task is weighed by
+what it does for the user.
+
+**Nothing waits for the operator that we can settle** (operator, 27 Dec: "This project is largely automated. You have
+permission. But stop hanging things on my plays"). A choice of look, a test file, a setting's start value is decided by
+the lead, written down with its reason and shown afterwards. Sound may be played by the lead for a technical reading:
+rarely, softly, in the background, and only our own program's sound is ever recorded.
+
+Auditors, captures and runs do not count as slots, and one heavy visualizer job runs at a time. The auditors are:
 - **the Auditor**: reads diffs against the plan's invariants, never builds;
 - **the Visual Auditor** (it refutes each of its own findings on full-size crops and by measuring before it reports
   them): judges pictures the lead did not
@@ -39,12 +50,12 @@ only the last column changes.
 | Role | What it needs | Today |
 | --- | --- | --- |
 | Lead | the strongest reasoning there is, on extra effort, and a judge of pictures | Claude Opus 5.6 |
-| Builder of the cores and of complex tasks | the strongest reasoning, on extra effort: the two cores, C++ and what is as complex (operator, 26 Dec) | Claude Opus 5.6 |
-| Builder of everything else, visual work included | the strongest reasoning, on high effort, or medium for a [small task](#4-audit-checklist-every-merge-an-audit-agent-only-where-the-risk-pays) (operator, 24 and 26 Dec) | Claude Opus 5.6 |
+| Builder of the cores | the strongest reasoning, on extra effort, only for the cores, C++ and what is extremely delicate, foundational or tricky (operator, 27 Dec) | Claude Opus 5.6 |
+| Builder, two at once | the strongest reasoning, on medium effort: everything else, visual work included (operator, 27 Dec) | Claude Opus 5.6 |
 | Visual Auditor | a critical second pair of eyes beside the lead's, on high effort (operator, 26 Dec, for visual results of every kind, the Visualizers' included). On 22 Dec the operator found 80 % of a lighter model's report wrong, so it refutes its own findings and the lead checks them in the picture | Claude Sonnet 5.6 |
-| Auditor, the usual one | careful reading, on high effort: sensitive work, once it is built (operator, 26 Dec: they find slips well) | Claude Sonnet 5.6 |
+| Auditor, the usual one | careful reading, on medium effort: every significant branch before its merge (operator, 27 Dec) | Claude Sonnet 5.6 |
 | Auditor of complex work | the strongest reasoning, on high effort: the cores and what is as complex, nothing else (operator, 26 Dec) | Claude Opus 5.6 |
-| Workhorse | strong at code, on high effort; its milestones audited by another agent, or read more carefully by the lead (operator, 26 Dec) | Claude Sonnet 5.6 |
+| Workhorse | no slot of its own since 27 Dec; mechanical sweeps and wide read-only audits, on medium effort | Claude Sonnet 5.6 |
 | One-time audit of the architecture | another strong model than the lead's, only when the operator asks | Claude Fable 5.2 |
 
 - **A changed level takes effect at the next successor,** never by interrupting a helper at work (operator, 25 and 26
@@ -145,9 +156,9 @@ section.
   may edit (the decision documents and the plan, never product code, tests or builds); nobody else edits the plan while
   it runs. Its decisions are written with their reasons where the brief says, and the lead reviews and merges the
   branch.
-- **Successors at stage ends** (operator agreed, 21 Dec). A helper keeps related work until its stage is reviewed and
-  merged; the next stage goes to a fresh one that starts from its journal and report. Mid-stage it is never replaced
-  unless it is past about 200k tokens or has compacted twice (7a).
+- **Successors at stage ends** (operator agreed, 21 Dec). A helper keeps its task until it is reviewed and merged; the
+  next one goes to a fresh helper that starts from its journal and report. Mid-stage it is replaced at the next working
+  stage once it is past about 200k tokens (section 1).
 - **Audits compare; their scores drift** (operator agreed, 21 Dec: the same pictures got 7 from one Visual Auditor and
   5.5 from the next). Every visual audit carries the last accepted version and one fixed reference set, unnamed, beside
   the new one. Judge by which set wins and by the faults named, never by a score against an earlier round's. Two rounds
@@ -390,13 +401,14 @@ The operator caught five of these. Prose rules did not hold, so these are gates 
    gaps cause most multi-agent failures, and they need structural fixes, not more prompt text (Cemri et al., "Why Do
    Multi-Agent LLM Systems Fail?", MAST, 2025).
 
-## 4. Audit checklist (every merge; an audit agent only where the risk pays)
+## 4. Audit checklist (every merge; significant work by an Auditor first)
 
-**Audits belong to milestones and to what is risky** (operator, 26 Dec). As a rule that is a finished stage of visible
-work before the operator sees it, and changes that could lose settings, crash, get loud or cost every frame. Between
-those the lead's own look is usually enough, and where a machine already proves the change harder than a reader could,
-as the search in damaged files does, nobody need read it too. This is a guideline and no gate: the lead may leave one
-out or add one, with a reason in a line.
+**Significant work is audited before it is merged** (operator, 27 Dec: fewer audits made the work suffer). At the least
+the usual Auditor reads the finished branch against the brief, the operator's words and the rules it touches; the cores
+and what is as complex go to the Auditor of complex work. Significant is what a user would notice, what can lose
+settings, crash, get loud or cost every frame, and any change over several owners. The lead still reads every branch
+itself. A [small task](#4-audit-checklist-every-merge-significant-work-by-an-auditor-first) needs the lead's own read
+only.
 
 **The effort fits the job (operator, 26 Dec: tiny tasks took enormous effort).** A row on a card had a builder, an audit
 with nine findings, a round of repairs, sixteen controls and hours in the queue. Before a dispatch the lead writes down
@@ -406,8 +418,8 @@ what the task is worth in time and holds to it:
   second round for what a user would never meet; that becomes a line on the list.
 - **The brief says the few things that can really go wrong** (a saved size, a slow start, a machine without the part),
   so they are built right at once and not found by an audit afterwards.
-- **An audit is for sensitive work,** what can lose settings, crash, or cost every frame: the usual Auditor, once, after
-  it is built. The Auditor of complex work reads only the cores and what is as complex.
+- **What is not small is audited once,** when it is built and before the merge (above); its findings are answered in one
+  round, and what no user would meet becomes a line on the list.
 - **What is finished lands before anything new starts,** and its runs go to the front of the queue (`--ahead`).
 
 - The report against the owning checklist named in the brief, bullet by bullet (each layer, each reaction mode,
@@ -611,15 +623,14 @@ defaults, the installer script) are committed and pushed at once, silently.
   interesting its root cause. A non-blocking residual on an accepted or low-priority mode never gets a slot, an agent
   or a build (21 Nov: chasing Spline Curve's residual cost a slot, two builds and a core change re-proved on
   every mode). Weigh a fix's blast radius against its priority.
-- **Compaction by size: about 400k tokens, for every model** (operator, 6 Dec: "Set your context to 400k/40"; agreed
-  again on 21 Dec). It is the one number `autoCompactWindow` in the operator's user settings. No entry names a model
-  there: such an entry stops working at the next release without a word, as one did in December. Over 76 agents (17-27
-  Nov), 76 % of weighted spend was cache re-reads: every turn re-reads the whole context, and agents ran at 400k on
-  average and peaked at 650-780k under the 70 % override on a 1M window. The setting is shared with agents. The lead
-  still reads its own context with `get_usage` each turn; if it passes about 400k uncompacted, the setting is not
-  honoured and the lead asks the operator to compact. An agent close to completion is left to finish instead, and an
-  agent that will not be used again is never compacted. Journals, the plan and evidence on disk carry what compaction
-  drops; keep the item's plan box current.
+- **Compaction by size: about 450k tokens, for every model** (operator, 27 Dec; 400k before). It is the one number
+  `autoCompactWindow` in the operator's user settings. No entry names a model there: such an entry stops working at the
+  next release without a word, as one did in December. Over 76 agents (17-27 Nov), 76 % of weighted spend was cache
+  re-reads: every turn re-reads the whole context, and agents ran at 400k on average and peaked at 650-780k under the 70
+  % override on a 1M window. The setting is shared with agents. The lead still reads its own context with `get_usage`
+  each turn; if it passes about 450k uncompacted, the setting is not honoured and the lead asks the operator to compact.
+  An agent close to completion is left to finish instead, and an agent that will not be used again is never compacted.
+  Journals, the plan and evidence on disk carry what compaction drops; keep the item's plan box current.
 - **Turns per brief, not context size** (lead, 28 Nov, operator's question "is rebuilding context worse?"; 29
   agents, 122M weighted tokens, script over the subagent transcripts). A fresh successor rebuilds its context for
   120-135k (1-3 % of its own spend). The 41 compactions cost 5.9 % directly, plus 305 re-reads of files already read
@@ -642,15 +653,10 @@ defaults, the installer script) are committed and pushed at once, silently.
   question): a CLI, so no schemas, and its dependency graph's `bd ready` is neat, but it targets none of the measured
   costs (prefix, turns per brief, compaction re-reads) and would move open work out of the plan; not adopted. Revisit
   only if the lead's own plan reads become a measurable share.
-- **Resume or fresh, by the agent's context size.** Resuming an agent after a long wait (a GitHub build, a lead run)
-  writes its whole context to cache again. Resume related work when the agent's context is small (under about
-  200k); otherwise start a fresh agent whose brief starts from the branch and journal (section 5's successor line).
-  This refines "related work continues" below; it does not replace it.
-- **Related work continues; unrelated work starts fresh.** An agent's every turn re-reads its whole context. Next work
-  that builds on what an agent already holds (its branch, its findings, the proof of its own change) goes to that agent
-  by `SendMessage`; it compacts itself by size (section 7a). Unrelated work gets a fresh agent with a
-  short brief (section 3), never a resumed one carrying another item's context. Interim "waiting" notices need no reply;
-  follow-ups go only when they change what the agent does.
+
+- **One task, one agent** (operator, 27 Dec; it replaces "related work continues"). Every turn re-reads the whole
+  context, so the next task goes to a successor even when it is related; the handover page and the journal carry what
+  the last one learnt.
 - **Proofs after acceptance are regression guards.** A core change re-proves only the modes it is likely to touch;
   all modes only after major work or a likely knock-on (`Native_Parity_And_Timing_Proof.md` section 3 owns the rule).
 - **Unattended runs need no quota.** A headless check, a cost round or a live run that only needs its results read

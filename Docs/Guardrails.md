@@ -37,11 +37,13 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
 - Qt Quick owns scheduling; preserve latest-wins state, transition admission, render-thread safety and bounded lifetime.
   No unnecessary dormant work or GUI blocking.
 - Keep visualizers musically faithful and geometrically correct. Performance changes cannot reduce authored fidelity.
-- <a id="accepted-looks"></a>**In a look the operator has accepted, a fault that we find is a question to them and no
-  task** (operator, 27 Dec: "For existing looks I have accepted we need to be more defensive"). The lead checks it
-  first, at normal size and in motion, and throws it out if it is only light, water or a reflection. If it is still
-  there, the operator gets the picture, and nobody touches it until they say yes. What they report themselves, and plain
-  breakage (a black picture, flicker), is mended at once.
+- <a id="accepted-looks"></a>**In a look the operator has accepted, a fault that we find is no task by itself**
+  (operator, 27 Dec: "For existing looks I have accepted we need to be more defensive"). The lead checks it first, at
+  normal size and in motion, and throws it out if it is only light, water or a reflection. If it is still there, it does
+  not hang on the operator (27 Dec, afternoon: what waits for them is settled without them): the lead decides, and
+  defensively. Only the fault's own pixels may change and the rest stays the same to the bit, an Auditor compares before
+  the merge, and the operator is shown before and after. What cannot be mended that narrowly stays as it is. What they
+  report themselves, and plain breakage (a black picture, flicker), is mended at once.
 - Windows must remain independently buildable and runnable at every Linux merge/checkpoint, even on
   interruption. Follow [Linux Compatibility](Guardrails/Linux_Compatibility.md) for platform/build/WSL
   isolation and evidence limits; `Linux_Plan.md` owns live Linux work.

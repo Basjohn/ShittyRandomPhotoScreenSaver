@@ -292,8 +292,9 @@ Files" or was typed. It then lists what the core plays.
        third; a mail during the sound begins it anew; WMA and HE-AAC give the default sound and a sentence; without a
        device, or when it goes, nothing is heard later; no thread and no stream after the end; nothing loaded before the
        first sound. Settings, onboarding and the mail's own path ask the same owner.
-3. [ ] **The operator hears both sounds,** today's and the new ones behind each other at their usual volumes, with one
-       yes for one run. Until then the branch waits.
+3. [ ] **The lead compares both sounds,** today's and the new ones: in memory by loudness, peak, length, start and
+       spectrum, then in one soft run in the background. Nothing waits for the operator's ear (27 Dec); the branch
+       merges when both agree.
 4. [ ] **The builds,** in the same branch: no product ever carries both, and main never has one without the other. The
        guards refuse a wrong product by themselves. The frozen proof (loads, plays into memory, contents, notices, size)
        comes with the next product build that is ordered; this step orders none.

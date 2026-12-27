@@ -21,8 +21,8 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] **Spline Curve's ghosting is a switch that does nothing (27 Dec, the lead, found by its pixel key).** Settings
       offers "Enable Ghosting", "Ghost Opacity" and "Ghost Decay", and no picture changes with them:
       `devcurve_frame_runtime.py` says that the old renderer never drew a ghost either and that none is drawn on
-      purpose. For the operator: take the three controls out (the lead's advice, as the mode was accepted without a
-      ghost), or have a ghost made.
+      purpose. Decided by the lead, 27 Dec: the three controls go, as the mode was accepted without a ghost. A saved
+      value of theirs is read and dropped without a word. Owner: the next side-defect task.
 - [ ] **The check that a mode switch shows no old frame proves nothing any more (27 Dec, the Workhorse).**
       [R-184](../Historical_Bugs/R-184_Engine_Worker_Mode_Switch_Kept_Drawing_The_Outgoing_Frame_After_Its_Fade_Out.md)'s
       mend taken out, Sphere, Extruded Spectrum and Waveform Ribbon pass `test_visualizer_owner_render_parity.py` all
@@ -67,7 +67,7 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       way. Cure: `layout(early_fragment_tests) in;` in each such fragment that neither writes its own depth nor cuts a
       shape out by throwing pixels away; measure before and after. Owner: Extruded Bubble's builder.
 - [ ] **The inner ring of a big, out-of-focus bubble near the eye is stepped (27 Dec, the lead, Night Water at 4K,
-      native): a question to the operator, nobody works on it before their yes** ([the
+      native): to be smoothed (decided by the lead, 27 Dec)** ([the
       rule](../Guardrails.md#accepted-looks)). Looked at in normal size: the steps show there too, on the bubble at the
       upper right of picture 2168 of `cindarellaman_heavy2`, and the glass of before the cuts has them as well. The
       picture is `near_bubble_stepped_ring.png` in
@@ -75,15 +75,15 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       the near layer's blur is read from a smaller copy, chosen by the widest blur of the layer (`DefocusStep`,
       `u_defocus_level`), so a bubble that is only a little out of focus comes back up in blocks. Owner: Extruded
       Bubble's glass.
-- [ ] **Stair-stepped sheet edges on Waveform's ribbons (22 Dec, Visual Auditor, seen on Bead Me Up at 1600x900): a
-      question to the operator since 27 Dec, nobody works on it before their yes** ([the
-      rule](../Guardrails.md#accepted-looks)). The lead looked: visible in normal size at 1920x1080, hard to see at 4K;
-      the picture is in `.artifacts/evidence/visualizers/shared/held_faults/20261227_lead_look/for_operator/`. The other
-      seven faults on hold were light, water or gone, and are off the list (`AUDIT.md` there). The lower edge of a steep
-      sheet shows steps under the rim where a bright strand crosses it. Old and new builds alike. Checked 23 Dec: the
-      threads and rims beside it are clean now, the body's own cut edge still steps (the same preset, 1920x1080, 22.0 s
-      of `1985_loud1` at 1700, 730 and 940, 560): its Filament Body of 0.7 fades only partly at its end. Owner:
-      Waveform's ribbon shader (`weaveOutline`), with the bead's next pass.
+- [ ] **Stair-stepped sheet edges on Waveform's ribbons (22 Dec, Visual Auditor, seen on Bead Me Up at 1600x900): to be
+      smoothed (decided by the lead, 27 Dec)** ([the rule](../Guardrails.md#accepted-looks)). The lead looked: visible
+      in normal size at 1920x1080, hard to see at 4K; the picture is in
+      `.artifacts/evidence/visualizers/shared/held_faults/20261227_lead_look/for_operator/`. The other seven faults on
+      hold were light, water or gone, and are off the list (`AUDIT.md` there). The lower edge of a steep sheet shows
+      steps under the rim where a bright strand crosses it. Old and new builds alike. Checked 23 Dec: the threads and
+      rims beside it are clean now, the body's own cut edge still steps (the same preset, 1920x1080, 22.0 s of
+      `1985_loud1` at 1700, 730 and 940, 560): its Filament Body of 0.7 fades only partly at its end. Owner: Waveform's
+      ribbon shader (`weaveOutline`), with the bead's next pass.
 - [ ] <a id="documents"></a>**The documents have outgrown their readers** (460 files, 100,600 lines; 244 of the files
       are historical records). The operator asked on 27 Dec whether a consolidation pass and a general audit are needed,
       and chose: the proof guides first, then the read-only audit of the rest (the lead's own work; no builder gets new
