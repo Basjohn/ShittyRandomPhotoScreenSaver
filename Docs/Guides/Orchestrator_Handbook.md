@@ -25,10 +25,12 @@ a successor could take over, audits had slackened, and agents went in circles. S
 
 **One task, one agent.** Every turn reads the whole context again, so a new task goes to a fresh successor with a short
 brief and the last one's handover page, also when it is related. Only corrections to its own unmerged task go back to a
-builder. **The task is cut to fit,** an audit too: a helper starts at about 50k tokens and hands over at 200k, so what
-it has to read stays under some 100k tokens (400 KB of files), and a larger task goes out as several. At 200k the hook
-tells the helper, and the lead when it writes to one; the next working stage is then its last. A builder that repeats
-itself is stopped, and the lead plans the task anew before anyone goes on.
+builder. **The task is cut to fit,** an audit too: a helper starts at about 50k tokens and hands over at 400k (raised
+from 200k on 27 Dec, the operator's yes: three helpers in a row had filled 200k by reading alone and built nothing).
+What it has to read stays under some 100k tokens (400 KB of files): **the brief names the functions and parts to read,
+never a large file as a whole,** and a larger task goes out as several. At 400k the hook tells the helper, and the lead
+when it writes to one; the next working stage is then its last. A builder that repeats itself is stopped, and the lead
+plans the task anew before anyone goes on.
 
 **Side defects and quality of life run along all the time:** one of the two builders' next tasks comes from
 [SideDefects](../Tasks/SideDefects.md) or is an improvement a user would feel. Every task is weighed by what it does for
@@ -106,7 +108,7 @@ short:
   the brief uses), so the lead never restates them. A rule every helper should meet goes into those tables, short.
 - **It reminds** once a context of a slip that a command itself commits, and sends a helper back once that ends its turn
   only to wait for a run.
-- **At 200k tokens it says that the handover is due,** to the helper at its next shell command and to the lead that
+- **At 400k tokens it says that the handover is due,** to the helper at its next shell command and to the lead that
   writes to such a helper, and again every 50k and after a compaction. It holds nothing back. (As a sentence on this
   page alone, 125 of 186 helpers had passed it between 21 and 27 Dec.)
 - **After a compaction** it rebuilds the plan's outline (`~/.claude/hooks/srpss_plan_toc.md`) and says what to reread.
@@ -233,7 +235,8 @@ files and its journal are what survive.
   one working agent. At 85 % of the 5-hour or weekly window: every running agent commits what is on disk and writes its
   exact next step into its journal, and the lead runs `tools/agent_handover.py --commit`. At 90 %: no new dispatch. The
   weekly cap the operator sets is a gentle handbrake, not a cliff.
-- **After a cut-off in the same session** resume the same agent, unless it is past about 200k tokens.
+- **After a cut-off in the same session** resume the same agent, unless it is past about 400k tokens. A helper that only
+  read and stopped is resumed, never replaced: a successor would pay for the same reading again.
 - **In a new session** run `tools/agent_handover.py` first. For each interrupted agent a successor starts with "run `git
   merge <branch>` first, then read `<worktree>/.artifacts/handover/JOURNAL.md` and the branch's last commits; check that
   what it marked done really is". The tool prints that line, and lists branches that lost their worktree.

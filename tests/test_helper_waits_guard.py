@@ -109,17 +109,17 @@ def helper_at(hook, tmp_path, monkeypatch):
 
 
 def test_a_helper_hears_of_the_handover_when_it_gets_there(helper_at, capsys):
-    assert not helper_at(150_000, capsys)
-    assert "204k" in helper_at(204_000, capsys)
-    assert not helper_at(230_000, capsys)                           # once is enough for a while
-    assert "260k" in helper_at(260_000, capsys)
+    assert not helper_at(350_000, capsys)
+    assert "404k" in helper_at(404_000, capsys)
+    assert not helper_at(430_000, capsys)                           # once is enough for a while
+    assert "460k" in helper_at(460_000, capsys)
     assert not helper_at(110_000, capsys)                           # compacted
-    assert "201k" in helper_at(201_000, capsys)
+    assert "401k" in helper_at(401_000, capsys)
 
 
 def test_the_lead_hears_of_it_when_it_writes_to_such_a_helper(helper_at, capsys):
     letter = {"tool": "SendMessage", "agent": None, "message": "One correction: the edge is still stepped.", "to": "a1"}
-    assert not helper_at(120_000, capsys, **letter)
-    assert "a1 holds 240k" in helper_at(240_000, capsys, **letter)
-    assert not helper_at(240_000, capsys, **{**letter, "to": "somebody else"})
-    assert not helper_at(240_000, capsys, agent=None)               # the lead's own commands say nothing about it
+    assert not helper_at(320_000, capsys, **letter)
+    assert "a1 holds 440k" in helper_at(440_000, capsys, **letter)
+    assert not helper_at(440_000, capsys, **{**letter, "to": "somebody else"})
+    assert not helper_at(440_000, capsys, agent=None)               # the lead's own commands say nothing about it

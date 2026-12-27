@@ -12,7 +12,7 @@ item's name, the name of your model and the line "started".
 .artifacts"`). A worktree without one counts as unused and is deleted the moment you stop, `.artifacts/handover` with
 it.
 
-**One task, then you are done.** Report, and a successor takes the next one. Past about 200k tokens of context hand over
+**One task, then you are done.** Report, and a successor takes the next one. Past about 400k tokens of context hand over
 at the next working stage. If you have tried the same thing twice, stop and say so.
 
 ## Environment (binding; calls outside these shapes are refused and waste a turn)
