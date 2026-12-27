@@ -16,7 +16,7 @@ import uuid
 import pytest
 from PySide6.QtCore import QPoint, QPointF, QSizeF, QUrl, Qt, QObject, QCoreApplication, QEvent
 from PySide6.QtGui import QGuiApplication, QMouseEvent
-from PySide6.QtQml import QQmlComponent, QQmlEngine
+from PySide6.QtQml import QQmlComponent, QQmlEngine, qmlEngine
 from PySide6.QtQuick import QQuickItem, QQuickRenderControl, QQuickWindow
 from PySide6.QtTest import QTest
 
@@ -218,7 +218,7 @@ def test_native_hint_admission_suppresses_edit_menu_borderless_other_mode_and_to
     assert hint.isVisible()
     # A real content MouseArea still receives clicks through the artwork.
     content = root.findChild(QQuickItem, "visualizerContentHost")
-    engine = QQmlEngine.contextForObject(root).engine()
+    engine = qmlEngine(root)
     component = QQmlComponent(engine)
     component.setData(b'import QtQuick; MouseArea { anchors.fill: parent; property int presses: 0; onPressed: presses += 1 }', QUrl())
     area = component.create()
@@ -326,7 +326,7 @@ def test_native_menu_ctrl_changes_do_not_restart_current_or_expired_visit(hint_s
         # surface. It must not manufacture a new physical visit on dismissal.
         cover = None
         if iteration == 0:
-            component = QQmlComponent(QQmlEngine.contextForObject(root).engine())
+            component = QQmlComponent(qmlEngine(root))
             component.setData(b'import QtQuick; MouseArea { width: 640; height: 420; z: 100; hoverEnabled: true }', QUrl())
             cover = component.create()
             cover.setParentItem(window.contentItem())

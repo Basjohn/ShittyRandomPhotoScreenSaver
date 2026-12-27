@@ -6,7 +6,7 @@ import sys
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QPointF, QRectF, Qt, QUrl
 from PySide6.QtGui import QMouseEvent
-from PySide6.QtQml import QQmlComponent, QQmlEngine
+from PySide6.QtQml import QQmlComponent, QQmlEngine, qmlEngine
 
 from rendering.quick.input_controller import QuickInputController
 from rendering.quick.window import QuickDisplayWindow
@@ -228,7 +228,7 @@ def test_ctrl_admission_and_release_use_cached_input_edges(orbit_card):
 @pytest.mark.qt
 def test_older_card_geometry_and_destruction_do_not_cancel_current_gesture(orbit_card):
     import shiboken6
-    engine = QQmlEngine.contextForObject(orbit_card.card).engine()
+    engine = qmlEngine(orbit_card.card)
     component = QQmlComponent(engine)
     component.setData(b'''import QtQuick
 Item { property bool cardShellEnabled:true; property bool presentationActive:true; width:100; height:100 }
@@ -622,7 +622,7 @@ def test_early_native_event_does_not_require_constructed_capture_field(orbit_car
 def test_overlapping_retained_passive_grab_uses_same_paint_owner_as_target(orbit_card, z, expected):
     from rendering.quick.scene_controller import QuickSceneController
     card = orbit_card
-    engine = QQmlEngine.contextForObject(card.card).engine()
+    engine = qmlEngine(card.card)
     component = QQmlComponent(engine)
     component.setData(b'''import QtQuick
 Item { x:20; y:20; width:300; height:200; property int taps:0
@@ -651,7 +651,7 @@ def test_lower_retained_mouse_area_exclusive_grab_keeps_its_press_and_release(or
     """A lower control's exclusive grab declines orbit; its release is never consumed."""
     from rendering.quick.scene_controller import QuickSceneController
     card = orbit_card
-    engine = QQmlEngine.contextForObject(card.card).engine()
+    engine = qmlEngine(card.card)
     component = QQmlComponent(engine)
     component.setData(b'''import QtQuick
 Item { x:20; y:20; width:300; height:200; z:-1

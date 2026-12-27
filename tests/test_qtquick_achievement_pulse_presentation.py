@@ -7,7 +7,7 @@ import pytest
 from core.settings.default_contract import require_canonical_default
 from PySide6.QtCore import QPointF, QUrl, Qt
 from PySide6.QtGui import QImage
-from PySide6.QtQml import QQmlComponent, QQmlEngine
+from PySide6.QtQml import QQmlComponent, QQmlEngine, qmlEngine
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QSignalSpy
 
@@ -792,7 +792,7 @@ def test_qml_preserves_authored_regions_and_delegate_identity(qt_app, tmp_path) 
         )
         qt_app.processEvents()
         assert _find_visual_item(item, "achievementField_playtime") is playtime
-        assert QQmlEngine.contextForObject(item).engine() is engine
+        assert qmlEngine(item) is engine
 
         model.on_achievement_presentation(
             AchievementPulsePreparedPresentation(
@@ -955,7 +955,7 @@ def test_real_manager_owner_and_scene_host_keep_one_retained_runtime_chain(
             or True,
         )
         item = presentation.item
-        engine = QQmlEngine.contextForObject(item).engine()
+        engine = qmlEngine(item)
         field_model = model.field_model
         unlock_model = model.unlock_model
         assert item.property("fadeOpacity") == pytest.approx(0.0)
@@ -1010,7 +1010,7 @@ def test_real_manager_owner_and_scene_host_keep_one_retained_runtime_chain(
         assert presentation.model is model
         assert model.field_model is field_model
         assert model.unlock_model is unlock_model
-        assert QQmlEngine.contextForObject(item).engine() is engine
+        assert qmlEngine(item) is engine
         assert _find_visual_item(item, "achievementField_playtime") is first_field
     finally:
         controller.quiesce_for_retirement()

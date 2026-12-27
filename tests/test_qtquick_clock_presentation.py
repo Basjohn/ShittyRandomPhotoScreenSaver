@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QObject, QPoint, Qt
-from PySide6.QtQml import QQmlEngine
+from PySide6.QtQml import qmlEngine
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QTest
 
@@ -226,7 +226,7 @@ def test_clock_family_reuses_display_engine_and_retains_static_analogue_face_acr
     try:
         item = presentation.item
         assert item.parentItem() is root.findChild(QQuickItem, "ordinaryWidgetHost")
-        assert QQmlEngine.contextForObject(item).engine() is QQmlEngine.contextForObject(root).engine()
+        assert qmlEngine(item) is qmlEngine(root)
         static_face = item.findChild(QQuickItem, "clockAnalogueStaticFace")
         numeral = _find_visual_item(item, "clockAnalogueNumeral0")
         hour_hand = item.findChild(QQuickItem, "clockAnalogueHourHand")
@@ -431,7 +431,7 @@ def test_style_direction_and_mode_updates_mutate_existing_clock_in_place(qt_app)
     try:
         presentation.activate(object())
         item = presentation.item
-        engine = QQmlEngine.contextForObject(item).engine()
+        engine = qmlEngine(item)
         static_face = item.findChild(QQuickItem, "clockAnalogueStaticFace")
         numeral = _find_visual_item(item, "clockAnalogueNumeral0")
         card = item.findChild(QQuickItem, "overlayWidgetCard")
@@ -477,7 +477,7 @@ def test_style_direction_and_mode_updates_mutate_existing_clock_in_place(qt_app)
 
         assert model.config == replace_config
         assert presentation.item is item
-        assert QQmlEngine.contextForObject(item).engine() is engine
+        assert qmlEngine(item) is engine
         assert item.findChild(QQuickItem, "clockAnalogueStaticFace") is static_face
         assert _find_visual_item(item, "clockAnalogueNumeral0") is numeral
         assert len(ticker.subscribers) == 1
@@ -742,14 +742,14 @@ def test_three_differently_configured_clocks_share_engine_and_ticker(qt_app) -> 
             presentation.activate(object())
             presentations.append(presentation)
 
-        engine = QQmlEngine.contextForObject(root).engine()
+        engine = qmlEngine(root)
         assert [presentation.model.config.widget_id for presentation in presentations] == [
             "clock",
             "clock2",
             "clock3",
         ]
         assert all(
-            QQmlEngine.contextForObject(presentation.item).engine() is engine
+            qmlEngine(presentation.item) is engine
             for presentation in presentations
         )
         assert len(ticker.subscribers) == 3
@@ -849,14 +849,14 @@ def test_clock_family_caller_projects_settings_through_current_scene_host(qt_app
             presentation.activate(object())
             presentations.append(presentation)
 
-        engine = QQmlEngine.contextForObject(controller.scene_root).engine()
+        engine = qmlEngine(controller.scene_root)
         assert [entry.model.config.widget_id for entry in presentations] == [
             "clock",
             "clock2",
             "clock3",
         ]
         assert all(
-            QQmlEngine.contextForObject(entry.item).engine() is engine
+            qmlEngine(entry.item) is engine
             for entry in presentations
         )
         assert all(entry.item.parentItem() is not None for entry in presentations)

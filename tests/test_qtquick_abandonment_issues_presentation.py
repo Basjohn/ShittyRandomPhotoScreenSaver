@@ -7,7 +7,7 @@ import pytest
 from core.settings.default_contract import require_canonical_default
 from PySide6.QtCore import QTimer, QUrl, Qt
 from PySide6.QtGui import QImage
-from PySide6.QtQml import QQmlComponent, QQmlEngine
+from PySide6.QtQml import QQmlComponent, QQmlEngine, qmlEngine
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QSignalSpy, QTest
 
@@ -874,7 +874,7 @@ def test_real_manager_owner_and_scene_host_keep_one_retained_runtime_chain(
             or True,
         )
         item = retained.item
-        engine = QQmlEngine.contextForObject(item).engine()
+        engine = qmlEngine(item)
         field_model = model.field_model
         assert item.property("fadeOpacity") == pytest.approx(0.0)
 
@@ -955,7 +955,7 @@ def test_real_manager_owner_and_scene_host_keep_one_retained_runtime_chain(
         assert retained.item is item
         assert retained.model is model
         assert model.field_model is field_model
-        assert QQmlEngine.contextForObject(item).engine() is engine
+        assert qmlEngine(item) is engine
         assert (
             _find_visual_item(item, "abandonmentLedgerShelf_playtime")
             is first_field

@@ -116,6 +116,9 @@ def test_only_preexisting_local_image_multieffects_remain() -> None:
         # Pause_Controls decision 22: a Visualizer without a card that stands still by itself darkens as its own
         # silhouette (its own picture in black, while the dim lasts); no backdrop, card or captured frame.
         "VisualizerPresentation.qml",
+        # 4cc84cf3f: the halo close round the fullscreen overlays' bare names is a blur of their own letters, one picture a
+        # line made again only when they change; no backdrop, card or captured frame.
+        "TextHalo.qml",
     }
     found = set()
     for path in QML.glob("*.qml"):

@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy
 import pytest
 from PySide6.QtCore import QElapsedTimer, QUrl
-from PySide6.QtQml import QQmlComponent, QQmlEngine
+from PySide6.QtQml import QQmlComponent, QQmlEngine, qmlEngine
 from PySide6.QtQuick import QQuickItem
 
 WIDTH, HEIGHT = 640, 360
@@ -246,7 +246,7 @@ def test_a_clock_built_or_moved_under_the_cover_joins_it_paused(display, ticker,
 
 def _refresh_glyph(display):
     """The production ``RefreshStateGlyph.qml`` in the covered lane, joined to the display's refresh-edge clock."""
-    engine = QQmlEngine.contextForObject(display.scene.scene_root).engine()
+    engine = qmlEngine(display.scene.scene_root)
     component = QQmlComponent(engine, QUrl.fromLocalFile(str(QML_ROOT / "RefreshStateGlyph.qml")))
     glyph = component.createWithInitialProperties(
         {"transitionClock": display.scene.ordinary_widget_host.refresh_transition_clock, "width": 24, "height": 24},
