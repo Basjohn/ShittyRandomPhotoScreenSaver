@@ -38,8 +38,9 @@ our visualizers make us especially unique."
 **How it is built and released**
 
 - **Behind the SMP gate until production ready**, "so that builds can continue to be produced". The Screensaver and
-  Dashboard builds do not contain the audio core, show nothing of the player and run none of it, the Library and
-  Playlist widget included ([the
+  Dashboard builds contain nothing of the player, show nothing of it and run none of it, the Library and Playlist widget
+  included. Once [FFmpeg has left](#ffmpeg-leaves-srpss) they carry the audio core for the app's own two sounds, and for
+  nothing else ([the
   gate](Reentry.md#0a2-the---smp-gate-operator-gate-smplibraryplaylist-behind---smp-until-production-ready-and-feature-rich)).
 - **The thin client stays.** Showing and controlling Spotify and other players, with the Visualizers on the system's
   sound, works as today and loads nothing of the player. Choosing SMP is what goes thick.
@@ -147,10 +148,10 @@ plan](../../../Current_Plan.md). Every product ships FFmpeg for two small sounds
 Mode of the widget glow. Both are to play through the audio core. Then Qt Multimedia and FFmpeg leave the Screensaver,
 the Dashboard and the Linux products.
 
-**The plan below is not built** `[ ]`. Written 27 December from the code of that day; it is audited against our rules
-before anyone starts. What it stood on is there: the shared output works (the operator's first real run, 23 December),
-and the [last search for damaged files](06_Audio_Core_Design.md#the-search-that-learns) found nothing in any of the
-nine kinds.
+**The plan below** `[ ]` was written on 27 December from the code of that day, audited the
+same day, and has the audit's twelve changes in it. What it stands on is there: the shared output works (the operator's
+first real run, 23 December), and the [last search for damaged files](06_Audio_Core_Design.md#the-search-that-learns)
+found nothing in any of the nine kinds.
 
 #### What goes and what comes
 
@@ -172,12 +173,13 @@ nine kinds.
 | Today | What it does | Becomes |
 | --- | --- | --- |
 | `core/audio/notification_sound.py:22`, 58 to 62 | One player for the new-mail sound, made at the first one and kept. A new mail during the sound begins it anew. A file that fails once is silent until the program ends | `core/audio/app_sounds.py`, one owner for both sounds. This class goes |
-| `core/audio/jedi_mode_sound.py:15`, 53 to 82 | Two players at 70 %, both made at the first hover or click; a third sound at the same time is dropped | the same owner, two at most. This class goes |
+| `core/audio/jedi_mode_sound.py:15`, 53 to 82 | Two players at 70 %, both made at the first hover or click; a third sound at the same time is dropped | the same owner, two at most. This class goes, and with both of them what `core/audio/__init__.py:5` imports |
 | `widgets/gmail_runtime.py:963` to 970 | Asks for the sound when a mail has come | one call: the file, the volume |
 | `ui/tabs/widgets_tab_gmail.py:490` to 522, and through it `ui/onboarding/setup_page.py:482`, 483 | Browse and Test | the same call. Browse offers what the core plays, and says at once when a chosen file cannot be played |
 | `engine/screensaver_engine.py:1463` | Asks for the Jedi sound | the same call |
 | `core/audio/sound_paths.py` | Finds the two files | stays as it is |
-| `smp/audio/loader.py`, `smp/audio/news.py` | Load the core and wait for its news, behind the player's gate | what is no player moves to `core/audio/`. `smp/audio` keeps the gate and the test player's module, and takes the rest from there |
+| `smp/audio/loader.py`, `smp/audio/news.py` | Load the core and wait for its news, behind the player's gate; the loader looks under `release/` only (31 to 33) | what is no player moves to `core/audio/`: finding a module and refusing a wrong one (in a product beside the package, from source under `release/`), and the news. `smp/audio/loader.py` keeps the gate and the player's two modules |
+| Their users: `native/audio/check.py:416`, 498, `tools/smp_player.py:432`, `tools/smp_sound_picture.py:83`, `tools/visualizer_replay/player_sound_gate.py:44`, six test files | Take the loader and the news from `smp/audio` | the news from `core/audio/` |
 
 FFmpeg's other places stay: the judge on GitHub's machines (`native/audio/judge.py`, never shipped), and tools of the
 developer's own that are given a path to it.
@@ -195,29 +197,48 @@ developer's own that are given a path to it.
   has one channel. No setting changes its meaning.
 - **Nothing else of the player:** no ReplayGain, equalizer, Night Mode, ring or measuring. Every program hears and
   leaves the device as before (shared, never alone, the PC's own effects not passed by).
+- **The window's thread never waits for a disk.** The end of an engine waits for its thread, and that may sit in a read
+  (`native/audio/src/engine/deck.cpp:28`). So engines are closed on a thread of the ThreadManager. A sound that has not
+  begun in time is given up: the Jedi sound after 1 s, because it answers a hand; the mail sound after 10 s, because a
+  sleeping hard disk needs that long and the mail is still news.
 - **No sound comes late.** Without a device, or when it goes in the middle, the core pauses. A song may wait there; a
   mail sound may not, so the owner closes the engine. Nothing plays when a device comes an hour later.
+- **The program ends during a sound:** first the owner stops listening for news, then its engines end with the core's
+  short fade, then nothing is taken any more. A run does that in the kernel's one order, just before the threads go
+  ([Ended](../../Architecture/Application_Kernel.md#ended)); Settings alone does it at the end of its event loop.
 - **A failure never ends the program:** no thread of the core does ([Threads](06_Audio_Core_Design.md#6-threads)).
   Is the module missing or refused, one line in the log says so and the app is silent, as with a missing sound file.
 
-**The one thing to add in C++: who may open a device.** Today the shipped module cannot, except with a consent for one
-run at -40 dB at most; the test player's own module can, from the listener's press on. That wall has kept every test and
-tool silent, and it must hold when the module ships. So:
+#### Who may open a device
 
-- [ ] A third road, `Engine(app=...)`: the system's standard device, shared, one file at a time, at the volume that is
-      asked for. It refuses in a process that was not admitted. Admitted is a process once, by `admit_sound()`, which
-      only the products' own start calls (`main.py`, `main_dashboard.py`, `main_diagnostic.py`, after the arguments are
-      read, never on import).
-- [ ] `tests/test_smp_no_sound_here.py` gets the rule and its control: these words stand in those files and nowhere
-      else. A test process never is admitted; tests of the road use pretended devices, in C++. A tool that starts the
-      whole app gets the app's sounds, as it does today with Qt.
-- [ ] **The name in the volume mixer** comes from the host ([audit
-      D5](../../Audits/Code_Audit_Audio_Core_2026-12-24.md), its first half). On Linux "ShittyMusicPlayer" is written
-      into the code (`native/audio/src/device/pulse.cpp:85`, 235) and would now stand beside a mail sound. On Windows
-      the program's own name and icon show, as today.
-- [ ] The stream's category (`wasapi.cpp:530`, "media") is the player's. Our two sounds give Qt no role, so Qt names no
-      category and Windows takes them for "other" (read in Qt's source, 27 December). A sound of the app keeps that, so
-      that Windows treats it as it does today.
+The module that tests and tools load can open one with a consent for one run at -40 dB at most; the test player's own
+module can from the listener's press on. That wall has kept every test and tool silent, and it holds here, too:
+
+- [ ] **A module of its own,** `_srpss_app_sound`: the same object files and one source file more, compiled in by a
+      switch that only the workflow sets, as the test player's is. In it alone `Engine(app=NAME)` plays: on the system's
+      standard device, shared, never alone, at the volume that is asked for. The products carry this module and no other
+      one; it lands in `release/app_sound`. The other two modules refuse such an engine.
+- [ ] **One place admits,** in `main.main()` behind the return of every worker (`main.py:785` to 806). Without it no
+      engine of that kind is made. A worker, a test, and a test that calls an entry point never come there.
+- [ ] **A run from source is silent** unless a person has typed `--app-sounds=on`. No tool, test or script of ours says
+      so, and Godzip Foundry does not offer it.
+- [ ] **A product that one of our tools starts is silent, too.** On one of our own hidden desktops it is recognised by
+      the desktop's name: they all begin with `SRPSS_`, which `tools/private_desktop.py` then takes from one place in
+      the app and insists on. Elsewhere the tool says `--app-sounds=off`: Linux' smoke run and screen test, since WSL
+      has a way to the PC's speakers, and the A/B harness of the Visualizer switch, which may be given a product.
+- [ ] **Windows' own desktops are not ours.** The real screensaver runs on `Screen-saver`, a desktop of its own, when
+      Windows asks for the password on return (`core/windows/desktop_context.py`), and its sounds play there today. So
+      the rule names our desktops and nothing else, and a test holds both cases.
+- [ ] `tests/test_smp_no_sound_here.py` gets these rules, each with a source that breaks it: who sets the switch, who
+      has the road, who makes such an engine, who admits, who types the argument. Tests of the road use pretended
+      devices, in C++.
+- [ ] **What the system is told** comes from the host with the road. The name in the volume mixer: on Linux
+      "ShittyMusicPlayer" is written into the code (`native/audio/src/device/pulse.cpp:85`, 235; [audit
+      D5](../../Audits/Code_Audit_Audio_Core_2026-12-24.md), its first half) and would now stand beside a mail sound. On
+      Windows the program's own name and icon show, as today. What kind of sound it is: the player says music
+      (`pulse.cpp:84`, `wasapi.cpp:530`). Our two sounds give Qt no role, so it names none on Linux and Windows takes
+      them for "other" (read in Qt's source). A sound of the app keeps both, so that every system treats it as it does
+      today.
 
 Not in this step: D2, D3, D4 and D6 belong to the music's own process, which this step does not make.
 
@@ -248,6 +269,7 @@ Files" or was typed. It then lists what the core plays.
 - **What Qt Multimedia alone needed goes:** `libva-drm2` in `scripts/linux/setup.sh:49`, `libva-drm2` and `libva2` in
   `.github/workflows/linux-build.yml:268`, and the exception that keeps `libQt6Concurrent` (`tools/linux_build.py:174`
   to 177, 207, 208). The package's own check of what every file links tells whether something else needs one of them.
+  The second name `libbz2.so.1` goes, too (`tools/linux_build.py:714`): only Qt's FFmpeg asked for it.
 - The core is built for glibc 2.35, as old as the products' own floor. No real Linux device is ever tried; the proof is
   the sound server that leads nowhere, on GitHub's machine.
 
@@ -260,20 +282,26 @@ Files" or was typed. It then lists what the core plays.
 - [ ] **They cannot come back:** `*Qt6MultimediaQuick.dll` (365) and its forbidden token (461) become all of Qt
       Multimedia, its two plug-ins and FFmpeg's libraries by name; `--nofollow-import-to=PySide6.QtMultimedia`. A test
       refuses the import in product code, with a control.
-- [ ] **The core comes in as the native core does:** from this commit's own build, placed with its manifest, copied to
-      `core/audio/`, named to Nuitka (beside `Get-SRPSSNativeCoreNuitkaArguments`, 973 to 1018, and
-      `stage_native_payload`, `tools/linux_build.py:774`), part of the fingerprint, and loaded once in the finished
-      product, where it plays one of the two sounds into memory (`tools/windows_product_native_probe.py` and its Linux
-      sibling).
-- [ ] **`audio-module.yml` can then be called by the products' workflows,** with a short way: compile, check, test.
-      The judges and the 615 controls take half an hour and stay with the module's own builds; a product takes only a
-      commit whose sources of the core had such a build, or it refuses.
-- [ ] **The gate tells the core from the player** (`tools/frozen_build_audit.py:29` to 43): `_srpss_audio_core` is
-      required in every product. The package `smp` and `_srpss_audio_listener` are refused as before. The words in
-      `core/smp.py` follow.
+- [ ] **The module comes in as the native core does:** from this commit's own build, placed with its manifest
+      (`tools/github_remote_build.py`), copied to `core/audio/`, named to Nuitka (beside
+      `Get-SRPSSNativeCoreNuitkaArguments`, 973 to 1018, and `stage_native_payload`, `tools/linux_build.py:774`), part
+      of the fingerprint, and compared byte for byte with what was built (`tools/frozen_build_audit.py:88` to 161,
+      `tools/linux_product_proof.py`).
+- [ ] **The finished product proves it:** one more worker argument beside `--native-core-probe` (`main.py:785`) loads
+      the module from the product's own folder and plays both sounds into memory
+      (`tools/windows_product_native_probe.py`, `tools/linux_smoke_dist.py`). It is a worker, so it is never admitted.
+- [ ] **The products call `audio-module.yml` as a job** beside the native core's, whole: `windows-build.yml:47` to 52,
+      and `linux-build.yml`, whose native core comes from a run before it (97 to 112). Measured on 27 December: Windows
+      then waits for it, 13 minutes instead of the native core's 3, so a product takes 30 minutes instead of 20. Linux
+      takes 35 minutes, because there the 615 controls run, so a product takes 53 instead of 18. A shorter way is built
+      only if the lead asks for it.
+- [ ] **The gate stays shut for the player** (`tools/frozen_build_audit.py:29` to 43, `tools/build_layout.ps1:482`,
+      read by `tools/linux_build.py:206` to 212, `tools/built_product_run.py:95`): `_srpss_app_sound` is required in
+      every product; `smp`, `_srpss_audio_core` and `_srpss_audio_listener` are refused as before.
 - [ ] **Notices** (`tools/third_party_notices.py:49` to 55, 299 to 330, 477 to 482, 506): the reader of FFmpeg's licence
       goes, and a product that has one of its libraries is refused. The core's seven licences (FLAC, Ogg, Opus, Vorbis,
-      WavPack, minimp3, libxaac's tables) come in from `release/audio_module/licences/`.
+      WavPack, minimp3, libxaac's tables) come in with the module. A `.pyd` of ours counts as our own work there (373),
+      so it gets a row that refuses when one of the seven is missing.
 - [ ] **Lists that name it:** `tools/built_product_run.py:94`, `tools/python314_probe.py:41`.
 - **Nothing to do:** the installers empty the Dashboard's folder and the Screensaver's store before they write, so no
   old library stays behind. `PySide6_Addons` stays in `requirements.txt`: `Qt6ShaderTools` lies in it, too. The two
@@ -281,19 +309,24 @@ Files" or was typed. It then lists what the core plays.
 - **Tests that change with it:** `test_build_closeout_contract`, `test_build_layout`,
   `test_build_layout_qt_version_fence`, `test_build_linux_declarations`, `test_gmail_assets`, `test_gmail_runtime`,
   `test_jedi_mode_event_contract`, `test_onboarding_flow`, `test_qtquick_build_packaging`, `test_smp_gate`,
-  `test_smp_no_sound_here`, `test_third_party_notices`, `test_widget_import_dormancy`. Pages: Third-Party Notices, the
-  Linux guide, the GitHub build guide, [Hosts](Hosts.md), the audio core's.
+  `test_smp_no_sound_here`, `test_third_party_notices`, `test_widget_import_dormancy`. Pages that would say something
+  wrong: `Spec.md:191`, [Re-entry](Reentry.md) 0A.2, `GitHub_Remote_Build.md:399` and the head of `audio-module.yml`,
+  Third-Party Notices, the Linux guide, [Hosts](Hosts.md), the audio core's sections 10 and 11.
 
 #### Order and proof
 
-1. [ ] **The core:** the third road, the host's name, the category; the ABI rises. Its own build on both systems, with a
-       control for each refusal: not admitted, used alone, no device.
+1. [ ] **The core:** the third module, what the host says of itself; the ABI rises. Its own build on both systems, with
+       a control for each refusal: used alone, a road without its switch, no device. On Linux' silent server the name
+       and the kind are read back.
 2. [ ] **The app's sounds,** from source, in memory: both files as loud as Qt gives them, to 0.1 dB; two at once and no
        third; a mail during the sound begins it anew; WMA and HE-AAC give the default sound and a sentence; without a
-       device, or when it goes, nothing is heard later; no thread and no stream after the end; nothing loaded before the
-       first sound. Settings, onboarding and the mail's own path ask the same owner.
-3. [ ] **The operator hears both sounds,** today's and the new ones behind each other at their usual volumes, with one
-       yes for one run. Until then the branch waits.
+       device, or when it goes, nothing is heard later; a disk that does not answer holds nobody up; the program ends
+       during a sound; no thread and no stream after the end; nothing loaded before the first sound; no worker, no test
+       and no run of ours is admitted, the real screensaver on Windows' own desktop is. Settings, onboarding and the
+       mail's own path ask the same owner.
+3. [ ] **The operator hears both sounds,** old and new behind each other, with one yes for one run. It is one command
+       that begins softly, says on the screen which sound comes, and plays nothing until a key is pressed. Steps 1, 2
+       and 4 are built before it, and nothing of them goes to main until then.
 4. [ ] **The builds,** in the same branch: no product ever carries both, and main never has one without the other. The
        guards refuse a wrong product by themselves. The frozen proof (loads, plays into memory, contents, notices, size)
        comes with the next product build that is ordered; this step orders none.
@@ -303,8 +336,8 @@ here has seen, where only the operator's own is proven. The sound is short, opti
 no device's answer can stop the app's own threads. If it proves wrong after a release, the mail sound is silent and the
 rest of the app is untouched.
 
-**For the lead to decide before it is built:** whether HE-AAC (step 6) should come first after all, so that no file but
-WMA and the rare ones is ever refused. This plan keeps the operator's order.
+**Decided at the audit (lead, 27 Dec):** HE-AAC stays the step behind this one. Both come before the next release, so no
+user sees the gap.
 
 ## 10. Strict milestone ladder and completion criteria
 
