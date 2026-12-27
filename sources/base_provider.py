@@ -149,19 +149,6 @@ class ImageProvider(ABC):
         """
         pass
     
-    def get_source_info(self) -> dict:
-        """
-        Get information about this source.
-        
-        Returns:
-            Dictionary with source information
-        """
-        return {
-            'source_id': self.source_id,
-            'source_type': self.source_type.value,
-            'available': self.is_available()
-        }
-    
     def __str__(self) -> str:
         """String representation."""
         return f"{self.source_type.value}:{self.source_id}"

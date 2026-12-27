@@ -7,7 +7,6 @@ codebase.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 
 
 APP_NAME: str = "ShittyRandomPhotoScreenSaver"
@@ -22,29 +21,6 @@ APP_TAGLINE: str = (
 APP_COMPANY: str = "Jayde Ver Elst"
 
 
-@dataclass(frozen=True)
-class VersionInfo:
-    major: int
-    minor: int
-    patch: int
-
-
-def parse_version(version_str: str = APP_VERSION) -> VersionInfo:
-    """Parse a semantic-ish version string ``MAJOR.MINOR.PATCH``.
-
-    Falls back to ``0.0.0`` on parse errors so callers always receive a
-    usable object.
-    """
-
-    try:
-        parts = [int(p) for p in str(version_str).split(".")[:3]]
-        while len(parts) < 3:
-            parts.append(0)
-        return VersionInfo(parts[0], parts[1], parts[2])
-    except (ValueError, TypeError, IndexError):
-        return VersionInfo(0, 0, 0)
-
-
 __all__ = [
     "APP_NAME",
     "APP_EXE_NAME",
@@ -52,6 +28,4 @@ __all__ = [
     "APP_DESCRIPTION",
     "APP_TAGLINE",
     "APP_COMPANY",
-    "VersionInfo",
-    "parse_version",
 ]

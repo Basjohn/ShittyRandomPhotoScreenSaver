@@ -289,23 +289,6 @@ def test_preview_upcoming_matches_next_for_mixed_source_mode(mixed_source_images
     assert [img.image_id for img in previewed] == [img.image_id for img in advanced]
 
 
-def test_set_images_replaces_all(sample_images):
-    """Test set_images replaces existing images."""
-    queue = ImageQueue(shuffle=False)
-    queue.add_images(sample_images[:5])
-    
-    assert queue.total_images() == 5
-    
-    # Replace with different set
-    queue.set_images(sample_images[5:])
-    
-    assert queue.total_images() == 5
-    assert queue.size() == 5
-    
-    img = queue.next()
-    assert img.local_path.as_posix() == "/test/image_5.jpg"
-
-
 def test_remove_image(sample_images):
     """Test removing specific image from queue."""
     from pathlib import Path

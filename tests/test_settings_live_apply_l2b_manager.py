@@ -129,16 +129,6 @@ def test_a_global_apply_over_a_bound_family_without_an_entry_is_refused_and_touc
     assert all(models[u].style == styles[u] for u in models)
 
 
-def test_has_visualizer_card_follows_the_admitted_owner(two_displays):
-    manager = two_displays
-    assert manager.has_visualizer_card() is False
-    manager._quick_visualizer_owner = SimpleNamespace(is_retired=False)
-    assert manager.has_visualizer_card() is True
-    manager._quick_visualizer_owner = SimpleNamespace(is_retired=True)
-    assert manager.has_visualizer_card() is False
-    manager._quick_visualizer_owner = None
-
-
 def test_the_card_chrome_follows_the_snapshot_on_every_live_display_and_a_refusing_scene_raises(
         two_displays, settings_manager, monkeypatch):
     from rendering.quick.widgets.surface_material import NORMAL, SURFACE_MATERIALS

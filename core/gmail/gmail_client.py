@@ -11,7 +11,6 @@ from __future__ import annotations
 import threading
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from enum import Enum
 from typing import Callable, List, Optional
 
 from core.gmail.gmail_deeplinks import gmail_thread_url
@@ -32,22 +31,6 @@ class GmailFetchCancelled(Exception):
 GMAIL_API_BASE = "https://www.googleapis.com/gmail/v1"
 DEFAULT_TIMEOUT = (5, 30)  # connect, read
 MAX_RETRIES = 2
-
-
-class GmailLabel(Enum):
-    INBOX = "INBOX"
-    SENT = "SENT"
-    DRAFT = "DRAFT"
-    SPAM = "SPAM"
-    TRASH = "TRASH"
-    UNREAD = "UNREAD"
-    STARRED = "STARRED"
-    IMPORTANT = "IMPORTANT"
-    CATEGORY_PERSONAL = "CATEGORY_PERSONAL"
-    CATEGORY_SOCIAL = "CATEGORY_SOCIAL"
-    CATEGORY_PROMOTIONS = "CATEGORY_PROMOTIONS"
-    CATEGORY_UPDATES = "CATEGORY_UPDATES"
-    CATEGORY_FORUMS = "CATEGORY_FORUMS"
 
 
 @dataclass(frozen=True)

@@ -185,21 +185,6 @@ class ImageQueue:
             )
             return len(images)
     
-    def set_images(self, images: List[ImageMetadata]) -> int:
-        """
-        Replace all images in the queue (thread-safe).
-        
-        Args:
-            images: New list of images
-        
-        Returns:
-            Number of images set
-        """
-        # FIX: Lock both operations atomically
-        with self._lock:
-            self.clear()
-            return self.add_images(images)
-    
     def get_local_ratio(self) -> int:
         """Get current local/RSS usage ratio."""
         return self._local_ratio
@@ -800,15 +785,6 @@ class ImageQueue:
         """
         recent = self.get_history(lookback)
         return str(image_path) in recent
-    
-    def get_wrap_count(self) -> int:
-        """
-        Get number of times queue has wrapped around.
-        
-        Returns:
-            Wrap count
-        """
-        return self._wrap_count
     
     def get_stats(self) -> dict:
         """

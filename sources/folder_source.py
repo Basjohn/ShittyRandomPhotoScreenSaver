@@ -185,22 +185,6 @@ class FolderSource(ImageProvider):
         
         return metadata
     
-    def get_source_info(self) -> dict:
-        """
-        Get information about this folder source.
-        
-        Returns:
-            Dictionary with source information
-        """
-        info = super().get_source_info()
-        info.update({
-            'folder_path': str(self.folder_path),
-            'recursive': self.recursive,
-            'image_count': len(self._images),
-            'last_scan': self._last_scan.isoformat() if self._last_scan else None
-        })
-        return info
-    
     def __str__(self) -> str:
         """String representation."""
         mode = "recursive" if self.recursive else "non-recursive"

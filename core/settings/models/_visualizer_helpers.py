@@ -113,36 +113,6 @@ _ACTIVE_MODE_SHARED_VISUAL_KEYS: Tuple[str, ...] = (
 )
 
 
-def _coerce_live_visualizer_bool(value: Any, default: bool) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        normalized = value.strip().lower()
-        if normalized in {"1", "true", "yes", "on"}:
-            return True
-        if normalized in {"0", "false", "no", "off"}:
-            return False
-    if value is None:
-        return default
-    return bool(value)
-
-
-def _coerce_live_visualizer_int(value: Any, default: int) -> int:
-    try:
-        if isinstance(value, bool):
-            return int(value)
-        return int(value)
-    except (TypeError, ValueError):
-        return int(default)
-
-
-def _coerce_live_visualizer_float(value: Any, default: float) -> float:
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return float(default)
-
-
 def _resolve_technical_profile_mode(mode_key: str) -> str:
     from core.settings.visualizer_mode_registry import get_technical_profile_mode
 

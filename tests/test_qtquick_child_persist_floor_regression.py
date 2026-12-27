@@ -119,38 +119,6 @@ def test_child_records_survive_owner_write_and_committed_rehydrate_after_parent_
     assert widgets == before_read, "Committed hydration must be read-only"
 
 
-@pytest.mark.parametrize("family", FAMILIES)
-@pytest.mark.parametrize("required_extent,display_size", [
-    ((760.25, 420.75), (1920, 1080)),
-    ((4000.5, 2000.25), (1000, 680)),
-])
-def test_child_reports_never_grow_outer_geometry_or_create_a_floor(
-    family, required_extent, display_size, monkeypatch,
-):
-    owner, item, _descriptor, _screen = _owner_and_item(
-        family, display_width=display_size[0], display_height=display_size[1],
-    )
-    publications = []
-    real_set_geometry = CustomLayoutSessionItem.set_geometry
-
-    def record_geometry(target, global_rect, **kwargs):
-        assert target is item
-        publications.append(QRect(global_rect))
-        return real_set_geometry(target, global_rect, **kwargs)
-
-    monkeypatch.setattr(CustomLayoutSessionItem, "set_geometry", record_geometry)
-    original = (QRect(item.current_global_rect), item.current_content_extent,
-                deepcopy(item.current_size_payload))
-    for _ in range(20):
-        assert owner.ensure_child_content_extent(item, *required_extent) is False
-        assert item.current_global_rect == original[0]
-        assert item.current_content_extent == original[1]
-        assert item.current_size_payload == original[2]
-        assert item.child_content_requirement is None
-    assert publications == [], (family, required_extent, publications)
-    assert owner.clear_child_content_extent(item) is False
-
-
 @pytest.mark.parametrize("edge,rect,expected", [
     ("right", QRect(90, 70, 700, 380), QRect(90, 70, 910, 380)),
     ("left", QRect(0, 70, 790, 380), QRect(0, 70, 790, 380)),
@@ -183,13 +151,13 @@ def test_resize_snap_cannot_resurrect_an_impossible_child_floor(edge, rect, expe
     ("bottom", 0, 2000),
     ("content_bottom_right", 2000, 2000),
 ])
-def test_parent_content_gesture_and_reopen_remain_physically_bounded_with_impossible_child(
+def test_parent_content_gesture_and_reopen_remain_physically_bounded_with_an_impossible_floor(
     family, handle, dx, dy,
 ):
     owner, item, descriptor, screen = _owner_and_item(
         family, display_width=1000, display_height=680,
     )
-    item.child_content_requirement = (4000.5, 2000.25)
+    item.content_extent_minimum_size = (4000.5, 2000.25)
     first, second = tuple(role.role_id for role in descriptor.custom_child_roles if role.movable)[:2]
     assert item.set_child_size(first, CustomChildSize(x_offset=0.08, y_offset=0.04))
     assert item.set_child_size(second, CustomChildSize(x_offset=-0.03, y_offset=0.06))
@@ -207,7 +175,6 @@ def test_parent_content_gesture_and_reopen_remain_physically_bounded_with_imposs
         assert rect.width() == 910
     if dy:
         assert rect.height() == 610
-    assert item.child_content_requirement == (4000.5, 2000.25)
     assert item.current_content_extent == pytest.approx(
         (rect.width() / item.resize_scale, rect.height() / item.resize_scale)
     )
@@ -227,7 +194,6 @@ def test_parent_content_gesture_and_reopen_remain_physically_bounded_with_imposs
     )
     assert payload[CUSTOM_CHILD_GEOMETRY_PAYLOAD_KEY] == child_records
     assert payload["content_extent"] == pytest.approx(item.current_content_extent)
-    assert "child_content_requirement" not in payload
 
 
 @pytest.mark.parametrize("family", FAMILIES)
@@ -237,7 +203,7 @@ def test_clamped_content_drag_publishes_once_across_repeated_identical_pointer_s
     owner, item, descriptor, _screen = _owner_and_item(
         family, display_width=1000, display_height=680,
     )
-    item.child_content_requirement = (4000.5, 2000.25)
+    item.content_extent_minimum_size = (4000.5, 2000.25)
     publications = []
     real_set_geometry = CustomLayoutSessionItem.set_geometry
 

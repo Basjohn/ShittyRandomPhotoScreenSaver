@@ -54,16 +54,6 @@ def default_jedi_mode_sound_path(root: Optional[Path] = None) -> str:
     return JEDI_MODE_SOUND_RELATIVE
 
 
-def default_notification_sound_path(root: Optional[Path] = None) -> str:
-    installed = programdata_notification_sound_path()
-    if installed.exists():
-        return str(installed)
-    repo_path = repo_notification_sound_path(root)
-    if repo_path.exists():
-        return str(repo_path)
-    return DEFAULT_NOTIFICATION_SOUND_RELATIVE
-
-
 def resolve_notification_sound_path(path: str, root: Optional[Path] = None) -> Optional[Path]:
     raw = str(path or "").strip()
     if not raw:

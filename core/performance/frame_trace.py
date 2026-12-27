@@ -31,56 +31,24 @@ from core.windows.thread_priority import apply_best_effort_thread_priority
 
 
 class FrameTraceEvent(IntEnum):
+    """A trace's file holds these numbers. 4, 7 to 11, 13, 14, 19 to 43, 46, 47, 55 to 61, 66 and 67 belonged to renderers
+    that are gone: never given again, so an old trace is still read right."""
+
     LOGICAL_PUBLISH = 1
     GUI_WAKE_DELIVER = 2
     GUI_SNAPSHOT_PUBLISH = 3
-    QUICK_SYNC_CONSUME = 4
     RENDER_DRAW = 5
     FRAME_SWAP = 6
-    QUICK_SYNC_READY = 7
-    RENDER_BEGIN = 8
-    RENDER_PREP_READY = 9
-    RENDER_HOST_BEGIN = 10
-    RENDER_GL_STATE_READY = 11
     RENDER_MODE_BEGIN = 12
-    RENDER_MODE_READY = 13
-    RENDER_HOST_READY = 14
     AUDIO_ANALYSIS_BEGIN = 15
     AUDIO_ANALYSIS_READY = 16
     AUDIO_SMOOTH_BEGIN = 17
     AUDIO_SMOOTH_READY = 18
-    # 19 to 23, 66 and 67 were the Python background node's, gone since the native core draws it: never reused.
-    CLIP_BEGIN_RESOURCES_READY = 24
-    CLIP_BEGIN_INHERITED_READY = 25
-    CLIP_BEGIN_SETUP_READY = 26
-    CLIP_BEGIN_MASK_STATE_READY = 27
-    CLIP_BEGIN_MASK_DRAW_READY = 28
-    CLIP_BEGIN_MASK_RESTORE_READY = 29
-    CLIP_END_SETUP_READY = 30
-    CLIP_END_MASK_STATE_READY = 31
-    CLIP_END_MASK_DRAW_READY = 32
-    CLIP_END_MASK_RESTORE_READY = 33
-    CLIP_END_INHERITED_READY = 34
-    # CHK25 refined clip attribution. These remain explicit --frame-trace-only
-    # sidecar events and preserve binary format/version 1.
-    CLIP_BEGIN_INHERITED_SCISSOR_READY = 35
-    CLIP_BEGIN_INHERITED_FRONT_READY = 36
-    CLIP_BEGIN_MASK_BINDINGS_READY = 37
-    CLIP_BEGIN_MASK_GL_STATE_APPLIED = 38
-    CLIP_BEGIN_MASK_UNIFORMS_READY = 39
-    CLIP_END_MASK_BINDINGS_READY = 40
-    CLIP_END_MASK_GL_STATE_APPLIED = 41
-    CLIP_END_MASK_UNIFORMS_READY = 42
-    # CHK26 clipped-path state reuse: marks the extra render-host blend state
-    # captured once at the first mask boundary and carried through begin/mode/end.
-    CLIP_BEGIN_SHARED_GL_STATE_READY = 43
     # CHK27 GUI publication -> Qt Quick synchronization attribution. These are
     # explicit --frame-trace-only sidecar markers; ordinary runtime remains free
     # of timestamping/record work when no trace sink exists.
     GUI_PRESENTATION_COMMIT_READY = 44
     GUI_PRESENT_REQUEST_READY = 45
-    QUICK_SYNC_ITEM_ENTRY = 46
-    QUICK_SYNC_SNAPSHOT_ACQUIRED = 47
     # CHK28 Qt-native scenegraph phase attribution. These direct QQuickWindow
     # signal markers exist only for explicit --frame-trace and use a per-window
     # render-cycle sequence rather than visualizer logical revision identity.
@@ -91,16 +59,6 @@ class FrameTraceEvent(IntEnum):
     QUICK_BEFORE_RENDER_PASS_RECORDING = 52
     QUICK_AFTER_RENDER_PASS_RECORDING = 53
     QUICK_AFTER_RENDERING = 54
-    # CHK29 Bubble render-body attribution. These remain explicit
-    # --frame-trace-only deferred sidecar samples; they are timestamped in the
-    # mode renderer and flushed only after the parent RENDER_DRAW marker.
-    BUBBLE_LAYOUT_PAYLOAD_READY = 55
-    BUBBLE_PROGRAM_READY = 56
-    BUBBLE_COMMON_UNIFORMS_READY = 57
-    BUBBLE_REACTIVE_UNIFORMS_READY = 58
-    BUBBLE_STYLE_UNIFORMS_READY = 59
-    BUBBLE_VAO_READY = 60
-    BUBBLE_DRAW_READY = 61
     # Lifecycle windows (startup/teardown, core/diagnostics/lifecycle_window.py):
     # frames between these are not stall points; the report splits them out.
     LIFECYCLE_BEGIN = 62

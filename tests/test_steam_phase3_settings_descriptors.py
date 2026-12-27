@@ -11,11 +11,9 @@ from PySide6.QtWidgets import QDialog, QGroupBox, QLabel, QLineEdit, QToolButton
 from core.settings.capability_activation import is_widget_switched_on
 from core.settings.defaults import get_default_settings
 from rendering.widget_descriptors import (
-    STEAM_SERVICE_RUNTIME_CONTRACTS,
     STEAM_WIDGET_IDS,
     build_widget_stack_preview_config,
     collect_widget_section_save_result,
-    get_service_runtime_contracts,
     get_widget_custom_position_option_descriptors,
     get_widget_custom_resize_lock_descriptors,
     get_widget_runtime_descriptors,
@@ -67,15 +65,9 @@ def test_steam_descriptors_remain_complete() -> None:
         assert widget_id in runtime_ids
         assert widget_id in custom_ids
         assert widget_id in preview_ids
-        assert get_service_runtime_contracts(widget_id) == STEAM_SERVICE_RUNTIME_CONTRACTS
     assert "friend_pulse" in runtime_ids
     assert "friend_pulse" in custom_ids
     assert "friend_pulse" in preview_ids
-    assert {
-        "shared_generation_owner",
-        "privacy_reprojection",
-        "visible_row_avatar_hydration",
-    }.issubset(get_service_runtime_contracts("friend_pulse"))
     assert "steam_progress" in runtime_ids
     assert "steam_progress" in custom_ids
     assert "steam_progress" in preview_ids

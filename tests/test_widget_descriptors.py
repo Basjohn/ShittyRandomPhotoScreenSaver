@@ -20,13 +20,9 @@ from rendering.widget_descriptors import (
     get_widget_lazy_dependency_indices,
     get_widget_lazy_bootstrap_indices,
     get_widget_programmatic_dependency_indices,
-    get_service_runtime_contracts,
-    get_live_refresh_handlers,
-    get_live_refresh_handlers_for_settings_key,
     get_widget_settings_section_descriptor,
     get_widget_section_index_map,
     get_widget_section_signal_block_attrs,
-    get_widget_ids_for_service_runtime_contract,
     get_widget_position_option_labels,
     get_widget_runtime_descriptors,
     get_widget_stack_preview_descriptors,
@@ -600,66 +596,24 @@ def test_widget_default_init_descriptors_cover_standard_widgets_tab_attrs():
     assert "_gmail_color" in attr_names
 
 
-def test_widget_runtime_descriptors_capture_capability_and_refresh_ownership():
+def test_widget_runtime_descriptors_capture_capability():
     descriptors = get_widget_runtime_descriptors()
     runtime_ids = [descriptor.widget_id for descriptor in descriptors]
 
     assert "spotify_visualizer" in runtime_ids
     assert "reddit2" in runtime_ids
 
-    visualizer = next(item for item in descriptors if item.widget_id == "spotify_visualizer")
     reddit2 = next(item for item in descriptors if item.widget_id == "reddit2")
     gmail = next(item for item in descriptors if item.widget_id == "gmail")
 
-    assert visualizer.startup_stage == "secondary"
-    assert visualizer.anchor_dependent is True
-    assert visualizer.live_refresh_handler == "_refresh_spotify_visualizer_config"
     assert reddit2.settings_section_id == "reddit"
-    assert reddit2.live_refresh_handler is None
-    assert gmail.service_backed is True
     assert gmail.supports_layout_edit_mode is True
     assert gmail.supports_custom_position_slot is True
     assert gmail.supports_layout_resize_edit is True
     assert gmail.requires_size_reset_affordance is True
     assert gmail.custom_layout_resize_mode == "gmail_font"
-    assert "visible_fallback" in gmail.service_runtime_contracts
-    assert "manual_refresh" in reddit2.service_runtime_contracts
     assert reddit2.supports_layout_resize_edit is True
     assert reddit2.custom_layout_resize_mode == "reddit_font"
-
-
-def test_service_runtime_contract_queries_follow_descriptor_contract():
-    assert get_service_runtime_contracts("gmail") == (
-        "transition_probe",
-        "single_shot_timer_reuse",
-        "deferred_refresh",
-        "deferred_result",
-        "spinner_suspend",
-        "fetch_guard",
-        "manual_refresh",
-        "visible_fallback",
-        "timer_stop_cleanup",
-    )
-    assert get_service_runtime_contracts("weather") == (
-        "single_shot_timer_reuse",
-        "timer_stop_cleanup",
-    )
-    assert get_service_runtime_contracts("clock") == ()
-    assert get_widget_ids_for_service_runtime_contract("visible_fallback") == (
-        "reddit",
-        "reddit2",
-        "feeds_custom_1",
-        "feeds_custom_2",
-        "feeds_custom_3",
-        "feeds_custom_4",
-        "feeds_news_world",
-        "feeds_news_us",
-        "feeds_news_politics",
-        "feeds_news_gaming",
-        "feeds_news_tech",
-        "feeds_news_anime",
-        "gmail",
-    )
 
 
 def test_widget_position_option_labels_follow_runtime_descriptor_contract():
@@ -996,14 +950,6 @@ def test_layout_edit_runtime_descriptors_capture_attr_and_resize_contract(monkey
     assert descriptors["clock2"].content_extent_axes == ()
     assert descriptors["clock3"].content_extent_axes == ()
     assert descriptors["spotify_visualizer"].content_extent_axes == ()
-
-
-def test_live_refresh_handlers_follow_runtime_descriptors():
-    assert get_live_refresh_handlers() == (
-        "_refresh_media_config",
-        "_refresh_spotify_visualizer_config",
-    )
-    assert get_live_refresh_handlers_for_settings_key("widgets.reddit2.limit") == ()
 
 
 def test_stack_preview_descriptors_capture_live_widgets_tab_preview_contract():

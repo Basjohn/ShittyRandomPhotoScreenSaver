@@ -46,7 +46,6 @@ from .context_menu import (
 )
 from .custom_layout_overlay import (
     CloseItemHandler,
-    ChildContentExtentHandler,
     ChildGestureCancelHandler,
     ChildMoveBeginHandler,
     ChildMoveUpdateHandler,
@@ -1427,7 +1426,6 @@ class QuickSceneController(QObject):
         column_rail_swap_handler: Callable[[CustomLayoutSessionItem, str, str], bool] | None = None,
         child_semantic_anchor_handler: ChildSemanticAnchorHandler | None = None,
         child_gesture_cancel_handler: ChildGestureCancelHandler | None = None,
-        child_content_extent_handler: ChildContentExtentHandler | None = None,
         close_item_handler: CloseItemHandler | None = None,
     ) -> CustomLayoutOverlayModel:
         """Bind this display's retained pixels to shared CUSTOM working state."""
@@ -1486,7 +1484,6 @@ class QuickSceneController(QObject):
             column_rail_swap_handler=column_rail_swap_handler,
             child_semantic_anchor_handler=child_semantic_anchor_handler,
             child_gesture_cancel_handler=child_gesture_cancel_handler,
-            child_content_extent_handler=child_content_extent_handler,
             close_item_handler=close_item_handler,
         )
         model.save_requested.connect(self.custom_layout_save_requested.emit)
@@ -1565,7 +1562,6 @@ class QuickSceneController(QObject):
         child_move_begin_handler: ChildMoveBeginHandler | None = None,
         child_move_update_handler: ChildMoveUpdateHandler | None = None,
         child_gesture_cancel_handler: ChildGestureCancelHandler | None = None,
-        child_content_extent_handler: ChildContentExtentHandler | None = None,
         child_alignment_flip_handler: ChildAlignmentFlipHandler | None = None,
         child_semantic_anchor_handler: ChildSemanticAnchorHandler | None = None,
     ) -> CustomLayoutOverlayModel:
@@ -1621,7 +1617,6 @@ class QuickSceneController(QObject):
             child_move_begin_handler=child_move_begin_handler,
             child_move_update_handler=child_move_update_handler,
             child_gesture_cancel_handler=child_gesture_cancel_handler,
-            child_content_extent_handler=child_content_extent_handler,
             child_alignment_flip_handler=child_alignment_flip_handler,
             child_semantic_anchor_handler=child_semantic_anchor_handler,
         )
@@ -3446,15 +3441,6 @@ class QuickSceneController(QObject):
             self._project_visualizer_root_property("preparingName", name)
             self._project_visualizer_root_property("preparingShare", float(share))
         self._project_visualizer_root_property("preparing", bool(name))
-
-    def set_visualizer_presentation_active(self, active: bool) -> None:
-        """Change retained presentation visibility without rebuilding it."""
-
-        if not self._readiness.admission_open:
-            raise RuntimeError("Quick scene admission is closed")
-        if self._visualizer_root is not None:
-            self._visualizer_root.setProperty("presentationActive", bool(active))
-            self._sync_custom_layout_visualizer()
 
     def request_visualizer_present(self) -> bool:
         """Mark the retained visualizer item dirty for one retained sync.
