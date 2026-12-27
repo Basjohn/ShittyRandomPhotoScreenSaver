@@ -907,7 +907,6 @@ def _prepare_waveform() -> Callable[[], None]:
     reservation = waveform_prefetch.reserve()
 
     def work() -> None:
-        import core.visualizer_engine.waveform_native_schema  # noqa: F401  (the record's writer, the GUI's first frame)
         import rendering.quick.visualizer.implementations.waveform_ribbon  # noqa: F401
 
         if reservation is not None:
@@ -972,10 +971,14 @@ def _unpack_ahead(program: dict) -> None:
 
 
 def _prepare_first_draw(mode_id: str, parameters: Any) -> None:
-    """The pool's work for any mode: the modules above, then the shader packs of the program ``parameters`` ask for (the
+    """The pool's work for any mode: its record's schema (the bind asks for it first, and it alone is loaded), the modules
+    above, then the shader packs of the program ``parameters`` ask for (the
     mode's drawn parameters where the caller has them, else None): built here, so the GUI thread's own build takes its
     packs from memory, and unpacked (:func:`_unpack_ahead`). A mode whose variant asks for more than its parameters reads
     and unpacks its packs itself."""
+    from core.visualizer_engine.native_schema import schema_for_mode
+
+    schema_for_mode(mode_id)
     for name in (*FIRST_DRAW_MODULES, *MODE_FIRST_DRAW_MODULES.get(mode_id, ())):
         importlib.import_module(name)
     entry = GENERIC_MODE_PROGRAM_VARIANTS.get(mode_id)
@@ -1033,16 +1036,27 @@ def prepare_mode(mode_id: str, thread_manager: Any | None, parameters: Any = Non
     prepare = MODE_PREPARE.get(str(mode_id))
     own = None if prepare is None else prepare()
 
-    def run() -> None:
-        for work in (functools.partial(_prepare_first_draw, str(mode_id), parameters), own):
-            try:
-                if work is not None:
-                    work()
-            except Exception:
-                logger.exception("[NATIVE_ROUTE] %s's preparation failed (its first draw does that work itself)", mode_id)
-
-    thread_manager.submit_io_task(run)
+    first_draw = functools.partial(_prepare_first_draw, str(mode_id), parameters)
+    thread_manager.submit_io_task(functools.partial(_run_preparation, str(mode_id), first_draw, own))
     return own is not None
+
+
+def _run_preparation(mode_id: str, *works: Callable[[], None] | None) -> None:
+    for work in works:
+        try:
+            if work is not None:
+                work()
+        except Exception:
+            logger.exception("[NATIVE_ROUTE] %s's preparation failed (its first draw does that work itself)", mode_id)
+
+
+def load_ahead(mode_id: str, thread_manager: Any | None) -> None:
+    """What ``mode_id``'s first draw loads, on the pool, for a host that switches modes without the owner's activation
+    request (the Studio): its schema and modules alone, so nothing is held and nothing has to be given back. The rest
+    is the route's to ask for at its bind (``_prepare_for_bind``). Nothing without a manager."""
+    if thread_manager is not None:
+        thread_manager.submit_io_task(
+            functools.partial(_run_preparation, str(mode_id), functools.partial(_prepare_first_draw, str(mode_id), None)))
 
 
 def waveform_resources(snapshot: Any) -> tuple[Any, Callable[[Any], None]]:

@@ -45,7 +45,7 @@ def test_the_header_check_sees_a_changed_layout_or_mode_table(monkeypatch):
     import dataclasses
 
     moved = dataclasses.replace(spectrum.SCHEMA, checks=spectrum.SCHEMA.checks[1:])
-    monkeypatch.setattr(native_schema, "_schemas", {moved.schema_id: moved})
+    monkeypatch.setattr(native_schema, "_loaded", {"spectrum": {moved.schema_id: moved}})
     assert header_tool.render() != committed
 
 

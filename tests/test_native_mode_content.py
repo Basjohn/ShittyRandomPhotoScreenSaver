@@ -104,13 +104,12 @@ def test_a_runtime_schema_never_makes_the_module_table_differ_and_a_compiled_one
     fake = types.ModuleType("srpss_test_runtime_schema")
     fake.SCHEMAS = (schema,)
     monkeypatch.setitem(sys.modules, fake.__name__, fake)
-    monkeypatch.setattr(native_schema, "_runtime_ids", native_schema._runtime_ids)
     compiled = dict(native_schema._SCHEMA_MODULES)
 
     def registered(compiled_modules, runtime_modules):
         monkeypatch.setattr(native_schema, "_SCHEMA_MODULES", compiled_modules)
         monkeypatch.setattr(native_schema, "_RUNTIME_SCHEMA_MODULES", runtime_modules)
-        monkeypatch.setattr(native_schema, "_schemas", None)
+        monkeypatch.setattr(native_schema, "_loaded", {})
         return face.schema_table_differences(module_table, face.python_schema_table())
 
     assert registered(compiled, {"oscilloscope": fake.__name__}) == []
@@ -122,7 +121,6 @@ def test_a_runtime_schema_never_makes_the_module_table_differ_and_a_compiled_one
     # A mode in both registries is refused.
     with pytest.raises(RuntimeError, match="both schema registries"):
         registered({**compiled, "oscilloscope": fake.__name__}, {"oscilloscope": fake.__name__})
-    monkeypatch.setattr(native_schema, "_schemas", None)
 
 
 # --------------------------------------------------------------------------------------------- the sources

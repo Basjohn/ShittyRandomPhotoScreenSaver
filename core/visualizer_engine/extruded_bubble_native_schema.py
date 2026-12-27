@@ -426,12 +426,11 @@ class DriftStream:
 from core.visualizer_engine.native_schema import (  # noqa: E402
     NativeLayout, NativeSchema, native_schema_id, validate_record_head)
 from core.visualizer_engine.packet_abi import MODE_CODES  # noqa: E402
+from core.visualizer_engine.record_numbers import INT_LIMIT, record_numbers  # noqa: E402
 
 MODE_ID = "extruded_bubble"
 VERSION = 17
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
-#: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
-INT_LIMIT = 2147483647
 
 
 def _rows_of_either(count: int, own: int, ice: int) -> int:
@@ -525,20 +524,6 @@ FIELD_CHECKS: tuple[tuple[str, str, int], ...] = (
     *((f"{family}_groups", "at_most", _LIMITS[family] if family == "chains" else -(-_LIMITS[family] // 256))
       for family in FAMILIES),
 )
-
-
-def _numbers(name: str, kind: str, count: int, value: Any) -> object:
-    from core.visualizer_engine.waveform_native_schema import flat_numbers
-
-    expected = 4 * count if kind == "f64x4" else count
-    numbers = flat_numbers(value)
-    if len(numbers) != expected or not all(np.isfinite(numbers)):
-        raise NativeSchemaError(f"{name} is not {expected} finite numbers")
-    if kind == "u32":
-        if not all(0 <= v <= INT_LIMIT and v == int(v) for v in numbers):
-            raise NativeSchemaError(f"{name} is not {expected} whole numbers from 0 to {INT_LIMIT}")
-        numbers = tuple(int(v) for v in numbers)
-    return numbers if expected > 1 else numbers[0]
 
 
 #: The route's drift side (one per process, a projector per stream inside: the route's records and the reference
@@ -704,7 +689,7 @@ def project(frame: Any, geometry: dict) -> dict[str, object]:
     for name, kind, count in MEMBER_ENTRIES:
         if name not in filled:
             raise NativeSchemaError(f"Extruded Bubble's frame has no value for {name}")
-        values[name] = _numbers(name, kind, count, filled[name])
+        values[name] = record_numbers(name, kind, count, filled[name])
     for name in INSTANCE_STREAM_NAMES:
         data = streams[name]
         size = LAYOUT.field(name).size

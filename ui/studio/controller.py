@@ -1609,6 +1609,7 @@ class StudioController(EditorController):
         self.release_navigation_keys()             # settle the held view before swapping its owner
         if not self.settle_draft(interactive=True):     # the next mode's page replaces this one's widgets
             return
+        self._load_ahead(mode_id)
         try:
             adapter, store = self._mode_switcher(mode_id)
         except Exception as exc:
@@ -1627,6 +1628,17 @@ class StudioController(EditorController):
         self.state = "idle"
         self.modeSwitched.emit(mode_id)
         self.open()
+
+    @staticmethod
+    def _load_ahead(mode_id: str) -> None:
+        """The coming mode's modules load on the pool while its page and session are made here, not at its first bind."""
+        from core.threading.manager import ThreadManager
+        from rendering.quick.visualizer.native_route import load_ahead
+
+        try:
+            load_ahead(mode_id, ThreadManager.get_app_shared())
+        except RuntimeError:                      # the manager shut down between the lookup and the submit
+            logger.debug("[STUDIO] %s is not loaded ahead: the pool has ended", mode_id)
 
     # --------------------------------------------------------------- frames
     def _on_session_changed(self, reason: str) -> None:
