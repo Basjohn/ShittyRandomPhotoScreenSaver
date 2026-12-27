@@ -76,9 +76,9 @@ class _Card:
 
     def __init__(self) -> None:
         reset_shared_system_stats_runtime_for_tests()
-        self.harness, self.sources = _Harness(), []
+        self.harness, self.sources, self.next_source = _Harness(), [], _Source
         self.service = SystemStatsRuntimeService(
-            source_factory=lambda: self.sources.append(_Source()) or self.sources[-1],
+            source_factory=lambda: self.sources.append(self.next_source()) or self.sources[-1],
             schedule=self.harness.schedule, submit_factory=self.harness.submit_factory,
             ui_dispatch=self.harness.ui_dispatch)
         self.model = _model(self.service)
@@ -128,7 +128,7 @@ def _presence(display, name=STATS) -> float:
 
 def _shown_with(display, card, config=None, media=None) -> None:
     display.scene.set_visualizer_overlay_stats_model(card.model if card is not None else None)
-    _draw(display, media=media, config=config)
+    _draw(display, media=media, config=config if config is not None else _config(system_stats={"always_show": True}))
     _fast(display)
     _open(display)
 
@@ -172,7 +172,7 @@ def test_the_rows_fade_in_with_the_cards_own_numbers_and_stay(display, card):
     assert sorted(mark.property("text") for mark in marks) == ["\u2191", "\u2193"]
     pair = [_item(display, "expandedOverlayStatsNetwork" + name) for name in ("Value", "PairedValue")]
     assert pair[0].property("font").pixelSize() == pair[1].property("font").pixelSize()
-    # The default is to stand: well past a passing overlay's whole stay the rows are still up.
+    # They stand: well past a passing overlay's whole stay the rows are still up.
     _run(display, 3 * (FAST["holdMs"] + FAST["fadeOutMs"]))
     assert _presence(display) >= 1.0
 
@@ -251,6 +251,27 @@ def test_one_reader_and_only_while_the_rows_are_on_screen(display, card):
     assert card.reads() and card.leases == (1, 1)
 
 
+@pytest.mark.parametrize("stood_before", [False, True], ids=["switched_on", "standing"])
+def test_the_card_reads_on_after_a_renewal(display, card, stood_before):
+    """Leaving Settings retires the overlays' stage and makes a new one in one call, so both are there until the event
+    loop turns. The scene listens to the new one: its rows are read for from their first moment, and only while up."""
+    _shown_with(display, card if stood_before else None)
+    if stood_before:
+        _settle(display, lambda: _presence(display) >= 1.0)
+    scene = display.scene
+    scene.set_visualizer_expanded_overlays_drawn(False)
+    scene.set_visualizer_overlay_stats_model(card.model)
+    scene.set_visualizer_expanded_overlays_drawn(True)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    display.render()
+    _fast(display)
+    _settle(display, lambda: _presence(display) >= 1.0)
+    assert card.reads()
+    assert _texts(display)["expandedOverlayStatsGpuValue"] == card.model.gpuValue != "0%"
+    scene.set_visualizer_overlay_stats_model(None)
+    assert not card.reads()
+
+
 def test_a_card_that_is_gone_is_told_nothing(display, card):
     _shown_with(display, card)
     _settle(display, lambda: _presence(display) >= 1.0)
@@ -261,6 +282,33 @@ def test_a_card_that_is_gone_is_told_nothing(display, card):
 
 
 # --------------------------------------------------------------------------------------------- its events
+
+
+def test_the_rates_keep_their_last_numbers_until_a_restarted_reader_has_new_ones(display, card):
+    from dataclasses import replace
+
+    _shown_with(display, card)
+    _settle(display, lambda: _presence(display) >= 1.0)
+    card.pulse()
+    before, sample = _texts(display), _Source.sample
+
+    class Warming(_Source):
+        def sample(self):
+            whole = sample(self)
+            return whole if self.calls > 1 else replace(
+                whole, cpu_status="warming", cpu_pct=None, network_status="warming", network_rx_bps=None,
+                network_tx_bps=None)
+
+    card.next_source = Warming
+    display.scene.set_ordinary_widgets_held(True)
+    display.scene.set_ordinary_widgets_held(False)
+    card.harness.fire_timer(0)
+    card.harness.finish_next()
+    assert isinstance(card.sources[-1], Warming) and card.sources[-1].calls == 1
+    assert _texts(display) == before
+    card.sources[-1].cpu = 61.0
+    card.pulse()
+    assert _texts(display)["expandedOverlayStatsCpuValue"] == "61%"
 
 
 def test_without_always_show_it_comes_with_the_others_events_and_reads_only_then(display, card):
@@ -454,6 +502,75 @@ def test_fullscreen_edit_moves_and_sizes_the_rows_and_save_draws_what_the_draft_
     _run(display, 700)
     committed = _rect(_slot(display, STATS), display.scene.scene_root).toRect()
     assert committed.getRect() == pytest.approx(drawn.getRect(), abs=2)
+
+
+ROWS = ("Cpu", "Gpu", "Memory", "Uptime", "Network")
+
+
+def _seen(display) -> list[str]:
+    rows = {item.objectName(): item for item in _visual(_slot(display, STATS))}
+    return [name for name in ROWS if rows[f"expandedOverlayStats{name}"].isVisible()]
+
+
+def test_a_lower_box_shows_fewer_rows_and_a_taller_one_brings_them_back(display, card, tmp_path):
+    """Fullscreen Edit's bottom handle: whole rows leave from the end, those that stay fill the box, one always stays,
+    and Save draws what the draft showed."""
+    settings = _manager(tmp_path)
+    _shown_with(display, card, _projection(_seed(settings, system_stats={"always_show": True})), _Media())
+    edit = _Fullscreen(display, settings)
+    assert edit.start()
+    _settle(display, lambda: _presence(display) >= 1.0)
+    card.pulse()
+    _run(display, 600)
+    item, counts = edit.item("system_stats"), [len(_seen(display))]
+    full = item.current_global_rect.height()
+    assert counts == [5]
+
+    def rows_fill_the_box():
+        shown = [_rect(_item(display, f"expandedOverlayStats{name}"), _slot(display, STATS)) for name in _seen(display)]
+        assert shown[0].top() == pytest.approx(0.0, abs=1.0)
+        assert shown[-1].bottom() == pytest.approx(_slot(display, STATS).height(), abs=len(shown) + 1.0)
+        assert all(above.bottom() < below.top() for above, below in zip(shown, shown[1:]))
+
+    falls = []
+    while item.current_global_rect.height() > 0.12 * full and len(counts) < 40:
+        before = item.current_global_rect.height()
+        edit.side("system_stats", "bottom", -30)
+        _run(display, 700, lambda: falls.append(float(_item(display, "expandedOverlayStatsNetwork").opacity())))
+        counts.append(len(_seen(display)))
+        rows_fill_the_box()
+        if item.current_global_rect.height() == before:
+            break
+    assert counts == sorted(counts, reverse=True) and set(counts) == {5, 4, 3, 2, 1}
+    assert any(0.0 < value < 1.0 for value in falls)                      # the last row faded, it was not cut off
+    assert _seen(display) == ["Cpu"]
+    edit.side("system_stats", "bottom", round(0.6 * full))
+    _run(display, 700)
+    draft, drawn = _seen(display), QRect(item.current_global_rect)
+    assert draft == list(ROWS[:len(draft)]) and 1 < len(draft) < 5
+    rows_fill_the_box()
+    assert edit.owner.save()
+    saved = settings.get("widgets.spotify_visualizer.fullscreen_overlays")
+    display.scene.set_visualizer_expanded_overlay_config(_projection(saved))
+    _run(display, 700)
+    assert _seen(display) == draft
+    committed = _rect(_slot(display, STATS), display.scene.scene_root).toRect()
+    assert committed.getRect() == pytest.approx(drawn.getRect(), abs=2)
+
+
+def test_a_box_as_high_as_the_rows_keeps_them_all(display, card, tmp_path):
+    """A width drag stores the height too, as drawn: rounding must not cost a row."""
+    settings = _manager(tmp_path)
+    _shown_with(display, card, _projection(_seed(settings)), _Media())
+    edit = _Fullscreen(display, settings)
+    assert edit.start()
+    _settle(display, lambda: _presence(display) >= 1.0)
+    card.pulse()
+    for step in (1, -1, 3, -3):
+        edit.side("system_stats", "bottom", step)
+    _run(display, 700)
+    assert _seen(display) == list(ROWS)
+    edit.owner.cancel()
 
 
 def test_edit_stops_a_scale_where_the_rows_stop_changing(display, card, tmp_path):

@@ -1486,7 +1486,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                                                        'scale': 1.0,
                                                                        'text_height': 0.0,
                                                                        'text_width': 0.0},
-                                                            'system_stats': {'always_show': True,
+                                                            'system_stats': {'always_show': False,
                                                                              'border': True,
                                                                              'card': False,
                                                                              'card_fill_opacity_adjust': 0.0,

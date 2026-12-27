@@ -3277,8 +3277,12 @@ class QuickSceneController(QObject):
         # Found from the retained root, never through the Loader's ``item`` property: a wrapper reached through that
         # temporary one is invalidated with it, and with it every other holder's wrapper of the stage's children (the
         # Edit layer's Now Playing presentation included; plan 1B.7 d1).
-        stage = root.findChild(QQuickItem, "expandedVisualizerOverlays")
-        return stage if isinstance(stage, QQuickItem) and _qobject_is_alive(stage) else None
+        # A renewal retires the old stage and makes the new one in one call: until the event loop turns, both are
+        # children of the root, and the retired one has no parent item any more.
+        for stage in root.findChildren(QQuickItem, "expandedVisualizerOverlays"):
+            if _qobject_is_alive(stage) and stage.parentItem() is not None:
+                return stage
+        return None
 
     def _volume_osd_widget(self):
         host = self._ordinary_widget_host

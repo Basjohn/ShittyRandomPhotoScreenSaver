@@ -21,9 +21,8 @@ import "SystemStatsRowOrder.js" as RowOrder
 // Events: entering the full display (once the startup reveal has opened), a preset announcement, a change of the
 // track's identity, and playback resuming (paused -> playing: Now Playing shows again, as on a track change; operator,
 // 8 Nov), and with Now Playing's Show On Hover the pointer arriving where it is placed (a HoverHandler edge; it holds
-// while the pointer rests and fades after it leaves). System Stats has no event of its own: it stands (its Always Show is
-// on until the user says otherwise), and without it comes with each of the others' events. Nothing else reveals an
-// overlay; nothing runs at rest.
+// while the pointer rests and fades after it leaves). System Stats has no event of its own: it comes
+// and goes with each of the others' events. Nothing else reveals an overlay; nothing runs at rest.
 //
 // Fullscreen Edit (M3c): while ``editing`` (the Edit session is open on this display's overlays) the overlays show
 // and hold, with a quiet placeholder where there is no preset name or track yet, so each can be grabbed; their
@@ -69,7 +68,7 @@ Item {
     property real cardShadowOffsetX: 0.0
     property real cardShadowOffsetY: 4.0
     // How far down (top right) and up (bottom right) the card's own controls reach from its edges. Above it is only the
-    // 3D control hint, seen once for a few seconds: System Stats, which stands in its corner for good, takes the corner
+    // 3D control hint, seen once for a few seconds: System Stats, faded out or not, keeps the corner it stands in
     // and the hint steps in beside what is there (``topRightTaken``).
     property real controlHintReach: 0.0
     readonly property real topRightReserve: statsWanted && systemStatsSlot.corner === "top_right" ? 0.0
@@ -1119,13 +1118,15 @@ Item {
         readonly property real scaleFloor: smallestScale * 32.0 / Math.max(1.0, overlays.fontSize)
         readonly property real scaleCeiling: largestScale * 32.0 / Math.max(1.0, overlays.fontSize)
         contentPadding: cardOn ? px(margin * rowScale + edge) - edge : 0.0
-        // A set box (Fullscreen Edit's side handles) widens or narrows the rows and gives them height, never less than
-        // their own, so no row is cut or lost.
+        // A set box (Fullscreen Edit's side handles) widens or narrows the rows and gives them its height. One lower
+        // than all of them holds the first ones, whole, as the card does (SystemStatsRows.qml).
         naturalWidth: Math.floor(Math.min(widest - 2.0 * padding, setTextWidth > 0.0
             ? Math.max(300.0 * rowScale, setTextWidth) : rowWidth * rowScale) * pixelRatio) / pixelRatio
         readonly property real rowsHeight: rowsLoader.item ? rowsLoader.item.implicitHeight : 1.0
         naturalHeight: setTextHeight > 0.0
-            ? px(Math.min(clearHeight - 2.0 * padding, Math.max(rowsHeight, setTextHeight))) : rowsHeight
+            ? px(Math.min(clearHeight - 2.0 * padding,
+                          Math.max(rowsLoader.item ? rowsLoader.item.leastHeight : 1.0, setTextHeight)))
+            : rowsHeight
 
         Loader {
             id: rowsLoader

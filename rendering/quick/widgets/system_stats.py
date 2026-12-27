@@ -511,9 +511,19 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
         if revision <= self._revision or not isinstance(sample, CpuRamSample):
             return
         self._revision = revision
-        self._sample = sample
+        self._sample = sample = self._with_last_rates(sample)
         self._accept_gpu(sample)
         self.sampleChanged.emit()
+
+    def _with_last_rates(self, sample: CpuRamSample) -> CpuRamSample:
+        """A reader that starts again needs a second to measure its rates: until then the last ones stay in their rows,
+        so numbers that fade in over the fullscreen Visualizer are never dashes first."""
+        last, kept = self._sample, {}
+        if sample.cpu_status == "warming" and last.cpu_status == "ok":
+            kept.update(cpu_status="ok", cpu_pct=last.cpu_pct)
+        if sample.network_status == "warming" and last.network_status == "ok":
+            kept.update(network_status="ok", network_rx_bps=last.network_rx_bps, network_tx_bps=last.network_tx_bps)
+        return replace(sample, **kept) if kept else sample
 
     def set_content_extent(
         self, width: float | None, height: float | None

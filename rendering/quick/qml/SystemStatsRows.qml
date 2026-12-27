@@ -23,10 +23,31 @@ Item {
     readonly property var order: systemStatsModel.rowOrder
     function px(length) { return Math.round(length * unit * pixelRatio) / pixelRatio }
     readonly property real gap: px(RowOrder.compactGap)
-    readonly property real places: RowOrder.total(order, gpuPlace)
-    readonly property real ownHeight: RowOrder.total(order, gpuPlace, id => px(RowOrder.compactSizes[id]) + gap) - gap
-    // Height given beyond their own is shared evenly.
-    readonly property real given: setHeight > 0.0 ? Math.max(0.0, setHeight - ownHeight) / Math.max(1.0, places) : 0.0
+    function ownSize(id) { return px(RowOrder.compactSizes[id]) + gap }
+    readonly property real ownHeight: RowOrder.total(order, gpuPlace, ownSize) - gap
+    readonly property real leastHeight: px(RowOrder.compactSizes[order.find(id => id !== "gpu" || gpuPlace > 0.0)] || 1.0)
+    // A set height below their own has room for whole rows from the top, at least one; the others leave, from the end,
+    // as on the card. A device pixel a row is rounding, not a lack of room.
+    readonly property int fitting: {
+        if (setHeight <= 0.0)
+            return order.length
+        const room = setHeight + gap + order.length / pixelRatio
+        let bottom = 0.0
+        for (let index = 0; index < order.length; ++index) {
+            const taken = bottom + (order[index] === "gpu" ? gpuPlace : 1.0) * ownSize(order[index])
+            if (bottom > 0.0 && taken > room)
+                return index
+            bottom = taken
+        }
+        return order.length
+    }
+    // How much of each row is there while it comes or goes for want of room.
+    readonly property var fits: ({"cpu": cpuRow.fit, "gpu": gpuRow.fit, "memory": memoryRow.fit,
+                                  "uptime": uptimeRow.fit, "network": networkRow.fit})
+    // Height beyond what they need is shared evenly, so they always fill the set box.
+    readonly property real given: setHeight > 0.0
+        ? Math.max(0.0, setHeight + gap - RowOrder.total(order, gpuPlace, id => fits[id] * ownSize(id)))
+            / Math.max(1.0, RowOrder.total(order, gpuPlace, id => fits[id])) : 0.0
     function rowHeight(id) { return Math.floor((px(RowOrder.compactSizes[id]) + given) * pixelRatio) / pixelRatio }
     implicitHeight: Math.max(1.0, ownHeight)
 
@@ -42,10 +63,15 @@ Item {
         required property string rowId
         property color accentColor: "#ffffffff"
         objectName: objectPrefix
-        visible: rows.order.indexOf(rowId) >= 0
+        property real fit: rows.order.indexOf(rowId) < rows.fitting ? 1.0 : 0.0
+        Behavior on fit { enabled: rows.slot.visible
+            NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+        visible: rows.order.indexOf(rowId) >= 0 && opacity > 0.0
+        opacity: fit
+        rowShare: fit
         width: rows.width
         rowHeight: rows.rowHeight(rowId)
-        y: RowOrder.before(rows.order, rowId, rows.gpuPlace, id => rows.rowHeight(id) + rows.gap)
+        y: RowOrder.before(rows.order, rowId, rows.gpuPlace, id => rows.fits[id] * (rows.rowHeight(id) + rows.gap))
         flipped: rows.systemStatsModel.customChildGeometry.header !== undefined
             && rows.systemStatsModel.customChildGeometry.header.alignment === "right"
         unit: rows.unit
@@ -69,6 +95,7 @@ Item {
         textShadowEnabled: rows.systemStatsModel.textShadowEnabled
     }
     StatsRow {
+        id: cpuRow
         rowId: "cpu"
         objectPrefix: "expandedOverlayStatsCpu"
         label: "CPU LOAD"
@@ -78,11 +105,11 @@ Item {
         accentColor: rows.systemStatsModel.cpuAccentColor
     }
     StatsRow {
+        id: gpuRow
         rowId: "gpu"
         objectPrefix: "expandedOverlayStatsGpu"
-        visible: rows.order.indexOf(rowId) >= 0 && opacity > 0.0
-        opacity: rows.gpuPresence
-        rowShare: rows.gpuPlace
+        opacity: rows.gpuPresence * fit
+        rowShare: rows.gpuPlace * fit
         label: "GPU LOAD"
         value: rows.systemStatsModel.gpuValue
         percent: rows.systemStatsModel.gpuPercent
@@ -90,6 +117,7 @@ Item {
         accentColor: rows.systemStatsModel.gpuAccentColor
     }
     StatsRow {
+        id: memoryRow
         rowId: "memory"
         objectPrefix: "expandedOverlayStatsMemory"
         label: "MEMORY"
@@ -100,6 +128,7 @@ Item {
         accentColor: rows.systemStatsModel.ramAccentColor
     }
     StatsRow {
+        id: uptimeRow
         rowId: "uptime"
         objectPrefix: "expandedOverlayStatsUptime"
         label: "UPTIME"
@@ -107,6 +136,7 @@ Item {
         accentColor: rows.systemStatsModel.uptimeAccentColor
     }
     StatsRow {
+        id: networkRow
         rowId: "network"
         objectPrefix: "expandedOverlayStatsNetwork"
         label: "NETWORK"

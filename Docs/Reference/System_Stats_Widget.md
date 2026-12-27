@@ -142,11 +142,14 @@ Opacity stand on the Fullscreen page, place and size in Fullscreen Edit.
 - **The reader is the card's.** The covered card's own lease goes on while the rows are on screen
   (`SystemStatsPresentationModel.set_overlay_shown`) and stops when they are gone, when the saver is paused or the
   displays are off. No second lease, reader or timer. Another display's card is used when this one has none.
-- **When it shows.** Always Show is on by default, since the card has no event of its own. Off: it comes with entering,
-  a new preset, a new track and playback going on, as its siblings do together, and goes again.
+- **When it shows.** As its siblings do, together with them: it fades in on entering, a new preset, a new track and
+  playback going on, stays a moment and fades out (operator, 27 Dec). Always Show keeps it there. CPU and network need a
+  second to be measured anew each time; until then their last numbers stay.
 - **Size.** The overlays' font size and its own scale, at most a third of the display's width, no taller than what the
   controls leave, and no smaller than its small print can be read (9 px). Edit resizes from the frame on screen and
-  stops at the same two bounds; a stored scale beyond them stays stored until a resize changes what is seen.
+  stops at the same two bounds; a stored scale beyond them stays stored until a resize changes what is seen. A box lower
+  than all the rows holds the first ones whole and lets the others go from the end, one glide each, as the card does;
+  what height is left over the rows share, so they fill the box (operator, 27 Dec).
 - **Place.** The sections, not their text, stand on the margin: with the text on it they crowd the display's side.
   It stands in its corner, level with its siblings. The 3D control hint, seen there once a mode for a few seconds, steps
   in beside it; the other overlays keep below the hint where System Stats does not stand (`topRightReserve`).
