@@ -1,8 +1,7 @@
-"""Visual Settings controls shared by every Settings builder: a two-handle range slider and a
-direction mapper (a direction placed on a disc).
+"""Visual Settings controls shared by every Settings builder: a direction placed on a disc.
 
 They paint with the active Settings theme's slider tokens, so they read as the shared slider does
-(the same 4 px glass groove, its fill, the 16 x 10 pill handle with hover/pressed states), and repaint
+(its glass, its handle with hover/pressed states), and repaint
 when the theme changes (``ui/tabs/shared_styles.py`` refreshes live themed painters). Each offers:
 
 * ``valueChanged(object)`` while the value moves (labels, previews) and ``valueCommitted(object)``
@@ -11,7 +10,7 @@ when the theme changes (``ui/tabs/shared_styles.py`` refreshes live themed paint
 * keyboard control (arrows, Page Up/Down, Home/End) and an accessible description of the value;
 * no wheel input (a scrolling page never changes a setting).
 
-Values: ``RangeSlider`` integer positions ``(low, high)``; ``DirectionMapper`` ``(around, height)``
+Values: ``DirectionMapper`` ``(around, height)``
 in degrees (around wraps in [-180, 180); height lies in the control's range, the disc's centre at
 its top, its rim at its bottom).
 """
@@ -27,8 +26,7 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 # Live widgets repainted when the Settings theme changes.
 LIVE_THEMED_PAINTERS: weakref.WeakSet = weakref.WeakSet()
 
-_GROOVE_HEIGHT = 6.0      # QSS: 4 px content plus its 1 px border above and below
-_HANDLE_W, _HANDLE_H = 16.0, 10.0
+_HANDLE = 12.0
 
 
 def _theme():
@@ -48,21 +46,9 @@ def _vertical_gradient(token: str, top: float, bottom: float) -> QLinearGradient
     return gradient
 
 
-def _paint_groove(painter: QPainter, rect: QRectF, fill: bool) -> None:
-    surface, border = ("slider.fill.surface", "slider.fill.border") if fill else \
-        ("slider.groove.surface", "slider.groove.border")
-    painter.setPen(QPen(_colour(border), 1.0))
-    painter.setBrush(_vertical_gradient(surface, rect.top(), rect.bottom()))
-    painter.drawRoundedRect(rect, 2.0, 2.0)
-
-
-def _paint_handle(painter: QPainter, centre: QPointF, state: str, enabled: bool, *, round_: bool = False) -> None:
-    """The shared pill handle (or a round one of the same height) in a state: '', 'hover', 'pressed', 'active'."""
-    width = _HANDLE_H + 2.0 if round_ else _HANDLE_W
-    height = _HANDLE_H + 2.0 if round_ else _HANDLE_H
-    if state == "active" and not round_:
-        width, height = 15.0, 9.0          # QSS lastMoved: 12 x 6 content plus a 1.5 px border
-    rect = QRectF(centre.x() - width / 2, centre.y() - height / 2, width, height)
+def _paint_handle(painter: QPainter, centre: QPointF, state: str, enabled: bool) -> None:
+    """The shared round handle in a state: '', 'hover', 'pressed', 'active'."""
+    rect = QRectF(centre.x() - _HANDLE / 2, centre.y() - _HANDLE / 2, _HANDLE, _HANDLE)
     if not enabled:
         painter.setPen(QPen(_colour("slider.handle.border"), 1.0))
         painter.setBrush(_colour("slider.handle.disabled_surface"))
@@ -73,7 +59,7 @@ def _paint_handle(painter: QPainter, centre: QPointF, state: str, enabled: bool,
                   "active": "slider.handle.active_border"}.get(state, "slider.handle.border")
         painter.setPen(QPen(_colour(border), 1.5 if state == "active" else 1.0))
         painter.setBrush(_vertical_gradient(surface, rect.top(), rect.bottom()))
-    painter.drawRoundedRect(rect, height / 2, height / 2)
+    painter.drawRoundedRect(rect, _HANDLE / 2, _HANDLE / 2)
 
 
 class _VisualControl(QWidget):
@@ -162,150 +148,6 @@ class _VisualControl(QWidget):
         raise NotImplementedError
 
 
-class RangeSlider(_VisualControl):
-    """Two handles on the shared slider's groove: a low and a high position, low <= high."""
-
-    def __init__(self, minimum: int = 0, maximum: int = 100, parent=None) -> None:
-        super().__init__(parent)
-        self._min, self._max = int(minimum), int(maximum)
-        self._low, self._high = self._min, self._max
-        self._active = 0           # the handle the keyboard moves (0 low, 1 high)
-        self._grab_offset = 0.0
-        self._tie_x: float | None = None
-        self.setMinimumHeight(34)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.setAccessibleDescription(self.describe())
-
-    def sizeHint(self) -> QSize:  # type: ignore[override]
-        return QSize(160, 34)
-
-    def setRange(self, minimum: int, maximum: int) -> None:
-        self._min, self._max = int(minimum), max(int(minimum), int(maximum))
-        self.setValue((self._low, self._high))
-
-    def minimum(self) -> int:
-        return self._min
-
-    def maximum(self) -> int:
-        return self._max
-
-    def value(self) -> tuple[int, int]:
-        return self._low, self._high
-
-    def setValue(self, value) -> None:
-        low, high = (int(round(v)) for v in value)
-        low, high = sorted((max(self._min, min(self._max, low)), max(self._min, min(self._max, high))))
-        self._low, self._high = low, high
-        self.setAccessibleDescription(self.describe())
-        self.update()
-
-    def describe(self) -> str:
-        return f"Range {self._low} to {self._high}"
-
-    # Geometry: the handle centres travel the groove inset by half a handle, as QSlider's do.
-    def _groove(self) -> QRectF:
-        top = 2.0 + (self.height() - 2.0) / 2 - _GROOVE_HEIGHT / 2
-        return QRectF(0.5, top, self.width() - 1.0, _GROOVE_HEIGHT)
-
-    def _x(self, position: int) -> float:
-        span = max(1, self._max - self._min)
-        return _HANDLE_W / 2 + (self.width() - _HANDLE_W) * (position - self._min) / span
-
-    def _position(self, x: float) -> int:
-        span = max(1.0, self.width() - _HANDLE_W)
-        ratio = max(0.0, min(1.0, (x - _HANDLE_W / 2) / span))
-        return int(round(self._min + ratio * (self._max - self._min)))
-
-    def handle_centre(self, which: int) -> QPointF:
-        return QPointF(self._x(self._low if which == 0 else self._high), self._groove().center().y())
-
-    def paintEvent(self, event):  # type: ignore[override]
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        groove = self._groove()
-        _paint_groove(painter, groove, fill=False)
-        fill = QRectF(self._x(self._low), groove.top(), max(0.0, self._x(self._high) - self._x(self._low)),
-                      groove.height())
-        if fill.width() > 0.5:
-            _paint_groove(painter, fill, fill=True)
-        enabled = self.isEnabled()
-        for which in (0, 1) if self._active == 1 else (1, 0):   # the active handle on top
-            state = self._state(primary=which == self._active)
-            _paint_handle(painter, self.handle_centre(which), state, enabled)
-
-    def mousePressEvent(self, event):  # type: ignore[override]
-        if event.button() != Qt.MouseButton.LeftButton or not self.isEnabled():
-            return super().mousePressEvent(event)
-        x = event.position().x()
-        low_x, high_x = self._x(self._low), self._x(self._high)
-        if abs(low_x - high_x) < 1.0 and abs(x - low_x) <= _HANDLE_W / 2:
-            self._tie_x = x                 # stacked handles: the drag's direction picks one
-            self._active = 1
-        else:
-            self._tie_x = None
-            self._active = 0 if abs(x - low_x) <= abs(x - high_x) else 1
-        centre = low_x if self._active == 0 else high_x
-        on_handle = abs(x - centre) <= _HANDLE_W / 2
-        self._grab_offset = x - centre if on_handle else 0.0
-        self._dragging = True
-        self._moved_in_drag = False
-        if not on_handle:
-            self._move_active(self._position(x), commit=False)  # a click on the groove brings the nearer handle
-        self.update()
-
-    def mouseMoveEvent(self, event):  # type: ignore[override]
-        if not self._dragging:
-            return super().mouseMoveEvent(event)
-        x = event.position().x()
-        if self._tie_x is not None:
-            if abs(x - self._tie_x) < 2.0:
-                return
-            self._active = 1 if x > self._tie_x else 0
-            self._tie_x = None
-        self._move_active(self._position(x - self._grab_offset), commit=False)
-
-    def _move_active(self, position: int, *, commit: bool) -> None:
-        if self._active == 0:
-            position = max(self._min, min(self._high, position))
-            if position == self._low:
-                return
-            self._low = position
-        else:
-            position = max(self._low, min(self._max, position))
-            if position == self._high:
-                return
-            self._high = position
-        self._changed(commit=commit)
-
-    def keyPressEvent(self, event):  # type: ignore[override]
-        key = event.key()
-        page = max(1, (self._max - self._min) // 10)
-        current = self._low if self._active == 0 else self._high
-        steps = {Qt.Key.Key_Left: -1, Qt.Key.Key_Down: -1, Qt.Key.Key_Right: 1, Qt.Key.Key_Up: 1,
-                 Qt.Key.Key_PageDown: -page, Qt.Key.Key_PageUp: page}
-        if key in steps:
-            self._move_active(current + steps[key], commit=True)
-        elif key == Qt.Key.Key_Home:
-            self._move_active(self._min, commit=True)
-        elif key == Qt.Key.Key_End:
-            self._move_active(self._max, commit=True)
-        else:
-            return super().keyPressEvent(event)
-        event.accept()
-
-    def focusNextPrevChild(self, next_: bool) -> bool:  # type: ignore[override]
-        # Tab moves from the low handle to the high one, then on out of the control (Shift+Tab back).
-        if next_ and self._active == 0:
-            self._active = 1
-            self.update()
-            return True
-        if not next_ and self._active == 1:
-            self._active = 0
-            self.update()
-            return True
-        return super().focusNextPrevChild(next_)
-
-
 class DirectionMapper(_VisualControl):
     """A direction placed on a disc: the angle round it is ``around`` (0 up, clockwise), the distance
     from the centre is ``height`` (centre = the top of the range, rim = its bottom). ``centre_text``
@@ -314,12 +156,11 @@ class DirectionMapper(_VisualControl):
     angle dial: the point rides a ring and only ``around`` changes (gradient, shadow or screen directions)."""
 
     def __init__(self, height_range: tuple[float, float] = (0.0, 90.0), *, centre_text: str = "",
-                 marker: str = "arrow", midline: bool = False, parent=None) -> None:
+                 marker: str = "arrow", parent=None) -> None:
         super().__init__(parent)
         self._low, self._high = float(height_range[0]), float(height_range[1])
         self._centre_text = centre_text
         self._marker = marker
-        self._midline = bool(midline)
         self._around, self._height = 0.0, self._high
         side = 96 if self.is_dial() else 150          # a plain angle needs less room than a full disc
         self.setMinimumSize(side, side)
@@ -393,14 +234,6 @@ class DirectionMapper(_VisualControl):
         for k in range(8):
             angle = math.radians(45.0 * k)
             painter.drawLine(centre, QPointF(centre.x() + radius * math.sin(angle), centre.y() - radius * math.cos(angle)))
-        if self._midline and not self.is_dial():
-            # The X (horizontal) axis is the subtle water-surface / halfway guide in a full
-            # direction disc; never give an angle-only dial a fictitious height reference.
-            guide = QPen(faint, 2.0)
-            guide.setCapStyle(Qt.PenCapStyle.RoundCap)
-            painter.setPen(guide)
-            painter.drawLine(QPointF(centre.x() - radius, centre.y()),
-                             QPointF(centre.x() + radius, centre.y()))
         if self._centre_text:
             font = QFont(self.font())
             font.setPointSizeF(max(7.0, font.pointSizeF() - 1.5))
@@ -445,7 +278,7 @@ class DirectionMapper(_VisualControl):
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(glow)
                 painter.drawEllipse(point, size, size)
-        _paint_handle(painter, point, self._state(), self.isEnabled(), round_=True)
+        _paint_handle(painter, point, self._state(), self.isEnabled())
 
     def mousePressEvent(self, event):  # type: ignore[override]
         if event.button() != Qt.MouseButton.LeftButton or not self.isEnabled():
@@ -579,4 +412,4 @@ def _wrap_degrees(value: float) -> float:
     return (float(value) + 180.0) % 360.0 - 180.0
 
 
-__all__ = ["DirectionChoiceMapper", "DirectionMapper", "LIVE_THEMED_PAINTERS", "RangeSlider"]
+__all__ = ["DirectionChoiceMapper", "DirectionMapper", "LIVE_THEMED_PAINTERS"]

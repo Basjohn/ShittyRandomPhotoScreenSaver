@@ -29,7 +29,6 @@ Item {
     property color transferButtonHoverColor: "#ee353a41"
     property color transferButtonBorderColor: "#c0777d86"
     property color transferButtonGlyphColor: "#f2f4f7"
-    property color contentEnvelopeFrameColor: "#d05f656d"
     property color contentEnvelopeCageColor: "#e6d7dbe0"
     property color contentEnvelopePivotColor: "#e06f757d"
     property color contentEnvelopePivotBorderColor: "#f1d7dbe0"
@@ -299,12 +298,6 @@ Item {
                 return contentEnvelopeItem.mapToItem(
                     editFrame, Number(point.x), Number(point.y))
             }
-            readonly property point contentNorthFace: hasContentCage
-                    && isFinite(Number(contentEnvelope.north_x))
-                    && isFinite(Number(contentEnvelope.north_y))
-                ? contentEnvelopeItem.mapToItem(
-                    editFrame, Number(contentEnvelope.north_x), Number(contentEnvelope.north_y))
-                : Qt.point(0, 0)
             readonly property bool altThreeDGestureAdmitted:
                 widgetId === "spotify_visualizer" && Boolean(contentEnvelope.orbit_admitted)
             required property int childStateRevision
@@ -2161,19 +2154,6 @@ Item {
                                 }
                             }
                             return result
-                        }
-
-                        function snapCoordinate(value, candidates, threshold) {
-                            let best = value
-                            let bestDistance = threshold + 0.001
-                            for (let i = 0; i < candidates.length; ++i) {
-                                const distance = Math.abs(value - candidates[i])
-                                if (distance <= threshold && distance < bestDistance) {
-                                    best = candidates[i]
-                                    bestDistance = distance
-                                }
-                            }
-                            return best
                         }
 
                         function childGuideTargets(frame, horizontal) {

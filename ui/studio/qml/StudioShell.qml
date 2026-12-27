@@ -1031,7 +1031,6 @@ EditorShell {
         readonly property var total: studio.values[spec.total ? spec.total.id : ""] || [0, 0]
         readonly property var fade: spec.fade && spec.fade.id ? (studio.values[spec.fade.id] || [0, 0]) : null
         readonly property var peel: spec.peel && spec.peel.id ? (studio.values[spec.peel.id] || [0, 0]) : null
-        readonly property real maxT: spec.total ? spec.total.max : 1
         readonly property real t: total[endpoint]
         readonly property real f: fade ? fade[endpoint] : 0
         readonly property real pl: peel ? Math.min(peel[endpoint], t) : 0
@@ -1569,7 +1568,7 @@ EditorShell {
     }
 
     // ------------------------------------------------------------------- rows
-    // Two handles on one track (Settings' RangeSlider UX): the low handle is the quiet endpoint, the high one the loud
+    // Two handles on one track (as Settings' range slider had it): the low handle is the quiet endpoint, the high one the loud
     // endpoint; neither passes the other. A drag is one gesture (one undo); the keyboard steps the active handle
     // (Tab moves from the low handle to the high one). Each end has its exact entry.
     component RangeSlider: Item {

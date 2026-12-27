@@ -67,8 +67,6 @@ class FramedCameraSpec:
     surface_bound_hook: str = ''
     floor_hook: str = ''
     context_suffixes: tuple[str, ...] = ()
-    # Optional "module:function"(get) -> {role: six normalized coords}: faint scene guides for the Settings editor.
-    editor_references_hook: str = ''
     grounded_orbit: GroundedOrbitSpec | None = None
 
     def key(self, suffix: str) -> str:

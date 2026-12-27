@@ -31,31 +31,19 @@ look at what the player will touch, then what is already known, one subject to a
 ## Order of work
 
 - [ ] **1. What the fresh look found and is not cut yet** (27 Dec). The look covered the whole repository: every name
-  counted, then what the program and the tools reach from their starts. Two cuts followed it: everything nobody calls,
+  counted, then what the program and the tools reach from their starts. Four cuts followed it: everything nobody calls,
   state written and never read, the event bus down to what is used, the background lane, the child floor of Edit and the
-  count of display pictures (4,400 lines, tests included). What is left, by what it costs whoever builds the player:
-  - **Said into the air:** signals sent and never heard. In the Settings tabs `transitions_changed`, `display_changed`,
-    `accessibility_changed`, and `widgets_changed`, which is not even sent; `ScreensaverEngine.image_changed`;
-    `item_closed` (Edit), `visibility_changed` (a display's runtime), `run_started` and `run_finalized` (transitions),
-    `volumeTargetChanged` (Media), `auth_started` (Gmail), `frameCopied` and `modeSwitched` (the Studio).
-    `frameStarted` and `renderError` are heard, through a list of pairs.
+  count of display pictures, signals nobody hears, the Reddit helper's old shutdown message, fields of the mode specs,
+  the drawn range slider and Edit's north marker (5,300 lines, tests included). What is left, by what it costs whoever
+  builds the player:
   - **Ways into the settings nobody takes:** `SettingsManager.set_spotify_visualizer_settings`, `get_...` of the same,
     `reset_visualizers_to_defaults`, `preview_import_from_sst`, `get_organization_name`, `get_all_keys`. A test may hold
     one: the test goes over to the way in use.
-  - **The helper's old shutdown message, both sides:** `request_session_helper_shutdown` (no caller since April) and the
-    helper's `_consume_shutdown_request`. The session's ticket ends the helper: renewed every 10 s, taken away at the
-    stop, run out by itself 25 s after a crash; the helper then leaves once its queue was empty for 20 s, and its log
-    shows it doing so after every run. The helper's half takes effect with its next build.
-  - **Fields of the mode specs nobody reads:** `swatch_row`, `row_group`, `bottom_padding`, `auto_switch`, `midline`,
-    `editor_references_hook`. They laid out the old Settings bodies. Look at each first for something a user lost with
-    the Studio, as the recommended mark on a slider was (back since 27 Dec).
-  - **Two seams nobody uses:** `resize_visualizer_presentation_uniformly`, `compose_semantic_double_click_hit_tests`.
-    Then `RedditRateLimiter.wait_if_needed` and `can_make_request`, and Steam's `redact_mapping`.
   - **The shaders' maths a second time, in Python, for tests alone** (about 900 lines: `scene3d*.py`, `slide.py`,
     `heightfield.py`, several `*_program.py` in `rendering/gl_programs/`). What a test needs moves to the tests, the
     rest goes. Last, and with `pixel_keys.py check`.
-  - QML members named once (`canonicalMetricY`, `contentNorthFace`, `naturalTextHeight`, `rosterCapacity`, `tileGap` and
-    a dozen more), log tags and values of `core/constants/timing.py` nobody names.
+  - Not dead, though named once in QML: a `ShaderEffect`'s properties (`TextLegibilityPlate.qml`) are its shader's
+    uniforms.
 - [ ] **2. The leftovers the document audit found** ([side defects](SideDefects.md), "Leftovers of what is gone"): the
   backdrop's refresh spacing, the `[GL CACHE]` word, "GL" and "NoStage" in the idle warm-up, the drift geometry's share
   of the frame slot.

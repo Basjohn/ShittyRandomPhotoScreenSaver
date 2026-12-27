@@ -30,7 +30,6 @@ Rectangle {
     readonly property color cAccentSoft: tc("accentSoft", "#2c2350")
     readonly property color cText: tc("text", "#f0f0f0")
     readonly property color cDim: tc("textDim", "#b8b8c0")
-    readonly property color cDisabled: tc("textDisabled", "#73737a")
     readonly property color cInput: tc("input", "#1f1f1f")
     readonly property color cTrack: tc("track", "#2a2f3d")
     readonly property color cFocus: tc("focus", "#ffffffb4")

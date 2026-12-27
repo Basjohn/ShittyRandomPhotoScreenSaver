@@ -30,7 +30,7 @@ pairs; Choice predicates may admit a tuple of alternative values;
 specs cache their derived control/consumer tuples; frame extraction does not rebuild membership.
 
 Visual controls (``Range``, ``Triangle``, ``Direction``) persist short lists and are edited in the Studio
-(``Range`` and ``Direction`` also have a widget in ``ui/widgets/visual_controls.py``); prefer them to number pairs for
+(``Direction``'s disc is also drawn in ``ui/widgets/visual_controls.py``); prefer them to number pairs for
 spans, proportions and directions.
 
 Adding a setting to a spec'd mode is its default plus one control here; the renderer reads it by key.
@@ -137,7 +137,6 @@ class Slider:
     availability: tuple[str, str] = ()
     truncate: bool = False
     admission_high: float | None = None
-    bottom_padding: int = 0
     enabled_when: EnabledWhen = ()
     recommended: float | None = None
     runtime_strict: bool = False
@@ -195,7 +194,7 @@ class Slider:
 @dataclass(frozen=True)
 class Toggle:
     """A checkbox; ``text`` is the checkbox's own words, ``label`` its row label (none: the checkbox
-    stands alone across the bucket). ``row_group`` places toggles together in one aligned row.
+    stands alone across the bucket).
     ``also_presentation`` lets a logical setting feed both existing consumers from one intent."""
 
     key: str
@@ -205,7 +204,6 @@ class Toggle:
     bucket: str = ""
     logical: bool = False
     when: When = ()
-    row_group: str = ""
     source: bool = False
     availability: tuple[str, str] = ()
     runtime_attr: str = ""
@@ -324,7 +322,6 @@ class Colour:
     when: When = ()
     source: bool = False
     availability: tuple[str, str] = ()
-    swatch_row: bool = True
     runtime_strict: bool = False
     enabled_when: EnabledWhen = ()
 
@@ -352,8 +349,8 @@ class Colour:
 
 @dataclass(frozen=True)
 class Range:
-    """Two floats on one bar, ``low <= high``, persisted as ``[low, high]`` and shown as the shared range
-    slider (``ui/widgets/visual_controls.py``) of ``scale`` positions per unit. The usual reactive use: what an
+    """Two floats on one bar, ``low <= high``, persisted as ``[low, high]`` and shown as the Studio's range
+    slider of ``scale`` positions per unit. The usual reactive use: what an
     amount is with quiet music (low) and with loud music (high). Labels read as ``Slider`` values do.
     ``scalar`` admits a stored single number x as ``[x, x]`` (a former ``Slider`` keeps its value exactly: equal
     ends are the constant it was)."""
@@ -489,7 +486,6 @@ class Direction:
     height_high: float = 90.0
     centre_text: str = ""
     marker: str = "arrow"
-    midline: bool = False  # optional horizontal horizon/height guide, not a value
     tooltip: str = ""
     bucket: str = ""
     logical: bool = False
@@ -624,7 +620,6 @@ class ModeSettings:
     buckets: tuple[Bucket, ...]
     entries: tuple[Entry, ...]
     attr_prefix: str = ""
-    auto_switch: bool = True
 
     @property
     def prefix(self) -> str:
@@ -1403,9 +1398,9 @@ _DEVCURVE = ModeSettings(
         Slider('devcurve_swell_speed', 'Swell Speed:', 0.2, 2.0,
                'How fast beat swells travel across the curves (screen widths per second in a usual passage).', bucket='core', logical=True, suffix="x"),
         Toggle('devcurve_foreground_shadow_enabled', '', 'Shadow',
-               'Enable a dynamic full-width shadow fill tied to the current foreground layer.', bucket='foreground_fx', logical=True, row_group='foreground'),
+               'Enable a dynamic full-width shadow fill tied to the current foreground layer.', bucket='foreground_fx', logical=True),
         Toggle('devcurve_foreground_specular_enabled', '', 'Specular',
-               'Enable a dynamic crest-following specular highlight on the foreground layer.', bucket='foreground_fx', logical=True, row_group='foreground'),
+               'Enable a dynamic crest-following specular highlight on the foreground layer.', bucket='foreground_fx', logical=True),
         Slider('devcurve_foreground_shadow_alpha', 'Shadow Alpha:', 0.0, 1.0,
                'Opacity of the dynamic foreground shadow.', bucket='foreground_fx', logical=True, percent=True, when=("devcurve_foreground_shadow_enabled", True)),
         Slider('devcurve_foreground_shadow_darken', 'Shadow Darken:', 0.0, 1.0,
@@ -1498,7 +1493,6 @@ _EXTRUDED_SPECTRUM = ModeSettings(
 
 _SPECTRUM = ModeSettings(
     "spectrum",
-    auto_switch=False,
     buckets=(
         Bucket("appearance", "Appearance", "Spectrum colours and rim-glow styling still apply when hidden."),
         Bucket("shape", "Shape", "Spectrum layout and authored silhouette still apply when hidden."),
@@ -1512,7 +1506,7 @@ _SPECTRUM = ModeSettings(
         Toggle('spectrum_glow_enabled', " ", 'Enable Rim Glow',
                'Add a thin emissive rim around Spectrum bars without adding bloom smear.', bucket='appearance'),
         Colour("spectrum_glow_color", "Glow Colour:", "Choose Spectrum Rim Glow Colour",
-               bucket="appearance", when=("spectrum_glow_enabled", True), swatch_row=False),
+               bucket="appearance", when=("spectrum_glow_enabled", True)),
         Slider('spectrum_glow_intensity', 'Glow Intensity:', 0.0, 1.5,
                'How bright the thin Spectrum rim glow appears. Higher = stronger emissive edge.', bucket='appearance', truncate=True, percent=True, tick=10, when=('spectrum_glow_enabled', True)),
         Choice('spectrum_glow_placement', 'Rim Placement:', SPECTRUM_RIM_PLACEMENTS,
@@ -1567,13 +1561,13 @@ _SPECTRUM = ModeSettings(
         Colour('spectrum_ghost_color', 'Custom Ghost Colour:', 'Choose Spectrum Ghost Colour',
                "The ghosts' own colour; its alpha scales Ghost Opacity.", bucket='ghost',
                when=(('spectrum_ghosting_enabled', True), ('spectrum_ghost_color_source', 'Custom')),
-               enabled_when=('spectrum_rainbow_ghost', False), swatch_row=False),
+               enabled_when=('spectrum_rainbow_ghost', False)),
         Toggle('spectrum_ghost_gradient', ' ', 'Ghost Gradient',
                'Shade each ghost from its colour at the bar top to a tip colour at the peak.', bucket='ghost',
                when=('spectrum_ghosting_enabled', True)),
         Colour('spectrum_ghost_tip_color', 'Ghost Tip Colour:', 'Choose Spectrum Ghost Tip Colour',
                "The colour ghosts reach at the peak; its alpha sets how far they turn to it.", bucket='ghost',
-               when=(('spectrum_ghosting_enabled', True), ('spectrum_ghost_gradient', True)), swatch_row=False),
+               when=(('spectrum_ghosting_enabled', True), ('spectrum_ghost_gradient', True))),
         Slider('spectrum_gloss', 'Gloss:', 0.0, 1.0,
                'A soft glassy highlight down each bar, shaded toward its sides (0 = flat).', bucket='finish',
                truncate=True, percent=True, tick=10),
@@ -1581,13 +1575,12 @@ _SPECTRUM = ModeSettings(
                'Shade the fill from the fill colour at the base to a tip colour at the top of the field, '
                'so taller bars reach further into it.', bucket='finish'),
         Colour('spectrum_fill_tip_color', 'Fill Tip Colour:', 'Choose Spectrum Fill Tip Colour',
-               'The fill colour at the top of the field.', bucket='finish', when=('spectrum_fill_gradient', True),
-               swatch_row=False),
+               'The fill colour at the top of the field.', bucket='finish', when=('spectrum_fill_gradient', True)),
         Toggle('spectrum_peak_caps', ' ', 'Peak Caps',
                "A thin line resting on each bar's recent peak that falls back at the Ghost Decay Speed.",
                bucket='finish'),
         Colour('spectrum_peak_cap_color', 'Cap Colour:', 'Choose Spectrum Peak Cap Colour', '', bucket='finish',
-               when=('spectrum_peak_caps', True), swatch_row=False),
+               when=('spectrum_peak_caps', True)),
         Slider('spectrum_peak_cap_thickness', 'Cap Thickness:', 1.0, 6.0,
                'Cap height in Bars mode (Segments mode lights one whole segment).', bucket='finish',
                scale=1, decimals=0, suffix=' px', integer=True, when=('spectrum_peak_caps', True)),
@@ -1601,12 +1594,12 @@ _SPECTRUM = ModeSettings(
                when=('spectrum_pattern', SPECTRUM_GEOMETRIC_PATTERNS)),
         Colour('spectrum_pattern_color', 'Pattern Colour:', 'Choose Spectrum Pattern Colour',
                "The pattern's colour; its alpha and Strength set how strongly it shows.", bucket='pattern',
-               when=('spectrum_pattern', SPECTRUM_GEOMETRIC_PATTERNS), swatch_row=False),
+               when=('spectrum_pattern', SPECTRUM_GEOMETRIC_PATTERNS)),
         Slider('spectrum_pattern_scale', 'Pattern Scale:', 0.5, 3.0,
                'Size of the pattern (1.00x = the standard size).', bucket='pattern', suffix='x', tick=25,
                when=('spectrum_pattern', SPECTRUM_GEOMETRIC_PATTERNS)),
         Slider('spectrum_pattern_strength', 'Pattern Strength:', 0.0, 1.0, '', bucket='pattern', truncate=True,
-               percent=True, tick=10, when=('spectrum_pattern', SPECTRUM_PATTERNS[1:]), bottom_padding=12),
+               percent=True, tick=10, when=('spectrum_pattern', SPECTRUM_PATTERNS[1:])),
     ) + audio_analysis_entries("spectrum", block_size=128, agc=0.42) + shared_family_entries("spectrum"),
 )
 
@@ -1630,10 +1623,10 @@ _SPHERE = ModeSettings(
                normalizer="core.settings.visualizer_settings_contract:normalize_sphere_finish"),
         Custom("finish", "appearance"),
         Colour("sphere_fill_color", 'Fill Colour:', 'Choose Sphere Fill Colour',
-               'Literal voxel base RGBA. No finish preset or per-cube pseudo-material multiplier changes this colour.', logical=True, runtime_strict=True, swatch_row=False),
+               'Literal voxel base RGBA. No finish preset or per-cube pseudo-material multiplier changes this colour.', logical=True, runtime_strict=True),
         Custom("fill_colour", "appearance"),
         Colour("sphere_edge_color", 'Edge Colour:', 'Choose Sphere Edge Colour',
-               'Independent cube bevel/ink RGBA. Its alpha is authored separately from Fill Colour alpha.', logical=True, runtime_strict=True, swatch_row=False),
+               'Independent cube bevel/ink RGBA. Its alpha is authored separately from Fill Colour alpha.', logical=True, runtime_strict=True),
         Custom("edge_colour", "appearance"),
         Slider('sphere_edge_weight', 'Edge Weight:', 0.25, 1.75,
                'Controls how much of each existing cube face is treated as the authored Edge Colour. 1.0 is the accepted current edge width; lower values thin it and higher values thicken it without adding geometry or another draw.', bucket='appearance', logical=True, runtime_strict=True, suffix='x', recommended=1.0),
@@ -1715,7 +1708,7 @@ _SPHERE = ModeSettings(
         Toggle('sphere_light_tracer_enabled', 'Light Tracer:', 'Enable music-driven light snake',
                'The sole moving bright-block effect. Each accepted audio onset queues one bounded step; travel is speed-capped and settles before fading. Gloss/Specular are per-face finish controls and cannot create a competing bright block.', bucket='effects', logical=True, runtime_bool=True),
         Colour("sphere_tracer_color", "Tracer Colour:", "Choose Sphere Tracer Colour",
-               'Styles the existing causal tracer only. The default warm cream exactly matches the accepted hard-coded tracer colour; alpha may soften its blend without changing tracer timing or admission.', logical=True, runtime_strict=True, swatch_row=False),
+               'Styles the existing causal tracer only. The default warm cream exactly matches the accepted hard-coded tracer colour; alpha may soften its blend without changing tracer timing or admission.', logical=True, runtime_strict=True),
         Custom("tracer_colour", "effects"),
         Toggle('sphere_allow_overflow', 'Scene Overflow:', 'Allow blocks outside the visualizer bounds',
                'Sphere-only render capability. Other visualizer modes remain on the existing clipped path.', bucket='effects', logical=True, runtime_bool=True),
@@ -1873,9 +1866,9 @@ _BUBBLE = ModeSettings(
                logical=True, scale=1, integer=True, decimals=0, truncate=True),
         Slider("bubble_surface_reach", "Surface Reach:", 0.0, 1.0, bucket="population",
                logical=True, percent=True, truncate=True),
-        Toggle("bubble_microbubble_stream", "Microbubbles:", "Stream", bucket="particles", logical=True, row_group="ambient_micro",
+        Toggle("bubble_microbubble_stream", "Microbubbles:", "Stream", bucket="particles", logical=True,
                tooltip="A separate, randomized stream of tiny decorative circles. Inherits Bubble's resolved stream speed/direction; does not enter its collision or reactivity pool."),
-        Toggle("bubble_microbubble_drift", "", "Drift", bucket="particles", logical=True, row_group="ambient_micro",
+        Toggle("bubble_microbubble_drift", "", "Drift", bucket="particles", logical=True,
                tooltip="Apply the authored small-bubble drift style to the decorative microbubble field."),
         Slider("bubble_microbubble_density", "Microbubble Density:", 0.0, 1.0, bucket="particles",
                logical=True, percent=True, truncate=True,
@@ -1890,9 +1883,9 @@ _BUBBLE = ModeSettings(
         Slider("bubble_microbubble_columnarity", "Microbubble Columns:", 0.0, 1.0, bucket="particles",
                logical=True, percent=True, truncate=True,
                tooltip="0 keeps the current soft clumped chains. Higher values tighten them into more column-like lines while retaining seeded variation."),
-        Toggle("bubble_particle_stream", "Particles:", "Stream", bucket="particles", logical=True, row_group="ambient_particles",
+        Toggle("bubble_particle_stream", "Particles:", "Stream", bucket="particles", logical=True,
                tooltip="Small background specks inherit the existing Bubble stream velocity/direction."),
-        Toggle("bubble_particle_drift", "", "Drift", bucket="particles", logical=True, row_group="ambient_particles",
+        Toggle("bubble_particle_drift", "", "Drift", bucket="particles", logical=True,
                tooltip="Small background specks inherit the authored Bubble drift direction and strength."),
         Slider("bubble_particle_size", "Particle Size:", 1.0, 7.0, bucket="particles",
                logical=True, decimals=1, scale=10, suffix=" px", truncate=True,
@@ -1905,7 +1898,7 @@ _BUBBLE = ModeSettings(
                bucket="particles", logical=True,
                tooltip="Whether decorative particles follow Bubble's overall transport direction or intentionally invert it for a counter-moving ambience layer."),
         Colour("bubble_particle_color", "Particle Colour:", "Choose Particle Colour", bucket="particles"),
-        Toggle("bubble_particle_glow", "", "Glow", bucket="particles", logical=True, also_presentation=True, row_group="ambient_particles",
+        Toggle("bubble_particle_glow", "", "Glow", bucket="particles", logical=True, also_presentation=True,
                tooltip="Optional glow on fixed-size particles. Uses the admitted small-bubble breathing response to change light intensity, never particle size."),
         Slider("bubble_particle_glow_intensity", "Glow Intensity:", 0.0, 3.0, bucket="particles",
                logical=True, percent=True, when=("bubble_particle_glow", True),
@@ -1923,12 +1916,12 @@ _BUBBLE = ModeSettings(
                logical=True, integer=True, decimals=0, scale=1, suffix=" ms", when=("bubble_particle_glow", True),
                tooltip="How quickly particle light fades after the small-bubble reaction subsides. Default 160 ms; does not alter the original small-bubble breathing or size release."),
         Toggle("bubble_ghosting_enabled", "", "Enable Ghosting", bucket="ghost",
-               logical=True, also_presentation=True, row_group="enable",
+               logical=True, also_presentation=True,
                tooltip="Show a fading afterimage trail behind moving bubbles."),
         Slider("bubble_ghost_alpha", "Ghost Opacity:", 0.0, 1.0, bucket="ghost",
                percent=True, tick=5, truncate=True, when=("bubble_ghosting_enabled", True)),
         Slider("bubble_ghost_decay", "Ghost Decay:", 0.1, 1.0, bucket="ghost",
-               suffix="x", tick=5, bottom_padding=12, when=("bubble_ghosting_enabled", True)),
+               suffix="x", tick=5, when=("bubble_ghosting_enabled", True)),
     ) + audio_analysis_entries("bubble", block_size=256, agc=0.5) + shared_family_entries("bubble"),
 )
 

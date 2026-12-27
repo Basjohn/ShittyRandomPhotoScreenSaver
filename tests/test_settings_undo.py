@@ -20,7 +20,7 @@ from ui.settings_dialog import SettingsDialog
 from tests._invisible_windows import keep_off_screen
 from ui.settings_undo import settings_undo_for
 from ui.tabs.shared_styles import NoWheelSlider
-from ui.widgets.visual_controls import RangeSlider
+from ui.widgets.visual_controls import DirectionMapper
 from core.settings.stored_values import thaw
 
 pytestmark = pytest.mark.qt
@@ -120,13 +120,14 @@ def test_values_set_by_loading_or_by_undo_are_not_edits(dialog):
     assert not owner.can_undo                                    # undo's own setValue recorded nothing
 
 
-def test_a_range_control_step_is_undoable(dialog):
-    """Range (and Triangle, Direction, the scene mappers) record through their shared base: a key step on one placed
+def test_a_drawn_control_step_is_undoable(dialog):
+    """The drawn controls record through their shared base: a key step on one placed
     in the real dialog undoes to its old value and re-commits it (the page saves from that commit)."""
     _owner_dialog, _manager, page = dialog
     owner = settings_undo_for(page)
-    control = RangeSlider(0, 100, page)
-    control.setValue((20, 60))
+    control = DirectionMapper((0.0, 90.0), parent=page)
+    control.setValue((20.0, 60.0))
+    before = control.value()
     commits = []
     control.valueCommitted.connect(commits.append)
     keep_off_screen(control.window())  # the dialog is never shown; off screen even so
@@ -134,9 +135,9 @@ def test_a_range_control_step_is_undoable(dialog):
     control.setFocus()
     QTest.keyClick(control, Qt.Key.Key_Right)
     stepped = control.value()
-    assert stepped != (20, 60) and owner.can_undo
+    assert stepped != before and owner.can_undo
     assert owner.undo()
-    assert control.value() == (20, 60) and commits[-1] == (20, 60)
+    assert control.value() == before and commits[-1] == before
     assert owner.redo() and control.value() == stepped
 
 

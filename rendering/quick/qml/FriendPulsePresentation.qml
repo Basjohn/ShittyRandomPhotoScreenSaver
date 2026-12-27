@@ -771,8 +771,6 @@ OverlayWidget {
         interactive: friendRoot.friendPulseModel.interactionEnabled
         boundsBehavior: Flickable.StopAtBounds
         property int activeColumns: Math.max(1, friendRoot.friendPulseModel.gridColumns)
-        property int rosterCapacity: Math.max(1, friendRoot.friendPulseModel.visibleCapacity)
-        property real tileGap: 10.0
         cellWidth: width / activeColumns
         cellHeight: friendRoot.gridTileHeight + 12.0
         onCellHeightChanged: {
