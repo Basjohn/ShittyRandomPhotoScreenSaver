@@ -142,14 +142,14 @@ ninth of a second that costs most. Another song has other moments. Evidence:
 | Abyssal Lanterns | Extruded Bubble | 24 | 34 |
 | Abyss | Extruded Bubble | 29 | 33 |
 | Looking Down | Extruded Bubble | 23 | 29 |
-| Amber Night | Concrete Rain | 26 | 28 |
 | Soft Rays | Extruded Bubble | 21 | 28 |
 | Night Drive | Waveform | 27 (30) | 28 (32) |
 | Spire Garden | Neon Lake | 26 | 26 |
+| Amber Night | Concrete Rain | 22 (26 before its water's cuts) | 25 (30) |
 | Deep Water | Extruded Bubble | 19 | 25 |
-| Back Alley | Concrete Rain | 22 | 24 |
 | Silk Bands | Waveform | 23 (30) | 24 (31) |
 | Bead Me Up | Waveform | 20 (25) | 21 (26) |
+| Back Alley | Concrete Rain | 17 (22) | 20 (25) |
 
 Read for .9 s before the bass only: Neon Lake: Crescent Gap 26, Synthwave Dawn 24, Signal Shore 20, Synthwave Smooth 20,
 Synthwave 19, Cloud Haven 19, Rainfall Echo 15; Waveform, after [its

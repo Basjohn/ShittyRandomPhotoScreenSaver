@@ -83,15 +83,16 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
   needs sheets. A primitive that touches Extruded Bubble is measured on this take before and after, and presets that do
   not use it must not move.
 
-- [ ] **Concrete Rain's water for less, with the same picture to the bit (lead, 27 Dec; with the builder of the cores,
-  after Waveform).** The water is 80 % of the corner's cost and 73 % of the alley's; all the rest of the finished
-  street is under 1 ms (`.artifacts/evidence/performance/concrete_rain_passes/20261227_now/times.txt`, the shares;
-  the times were read with the card's memory asleep). First find what a pixel of it pays for: take one part of
-  `concrete_water.py` out at a time and time the pass (rain rings, the hits' rings, the music's waves, the run at
-  the kerb, the lamps' halos, mist and steam, the soft edges). Then spare a pixel what comes out as nothing there:
-  a part whose share is 0 for dry stone, for the far road or for a street without that thing need not be worked
-  out. No part gets coarser and none answers the music less. Proof: the street's eleven pixel keys
-  (`tools/visualizer_replay/pixel_keys.py check`), and moments of the lead's own.
+- [~] Concrete Rain takes 22 % of the card for 26 in Amber Night and 17 for 22 in Back Alley, every bit of what its
+  water gives the same: the water costs 1.79 ms for 2.24 in the corner and 1.28 for 1.78 in the alley at 4K, 17 and 27 %
+  less under DLSS and FSR. The alley's low cloud is worked out only where it stands, the lamps are asked only where a
+  spark or froth is, rings, hits, drumming, mist and the gutter's run only within their reach, and two long loops stay
+  loops ([why that counts](Design/Concrete_Rain.md#budget)). Not yet run in the real app. Evidence:
+  `.artifacts/evidence/performance/concrete_rain_passes/20261227_cuts/` and
+  `.artifacts/evidence/visualizers/concrete_rain/exact_cuts/`. **Not made:** the nearest depth of four kept beside the
+  street (.08 ms, an image more), more loops kept as loops (none brings 2 % now, most round otherwise), the air's light
+  worked out once for its two readers (.01, 3 to 7 pixels move). The water shrinks with the picture as it should: 2.24
+  ms at 4K, .66 at 1080p, .25 at 960x540, .05 at 240x136.
 
 - [~] Ice Passage takes 39 % of the card for 46, the same picture to the bit: the floes' rims are found once a line and
   a patch beside the frame ends early (`ice_masses` 2.65 to 1.87 ms at 4K). Not yet run in the real app. Evidence:
