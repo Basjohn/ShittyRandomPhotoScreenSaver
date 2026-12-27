@@ -400,16 +400,30 @@ vec2 weaveFade(float across) {   // the share left at the point: x at its cut ed
     return vec2(clamp(min(across,1.0-across)/clamp(EDGE_PIXELS*fwidth(across),1e-5,0.3),0.0,1.0),
                 clamp((inside-0.25)/FOLD_PIXELS,0.0,1.0));
 }
+// What the cloth does not take of a sheet (all but its Filament Body) stood whole up to the last pixel, body and light, and
+// ended there in steps. It runs out over the first END_FADE of those pixels, and the light gives what that takes to the pixels
+// just inside (END_GIVES: over all of them the sum stays). But where a cut edge lies in a fold's own last pixels there is no
+// inside: the rim there is a line narrower than a pixel and all that outlines a sheet seen nearly edge-on. It stays as it was,
+// and the body under it, for light without a body stands there as white dashes. (An even sheet, 0, has its own way to end:
+// ribbonEdges.)
+const float END_FADE=0.6;
+const float END_GIVES=0.5*END_FADE/(END_FADE*(0.5-0.35*END_FADE)+0.5*(1.0-END_FADE)*(1.0-END_FADE));
+float weaveLeft(vec2 fade, vec2 cloth, float gives) {   // `cloth`: the share its own fade leaves, at a cut edge and at a fold
+    vec2 rest=smoothstep(0.0,END_FADE,fade)*(1.0+gives*(1.0-fade));
+    rest=mix(rest,vec2(1.0),smoothstep(0.0,0.6,(1.0-fade.x)*(1.0-fade.y)));
+    vec2 left=(1.0-blk_RibbonDraw.uWeave.x)*mix(vec2(1.0),rest,min(4.0*blk_RibbonDraw.uWeave.x,1.0))+blk_RibbonDraw.uWeave.x*cloth;
+    return min(left.x,left.y);
+}
 float weaveOutline(float across) {
-    vec2 gone=1.0-weaveFade(across);
-    return 1.0-max(pow(gone.x,EDGE_BODY),pow(gone.y,0.5*EDGE_BODY))*blk_RibbonDraw.uWeave.x;
+    vec2 fade=weaveFade(across), gone=1.0-fade;
+    return weaveLeft(fade,1.0-vec2(pow(gone.x,EDGE_BODY),pow(gone.y,0.5*EDGE_BODY)),0.0);
 }
 // The light painted on the cloth fades the other way: a rim is far brighter than what it borders, so half of it still
 // looks whole, and its outer side was a row of steps. Fading much faster than the body left a black fringe over a sheet
 // behind.
 float weaveLightOutline(float across) {
-    vec2 left=weaveFade(across);
-    return mix(1.0,min(pow(left.x,EDGE_LIGHT),pow(left.y,0.5*EDGE_LIGHT)),blk_RibbonDraw.uWeave.x);
+    vec2 fade=weaveFade(across);
+    return weaveLeft(fade,vec2(pow(fade.x,EDGE_LIGHT),pow(fade.y,0.5*EDGE_LIGHT)),END_GIVES);
 }
 // A sheet of light: x how far inside its outlines this point lies, in pixels, y its rims' share of their light for
 // their glow, z how much more light a fold gathers here than the sheet does; `seen` the rims' light as it is seen (`rimLight`).

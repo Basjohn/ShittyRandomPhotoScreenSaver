@@ -80,13 +80,10 @@ builders' next tasks always comes from the second line. If the week's usage runs
      are being prepared, the new sources page, the two opaque Neon Lake looks.
   4. [ ] Night Mode is judged from the loudness of its three pairs; Vocal Boost gets one strength from its trial, or is
          dropped.
-  5. [ ] The stepped lower edge of [Bead Me Up's sheet](Docs/Tasks/SideDefects.md): the cause is read, one place in
-         the ribbon's shader. An accepted look, so only the edge's own pixels change ([the
-         rule](Docs/Guardrails.md#accepted-looks)).
-  6. [ ] All shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`): the switch
+  5. [ ] All shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`): the switch
          stands ready.
-  7. [ ] [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night.
-  8. [ ] Before the next public release: the whole [list of shaders](Docs/Tasks/Design/Shader_Preparation.md) made on an
+  6. [ ] [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night.
+  7. [ ] Before the next public release: the whole [list of shaders](Docs/Tasks/Design/Shader_Preparation.md) made on an
      idle machine (36 minutes, last of all, because every change of the core makes it stale), then `--check` in the
      release build.
 - **Visual,** one heavy visualizer job at a time. Box 3 goes to a builder; 1 and 2 are looks and so the lead's own,
