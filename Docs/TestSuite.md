@@ -382,7 +382,9 @@ commit on its own thread and process owner, started before the Reddit Helper, wh
 published and their installers compiled without waiting for it (the job inside `between` fails it), and one stop ends
 both (an unlinked Linux owner runs on); a stop cancels the Linux run even before the worker followed it, by its run
 token, its commit and start time, or its tag (the audited reader cancels none); only a `-Commit` dispatch sends the
-workflow's inputs, text-checked (A11-L2/L3/L4)); `tests/test_build_linux_declarations.py` (every platform) proves the
+workflow's inputs, text-checked (A11-L2/L3/L4)); `tests/test_earlier_build.py` holds what a product may take from an
+earlier build (the newest green one with the same inputs and compiler; what is not what it says it is stops the
+product); `tests/test_build_linux_declarations.py` (every platform) proves the
 Linux build reads every Windows Nuitka declaration, comments with quotes included, and that the comment stripper reads
 backtick escapes, doubled quotes and here-strings as PowerShell does (A11-L8; the audited stripper misreads 6 of its 12
 lines). These are source/resource proofs; fresh frozen size and installed rendering remain operator-build evidence.

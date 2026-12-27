@@ -294,14 +294,24 @@ Files" or was typed. It then lists what the core plays.
       the module from the product's own folder and plays both sounds into memory
       (`tools/windows_product_native_probe.py`, `tools/linux_smoke_dist.py`). It is a worker, so it is never admitted.
 - [~] **The products call `audio-module.yml` as a job** beside the native core's, whole: `windows-build.yml:47` to 52,
-      and `linux-build.yml`, whose native core comes from a run before it (97 to 112). Measured on 27 December: Windows
-      then waits for it, 13 minutes instead of the native core's 3, so a product takes 30 minutes instead of 20. Linux
-      takes 35 minutes, because there the 615 controls run, so a product takes 53 instead of 18. A shorter way is built
-      only if the lead asks for it. **The order of the jobs is proven without a product** (27 December, three throwaway
-      workflows made out of these two by a script and gone again): both ran to their end with the module standing in the
-      release tree (runs 52083145806 and 52083145723), and behind an audio build that was refused nothing began
-      (52083145704). Not shown by it: that the products compile with the module in them, that they carry and play it,
-      and the Linux build's native core from an earlier run. The next ordered product build shows these.
+      and `linux-build.yml`, whose native core comes from a run before it (97 to 112). A whole build of it takes 10
+      minutes on Windows and 35 on Linux, where the 615 controls run. **The order of the jobs is proven without a
+      product** (27 December, three throwaway workflows made out of these two by a script and gone again): both ran to
+      their end with the module standing in the release tree (runs 52083145806 and 52083145723), and behind an audio
+      build that was refused nothing began (52083145704). Not shown by it: that the products compile with the module in
+      them and that they carry and play it. The next ordered product build shows these.
+- [~] **A product does not build again what was built and proven with the same inputs** (27 December,
+      [how](../../Guides/GitHub_Remote_Build.md#an-earlier-build-for-a-product)): `find` takes the newest green build
+      whose sources, tests, controls, libraries, workflow and compiler are the same, compares its digest, and says which
+      it was. Without one the core is built as before, and there a first failure ends the product's run. Proven on
+      GitHub with throwaway workflows made out of the products' own, gone again:
+      | What | Windows | Linux |
+      | --- | --- | --- |
+      | one source changed: built and proven anew | 52094632196, 10 min | 52094632084, 36 min |
+      | the same inputs: the build by hand is taken | 52098853822, 1½ min | 52098853765, 2 min |
+      | a digest that does not match: refused, nothing placed | the same code | 52098853765, `wrong-digest` |
+      | a source that a control notices as broken | 52099719293, 5 min | 52099719242, 1½ min |
+      | a source that only tests notice as broken | 52100696425, 9 min | 52100696430, 3 min (before: 29) |
 - [~] **The gate stays shut for the player** (`tools/frozen_build_audit.py:29` to 43, `tools/build_layout.ps1:482`,
       read by `tools/linux_build.py:206` to 212, `tools/built_product_run.py:95`): `_srpss_app_sound` is required in
       every product; `smp`, `_srpss_audio_core` and `_srpss_audio_listener` are refused as before.

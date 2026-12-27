@@ -221,7 +221,9 @@ build is the Dashboard only. The accepted Linux native manifest must already be 
 .venv\Scripts\python.exe tools/build_runner.py --mode github --run --select linux_dashboard
 ```
 
-The Runner delegates to `scripts/linux/build_from_windows.ps1` with the exact native run and product commit.
+The Runner delegates to `scripts/linux/build_from_windows.ps1` with the exact native run and product commit. The module
+for the app's own sounds comes the same way, but the workflow finds its build by itself and builds it if none fits
+([an earlier build for a product](GitHub_Remote_Build.md#an-earlier-build-for-a-product)).
 Each selected profile runs `.github/workflows/linux-build.yml`, which compiles once and makes three formats:
 - **Ubuntu 22.04 runner:**
   - builds and smoke-tests the payload;

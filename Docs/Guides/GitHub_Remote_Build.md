@@ -403,12 +403,13 @@ A build of its own, for tests and for the app from source:
 python tools/github_remote_build.py run --target audio_module --target audio_module_linux --branch BRANCH
 ```
 
-- **Every product carries the first of them,** for a new mail's sound and Jedi Mode's, and calls this whole workflow
-  for it: `windows-build.yml` beside the native core's, `linux-build.yml` in front of everything. `place-sound` checks
-  the artifact against the run and the commit and places `_srpss_app_sound` alone, with its licences. The finished
+- **Every product carries the first of them,** for a new mail's sound and Jedi Mode's, and calls this workflow for it:
+  `windows-build.yml` beside the native core's, `linux-build.yml` in front of everything. The workflow first looks for
+  [a build with the same inputs](#an-earlier-build-for-a-product), and builds and proves only when there is none.
+  `place-sound` checks the artifact against its run, its commit and its digest and places `_srpss_app_sound` alone, with
+  its licences. The finished
   product then proves it (`--app-sound-probe`): with the staged copies out of sight it loads the module from its own
-  folder and plays both sounds into memory. So a product waits for the core's tests: 13 to 16 minutes on Windows, 35
-  on Linux.
+  folder and plays both sounds into memory.
 - **A foreign server stops no product.** Some of the judge's files are fetched from their makers. If one does not
   answer within four minutes, a build by hand fails and a product's build goes on without that file. Another file than
   the pinned one fails both.
@@ -467,6 +468,37 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
 - **A Screensaver or Dashboard that contains the player is refused,** twice: from Nuitka's report
   (`frozen_build_audit.refuse_player`, both Windows products and the Linux Dashboard) and by name on disk
   (`build_layout.ps1`, both Dashboards).
+
+### An earlier build for a product
+
+[~] Two modules reach a product from a build that was green before: the native core of the Linux Dashboard, always, and
+the audio core of both products, whenever one fits. One way serves both (`EARLIER` in `tools/github_remote_build.py`,
+[proven on 27 December](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)).
+
+- **The same inputs, or a new build.** The inputs are everything that decides what comes out and whether it is proven:
+  the sources, their tests and controls, the lists of outside libraries, the tools that check and stage, the workflow
+  itself, and the compiler. GitHub changes the compiler with its machines, so the job asks the machine it runs on
+  (`native/audio/build.py --compiler FILE`). The two commits are compared file by file. Nothing is trimmed for it: what
+  is taken had every test, every control and the judge.
+- **Who chooses.** For the audio core the job `find` does (`find-build`): of the green builds of this repository's
+  `audio-module.yml` it takes the newest that fits. For the Linux native core Build Runner names the run it has
+  accepted, as before.
+- **What does not fit is passed over, with the reason in the log:** other inputs, a judge that lacked a foreign file,
+  a workflow that is not this one, an artifact that expires within a day. Then the core is built in this run.
+- **What is not what it says it is stops the product.** `fetch-build` compares the artifact with the digest GitHub keeps
+  and with the one the choosing job passed on; every file is then compared with the manifest, and the manifest with the
+  run, its commit and its workflow. A difference is an error and never a reason to build instead. The way past such an
+  artifact is a build by hand (`run --target audio_module…`): the newest that fits is taken.
+- **Which build it was** stands in the log of `find` (`TAKEN: … of run …, built from …`), again where it is placed, and
+  beside the placed module in `product_native_identity.json`.
+- **A broken core ends a product's run at the first failure,** also while the controls still run. A build by hand goes
+  on and tells of every failure.
+- **An audio core's artifact is kept for 90 days,** the longest GitHub allows here.
+
+| | Finding and placing one | Building one | Until a fault stops the run |
+| --- | --- | --- | --- |
+| Windows | 50 seconds | 10 minutes | 5 to 9 minutes |
+| Linux | 25 seconds | 35 minutes | 1½ to 3 minutes |
 
 ### The search in damaged files
 
