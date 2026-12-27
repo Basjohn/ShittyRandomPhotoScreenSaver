@@ -391,15 +391,6 @@ def _sample_curve_y_shader(curve: List[float], x: float) -> float:
     return _clamp(1.0 - y, 0.02, 0.98)
 
 
-def _sample_curve_slope_shader(curve: List[float], x: float) -> float:
-    if not curve:
-        return 0.0
-    dx = 1.0 / max(8.0, float(len(curve) - 1))
-    y_l = _sample_curve_y_shader(curve, x - dx)
-    y_r = _sample_curve_y_shader(curve, x + dx)
-    return (y_r - y_l) / max(2.0 * dx, 1e-4)
-
-
 def _visibility_from_stream_x(x: float) -> float:
     in_left = _smoothstep((x + 0.16) / 0.18)
     in_right = _smoothstep((1.24 - x) / 0.18)

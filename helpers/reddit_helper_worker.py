@@ -237,16 +237,6 @@ def _shutdown_request_path(signal_dir: Path, owner_pid: int) -> Path:
     return signal_dir / f"{SESSION_HELPER_SHUTDOWN_PREFIX}{owner_pid}.json"
 
 
-def _write_heartbeat(signal_dir: Path, queue_dir: Path, poll_interval: float) -> None:
-    _write_heartbeat_with_lifecycle(
-        signal_dir,
-        queue_dir,
-        poll_interval=poll_interval,
-        persistent=False,
-        owner_pid=0,
-    )
-
-
 def _write_heartbeat_with_lifecycle(
     signal_dir: Path,
     queue_dir: Path,

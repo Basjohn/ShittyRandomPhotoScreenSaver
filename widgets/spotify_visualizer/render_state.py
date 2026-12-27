@@ -16,7 +16,7 @@ from array import array
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
-from typing import Protocol, TypeAlias
+from typing import TypeAlias
 
 from core.settings.concrete_rain_streets import HEARD_SAMPLES, LAMPS
 from core.settings.visualizer_mode_registry import (
@@ -352,11 +352,6 @@ class VisualizerCommonState:
             "style",
             _coerce_frozen_fields(self.style, name="common style"),
         )
-
-
-class VisualizerModeState(Protocol):
-    @property
-    def mode_id(self) -> str: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -1279,10 +1274,6 @@ class ResolvedVisualizerPresentation:
         if self.content_rotation_quarters & 1:
             return (self.viewport_extent[1], self.viewport_extent[0])
         return self.viewport_extent
-
-    @property
-    def content_viewport_size(self) -> SizeTuple:
-        return self.logical_viewport_extent
 
 
 @dataclass(frozen=True, slots=True)

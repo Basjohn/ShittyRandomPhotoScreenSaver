@@ -428,14 +428,6 @@ def get_visualizer_presets_dir(mode: str | None = None) -> Path:
     return root / mode
 
 
-def get_packaged_visualizer_presets_dir(mode: str | None = None) -> Path:
-    """Return the packaged/bundled curated preset tree for replacement flows."""
-    root = _bundled_presets_root()
-    if mode is None:
-        return root
-    return root / mode
-
-
 def _snapshot_presets_root() -> Path:
     """Return the directory containing explicit visualizer preset overrides.
 

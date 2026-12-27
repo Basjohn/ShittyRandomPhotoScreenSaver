@@ -123,7 +123,6 @@ def test_custom_child_geometry_stays_on_one_session_owner_and_is_event_driven() 
     assert "def update_child_geometry_payload(" in child
     assert "custom_child_roles" in session
     assert "current_child_sizes" in session
-    assert "child_content_requirement" in session
     assert "def begin_child_resize(" in owner
     assert "def preview_child_resize(" in owner
     assert "def update_child_resize(" in owner
@@ -175,12 +174,6 @@ def test_custom_child_geometry_stays_on_one_session_owner_and_is_event_driven() 
     assert "def childResizeHandles(" in overlay_model
     # Child gestures can neither grow the parent nor publish an auxiliary
     # selected-child size authority. Only explicit outer handles own size.
-    assert "def ensure_child_content_extent(" in owner
-    guard = owner.split("def ensure_child_content_extent(", 1)[1].split(
-        "def resize_wheel(", 1)[0]
-    assert "return False" in guard
-    assert "item.set_geometry(" not in guard
-    assert "sessionModel.ensureChildContentExtent(" not in qml
     assert "queueSelectedChildRequirementSync" not in qml
     assert "function ensureImmediateChildOverflow(" not in qml
     assert "function throttleChildAutoGrowth(" not in qml
@@ -460,7 +453,6 @@ def test_live_child_edit_path_is_in_memory_gui_work_until_explicit_save() -> Non
     live_names = {
         "begin_child_resize", "preview_child_resize", "update_child_resize",
         "begin_child_move", "update_child_move", "cancel_child_gesture",
-        "ensure_child_content_extent", "clear_child_content_extent",
     }
     live_nodes = [
         node for node in owner_cls.body
@@ -516,17 +508,6 @@ def test_child_pointer_samples_do_not_publish_any_parent_growth() -> None:
     assert "throttleChildAutoGrowth" not in qml
     assert "queueSelectedChildRequirementSync" not in qml
     assert "Qt.callLater(function()" not in qml
-
-
-def test_child_requirement_cannot_resize_the_parent_or_publish_geometry() -> None:
-    owner = _text("rendering/quick/custom_layout_owner.py")
-    method = owner.split("def ensure_child_content_extent", 1)[1].split(
-        "def resize_wheel", 1
-    )[0]
-    assert "return False" in method
-    assert "item.set_geometry(" not in method
-    assert "_bindings" not in method
-    assert "current_size_payload" not in method
 
 
 def test_display_local_overlay_does_not_republish_stable_remote_pointer_chatter() -> None:
@@ -613,14 +594,11 @@ def test_child_edit_selection_owns_transient_retirement_without_stale_row_cleanu
     assert "session.subscribe_selection(self._on_child_edit_selection_changed)" in owner
     assert "def _on_child_edit_selection_changed(" in owner
     assert "self.cancel_child_gesture(previous)" in owner
-    assert "self.clear_child_content_extent(previous)" in owner
     assert "session.unsubscribe_selection(self._on_child_edit_selection_changed)" in owner
 
     # Stable Python identity owns selected-item teardown, while the QML child
     # delegate only cancels its own gesture. No stale row may grow a parent.
-    assert "self.clear_child_content_extent(previous)" in owner
     assert "cancelChildGesture(" in qml
-    assert "ensureChildContentExtent(" not in qml
 
 
 def test_abandonment_dense_child_editor_reuses_shared_roles_without_new_cadence() -> None:

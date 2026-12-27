@@ -331,25 +331,6 @@ def get_effective_random_pool(
     )
 
 
-def is_random_mode_effective(
-    transitions_config: Mapping[str, Any] | None,
-) -> bool:
-    """Return whether random mode is on AND has a non-empty effective pool.
-
-    Random mode must not silently run with an empty effective pool; callers use
-    this to detect and resolve that state explicitly rather than falling back to
-    a renderer default.
-    """
-
-    config = _as_mapping(transitions_config)
-    random_default = bool(
-        require_canonical_default(f"transitions.{TRANSITION_RANDOM_MODE_KEY}")
-    )
-    if not bool(config.get(TRANSITION_RANDOM_MODE_KEY, random_default)):
-        return False
-    return len(get_effective_random_pool(transitions_config)) > 0
-
-
 def ensure_recovery_transition_activated(transitions_config: Mapping[str, Any]) -> Dict[str, Any] | None:
     """Guarantee the deterministic recovery transition (Crossfade) is activated.
 

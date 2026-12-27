@@ -216,8 +216,7 @@ class FullscreenOverlayEdit:
     """The overlays' part of one Fullscreen Edit session (owned by the ``QuickCustomLayoutOwner`` for its duration).
 
     ``geometry`` reads the live overlays (the scene controller's ``expanded_overlay_edit_geometry``); ``project``
-    publishes a value's QML projection onto them; ``guides`` publishes (vertical, horizontal) guide lists on the
-    expanded display's Edit layer.
+    publishes a value's QML projection onto them.
     """
 
     def __init__(
@@ -229,7 +228,6 @@ class FullscreenOverlayEdit:
         committed: Mapping[str, Any],
         geometry: Callable[[], Mapping[str, Any] | None],
         project: Callable[[Mapping[str, Any]], None],
-        guides: Callable[[tuple[tuple[int, str], ...], tuple[tuple[int, str], ...]], None],
         orientation: Callable[[], None] | None = None,
     ) -> None:
         self._identity = str(display_identity)
@@ -238,7 +236,6 @@ class FullscreenOverlayEdit:
         self._committed = normalize_fullscreen_overlays(committed)
         self._geometry = geometry
         self._project_value = project
-        self._publish_guides = guides
         # Publishes the card part's draft orientation to the Visualizer (the scene's viewport/orientation seam).
         self._publish_orientation = orientation
         self._session: CustomLayoutSession | None = None
@@ -391,9 +388,6 @@ class FullscreenOverlayEdit:
     def items(self) -> tuple[CustomLayoutSessionItem, ...]:
         session = self._session
         return tuple(item for item in session.items() if edit_part(item) is not None) if session else ()
-
-    def item_for(self, part: str) -> CustomLayoutSessionItem | None:
-        return next((item for item in self.items() if edit_part(item) == part), None)
 
     def draft_value(self) -> dict[str, Any]:
         return draft_value(self._committed, self.items())

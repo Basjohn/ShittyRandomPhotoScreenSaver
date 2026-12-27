@@ -59,7 +59,6 @@ def _snapshot(tmp_path: Path, *, mode: str = "oauth") -> PreparedGmailBootstrap:
         imap_password="fake_app_password" if mode == "imap" else None,
         oauth_credentials_path=app_data / "client_secrets.json",
         oauth_token_path=app_data / "gmail_token.enc",
-        oauth_legacy_token_path=app_data / "gmail_credentials.json",
         oauth_client_config=PreparedOAuthClientConfig(
             "fake_client_id.apps.googleusercontent.com",
             "fake_client_secret",

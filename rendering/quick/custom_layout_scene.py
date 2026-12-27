@@ -72,15 +72,6 @@ class QuickCustomLayoutSceneCoordinator:
             raise ValueError(f"display scene already registered: {identity}")
         self._scenes[identity] = scene
 
-    def unregister_scene(
-        self,
-        display_identity: str,
-        scene: QuickSceneController,
-    ) -> None:
-        identity = str(display_identity or "").strip()
-        if self._scenes.get(identity) is scene:
-            del self._scenes[identity]
-
     def retire(self) -> None:
         session = self._session
         self._session = None

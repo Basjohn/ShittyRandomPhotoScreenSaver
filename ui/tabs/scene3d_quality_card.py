@@ -38,7 +38,6 @@ from core.settings.scene3d_quality_features import (
     method_choice_unmet_reason,
     resolve_quality_feature,
     scene3d_feature_key,
-    stored_feature_choice,
 )
 from core.settings.settings_manager import SettingsManager
 from core.settings.surface_borders import settings_corner_radius
@@ -224,10 +223,6 @@ class Scene3DQualityCard(QFrame):
 
     def _on_tier_chosen(self, value: str) -> None:
         self._write(self._tier_key, value)
-
-    def stored_feature(self, mode: str, feature_id: str) -> str:
-        """The stored choice of a feature (``Auto`` when missing or malformed)."""
-        return stored_feature_choice(self._section(), mode, feature_id)
 
     # ---- painting -------------------------------------------------------------------------
 

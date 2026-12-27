@@ -83,8 +83,7 @@ class ApplicationKernel:
         self._activate_theme()
         self._bridge_settings()
         self.process_supervisor = ProcessSupervisor(resource_manager=self.resource_manager,
-                                                    settings_manager=self.settings_manager,
-                                                    event_system=self.event_system)
+                                                    settings_manager=self.settings_manager)
         self._start_display_power(on_display_power or self.apply_display_power)
         self._start_running_apps()
         self._start_application_services()

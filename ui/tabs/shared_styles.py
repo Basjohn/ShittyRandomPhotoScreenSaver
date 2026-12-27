@@ -1053,14 +1053,6 @@ QCheckBox[circleIndicator='true']::indicator:disabled:checked {
     return style
 
 
-def render_circle_checkbox_style(theme: SettingsThemeSpec) -> str:
-    """Render the real shared circle indicator for a tool-local Settings theme.
-
-    Does not mutate process-global Settings theme selection.
-    """
-    return _build_circle_checkbox_style(theme)
-
-
 CIRCLE_CHECKBOX_STYLE = _build_circle_checkbox_style()
 
 
@@ -1945,24 +1937,6 @@ def _build_slider_style(theme: SettingsThemeSpec | None = None) -> str:
 
 
 SLIDER_STYLE = _build_slider_style()
-
-
-def render_settings_preview_control_styles(theme: SettingsThemeSpec) -> str:
-    """Render the *real* Settings control skins against a tool-local theme.
-
-    Unlike ``set_active_settings_theme``, this pure renderer does not change the
-    product Settings theme, subscribers, authored values or process-global QSS.
-    Keep these templates shared with the actual Settings implementation: the
-    Sorter must not drift into approximated generic Qt widgets again.
-    """
-    return "\n".join((
-        f"QCheckBox[circleIndicator='true'] {{ color: {render_qss_color(theme.color('control.checkbox.text'))}; }}",
-        _build_spinbox_style(theme),
-        _build_combobox_style(theme),
-        _build_combobox_popup_view_style(theme),
-        _build_slider_style(theme),
-        _build_circle_checkbox_style(theme),
-    ))
 
 
 

@@ -244,7 +244,6 @@ class _EditUndoSnapshot:
     viewport_extent: tuple[float, float] | None
     content_extent: tuple[float, float] | None
     child_sizes: dict[str, CustomChildSize]
-    child_requirement: tuple[float, float] | None
     enabled: bool
     removed: bool
     visualizer_pixels_per_world: float | None
@@ -423,7 +422,6 @@ class QuickCustomLayoutOwner:
             viewport_extent=item.current_viewport_extent,
             content_extent=item.current_content_extent,
             child_sizes=dict(item.current_child_sizes),
-            child_requirement=item.child_content_requirement,
             enabled=item.current_enabled,
             removed=item.removed,
             visualizer_pixels_per_world=self._visualizer_pixels_per_world.get(item.source_key),
@@ -494,7 +492,6 @@ class QuickCustomLayoutOwner:
         item.current_viewport_extent = before.viewport_extent
         item.current_content_extent = before.content_extent
         item.current_child_sizes = dict(before.child_sizes)
-        item.child_content_requirement = before.child_requirement
         item.current_enabled = before.enabled
         item.removed = before.removed
         if before.visualizer_pixels_per_world is not None:
@@ -654,8 +651,6 @@ class QuickCustomLayoutOwner:
                     close_item_handler=self.close_item,
                     child_semantic_anchor_handler=self.set_child_semantic_anchor,
                     child_gesture_cancel_handler=self.cancel_child_gesture,
-                    child_content_extent_handler=self.ensure_child_content_extent,
-                    child_content_extent_clear_handler=self.clear_child_content_extent,
                 )
         except Exception:
             for binding in bindings.values():
@@ -731,8 +726,6 @@ class QuickCustomLayoutOwner:
             committed=committed,
             geometry=scene.expanded_overlay_edit_geometry,
             project=project,
-            guides=lambda vertical, horizontal: scene.set_custom_layout_guides(
-                vertical=vertical, horizontal=horizontal),
             orientation=scene.refresh_visualizer_viewport_config,
         )
         # The expanded card's Rotate Widget Content (ordinary Edit's Visualizer frame offers it for a mode that can
@@ -771,8 +764,6 @@ class QuickCustomLayoutOwner:
                 child_move_begin_handler=self.begin_child_move,
                 child_move_update_handler=self.update_child_move,
                 child_gesture_cancel_handler=self.cancel_child_gesture,
-                child_content_extent_handler=self.ensure_child_content_extent,
-                child_content_extent_clear_handler=self.clear_child_content_extent,
                 # Alignment as declared roles (plan 1B.7c): the same flip glyph and semantic corner anchor.
                 child_alignment_flip_handler=self.flip_child_alignment,
                 child_semantic_anchor_handler=self.set_child_semantic_anchor,
@@ -807,8 +798,8 @@ class QuickCustomLayoutOwner:
         model rows have already been rebuilt.  Relying on an old row index during
         ``Component.onDestruction`` can therefore target the wrong session item.
         The session's selected object identity is stable, so make it the primary
-        cleanup authority: the previous parent loses pointer origins and its
-        selected-Edit-only containment floor immediately when focus moves away.
+        cleanup authority: the previous parent loses its pointer origins
+        immediately when focus moves away.
 
         This callback is event-owned and exists only for an active CUSTOM edit
         session.  It adds no runtime cadence outside Edit.
@@ -820,7 +811,6 @@ class QuickCustomLayoutOwner:
         if previous is not None:
             self._resize_origins.pop(previous.source_key, None)
             self.cancel_child_gesture(previous)
-            self.clear_child_content_extent(previous)
         self._selected_child_edit_item = selected
 
     def cancel(self, *, closing: bool = False) -> bool:
@@ -2295,29 +2285,6 @@ class QuickCustomLayoutOwner:
         if self._undo_pending is not None and self._undo_pending[1].item is item:
             self._finish_undo_gesture()
 
-    def clear_child_content_extent(self, item: CustomLayoutSessionItem) -> bool:
-        """Retire selected-Edit-only containment without changing outer geometry."""
-
-        if item.child_content_requirement is None:
-            return False
-        item.child_content_requirement = None
-        return True
-
-    def ensure_child_content_extent(
-        self,
-        item: CustomLayoutSessionItem,
-        required_width: float,
-        required_height: float,
-    ) -> bool:
-        """Never enlarge an outer widget in response to a child edit.
-
-        This defensive boundary also rejects stale QML or external callers
-        trying to publish an obsolete growth demand. The selected child editor
-        clamps painted occupancy to its containing surface, while outer handles
-        remain the only source of parent size changes.
-        """
-        return False
-
     def resize_wheel(
         self,
         item: CustomLayoutSessionItem,
@@ -3074,8 +3041,8 @@ class QuickCustomLayoutOwner:
             payload.pop("content_extent", None)
             if item.child_geometry_capable:
                 # One session method owns the authored child reset transaction:
-                # working cache + persisted carrier + transient containment floor
-                # are cleared together. Position/display remain untouched by the
+                # working cache and persisted carrier are cleared together.
+                # Position/display remain untouched by the
                 # outer Restore Size contract.
                 payload = item.restore_authored_child_geometry(payload)
             item.restore_authored_size(

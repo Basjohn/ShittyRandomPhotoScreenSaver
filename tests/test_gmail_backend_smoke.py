@@ -5,11 +5,6 @@ from datetime import datetime
 
 
 
-def test_gmail_client_imports() -> None:
-    from core.gmail.gmail_client import GmailLabel  # noqa: F401
-    assert GmailLabel.INBOX.value == "INBOX"
-
-
 def test_email_metadata_frozen_hashable() -> None:
     from core.gmail.gmail_client import EmailMetadata
     em = EmailMetadata(

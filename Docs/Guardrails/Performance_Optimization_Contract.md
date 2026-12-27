@@ -463,9 +463,8 @@ measured need. Keep deep render-loop timing behind an explicit diagnostic sideca
 smoothness by frame-spacing tails **and fresh-state age**, not average FPS alone; CUSTOM Edit FPS is a different demand
 regime, not a steady-runtime target. `ThreadManager` ``TaskPriority`` is currently metadata on a FIFO
 ``ThreadPoolExecutor``; never treat ``LOW`` as Qt/Windows scheduling priority. Best-effort CPU speculation must not use
-a heavyweight helper process or normal-priority shared COMPUTE lane by assumption: use the ThreadManager background lane
-only when semantics tolerate delay, keep it one-thread/bounded/QImage-only, and fail closed on Windows if native
-demotion is unavailable.
+a heavyweight helper process or normal-priority shared COMPUTE lane by assumption: it needs a bounded lane of its own,
+where its semantics tolerate delay (the ThreadManager's background lane had no user left and is gone since 27 Dec).
 
 ### Cutting a logical tick without changing a bit
 

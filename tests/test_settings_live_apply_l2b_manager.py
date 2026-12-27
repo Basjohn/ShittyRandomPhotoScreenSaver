@@ -1,6 +1,6 @@
 """L2-b, the REAL bodies of the display manager's live entries, over a real offscreen manager with two displays.
 
-The close-path tests fake the manager; these run `has_visualizer_card`, `apply_live_card_chrome`,
+The close-path tests fake the manager; these run `apply_live_card_chrome`,
 `apply_live_family_appearance`, `apply_live_hud_presentation` and `apply_live_expanded_overlays` as written. Two Quick units are built from the one offscreen screen (the suite's
 screen list is widened to two entries, the way the cutover tests build units); a widget is retired on one of them to
 get "bound on one display only". Values are moved from the canonical defaults, never pinned.
@@ -127,16 +127,6 @@ def test_a_global_apply_over_a_bound_family_without_an_entry_is_refused_and_touc
     with pytest.raises(LiveApplyUnavailable):
         manager.apply_live_family_appearance(None)
     assert all(models[u].style == styles[u] for u in models)
-
-
-def test_has_visualizer_card_follows_the_admitted_owner(two_displays):
-    manager = two_displays
-    assert manager.has_visualizer_card() is False
-    manager._quick_visualizer_owner = SimpleNamespace(is_retired=False)
-    assert manager.has_visualizer_card() is True
-    manager._quick_visualizer_owner = SimpleNamespace(is_retired=True)
-    assert manager.has_visualizer_card() is False
-    manager._quick_visualizer_owner = None
 
 
 def test_the_card_chrome_follows_the_snapshot_on_every_live_display_and_a_refusing_scene_raises(

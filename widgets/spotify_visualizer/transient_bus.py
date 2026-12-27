@@ -551,10 +551,6 @@ class TransientBus:
         """Adjust adaptive threshold sensitivity (lower = more sensitive)."""
         self._threshold_k = max(0.5, min(4.0, float(k)))
 
-    def set_transient_decay(self, decay: float) -> None:
-        """Adjust transient decay rate (0=instant, 1=hold forever)."""
-        self._transient_decay = max(0.1, min(0.95, float(decay)))
-
 
 # ---------------------------------------------------------------------------
 # Event Micro-Scheduler (§2.4)

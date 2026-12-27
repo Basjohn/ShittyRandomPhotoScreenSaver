@@ -1169,10 +1169,6 @@ def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app
             (2, "dimming", True, 0.4),
             (5, "dimming", True, 0.4),
         ]
-        assert manager.get_display_info() == [
-            {"screen_index": 2},
-            {"screen_index": 5},
-        ]
         manager.quiesce_all()
         assert [unit.quiesce_calls for unit in manager.displays] == [1, 1]
         manager.clear_all()

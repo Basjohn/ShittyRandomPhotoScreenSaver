@@ -221,8 +221,3 @@ def file_action(func: Callable[..., T]) -> Callable[..., T]:
     def run(*args: Any, **kwargs: Any) -> T:
         return run_file_action(lambda: func(*args, **kwargs))
     return run
-
-
-def wait_for_settings_disk_owner(timeout: float = 30.0) -> bool:
-    """Every settings disk job submitted so far has run (tests and tools only)."""
-    return DISK_OWNER.wait_idle(timeout)

@@ -373,16 +373,6 @@ class RedditRateLimiter:
             )
     
     @classmethod
-    def get_namespace_count(cls, namespace: str) -> int:
-        """Get current number of requests in the rate limit window for a namespace."""
-        with cls._lock:
-            now = time.time()
-            if namespace not in cls._namespace_requests:
-                return 0
-            cls._namespace_requests[namespace] = [t for t in cls._namespace_requests[namespace] if now - t < cls.WINDOW_SECONDS]
-            return len(cls._namespace_requests[namespace])
-    
-    @classmethod
     def reserve_quota(cls, count: int, namespace: str = "widget") -> bool:
         """Reserve quota for high-priority use (widgets).
         

@@ -20,7 +20,6 @@ from contextlib import contextmanager
 
 from core.product import product_named
 from core.settings.change_set import (
-    MAIN_OWNER,
     METADATA_PREFIX,
     TERRAIN_OWNER,
     VISUALIZER_OWNER,
@@ -144,7 +143,6 @@ class JsonSettingsStore:
         self._last_persistence_error: Optional[str] = None
         self._persistence_owner_key = _next_persistence_owner_key()
         self._last_load_failure = False
-        self._last_load_error: Optional[str] = None
         # The logical change set: keys recorded since the outermost ``change_set()`` opened (None when none is
         # open), how deep the nesting is, the count of real changes recorded (a change marker for callers), and the
         # record of the last committed revision.
@@ -206,7 +204,6 @@ class JsonSettingsStore:
 
     def _load_from_disk_locked(self) -> None:
         self._last_load_failure = False
-        self._last_load_error = None
         self._load_failure_owners = {}
         try:
             loaded = load_profile_files(self._path, self._profile)
@@ -217,7 +214,6 @@ class JsonSettingsStore:
             # Per owner: a refused owner starts at defaults and keeps its failure code; the other owner is untouched.
             self._load_failure_owners = dict(loaded.failures)
             self._last_load_failure = True
-            self._last_load_error = loaded.failures.get(MAIN_OWNER) or next(iter(loaded.failures.values()))
         if loaded.snapshot is None:
             self._data.clear()
             self._finish_load_locked()
@@ -650,9 +646,6 @@ class JsonSettingsStore:
         with self._lock:
             return list(self._data.keys())
 
-    def setArray(self, key: str, value: Any) -> None:
-        self.setValue(key, value)
-
     # Utility used by SettingsManager.reset_to_defaults to repopulate store
     def replace_all(self, items: Mapping[str, Any]) -> None:
         """Replace the whole state; the parts strictly equal to the stored ones stay the stored objects (``setValue``'s
@@ -702,14 +695,9 @@ class JsonSettingsStore:
         with self._lock:
             return dict(self._load_failure_owners)
 
-    def last_load_error(self) -> Optional[str]:
-        with self._lock:
-            return self._last_load_error
-
     def clear_load_failure_flag(self) -> None:
         with self._lock:
             self._last_load_failure = False
-            self._last_load_error = None
             self._load_failure_owners = {}
 
 

@@ -163,29 +163,6 @@ def test_deactivation_preserves_pool_preference_for_later_reactivation():
     assert "Burn" in ca.get_effective_random_pool(transitions)
 
 
-def test_random_mode_effective_requires_nonempty_pool():
-    # Random on, but effective pool empty (only member is deactivated).
-    empty = {
-        "random_always": True,
-        "pool": {name: name == "Burn" for name in get_transition_setting_names()},
-        "activation": {"Burn": False},
-    }
-    assert ca.is_random_mode_effective(empty) is False
-
-    ok = {"random_always": True, "pool": {"Ripple": True}}
-    assert ca.is_random_mode_effective(ok) is True
-
-    off = {"random_always": False, "pool": {"Ripple": True}}
-    assert ca.is_random_mode_effective(off) is False
-
-
-def test_default_settings_random_mode_is_effective():
-    # Sanity: the shipped defaults do not silently produce an empty pool.
-    transitions = get_default_settings()["transitions"]
-    if transitions.get("random_always"):
-        assert ca.is_random_mode_effective(transitions) is True
-
-
 # --- Deterministic activated fallback / manual resolution ------------------
 
 

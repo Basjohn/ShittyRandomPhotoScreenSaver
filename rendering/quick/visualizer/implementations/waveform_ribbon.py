@@ -30,36 +30,6 @@ def pass_layout(name):
     return layouts[name.replace("_mirror","").replace("_prepass","").replace("ribbon_body","ribbon")]
 
 
-def named_packs(packs,variant):
-    """The Python scene's packs of one frame (``(layout name, bytes)`` in pack order, its scene target's aside) by pass
-    name (``PYTHON_PACK_ORDER``), for the program ``variant`` it drew (``native_route.waveform_variant``: the mist, the
-    strays, the sparks, the yielding floor, the pre-pass); None when they are not that variant's sequence (the ribbons'
-    and strays' packs are left out of a frame with no drawn range)."""
-    fog,strays,sparks,give,prepass=(bool(v) for v in tuple(variant)[:5])
-    stage={"give_section":give,"give_blur":give,"field":fog,"medium":fog,"integrate":fog,"medium_mirror":fog,
-           "integrate_mirror":fog,"sky_mirror":fog,"sky":fog,"strays_mirror":strays,"strays":strays,
-           "bursts_mirror":sparks,"bursts":sparks,"floor_prepass":prepass}
-    named,at={},0
-    for name in PYTHON_PACK_ORDER:
-        if at<len(packs) and stage.get(name,True) and packs[at][0]==pass_layout(name).name:
-            named[name]=bytes(packs[at][1]);at+=1
-    return named if at==len(packs) else None
-
-
-def python_packs(passes):
-    """The packs ``passes`` (``waveform_pass_values``'s) stand for, in the Python scene's order: (name, bytes). The
-    body draw leaves the light's Pulse Rim members unset (it reads none)."""
-    from rendering.gl_programs.portable import pack_block
-    packs=[]
-    for name in PYTHON_PACK_ORDER:
-        key="ribbon" if name=="ribbon_body" else name
-        if key not in passes:continue
-        values=passes[key]
-        if name=="ribbon_body":values={**values,"uPulseRim":(0.,0.,0.,0.),"uPulseRimShape":(0.,0.)}
-        packs.append((name,pack_block(pass_layout(name),values)))
-    return packs
-
-
 def waveform_camera(state):
     """(view, projection, eye, lens) of a Waveform frame: its framed view's camera
     (``framed_view_camera.waveform_ribbon_camera``, the renderer's own ``physical_view``), or None before a card is
