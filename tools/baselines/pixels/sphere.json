@@ -1,0 +1,186 @@
+{
+ "mode": "sphere",
+ "music": [
+  "anything_mixed2",
+  1620,
+  [
+   180,
+   300
+  ]
+ ],
+ "size": [
+  1920,
+  1080
+ ],
+ "parts": [
+  8,
+  4
+ ],
+ "card": {
+  "device_name": null,
+  "driver_version": null
+ },
+ "packs": "3843f3fd797781c4",
+ "settings": [
+  "enabled",
+  "expanded_display_requested",
+  "fullscreen_overlays",
+  "mode",
+  "mode_activation",
+  "monitor",
+  "position",
+  "preset_bubble",
+  "preset_concrete_rain",
+  "preset_devcurve",
+  "preset_extruded_bubble",
+  "preset_extruded_spectrum",
+  "preset_oscilloscope",
+  "preset_references",
+  "preset_shockwave_grid",
+  "preset_spectrum",
+  "preset_sphere",
+  "preset_waveform_ribbon",
+  "rainbow_enabled",
+  "rainbow_speed",
+  "sphere_adaptive_sensitivity",
+  "sphere_allow_overflow",
+  "sphere_analysis_notch_positions",
+  "sphere_audio_block_size",
+  "sphere_bar_count",
+  "sphere_base_rotation_speed",
+  "sphere_body_light",
+  "sphere_cel_shading",
+  "sphere_depth_shading_enabled",
+  "sphere_depth_shading_strength",
+  "sphere_dynamic_floor",
+  "sphere_edge_color",
+  "sphere_edge_glints",
+  "sphere_edge_weight",
+  "sphere_fade_incoming_blocks",
+  "sphere_fill_color",
+  "sphere_finish",
+  "sphere_fragment_energy_floor",
+  "sphere_fragment_interpolation_enabled",
+  "sphere_fragment_strength",
+  "sphere_gloss",
+  "sphere_incoming_density_response_enabled",
+  "sphere_incoming_transient_velocity_enabled",
+  "sphere_inner_glow",
+  "sphere_input_gain",
+  "sphere_light_direction",
+  "sphere_light_tracer_enabled",
+  "sphere_manual_floor",
+  "sphere_mirror",
+  "sphere_particle_amount",
+  "sphere_particle_distance",
+  "sphere_particle_energy_floor",
+  "sphere_particle_outtake_enabled",
+  "sphere_perspective_strength",
+  "sphere_rotation_speed",
+  "sphere_sensitivity",
+  "sphere_shadow_distance",
+  "sphere_shadow_enabled",
+  "sphere_shadow_opacity",
+  "sphere_shadow_size",
+  "sphere_shadow_softness",
+  "sphere_size_response",
+  "sphere_specular",
+  "sphere_spin_direction",
+  "sphere_taste_the_rainbow_edges",
+  "sphere_taste_the_rainbow_enabled",
+  "sphere_taste_the_rainbow_extent",
+  "sphere_taste_the_rainbow_speed",
+  "sphere_taste_the_rainbow_surfaces",
+  "sphere_tilt",
+  "sphere_tracer_color",
+  "sphere_transient_clamp",
+  "sphere_turn",
+  "sphere_vocal_response",
+  "sphere_voxel_size_variation",
+  "visualizers_enabled",
+  "when_nothing_plays"
+ ],
+ "entries": {
+  "bare": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 77,
+   "pictures": [
+    "10cd627010cd627010cd62706469ed0310cd627010cd627010cd627010cd627010cd627010cd62708e2c25b15ff5363492aa4bf8f2f8cc7110cd627010cd627010cd627010cd627077b3ab74c2b6395c4039a06823aaf2d010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627063b5649cbf6978142dc5c82008402b9a10cd627010cd627010cd627010cd62702120eb9e4669c0469e7b3c5917cf365c10cd627010cd627010cd627010cd627010cd627031800b6310cd627010cd627010cd627010cd6270"
+   ]
+  },
+  "rainbow": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 77,
+   "pictures": [
+    "10cd627010cd627010cd62706753b98910cd627010cd627010cd627010cd627010cd627010cd627023b10a0fb6fc172e391a6977d1936eb810cd627010cd627010cd627010cd627018cbd5cd05da9b3324bfa492a8ed066910cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627004bade2f6e93fd9a12e85b9466a4e34510cd627010cd627010cd627010cd6270322a968bef22f4eba6dfd44be359da6810cd627010cd627010cd627010cd627010cd62707376a48110cd627010cd627010cd627010cd6270"
+   ]
+  },
+  "incoming": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 77,
+   "pictures": [
+    "10cd627010cd627010cd62706469ed0310cd627010cd627010cd627010cd627010cd627010cd62708e2c25b15ff5363492aa4bf8f2f8cc7110cd627010cd627010cd627010cd627077b3ab74c2b6395c4039a06823aaf2d010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627063b5649cbf6978145d88e53f08402b9a10cd627010cd627010cd627010cd62702120eb9e4669c0460250704d17cf365c10cd627010cd627010cd627010cd627010cd627031800b6310cd627010cd627010cd627010cd6270"
+   ]
+  },
+  "outtake": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 77,
+   "pictures": [
+    "10cd627010cd627010cd62706469ed0310cd627010cd627010cd627010cd627010cd627010cd62708e2c25b15ff5363492aa4bf8f2f8cc7110cd627010cd627010cd627010cd627077b3ab74c2b6395c4039a06823aaf2d010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627063b5649cdcb8d2b808033e8d08402b9a10cd627010cd627010cd627010cd62702120eb9e4669c0469e7b3c5917cf365c10cd627010cd627010cd627010cd627010cd627031800b6310cd627010cd627010cd627010cd6270"
+   ]
+  },
+  "shadow": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 77,
+   "pictures": [
+    "10cd627010cd627010cd62706469ed0310cd627010cd627010cd627010cd627010cd627010cd627027e1ac9c9764dcbe92aa4bf8f2f8cc7110cd627010cd627010cd627010cd62706ccee4371c945cfbce6c42f923aaf2d010cd627010cd627010cd627010cd627010cd62709143ca09da8f371810cd627010cd627010cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627005e4a320186af05e2dc5c82008402b9a10cd627010cd627010cd627010cd6270732d083b6dd3e1c5d4233f8e17cf365c10cd627010cd627010cd627010cd627010cd6270a449714deeb22c0310cd627010cd627010cd6270"
+   ]
+  },
+  "depth_shading": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 77,
+   "pictures": [
+    "10cd627010cd627010cd627043f3881610cd627010cd627010cd627010cd627010cd627010cd627038f4b590100b9744954a15170bd36c3310cd627010cd627010cd627010cd6270f8b0f7bf9856331bb49b8e2553510d3710cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270e432142894d77f9a3b532f971bf21d8b10cd627010cd627010cd627010cd6270d28a9928833a0a880e356d54e0ee6b7010cd627010cd627010cd627010cd627010cd6270bfcb4f2010cd627010cd627010cd627010cd6270"
+   ]
+  },
+  "cel_shading": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 77,
+   "pictures": [
+    "10cd627010cd627010cd62705d4db28c10cd627010cd627010cd627010cd627010cd627010cd6270b1a83ea11ba5e33e8fcd06dcd839e17110cd627010cd627010cd627010cd6270accbe86947e12060e2512178f376c9e010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270f9cad1dd6c9c00a3904214dd935224a210cd627010cd627010cd627010cd62700eec22a38551f2efe3bfeec6c9818b9b10cd627010cd627010cd627010cd627010cd62701239d04110cd627010cd627010cd627010cd6270"
+   ]
+  },
+  "light_tracer": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 77,
+   "pictures": [
+    "10cd627010cd627010cd62706469ed0310cd627010cd627010cd627010cd627010cd627010cd62708e2c25b1e38d98128d5e11def2f8cc7110cd627010cd627010cd627010cd627077b3ab746d33cde74039a06823aaf2d010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627063b5649cbf697814dce5521408402b9a10cd627010cd627010cd627010cd62702120eb9eb0e56625f8d959c317cf365c10cd627010cd627010cd627010cd627010cd627031800b6310cd627010cd627010cd627010cd6270"
+   ]
+  },
+  "all": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 77,
+   "pictures": [
+    "10cd627010cd627010cd6270766a162b10cd627010cd627010cd627010cd627010cd627010cd6270e429924af181ea62c9b6607cc76d5ff210cd627010cd627010cd627010cd62704ba409e5d8debc5cd7a4ec71fc4b171210cd627010cd627010cd627010cd627010cd62709143ca09da8f371810cd627010cd627010cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62701637aa110351dc0b3f97f6692342d5b110cd627010cd627010cd627010cd62709ddc0a74ddc3627c17c44a7fd99c8ec010cd627010cd627010cd627010cd627010cd6270172f1d7feeb22c0310cd627010cd627010cd6270"
+   ]
+  }
+ }
+}

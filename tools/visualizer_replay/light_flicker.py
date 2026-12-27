@@ -113,12 +113,14 @@ _LINEAR = _linear_table()
 
 
 def draw_clip(clip, mode: str, settings: dict, *, start: float, seconds: float, size: tuple[int, int], on_frame,
-              wanted=None, unlit: bool = False, quality=None) -> int:
+              wanted=None, unlit: bool = False, quality=None, background=(0, 0, 0),
+              shadow_color=(0, 0, 0, 0)) -> int:
     """``clip`` replayed from its beginning through ``mode`` with ``settings``; every logical frame from ``start`` on
     (or the frame indices ``wanted``) is drawn at ``size`` with the card filling the picture and handed to
     ``on_frame(index, seconds into the clip, rows)``; with ``unlit`` also its rows with the mode's lights out (``UNLIT``;
     ``None`` for a mode that has none). ``quality``: other 3D Quality fields than the showcase's
-    (``release_media.showcase_snapshot``). Returns how many frames the mode was not ready to draw."""
+    (``release_media.showcase_snapshot``). ``background``: what lies behind the card;
+    ``shadow_color``: the card's own. Returns how many frames the mode was not ready to draw."""
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
     from rendering.quick.visualizer.native_route import waveform_frame_ready
     from tools._native_snapshot_capture import draw, open_capture
@@ -137,7 +139,7 @@ def draw_clip(clip, mode: str, settings: dict, *, start: float, seconds: float, 
         raise ValueError(f"{clip.name} has no frame between {start} and {start + seconds} s")
     clip = FeatureClip(clip.name, clip.frames[:chosen[-1] + 1])
     descriptor = get_visualizer_mode_descriptor(mode)
-    presentation = showcase_presentation(mode, size, stage_fraction=1.0)
+    presentation = showcase_presentation(mode, size, stage_fraction=1.0, shadow_color=shadow_color)
     backdrop = None
     if descriptor.backdrop_setting:
         backdrop = VisualizerBackdrop(identity="light_flicker_fixture", size=size,
@@ -148,7 +150,7 @@ def draw_clip(clip, mode: str, settings: dict, *, start: float, seconds: float, 
             from tools.visualizer_replay.owner_render_parity import in_process_drift_arena
 
             scope.enter_context(in_process_drift_arena())
-        capture = open_capture(*size)
+        capture = open_capture(*size, background=background)
         scope.callback(capture.close)
 
         def on_snapshot(index, snapshot):

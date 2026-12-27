@@ -67,6 +67,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   change. File-isolated execution is opt-in diagnosis, not a routine gate.
 - Builds: GitHub native-module builds have standing operator authorization (30 Nov); frozen product builds/installers
   still need a request.
+- What a mode draws is held by its [pixel
+  keys](Docs/Guides/Fast_Reactivity_Baselines.md#9-pixels-a-few-keyed-sums-and-before-against-after) (operator, 27 Dec):
+  seven modes have them; Extruded Bubble follows after its glass, Concrete Rain after its cables, Waveform after Rain
+  Slick's held entries.
 - Visual work is judged on rendered pixels against its target (`Docs/Guides/Visualizer_Visual_Tuning.md`), and any claim
   of "fixed" needs the failure reproduced first.
 

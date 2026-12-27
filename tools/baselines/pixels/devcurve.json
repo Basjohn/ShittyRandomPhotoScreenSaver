@@ -1,0 +1,172 @@
+{
+ "mode": "devcurve",
+ "music": [
+  "anything_mixed2",
+  1620,
+  [
+   180,
+   300
+  ]
+ ],
+ "size": [
+  1920,
+  1080
+ ],
+ "parts": [
+  8,
+  4
+ ],
+ "card": {
+  "device_name": null,
+  "driver_version": null
+ },
+ "packs": "1b42b2f094726a5e",
+ "settings": [
+  "devcurve_active_layer",
+  "devcurve_adaptive_sensitivity",
+  "devcurve_agc_strength",
+  "devcurve_audio_block_size",
+  "devcurve_bar_border_color",
+  "devcurve_bar_border_opacity",
+  "devcurve_bar_count",
+  "devcurve_bar_fill_color",
+  "devcurve_base_level",
+  "devcurve_dynamic_floor",
+  "devcurve_dynamic_range_enabled",
+  "devcurve_foreground_shadow_alpha",
+  "devcurve_foreground_shadow_darken",
+  "devcurve_foreground_shadow_enabled",
+  "devcurve_foreground_shadow_offset",
+  "devcurve_foreground_specular_alpha",
+  "devcurve_foreground_specular_crest_bias",
+  "devcurve_foreground_specular_enabled",
+  "devcurve_foreground_specular_offset",
+  "devcurve_foreground_specular_width",
+  "devcurve_ghost_alpha",
+  "devcurve_ghost_decay",
+  "devcurve_ghosting_enabled",
+  "devcurve_idle_motion",
+  "devcurve_idle_speed",
+  "devcurve_input_gain",
+  "devcurve_kick_lane_gain",
+  "devcurve_layer_bass_alpha",
+  "devcurve_layer_bass_color",
+  "devcurve_layer_bass_enabled",
+  "devcurve_layer_bass_offset",
+  "devcurve_layer_bass_order",
+  "devcurve_layer_bass_outline_color",
+  "devcurve_layer_bass_outline_width",
+  "devcurve_layer_bass_power",
+  "devcurve_layer_bass_shape_nodes",
+  "devcurve_layer_mids_alpha",
+  "devcurve_layer_mids_color",
+  "devcurve_layer_mids_enabled",
+  "devcurve_layer_mids_offset",
+  "devcurve_layer_mids_order",
+  "devcurve_layer_mids_outline_color",
+  "devcurve_layer_mids_outline_width",
+  "devcurve_layer_mids_power",
+  "devcurve_layer_mids_shape_nodes",
+  "devcurve_layer_transients_alpha",
+  "devcurve_layer_transients_color",
+  "devcurve_layer_transients_enabled",
+  "devcurve_layer_transients_offset",
+  "devcurve_layer_transients_order",
+  "devcurve_layer_transients_outline_color",
+  "devcurve_layer_transients_outline_width",
+  "devcurve_layer_transients_power",
+  "devcurve_layer_transients_shape_nodes",
+  "devcurve_layer_vocals_alpha",
+  "devcurve_layer_vocals_color",
+  "devcurve_layer_vocals_enabled",
+  "devcurve_layer_vocals_offset",
+  "devcurve_layer_vocals_order",
+  "devcurve_layer_vocals_outline_color",
+  "devcurve_layer_vocals_outline_width",
+  "devcurve_layer_vocals_power",
+  "devcurve_layer_vocals_shape_nodes",
+  "devcurve_manual_floor",
+  "devcurve_motion_power",
+  "devcurve_rainbow_enabled",
+  "devcurve_rainbow_speed",
+  "devcurve_sensitivity",
+  "devcurve_smoothness",
+  "devcurve_swell_speed",
+  "devcurve_swell_strength",
+  "devcurve_transient_clamp",
+  "devcurve_transient_pulse_gain",
+  "enabled",
+  "expanded_display_requested",
+  "fullscreen_overlays",
+  "mode",
+  "mode_activation",
+  "monitor",
+  "position",
+  "preset_bubble",
+  "preset_concrete_rain",
+  "preset_devcurve",
+  "preset_extruded_bubble",
+  "preset_extruded_spectrum",
+  "preset_oscilloscope",
+  "preset_references",
+  "preset_shockwave_grid",
+  "preset_spectrum",
+  "preset_sphere",
+  "preset_waveform_ribbon",
+  "rainbow_enabled",
+  "rainbow_speed",
+  "spectrum_lane_transient_mix",
+  "spectrum_mirrored",
+  "spectrum_notch_positions_linear",
+  "spectrum_notch_positions_mirrored",
+  "visualizers_enabled",
+  "when_nothing_plays"
+ ],
+ "entries": {
+  "bare": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 99,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62705b7da66aae986c9d121f72ff77a395e0d172ff895dc519d4c6bd782496e5eb179089f1359089f1359089f1359089f1359089f1350e7f1b5edfc6084d9089f1359089f1359089f1359089f1359089f1359089f1359089f1359089f1359089f135",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627077706f11d751e86665b268e5bde9f7bc82d52550adea82fcb1aa94430eba946b9089f1359089f1359089f1359089f1359089f135e72c866d922039b69089f1359089f1359089f1359089f1359089f1359089f1359089f1359089f1359089f135"
+   ]
+  },
+  "shadow": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 99,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62705b7da66aae986c9d121f72ff77a395e0d172ff895dc519d4c6bd782496e5eb176f7645bdfe2c1756483baaf940d88cbd35e409e834588da845e1197cfc1691a69bdc72809bdc72809bdc72809bdc72809bdc72809bdc72809bdc72809bdc7280",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627077706f11d751e86665b268e5bde9f7bc82d52550adea82fcb1aa94430eba946b97a0979ac8a21e750ceaac5b5d0d326bd0ada7361b7dd20679884ef3b14bd7a49bdc72809bdc72809bdc72809bdc72809bdc72809bdc72809bdc72809bdc7280"
+   ]
+  },
+  "specular": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 99,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62705b7da66aae986c9d93c1c528fed85d9cd172ff895dc519d4a5a7c7ba9f8e81bf9089f1359089f1359089f1359089f1359089f1350e7f1b5edfc6084d9089f1359089f1359089f1359089f1359089f1359089f1359089f1359089f1359089f135",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627077706f1116b9adbaac32651ebde9f7bc82d525503e0ae4e7b4689e2f0eba946b9089f1359089f1359089f1359089f1359089f135d5df282f265de65c9089f1359089f1359089f1359089f1359089f1359089f1359089f1359089f1359089f135"
+   ]
+  },
+  "rainbow": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 99,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270dcf895bab24a8b667f843ffdb2eb1b370c28e9d1b335e85b3d9b7415c5a63dcccadfa4a0cadfa4a0cadfa4a0cadfa4a0cadfa4a0b986f2841f233a8acadfa4a0cadfa4a0cadfa4a0cadfa4a0cadfa4a0cadfa4a0cadfa4a0cadfa4a0cadfa4a0",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62708ceeb9bee37106206d6efad50add0f8abc286a88ec9700f0b2d113502e1a4e421255752612557526125575261255752612557526210608f99b1b5f39125575261255752612557526125575261255752612557526125575261255752612557526"
+   ]
+  },
+  "all": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 99,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270dcf895bab24a8b66da35a98bf7960c4e0c28e9d1b335e85b66eeafc3e3c653661812624402d098e3d330e2070e8405c44227bd38957fc73dc37ad2a932cac1364546d9944546d9944546d9944546d9944546d9944546d9944546d9944546d994",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62708ceeb9be438d5c6eebd174db0add0f8abc286a8847da17910a9f68d02e1a4e42da85fee6e67d16546895fdfcdf49b6ccf593c702cd4935fde8059a29dff7c447cba8a897cba8a897cba8a897cba8a897cba8a897cba8a897cba8a897cba8a897"
+   ]
+  }
+ }
+}

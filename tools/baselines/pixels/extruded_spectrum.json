@@ -1,0 +1,149 @@
+{
+ "mode": "extruded_spectrum",
+ "music": [
+  "anything_mixed2",
+  1620,
+  [
+   180,
+   300
+  ]
+ ],
+ "size": [
+  1920,
+  1080
+ ],
+ "parts": [
+  8,
+  4
+ ],
+ "card": {
+  "device_name": null,
+  "driver_version": null
+ },
+ "packs": "11084826b938d1bc",
+ "settings": [
+  "enabled",
+  "expanded_display_requested",
+  "extruded_spectrum_adaptive_sensitivity",
+  "extruded_spectrum_agc_strength",
+  "extruded_spectrum_allow_overflow",
+  "extruded_spectrum_audio_block_size",
+  "extruded_spectrum_bar_border_color",
+  "extruded_spectrum_bar_border_opacity",
+  "extruded_spectrum_bar_count",
+  "extruded_spectrum_bar_fill_color",
+  "extruded_spectrum_colouring",
+  "extruded_spectrum_depth",
+  "extruded_spectrum_drop_speed",
+  "extruded_spectrum_dynamic_floor",
+  "extruded_spectrum_dynamic_range_enabled",
+  "extruded_spectrum_face_mirror",
+  "extruded_spectrum_ghost_alpha",
+  "extruded_spectrum_ghost_decay",
+  "extruded_spectrum_ghosting_enabled",
+  "extruded_spectrum_gloss",
+  "extruded_spectrum_hue_drift",
+  "extruded_spectrum_input_gain",
+  "extruded_spectrum_kick_lane_gain",
+  "extruded_spectrum_lane_strengths_linear",
+  "extruded_spectrum_lane_strengths_mirrored",
+  "extruded_spectrum_lane_transient_mix",
+  "extruded_spectrum_manual_floor",
+  "extruded_spectrum_mirrored",
+  "extruded_spectrum_notch_positions_linear",
+  "extruded_spectrum_notch_positions_mirrored",
+  "extruded_spectrum_profile_floor",
+  "extruded_spectrum_rainbow_ghost",
+  "extruded_spectrum_reflection",
+  "extruded_spectrum_sensitivity",
+  "extruded_spectrum_shadow_enabled",
+  "extruded_spectrum_shadow_reach",
+  "extruded_spectrum_shadow_strength",
+  "extruded_spectrum_shape_nodes",
+  "extruded_spectrum_smooth_edges",
+  "extruded_spectrum_solid_bar_hysteresis_enabled",
+  "extruded_spectrum_tilt",
+  "extruded_spectrum_transient_clamp",
+  "extruded_spectrum_transient_pulse_gain",
+  "extruded_spectrum_turn",
+  "extruded_spectrum_visual_smoothing",
+  "extruded_spectrum_visual_smoothing_enabled",
+  "extruded_spectrum_wave_amplitude",
+  "fullscreen_overlays",
+  "mode",
+  "mode_activation",
+  "monitor",
+  "position",
+  "preset_bubble",
+  "preset_concrete_rain",
+  "preset_devcurve",
+  "preset_extruded_bubble",
+  "preset_extruded_spectrum",
+  "preset_oscilloscope",
+  "preset_references",
+  "preset_shockwave_grid",
+  "preset_spectrum",
+  "preset_sphere",
+  "preset_waveform_ribbon",
+  "rainbow_enabled",
+  "rainbow_speed",
+  "visualizers_enabled",
+  "when_nothing_plays"
+ ],
+ "entries": {
+  "bare": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 67,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62709bd18cebffc4c082cb1f408b3557a5f510cd627010cd627010cd627010cd627010cd62708adef9a098cc12981f8e07b50428730f4616d81510cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270504eed10ba60553a10cd627010cd627010cd627010cd627010cd627010cd6270f1d2c8c6d9748fb1bc18052c78b440ed10cd627010cd627010cd627010cd627010cd6270ef46898ebe01f56f499b474b7cd331d2ee6a289510cd6270"
+   ]
+  },
+  "smooth_edges": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 67,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62700cd982578a1dd32dfaba30100d25c4af10cd627010cd627010cd627010cd627010cd6270307d0aaa210a3da374a452dde0032ee56564c06910cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62709398a6eb1a50b69d10cd627010cd627010cd627010cd627010cd627010cd62702092359f293e82ee665251cf081e977c10cd627010cd627010cd627010cd627010cd6270c425b2dd5fcea98eb3ebe26e5f91d58b31c8d5a010cd6270"
+   ]
+  },
+  "shadow": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 67,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270f781e3581cd0f6c354e4ce1286c4515c10cd627010cd627010cd627010cd627010cd6270b41ee0a0d55eba2e3ec49b1ff42527f5356ddf8b10cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270504eed10ba60553a10cd627010cd627010cd627010cd627010cd627010cd6270a6f0300daed0f463a52b3c441eee07123df94f1210cd627010cd627010cd627010cd6270096d3b2d6a19734a7309ae8a56bab1944b9c4d02126ea785"
+   ]
+  },
+  "ghost": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 67,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270aaaaa577b52b773b553aa99ed077aafc10cd627010cd627010cd627010cd627010cd62708adef9a09b3f901f0d73d7c04ccc3b44ed993f8410cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62707e0228768fd8a63b10cd627010cd627010cd627010cd627010cd627010cd6270168cbdb0a856295cbe6aabe76342fc3efd30fa7e10cd627010cd627010cd627010cd6270ef46898ebe01f56f0b53768ab72e4efc418a80a510cd6270"
+   ]
+  },
+  "reflection": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 67,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62700a7bcd34ede7892510cd627010cd627010cd627010cd627010cd627010cd6270e880aedcba63f98348d7ae600ce9bbb810cd627010cd627010cd627010cd627010cd627022fd043bfc31fe27b813c16a40d04fdcb513557110cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270297e3dc78e52ec6c10cd627010cd627010cd627010cd627010cd627010cd6270da41aec0fa797babb24b8bee560e20ea65c4de6210cd627010cd627010cd627010cd62708dc4e121dc492aaf2e4758182ade3048a7f276d210cd6270"
+   ]
+  },
+  "all": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 67,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62705e512e7de26c00e13f071fe510cd627010cd627010cd627010cd627010cd6270ec8971a4dc0c1f2a9bcd4c932ba6e4143aae109110cd627010cd627010cd627010cd627051f552c0170ba45400ad71cee411e169a12c9b7dafd5ffd0",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270a6c044c97defb5f3662607a810cd627010cd627010cd627010cd627010cd627067bc4635a32e1fd44061ee13e2240ed13b6b504047c8e45910cd627010cd627010cd6270f872b9cc5c3d2c2e85cfde1426543b143006f5c32e0a3b3c"
+   ]
+  }
+ }
+}

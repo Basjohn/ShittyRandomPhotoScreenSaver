@@ -26,6 +26,11 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
+- [ ] **Spline Curve's ghosting is a switch that does nothing (27 Dec, the lead, found by its pixel key).** Settings
+      offers "Enable Ghosting", "Ghost Opacity" and "Ghost Decay", and no picture changes with them:
+      `devcurve_frame_runtime.py` says that the old renderer never drew a ghost either and that none is drawn on
+      purpose. For the operator: take the three controls out (the lead's advice, as the mode was accepted without a
+      ghost), or have a ghost made.
 - [ ] **Onboarding media disagree with their generator (20 Dec, box 4 batch 4).** The committed source PNGs are smaller
       than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`

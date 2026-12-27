@@ -1,0 +1,339 @@
+{
+ "mode": "shockwave_grid",
+ "music": [
+  "anything_mixed2",
+  1620,
+  [
+   180,
+   300
+  ]
+ ],
+ "size": [
+  1920,
+  1080
+ ],
+ "parts": [
+  8,
+  4
+ ],
+ "card": {
+  "device_name": null,
+  "driver_version": null
+ },
+ "packs": "9784988c5bc1c754",
+ "settings": [
+  "enabled",
+  "expanded_display_requested",
+  "fullscreen_overlays",
+  "mode",
+  "mode_activation",
+  "monitor",
+  "position",
+  "preset_bubble",
+  "preset_concrete_rain",
+  "preset_devcurve",
+  "preset_extruded_bubble",
+  "preset_extruded_spectrum",
+  "preset_oscilloscope",
+  "preset_references",
+  "preset_shockwave_grid",
+  "preset_spectrum",
+  "preset_sphere",
+  "preset_waveform_ribbon",
+  "rainbow_enabled",
+  "rainbow_speed",
+  "shockwave_grid_adaptive_sensitivity",
+  "shockwave_grid_agc_strength",
+  "shockwave_grid_audio_block_size",
+  "shockwave_grid_auto_rotate",
+  "shockwave_grid_auto_rotate_after",
+  "shockwave_grid_auto_rotate_speed",
+  "shockwave_grid_bar_count",
+  "shockwave_grid_camera_fov",
+  "shockwave_grid_camera_position",
+  "shockwave_grid_celestial_glow_enabled",
+  "shockwave_grid_celestial_glow_reactivity",
+  "shockwave_grid_celestial_glow_strength",
+  "shockwave_grid_celestial_rim_vertices",
+  "shockwave_grid_cloud_color",
+  "shockwave_grid_cloud_coverage",
+  "shockwave_grid_cloud_drift",
+  "shockwave_grid_cloud_opacity",
+  "shockwave_grid_cloud_scale",
+  "shockwave_grid_cloud_softness",
+  "shockwave_grid_cloud_threads",
+  "shockwave_grid_contour_lines",
+  "shockwave_grid_crest_color",
+  "shockwave_grid_density",
+  "shockwave_grid_depth_scale",
+  "shockwave_grid_drop_speed",
+  "shockwave_grid_dynamic_floor",
+  "shockwave_grid_dynamic_range_enabled",
+  "shockwave_grid_floor",
+  "shockwave_grid_glass_roughness",
+  "shockwave_grid_glass_strength",
+  "shockwave_grid_glass_tint",
+  "shockwave_grid_glow",
+  "shockwave_grid_horizon",
+  "shockwave_grid_horizon_color",
+  "shockwave_grid_horizon_thickness",
+  "shockwave_grid_idle",
+  "shockwave_grid_input_gain",
+  "shockwave_grid_kick_lane_gain",
+  "shockwave_grid_lane_strengths_linear",
+  "shockwave_grid_lane_strengths_mirrored",
+  "shockwave_grid_line_color",
+  "shockwave_grid_manual_floor",
+  "shockwave_grid_mirrored",
+  "shockwave_grid_moon_color",
+  "shockwave_grid_moon_phase",
+  "shockwave_grid_moon_style",
+  "shockwave_grid_moon_tilt",
+  "shockwave_grid_nebula_color_a",
+  "shockwave_grid_nebula_color_b",
+  "shockwave_grid_nebula_drift",
+  "shockwave_grid_nebula_dust",
+  "shockwave_grid_nebula_enabled",
+  "shockwave_grid_nebula_filaments",
+  "shockwave_grid_nebula_intensity",
+  "shockwave_grid_nebula_position",
+  "shockwave_grid_nebula_scale",
+  "shockwave_grid_notch_positions_linear",
+  "shockwave_grid_notch_positions_mirrored",
+  "shockwave_grid_profile_floor",
+  "shockwave_grid_rain",
+  "shockwave_grid_rain_drop",
+  "shockwave_grid_rain_reaction",
+  "shockwave_grid_rain_splashes",
+  "shockwave_grid_scene_pan_x",
+  "shockwave_grid_scene_pan_y",
+  "shockwave_grid_scene_scale",
+  "shockwave_grid_scroll",
+  "shockwave_grid_sensitivity",
+  "shockwave_grid_shape_nodes",
+  "shockwave_grid_shore_glow",
+  "shockwave_grid_shore_glow_color",
+  "shockwave_grid_sky_color",
+  "shockwave_grid_sky_enabled",
+  "shockwave_grid_sky_strength",
+  "shockwave_grid_solid_bar_hysteresis_enabled",
+  "shockwave_grid_star_color",
+  "shockwave_grid_star_glow_color",
+  "shockwave_grid_star_glow_reactivity",
+  "shockwave_grid_star_glow_strength",
+  "shockwave_grid_star_size",
+  "shockwave_grid_starscape_beat",
+  "shockwave_grid_sun_color",
+  "shockwave_grid_sun_enabled",
+  "shockwave_grid_sun_mode",
+  "shockwave_grid_sun_orbit_enabled",
+  "shockwave_grid_sun_orbit_speed",
+  "shockwave_grid_sun_rays_beams",
+  "shockwave_grid_sun_rays_color",
+  "shockwave_grid_sun_rays_enabled",
+  "shockwave_grid_sun_rays_length",
+  "shockwave_grid_sun_rays_spread",
+  "shockwave_grid_sun_rays_strength",
+  "shockwave_grid_sun_size",
+  "shockwave_grid_sun_x",
+  "shockwave_grid_sun_y",
+  "shockwave_grid_sun_z",
+  "shockwave_grid_terrain",
+  "shockwave_grid_terrain_detail",
+  "shockwave_grid_terrain_fill_color",
+  "shockwave_grid_terrain_growth",
+  "shockwave_grid_terrain_growth_attack",
+  "shockwave_grid_terrain_growth_density",
+  "shockwave_grid_terrain_growth_region",
+  "shockwave_grid_terrain_growth_release",
+  "shockwave_grid_terrain_growth_shape",
+  "shockwave_grid_terrain_height",
+  "shockwave_grid_terrain_indents",
+  "shockwave_grid_terrain_motion_speed",
+  "shockwave_grid_terrain_peaks",
+  "shockwave_grid_terrain_pulses",
+  "shockwave_grid_terrain_reaction_enabled",
+  "shockwave_grid_terrain_reaction_strength",
+  "shockwave_grid_terrain_shaper",
+  "shockwave_grid_terrain_spire_glow",
+  "shockwave_grid_terrain_spire_glow_color",
+  "shockwave_grid_terrain_swell",
+  "shockwave_grid_tilt",
+  "shockwave_grid_transient_clamp",
+  "shockwave_grid_transient_pulse_gain",
+  "shockwave_grid_turn",
+  "shockwave_grid_vertex_accent_color",
+  "shockwave_grid_vertex_color",
+  "shockwave_grid_vertex_outline_color",
+  "shockwave_grid_vertex_trace",
+  "shockwave_grid_vertex_trace_color",
+  "shockwave_grid_vertex_trace_length",
+  "shockwave_grid_vertex_trace_start",
+  "shockwave_grid_visual_smoothing",
+  "shockwave_grid_visual_smoothing_enabled",
+  "shockwave_grid_volumetric_clouds",
+  "shockwave_grid_water_color",
+  "shockwave_grid_water_detail",
+  "shockwave_grid_water_glint",
+  "shockwave_grid_water_line_glow",
+  "shockwave_grid_water_line_glow_color",
+  "shockwave_grid_water_lines",
+  "shockwave_grid_water_reaction",
+  "shockwave_grid_water_reflection",
+  "shockwave_grid_water_shine",
+  "shockwave_grid_water_swell",
+  "shockwave_grid_wave_amplitude",
+  "shockwave_grid_wave_height",
+  "shockwave_grid_wave_speed",
+  "shockwave_grid_wire_display",
+  "spectrum_lane_transient_mix",
+  "visualizers_enabled",
+  "when_nothing_plays"
+ ],
+ "entries": {
+  "bare": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "cff5ac7239d140d510cc84d6ae7726b6ac011557842d7487ad1df706ae3beaed02e88ac4d23c284a0d99c896911272a2ae63cf5cc1288639e60250f2af4833aac6ad687d092fd60a89e5b699f9b8a8d89a808e232566f27cd1a70bcb62b2537e480eeac04795573cf9b7f13edeb81574368084475c04304f084e131ffc3e97a4",
+    "419a99a7f2cf9f4d04729fa8f4fea6b7c5cad24aef43f66148c76ecef5505b5c0fabcf2f2dc6f4f139c03bfcd0be96396340d054683fad4d7bd57c695e2c9c646e51b3a04d65f41e466e23d9244381bbab2cd5ea6737e0a2797806a71a3d43474a959bf8c961a594499dc6a37d34af7dd4aa0982cc63131e368b8a2d49d12d98"
+   ]
+  },
+  "glow": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "aa8c3b3b50ccefd26c56d51812fe953d071e5d79a18ccc215e03f85c37556847099964e09d2d44ed58a686bc155c26e974386ea36da68cbff791c66925469c7440959fd9348af3ff8bf6792c53836acd9a588b10b6f0370da5920785cbe700f086c29a4c336bd1e87b55a520f2e1f8e459a86031373c1c62c8f608dfab27979c",
+    "6fe987f439b02a24038a65148171ce93b4dd35ee0b6aa30e3ba4f2de6a6a85feab161d8e2a4a3109e0cc50aafcbc1dc622f6cd9d2d653dd82c56673ccb2394213961ef4d0ab816585c1a314794c3614987f1f5babe3886123b6fc4d8b1abddb6943bbe58392f412a7b4d5b40bb8b2430215106f59400b98c11211636307edca0"
+   ]
+  },
+  "sky": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "24fd00fc6741054286f6cbc9cb43ecd34001d7c2306c9782efca00962c3179357dbbf0532f0da8587d765f2bdce6a87be024bda9d3f376e7babfaaafaf4833aa61c913fea3000d8566035d07fb8561245bbab3176f66fadb33eaa3dcc0995971749567785ba5a118725bbc73ab017f7d66cf27ceb481aaa3084e131f4232efd0",
+    "2111ec1f83026a1ae79f94bb1f18759fd81f2294cffcad7dd0468ce0a2d90fab5e8fe5cb2b94c4634c2caba37b1479084dc7f83d4f55de0578008a035e2c9c6429775b4733b2da26400b475c8df3f02772935c3656e1b472cd90092972cf3b2e760e164067950a7b4c925674ebd5f3b971caa22824e689f2368b8a2d6b28c657"
+   ]
+  },
+  "clouds": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "13a73d915df28245b5bc2fd05ac3fe0731c012f106d9d85950aeab62e5a30b75b30ee69b6f701a1ff8cee7bd13e4927f55f38901680fdde7227e31e6af4833aa61c913fea3000d8566035d07fb8561245bbab3177cf2f82a9574f14ac0995971749567785ba5a118725bbc73ab017f7d66cf27ceb481aaa3084e131f4232efd0",
+    "9735f957726fd64960e97fae20fdf2366ea8d3299c520f99c110cb21d3b9f435dd07721866ab1e39aa4abec06b7953f870a07bbd7ea4833f28d8cf1c5e2c9c6429775b4733b2da26400b475c8df3f02772935c36ced524af8003299772cf3b2e760e164067950a7b4c925674ebd5f3b971caa22824e689f2368b8a2d6b28c657"
+   ]
+  },
+  "nebula": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "f018dee7854cbacc189bd6dba47825b84001d7c2306c9782efca00962c317935d7705f64990fb8f8d0d531dd3da212ed6fe45f38d5139a5044841516af4833aa61c913fea3000d8566035d07fb8561245bbab317d19a15e467985ff1c0995971749567785ba5a118725bbc73ab017f7d66cf27ceb481aaa3084e131f4232efd0",
+    "e1c6d6a350a2741d715c00c7f1ab4524d81f2294cffcad7dd0468ce0a2d90fab112fb01d293f88e375a409b11751771e275d0525ba146abc7b38eb145e2c9c6429775b4733b2da26400b475c8df3f02772935c3630f8e38b5d60a42172cf3b2e760e164067950a7b4c925674ebd5f3b971caa22824e689f2368b8a2d6b28c657"
+   ]
+  },
+  "star_beat": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "6ca84605aacc4bf5c4acc8104357bc9d562297d7e71ee1420060f2ced9ced0807dbbf0532f0da8587d765f2bdce6a87be024bda9d3f376e7babfaaafaf4833aa61c913fea3000d8566035d07fb8561245bbab3176f66fadb33eaa3dcc0995971749567785ba5a118725bbc73ab017f7d66cf27ceb481aaa3084e131f4232efd0",
+    "1750c8755251b44c6f6cce5f970c25d101f25625edc7899d3fec7eb80129553a5e8fe5cb2b94c4634c2caba37b1479084dc7f83d4f55de0578008a035e2c9c6429775b4733b2da26400b475c8df3f02772935c3656e1b472cd90092972cf3b2e760e164067950a7b4c925674ebd5f3b971caa22824e689f2368b8a2d6b28c657"
+   ]
+  },
+  "sun": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "85a889551e9d047e0248743ec6e38e9dee3b931b36442ec8e591697e4718a0c5d449f119b8d726a4722bb72f42cd97ef63dbc7530791a99c67b1930baf4833aa61c913fea3000d8566035d07fb8561245bbab317e616aa04a0ece31fc0995971749567785ba5a118725bbc73ab017f7d66cf27ceb481aaa3084e131f4232efd0",
+    "4ab1b4ca79b8fc911978e0369f2a0c9103b90079db1b05b349f8d87ef0517868dc3be40af0208028381796c5ad8750bda0d28ff41919f409ac548bda5e2c9c6429775b4733b2da26400b475c8df3f02772935c36acd56f0b323280c472cf3b2e760e164067950a7b4c925674ebd5f3b971caa22824e689f2368b8a2d6b28c657"
+   ]
+  },
+  "moon": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "85a889551e9d047e0248743ec6e38e9dee3b931b07ec624c872a26e4ee17085cd449f119b8d726a4722bb72f42cd97ef63dbc753b07d2fcb236a6f82af4833aa61c913fea3000d8566035d07fb8561245bbab317259522dd8c7217f9c0995971749567785ba5a118725bbc73ab017f7d66cf27ceb481aaa3084e131f4232efd0",
+    "4ab1b4ca79b8fc911978e0369f2a0c9103b90079074c8b3adbadcc3feba1bff8dc3be40af0208028381796c5ad8750bda0d28ff41a837cd6ad76f3c65e2c9c6429775b4733b2da26400b475c8df3f02772935c3669b8aa4ff4f4661472cf3b2e760e164067950a7b4c925674ebd5f3b971caa22824e689f2368b8a2d6b28c657"
+   ]
+  },
+  "celestial_glow": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "85a889551e9d047e0248743ec6e38e9d8d39b57efd1c8ac90e0105b1e6cc0e0ed449f119b8d726a4722bb72f42cd97ef63dbc7539e6808525259f21baf4833aa61c913fea3000d8566035d07fb8561245bbab317af522a0451643e58c0995971749567785ba5a118725bbc73ab017f7d66cf27ceb481aaa3084e131f4232efd0",
+    "4ab1b4ca79b8fc911978e0369f2a0c910088b37f07528252bb10776a25135300dc3be40af0208028381796c5ad8750bda0d28ff42c028962c32eca815e2c9c6429775b4733b2da26400b475c8df3f02772935c369cdc133fe3943ecb72cf3b2e760e164067950a7b4c925674ebd5f3b971caa22824e689f2368b8a2d6b28c657"
+   ]
+  },
+  "rays": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "faa7ab5669abeb1147524df0d3717b0f21f35783a329f86953275bda3f1ac4d64f6ed251b3fb3595077bfe6e081f8843e66595265933483dcae8a7175d4b70f97b2f0f1ade1b7256cc1c042720651d501de579e588b37ca79212e8145bd023527495677812237d923bca48f85155717081194991b481aaa378fb447beda855c9",
+    "ed2e61d515d8a947049cbd14155aed86c86e182feb7b26243ba638074731cf51eee0bbd322c231e4e0a36f36bee7977c2e68851a5f3f54b9af5de4975c901ecc3e2406d7b0c886e478d847d1e84d87e362e0a8fd08a5e8c2feadd51b917f9aeb760e16402debbc9b4e22bc95eee056973ebaed7224e689f2f78c6b1b70c1c7f1"
+   ]
+  },
+  "glass": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "5efdfac1943f74877fba2d56e30b3d5a3bbd16695cebe2586b56180fed958090e3540d7e29d916b7cf856e0e9215715df8b3d183e14473747b5ce4aad2bc9f5f2df4ae6121f8bc2ad3d98d7a7729c21320f0dfa1e5a5d90665d5f1657f7f76ed6b552aa56b552aa57b079eda1d6103063de989dfd5434c67aa9366b292259fbb",
+    "c92d54b2e5e6ab21bcce57afc99f988c80fb678ae784ca7fb73e6aaf8dcebff8badc83b809a1fe3e9d084ca9b62b6e87e38c1fb60a89b11ba79135a47efd2d9d2fd2146477128f3e899ae7c36a03f5c246ac5183d0ab52e8dcb03a0d652a7cbc6b552aa56b552aa5b62f4f3f86fc374b9460bac1db3252b3e7abab0291f1e412"
+   ]
+  },
+  "water_lines": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "dbe4a7f0acebc0ee10cc84d66ba61fdaac0115575645c262ad1df706ae3beaed8bda63f773b570570fabb1c704d7913d559a2e17f5761c81c64554c9af4833aac6ad687d092fd60a89e5b699f9b8a8d89a808e23739757e1b7e3e02d62b2537e480eeac04795573cf9b7f13edeb81574368084475c04304f084e131ffc3e97a4",
+    "419a99a7940937cf04729fa8adee32edc5cad24a43de9e0c48c76ecef5505b5cf1f7e77b3cf9b9c20eef0a3e19d9473ad8857010cb44827bddf629125e2c9c646e51b3a04d65f41e466e23d9244381bbab2cd5eaa78977a9fa50c11e1a3d43474a959bf8c961a594499dc6a37d34af7dd4aa0982cc63131e368b8a2d49d12d98"
+   ]
+  },
+  "reflection": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "cff5ac7239d140d510cc84d6ca5d5356ac011557842d7487ad1df706ae3beaed3f90402c085c71d3ed9e0df76c3a56fb597ecab22febeff05a730105af4833aa7a9eeb5a092fd60aeebaf14ae1db24014cdec43f25634434c92b86374aad3312480eeac04795573cf9b7f13edeb81574368084475c04304f084e131ffc3e97a4",
+    "419a99a7f2cf9f4d04729fa890d4d357c5cad24aef43f66148c76ecef5505b5c279f0cf222348fb9b7432f47511aead6901850da3bff2a21e30773d95e2c9c6459719a454d65f41e44214abde4870061dd2db4140d2b41707d13d600ad02ecac4a959bf8c961a594499dc6a37d34af7dd4aa0982cc63131e368b8a2d49d12d98"
+   ]
+  },
+  "rain": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "27207223e24cb156ca5fd091afa5a8c32779d8bc80c2e8f88706262b2da543b109c27883be5408b76326270dc096119678763a7a66c4e59465706d3772f07c844e4f73f83a25803c2740d560a0b04dc627271220d179b1a4ccd2cbf02743e21618a89935b1b25dc61f399462247849e31d42717a65611635178f0297b502c5bf",
+    "ca38f76e2a8e0da897540c596dd162c868dae7d22aa9dcc981d2b18c78ebf26b79e6c16d30aec579998d18520836d688b48c2215a175f9f00cd42a91145e6bffc5e85d76f0d86f631f1b1ea81048255a1022511cc1936d60ff341deb37149966e58abd5f3f46af6edcc7b6c7769190b1ec2b44f9360df721f0543ab2ca39378a"
+   ]
+  },
+  "terrain_reaction": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "d96326f7ad21db8676adafb78f25ad027122b3f58b9ecf77bc8cb81fbde5e2b3625aef98fdec83361bea8ba47553b9dc94fd9a116ce2e2c17c5b193a43bd6c6df5e0b33adc57f6d63dcfae36c855649e43c1bceda3c69ac9b9cf6fc67471af145929b308048b47b1318b557617a7defb598d10ae546584931bee65dc483c015f",
+    "c1ba2cb1c08027b30462bf4a327bfa36bf4cf273136d24adc0950ef57499f65dcc712f81a3b9a7a42676c153282988211addc3fa29d89680c18c7a6e92f001a16214ed17aa95fe3b174d4c0ad6dc015468e75f5e5b12f55e8113e88f37f128cabfc5da9a01172df42ecaab4714d631bb7b2b83e87caa31ac71a6ef553b641e9b"
+   ]
+  },
+  "all": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 167,
+   "pictures": [
+    "52f831f051417ccb0f9a02606b02b5a4873372ddf78c6513efa0ad1ebbd6d6a71c268d534e42dc2dc3c6e45f079c4f0e949270d6bc5f728c39c4499f39a2fe64aa2e6a042489f3875115ef9662330c5d43b50d71699030d191c5a166deaeae80e2c5ef736813ca744622826cc73d3befc8fc3bff0310e6adcf7ad43c2030dc43",
+    "1e849f9d15e5deb296ec2965aeb14f0311faac5c9387ab2834716970a4e17bcb4fcb2b0a8b6e6b0b1e7008c3ddcd9770e4c877b17646a72c0f9202c4389f76e16ba8c9e763f0a4b4d9a0acbfdac22fb840db341b91db33e09f03407cb588cd44229ead1407ad01116b37f2df9202845c4796ac8fbc243b0a724f0ba61f728f93"
+   ]
+  }
+ }
+}
