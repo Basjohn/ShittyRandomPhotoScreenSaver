@@ -653,12 +653,10 @@ is no row for it: `DLSS_MODEL` in `rendering/native/mode.py` names it, and `Upsc
   Bubble's ice, each method in a process of its own). Nothing of ours under Native, FSR or the transformer. Under E
   NVIDIA's library clears an image of its own (`nv.ngx.dlss.resource`) without waiting for the barrier it gave just
   before (SYNC-HAZARD-WRITE-AFTER-WRITE); under K it does not. Both commands are NVIDIA's, so there is nothing for us to
-  mend, and no wrong pixel was seen. The layer sees it in two places: as the library records it, which
-  `vk_validation.py` excuses (id, image and caller must all fit), and at Qt's submit where the barrier came a frame
-  earlier, which is counted, so the check fails under DLSS until that is decided
-  ([side defects](../Tasks/SideDefects.md#3-side-defects)). It uses up that id's ten messages, so the check draws the
-  transformer too, whose barriers of ours are the same. Under FSR one warning is AMD's own: its shader names the motion
-  image Rg32f while its library makes it R16G16.
+  mend, and no wrong pixel was seen. The layer sees it in two places, as the library records it and at Qt's submit where
+  the barrier came a frame earlier; `vk_validation.py` excuses both, and only where image and commands are NVIDIA's. It
+  uses up that id's ten messages, so the check draws the transformer too, whose barriers of ours are the same. Under FSR
+  one warning is AMD's own: its shader names the motion image Rg32f while its library makes it R16G16.
 - **A newer library** may no longer have E and F, which NVIDIA marks deprecated. NVIDIA also keeps a copy of the library
   on the user's PC (`%ProgramData%\NVIDIA\NGX\models`) and can renew it by itself. An app asks for that with
   `NVSDK_NGX_UpdateFeature`, which we do not call, and a title that names its model keeps it (NVIDIA's programming guide

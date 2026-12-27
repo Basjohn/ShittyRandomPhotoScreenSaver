@@ -742,6 +742,22 @@ def test_nvidias_message_on_its_own_image_is_excused_and_nothing_of_that_id_with
         assert both["unexplained_errors"] == 1 and both["recorded_qt_defects_excused"] == {"N": 10}
 
 
+_CLEAR, _BARRIER = "vkCmdClearColorImage[nv.ngx.dlss.Evaluate]", "vkCmdPipelineBarrier[nv.ngx.dlss.Evaluate]"
+_AT_THE_SUBMIT = ("vkQueueSubmit(): pSubmits[0].pCommandBuffers[0] WRITE_AFTER_WRITE hazard detected. {} (from VkCommandBuffer 0x1) writes to "
+                  "VkImage 0x2[nv.ngx.dlss.resource], which was previously written during an image layout transition initiated by {}.")
+
+
+@pytest.mark.parametrize("clear, barrier, counted", [
+    (_CLEAR, _BARRIER, 0), ("vkCmdClearColorImage", _BARRIER, 1), (_CLEAR, "vkCmdPipelineBarrier", 1),
+    ("vkCmdBeginRenderPass[srpss core]", _BARRIER, 1), (_CLEAR, "vkCmdPipelineBarrier[srpss core]", 1)])
+def test_nvidias_message_at_the_submit_is_excused_only_where_both_commands_are_nvidias(clear, barrier, counted):
+    """The same fault from one frame to the next is seen at the submit, which is Qt's: there the commands say whose it is."""
+    import vk_validation as validation
+
+    seen = {**NVIDIAS_OWN, "count": 1, "stack": ["Qt6Gui.dll+0x1", "Qt6Quick.dll+0x2"], "message": _AT_THE_SUBMIT.format(clear, barrier)}
+    assert validation.validation_summary({"errors": 1, "entries": [seen]})["unexplained_errors"] == counted
+
+
 def _upscale_record(**change) -> dict:
     import upscale_layer_check as check
 

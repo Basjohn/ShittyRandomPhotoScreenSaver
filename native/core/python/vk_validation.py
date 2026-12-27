@@ -65,14 +65,15 @@ LIBRARY_DEFECTS = {
     "N": "SYNC-HAZARD-WRITE-AFTER-WRITE at vkCmdClearColorImage: under DLSS's light model NVIDIA's library "
          "(nvngx_dlss.dll 310.9.16) clears an image it made itself, 'nv.ngx.dlss.resource', without waiting for the layout "
          "transition it recorded just before; under the transformer it does not. Nothing of the core's lies between the two. "
-         "Excused only where the library itself is the caller. The layer reports the same fault from one frame to the next at "
-         "the submit, where the caller is Qt, and that is counted. "
+         "Excused where the library itself is the caller, and at Qt's submit, where the layer sees the same fault from one "
+         "frame to the next, only where the message names both commands as NVIDIA's own ('nv.ngx.dlss.Evaluate'). "
          "It can still hide one of ours: the layer reports an id ten times an instance and this one takes them all, and the "
          "core's messenger keeps one entry per phase, id and calling module, whatever the image, so a barrier the core left "
          "out before NVIDIA's evaluate would fall into the same entry. upscale_layer_check.py therefore draws DLSS with the "
          "transformer too, in a process of its own: the core's barriers are the same there and that id must stay silent.",
 }
 _NGX_IMAGE, _VK_OBJECT_TYPE_IMAGE = "nv.ngx.dlss.resource", 10
+_NGX_AT_THE_SUBMIT = ("vkQueueSubmit", "vkCmdClearColorImage[nv.ngx.dlss.Evaluate]", "vkCmdPipelineBarrier[nv.ngx.dlss.Evaluate]")
 
 #: Why the loader's own warnings (id "Loader Message") are left out of the counts; a loader error is counted.
 LOADER_WARNINGS = (
@@ -143,8 +144,10 @@ def classify_group(g: dict) -> str | None:
                 "UNASSIGNED-non-acquired-swapchain-image-used") and qt_call and "Qt6Quick.dll" in callers[:3]):
         return "D"
     images = [o.get("name") for o in g.get("objects") or [] if o.get("type") == _VK_OBJECT_TYPE_IMAGE]
-    if gid == "SYNC-HAZARD-WRITE-AFTER-WRITE" and callers[:1] == ["nvngx_dlss.dll"] and images and set(images) == {_NGX_IMAGE}:
-        return "N"
+    if gid == "SYNC-HAZARD-WRITE-AFTER-WRITE" and images and set(images) == {_NGX_IMAGE}:
+        submit, clear, barrier = _NGX_AT_THE_SUBMIT
+        if callers[:1] == ["nvngx_dlss.dll"] or (callers[:1] == ["Qt6Gui.dll"] and msg.startswith(submit) and clear in msg and barrier in msg):
+            return "N"
     return None
 
 

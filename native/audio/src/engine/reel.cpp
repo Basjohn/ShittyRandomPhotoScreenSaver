@@ -364,6 +364,7 @@ double Reel::seenAt(const Part &part, int64_t place) const
 // Its number has become known, or is another one: from the next frame on it goes over to it.
 void Reel::turn(Part &part, const Cue &cue)
 {
+    part.cue.whole = cue.whole;
     if (part.cue.seen == cue.seen)
         return;
     part.was = { seenAt(part, place_), part.cue.seen.loudness };
@@ -532,6 +533,9 @@ Reel::Name Reel::nameOf(int64_t place) const
         name.frame = deck.song()->toSong(deck.part(), name.frame);
         name.seen = place < is->turns ? is->was : is->cue.seen;
         name.quieter = is->cue.map.quieter();
+        name.gain = is->cue.gain();
+        name.whole = is->cue.whole;
+        name.goesOn = is->cue.goesOn;
         if (place < is->turns)
             name.until = std::min(name.until, is->turns);
     }

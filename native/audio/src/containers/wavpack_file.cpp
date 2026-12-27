@@ -1,6 +1,6 @@
 // WavPack files: a row of blocks, each with its place in the sound. Files of more than two channels have several blocks for
 // the same place; together they are one packet.
-#include "container.h"
+#include "way.h"
 
 #include <algorithm>
 
@@ -12,7 +12,7 @@ namespace {
 
 constexpr size_t kHeadBytes = 32;
 constexpr uint64_t kMostBlock = 1u << 20;
-constexpr uint32_t kInitial = 0x800, kFinal = 0x1000, kDsd = 0x80000000u;
+constexpr uint32_t kMono = 4, kInitial = 0x800, kFinal = 0x1000, kDsd = 0x80000000u;
 constexpr int64_t kFar = kMostLost * 192000; // frames that may be missing between two blocks
 
 class WavPackFile final : public Container {
@@ -38,7 +38,7 @@ public:
             Packet packet;
             good = next(packet, reason) == Step::Packet;
             contents.setup = std::move(packet.data);
-            at_ = first_;
+            begin(contents.setup);
         }
         return good || another(contents) ? Reason {} : reason;
     }
@@ -52,12 +52,12 @@ public:
         origin_ = 0;
         length_ = -1;
         const bool found = tries_-- > 0 && skip(2 * kMostBlock) && readHead(at_, head) && next(packet, reason) == Step::Packet;
-        at_ = first_;
         if (!found)
             return false;
         contents.frames = length_ = head.total >= 0 ? head.total : countFrames();
         contents.missing = missing_;
         contents.setup = std::move(packet.data);
+        begin(contents.setup);
         return true;
     }
 
@@ -94,6 +94,13 @@ public:
                 return broken();
             ++blocks;
             if (head.flags & kFinal) {
+                // Nothing proves a head. One that leaps ahead, and nothing goes on there, may be wrong about its place, and then
+                // nobody knows what is heard from there on.
+                if (packet.frame > reached_ && !isFollowed(from, head))
+                    way_.leave();
+                way_.pass({ reached_, tried_ });
+                reached_ = std::max(reached_, packet.frame + packet.frames);
+                way_.hear(reached_);
                 packet.fresh = packet.guessed = false;
                 return Step::Packet;
             }
@@ -111,23 +118,24 @@ public:
 
     Reason seek(int64_t frame) override
     {
-        const int64_t wanted = frame + origin_;
-        uint64_t low = first_, high = end_;
         Head head;
-        while (high - low > kReadThrough) {
-            const uint64_t middle = low + (high - low) / 2;
-            uint64_t at = middle;
-            bool there = false;
-            while (findHead(at, high, head) && !(there = isFollowed(at, head)))
-                at += head.size;
-            if (there && head.index <= wanted)
-                low = at;
-            else
-                high = middle;
-        }
+        const auto find = [&](Way::Place &place, uint64_t limit) {
+            for (; findHead(place.at, limit, head); place.at += head.size)
+                if (isFollowed(place.at, head)) {
+                    place.reached = head.index - origin_;
+                    return true;
+                }
+            return false;
+        };
+        const Way::Place from = way_.leads(frame) ? *way_.before(frame) : way_.ahead(frame, end_, most_, find);
+        reached_ = from.reached, at_ = from.at;
         // A block after which nothing goes on is not passed: it is cut off, or its size is wrong.
-        for (at_ = low; readHead(at_, head) && (!head.frames || head.index + head.frames <= wanted) && isFollowed(at_, head);)
-            at_ += head.size;
+        for (; readHead(at_, head) && isFollowed(at_, head); at_ += head.size) {
+            const int64_t ends = head.index - origin_ + head.frames;
+            if (head.frames && ends > frame)
+                break;
+            reached_ = std::max(reached_, head.frames ? ends : 0);
+        }
         return reader_.failed() ? cannotRead() : Reason {};
     }
 
@@ -137,6 +145,21 @@ private:
         int64_t index = 0, total = -1; // -1: the writer did not know it yet
         uint32_t frames = 0, flags = 0;
     };
+
+    // From the first packet on, which has just been read.
+    void begin(const std::vector<uint8_t> &packet)
+    {
+        most_ = 0;
+        for (size_t at = 0; at + kHeadBytes <= packet.size(); at += size_t(le32(packet.data() + at + 4)) + 8) {
+            const uint32_t flags = le32(packet.data() + at + 24);
+            most_ += (flags & kMono ? 1u : 2u) * ((flags & 3) + 2);
+        }
+        most_ = std::max<uint64_t>(most_, 1);
+        at_ = first_;
+        reached_ = 0;
+        way_.begin();
+        way_.pass({ 0, first_ });
+    }
 
     bool readHead(uint64_t at, Head &head)
     {
@@ -214,6 +237,9 @@ private:
     uint64_t first_, at_, end_ = 0;
     uint64_t tried_ = 0; // where the packet handed out last begins
     int64_t origin_ = 0, length_ = -1;
+    int64_t reached_ = 0; // how far the sound has come
+    uint64_t most_ = 1;   // bytes that a frame can have: as it was before it was packed, and one more for each channel
+    Way way_ { kReadThrough }; // a place is where a packet begins
     int tries_ = 8;      // to find a packet that is not damaged for the codec to begin with
     Reason missing_;     // at the end, which only the last blocks of the file can tell
 };

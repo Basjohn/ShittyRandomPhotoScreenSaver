@@ -44,6 +44,7 @@ do.
 - [13. The resampler and the filters' memory](#13-the-resampler-and-the-filters-memory)
   - [The equalizer](#the-equalizer)
   - [The speakers: one stage, behind the ring](#the-speakers-one-stage-behind-the-ring)
+  - [Night Mode](#night-mode)
 - [14. For the next builder](#14-for-the-next-builder)
   - [A decoder, from the file to its tests](#a-decoder-from-the-file-to-its-tests)
   - [Sound and devices](#sound-and-devices)
@@ -73,8 +74,8 @@ Visualizers](#5-the-ring-for-the-visualizers) with its Python reader, the [event
 Python](#how-python-is-woken), and the outputs of Windows and Linux: everything they decide is proven on devices that
 are only pretended, and nothing is [measured on a real one](#owed-on-a-real-device) yet, though the operator has
 listened to it since 23 Dec. To listen to it there is a [small test player](#11-both-systems), `tools/smp_player.py`.
-The Visualizers' own side of the ring is built too ([what they hear](#what-the-visualizers-hear)). Still to come: Night
-Mode. Whoever builds one of them begins at [For the next builder](#14-for-the-next-builder).
+The Visualizers' own side of the ring is built too ([what they hear](#what-the-visualizers-hear)), and so is [Night
+Mode](#night-mode). Whoever builds something more begins at [For the next builder](#14-for-the-next-builder).
 
 ## The path of a sample
 
@@ -84,7 +85,7 @@ file -> reader -> container -> codec -> deck -------> mixer ---------> take -> r
         pieces    delay,       file's    file's own   ReplayGain,      ahead   volume, dither    or memory
                   seek points  samples   format       join, equalizer,
                                                       (ring), speakers,
-                                                      limiter
+                                                      Night Mode, limiter
                                                          |
                                                          +-> ring (shared memory) -> any number of Visualizer readers
 ```
@@ -203,7 +204,7 @@ packet takes long, `prepare(packet, block)` does it in small parts ([Monkey's Au
 | Ogg | Several recordings behind each other in one file are [parts of one song](#a-song-of-several-parts) |
 | MP4 | The length of the last packet comes from the packet itself, or from the file's table where that says less. What an edit list leaves out at the beginning and at the end is left out; new versions of FFmpeg tell the true end only there. Its units are coarse, so an end that differs from the table's by less than one unit is not believed: it would cost a lossless song its last frames. For AAC iTunes' note (`iTunSMPB`) tells the encoder's delay and the exact length, and wins over the edit list |
 | AAC in a file of its own | Nothing tells the encoder's delay, so all that is there is played. FAAC's files are the exception, in MP4 too: that encoder writes its name into the first packet, and its delay is one packet. It is read through once for its length |
-| WavPack | A lossy file with a correction file beside it plays as the lossy one |
+| WavPack | A lossy file with a correction file beside it plays as the lossy one. Of two files put together only the first one plays |
 | Monkey's Audio | Its packets last from 1.7 to 27 seconds, and nothing of a packet is heard before its checksum is known to be right. Everything from version 3.93 on plays, up to 32 channels, 32 bit and floats |
 
 **Refused for now, each with a plain sentence:** FLAC without any description of its sound, and with blocks of 65,536
@@ -525,9 +526,9 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
 
 ### Measuring a song
 
-Built `[~]` (`native/audio/src/measure.cpp`, `src/sound/meter.cpp`). `Measure(path, places).run()` goes through a song
-once and gives everything there is to know of its sound. It runs on the thread that calls it, without Python's lock,
-without an engine or a device, and `stop()` ends it at once, whatever it is at.
+Built `[~]` (`native/audio/src/measure.cpp`, `src/sound/meter.cpp`, `weighing.cpp`). `Measure(path, places).run()` goes
+through a song once and gives everything there is to know of its sound. It runs on the thread that calls it, without
+Python's lock, without an engine or a device, and `stop()` ends it at once, whatever it is at.
 
 | It gives | How |
 | --- | --- |
@@ -856,7 +857,7 @@ zero, with a control that breaks the rule on purpose.
   from -60 dB on. A fall is at once. So a slip of the hand, a media key or a program's mistake is no blow to the ear,
   and no host has to see to it. The time also passes while nothing is heard, so a volume that is set before Play is
   there by then, and what is muted comes back at once as loud as it would be. Where every start begins (the test
-  player: -40 dB) nothing has to rise first.
+  player: -20 dB) nothing has to rise first.
 - **The end fades, too** (24 Dec 2026 `[~]`). An engine that is closed while it plays lets the sound fade as at a pause
   and be heard to its end, but waits for a device no longer than 250 ms.
 - **A pause is heard to its end.** The stream is stopped or let go only when the clock says that the fade has reached
@@ -1075,7 +1076,8 @@ The user has one of two wishes: "follow the system" or "this device".
     read. The press is a mark on the play command, and one place in the repository sends it: the slot of that window's
     Play button. After it the next song, a pause and another device need no new one.
   - *Shared use only.* The door never lets a stream through that wants a device alone, pressed or not.
-  - *Soft at every start.* The engine begins at -40 dB, not only the slider. From there the volume rises slowly, as in
+  - *Soft at every start.* The engine begins at -20 dB, not only the slider (-40 until 27 Dec: far too soft to judge
+    anything by). From there the volume rises slowly, as in
     every engine ([threads](#6-threads)), and the limiter stands behind it.
   - *In memory for us.* `--memory` gives it the memory output, and without that argument it does not even load its
     module on a desktop that is not the user's, where every test runs. `tests/test_smp_no_sound_here.py` holds the three
@@ -1301,6 +1303,7 @@ FLAC, and its mend `[~]` led to the same thing in Ogg:
 | --- | --- | --- |
 | FLAC in which the frames' numbers begin anew without a sign of it: streams put together, or a piece that is there twice | Playing on takes frame after frame as they lie and passes over what counts back. A jump halved the file by the numbers, as if they only rose, and found another frame of the same number | A jump into what was heard goes the way that playing on has gone, from a place that was remembered there. Farther ahead it halves only as long as the numbers rise and no more bytes lie between two of them than their sound can have; else it goes on from the end of what was heard, frame by frame |
 | Ogg with a page that is wrong about its place, its checksum right | Playing on counts the packets, a jump believed the page and gave the sound beside the wanted one | A jump into what was heard goes to a page that was passed there, and counts from where it stood then |
+| WavPack, two files put together (read in the code, then tried with made ones) | Only the first one plays, but of two equally long ones every jump landed in the second | FLAC's rule. All three containers keep it in one place, `src/containers/way.h` |
 
 What stays: a jump farther ahead than the song was heard has only the file's own numbers to go by. In an Ogg file with
 such a page it lands beside the wanted place, and in a FLAC whose numbers begin anew it may land in the later stream
@@ -1511,10 +1514,87 @@ speakers that are used and says whether anything is done for them and how many d
 - *Keeps open:* a level or an equalizer curve per speaker measured with a microphone, more than one bass speaker, other
   weights.
 
+### Night Mode
+
+Built `[~]` (`native/audio/src/sound/night.cpp`; `weighing.cpp` is the ear's weighting, which it shares with the
+measuring of a song). For listening at low volume: inside a song the loud places are turned down and the quiet ones up.
+ReplayGain is something else, it gives a whole song one level. Off by default: `night=True` in the `sound` command, one
+strength. It stands behind the speakers and before the limiter.
+
+- **Every place goes half of the way to the loudness of the whole song.** So the song stays about as loud as it was and
+  its range of loudness is halved. The whole is the album's loudness where that is known, so that an album's quiet song
+  stays a quiet one, or the song's own if every song is brought to one level, or if only that is known. Without either
+  it is -14 LUFS, a figure between old quiet records and new loud ones. If the loudness becomes known while the song
+  plays, or an album goes on into a song with another one, the aim moves by 1 dB a second.
+- **It works like a slow hand at the volume.** The loudness is the ear's (BS.1770), of the last two seconds, one number
+  and one gain for all channels, so nothing moves in the room. Up it goes by about 1 dB a second and at most by 12 dB. A
+  place more than 4 dB louder than the last seconds is loud at once, and the gain is down as it begins: it goes there in
+  the quarter of a second before.
+- **Silence is not lifted.** From 30 dB below the song on the lift gets less, at 42 dB it is none. Silence for more than
+  0.15 s takes the lift away, in two seconds, and says nothing about how loud the song is. What comes behind a pause is
+  weighed by itself, so a quiet part behind a loud end does not have to climb for ten seconds.
+- **It listens to the songs themselves,** before the equalizer and the speakers. Only there their loudness means what
+  was measured, and a wish for those two never changes the gain. The Visualizers see nothing of it.
+- **It comes and goes within a second,** because it changes how loud the music is. Once it has gone every number is the
+  file's own again and the sound is `pure`.
+- **It needs 0.26 s more of the track.** With the half second that is mixed, the speakers and the limiter, a step back
+  is 0.96 s of the reel at most, and it can go back one second. One more stage that looks ahead needs a longer reel
+  (`kKeptSeconds` in `reel.cpp`); a test fails before that is forgotten.
+
+**Why these figures.** AC-3's profile "film light" is the pattern: 2:1 above and below a middle range, a lift that ends
+(6 dB there; the 12 of the one for music are second-hand, no document of Dolby was at hand for them). We have no
+middle range that is left alone, because we know the song's own loudness and the gain is nothing there anyway. MPEG-D
+DRC has a "late night" effect for just this use, and leaves its figures to the encoder. FFmpeg's `dynaudnorm` weighs
+half-second pieces under a wide window and lifts up to 20 dB; that would lift noise. The loudness range is that of EBU
+Tech 3342: the last three seconds each, from the tenth to the 95th of a hundred.
+
+**Measured, not heard yet:**
+
+| | Loudness range before and after |
+| --- | --- |
+| Eight places of 20 s, 26 dB apart | every one half as far from the song to within 0.5 dB; range 20.0 to 13.4 LU |
+| Ten recordings of 60 s | 2.1 to 6.4 LU before, 1.8 to 3.8 after; the most unlike one 6.4 to 3.0 |
+| One that begins at 31 LU below itself | that beginning 21 below, range 3.4 to 3.0 |
+
+- **A leap by 12, 20 or 30 dB:** the gain is 2.5 dB above its last value as the loud place begins, and goes there
+  without rising again.
+- **A steady sound** moves the gain by 0.01 dB (noise) or nothing (tones); a tone of 30 Hz stays 121 dB above all that
+  is added, one of 1 kHz 138 dB.
+- **The limiter** had nothing to do in any of the recordings.
+- **Behind a jump** the gain is within 1 dB of what playing on would have brought, and three seconds later within 0.3.
+  Switched on in the middle it is within 1 dB as soon as it is there.
+- **What it takes** of one core of GitHub's Windows machine: 0.03 % for stereo at 48 kHz, 0.12 % at 192 kHz, 0.36 %
+  for eight channels at 192 kHz. That is 0.3, 1.2 and 3.6 ms for a second of music.
+- **Six of the operator's songs** with much between quiet and loud (27 Dec, `tools/smp_sound_picture.py`): their range
+  goes from 11.6 to 17.5 LU down to 6.9 to 9.8. Where a loud part follows a quiet one, its first moment stands out above
+  the rest of it; the ear has to say whether that is a beat that lives or a fault.
+- **First heard by the operator (27 Dec, shared, 80 s of one song): "it went randomly soft a few times", "it adjusted
+  softer on its own over time".** The output was read beside it, as numbers. Behind the player something of the PC's own
+  levels the sound a second time, also with Night Mode off: 20 dB more for what is below -34 LUFS, 6 to 8 for what is
+  above -26, most likely the Realtek driver's loudness equalization. It moved by 104 dB a minute, Night Mode by 40 with
+  its six switchings. Of three sudden soft places one was the PC's (it took 8 dB away, Night Mode 1), one was Night Mode
+  being switched off, one both together. So this run says little about Night Mode itself.
+- [ ] **A way past the PC's own sound effects** (operator, 27 Dec: "The player gets an option to skip the PC's
+      effects"). The design is the lead's:
+  - Windows calls it a raw stream: `AUDCLNT_STREAMOPTIONS_RAW` in the properties that `introduce` in
+    `src/device/wasapi.cpp` sets already. The device stays shared, other programs sound as before, and what a device
+    does always stays.
+  - Off by default: who has an equalizer or a correction for headphones in Windows wants it heard. Kept for each device,
+    beside its volume.
+  - The state says for each device whether it offers this, and what the open stream really has. Where it is not on
+    offer, and on Linux, the option is greyed with its reason. A device that refuses plays as before, and the state says
+    so.
+  - Switched while a song plays, the stream opens anew behind the usual fade and goes on at the same frame.
+  - The test player gets it beside Night Mode, and with it another look at the level it begins at: at -20 dB the
+    operator went to 0 at once, and without the PC's 20 dB quiet songs are softer still.
+  - Proof on pretended devices: asked for, not on offer, refused, switched in the middle, another device. Then the
+    operator's own listening with the PC's output read beside it, on their yes for that run: with Night Mode off the
+    output must follow what the player sends.
+- *Keeps open:* another strength, if somebody has a use for it; a way that follows the volume and not a switch.
+
 ## 14. For the next builder
 
-Written at the changes of builders on 23 and 24 December 2026. Night Mode is a task of its own and begins at
-[what stands behind the reel](#what-stands-behind-the-reel); so is the media host, which sleeps on [the
+Written at the changes of builders from 23 to 26 December 2026. The media host is a task of its own. It sleeps on [the
 event](#how-python-is-woken) and says whose sound the Visualizers hear (`QuickDisplayVisualizerOwner.hear`, with
 `state["ring"]`, and anew whenever another name stands there).
 
@@ -1586,6 +1666,8 @@ the stored loudness may change (chained Ogg has comments in every recording).
 - **A file that begins or ends with an edge rings** when its rate is converted: up to 0.6 dB too loud for less than a
   tenth of a millisecond, which is right. Tests of loudness begin softly or at the output's own rate.
 - **A pause lets go of the device after three seconds,** not at once.
+- **A pretended device plays at a device's pace,** 10 ms of sound in 10 ms, until the engine has ended. One that played
+  50 pieces as fast as it could was done before a slow machine had asked for the fade.
 - **A library's own threads, files and lengths** decide whether it may ship. ALAC's reference and Monkey's SDK failed
   that and are encoders in the tests only.
 - **Until the new modules have landed,** `tests/test_smp_gate.py` fails here after a change of the ABI: the installed
@@ -1684,10 +1766,10 @@ which stand in the judge's table already (`"old_ape"`).
 
 ### What stands behind the reel
 
-For whoever builds Night Mode. `Finish` (`src/engine/finish.cpp`) is the joined songs' way to the take: reel,
-equalizer, [speakers](#the-speakers-one-stage-behind-the-ring), limiter. `Finish::feed` is the one place where frames go
-through them, and one record, `Treatment`, says what is done there. It travels from the engine through the mixer's
-`Plan` to `Finish::change`.
+For whoever puts another stage there. `Finish` (`src/engine/finish.cpp`) is the joined songs' way to the take: reel,
+equalizer, [speakers](#the-speakers-one-stage-behind-the-ring), [Night Mode](#night-mode), limiter. `Finish::feed` is
+the one place where frames go through them, and one record, `Treatment`, says what is done there. It travels from the
+engine through the mixer's `Plan` to `Finish::change`.
 
 **The ring** keeps what `Finish::feed` has behind the equalizer (`seen_`), beside the reel's frames, and `mix` hands
 both out for the same place. What works on the sound behind that point is therefore not seen, and nothing has to be done
@@ -1696,26 +1778,25 @@ in it (`heard`), so a reader can leave the others out.
 
 **Every song has two levels** (`Cue::level` for the ear, `Cue::seen` for the picture). The reel mixes with the first one
 and says for every frame what it takes to turn it into the second (`Reel::share`); `Finish` multiplies `seen_` with
-that, behind the equalizer. A stage that asks how loud a song is, as Night Mode may, reads `Cue::seen.loudness`,
-which is the song's own and never the listener's. A cue that differs in nothing but `seen` is mixed no second time
-(`Cue::soundsAs`). Where that factor changes, the filters still ring with the song before. So from there on the
-picture's frames go through a second memory of the equalizer, until the first song is forgotten (`Finish::curve`, a
-second at most). The rest of the time there is one, and the picture costs nothing more.
+that, behind the equalizer. A stage that asks how loud a song is reads `Cue::whole`, as Night Mode does: the album's
+loudness or the song's own, never the listener's, and a figure even if nobody knows it. A cue that differs in nothing
+but `seen` is mixed no second time (`Cue::soundsAs`). Where that factor changes, the filters still ring with the song
+before. So from there on the picture's frames go through a second memory of the equalizer, until the first song is
+forgotten (`Finish::curve`, a second at most). The rest of the time there is one, and the picture costs nothing more.
 
-**Night Mode** comes behind the speakers' stage and before the limiter, as one more pointer in `Treatment`. Do it as
-the others do:
+**A further stage** is one more pointer in `Treatment`. Do it as the others do:
 
 - **The filters never change and the control thread makes them.** What is remembered lies outside of them. Either it is
   a few numbers: then they go behind the others in the one row that `Finish` notes every 4096 frames, and a step back
   works by itself. Or it is a piece of the sound itself, as with the speakers: then `memory()` says how much, and `back`
   lets so much go in again.
 - **`warmth()` is the sum of what all of them need,** at most what `mostKept` keeps. A stage that weighs loudness over
-  several seconds does not fit there: it has to note its state as numbers.
+  several seconds does not fit there: Night Mode keeps a memory of its own, noted as numbers, and is the pattern for it.
 - **What it looks ahead** goes into `looks()`. Nothing is moved by it, the mixer is half a second ahead.
-- **It may follow loudness,** as the only one. Everything before it must stay as it is measured there: twice as loud in
-  is twice as loud out.
-- **The tests to copy** stand in `tests/equalizer_test.cpp` and `tests/staging_test.cpp`: from the start against changed
-  on the way, cut against uncut, behind a jump, a step back.
+- **Only Night Mode follows loudness.** Every other stage must stay as it is measured there: twice as loud in is twice
+  as loud out.
+- **The tests to copy** stand in `tests/equalizer_test.cpp`, `tests/staging_test.cpp` and `tests/night_test.cpp`: from
+  the start against changed on the way, cut against uncut, behind a jump, a step back.
 
 In general: **the channels are the stream's already.** Every deck has its own speaker map before the reel, because the
 parts of one song may have unlike channels. A stage that must know what a song had of its own asks the reel's piece

@@ -602,6 +602,10 @@ was to them not perfect and the right direction.
 The operator (26 Dec, evening) had seen round two: generally good, into main as a checkpoint, and refined from there,
 not danced over. Their list, in the order it is worked:
 
+**The ice ends with the drift, the growth and the dissolve** (operator, 27 Dec: "let it finish what it's done now, merge
+it in and correct any real problems or blatant performance issues, otherwise cap it"). Every other open box of this page
+is [deferred](../../../Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026) and scheduled nowhere.
+
 *What a preset can do, the Studio can do* (operator, 26 Dec): nothing below is fixed up inside this preset. Each part
 gets its control, works live and in every preset, and the preset only holds the values.
 

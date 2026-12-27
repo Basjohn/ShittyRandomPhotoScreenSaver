@@ -107,10 +107,12 @@ add_library(srpss_audio OBJECT
     src/sound/limiter.cpp
     src/sound/lows.cpp
     src/sound/meter.cpp
+    src/sound/night.cpp
     src/sound/resampler.cpp
     src/sound/speakers.cpp
     src/sound/staging.cpp
     src/sound/surround.cpp
+    src/sound/weighing.cpp
     src/track.cpp)
 target_compile_options(srpss_audio PRIVATE ${_options})
 target_link_libraries(srpss_audio PUBLIC flac minimp3 opus vorbis wavpack)
@@ -225,6 +227,7 @@ add_executable(srpss_audio_tests
     tests/main.cpp
     tests/measure_test.cpp
     tests/mp3_test.cpp
+    tests/night_test.cpp
     tests/null_sink/guard_test.cpp
     tests/opus_test.cpp
     tests/pcm_test.cpp

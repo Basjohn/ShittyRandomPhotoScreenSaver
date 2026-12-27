@@ -146,10 +146,9 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       lengths put together, the longer one first, end too early; an odd FLAC is read through once when it is opened; in
       two Ogg recordings that carry the same number, when the second is over 128 KB, a jump before the first one has
       been played through may land in the second. That it could in two FLACs of one kind and exactly the same length is
-      mended `[~]` since 26 December, but for a second one that fills more than twice as many bytes as the first.
-      WavPack halves a file by its blocks' numbers without asking whether they only rise
-      (`src/containers/wavpack_file.cpp`, `seek`): of two such files put together only the first one plays, and a jump
-      may land in the second (26 Dec, read in the code, not tried).
+      mended `[~]` since 26 December, but for a second one that fills more than twice as many bytes as the first. Of two
+      WavPack files put together only the first one plays; their jumps, which landed in the second, are mended `[~]`
+      like FLAC's (26 Dec).
 - [ ] **A test of the audio core that a busy machine can upset (26 Dec, once).**
       `volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer` failed at "no longer muted"
       (`native/audio/tests/device_test.cpp`) while eight test programs ran side by side, and passed five times in a row
@@ -409,12 +408,6 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   is no graphics device being made, which holds every frame about as long: each run makes its one before the first
   frame. Evidence: `.artifacts/evidence/native_core/core_count/20261226_live_bubble_*`. Fix: find it with the trace and
   let that work wait for the transition's end. Owner: whoever takes the start next.
-- [ ] **The upscalers' check under the validation layer fails under DLSS, by NVIDIA's own message (27 Dec).** Under the
-  light model NVIDIA's library clears an image of its own without waiting for its own barrier. Four of the ten messages
-  name `nvngx_dlss.dll` as the caller and are excused (`vk_validation.LIBRARY_DEFECTS` "N"). Six are the same fault from
-  one frame to the next, which the layer reports at the submit, so Qt is the caller and the rule does not take them; the
-  message names both commands as NVIDIA's (`nv.ngx.dlss.Evaluate`). Not a fault of the product. Open: how the check
-  shall take those six. Owner: the lead.
 - [ ] **Counting a mesh pass's fragments breaks Vulkan's rules (26 Dec, a tool's control only).** `count_scene_passes`
   holds two queries open around a whole scene run (`gpu_timer.cpp:726` begins them). A run with a mesh pass is recorded
   into a command buffer of its own that Qt makes without saying that it inherits them, so the validation layer gives

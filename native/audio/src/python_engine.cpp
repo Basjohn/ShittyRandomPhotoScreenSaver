@@ -113,8 +113,8 @@ constexpr const char *kJoins[] = { "gapless", "fade", "crossfade" };
 
 PyObject *wishesOf(const Wishes &wishes)
 {
-    return Py_BuildValue("{s:s,s:d,s:s,s:d}", "gain", kLevelings[size_t(wishes.leveling)], "preamp", wishes.more, "join",
-                         kJoins[size_t(wishes.join)], "seconds", wishes.seconds);
+    return Py_BuildValue("{s:s,s:d,s:s,s:d,s:N}", "gain", kLevelings[size_t(wishes.leveling)], "preamp", wishes.more, "join",
+                         kJoins[size_t(wishes.join)], "seconds", wishes.seconds, "night", flag(wishes.night));
 }
 
 PyObject *gainOf(const Gain &gain)
@@ -254,19 +254,20 @@ bool measuredOf(PyObject *record, Loudness &measured)
 PyObject *command(PyObject *self, PyObject *args, PyObject *names)
 {
     static const char *known[] = { "number", "kind", "track", "frame", "path", "level", "on", "device", "alone", "after", "gain",
-                                   "preamp", "join", "seconds", "press", "equalizer", "speakers", "measured", nullptr };
+                                   "preamp", "join", "seconds", "press", "equalizer", "speakers", "measured", "night", nullptr };
     unsigned long long number = 0, track = 0, after = 0;
     long long frame = 0;
     const char *kind = nullptr, *device = "", *gain = kLevelings[0], *join = kJoins[0];
     PyObject *path = Py_None, *equalizer = Py_None, *speakers = Py_None, *record = Py_None;
     double level = -1.0; // refused, so that it cannot be forgotten
-    int on = 0, alone = 0, press = 0;
+    int on = 0, alone = 0, press = 0, night = 0;
     Wishes wishes;
     Loudness measured;
-    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpspKsdsdpOOO:command", const_cast<char **>(known), &number, &kind, &track,
+    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpspKsdsdpOOOp:command", const_cast<char **>(known), &number, &kind, &track,
                                      &frame, &path, &level, &on, &device, &alone, &after, &gain, &wishes.more, &join,
-                                     &wishes.seconds, &press, &equalizer, &speakers, &record))
+                                     &wishes.seconds, &press, &equalizer, &speakers, &record, &night))
         return nullptr;
+    wishes.night = night != 0;
     static constexpr const char *kKinds[] = { "track", "play", "pause", "seek", "stop", "volume", "mute", "output", "next", "sound", "ring",
                                               "measured" };
     Command::Kind which {};
@@ -454,7 +455,8 @@ void destroy(PyObject *self)
 PyMethodDef methods[] = {
     { "command", reinterpret_cast<PyCFunction>(reinterpret_cast<void (*)()>(command)), METH_VARARGS | METH_KEYWORDS,
       "command(number, kind, track=0, frame=0, path=None, level=-1, on=False, device='', alone=False, after=0, gain='off',\n"
-      "preamp=0, join='gapless', seconds=0, press=False, equalizer=None, speakers=None, measured=None): play, pause, stop, or\n"
+      "preamp=0, join='gapless', seconds=0, press=False, equalizer=None, speakers=None, measured=None, night=False):\n"
+      "play, pause, stop, or\n"
       "- track (track, path, frame, measured). Without a path: the one with this number that follows already;\n"
       "- next (track, path, after, on, measured): it follows the track after, in place of all that followed that before. on:\n"
       "  the music goes on from one to the other, so nothing but a gapless join will do. Without a path nothing follows.\n"
@@ -477,7 +479,9 @@ PyMethodDef methods[] = {
       "  there=True), in dB and in metres, 0 for one that nobody has measured. What lies below the crossover, in Hz, goes to\n"
       "  the bass speaker, or to the front pair if there is none. boosted: the amplifier makes that channel 10 dB louder.\n"
       "  upmix: off, everywhere or surround. balance: -1, all to the left, to 1. crossfeed: 0 to 1, with two speakers only.\n"
-      "  What that takes of the loudness comes back as far as the volume has room for it).\n"
+      "  What that takes of the loudness comes back as far as the volume has room for it.\n"
+      "  night: inside a song loud places are turned down and quiet ones up, for listening at low volume. It comes and goes\n"
+      "  within a second).\n"
       "  All of it holds for this and every later song, and what is left out is as here;\n"
       "- output (device, '' for wherever the system plays, and whether it is ours alone);\n"
       "- ring (on): the sound for the Visualizers, in memory that every program of this user can read: every song at -18 LUFS,\n"

@@ -6,8 +6,8 @@ instance, so in one process the first method to use an id up would silence the o
 
   native       no upscaler.
   dlss         DLSS as the app draws it, with its light model. NVIDIA's library breaks a rule on an image of its own there,
-               which uses that id up. Where the layer sees it as the library records it, it is excused
-               (``vk_validation.LIBRARY_DEFECTS`` "N"); where it sees it at Qt's submit a frame later, it is counted.
+               which uses that id up. It is excused (``vk_validation.LIBRARY_DEFECTS`` "N"), as the library records it and
+               at Qt's submit a frame later.
   transformer  DLSS with the library's transformer, which the app does not offer. It breaks no rule, and the core's own
                barriers are the same, so a hazard of ours that the light model's message hides is seen here.
   fsr          FSR.

@@ -68,6 +68,9 @@ force construction of the saver.
       from there it rises as in every engine. The core gets the table with the engine and at each change, for the first
       sound on a new device is played before any host could answer; the values belong to the player's store ([audio
       audit, D3](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d3-another-device-the-same-volume)).
+- [ ] **Each output device also remembers whether the PC's sound effects are skipped** (operator, 27 Dec; [the core's
+      side](06_Audio_Core_Design.md#night-mode)). Off for a device never seen; greyed with its reason where a device
+      does not offer it.
 - [ ] SMP Settings priority: Playback/Audio, Library/Playlists, Visualizers (same detailed mode builders),
       Appearance/themes, windows/immersive and integrations, Advanced. Screensaver/Dashboard current tab order remains
       unchanged unless operator chooses otherwise.

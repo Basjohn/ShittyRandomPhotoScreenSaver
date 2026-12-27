@@ -133,7 +133,7 @@ void proveEveryPlace(Role role)
                 const int64_t place = placeOf(player);
                 checkBytes(player.run(441), slice(another.stored(), 2, place, 441), 2, "in the other stream");
             }
-            player.sound({ Leveling::Track, 3.0, Join::Kind::Gapless, 0.0, { { 3, 0, 0, 0, 0, 0, 0, 0, 0, 3 }, {}, {} }, {} });
+            player.sound({ Leveling::Track, 3.0, Join::Kind::Gapless, 0.0, { { 3, 0, 0, 0, 0, 0, 0, 0, 0, 3 }, {}, {} }, {}, true });
             player.run(2400);
             player.send(Kind::Pause);
             player.run(2400);
