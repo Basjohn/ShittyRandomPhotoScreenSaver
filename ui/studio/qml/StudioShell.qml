@@ -1031,7 +1031,6 @@ EditorShell {
         readonly property var total: studio.values[spec.total ? spec.total.id : ""] || [0, 0]
         readonly property var fade: spec.fade && spec.fade.id ? (studio.values[spec.fade.id] || [0, 0]) : null
         readonly property var peel: spec.peel && spec.peel.id ? (studio.values[spec.peel.id] || [0, 0]) : null
-        readonly property real maxT: spec.total ? spec.total.max : 1
         readonly property real t: total[endpoint]
         readonly property real f: fade ? fade[endpoint] : 0
         readonly property real pl: peel ? Math.min(peel[endpoint], t) : 0

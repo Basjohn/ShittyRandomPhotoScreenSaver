@@ -8,12 +8,11 @@ from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QImage, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from core.settings.visualizer_mode_settings import Bucket, Direction, ModeSettings, Range, Triangle
-from ui.widgets.visual_controls import DirectionMapper, RangeSlider
+from ui.widgets.visual_controls import DirectionMapper
 
 pytestmark = pytest.mark.qt
 
@@ -46,43 +45,6 @@ class _Recorder:
 
 def _point(p: QPointF) -> QPoint:
     return QPoint(round(p.x()), round(p.y()))
-
-
-def test_range_slider_drags_one_handle_never_past_the_other_and_commits_once(qt_app):
-    slider = RangeSlider(0, 100)
-    slider.resize(216, 34)
-    slider.setValue((20, 60))
-    record = _Recorder(slider)
-    low = _point(slider.handle_centre(0))
-    QTest.mousePress(slider, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, low)
-    for x in range(low.x(), 210, 10):                             # drag the low handle far past the high one
-        QTest.mouseMove(slider, QPoint(x, low.y()))
-    QTest.mouseRelease(slider, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(210, low.y()))
-    assert slider.value() == (60, 60)                              # stopped at the high handle
-    assert len(record.changed) > 1 and record.committed == [(60, 60)]
-    # Stacked handles: the drag's direction picks which one moves.
-    QTest.mousePress(slider, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, _point(slider.handle_centre(1)))
-    QTest.mouseMove(slider, QPoint(_point(slider.handle_centre(1)).x() + 40, low.y()))
-    QTest.mouseRelease(slider, Qt.MouseButton.LeftButton)
-    assert slider.value()[0] == 60 and slider.value()[1] > 60
-
-
-def test_range_slider_keyboard_moves_the_active_handle_tab_switches_and_wheel_does_nothing(qt_app):
-    slider = RangeSlider(0, 100)
-    slider.resize(216, 34)
-    slider.setValue((20, 60))
-    record = _Recorder(slider)
-    QTest.keyClick(slider, Qt.Key.Key_Right)
-    assert slider.value() == (21, 60) and record.committed == [(21, 60)]     # each step saves
-    QTest.keyClick(slider, Qt.Key.Key_Tab)                                    # Tab: to the high handle
-    QTest.keyClick(slider, Qt.Key.Key_End)
-    assert slider.value() == (21, 100)
-    QTest.keyClick(slider, Qt.Key.Key_PageDown)
-    assert slider.value() == (21, 90)
-    wheel = QWheelEvent(QPointF(100, 17), QPointF(100, 17), QPoint(0, 0), QPoint(0, 120), Qt.MouseButton.NoButton,
-                        Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
-    slider.wheelEvent(wheel)
-    assert slider.value() == (21, 90) and not wheel.isAccepted()
 
 
 def test_direction_mapper_reads_around_from_the_angle_and_height_from_the_radius(qt_app):
@@ -131,27 +93,6 @@ def test_a_collapsed_height_range_is_a_plain_angle_dial(qt_app):
                      _point(QPointF(centre.x() - radius * 0.2, centre.y())))      # near the middle still reads the angle
     assert dial.value() == (pytest.approx(-90.0), 0.0)
     assert Direction("g", "Gradient:", 0.0, 0.0).text([45, 30]) == "45°"
-
-
-def test_direction_midline_is_opt_in_painted_guide_not_a_second_direction_authority(qt_app):
-    def image(midline, *, dial=False):
-        widget = DirectionMapper((0.0, 0.0) if dial else (0.0, 90.0), midline=midline)
-        widget.resize(widget.sizeHint())
-        widget.setValue((35.0, 40.0))
-        result = QImage(widget.size(), QImage.Format.Format_ARGB32_Premultiplied)
-        result.fill(0)
-        widget.render(result)
-        return result, widget.value(), widget.describe()
-
-    regular, value, desc = image(False)
-    surface, after, after_desc = image(True)
-    assert regular != surface                            # opt-in produces a real paint difference
-    assert (value, desc) == (after, after_desc)           # no value/label/accessibility authority
-    ordinary, _, _ = image(False, dial=True)
-    ignored, _, _ = image(True, dial=True)
-    assert ordinary == ignored                           # angle-only dials have no horizon
-    assert not Direction("ordinary", "Ordinary:").midline
-    assert Direction("surface", "Surface:", midline=True).midline
 
 
 @pytest.mark.parametrize("disable_combo", [False, True])

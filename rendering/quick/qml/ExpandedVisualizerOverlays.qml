@@ -417,13 +417,9 @@ Item {
         // The bar's size against the Media card's own bar (its outline, radius and shadow scale by this).
         readonly property real controlsFactor: controlsHeight / Math.max(
             38.0, overlays.mediaLook("fontSize", 17.0) * 2.15)
-        // The one-line text stack supplies a stable artwork baseline independent of wrapping and track changes.
         readonly property real titleLineHeight: Math.max(1.0, Math.ceil(titleMetrics.height))
-        readonly property real naturalTextHeight: titleLineHeight + textColumn.spacing + Math.ceil(artistMetrics.height)
-            + (albumShown ? textColumn.spacing + Math.ceil(albumMetrics.height) : 0.0)
-            + (seekShown ? 2.0 * textColumn.spacing + seekHeight : 0.0)
-            + (controlsShown ? 2.0 * textColumn.spacing + controlsSpacer.height + controlsHeight : 0.0)
-        // The same stack with the album row reserved whenever the Media widget shows albums (its option, never the
+        // The one-line text stack supplies a stable artwork baseline independent of wrapping and track changes, with the
+        // album row reserved whenever the Media widget shows albums (its option, never the
         // current track's text): the artwork's and the block's geometry never change from one track to the next.
         readonly property bool albumRowReserved: !!overlays.mediaModel && overlays.mediaModel.showAlbum === true
         readonly property real stackHeight: titleLineHeight + textColumn.spacing + Math.ceil(artistMetrics.height)

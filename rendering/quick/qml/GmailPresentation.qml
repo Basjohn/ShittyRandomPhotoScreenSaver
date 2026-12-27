@@ -460,9 +460,6 @@ OverlayWidget {
                 required property bool boundaryBefore
                 required property int index
 
-                readonly property real baseRowHeight: Math.max(
-                    28.0, gmailRoot.gmailModel.fontSize * 1.65
-                )
                 objectName: "gmailMessageRow_" + index
                     readonly property var columnTargets: ({"timestamp": timestampText,
                         "sender": senderText, "subject": subjectText})
