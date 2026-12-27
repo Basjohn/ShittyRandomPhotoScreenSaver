@@ -243,17 +243,20 @@ and wait for their audit. Nothing plays HE-AAC yet: every such file is refused a
 
 ### What steps 1 to 4 found
 
-- **In three places ours differs from FFmpeg on purpose.** The drawn songs leave them out (`usual` in `UpperTools` and
-  `Tools`); each was let back in once, on 27 Dec, to see what FFmpeg then does. The standard was not read, so **none of
-  the three is proven right:**
+- **In four places ours differs from FFmpeg on purpose, and Windows' own decoder takes ours in all four** (28 Dec). The
+  drawn songs for FFmpeg leave them out (`usual` in `UpperTools` and `Tools`). The standard was not read.
 
-  | Where | Ours | FFmpeg | Songs that then differ |
-  | --- | --- | --- | --- |
-  | the last piece that is copied is too narrow and falls away | the piece before it counts up to the top for the limits, so every band has one. **Settled by Windows' decoder,** see below | the limits end where that piece ends; what lies above is empty, or of another level | 4 of 54 |
-  | another header divides the bands anew, while tones go on until a sudden sound | a tone goes on if one sounded in the same band | another choice | 4 of 54 |
-  | a pair whose file says "all bands mixed", and in it bands where one side is told by the other (the lower half: AAC-LC does the same today) | the second side keeps its sign | it has the other sign, equally loud | 27 of 54 |
+  | Where | Ours | FFmpeg | Songs that then differ | Windows' decoder |
+  | --- | --- | --- | --- | --- |
+  | the last piece that is copied is too narrow and falls away | the piece before it counts up to the top for the limits, so every band has one | the limits end where that piece ends; what lies above is empty, or of another level | 4 of 54 | ours in 36 of 36 songs, see below |
+  | another header divides the bands anew, while tones go on until a sudden sound | a tone goes on if one sounded in the same band | another choice | 4 of 54 | 48 and 61 dB below the sound from ours in two songs, 0.2 and 7 dB from FFmpeg's |
+  | a pair whose file says "all bands mixed", and in it bands where one side is told by the other (the lower half: AAC-LC does the same today) | the second side keeps its sign | it has the other sign, equally loud | 27 of 54 | nearer to ours in all 49 packets where the two differ, exactly ours in 33, exactly FFmpeg's in none; in plain AAC-LC files |
+  | a coupled pair under a header with fewer bands of noise than one before, and later as many again | each side remembers the last mode of its own filter for the bands that waited | the second side takes over what the first one remembers | 5 of 270, none of the 54 | 38 to 56 dB below the sound from ours in all 83 packets that can tell, 9 to 20 from FFmpeg's |
 
-  Step 5 can look for them in the published files and the encoders'. If one of those has such a place, it decides.
+- **How the fourth was settled.** 36 pairs up to 48 kHz over a plain lower half, in which the two sides remember
+  different modes. Windows leaves the upper half of many packets out, why is not known, so only packets count whose
+  other side it gives like ours. In eight more it is neither like ours nor like FFmpeg's: there it had left out every
+  packet that tells the old mode, and its sound is that of a filter that begins anew, to 45 dB and more.
 - **The limits' last edge was wrong until 28 Dec** (audit of steps 1 to 4, finding 1): ended below the top as FFmpeg's,
   in 52,375 of 969,231 headers. Two cures fitted. Songs were drawn in which they differ, and Windows' own decoder, which
   reads mono up to 48 kHz, took ours in 36 of 36: where they differ it lies 16 to 56 dB below the sound from ours, and 7
@@ -274,7 +277,8 @@ and wait for their audit. Nothing plays HE-AAC yet: every such file is refused a
   is 5 % slower.
 - **The upper half's checksum has no judge but our own test.** Nobody has tried whether FFmpeg minds a wrong one.
 - **What the drawn songs do not have:** v2's part, a packet without an upper half, and a header that comes late. Our own
-  tests have the last two.
+  tests have the last two. And in the lower half window shapes in an order that the standard forbids, and pulses in
+  bands that are not there: decoders need not agree on them. AAC-LC's own tests have both.
 
 **v2's places, if they are wanted.** The operator's thought is right in one half: the file says for each band how much
 louder one side is, and splitting a sound by frequency is what [our
@@ -298,7 +302,7 @@ claims, 7725324 first.
 | Joins | a song cut in two by each encoder joins without a gap; what lies before the song is found from the files' computed music, not believed |
 | Damage | [by chance](06_Audio_Core_Design.md#damaged-files-made-by-chance) and by [the search that learns](06_Audio_Core_Design.md#the-search-that-learns), which gets the new files to begin with. A damaged upper half costs the upper half of its packet |
 | Units | a file of each kind: units equal to the rate, half of it, with and without a note, with and without an edit list |
-| Controls | each new check gets one, as everywhere. The judge must notice a place in the noise's table that is off by one, a level one step off in a single quiet band, and a sample of delay |
+| Controls | each new check gets one, as everywhere. The judge must notice a place in the noise's table that is off by one, the first band of every packet one level step higher, and a sample of delay. That it hears one step in a single quiet band, 60 dB below a loud one, is shown with two tones in `tests/test_audio_module_build.py` |
 | Loudness | the measured height is FFmpeg's within the 0.1 LU of the rest |
 
 ### How far two decoders may be apart
@@ -355,8 +359,8 @@ at the furthest); nothing here is taken from it.
   same room and is in no share.
 - **What came out** (27 Dec, the same on both systems): FFmpeg is nowhere nearer than 21 dB to what may differ. 147,000
   places have sound in them, and 4,740 of them, 3.2 %, prove nothing. What must be refused is refused, by so many places
-  and at most so far over the limit: the noise's table one place later 1,686 and 71 dB, one level a step higher 477 and
-  53 dB, one sample late in every song, at least 58 dB.
+  and at most so far over the limit: the noise's table one place later 1,686 and 71 dB, the first band
+  of every packet a level step higher 477 and 53 dB, one sample late in every song, at least 58 dB.
 - **An encoder's file has no such second making.** If one breaks the limits, the place is looked at and written down
   here, and the limit stays. One good reason is known: where a pure tone is copied upwards and its own tone is taken
   out, what is left is nearly nothing, and it is then brought up to its level with all of its rounding.

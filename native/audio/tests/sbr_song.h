@@ -260,8 +260,9 @@ struct UpperTools {
     bool flattening = true, tones = true;
     bool gaps = false;  // some packets say nothing of the upper half
     bool early = false; // some begin before the last one's end, which no encoder may write
-    // Only what FFmpeg understands as we do: no header whose limits depend on a last patch that fell away, and no tone that
-    // would have to be known again under a new header.
+    // Only what FFmpeg understands as we do: no header whose limits depend on a last patch that fell away, no tone that would
+    // have to be known again under a new header, and no coupled pair while its sides remember other modes of the filter for
+    // bands of noise that the header does not have.
     bool usual = false;
 };
 
@@ -387,7 +388,9 @@ private:
         out.put(reserved, 1);
         if (reserved)
             out.put(uint64_t(below(pair ? 256 : 16)), pair ? 8 : 4);
-        const bool coupled = pair && (tools_.coupling < 0 ? late_[0] == late_[1] && below(2) : tools_.coupling != 0);
+        const size_t here = division_.fNoise.size() - 1;
+        const bool unlike = tools_.usual && !std::equal(modes_[0] + here, std::end(modes_[0]), modes_[1] + here);
+        const bool coupled = pair && (tools_.coupling < 0 ? late_[0] == late_[1] && below(2) && !unlike : tools_.coupling != 0);
         if (pair)
             out.put(coupled, 1);
         if (coupled != coupled_) // levels and shares are no numbers of a kind
@@ -422,6 +425,8 @@ private:
             }
         if (coupled)
             sides[1].invfMode = sides[0].invfMode;
+        for (size_t c = 0; c < channels_; ++c)
+            std::copy(sides[c].invfMode.begin(), sides[c].invfMode.end(), modes_[c]);
         if (coupled) {
             for (size_t c = 0; c < 2; ++c)
                 putLevels(out, sides[c], c > 0, before_[c], inTime[c]), putNoise(out, sides[c], c > 0, before_[c], noiseInTime[c]);
@@ -590,6 +595,7 @@ private:
     Division division_;
     bool divides_ = false, limits_ = false, coupled_ = false;
     int late_[2] = {};
+    int modes_[2][5] = {}; // of the filter, the last one of each band of noise, of which there are five at most
     Before before_[2];
 };
 
