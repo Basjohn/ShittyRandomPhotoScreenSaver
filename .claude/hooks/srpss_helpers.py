@@ -11,7 +11,8 @@ Modes:
            - refuses a helper's sleep of a guessed length;
            - appends the standing rules that bear on a work brief (``brief_rules``; [rules-ok] skips it);
            - reminds of a slip that a command itself commits, each reminder once for a context.
-           - says at each sending which picture goes out without a note of what was seen (``unjudged_pictures``).
+           - says at each sending which picture goes out without a note of what was seen (``unjudged_pictures``);
+           - tells a helper past ``HANDOVER_AT`` tokens to hand over, and the lead that messages one (``handover_note``).
   tested   PostToolUse(Bash|PowerShell): notes the test files a pytest run left failed, and clears those that pass.
   substop  SubagentStop: a helper that ends its turn only to wait on a run is sent back once with how to wait (every stop wakes the
            lead's larger context). stop_hook_active lets the next stop through, so it can never loop.
@@ -367,6 +368,69 @@ def only_waits(command):
     before = command[:min(waits)]
     return not _STARTS_RE.search(re.sub(r"(?<=[\w\s(=])(\"[^\"]*\"|'[^']*')", " ", before))
 
+#: Where a successor takes over. As a rule on a page it was passed by 125 of 186 helpers (21 to 27 Dec 2026), so it is said
+#: when it happens, and again every ``HANDOVER_AGAIN``.
+HANDOVER_AT = 200_000
+HANDOVER_AGAIN = 50_000
+HANDOVER_HELPER = ("Your context holds {k}k tokens: the handover point is 200k. Take on nothing new. If a step or two are left, finish them; "
+                   "otherwise end the stage you are in, commit, write .artifacts/handover/REPORT.md (what is done, what was tried and "
+                   "failed, the next action) and end with your report: a successor takes the rest. An auditor reports what it found "
+                   "and names what it has not read.")
+HANDOVER_LEAD = ("{to} holds {k}k tokens, past the 200k handover point. Only a correction to its own unmerged task still goes to it; "
+                 "anything else goes to a successor with its handover page.")
+
+def context_tokens(path):
+    """How many tokens the last answer in a transcript was given on, 0 if unknown. Read from the end: a transcript can hold gigabytes."""
+    try:
+        with open(path, "rb") as handle:
+            size = handle.seek(0, 2)
+            for reach in (1 << 18, 1 << 22, 1 << 25):
+                handle.seek(max(0, size - reach))
+                for line in reversed(handle.read().split(b"\n")):
+                    if not line.startswith(b'{"parentUuid"') or b'"usage"' not in line:
+                        continue
+                    try:
+                        row = json.loads(line)
+                    except ValueError:
+                        continue
+                    used = (row.get("message") or {}).get("usage") if row.get("type") == "assistant" else None
+                    total = sum(used.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens",
+                                                           "cache_creation_input_tokens")) if used else 0
+                    if total:
+                        return total
+                if reach >= size:
+                    break
+    except OSError:
+        pass
+    return 0
+
+def _helper_transcript(payload, agent):
+    """A helper's own transcript: beside the session's, under subagents/."""
+    session = str(payload.get("transcript_path") or "")
+    name = re.sub(r"^agent-", "", str(agent or ""))
+    if not session or not re.fullmatch(r"[\w-]+", name):
+        return ""
+    if os.path.basename(session) == f"agent-{name}.jsonl":
+        return session
+    return os.path.join(os.path.splitext(session)[0], "subagents", f"agent-{name}.jsonl")
+
+def handover_note(payload, agent, said):
+    """``said`` with the helper's tokens once it is past ``HANDOVER_AT``, again at every ``HANDOVER_AGAIN`` more and after a
+    compaction; otherwise None."""
+    tokens = context_tokens(_helper_transcript(payload, agent))
+    if tokens < HANDOVER_AT:
+        return None
+    scope = f"{payload.get('session_id') or ''}:{payload.get('agent_id') or 'lead'}:{agent}"
+    state = load()
+    told = {k: v for k, v in (state.get("handover") or {}).items() if time.time() - v[1] < 2 * 86400}
+    last = told.get(scope, [0, 0])[0]
+    if abs(tokens - last) < HANDOVER_AGAIN:
+        return None
+    told[scope] = [tokens, int(time.time())]
+    state["handover"] = told
+    save(state)
+    return said.format(k=tokens // 1000, to=agent)
+
 PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif")
 
 def unjudged_pictures(files):
@@ -428,8 +492,15 @@ def mode_check(payload):
         if _searches_a_code_name(raw) and _has_lookup(payload):
             notes.append(("lookup", LOOKUP_NOTE))
         fresh = _not_yet_told(payload, notes)
-        if fresh:
-            emit("PreToolUse", "Rules check: " + " ".join(fresh))
+        said = ["Rules check: " + " ".join(fresh)] if fresh else []
+        over = handover_note(payload, payload["agent_id"], HANDOVER_HELPER) if payload.get("agent_id") else None
+        if over or said:
+            emit("PreToolUse", " ".join(filter(None, [over, *said])))
+        return
+    if tool == "SendMessage":
+        over = handover_note(payload, inp.get("to"), HANDOVER_LEAD)
+        if over:
+            emit("PreToolUse", over)
         return
     if tool == "Agent":
         if inp.get("subagent_type") in LOOKUP_TYPES or STANDING_HEADER in raw:

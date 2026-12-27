@@ -12,14 +12,23 @@ a successor could take over, audits had slackened, and agents went in circles. S
   early, is critical of what they report, reviews with care, merges, pushes and judges the pictures. It owns
   `Current_Plan.md`, this page and the agents' rules. Small fixes, debugging and research are its own. It writes down
   what it knows before a compaction (`handoff.md`, the plan).
-- **Two builders at once, on medium effort,** for everything that is not in the next line, visual work included.
+- **Delicate pictures are the lead's own work, beside the operator** (operator, 27 Dec): a new look, a primitive's proof
+  preset, a change to a look they accepted. No builder stands between their words and the picture. The rough whole is
+  shown early, and before they are asked to approve it the lead has seen it move, idle and to quiet and loud music.
+  While they are away the lead goes on with the Visual Auditor. **Why:** Concrete Rain's first look, built so, was
+  approved in 3.5 hours; ice went through 27 agents in four days. But the rain had been judged from stills, and its
+  motion took another 30 hours.
+- **Two builders at once, on medium effort,** for everything that is not in the lines around this one, exact and
+  mechanical visual work included.
 - **One builder on extra effort, only for** the cores, C++ and what is extremely delicate, foundational or tricky:
   mostly the player's core, and faults or improvements found in the drawing core. Without such work it is not filled.
 
 **One task, one agent.** Every turn reads the whole context again, so a new task goes to a fresh successor with a short
 brief and the last one's handover page, also when it is related. Only corrections to its own unmerged task go back to a
-builder. Within a task a successor takes over at the next working stage once about 200k tokens are passed. A builder
-that repeats itself is stopped, and the lead plans the task anew before anyone goes on.
+builder. **The task is cut to fit,** an audit too: a helper starts at about 50k tokens and hands over at 200k, so what
+it has to read stays under some 100k tokens (400 KB of files), and a larger task goes out as several. At 200k the hook
+tells the helper, and the lead when it writes to one; the next working stage is then its last. A builder that repeats
+itself is stopped, and the lead plans the task anew before anyone goes on.
 
 **Side defects and quality of life run along all the time:** one of the two builders' next tasks comes from
 [SideDefects](../Tasks/SideDefects.md) or is an improvement a user would feel. Every task is weighed by what it does for
@@ -97,6 +106,9 @@ short:
   the brief uses), so the lead never restates them. A rule every helper should meet goes into those tables, short.
 - **It reminds** once a context of a slip that a command itself commits, and sends a helper back once that ends its turn
   only to wait for a run.
+- **At 200k tokens it says that the handover is due,** to the helper at its next shell command and to the lead that
+  writes to such a helper, and again every 50k and after a compaction. It holds nothing back. (As a sentence on this
+  page alone, 125 of 186 helpers had passed it between 21 and 27 Dec.)
 - **After a compaction** it rebuilds the plan's outline (`~/.claude/hooks/srpss_plan_toc.md`) and says what to reread.
 
 Wiring: merge the `"hooks"` of `.claude/hooks/hooks.settings.json` into this repository's `.claude/settings.local.json`.
@@ -300,7 +312,9 @@ What costs is turns times context: over 76 agents, three quarters of the spend w
 - **Critical path only.** Before a dispatch name the critical item it serves. A residual on accepted work, however
   interesting its cause, is a line on the list. Weigh a cure's blast radius against its priority.
 - **Turns, not size.** One brief is one box or one defect with its stop point. A fresh successor rebuilds its context
-  for 1 to 3 % of its own spend; long agents and compactions cost many times that. Compaction runs at about 450k tokens
+  for 1 to 3 % of its own spend; in an agent compacted five times or more every step costs about 15 % more than in
+  one that never was (measured 27 Dec). The larger loss is steps that lead nowhere: five of 41 agents took 63 % of what
+  all of them used. Compaction runs at about 450k tokens
   for every model (`autoCompactWindow` in the operator's user settings, one number and never an entry for one model). An
   agent that will not be used again is never compacted.
 - **The lead's own turns cost the most:** no turns that only restate status; merges, plan edits and pushes in one step.

@@ -85,7 +85,8 @@ builders' next tasks always comes from the second line. If the week's usage runs
   7. [ ] Before the next public release: the whole [list of shaders](Docs/Tasks/Design/Shader_Preparation.md) made on an
      idle machine (36 minutes, last of all, because every change of the core makes it stale), then `--check` in the
      release build.
-- **Visual,** one heavy visualizer job at a time:
+- **Visual,** one heavy visualizer job at a time. Boxes 1 and 4 go to a builder; 2 and 3 are looks and so the lead's
+  own, built while the operator is there to see them, with the dead code in between:
   1. [ ] Both [stepped edges](Docs/Tasks/SideDefects.md) get smooth, the inner ring of a big near bubble and the sheet
      of Bead Me Up: only the edge's own pixels change ([the rule](Docs/Guardrails.md#accepted-looks)).
   2. [ ] Corrections and enhancements of the primitives that stand, each on its own page: Rain Slick's

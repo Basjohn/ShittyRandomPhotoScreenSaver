@@ -1,4 +1,5 @@
-"""A helper that only waits for its own run is refused: each wake reads its whole context again (26 Dec 2026)."""
+"""What the hook tells a helper about its context: a helper that only waits for its own run is refused, because each wake
+reads all of it again (26 Dec 2026), and one past the handover point is told so when it happens (27 Dec 2026)."""
 from __future__ import annotations
 
 import importlib.util
@@ -81,3 +82,44 @@ def test_a_picture_without_a_note_goes_out_with_a_reminder(hook, tmp_path, capsy
     assert not reminded(picture)
     os.utime(picture, (audit.stat().st_mtime + 60,) * 2)      # drawn anew since
     assert reminded(picture)
+
+
+@pytest.fixture
+def helper_at(hook, tmp_path, monkeypatch):
+    """What the hook says at a tool call while the helper ``a1`` stands at so many tokens."""
+    monkeypatch.setattr(hook, "STATE", str(tmp_path / "state.json"))
+    helpers = tmp_path / "session" / "subagents"
+    helpers.mkdir(parents=True)
+
+    def said(tokens, capsys, tool="Bash", agent="a1", **given):
+        answer = {"parentUuid": "x", "type": "assistant", "message": {"usage": {
+            "input_tokens": 3, "cache_read_input_tokens": tokens - 1003, "cache_creation_input_tokens": 1000}}}
+        later = {"type": "api-request-blob", "message": "\"type\":\"assistant\" \"usage\"" + "x" * 400_000}
+        with open(helpers / "agent-a1.jsonl", "a", encoding="utf-8") as transcript:
+            transcript.write("".join(json.dumps(row, separators=(",", ":")) + "\n" for row in (answer, later)))
+        capsys.readouterr()
+        hook.mode_check({"tool_name": tool, "session_id": "s", "agent_id": agent, "tool_input": given or {"command": "git status"},
+                         "transcript_path": str(tmp_path / "session.jsonl")})
+        out = capsys.readouterr().out
+        told = json.loads(out)["hookSpecificOutput"] if out else {}
+        assert "permissionDecision" not in told                     # it is said, never enforced
+        return told.get("additionalContext", "")
+
+    return said
+
+
+def test_a_helper_hears_of_the_handover_when_it_gets_there(helper_at, capsys):
+    assert not helper_at(150_000, capsys)
+    assert "204k" in helper_at(204_000, capsys)
+    assert not helper_at(230_000, capsys)                           # once is enough for a while
+    assert "260k" in helper_at(260_000, capsys)
+    assert not helper_at(110_000, capsys)                           # compacted
+    assert "201k" in helper_at(201_000, capsys)
+
+
+def test_the_lead_hears_of_it_when_it_writes_to_such_a_helper(helper_at, capsys):
+    letter = {"tool": "SendMessage", "agent": None, "message": "One correction: the edge is still stepped.", "to": "a1"}
+    assert not helper_at(120_000, capsys, **letter)
+    assert "a1 holds 240k" in helper_at(240_000, capsys, **letter)
+    assert not helper_at(240_000, capsys, **{**letter, "to": "somebody else"})
+    assert not helper_at(240_000, capsys, agent=None)               # the lead's own commands say nothing about it
