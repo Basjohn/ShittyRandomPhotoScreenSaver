@@ -138,24 +138,25 @@ ninth of a second that costs most. Another song has other moments. Evidence:
 | Ember Drift | Extruded Bubble | 34 | 43 |
 | Kelp Cathedral Soft Focus | Extruded Bubble | 36 | 41 |
 | Kelp Cathedral | Extruded Bubble | 34 | 40 |
-| Rain Slick | Waveform | 38 | 39 |
 | Indie Gogo | Extruded Bubble | 30 | 36 |
+| Rain Slick | Waveform | 34 (38 before its mode's cuts) | 35 (39) |
 | Abyssal Lanterns | Extruded Bubble | 24 | 34 |
 | Abyss | Extruded Bubble | 29 | 33 |
-| Night Drive | Waveform | 30 | 32 |
-| Silk Bands | Waveform | 30 | 31 |
 | Looking Down | Extruded Bubble | 23 | 29 |
 | Amber Night | Concrete Rain | 26 | 28 |
 | Soft Rays | Extruded Bubble | 21 | 28 |
+| Night Drive | Waveform | 27 (30) | 28 (32) |
 | Spire Garden | Neon Lake | 26 | 26 |
-| Bead Me Up | Waveform | 25 | 26 |
 | Deep Water | Extruded Bubble | 19 | 25 |
 | Back Alley | Concrete Rain | 22 | 24 |
+| Silk Bands | Waveform | 23 (30) | 24 (31) |
+| Bead Me Up | Waveform | 20 (25) | 21 (26) |
 
 Read for .9 s before the bass only: Neon Lake: Crescent Gap 26, Synthwave Dawn 24, Signal Shore 20, Synthwave Smooth 20,
-Synthwave 19, Cloud Haven 19, Rainfall Echo 15; Waveform: Aurora Lake 24, Teal and Ember 20, Complete Scene 17, Sunset
-Swell 17, Deep Sea Gold 16, Neon Tide 15, Violet Ice 14, Shadow Theatre 14. The light modes, their first preset: Spline
-Curve, Bubble and Oscilloscope 2, Sphere, Extruded Spectrum and Spectrum 1.
+Synthwave 19, Cloud Haven 19, Rainfall Echo 15; Waveform, after [its
+cuts](../Tasks/Performance.md#8w-waveform-reference): Aurora Lake 19, Teal and Ember 16, Sunset Swell 14, Complete Scene
+13, Deep Sea Gold 13, Neon Tide 12, Violet Ice 12, Shadow Theatre 12. The light modes, their first preset: Spline Curve,
+Bubble and Oscilloscope 2, Sphere, Extruded Spectrum and Spectrum 1.
 
 - **Extruded Bubble is the mode that swells with the music, by its glass:** Night Water goes from 19 to 65 % as its bass
   bubble grows (20 to 71 before its glass's first cut, 27 Dec). Its step `shells` is nearly half of the card's work
@@ -169,10 +170,10 @@ The rest was read before the bass, .9 s each:
 | The heaviest otherwise, percent | Native 4K | DLSS Quality 4K | FSR Quality 4K | Native 1080p | Native 960x540 |
 | --- | --- | --- | --- | --- | --- |
 | Ice Passage | 45 | 34 | 34 | 20 | 12 |
-| Rain Slick | 38 | none | none | 14 | 6 |
+| Rain Slick | 35 | none | none | 13 | 5 |
 | Canopy Cut | 37 | 23 | 24 | 15 | 8 |
 | Kelp Cathedral Soft Focus | 30 | 23 | 23 | | |
-| Night Drive | 30 | none | none | 13 | |
+| Night Drive | 27 | none | none | 12 | |
 | Amber Night, street finished | 25 | 21 | 22 | | |
 
 - **Ice Passage does not shrink as it should:** at a sixteenth of the pixels it still takes a quarter. About 1 ms of its

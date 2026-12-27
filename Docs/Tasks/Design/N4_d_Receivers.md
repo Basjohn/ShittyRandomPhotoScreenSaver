@@ -60,9 +60,9 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
   - *Music.* Ripples alone: a steady level and a beat's burst, each its own control. Pools, edges and stones never move.
   - *Controls.* Puddles (0: off, and the picture is today's), Puddle Size, Shore Roughness, Ripples (quiet to beat, one
     range like every other such pair).
-  - *Limits.* The floor's program has its mirror picture already on Vulkan; the field is drawn once into the floor cache
-    (ABI 60) while the camera holds. Ceiling: 0.4 ms at 4K over the same scene with Soft Mirror, still camera; 0.7 ms
-    turning. OpenGL shares the shader and draws them too, with Streaks.
+  - *Limits.* The floor's program has its mirror picture already on Vulkan; the field is worked out per pixel each
+    frame, which costs nothing that shows. Ceiling: 0.4 ms at 4K over the same scene with Soft Mirror, still camera; 0.7
+    ms turning. OpenGL shares the shader and draws them too, with Streaks.
   - *Judged by* the plate beside it, whole shape first, and the operator's "car lights over wet asphalt".
 - [~] **Built 22 Dec, a candidate** (`rendering/gl_programs/wet_ground.py`, `puddle_values` in `waveform_plan.py`), with
   **Preset 12 Rain Slick**: lime and violet ribbons, Soft Mirror, Puddles 52%. Stills in
@@ -88,8 +88,9 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
   - Left: a thin broken rim of colour along the waterline, rain rings on the pools (N6.1's field), form on the near
     right bank, the lone boulder on its edge.
   - [The cost at 4K](../../Reference/Benchmarks.md#what-each-visualizer-costs), camera still (26 Dec): 5.05 ms for the
-    whole picture, 2.1 of them the stones. The field is worked out per pixel each frame, and that is the largest exact
-    saving Waveform has: draw it once into the floor cache (the core's line in the [plan](../../../Current_Plan.md), 4).
+    whole picture, 2.1 of them the stones. Measured on 27 Dec, the card held at its clocks: 3.83 ms, 1.4 of them the
+    stones. The field itself costs nothing that shows; the dry ground's stones beside it cost .25 ms, and [kept while
+    the camera holds](../Performance.md#8w-waveform-reference) they moved a pixel, so they are worked out each frame.
     Turning is not timed.
 - [ ] Implement the [demonstration controls and review](README.md#shared-proof-for-primitive-sheets) for wet/dry
   material, placement and independent sustained/transient breakup. Prove moving ribbons change their reflections while
