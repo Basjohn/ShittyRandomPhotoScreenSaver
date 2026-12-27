@@ -134,8 +134,8 @@
           0.6689655172413792
         ],
         "extruded_bubble_small_pulse": [
-          0.12,
-          0.4227969348659005
+          0.2,
+          0.55
         ],
         "extruded_bubble_sustained": 0.6,
         "extruded_bubble_smoothing": 0.6008146639511202,

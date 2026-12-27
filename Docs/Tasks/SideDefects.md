@@ -31,6 +31,9 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
         of the old kind).
       - *The jerk as a bubble begins to shrink:* 30, 32, 7 px/s a step. **Soft Fall**, a control of its own beside
         Decay, 30 % there and 0 everywhere else.
+      - *What one sees beat:* the small kind kicks with the drums, the big kind breathes with the passage. Of the ten
+        bubbles that look largest four in five are small ones in Preset 1 and a third to a half here, by the scene's own
+        mix, which is the operator's. Its Small Bubble Pulse is Preset 1's now (.20 to .55, it was .12 to .42).
       - Presets 1 to 12 give the same snapshots to the bit.
 - [ ] **A bubble before the lens may cover half the view on a loud beat.**
       R-219 fades a bubble that takes more than 0.30 of the view (gone at 0.52), but by its steady radius (on purpose: a
