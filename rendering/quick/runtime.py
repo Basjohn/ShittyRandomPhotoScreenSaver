@@ -234,6 +234,7 @@ class QuickDisplayRuntime(QObject):
         )
         self._scene.apply_input_state(self._input.input_state)
         self._transition.run_changed.connect(self._scene.set_transition_run)
+        self._scene.transition_first_frame.connect(self._on_transition_first_frame)
         self._input.input_state_changed.connect(self.input_state_changed.emit)
         self._input.exit_requested.connect(self.exit_requested.emit)
         self._input.previous_image_requested.connect(self.previous_requested.emit)
@@ -714,6 +715,7 @@ class QuickDisplayRuntime(QObject):
 
         run = self.transition_controller.start(
             request,
+            waiting=self.scene_controller.tells_transition_first_frame,
             on_finalized=_finalize_destination,
         )
         # What follows the photograph (a reflecting Visualizer's wallpaper) changes with the
@@ -721,6 +723,16 @@ class QuickDisplayRuntime(QObject):
         self.scene_controller.announce_incoming_image(request.destination_image, request.duration_ms / 1000.0)
         self.transition_started.emit(run)
         return run
+
+    def _on_transition_first_frame(self, run: TransitionRun, first_frame_ns: int) -> None:
+        """The scene drew the waiting run's first frame (or can no longer draw one): its course begins there."""
+
+        if self._transition is not None:
+            self._transition.begin_if_current(
+                run_id=run.run_id,
+                runtime_generation=run.request.runtime_generation,
+                first_frame_ns=first_frame_ns,
+            )
 
     def cancel_transition(self, *, reason: str) -> bool:
         if self._phase in (QuickRuntimePhase.RETIRING, QuickRuntimePhase.RETIRED):

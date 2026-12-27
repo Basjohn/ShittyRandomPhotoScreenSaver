@@ -89,8 +89,8 @@ class _Host:
             start_transition=lambda request: self.started.append((index, request)),
             has_running_transition=lambda: False,
             transition_logical_size=lambda: (float(width), float(height)),
-            schedule_transition_warm_step=lambda tid, params, reporter, ticket:
-                (self.warmed.append((index, tid, dict(params), ticket)) or True),
+            schedule_transition_warm_step=lambda spec, reporter, ticket:
+                (self.warmed.append((index, spec.transition_id, dict(spec.parameters), ticket)) or True),
             cancel_transition_warm_up=lambda: None,
         )
 

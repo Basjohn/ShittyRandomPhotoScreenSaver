@@ -13,7 +13,7 @@ import tempfile
 import time
 import traceback
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -118,7 +118,9 @@ def verdict(checks: dict, facts: dict) -> dict:
 @dataclass(frozen=True)
 class Harness:
     """``rounds``: name -> (what runs it with the bench, the APIs it runs on). ``bake``: (folder, the rounds asked for) ->
-    the packs by name. ``evidence``: the folder under ``.artifacts/evidence/native_core``. ``title``: the verdict's."""
+    the packs by name. ``evidence``: the folder under ``.artifacts/evidence/native_core``. ``title``: the verdict's.
+    ``reported``: round -> the fault it makes on purpose (``vk_validation.HARNESS_ARTEFACTS``); under the layer it passes
+    only if the layer says so."""
 
     script: Path
     doc: str
@@ -126,6 +128,7 @@ class Harness:
     evidence: str
     rounds: Mapping[str, tuple[Callable, tuple[str, ...]]]
     bake: Callable[[Path, tuple[str, ...]], dict]
+    reported: Mapping[str, str] = field(default_factory=dict)
 
 
 def _child(harness: Harness, args) -> dict:
@@ -195,6 +198,12 @@ def _child(harness: Harness, args) -> dict:
                                         "per_phase": messages.get("per_phase"),
                                         **{k: v for k, v in summary.items() if k != "groups"},
                                         "attribution": summary["groups"]}
+                for name, fault in harness.reported.items():
+                    if name in names and record["validation"]["layer_loaded"] and record[name].get("checks"):
+                        seen = any(g["qt_defect"] == fault and g["phase"] == f"{harness.evidence} {name}"
+                                   and g["id"].startswith("SYNC-HAZARD") for g in summary["groups"])
+                        record[name]["checks"]["the_layer_reports_it"] = seen
+                        record[name]["pass"] = record[name]["pass"] and seen
             del engine
     return record
 

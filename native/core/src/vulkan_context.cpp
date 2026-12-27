@@ -434,6 +434,8 @@ QAtomicInt g_withoutIndependentBlend { 0 };
 // D6 / N6.7 readiness (ABI 50), harness only: the next devices made as if the device offered no VK_EXT_mesh_shader
 // (setDeviceWithoutMeshShader, the probe's negative control).
 QAtomicInt g_withoutMeshShader { 0 };
+// ABI 98, harness only: the same for what the upscalers ask for (setDeviceWithoutUpscalerExtensions).
+QAtomicInt g_withoutUpscalerExtensions { 0 };
 // ABI 88, harness only: the next devices made as if the graphics family had one queue (setDeviceWithOneGraphicsQueue).
 QAtomicInt g_oneGraphicsQueue { 0 };
 
@@ -1184,7 +1186,7 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admiss
     QByteArrayList upscalersLack;
     for (const QByteArray &w : upscalerDeviceExtensions(quint64(reinterpret_cast<quintptr>(vk)),
                                                         quint64(reinterpret_cast<quintptr>(physDev)), props.vendorID)) {
-        if (!available.contains(w))
+        if (!available.contains(w) || g_withoutUpscalerExtensions.loadAcquire() != 0)
             upscalersLack.append(w);
         else if (!extensions.contains(w))
             extensions.append(w);
@@ -1691,6 +1693,11 @@ void setDeviceWithoutIndependentBlend(bool without)
 bool deviceWithoutIndependentBlend()
 {
     return g_withoutIndependentBlend.loadAcquire() != 0;
+}
+
+void setDeviceWithoutUpscalerExtensions(bool without)
+{
+    g_withoutUpscalerExtensions.storeRelease(without ? 1 : 0);
 }
 
 void setDeviceWithoutMeshShader(bool without)

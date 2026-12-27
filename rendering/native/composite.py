@@ -81,6 +81,8 @@ class ContentStatus(NamedTuple):
     prime_skipped: int = 0
     prime_edges: int = 0
     prime_unfinished: int = 0
+    # ABI 98: whether the last drawn record drew the program the content was last given (a transition's first frame).
+    program_drawn: bool = False
 
 
 class ContentTraceIdentity(NamedTuple):
@@ -266,7 +268,7 @@ class CompositeItem:
         if status is None:
             return None
         return ContentStatus(int(status[0]), int(status[1]), int(status[2]), bool(status[3]),
-                             *(int(value) for value in status[4:]))
+                             *(int(value) for value in status[4:24]), *(bool(value) for value in status[24:25]))
 
     def enable_trace_identity(self, enabled: bool) -> None:
         """Explicit frame trace only: track this source's next admitted packets, without requesting a frame."""

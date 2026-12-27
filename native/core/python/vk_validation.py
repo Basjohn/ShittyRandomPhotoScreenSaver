@@ -55,9 +55,15 @@ HARNESS_ARTEFACTS = {
          "makes for a lost device runs on one the driver never lost, which the spec forbids. Checkpoint audit 11 M1 "
          "(the lead's decision, 21 Nov). Excused only in the phases 'n36 lost', 'n36 retry', 'n36 mesh', "
          "'n36 window_lost' and 'n36 window_retry'; anywhere else (a real loss, any other harness) it is counted.",
+    "M": "SYNC-HAZARD-READ-AFTER-WRITE at a mesh draw: mesh_shader_check's round 'unready' records a run whose mesh stages "
+         "read what the record has just written without the barrier before it (the control skip_mesh_reads_ready). That "
+         "round passes only where the layer says so; anywhere else it is counted.",
 }
 #: The phases each harness artefact is excused in (exact phase names, never a substring).
-HARNESS_ARTEFACT_PHASES = {"E": ("n36 lost", "n36 retry", "n36 mesh", "n36 window_lost", "n36 window_retry")}
+HARNESS_ARTEFACT_PHASES = {"E": ("n36 lost", "n36 retry", "n36 mesh", "n36 window_lost", "n36 window_retry"),
+                           "M": ("mesh_shaders unready",)}
+#: What follows from the same missing barrier for an image: it would have been brought into the layout the mesh stage reads.
+_UNREADY_LAYOUTS = ("UNASSIGNED-vkCmdExecuteCommands-commandBuffer-00001", "VUID-VkImageMemoryBarrier-oldLayout-01197")
 
 #: Messages a graphics vendor's library causes with objects of its own, inside its own call; excused in every phase, and only
 #: where the id, the image and the caller all fit (``classify_group``).
@@ -132,6 +138,9 @@ def classify_group(g: dict) -> str | None:
     qt_call = "Qt6Gui.dll" in callers[:2]
     if gid == "VUID-vkGetDeviceFaultInfoEXT-device-07336" and callers[:1] == ["_srpss_native_core.pyd"]:
         return "E"
+    if gid == "SYNC-HAZARD-READ-AFTER-WRITE" and "vkCmdDrawMeshTasks" in msg or (
+            gid in _UNREADY_LAYOUTS and g.get("phase") in HARNESS_ARTEFACT_PHASES["M"]):
+        return "M"
     if gid == "VUID-VkImageCreateInfo-initialLayout-12478" and callers[:1] == ["Qt6Gui.dll"]:
         return "A"
     if (gid == "SYNC-HAZARD-WRITE-AFTER-WRITE" and qt_call and "vkCmdBeginRenderPass" in msg

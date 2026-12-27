@@ -329,9 +329,9 @@ def test_content_status_reads_the_cores_values_in_order():
     from rendering.native.composite import CompositeItem, ContentStatus
 
     module = _source("module.cpp")
-    assert 'Py_BuildValue("(LLLOLLLLLLLLLLLLLLLLLLLL)"' in module          # ABI 59: twenty-four values
+    assert 'Py_BuildValue("(LLLOLLLLLLLLLLLLLLLLLLLLO)"' in module         # ABI 98: twenty-five values
     values = (5, 1, 0, False, 3, 2, 14, 6, 13, 90_000_000, 40_000_000, 9, 4, 13, 7, 30, 250_000_000,
-              11, 3_000_000_000, 2, 1, 1, 23, 1)
+              11, 3_000_000_000, 2, 1, 1, 23, 1, True)
     core = SimpleNamespace(composite_content_status=lambda handle: values)
     status = CompositeItem(core, 7).content_status()
     assert status == ContentStatus(draws=5, failures=1, refused_run=0, failing=False, binds=3, drawn_bind=2,
@@ -339,15 +339,17 @@ def test_content_status_reads_the_cores_values_in_order():
                                    max_create_ns=40_000_000, fast_creates=9, warm_build=4, build_units=13,
                                    warm_records=7, total_created=30, total_create_ns=250_000_000, primed=11,
                                    prime_ns=3_000_000_000, prime_waits=2, prime_fallbacks=1, prime_skipped=1,
-                                   prime_edges=23, prime_unfinished=1)
+                                   prime_edges=23, prime_unfinished=1, program_drawn=True)
     # A module before ABI 59 (seventeen values): the prime fields read 0; before M2 (twelve): the build fields too.
     m2 = CompositeItem(SimpleNamespace(composite_content_status=lambda handle: values[:17]), 7).content_status()
     assert m2 == status._replace(primed=0, prime_ns=0, prime_waits=0, prime_fallbacks=0, prime_skipped=0,
-                                 prime_edges=0, prime_unfinished=0)
+                                 prime_edges=0, prime_unfinished=0, program_drawn=False)
     old = CompositeItem(SimpleNamespace(composite_content_status=lambda handle: values[:12]), 7).content_status()
     assert old == m2._replace(warm_build=0, build_units=0, warm_records=0, total_created=0, total_create_ns=0)
-    # The order the module builds: binds and the drawn bind first, the build's timings, M2's fields, then ABI 59's.
-    order = re.search(r",\s*".join(rf"\(long long\)s\.{name}" for name in _STATUS_ORDER) + r"\)", module)
+    # The order the module builds: binds and the drawn bind first, the build's timings, M2's fields, ABI 59's, then
+    # whether the newest program was drawn.
+    order = re.search(r",\s*".join(rf"\(long long\)s\.{name}" for name in _STATUS_ORDER)
+                      + r", programDrawn \? Py_True : Py_False\)", module)
     assert order is not None
     assert CompositeItem(SimpleNamespace(composite_content_status=lambda handle: None), 7).content_status() is None
 

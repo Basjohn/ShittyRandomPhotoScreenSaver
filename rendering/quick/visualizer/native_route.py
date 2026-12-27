@@ -32,12 +32,15 @@ new frame). Each is armed for one firing and re-runs the item's update.
 from __future__ import annotations
 
 import dataclasses
+import functools
+import importlib
 import struct
 import sys
 import threading
 import uuid
 import weakref
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Callable, NamedTuple
 
 from PySide6.QtCore import QCoreApplication, QObject
@@ -906,6 +909,50 @@ def _discard_waveform() -> None:
         prefetch.discard()
 
 
+#: The modules a mode's first drawn record loads inside its functions: the ones of every mode, then the mode's own. The
+#: GUI thread otherwise imports them at the Visualizer's first presentation, which falls into the start's own transition
+#: (Current_Plan.md, the core's item 7: about 40 of that presentation's 65 ms with Extruded Bubble, one frame of 80 to
+#: 150). A mode without a list of its own has the first ones alone.
+FIRST_DRAW_MODULES: tuple[str, ...] = (
+    "widgets.spotify_visualizer.mode_capabilities", "rendering.quick.visualizer.render_contract",
+    "widgets.spotify_visualizer.shaders", "rendering.quick.visualizer.implementations.spectrum",
+    "rendering.native.scene_targets", "rendering.quick.visualizer.framed_view")
+MODE_FIRST_DRAW_MODULES: dict[str, tuple[str, ...]] = {
+    "extruded_bubble": (
+        "rendering.native.extruded_bubble_upscale", "rendering.quick.visualizer.implementations.extruded_bubble",
+        "rendering.gl_programs.extruded_bubble_shelf_net", "rendering.gl_programs.extruded_bubble_shelf_slabs",
+        "rendering.gl_programs.extruded_bubble_shelf", "rendering.gl_programs.extruded_bubble_ice_sheet",
+        "rendering.gl_programs.extruded_bubble_ice_lumps",
+        "rendering.quick.visualizer.implementations.extruded_bubble_drift_solver"),
+    "shockwave_grid": (
+        "rendering.native.shockwave_grid_program", "rendering.quick.visualizer.implementations.shockwave_grid",
+        "rendering.native.shockwave_grid_shaders"),
+}
+
+
+def parameters_snapshot(parameters: Any) -> Any:
+    """What a mode's ``variant_of`` reads of a drawn snapshot, where only its parameters are known yet."""
+    return SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters)))
+
+
+def _prepare_first_draw(mode_id: str, parameters: Any) -> None:
+    """The pool's work for any mode: the modules above, then the shader packs of the program ``parameters`` ask for (the
+    mode's drawn parameters where the caller has them, else None): built here, its result dropped, so the GUI thread's own
+    build takes its packs from memory. A mode whose variant asks for more than its parameters reads its packs itself."""
+    for name in (*FIRST_DRAW_MODULES, *MODE_FIRST_DRAW_MODULES.get(mode_id, ())):
+        importlib.import_module(name)
+    entry = GENERIC_MODE_PROGRAM_VARIANTS.get(mode_id)
+    if entry is None or parameters is None:
+        return
+    variant_of, program = entry
+    try:
+        variant = variant_of(parameters_snapshot(parameters))
+    except (AttributeError, KeyError):
+        logger.debug("[NATIVE_ROUTE] %s's program is not known from its parameters alone", mode_id, exc_info=True)
+        return
+    program(variant)
+
+
 #: What a mode's preparation holds until its program takes it: dropped when another mode's activation is requested,
 #: and by ``release_preparations`` once the requesting owner's transition settles (committed or abandoned) or it
 #: retires (audit 8 Dec, M1: an abandoned request held ~25 MB of floor maps).
@@ -935,27 +982,30 @@ def release_preparations() -> None:
         discard()
 
 
-def prepare_mode(mode_id: str, thread_manager: Any | None) -> bool:
-    """Start ``mode_id``'s preparation (``MODE_PREPARE``) on ``thread_manager``'s IO pool; nothing for a mode without
-    one, or without a manager (the program then does that work itself, as before). Its failure is logged and changes
-    nothing in the same way. Every other mode's untaken preparation is dropped first (``MODE_DISCARD``). True when a
-    preparation started (its owner releases it once its transition settles: ``release_preparations``)."""
+def prepare_mode(mode_id: str, thread_manager: Any | None, parameters: Any = None) -> bool:
+    """Start ``mode_id``'s preparation on ``thread_manager``'s IO pool: what its first draw loads and reads
+    (``_prepare_first_draw``) and its own first-entry work (``MODE_PREPARE``). Nothing without a manager (the first draw
+    then does that work itself, as before). Its failure is logged and changes nothing in the same way. Every other mode's
+    untaken preparation is dropped first (``MODE_DISCARD``). True when a preparation that holds something started (its
+    owner releases it once its transition settles: ``release_preparations``)."""
     for other, discard in MODE_DISCARD.items():
         if other != str(mode_id):
             discard()
-    prepare = MODE_PREPARE.get(str(mode_id))
-    if prepare is None or thread_manager is None:
+    if thread_manager is None:
         return False
-    work = prepare()
+    prepare = MODE_PREPARE.get(str(mode_id))
+    own = None if prepare is None else prepare()
 
     def run() -> None:
-        try:
-            work()
-        except Exception:
-            logger.exception("[NATIVE_ROUTE] %s's preparation failed (its program does that work itself)", mode_id)
+        for work in (functools.partial(_prepare_first_draw, str(mode_id), parameters), own):
+            try:
+                if work is not None:
+                    work()
+            except Exception:
+                logger.exception("[NATIVE_ROUTE] %s's preparation failed (its first draw does that work itself)", mode_id)
 
     thread_manager.submit_io_task(run)
-    return True
+    return own is not None
 
 
 def waveform_resources(snapshot: Any) -> tuple[Any, Callable[[Any], None]]:

@@ -220,8 +220,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        Rain lighter, DLSS with its light model.
     6. [ ] What is left of a [resize](Docs/Tasks/NativeCoreOneBuild.md#beside-step-1): a slow drag that costs 1.1 to 1.6
            ms a frame more (1d), and the one long frame that makes the settled feature (35 to 45 ms with DLSS).
-    7. [ ] A transition is seen from its first frame (the audit's 3: its clock with the shaders' lists, then the photos
-       that are copied whole).
+    7. [~] A transition is seen from its first frame ([the audit's
+           3](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md#3-the-start-of-a-transition)): built with ABI 98 on 27
+           Dec. A run begins with its first drawn frame and lasts its whole time, the next one is drawn once out of
+           sight while the photo before it stands, and the photos are no longer copied. What the start's own transition
+           still waits for is a [side defect](Docs/Tasks/SideDefects.md).
     8. [ ] The native checks' halves that compare with the old stage (12, about 1,500 lines), with `tools/gl_reference/`
        (27 files, 5,700 lines) and their tests, once the ice preset is in main, because two labs are its builder's (the
        [Python audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4). With them the code that stored

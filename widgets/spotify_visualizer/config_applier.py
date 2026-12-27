@@ -395,6 +395,14 @@ def extruded_bubble_parameters(widget: Any, now_ts: float | None = None) -> Dict
     return values
 
 
+def drawn_parameters(owner: Any, mode_id: str) -> Dict[str, object] | None:
+    """``mode_id``'s parameters as ``owner`` (the presentation state) holds them now, for work done ahead of its first
+    frame; None for a mode whose parameters are not made here."""
+    read = {"shockwave_grid": shockwave_grid_parameters, "extruded_bubble": extruded_bubble_parameters,
+            "concrete_rain": concrete_rain_parameters, "extruded_spectrum": extruded_spectrum_parameters}.get(mode_id)
+    return None if read is None else read(owner)
+
+
 def concrete_rain_parameters(widget: Any, now_ts: float | None = None, admission: Any = None) -> Dict[str, object]:
     """Concrete Rain's parameters from the presentation owner, with the live orbit evaluated at the capture's
     ``now_ts`` (``admission``: the capture's ``CameraAdmissionMemo``)."""

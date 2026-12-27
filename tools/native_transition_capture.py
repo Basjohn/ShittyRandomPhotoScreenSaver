@@ -214,7 +214,6 @@ class NativeTransitionCapture:
             self._frames(1)
         if self.layer._fields_pending:
             raise RuntimeError(f"{run.request.transition_id}: the run's fields did not commit")
-        self.layer._clock_offset_ns = 0                 # the capture holds the run's clock itself
         self._frames(2)
         self._run = run
 

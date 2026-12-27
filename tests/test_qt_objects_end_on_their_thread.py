@@ -371,11 +371,12 @@ def test_a_closed_background_item_leaves_no_edge_receiver(monkeypatch):
     monkeypatch.setattr(registry, "next_quick_transition_warm_unit", lambda _name: lambda: ran.append(1))
     monkeypatch.setattr(item, "window", lambda: window)
     before = _receivers()
-    assert item.schedule_warm_step("crumble", {}, reporter, 1)
+    crumble = SimpleNamespace(transition_id="crumble", parameters=())
+    assert item.schedule_warm_step(crumble, reporter, 1)
     assert _receivers() == before + 1
     item.close_native_layer()
     assert _receivers() == before
-    assert not item.schedule_warm_step("crumble", {}, reporter, 2)      # closed: it arms no other
+    assert not item.schedule_warm_step(crumble, reporter, 2)            # closed: it arms no other
     window.afterRendering.emit()
     assert _receivers() == before and ran == []
 
