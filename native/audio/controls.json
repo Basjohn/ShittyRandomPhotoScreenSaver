@@ -3136,11 +3136,32 @@
     "test": "night_mode_gives_every_section_of_a_song_one_level"
   },
   {
-    "name": "night: a lift that has no time turns back earlier",
+    "name": "night: a place that would move for longer than it holds its level gets none",
     "file": "src/sound/night.cpp",
-    "code": "if (there <= leaves) {",
-    "without": "if (there <= leaves || ends > 0.0) {",
-    "test": "what_is_shorter_than_a_section_and_what_nobody_would_tell_apart_moves_nothing"
+    "code": "constexpr double kWays = 0.5;",
+    "without": "constexpr double kWays = 9.0;",
+    "test": "a_place_that_would_move_for_longer_than_it_holds_its_level_gets_none_of_its_own"
+  },
+  {
+    "name": "night: it goes to the neighbour whose level is nearer",
+    "file": "src/sound/night.cpp",
+    "code": "join(apart(worst - 1) <= apart(worst) ? worst - 1 : worst);",
+    "without": "join(apart(worst - 1) <= apart(worst) ? worst : worst - 1);",
+    "test": "a_place_that_would_move_for_longer_than_it_holds_its_level_gets_none_of_its_own"
+  },
+  {
+    "name": "night: silence stays silence beside a song that has its level",
+    "file": "src/sound/night.cpp",
+    "code": "parts[i].isSilent == parts[i + 1].isSilent ?",
+    "without": "parts[i].gain < 1e9 ?",
+    "test": "a_place_that_would_move_for_longer_than_it_holds_its_level_gets_none_of_its_own"
+  },
+  {
+    "name": "night: a way that lies in silence is no way",
+    "file": "src/sound/night.cpp",
+    "code": "return i < parts.size() && !parts[i].isSilent;",
+    "without": "return i < parts.size();",
+    "test": "a_place_that_would_move_for_longer_than_it_holds_its_level_gets_none_of_its_own"
   },
   {
     "name": "night: an album has one loudness",

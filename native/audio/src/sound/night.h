@@ -13,8 +13,9 @@ namespace srpss_audio {
 // All of it is planned before the song is heard. The song is cut where it changes itself, into sections of eight seconds at
 // least, and each of them gets one level. Inside a section nothing moves: a beat, a phrase and a fade stay as they were
 // mixed. Between two of them the level goes over slowly, down before the loud one begins and up once the quiet one has
-// begun. What is nearly silent is lifted less and silence not at all, no section is lifted so far that the limiter would
-// have to work, and a song that dies away does so at the level it has.
+// begun. A place that would move for longer than it holds its level gets none of its own. What is nearly silent is lifted
+// less and silence not at all, no section is lifted so far that the limiter would have to work, and a song that dies away
+// does so at the level it has.
 //
 // This is that plan for one song. It hangs on the place in the song and on nothing else.
 class NightPlan {
@@ -22,8 +23,8 @@ public:
     static constexpr double kPace = 3.0; // dB a second at most
 
     struct Section {
-        double begins = 0.0;   // seconds into the song. The first one begins at 0, the last one has no end, each of the others
-                               // is eight seconds long at least
+        double begins = 0.0;   // seconds into the song. The first one begins at 0, the last one has no end, and in each of
+                               // them there is time for the ways over that lie in it
         double gain = 0.0;     // dB, 12 at most, up or down
         bool isSilent = false; // nobody hears it, so the gain comes to it and goes from it inside
     };
