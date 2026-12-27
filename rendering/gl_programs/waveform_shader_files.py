@@ -99,6 +99,7 @@ def _bodies() -> dict[str, str]:
         "waveform_fog_integrate": FOG_INTEGRATE_COMPUTE,
         "waveform_give_section": waveform_floor_give.FLOOR_GIVE_SECTION_COMPUTE,
         "waveform_give_blur": waveform_floor_give.FLOOR_GIVE_BLUR_COMPUTE,
+        "waveform_give_reach": waveform_floor_give.FLOOR_GIVE_REACH_COMPUTE,
         "waveform_smoke_source": waveform_smoke.SOURCE,
         "waveform_smoke_carry": waveform_smoke.CARRY,
         "waveform_smoke_vertex": waveform_smoke.VERTEX,
@@ -143,6 +144,8 @@ PASS_FILES = (
     ("waveform_floor.frag", "waveform_floor_fragment", "floor"),
     ("waveform_floor_shadowed.frag", "waveform_floor_fragment", "floor"),
     ("waveform_floor_prepass.frag", "waveform_floor_fragment", "floor_prepass"),
+    ("waveform_floor_prepass_cache.vert", "waveform_floor_vertex", "floor_prepass_cache"),
+    ("waveform_floor_prepass_cache.frag", "waveform_floor_fragment", "floor_prepass_cache"),
     ("waveform_floor_cache.vert", "waveform_floor_vertex", "floor_cache"),
     ("waveform_floor_cache.frag", "waveform_floor_fragment", "floor_cache"),
     ("waveform_stones.vert", "waveform_stones_vertex", "stones"),
@@ -160,6 +163,7 @@ PASS_FILES = (
     ("waveform_fog_integrate_mirror.comp", "waveform_fog_integrate", "integrate_mirror"),
     ("waveform_give_section.comp", "waveform_give_section", "give_section"),
     ("waveform_give_blur.comp", "waveform_give_blur", "give_blur"),
+    ("waveform_give_reach.comp", "waveform_give_reach", "give_reach"),
     ("waveform_smoke_source.comp", "waveform_smoke_source", "smoke_source"),
     ("waveform_smoke_carry.comp", "waveform_smoke_carry", "smoke_carry"),
     ("waveform_smoke.vert", "waveform_smoke_vertex", "smoke"),
@@ -253,11 +257,17 @@ FILE_DEFINES = {name: ("SRPSS_NO_EMISSION", "SRPSS_GL_FORM_TARGET") for name in 
     "waveform_ribbon_light_mirror.frag", "waveform_strays_mirror.frag", "waveform_bursts_mirror.frag",
     "waveform_bead_glow_mirror.frag", "waveform_sky_mirror.frag", "waveform_ribbon_behind.frag",
     "waveform_smoke_mirror.frag")}
-FILE_DEFINES["waveform_floor_prepass.frag"] = ("SRPSS_NO_EMISSION", "SRPSS_NO_DEPTH", "SRPSS_GL_FORM_TARGET")
+#: ``SRPSS_NO_WATER``: what a pass draws of the floor knows nothing of the water on it (the pre-pass, both caches).
+FILE_DEFINES["waveform_floor_prepass.frag"] = ("SRPSS_NO_EMISSION", "SRPSS_NO_DEPTH", "SRPSS_GL_FORM_TARGET", "SRPSS_NO_WATER",
+                                               "SRPSS_PREPASS", "SRPSS_GIVE_REACH")
+#: What it reads of the maps, kept on its own pixels: its own text up to there, its three r32f outputs; like the floor's
+#: cache its mesh is clipped away while nothing reads it.
+FILE_DEFINES["waveform_floor_prepass_cache.vert"] = ("SRPSS_GL_FORM_TARGET", "SRPSS_FLOOR_CACHE")
+FILE_DEFINES["waveform_floor_prepass_cache.frag"] = (*FILE_DEFINES["waveform_floor_prepass.frag"][:-1], "SRPSS_PREPASS_CACHE")
 #: The floor cache (8.W): its four r32f outputs (``SRPSS_FLOOR_CACHE``), no emission, no depth, on the scene's own pixel
 #: grid (the core's row order and the item's clip, as the floor's: its texelFetch reads the texel the cache wrote).
 FILE_DEFINES["waveform_floor_cache.vert"] = ("SRPSS_FLOOR_CACHE",)
-FILE_DEFINES["waveform_floor_cache.frag"] = ("SRPSS_NO_EMISSION", "SRPSS_NO_DEPTH", "SRPSS_FLOOR_CACHE",
+FILE_DEFINES["waveform_floor_cache.frag"] = ("SRPSS_NO_EMISSION", "SRPSS_NO_DEPTH", "SRPSS_NO_WATER", "SRPSS_FLOOR_CACHE",
                                              "SRPSS_SCENE_ITEM_ONLY")
 #: The passes into the targets only the floor samples (the planar reflection, the pre-pass: explicit-size, never read
 #: by the core) keep OpenGL's memory rows on the core too (``SRPSS_GL_FORM_TARGET``: no row turn,
@@ -273,9 +283,11 @@ FILE_DEFINES.update({name: ("SRPSS_SCENE_ITEM_ONLY",) for name in (
     "waveform_ribbon_body.frag", "waveform_ribbon_body_sorted.frag", "waveform_ribbon_light.frag",
     "waveform_strays.frag", "waveform_bursts.frag", "waveform_beads.frag", "waveform_bead_glow.frag",
     "waveform_sky.frag", "waveform_stones.frag", "waveform_smoke.frag")})
-#: The scene's floor: it mirrors the cloth, and under a casting key light (N4.h) it reads the light map as well.
-FILE_DEFINES["waveform_floor.frag"] = ("SRPSS_SCENE_ITEM_ONLY", "SRPSS_CLOTH_MIRROR")
-FILE_DEFINES["waveform_floor_shadowed.frag"] = ("SRPSS_SCENE_ITEM_ONLY", "SRPSS_CLOTH_MIRROR", "SRPSS_FLOOR_SHADOW")
+#: The scene's floor: it mirrors the cloth, and under a casting key light (N4.h) it reads the light map as well. It and its
+#: pre-pass ask how far a yielding floor's dents reach (``SRPSS_GIVE_REACH``) before they search for its surface.
+FILE_DEFINES["waveform_floor.frag"] = ("SRPSS_SCENE_ITEM_ONLY", "SRPSS_CLOTH_MIRROR", "SRPSS_GIVE_REACH")
+FILE_DEFINES["waveform_floor_shadowed.frag"] = ("SRPSS_SCENE_ITEM_ONLY", "SRPSS_CLOTH_MIRROR", "SRPSS_GIVE_REACH",
+                                                "SRPSS_FLOOR_SHADOW")
 FILE_DEFINES.update({name: ("SRPSS_GL_FORM_TARGET",) for name in (
     "waveform_ribbon_mirror.frag", "waveform_cloth_mirror.vert", "waveform_cloth_mirror.frag")})
 #: The sheets of cloth against the nearest one's picture (rows up, the card's own pixels: an explicit-size target).

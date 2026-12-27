@@ -1353,11 +1353,42 @@ vec3 clothPaintCeiling(vec3 light) {{
 }}
 """
 
+#: The largest channel one light write may carry (N5.4, the Group Wave squares; the Python renderer's defect too). The
+#: scene targets are 4x half floats that add every layer's write: Group Wave's folds stacked up to 12 writes of up to
+#: ~8000 into one sample (31,344 single-sampled), and OpenGL's 4x resolve went infinite where Vulkan's did not (still so
+#: with every write under 4096, so every sample finite: its arithmetic overflows, as summing in half floats would); the
+#: bloom chain spread that texel into squares. At this ceiling a sample of 15
+#: writes still resolves finite (4 x 15 x 1024 < 65504), the frame that failed resolves at most 8,792, and the light
+#: it clips is far past white: the frame's look keeps to the unclipped Vulkan one but for a halo edge a pixel or two in.
+#: Variant a (emission at most a few hundred) is untouched, pixel for pixel.
+RIBBON_LIGHT_CEILING = 1024.0
+RIBBON_LIGHT_CEILING_GLSL = """
+const float RIBBON_LIGHT_CEILING=""" + repr(RIBBON_LIGHT_CEILING) + """;
+// The write scaled down (its hue kept) so its largest channel stays at most the ceiling; below it, unchanged.
+vec3 ribbonLightCeiling(vec3 light) {
+    float largest=max(max(light.r,light.g),light.b);
+    return largest>RIBBON_LIGHT_CEILING?light*(RIBBON_LIGHT_CEILING/largest):light;
+}
+// A reflection target adds every write's luminance-weighted height in its half-float alpha: Group Wave's stacked
+// light passed 65504 there (human input 252; OpenGL's blend went infinite, its mips NaN, the floor's reflection dark
+// where Vulkan's saturated). Kept to one ceiling a write, so 63 stacked writes stay finite; only light far past
+// white is weighted less (its contact hardening reads it a little lower, as Vulkan's saturated alpha did).
+float ribbonHeightWeight(float weighted) {
+    return clamp(weighted,-RIBBON_LIGHT_CEILING,RIBBON_LIGHT_CEILING);
+}
+// What a sheet of this glow sends to the bloom. The lattice keeps its own (smaller) share: a lit net must stay a net, not a
+// white haze.
+vec4 ribbonBloom(vec3 glow, vec3 net) {
+    vec3 glowing=ribbonLightCeiling((glow-net*(1.0-uLatticeTone.y))*uGlow.x);
+    return vec4(glowing,dot(glowing,vec3(0.2126,0.7152,0.0722)));
+}
+"""
 RIBBON_BODY_FRAGMENT = ("#version 460 core\n" + SRPSS_TARGET_CLIP_FRAGMENT_GLSL + SCENE_OIT_GLSL
                         + "uniform vec2 u_target_px;\n" + CLOTH_HIDDEN_GLSL + CLOTH_OIT_GLSL + "layout(location=2) out vec4 Emission;\n"
-                        + _RIBBON_MATERIAL_GLSL + RIBBON_LIGHT_GLSL + RIBBON_WEAVE_GLSL + CLOTH_PAINT_GLSL + """
+                        + _RIBBON_MATERIAL_GLSL + RIBBON_LIGHT_GLSL + RIBBON_LIGHT_CEILING_GLSL + RIBBON_WEAVE_GLSL + CLOTH_PAINT_GLSL + """
 void main() {
     srpssItemOnly(uViewport,u_target_px);
+    Emission=vec4(0.0);
     float alpha=clamp((1.0-pow(1.0-uBody.x,pathLength()))*clamp(vCoverage,0.0,1.0)*endFade()
                       *mistTransmittance(vWorld+uMistOrigin)*clamp(vColour.a,0.0,1.0),0.0,0.95);
     vec3 body=ribbonColour()*uBody.y;
@@ -1369,10 +1400,13 @@ void main() {
         // Its light is painted on it here, so a sheet in front dims what glows behind it.
         vec3 net;
         body=mix(body,weaveLit(across,body,threads),uWeave.x);
-        vec3 paint=clothPaintCeiling(ribbonLightWhole(net))*weaveLightOutline(across);
+        float left=weaveLightOutline(across);
+        vec3 paint=clothPaintCeiling(ribbonLightWhole(net))*left;
         clothTransparent(body*alpha+paint*uWeave.x,alpha,before);
+        // All cloth leaves the light pass nothing but its bloom, made of the light just worked out: written here, the light
+        // pass draws no sheet (``light_draws``).
+        if(uWeave.x>=1.0) Emission=ribbonBloom(ribbonGlow*left,net);
     } else sceneTransparent(body*alpha,alpha,viewDepth());
-    Emission=vec4(0.0);
 }
 """)
 
@@ -1446,30 +1480,6 @@ void main() {
 }
 """)
 
-#: The largest channel one light write may carry (N5.4, the Group Wave squares; the Python renderer's defect too). The
-#: scene targets are 4x half floats that add every layer's write: Group Wave's folds stacked up to 12 writes of up to
-#: ~8000 into one sample (31,344 single-sampled), and OpenGL's 4x resolve went infinite where Vulkan's did not (still so
-#: with every write under 4096, so every sample finite: its arithmetic overflows, as summing in half floats would); the
-#: bloom chain spread that texel into squares. At this ceiling a sample of 15
-#: writes still resolves finite (4 x 15 x 1024 < 65504), the frame that failed resolves at most 8,792, and the light
-#: it clips is far past white: the frame's look keeps to the unclipped Vulkan one but for a halo edge a pixel or two in.
-#: Variant a (emission at most a few hundred) is untouched, pixel for pixel.
-RIBBON_LIGHT_CEILING = 1024.0
-RIBBON_LIGHT_CEILING_GLSL = """
-const float RIBBON_LIGHT_CEILING=""" + repr(RIBBON_LIGHT_CEILING) + """;
-// The write scaled down (its hue kept) so its largest channel stays at most the ceiling; below it, unchanged.
-vec3 ribbonLightCeiling(vec3 light) {
-    float largest=max(max(light.r,light.g),light.b);
-    return largest>RIBBON_LIGHT_CEILING?light*(RIBBON_LIGHT_CEILING/largest):light;
-}
-// A reflection target adds every write's luminance-weighted height in its half-float alpha: Group Wave's stacked
-// light passed 65504 there (human input 252; OpenGL's blend went infinite, its mips NaN, the floor's reflection dark
-// where Vulkan's saturated). Kept to one ceiling a write, so 63 stacked writes stay finite; only light far past
-// white is weighted less (its contact hardening reads it a little lower, as Vulkan's saturated alpha did).
-float ribbonHeightWeight(float weighted) {
-    return clamp(weighted,-RIBBON_LIGHT_CEILING,RIBBON_LIGHT_CEILING);
-}
-"""
 RIBBON_LIGHT_FRAGMENT = ("#version 460 core\n" + SRPSS_TARGET_CLIP_FRAGMENT_GLSL +
                          "layout(location=0) out vec4 FragColor;\nuniform vec2 u_target_px;\n" +
                          SCENE_EMISSION_OUTPUT_GLSL + _RIBBON_MATERIAL_GLSL + RIBBON_LIGHT_GLSL + RIBBON_LIGHT_CEILING_GLSL
@@ -1483,9 +1493,7 @@ void main() {
     // Cloth has painted its own share on itself (the body pass); its bloom is still this pass's.
     vec3 written=ribbonLightCeiling(light*(1.0-uWeave.x));
     FragColor=vec4(written,ribbonHeightWeight(dot(written,vec3(0.2126,0.7152,0.0722))*(vWorld.y+uMistOrigin.y)));
-    // The lattice keeps its own (smaller) bloom share: a lit net must stay a net, not a white haze.
-    vec3 glowing=ribbonLightCeiling((ribbonGlow-net*(1.0-uLatticeTone.y))*uGlow.x);
-    Emission=vec4(glowing,dot(glowing,vec3(0.2126,0.7152,0.0722)));
+    Emission=ribbonBloom(ribbonGlow,net);
 }
 """)
 

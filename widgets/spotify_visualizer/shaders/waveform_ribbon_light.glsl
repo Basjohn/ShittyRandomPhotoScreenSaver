@@ -591,6 +591,12 @@ vec3 ribbonLightCeiling(vec3 light) {
 float ribbonHeightWeight(float weighted) {
     return clamp(weighted,-RIBBON_LIGHT_CEILING,RIBBON_LIGHT_CEILING);
 }
+// What a sheet of this glow sends to the bloom. The lattice keeps its own (smaller) share: a lit net must stay a net, not a
+// white haze.
+vec4 ribbonBloom(vec3 glow, vec3 net) {
+    vec3 glowing=ribbonLightCeiling((glow-net*(1.0-blk_RibbonDraw.uLatticeTone.y))*blk_RibbonDraw.uGlow.x);
+    return vec4(glowing,dot(glowing,vec3(0.2126,0.7152,0.0722)));
+}
 
 void main() {
     srpssItemOnly(blk_RibbonDraw.uViewport,blk_RibbonDraw.u_target_px);
@@ -601,7 +607,5 @@ void main() {
     // Cloth has painted its own share on itself (the body pass); its bloom is still this pass's.
     vec3 written=ribbonLightCeiling(light*(1.0-blk_RibbonDraw.uWeave.x));
     FragColor=vec4(written,ribbonHeightWeight(dot(written,vec3(0.2126,0.7152,0.0722))*(vWorld.y+blk_RibbonDraw.uMistOrigin.y)));
-    // The lattice keeps its own (smaller) bloom share: a lit net must stay a net, not a white haze.
-    vec3 glowing=ribbonLightCeiling((ribbonGlow-net*(1.0-blk_RibbonDraw.uLatticeTone.y))*blk_RibbonDraw.uGlow.x);
-    Emission=vec4(glowing,dot(glowing,vec3(0.2126,0.7152,0.0722)));
+    Emission=ribbonBloom(ribbonGlow,net);
 }

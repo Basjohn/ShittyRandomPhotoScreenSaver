@@ -8,6 +8,7 @@ from rendering.gl_programs.waveform_cloth_mirror import RIBBON_MIRROR_GLSL
 from rendering.gl_programs.ribbon import FLOOR_GIVE_GLSL
 from rendering.gl_programs.wet_ground import WET_GROUND_GLSL
 from rendering.gl_programs.waveform_atmosphere import WORLD_FIELD_GLSL
+from rendering.gl_programs.waveform_floor_give import GIVE_TILE
 
 #: The storage binding the floor reads the scene's packet at: its samplers hold bindings 0 to 4, and the native core's
 #: programs have one binding space (OpenGL's storage and texture units are separate, QRhi's are not).
@@ -40,11 +41,24 @@ void main() {
 # and can reach the deepest possible dent (uFloorGive.z) no farther than that depth below it, so its first crossing
 # of the surface lies on that interval. A fixed march finds the first step below the surface and bisection refines it.
 # Coverage is unchanged (the same rays hit), and the depth is that of the dented point.
-FLOOR_WORLD_GLSL = FLOOR_GIVE_GLSL + """
+FLOOR_WORLD_GLSL = FLOOR_GIVE_GLSL + f"const int GIVE_TILE={GIVE_TILE};\n" + """
 layout(location=0) in vec2 vFloorNdc;   // the vertex stage's location (portable output): Mesa matches by location
 uniform mat4 uMvp;
 uniform mat4 uFloorInverseMvp;
 uniform vec3 uEye;
+bool floorStill=false;       // no dent reaches this ray: every depth it would read is exactly 0
+float floorGiveAt(vec2 xz) { return floorStill?0.0:floorGiveDepth(xz); }
+#ifdef SRPSS_GIVE_REACH
+layout(std430,binding=19) readonly buffer FloorGiveReach { vec4 giveReach[]; };   // waveform_floor_give.FLOOR_GIVE_REACH_COMPUTE
+// Whether the floor lies level from one point of it to another, beyond every dent of the stretch of ribbons beside them.
+bool floorGiveStill(vec3 from, vec3 to) {
+    float first=(from.x-uFloorGive.x)/uFloorGive.w, last=(to.x-uFloorGive.x)/uFloorGive.w;
+    int tile=int(floor(first/float(GIVE_TILE)));
+    if(!(abs(last-first)<12.0) || tile<0 || tile>=giveReach.length()) return false;
+    vec4 reach=giveReach[tile];
+    return reach.z>0.5 && (max(from.z,to.z)+0.1<reach.x || min(from.z,to.z)-0.1>reach.y);
+}
+#endif
 bool floorWorldHit(out vec3 world, out float depth) {
     // A miss leaves the eye's foot point (defined, so the quad's derivatives taken before the miss discards read a
     // value, never an unwritten one).
@@ -63,19 +77,25 @@ bool floorWorldHit(out vec3 world, out float depth) {
         const int STEPS=24;
         float near_=distance_,far_=distance_+uFloorGive.z/max(-direction.y,1e-4);
         float above=near_,below=far_;
+#ifdef SRPSS_GIVE_REACH
+        // Over level ground the first step already lies below it and the bisection stays within that step: the same steps,
+        // with nothing read for them.
+        vec3 stepped=origin+direction*mix(near_,far_,1.0/float(STEPS));
+        floorStill=stepped.y<0.0 && floorGiveStill(world,stepped);
+#endif
         for(int i=1;i<STEPS;i++) {
             float t=mix(near_,far_,float(i)/float(STEPS));
             vec3 p=origin+direction*t;
-            if(p.y<=-floorGiveDepth(p.xz)) { below=t; break; }
+            if(p.y<=-floorGiveAt(p.xz)) { below=t; break; }
             above=t;
         }
         for(int i=0;i<8;i++) {
             float t=0.5*(above+below);
             vec3 p=origin+direction*t;
-            if(p.y<=-floorGiveDepth(p.xz)) below=t; else above=t;
+            if(p.y<=-floorGiveAt(p.xz)) below=t; else above=t;
         }
         world=origin+direction*below;
-        world.y=-floorGiveDepth(world.xz);
+        world.y=-floorGiveAt(world.xz);
     }
     vec4 clip=uMvp*vec4(world,1.0);
     // Strictly below the clear depth, so the far ground survives GL_LESS.
@@ -138,11 +158,26 @@ layout(location=2) out vec4 CacheGrainB;
 layout(location=3) out vec4 CacheRise;
 #define FLOOR_CACHE_READ(map) 0.0
 #else
+#ifdef SRPSS_PREPASS
+// The pre-pass (uSpecMode 1) on its own pixels: what it reads of the maps kept in the same way by a pass of its own, their
+// roughness and the slope of the broad relief.
+#define FLOOR_CACHE_READ(map) 0.0
+#ifdef SRPSS_PREPASS_CACHE
+layout(location=1) out vec4 KeptSlopeX;
+layout(location=2) out vec4 KeptSlopeY;
+#else
+uniform sampler2D uKeptRoughness;
+uniform sampler2D uKeptSlopeX;
+uniform sampler2D uKeptSlopeY;
+#define PREPASS_CACHE_READ(map) texelFetch(map,ivec2(gl_FragCoord.xy),0).r
+#endif
+#else
 uniform sampler2D uCacheGrainR;
 uniform sampler2D uCacheGrainG;
 uniform sampler2D uCacheGrainB;
 uniform sampler2D uCacheRise;
 #define FLOOR_CACHE_READ(map) texelFetch(map,ivec2(gl_FragCoord.xy),0).r
+#endif
 #endif
 """ + SCENE_EMISSION_OUTPUT_GLSL + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SRPSS_TARGET_CLIP_GLSL + FLOOR_WORLD_FIELD_GLSL + MIST_GLSL + PLANAR_REFLECTION_UNIFORMS + LIGHT_VIEW_GLSL + LIGHT_THROUGH_GLSL + WET_GROUND_GLSL + """
 // The puddles' ripples: a train's width, the levels its finest waves are smoothed by, and how far off what it bends is taken to be (world); the dry ground beside them:
@@ -261,10 +296,10 @@ void main() {
     // OpenGL keeps it as a helper, so a derivative after it is undefined (R-210). The map reads below take them.
     vec2 dScreenUvdx=dFdx(screenUv), dScreenUvdy=dFdy(screenUv);
     mat2 dWorldXz=mat2(dFdx(vWorldPos.xz),dFdy(vWorldPos.xz));
-#ifndef SRPSS_FLOOR_CACHE
+#ifndef SRPSS_NO_WATER
     // Water in the ground's hollows: the hollows stand still, whatever the music does. Only its ripples move.
     // Read before the miss leaves: how far the ripples throw the pixels beside this one is a derivative too.
-    bool puddled=uPuddles.x>0.0 && uSpecMode!=1;
+    bool puddled=uPuddles.x>0.0;
     WetGround wet=WetGround(0.0,0.0,0.0,1.0);
     vec2 rippled=vec2(0.0);
     if(puddled && hit) {
@@ -284,7 +319,7 @@ void main() {
     }
     vec4 ripplePixel=vec4(dFdx(rippled),dFdy(rippled));
 #else
-    const bool puddled=false; const WetGround wet=WetGround(0.0,0.0,0.0,1.0);   // the cache's pass returns before the water
+    const bool puddled=false; const WetGround wet=WetGround(0.0,0.0,0.0,1.0);   // the pre-pass and the caches know none
     const vec2 rippled=vec2(0.0); const vec4 ripplePixel=vec4(0.0);
 #endif
     if(!hit)discard;
@@ -293,14 +328,19 @@ void main() {
 #endif
     if(uFlat==1) { FragColor=vec4(vec3(0.25),1.0); Emission=vec4(0.0); return; }
     vec3 giveNormal=vec3(0.0,1.0,0.0);
-    if(uFloorGive.y>0.0) { vec2 g=floorGiveGradient(vWorldPos.xz); giveNormal=normalize(vec3(g.x,1.0,g.y)); }
+    if(uFloorGive.y>0.0 && !floorStill) { vec2 g=floorGiveGradient(vWorldPos.xz); giveNormal=normalize(vec3(g.x,1.0,g.y)); }
     // 8.W: the grain and the rise are view-fixed (the hit and its screen gradients only), so the floor cache's pass
     // ran this same arithmetic on this same pixel grid (the same 2x2 quads) and they are read back exactly. Never on
     // the pre-pass's own grid, never with the yielding floor (its hit moves with the music).
-#ifdef SRPSS_FLOOR_CACHE
-    const bool cached=false;
+    bool cached=false, kept=false;                // `kept`: the pre-pass has what it reads of the maps from its own cache
+#ifdef SRPSS_PREPASS
+#ifndef SRPSS_PREPASS_CACHE
+    kept=uFloorCache==1 && uFloorGive.y<=0.0;
+#endif
 #else
-    bool cached=uFloorCache==1 && uFloorGive.y<=0.0 && uSpecMode!=1;
+#ifndef SRPSS_FLOOR_CACHE
+    cached=uFloorCache==1 && uFloorGive.y<=0.0 && uSpecMode!=1;
+#endif
 #endif
     // The material is laid out elongated along world z: this camera looks along the ground at a few degrees, which
     // flattens isotropic concrete into hairline scanlines; elongated, its blotches and relief read at the
@@ -314,7 +354,21 @@ void main() {
     vec3 groundForward=normalize(vec3(uForward.x,0.0,uForward.z));
     vec3 groundRight=cross(groundForward,vec3(0,1,0));
     vec2 broadSlope=vec2(0.0);  // read again only by the inline reflection term
-    if(!cached || uSpecMode<2) broadSlope=slopeAt(materialXz,dMaterialXz,uFloor.x,uMaterialShape.y);
+    if(!kept && (!cached || uSpecMode<2)) broadSlope=slopeAt(materialXz,dMaterialXz,uFloor.x,uMaterialShape.y);
+    float surfaceRoughness=0.0;
+#ifdef SRPSS_PREPASS
+#ifdef SRPSS_PREPASS_CACHE
+    surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,uHot.w).r;
+    FragColor=vec4(surfaceRoughness,0.0,0.0,1.0); KeptSlopeX=vec4(broadSlope.x,0.0,0.0,1.0);
+    KeptSlopeY=vec4(broadSlope.y,0.0,0.0,1.0); Emission=vec4(0.0);
+    return;
+#else
+    if(kept) {
+        surfaceRoughness=PREPASS_CACHE_READ(uKeptRoughness);
+        broadSlope=vec2(PREPASS_CACHE_READ(uKeptSlopeX),PREPASS_CACHE_READ(uKeptSlopeY));
+    }
+#endif
+#endif
     // Unit-RMS rise of the broad relief along the view. Foreshortening turns it into the long horizontal breaks a
     // grazing wet floor shows; the material's shading and the reflection's breakup are both this one surface.
     float rise=cached?FLOOR_CACHE_READ(uCacheRise)
@@ -330,9 +384,10 @@ void main() {
     } else if(uSpecMode==2) {
         specular=textureLod(uSpecular,screenUv+rippled,0.0).rgb;   // one level: no derivative
     } else {
-    float surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,uHot.w).r;
+    if(!kept) surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,uHot.w).r;
     vec2 broad=broadSlope*uFloorTone.y;
-    vec2 micro=slopeAt(vWorldPos.xz,dWorldXz,uFloor.y,0.0)*uFloorTone.z;
+    vec2 micro=vec2(0.0);           // it shows only where it moves the reflection
+    if(uRipple.y!=0.0 || uRipple.z!=0.0) micro=slopeAt(vWorldPos.xz,dWorldXz,uFloor.y,0.0)*uFloorTone.z;
     vec2 axes=vec2(dot(vec3(broad.x,0,broad.y),groundRight),dot(vec3(broad.x,0,broad.y),groundForward));
     vec2 fine=vec2(dot(vec3(micro.x,0,micro.y),groundRight),dot(vec3(micro.x,0,micro.y),groundForward));
     vec2 offset=axes*uRipple.x+fine*vec2(uRipple.y,uRipple.z);
@@ -410,8 +465,12 @@ void main() {
     if(puddled) {
         // Water hides the ground's relief. Dry ground beside it is dark and stands up in stones: what shows them is the
         // glint of their wet faces, in the ribbons' colours near them and faintly in the night's far off.
-        vec2 stones=slopeAt(vWorldPos.xz,dWorldXz,STONE_TILE,0.0)*STONE_TILE;
-        vec2 gravel=slopeAt(vWorldPos.zx,mat2(dWorldXz[0].yx,dWorldXz[1].yx),0.31*STONE_TILE,0.0).yx*0.31*STONE_TILE;
+        // Where the water lies flat over them, out of reach of its edge's light, they show in nothing below.
+        vec2 stones=vec2(0.0), gravel=vec2(0.0);
+        if(wet.water<1.0 || wet.shore>1e-12) {
+            stones=slopeAt(vWorldPos.xz,dWorldXz,STONE_TILE,0.0)*STONE_TILE;
+            gravel=slopeAt(vWorldPos.zx,mat2(dWorldXz[0].yx,dWorldXz[1].yx),0.31*STONE_TILE,0.0).yx*0.31*STONE_TILE;
+        }
         float facing=-dot(vec3(stones.x,0,stones.y)+0.6*vec3(gravel.x,0,gravel.y),groundForward);
         // Where real stones lie (stones.py) the ground between them is only a dark gap; where they are too far to draw it
         // stands in for them.
@@ -424,7 +483,7 @@ void main() {
         vec2 tilt=STONE_TILT*(stones+gravel);
         caught=clamp(screenUv+bentReflection(vWorldPos,normalize(vec3(-tilt.x,1.0,-tilt.y)),screenUv,STONE_REACH),
                      vec2(0.0),vec2(1.0));
-        if(uSpecMode!=3 && uFloor.z>0.0)
+        if(glint>0.0 && uSpecMode!=3 && uFloor.z>0.0)
             specular+=min(textureLod(uReflection,caught,STONE_BLUR).rgb,vec3(6.0))*STONE_GLINT*glint;
         specular+=(pool+uAmbient*uFloorTone.x)*NIGHT_GLINT*glint;
         // The water's edge catches the light where the grain turns it that way, so it comes and goes along the shore.
@@ -459,7 +518,8 @@ void main() {
         if(uMirror.z>0.0) {
             // The floor's relief breaks the pools' edges, as it does the reflected light's.
             vec2 wide=slopeAt(materialXz,dMaterialXz,uFloor.x,uMaterialShape.y)*uFloorTone.y;
-            vec2 small=slopeAt(vWorldPos.xz,dWorldXz,uFloor.y,0.0)*uFloorTone.z;
+            vec2 small=vec2(0.0);
+            if(uRipple.y!=0.0 || uRipple.z!=0.0) small=slopeAt(vWorldPos.xz,dWorldXz,uFloor.y,0.0)*uFloorTone.z;
             there+=vec2(dot(vec3(wide.x,0,wide.y),groundRight),dot(vec3(wide.x,0,wide.y),groundForward))*0.4*uRipple.x
                   +vec2(dot(vec3(small.x,0,small.y),groundRight),dot(vec3(small.x,0,small.y),groundForward))*0.4*uRipple.yz;
             image=mirrorPools(there,uMirror.z,uMirror.y,max(1.0-2.0*uMaterial.z*rise,0.0));
@@ -468,9 +528,12 @@ void main() {
             // from whichever side of the ribbons the eye looks.
             float along=seen.z<0.0?min(seen.z,-1e-3):max(seen.z,1e-3);
             float hangs=max(-seen.y*(RIBBON_AXIS_Z-vWorldPos.z)/along,0.0);
-            vec4 at=uMvp*vec4(vWorldPos,1.0), way=uMvp*vec4(groundRight,0.0);
-            image=mirrorSoft(there,max(uMirror.y,0.0)*hangs*length(0.5*(way.xy*at.w-at.xy*way.w))/(at.w*at.w));
-            if(puddled && wet.water>0.0) {
+            if(!puddled) {
+                vec4 at=uMvp*vec4(vWorldPos,1.0), way=uMvp*vec4(groundRight,0.0);
+                image=mirrorSoft(there,max(uMirror.y,0.0)*hangs*length(0.5*(way.xy*at.w-at.xy*way.w))/(at.w*at.w));
+            } else if(wet.water<=0.0) {
+                image=vec4(0.0);                              // dry ground holds no picture: its share below is none
+            } else {
                 float far=length(seen)*abs(RIBBON_AXIS_Z-vWorldPos.z)/abs(along), lean=uMirror.y>=0.0?WATER_LEAN:0.4*WATER_LEAN;
                 lean*=2.0/sqrt(1.0+lean*lean*far*far/(WATER_DRAWN*WATER_DRAWN));
                 // The waves the eye does see slide the light along itself far more than across.
@@ -504,8 +567,10 @@ void main() {
         mirrored=image.rgb*smoothstep(0.25,1.2,dot(image.rgb,vec3(0.2126,0.7152,0.0722)));
     }
 #endif
-    float clear=mistTransmittance(vWorldPos);
-    colour=mistOver(colour,uBackdrop,vWorldPos);
+    // The mist read once (``mistOver`` and how much of the floor's light comes through it).
+    float clear;
+    if(uFogRange.w>0.5) { vec4 fog=fogVolumeAt(vWorldPos); clear=fog.a; colour=colour*fog.a+fog.rgb; }
+    else { clear=mistTransmittance(vWorldPos); colour=mix(mistColour(uBackdrop,vWorldPos),colour,clear); }
     FragColor=vec4(colour,1.0);
     vec3 glowing=(specular+mirrored)*clear;
     Emission=vec4(glowing,dot(glowing,vec3(0.2126,0.7152,0.0722)));
@@ -516,13 +581,14 @@ FLAT = {'ribbon': (1., 0., 1.)}
 # N1.6: the floor's values in one std140 pass block (``portable_program``), each sampler at the unit its owner binds
 # (``rendering.quick.scene3d.waveform_plan``): albedo 0, slope 1, reflection 2, roughness 3, the specular pre-pass 4, the
 # mist volume FOG_TEXTURE_UNIT, the floor cache 9-12 (8.W: the native core's only; the Python renderer leaves
-# uFloorCache 0 and never reads them), the yielding floor 13, the world body field 14, the key light's map 6 (N4.h: the
+# uFloorCache 0 and never reads them; in the pre-pass its own cache, 9-11), the yielding floor 13, the world body field 14, the key light's map 6 (N4.h: the
 # core's only, in the shadowed floor's pack alone), the ribbons' mirror image 7 (the core's only, the scene's floor).
 from rendering.gl_programs.mist import FOG_TEXTURE_UNIT as _FOG_UNIT  # noqa: E402
 from rendering.gl_programs.portable import portable_program  # noqa: E402
 
 FLOOR_SAMPLERS = {"uAlbedo": 0, "uSlope": 1, "uReflection": 2, "uRoughness": 3, "uSpecular": 4, "uFogVolume": _FOG_UNIT,
                   "uCacheGrainR": 9, "uCacheGrainG": 10, "uCacheGrainB": 11, "uCacheRise": 12, "uFloorGiveField": 13,
+                  "uKeptRoughness": 9, "uKeptSlopeX": 10, "uKeptSlopeY": 11,
                   "uBodyField": 14, "uShadowMap": 6, "uClothPicture": 7}
 FLOOR_VERTEX, (FLOOR_FRAGMENT,), FLOOR_BLOCK = portable_program(FLOOR_VERTEX, (FLOOR_FRAGMENT,), block="WaveformFloor",
                                                                 samplers=FLOOR_SAMPLERS)

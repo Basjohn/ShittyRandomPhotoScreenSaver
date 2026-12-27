@@ -416,6 +416,10 @@ WAVEFORM_BEHIND = "ribbon_behind"          # the Bead's picture of the ribbons (
 #: each, kept across frames while its key holds (ABI 60, ``waveform_native_schema.floor_cache_key``).
 WAVEFORM_FLOOR_CACHE, FLOOR_CACHE_ATTACHMENTS = "floor_cache", (("uCacheGrainR", "grain_r"), ("uCacheGrainG", "grain_g"),
                                                                 ("uCacheGrainB", "grain_b"), ("uCacheRise", "rise"))
+#: What the floor's pre-pass reads of the floor's maps (its roughness and the slope of its broad relief), kept the same way
+#: on the pre-pass's own pixels: while the camera holds, its many reads of them are made once.
+WAVEFORM_PREPASS_CACHE, PREPASS_CACHE_ATTACHMENTS = "prepass_cache", (("uKeptRoughness", "roughness"),
+                                                                      ("uKeptSlopeX", "slope_x"), ("uKeptSlopeY", "slope_y"))
 #: A pass the variant draws nothing into keeps its targets and images at one texel (bound, never read).
 _WAVEFORM_IDLE = (1, 1)
 
@@ -464,6 +468,7 @@ def waveform_program(variant: tuple) -> dict:
     from rendering.gl_programs.ribbon import CLOTH_FRONT_FORMAT, CLOTH_NOWHERE
     from rendering.gl_programs.smoke_sheets import smoke_storage
     from rendering.gl_programs.stones import PLAIN_VERTICES
+    from rendering.gl_programs.waveform_floor_give import GIVE_TILES
     from rendering.gl_programs.waveform_shader_files import PASS_FILES
     from rendering.native.mode import (
         BlendState,
@@ -478,6 +483,7 @@ def waveform_program(variant: tuple) -> dict:
         PassGeometry,
         PassOutput,
         PassSampler,
+        StorageBuffer,
         StorageImage,
         TargetAttachment,
         TransparencyResolve,
@@ -513,6 +519,10 @@ def waveform_program(variant: tuple) -> dict:
             ComputePass("give_blur", pack("waveform_give_blur.comp"), groups=("give_groups", 1, 1),
                         bindings=(ComputeBinding("uSections", "give_sections", "image", "read"),
                                   ComputeBinding("uOutput", "give_field", "image", "write"))),
+            # How far its dents reach: what the floor and its pre-pass ask before they search for the surface.
+            ComputePass("give_reach", pack("waveform_give_reach.comp"), groups=("give_groups", 1, 1),
+                        bindings=(ComputeBinding("uField", "give_field", "image", "read"),
+                                  ComputeBinding("FloorGiveReach", "give_reach", access="write"))),
             ComputePass("field", pack("waveform_field.comp"), groups=("field_groups", 1, 1),
                         bindings=(ComputeBinding("Paths", "ribbon_knots", "stream"),
                                   ComputeBinding("uOutput", "field", "image", "write"))),
@@ -538,12 +548,12 @@ def waveform_program(variant: tuple) -> dict:
                                       ComputeBinding("uFogIntegrated", fog[camera], "image", "write")))]
 
     def ribbon(name, fragment, camera, target, blend, outputs, *, sorted_pack=None, storage_pulse=True, files="",
-               vertices="ribbon_vertices", samplers=()):
+               vertices="ribbon_vertices", instances="ribbon_instances", samplers=()):
         storage = (("Paths", "ribbon_knots"),) + ((("PulseRimField", "ribbon_pulse"),) if storage_pulse else ())
         return ModePass(name, pack(fragment), blend, target=target, outputs=outputs, depth_test="less",
                         samplers=(fog_sampler(camera), give_sampler, *samplers), sorted_pack=sorted_pack,
                         geometry=PassGeometry(pack(f"waveform_ribbon{files or camera}.vert"), vertices=vertices,
-                                              instances="ribbon_mirror_draws" if camera else "ribbon_instances",
+                                              instances=instances,
                                               storage=storage))
 
     def stray(camera, target, blend, outputs):
@@ -581,7 +591,7 @@ def waveform_program(variant: tuple) -> dict:
                         geometry=PassGeometry(pack("waveform_sky_mirror.vert"), vertices=3,
                                               instances="sky_mirror_draws")),
                ribbon("ribbon_mirror", "waveform_ribbon_light_mirror.frag", "_mirror", WAVEFORM_REFLECTION, add,
-                      mirrored),
+                      mirrored, instances="ribbon_mirror_draws"),
                smoke("_mirror", WAVEFORM_REFLECTION, add, mirrored),
                stray("_mirror", WAVEFORM_REFLECTION, add, mirrored),
                burst("_mirror", WAVEFORM_REFLECTION, add, mirrored),
@@ -603,9 +613,10 @@ def waveform_program(variant: tuple) -> dict:
     opaque = (PassOutput(True, replace),) * 2
     lit = (PassOutput(True, light), PassOutput(True, add))
     reflection = PassSampler("uReflection", f"{WAVEFORM_REFLECTION}.colour", "linear", "clamp", "linear")
-    # The floor cache's attachments, each read by texelFetch at the floor's own pixel (no filtering applies).
-    cache_samplers = tuple(PassSampler(name, f"{WAVEFORM_FLOOR_CACHE}.{attachment}", "nearest", "clamp")
-                           for name, attachment in FLOOR_CACHE_ATTACHMENTS)
+    # A cache's attachments, each read by texelFetch at the reader's own pixel (no filtering applies).
+    kept_samplers = lambda target, attachments: tuple(  # noqa: E731
+        PassSampler(name, f"{target}.{attachment}", "nearest", "clamp") for name, attachment in attachments)
+    cache_samplers = kept_samplers(WAVEFORM_FLOOR_CACHE, FLOOR_CACHE_ATTACHMENTS)
     floor_samplers = lambda specular, cache=cache_samplers: (  # noqa: E731
         PassSampler("uAlbedo", "albedo", "linear", "repeat", "linear"),
         PassSampler("uSlope", "slope", "linear", "repeat", "linear"),
@@ -613,6 +624,7 @@ def waveform_program(variant: tuple) -> dict:
         PassSampler("uRoughness", "roughness", "linear", "repeat", "linear"),
         specular,
         fog_sampler(""), give_sampler, PassSampler("uBodyField", "field", **linear), *cache)
+    floor_storage = (("Paths", "ribbon_knots"), ("FloorGiveReach", "give_reach"))
     if casts:
         # The ribbons as the key light sees them: what is left of its light behind them, in any order, and how high they
         # stand; the floor reads it as wide as that height blurs it.
@@ -637,15 +649,22 @@ def waveform_program(variant: tuple) -> dict:
                  samplers=floor_samplers(dataclasses.replace(reflection, name="uSpecular"), cache=()),
                  geometry=PassGeometry(pack("waveform_floor_cache.vert"), vertices="mesh", mesh="floor",
                                        storage=(("Paths", "ribbon_knots"),))),
+        # And what the pre-pass reads of the maps, on its own pixels, by the same key.
+        ModePass("floor_prepass_cache", pack("waveform_floor_prepass_cache.frag"), replace, target=WAVEFORM_PREPASS_CACHE,
+                 outputs=(PassOutput(True, replace),) * len(PREPASS_CACHE_ATTACHMENTS),
+                 samplers=floor_samplers(dataclasses.replace(reflection, name="uSpecular"), cache=()),
+                 geometry=PassGeometry(pack("waveform_floor_prepass_cache.vert"), vertices="mesh", mesh="floor",
+                                       storage=(("Paths", "ribbon_knots"),))),
         # The reflection term alone into its own target (it never reads the target it draws: its uSpecular is the
         # reflection, unread in this mode, with the reflection's own sampler state: OpenGL keeps one state per texture,
         # and an unmipped uSpecular there read uReflection without mips, 8 Dec); drawn only for a scene past the
         # pre-pass height.
         ModePass("floor_prepass", pack("waveform_floor_prepass.frag"), replace, target=WAVEFORM_PREPASS,
                  outputs=(PassOutput(True, replace),),
-                 samplers=floor_samplers(dataclasses.replace(reflection, name="uSpecular")),
+                 samplers=floor_samplers(dataclasses.replace(reflection, name="uSpecular"),
+                                         cache=kept_samplers(WAVEFORM_PREPASS_CACHE, PREPASS_CACHE_ATTACHMENTS)),
                  geometry=PassGeometry(pack("waveform_floor_prepass.vert"), vertices="mesh", mesh="floor",
-                                       instances="floor_prepass_draws", storage=(("Paths", "ribbon_knots"),))),
+                                       instances="floor_prepass_draws", storage=floor_storage)),
         # The stones between the puddles (N6.7): real rock standing on the floor's ground, a tile of them a task
         # workgroup; without mesh shaders the larger ones, one an instance. Before the floor: it shades nothing under them.
         ModePass("stones", pack("waveform_stones.frag"), replace, target=WAVEFORM_SCENE, outputs=opaque,
@@ -664,8 +683,7 @@ def waveform_program(variant: tuple) -> dict:
                            PassSampler("uClothPicture", f"{WAVEFORM_CLOTH_MIRROR}.colour", "linear", "clamp", "linear"),
                            *((PassSampler("uShadowMap", f"{WAVEFORM_SHADOW}.light", "linear", "clamp", "linear"),)
                              if casts else ())),
-                 geometry=PassGeometry(pack("waveform_floor.vert"), vertices="mesh", mesh="floor",
-                                       storage=(("Paths", "ribbon_knots"),)),
+                 geometry=PassGeometry(pack("waveform_floor.vert"), vertices="mesh", mesh="floor", storage=floor_storage),
                  # VRS (3D Quality, ``scene3d.waveform_ribbon_vrs``): two pixels wide, one tall, since its ripples and
                  # reflections run along the rows (2x2 coarsened the streaks at 3x, 18 Dec).
                  shading_rate=WAVEFORM_FLOOR_SHADING_RATE if vrs else None),
@@ -691,7 +709,8 @@ def waveform_program(variant: tuple) -> dict:
                       sorted_pack=pack("waveform_ribbon_body_sorted.frag"),
                       samplers=(PassSampler("uClothFront", f"{WAVEFORM_CLOTH}.front", "nearest", "clamp"),)),
                TransparencyResolve("ribbon_resolve", WAVEFORM_OIT),
-               ribbon("ribbon_light", "waveform_ribbon_light.frag", "", WAVEFORM_SCENE, light, lit),
+               # Sheets that are all cloth have painted their light on themselves and given their bloom with it.
+               ribbon("ribbon_light", "waveform_ribbon_light.frag", "", WAVEFORM_SCENE, light, lit, instances="light_draws"),
                smoke("", WAVEFORM_SCENE, glass, (PassOutput(True, glass), PassOutput(True, add))),
                stray("", WAVEFORM_SCENE, light, lit), burst("", WAVEFORM_SCENE, light, lit),
                bead("bead_glow", "", WAVEFORM_SCENE, light, lit)]
@@ -719,6 +738,9 @@ def waveform_program(variant: tuple) -> dict:
         ModeTarget(WAVEFORM_FLOOR_CACHE, tuple(TargetAttachment(attachment, "r32f")
                                                for _name, attachment in FLOOR_CACHE_ATTACHMENTS),
                    persistent="floor_cache_key"),
+        ModeTarget(WAVEFORM_PREPASS_CACHE, tuple(TargetAttachment(attachment, "r32f")
+                                                 for _name, attachment in PREPASS_CACHE_ATTACHMENTS),
+                   size=_WAVEFORM_IDLE, allocation="exact", persistent="floor_cache_key"),
     ]
     if casts:
         targets.append(ModeTarget(WAVEFORM_SHADOW,
@@ -731,7 +753,8 @@ def waveform_program(variant: tuple) -> dict:
                ModeStream("ribbon_beads", "ribbon_beads", "storage", used="ribbon_bead_floats")]
     drawn = {p.name for p in passes} | {"ribbon"} | (set() if casts else {"ribbon_shadow"})
     assert {pass_id for _name, _body, pass_id in PASS_FILES} <= drawn
-    return {"passes": passes, "targets": targets, "streams": streams, "images": images, "buffers": list(smoke_storage()),
+    return {"passes": passes, "targets": targets, "streams": streams, "images": images,
+            "buffers": [*smoke_storage(), StorageBuffer("give_reach", GIVE_TILES * 16)],
             "unread": [] if casts else [member_name("ribbon_shadow", "uShadow")]}
 
 
@@ -771,6 +794,8 @@ def waveform_settings_values(snapshot: Any, size: tuple[int, int] | None = None)
     values["floor_prepass_draws"] = 0.0 if prepass is None else 1.0
     sheets = float(snapshot.logical.mode_state.packet.instances)
     values["cloth_draws"] = sheets if recipe.cloth else 0.0
+    # All cloth, as the shaders see it (32 bits), gives its light and its bloom with its body.
+    values["light_draws"] = sheets if struct.unpack("f", struct.pack("f", recipe.material.strand_body))[0] < 1.0 else 0.0
     # The ribbons in the floor: their light drawn out into columns, their mirror image, or pools of light over columns.
     pictured = ribbons_mirrored(recipe)
     values["ribbon_mirror_draws"] = sheets if ribbons_drawn_out(recipe) else 0.0
@@ -846,6 +871,7 @@ def waveform_sizes(snapshot: Any, size: tuple[int, int] | None = None) -> dict:
 
     sizes = {WAVEFORM_REFLECTION: tuple(counts["reflection_size"]) if light_mirrored(recipe, beads) else _WAVEFORM_IDLE,
              WAVEFORM_PREPASS: tuple(counts["prepass_size"] or _WAVEFORM_IDLE),
+             WAVEFORM_PREPASS_CACHE: tuple(counts["prepass_size"] or _WAVEFORM_IDLE),
              WAVEFORM_BEHIND: waveform_behind_size(snapshot, size),
              WAVEFORM_CLOTH: size if recipe.cloth else _WAVEFORM_IDLE,
              **dict.fromkeys((WAVEFORM_CLOTH_SHEETS, WAVEFORM_CLOTH_MIRROR),

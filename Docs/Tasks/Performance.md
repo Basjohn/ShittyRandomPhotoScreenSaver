@@ -209,9 +209,46 @@ Context
       Preset 1 on 29 Nov came before the stones, so these were not their cause; what was is not known, and they do not
       come back today.
       Evidence: `.artifacts/evidence/performance/scene_load/20261227_slick_*/`.
-- [ ] **Waveform's picture made cheaper for the card, exact to the bit** (not the cause above, so not begun): the
-      floor's first pass (.9 ms), the clear and the scene's reload ([the
-      candidates](#conditional-and-side-investigations)).
+- [~] **Waveform's picture costs the card a tenth to a quarter less, the same to the bit (27 Dec).** All twelve presets
+      at 4K, High, Native with VRS, the card held at 2775 MHz and its memory at 10501, the same tool before and after:
+
+      | Preset | Before | Now | Share of the card, before | Now |
+      | --- | --- | --- | --- | --- |
+      | 12 Rain Slick | 4.19 ms | 3.83 ms | 38 % | 35 % |
+      | 1 Night Drive | 3.36 | 3.03 | 30 | 27 |
+      | 2 Silk Bands | 3.27 | 2.41 | 29 | 22 |
+      | 8 Bead Me Up | 2.71 | 2.13 | 24 | 19 |
+      | 11 Aurora Lake | 2.70 | 2.06 | 24 | 19 |
+      | 3 Teal and Ember | 2.26 | 1.75 | 20 | 16 |
+      | 10 Complete Scene | 1.89 | 1.46 | 17 | 13 |
+      | 6 Sunset Swell | 1.86 | 1.54 | 17 | 14 |
+      | 5 Deep Sea Gold | 1.76 | 1.44 | 16 | 13 |
+      | 7 Neon Tide | 1.69 | 1.33 | 15 | 12 |
+      | 4 Violet Ice | 1.60 | 1.28 | 14 | 12 |
+      | 9 Shadow Theatre | 1.55 | 1.39 | 14 | 12 |
+
+      What was cut: the floor reads its fog once instead of twice, and no relief, grain or mirror that cannot show; its
+      first pass keeps what it reads of the maps while the camera holds (a second kept target by the floor cache's key,
+      25 MB at 4K); sheets that are all cloth give their bloom with their paint and are no longer drawn a second time
+      for it (`light_draws`); a yielding floor asks how far its dents reach (`give_reach`) and searches for its surface
+      only there. *Proof:* 984 pictures from fourteen settings (the presets and the frozen ones) and loud inputs, at 4K
+      and 2563 by 1447, with VRS, without it and at Quality Low: every sum the same; and 240 more of what no preset asks
+      of the floor together, a moving camera and the key light's shadow over puddles, mirror and yielding ground. The
+      three larger cuts, broken on purpose, each moved their pictures. The lead drew 294 more in other songs, with a
+      turning camera, a yielding floor, half cloth and at card size
+      (`.artifacts/evidence/visualizers/waveform_ribbon/20261227_lead_check/`): the same to the bit. Not yet run in the
+      real app. Evidence: `.artifacts/evidence/performance/scene_load/20261227_waveform_after/` and
+      `.artifacts/evidence/visualizers/waveform_ribbon/exact_cuts/` (the kept sums, the tools, the kept stones as a
+      patch).
+  - **Not made, with their prices.** *The stones of Rain Slick's dry ground kept while the camera holds*: .25 ms,
+        but one pixel in one of 24 pictures at the odd size moved by one step of 255 (the kept target has one sample a
+        pixel, the scene several; likely where two of the floor's triangles meet, not proven), and 100 MB at 4K. *The
+        many-sampled scene's clear and its second resolve*: .1 and up to .18 ms, tried on 15 Nov: .06 at best and not
+        safe beside a resolve. *The scene's reload round the transparency run*: about .06. *Fixed instead of asked loops
+        in the wide reads, and threads of hidden sheets*: .02 and .01, to the bit the same, not worth their code.
+  - **What does not shrink with the picture,** by its design and not by a fault: the fog's two grids and the light
+        field, .2 ms at every size, and the cloth's hidden sheets, .09 (they are drawn 720 rows high at most). Preset 12
+        costs 3.83 ms at 4K and 1.43 at 1080p, where the floor works its reflections out on its own pixels.
 
 Waveform performance was closed before that. What was done, measured and disproved:
 `Docs/Historical_Work/Waveform_Performance_Investigation.md`.
@@ -322,20 +359,17 @@ is historical. Separate runs do not establish the cause of the difference.
   did not form as a failure (and stop), never as `ready`.
 
 - [ ] **Pixel-identical cut candidates from the 18 Dec survey** (operator, 18 Dec: "document any other potential cuts
-  you eyeball as you work"; per pass at display-wide 4K, D1 hidden, `live_check/20261218_*`). Waveform: the scene's
-  reload around the transparency run (its own render pass borrows the scene's emission and depth), the Vulkan clear draw
-  at the scene's first run (a whole 4K 2x draw where a pass clear would do; since ABI 96 the pass clears a scene of one
-  sample, one of several keeps the draw), the floor pre-pass (0.9 ms), the floor's fog volume read twice. Neon Lake: the
-  basin surface, about a third of the scene run (shader work; the sky behind the basin read as not worth its marking,
-  `shockwave_grid/live_check/20261218_neon_abl_*`, while the clock ramped: overturned on 21 Dec by the [waste
-  audit](Vulkan_Waste_Audit.md), and landed as its finding 4). Extruded Bubble: the shafts' light-grid march (fewer
-  steps where the grid is empty). Landed from the same survey: Waveform's sky after its floor (-8.3 %), the VRS toggles
-  (Waveform's floor 2x1; Extruded Bubble's shafts 2x2, backdrop and kelp rock 2x1), Extruded Bubble's defocus sprite
-  cull ([Upscalers_DLSS_FSR](../Guides/Upscalers_DLSS_FSR.md)). Tried and dropped: a stencil mark for the transparency
-  resolve (identical, no saving), Extruded Bubble's near-layer gate (identical, never closed live; one that asks the
-  glass's own rule is shut for most of a song, 26 Dec, [above](#upscalers-that-do-not-save)), the defocus gather's tile
-  skip or scissor (at most 1.3 ms once the sprites were culled; landed on 21 Dec as the [waste
-  audit](Vulkan_Waste_Audit.md)'s finding 3, since the layer is often empty).
+  you eyeball as you work"; per pass at display-wide 4K, D1 hidden, `live_check/20261218_*`). Waveform's are [made or
+  priced](#8w-waveform-reference) (27 Dec). Neon Lake: the basin surface, about a third of the scene run (shader work;
+  the sky behind the basin read as not worth its marking, `shockwave_grid/live_check/20261218_neon_abl_*`, while the
+  clock ramped: overturned on 21 Dec by the [waste audit](Vulkan_Waste_Audit.md), and landed as its finding 4). Extruded
+  Bubble: the shafts' light-grid march (fewer steps where the grid is empty). Landed from the same survey: Waveform's
+  sky after its floor (-8.3 %), the VRS toggles (Waveform's floor 2x1; Extruded Bubble's shafts 2x2, backdrop and kelp
+  rock 2x1), Extruded Bubble's defocus sprite cull ([Upscalers_DLSS_FSR](../Guides/Upscalers_DLSS_FSR.md)). Tried and
+  dropped: a stencil mark for the transparency resolve (identical, no saving), Extruded Bubble's near-layer gate
+  (identical, never closed live; one that asks the glass's own rule is shut for most of a song, 26 Dec,
+  [above](#upscalers-that-do-not-save)), the defocus gather's tile skip or scissor (at most 1.3 ms once the sprites were
+  culled; landed on 21 Dec as the [waste audit](Vulkan_Waste_Audit.md)'s finding 3, since the layer is often empty).
 
 ## 8.0 Shared per-frame work
 
