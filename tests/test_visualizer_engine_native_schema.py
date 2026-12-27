@@ -326,7 +326,8 @@ def test_the_codec_reader_admits_a_codec_slot_of_every_registered_mode(mode, mon
         mailbox.close()
         sender.close()
     if mode:
-        monkeypatch.setattr(native_schema, "_KNOWN_MODE_CODES", frozenset(MODE_CODES.values()) - {mode})
+        monkeypatch.setattr(native_schema, "_MODES_BY_CODE",
+                            {code: name for name, code in MODE_CODES.items() if code != mode})
         with pytest.raises(native_schema.PayloadRefused):
             native_schema.admit_slot_head(frame_codec.CODEC_SCHEMA, mode, 64, accept="codec")
 
