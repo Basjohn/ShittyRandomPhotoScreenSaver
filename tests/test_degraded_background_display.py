@@ -126,6 +126,9 @@ class _FakeLayer:
     def on_recovered(self, callback):
         self.recovered = callback
 
+    def on_first_frame(self, callback):
+        """A run's first drawn frame: no run here."""
+
     def present(self, image):
         self.presented.append(image)
 
