@@ -158,6 +158,15 @@ Context
         the water behind them." So every bubble is compared by itself before and after, those before the surface
         counted, and the lead compares other moments with a script of their own before the merge. Evidence and the
         script that times the step: `.artifacts/evidence/performance/scene_load/20261227_night_water_glass/`.
+  - [ ] **Concrete Rain's water for less, with the same picture to the bit (lead, 27 Dec; with the builder of the cores,
+        after Waveform).** The water is 80 % of the corner's cost and 73 % of the alley's; all the rest of the finished
+        street is under 1 ms (`.artifacts/evidence/performance/concrete_rain_passes/20261227_now/times.txt`, the shares;
+        the times were read with the card's memory asleep). First find what a pixel of it pays for: take one part of
+        `concrete_water.py` out at a time and time the pass (rain rings, the hits' rings, the music's waves, the run at
+        the kerb, the lamps' halos, mist and steam, the soft edges). Then spare a pixel what comes out as nothing there:
+        a part whose share is 0 for dry stone, for the far road or for a street without that thing need not be worked
+        out. No part gets coarser and none answers the music less. Proof: the street's eleven pixel keys
+        (`tools/visualizer_replay/pixel_keys.py check`), and moments of the lead's own.
   - [ ] **Ice Passage's ceiling drawn depth first (lead, 27 Dec; not tried; after Rain Slick's rate and the glass).**
         The dearest preset there is, and `ice_masses` is 2.42 of its 5.02 ms. 95 floes overlap, and each pixel of a floe
         that a nearer one hides is shaded all the same. The core can draw such a pass's depth alone first ([a depth-only

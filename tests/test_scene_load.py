@@ -72,6 +72,17 @@ def test_a_game_beside_a_clip_does_not_make_the_scene_heavier():
     assert full == pytest.approx((10.0, 2.0))
 
 
+def test_a_clip_that_swells_with_the_music_says_what_its_heaviest_moment_takes():
+    from tools.visualizer_replay.mode_load import heaviest_of
+
+    quiet, loud = [(2.0, 1000)] * 80, [(8.0, 1000)] * 10
+    assert heaviest_of(quiet + loud + quiet, 1.0) == pytest.approx(8.0)
+    assert heaviest_of(quiet + loud + quiet, 2.0) == pytest.approx(4.0)                 # and what others held up is taken out
+    assert heaviest_of([(2.0, 1000), (8.0, 1000)], 1.0) == pytest.approx(5.0) and heaviest_of([], 1.0) == 0.0
+    row = scene_load.clip_row_of("a:1", {"gpu_megacycles": 5.0, "heaviest_megacycles": 10.0, "step_ms": 1.0, "frames": 120, "clock_mhz": 900})
+    assert row["heavy_pct"] == pytest.approx(2 * row["card_pct"], abs=0.2)
+
+
 def test_each_picture_counts_at_the_clock_it_was_drawn_at_and_a_figure_is_always_given():
     from tools.visualizer_replay.mode_load import work_of
 
