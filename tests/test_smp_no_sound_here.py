@@ -34,9 +34,10 @@ FILES = (CMAKE, WORKFLOW, PROGRAM, GUARD, CONTROLS, LISTING, LIST_GUARD, WASAPI,
 
 
 def _naming(word: str, *where: str) -> set[str]:
-    """The files that contain this very text, the documents and this test aside."""
+    """The files that contain this very text. Aside: the documents, this test, and the list of how long each test file takes."""
     found = subprocess.run(["git", "grep", "--untracked", "-l", "-F", word, "--", *where, ":!Docs", ":!*.md",
-                            f":!tests/{Path(__file__).name}"], cwd=ROOT, capture_output=True, text=True)
+                            ":!tests/chunk_duration_baseline.json", f":!tests/{Path(__file__).name}"],
+                           cwd=ROOT, capture_output=True, text=True)
     assert found.returncode in (0, 1), found.stderr
     return set(found.stdout.split())
 
