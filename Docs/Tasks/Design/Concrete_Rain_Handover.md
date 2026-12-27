@@ -295,7 +295,8 @@ From the auditor's last list and my own eyes, places at 1920x1080. The first fiv
 - [ ] The right blue column jumps sideways at (1870, 502) and (1880, 690).
 - [ ] The orange patch by the kerb, (1073, 775), has swirls like a finger print and a cut lower edge at y 805. For all
       three, `gentle` is the idea to carry over: a limit on how far a wave leans before a light that stands low.
-- [ ] The crossing at (620 to 1090, 440 to 600) dissolves into ripples in loud music. It did before 6g too.
+- Settled, no fault (operator, 27 Dec): the crossing's white stripes break up under strong waves in loud music. "That is
+  how actual light works and how a highly reactive scene would look." Nobody mends it.
 - [ ] Hard orange specks beside the smeared far lamps ([side defect](../SideDefects.md), with the place in the code).
 - [ ] Small sharp lights that are no spark and stayed as they were when the sparks were softened: the threads and beads
       of water on the alley's post and the beads on its wires (all still, in the kept street), and the grains of water
@@ -316,6 +317,22 @@ From the auditor's last list and my own eyes, places at 1920x1080. The first fiv
       wants nothing more spent on it (24 Dec).
 - Settled, not open: in the alley the rain's own crowns are flat and faint beside the render of 22 Dec. They stay (lead,
   23 Dec; a brighter rim and more heavy drops were tried). Only the operator reopens it.
+- [ ] **The finished street kept on the disk, so that a start does not march it again** (lead, 27 Dec, from the
+      operator's question what can make this mode lighter; [the figures](../Performance.md#upscalers-that-do-not-save)).
+      A start marches for some 97 s and takes about 35 % of the operator's card at 4K for it, against 26 % finished.
+  - What is kept: `street`, `skin`, `reach_a`, `reach_b` and `mirror`, 282 MB at 4K, 125 at 1440p, 71 at 1080p before
+    packing. How far they pack is not measured. The rest is made at once or not needed any more.
+  - What it hangs on is `street_values`' key: street, size in pixels, eye and aim, wetness, grass, quality; with the
+    version of the street's texts added. Lamps, colours, rain and music are laid on later and change nothing in it. It
+    does not hang on the card's maker: the same sums, apart from rounding.
+  - **Worked out on each PC and not shipped:** it is exact only for one size and one view. Two streets at the three
+    usual sizes are 956 MB before packing, beside an installer of 185, and any other card size or view would march all
+    the same.
+  - Written once, off the interface's and the render thread, when the last round is done, and never while a view moves.
+    Only the last few views are kept, under a limit for all of them together. A damaged or old file is dropped and the
+    street marched as today.
+  - Proof: a start from the file is the same picture to the bit as the finished one it was written from; Windows and
+    Linux.
 - [ ] The mode's clocks grow coarse after a day without a restart ([side defect](../SideDefects.md)).
 - [ ] Not measured: the frame rate live; the frame's cost with the windows' depth (no pass and no sample more, a little
       arithmetic while a voice is heard); that depth under DLSS or FSR in motion; the frame's cost on an idle card (the
