@@ -59,7 +59,7 @@ def _play(module: Any, song: Path, found: dict[str, Any], wish: dict[str, Any]) 
     try:
         engine.command(1, "sound", gain="track", **wish)
         engine.command(2, "volume", level=1.0)
-        engine.command(3, "track", track=1, path=str(song), measured={key: found[key] for key in ("loudness", "peak", "mixture")})
+        engine.command(3, "track", track=1, path=str(song), measured={key: found[key] for key in ("loudness", "peak", "mixture", "line")})
         engine.command(4, "play")
         limit = time.monotonic() + 20
         while engine.state()["phase"] != "playing":

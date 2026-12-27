@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "../base/watch.h"
+#include "../sound/night.h"
 #include "../track.h"
 
 namespace srpss_audio {
@@ -29,6 +30,7 @@ public:
     // What somebody has measured of it: for the picture as soon as it is known, for the ear only as long as nothing of the
     // song has been heard. From then on its gain stays what it is. These are the engine's control thread's alone.
     Loudness measured {}, heeded {};
+    NightSong night {}; // goes over to what is known now, too
     bool begun = false; // something of it has been heard
 
     // What the track that plays a part knows by now. True: that is news.

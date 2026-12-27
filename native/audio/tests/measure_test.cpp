@@ -83,7 +83,7 @@ void checkAlike(const Measurement &got, const Measurement &wanted)
     CHECK_SAME(got.peak, wanted.peak);
     CHECK_SAME(got.mixture, wanted.mixture);
     CHECK_SAME(got.frames, wanted.frames);
-    CHECK(got.waveform == wanted.waveform);
+    CHECK(got.waveform == wanted.waveform && got.line == wanted.line);
 }
 
 Bytes wavOf(uint32_t rate, uint32_t channels, const Numbers &sound)
@@ -300,7 +300,7 @@ TEST(a_song_measures_the_same_however_its_packets_are_cut)
                 frames.push_back(double(sample) / 32768.0);
             const Meter one = metered(formatOf(rate, channels), frames, 1), two = metered(formatOf(rate, channels), frames, 99);
             CHECK(one.loudness().has_value() && one.loudness() == two.loudness());
-            CHECK(one.counts() == two.counts() && one.peak() == two.peak() && one.mixture() == two.mixture());
+            CHECK(one.counts() == two.counts() && one.peak() == two.peak() && one.mixture() == two.mixture() && one.line() == two.line());
 
             const Measurement whole = measured(makeWav(sound));
             CHECK(whole.loudness == one.loudness() && whole.counts == one.counts() && whole.peak == one.peak() && whole.mixture == one.mixture());
@@ -476,6 +476,53 @@ TEST(the_waveform_has_the_lowest_and_the_highest_value_of_every_place)
     const Measurement found = measured(broken, kPlaces);
     CHECK(found.trouble.fault == Fault::CutShort);
     check(found, 5);
+}
+
+TEST(the_line_says_of_every_half_second_how_loud_it_is_and_how_high_it_goes)
+{
+    const std::vector<double> levels { -20, -40, -3, -200, -12.5, -31, -60, -9 };
+    for (const uint32_t rate : { 8000u, 44100u, 192000u }) {
+        const Case at(std::to_string(rate) + " Hz");
+        std::vector<Stretch> song;
+        for (const double level : levels)
+            song.push_back({ { level, level }, 2.0 });
+        song.push_back({ { -20, -20 }, 0.05 }); // half a second that is not whole, and no tenth either
+        const Measurement is = measured(wavOf(rate, 2, tones(rate, 997.0, song)));
+        CHECK_SAME(is.line.size(), 2 * (4 * levels.size() + 1));
+        for (size_t half = 0; half < is.line.size() / 2; ++half) {
+            const Case at_("half second " + std::to_string(half));
+            const double level = half / 4 < levels.size() ? levels[half / 4] : -20.0;
+            const double loud = Meter::ofLine(is.line[2 * half]), high = Meter::ofLine(is.line[2 * half + 1]);
+            if (level < -100.0) {
+                CHECK(half % 4 == 0 || (is.line[2 * half] == 0 && is.line[2 * half + 1] == 0));
+                continue;
+            }
+            // By BS.1770 a tone of 997 Hz on both front speakers has the loudness that the top of its wave has in dB. Where a
+            // louder one ends the ear's filter rings on.
+            if (half % 4 > 0)
+                CHECK(std::abs(loud - level) < 0.4 && high > level - 0.05 && high < level + 0.4);
+        }
+    }
+    // Louder than the scale goes, and higher: it ends there.
+    const Measurement loud = measured(wavOf(48000, 2, tones(48000, 997.0, { { { 12.0, 12.0 }, 1.0 } })));
+    CHECK(loud.line == std::vector<uint8_t>(4, 255));
+    // A part with another rate goes on where the last one ends, and one highest value counts where it is.
+    Numbers first = tones(48000, 997.0, { { { -30, -30 }, 3.25 } }), second = tones(44100, 997.0, { { { -30, -30 }, 3.0 } });
+    second[44100 * 2] = 0.9; // at 4.25 s
+    Meter meter;
+    for (const auto &[rate, part] : { std::pair { 48000u, first }, std::pair { 44100u, second } })
+        for (size_t from = 0; from < part.size(); from += 2000) {
+            meter.begin(formatOf(rate, 2));
+            meter.feed(part.data() + from, int64_t(std::min(part.size() - from, size_t(2000)) / 2));
+        }
+    meter.finish();
+    const std::vector<uint8_t> line = meter.line();
+    CHECK_SAME(line.size(), size_t(26));
+    for (size_t half = 0; half < 13; ++half) {
+        const Case at("half second " + std::to_string(half));
+        CHECK(std::abs(Meter::ofLine(line[2 * half + 1]) - (half == 8 ? -0.9 : -30.0)) < (half == 6 ? 3.0 : 0.6));
+        CHECK(half == 8 || std::abs(Meter::ofLine(line[2 * half]) + 30.0) < 0.5);
+    }
 }
 
 TEST(a_damaged_song_is_measured_as_it_is_heard)

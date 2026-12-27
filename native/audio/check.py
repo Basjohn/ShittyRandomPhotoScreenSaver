@@ -236,9 +236,11 @@ def equalized(core, folder: Path) -> bool:
 
 
 def at_night(core, folder: Path) -> bool:
-    """A soft tone is lifted by Night Mode, and a second after that has gone it is the file's own again."""
+    """The soft half of a song is lifted by Night Mode, the loud one is not, and a second after that has gone the song is the
+    file's own again."""
     rate, file = 48000, folder / "audio_check_night.wav"
-    tone = array.array("h", (round(800 * math.sin(i * math.tau / 48)) for i in range(6 * rate)))
+    loud, soft = (array.array("h", (round(height * math.sin(i * math.tau / 48)) for i in range(48))) for height in (8000, 800))
+    tone = loud * (12 * rate // 48) + soft * (12 * rate // 48)
     with wave.open(str(file), "wb") as song:
         song.setnchannels(1)
         song.setsampwidth(2)
@@ -246,18 +248,20 @@ def at_night(core, folder: Path) -> bool:
         song.writeframes(tone.tobytes())
     engine = core.module.Engine()
     try:
+        found = core.module.Measure(str(file)).run()
         engine.command(1, "sound", night=True)
-        engine.command(2, "track", track=4, path=str(file))
+        engine.command(2, "track", track=4, path=str(file), measured={"line": found["line"]})
         engine.command(3, "play")
-        lifted, on = array.array("h", engine.advance(2 * rate)), engine.state()
+        lifted, on = array.array("h", engine.advance(18 * rate)), engine.state()
         engine.command(4, "sound")
         engine.advance(rate * 11 // 10)
         own, off = array.array("h", engine.advance(rate)), engine.state()
     finally:
         engine.close()
         file.unlink()
-    begins = 2 * rate + rate * 11 // 10
-    return (on["sound"]["night"] and not on["pure"] and 2 * 800 < max(lifted[rate:]) < 4 * 800
+    begins = 18 * rate + rate * 11 // 10
+    return (on["sound"]["night"] and not on["pure"] and len(found["line"]) == 2 * 48
+            and max(lifted[:12 * rate]) < 8000 and 2 * 800 < max(lifted[17 * rate:]) < 4 * 800
             and off["pure"] and not off["sound"]["night"] and own == tone[begins:begins + rate])
 
 
@@ -383,7 +387,7 @@ def measured(core, folder: Path) -> dict[str, bool]:
         stopped.stop()
         engine.command(1, "ring", on=True)
         engine.command(2, "sound", gain="track")
-        engine.command(3, "track", track=6, path=str(file), measured={key: found[key] for key in ("loudness", "peak", "mixture")})
+        engine.command(3, "track", track=6, path=str(file), measured={key: found[key] for key in ("loudness", "peak", "mixture", "line")})
         engine.command(4, "play")
         engine.advance(rate // 2)
         state = engine.state()

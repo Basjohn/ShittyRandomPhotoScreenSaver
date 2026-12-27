@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "filters.h"
 
@@ -85,6 +86,8 @@ void TruePeak::feed(const double *frames, int64_t count)
     }
 }
 
+double TruePeak::highest() { return std::exchange(highest_, 0.0f); }
+
 void TruePeak::finish()
 {
     const std::vector<double> silence(size_t(kTaps - 1) * channels_, 0.0);
@@ -108,18 +111,19 @@ void Meter::begin(const Format &format)
     memory_.assign(ear_.remembers(), 0.0);
     sums_.assign(ear_.squares(), 0.0);
     frame_ = tenth_ = begins_ = 0;
+    high_ = 0.0;
     ends_ = (int64_t(format.rate) + 5) / 10;
 }
 
 void Meter::feed(const double *frames, int64_t count)
 {
-    own_.feed(frames, count);
     if (map_) {
         map_->apply(frames, mixed_.data(), count);
         both_.feed(mixed_.data(), count);
     }
     while (count > 0) {
         const int64_t part = std::min(count, ends_ - frame_);
+        own_.feed(frames, part);
         ear_.pass(memory_.data(), sums_.data(), frames, part);
         frames += part * format_.channels;
         count -= part;
@@ -133,6 +137,7 @@ void Meter::feed(const double *frames, int64_t count)
 void Meter::closeTenth(int64_t frames)
 {
     last_[closed_ % 4] = ear_.power(sums_.data(), frames);
+    noteHalf(last_[closed_ % 4], frames);
     std::fill(sums_.begin(), sums_.end(), 0.0);
     if (const double all = (last_[0] + last_[1] + last_[2] + last_[3]) / 4.0; ++closed_ >= 4 && all > Weighing::toPower(kQuietest))
         powers_.push_back(all);
@@ -141,14 +146,39 @@ void Meter::closeTenth(int64_t frames)
     ends_ = ((tenth_ + 1) * format_.rate + 5) / 10;
 }
 
+// Of a tenth of a second, or of what there is of the last one.
+void Meter::noteHalf(double power, int64_t frames)
+{
+    const double seconds = double(frames) / format_.rate;
+    const auto which = size_t((before_ + (double(begins_) + 0.5 * double(frames)) / format_.rate) * 2.0);
+    if (which >= halves_.size())
+        halves_.resize(which + 1);
+    Half &half = halves_[which];
+    half.power += power * seconds;
+    half.seconds += seconds;
+    noteHigh(half);
+}
+
+void Meter::noteHigh(Half &half)
+{
+    const double high = own_.highest();
+    half.peak = std::max(half.peak, high);
+    high_ = std::max(high_, high);
+}
+
 void Meter::finish()
 {
     if (!format_.usable())
         return;
     own_.finish();
+    if (const int64_t left = frame_ - begins_; left > 0)
+        noteHalf(ear_.power(sums_.data(), left), left);
+    else if (!halves_.empty())
+        noteHigh(halves_.back());
+    before_ += double(frame_) / format_.rate;
     both_.finish();
-    peak_ = std::max(peak_, own_.highest());
-    mixture_ = std::max(mixture_, map_ ? both_.highest() * map_->quieter() : own_.highest());
+    peak_ = std::max(peak_, high_);
+    mixture_ = std::max(mixture_, map_ ? both_.highest() * map_->quieter() : high_);
     format_ = {};
 }
 
@@ -163,6 +193,19 @@ LoudnessCounts Meter::counts() const
     for (const double power : powers_)
         ++counts[size_t(std::clamp((Weighing::toLoudness(power) - kQuietest) / kStep, 0.0, double(counts.size() - 1)))];
     return counts;
+}
+
+std::vector<uint8_t> Meter::line() const
+{
+    const auto number = [](double steps) { return uint8_t(std::clamp(steps, 0.0, 255.0)); };
+    const double least = ofLine(0), step = ofLine(1) - least;
+    std::vector<uint8_t> all;
+    for (const Half &half : halves_) {
+        const double loud = half.power > 0.0 ? Weighing::toLoudness(half.power / half.seconds) : least;
+        all.push_back(number(std::round((loud - least) / step)));
+        all.push_back(number(std::ceil((20.0 * std::log10(half.peak + 1e-30) - least) / step)));
+    }
+    return all;
 }
 
 } // namespace srpss_audio
