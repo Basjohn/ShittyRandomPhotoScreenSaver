@@ -20,15 +20,16 @@ sphere. Import-safe GLSL plus CPU mirrors (no GL).
   consumer looks each direction up in its scene (a ``SceneProbe``) and sums them by weight; the rest of the light
   (further bounces) is under ``F^2`` and left out. By symmetry the back surface meets the ray at its entry angle, so
   one Fresnel serves every crossing.
-* ``sceneHollowSphereTrace(origin, ray, outerRadius, innerRadius, iors, paths, points, capturePoints)``: a ray traced through a hollow
+* ``sceneHollowRay(origin, ray, outerRadius, innerRadius)`` and ``sceneHollowSphereNext(at, outerRadius, innerRadius,
+  iors, path, point)``: a ray traced through a hollow
   sphere (a shell between two concentric spheres round the origin; ``iors`` = (outside, shell, core)), from an
   ``origin`` in the outside, shell or core medium. At every interface the ray splits by exact Fresnel: the reflected share is handed back
   as a path (its direction, weight) and the refracted share is followed; past the critical angle the ray is totally
   reflected and followed without loss, so light that enters a glass wall near the silhouette is guided round inside
   it (the bright, warped band of a glass bubble) and the edge of the core shows as an inner line. The ray that
-  finally leaves is the last path. Returns the number of paths (at most 8; ``paths[i].xyz`` direction, ``.w``
-  weight; the weights sum to at most 1). With ``capturePoints``, ``points[i]`` is the local interface/exit origin;
-  otherwise point outputs are unspecified and must not be read. Directional consumers skip this metadata work.
+  finally leaves is the last path. Each call finds one path (``path.xyz`` direction, ``.w`` weight; the weights sum to
+  at most 1; ``point`` its local interface/exit origin) and says whether more follow, eight at most: a consumer weighs
+  each as it comes and never holds them all, for an array of them lies in the card's slow memory.
   A consumer looks each direction up in its scene (a ``SceneProbe``), or evaluates a positional source there.
 """
 from __future__ import annotations
@@ -89,52 +90,55 @@ float sceneShellHit(vec3 o, vec3 d, float r) {
     float eps = 1e-5 * r;
     return t0 > eps ? t0 : (t1 > eps ? t1 : -1.0);
 }
-int sceneHollowSphereTrace(vec3 origin, vec3 ray, float outerRadius, float innerRadius, vec3 iors,
-                          out vec4 paths[8], out vec3 points[8], bool capturePoints) {
-    for (int i = 0; i < 8; ++i) {
-        paths[i] = vec4(0.0);
-        if (capturePoints) points[i] = vec3(0.0);
-    }
-    vec3 o = origin, d = normalize(ray);
+struct SceneHollowRay {
+    vec3 place;                                          // where it met glass last
+    vec3 way;
+    int region;                                          // 0 outside, 1 in the wall, 2 in the core
+    float weight;                                        // the light it still carries
+    int found;
+    int steps;
+};
+SceneHollowRay sceneHollowRay(vec3 origin, vec3 ray, float outerRadius, float innerRadius) {
     float startRadius = length(origin);
     int region = startRadius >= outerRadius ? 0 : (innerRadius > 0.0 && startRadius < innerRadius ? 2 : 1);
-    float weight = 1.0;
-    int count = 0;
-    for (int step = 0; step < 12; ++step) {
-        float tOuter = region <= 1 ? sceneShellHit(o, d, outerRadius) : -1.0;
-        float tInner = region >= 1 && innerRadius > 0.0 ? sceneShellHit(o, d, innerRadius) : -1.0;
-        if (region == 0 && tOuter < 0.0) break;
+    return SceneHollowRay(origin, normalize(ray), region, 1.0, 0, 0);
+}
+bool sceneHollowSphereNext(inout SceneHollowRay at, float outerRadius, float innerRadius, vec3 iors,
+                           out vec4 path, out vec3 point) {
+    while (at.steps < 12) {
+        ++at.steps;
+        float tOuter = at.region <= 1 ? sceneShellHit(at.place, at.way, outerRadius) : -1.0;
+        float tInner = at.region >= 1 && innerRadius > 0.0 ? sceneShellHit(at.place, at.way, innerRadius) : -1.0;
+        if (at.region == 0 && tOuter < 0.0) break;
         bool inner = tInner > 0.0 && (tOuter < 0.0 || tInner < tOuter);
         float tHit = inner ? tInner : tOuter;
         if (tHit < 0.0) break;
-        vec3 p = o + d * tHit;
+        vec3 p = at.place + at.way * tHit;
         vec3 outward = normalize(p);
-        bool entering = dot(d, outward) < 0.0;          // moving inward through this surface
+        bool entering = dot(at.way, outward) < 0.0;     // moving inward through this surface
         vec3 facing = entering ? outward : -outward;
         int next = inner ? (entering ? 2 : 1) : (entering ? 1 : 0);
-        float n1 = region == 0 ? iors.x : (region == 1 ? iors.y : iors.z);
+        float n1 = at.region == 0 ? iors.x : (at.region == 1 ? iors.y : iors.z);
         float n2 = next == 0 ? iors.x : (next == 1 ? iors.y : iors.z);
         float eta = n1 / n2;
-        float f = sceneFresnelDielectric(dot(-d, facing), eta);
-        vec3 mirrored = reflect(d, facing);
+        float f = sceneFresnelDielectric(dot(-at.way, facing), eta);
+        vec3 mirrored = reflect(at.way, facing);
+        at.place = p;
         if (f >= 1.0) {                                  // totally reflected: followed without loss
-            d = mirrored;
-            o = p;
+            at.way = mirrored;
             continue;
         }
-        if (count < 7) {
-            if (capturePoints) points[count] = p;
-            paths[count++] = vec4(mirrored, weight * f);
-        }
-        weight *= 1.0 - f;
-        d = normalize(refract(d, facing, eta));
-        o = p;
-        region = next;
-        if (region == 0) break;
+        path = vec4(mirrored, at.weight * f);
+        point = p;
+        at.weight *= 1.0 - f;
+        at.way = normalize(refract(at.way, facing, eta));
+        at.region = next;
+        if (at.region == 0) at.steps = 12;               // out again: only what it carries is left
+        if (at.found < 7) { ++at.found; return true; }
     }
-    if (capturePoints) points[count] = o;
-    paths[count++] = vec4(d, weight);
-    return count;
+    path = vec4(at.way, at.weight);
+    point = at.place;
+    return false;
 }
 vec3 sceneSpherePaths(vec3 ray, vec3 normal, float eta, out vec3 reflected, out vec3 transmitted, out vec3 bounced) {
     float f = sceneFresnelDielectric(dot(-ray, normal), eta);
@@ -217,7 +221,7 @@ def _shell_hit(o, d, r):
 
 
 def scene3d_hollow_sphere_trace(origin, ray, outer_radius, inner_radius, iors):
-    """CPU mirror of ``sceneHollowSphereTrace``: (direction, weight, local point) paths."""
+    """CPU mirror of ``sceneHollowSphereNext``, every path in a list: (direction, weight, local point) paths."""
     o, d = tuple(origin), _normalize(ray)
     start_radius = math.sqrt(sum(v*v for v in o))
     region = 0 if start_radius >= outer_radius else (2 if inner_radius > 0 and start_radius < inner_radius else 1)
