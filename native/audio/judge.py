@@ -45,7 +45,7 @@ SPEAKERS = {"FL": 0x1, "FR": 0x2, "FC": 0x4, "LFE": 0x8, "BL": 0x10, "BR": 0x20,
 #: Files of encoders these runners do not have (apple_files.py).
 KEPT = Path(__file__).resolve().parent / "tests" / "apple"
 #: What the core does not play. It must say so in plain words, and not play half of what is there.
-REFUSED = {"he_aac", "old_ape", "refused"}
+REFUSED = {"he_aac", "he_aac_mono", "he_aac_v2", "old_ape", "refused"}
 #: The largest mean error and the largest single one, full scale being 1. MP3: ISO 11172-4 and 13818-4, for a decoder of
 #: full accuracy. Nobody publishes one for Vorbis, and the one for Opus is made for the ear. But decoders that all compute
 #: in 32 bit floats or finer, AAC's too, differ by their rounding only: one step of 24 bit sound in the mean, eight at the

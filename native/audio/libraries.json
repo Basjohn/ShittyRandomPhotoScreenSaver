@@ -58,6 +58,7 @@
     "version": "0.1.14, of which only the tables in src/codecs/aac/aac_tables.h are used, no code",
     "ships": true,
     "only_licence": true,
+    "program": "xaacenc",
     "git": "https://github.com/ittiam-systems/libxaac",
     "commit": "2fbadd57bca46693b7a077bcf1513131106d960c",
     "licence": ["LICENSE", "NOTICE"],
