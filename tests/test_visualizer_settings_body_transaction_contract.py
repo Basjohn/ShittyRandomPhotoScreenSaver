@@ -46,35 +46,3 @@ def test_mode_body_marks_bodies_and_builds_no_custom_only_regions() -> None:
     assert "parent_layout.removeWidget(stale)" in source
     for region in ("set_advanced_container", "set_technical_container", "build_per_mode_technical_group"):
         assert region not in source, region
-
-
-def test_collapsible_builder_bucket_keys_are_registered_in_canonical_ui_defaults() -> None:
-    """Every persisted bucket used by a lazy builder must exist canonically.
-
-    This stays Qt-free on purpose so a Settings bucket rename/addition cannot
-    escape CI merely because PySide6 is unavailable in the test environment.
-    """
-    from core.settings.default_settings import DEFAULT_SETTINGS
-    from core.settings.visualizer_mode_settings import iter_mode_settings
-
-    expected = set(DEFAULT_SETTINGS["ui"]["visualizer_bucket_states"])
-    discovered = {f"{spec.mode_id}:{bucket.key}" for spec in iter_mode_settings() for bucket in spec.buckets}
-    assert discovered
-    missing = discovered - expected
-    assert not missing, f"Visualizer builder bucket(s) missing canonical UI defaults: {sorted(missing)}"
-
-
-def test_3d_builder_bucket_identities_are_declared_by_their_current_owners() -> None:
-    """Builder/spec bucket identities must resolve to the canonical UI schema.
-
-    The inventory is an extensible code-owned schema, not an immutable list of
-    yesterday's bucket names or the operator's currently expanded state.
-    """
-    from core.settings.default_settings import DEFAULT_SETTINGS
-    from core.settings.visualizer_mode_settings import require_mode_settings
-
-    canonical = set(DEFAULT_SETTINGS["ui"]["visualizer_bucket_states"])
-    for mode in ("extruded_spectrum", "shockwave_grid", "sphere"):
-        declared = {f"{mode}:{bucket.key}" for bucket in require_mode_settings(mode).buckets}
-        assert declared, f"No real UI buckets registered for {mode}"
-        assert declared <= canonical, f"Unregistered {mode} bucket identities: {sorted(declared-canonical)}"

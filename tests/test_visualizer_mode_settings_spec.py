@@ -32,7 +32,6 @@ from core.settings.visualizer_mode_settings import (
 
 SPECS = iter_mode_settings()
 DEFAULTS = require_canonical_default("widgets.spotify_visualizer")
-BUCKET_STATES = require_canonical_default("ui.visualizer_bucket_states")
 
 
 def test_every_registered_original_mode_has_one_typed_settings_spec():
@@ -128,8 +127,6 @@ def test_a_spec_is_a_registered_mode_and_owns_canonical_keys(spec):
             assert control.low < control.high
     buckets = {bucket.key for bucket in spec.buckets}
     assert {entry.bucket for entry in spec.body_entries if entry.bucket} <= buckets
-    for bucket in buckets:
-        assert f"{spec.mode_id}:{bucket}" in BUCKET_STATES
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.mode_id)

@@ -63,12 +63,20 @@ class SettingsActiveBucketPathTests(unittest.TestCase):
         self.assertFalse(any(normalize_active_widget_bucket_path(keys, raw, None).values()))
 
     def test_visualizer_only_selected_mode_leaf_remains(self):
-        keys = DEFAULT_SETTINGS["ui"]["visualizer_bucket_states"]
-        bubble = next(key for key in keys if key.startswith("bubble:"))
-        extruded = next(key for key in keys if key.startswith("extruded_bubble:"))
+        keys = ("one:a", "two:a", "two:b")
         custom = normalize_active_visualizer_leaf_path(
-            keys, {bubble: True, extruded: True, "extruded_bubble:agc": True}, "extruded_bubble")
-        self.assertEqual(sparse_open_bucket_states(custom), {extruded: True})
+            keys, {"one:a": True, "two:b": True, "two:unknown": True}, "two")
+        self.assertEqual(sparse_open_bucket_states(custom), {"two:b": True})
+
+    def test_an_old_profiles_mode_buckets_go_and_fullscreen_modes_open_one_stays(self):
+        kept = next(iter(DEFAULT_SETTINGS["ui"]["visualizer_bucket_states"]))
+        stored = {"bubble:appearance": True, "spectrum:shape": True, "devcurve:core": False, kept: True}
+        settings = MemorySettings(**{"ui.visualizer_bucket_states": dict(stored)})
+        project_settings_bucket_context(settings, "visualizers", "fullscreen")
+        self.assertEqual(settings.get("ui.visualizer_bucket_states"), {kept: True})
+        settings = MemorySettings(**{"ui.visualizer_bucket_states": dict(stored)})
+        project_settings_bucket_context(settings, "visualizers", "bubble")
+        self.assertEqual(settings.get("ui.visualizer_bucket_states"), {})
 
     def test_dialog_projection_preserves_one_current_path_and_retires_old(self):
         settings = MemorySettings(**{

@@ -118,4 +118,3 @@ def test_bubble_builder_failure_restores_previous_mode_without_orphan(body, monk
     assert host.selected_mode == "bubble"
     assert tab._get_active_visualizer_mode() == "bubble"
     assert tab._bubble_settings_container is host.body("bubble")
-    assert tab.get_visualizer_bucket_state("bubble", "particles") is False

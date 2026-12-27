@@ -70,10 +70,6 @@ class VisualizerSettingsContextMixin:
             raise TypeError("Canonical defaults are missing the ui mapping")
         self._visualizer_ui_defaults = deepcopy(dict(ui_defaults))
         self._visualizer_bucket_state = self._load_bucket_states()
-        # One open leaf across every mode (the editing path's single context).
-        self._visualizer_bucket_state = normalize_single_open_bucket_states(
-            tuple(self._visualizer_bucket_state), self._visualizer_bucket_state, scope_for_key=lambda _key: "active",
-        )
 
     def _widget_default(self, section: str, key: str) -> Any:
         """Return one canonical Widget default and fail loudly if schema is incomplete."""
@@ -281,7 +277,7 @@ class VisualizerSettingsContextMixin:
         return view if view != custom_home_record(mode_key, stored) else None
 
     def _load_bucket_states(self) -> Dict[str, bool]:
-        """Load one remembered open Custom bucket per Visualizer mode page."""
+        """Load the one remembered open bucket (Fullscreen Mode's: a mode page has none)."""
         canonical = self._visualizer_ui_defaults.get("visualizer_bucket_states")
         if not isinstance(canonical, Mapping):
             raise KeyError("Canonical UI defaults are missing ui.visualizer_bucket_states")
@@ -292,7 +288,7 @@ class VisualizerSettingsContextMixin:
         )
 
     def retire_bucket_context(self) -> None:
-        """Synchronously clear cached Qt bodies and the remembered Custom leaf."""
+        """Synchronously clear cached Qt bodies and the remembered open bucket."""
         from ui.tabs import shared_styles
         shared_styles.collapse_settings_bucket_tree(self)
         if any(self._visualizer_bucket_state.values()):
@@ -301,11 +297,11 @@ class VisualizerSettingsContextMixin:
             self._settings.set(self._BUCKET_STATE_KEY, {}, emit_change=False)
 
     def get_visualizer_bucket_state(self, mode: str, bucket: str) -> bool:
-        """Return whether this is the remembered open bucket for its mode page."""
+        """Return whether this is the remembered open bucket of its page."""
         return bool(self._visualizer_bucket_state[f"{mode}:{bucket}"])
 
     def set_visualizer_bucket_state(self, mode: str, bucket: str, expanded: bool) -> None:
-        """Persist this Custom leaf as the one open leaf across every mode."""
+        """Persist this bucket as the one open one."""
         self._visualizer_bucket_state = set_single_open_bucket_state(
             self._visualizer_bucket_state, f"{mode}:{bucket}", bool(expanded), scope_for_key=lambda _key: "active",
         )

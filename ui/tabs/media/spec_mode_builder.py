@@ -85,8 +85,6 @@ def build_studio_owned_mode_ui(tab, parent_layout, mode_id: str) -> None:
     and one sentence. No other widget is built, hidden or not: the section-lazy cache is the only owner of every body
     and technical value, seeded with the canonical defaults until the body is hydrated."""
     spec, descriptor = require_mode_settings(mode_id), get_visualizer_mode_descriptor(mode_id)
-    for bucket in spec.buckets:
-        tab.get_visualizer_bucket_state(mode_id, bucket.key)
     prefix = spec.prefix
     body = build_mode_body(
         tab,

@@ -423,6 +423,10 @@ without the safe path below.
   `project_settings_bucket_context` removes the three retired maps once, a second projection writing nothing.
   Old-input fixture: `tests/fixtures/settings_bucket_state_full_map_profile.json`; bar:
   `tests/test_settings_ac01_residue_retired.py`.
+  Since 28 Dec 2026 `ui.visualizer_bucket_states` holds Fullscreen Mode's buckets (`fullscreen:*`) alone: a mode page
+  has no folders since its Studio edits it. An old profile's mode members drop by the same rule and its open
+  Fullscreen Mode bucket stays open (`tests/test_settings_active_bucket_path.py`,
+  `tests/test_visualizers_fullscreen_mode_pill.py`).
 
 ## Removing a bridge safely (only when the operator closes its horizon)
 

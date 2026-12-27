@@ -42,41 +42,22 @@ def _function_source(path: Path, function_name: str) -> str:
 
 
 
-def test_visualizer_ui_state_defaults_cover_all_registered_settings_surfaces() -> None:
-    """Every lazily constructible Visualizer Settings surface has canonical UI state.
+def test_the_stored_visualizer_buckets_are_exactly_those_a_page_builds() -> None:
+    """Fullscreen Mode is the one Visualizers page with buckets: a mode is edited in its Studio, so a mode's bucket
+    has no stored state, and a bucket built without one raises ``KeyError`` on the first open."""
+    from ui.tabs.visualizers_fullscreen_page import FULLSCREEN_BUCKET_SCOPE, FULLSCREEN_BUCKETS
 
-    The Settings body host is intentionally fail-loud when a bucket/state identity
-    is absent. Keep the canonical maps in lock-step with descriptor capabilities
-    and static builder bucket declarations so adding a technical-capable mode or
-    bucket cannot turn a lazy page selection into a runtime KeyError.
-    """
     ui = DEFAULT_SETTINGS["ui"]
     # The outer Advanced / Technical disclosures and the Technical leaves are retired (AC-23): no mode builds them.
     for retired in ("visualizer_adv_states", "visualizer_tech_states", "visualizer_tech_bucket_states"):
         assert retired not in ui
 
-    # Builder bucket identities are static authored schema. Extract them from
-    # the lazy builder source without importing QWidget/PySide code.
-    builder_buckets: set[str] = set()
-    for path in (ROOT / "ui" / "tabs" / "media").glob("*_builder.py"):
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            if not isinstance(node.func, ast.Name) or node.func.id != "build_collapsible_bucket":
-                continue
-            kwargs = {kw.arg: kw.value for kw in node.keywords if kw.arg}
-            mode_node = kwargs.get("mode_key")
-            bucket_node = kwargs.get("bucket_key")
-            if (
-                isinstance(mode_node, ast.Constant)
-                and isinstance(mode_node.value, str)
-                and isinstance(bucket_node, ast.Constant)
-                and isinstance(bucket_node.value, str)
-            ):
-                builder_buckets.add(f"{mode_node.value}:{bucket_node.value}")
-
-    assert builder_buckets <= set(ui["visualizer_bucket_states"])
+    builders = {path.name for path in (ROOT / "ui").rglob("*.py")
+                for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), filename=str(path)))
+                if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", ""))
+                == "build_collapsible_bucket"}
+    assert builders == {"visualizers_fullscreen_page.py"}
+    assert set(ui["visualizer_bucket_states"]) == {f"{FULLSCREEN_BUCKET_SCOPE}:{key}" for key in FULLSCREEN_BUCKETS}
 
 
 def test_fresh_settings_collapsible_state_is_all_closed() -> None:
