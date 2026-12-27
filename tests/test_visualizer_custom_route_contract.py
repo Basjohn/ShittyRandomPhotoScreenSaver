@@ -173,6 +173,9 @@ def test_now_playing_shows_the_media_card_of_the_other_live_display(
         def bind(self, **_kwargs) -> None:
             return None
 
+        def when_first_shown(self, call) -> None:
+            del call                                  # nothing is drawn here
+
         def set_playing(self, playing: bool, **_kwargs) -> None:
             self.playing.append(bool(playing))
 
