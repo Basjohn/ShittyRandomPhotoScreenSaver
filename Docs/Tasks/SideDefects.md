@@ -15,21 +15,37 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 
 ## 3. Side defects
 
+- [ ] **Held until the lead has looked, then a question to the operator** (27 Dec, [the
+      rule](../Guardrails.md#accepted-looks)). Nobody works on these; what is only light, water or a reflection goes.
+  - Concrete Rain, only while the view turns: the corner's far pavement ([its
+    page](Design/Concrete_Rain_Handover.md#left-open)).
+  - Waveform: Rain Slick's dark hole edged in magenta; the stepped sheet edges on the ribbons (both below); Rain Slick's
+    stones, two entries ([N6.7](Design/N6_7_Mesh.md)).
+  - Extruded Bubble: the lit glass's small points; the dashed line in a fused pair with ice (both below); the rim of a
+    large near shell ([Runtime](Runtime.md)).
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
+- [ ] **Spline Curve's ghosting is a switch that does nothing (27 Dec, the lead, found by its pixel key).** Settings
+      offers "Enable Ghosting", "Ghost Opacity" and "Ghost Decay", and no picture changes with them:
+      `devcurve_frame_runtime.py` says that the old renderer never drew a ghost either and that none is drawn on
+      purpose. For the operator: take the three controls out (the lead's advice, as the mode was accepted without a
+      ghost), or have a ghost made.
+- [ ] **The check that a mode switch shows no old frame proves nothing any more (27 Dec, the Workhorse).**
+      [R-184](../Historical_Bugs/R-184_Engine_Worker_Mode_Switch_Kept_Drawing_The_Outgoing_Frame_After_Its_Fade_Out.md)'s
+      mend taken out, Sphere, Extruded Spectrum and Waveform Ribbon pass `test_visualizer_owner_render_parity.py` all
+      the same. Either the native route drops that frame by itself now, and the mend in the owner can go, or the test no
+      longer reaches the moment. Only the item's own test still holds it. To find out which, then mend one of them.
 - [ ] **Onboarding media disagree with their generator (20 Dec, box 4 batch 4).** The committed source PNGs are smaller
       than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
       generation labels name the old host. Owner: the next onboarding media regeneration, proposed to the operator
       first.
-- [ ] **Back Alley's cables stand in steps while the view is turned (26 Dec, the lead, seen beside DLSS's pictures).**
-      The thin cable breaks off and the lit window behind them becomes a blot, by Native as by DLSS and FSR; a quarter
-      of a second after a quick drag both are still there in part. At rest all is clean. Cause, read and not tried: a
-      moving view is carried over from a copy of the finished street, and what is one or two pixels wide falls between
-      its places. Not the "comb" at the corner's lit wall, which is known. Evidence
-      `.artifacts/evidence/visualizers/concrete_rain/native/20261226_turning_cables/`. Owner: the next work on Concrete
-      Rain's moving view.
+- [~] **Back Alley's cables stood in steps while the view moved: mended 27 Dec, to be seen by the operator, who had
+      called the stills jagged.** Each cable is now drawn where it hangs, by its own numbers ([a moving
+      view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same
+      to the bit. Left as it was: the lit window behind them is a blot until the view stands still. Evidence
+      `.artifacts/evidence/visualizers/concrete_rain/turning_cables/20261227_assessment/`.
 - [ ] **Porcelain Cobalt shows two chosen things too faintly (24 Dec, seen on the wallpaper sources' page).** The dot of
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
@@ -401,17 +417,14 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   `rendering.quick.visualizer.native_route` with 47 modules in one idle slice, some 0.8 s after the window is there: a
   fade that runs then jumps to its middle. Cure: its larger imports as steps of their own before it
   (`rendering.native.extruded_spectrum_values`, 70 to 100 ms, likewise). Owner: the lead.
-- [ ] **The start's own transition holds one long frame where the Visualizer joins (26 Dec): 106 ms, 185 to 198 before
-  27 Dec** (a 4 s start with Extruded Bubble, so that the join falls inside it; in the usual 2 s start 51, before 67).
-  The GUI thread held it: at its first draw the Visualizer imported its modules and read its shader files. Since
-  27 Dec both are done ahead on the pool (`native_route.prepare_mode`, asked for as the owner is configured), and its
-  Python part takes 5 to 10 ms where it took 65 to 76. What is left: some 34 ms inside the core's call that takes the
-  program (`composite_mode_program`, `mode.py:1218`), which unpacks and reads all its shader files on the GUI thread
-  with Python's lock held, and some 24 ms of the render thread's first records right after it. Fix (C++): unpack them
-  ahead on the pool into one store for the process (`UnpackedShaders` belongs to one item today), without the lock, and
-  let the program take them from there. The frame of 300 to 480 ms at the transition's end lies on a still picture and
-  is seen by nobody. Evidence: `.artifacts/evidence/native_core/transition_start/20261227_m_long2`. Owner: the builder
-  of the cores.
+- [~] **The start's own transition holds one long frame where the Visualizer joins: 48 ms since 27 Dec, 65 to 78 in the
+  same hour without the last step, 185 to 198 at first** (a 4 s start with Extruded Bubble, so that the join falls
+  inside it). The interface's thread held it: at its first draw the Visualizer imported its modules, read its shader
+  files and unpacked them. All three are done ahead on the pool now (`native_route.prepare_mode`; the unpacking since
+  ABI 99, `mode_shaders_ahead`), and taking the program costs that thread 8.5 ms where it cost 25 to 29. What is left is
+  spread: some 24 ms of that thread's other first work and 10 of the render thread's first records. The frame of 300 to
+  480 ms at the transition's end lies on a still picture and is seen by nobody. Evidence:
+  `.artifacts/evidence/native_core/transition_start/20261227_n_ahead1` to `3` (1 and 3 without the step).
 - [ ] **On a display where nothing moves the next transition is not prepared (27 Dec).** The idle warm-up takes its
   steps after frames that are rendered anyway. With only a clock it goes on about once a second, so its last step, the
   run drawn ahead, came 3 to 7 s after a change (two of nine not within 9 s); without a clock or a Visualizer it stands

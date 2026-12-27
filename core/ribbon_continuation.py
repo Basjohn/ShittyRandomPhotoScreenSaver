@@ -1,5 +1,6 @@
 """Qt-free mirror of the swept cloth's C2 endpoint continuation and view-only culling."""
 from __future__ import annotations
+import math
 import numpy as np
 
 #: The wave number (radians a world unit) a cloth goes on with past its history, where the packet names none. Each
@@ -227,6 +228,39 @@ def cloth_values(knots, xs, phase=None, wave=CONTINUATION_WAVE):
     return result
 
 
+def _jet_at(axial, controls, x):
+    """``_jet_arithmetic``'s (value, d/dx, d2/dx2) of one prepared point, in plain numbers: a picture asks for two a
+    ribbon, and on so few an array's own cost is most of the work. ``controls``: each field's four."""
+    a0,a1,a2,a3=axial
+    u=min(max((x-a1)/(a2-a1),0.),1.)
+    def weights(u):
+        v,cube=1-u,u**3
+        return v**3/6,(3*cube-6*u*u+4)/6,(-3*cube+3*u*u+3*u+1)/6,cube/6
+    def slope(u):
+        v=1-u
+        return -3*(v*v)/6,(9*u*u-12*u)/6,(-9*u*u+6*u+3)/6,3*u*u/6
+    def along(w,c):return w[0]*c[0]+w[1]*c[1]+w[2]*c[2]+w[3]*c[3]
+    for _ in range(5):
+        u=min(max(u-(along(weights(u),axial)-x)/along(slope(u),axial),0.),1.)
+    w,dw,ddw=weights(u),slope(u),(6*(1-u)/6,(18*u-12)/6,(-18*u+6)/6,6*u/6)
+    dx,ddx=along(dw,axial),along(ddw,axial)
+    du,ddu=[along(dw,c) for c in controls],[along(ddw,c) for c in controls]
+    return ([along(w,c) for c in controls],[d/dx for d in du],
+            [(dd*dx-d*ddx)/dx**3 for d,dd in zip(du,ddu)])
+
+
+def _anchored_end(ring, start, capacity, count, phase, before):
+    """(value, first, second, reach) of the drawn spline at a history's anchor (``anchors``): centre y and z, width."""
+    i=ANCHOR_INSET if before else count-2-ANCHOR_INSET
+    near=ring[[(start+k)%capacity for k in range(i-1,i+4)],0]
+    reach=abs(float(near[2,0]-near[1,0]))
+    near=near.tolist();low,high=near[1][0],near[2][0]
+    x=low+phase*(high-low)
+    if x>=high:near=near[1:]                                     # it has reached the next knot
+    axial,*controls=zip(*near[:4])
+    return *_jet_at(axial,controls,x),reach
+
+
 def continuation_bounds(packet, translation, camber):
     """Conservative current-cloth and C2-extension bounds, independent of a mode's amplitude policy.
 
@@ -236,45 +270,35 @@ def continuation_bounds(packet, translation, camber):
     # An empty packet (no ribbon yet: a Waveform record is encoded for every frame, N5.4) bounds nothing.
     rows = (np.frombuffer(packet.payload, np.float32).reshape(packet.instances,-1,4) if packet.instances
             else np.zeros((0,1,4),np.float32))
-    origin = np.asarray(packet.world_origin)+translation
-    low, high = np.array((0.,0.)), np.array((0.,0.))
-    paths, batches = [], []
+    origin = (np.asarray(packet.world_origin)+translation).tolist()[1:]
+    low, high = [0.,0.], [0.,0.]
+    bowed, bowed_end = math.sqrt(1.+camber*camber), math.sqrt(1+camber**2)
     for path in rows:
         count,start,capacity = int(path[0,0]),int(path[1,1]),int(path[1,2])
         if count<3 or path[2,3]<=0.0:continue
-        history=path[4:].reshape(-1,5,4)[(start+np.arange(count))%capacity]
-        index = None
-        if count>=2*ANCHOR_INSET+2:
-            index = 2*len(batches)
-            batches.append(_prepare_jet(history, anchors(history,path[1,3])))
-        paths.append((path,count,start,capacity,history,index))
-    # Each path gathers from its own history; all anchored endpoints share one arithmetic batch.
-    all_jets = (_jet_arithmetic(*(np.concatenate([batch[k] for batch in batches], axis=0)
-                                 for k in range(3))) if batches else None)
-    for path,count,start,capacity,history,index in paths:
-        radius=float(history[:,0,3].max())*np.sqrt(1.+camber*camber)
-        centre=history[:,0,1:3]+origin[1:]
-        low=np.minimum(low,centre.min(axis=0)-radius);high=np.maximum(high,centre.max(axis=0)+radius)
-        indices=(start+np.array((0,1,2,count-3,count-2,count-1)))%capacity
-        controls=path[4:].reshape(-1,5,4)[indices]
-        anchored=count>=2*ANCHOR_INSET+2
-        anchored_jets = tuple(value[index:index+2] for value in all_jets) if anchored else None
-        for endpoint,(before,knots) in enumerate(((True,controls[:3]),(False,controls[3:]))):
-            if anchored:
-                # Recover this path's tail/head rows without changing the bounds reduction order.
-                v,d,dd=(value[endpoint] for value in anchored_jets)
-                i=ANCHOR_INSET if before else count-2-ANCHOR_INSET
-                reach=abs(float(history[i+1,0,0]-history[i,0,0]))
+        ring=path[4:].reshape(-1,5,4)
+        begin=start%capacity
+        held=(ring[begin:begin+count,0] if begin+count<=capacity
+              else np.concatenate((ring[begin:capacity,0],ring[:begin+count-capacity,0])))
+        least,most=held.min(axis=0).tolist(),held.max(axis=0).tolist()
+        radius=most[3]*bowed
+        for k in (0,1):
+            low[k]=min(low[k],least[1+k]+origin[k]-radius);high[k]=max(high[k],most[1+k]+origin[k]+radius)
+        phase,wave=min(max(float(path[1,3]),0.),1.),float(path[3,3])
+        for before in (True,False):
+            if count>=2*ANCHOR_INSET+2:
+                v,d,dd,reach=_anchored_end(ring,start,capacity,count,phase,before)
             else:
-                _,v,d,dd,reach=endpoint_jet(knots,before)
+                ends=ring[[(start+k)%capacity for k in ((0,1,2) if before else (count-3,count-2,count-1))]]
+                v,d,dd,reach=(np.asarray(part,float).tolist() for part in endpoint_jet(ends,before)[1:])
             # s*exp(-s/L)<=L/e; s²*exp(-s/L)<=4L²/e².
             g1=d[2]/v[2];g2=dd[2]/v[2]-g1*g1
             log_bound=abs(g1)*reach/np.e+abs(.5*g2+(-1 if before else 1)*g1/reach)*4*reach**2/np.e**2
-            radius=v[2]*np.exp(log_bound)*np.sqrt(1+camber**2)
-            wave=float(path[3,3])
-            centre=v[:2]+dd[:2]/wave**2+origin[1:]
-            amplitude=np.hypot(d[:2]/wave,dd[:2]/wave**2)
-            low=np.minimum(low,centre-amplitude-radius);high=np.maximum(high,centre+amplitude+radius)
+            radius=v[2]*float(np.exp(log_bound))*bowed_end
+            amplitude=np.hypot([d[0]/wave,d[1]/wave],[dd[0]/wave**2,dd[1]/wave**2]).tolist()
+            for k in (0,1):
+                centre=v[k]+dd[k]/wave**2+origin[k]
+                low[k]=min(low[k],centre-amplitude[k]-radius);high[k]=max(high[k],centre+amplitude[k]+radius)
     # The 1-Lipschitz soft floor map never raises a point by more than .5 here.
     return (0.,float(high[0]+.5)),(float(low[1]),float(high[1]))
 

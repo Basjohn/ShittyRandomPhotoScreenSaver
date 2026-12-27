@@ -8,6 +8,15 @@ from __future__ import annotations
 
 from rendering.gl_programs.concrete_street import HUNG_GLSL, LAMPS_GLSL, LIGHT_GLSL, MARCH_GLSL, NUMBERS_GLSL, SHORE_GLSL, STREET_GLSL
 
+#: The cables over the alley: where each begins and ends, how far it hangs through, how thick it is. ``_PLACE``'s street
+#: and the carrying over of a moving view (``concrete_past.carry_text``) both have them from here.
+CABLES = (
+    ("vec3(-2.34, 5.26, 14.00)", "vec3(2.95, 4.85, 8.60)", "0.78", "0.0105"),
+    ("vec3(-2.34, 5.03, 14.00)", "vec3(2.95, 4.79, 8.60)", "0.98", "0.0095"),
+    ("vec3(-2.0, 6.6, 20.4)", "vec3(3.95, 6.1, 17.0)", "0.5", "0.012"),
+    ("vec3(-2.34, 5.16, 14.00)", "vec3(2.95, 4.83, 8.60)", "0.86", "0.0060"),
+)
+
 _LAMPS = """
 struct Lamp { vec3 at; float size; vec3 light; };   // light: power over the ball's own disc
 const int LAMPS = 8;
@@ -144,7 +153,7 @@ float mapAlley(vec3 p, out int id) {
             if (p.y + gNear > 3.9) { one = min(one, capsule(p, vec3(2.70, 4.30, 7.42), vec3(2.20, 4.43, 7.45), 0.032)); one = min(one, capsule(p, vec3(2.20, 4.43, 7.45), vec3(1.68, 4.49, 7.5), 0.030)); vec3 h = p - vec3(1.64, 4.32, 7.5); h.y -= 0.13 * h.z + 0.10 * h.x; float hood = max(length(h * vec3(1.0, 1.75, 1.0)) - 0.27, -h.y); hood = min(hood * 0.6, max(length(h * vec3(1.0, 3.6, 1.0)) - 0.170, h.y) * 0.5); one = min(one, hood); one = min(one, capsule(p, vec3(1.64, 4.46, 7.5), vec3(1.64, 4.55, 7.5), 0.035)); } if (one < d) { d = one; id = STEEL; } } } else { one = r - 1.8; d = min(d, max(one, 0.05)); }
     }
     if (ALL_OF_IT || p.x < LEFT + 2.8 && p.z > 8.0 && p.z < 15.6) { one = escape(p); if (one < d) { d = one; id = IRON; } } else d = min(d, max(max(p.x - LEFT - 2.3, 8.5 - p.z), max(p.z - 15.1, 0.05)));
-    if (ALL_OF_IT || p.y > 3.4 && p.y < 7.2 && p.z > 8.0 && p.z < 21.0) { one = cable(p, vec3(-2.34, 5.26, 14.00), vec3(2.95, 4.85, 8.60), 0.78, 0.0105); one = min(one, cable(p, vec3(-2.34, 5.03, 14.00), vec3(2.95, 4.79, 8.60), 0.98, 0.0095)); one = min(one, cable(p, vec3(-2.0, 6.6, 20.4), vec3(3.95, 6.1, 17.0), 0.5, 0.012)); one = min(one, cable(p, vec3(-2.34, 5.16, 14.00), vec3(2.95, 4.83, 8.60), 0.86, 0.0060)); one = min(one, min(capsule(p, vec3(3.95, 6.0, 15.3), vec3(3.62, 6.05, 15.3), 0.03), max(length((p - vec3(3.62, 5.90, 15.3)) * vec3(1.0, 0.8, 1.0)) - 0.13, 5.80 - p.y))); if (one < d) { d = one * 0.9; id = IRON; } }
+    if (ALL_OF_IT || p.y > 3.4 && p.y < 7.2 && p.z > 8.0 && p.z < 21.0) { @CABLES@ one = min(one, min(capsule(p, vec3(3.95, 6.0, 15.3), vec3(3.62, 6.05, 15.3), 0.03), max(length((p - vec3(3.62, 5.90, 15.3)) * vec3(1.0, 0.8, 1.0)) - 0.13, 5.80 - p.y))); if (one < d) { d = one * 0.9; id = IRON; } }
     if (ALL_OF_IT || p.z > 19.0) {      // the end: a wall, the way in, a lamp on its bracket, a bin; a tall house behind
         vec3 q = p - vec3(0.40, 0.0, END); one = box(vec3(abs(q.x) - 1.06, q.y - 1.7, q.z + 0.04), vec3(0.09, 1.75, 0.12), 0.01); if (one < d) { d = one; id = STONE; } one = -q.z + 0.02; vec2 in_ = abs(vec2(q.x, q.y - 1.7)) - vec2(0.98, 1.74); one = max(one, -max(max(in_.x, in_.y), q.z - 0.7)); one = max(max(one, p.y - 6.4), -2.30 - p.x); if (one < d) { d = one; id = BRICK; }
         one = max(max(in_.x, in_.y), 0.55 - q.z + (abs(q.x) < 0.02 ? 0.03 : 0.0)); if (one < d && one > -0.4) { d = one; id = DOOR; } one = box(q - vec3(0.0, 3.55, -0.12), vec3(1.03, 0.12, 0.30), 0.01); if (one < d) { d = one; id = STONE; }
@@ -369,6 +378,7 @@ vec3 shoreAt(vec2 p) {      // how far the nearest thing that stands in this wat
 }
 """
 
+_PLACE = _PLACE.replace("@CABLES@", " ".join(f"one = cable(p, {a}, {b}, {sag}, {thick});" if i == 0 else f"one = min(one, cable(p, {a}, {b}, {sag}, {thick}));" for i, (a, b, sag, thick) in enumerate(CABLES)))
 ALLEY_GLSL = NUMBERS_GLSL + _PLACE + MARCH_GLSL + _STUFF + LIGHT_GLSL
 
 
@@ -377,4 +387,4 @@ def of_alley(text: str) -> str:
     return text.replace(STREET_GLSL, ALLEY_GLSL).replace(SHORE_GLSL, _SHORE).replace(LAMPS_GLSL, _LAMPS).replace(HUNG_GLSL, _HUNG)
 
 
-__all__ = ["ALLEY_GLSL", "of_alley"]
+__all__ = ["ALLEY_GLSL", "CABLES", "of_alley"]

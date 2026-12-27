@@ -50,7 +50,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 98  # a photo's bytes are lent to the core, and it says when a program was first drawn (27 Dec).
+EXPECTED_ABI = 99  # a program's shaders are unpacked ahead, off the interface's thread (27 Dec).
 HOST_KINDS = ("window", "hidden")
 
 
@@ -196,6 +196,13 @@ class NativeCore:
         from rendering.native.mode import _card
 
         return list(self.module.mode_core_values(str(name), _card(card), (int(target[0]), int(target[1]))))
+
+    def shaders_ahead(self, program: Mapping[str, Any]) -> tuple[int, int]:
+        """The shaders of ``program`` (:meth:`NativeMode.program`'s arguments by name), which an item is about to be given,
+        unpacked now on the calling thread, a pool's, while the interpreter runs on (ABI 99): the item takes them from
+        there. (Unpacked by this call, held.)"""
+        packs = program_json(program["passes"])[1]
+        return tuple(self.module.mode_shaders_ahead([pack for pack in packs if pack]))
 
     def mode_program_layout(self, passes: Any, targets: Any = ()) -> dict:
         """The program's passes, blends, uv inputs, samplers and reflected blocks (GPU-free); N3.1: its scene targets

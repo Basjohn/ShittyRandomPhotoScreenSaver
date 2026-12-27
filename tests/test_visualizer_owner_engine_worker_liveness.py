@@ -135,13 +135,15 @@ def test_a_full_wake_pipe_never_blocks_the_worker_tick(monkeypatch):
         finished = done.wait(3.0)
         dropped = writer.wakes_dropped
         drained = 0
-        while not done.is_set() or receiver.poll(0):   # drain (this releases a blocked writer) until it is done
-            if receiver.poll(0.05):
-                receiver.recv_bytes()
-                drained += 1
+        if receiver.poll(1.0):                         # the pipe holds wakes for its reader
+            receiver.recv_bytes()
+            drained += 1
+        # Closing the reading end releases a blocked writer: its sends fail from here on. Reading the 65,536 queued
+        # wakes one by one instead took 17 to 30 s on Windows, where each read and peek walks the whole queue.
+        receiver.close()
+        assert done.wait(60.0), "the writer never finished after its reader had gone"
         writer.close()
         reader.close()
-        receiver.close()
         return finished, dropped, drained
 
     finished, dropped, drained = run(blocking=False)

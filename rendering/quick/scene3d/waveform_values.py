@@ -8,6 +8,7 @@ from rendering.gl_programs.mist import FOG_TEXTURE_UNIT
 from rendering.gl_programs.ribbon import RIBBON_GRADE_STOPS
 from rendering.quick.scene3d.ribbon_values import GRADE_STOPS
 from rendering.quick.scene3d.ribbon_values import ribbon_grade
+from functools import lru_cache
 import math
 import numpy as np
 
@@ -88,14 +89,19 @@ def colour_grade(recipe, react: float) -> tuple:
     """(nodes, x range, sheet share, mist share) from the recipe's low/high gradients at a reactivity: both are
     evaluated at the union of their node positions and blended linearly there."""
     react = min(max(float(react), 0.), 1.)
-    low, high = recipe.palette['low'], recipe.palette['high']
-    positions = sorted({float(p) for p, _ in (*low, *high)})
+    positions, a, b = _gradients(*(tuple((float(p), tuple(map(float, colour))) for p, colour in recipe.palette[end])
+                                   for end in ('low', 'high')))
+    nodes = tuple(zip(positions, map(tuple, np.clip(a + (b - a)*react, 0., 1.).tolist())))
+    return (nodes, recipe.grade_range, *recipe.grade_share)
+
+
+@lru_cache(maxsize=8)
+def _gradients(low, high) -> tuple:
+    """(the union of both gradients' node positions, ``low``'s colours there, ``high``'s): a palette's, not a frame's."""
+    positions = tuple(sorted({p for p, _ in (*low, *high)}))
     if len(positions) > GRADE_STOPS:
         raise ValueError(f'The low and high gradients together use more than {GRADE_STOPS} node positions')
-    a, b = gradient_at(low, positions), gradient_at(high, positions)
-    nodes = tuple((p, tuple(float(v) for v in np.clip(a[i] + (b[i] - a[i])*react, 0., 1.)))
-                  for i, p in enumerate(positions))
-    return (nodes, recipe.grade_range, *recipe.grade_share)
+    return positions, gradient_at(low, positions), gradient_at(high, positions)
 
 
 def field_values(packet,*,translation,span,grade,side=1.):

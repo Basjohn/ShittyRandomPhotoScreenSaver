@@ -319,7 +319,8 @@ def wallpaper_backdrop(picture, name: str):
 
 
 def showcase_presentation(mode_id: str, size: tuple[int, int], *, stage_fraction: float = VISUALIZER_STAGE_FRACTION,
-                          world: tuple[float, float] | None = None, quarter_turns: int = 0):
+                          world: tuple[float, float] | None = None, quarter_turns: int = 0,
+                          shadow_color: tuple[int, int, int, int] = (0, 0, 0, 0)):
     """The presentation a Visualizer showcase is drawn through: the product's canonical card, uniformly scaled.
 
     A framed 3D mode's lens is authored against the canonical card height (``framed_aperture_scale``: the
@@ -329,7 +330,7 @@ def showcase_presentation(mode_id: str, size: tuple[int, int], *, stage_fraction
     uniform visual scale (which changes display size only), exactly as a resized product card does.
     ``stage_fraction``: how much of the frame the card fills (1: all of it, as an expanded card).
     ``world``: the extent of one saved card instead (its ``viewport_extent``), turned as that card turns its mode: the
-    card then fills the frame, whose aspect must be the world's.
+    card then fills the frame, whose aspect must be the world's. ``shadow_color``: the card's, which Sphere's own takes.
     """
     from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
     from widgets.spotify_visualizer.presentation_geometry import resolve_visualizer_presentation
@@ -344,7 +345,7 @@ def showcase_presentation(mode_id: str, size: tuple[int, int], *, stage_fraction
         committed_outer_size=None if world is None else size, content_rotation_quarters=quarter_turns,
         border_width=0, corner_radius=0, content_inset=0,
         background_color=(0, 0, 0, 0), border_color=(0, 0, 0, 0), shadow_enabled=False,
-        shadow_color=(0, 0, 0, 0), shadow_blur=0, shadow_offset=(0, 0), shadow_spread=0,
+        shadow_color=shadow_color, shadow_blur=0, shadow_offset=(0, 0), shadow_spread=0,
         shadow_extensions=(0, 0, 0, 0))
 
 

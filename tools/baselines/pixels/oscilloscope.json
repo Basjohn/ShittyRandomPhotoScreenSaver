@@ -1,0 +1,140 @@
+{
+ "mode": "oscilloscope",
+ "music": [
+  "anything_mixed2",
+  1620,
+  [
+   180,
+   300
+  ]
+ ],
+ "size": [
+  1920,
+  1080
+ ],
+ "parts": [
+  8,
+  4
+ ],
+ "card": {
+  "device_name": null,
+  "driver_version": null
+ },
+ "packs": "3d74de23bfc3f335",
+ "settings": [
+  "enabled",
+  "expanded_display_requested",
+  "fullscreen_overlays",
+  "mode",
+  "mode_activation",
+  "monitor",
+  "osc_afterglow",
+  "osc_analog",
+  "osc_beam_color",
+  "osc_beam_glow_color",
+  "osc_beam_width",
+  "osc_calm",
+  "osc_delay",
+  "osc_detail",
+  "osc_display",
+  "osc_flare",
+  "osc_gain",
+  "osc_glow",
+  "osc_graticule",
+  "osc_graticule_color",
+  "osc_pulse",
+  "osc_span",
+  "osc_spectral",
+  "oscilloscope_adaptive_sensitivity",
+  "oscilloscope_audio_block_size",
+  "oscilloscope_bar_count",
+  "oscilloscope_dynamic_floor",
+  "oscilloscope_input_gain",
+  "oscilloscope_manual_floor",
+  "oscilloscope_sensitivity",
+  "position",
+  "preset_bubble",
+  "preset_concrete_rain",
+  "preset_devcurve",
+  "preset_extruded_bubble",
+  "preset_extruded_spectrum",
+  "preset_oscilloscope",
+  "preset_references",
+  "preset_shockwave_grid",
+  "preset_spectrum",
+  "preset_sphere",
+  "preset_waveform_ribbon",
+  "rainbow_enabled",
+  "rainbow_speed",
+  "spectrum_mirrored",
+  "spectrum_notch_positions_linear",
+  "spectrum_notch_positions_mirrored",
+  "visualizers_enabled",
+  "when_nothing_plays"
+ ],
+ "entries": {
+  "bare": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 49,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270c41aeef8dc7c36dacd8fcf2868a7575bb6ec93f0139e29e9b9329fd19eae682e68d3008690e544fda07964ef5ba9a88ed674edb24839dd1628894c548e77e81810cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270b086fe751a885cd010cd627098a25b8c310be10c1a92f47e93fb52f3042ba90a24d9fcac7b0c9b817e91e261599de65648c6db5c3616ebaf63105f2badb9a33810cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270"
+   ]
+  },
+  "glow": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 49,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270bfece32e8f753f32d6e14252c6086acba4ba29981a6086e914db691d8e915bacfedfd2a8b089a36b7a53f85dcf6f507206c8fc9086ee73cb93635a35b0e8334b10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62703a5076b01a3fd4faad18b0d8898c7219efd948e14f85e39475e33c4f36e01e38bbfcf0b27f85b8cc21a7ebf2bb5a26cdfd3b26160b589c0c255a46bc960e506310cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270"
+   ]
+  },
+  "graticule": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 49,
+   "pictures": [
+    "3c535179824f03f2a7491cde09c271fb667af3c0606b42fefe2d08493fd974280638562d5aedff15bc7f8d8104f5f9b392f9c8541217a5fc732263b21c66f0433bf0a2a219d67240110e179c356401538979e71a11833231bda490a09d8d686f7e5dffa93a1e4985824ecf50d426f910002d44cd81aa158d51bcea038be4a762",
+    "3c535179824f03f2a7491cde09c271fb667af3c0606b42fefe2d08493fd97428da18d80a45bf8e74db0faa8a1d44e82441f27e2951205646e632edc0e820a11d2fedcd98cc464d89d7946316941cfd8b6504cabfa30b566c0d0ec995eed00e3e7e5dffa93a1e4985824ecf50d426f910002d44cd81aa158d51bcea038be4a762"
+   ]
+  },
+  "afterglow": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 49,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62705b6eb1a1ae84d8fa1c1ecf97562d0a3936089312fc77b8b645708c86b484959e8b2d6ad776064e9d51ae5439780f99251ed7129c579bb5e07f100fcb31d83bd010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627099dca004d9cda1f54b8eccaabde324b748d7c4b0df4b42d61656aa750d8d579c9255bd3eef3e0a7c03e35c4232c8e9d5131889f4bdce80839889706294f345c510cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270"
+   ]
+  },
+  "ring": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 49,
+   "pictures": [
+    "10cd627010cd627010cd6270876b9eb2eb35b24910cd627010cd627010cd627010cd627010cd6270ab6a916c6356771fed4375e350c4352b10cd627010cd627010cd627010cd6270c8a037fe093055d5e1741476a074289410cd627010cd627010cd627010cd627010cd6270bd048260e23bb81510cd627010cd627010cd6270",
+    "10cd627010cd627010cd627065bac3e1e83e5da010cd627010cd627010cd627010cd627010cd62701bb6f7932e79a723ed8e1ab05b94253510cd627010cd627010cd627010cd6270a57a5c0abbf57e9e93d1d5170b0b41fe10cd627010cd627010cd627010cd627010cd6270295db9c029ab2e2810cd627010cd627010cd6270"
+   ]
+  },
+  "phase": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 49,
+   "pictures": [
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62705a3214faf58557f810cd627010cd627010cd627010cd627010cd627010cd627005af8ada30ba0c3810cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270",
+    "10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd62706842f58b4cd53da610cd627010cd627010cd627010cd627010cd627010cd6270961c1d98c09596cf10cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd627010cd6270"
+   ]
+  },
+  "all": {
+   "taken": "2026-12-27",
+   "why": "first proof",
+   "settings": 49,
+   "pictures": [
+    "3c535179824f03f2a7491cde09c271fb667af3c0606b42fefe2d08493fd974286a99291123bd4e0756804e9fb386cfc695f571f62248527ff23c91006d9f25e9e4b217f958b288d8570ea6affae2bb95a48f9aec5bca8be436cf9bdcb09653df7e5dffa93a1e4985824ecf50d426f910002d44cd81aa158d51bcea038be4a762",
+    "3c535179824f03f2a7491cde09c271fb667af3c0606b42fefe2d08493fd974289db5627237912ed78c858e298c61a9afb918c9e8560a56c9c32d717386839dc36cd7f166a08abf6973b37061fec92cbde571b2f3b3896725443e56c4a0166c047e5dffa93a1e4985824ecf50d426f910002d44cd81aa158d51bcea038be4a762"
+   ]
+  }
+ }
+}

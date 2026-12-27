@@ -4,6 +4,7 @@ table and the native schema (``waveform_native_schema``) all read it; it imports
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 #: The Bead's look (``waveform_beads.py``), its members the sparks have no use for.
 _BEAD_LOOK = frozenset({"uBeadLook", "uBeadColour", "uBeadGlowColour"})
@@ -50,6 +51,7 @@ MEMBER_SOURCES = {("beads", "uBackdrop"): ("floor", "uBackdrop"),
 CORE_MEMBERS = frozenset({"u_target_px", "u_srpss_compute"})
 
 
+@lru_cache(maxsize=None)                                     # a few hundred names, asked for with every picture
 def member_name(pass_id: str, member: str) -> str:
     """A pass file's block member name, the record or settings field that fills it: ``<pass>_<member>`` in the core's
     field-name form, lower case words joined by ``_`` (``member_name("ribbon", "uMvp")`` -> ``ribbon_u_mvp``), or that

@@ -206,6 +206,10 @@ TOPIC_RULES = (
     (r"render|pixel|picture|mock|contact sheet|screenshot|visual|\blook\b",
      "Judge pictures yourself on 3x nearest-neighbour sheets, area by area against the goal picture and the last "
      "accepted version; mocks are the bar; never claim a match the crops do not show."),
+    (r"render|pixel|picture|mock|contact sheet|screenshot|visual|\blook\b|\baudit",
+     "In a look the operator has accepted, a fault you find is a finding for the lead, never work: do not mend it and do not "
+     "write it on any list (Docs/Guardrails.md, accepted looks). Say whether it shows at normal size and in motion, and "
+     "whether it may be only light, water or a reflection."),
     (r"proof preset|uplift",
      "Be very critical: a new proof preset or an older preset's uplift stays open below the mock's detail; only the "
      "operator closes it below the bar."),

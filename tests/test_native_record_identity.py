@@ -38,11 +38,13 @@ def _run(mode: str, controls=(), variant: str = "a", run_key: str | None = None,
                        run_key=run_key, expect=expect)
 
 
+#: Made once and only read after: a mode's unperturbed columns, and its second unperturbed run compared with them.
 _CLEAN: dict = {}
+_AGAIN: dict = {}
 
 
 def _clean(mode: str) -> dict:
-    """The unperturbed run's columns (name -> per-input digests), once per mode."""
+    """The unperturbed run's columns (name -> per-input digests), once per mode (the span test's own, where it ran)."""
     from tools.visualizer_replay import reactivity_store as rs
 
     if mode not in _CLEAN:
@@ -50,6 +52,14 @@ def _clean(mode: str) -> dict:
         assert report["complete"]
         _CLEAN[mode] = {name: rs.split(value) for name, value in report["digests"]["columns"].items()}
     return _CLEAN[mode]
+
+
+def _again(mode: str) -> dict:
+    """A second unperturbed run, compared with the first as it goes (the two must agree before a control means
+    anything), once per mode."""
+    if mode not in _AGAIN:
+        _AGAIN[mode] = _run(mode, expect=_clean(mode))
+    return _AGAIN[mode]
 
 
 def test_every_native_mode_is_declared():
@@ -83,6 +93,8 @@ def test_every_input_of_the_shown_span_is_digested(qt_app, mode, monkeypatch):
         drawn = [i for i, value in enumerate(columns["record"]) if value != rs.ZERO]
         assert len(drawn) == sum(halves[name]["compared"] for name in halves) > 0
         assert all(columns["blocks"][i] != rs.ZERO for i in drawn)
+        if (variant, run_key) == ("a", None) and mode != "extruded_spectrum":      # (its coverage point is short here)
+            _CLEAN.setdefault(mode, columns)                                       # ``_clean``'s own run
 
 
 @needs_module
@@ -114,7 +126,7 @@ def test_a_run_of_the_widened_set_is_digested_under_its_own_settings(qt_app):
 def test_a_perturbed_setting_and_a_perturbed_block_member_are_caught_at_their_input(qt_app, mode, kind, column):
     # Audit 9 L4: the settings and block levels are standing controls, as the record level's are.
     clean = _clean(mode)
-    assert _run(mode, expect=clean)["stopped_at"] is None
+    assert _again(mode)["stopped_at"] is None
     report = _run(mode, controls=[(kind, AT)], expect=clean)
     applied = report["controls_applied"][kind]
     assert applied >= AT and not report["complete"]

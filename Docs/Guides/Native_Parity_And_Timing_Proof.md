@@ -3,7 +3,7 @@
 The method for proving that a native port, or an optimisation of one, loses nothing: no fidelity, reactivity, smoothness
 or timing. The stored logic references are also the long-term control: they are rerun after a driver, Qt, compiler or
 core change. Pixels are not stored; they are compared before against after, and only for a change that should leave the
-picture alone ([the rule](Fast_Reactivity_Baselines.md#9-pixels-compared-before-against-after-never-stored); operator,
+picture alone ([the rule](Fast_Reactivity_Baselines.md#9-pixels-a-few-keyed-sums-and-before-against-after); operator,
 26 Dec).
 
 Sources: the port rules and standard proof are in `Native_Port_Playbook.md` sections 1 and 2. The tolerance is D12 "The
@@ -163,7 +163,8 @@ and diagnostic scripts below are not the routine post-port acceptance set.
 - **When each layer runs** (operator, 28 Nov): `Fast_Reactivity_Baselines.md` 1.1 owns it. A side feature
   (rotation, an option, a fix) gets the least proof that shows it works: a visual look, one targeted check, or the
   digests of the one layer it touches. Port-style parity sets are only for whole-mode ports.
-- **P hashes every frame of one take of at most 30 s,** the mode the change can reach (operator, 26 Dec).
+- **The mode's pixel keys come first** (`tools/visualizer_replay/pixel_keys.py check MODE`, 3 to 15 s; operator, 27
+  Dec). P, where they do not reach, hashes every frame of one take of at most 30 s, the mode the change can reach.
 - **Native before against native after, per backend.** There is no Python render and no tolerance: any hash change
   fails, and byte identity is the acceptance.
 - **P on Vulkan, fast:** `owner_render_parity.py --native --native-only --api vulkan --mode M --recording TAKE --seconds

@@ -153,8 +153,11 @@ Context
         other only). So Extruded Bubble is dearest exactly when the music hits. First find what a glass pixel pays for:
         the parts of the shader this preset has off, the back wall and the front one, the pixels of the quad round the
         circle, whether the coarse rate reaches it. The picture stays the same to the bit; the bubble's size and its
-        answer to the music are not touched. Evidence and the script that times the step:
-        `.artifacts/evidence/performance/scene_load/20261227_night_water_glass/`.
+        answer to the music are not touched. Its condition (operator, 27 Dec): "It better examine every bubble in night
+        water and kelp when it does, especially that it does not degrade them when they line up against the surface of
+        the water behind them." So every bubble is compared by itself before and after, those before the surface
+        counted, and the lead compares other moments with a script of their own before the merge. Evidence and the
+        script that times the step: `.artifacts/evidence/performance/scene_load/20261227_night_water_glass/`.
   - [ ] **Ice Passage's ceiling drawn depth first (lead, 27 Dec; not tried; after Rain Slick's rate and the glass).**
         The dearest preset there is, and `ice_masses` is 2.42 of its 5.02 ms. 95 floes overlap, and each pixel of a floe
         that a nearer one hides is shaded all the same. The core can draw such a pass's depth alone first ([a depth-only
@@ -173,15 +176,28 @@ Context
 
 ## 8.W Waveform reference
 
-- [ ] **Rain Slick misses its rate at 4K (found 27 Dec; reopens this section).** With nothing else on the card the real
-      app drew 49 pictures a second while the music's side ran at 90. The card was 34 to 37 % busy at 1,320 to 1,590 MHz
-      (2,775 at full load), some 7 ms a picture where a 90 Hz picture has 11.1, so the card's work alone does not
-      explain it; Canopy Cut, as heavy, ran at 2,760 MHz and kept 87. The cause is not known. A second run (41 pictures,
-      14.2 ms of the card each) counts for nothing: a game took 35 % of the card beside it. With the core builder since
-      27 Dec: repeat it with Preset 1 beside it and find which stretch of a frame the missing pictures wait in. The
-      rate, vsync and the pacer stay as they are. A cheaper picture helps in any case: the floor's first pass (.9 ms),
-      the clear and the scene's reload, exact to the bit. Evidence:
-      `.artifacts/evidence/performance/scene_load/20261227_heavy/`.
+- [~] **Rain Slick keeps its rate at 4K: 89 pictures a second, 49 before (27 Dec).** The cause was neither the card nor
+      its clock but the interface's thread
+      ([R-320](../Historical_Bugs/R-320_The_Interfaces_Thread_Had_No_Turn_Left_For_Rain_Slicks_Pictures.md)): between a
+      picture's arrival and Qt's request for a frame it worked 7.9 ms (median; up to 10.8 on a busy PC), so the next
+      picture came before Qt had its turn, and two of them got one frame. 5 ms of it searched the ground's tiles for the
+      stones, in every picture anew though the camera held; no other preset has stones. The rest was Waveform's record.
+      Both are mended, every value the same to the bit, and the rate, vsync and the pacer untouched.
+
+      | 4K, the real app, by turns in one hour | Pictures a second | Card (at 90 a second) | One processor thread | Thread's work a picture |
+      | --- | --- | --- | --- | --- |
+      | Rain Slick, as it was | 43 | 38 % | 153 % | 9.7 ms |
+      | Rain Slick, now | 89 | 35 % | 71 % | 1.8 ms |
+      | Preset 1, as it was | 87 | 28 % | 90 % | 3.0 ms |
+      | Preset 1, now | 88 | 25 % | 75 % | 1.8 ms |
+
+      The picture is the same, so the small differences in the card's share are the runs' own. The 52.6 pictures of
+      Preset 1 on 29 Nov came before the stones, so these were not their cause; what was is not known, and they do not
+      come back today.
+      Evidence: `.artifacts/evidence/performance/scene_load/20261227_slick_*/`.
+- [ ] **Waveform's picture made cheaper for the card, exact to the bit** (not the cause above, so not begun): the
+      floor's first pass (.9 ms), the clear and the scene's reload ([the
+      candidates](#conditional-and-side-investigations)).
 
 Waveform performance was closed before that. What was done, measured and disproved:
 `Docs/Historical_Work/Waveform_Performance_Investigation.md`.

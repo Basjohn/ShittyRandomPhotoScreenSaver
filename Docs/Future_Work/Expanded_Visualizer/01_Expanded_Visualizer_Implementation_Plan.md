@@ -65,7 +65,7 @@ is `Current_Plan.md` §1 step 3 and §1A, not historical unchecked implementatio
 M1/M2, the overlay and Fullscreen Edit functionality, and the M4 covered-display admission implementation
 have landed, as have (11 Nov) Edit beside the view, Now Playing on the ordinary Edit handlers with the shared and
 the optional overlay seek bar, and the full-display glyphs relative to the Visualizer's display with the
-expanded-to-expanded move between displays; M2b's full width-ratio DSP transaction, M4 GPU-load measurements, M5
+expanded-to-expanded move between displays; M4 GPU-load measurements, M5
 lifecycle evidence and M6 4K acceptance are not thereby completed. The original milestones remain as design/evidence checklists.
 Do not restart earlier implementation phases or claim that an untested later gate passed.
 **Original entry-gate rationale (5–7 Nov, historical):** Waveform physical acceptance and P-A host
@@ -109,7 +109,7 @@ owner that signs it. The original milestones (§H) keep their checklists; this t
 | **M0** baseline | P-A merged; operator admits plan 01 | EB baseline receipts at canonical, wide/tall and display-sized views, one and two monitors, idle and game60: fps, tick median/p90, GIL share, frame age, lease counts; written to `.artifacts/evidence/expanded_visualizer/baseline/`; no Visualizer code changed | lead |
 | **M1** capability + persistence + reducer | M0 receipts exist | all pure reducer tests green incl. stale generation, duplicate glyph, Edit cancel, topology loss; `replace_visualizer_runtime_preset_state` round-trips the intent; no dormant-mode import (import scan) | agent |
 | **M2** full-display viewport | M1 green; AC-02, AC-09 merged | production-host renders at 16:9, 16:10, 21:9, portrait, mixed DPR show the Visualizer card near the display's visible extents (inset by only what the card's own chrome needs plus a 2 px gap, amended 7 Nov; never the R-63 overscanned window) with its chrome; reactivity packet digests identical to M0 on recorded clips for every capable mode; ordinary rect round-trips to the byte | lead + operator look |
-| **M2b** Spectrum bar count at full display | M2 accepted | expanded bar count = card bar count x the width ratio (clamped to the DSP maximum), so bar width stays as authored; the DSP band layout is recomputed at the expand and collapse edges behind a fade (never a jump); Spectrum's digests differ at full display by design (per-band history re-mapped), every other mode's stay identical | lead + operator look |
+| **M2b** Spectrum bar count at full display (landed) | M2 accepted | 20 % more bars when fullscreen and horizontal (operator, 8 Nov), a matter of drawing: every mode's digests stay identical | lead + operator look |
 | **M3** fades, HUD, widget suspension | M2 accepted | consumer counts equal before/after N cycles (Media, OSD, Gmail, Feeds, Steam leases); no QObject/subscription growth over 20 cycles; HUD visible only on events, fades within its bounded window | agent |
 | **M3b** full-display overlays | M3 merged | §G spec incl. options and the Fullscreen Mode pill; event-only visibility, Always Show crossfade, every corner, media controls on the one Media controller; consumer counts unchanged | agent |
 | **M3c** Fullscreen Edit | M3b merged | Edit entered while expanded stays expanded and edits only the overlays' geometry through the existing Edit session (draft, Save/Cancel); Edit/Arrange-style parity map for the overlays; ordinary layout untouched byte for byte | agent |
@@ -729,15 +729,11 @@ Operator, 8 Nov: "20% more if fullscreen and horizontal." **Landed** as a presen
 at 64 (`widgets/spotify_visualizer/spectrum_display_bar_count.py`, the one owner). The renderer resamples the same
 logical bars and peaks, so logical frames and their digests stay identical ordinary and expanded, and the count
 switches with the record at the fade-through's midpoint (card invisible). A quarter-turned card keeps the authored
-count (`tests/test_spectrum_expanded_bar_count.py`). The DSP recompute below remains open.
+count (`tests/test_spectrum_expanded_bar_count.py`).
 
-- [ ] Expanded bar count = the card's bar count x (expanded content width / card content width), clamped to the
-  DSP's maximum, so a bar keeps its authored width.
-- [ ] The DSP band layout is recomputed at the expand and collapse edges behind a fade (never a jump), through the
-  one controller-owned BeatEngine reconfiguration path (bar count, engine generation and the logical display-bar
-  mirror stay coherent, `Docs/Guardrails/Visualizer_Presentation.md` §1).
-- [ ] Spectrum's reactivity digests differ at full display by design (per-band history is re-mapped); every other
-  mode's digests stay identical (the M2 harness keeps proving it).
+*Not built, and closed 27 Dec:* the first form of 7 Nov, a count by the width's ratio with the DSP bands computed again
+at each edge. The word of 8 Nov came after it, and it would have changed how Spectrum reacts at full display.
+
 
 **Milestone 3 | Display-local fading, HUD + safe widget suspension**
 

@@ -889,9 +889,9 @@ def _prepare_waveform() -> Callable[[], None]:
             from rendering.quick.scene3d.waveform_plan import prefetched_floor_images
 
             waveform_prefetch.fill(reservation, lambda: prefetched_floor_images(Floor()))
-        # The shader packs its program reads (plan 13.2t): the build here fills ``_shader_pack``'s memory, its result
-        # dropped; the GUI thread's own build then reads none of them from disk.
-        waveform_program(((0.0, 0.0, 0.0), True, False))
+        # The shader packs its program reads (plan 13.2t): the build here fills ``_shader_pack``'s memory, so the GUI
+        # thread's own build reads none of them from disk, and the core unpacks them here.
+        _unpack_ahead(waveform_program(((0.0, 0.0, 0.0), True, False)))
 
     return work
 
@@ -935,10 +935,21 @@ def parameters_snapshot(parameters: Any) -> Any:
     return SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters)))
 
 
+def _unpack_ahead(program: dict) -> None:
+    """The pool's part of a program: its shaders unpacked in the core, which the GUI thread otherwise does as it gives the
+    program (some 30 ms of one frame, in the start's own transition). Nothing before the core is loaded."""
+    from rendering.quick.bootstrap import native_core
+
+    core = native_core()
+    if core is not None:
+        core.shaders_ahead(program)
+
+
 def _prepare_first_draw(mode_id: str, parameters: Any) -> None:
     """The pool's work for any mode: the modules above, then the shader packs of the program ``parameters`` ask for (the
-    mode's drawn parameters where the caller has them, else None): built here, its result dropped, so the GUI thread's own
-    build takes its packs from memory. A mode whose variant asks for more than its parameters reads its packs itself."""
+    mode's drawn parameters where the caller has them, else None): built here, so the GUI thread's own build takes its
+    packs from memory, and unpacked (:func:`_unpack_ahead`). A mode whose variant asks for more than its parameters reads
+    and unpacks its packs itself."""
     for name in (*FIRST_DRAW_MODULES, *MODE_FIRST_DRAW_MODULES.get(mode_id, ())):
         importlib.import_module(name)
     entry = GENERIC_MODE_PROGRAM_VARIANTS.get(mode_id)
@@ -950,7 +961,7 @@ def _prepare_first_draw(mode_id: str, parameters: Any) -> None:
     except (AttributeError, KeyError):
         logger.debug("[NATIVE_ROUTE] %s's program is not known from its parameters alone", mode_id, exc_info=True)
         return
-    program(variant)
+    _unpack_ahead(program(variant))
 
 
 #: What a mode's preparation holds until its program takes it: dropped when another mode's activation is requested,
@@ -1963,7 +1974,7 @@ class NativeVisualizerRoute:
         window_size, window_pixels = metrics
         geometry = composite_geometry(presentation, quad_aligned=True,
                                       pixel_ratio=window_pixel_ratio(window_size, window_pixels))
-        # The native item is placed in its content host, which lies where the scene draws the card (R-NEW: never the
+        # The native item is placed in its content host, which lies where the scene draws the card (R-217: never the
         # record's exact outer origin, half a device pixel away from it at most).
         origin = content_host_origin(presentation)
         placed = (geometry, origin)
@@ -2081,7 +2092,7 @@ class NativeVisualizerRoute:
         from rendering.native.spectrum import spectrum_presentation
 
         window_size, window_pixels = metrics if metrics is not None else self._window_metrics(presentation)
-        # The Python renderer's item lies in the content host (R-NEW): at the drawn card on the display, and wherever
+        # The Python renderer's item lies in the content host (R-217): at the drawn card on the display, and wherever
         # the display lies in the window (an R-63 overscan above it).
         placement = {"host_origin": content_host_origin(presentation), "item_origin": self._host_window_origin()}
         overflow = self._overflow(presentation, snapshot, (window_size, window_pixels)) \
@@ -2730,7 +2741,7 @@ def content_host_origin(presentation: Any) -> tuple[float, float]:
     """The content host's top-left, display-logical: where the scene places the Visualizer's loader, the drawn card
     (``resolve_card_drawn_rect``, 1C.4: the record's outer rect on whole device pixels; a frameless shell's is its outer
     rect). The composite's rect is on whole device pixels in display coordinates, so relative to this origin the native
-    item lies on whole device pixels too. Relative to the record's exact outer origin instead (R-NEW) the item sat up
+    item lies on whole device pixels too. Relative to the record's exact outer origin instead (R-217) the item sat up
     to half a device pixel off them, and at a half pixel the composite's pixel lookup fell on its texel thresholds: the
     two triangles of the item's quad rounded apart and the bars broke along its diagonal (Vulkan, Display 1)."""
     from widgets.spotify_visualizer.presentation_geometry import resolve_card_drawn_rect

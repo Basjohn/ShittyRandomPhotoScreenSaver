@@ -181,6 +181,18 @@ def test_the_layout_is_explicit_aligned_and_pinned_to_its_version():
     assert grown.fingerprint() != SPECTRUM_V1_FINGERPRINT
 
 
+def test_a_miscounted_field_is_refused_and_never_shifts_the_rest():
+    """The record is written in one go: a field with a number too few beside one with a number too many adds up."""
+    layout = native_schema.NativeLayout.build((("a", "f64", 3), ("b", "f64", 3), ("one", "u32", 1), ("s", "f32", 4)))
+    values = {"a": (1.0, 2.0, 3.0), "b": (4.0, 5.0, 6.0), "one": 7, "s": struct.pack("<2f", 8.0, 9.0)}
+    read = layout.unpack(layout.pack(3, values))
+    assert (read["a"], read["b"], read["one"], read["s"]) == (values["a"], values["b"], 7, (8.0, 9.0, 0.0, 0.0))
+    assert layout.unpack(layout.pack(3, {**values, "s": (1.0, 2.0, 3.0, 4.0)}))["s"] == (1.0, 2.0, 3.0, 4.0)
+    for wrong in ({"a": (1.0, 2.0), "b": (3.0, 4.0, 5.0, 6.0)}, {"s": bytes(20)}, {"s": bytes(3)}, {"s": (1.0,)}):
+        with pytest.raises((struct.error, native_schema.NativeSchemaError)):
+            layout.pack(3, {**values, **wrong})
+
+
 # --------------------------------------------------------------------------------------------- the namespaces
 
 @pytest.mark.qt

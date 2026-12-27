@@ -37,6 +37,11 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
 - Qt Quick owns scheduling; preserve latest-wins state, transition admission, render-thread safety and bounded lifetime.
   No unnecessary dormant work or GUI blocking.
 - Keep visualizers musically faithful and geometrically correct. Performance changes cannot reduce authored fidelity.
+- <a id="accepted-looks"></a>**In a look the operator has accepted, a fault that we find is a question to them and no
+  task** (operator, 27 Dec: "For existing looks I have accepted we need to be more defensive"). The lead checks it
+  first, at normal size and in motion, and throws it out if it is only light, water or a reflection. If it is still
+  there, the operator gets the picture, and nobody touches it until they say yes. What they report themselves, and plain
+  breakage (a black picture, flicker), is mended at once.
 - Windows must remain independently buildable and runnable at every Linux merge/checkpoint, even on
   interruption. Follow [Linux Compatibility](Guardrails/Linux_Compatibility.md) for platform/build/WSL
   isolation and evidence limits; `Linux_Plan.md` owns live Linux work.
@@ -125,11 +130,12 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   thresholds remain valid (`Guides/Visualizer_Reactivity_Authoring.md` §2B). Proof replays preserve existing pipeline
   state from input 0; a passing hash neither permits new adaptive gain nor closes a known authoring violation.
 - **Reactivity proof:** `Guides/Fast_Reactivity_Baselines.md` owns immutable local recordings, frozen acceptance
-  fixtures, fixed warm windows, layer L's material and proof budgets. Pixels are compared before against after, only
-  where an optimisation risks them, and never stored (operator, 26 Dec; the guide's 9). Never edit a mutable preset to
-  repair an oracle, reselect a passing window, silently replace a recording or recapture an unexplained mismatch.
-  Timing/freshness is a separate T gate; absent native revision identity is unavailable evidence, never zero
-  repeats/age. When each proof runs: the guide's 1.1. Re-baselining (extremely rare, operator only): its 9.2.
+  fixtures, fixed warm windows, layer L's material and proof budgets. The picture is protected by a few stored sums a
+  mode, keyed by feature (operator, 27 Dec; the guide's 9): a change of a look takes its own feature's keys again in the
+  same commit, and any other key that moves is damage. Never edit a mutable preset to repair an oracle, reselect a
+  passing window, silently replace a recording or recapture an unexplained mismatch. Timing/freshness is a separate T
+  gate; absent native revision identity is unavailable evidence, never zero repeats/age. When each proof runs: the
+  guide's 1.1. Re-baselining (extremely rare, operator only): its 9.2.
 - **Evidence and scratch hygiene (operator, 7 Nov 2026: "agents have littered").**
   - **PNGs are not barred.** Stills (screenshots, contact sheets, comparisons) stay PNG, and tools and compare
     steps produce and read PNG as they need. Only a sequence of single frames used to show motion is replaced, by

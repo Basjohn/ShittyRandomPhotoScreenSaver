@@ -67,6 +67,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   change. File-isolated execution is opt-in diagnosis, not a routine gate.
 - Builds: GitHub native-module builds have standing operator authorization (30 Nov); frozen product builds/installers
   still need a request.
+- What a mode draws is held by its [pixel
+  keys](Docs/Guides/Fast_Reactivity_Baselines.md#9-pixels-a-few-keyed-sums-and-before-against-after) (operator, 27 Dec):
+  seven modes have them; Concrete Rain is next, Extruded Bubble follows after its glass, Waveform after Rain
+  Slick's held entries.
 - Visual work is judged on rendered pixels against its target (`Docs/Guides/Visualizer_Visual_Tuning.md`), and any claim
   of "fixed" needs the failure reproduced first.
 
@@ -84,6 +88,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   evidence; an unresolved assumption is reported instead of guessed through.
 - No agent autonomously rewrites storage/lifecycle/concurrency architecture, bulk-deletes or renames a subsystem,
   changes migration semantics, relaxes a proof/tolerance or invents a new SSOT to make a task pass.
+- Before a large item its plan is [audited for traps, guardrails and
+  rules](Docs/Guides/Orchestrator_Handbook.md#plan-audit) (operator, 27 Dec).
 - Settings/storage/lifecycle slices get an independent audit of the receipt, with the negative controls rerun, before
   merge.
 - This is not a reason to bloat every task or repeat the full suite after every edit.
@@ -211,12 +217,15 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            what it needs.
     5. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones are done (26 Dec: 1.36 ms at 4K, 2.01
        before; [the page](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use) has two small faults left). Next, by what
-       they may give: first [Rain Slick, which misses its rate at 4K](Docs/Tasks/Performance.md#8w-waveform-reference),
-       then [a big bubble's glass near the eye](Docs/Tasks/Performance.md#upscalers-that-do-not-save), which costs Night
-       Water three quarters of a picture on a loud beat, then Ice Passage's ceiling drawn depth first (2.4 of the
-       dearest preset's 5.0 ms), Waveform's floor and its cleared scene, Extruded Bubble's shafts where no light falls
-       and kelp behind rock ([the candidates](Docs/Tasks/Performance.md#8v-vulkan-path)). The lead times each before and
-       after; the picture stays the same. With them [the upscalers that do not
+       they may give ([Rain Slick keeps its rate at 4K](Docs/Tasks/Performance.md#8w-waveform-reference) since 27 Dec;
+       it was not the card): first [a big bubble's glass near the
+       eye](Docs/Tasks/Performance.md#upscalers-that-do-not-save), which costs Night Water three quarters of a picture
+       on a loud beat, then what a new size costs in Concrete Rain, then its [finished street kept on the
+       disk](Docs/Tasks/Design/Concrete_Rain_Handover.md#left-open), then what Ice Passage costs at any size (19 % of
+       the card at 1080p for 43 at 4K, where Night Water goes from 38 to 8) and its ceiling drawn depth first (2.4 of
+       the dearest preset's 5.0 ms), Waveform's floor and its cleared scene, Extruded Bubble's shafts where no light
+       falls and kelp behind rock ([the candidates](Docs/Tasks/Performance.md#8v-vulkan-path)). The lead times each
+       before and after; the picture stays the same. With them [the upscalers that do not
        save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): since 27 Dec both make Extruded Bubble and Concrete
        Rain lighter, DLSS with its light model.
     6. [ ] What is left of a [resize](Docs/Tasks/NativeCoreOneBuild.md#beside-step-1): a slow drag that costs 1.1 to 1.6
@@ -226,12 +235,16 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            Dec. A run begins with its first drawn frame and lasts its whole time, the next one is drawn once out of
            sight while the photo before it stands, and the photos are no longer copied. What the start's own transition
            still waits for is a [side defect](Docs/Tasks/SideDefects.md).
-    8. [ ] The native checks' halves that compare with the old stage (12, about 1,500 lines), with `tools/gl_reference/`
-       (27 files, 5,700 lines) and their tests, once the ice preset is in main, because two labs are its builder's (the
-       [Python audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4). With them the code that stored
-       pixels: `--store` in `native_stream_player.py`, `--layers P` in `native_record_identity.py`, `reactivity_plan.py`
-       and `reactivity_store.py`, layer P in `recordings.json` and `record.py`, their tests, and the
-       [guide's](Docs/Guides/Fast_Reactivity_Baselines.md) sections 10, 14.2, 17 D and 18.
+    8. [ ] The native checks' halves that compare with the old stage (12, about 1,500 lines), with the old stage's
+       classes in `tools/gl_reference/` and their tests, once the ice preset is in main, because two labs are its
+       builder's (the [Python audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4). With them the code
+       that stored whole takes of pixels: **only layer P**, in `native_stream_player.py` (`--store`),
+       `native_record_identity.py`, `reactivity_plan.py`, `reactivity_store.py`, `recordings.json` and `record.py`,
+       their tests, and what the [guide's](Docs/Guides/Fast_Reactivity_Baselines.md) sections 10, 14.2, 17 D and 18 say
+       about P. **What stays** (plan audit, 27 Dec): those files themselves with everything of layer L, the reactivity
+       proof in use, and its stores; the frozen settings, from which the pixel keys are drawn too; and `gl_resources`,
+       `gl_query` and `offscreen_target`, on which the `game60` load, labs and 33 GPU test files stand. After it:
+       `pixel_keys.py check`, one L compare, and `visualizer_live_check.py --load game60` starts.
   - *Code only, interface and Python:*
     1. [x] [Looking at a Visualizer's page in Settings](Docs/Tasks/QoL.md) does not choose it (26 Dec).
     2. [x] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25

@@ -167,7 +167,9 @@ How the switch goes:
 
 - [ ] The song starts at once, in the music's process. Nothing of the switch can be heard.
 - [ ] The player's window is built unseen while the displays still stand. With its first complete picture they fade out
-  and retire. If it cannot be built, they stay, and the app says why. The way back is the same.
+      and retire. Qt draws only a window that shows, and our way to show one unseen is Windows'
+      (`core/windows/dwm_cloak.py`): what stands in for it on Linux is named before this is built (plan audit, 27 Dec).
+      If it cannot be built, they stay, and the app says why. The way back is the same.
 - [ ] The Visualizer goes along as it is: same mode, same preset, same history, no new start (`move_display`). A mode
       whose kept scene does not move (Concrete Rain's street, `moves_with_display` False) is drawn anew: the player's
       window shows only when its first complete picture stands. Then `keep_window_devices` lets the displays' resting
@@ -181,9 +183,13 @@ How the switch goes:
 
 **One app for the user, whatever runs behind it:**
 
-- [ ] **Task Manager.** The music's process is the app's own program file, started by the app, as today's helpers are.
-  So it carries the app's name and icon, and Windows lists it under the app, because it has no visible window of its own
-  (Task Manager groups helpers by the program that started them since 2017). Looked at on the first built product.
+- [ ] **Task Manager.** The music's process is the app's own program file, started by the app. **Not in the way today's
+  helpers are started** (plan audit, 27 Dec): those end with whoever started them, by design
+  (`core/process/worker_lifetime.py`: a Windows job, a death signal on Linux). The music outlives its starter, so it
+  stands outside the job and without the signal. Test: the starter closes, and is killed, while a second window listens;
+  the song goes on both times. So it carries the app's name and icon, and Windows lists it under the app, because it has
+  no visible window of its own (Task Manager groups helpers by the program that started them since 2017). Looked at on
+  the first built product.
 - [ ] **Taskbar.** The music has no window that shows, so it has no button. The displays have none today and keep none.
   SMP Mode's window gets one button, with the app's name and icon: a window that can be minimised needs a way back.
 - [ ] **Volume mixer and media keys.** Windows gives a sound the icon of the window it belongs to, and this process has
@@ -197,9 +203,9 @@ How the switch goes:
 
 **What the music's process adds around the core** (audio audit, 24 Dec; decided by the step that builds the process):
 
-- [ ] **Where the sound lies.** One small record of a fixed name per user session, written by this process alone: who it
-      is, a format number, the name of the ring with the Visualizers' sound, playing or not. The Screensaver finds the
-      music by it, and the lock that keeps the music's process the only one is the same thing
+- [ ] **Where the sound lies.** One small record of a fixed name per user session and data folder, written by this
+      process alone: who it is, a format number, the name of the ring with the Visualizers' sound, playing or not. The
+      Screensaver finds the music by it, and the lock that keeps the music's process the only one is the same thing
       ([D2](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d2-nobody-can-be-told-where-the-sound-lies)).
 - [ ] **It alone numbers the core's commands.** The core refuses a number that is not higher than the last one, so two
       windows would refuse each other. The process keeps each sender's own number beside it for the answer, and gives

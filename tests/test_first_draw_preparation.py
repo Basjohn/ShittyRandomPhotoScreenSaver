@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._native_module import BUILT, MODULE_DIR, NOT_BUILT
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -46,6 +48,41 @@ def test_the_first_program_reads_no_pack_once_the_pool_has_prepared_the_mode(mod
     variant_of, program = native_route.GENERIC_MODE_PROGRAM_VARIANTS[mode_id]
     program(variant_of(native_route.parameters_snapshot(parameters)))
     assert reads == []
+
+
+@pytest.mark.skipif(not BUILT, reason=NOT_BUILT)
+@pytest.mark.parametrize("mode_id", ("extruded_bubble", "shockwave_grid", "waveform_ribbon"))
+def test_the_first_program_unpacks_no_shader_once_the_pool_has_prepared_the_mode(mode_id, monkeypatch):
+    from rendering.native import loader
+    from rendering.native.mode import program_json
+    from rendering.quick import bootstrap
+    from rendering.quick.scene3d import waveform_prefetch
+    from rendering.quick.visualizer import native_route
+
+    core = loader.load(MODULE_DIR)
+    monkeypatch.setattr(bootstrap, "native_core", lambda: core)
+    monkeypatch.setattr(waveform_prefetch, "reserve", lambda: None)            # its pictures are another test's
+    variant_of, program = native_route.GENERIC_MODE_PROGRAM_VARIANTS[mode_id]
+    if mode_id == "waveform_ribbon":
+        parameters, variant = None, ((0.0, 0.0, 0.0), True, False)
+    else:
+        parameters = _parameters(mode_id)
+        variant = variant_of(native_route.parameters_snapshot(parameters))
+    made = program(variant)
+    declared = program_json(made["passes"], made["targets"], made["streams"], made.get("buffers", ()), made.get("images", ()),
+                            unread=made.get("unread", ()))
+
+    def unpacked():
+        ((held, itself),) = core.module.mode_program_unpacked_counts([declared])
+        assert held > 10
+        return itself
+
+    unpacked()                                                                 # whatever another test left is taken
+    assert unpacked() > 10
+    pool = _Pool()
+    native_route.prepare_mode(mode_id, pool, parameters)
+    pool.work.pop()()
+    assert unpacked() == 0
 
 
 def test_every_module_named_for_a_first_draw_is_one_the_route_has_not_loaded_yet():

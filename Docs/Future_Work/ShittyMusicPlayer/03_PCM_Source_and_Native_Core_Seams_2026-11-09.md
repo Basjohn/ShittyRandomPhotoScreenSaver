@@ -472,3 +472,10 @@ host's and still open.
   - *Trial:* on stereo songs of unlike kinds, how much the voice gains against the rest, how much a wrong instrument
     does, and what is added to the sound. The recorded songs here are mono, so others are needed, some with the voice
     as a track of its own, which measures it without a guess. Heard by the operator before it is built.
+  - *Begun 27 Dec by the lead, four of the operator's songs, 24 s of each song's fullest part:* 4 dB on what
+    `surround` finds to be shared, against 4 dB on all that left and right have in common. The middle in the voice's
+    range is 15 to 26 % of the whole there. At equal loudness the first gives it 2.1 to 2.9 dB and takes 1.1 to 1.9 dB
+    from everything else; the second gives 1.2 to 2.4 and takes 1.6 to 2.8, because it raises more that is no voice, and
+    it narrows the song more. So `surround`'s way is the better one by the numbers. How much of the middle is the voice
+    they cannot say: the operator's library has no song that is also there without its voice. The files wait for their
+    ear in `.artifacts/evidence/media/vocal_boost/20261227_trial/`.

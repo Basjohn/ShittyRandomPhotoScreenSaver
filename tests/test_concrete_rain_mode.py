@@ -1058,6 +1058,74 @@ def test_a_view_in_motion_shows_every_place_as_the_finished_one_does(native_core
         stands.close()
 
 
+def test_a_turning_view_shows_the_alleys_cables_where_they_hang(native_core, monkeypatch):
+    """Thin things are lost between the small picture's places: the cables stood in steps and the thinnest fell apart while
+    the view turned. In every column a cable's middle is where it is once the same view is finished: a pixel off in one column of
+    ten at most (1.0 with the steps, 0.75 without)."""
+    import re
+
+    import numpy as np
+
+    from core.settings.concrete_rain_camera import street_view
+    from rendering.gl_programs.concrete_alley import CABLES
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+    from rendering.quick.visualizer.native_route import NativeVisualizerRoute
+
+    size, capture = (2560, 1440), NativeFrameCapture()
+
+    def drawn(turn, early):
+        parameters = _parameters(scene3d_detail="High", concrete_rain_street=NAMES[1], concrete_rain_turn=turn)
+        with monkeypatch.context() as hasty:
+            if early:
+                hasty.setattr(NativeVisualizerRoute, "records_short", 0)
+            snapshot = _snapshot(parameters, tuple(map(float, size)), time=5.0)
+            return parameters, np.asarray(capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[..., :3], np.float32).mean(2)
+
+    def line(cable, parameters):
+        """The pixels its middle runs through (``concrete_view``'s ``viewPlace``)."""
+        start, end = (np.array([float(v) for v in re.findall(r"-?[\d.]+", one[4:])]) for one in cable[:2])
+        (*eye, focal), (yaw, pitch) = street_view(parameters, size[0] / size[1])
+        along = np.linspace(0.03, 0.97, 4000)[:, None]
+        way = start + (end - start) * along - np.array(eye)
+        way[:, 1] -= 4.0 * float(cable[2]) * (along * (1.0 - along))[:, 0]
+        share = min(max((abs(pitch) - 0.22) / 0.33, 0.0), 1.0)
+        tip = pitch * share * share * (3.0 - 2.0 * share)
+        x, z = way[:, 0] * math.cos(yaw) - way[:, 2] * math.sin(yaw), way[:, 2] * math.cos(yaw) + way[:, 0] * math.sin(yaw)
+        y, z = way[:, 1] * math.cos(tip) + z * math.sin(tip), z * math.cos(tip) - way[:, 1] * math.sin(tip)
+        across, down = x / z * focal, (-y / z - math.tan(pitch - tip)) * focal
+        across, down = (across + 0.5) * size[0], (down + 0.5 * size[1] / size[0]) * size[0]
+        order = np.argsort(across)
+        columns = np.arange(max(int(across.min()) + 1, 0), min(int(across.max()), size[0]))
+        rows = np.interp(columns, across[order], down[order])
+        inside = (rows > 8) & (rows < size[1] - 9)
+        return columns[inside], rows[inside]
+
+    def middles(picture, columns, rows, reach=6):
+        """Where the dark of the cable has its middle in each column, NaN where nothing dark is."""
+        middle = np.full(len(columns), np.nan)
+        for n, (column, row) in enumerate(zip(columns, rows)):
+            first = int(round(row)) - reach
+            strip = picture[first:first + 2 * reach + 1, column]
+            dark = np.clip(np.median(strip[[0, 1, -2, -1]]) - strip, 0.0, None)
+            if dark.max() > 6.0:
+                middle[n] = (dark * np.arange(first, first + 2 * reach + 1)).sum() / dark.sum()
+        return middle
+
+    try:
+        drawn(1.05, False)
+        for n in range(1, 9):
+            parameters, moving = drawn(1.05 - 0.02 * n, True)
+        _same, whole = drawn(1.05 - 0.02 * 8, False)
+    finally:
+        capture.close()
+    off = []
+    for cable in CABLES:
+        at = line(cable, parameters)
+        assert len(at[0]) > 200, cable
+        off.append(float(np.nanpercentile(np.abs(middles(moving, *at) - middles(whole, *at)), 90)))
+    assert sum(off) / len(off) < 0.9, off
+
+
 def test_a_still_shows_a_whole_street_and_the_same_one_again(native_core, monkeypatch):
     import numpy as np
 

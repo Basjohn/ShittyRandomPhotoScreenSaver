@@ -127,7 +127,7 @@ share times five; above 100 % such a card cannot keep 90 pictures a second.
 | --- | --- | --- | --- | --- |
 | Ice Passage | 42 % | 40 % | 2.8 % | 89 |
 | Canopy Cut | 40 % | 36 % | 3.0 % | 87 |
-| Rain Slick | 36 % | 22 % at its low rate, about 41 % at 90 | 5.3 % | [49](../Tasks/Performance.md#8w-waveform-reference) |
+| Rain Slick | 36 % | 35 % | 3.0 % (5.3 before R-320) | 89 (49 before) |
 | Amber Night | 26 %, street finished | 35 %, street being built | 1.7 % | 89 |
 
 ## Recorded sessions (moved from `Current_Plan.md`, 11 Nov 2026)
