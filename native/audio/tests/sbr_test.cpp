@@ -389,7 +389,7 @@ TEST(sbr_after_a_jump_the_upper_half_goes_on_as_before)
             const std::vector<double> a(straight.begin() + ptrdiff_t(from), straight.end());
             const std::vector<double> b(again.begin() + ptrdiff_t(from - size_t(first) * 2048), again.end());
             const double off = apart(a, b) / loudest(straight);
-            furthest = larger(furthest, off);
+            furthest = std::max(furthest, off);
             CHECK(off <= (flattening && first ? 1e-6 : 0));
         }
     }

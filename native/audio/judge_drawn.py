@@ -16,6 +16,7 @@ ROUNDS = 8        # so often each song was made with roundings
 BELOW_BAND, BELOW_LOUDEST, ABOVE_ROUNDING = 1e-6, 1e-12, 1e2  # powers: 60, 120 and 20 dB
 JUDGED = 10 ** -2.5     # what may differ must be 25 dB softer than the band, or the place proves nothing
 SOUNDING = 10 ** -9.5   # a band 95 dB softer than the packet's loudest one is empty
+NO_NUMBER = 9999.0      # dB: so far off is a sound that is none, or that has no end
 UNJUDGED = 0.05         # the largest part of all places with sound in them that may prove nothing
 
 
@@ -35,9 +36,11 @@ def agrees(mine: np.ndarray, other: np.ndarray, rounded: np.ndarray, packet: int
     made = sum(energies(one, packet) for one in np.split(rounded, ROUNDS)) / ROUNDS
     loudest = bands.max(axis=(1, 2), keepdims=True)
     room = np.maximum(np.maximum(bands * BELOW_BAND, loudest * BELOW_LOUDEST), made * ABOVE_ROUNDING)
+    room[~np.isfinite(room)] = np.nan  # above no number: judged, and missed
     sounding = bands > loudest * SOUNDING
-    judged = ~sounding | (room <= bands * JUDGED)
+    judged = ~sounding | ~(room > bands * JUDGED)
     over = 10 * np.log10(np.maximum(apart, 1e-300) / np.maximum(room, 1e-300))[judged]
+    over = np.nan_to_num(over, nan=NO_NUMBER, posinf=NO_NUMBER)
     return {"places": int(sounding.sum()), "unjudged": int((sounding & ~judged).sum()), "missed": int((over > 0).sum()),
             "over": float(over.max())}
 

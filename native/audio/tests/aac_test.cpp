@@ -47,7 +47,7 @@ void prove(const Bytes &file, const Song &song, int64_t first = 0, int64_t frame
         const double is = valueAt(got, SampleType::F32, i), must = song.sound[begin + i], away = std::abs(is - must);
         loudest = std::max(loudest, std::abs(must));
         furthest = std::max(furthest, away);
-        if (away > 1e-7 * std::max(std::abs(must), 1.0)) // a 32 bit float is no finer
+        if (!(away <= 1e-7 * std::max(std::abs(must), 1.0))) // a 32 bit float is no finer
             fail("aac", 0, "sample " + std::to_string(i / song.channels) + " of channel " + std::to_string(i % song.channels) + " is "
                      + std::to_string(is) + " instead of " + std::to_string(must));
     }

@@ -158,7 +158,8 @@ def odd(program: Path, file: judge_files.File, scratch: Path, spoiled: dict[str,
                "another rate": change(rate=last.rate + 1),
                "left and right changed": change(data=data[:, ::-1]),
                "one sample wrong": change(data=one),
-               "a part too many": [*parts, last]}
+               "a part too many": [*parts, last],
+               **{name: change(data=sound) for name, sound in no_numbers(data).items()}}
         spoiled[file.judge] = [name for name, mine in bad.items() if not verdict(mine)["wrong"]]
         figures["wrong"] += [f"the judge would not notice: {name}" for name in spoiled[file.judge]]
     return {"encoder": file.encoder, "ours": " and ".join(dict.fromkeys(one.said for one in parts)),
@@ -182,7 +183,7 @@ def drawn(program: Path, file: judge_files.File, scratch: Path, spoiled: dict[st
         data = data[:, :1]
     if mine.shape != data.shape:
         return {"encoder": file.encoder, "wrong": [*wrong, f"{mine.shape} frames and channels, FFmpeg {data.shape}"]}
-    figures = judge_drawn.judged(mine, data, rounded, file.packet, dict(zip(names, bad)))
+    figures = judge_drawn.judged(mine, data, rounded, file.packet, {**dict(zip(names, bad)), **no_numbers(mine)} if bad else {})
     if bad:
         spoiled["drawn"] = [name for name, one in figures["refused"].items() if not one["missed"]]
     for path in file.references:
@@ -309,6 +310,8 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
     figures["mean"] = float(np.sqrt(np.mean(off ** 2)))
     figures["furthest"] = float(np.abs(off).max())
     figures["level"] = float((one * two).sum() / max((two * two).sum(), 1e-30))
+    if not math.isfinite(figures["mean"]):  # every limit below would let it pass
+        wrong.append("some of it is no number")
     figures["shift"] = shift(one, two)
     if figures["shift"]:
         wrong.append(f"begins {figures['shift']} frames later than FFmpeg's")
@@ -329,6 +332,15 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
     return figures
 
 
+def no_numbers(data: np.ndarray) -> dict[str, np.ndarray]:
+    """The same sound with a last sample that is none."""
+    spoiled = {}
+    for name, value in (("a sample that is no number", np.nan), ("a sample without end", np.inf)) if data.dtype.kind == "f" else ():
+        spoiled[name] = data.copy()
+        spoiled[name][-1, 0] = value
+    return spoiled
+
+
 def kind_of(file: judge_files.File) -> str:
     """What is compared with FFmpeg in the same way is one kind."""
     return "same" if file.judge in ("like", "cut", "published") else file.judge
@@ -345,7 +357,8 @@ def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked) -> list[s
                "one percent quieter": replace(mine, data=(data * 0.99).astype(data.dtype)),
                "another speaker": replace(mine, layout=mine.layout ^ 0x600),
                "another rate": replace(mine, rate=mine.rate + 1),
-               "one sample wrong": replace(mine, data=one)}
+               "one sample wrong": replace(mine, data=one),
+               **{name: replace(mine, data=sound) for name, sound in no_numbers(data).items()}}
     if data.shape[1] > 1:
         spoiled["left and right changed"] = replace(mine, data=data[:, [1, 0, *range(2, data.shape[1])]])
     if mine.noise is not None:  # the mean of two noises is 3 dB quieter than each, and all the rest is as it was
