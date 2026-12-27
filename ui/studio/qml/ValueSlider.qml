@@ -16,6 +16,8 @@ Item {
     property real dragValue: 0
     // An edit the preview follows only on release (the engine re-analyses it once, when the drag ends).
     property bool releaseOnly: false
+    // The value a small mark on the track points at (a mode's recommended start); none: no mark.
+    property var recommended: undefined
     // A tool setting (the brush's radius, strength...): set on the bridge directly, never a saved edit.
     property string toolName: ""
     property bool dropped: false            // Esc ended the drag; the held pointer moves nothing more
@@ -48,6 +50,14 @@ Item {
                 GradientStop { position: 1.0; color: shell.cAccent }
             }
         }
+    }
+    Rectangle {                        // the recommended value: a tick through the track, under the handle
+        objectName: "recommendedMark"
+        visible: typeof vs.recommended === "number"
+        x: 7 + (vs.width - 14) * vs.frac(visible ? vs.recommended : vs.from) - width / 2
+        anchors.verticalCenter: parent.verticalCenter
+        width: 2; height: 14; radius: 1
+        color: shell.cText
     }
     Rectangle {                        // knob halo while hovered / dragged
         x: 7 + (vs.width - 14) * vs.frac(vs.shown) - width / 2

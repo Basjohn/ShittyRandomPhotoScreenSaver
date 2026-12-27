@@ -51,7 +51,8 @@ def technical_properties(mode_id: str, *, workspace: str, group: str = TECHNICAL
                                   choice_values=tuple(control.choices), **common)
         else:
             prop = StudioProperty(instrument=SCALAR, minimum=float(control.low), maximum=float(control.high),
-                                  integer=control.integer, **slider_display(control), **common)
+                                  integer=control.integer, recommended=control.recommended, **slider_display(control),
+                                  **common)
         out[key] = (prop, control)
     return out
 
