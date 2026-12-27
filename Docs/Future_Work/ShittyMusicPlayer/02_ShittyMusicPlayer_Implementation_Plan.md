@@ -16,13 +16,6 @@ the operator's decisions and the build order and routes each topic to its linked
   - [0A.3 Phase ladder with entry and exit gates](#0a3-phase-ladder-with-entry-and-exit-gates)
   - [Keeping the breadth in hand](#keeping-the-breadth-in-hand)
   - [FFmpeg leaves SRPSS](#ffmpeg-leaves-srpss)
-    - [What goes and what comes](#what-goes-and-what-comes)
-    - [Who uses it today, and what each becomes](#who-uses-it-today-and-what-each-becomes)
-    - [How a sound of the app plays](#how-a-sound-of-the-app-plays)
-    - [What a user of the app without the player notices](#what-a-user-of-the-app-without-the-player-notices)
-    - [Linux](#linux)
-    - [What goes from the builds, and what comes in](#what-goes-from-the-builds-and-what-comes-in)
-    - [Order and proof](#order-and-proof)
 - [10. Strict milestone ladder and completion criteria](#10-strict-milestone-ladder-and-completion-criteria)
 - [Original section routes](#original-section-routes)
 
