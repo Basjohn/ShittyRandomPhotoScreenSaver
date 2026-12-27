@@ -889,9 +889,9 @@ def _prepare_waveform() -> Callable[[], None]:
             from rendering.quick.scene3d.waveform_plan import prefetched_floor_images
 
             waveform_prefetch.fill(reservation, lambda: prefetched_floor_images(Floor()))
-        # The shader packs its program reads (plan 13.2t): the build here fills ``_shader_pack``'s memory, its result
-        # dropped; the GUI thread's own build then reads none of them from disk.
-        waveform_program(((0.0, 0.0, 0.0), True, False))
+        # The shader packs its program reads (plan 13.2t): the build here fills ``_shader_pack``'s memory, so the GUI
+        # thread's own build reads none of them from disk, and the core unpacks them here.
+        _unpack_ahead(waveform_program(((0.0, 0.0, 0.0), True, False)))
 
     return work
 
@@ -935,10 +935,21 @@ def parameters_snapshot(parameters: Any) -> Any:
     return SimpleNamespace(logical=SimpleNamespace(mode_state=SimpleNamespace(parameters=parameters)))
 
 
+def _unpack_ahead(program: dict) -> None:
+    """The pool's part of a program: its shaders unpacked in the core, which the GUI thread otherwise does as it gives the
+    program (some 30 ms of one frame, in the start's own transition). Nothing before the core is loaded."""
+    from rendering.quick.bootstrap import native_core
+
+    core = native_core()
+    if core is not None:
+        core.shaders_ahead(program)
+
+
 def _prepare_first_draw(mode_id: str, parameters: Any) -> None:
     """The pool's work for any mode: the modules above, then the shader packs of the program ``parameters`` ask for (the
-    mode's drawn parameters where the caller has them, else None): built here, its result dropped, so the GUI thread's own
-    build takes its packs from memory. A mode whose variant asks for more than its parameters reads its packs itself."""
+    mode's drawn parameters where the caller has them, else None): built here, so the GUI thread's own build takes its
+    packs from memory, and unpacked (:func:`_unpack_ahead`). A mode whose variant asks for more than its parameters reads
+    and unpacks its packs itself."""
     for name in (*FIRST_DRAW_MODULES, *MODE_FIRST_DRAW_MODULES.get(mode_id, ())):
         importlib.import_module(name)
     entry = GENERIC_MODE_PROGRAM_VARIANTS.get(mode_id)
@@ -950,7 +961,7 @@ def _prepare_first_draw(mode_id: str, parameters: Any) -> None:
     except (AttributeError, KeyError):
         logger.debug("[NATIVE_ROUTE] %s's program is not known from its parameters alone", mode_id, exc_info=True)
         return
-    program(variant)
+    _unpack_ahead(program(variant))
 
 
 #: What a mode's preparation holds until its program takes it: dropped when another mode's activation is requested,

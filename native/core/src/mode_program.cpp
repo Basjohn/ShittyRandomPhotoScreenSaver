@@ -10,6 +10,8 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonParseError>
+#include <QtCore/QMutex>
+#include <QtCore/QMutexLocker>
 #include <QtCore/QSet>
 
 #include <algorithm>
@@ -17,6 +19,7 @@
 #include <cmath>
 #include <cstring>
 #include <type_traits>
+#include <utility>
 
 namespace srpss_core {
 
@@ -2759,8 +2762,88 @@ QJsonObject PassSampler::toJson() const
 
 // ------------------------------------------------------------------------------------------------- the textures (N4.a)
 
+namespace {
+
+struct AheadSet
+{
+    QMutex mutex;
+    QSet<QByteArray> asked;             // the packs of the program it is for
+    int programs = 0;                   // the programs still to take from it
+    QHash<QByteArray, QShader> shaders; // those unpacked so far
+    quint64 round = 0;                  // another set, or none: an unpack under way ends
+};
+
+AheadSet &aheadSet()
+{
+    static AheadSet *const set = new AheadSet; // never destroyed: a pool thread may outlive the statics
+    return *set;
+}
+
+} // namespace
+
+int ShadersAhead::unpack(const QList<QByteArray> &packs)
+{
+    AheadSet &set = aheadSet();
+    const QSet<QByteArray> asked(packs.begin(), packs.end());
+    QHash<QByteArray, QShader> dropped; // ends outside the lock
+    quint64 round = 0;
+    {
+        QMutexLocker lock(&set.mutex);
+        if (set.asked == asked) {
+            ++set.programs; // another display's, for the same mode: whoever unpacks them goes on
+            return 0;
+        }
+        round = ++set.round;
+        set.asked = asked;
+        set.programs = 1;
+        dropped.swap(set.shaders);
+    }
+    int made = 0;
+    for (const QByteArray &pack : asked) {
+        // A mesh shader's stages come as SPIR-V (its magic number first), read by no QShader.
+        if (pack.isEmpty() || pack.startsWith(QByteArrayView("\x03\x02\x23\x07", 4)))
+            continue;
+        const QShader shader = QShader::fromSerialized(pack);
+        ++made;
+        QMutexLocker lock(&set.mutex);
+        if (set.round != round)
+            break;
+        if (shader.isValid()) // else the program that is given it says so, with its pass's name
+            set.shaders.insert(pack, shader);
+    }
+    return made;
+}
+
+void ShadersAhead::taken()
+{
+    AheadSet &set = aheadSet();
+    QHash<QByteArray, QShader> dropped; // ends outside the lock
+    QMutexLocker lock(&set.mutex);
+    if (set.programs == 0 || --set.programs > 0)
+        return;
+    ++set.round;
+    set.asked.clear();
+    dropped.swap(set.shaders);
+}
+
+QShader ShadersAhead::find(const QByteArray &pack)
+{
+    AheadSet &set = aheadSet();
+    QMutexLocker lock(&set.mutex);
+    return set.shaders.value(pack);
+}
+
+qsizetype ShadersAhead::size()
+{
+    AheadSet &set = aheadSet();
+    QMutexLocker lock(&set.mutex);
+    return set.shaders.size();
+}
+
 void UnpackedShaders::endProgram()
 {
+    if (std::exchange(m_tookAhead, false))
+        ShadersAhead::taken();
     for (auto it = m_shaders.begin(); it != m_shaders.end();) {
         if (it->used + 1 < m_program)
             it = m_shaders.erase(it);
@@ -2776,8 +2859,13 @@ QShader UnpackedShaders::shader(const QByteArray &pack)
         it->used = m_program;
         return it->shader;
     }
-    const QShader shader = QShader::fromSerialized(pack);
-    ++m_unpacked;
+    QShader shader = ShadersAhead::find(pack); // ABI 99
+    if (shader.isValid()) {
+        m_tookAhead = true;
+    } else {
+        shader = QShader::fromSerialized(pack);
+        ++m_unpacked;
+    }
     if (shader.isValid())
         m_shaders.insert(pack, Entry { shader, m_program });
     return shader;

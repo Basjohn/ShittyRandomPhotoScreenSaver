@@ -3610,6 +3610,21 @@ PyObject *mode_program_layout(PyObject *, PyObject *args)
     return pyJson(program.toJson());
 }
 
+// ABI 99: the shaders of a program about to be given, unpacked here, on the caller's thread and without Python's lock
+// (mode_program.h ShadersAhead).
+PyObject *mode_shaders_ahead(PyObject *, PyObject *args)
+{
+    PyObject *packs = nullptr;
+    QList<QByteArray> bytes;
+    if (!PyArg_ParseTuple(args, "O", &packs) || !packsArgument(packs, &bytes))
+        return nullptr;
+    int unpacked = 0;
+    Py_BEGIN_ALLOW_THREADS
+    unpacked = srpss_core::ShadersAhead::unpack(bytes);
+    Py_END_ALLOW_THREADS
+    return Py_BuildValue("(in)", unpacked, Py_ssize_t(srpss_core::ShadersAhead::size()));
+}
+
 // 19 Dec: programs parsed in turn with one item's unpacked shaders (GPU-free): after each, the shaders it holds and
 // the packs it has decompressed in all.
 PyObject *mode_program_unpacked_counts(PyObject *, PyObject *args)
@@ -4729,8 +4744,13 @@ PyMethodDef methods[] = {
       "with_facts=False) -> ([block bytes per pass], facts JSON str | None): the same admission and packing as "
       "mode_blocks using a prepared program; request invariant facts once after the first successful input. "
       "Arguments are positional. The capsule holds no changing settings, card, record or packed blocks." },
+    { "mode_shaders_ahead", mode_shaders_ahead, METH_VARARGS,
+      "(packs) -> (unpacked, held): the shaders of a program about to be given, unpacked on this thread without the "
+      "interpreter's lock; a program of an item takes them from there. Held until as many programs took them as asked for "
+      "them, or another program's replace them." },
     { "mode_program_unpacked_counts", mode_program_unpacked_counts, METH_VARARGS,
-      "([(program_json, packs), ...]) -> [(held, unpacked)]: one item's shaders after each program's parse." },
+      "([(program_json, packs), ...]) -> [(held, unpacked)]: one item's shaders after each program's parse, and how "
+      "many packs it has unpacked itself." },
     { "mode_program_layout", mode_program_layout, METH_VARARGS,
       "(program_json, packs) -> JSON str: the program's passes, blends, uv inputs, samplers and reflected blocks." },
     { "program_block_pack", program_block_pack, METH_VARARGS,

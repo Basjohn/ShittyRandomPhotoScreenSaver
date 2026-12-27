@@ -521,6 +521,20 @@ struct ModePass
     }
 };
 
+// ABI 99: the shaders of the program an item is about to be given, unpacked off the GUI thread: at the start its first
+// program held that thread some 30 ms for them, in the middle of the start's own transition. An item takes what it finds
+// here and unpacks the rest itself, so a set that is missing, unfinished or another program's costs only the work done
+// as before. One set for the process, held until as many programs took from it as asked for it (a display each) or
+// another set replaces it. Any thread.
+class ShadersAhead
+{
+public:
+    static int unpack(const QList<QByteArray> &packs); // how many it unpacked; ends early once its set is gone
+    static QShader find(const QByteArray &pack);       // invalid: not here
+    static void taken();                               // one program took what it found
+    static qsizetype size();
+};
+
 // The shader packs one native item's programs unpacked (19 Dec): a preset that turns a stage of its mode on or off
 // sends the mode's program again, and QShader::fromSerialized decompresses every pack on the GUI thread (22-28 ms for
 // Extruded Bubble's 60-81 packs, 1.4-1.7 MB). Equal bytes are the same shader (a QShader is an implicitly shared
@@ -531,11 +545,11 @@ class UnpackedShaders
 public:
     // One program's parse: the shaders it takes are stamped with it; at its end, those neither it nor the program
     // before it took are let go.
-    void beginProgram() { ++m_program; }
+    void beginProgram() { ++m_program; m_tookAhead = false; }
     void endProgram();
     QShader shader(const QByteArray &pack);
     qsizetype size() const { return m_shaders.size(); }
-    quint64 unpacked() const { return m_unpacked; } // the packs it has decompressed, in all
+    quint64 unpacked() const { return m_unpacked; } // the packs it has decompressed itself, in all
 
 private:
     struct Entry
@@ -546,6 +560,7 @@ private:
     QHash<QByteArray, Entry> m_shaders;
     quint64 m_program = 0;
     quint64 m_unpacked = 0;
+    bool m_tookAhead = false;
 };
 
 // ABI 70: what packFrame adds for the whole-scene upscale. `jitterNdc`: this frame's jitter (NDC) added to the upscale
