@@ -1,0 +1,436 @@
+{
+ "mode": "waveform_ribbon",
+ "music": [
+  "anything_mixed2",
+  1620,
+  [
+   180,
+   300
+  ]
+ ],
+ "size": [
+  1920,
+  1080
+ ],
+ "parts": [
+  8,
+  4
+ ],
+ "card": {
+  "device_name": null,
+  "driver_version": null
+ },
+ "packs": "ddd1ffb313b1a974",
+ "settings": [
+  "enabled",
+  "expanded_display_requested",
+  "fullscreen_overlays",
+  "mode",
+  "mode_activation",
+  "monitor",
+  "position",
+  "preset_bubble",
+  "preset_concrete_rain",
+  "preset_devcurve",
+  "preset_extruded_bubble",
+  "preset_extruded_spectrum",
+  "preset_oscilloscope",
+  "preset_references",
+  "preset_shockwave_grid",
+  "preset_spectrum",
+  "preset_sphere",
+  "preset_waveform_ribbon",
+  "rainbow_enabled",
+  "rainbow_speed",
+  "spectrum_mirrored",
+  "spectrum_notch_positions_linear",
+  "spectrum_notch_positions_mirrored",
+  "visualizers_enabled",
+  "waveform_ribbon_attack",
+  "waveform_ribbon_audio_block_size",
+  "waveform_ribbon_auto_rotate",
+  "waveform_ribbon_auto_rotate_after",
+  "waveform_ribbon_auto_rotate_speed",
+  "waveform_ribbon_auto_rotate_width",
+  "waveform_ribbon_bar_count",
+  "waveform_ribbon_bead_breathing",
+  "waveform_ribbon_bead_breathing_amount",
+  "waveform_ribbon_bead_clarity",
+  "waveform_ribbon_bead_colour",
+  "waveform_ribbon_bead_direction",
+  "waveform_ribbon_bead_echo_spacing",
+  "waveform_ribbon_bead_echoes",
+  "waveform_ribbon_bead_enabled",
+  "waveform_ribbon_bead_glow",
+  "waveform_ribbon_bead_glow_colour",
+  "waveform_ribbon_bead_glow_match",
+  "waveform_ribbon_bead_glow_reactivity",
+  "waveform_ribbon_bead_idle",
+  "waveform_ribbon_bead_idle_speed",
+  "waveform_ribbon_bead_match_colour",
+  "waveform_ribbon_bead_path",
+  "waveform_ribbon_bead_size",
+  "waveform_ribbon_bead_speed",
+  "waveform_ribbon_bead_speed_reactivity",
+  "waveform_ribbon_bend",
+  "waveform_ribbon_bloom",
+  "waveform_ribbon_breathing",
+  "waveform_ribbon_camera_depth",
+  "waveform_ribbon_camera_fov",
+  "waveform_ribbon_camera_position",
+  "waveform_ribbon_camera_raise",
+  "waveform_ribbon_camera_shift",
+  "waveform_ribbon_colour",
+  "waveform_ribbon_colour_threshold",
+  "waveform_ribbon_count",
+  "waveform_ribbon_damping",
+  "waveform_ribbon_depth",
+  "waveform_ribbon_dynamic_zoom",
+  "waveform_ribbon_elastic_frequency",
+  "waveform_ribbon_exposure",
+  "waveform_ribbon_floor_brightness",
+  "waveform_ribbon_floor_colour",
+  "waveform_ribbon_floor_column",
+  "waveform_ribbon_floor_contrast",
+  "waveform_ribbon_floor_give",
+  "waveform_ribbon_floor_glow_limit",
+  "waveform_ribbon_floor_light_far",
+  "waveform_ribbon_floor_light_reach",
+  "waveform_ribbon_floor_puddle_edge",
+  "waveform_ribbon_floor_puddle_size",
+  "waveform_ribbon_floor_puddles",
+  "waveform_ribbon_floor_reflection",
+  "waveform_ribbon_floor_ripples",
+  "waveform_ribbon_floor_stone_size",
+  "waveform_ribbon_floor_stones",
+  "waveform_ribbon_floor_streak",
+  "waveform_ribbon_floor_style",
+  "waveform_ribbon_floor_texture",
+  "waveform_ribbon_floor_tint",
+  "waveform_ribbon_floor_wetness",
+  "waveform_ribbon_flow_speed",
+  "waveform_ribbon_fog_clearance",
+  "waveform_ribbon_fog_density",
+  "waveform_ribbon_fog_drift",
+  "waveform_ribbon_fog_height",
+  "waveform_ribbon_fog_light",
+  "waveform_ribbon_fog_softness",
+  "waveform_ribbon_fog_variation",
+  "waveform_ribbon_frozen_deflate",
+  "waveform_ribbon_gather",
+  "waveform_ribbon_gather_arch",
+  "waveform_ribbon_gather_fan",
+  "waveform_ribbon_gather_lean",
+  "waveform_ribbon_gather_open",
+  "waveform_ribbon_gather_sink",
+  "waveform_ribbon_gather_spacing",
+  "waveform_ribbon_gather_turn",
+  "waveform_ribbon_gather_variety",
+  "waveform_ribbon_gradient_share",
+  "waveform_ribbon_height",
+  "waveform_ribbon_height_mode",
+  "waveform_ribbon_height_swell",
+  "waveform_ribbon_highlights",
+  "waveform_ribbon_idle_motion",
+  "waveform_ribbon_impulse",
+  "waveform_ribbon_input_gain",
+  "waveform_ribbon_key_colour",
+  "waveform_ribbon_key_enabled",
+  "waveform_ribbon_key_height",
+  "waveform_ribbon_key_layers",
+  "waveform_ribbon_key_light",
+  "waveform_ribbon_key_shadow",
+  "waveform_ribbon_key_softness",
+  "waveform_ribbon_key_turn",
+  "waveform_ribbon_kick_accent",
+  "waveform_ribbon_lift",
+  "waveform_ribbon_light",
+  "waveform_ribbon_material_body_alpha",
+  "waveform_ribbon_material_body_tint",
+  "waveform_ribbon_material_cross_curve",
+  "waveform_ribbon_material_fill_centre",
+  "waveform_ribbon_material_fill_light",
+  "waveform_ribbon_material_glint_chance",
+  "waveform_ribbon_material_glint_density",
+  "waveform_ribbon_material_glint_light",
+  "waveform_ribbon_material_glint_radius",
+  "waveform_ribbon_material_glint_reactivity",
+  "waveform_ribbon_material_glow",
+  "waveform_ribbon_material_hot",
+  "waveform_ribbon_material_lattice_light",
+  "waveform_ribbon_material_rim_glow_light",
+  "waveform_ribbon_material_rim_glow_width",
+  "waveform_ribbon_material_rim_half_width",
+  "waveform_ribbon_material_rim_light",
+  "waveform_ribbon_material_rim_white",
+  "waveform_ribbon_material_strand_body",
+  "waveform_ribbon_material_strand_gap",
+  "waveform_ribbon_material_strand_half_width",
+  "waveform_ribbon_material_strand_jitter",
+  "waveform_ribbon_material_strand_light",
+  "waveform_ribbon_material_strand_sheen",
+  "waveform_ribbon_material_strand_variation",
+  "waveform_ribbon_material_strand_warp",
+  "waveform_ribbon_material_strand_white",
+  "waveform_ribbon_material_strands",
+  "waveform_ribbon_material_warp_frequency",
+  "waveform_ribbon_mist_enabled",
+  "waveform_ribbon_mist_gradient_share",
+  "waveform_ribbon_palette",
+  "waveform_ribbon_pulse_colour",
+  "waveform_ribbon_pulse_count",
+  "waveform_ribbon_pulse_direction",
+  "waveform_ribbon_pulse_fade",
+  "waveform_ribbon_pulse_falloff",
+  "waveform_ribbon_pulse_particles",
+  "waveform_ribbon_pulse_rim",
+  "waveform_ribbon_pulse_saturation",
+  "waveform_ribbon_pulse_speed",
+  "waveform_ribbon_pulse_strands",
+  "waveform_ribbon_pulse_width",
+  "waveform_ribbon_quality",
+  "waveform_ribbon_reaction_mode",
+  "waveform_ribbon_reaction_sensitivity",
+  "waveform_ribbon_release",
+  "waveform_ribbon_ribbons",
+  "waveform_ribbon_rotation",
+  "waveform_ribbon_rotation_attack",
+  "waveform_ribbon_rotation_enabled",
+  "waveform_ribbon_rotation_release",
+  "waveform_ribbon_routing",
+  "waveform_ribbon_scene_pan_x",
+  "waveform_ribbon_scene_pan_y",
+  "waveform_ribbon_scene_scale",
+  "waveform_ribbon_smoke_amount",
+  "waveform_ribbon_smoke_body",
+  "waveform_ribbon_smoke_colour",
+  "waveform_ribbon_smoke_cooling",
+  "waveform_ribbon_smoke_curl",
+  "waveform_ribbon_smoke_enabled",
+  "waveform_ribbon_smoke_length",
+  "waveform_ribbon_smoke_life",
+  "waveform_ribbon_smoke_light",
+  "waveform_ribbon_smoke_place",
+  "waveform_ribbon_smoke_rise",
+  "waveform_ribbon_smoke_strands",
+  "waveform_ribbon_smoke_whirls",
+  "waveform_ribbon_smoke_wind",
+  "waveform_ribbon_spark_count",
+  "waveform_ribbon_spark_drift",
+  "waveform_ribbon_spark_glow",
+  "waveform_ribbon_spark_lifetime",
+  "waveform_ribbon_spark_light",
+  "waveform_ribbon_spark_rise",
+  "waveform_ribbon_spark_size",
+  "waveform_ribbon_spark_span",
+  "waveform_ribbon_spark_white",
+  "waveform_ribbon_sparkle",
+  "waveform_ribbon_sparks_enabled",
+  "waveform_ribbon_spread",
+  "waveform_ribbon_strand_beads",
+  "waveform_ribbon_strand_chance",
+  "waveform_ribbon_strand_count",
+  "waveform_ribbon_strand_eol",
+  "waveform_ribbon_strand_fade",
+  "waveform_ribbon_strand_glow",
+  "waveform_ribbon_strand_halo",
+  "waveform_ribbon_strand_length",
+  "waveform_ribbon_strand_light",
+  "waveform_ribbon_strand_peel",
+  "waveform_ribbon_strand_pulse_glow",
+  "waveform_ribbon_strand_pulse_growth",
+  "waveform_ribbon_strand_reach",
+  "waveform_ribbon_strand_span",
+  "waveform_ribbon_strand_width",
+  "waveform_ribbon_strands_enabled",
+  "waveform_ribbon_stream_attack",
+  "waveform_ribbon_stream_decay",
+  "waveform_ribbon_stretch",
+  "waveform_ribbon_tilt",
+  "waveform_ribbon_tilt_shift",
+  "waveform_ribbon_torsion",
+  "waveform_ribbon_travel_direction",
+  "waveform_ribbon_turn",
+  "waveform_ribbon_twist",
+  "waveform_ribbon_twist_speed",
+  "waveform_ribbon_wave_rate",
+  "waveform_ribbon_wave_swell",
+  "waveform_ribbon_width",
+  "waveform_ribbon_zoom_amount",
+  "waveform_ribbon_zoom_focus",
+  "when_nothing_plays"
+ ],
+ "entries": {
+  "bare": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "f113958c6abc9aafb757e94775d1a15a235726eba518e1c241d6b7535f1d1766d95433152ef47a7c37fe9bbed2d5e52b7700232371b4d08297d34b23268df70b9954d57f5058735c7ff0c24b566e9f3e2aef2b65848099f19ea77ded3edb2711825768fcaf07cb4c850d3a2e64574979def536e62545cfe314a0bf3b23bb645f",
+    "9dc4d7fcf962c5d3f35da0265959795a82abc29208719cbb7121e6d44bc186cb194c8a2f40d1a882be46d44fb2888ab7d6fb9dc8a69546ae4e766a19e7ae5144886289307317fb2d6143fc64798049a9a66d420b14091d613352a7b992eb096904b0389148b56e8036f201b2712e323b404aa83d2918f3f66f2c419d22100094"
+   ]
+  },
+  "rotation": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "c7b6f108c90dcf5edd42e594c6a0d2a01b01ab94ca6578b670c36357d343bda4fba1978957898f7a163912170d0e390d44971bfb7d1b23b59dbf390563381d6da93d5271b6556423a787fb85a68a7247aaa95ff9723b8ca459532de8794bf04df51458c4ffd0e73316c1d88ac0a4be239428845df757f523907bf5070c99cb4b",
+    "e473ade7d348abe2e4bc7184b06869401ceca510d293910f4c2c4039785cfb1105ae43d3a5a6de534515d264668d31a37c3d58aea985d90ee661a0c532acd813f9ba908e5a610e75056fd20e54bcc0b6b0b8f9054dc9eb9c3b0c3006cf5d077d1fb8b7dd0863f57ef7e58df407ceed8c1927177deae3c2eaf61035f249701c8b"
+   ]
+  },
+  "mist": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "92f351fc65daa5b232433fa8dc65d1d55abdcd9ccdd861d5655b463c0df75dfa94507e5208bb6740302075c384d27bf2f1b6bf031898381ac1910be2f2f6aaa8953bd8da5ec5e91a53780df71979af12cfd80a47ec945832ff67ec3810b8d5e2f0b379f8a7d7e8809ae9464e376143eee541c0950af7864d489a542a3a8e4446",
+    "cf29a7a4aa23156c694d68ca098e302e951f5eef775a7ee53f7b1ca9d19e29b9ef5312d6514978c81a14afcd34579f97dd86adeef45c5098f4377ed8458bab6d18bf51cd440f91cb423331ccc0be53d5235fea6a8062a7b9836583aec9428d94e1aa01bee67927cec73730bc82dfbf6e20320090cfd1a85f9a8cc4c43126ab92"
+   ]
+  },
+  "sparks": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "f113958cdc76f4d992abe2cd3d56f77cbd7b0a476fbd2553f5cde582140f5d858b92ba6a18e5801fc81def4ec666f53dd2169ee7c97262cada3014e0eb781fdcadf896574eff4d5051895a89a03f6ad1dc873075f04cef85ec54f08eca8753d8078e4d5b91f7b90903f6532b7567f6ae70d10ffa076c5d784edd69c96c0da06b",
+    "426c906dad7e4d29ceb18e83ee267512e7e9ac0a7ec1bb1b294c70e0425670c11084d2ab80bbfa393af7f689aab6777ea6624f7f159ee5f2e5ade737355b2dbc02c82cd05daa9f1af1c9ec31f526a27d3504db01d0842037952577cc077751788daf628944136c47b57268ab6734d06d719aa6a815cfbcf7b7f2c07fc3492a85"
+   ]
+  },
+  "strands": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "f113958c6abc9aafb757e94775d1a15a235726eba518e1c241d6b7535f1d1766d95433152ef47a7c37fe9bbed2d5e52b7700232371b4d08297d34b23268df70b9954d57f5058735c7ff0c24b566e9f3e2aef2b65848099f19ea77ded3edb2711825768fcaf07cb4c850d3a2e64574979def536e62545cfe314a0bf3b23bb645f",
+    "221bcf453ebe4f19f35da0265959795a82abc29208719cbb7121e6d44bc186cbd79f4d78e6459018be46d44fb2888ab7d6fb9dc8a69546ae4e766a19e7ae5144886289307317fb2d6143fc64798049a9a66d420b14091d613352a7b992eb096904b0389148b56e8036f201b2712e323b404aa83d2918f3f66f2c419d22100094"
+   ]
+  },
+  "cloth": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "377496b2e1cb25b6862fec20c84af6adfd3f848f74ef027e3ac4f640bbad4d0c8b10cd98b6338089707ee7e43682c9736694f856ea2f2f52bb3027a911e11523fc6fc0d3b03d67a2953a3949b12fdb3806f278bacb8f0109602f0bf11ce990b8a1302970286532f2fe2388c953fc2f09b34fdbecdd3820dfc332f56d207efd6e",
+    "21da9e0848e4c88af85a3a3102e3b777c6a1d615cf9b22eba4e5f89c29551b65fdc56731ac4c556f162879e89d52d6589bcfc3e76fafccc32659c5dc7fd6e7011b6786fc9fca4444d768b6a2f6a93135a0df94ed7a836083c5c4aebe82b5423285fa37d2ff83a5f0a0a32308bbe57f37c05ee751a8d8568f7182bdcefbb3b863"
+   ]
+  },
+  "half_cloth": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "bfc5b101e8668ba1b933ab4ecd1a79cddd33bacb1a9f311d9d26028e3898dbb83af8510a1a7438d717ef7a5c2f93947b5281e237ac68eca222484013866e718da0fd42bf76fe2248f78be6dc6d355e1353f12242182cb04b89e3b0f284bc91794c2a77502b8716945891e1d5e10d12a24b48548e5fa4c8a6bcb18aa33270a856",
+    "cf5556843a713acf29de9b4a0240784235d9fae75c2ce0584cc96f051cab1909bfeb204d96c424853b5fe1243a762b5d15962a41f4fb37f769235a6f55c28b9a1b6786fc6b3a7026115700cf923758f97994e0134deaed341a4a0368a7460a7285fa37d2216fa802445d5e448a96cec3d3ba9a8d8867e8da2a669a6d19b45bf9"
+   ]
+  },
+  "mirror": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "f113958c6abc9aafb757e94775d1a15a235726eba518e1c241d6b7535f1d1766d95433152ef47a7c37fe9bbed2d5e52b7700232371b4d08297d34b23268df70b07d72457ea3c7b42115842df3db046fe82e80f23d4125da9cb4772808ebe23998f44b94f5746325fd1d784f0a85a08b16d90616efcf0f8efce48f44ef01c81af",
+    "9dc4d7fcf962c5d3f35da0265959795a82abc29208719cbb7121e6d44bc186cb194c8a2f40d1a882be46d44fb2888ab7d6fb9dc8a69546ae4e766a19e7ae514488628930a517d7e97916ab830f822b57c0114a780941bd9946becc4f8be8ff95686291cee75691bc29d49468a039623312c71e23854a6f92e886980cf317b4bf"
+   ]
+  },
+  "soft_mirror": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "f113958c6abc9aafb757e94775d1a15a235726eba518e1c241d6b7535f1d1766d95433152ef47a7c37fe9bbed2d5e52b7700232371b4d08297d34b23268df70b6b6cebd25c2d5c5001e0eaf03db046fe82e80f23d4125da9cb4772808ebe2399d24d6f0544eab61960ef5acf5b73842c684ccc22b9e409c546e9f5891d8ee28a",
+    "9dc4d7fcf962c5d3f35da0265959795a82abc29208719cbb7121e6d44bc186cb194c8a2f40d1a882be46d44fb2888ab7d6fb9dc8a69546ae4e766a19e7ae514488628930a517d7e97916ab830f822b57c0114a780941bd9946becc4f8be8ff95686291cefc8e60444d272afd0cb358fd140954cf7b3190d12d5f1f6a0e4e4b05"
+   ]
+  },
+  "puddles": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "e49420692801fbef7f791ddf1c6d945a62ece5c031d7d4a2aa13ead0629c176f161d3d36b5a53185eaf594c5213eb19e854e13b03f3cd1e2d1b4a728a8da65bf87228b7f385c9135545fbb8c988f696b841ff522566c304bf37c6f318350ff3c1ef3bb1ae6ef302e6a1f3ee460ed2b3483bdc2e74866b482da8c4ea0adeef5a6",
+    "12917fd0485cd31436a692abc117578c91ad3613350c67ad78e0974e25471fb5f21bff8c1bea8236f08005b65eff1d3d502c70abaed082832f6edaae5f8676ccc777496d57b7c24a575a871e7856156994b37230feb970bdc556667b7852e3a9630d21789a96a1bd51ced66c48daa7daa1e153b63eb7772ad9889de64c58744e"
+   ]
+  },
+  "stones": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "b9a55746bd7a1bd83b3d8f1afb97d724016663305939bbae3b7ad79601a838c3c7f8f0286da96ba60ab9b6cb7d81bb56df707834c9cadad1cdfc0618b6da676267cc48bc481e9ecb3efb8fb378a46e8d908f25ed41234976d5f7d76b0e07810fd873b2bff38cd2fc112ae7cc98d9b28922f1fafdefe0deb8ef5a75795394f92c",
+    "91f3c146cac97112dc954299c4f11be694fd3f914a25df98ddbcc9c4475e2456eb200fad0349a580d3660cd7465e51778179011908b0a0f07f891144a44b07ba795e45ab5ee2c2b58fbdc6ced35ffba9a8c080f487da9a248a78b2861a4c6eecbf71b8011a941a37073b38340d6a277fe018d2209fc97e39c7518385eb340748"
+   ]
+  },
+  "yielding_floor": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "8040f5144ad3fe797af9081782d8c0f46d48dfa27cfd954d71cd8e9f0bab4441125576f3b3678515a9553e5b83ab5ecfb3a7d7ed65436b555ee5c842a6eb6dda477f0e910d73d4480554376af846c65cc9aac5a193d2cbb9f245eba1758a1afdc48e4538da088cf0df1403a5379d28af1bedb7ff3dfb0c32bc99fa68caa038ad",
+    "87f546a12324f49ac213ef186ae44e96a39d3e035a365192af773c4efbd815b490d69248dc75dee38beb3095f4a39915c87ac516e601e10027003fcde3856e64a5a875fa52c453588a7b62730d1d4a3adc8d8fc91f7a091eac0b7bbe24ec83f903fae8d2be11d56593bb3c76ab3639d356e51eba4ea2ba2670efa21628f6a70d"
+   ]
+  },
+  "key_light": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "b87a3abcb4b13ab3ac67fa14d574dd614db92df9b8196ac6181d600cc73bf5afb7702004c39bf7552a8e97d18bce900a9f3c2e564d45f143bb7146665176b6be1137595b2af3c8f98f57cbb9fc0f1e913a371ce237a9414bb5ccf1d3e8f187547626d598d40a1870f9c7dc05dbd31b357e24f3267e1ef6d8d4f1f12de1ce897f",
+    "89ea0c932d8042dfbb21c74eb16fbd45c5c80f97995db2b0ca5732244c5afa451d54c68e476fa10861251abafe32dc6d961f224e56ea50408f72621c9c9c3d67e0644ec784d48c72f3b034023eaf58e864abad7b68612c816519f1ef5b02821ac600d4a5f1c0a682bf72345c5e44391d16bcbe4706eeca61159a7b4012b7b62f"
+   ]
+  },
+  "bead": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "f113958c6abc9aafb757e94775d1a15a235726eb973fe52b4f15fe912db4afd7d95433152ef47a7c37fe9bbed2d5e52b7700232392280a3f8c30762c52d128a724ddfa2d2b4d2e067413d88a6120fd617a9c8d181dec32cebe0eefb26984aa13bc4bb04daf07cb4c946b870b03fb04db341e35a2a2f7f05bb8d2ef6c1ed1b955",
+    "6c6d6f4255d51369f35da0265959795a82abc29208719cbb7121e6d44bc186cbe5cd18259e3f6cfebe46d44fb2888ab7d6fb9dc8a69546ae4e766a19e7ae5144597c5beb2e7e600e106baf74ec59336ab565babc7b5781119beacd8e642daefc80d09367c0e220815d62637247e3284e7af88a9f1e308966db06c9869b457648"
+   ]
+  },
+  "bead_echoes": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "f113958c6abc9aafb757e94775d1a15ac06a469165a5c8f1b0ae1ade2db4afd7d95433152ef47a7c37fe9bbed2d5e52b07e62ed6d700b3914046195c52d128a724ddfa2d2b4d2e067413d88a6120fd617a9c8d188d9cea5ebe0eefb26984aa13bc4bb04daf07cb4c946b870b03fb04db341e35a2127c7ca1b8d2ef6c1ed1b955",
+    "ac0bcdcdf962c5d3f35da0265959795a82abc29208719cbb7121e6d44bc186cb194c8a2f40d1a882be46d44fb2888ab7d6fb9dc8a69546ae4e766a19e7ae5144886289307317fb2d6143fc64798049a9a66d420b14091d613352a7b992eb096904b0389148b56e8036f201b2712e323b404aa83d2918f3f66f2c419d22100094"
+   ]
+  },
+  "bead_breathing": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "f113958c6abc9aafb757e94775d1a15a235726eba518e1c23f907c216f99f1fad95433152ef47a7c37fe9bbed2d5e52b77002323f02c4a4cf8c777a4bf0b5473b568479f36b1f4bade9b8116f8776a0318bc6844fa2d0ce0faa08235bffe712dba5209eeaf07cb4c41ba4448d8725bd7ac589f76ff4246aa3c8fece66622a89c",
+    "c8d00192399baec6f35da0265959795a82abc29208719cbb7121e6d44bc186cb111800e9b80ee482be46d44fb2888ab7d6fb9dc8a69546ae4e766a19e7ae5144a6107e293400ff384d6b10a07be687493e561edbd9a0afc6cafb810a6b1ca87f825b56c6a6e0b05c7808ff62396df03853b700cdc039d52fa67514959c0b8140"
+   ]
+  },
+  "gathering": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "ecbb9ad89803bad9270fe7681b8581e88c23095d2e8e40535a2e8f8aeb21ba63aedbaf237f2d29f42d5f3fbc203d6f0ac60c4ca82b2eb750f0a8f7401b183783d5b34dd34fa9a4a277960aa17ffda053574fbd3afe13f46b18f3857e39c07caf22e8866764af20bed2b820a76e2521ed4615f8eed0e4cf6e79f1cf099c1928ad",
+    "52f10f211a62c577273cba03d10eff88993064b57db485bf4e12c2fa965a981bf83f86f00f455675d02022c0da92894184c352fc16d1c035fa3e455e9f5cb30d2d80632e6fd7f5c40e8ca78dded818f8ea5df903983f57d456c6e501b1b4fa59686291ce22518d88cba0d714a8963d17cd43ca0c76f515b6777da68971ea010c"
+   ]
+  },
+  "tilt_shift": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "c7bc8234f7b16791a44cd6faa3bfd2a2fbb57e21e288aa2108b34759f26b69e893fba7b234ef93e553f31c20174fce45b2f41fa2a16ff26efdaf4f5db75e1c26ac833dfc474e043e9b1ff7ddd451d9bf3255799d451ec51af6787c75889f819541ba2c1306109534660153b27d0f41f8b792372c5002f34b53708f09141b36b5",
+    "0af23940f962c5d3ba3b0c09eb27cb12ed34a9a5387e2cc5080de12b062147c1c111c17531c2b2abed75383bfe59e6fc80d287e3956471c61b721f01b523943788628930a0c7e5e317a2a16645507486c1176677e48cc7b61fa07980b60bfb8204b03891bf9860168f0b2a845f9324050afb399d29eabd1d265c395b01b552b3"
+   ]
+  },
+  "all": {
+   "taken": "2026-12-27",
+   "why": "first taken, after the cuts of 27 Dec",
+   "settings": 237,
+   "pictures": [
+    "8902c5e4438f9fcb1c503fd6270e3bf1cf1e7b02d18e270e6a6c4667a338d07ea325fad9f004b163cecedd793e3c7df98ac45a51fbb5e68b6a2005cc44a713f5f08993339d0cb73ed12cfeee2ef872b5396a76adcef1d3ee97da6925b1af79c5675bb0b02af645351f426795b4311030a68b28f6f838af396d52e075bce3dc63",
+    "12e05dcb6c448012c6134cdc3ada92f7d6ddc2df3167666b896ff346dd3c5fe732b66056f06dea26d6ce182c2d36c198436871e241be9deab3f46094c29b0d321dbcb71083df8b3c8046297dc9fd59966a2af1dc4bf8c7a559ac78feea31302c55f7e3f0efcf7024385439a818212355f0dc05c67dc2bc5651d6123a6920655f"
+   ]
+  }
+ }
+}

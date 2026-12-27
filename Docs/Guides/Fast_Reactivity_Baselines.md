@@ -420,7 +420,7 @@ Decided by the operator on 27 Dec 2026: every mode with no suspected fault in it
 to prove again. A mode whose fault is closed joins them. What went on 26 Dec was whole takes, frame by frame, that
 nobody kept up to date; that does not come back.
 
-**What is kept** (`tools/visualizer_replay/pixel_keys.py`; `tools/baselines/pixels/<mode>.json`, 5 to 16 kB each). Two
+**What is kept** (`tools/visualizer_replay/pixel_keys.py`; `tools/baselines/pixels/<mode>.json`, 5 to 21 kB each). Two
 pictures at 1920x1080 for each key, drawn from the frozen settings of the mode's reactivity proof and from recorded
 music, over a mid grey, on which a shadow shows. Of a picture only the sums of its 32 parts are stored, so a difference
 says where it is. The keys: `bare` (every feature off), one per feature (that one on, with what it stands under: clouds
@@ -428,7 +428,7 @@ need a sky) and `all` (the frozen settings as they are).
 
 | What changes | What is done, in the same commit |
 | --- | --- |
-| Nothing in the look: an optimisation, a new core module, a tidier shader | `check MODE` (3 to 15 s a mode, Concrete Rain 50; all eight in 95). It must say SAME |
+| Nothing in the look: an optimisation, a new core module, a tidier shader | `check MODE` (3 to 15 s a mode, Waveform 35, Concrete Rain 50; all nine in 130). It must say SAME |
 | One feature's look, as asked for | `take MODE --feature NAME all --why "..."`, with the keys that stand under it; then `check MODE`: every other key must be as it was |
 | A new feature | Its key in `FEATURES`, then `take` that key. The older ones hold it at its off value (11.2) and are not taken again |
 | A feature goes | Its key out of `FEATURES`, `drop MODE --feature NAME`, then `take` of `all` |
@@ -444,6 +444,9 @@ need a sky) and `all` (the frozen settings as they are).
 - Concrete Rain has no frozen settings of a reactivity proof, so its store keeps its own (`own`), and a new default
   moves nothing. Each of its keys waits for a finished street, hence the 50 s. Its keys stand still: a view that moves
   is held by its tests.
+- Frozen settings can make a poor picture: Waveform's burn its ribbons white, and white hides whatever moves in them.
+  Such a mode wears a quieter look in every key (`LOOK`). Look for it whenever keys are first taken: a key protects only
+  what can be seen in it. Waveform's smoke has none, because it grows from picture to picture and these are drawn alone.
 - **Not in yet:** Extruded Bubble (its glass is being worked on) and Waveform (its cost is being worked on, and the
   stepped edge of a ribbon's sheet is a question to the operator in [the side defects](../Tasks/SideDefects.md)). Few
   pixels show Neon Lake's nebula and star glow, so those two keys are the weakest.

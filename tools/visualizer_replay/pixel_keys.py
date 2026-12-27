@@ -56,7 +56,21 @@ class Key(NamedTuple):
 
 #: Switches with settings of their own and nothing to see in a picture.
 NOT_IN_A_PICTURE = {"shockwave_grid_auto_rotate": "it turns the view, and only after a while",
-                    "shockwave_grid_sun_orbit_enabled": "it moves the sun, slowly"}
+                    "shockwave_grid_sun_orbit_enabled": "it moves the sun, slowly",
+                    "waveform_ribbon_auto_rotate": "it turns the view, and only after a while",
+                    "waveform_ribbon_smoke_enabled": "it grows from picture to picture, and these are drawn alone (tests/test_waveform_smoke.py)"}
+
+#: Where a mode's frozen settings make a poor picture, what every one of its entries wears instead. Waveform's burn its ribbons
+#: white, and white hides whatever moves in them: its light, lines and lens are quieter here.
+LOOK: dict[str, dict[str, Any]] = {
+    "waveform_ribbon": {f"waveform_ribbon_{name}": value for name, value in {
+        "light": [0.8, 1.0], "bloom": [0.15, 0.15], "highlights": [0.3, 0.3], "height_mode": "Dynamic Height Shift", "height": [1.0, 1.6], "width": [1.0, 1.4], "scene_scale": 1.0,
+        "camera_fov": 5, "lift": [0.5, 1.0], "material_glow": [1.0, 1.0], "material_rim_light": [2.5, 2.5], "material_rim_half_width": [0.01, 0.01],
+        "material_rim_glow_light": [0.35, 0.35], "material_rim_glow_width": [0.05, 0.05], "material_strands": [40, 40],
+        "material_strand_light": [1.4, 1.4], "material_strand_half_width": [0.02, 0.02], "material_fill_light": [0.04, 0.04],
+        "material_body_alpha": [0.1, 0.1], "material_hot": [0.03, 0.03], "floor_reflection": [1.4, 1.4], "floor_brightness": [2.0, 2.0],
+        "floor_wetness": [0.02, 0.02]}.items()},
+}
 
 FEATURES: dict[str, dict[str, Key]] = {
     "spectrum": {
@@ -131,6 +145,29 @@ FEATURES: dict[str, dict[str, Key]] = {
         "silhouette": Key({"concrete_rain_silhouette": "None"}, {"concrete_rain_silhouette": "Human"}),
         "alley": Key({"concrete_rain_street": "Corner"}, {"concrete_rain_street": "Alley"}),
     },
+    # ``bare`` is ribbons of light alone, over a dry floor that draws their light out into streaks.
+    "waveform_ribbon": {
+        "rotation": Key({"waveform_ribbon_rotation_enabled": False}),
+        "mist": Key({"waveform_ribbon_mist_enabled": False}, {"waveform_ribbon_mist_enabled": True, "waveform_ribbon_fog_density": [0.2, 0.3]}),
+        "sparks": Key({"waveform_ribbon_sparks_enabled": False}),
+        "strands": Key({"waveform_ribbon_strands_enabled": False},      # one that outlives the drawn path is never let off
+                       {"waveform_ribbon_strands_enabled": True, "waveform_ribbon_strand_chance": [1.0, 1.0], "waveform_ribbon_strand_count": [8.0, 8.0],
+                        "waveform_ribbon_strand_eol": [2.0, 2.0], "waveform_ribbon_strand_length": [12.0, 12.0], "waveform_ribbon_strand_light": [8.0, 8.0],
+                        "waveform_ribbon_sparkle": [1.0, 1.0]}),
+        "cloth": Key({"waveform_ribbon_material_strand_body": [0.0, 0.0]}, {"waveform_ribbon_material_strand_body": [1.0, 1.0]}),
+        "half_cloth": Key({"waveform_ribbon_material_strand_body": [0.0, 0.0]}, {"waveform_ribbon_material_strand_body": [0.6, 0.6]}),
+        "mirror": Key({"waveform_ribbon_floor_style": "Streaks"}, {"waveform_ribbon_floor_style": "Mirror"}),
+        "soft_mirror": Key({"waveform_ribbon_floor_style": "Streaks"}, {"waveform_ribbon_floor_style": "Soft Mirror"}),
+        "puddles": Key({"waveform_ribbon_floor_puddles": 0.0}, {"waveform_ribbon_floor_puddles": 0.5}, "soft_mirror"),
+        "stones": Key({"waveform_ribbon_floor_stones": 0.0}, {"waveform_ribbon_floor_stones": 1.0}, "puddles"),
+        "yielding_floor": Key({"waveform_ribbon_floor_give": 0.0}, {"waveform_ribbon_floor_give": 1.0, "waveform_ribbon_height": [2.6, 2.6], "waveform_ribbon_lift": [0.0, 0.0]}),
+        "key_light": Key({"waveform_ribbon_key_enabled": False}, {"waveform_ribbon_key_enabled": True}, "cloth"),
+        "bead": Key({"waveform_ribbon_bead_enabled": False}, {"waveform_ribbon_bead_enabled": True, "waveform_ribbon_bead_size": 0.9}),
+        "bead_echoes": Key({"waveform_ribbon_bead_echoes": 0}, {"waveform_ribbon_bead_echoes": 2}, "bead"),
+        "bead_breathing": Key({"waveform_ribbon_bead_breathing": False}, {"waveform_ribbon_bead_breathing": True}, "bead"),
+        "gathering": Key({"waveform_ribbon_gather": 0.0}, {"waveform_ribbon_gather": 1.0}),
+        "tilt_shift": Key({"waveform_ribbon_tilt_shift": False}),
+    },
     "sphere": {
         "rainbow": Key({"sphere_taste_the_rainbow_enabled": False}),
         "incoming": Key({"sphere_fade_incoming_blocks": False},
@@ -190,6 +227,7 @@ def entry_settings(mode: str, feature: str, known: list[str] | None = None) -> d
     settings = dict(resolved_settings(mode))
     if path_of(mode).is_file():
         settings.update(stored(mode).get("own", {}))
+    settings.update(LOOK.get(mode, {}))
     table = FEATURES[mode]
     if feature != ALL:
         frozen, own = dict(settings), []
