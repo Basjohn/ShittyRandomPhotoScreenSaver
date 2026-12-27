@@ -15,6 +15,7 @@ option(SRPSS_AUDIO_SEARCH "The search that learns as well, with SRPSS_AUDIO_MEMO
 option(SRPSS_AUDIO_NULL_SINK "The null-sink program as well. For the workflow on GitHub's own Linux machines only" OFF)
 option(SRPSS_AUDIO_LISTING "The listing program as well. For the workflow on GitHub's own Windows machines only" OFF)
 option(SRPSS_AUDIO_LISTENER "The test player's own module as well. For the workflow only" OFF)
+option(SRPSS_AUDIO_APP_SOUND "The products' module for their own short sounds as well. For the workflow only" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -152,13 +153,23 @@ if(NOT SRPSS_AUDIO_MEMORY_CHECKED)
 endif()
 
 # The module of the test player (tools/smp_player.py): the same core, and in it alone somebody's own press on Play opens a
-# device (src/device/listener.h). The module that everything else loads knows nothing of it.
+# device (src/device/road.h). The module that everything else loads knows nothing of it.
 if(SRPSS_AUDIO_LISTENER)
     if(NOT "$ENV{GITHUB_ACTIONS}" STREQUAL "true" OR SRPSS_AUDIO_MEMORY_CHECKED)
         message(FATAL_ERROR "The test player's module is built by the workflow only")
     endif()
     srpss_module(_srpss_audio_listener src/device/listener.cpp)
     target_compile_definitions(_srpss_audio_listener PRIVATE SRPSS_AUDIO_LISTENER)
+endif()
+
+# The module that the products carry (core/audio/app_sounds.py): the same core, and in it alone an app plays its own short
+# sounds on a device, once it has admitted itself. Neither of the other two knows of it.
+if(SRPSS_AUDIO_APP_SOUND)
+    if(NOT "$ENV{GITHUB_ACTIONS}" STREQUAL "true" OR SRPSS_AUDIO_MEMORY_CHECKED)
+        message(FATAL_ERROR "The products' module is built by the workflow only")
+    endif()
+    srpss_module(_srpss_app_sound src/device/app_sound.cpp)
+    target_compile_definitions(_srpss_app_sound PRIVATE SRPSS_AUDIO_APP_SOUND)
 endif()
 
 # The tests: they make their own files, play into memory and never ship. Nor do the encoders and the second decoders.
@@ -206,7 +217,8 @@ srpss_library(vorbisenc vorbisenc)
 srpss_library(vorbisfile vorbisfile)
 
 add_executable(srpss_audio_tests
-    src/device/listener.cpp # with no device behind it but pretended ones
+    src/device/app_sound.cpp # both roads with no device behind them but pretended ones
+    src/device/listener.cpp
     tests/aac_test.cpp
     tests/alac_test.cpp
     tests/ape_pack.cpp
@@ -268,6 +280,7 @@ if(SRPSS_AUDIO_NULL_SINK)
         message(FATAL_ERROR "The null-sink program is built by the workflow only")
     endif()
     add_executable(srpss_audio_null_sink
+        src/device/app_sound.cpp
         src/device/pulse.cpp
         tests/harness.cpp
         tests/null_sink/main.cpp

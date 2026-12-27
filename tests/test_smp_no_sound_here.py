@@ -2,8 +2,9 @@
 compiled, started or asked. The null-sink program (``native/audio/tests/null_sink``) plays on a real sound server, so it
 is held to GitHub's own machines, a server of its own and a sink that leads nowhere; the listing program
 (``native/audio/tests/listing``) asks Windows for its devices, so it is held to GitHub's own machines and to questions
-that open none; and nothing here consents to a device. The test player (``tools/smp_player.py``) needs no consent: its
-listener's own press on Play opens the device, so that road is in the player's own module alone and nobody else presses.
+that open none; and nothing here consents to a device. Two roads need no consent, each in a module of its own that the
+workflow alone builds. The test player (``tools/smp_player.py``) has the one: its listener's own press on Play opens the
+device, and nobody else presses. The products have the other, for the app's own short sounds.
 Every rule has a control: a source that breaks it is found."""
 from __future__ import annotations
 
@@ -25,7 +26,9 @@ LIST_SWITCH = "SRPSS_AUDIO_LISTING"
 LISTING = "native/audio/tests/listing/main.cpp"
 LIST_GUARD = "native/audio/tests/listing/guard.h"
 WASAPI = "native/audio/src/device/wasapi.cpp"
-ROAD_SWITCH = "SRPSS_AUDIO_LISTENER"
+#: The two roads: the switch, its module, the source file and the function that is the road.
+LISTENER = ("SRPSS_AUDIO_LISTENER", "_srpss_audio_listener", "listener.cpp", "listenersRoad")
+APP = ("SRPSS_AUDIO_APP_SOUND", "_srpss_app_sound", "app_sound.cpp", "appsRoad")
 MODULE = "native/audio/src/module.cpp"
 PLAYER = "tools/smp_player.py"
 PLAYER_TEST = "tests/test_smp_player.py"
@@ -104,7 +107,7 @@ def null_sink_problems(sources: dict[str, str]) -> list[str]:
         found.append("a refusal does not end the program")
 
     # Its own server, with the null sink and nothing else, spoken to by name.
-    if program.count("pulseDevices(") != 1 or "pulseDevices(server)" not in program:
+    if program.count("pulseDevices(") != 1 or "pulseDevices(server, host)" not in program:
         found.append("a server is spoken to that has not been named")
     if re.findall(r"pa_simple_new\(([^,]+),", program) != ["server.name().c_str()"]:
         found.append("the recorder speaks to a server that has not been named")
@@ -142,7 +145,7 @@ BROKEN = {
     "never looks": (PROGRAM, "refusedPlace(here()); !why.empty()", "refusedPlace(here()); false"),
     "any sink": (PROGRAM, "        if (const std::string why = refusedSinks(sinks); !why.empty())\n"
                           "            refuse(why);\n", ""),
-    "the user's server": (PROGRAM, "devices_(pulseDevices(server))", "devices_(pulseDevices({}))"),
+    "the user's server": (PROGRAM, "devices_(pulseDevices(server, host))", "devices_(pulseDevices({}, host))"),
     "the user's server, recorded": (PROGRAM, "pa_simple_new(server.name().c_str(),", "pa_simple_new(nullptr,"),
     "a public socket": (PROGRAM, 'return "unix:" + folder_ + "/socket"', 'return "tcp:localhost"'),
     "the system's modules": (PROGRAM, '"pulseaudio", "-n",', '"pulseaudio",'),
@@ -183,7 +186,7 @@ def listing_problems(sources: dict[str, str]) -> list[str]:
         found.append("a refusal does not end the program")
 
     # Its questions are those that open nothing, and it has no agreement to more.
-    if program.count("systemDevices()") != 1 or "DeviceOutput output(systemDevices());" not in program:
+    if program.count("systemDevices(") != 1 or "DeviceOutput output(systemDevices({}));" not in program:
         found.append("the devices are not behind an output that has no consent")
     asked = set(re.findall(r"\boutput(?:\.|->)(\w+)\(", program))
     if asked != {"listen", "look", "state"}:
@@ -221,8 +224,8 @@ LIST_BROKEN = {
     "never looks": (LISTING, "refusedComputer(here()); !why.empty()", "refusedComputer(here()); false"),
     "asks what a device would take": (LISTING, "    output.look();\n", "    output.look();\n    output.likely({});\n"),
     "opens one": (LISTING, "    output.look();\n", "    output.look();\n    Format given;\n    output.open(given, given);\n"),
-    "speaks to them itself": (LISTING, "    DeviceOutput output(systemDevices());\n",
-                              "    const auto devices = systemDevices();\n    DeviceOutput output(nullptr);\n"),
+    "speaks to them itself": (LISTING, "    DeviceOutput output(systemDevices({}));\n",
+                              "    const auto devices = systemDevices({});\n    DeviceOutput output(nullptr);\n"),
     "a consent": (LISTING, "    Bell bell;\n", "    Bell bell;\n    Consent yes;\n"),
     "a question that wakes the device": (WASAPI, "{ return find(device) != nullptr; }",
                                          "{ return clientOf(find(device).get(), nullptr) != nullptr; }"),
@@ -276,22 +279,33 @@ def _scripts() -> dict[str, str]:
     return {name: text for name, text in texts.items() if _names_the_core(name) or "smp_player" in text}
 
 
+def door_problems(sources: dict[str, str]) -> list[str]:
+    """How these sources would give a module a road that is not its own."""
+    cmake, module, found = sources[CMAKE], sources[MODULE], []
+    for switch, name, file, road in (LISTENER, APP):
+        # Its own build alone names the switch, and the module that everything else loads does not have the road.
+        found += _built_by_the_workflow_alone(sources, switch, "SRPSS_AUDIO_MEMORY_CHECKED", (name,))
+        block = _inside(cmake, f"if({switch})")
+        others = cmake.replace(block, "").replace(f"option({switch} ", "").replace(f"if({switch})", "")
+        if switch in others:
+            found.append("another target gets the switch")
+        for program in ("add_executable(srpss_audio_tests", "add_executable(srpss_audio_null_sink"):    # pretended devices, a silent server
+            body = others[others.index(program):]
+            others = others.replace(body[:body.index(")")], body[:body.index(")")].replace(f"src/device/{file}", "", 1))
+        if file in others:
+            found.append("the road is compiled into something else than its module, the tests and the silent server's program")
+        if module.count(road) != 1:
+            found.append("the module names the road twice")
+    if not re.search(rf"#if defined\({LISTENER[0]}\)\nconstexpr srpss_audio::Roads kRoads \{{ srpss_audio::{LISTENER[3]}, nullptr \}};\n"
+                     rf"#elif defined\({APP[0]}\)\nconstexpr srpss_audio::Roads kRoads \{{ nullptr, srpss_audio::{APP[3]} \}};\n"
+                     r"#else\nconstexpr srpss_audio::Roads kRoads \{\};\n#endif\n", module):
+        found.append("a module has a road without its switch")
+    return found
+
+
 def road_problems(sources: dict[str, str], scripts: dict[str, str]) -> list[str]:
     """How these sources would let a device be opened by anything but the listener's own press in the test player."""
-    cmake, module, player = sources[CMAKE], sources[MODULE], sources[PLAYER]
-    # Its own build alone names the switch, and the module that everything else loads does not have the road.
-    found = _built_by_the_workflow_alone(sources, ROAD_SWITCH, "SRPSS_AUDIO_MEMORY_CHECKED", ("_srpss_audio_listener",))
-    block = _inside(cmake, f"if({ROAD_SWITCH})")
-    others = cmake.replace(block, "").replace(f"option({ROAD_SWITCH} ", "").replace(f"if({ROAD_SWITCH})", "")
-    if ROAD_SWITCH in others:
-        found.append("another target gets the switch")
-    tests = others[others.index("add_executable(srpss_audio_tests"):]
-    if others.count("listener.cpp") != 1 or "listener.cpp" not in tests[:tests.index(")")]:
-        found.append("the road is compiled into something else than the tests")
-    if module.count("listenersRoad") != 1 or not re.search(
-            rf"#ifdef {ROAD_SWITCH}\nconstexpr srpss_audio::RoadMaker kRoad = srpss_audio::listenersRoad;\n#else\n"
-            r"constexpr srpss_audio::RoadMaker kRoad = nullptr;\n#endif\n", module):
-        found.append("the module has the road without the switch")
+    player, found = sources[PLAYER], door_problems(sources)
 
     # One hand presses: the one on the Play button of that window.
     pressing = {name: len(re.findall(r"\bpress\s*=(?!=)|[\"']press[\"']", text)) for name, text in scripts.items()}
@@ -310,7 +324,8 @@ def road_problems(sources: dict[str, str], scripts: dict[str, str]) -> list[str]
     if (player.count("listener=True") != 1
             or "core.module.Engine(rate=MEMORY_RATE) if args.memory else core.module.Engine(listener=True)" not in player):
         found.append("the start argument for the memory does not keep it from the devices")
-    if not re.search(r"\n    elif hosted\(\):\n        checks\[[^\]]+\] = shut\(core, folder\)\n", scripts[CHECK]) or scripts[CHECK].count("shut(") != 2:
+    if ("\n    if name in ROADS and hosted():\n        opens_none = {" not in scripts[CHECK]
+            or len(re.findall(r"\b(?:shut|only_read|opens_none)\b", scripts[CHECK])) != 6):
         found.append("the check asks somebody's own computer")
     return found
 
@@ -318,8 +333,9 @@ def road_problems(sources: dict[str, str], scripts: dict[str, str]) -> list[str]
 def test_only_the_listeners_own_press_in_the_test_player_opens_a_device():
     assert road_problems(_sources(), _scripts()) == []
     device = "native/audio/src/device/"
-    assert _naming(ROAD_SWITCH) == {CMAKE, WORKFLOW, MODULE, device + "listener.h"}        # the last one's own comment
-    assert _naming("listenersRoad") == {MODULE, device + "listener.h", device + "listener.cpp", "native/audio/tests/device_test.cpp"}
+    for (switch, _, file, road), more in ((LISTENER, set()), (APP, {PROGRAM})):
+        assert _naming(switch) == {CMAKE, WORKFLOW, MODULE, device + "road.h"}              # the last one's own comment
+        assert _naming(road) == {MODULE, device + "road.h", device + file, "native/audio/tests/device_test.cpp"} | more
     assert _naming("press()", "native/audio") == {"native/audio/src/python_engine.cpp", "native/audio/tests/device_test.cpp"}
     # Nobody starts it but its user: those who name it are its test, the notes of those who build and load its module, and
     # its one card in Godzip Foundry, which opens the window on a click and gives it nothing to play.
@@ -329,22 +345,40 @@ def test_only_the_listeners_own_press_in_the_test_player_opens_a_device():
     assert named == ['Launcher("Test Player", "Play files through the player\'s own audio core", "smp_player.py"),']
 
 
+def _refused(what: str) -> str:
+    """The lines in which CMake refuses one of the two modules outside the workflow."""
+    return f'STREQUAL "true" OR SRPSS_AUDIO_MEMORY_CHECKED)\n        message(FATAL_ERROR "{what} module is built by the workflow only")'
+
+
 ROAD_BROKEN = {
     "on by itself": (CMAKE, 'own module as well. For the workflow only" OFF)', 'own module as well. For the workflow only" ON)'),
-    "built anywhere": (CMAKE, 'STREQUAL "true" OR SRPSS_AUDIO_MEMORY_CHECKED)', 'STREQUAL "true" AND SRPSS_AUDIO_MEMORY_CHECKED)'),
-    "never asked for": (WORKFLOW, f"{ROAD_SWITCH}=ON", f"{ROAD_SWITCH}=OFF"),
+    "the app's on by itself": (CMAKE, 'own short sounds as well. For the workflow only" OFF)',
+                               'own short sounds as well. For the workflow only" ON)'),
+    "built anywhere": (CMAKE, _refused("The test player's"), _refused("The test player's").replace(" OR ", " AND ")),
+    "the app's built anywhere": (CMAKE, _refused("The products'"), _refused("The products'").replace(" OR ", " AND ")),
+    "never asked for": (WORKFLOW, f"{LISTENER[0]}=ON", f"{LISTENER[0]}=OFF"),
+    "the app's never asked for": (WORKFLOW, f"{APP[0]}=ON", f"{APP[0]}=OFF"),
+    "the app's road in the module everything loads": (CMAKE, "    srpss_module(_srpss_audio_core)\n",
+                                                      "    srpss_module(_srpss_audio_core src/device/app_sound.cpp)\n"),
+    "the app's road in the test player's module": (CMAKE, "    srpss_module(_srpss_audio_listener src/device/listener.cpp)\n",
+                                                   "    srpss_module(_srpss_audio_listener src/device/listener.cpp src/device/app_sound.cpp)\n"),
+    "the app's switch for the test player's module": (
+        CMAKE, "target_compile_definitions(_srpss_audio_listener PRIVATE SRPSS_AUDIO_LISTENER)",
+        "target_compile_definitions(_srpss_audio_listener PRIVATE SRPSS_AUDIO_LISTENER SRPSS_AUDIO_APP_SOUND)"),
+    "both roads in one module": (MODULE, "kRoads { nullptr, srpss_audio::appsRoad };",
+                                 "kRoads { srpss_audio::listenersRoad, srpss_audio::appsRoad };"),
     "in the module everything loads": (CMAKE, "    srpss_module(_srpss_audio_core)\n",
                                        "    srpss_module(_srpss_audio_core src/device/listener.cpp)\n"),
     "in every program": (CMAKE, "    src/device/device_output.cpp\n", "    src/device/device_output.cpp\n    src/device/listener.cpp\n"),
-    "the switch for both modules": (CMAKE, "SRPSS_AUDIO_MODULE=${name} ", f"{ROAD_SWITCH} SRPSS_AUDIO_MODULE=${{name}} "),
-    "a road without the switch": (MODULE, "kRoad = nullptr;", "kRoad = srpss_audio::listenersRoad;"),
+    "the switch for both modules": (CMAKE, "SRPSS_AUDIO_MODULE=${name} ", f"{LISTENER[0]} SRPSS_AUDIO_MODULE=${{name}} "),
+    "a road without the switch": (MODULE, "kRoads {};", "kRoads { nullptr, srpss_audio::appsRoad };"),
     "a press when it starts": (PLAYER, "        self.timer.start(TICK_MS)\n", "        self.timer.start(TICK_MS)\n        self._pressed()\n"),
     "a press with the files": (PLAYER, "        self._give(first=True)\n",
                                "        self._give(first=True)\n        self.send('play', press=True)\n"),
     "a device in spite of the memory": (PLAYER, "if args.memory else", "if args.memory and args.files else"),
     "a test with a device": (PLAYER_TEST, "Engine(rate=smp_player.MEMORY_RATE)", "Engine(listener=True)"),
     "a check that presses": (CHECK, '        engine.command(2, "play")\n        until =', '        engine.command(2, "play", press=True)\n        until ='),
-    "a check of anybody's computer": (CHECK, "    elif hosted():\n", "    else:\n"),
+    "a check of anybody's computer": (CHECK, "    if name in ROADS and hosted():\n", "    if name in ROADS:\n"),
 }
 
 

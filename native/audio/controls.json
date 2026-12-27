@@ -1478,42 +1478,42 @@
   },
   {
     "name": "listener: without the press the door is shut",
-    "file": "src/device/listener.cpp",
-    "code": "return !pressed_->load();",
-    "without": "return !pressed_->load() && false;",
+    "file": "src/device/door.h",
+    "code": "return !open_->load();",
+    "without": "return !open_->load() && false;",
     "test": "the_listeners_own_press_on_play_opens_a_device_and_nothing_else_does"
   },
   {
     "name": "listener: the press is the consent",
-    "file": "src/device/listener.cpp",
+    "file": "src/device/door.h",
     "code": "needsConsent() const override { return shut(); }",
     "without": "needsConsent() const override { return behind_->needsConsent(); }",
     "test": "the_listeners_own_press_on_play_opens_a_device_and_nothing_else_does"
   },
   {
     "name": "listener: before the press no device is asked",
-    "file": "src/device/listener.cpp",
+    "file": "src/device/door.h",
     "code": "return shut() ? Answer::Barred : behind_->mix(device, raw, format);",
     "without": "return behind_->mix(device, raw, format);",
     "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
   },
   {
     "name": "listener: before the press none is opened",
-    "file": "src/device/listener.cpp",
+    "file": "src/device/door.h",
     "code": "return shut() || setup.alone ? Answer::Barred : behind_->open(setup, stream);",
     "without": "return setup.alone ? Answer::Barred : behind_->open(setup, stream);",
     "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
   },
   {
     "name": "listener: none is opened alone",
-    "file": "src/device/listener.cpp",
+    "file": "src/device/door.h",
     "code": "return shut() || setup.alone ? Answer::Barred : behind_->open(setup, stream);",
     "without": "return shut() ? Answer::Barred : behind_->open(setup, stream);",
     "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
   },
   {
     "name": "listener: none is asked what it takes alone",
-    "file": "src/device/listener.cpp",
+    "file": "src/device/door.h",
     "code": "return shut() || setup.alone ? Answer::Barred : behind_->takes(setup);",
     "without": "return shut() ? Answer::Barred : behind_->takes(setup);",
     "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
@@ -1524,6 +1524,27 @@
     "code": "kFirstVolume = 0.01;",
     "without": "kFirstVolume = 0.1;",
     "test": "the_listeners_own_press_on_play_opens_a_device_and_nothing_else_does"
+  },
+  {
+    "name": "an app's sound: it needs nobody's press",
+    "file": "src/device/app_sound.cpp",
+    "code": "std::atomic<bool>>(true)",
+    "without": "std::atomic<bool>>(false)",
+    "test": "an_apps_sound_is_heard_at_its_own_volume_from_the_first_frame_and_never_alone"
+  },
+  {
+    "name": "an app's sound: it begins at the volume it was given",
+    "file": "src/device/app_sound.cpp",
+    "code": "{}, volume };",
+    "without": "{}, volume * 0.5 };",
+    "test": "an_apps_sound_is_heard_at_its_own_volume_from_the_first_frame_and_never_alone"
+  },
+  {
+    "name": "an app's sound: never alone",
+    "file": "src/device/door.h",
+    "code": "return shut() || setup.alone ? Answer::Barred : behind_->open(setup, stream);",
+    "without": "return shut() ? Answer::Barred : behind_->open(setup, stream);",
+    "test": "an_apps_sound_is_heard_at_its_own_volume_from_the_first_frame_and_never_alone"
   },
   {
     "name": "listener: the engine begins at the output's volume",
@@ -1681,7 +1702,7 @@
   },
   {
     "name": "raw: before the press it is known what a device offers",
-    "file": "src/device/listener.cpp",
+    "file": "src/device/door.h",
     "code": "return behind_->bypasses(device);",
     "without": "return shut() ? Answer::Unfit : behind_->bypasses(device);",
     "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"

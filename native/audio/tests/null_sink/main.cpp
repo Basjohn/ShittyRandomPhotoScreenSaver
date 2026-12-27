@@ -9,6 +9,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <pulse/pulseaudio.h>
 #include <pulse/simple.h>
 
 #include <atomic>
@@ -21,6 +22,7 @@
 
 #include "../../src/device/device_output.h"
 #include "../../src/device/pulse.h"
+#include "../../src/device/road.h"
 #include "../event_view.h"
 #include "../player.h"
 #include "../ring_view.h"
@@ -124,7 +126,10 @@ private:
 // The server's devices, and nobody hears them. That is made sure of before every stream.
 class Nowhere final : public Devices {
 public:
-    explicit Nowhere(const std::string &server) : devices_(pulseDevices(server)) { CHECK(devices_ != nullptr); }
+    explicit Nowhere(const std::string &server, const Host &host = {}) : devices_(pulseDevices(server, host))
+    {
+        CHECK(devices_ != nullptr);
+    }
 
     bool needsConsent() const override { return false; }
     Answer list(std::vector<Endpoint> &all) override { return devices_->list(all); }
@@ -294,6 +299,80 @@ TEST(a_real_server_is_given_every_number_of_the_song)
     CHECK_SAME(player.state().breaches, uint64_t(0));
     note("from the thread that feeds it to the ear " + std::to_string(double(state.output.delay) * 1e-6) + " ms, pace "
          + std::to_string(pace) + ", gaps counted " + std::to_string(player.state().output.gaps) + ", heard " + std::to_string(holes));
+}
+
+// What the server's own mixer shows of whoever plays: each stream's program, its name and its kind.
+std::string players(const Server &server)
+{
+    struct Asked {
+        pa_threaded_mainloop *loop = pa_threaded_mainloop_new();
+        std::string told;
+    } asked;
+    pa_context *const context = pa_context_new(pa_threaded_mainloop_get_api(asked.loop), "srpss null sink");
+    CHECK(pa_context_connect(context, server.name().c_str(), PA_CONTEXT_NOAUTOSPAWN, nullptr) == 0);
+    CHECK(pa_threaded_mainloop_start(asked.loop) == 0);
+    const auto waited = [&](auto done) {
+        return within(5, [&] {
+            pa_threaded_mainloop_lock(asked.loop);
+            const bool is = done();
+            pa_threaded_mainloop_unlock(asked.loop);
+            return is;
+        });
+    };
+    CHECK(waited([&] { return pa_context_get_state(context) == PA_CONTEXT_READY; }));
+    pa_threaded_mainloop_lock(asked.loop);
+    pa_operation *const question = pa_context_get_sink_input_info_list(
+        context,
+        [](pa_context *, const pa_sink_input_info *info, int last, void *to) {
+            if (last != 0 || !info)
+                return;
+            const char *const program = pa_proplist_gets(info->proplist, PA_PROP_APPLICATION_NAME);
+            const char *const kind = pa_proplist_gets(info->proplist, PA_PROP_MEDIA_ROLE);
+            static_cast<Asked *>(to)->told += std::string(program ? program : "nobody") + " plays " + info->name + " as "
+                + (kind ? kind : "no kind") + ".";
+        },
+        &asked);
+    pa_threaded_mainloop_unlock(asked.loop);
+    CHECK(waited([&] { return pa_operation_get_state(question) == PA_OPERATION_DONE; }));
+    pa_threaded_mainloop_lock(asked.loop);
+    pa_operation_unref(question);
+    pa_context_disconnect(context);
+    pa_context_unref(context);
+    pa_threaded_mainloop_unlock(asked.loop);
+    pa_threaded_mainloop_stop(asked.loop);
+    pa_threaded_mainloop_free(asked.loop);
+    return asked.told;
+}
+
+// An app's short sound: its own road, its own name, and no music in the system's eyes.
+TEST(an_apps_sound_goes_to_a_real_server_at_its_volume_and_under_the_apps_name)
+{
+    const Server server;
+    Recorder recorder(server);
+    const Sound song = makeLoud(48000, 2, 16, 2 * kSecond);
+    {
+        Road road = appsRoad(std::make_unique<Nowhere>(server.name(), Host { "SRPSS", false }), 0.5);
+        PlayerOf<DeviceOutput> player(std::move(road.devices), std::nullopt, road.volume);
+        player.track(makeWav(song), 1);
+        player.send(Kind::Play);
+        CHECK(within(5, [&] { return player.state().phase == Phase::Playing; }));
+        rest(0.3);
+        CHECK_SAME(players(server), std::string("SRPSS plays SRPSS as no kind."));
+        CHECK(within(10, [&] { return player.state().phase == Phase::Ended; }));
+        CHECK(!player.state().output.trouble.failed());
+    }
+    rest(0.3);
+    Frames soft = floatsOf(song);
+    for (float &sample : soft)
+        sample *= 0.5f;
+    checkSong(sounding(recorder.taken()), sounding(soft), 0, 2 * kSecond, 0, "the sound");
+
+    Live music(server);
+    music.track(makeWav(song), 1);
+    music.send(Kind::Play);
+    CHECK(music.phase(Phase::Playing, 5));
+    rest(0.3);
+    CHECK_SAME(players(server), std::string("ShittyMusicPlayer plays Music as music."));
 }
 
 // What a Visualizer gets while the song is really played: how old the clock is that it computes from, and how soon it sees

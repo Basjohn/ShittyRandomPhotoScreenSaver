@@ -116,6 +116,15 @@ jobs:
           python native/audio/check.py --smp --module _srpss_audio_listener --module-dir "build/$TARGET" \
             --json "logs/${TARGET}_listener_${RUN_TOKEN}.json"
 
+      # The products' module, the only one in which an app plays its own short sounds. None is played here.
+      - name: Compile and check the products' module
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: |
+          python native/audio/build.py --build-dir "build/$TARGET" --libraries build/libraries \
+            --define SRPSS_AUDIO_APP_SOUND=ON --only _srpss_app_sound 2>&1 | tee -a "logs/${TARGET}_build_${RUN_TOKEN}.log"
+          python native/audio/check.py --module _srpss_app_sound --module-dir "build/$TARGET" \
+            --json "logs/${TARGET}_app_${RUN_TOKEN}.json"
+
       - name: Test the core
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         run: |

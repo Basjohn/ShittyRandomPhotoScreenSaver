@@ -189,10 +189,10 @@ DEFAULT_NATIVE_TARGET = "native_module"
 
 
 def _audio_target(key: str, payload: str, filename: str, platform: str) -> RemoteTarget:
-    from tools.audio_module_build import listener_folder, report_names
+    from tools.audio_module_build import folders, report_names
 
     return RemoteTarget(
-        key, (payload, listener_folder(payload)), f"{payload}/{filename}", workflow=AUDIO_WORKFLOW_FILE, module=True, audio=True,
+        key, folders(payload), f"{payload}/{filename}", workflow=AUDIO_WORKFLOW_FILE, module=True, audio=True,
         source="native/audio", platform=platform, import_name="_srpss_audio_core",
         reports=(NATIVE_BUILD_LOG.format(key=key), *report_names(key, platform)),
     )

@@ -1,8 +1,10 @@
 // The audio core of the music player (_srpss_audio_core), a CPython extension module on the stable ABI. It has no Qt.
-// Design: Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md. Its one Python importer is smp/audio/loader.py.
+// Design: Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md. Its Python importers are core/audio/core_module.py and,
+// for the player, smp/audio/loader.py.
 //
-// The same sources with SRPSS_AUDIO_LISTENER are the test player's own module, _srpss_audio_listener: there, and only there,
-// somebody's press on Play opens a device.
+// The same sources make two more modules. With SRPSS_AUDIO_LISTENER it is the test player's own, _srpss_audio_listener:
+// there, and only there, somebody's press on Play opens a device. With SRPSS_AUDIO_APP_SOUND it is _srpss_app_sound, which
+// the products carry: there, and only there, an app plays its own short sounds.
 //
 // The module keeps no global object that owns a thread or a device: whatever is still open when the process ends must not
 // be waited for from a static destructor, where every other thread is gone already.
@@ -30,10 +32,12 @@
 
 namespace {
 
-#ifdef SRPSS_AUDIO_LISTENER
-constexpr srpss_audio::RoadMaker kRoad = srpss_audio::listenersRoad;
+#if defined(SRPSS_AUDIO_LISTENER)
+constexpr srpss_audio::Roads kRoads { srpss_audio::listenersRoad, nullptr };
+#elif defined(SRPSS_AUDIO_APP_SOUND)
+constexpr srpss_audio::Roads kRoads { nullptr, srpss_audio::appsRoad };
 #else
-constexpr srpss_audio::RoadMaker kRoad = nullptr;
+constexpr srpss_audio::Roads kRoads {};
 #endif
 
 // Puts value into dict and drops our reference. False with a Python error set when either failed.
@@ -113,7 +117,7 @@ PyMethodDef methods[] = {
 
 PyModuleDef moduleDef = {
     PyModuleDef_HEAD_INIT, SRPSS_AUDIO_MODULE_NAME,
-    "The audio core of the SRPSS music player (imported only by smp.audio.loader).", -1, methods,
+    "The audio core of the SRPSS music player (imported only by core.audio.core_module).", -1, methods,
     nullptr, nullptr, nullptr, nullptr
 };
 
@@ -122,7 +126,7 @@ PyModuleDef moduleDef = {
 PyMODINIT_FUNC SRPSS_ENTRY(SRPSS_AUDIO_MODULE)(void)
 {
     PyObject *module = PyModule_Create(&moduleDef);
-    if (module && !(srpss_audio::addEngine(module, kRoad) && srpss_audio::addMeasure(module)))
+    if (module && !(srpss_audio::addEngine(module, kRoads) && srpss_audio::addMeasure(module)))
         Py_CLEAR(module);
     return module;
 }

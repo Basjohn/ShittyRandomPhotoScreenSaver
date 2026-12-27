@@ -306,7 +306,7 @@ private:
 
 class WasapiDevices final : public Devices {
 public:
-    WasapiDevices() : watcher_(new Watcher)
+    explicit WasapiDevices(const Host &host) : music_(host.music), watcher_(new Watcher)
     {
         // The core's threads belong to no apartment of their own; this keeps the common one they are all in.
         if (FAILED(CoIncrementMTAUsage(&apartment_)))
@@ -512,7 +512,7 @@ private:
     // A client that has told Windows what its sound is: music, so that a call can lower it, and whether it goes past Windows'
     // effects. Told first, because what Windows then says of its mix holds for such sound. None: it cannot go past them. That
     // Windows does not hear about the music is no harm.
-    static Com<IAudioClient> introduced(IMMDevice *device, bool raw, HRESULT &result)
+    Com<IAudioClient> introduced(IMMDevice *device, bool raw, HRESULT &result) const
     {
         auto client = got<IAudioClient>(
             [device](IAudioClient **to) {
@@ -527,7 +527,7 @@ private:
             &heard);
         AudioClientProperties properties {};
         properties.cbSize = sizeof properties;
-        properties.eCategory = AudioCategory_Media;
+        properties.eCategory = music_ ? AudioCategory_Media : AudioCategory_Other;
         properties.Options = raw ? AUDCLNT_STREAMOPTIONS_RAW : AUDCLNT_STREAMOPTIONS_NONE;
         if (newer)
             heard = newer->SetClientProperties(&properties);
@@ -586,6 +586,7 @@ private:
         return nullptr;
     }
 
+    const bool music_;
     CO_MTA_USAGE_COOKIE apartment_ = nullptr;
     const Com<Watcher> watcher_;
     Com<IMMDeviceEnumerator> system_;
@@ -594,6 +595,6 @@ private:
 
 } // namespace
 
-std::unique_ptr<Devices> systemDevices() { return std::make_unique<WasapiDevices>(); }
+std::unique_ptr<Devices> systemDevices(const Host &host) { return std::make_unique<WasapiDevices>(host); }
 
 } // namespace srpss_audio

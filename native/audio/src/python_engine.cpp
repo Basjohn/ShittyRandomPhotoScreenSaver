@@ -18,10 +18,10 @@ namespace srpss_audio {
 
 namespace {
 
-RoadMaker roadOf = nullptr; // this module's, if it has one
+Roads roadsOf; // this module's
 constexpr std::chrono::milliseconds kPatience { 250 }; // of the end: the fade, what the device holds, and some more
 
-// The sound stays in memory. A consent leads to a device, and so does, in a player's own module, its listener's press.
+// The sound stays in memory. A consent leads to a device, and so does a road, in the module that has it.
 struct Player {
     explicit Player(const Format &fixed) : memory(new MemoryOutput(fixed)), output(memory) { }
     Player(std::unique_ptr<Devices> devices, Consent consent)
@@ -413,15 +413,25 @@ bool consentOf(PyObject *record, Consent &consent)
 
 PyObject *create(PyTypeObject *type, PyObject *args, PyObject *names)
 {
-    static const char *known[] = { "rate", "channels", "consent", "listener", nullptr };
+    static const char *known[] = { "rate", "channels", "consent", "listener", "app", "volume", nullptr };
     unsigned int rate = 0, channels = 2;
     PyObject *record = Py_None;
     int listener = 0;
-    if (!PyArg_ParseTupleAndKeywords(args, names, "|IIOp:Engine", const_cast<char **>(known), &rate, &channels, &record, &listener))
+    const char *app = nullptr;
+    double volume = -1.0;
+    if (!PyArg_ParseTupleAndKeywords(args, names, "|IIOpzd:Engine", const_cast<char **>(known), &rate, &channels, &record, &listener,
+                                     &app, &volume))
         return nullptr;
-    if (listener && (!roadOf || record != Py_None)) {
-        PyErr_SetString(PyExc_ValueError, roadOf ? "a listener's own press needs no consent"
-                                                 : "this module plays on a device with a consent only");
+    if ((listener && !roadsOf.listener) || (app && !roadsOf.app)) {
+        PyErr_SetString(PyExc_ValueError, "this module has no such way to a device");
+        return nullptr;
+    }
+    if ((listener || app) && record != Py_None) {
+        PyErr_SetString(PyExc_ValueError, "a consent is for a run that has no other way to a device");
+        return nullptr;
+    }
+    if (app && !(*app && volume >= 0.0 && volume <= 1.0)) {
+        PyErr_SetString(PyExc_ValueError, "an app has a name, and its sound a volume from 0 to 1");
         return nullptr;
     }
     Consent consent;
@@ -441,11 +451,12 @@ PyObject *create(PyTypeObject *type, PyObject *args, PyObject *names)
         return nullptr;
     auto *player = new (&reinterpret_cast<EngineObject *>(self)->player) std::shared_ptr<Player>();
     try {
-        if (record == Py_None && !listener) {
+        if (record == Py_None && !listener && !app) {
             *player = std::make_shared<Player>(fixed);
-        } else if (auto devices = systemDevices()) {
-            *player = listener ? std::make_shared<Player>(roadOf(std::move(devices)))
-                               : std::make_shared<Player>(std::move(devices), std::move(consent));
+        } else if (auto devices = systemDevices(app ? Host { app, false } : Host {})) {
+            *player = app        ? std::make_shared<Player>(roadsOf.app(std::move(devices), volume))
+                      : listener ? std::make_shared<Player>(roadsOf.listener(std::move(devices)))
+                                 : std::make_shared<Player>(std::move(devices), std::move(consent));
         } else {
             PyErr_SetString(PyExc_RuntimeError, "this system gives no way to its sound devices");
             Py_CLEAR(self);
@@ -515,7 +526,7 @@ PyMethodDef methods[] = {
     { "state", state, METH_NOARGS, "state() -> dict: everything about the engine at this moment." },
     { "event", event, METH_NOARGS,
       "event() -> int: a Windows event's handle, or a Linux eventfd, set while state() has something new to say and cleared by\n"
-      "asking for it. smp.audio.news.wait sleeps until then. Only what changes sets it, never a song that simply plays: the\n"
+      "asking for it. core.audio.news.wait sleeps until then. Only what changes sets it, never a song that simply plays: the\n"
       "place is to be computed from the state's clock and segments. It is for one host, and goes with the engine." },
     { "advance", advance, METH_VARARGS,
       "advance(frames) -> bytes: lets that much time pass and gives the sound played meanwhile, in the output's format." },
@@ -527,14 +538,16 @@ PyMethodDef methods[] = {
 
 PyType_Slot slots[] = {
     { Py_tp_doc, const_cast<char *>(
-        "Engine(rate=0, channels=2, consent=None, listener=False): the player's engine, playing into memory. It opens no\n"
-        "device. With a rate the output is like a shared device: 32 bit floats at that rate, for that many channels, whatever a\n"
-        "track has. Without one it takes every track as it is.\n\n"
+        "Engine(rate=0, channels=2, consent=None, listener=False, app=None, volume=-1): the player's engine, playing into\n"
+        "memory. It opens no device. With a rate the output is like a shared device: 32 bit floats at that rate, for that many\n"
+        "channels, whatever a track has. Without one it takes every track as it is.\n\n"
         "With a consent, somebody's agreement to this one run, it plays on the system's devices: dict(what=, most=, seconds=,\n"
         "alone=False), what is to be heard, how loud at most (dB of full scale, -40 or less), for how long, and whether a\n"
         "device may be taken from every other program.\n\n"
         "listener: it plays on the system's devices, never alone, from the listener's first press on Play on (command, press),\n"
-        "and every start begins at -40 dB. Only a player's own module does that; every other one refuses.") },
+        "and every start begins at -40 dB. Only a player's own module does that; every other one refuses.\n\n"
+        "app, volume: an app's name, and how loud its sound begins, from 0 to 1: it plays on the system's devices, never alone,\n"
+        "when the app wants to. Only the module that the products carry does that; every other one refuses.") },
     { Py_tp_new, reinterpret_cast<void *>(create) },
     { Py_tp_dealloc, reinterpret_cast<void *>(destroy) },
     { Py_tp_methods, methods },
@@ -545,9 +558,9 @@ PyType_Spec spec = { SRPSS_AUDIO_MODULE_NAME ".Engine", int(sizeof(EngineObject)
 
 } // namespace
 
-bool addEngine(PyObject *module, RoadMaker road)
+bool addEngine(PyObject *module, const Roads &roads)
 {
-    roadOf = road;
+    roadsOf = roads;
     PyObject *type = PyType_FromSpec(&spec);
     if (!type)
         return false;

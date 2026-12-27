@@ -1,4 +1,5 @@
-"""The music player's gate (``core/smp.py``) and the audio core's one importer (``smp/audio/loader.py``)."""
+"""The music player's gate (``core/smp.py``) and how a module of the audio core is found, refused and loaded, the player's two
+behind it (``core/audio/core_module.py``, ``smp/audio/loader.py``)."""
 from __future__ import annotations
 
 import subprocess
@@ -9,10 +10,12 @@ from types import ModuleType
 import pytest
 
 from core import smp as gate
+from core.audio import core_module
 from smp.audio import loader
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALLED = {name: ROOT / folder for name, folder in loader.FOLDERS.items()}
+INSTALLED = {**{name: ROOT / folder for name, folder in loader.FOLDERS.items()}, core_module.APP_SOUND: core_module.app_sound_folder()}
+SUFFIX, ABI = core_module.SUFFIX, core_module.EXPECTED_ABI
 
 
 @pytest.fixture
@@ -83,36 +86,43 @@ print(said, [name for name in sys.modules if name == "smp" or name.startswith("s
 
 def test_a_closed_gate_loads_nothing(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "argv", ["main.py"])
-    (tmp_path / f"{loader.MODULE_NAME}{loader._SUFFIX}").write_bytes(b"never read")
+    (tmp_path / f"{loader.MODULE_NAME}{SUFFIX}").write_bytes(b"never read")
     with pytest.raises(loader.AudioCoreUnavailable, match=gate.SMP_FLAG):
         loader.load(tmp_path)
 
 
-@pytest.mark.parametrize("name", loader.FOLDERS)
-def test_a_missing_doubled_or_broken_file_is_one_reason(opened, monkeypatch, tmp_path, name):
+@pytest.mark.parametrize("name", INSTALLED)
+def test_a_missing_doubled_or_broken_file_is_one_reason(monkeypatch, tmp_path, name):
     monkeypatch.delitem(sys.modules, name, raising=False)
-    for other in loader.FOLDERS:                       # the one is never taken for the other
+    for other in INSTALLED:                            # the one is never taken for the other
         if other != name:
-            (tmp_path / f"{other}{loader._SUFFIX}").write_bytes(b"")
-    with pytest.raises(loader.AudioCoreUnavailable, match="there is no"):
-        loader.load(tmp_path, name)
-    file = tmp_path / f"{name}{loader._SUFFIX}"
+            (tmp_path / f"{other}{SUFFIX}").write_bytes(b"")
+    with pytest.raises(core_module.AudioCoreUnavailable, match="there is no"):
+        core_module.load(name, tmp_path)
+    file = tmp_path / f"{name}{SUFFIX}"
     file.write_bytes(b"not a library")
-    with pytest.raises(loader.AudioCoreUnavailable, match="cannot be loaded"):
-        loader.load(tmp_path, name)
+    with pytest.raises(core_module.AudioCoreUnavailable, match="cannot be loaded"):
+        core_module.load(name, tmp_path)
     assert name not in sys.modules
-    (tmp_path / f"{name}.other{loader._SUFFIX}").write_bytes(b"")
-    with pytest.raises(loader.AudioCoreUnavailable, match="more than one"):
-        loader.load(tmp_path, name)
+    (tmp_path / f"{name}.other{SUFFIX}").write_bytes(b"")
+    with pytest.raises(core_module.AudioCoreUnavailable, match="more than one"):
+        core_module.load(name, tmp_path)
+
+
+def test_a_product_has_the_apps_own_module_beside_the_package_and_a_checkout_where_it_was_built(monkeypatch):
+    monkeypatch.setattr(core_module, "is_compiled_runtime", lambda: True)
+    assert core_module.app_sound_folder() == ROOT / "core" / "audio"
+    monkeypatch.setattr(core_module, "is_compiled_runtime", lambda: False)
+    assert core_module.app_sound_folder() == ROOT / core_module.RELEASE / "app_sound"
 
 
 def _info(file: Path, **changes) -> dict:
-    return {"module": loader.MODULE_NAME, "version": "0", "abi": loader.EXPECTED_ABI, "py_limited_api": 0x030A0000,
+    return {"module": loader.MODULE_NAME, "version": "0", "abi": ABI, "py_limited_api": 0x030A0000,
             "module_path": str(file), **changes}
 
 
 def test_only_the_asked_for_module_of_this_abi_is_used(opened, monkeypatch, tmp_path):
-    file = tmp_path / f"{loader.MODULE_NAME}{loader._SUFFIX}"
+    file = tmp_path / f"{loader.MODULE_NAME}{SUFFIX}"
     other = tmp_path / "other"
     other.mkdir()
     for path in (file, other / file.name):
@@ -121,8 +131,8 @@ def test_only_the_asked_for_module_of_this_abi_is_used(opened, monkeypatch, tmp_
     module.runtime_info = lambda: _info(file)
     monkeypatch.setitem(sys.modules, loader.MODULE_NAME, module)
     core = loader.load(tmp_path)
-    assert core.module is module and core.abi == loader.EXPECTED_ABI and core.path == file
-    for changes, reason in (({"abi": loader.EXPECTED_ABI + 1}, "ABI"), ({"abi": None}, "ABI"),
+    assert core.module is module and core.abi == ABI and core.path == file
+    for changes, reason in (({"abi": ABI + 1}, "ABI"), ({"abi": None}, "ABI"),
                             ({"module": "_srpss_native_core"}, "not the audio core"),
                             ({"module": loader.LISTENER_NAME}, "not the audio core"),
                             ({"py_limited_api": 0x7F000000}, "newer Python")):
@@ -138,8 +148,8 @@ def test_only_the_asked_for_module_of_this_abi_is_used(opened, monkeypatch, tmp_
 def test_the_installed_modules_pass_their_own_check(tmp_path, name):
     """In a process of its own: the check looks for a module that is not loaded yet."""
     if not INSTALLED[name].is_dir():
-        pytest.skip(f"this checkout has no {name} ({loader.FOLDERS[name]})")
-    done = subprocess.run([sys.executable, str(ROOT / "native/audio/check.py"), "--smp", "--module", name, "--module-dir",
-                           str(INSTALLED[name]), "--json", str(tmp_path / "check.json")], cwd=ROOT, capture_output=True, text=True,
+        pytest.skip(f"this checkout has no {name} ({INSTALLED[name]})")
+    done = subprocess.run([sys.executable, str(ROOT / "native/audio/check.py"), *[gate.SMP_FLAG] * (name in loader.FOLDERS), "--module",
+                           name, "--module-dir", str(INSTALLED[name]), "--json", str(tmp_path / "check.json")], cwd=ROOT, capture_output=True, text=True,
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     assert done.returncode == 0, done.stdout + done.stderr

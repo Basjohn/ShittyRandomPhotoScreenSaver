@@ -1219,6 +1219,55 @@ TEST(the_listeners_own_press_on_play_opens_a_device_and_nothing_else_does)
     player.clean();
 }
 
+TEST(an_apps_sound_is_heard_at_its_own_volume_from_the_first_frame_and_never_alone)
+{
+    const Sound song = makeLoud(48000, 2, 16, 2 * kSecond);
+    const auto world = computer();
+    world->real = true;
+    world->units.at("a").offers = Answer::Done;
+    const Road road = appsRoad(pretended(world), 0.25);
+    CHECK(!road.press && road.volume == 0.25);
+    CHECK(!road.devices->needsConsent());
+    std::unique_ptr<Stream> stream;
+    CHECK(road.devices->takes({ "a", Unit().mix, false, true }) == Answer::Barred);
+    CHECK(road.devices->open({ "a", Unit().mix, false, true }, stream) == Answer::Barred && !stream);
+
+    // The file is known before anything is heard, and what makes it softer then counts from its first frame on.
+    for (const double level : { 0.25, 0.25 * 0.7071 }) {
+        const Case at("at " + std::to_string(level));
+        const auto here = computer();
+        here->real = true;
+        DevicePlayer player(here, appsRoad(pretended(here), 0.25));
+        const Unit &a = player.unit("a");
+        player.track(makeWav(song), 1);
+        player.run(10);
+        CHECK(player.state().phase == Phase::Paused && !player.state().open);
+        CHECK_SAME(a.opened, 0u); // so far it is only read
+        if (level != 0.25)
+            player.volume(level);
+        player.send(Kind::Play);
+        player.run(50);
+        const State state = player.state();
+        CHECK(state.phase == Phase::Playing && !state.output.alone && !state.output.trouble.failed());
+        const Numbers got = heardFrom(a), whole = numbersOf(song);
+        CHECK_SAME(int64_t(got.size()), kSecond);
+        for (size_t i = 0; i < got.size(); ++i)
+            CHECK(std::abs(got[i] - whole[i] * level) < 1e-8);
+        player.run(200);
+        CHECK(player.state().phase == Phase::Ended);
+        player.clean();
+    }
+
+    // Whoever asks for the device alone gets none.
+    DevicePlayer player(world, appsRoad(pretended(world), 0.25));
+    player.to("", true);
+    player.track(makeWav(song), 1);
+    player.send(Kind::Play);
+    player.run(20);
+    CHECK(player.state().phase == Phase::Paused && failedWithReason(player.state()));
+    CHECK_SAME(player.unit("a").opened, 0u);
+}
+
 TEST(the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone)
 {
     const auto world = computer();

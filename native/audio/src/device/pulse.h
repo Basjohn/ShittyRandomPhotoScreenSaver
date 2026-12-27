@@ -7,8 +7,8 @@
 
 namespace srpss_audio {
 
-// The devices of a PulseAudio server; systemDevices() asks for the user's own, which has no name. Null: there is no client
-// library. Nothing in the product names a server.
-std::unique_ptr<Devices> pulseDevices(const std::string &server);
+// The devices of a PulseAudio server; systemDevices(host) asks for the user's own, which has no name. Null: there is no
+// client library. Nothing in the product names a server.
+std::unique_ptr<Devices> pulseDevices(const std::string &server, const Host &host);
 
 } // namespace srpss_audio

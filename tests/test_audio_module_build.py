@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from core.audio import core_module
 from smp.audio import loader
 from tests.test_native_linux_remote_artifact import image
 from tools import audio_module_build as audio
@@ -44,7 +45,7 @@ def _elf(monkeypatch, needed: tuple[str, ...], **kwargs) -> bytes:
 
 @pytest.fixture
 def built(tmp_path, monkeypatch):
-    """A runner's finished Linux build: the two staged modules, a licence text, the log, the checks and the manifest."""
+    """A runner's finished Linux build: the three staged modules, a licence text, the log, the checks and the manifest."""
     root = tmp_path / "staging"
     build = tmp_path / "build"
     (build / audio.LICENCES_DIR).mkdir(parents=True)
@@ -54,12 +55,12 @@ def built(tmp_path, monkeypatch):
     audio.stage(root, build, LINUX)
     contract = audio.contract(lambda name: (ROOT / name).read_text(encoding="utf-8"))
     files = {kind: root / "release" / name for kind, name in audio.modules(LINUX).items()}
-    checks = {kind: {"ok": True, "checks": {"loads": True, audio.SAYS[kind]: True},
+    checks = {kind: {"ok": True, "checks": {"loads": True, **dict.fromkeys(audio.SAYS[kind], True)},
                      "module_sha256": hashlib.sha256(file.read_bytes()).hexdigest(),
-                     "runtime_info": {"module": name, "abi": contract["native_abi"], "platform": "linux",
+                     "runtime_info": {"module": audio.MODULES[kind], "abi": contract["native_abi"], "platform": "linux",
                                       "py_limited_api": contract["py_limited_api"], "architecture": "x86_64",
                                       "compiler": {"id": "gcc", "version": 110400}}}
-              for (kind, file), name in zip(files.items(), loader.FOLDERS)}
+              for kind, file in files.items()}
     logs = root / "logs"
     logs.mkdir()
     (logs / f"{LINUX.key}_build_{TOKEN}.log").write_text("compiled", encoding="utf-8")
@@ -116,7 +117,7 @@ def test_a_failed_check_or_a_check_of_another_file_is_refused(built, kind):
     other = next(report for name, report in built.checks.items() if name != kind)
     for check in ({**good, "ok": False}, {**good, "checks": {}},
                   {**good, "checks": {**good["checks"], "another ABI is refused": False}},
-                  {**good, "checks": {"loads": True}},                      # what only this module can say is missing
+                  *({**good, "checks": {name: True for name in good["checks"] if name != said}} for said in audio.SAYS[kind]),
                   {**good, "runtime_info": other["runtime_info"]},
                   {**good, "module_sha256": "0" * 64}, {"ok": True}):
         _rewrite(built, reports={kind: check})
@@ -282,7 +283,7 @@ def test_a_windows_module_may_import_only_what_every_windows_has(monkeypatch, tm
 
 
 def test_the_module_and_its_loader_speak_the_same_abi():
-    assert audio.contract(lambda name: (ROOT / name).read_text(encoding="utf-8"))["native_abi"] == loader.EXPECTED_ABI
+    assert audio.contract(lambda name: (ROOT / name).read_text(encoding="utf-8"))["native_abi"] == core_module.EXPECTED_ABI
 
 
 def test_the_targets_are_their_own_and_place_the_module_where_the_loader_looks():
@@ -293,9 +294,10 @@ def test_the_targets_are_their_own_and_place_the_module_where_the_loader_looks()
     assert not offered & set(remote.AUDIO_TARGETS)
     carried = {remote.MODULE_TARGETS[target.native].source for target in remote.TARGETS.values() if target.native}
     assert audio.SOURCE not in carried
-    assert (audio.MODULE_NAME, audio.LISTENER_NAME) == tuple(loader.FOLDERS)
+    looked = {**loader.FOLDERS, core_module.APP_SOUND: core_module.app_sound_folder().relative_to(ROOT).as_posix()}
+    assert set(audio.MODULES.values()) == set(looked)
     placed = {f"release/{file}" for target in remote.AUDIO_TARGETS.values() for file in audio.modules(target).values()}
-    for name, folder in loader.FOLDERS.items():
+    for name, folder in looked.items():
         assert any(file.startswith(f"{folder}/{name}") for file in placed)
     for target in remote.AUDIO_TARGETS.values():
         assert {str(Path(file).parent.as_posix()) for file in audio.modules(target).values()} == set(target.payload_dirs)
