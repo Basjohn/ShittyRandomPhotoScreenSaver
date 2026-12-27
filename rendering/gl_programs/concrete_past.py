@@ -116,6 +116,73 @@ float pastMirror(vec3 p, out vec3 light) {
 """
 
 
+#: What is thinner than the small picture's texels and hangs in the air, by its own shape: each cable hangs in an upright plane,
+#: which a ray meets once. ``FROM``, ``TILL`` and ``HANGS`` (how far through, how thick) are the street's own numbers.
+_WIRE_GLSL = """
+bool wire(int i, vec3 o, vec3 v, float more, out float t, out float off, out vec3 along) {      // how far along v it passes cable i (or where that would go on, by ``more`` of its length), by how much, and which way that runs there
+    vec3 way = TILL[i] - FROM[i], n = vec3(way.z, 0.0, -way.x); float down = dot(v, n); t = off = 1e9; along = vec3(1.0, 0.0, 0.0); if (abs(down) < 1e-4) return false;
+    t = dot(FROM[i] - o, n) / down; if (t <= 0.0) return false;
+    vec3 p = o + v * t; float u = (p.x - FROM[i].x) / way.x; if (u < -more || u > 1.0 + more) return false;
+    along = way; along.y -= 4.0 * HANGS[i].x * (1.0 - 2.0 * u); vec3 c = cross(v, along); along = normalize(along);
+    off = tallOf(i) * abs((p.y - mix(FROM[i].y, TILL[i].y, u) + 4.0 * HANGS[i].x * u * (1.0 - u)) * c.y) / length(c); return true;
+}
+// Whether a place of the small picture is one of them.
+bool onWire(vec3 o, vec3 v, float is, float foot) { float t, off; vec3 along; for (int i = 0; i < WIRES; ++i) if (wire(i, o, v, 0.0, t, off, along) && abs(is - t) < 0.06 + 0.03 * t && off < HANGS[i].y + 1.5 * foot * t) return true; return false; }
+bool wirePast(vec3 p, out vec4 light, out vec4 skin, out vec4 ra, out vec4 rb) {      // what the copy has of the cable at p
+    light = skin = ra = rb = vec4(0.0); gEye = state(1); gAim = state(2); vec2 uv; float far, all = 0.0, worth = 0.0; if (gEye.w <= 0.0 || !placeOf(p, gAim.z, 1.0, uv, far)) return false; ivec2 c = ivec2(floor(uv * PAST));
+    for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
+        ivec2 to = clamp(c + ivec2(x, y), ivec2(0), ivec2(PAST) - 1); vec4 one = texelFetch(uPast, ivec3(to, 1), 0), l = texelFetch(uPast, ivec3(to, 0), 0); if (abs(one.w - far) > 0.04 + 0.02 * far || worthOf(l.a) < 1.0) continue;
+        vec2 d = vec2(to) + 0.5 - uv * PAST; float w = exp(-4.0 * dot(d, d)); all += w; worth += w * worthOf(l.a); l.a = liveOf(l.a); light += w * l; skin += w * one; ra += w * texelFetch(uPast, ivec3(to, 2), 0); rb += w * texelFetch(uPast, ivec3(to, 3), 0);
+    }
+    if (all < 1e-3) return false;
+    light /= all; light.a = valued(light.a, worth / all + 0.5); skin /= all; ra /= all; rb /= all; return true;
+}
+"""
+#: ``carry_text``'s own lines, and what a street with cables has in their place: the small picture's places without the cables,
+#: whose light is then the wall's behind them; and at the end the cables over it, each as much as it covers of the pixel.
+_WITH_WIRES = (
+    ("float cosOf(vec2 px)", _WIRE_GLSL.lstrip("\n") + "float cosOf(vec2 px)"),
+    ("deep[4], near = 1e9,", "deep[4], parts = 0.0, near = 1e9,"),
+    ("    for (int i = 0; i < 4; ++i) {      // the four nearest places of the small picture", """    bool close = false;      // whether a cable is anywhere near: nearly every pixel is spared the rest
+    for (int i = 0; i < WIRES; ++i) { float on, off; vec3 along; if (wire(i, eye, v, 0.06, on, off, along) && off < HANGS[i].y + 5.0 * on / low.x / u_street_eye.w) close = true; }
+    for (int i = 0; i < 4; ++i) {      // the four nearest places of the small picture"""),
+    ("cosOf(((vec2(to) + 0.5) / low - 0.5) * whole) / lens;\n        float part",
+     "cosOf(((vec2(to) + 0.5) / low - 0.5) * whole) / lens;\n        if (close && onWire(eye, viewRay(((vec2(to) + 0.5) / low - 0.5) * whole), is, 1.0 / low.x / u_street_eye.w)) { deep[i] = 1e9; continue; }\n        float part"),
+    ("inverse += part / deep[i]; near", "inverse += part / deep[i]; parts += part; near"),
+    ("    gEye = state(1); gAim = state(2);\n    bool plane", """    ivec2 mine = ivec2(floor(s)) + ivec2(own & 1, own >> 1);
+    if (parts <= 0.0) {      // all four are cable: the nearest place round them that is none
+        float best = 1e9; for (int y = -3; y <= 3; ++y) for (int x = -3; x <= 3; ++x) {
+            ivec2 to = clamp(ivec2(round(s)) + ivec2(x, y), ivec2(0), ivec2(low) - 1); vec2 off = vec2(to) - s, place = ((vec2(to) + 0.5) / low - 0.5) * whole; float is = texelFetch(uSmall, ivec3(to, layer + 1), 0).w;
+            if (dot(off, off) < best && !onWire(eye, viewRay(place), is, 1.0 / low.x / u_street_eye.w)) { best = dot(off, off); mine = to; deep[0] = is > 100.0 ? 1000.0 : is * cosOf(place) / lens; }
+        }
+        if (best > 1e8) deep[0] = 1000.0;
+        own = 0; parts = 1.0; near = far = deep[0]; inverse = 1.0 / deep[0];
+    }
+    gEye = state(1); gAim = state(2);
+    bool plane"""),
+    ("plane ? 1.0 / inverse", "plane ? parts / inverse"),
+    ("ivec2 to = clamp(ivec2(floor(s)) + ivec2(own & 1, own >> 1), ivec2(0), ivec2(low) - 1); vec4 mid", "ivec2 to = clamp(mine, ivec2(0), ivec2(low) - 1); vec4 mid"),
+    ("    imageStore(uStreet, at, light); imageStore(uSkin", """    float foot = 1.0 / size.x / u_street_eye.w, behind = t;
+    for (int i = 0; i < WIRES && close; ++i) {
+        float on, off, all = 0.0; vec3 along; if (!wire(i, eye, v, 0.0, on, off, along) || on > behind) continue;
+        float wide = foot * on * tallOf(i) * (1.0 + 2.3 * smoothstep(11.0, 22.0, on)), thick = HANGS[i].y + (0.0004 + 0.00025 * on) / 0.9;      // the lens is softer further off; and where the street's own rays call it met
+        float cover = clamp((min(thick, off + 0.5 * wide) - max(-thick, off - 0.5 * wide)) / wide, 0.0, 1.0); if (cover <= 0.0) continue;
+        vec4 l, k, a, b; bool lit = wirePast(eye + v * on, l, k, a, b);
+        for (int n = 1; n <= 8 && !lit; ++n) { vec3 step_ = along * 0.06 * float(n * n); lit = wirePast(eye + v * on + step_, l, k, a, b) || wirePast(eye + v * on - step_, l, k, a, b); }      // something hid it from the copy: its next piece
+        if (!lit) {      // the copy never saw it: as the small picture has it
+            l = k = a = b = vec4(0.0);
+            for (int y = -2; y <= 2; ++y) for (int x = -2; x <= 2; ++x) {
+                ivec2 to = clamp(ivec2(round(s)) + ivec2(x, y), ivec2(0), ivec2(low) - 1); vec4 one = texelFetch(uSmall, ivec3(to, layer + 1), 0), q = texelFetch(uSmall, ivec3(to, layer), 0); if (abs(one.w - on) > 0.06 + 0.03 * on) continue;
+                vec2 d = vec2(to) - s; float w = exp(-0.7 * dot(d, d)); q.a = liveOf(q.a); l += w * q; k += w * one; a += w * texelFetch(uSmall, ivec3(to, layer + 2), 0); b += w * texelFetch(uSmall, ivec3(to, layer + 3), 0); all += w;
+            }
+            if (all > 0.0) { l /= all; k /= all; a /= all; b /= all; } else { l = vec4(0.15 * light.rgb, liveOf(light.a)); k = skin; a = ra; b = rb; }
+        }
+        light.rgb = mix(light.rgb, l.rgb, cover); if (cover > 0.5) { light.a = l.a; t = on; skin = k; ra = a; rb = b; }
+    }
+    imageStore(uStreet, at, light); imageStore(uSkin"""),
+)
+
+
 def progress_text() -> str:
     """What this record does: a small picture or a band, and whether what is there is copied first."""
     copies = " || ".join(f"round_ == {n}" for n in COPIES)
@@ -169,11 +236,11 @@ void main() {{
 """
 
 
-def carry_text(lamps: str) -> str:
+def carry_text(lamps: str, wires: tuple[tuple[str, str, str, str], ...] = ()) -> str:
     """The full images of a view that has just been drawn small: each pixel's distance from the small picture, its light
     from the copy where that shows the same place, and from the small picture where it does not. ``lamps``: the street's own
-    and their glow, as its text has them."""
-    return VERSION + LOCAL + BLOCK + VIEW_GLSL + """
+    and their glow, as its text has them. ``wires``: its cables (``concrete_alley.CABLES``)."""
+    text = VERSION + LOCAL + BLOCK + VIEW_GLSL + """
 layout(rgba16f, binding = 1) writeonly uniform image2D uStreet;
 layout(rgba16f, binding = 2) writeonly uniform image2D uSkin;
 layout(rgba16f, binding = 3) writeonly uniform image2D uReachA;
@@ -217,6 +284,19 @@ void main() {
     imageStore(uStreet, at, light); imageStore(uSkin, at, vec4(skin.xyz, min(t, 120.0))); imageStore(uReachA, at, ra); imageStore(uReachB, at, rb);
 }
 """
+    if not wires:
+        return text
+    starts, ends, hangs = (", ".join(one) for one in ([w[0] for w in wires], [w[1] for w in wires], [f"vec2({w[2]}, {w[3]})" for w in wires]))
+    n = len(wires)
+    # a cable's distance in the street is divided by the length of a step along x (``concrete_alley``'s ``cable``): so it is that much taller than thick
+    text = text.replace("float cosOf(vec2 px)", f"""const int WIRES = {n}; const vec3 FROM[{n}] = vec3[{n}]({starts}), TILL[{n}] = vec3[{n}]({ends}); const vec2 HANGS[{n}] = vec2[{n}]({hangs});
+float tallOf(int i) {{ vec3 way = TILL[i] - FROM[i]; return abs(way.x) / length(way); }}
+float cosOf(vec2 px)""")
+    for line, instead in _WITH_WIRES:
+        if text.count(line) != 1:
+            raise ValueError(f"carry_text has changed under its cables: {line[:60]!r}")
+        text = text.replace(line, instead)
+    return text
 
 
 def carry_mirror_text() -> str:

@@ -54,8 +54,9 @@ def texts(street: str = "Corner") -> dict[str, str]:
                             sparks.vertex_text(), sparks.fragment_text())))
     if street == "Corner":
         return made
-    from rendering.gl_programs.concrete_alley import of_alley
+    from rendering.gl_programs.concrete_alley import CABLES, of_alley
 
+    made["carry.comp"] = past.carry_text(corner.LAMPS_GLSL + corner.HUNG_GLSL, CABLES)
     names = pack_names(street)
     if names != PACKS:
         made["body.frag"] = liquid.surface_text(pours=False)
