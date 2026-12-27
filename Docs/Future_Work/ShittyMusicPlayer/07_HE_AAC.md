@@ -255,20 +255,59 @@ claims, 7725324 first.
 
 ### How far two decoders may be apart
 
-Computed before our decoder exists. FFmpeg works in 32 bit floats: one rounding changes a number by at most 2⁻²⁴ of it,
-in the mean by 3.4 × 10⁻⁸. The upper half goes through about sixty additions and multiplications behind each other: the
-lower half's transform, the bands, the filter, the gain, the bands back. Their roundings add up like chance, so √60 of
-them, 2.7 × 10⁻⁷ of the loudest thing in the packet, 131 dB below it. So the limits are:
+Computed before our decoder is measured. FFmpeg works in 32 bit floats: one rounding changes a number by at most 2⁻²⁴ of
+it, in the mean by 3.4 × 10⁻⁸. The upper half goes through about sixty additions and multiplications behind each other:
+the lower half's transform, the bands, the filter, the gain, the bands back. Their roundings add up like chance, so √60
+of them, 2.7 × 10⁻⁷ of the loudest thing in the packet, 131 dB below it.
 
-- **For all of it,** Vorbis' and AAC-LC's: 2⁻²³ in the mean, 2⁻²⁰ at the furthest, full scale being 1.
-- **For each band by itself,** 64 of them and every packet, because a wrong level in a quiet band drowns in the first:
-  what differs must lie 60 dB below that band, or 120 dB below the loudest one. Not 131 below the band itself, because a
-  quiet lower band that is copied and raised brings its rounding up with it. One level step is 1.5 dB and differs by 15
-  dB below the band; a noise index that is off by one differs by 3 dB above it.
-- **One place may miss it for a good reason:** where a pure tone is copied upwards and its own tone is taken out, what
-  is left is nearly nothing, and it is then brought up to its level with all of its rounding. The random packets avoid
-  that, and so they are held to the limits without exception. If an encoder's file breaks them, the place is looked at
-  and written down here, and the limit stays.
+**Two figures that stood here were wrong.** That was seen on 27 Dec by arithmetic alone, and what follows was written
+down before the judge compared a song. A first comparison by hand was known by then (2.4 × 10⁻⁷ in the mean, 6.3 × 10⁻⁶
+at the furthest); nothing here is taken from it.
+
+- **2⁻²³ in the mean for all of it,** as for AAC-LC and Vorbis. That is 1.2 × 10⁻⁷, less than half of what is computed
+  in the lines above it.
+- **60 dB below each band** as the only room beside 120 dB below the loudest one. A quiet lower band that is raised
+  brings up more:
+
+  | Step | Figure |
+  | --- | --- |
+  | the analysis makes of white noise, in every band | 8√2 = 11.3 times as much: twice the root of the sum of the squares of every second number of its window |
+  | the most a band is raised by | 1.585 √(level ÷ (1 + the copy's power)), full scale being 32,768. Where the lower band is silent, 1.585 √level |
+  | so the rounding, beside √level, for each 16 bit step of the loudest sample below | 1.585 × 11.3 × 2.7 × 10⁻⁷ = 4.8 × 10⁻⁶ |
+  | it stays 60 dB below √level up to a loudest sample of | 209 of 32,768 |
+  | at full scale it lies below √level by | 16 dB |
+
+  No other fixed figure can take its place: where a part begins with a sudden sound no noise is added, so a band can lie
+  far below its level, while the rounding keeps to the level.
+
+**The limits.**
+
+- **For all of an encoder's file:** 2⁻²¹ in the mean, the next power of two above 2.7 × 10⁻⁷ = 2⁻²¹·⁸. At the furthest
+  2⁻¹⁹: of the 384,000 samples of four seconds in stereo the furthest lies 6.3 times the mean away in 999 of 1000 files,
+  and that is 2⁻¹⁹·².
+- **For each band by itself,** 64 of them and every packet, because a wrong level in a quiet band drowns in the first.
+  What differs may be as large as the largest of these:
+  - 60 dB below that band of FFmpeg's sound;
+  - 120 dB below the loudest band of that packet;
+  - for the random packets, 20 dB above **what the format itself makes of a rounding.** The test program makes each song
+    eight times more, by the plain float64 formulas of the test and never by our decoder, and puts in two roundings:
+    onto the lower half white noise of 2.7 × 10⁻⁷ of the loudest sample in the packet and its two neighbours, because
+    the transforms reach that far; and onto each of the sums over 38 steps, from which the filter takes its weights, 1.2
+    × 10⁻⁷ of it, for a sum that grows step by step is rounded √(38 ÷ 3) times as much as one number. The mean energy of
+    what then differs from the song without them, over the eight, is the measure.
+- **Why 20 dB:** chance alone. A band and a moment with one short loud part in them may hold a single complex number.
+  Its energy lies more than x times above the mean of eight others with a chance of (1 + x ÷ 8)⁻⁸. The 54 songs have 81
+  channels of 40 packets and 64 bands, 207,360 such places. That a right decoder passes at all of them in 999 of 1000
+  cases takes 19.0 dB; at 20 it fails once in 5,300.
+- **Where that room comes within 25 dB of the band,** the place is not judged. One level step is 1.5 dB and differs by
+  15 dB below the band; a noise index that is off by one differs by 3 dB above it. A limit so near would prove nothing.
+  The judge counts these places and tells each song's share; more than 5 % of all places with sound in them is a
+  failure, for then the songs prove too little.
+- **Where nothing is, nothing may be:** a band more than 95 dB below the loudest one counts as empty. It is held to the
+  same room and is in no share.
+- **An encoder's file has no such second making.** If one breaks the limits, the place is looked at and written down
+  here, and the limit stays. One good reason is known: where a pure tone is copied upwards and its own tone is taken
+  out, what is left is nearly nothing, and it is then brought up to its level with all of its rounding.
 
 **Its cost** is counted and not yet measured: about five million multiplications a second in stereo, half a percent of
 one core, and half of AAC-LC's own work falls away, because the lower half has half the rate. Measuring a song of four
