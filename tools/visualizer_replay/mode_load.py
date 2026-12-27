@@ -11,8 +11,9 @@ stored settings. Each plays a recorded song through the product's own steps and 
 host, nothing shown and nothing heard. Read for each mode:
 
 * the graphics card's time for a whole record (the core's timer), and that time multiplied by the card's clock while it was
-  taken. A light load leaves a card at its idle clocks, where milliseconds say nothing; megacycles compare. ``at 2.5 GHz``
-  is the same figure as a time again. A game may run beside it: only this process's own work counts (``work_of``);
+  taken: megacycles. ``at 2.5 GHz`` is the same figure as a time again. The card is read at its working clocks, held there
+  by a known load of our own between the pictures (``Waker``), and its memory's clock stands beside the figure: at a low one
+  the same picture takes several times the megacycles. A game may run beside it: what it held up is taken out (``work_of``);
 * the processor's time for one step of the mode, with nothing drawn.
 
 Run it through ``tools/run_turn.py --alone``. The figures are of this machine; what carries over is how the modes stand to
@@ -20,13 +21,14 @@ each other."""
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
-import os
+import statistics
 import subprocess
 import sys
-import threading
 import time
 from pathlib import Path
+from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -35,40 +37,76 @@ if str(ROOT) not in sys.path:
 WARM = 60                # frames drawn before the first is timed: a mode's once-only work and an upscaler's history
 START_SECONDS = 8.0      # into the song: its passage is heard, trails and histories are full
 WHOLE_RECORD = 2         # the timer's kind for a whole record (native_stream_cost.py)
+KNOWN_LOAD = 3           # and for the core's known-cost pass
 COMMON_GHZ = 2.5
 
 
-def watch_card(stop: threading.Event, readings: list) -> None:
-    """(when, the card's clock in MHz, this process's use of the card in percent of its time or ``None``), ten a second.
-    Windows counts the use for each process while its own work runs, so another program's never falls into it."""
-    from tools.visualizer_live_check import _ProcessGpu
+def clocks() -> Callable[[], tuple[int, int] | None]:
+    """A reader of (the card's clock, its memory's) in MHz at this moment, through the driver's library; with several cards
+    the fastest one's."""
+    from core.gpu_load.nvml import NvmlGpu
 
-    use = _ProcessGpu()
-    while not stop.is_set():
-        line = subprocess.run(["nvidia-smi", "--query-gpu=clocks.gr", "--format=csv,noheader,nounits"],
-                              capture_output=True, text=True).stdout.strip().splitlines()
-        if line and line[0].strip().isdigit():
-            readings.append((time.perf_counter(), int(line[0]), use.split({os.getpid()}, set()).get("tree_3d_pct")))
-        stop.wait(0.1)
+    reader = NvmlGpu(log_tag=None)
+
+    def read() -> tuple[int, int] | None:
+        if reader.read_mhz() is None:
+            return None
+        found = []
+        for device in reader._devices.values():
+            memory = ctypes.c_uint(0)
+            if reader._call("nvmlDeviceGetClockInfo", device, memory, 2) == 0:
+                found.append((reader._read_clock(device)[1], int(memory.value)))
+        return max(found, default=None)
+
+    return read
 
 
-def work_of(samples: list, readings: list) -> tuple[float, float]:
-    """(megacycles of the mean picture, MHz). ``samples`` are (when, ms by the core's timer), ``readings`` ``watch_card``'s.
+class Waker:
+    """The core's known-cost pass between the pictures, and no cost to speak of while one is drawn. It does two things:
 
-    Two counts, each at the clock of its moment, and the smaller stands, because either can only be too high: the core's
-    timer runs on while the card serves another program (Ice Passage beside a game: 19 to 24 megacycles for 13), and
-    Windows' count of this process's own work holds the copy of each picture back to memory too. So a figure is always
-    given, whatever else runs."""
-    if not samples or not readings:
-        return 0.0, 0.0
-    timed = sum(ms * min(readings, key=lambda r: abs(r[0] - when))[1] for when, ms in samples) / len(samples) / 1000.0
-    first, last = samples[0][0], samples[-1][0]
-    spans = [(max(before[0], first), min(now[0], last), now[1], now[2]) for before, now in zip(readings, readings[1:])
-             if now[2] is not None and now[0] > first and before[0] < last]
-    held = sum(end - start for start, end, _mhz, _use in spans)
-    counted = sum((end - start) * use / 100.0 * mhz for start, end, mhz, use in spans) * (last - first) / held if held > 0.0 else 0.0
-    clock = sorted(r[1] for r in readings)[len(readings) // 2]
-    return (min(timed, counted / (len(samples) - 1)) if counted > 0.0 and len(samples) > 1 else timed), clock
+    * it holds the card at its working clocks. A card with little to do saves power, its memory at a twenty-fifth of its
+      speed, and what waits for memory then takes many times the cycles: the same picture read 2.7 to 10.4 megacycles;
+    * it is the measure of what other programs take: its cost is known, so what it takes longer beside a game, the
+      pictures take longer too (``work_of``)."""
+
+    LOAD = {"width": 512, "height": 512, "draws": 384, "iterations": 64}
+    ALONE = 7.11                                                                 # its megacycles with nothing beside it, RTX 4090
+    ASIDE = {**LOAD, "draws": 1, "iterations": 1}                                # 0.003 ms: the target stays, nothing is made anew
+    AWAKE_AFTER = 1.0                                                            # seconds; a sleeping card was up after 0.56 to 0.75
+    SHARE = 0.4                                                                  # of a picture's own time; 0.25 is enough
+
+    def __init__(self, host: Any) -> None:
+        self.host, self.since = host, 0.0
+
+    def run(self, seconds: float) -> None:
+        self.host.set_load(**self.LOAD)
+        until = time.perf_counter() + seconds
+        while time.perf_counter() < until:
+            self.host.frames(1)
+        self.host.set_load(**self.ASIDE)
+        self.since = time.perf_counter()
+
+    def wake(self) -> None:
+        self.run(self.AWAKE_AFTER)
+
+    def between_pictures(self) -> None:
+        self.run(min((time.perf_counter() - self.since) * self.SHARE, 0.1))
+
+
+def work_of(pictures: list, known: list) -> tuple[float, float]:
+    """(megacycles of the mean picture, how many times as long everything took because of other programs). Both lists hold
+    (ms by the core's timer, MHz): the pictures', and those of the known load drawn between them.
+
+    The timer runs on while the card serves another program (Ice Passage beside a game: 19 to 24 megacycles for 13). The
+    known load is held up as the pictures are: how much its mean lies over what it costs alone is taken out of theirs. That
+    cost is ``ALONE``, or less where its quickest tenth was quicker. So a figure is always given, whatever else runs, within
+    an eighth beside a game and a sixth beside a program that fills the card. Windows' own count of a process's work is no
+    help here: it said 50 to 69 % of a card that this process alone kept busy without a pause (27 Dec 2026)."""
+    if not pictures:
+        return 0.0, 1.0
+    cycles, costs = [ms * mhz / 1000.0 for ms, mhz in pictures], sorted(ms * mhz / 1000.0 for ms, mhz in known)
+    held_up = max(1.0, statistics.fmean(costs) / min(Waker.ALONE, costs[len(costs) // 10])) if costs else 1.0
+    return statistics.fmean(cycles) / held_up, held_up
 
 
 def child(args) -> dict:
@@ -81,7 +119,7 @@ def child(args) -> dict:
         from core.settings.scene3d_quality_features import mode_quality_features, resolve_quality_feature
         from tools.visualizer_replay.driver import replay_clip
         from tools.visualizer_replay.light_flicker import draw_clip, resolved_settings
-        from widgets.spotify_visualizer.feature_frame import FeatureClip, load_jsonl
+        from widgets.spotify_visualizer.feature_frame import FeatureClip, FeatureFrame
         from widgets.spotify_visualizer.feature_replay import ProductionLaneEngine
 
         mode = args.modes[0]
@@ -93,9 +131,14 @@ def child(args) -> dict:
         method = args.render_methods[0]
         quality = {"scene3d_detail": args.details[0], **({"scene3d_vrs": True} if coarse else {}),
                    **({"scene3d_render_method": method} if method != "Native" else {})}
-        clip = load_jsonl(ROOT / "logs" / "visualizer_recordings" / f"{args.recording}.jsonl")
-        samples, readings, count, upscaled, stop = [], [], [0], [0], threading.Event()
-        eyes = threading.Thread(target=watch_card, args=(stop, readings), daemon=True)
+        frames: list = []
+        with (ROOT / "logs" / "visualizer_recordings" / f"{args.recording}.jsonl").open(encoding="utf-8") as song:
+            for line in song:                                                    # only what is played of it
+                frames.append(FeatureFrame.from_dict(json.loads(line)))
+                if (frames[-1].timestamp_us - frames[0].timestamp_us) / 1e6 >= START_SECONDS + args.seconds:
+                    break
+        clip = FeatureClip(args.recording, tuple(frames))
+        samples, known, seen, count, upscaled, waker, read = [], [], [], [0], [0], [], clocks()
 
         def on_frame(_index, _seconds, _rows) -> None:
             from rendering.quick import bootstrap
@@ -106,16 +149,24 @@ def child(args) -> dict:
             if count[0] == 1 and method != "Native":
                 module.stage_control("upscale_wait_ready", True)     # the next frame is the upscaler's, no plain enlargement
             if count[0] == WARM:
+                waker.append(Waker(host))
+                waker[0].wake()
                 host.set_gpu_timer(True)
                 host.gpu_samples()
-                eyes.start()
             elif count[0] > WARM:
-                samples.extend((time.perf_counter(), s.nanoseconds / 1e6) for s in host.gpu_samples() if s.kind == WHOLE_RECORD)
+                now = read()
+                if now is not None:
+                    seen.append(now)
+                    for sample in host.gpu_samples():
+                        if sample.kind == WHOLE_RECORD:
+                            samples.append((sample.milliseconds, now[0]))
+                        elif sample.kind == KNOWN_LOAD and sample.milliseconds > 0.1:      # not what is left of it in a picture
+                            known.append((sample.milliseconds, now[0]))
                 upscaled[0] = int(json.loads(module.upscale_state()).get("evaluated") or 0)
+                waker[0].between_pictures()
 
         draw_clip(clip, mode, settings, start=START_SECONDS, seconds=args.seconds, size=size, on_frame=on_frame,
                   quality=quality)
-        stop.set()
         origin = clip.frames[0].timestamp_us
         short = FeatureClip(clip.name, tuple(f for f in clip.frames if (f.timestamp_us - origin) / 1e6 < START_SECONDS + args.seconds))
         before = time.process_time()
@@ -123,9 +174,12 @@ def child(args) -> dict:
         step = (time.process_time() - before) * 1000.0 / len(short.frames)
         if method != "Native" and upscaled[0] < len(samples):
             samples = []                                 # it was not the upscaler that drew them
-        work, clock = work_of(samples, readings)
+        work, held_up = work_of(samples, known)
+        clock, memory = (statistics.median(v) for v in zip(*seen)) if seen else (0, 0)
         gpu = work * 1000.0 / clock if clock else 0.0
         return {"mode": mode, "detail": args.details[0], "method": method, "coarse": coarse, "frames": len(samples), "gpu_ms": round(gpu, 3), "clock_mhz": clock,
+                "memory_mhz": memory, "memory_lowest_mhz": min((m for _core, m in seen), default=0), "held_up": round(held_up, 3),
+                "known_megacycles": round(statistics.median(ms * mhz for ms, mhz in known) / 1000.0, 3) if known else 0.0,
                 "gpu_megacycles": round(work, 3), "step_ms": round(step, 3)}
 
 
@@ -168,7 +222,7 @@ def main(argv=None) -> int:
             continue
         row = json.loads(line)
         rows.append(row)
-        print(f"{mode:18} {detail:11} {method:6} {'coarse' if row['coarse'] else 'full  '} card {row['gpu_ms']:7.3f} ms at {row['clock_mhz']:4.0f} MHz = {row['gpu_megacycles']:7.3f} megacycles, "
+        print(f"{mode:18} {detail:11} {method:6} {'coarse' if row['coarse'] else 'full  '} card {row['gpu_ms']:7.3f} ms at {row['clock_mhz']:4.0f} MHz, memory {row['memory_lowest_mhz']} = {row['gpu_megacycles']:7.3f} megacycles, "
               f"{row['gpu_megacycles'] / COMMON_GHZ:6.3f} ms at {COMMON_GHZ} GHz | step {row['step_ms']:6.3f} ms | {row['frames']} frames", flush=True)
     if rows:
         least = min(r["gpu_megacycles"] for r in rows)
