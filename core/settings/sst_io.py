@@ -58,7 +58,7 @@ SNAPSHOT_VERSION = 1
 # a backend that works on one GPU may not on another) and hardware acceleration
 # is runtime-owned. These keys remain canonical product settings, but SST
 # transport never carries them between machines. Retired refresh keys are rejected at the same
-# boundary rather than being duplicated between import and preview.
+# boundary.
 _SST_NON_IMPORTABLE_KEYS = frozenset({
     "display.refresh_sync",
     "display.refresh_adaptive",
@@ -206,9 +206,7 @@ def _project_import_state(
 ) -> Dict[str, Any]:
     """Project SST import into runtime-store shape without mutating the store.
 
-    Import and preview both use this function so their merge, coercion and
-    structured-root semantics cannot drift apart. A replace import begins from
-    the canonical profile store projection; omitted product values therefore
+    A replace import begins from the canonical profile store projection; omitted product values therefore
     reset to canonical defaults rather than forming a sparse shadow schema.
     """
 
@@ -333,7 +331,7 @@ def _project_import_state(
                for section in widgets_import.values())
     ):
         # replace_all bypasses the ordinary widgets-write seam. Apply the same
-        # assignment contract here, including preview, while style-only imports
+        # assignment contract here, while style-only imports
         # leave geometry metadata untouched.
         from core.settings.monitor_routes import (
             BINDINGS_KEY, current_screen_identities, reconcile_monitor_bindings,
@@ -541,7 +539,7 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
     """Coerce legacy flat SST snapshots into the canonical nested form.
 
     The SST input seam of the Visualizer load migrations (``core.settings.visualizer_migrations``): the
-    ``spotify_visualizer`` section and the Custom cache are migrated here, once, for an import, its preview and its
+    ``spotify_visualizer`` section and the Custom cache are migrated here, once, for an import and its
     category list; nothing after this migrates them."""
     normalized: Dict[str, Any] = {}
     # Read the complete incoming RAW profile before normalizing its mode-local

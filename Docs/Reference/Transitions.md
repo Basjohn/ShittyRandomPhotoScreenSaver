@@ -106,7 +106,7 @@ replacement returns transition-specific resources to the expected parked floor.
 
 - Direction and seed resolve before request admission. Renderers consume explicit immutable parameters; no per-frame
   Settings access or random choices. Random reserves its next session-memory choice on the preceding idle edge, with the
-  selected implementation and CPU run geometry prepared ahead of the next batch. Secondary displays' GL warm-up is
+  selected implementation and CPU run geometry prepared ahead of the next batch. Secondary displays' warm-up is
   spaced by 600 ms through the existing ThreadManager and a generation/seed fence. Only the same selected implementation
   and parameters are warmed, never the entire registry.
 - Ordinary multi-display transitions start 1,200 ms apart, while first-image/gentle-start publications retain their

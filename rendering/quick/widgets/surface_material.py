@@ -30,21 +30,6 @@ SURFACE_MATERIAL_LABELS: dict[str, str] = {
     "smoked": "Smoked",
 }
 
-# Continuous backdrop refresh spacing while a transition runs, per material (seconds of
-# render-thread time between refreshes; frames in between reuse the last backdrop). Chosen
-# by the measured worst-case staleness inside the cards (one full interval old, p99 of the
-# 8-bit difference, six transitions incl. 3D, tools/surface_material_capture.py --cadence):
-# at most ~12 levels. Glass (light blur) needs >=120 Hz, so it refreshes on every rendered
-# frame (never stale); Acrylic/Frosted/Smoked hold <=12 at 60 Hz; Mica <=9 at 20 Hz.
-# Docs/Architecture/Card_Surface_Materials.md section 6.
-TRANSITION_REFRESH_INTERVAL_S: dict[str, float] = {
-    "glass": 0.0,
-    "acrylic": 1.0 / 60.0,
-    "frosted": 1.0 / 60.0,
-    "smoked": 1.0 / 60.0,
-    "mica": 1.0 / 20.0,
-}
-
 
 def normalize_surface_material(value: object, *, allow_inherit: bool = False,
                                allow_theme: bool = False) -> str | None:
@@ -186,13 +171,6 @@ def achievement_pulse_child_backdrop_demand(
     return tuple(mode for mode in modes if mode not in {INHERIT, NORMAL})
 
 
-def transition_refresh_interval_s(materials) -> float:
-    """The backdrop refresh spacing a set of present materials needs (the smallest)."""
-
-    intervals = [TRANSITION_REFRESH_INTERVAL_S[m] for m in materials if m in TRANSITION_REFRESH_INTERVAL_S]
-    return min(intervals) if intervals else TRANSITION_REFRESH_INTERVAL_S["acrylic"]
-
-
 def surface_text_color() -> QColor:
     """The active Widget Theme's card text colour: the legibility layer's reference."""
 
@@ -266,11 +244,10 @@ def with_surface_material(style, widgets_config: Mapping[str, object] | None, wi
 
 __all__ = [
     "INHERIT", "NORMAL", "SURFACE_MATERIALS", "SURFACE_MATERIAL_LABELS", "THEME",
-    "TRANSITION_REFRESH_INTERVAL_S", "normalize_surface_material",
+    "normalize_surface_material",
     "achievement_pulse_child_backdrop_demand", "normalize_pulse_child_surface_mode",
     "resolve_achievement_pulse_child_surface_modes", "resolve_global_surface_material",
     "resolve_surface_material", "resolve_border_surface_mode", "resolve_header_surface_mode", "resolve_media_controls_surface_mode",
     "surface_text_color", "theme_surface_material",
-    "transition_refresh_interval_s",
     "with_surface_material",
 ]

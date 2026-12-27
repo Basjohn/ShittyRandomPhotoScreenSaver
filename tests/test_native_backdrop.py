@@ -108,8 +108,6 @@ def test_the_owner_takes_the_core_backdrop_on_the_native_background_backend(qt_a
         assert backdrop.calls == [("dimming", 0.3)]
         owner.note_background_changed()
         root.setWidth(500)                                   # geometry: the core follows the window itself
-        owner.set_transition_active(True)                    # no rate on the native core
-        owner.set_transition_active(False)
         assert backdrop.calls == [("dimming", 0.3)]
         root.setProperty("dimmingOpacity", 0.5)
         owner.note_background_changed()

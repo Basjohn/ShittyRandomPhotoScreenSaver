@@ -1282,10 +1282,6 @@ class QuickSceneController(QObject):
                 self._surface_backdrop_owner = owner
             else:
                 owner.wake()
-            owner.set_materials(materials)
-            background = self._background_item
-            if background is not None and background.transition_run is not None:
-                owner.set_transition_active(True)
             self._bind_surface_backdrop(owner.item)
             logger.info("[QUICK] Surface backdrop %s screen=%s materials=%s",
                         "created" if created else "woken", self._window.screen_index,
@@ -1296,8 +1292,6 @@ class QuickSceneController(QObject):
             self._bind_surface_backdrop(None)
             owner.park()
             logger.info("[QUICK] Surface backdrop parked screen=%s", self._window.screen_index)
-        elif owner is not None:
-            owner.set_materials(materials)
 
     def _bind_surface_backdrop(self, item: QQuickItem | None) -> None:
         host = self._ordinary_widget_host
@@ -2415,9 +2409,6 @@ class QuickSceneController(QObject):
                 (time.monotonic_ns() - current.start_ns) / 1_000_000.0,
             )
         self.background_item.set_transition_run(run)
-        owner = self._surface_backdrop_owner
-        if owner is not None:
-            owner.set_transition_active(run is not None)
         return True
 
     def set_visualizer_render_source(

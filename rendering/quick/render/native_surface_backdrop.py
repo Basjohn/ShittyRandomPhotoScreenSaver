@@ -6,14 +6,14 @@ while the owner's demand is above zero. Its ``item`` is the texture provider eve
 unchanged; before its first build, or while the window has no layer frame, the cards show their Normal fill (fail
 closed).
 
-It speaks the owner's side of the backdrop source (``request_refresh``, ``set_continuous``, ``set_parked``,
+It speaks the owner's side of the backdrop source (``request_refresh``, ``set_parked``,
 ``parked``, ``armed``):
 - ``request_refresh`` (the owner's one-shot edges: an image published, the dimming, the geometry, the owner made) only
   hands the core the dimming over the wallpaper (DisplayScene's ``backgroundDimming``; the core builds once when it
   changed). A new photo, a resize and a transition frame reach the pyramid through the layer itself, in the frame the
   layer draws them, never earlier from the GUI's edge (the photo's upload job may still be running then).
-- ``set_continuous`` keeps no rate: the pyramid follows every frame the layer draws (D7 point 3, measured against its
-  budget by ``native/core/python/backdrop_pyramid_check.py``).
+There is no rate: the pyramid follows every frame the layer draws, a transition's too (D7 point 3, measured against its
+budget by ``native/core/python/backdrop_pyramid_check.py``).
 
 GUI thread only. No timer, no frame request of its own.
 """
@@ -60,7 +60,6 @@ class NativeSurfaceBackdropSource:
         self.item = self._backdrop.item
         self.item.setObjectName("surfaceBackdropSource")   # the Python source's name: one backdrop item per display
         self._parked = False
-        self._continuous = False
         self._dimming: float | None = None
         self.request_refresh()
 
@@ -77,10 +76,6 @@ class NativeSurfaceBackdropSource:
         """Nothing is armed from the GUI: the core builds from the layer's own frames."""
         return False
 
-    @property
-    def continuous(self) -> bool:
-        return self._continuous
-
     def request_refresh(self) -> None:
         if self._parked or self._backdrop.destroyed:
             return
@@ -88,10 +83,6 @@ class NativeSurfaceBackdropSource:
         if dimming != self._dimming:
             self._dimming = dimming
             self._backdrop.set_dimming(dimming)
-
-    def set_continuous(self, active: bool, min_interval_s: float) -> None:
-        del min_interval_s   # D7 point 3: every layer frame, no rate on the native core
-        self._continuous = bool(active)
 
     def set_parked(self, parked: bool) -> None:
         parked = bool(parked)

@@ -2211,7 +2211,6 @@ class CacheLogFilter(_TaggedFamilyFilter):
     _FAMILY = LOG_FAMILY_CACHE
     _MESSAGE_TOKENS = (
         "[CACHE]",
-        "[GL CACHE]",
         "[RSS_CACHE]",
     )
 
