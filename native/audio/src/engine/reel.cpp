@@ -13,6 +13,7 @@ constexpr int64_t kFallMs = 30;     // from a song's level down to the next one'
 constexpr int64_t kRiseMs = 5;      // up from the last one's: nothing clicks, and an attack at once loses half a dB
 constexpr int64_t kThereMs = 100;   // of a track must be there before it comes in over another one
 constexpr int64_t kKeptSeconds = 1; // of what has come out: back() may go there
+constexpr double kApart = 400.0;    // dB a second: Night Mode's way from a song to one that does not belong to it
 
 uint8_t depthOf(const Format &format)
 {
@@ -104,6 +105,12 @@ int64_t Reel::placeOf(const Strand &strand, int64_t frame) const
     return strand.begins - floorOf(strand.shift - frame * strand.up(), strand.down());
 }
 
+// And the one that is nearest to it.
+int64_t Reel::nearestOf(const Strand &strand, int64_t frame) const
+{
+    return strand.begins + floorOf(2 * (frame * strand.up() - strand.shift) + strand.down(), 2 * strand.down());
+}
+
 Reel::Meeting Reel::meeting()
 {
     Meeting found;
@@ -114,7 +121,7 @@ Reel::Meeting Reel::meeting()
     const Cue &next = next_.front();
     const int64_t up = last.up(), down = last.down();
     found.end = placeOf(last, end);
-    found.nearest = last.begins + floorOf(2 * (end * up - last.shift) + down, 2 * down);
+    found.nearest = nearestOf(last, end);
     // A filter is fed ahead of what has come out of it.
     const int64_t fed = last.resampler ? (kMost + last.resampler->reach()) * up / down + 1 : 0;
     if (chains()) {
@@ -364,12 +371,77 @@ double Reel::seenAt(const Part &part, int64_t place) const
 // Its number has become known, or is another one: from the next frame on it goes over to it.
 void Reel::turn(Part &part, const Cue &cue)
 {
-    part.cue.whole = cue.whole;
+    part.cue.night = cue.night;
+    part.cue.since = cue.since;
+    part.cue.goesOn = cue.goesOn;
     if (part.cue.seen == cue.seen)
         return;
     part.was = { seenAt(part, place_), part.cue.seen.loudness };
     part.turns = place_;
     part.cue.seen = cue.seen;
+}
+
+// The strands that are heard at a place. At a join without a gap that is only one of the two: the other's filter rings before
+// it or behind it, and goes with that one.
+size_t Reel::voices(int64_t place, const Strand *(&found)[kVoices]) const
+{
+    size_t all = 0;
+    for (size_t i = 0; i < strands_.size() && all < kVoices; ++i) {
+        const Strand &strand = strands_[i], *const next = i + 1 < strands_.size() ? &strands_[i + 1] : nullptr;
+        if (strand.closes <= place || strand.begins > place || (all > 0 && strand.joined && strand.parts.front().named > place)
+            || (next && next->joined && next->closes > place && next->parts.front().named <= place))
+            continue;
+        found[all++] = &strand;
+    }
+    return all;
+}
+
+// A song's own plan says it. Where music goes on from one song to the next, the way over between the two plans lies in the
+// quieter one, as inside a plan. While songs lie over each other there is one gain for all of them, with which they are
+// together as loud as if each had its own: a plan halves how unlike the places are, so its gain tells how loud one is.
+NightAim Reel::night(int64_t place) const
+{
+    const Strand *found[kVoices];
+    const size_t all = voices(place, found);
+    NightAim aim;
+    aim.isHeard = all > 0;
+    double wanted = 0.0, is = 0.0;
+    for (size_t i = 0; i < all; ++i) {
+        const Strand &strand = *found[i];
+        const size_t which = strand.heard(place);
+        const Part &part = strand.parts[which];
+        const double rate = part.cue.deck->format().rate;
+        const double second = part.cue.since + (strand.frame(place) - double(part.first - part.from)) / rate;
+        const NightPlan::Level level = part.cue.night ? part.cue.night->at(second) : NightPlan::Level {};
+        if (all > 1) {
+            const double weight = strand.level(place), soft = std::pow(10.0, -level.gain / 10.0);
+            wanted += weight * weight * soft, is += weight * weight * soft * soft;
+            continue;
+        }
+        const auto after = [&](double seconds) { return place + int64_t(std::min(seconds * rate_, double(kNever / 2))); };
+        aim = { level.gain, after(level.until - second) - 1, part.cue.join.kind == Join::Kind::Crossfade ? -1 : part.named,
+                part.cue.goesOn ? NightPlan::kPace : kApart };
+        const Cue *next = nullptr;
+        int64_t comes = kNever;
+        if (which + 1 < strand.parts.size()) {
+            next = &strand.parts[which + 1].cue, comes = strand.parts[which + 1].named;
+        } else if (&strand != &strands_.back()) {
+            const Strand &other = (&strand)[1];
+            next = &other.parts.front().cue, comes = other.joined ? other.parts.front().named : other.begins;
+        } else if (const int64_t end = next_.empty() ? -1 : endOf(strand); end >= 0) {
+            next = &next_.front(), comes = chains() ? placeOf(strand, end) : nearestOf(strand, end);
+        }
+        aim.until = std::min(aim.until, comes);
+        if (next && next->night && next->join.kind != Join::Kind::Crossfade) {
+            const double pace = next->goesOn ? NightPlan::kPace : kApart, then = next->night->at(next->since).gain;
+            const double most = then + pace * double(comes - place) / rate_;
+            aim.until = most < aim.gain ? place : std::min(aim.until, after((most - aim.gain) / pace) - 1);
+            aim.gain = std::min(aim.gain, most);
+        }
+    }
+    if (all > 1)
+        aim.gain = 10.0 * std::log10(wanted / is), aim.until = place;
+    return aim;
 }
 
 // What the next frames have to be multiplied by for the Visualizers. Of one song that is its level for them against the
@@ -384,18 +456,12 @@ void Reel::share(double *to, int64_t count) const
         double begins, ends; // in the strand's frames
         Yield heard;
     };
-    Voice voices[8];
-    size_t all = 0;
+    const Strand *found[kVoices];
+    Voice sounds[kVoices];
+    const size_t all = voices(place_, found);
     bool moving = false;
-    for (size_t i = 0; i < strands_.size() && all < std::size(voices); ++i) {
-        const Strand &strand = strands_[i], *const next = i + 1 < strands_.size() ? &strands_[i + 1] : nullptr;
-        if (strand.closes <= place_ || strand.begins > place_)
-            continue;
-        // At a join without a gap only one is heard. The other's filter rings before it or behind it, and goes with that one.
-        if (all > 0 && strand.joined && strand.parts.front().named > place_)
-            continue;
-        if (next && next->joined && next->closes > place_ && next->parts.front().named <= place_)
-            continue;
+    for (size_t i = 0; i < all; ++i) {
+        const Strand &strand = *found[i];
         const size_t which = strand.heard(place_);
         const Part &part = strand.parts[which];
         Voice voice { &strand, &part, neighbours(strand, which), double(part.first - part.from), 0.0, {} };
@@ -407,12 +473,12 @@ void Reel::share(double *to, int64_t count) const
         moving = moving || part.turns + rate_ * kFallMs / 1000 > place_
             || (before && strand.frame(place_) - voice.begins < double(voice.heard.rise))
             || (behind && voice.ends - strand.frame(place_ + count) < double(voice.heard.fall));
-        voices[all++] = voice;
+        sounds[i] = voice;
     }
     const auto at = [&](int64_t place) {
         double wanted = 0.0, is = 0.0;
         for (size_t i = 0; i < all; ++i) {
-            const auto &[strand, part, beside, begins, ends, yielding] = voices[i];
+            const auto &[strand, part, beside, begins, ends, yielding] = sounds[i];
             const double since = strand->frame(place) - begins, left = ends - strand->frame(place);
             const double own = seenAt(*part, place), gain = own / part->cue.map.quieter();
             const auto against = [&](const Part &other) { return seenAt(other, place) / other.cue.map.quieter() / gain; };
@@ -533,9 +599,6 @@ Reel::Name Reel::nameOf(int64_t place) const
         name.frame = deck.song()->toSong(deck.part(), name.frame);
         name.seen = place < is->turns ? is->was : is->cue.seen;
         name.quieter = is->cue.map.quieter();
-        name.gain = is->cue.gain();
-        name.whole = is->cue.whole;
-        name.goesOn = is->cue.goesOn;
         if (place < is->turns)
             name.until = std::min(name.until, is->turns);
     }

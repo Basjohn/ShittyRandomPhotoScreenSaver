@@ -19,6 +19,7 @@ struct Measurement {
     double mixture = 0.0;           // the same on two speakers, with every channel at its full weight
     // The lowest and the highest value of every place, in 127ths of `peak`.
     std::vector<int8_t> waveform;
+    std::vector<uint8_t> line;      // how loud it is and how high it goes in every half second (Meter::line)
     Digest::Value packets {};       // of all packets in the file. A tag or another name changes nothing of it
     int64_t frames = 0;             // as the player counts them: at the rate the song begins with
     CodecId codec = CodecId::Pcm;

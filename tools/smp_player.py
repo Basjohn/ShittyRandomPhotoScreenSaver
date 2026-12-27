@@ -9,7 +9,8 @@ its own until it is played again.
 It opens the sound device on Play and on nothing else, shares it with every other program and lets go of it three seconds
 after a Pause. The volume begins at -20 dB every time, and the core lets it rise slowly, however fast the hand. A curve
 of the equalizer never makes a song's loudest place louder: it makes everything else quieter. Night Mode turns loud
-places down and quiet ones up. Skip PC effects goes past the equalizer, the leveling and whatever else the PC does to its
+places down and quiet ones up, by a plan of the whole song: it is there as soon as the song has been measured, and until
+then nothing is done. Skip PC effects goes past the equalizer, the leveling and whatever else the PC does to its
 sound, for this player alone and where the device offers it; what the device itself does stays. The module that can do this
 is the window's own (``_srpss_audio_listener``); it comes with every build of the audio core (``python
 tools/github_remote_build.py run --target audio_module``).
@@ -167,7 +168,7 @@ class Songs:
                 found = done.result()
                 if found["format"]["rate"]:
                     self.measured[track] = found
-                    self.send("measured", track=track, measured={key: found[key] for key in ("loudness", "peak", "mixture")})
+                    self.send("measured", track=track, measured={key: found[key] for key in ("loudness", "peak", "mixture", "line")})
 
     def read(self) -> None:
         """What has become of everything, and the next file for the engine when it has none behind the one it plays."""

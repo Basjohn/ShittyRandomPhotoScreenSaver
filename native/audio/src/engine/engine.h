@@ -50,6 +50,7 @@ struct Command {
     // would, if the file has none. Measured: the same, known only now. A song of which something was heard keeps its gain
     // until it is played anew, and only the Visualizers go over to the number.
     Loudness measured {};
+    std::vector<uint8_t> line {}; // beside it, the song's loudness line (Meter::line). Empty: nobody has it
 };
 
 // What must not be lost: every command's answer and every track's end. `serial` rises by one from result to result.
@@ -163,6 +164,7 @@ private:
     Cue cue(const std::shared_ptr<Deck> &deck, bool together);
     SpeakerMap mapOf(const Deck &deck) const;
     Gain gainFor(const Deck &deck, const SpeakerMap &map) const;
+    std::shared_ptr<const NightPlan> nightFor(const Deck &deck, const Cue &cue, const Loudness &said) const;
     Treatment treatment();
     void reap();
     void report(Result::Kind kind, uint64_t of, Reason reason = {});
@@ -190,7 +192,6 @@ private:
     Treatment through_;
     std::shared_ptr<const Equalizer> equalizer_; // the newest curve's, for the stream it was last asked for
     std::shared_ptr<const Staging> staging_;     // and so for the room
-    std::shared_ptr<const Night> night_;         // and for Night Mode
     Curve curve_;
     std::vector<std::shared_ptr<const RateFilter>> filters_; // the last ones that were needed
     std::shared_ptr<Ring> ring_; // null: nobody wants to see the sound

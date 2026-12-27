@@ -868,6 +868,45 @@ TEST(a_step_back_in_a_room_gives_the_same_numbers_again)
     }
 }
 
+TEST(a_room_looks_no_further_ahead_than_the_reel_can_go_back)
+{
+    const auto widest = [] {
+        Room room = with(Upmix::Surround, 40.0, RoomKind::Seven);
+        room.places[0].distance = 12.3;
+        return room;
+    }();
+    double furthest_ = 0.0;
+    for (const uint32_t rate : { 8000u, 11025u, 22050u, 32000u, 44100u, 48000u, 88200u, 96000u, 176400u, 192000u, 384000u, 768000u }) {
+        const Staging staging(widest, of(rate, 8, kSeven));
+        const Limiter limiter(rate, 8);
+        furthest_ = std::max(furthest_, 0.5 + double(staging.ahead() + limiter.ahead()) / rate); // half a second is mixed
+    }
+    note("the mixer goes back by " + shown(1000.0 * furthest_, 0) + " ms at most");
+    CHECK(furthest_ < 1.0);
+    // A song that ended in between is still there after a step back.
+    const Row row({ stereo(playing(48000, 3.0), 48000), stereo(playing(48000, 3.0, 0.5), 48000) });
+    const Format format = of(48000, 8, kSeven);
+    std::vector<Cue> cues = row.cues;
+    cues[1].join = { Join::Kind::Crossfade, 0.02 };
+    const Treatment treatment { nullptr, std::make_shared<const Staging>(widest, format) };
+    Finish finish(format, kSecond / 2);
+    Random random(5);
+    finish.begin(cues, 0, treatment);
+    const Numbers once = mixOn(finish, random, 7 * kSecond);
+    for (int i = 0; i < 4; ++i) {
+        const int64_t place = 3 * kSecond - 1000 * i - 1100, reached = place + kSecond / 2 - 10;
+        const Case at_("back to " + std::to_string(place));
+        finish.begin(cues, 0, treatment);
+        mixOn(finish, random, reached);
+        CHECK(finish.holds() == 2);
+        cues[1].join.seconds += 1e-9; // nothing that is heard, but the reel has to go back, too
+        CHECK(finish.change(cues, treatment));
+        finish.back(place);
+        const Numbers got = mixOn(finish, random, kSecond);
+        CHECK(std::equal(got.begin(), got.end(), once.begin() + place * 8));
+    }
+}
+
 TEST(what_is_still_on_its_way_to_a_speaker_when_the_last_song_ends_fades)
 {
     // A tone to the last frame, and a speaker that is 20 ms nearer than the others.

@@ -7,8 +7,6 @@ namespace srpss_audio {
 namespace {
 constexpr int64_t kStep = Limiter::kMostFed;
 constexpr int64_t kNoted = kStep; // what is remembered is noted every so many frames
-constexpr int64_t kWeighed = 128;
-constexpr double kGoesOver = 1.0; // dB a second
 static_assert(kStep == Stage::kMostFed);
 
 // The limiter, too, has to know for a while how loud a new treatment makes the sound.
@@ -20,8 +18,8 @@ Finish::Finish(const Format &stream, int64_t ahead)
     : stream_(stream), room_(mostKept(stream.rate) + kNoted + ahead + stream.rate / 2 + 2 * kStep),
       limiter_(stream.rate, stream.channels),
       kept_(size_t(room_) * stream.channels), seen_(kept_.size()), shares_(size_t(room_), 1.0), depths_(size_t(room_)),
-      own_(size_t(room_)), levels_(size_t(room_)), wholes_(size_t(room_ / kWeighed + 2)), work_(size_t(kStep) * stream.channels),
-      shown_(work_.size()), heard_(work_.size()), changed_(size_t(kStep))
+      own_(size_t(room_)), levels_(size_t(room_)), work_(size_t(kStep) * stream.channels),
+      shown_(work_.size()), changed_(size_t(kStep))
 {
 }
 
@@ -34,11 +32,12 @@ int64_t Finish::warmth() const
 void Finish::begin(std::vector<Cue> row, int64_t frame, Treatment treatment)
 {
     treatment_ = std::move(treatment);
-    reel_ = std::make_unique<Reel>(std::move(row), frame, stream_, std::max(warmth(), treatment_.night ? treatment_.night->warmth() : 0));
+    isNight_ = row.front().night != nullptr;
+    reel_ = std::make_unique<Reel>(std::move(row), frame, stream_, warmth());
     held_ = 0;
     anew_ = turns_ = false;
     place_ = reel_->begins();
-    night_.begin(treatment_.night, room_);
+    night_.begin(stream_.rate, room_);
     start(0);
 }
 
@@ -61,7 +60,10 @@ double *Finish::noted(int64_t place)
 
 bool Finish::change(std::vector<Cue> row, Treatment treatment)
 {
-    turns_ = turns_ || treatment.night != treatment_.night;
+    const bool isNight = row.front().night != nullptr, isSwitched = isNight != isNight_;
+    isNight_ = isNight;
+    turns_ = turns_ || isSwitched;
+    night_.change(isSwitched);
     cold_ = cold_ || treatment.equalizer != treatment_.equalizer || treatment.staging != treatment_.staging;
     treatment_ = std::move(treatment);
     anew_ = reel_->change(std::move(row)) || anew_;
@@ -87,7 +89,7 @@ void Finish::back(int64_t place)
         reel_->back(held_);
         anew_ = false;
     }
-    night_.back(treatment_.night, place, held_);
+    night_.back(place);
     turns_ = false;
     place_ = place;
     // What lies behind the limiter is known up to `from`, less what the stage before it looks ahead.
@@ -119,30 +121,7 @@ void Finish::pull(int64_t until)
             return;
         std::fill_n(depths_.data() + at, piece.frames, piece.depth);
         std::fill_n(own_.data() + at, piece.frames, uint8_t(piece.own));
-        weigh(piece.frames);
         held_ += piece.frames;
-    }
-}
-
-Finish::Whole &Finish::whole(int64_t place) { return wholes_[size_t(place / kWeighed) % wholes_.size()]; }
-
-// Notes for the frames that come next how loud the music is meant to be there. What is learned of a song while it plays, or
-// changes where one goes on in the next, comes slowly.
-void Finish::weigh(int64_t count)
-{
-    Reel::Name name;
-    for (int64_t at = (held_ + kWeighed - 1) / kWeighed * kWeighed, until = at; at < held_ + count; at += kWeighed) {
-        if (at >= until) {
-            name = reel_->nameOf(at);
-            until = name.until;
-        }
-        const Whole &before = whole(std::max<int64_t>(at - kWeighed, 0));
-        Whole is { name.track, name.whole, name.gain };
-        if (at > 0 && (before.track == is.track || name.goesOn)) {
-            const double most = kGoesOver * double(kWeighed) / double(stream_.rate);
-            is.loudness = std::clamp(is.loudness, before.loudness - most, before.loudness + most);
-        }
-        whole(at) = is;
     }
 }
 
@@ -159,17 +138,6 @@ void Finish::copy(double *to, int64_t place, int64_t count) const
         to += size_t(there) * stream_.channels;
         place += there;
         left -= there;
-    }
-}
-
-// Night Mode hears so much that it knows what to do with the frames before `until`.
-void Finish::listen(int64_t until)
-{
-    while (night_.needs(until)) {
-        const int64_t place = night_.heard();
-        copy(heard_.data(), place, night_.step());
-        const Whole &is = whole(place);
-        night_.hear(heard_.data(), is.loudness + 20.0 * std::log10(is.gain));
     }
 }
 
@@ -226,8 +194,8 @@ int64_t Finish::feed(int64_t most, bool first)
         stage_->pass(memory_.data() + ofCurves(), work_.data(), own_.data() + at, count, fed_);
     if (!memory_.empty() && (fed_ + count) % kNoted == 0)
         std::copy(memory_.begin(), memory_.end(), noted(fed_ + count));
-    listen(fed_ - staged() + count);
-    night_.pass(work_.data(), stream_.channels, count, fed_ - staged());
+    night_.pass(work_.data(), stream_.channels, count, fed_ - staged(),
+                [this](int64_t place) { return place < held_ ? reel_->night(place) : NightAim { .isHeard = false }; });
     limiter_.pass(work_.data(), count, changed_.data(), first ? levels_.data() + at : nullptr);
     fed_ += count;
     return count;
@@ -271,11 +239,10 @@ Finish::Piece Finish::mix(double *to, uint8_t *depths, float *seen, int64_t want
 bool Finish::enough(int64_t wanted)
 {
     // What nobody else hears comes as it can: it may be more than a deck unpacks ahead.
-    const int64_t night = night_.ahead();
-    pull(place_ + night);
-    for (const int64_t until = std::min(place_, reel_->over() ? held_ : held_ - night); fed_ < until;)
+    pull(place_);
+    for (const int64_t until = std::min(place_, held_); fed_ < until;)
         feed(until - fed_, true);
-    if (held_ < place_ + night)
+    if (held_ < place_)
         return reel_->over();
     const int64_t missing = place_ + wanted + looks() - held_;
     return missing <= 0 || reel_->enough(missing);

@@ -227,14 +227,26 @@ bool roomOf(PyObject *record, Room &room)
     return true;
 }
 
-// What Measure.run() has found out of a song, as the gain a tag would have.
-bool measuredOf(PyObject *record, Loudness &measured)
+// What Measure.run() has found out of a song: as the gain a tag would have, and the line as it is.
+bool measuredOf(PyObject *record, Loudness &measured, std::vector<uint8_t> &line)
 {
-    static const char *const known[] = { "loudness", "peak", "mixture", "album", "album_peak", nullptr };
-    PyObject *loudness = Py_None, *album = Py_None;
-    if (!entriesOf(record, "what was measured", "|OddOd:measured", known, &loudness, &measured.track.peak, &measured.mixture, &album,
-                   &measured.album.peak))
+    static const char *const known[] = { "loudness", "peak", "mixture", "album", "album_peak", "line", nullptr };
+    PyObject *loudness = Py_None, *album = Py_None, *halves = Py_None;
+    if (!entriesOf(record, "what was measured", "|OddOdO:measured", known, &loudness, &measured.track.peak, &measured.mixture, &album,
+                   &measured.album.peak, &halves))
         return false;
+    if (halves != Py_None) {
+        char *bytes = nullptr;
+        Py_ssize_t count = 0;
+        if (PyBytes_AsStringAndSize(halves, &bytes, &count) != 0)
+            return false;
+        if (count % 2 != 0) {
+            PyErr_SetString(PyExc_ValueError, "a loudness line has two bytes for every half second");
+            return false;
+        }
+        const auto *const first = reinterpret_cast<const uint8_t *>(bytes);
+        line.assign(first, first + count);
+    }
     for (const auto &[value, level] : { std::pair { loudness, &measured.track }, std::pair { album, &measured.album } }) {
         const double is = value == Py_None ? -18.0 : PyFloat_AsDouble(value);
         if (is == -1.0 && PyErr_Occurred())
@@ -266,6 +278,7 @@ PyObject *command(PyObject *self, PyObject *args, PyObject *names)
     int on = 0, alone = 0, press = 0, night = 0, raw = 0;
     Wishes wishes;
     Loudness measured;
+    std::vector<uint8_t> line;
     if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpspKsdsdpOOOpp:command", const_cast<char **>(known), &number, &kind, &track,
                                      &frame, &path, &level, &on, &device, &alone, &after, &gain, &wishes.more, &join,
                                      &wishes.seconds, &press, &equalizer, &speakers, &record, &night, &raw))
@@ -276,14 +289,14 @@ PyObject *command(PyObject *self, PyObject *args, PyObject *names)
     Command::Kind which {};
     if (!meant(kind, kKinds, "command", which) || !meant(gain, kLevelings, "gain", wishes.leveling)
         || !meant(join, kJoins, "join", wishes.join) || (equalizer != Py_None && !equalizingOf(equalizer, wishes.equalizer))
-        || (speakers != Py_None && !roomOf(speakers, wishes.room)) || (record != Py_None && !measuredOf(record, measured)))
+        || (speakers != Py_None && !roomOf(speakers, wishes.room)) || (record != Py_None && !measuredOf(record, measured, line)))
         return nullptr;
     if (press && which != Command::Kind::Play) {
         PyErr_SetString(PyExc_ValueError, "a press is one on Play");
         return nullptr;
     }
     Command order { number, which, track, frame, nullptr, level, on != 0, 
-                    { .device = device, .alone = alone != 0, .raw = raw != 0 }, after, wishes, measured };
+                    { .device = device, .alone = alone != 0, .raw = raw != 0 }, after, wishes, measured, std::move(line) };
     if (path != Py_None) {
         PyObject *bytes = nullptr; // the name as the system has it, so that every file can be named
         if (!PyUnicode_FSConverter(path, &bytes))
@@ -465,12 +478,13 @@ PyMethodDef methods[] = {
       "- track (track, path, frame, measured). Without a path: the one with this number that follows already;\n"
       "- next (track, path, after, on, measured): it follows the track after, in place of all that followed that before. on:\n"
       "  the music goes on from one to the other, so nothing but a gapless join will do. Without a path nothing follows.\n"
-      "  measured: None or dict(loudness=None, peak=0, mixture=0, album=None, album_peak=0), what Measure.run() has found out\n"
-      "  of this song and album_loudness() of its album, None or 0 where nobody knows. It counts where a tag for the loudness\n"
-      "  would, if the file has none or one that is more than 6 dB too loud, and the state's gain then has the source\n"
-      "  'measured';\n"
-      "- measured (track, measured): the same, known only now. If nothing of the song was heard yet, it is as if it had come\n"
-      "  with it. Else its gain stays what it is until it is played anew, and only the Visualizers go over to it;\n"
+      "  measured: None or dict(loudness=None, peak=0, mixture=0, album=None, album_peak=0, line=None), what Measure.run() has\n"
+      "  found out of this song and album_loudness() of its album, None or 0 where nobody knows. It counts where a tag for\n"
+      "  the loudness would, if the file has none or one that is more than 6 dB too loud, and the state's gain then has the\n"
+      "  source 'measured'. From the line Night Mode is planned;\n"
+      "- measured (track, measured): the same, known only now, all of it. If nothing of the song was heard yet, it is as if it\n"
+      "  had come with it. Else its gain stays what it is until it is played anew, and only the Visualizers and Night Mode go\n"
+      "  over to it;\n"
       "- seek (frame, and track if no other one is meant);\n"
       "- volume (level, 0 to 1, what every number is multiplied by; it grows louder by 20 dB a second at most, whoever asks\n"
       "  for it), mute (on);\n"
@@ -485,8 +499,9 @@ PyMethodDef methods[] = {
       "  the bass speaker, or to the front pair if there is none. boosted: the amplifier makes that channel 10 dB louder.\n"
       "  upmix: off, everywhere or surround. balance: -1, all to the left, to 1. crossfeed: 0 to 1, with two speakers only.\n"
       "  What that takes of the loudness comes back as far as the volume has room for it.\n"
-      "  night: inside a song loud places are turned down and quiet ones up, for listening at low volume. It comes and goes\n"
-      "  within a second).\n"
+      "  night: inside a song loud places are turned down and quiet ones up, for listening at low volume. It is planned from\n"
+      "  the song's line before anything is heard: one level for each section, which moves only where the song itself changes.\n"
+      "  A song without a line has one level all the way. It comes and goes within a second).\n"
       "  All of it holds for this and every later song, and what is left out is as here;\n"
       "- output (device, '' for wherever the system plays; alone, whether it is ours alone; raw, whether the sound goes past\n"
       "  the system's effects, as an equalizer or a leveling of the loudness. It stays shared, and what the device itself does\n"

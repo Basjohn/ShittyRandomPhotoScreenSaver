@@ -1169,6 +1169,13 @@
     "test": "a_jump_in_a_song_of_another_rate_is_as_exact"
   },
   {
+    "name": "speakers: the reel can go back as far as they and the limiter look ahead",
+    "file": "src/engine/reel.cpp",
+    "code": "constexpr int64_t kKeptSeconds = 1;",
+    "without": "constexpr double kKeptSeconds = 0.55;",
+    "test": "a_room_looks_no_further_ahead_than_the_reel_can_go_back"
+  },
+  {
     "name": "speakers: a sum never becomes too loud",
     "file": "src/sound/speakers.cpp",
     "code": "        value /= most;",
@@ -2529,8 +2536,8 @@
   {
     "name": "equalizer: behind a jump it has heard what lies before",
     "file": "src/engine/finish.cpp",
-    "code": "std::max(warmth(), treatment_.night ?",
-    "without": "std::max(int64_t(0), treatment_.night ?",
+    "code": "stream_, warmth());",
+    "without": "stream_, 0);",
     "test": "nothing_begins_anew_at_a_join_or_in_the_middle_of_a_song"
   },
   {
@@ -3038,151 +3045,214 @@
     "test": "night_mode_halves_how_unlike_the_places_of_a_song_are"
   },
   {
-    "name": "night: the ear decides what is loud",
+    "name": "night: a cut has a price",
     "file": "src/sound/night.cpp",
-    "code": "ear_.pass(remembered, squares, frames, step_);",
-    "without": "for (int64_t i = 0; i < step_ * stream.channels; ++i)\n        squares[i % stream.channels] += frames[i] * frames[i];",
-    "test": "all_channels_get_one_gain_and_the_ear_decides"
+    "code": "constexpr double kPrice = 100.0;",
+    "without": "constexpr double kPrice = 1.0;",
+    "test": "what_is_shorter_than_a_section_and_what_nobody_would_tell_apart_moves_nothing"
+  },
+  {
+    "name": "night: no section is shorter than eight seconds",
+    "file": "src/sound/night.cpp",
+    "code": "constexpr size_t kLeast = 16;",
+    "without": "constexpr size_t kLeast = 8;",
+    "test": "what_is_shorter_than_a_section_and_what_nobody_would_tell_apart_moves_nothing"
+  },
+  {
+    "name": "night: neighbours that nobody would tell apart are one",
+    "file": "src/sound/night.cpp",
+    "code": "constexpr double kAlike = 1.5;",
+    "without": "constexpr double kAlike = 0.2;",
+    "test": "what_is_shorter_than_a_section_and_what_nobody_would_tell_apart_moves_nothing"
+  },
+  {
+    "name": "night: a long song is planned as fast as it is long",
+    "file": "src/sound/night.cpp",
+    "code": "constexpr size_t kLongest = 600;",
+    "without": "constexpr size_t kLongest = 1000000;",
+    "test": "a_mix_of_ten_hours_is_planned_in_a_moment"
+  },
+  {
+    "name": "night: a lift ends where the highest value would reach the limiter",
+    "file": "src/sound/night.cpp",
+    "code": "std::min(gain * share, std::max(room, 0.0))",
+    "without": "std::min(gain * share, std::max(room, 1e3))",
+    "test": "a_quiet_section_is_lifted_until_its_highest_value_would_reach_the_limiter"
+  },
+  {
+    "name": "night: what else raises the song counts for that",
+    "file": "src/sound/night.cpp",
+    "code": "gainFor(quieter, kRoom - raised - halves",
+    "without": "gainFor(quieter, kRoom - 0.0 * raised - halves",
+    "test": "a_quiet_section_is_lifted_until_its_highest_value_would_reach_the_limiter"
+  },
+  {
+    "name": "night: the engine says how much that is",
+    "file": "src/engine/engine.cpp",
+    "code": "wish.raised = decibels(cue.gain() * ",
+    "without": "wish.raised = decibels(",
+    "test": "a_quiet_section_is_lifted_until_its_highest_value_would_reach_the_limiter"
   },
   {
     "name": "night: quiet places are lifted by 12 dB at most",
     "file": "src/sound/night.cpp",
-    "code": "std::min(gain, kMostUp)",
-    "without": "gain",
-    "test": "silence_is_not_lifted_and_a_song_still_ends"
+    "code": "constexpr double kMost = 12.0;",
+    "without": "constexpr double kMost = 20.0;",
+    "test": "silence_is_not_lifted_and_a_song_dies_away_as_it_was_mixed"
   },
   {
     "name": "night: what is nearly silent is lifted less",
     "file": "src/sound/night.cpp",
-    "code": " * std::clamp((loud - kSilent) / (kQuiet - kSilent), 0.0, 1.0)",
-    "without": "",
-    "test": "silence_is_not_lifted_and_a_song_still_ends"
+    "code": "constexpr double kQuiet = -30.0;",
+    "without": "constexpr double kQuiet = -41.9;",
+    "test": "silence_is_not_lifted_and_a_song_dies_away_as_it_was_mixed"
   },
   {
-    "name": "night: in silence the lift goes",
+    "name": "night: in silence the lift goes where nobody hears it",
     "file": "src/sound/night.cpp",
-    "code": " * (1.0 - tired)",
-    "without": "",
-    "test": "silence_is_not_lifted_and_a_song_still_ends"
+    "code": "quieter >= -kSilent };",
+    "without": "quieter >= 1e9 };",
+    "test": "silence_is_not_lifted_and_a_song_dies_away_as_it_was_mixed"
   },
   {
-    "name": "night: a pause says nothing about how loud the song is",
+    "name": "night: a song dies away as it was mixed",
     "file": "src/sound/night.cpp",
-    "code": "if (still < double(pause_)) {",
-    "without": "if (still < double(pause_) || weight > 0.0) {",
-    "test": "a_pause_lifts_nothing_and_what_comes_behind_it_counts_by_itself"
+    "code": "constexpr double kDies = 10.0;",
+    "without": "constexpr double kDies = 300.0;",
+    "test": "silence_is_not_lifted_and_a_song_dies_away_as_it_was_mixed"
   },
   {
-    "name": "night: behind a pause everything counts by itself",
+    "name": "night: from level to level at 3 dB a second",
+    "file": "src/sound/night.h",
+    "code": "static constexpr double kPace = 3.0;",
+    "without": "static constexpr double kPace = 6.0;",
+    "test": "night_mode_gives_every_section_of_a_song_one_level"
+  },
+  {
+    "name": "night: the way over lies in the quieter section",
     "file": "src/sound/night.cpp",
-    "code": "        slow *= rests_;\n        weight *= rests_;\n",
-    "without": "",
-    "test": "a_pause_lifts_nothing_and_what_comes_behind_it_counts_by_itself"
+    "code": "one.gain : std::min(one.gain, other.gain);",
+    "without": "one.gain : std::max(one.gain, other.gain);",
+    "test": "night_mode_gives_every_section_of_a_song_one_level"
   },
   {
-    "name": "night: a sudden loud place is loud at once",
+    "name": "night: a lift that has no time turns back earlier",
     "file": "src/sound/night.cpp",
-    "code": "std::max(decibels(slow / weight), decibels(quick) - kSudden)",
-    "without": "decibels(slow / weight)",
-    "test": "a_sudden_loud_place_is_caught_before_it_comes"
-  },
-  {
-    "name": "night: it goes down before a loud place begins",
-    "file": "src/sound/night.cpp",
-    "code": "sum += asked_[size_t(i) % asked_.size()];",
-    "without": "sum += asked_[size_t(first) % asked_.size()];",
-    "test": "a_sudden_loud_place_is_caught_before_it_comes"
-  },
-  {
-    "name": "night: between two steps the gain goes on a straight line",
-    "file": "src/sound/night.cpp",
-    "code": "const double now = from + (to - from) * (double(since + i) / double(length));",
-    "without": "const double now = double(since + i) < 0.0 ? to : from;",
-    "test": "night_mode_comes_and_goes_without_a_step"
-  },
-  {
-    "name": "night: another song that comes after all brings no step",
-    "file": "src/sound/night.cpp",
-    "code": "                next.gain = std::clamp(next.gain, before.gain - night_->most_, before.gain + night_->most_);\n",
-    "without": "                next.gain += 0.0 * before.gain;\n",
-    "test": "another_song_that_comes_after_all_moves_the_gain_without_a_step"
-  },
-  {
-    "name": "night: another song that comes after all is heard anew",
-    "file": "src/sound/night.cpp",
-    "code": "        heard_ = held / kNoted * kNoted;\n        std::copy_n(noted(heard_), memory_.size(), memory_.begin());\n",
-    "without": "",
-    "test": "another_song_that_comes_after_all_moves_the_gain_without_a_step"
-  },
-  {
-    "name": "night: what it remembered is noted",
-    "file": "src/sound/night.cpp",
-    "code": "    if (heard_ % kNoted == 0)\n        std::copy(memory_.begin(), memory_.end(), noted(heard_));\n    give();",
-    "without": "    give();",
-    "test": "another_song_that_comes_after_all_moves_the_gain_without_a_step"
-  },
-  {
-    "name": "night: it comes within a second",
-    "file": "src/sound/night.cpp",
-    "code": "std::min(before.share + night_->turns_, 1.0)",
-    "without": "1.0",
-    "test": "night_mode_comes_and_goes_without_a_step"
-  },
-  {
-    "name": "night: it goes within a second",
-    "file": "src/sound/night.cpp",
-    "code": "std::max(before.share - night_->turns_, 0.0)",
-    "without": "0.0",
-    "test": "night_mode_comes_and_goes_without_a_step"
-  },
-  {
-    "name": "night: once it has gone it is not there",
-    "file": "src/sound/night.cpp",
-    "code": "        isAwake_ = isWanted_ || next.share > 0.0;\n",
-    "without": "        next.level += next.share == 0.0 ? 1e-7 : 0.0, knot(first) = next;\n",
-    "test": "night_mode_that_is_off_is_not_there"
-  },
-  {
-    "name": "night: a jump lets it hear what was before",
-    "file": "src/engine/finish.cpp",
-    "code": "std::max(warmth(), treatment_.night ? treatment_.night->warmth() : 0)",
-    "without": "warmth()",
-    "test": "behind_a_jump_night_mode_is_near_where_playing_on_would_have_brought_it"
-  },
-  {
-    "name": "night: it waits for what it must know",
-    "file": "src/engine/finish.h",
-    "code": " + night_.ahead(); }",
-    "without": "; }",
-    "test": "night_mode_gives_the_same_numbers_however_they_are_cut"
-  },
-  {
-    "name": "night: what is learned of a song comes slowly",
-    "file": "src/engine/finish.cpp",
-    "code": "before.track == is.track || ",
-    "without": "",
-    "test": "a_loudness_that_is_known_late_moves_night_mode_slowly"
-  },
-  {
-    "name": "night: an album goes on from song to song",
-    "file": "src/engine/finish.cpp",
-    "code": " || name.goesOn",
-    "without": "",
-    "test": "songs_that_belong_together_are_one_at_night"
+    "code": "if (there <= leaves) {",
+    "without": "if (there <= leaves || ends > 0.0) {",
+    "test": "what_is_shorter_than_a_section_and_what_nobody_would_tell_apart_moves_nothing"
   },
   {
     "name": "night: an album has one loudness",
-    "file": "src/engine/engine.cpp",
-    "code": "wishes_.leveling != Leveling::Track && said.album",
-    "without": "wishes_.leveling == Leveling::Album && said.album",
-    "test": "songs_that_belong_together_are_one_at_night"
+    "file": "src/sound/night.cpp",
+    "code": "sectionsOf(halves, cuts_, wish.album.value_or(*own), wish.raised)",
+    "without": "sectionsOf(halves, cuts_, *own, wish.raised)",
+    "test": "night_mode_gives_every_section_of_a_song_one_level"
   },
   {
-    "name": "night: a song's level counts for its loudness",
+    "name": "night: unless every song is to be equally loud",
+    "file": "src/engine/engine.cpp",
+    "code": "wishes_.leveling != Leveling::Track ? known(said.album) : std::nullopt",
+    "without": "known(said.album)",
+    "test": "a_song_without_a_line_has_one_level"
+  },
+  {
+    "name": "night: no song is lifted whose highest value nobody knows",
+    "file": "src/sound/night.cpp",
+    "code": "kRoom - wish.raised - *wish.peak : 0.0)",
+    "without": "kRoom - wish.raised - *wish.peak : 100.0)",
+    "test": "a_song_without_a_line_has_one_level"
+  },
+  {
+    "name": "night: another line makes another plan",
+    "file": "src/sound/night.cpp",
+    "code": "    cuts_.clear();\n    made_.clear();",
+    "without": "    cuts_.clear();",
+    "test": "a_line_that_comes_in_the_middle_of_a_song_is_gone_over_to_slowly"
+  },
+  {
+    "name": "night: a line that comes in the middle of a song counts",
+    "file": "src/engine/engine.cpp",
+    "code": "        song->night.learn(std::move(command.line));\n        if (!song->begun)",
+    "without": "        if (!song->begun)",
+    "test": "a_line_that_comes_in_the_middle_of_a_song_is_gone_over_to_slowly"
+  },
+  {
+    "name": "night: a gain never jumps",
+    "file": "src/sound/night.cpp",
+    "code": "turn.pace * double(given_ - turn.place)",
+    "without": "turn.pace * 1e9 * double(given_ - turn.place)",
+    "test": "night_mode_comes_and_goes_within_a_second_and_without_a_step"
+  },
+  {
+    "name": "night: it comes and goes within a second",
+    "file": "src/sound/night.cpp",
+    "code": "constexpr double kSwitch = 1.0;",
+    "without": "constexpr double kSwitch = 3.0;",
+    "test": "night_mode_comes_and_goes_within_a_second_and_without_a_step"
+  },
+  {
+    "name": "night: it comes and goes at once",
     "file": "src/engine/finish.cpp",
-    "code": "is.loudness + 20.0 * std::log10(is.gain)",
-    "without": "is.loudness",
-    "test": "songs_that_belong_together_are_one_at_night"
+    "code": "turns_ = turns_ || isSwitched;",
+    "without": "turns_ = false;",
+    "test": "night_mode_comes_and_goes_within_a_second_and_without_a_step"
+  },
+  {
+    "name": "night: a switch is no other plan",
+    "file": "src/engine/finish.cpp",
+    "code": "night_.change(isSwitched);",
+    "without": "night_.change(false);",
+    "test": "night_mode_comes_and_goes_within_a_second_and_without_a_step"
+  },
+  {
+    "name": "night: a step back takes the way over back, too",
+    "file": "src/sound/night.cpp",
+    "code": "turns_.back().place > given_)",
+    "without": "turns_.back().place > given_ + 1000000000)",
+    "test": "a_step_back_at_night_gives_the_same_numbers_again"
+  },
+  {
+    "name": "night: a gain from before a step back does not count behind it",
+    "file": "src/engine/finish.cpp",
+    "code": "    night_.back(place);\n",
+    "without": "",
+    "test": "night_mode_comes_and_goes_within_a_second_and_without_a_step"
+  },
+  {
+    "name": "night: at a join the gain goes over",
+    "file": "src/sound/night.cpp",
+    "code": "if (given_ > 0 && (begins || isChanged_)) {",
+    "without": "if (given_ > 0 && isChanged_) {",
+    "test": "music_that_goes_on_in_the_next_song_goes_over_from_plan_to_plan"
+  },
+  {
+    "name": "night: a song that has nothing to do with the last one has its own gain soon",
+    "file": "src/engine/reel.cpp",
+    "code": "constexpr double kApart = 400.0;",
+    "without": "constexpr double kApart = 40.0;",
+    "test": "music_that_goes_on_in_the_next_song_goes_over_from_plan_to_plan"
+  },
+  {
+    "name": "night: music that goes on gets quieter before the loud song begins",
+    "file": "src/engine/reel.cpp",
+    "code": "            aim.gain = std::min(aim.gain, most);\n",
+    "without": "",
+    "test": "music_that_goes_on_in_the_next_song_goes_over_from_plan_to_plan"
+  },
+  {
+    "name": "night: while songs lie over each other each counts as much as it is heard",
+    "file": "src/engine/reel.cpp",
+    "code": "const double weight = strand.level(place), soft",
+    "without": "const double weight = 0.0 * strand.level(place) + 1.0, soft",
+    "test": "songs_that_lie_over_each_other_are_as_loud_as_if_each_had_its_own_gain"
+  },
+  {
+    "name": "night: a song's later parts have their place in the plan",
+    "file": "src/engine/reel.cpp",
+    "code": "const double second = part.cue.since + (",
+    "without": "const double second = 0.0 * part.cue.since + (",
+    "test": "a_song_of_several_parts_has_one_plan"
   },
   {
     "name": "night: no number is the file's own while it works",
@@ -3190,13 +3260,6 @@
     "code": " || night_.changes(place_)",
     "without": "",
     "test": "night_mode_that_is_off_is_not_there"
-  },
-  {
-    "name": "night: the reel can go back as far as all of them look ahead",
-    "file": "src/engine/reel.cpp",
-    "code": "constexpr int64_t kKeptSeconds = 1;",
-    "without": "constexpr double kKeptSeconds = 0.8;",
-    "test": "night_mode_looks_no_further_ahead_than_the_reel_can_go_back"
   },
   {
     "name": "measure: what is quieter than -70 LUFS counts nowhere",
@@ -3523,8 +3586,8 @@
   {
     "name": "seen: a filter that rings on goes with the song that is heard",
     "file": "src/engine/reel.cpp",
-    "code": "next->parts.front().named <= place_)",
-    "without": "next->parts.front().named < 0)",
+    "code": "next->parts.front().named <= place))",
+    "without": "next->parts.front().named < 0))",
     "test": "no_song_gets_more_than_its_own_level_at_a_join_for_the_ear_or_the_picture"
   },
   {
@@ -4177,6 +4240,27 @@
     "code": "        if (stop.load())\n            return false; // whatever was found out since then may be wrong\n",
     "without": "",
     "test": "a_measurement_can_be_stopped_in_the_middle_of_a_search"
+  },
+  {
+    "name": "measure: the line goes on where a part with another rate begins",
+    "file": "src/sound/meter.cpp",
+    "code": "    before_ += double(frame_) / format_.rate;\n",
+    "without": "",
+    "test": "the_line_says_of_every_half_second_how_loud_it_is_and_how_high_it_goes"
+  },
+  {
+    "name": "measure: the line's highest value is never too low",
+    "file": "src/sound/meter.cpp",
+    "code": "number(std::ceil((20.0",
+    "without": "number(std::floor((20.0",
+    "test": "the_line_says_of_every_half_second_how_loud_it_is_and_how_high_it_goes"
+  },
+  {
+    "name": "measure: half a second that is not whole is in the line",
+    "file": "src/sound/meter.cpp",
+    "code": "    if (const int64_t left = frame_ - begins_; left > 0)",
+    "without": "    if (const int64_t left = frame_ - begins_; left > frame_)",
+    "test": "the_line_says_of_every_half_second_how_loud_it_is_and_how_high_it_goes"
   },
   {
     "name": "levels: a height that no song has counts as none",

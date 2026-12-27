@@ -98,6 +98,38 @@ def test_the_waveform_has_the_lowest_and_the_highest_value_of_every_place(core, 
             core.Measure(str(tmp_path / "song.wav"), places=places)
 
 
+def test_the_line_says_where_the_song_is_loud_and_night_mode_goes_by_it(core, tmp_path):
+    song = np.random.default_rng(11).normal(size=(round(40.2 * RATE), 2)) * 0.05
+    song[RATE * 10:RATE * 30] *= 0.1
+    song[RATE * 30:RATE * 32] = 0
+    file = str(_wav(tmp_path / "song.wav", song))
+    found = core.Measure(file).run()
+    line = np.frombuffer(found["line"], np.uint8).reshape(-1, 2)
+    assert len(line) == 81                                              # one for the last fifth of a second, too
+    loud, high = -70 + 0.3 * line.T
+    assert loud[2:18].mean() - loud[22:58].mean() == pytest.approx(20, abs=0.5) and not line[62:63].any() and loud[66:].min() > -50
+    for i, piece in enumerate(np.split(song, range(RATE // 2, len(song), RATE // 2))):
+        if np.abs(piece).max() > 0:
+            assert high[i] > 20 * math.log10(np.abs(piece).max()) - 0.01
+
+    def play(**wish) -> np.ndarray:
+        engine = core.Engine(rate=RATE)
+        try:
+            engine.command(1, "sound", **wish)
+            engine.command(2, "track", track=1, path=file, measured={"line": found["line"]})
+            engine.command(3, "play")
+            return np.frombuffer(engine.advance(RATE * 40), np.float32).reshape(-1, 2)
+        finally:
+            engine.close()
+
+    day, night = play(), play(night=True)
+    gain = 20 * np.log10(np.abs(night[:, 0]) / np.maximum(np.abs(day[:, 0]), 1e-9) + 1e-9)
+    heard = np.abs(day[:, 0]) > 1e-3
+    place = np.arange(len(day)) / RATE
+    first, soft = gain[heard & (place > 1) & (place < 9)], gain[heard & (place > 15) & (place < 26)]
+    assert np.ptp(first) < 1e-3 and np.ptp(soft) < 1e-3 and soft.mean() - first.mean() == pytest.approx(10, abs=1.5)
+
+
 def test_the_hash_knows_a_song_by_its_sound_alone(core, tmp_path):
     song = _music(2.0, 6)
     wanted = hashlib.blake2b(song.astype("<f4").tobytes(), digest_size=16).hexdigest()
@@ -114,6 +146,7 @@ def test_a_file_that_cannot_be_played_says_why(core, tmp_path):
     for file, fault in ((broken, "not_audio"), (tmp_path / "gone.wav", "cannot_read")):
         found = core.Measure(str(file), places=5).run()
         assert found["format"]["rate"] == 0 and found["reason"] and found["loudness"] is None and found["waveform"] == bytes(10)
+        assert found["line"] == b""
         assert found["fault"] == fault or found["fault"]
     file = _wav(tmp_path / "cut.wav", _music(3.0, 7))
     file.write_bytes(file.read_bytes()[:RATE * 8])                      # a second is all that is left of it
@@ -158,7 +191,7 @@ def test_a_file_is_read_once(core, tmp_path):
 def test_what_was_measured_counts_where_a_tag_would(core, tmp_path):
     file = str(_wav(tmp_path / "song.wav", _music(3.0, 10)))
     numbers = core.Measure(file).run()
-    measured = {key: numbers[key] for key in ("loudness", "peak", "mixture")}
+    measured = {key: numbers[key] for key in ("loudness", "peak", "mixture", "line")}
     engine = core.Engine(rate=RATE)
 
     def gain(**values) -> tuple:
@@ -181,7 +214,8 @@ def test_what_was_measured_counts_where_a_tag_would(core, tmp_path):
         engine.advance(480)
         answer = engine.state()["results"][-1]
         assert (answer["kind"], answer["of"]) == ("refused", 7)
-        for bad in ({"loudness": math.nan}, {"loudness": "loud"}, {"peak": -1.0}, {"mixture": math.inf}, {"volume": 1.0}, 5):
+        for bad in ({"loudness": math.nan}, {"loudness": "loud"}, {"peak": -1.0}, {"mixture": math.inf}, {"volume": 1.0},
+                    {"line": b"odd"}, {"line": "text"}, 5):
             with pytest.raises((TypeError, ValueError)):
                 engine.command(8, "track", track=4, path=file, measured=bad)
     finally:

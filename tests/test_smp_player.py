@@ -246,14 +246,18 @@ def test_night_mode_lifts_what_is_soft_and_comes_and_goes_without_a_jump(player,
         song.writeframes(array.array("h", (turn * (8000 if i < 5 * rate else 500) for i, turn in enumerate(turns))).tobytes())
     window.open([file])
     window.play_button.click()
-    player.wait(8)                                              # the loud place is over
+    until = time.monotonic() + 30
+    while not window.songs.measured and time.monotonic() < until:
+        window.songs.read()
+    player.wait(12)                                             # the loud place is over, and what follows it is one section
     soft = abs(sound[-1])
     window.night.setCurrentText("On")
     begins = len(sound)
     state = player.wait(4)
     heard = [abs(value) for value in sound[begins:]]
     assert state["sound"]["night"] and heard[-1] > 1.5 * soft
-    assert max(heard) / heard[-1] < 1.05 and max(abs(b / a - 1.0) for a, b in zip(heard, heard[1:])) < 0.01
+    assert heard[2 * rate:] == [heard[-1]] * (len(heard) - 2 * rate)            # it has one level
+    assert max(heard) == heard[-1] and max(abs(b / a - 1.0) for a, b in zip(heard, heard[1:])) < 0.01
     window.night.setCurrentText("Off")
     state = player.wait(2)
     assert not state["sound"]["night"] and abs(abs(sound[-1]) / soft - 1.0) < 1e-3

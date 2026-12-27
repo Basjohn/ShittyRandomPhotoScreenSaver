@@ -32,6 +32,7 @@ std::shared_ptr<Song> songOf(Command &command)
 {
     auto song = std::make_shared<Song>(command.track, std::move(command.opener));
     song->measured = song->heeded = command.measured;
+    song->night.learn(std::move(command.line));
     return song;
 }
 
@@ -377,6 +378,7 @@ Reason Engine::carryOut(Command &command)
         if (!song)
             return unsupported("There is no such track.");
         song->measured = command.measured;
+        song->night.learn(std::move(command.line));
         if (!song->begun)
             song->heeded = command.measured;
     } else if (command.kind == Kind::Stop) {
@@ -625,15 +627,34 @@ Cue Engine::cue(const std::shared_ptr<Deck> &deck, bool together)
     const Loudness said = filled(deck->loudness(), deck->song()->measured);
     if (said.own().source != Loudness::Source::None)
         cue.seen = { std::pow(10.0, std::min(said.own().gain, kMostRaised) / 20.0) * map.quieter(), float(-18.0 - said.own().gain) };
-    // Night Mode leaves the songs of an album as unlike as they are, unless every song is to be equally loud.
-    const bool ofAlbum = wishes_.leveling != Leveling::Track && said.album.source != Loudness::Source::None;
-    if (const Loudness::Level &all = ofAlbum ? said.album : said.own(); all.source != Loudness::Source::None)
-        cue.whole = -18.0 - all.gain;
     cue.goesOn = together;
+    const uint32_t ofSong = deck->song()->format().rate;
+    cue.since = ofSong > 0 ? double(deck->song()->toSong(deck->part(), 0)) / ofSong : 0.0;
+    if (wishes_.night)
+        cue.night = nightFor(*deck, cue, said);
     return cue;
 }
 
-// The curve's and the room's filters for the stream, and Night Mode. None: the sound does not go through anything there.
+// Night Mode's plan for the song. It leaves the songs of an album as unlike as they are, unless every song is to be equally
+// loud.
+std::shared_ptr<const NightPlan> Engine::nightFor(const Deck &deck, const Cue &cue, const Loudness &said) const
+{
+    const auto known = [](const Loudness::Level &level) {
+        return level.source != Loudness::Source::None ? std::optional(-18.0 - level.gain) : std::nullopt;
+    };
+    const auto decibels = [](double level) { return 20.0 * std::log10(level); };
+    NightSong::Wish wish { known(said.own()), wishes_.leveling != Leveling::Track ? known(said.album) : std::nullopt };
+    const double peak = said.own().peak;
+    if (peak > 0.0)
+        wish.peak = decibels(peak);
+    // Channels that are mixed for fewer speakers come higher than each of them, at most as much as is taken from them before.
+    const double most = cue.map.quieter();
+    const bool isKnown = cue.map.toPair() && peak > 0.0 && said.mixture > 0.0;
+    wish.raised = decibels(cue.gain() * (isKnown ? std::clamp(said.mixture / peak, 1.0, most) : most));
+    return deck.song()->night.plan(wish);
+}
+
+// The curve's and the room's filters for the stream. None: the sound does not go through anything there.
 Treatment Engine::treatment()
 {
     if (curve_.flat())
@@ -642,9 +663,7 @@ Treatment Engine::treatment()
         equalizer_ = std::make_shared<const Equalizer>(curve_, format_.rate);
     if (!staging_ || staging_->room != wishes_.room || !fits(staging_->stream))
         staging_ = std::make_shared<const Staging>(wishes_.room, format_);
-    if (wishes_.night && (!night_ || !fits(night_->stream)))
-        night_ = std::make_shared<const Night>(format_);
-    return { equalizer_, staging_->nothing() ? nullptr : staging_, wishes_.night ? night_ : nullptr };
+    return { equalizer_, staging_->nothing() ? nullptr : staging_ };
 }
 
 // The track that is heard and those behind it that are there and can use the same stream. The next one is opened when it

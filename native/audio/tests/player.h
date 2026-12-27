@@ -46,13 +46,13 @@ struct PlayerOf {
     void send(Kind kind, int64_t frame = 0) { engine.command({ ++number, kind, 0, frame, nullptr, 1.0, false, {} }); }
     void volume(double level) { engine.command({ ++number, Kind::Volume, 0, 0, nullptr, level, false, {} }); }
     void mute(bool on) { engine.command({ ++number, Kind::Mute, 0, 0, nullptr, 1.0, on, {} }); }
-    void track(const Bytes &file, uint64_t id, int64_t frame = 0, const srpss_audio::Loudness &measured = {})
+    void track(const Bytes &file, uint64_t id, int64_t frame = 0, const srpss_audio::Loudness &measured = {}, const std::vector<uint8_t> &line = {})
     {
-        engine.command({ ++number, Kind::Track, id, frame, reading(file), 1.0, false, {}, 0, {}, measured });
+        engine.command({ ++number, Kind::Track, id, frame, reading(file), 1.0, false, {}, 0, {}, measured, line });
     }
-    void measured(uint64_t id, const srpss_audio::Loudness &is)
+    void measured(uint64_t id, const srpss_audio::Loudness &is, const std::vector<uint8_t> &line = {})
     {
-        engine.command({ ++number, Kind::Measured, id, 0, nullptr, 1.0, false, {}, 0, {}, is });
+        engine.command({ ++number, Kind::Measured, id, 0, nullptr, 1.0, false, {}, 0, {}, is, line });
     }
     static srpss_audio::Opener reading(const Bytes &file)
     {
