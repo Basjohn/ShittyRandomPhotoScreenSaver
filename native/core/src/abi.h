@@ -562,4 +562,7 @@
 //    mesh draws inside their own commands, its fragments and samples alone; a run that draws both kinds has no counts
 //    (gpu_timer.h). stage_control takes device_without_upscaler_extensions and skip_mesh_reads_ready (harness only).
 //    Backward compatible for a program.
-#define SRPSS_NATIVE_CORE_ABI 98
+// 99 (Docs/Tasks/Performance.md, section 8.W, 27 Dec): mode_shaders_ahead(packs) unpacks a program's shaders on the
+//    caller's thread, without the interpreter's lock, before the program is given; composite_mode_program takes them from
+//    there (mode_program.h ShadersAhead). Backward compatible for a program.
+#define SRPSS_NATIVE_CORE_ABI 99
