@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
@@ -66,6 +67,24 @@ def test_direction_mapper_reads_around_from_the_angle_and_height_from_the_radius
     assert mapper.value() == (pytest.approx(40.0), 85.0)
     mapper.setValue((190.0, 200.0))
     assert mapper.value() == (pytest.approx(-170.0), 90.0)
+
+
+def test_a_drag_commits_once_and_the_wheel_does_nothing(qt_app):
+    mapper = DirectionMapper((0.0, 90.0))
+    mapper.resize(mapper.sizeHint())
+    centre, radius = mapper.disc()
+    record = _Recorder(mapper)
+    QTest.mousePress(mapper, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, _point(QPointF(centre.x() + radius * 0.8, centre.y())))
+    for step in range(1, 8):
+        QTest.mouseMove(mapper, _point(QPointF(centre.x() + radius * (0.8 - 0.1 * step), centre.y() + radius * 0.1 * step)))
+    assert len(record.changed) > 1 and record.committed == []
+    QTest.mouseRelease(mapper, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, _point(QPointF(centre.x() + radius * 0.1, centre.y() + radius * 0.7)))
+    assert record.committed == [mapper.value()]
+    before = mapper.value()
+    wheel = QWheelEvent(QPointF(centre), QPointF(centre), QPoint(0, 0), QPoint(0, 120), Qt.MouseButton.NoButton,
+                        Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+    mapper.wheelEvent(wheel)
+    assert mapper.value() == before and not wheel.isAccepted()
 
 
 # --- spec builder ------------------------------------------------------------------------------------------------

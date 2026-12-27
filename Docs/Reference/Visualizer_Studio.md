@@ -219,7 +219,7 @@ never takes the live preview's arena or history, and a replay starts the stream 
     `view_orbit_degrees`). Range is a `RANGE`, Gradient four `SCALAR` endpoints, a colour with alpha an Opacity row
     right after its swatch: stored 0..255, shown and typed in percent like every other opacity (`schema.ALPHA_ROW`,
     `StudioProperty.shown_scale`).
-  - *Range (12 Dec).* Every `RANGE` in every Studio is one two-handle range slider, Settings' `RangeSlider` UX: the left
+  - *Range (12 Dec).* Every `RANGE` in every Studio is one two-handle range slider, once Settings' own UX: the left
     handle is the quiet endpoint, the right the loud one, and neither passes the other (Settings' `Range` admits `low <=
     high`, so the Studio can no longer preview a crossed pair that saving would sort). Wherever the two handles' hit
     areas overlap, the drag's direction picks the handle (left the low one, right the high one), so a drag is never

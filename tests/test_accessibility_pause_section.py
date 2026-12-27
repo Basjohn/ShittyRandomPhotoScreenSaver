@@ -125,10 +125,10 @@ def test_a_commit_reaches_the_store_and_a_reload_shows_it(tab, settings_manager)
     assert tab._pause_controls["border_radius"].value() == 40 and tab._pause_controls["text_opacity"].value() == 55
 
 
-def test_negative_control_loading_commits_nothing(tab, settings_manager):
+def test_negative_control_loading_commits_nothing(tab, settings_manager, monkeypatch):
     settings_manager.set("accessibility.pause.auto_idle_minutes", 33)
     seen = []
-    settings_manager.settings_changed.connect(lambda *change: seen.append(change))
+    monkeypatch.setattr(settings_manager, "set", lambda *write, **_kw: seen.append(write))    # an unchanged value is not published
     tab.load_from_settings()
     assert seen == []
 

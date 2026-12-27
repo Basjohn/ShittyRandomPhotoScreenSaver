@@ -1568,7 +1568,7 @@ EditorShell {
     }
 
     // ------------------------------------------------------------------- rows
-    // Two handles on one track (Settings' RangeSlider UX): the low handle is the quiet endpoint, the high one the loud
+    // Two handles on one track (as Settings' range slider had it): the low handle is the quiet endpoint, the high one the loud
     // endpoint; neither passes the other. A drag is one gesture (one undo); the keyboard steps the active handle
     // (Tab moves from the low handle to the high one). Each end has its exact entry.
     component RangeSlider: Item {

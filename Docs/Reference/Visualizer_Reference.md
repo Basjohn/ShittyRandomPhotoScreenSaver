@@ -70,7 +70,7 @@ node, e.g. Fuse / Pop / Bounce) and `Direction` (`[around, height]` degrees on a
 gradients, shadows or screen-plane rays, a visual replacement for 8-way direction drop-downs). Their widgets live in
 `ui/widgets/visual_controls.py` (`DirectionMapper`; the others are edited in the
 Studio and have none) so any Settings builder (Transitions, widgets) can adopt them: they paint the shared slider's
-theme tokens (groove, fill, 16x10 pill handle, hover/pressed, and the page's single last-moved highlight via
+theme tokens (its glass, a round handle, hover/pressed, and the page's single last-moved highlight via
 `shared_styles.mark_last_moved_control`), repaint on theme change, ignore the wheel, offer keyboard control and an
 accessible description, and save once per gesture or keyboard step (`valueCommitted`; the value label follows
 `valueChanged`). Use `when` conditionals and nested buckets heavily so a body shows only what the current choices use.
