@@ -71,10 +71,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--check", action="store_true", help="report the packs that are not what their texts bake to")
-    action.add_argument("--write", action="store_true", help="bake every stale pack")
+    action.add_argument("--write", action="store_true", help="bake every stale pack and write the index of all shaders")
     parser.add_argument("--only", nargs="*", default=(), help="these source names only")
     args = parser.parse_args(argv)
     found = statuses(bake=args.write, only=tuple(args.only))
+    if args.write:      # by the index a list of pipelines finds its shaders: a pack it does not know is never prepared ahead
+        from tools.regen_qrc import shader_index_status
+
+        shader_index_status(bake=True)
     bad = [(name, reason) for name, current, reason in found if not current]
     for name, reason in bad:
         print(f"{name}: {reason}")
