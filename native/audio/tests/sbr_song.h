@@ -88,6 +88,7 @@ struct Division {
     int kx = 0, M = 0;
     std::vector<int> fHigh, fLow, fNoise, fLim;
     std::vector<int> patchStart, patchSubbands;
+    bool usual = true; // FFmpeg limits the same bands together (07_HE_AAC.md, "What steps 1 to 4 found")
 };
 
 // The widths of `count` bands between two borders, in rising order.
@@ -207,22 +208,29 @@ inline std::optional<Division> divide(const DrawnHeader &header, int fs)
         std::vector<int> borders { all.kx };
         for (const int subbands : all.patchSubbands)
             borders.push_back(borders.back() + subbands);
-        const auto isBorder = [&](int one) { return std::find(borders.begin(), borders.end(), one) != borders.end(); };
-        all.fLim = all.fLow;
-        all.fLim.insert(all.fLim.end(), borders.begin() + 1, borders.end() - 1);
-        std::sort(all.fLim.begin(), all.fLim.end());
-        const double limBands = header.limiterBands == 1 ? 1.2 : header.limiterBands;
-        for (size_t i = 1; i < all.fLim.size();) {
-            const int here = all.fLim[i], before = all.fLim[i - 1];
-            if (std::log2(double(here) / before) * limBands >= 0.49)
-                ++i;
-            else if (here == before || !isBorder(here))
-                all.fLim.erase(all.fLim.begin() + ptrdiff_t(i));
-            else if (!isBorder(before))
-                all.fLim.erase(all.fLim.begin() + ptrdiff_t(i) - 1);
-            else
-                ++i;
-        }
+        const auto joined = [&] {
+            const auto isBorder = [&](int one) { return std::find(borders.begin(), borders.end(), one) != borders.end(); };
+            std::vector<int> fLim = all.fLow;
+            fLim.insert(fLim.end(), borders.begin() + 1, borders.end() - 1);
+            std::sort(fLim.begin(), fLim.end());
+            const double limBands = header.limiterBands == 1 ? 1.2 : header.limiterBands;
+            for (size_t i = 1; i < fLim.size();) {
+                const int here = fLim[i], before = fLim[i - 1];
+                if (std::log2(double(here) / before) * limBands >= 0.49)
+                    ++i;
+                else if (here == before || !isBorder(here))
+                    fLim.erase(fLim.begin() + ptrdiff_t(i));
+                else if (!isBorder(before))
+                    fLim.erase(fLim.begin() + ptrdiff_t(i) - 1);
+                else
+                    ++i;
+            }
+            return fLim;
+        };
+        const std::vector<int> below = joined(); // as FFmpeg has them, if the last patch fell away above
+        borders.back() = all.kx + all.M;
+        all.fLim = joined();
+        all.usual = all.fLim == below;
     }
     return all;
 }
@@ -250,8 +258,9 @@ struct UpperTools {
     bool changing = false; // another header now and then
     int smoothingMode = -1, interpolFreq = -1, coupling = -1; // -1: as it is drawn
     bool flattening = true, tones = true;
-    bool gaps = false; // some packets say nothing of the upper half
-    // Only what every decoder understands in the same way: no header whose limits end below its last bands, and no tone that
+    bool gaps = false;  // some packets say nothing of the upper half
+    bool early = false; // some begin before the last one's end, which no encoder may write
+    // Only what FFmpeg understands as we do: no header whose limits depend on a last patch that fell away, and no tone that
     // would have to be known again under a new header.
     bool usual = false;
 };
@@ -350,7 +359,7 @@ private:
                 h.interpolFreq = tools_.interpolFreq >= 0 ? tools_.interpolFreq : h.interpolFreq;
             }
             const std::optional<Division> made = divide(h, fs_);
-            if (made && !(tools_.usual && made->fLim.back() != made->kx + made->M)) {
+            if (made && (made->usual || !tools_.usual)) {
                 division_ = *made;
                 return old.startFreq != h.startFreq || old.stopFreq != h.stopFreq || old.xoverBand != h.xoverBand
                     || old.freqScale != h.freqScale || old.alterScale != h.alterScale || old.noiseBands != h.noiseBands;
@@ -440,7 +449,7 @@ private:
         static constexpr int kPointerBits[] = { 0, 1, 2, 2, 3, 3 };
         side.ampRes = header_.ampRes;
         for (;;) {
-            const int kind = late ? (below(2) ? VarFix : VarVar) : below(4);
+            const int kind = late && !tools_.early ? (below(2) ? VarFix : VarVar) : below(4);
             side.tE.clear(), side.freqRes.clear(), side.lA = -1;
             if (kind == FixFix) {
                 const int bits = below(3), envelopes = 1 << bits, fine = below(2);
@@ -454,7 +463,7 @@ private:
                 late = 0;
                 return;
             }
-            const int begin = kind == FixVar ? 0 : late, end = 16 + (kind == VarFix ? 0 : below(4));
+            const int begin = kind == FixVar ? 0 : tools_.early ? below(late + 1) : late, end = 16 + (kind == VarFix ? 0 : below(4));
             std::vector<int> lead(size_t(kind == FixVar ? 0 : below(4))), trail(size_t(kind == VarFix ? 0 : below(4)));
             const int envelopes = int(lead.size() + trail.size()) + 1;
             side.tE = { begin };
@@ -649,6 +658,9 @@ inline std::vector<double> raised(const std::vector<double> &core, const std::ve
             const size_t NQ = division.fNoise.size() - 1;
             if (packet.reset)
                 begun = false, indexNoise = 0;
+            else
+                indexNoise = (indexNoise + 512 - (late - first) * M) % 512;
+            indexSine = (indexSine + 8 - (late - first)) % 4; // what the last packet has told already is not told again
             bands = M;
 
             for (size_t i = 0; i < NQ; ++i) {
@@ -774,7 +786,8 @@ inline std::vector<double> raised(const std::vector<double> &core, const std::ve
                         }
                         static constexpr int kRe[] = { 1, 0, -1, 0 }, kIm[] = { 0, 1, 0, -1 };
                         y += S * Number(kRe[indexSine], kIm[indexSine] * ((m + kx) % 2 ? -1 : 1));
-                        Y[size_t(base + i)][size_t(kx + m)] = y;
+                        if (i >= late)
+                            Y[size_t(base + i)][size_t(kx + m)] = y;
                     }
                     indexNoise = (indexNoise + M) % 512, indexSine = (indexSine + 1) % 4;
                 }

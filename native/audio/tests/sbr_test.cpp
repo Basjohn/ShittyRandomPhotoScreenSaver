@@ -17,7 +17,7 @@ double apart(const std::vector<double> &a, const std::vector<double> &b, size_t 
     CHECK_SAME(a.size(), b.size());
     double most = 0;
     for (size_t i = from; i < a.size(); ++i)
-        most = std::max(most, std::abs(a[i] - b[i]));
+        most = larger(most, std::abs(a[i] - b[i]));
     return most;
 }
 
@@ -57,7 +57,7 @@ TEST(sbr_bands_are_the_formulas_sums)
         analysis.run(sound.data() + packet * 1024, is);
         for (size_t step = 0; step < kSbrSteps; ++step)
             for (size_t k = 0; k < kSbrLowBands; ++k)
-                furthest = std::max(furthest, std::abs(Number(is[step][k].re, is[step][k].im) - must[packet * 32 + step][k]) / 32768);
+                furthest = larger(furthest, std::abs(Number(is[step][k].re, is[step][k].im) - must[packet * 32 + step][k]) / 32768);
     }
     note("furthest from the formula: " + std::to_string(furthest * 1e15) + "e-15 of full scale");
     CHECK(furthest < 1e-12);
@@ -149,6 +149,7 @@ TEST(sbr_a_header_divides_the_upper_half_as_the_formulas_do)
             alike(is.edges[1], is.levels[1], must->fHigh);
             alike(is.noiseEdges, is.noises, must->fNoise);
             alike(is.limitEdges, is.limits, must->fLim);
+            CHECK_SAME(must->fLim.back(), must->kx + must->M); // every band has a limit
             CHECK_SAME(size_t(is.copies), must->patchStart.size());
             for (size_t i = 0; i < is.copies; ++i) {
                 CHECK_SAME(int(is.copied[i].from), must->patchStart[i]);
@@ -265,7 +266,7 @@ double loudest(const std::vector<double> &sound)
 {
     double most = 0;
     for (const double value : sound)
-        most = std::max(most, std::abs(value));
+        most = larger(most, std::abs(value));
     return most;
 }
 
@@ -282,11 +283,70 @@ TEST(sbr_the_upper_half_is_what_the_formulas_give)
         for (size_t c = 0; c < is.size(); ++c) {
             const std::vector<double> must = raised(song.cores[c], song.uppers[0], c, halved);
             CHECK(loudest(must) > 0.001);
-            furthest = std::max(furthest, apart(is[c], must) / loudest(must));
+            furthest = larger(furthest, apart(is[c], must) / loudest(must));
         }
     }
     note("furthest from the formulas: " + std::to_string(furthest * 1e12) + "e-12 of the loudest");
     CHECK(furthest < 1e-9);
+}
+
+// How far the core's sound is from the formulas', beside the loudest of it, in any channel of the song's first element.
+double fromFormulas(const WholeSong &song)
+{
+    const std::vector<std::vector<double>> is = song.unpacked(false);
+    double most = 0;
+    for (size_t c = 0; c < is.size(); ++c) {
+        const std::vector<double> must = raised(song.cores[c], song.uppers[0], c, false);
+        CHECK(loudest(must) > 0.001);
+        most = larger(most, apart(is[c], must) / loudest(must));
+    }
+    return most;
+}
+
+TEST(sbr_a_packet_that_begins_too_early_takes_nothing_from_the_one_before)
+{
+    int early = 0;
+    for (int number = 0; number < 6; ++number) {
+        const Case what("song " + std::to_string(number));
+        const WholeSong song(uint32_t(kRates[number % 9]), kArrangements[size_t(number % 2)], 30, uint64_t(number), { .changing = number % 3 == 2, .early = true });
+        CHECK(fromFormulas(song) < 1e-9);
+        for (size_t packet = 1; packet < 30; ++packet)
+            early += song.uppers[0][packet].sides[0].tE.front() < song.uppers[0][packet - 1].sides[0].tE.back() - 16;
+    }
+    CHECK(early > 20);
+}
+
+// The filter divides by how loud the lower half was one step before and two steps before.
+TEST(sbr_a_lower_half_that_is_silent_or_begins_late_in_a_packet)
+{
+    for (const size_t begins : { 1000, 990, 960, 930, 500 }) { // behind the packet's last steps nothing was before the filter's last one
+        const Case what("from sample " + std::to_string(begins) + " on");
+        WholeSong song(48000, kArrangements[1], 8, 3, {});
+        for (std::vector<double> &core : song.cores)
+            std::fill_n(core.begin(), 4 * 1024 + begins, 0.0);
+        CHECK(fromFormulas(song) < 1e-9);
+    }
+}
+
+// Such numbers come out of a damaged file. Squared they are no numbers any more, or only the last digits of some.
+TEST(sbr_a_lower_half_that_is_next_to_nothing_is_like_silence)
+{
+    for (int number = 0; number < 6; ++number) {
+        WholeSong song(uint32_t(kRates[number]), kArrangements[size_t(number % 2)], 12, uint64_t(number), {});
+        const std::vector<std::vector<double>> cores = song.cores;
+        for (std::vector<double> &core : song.cores)
+            std::fill(core.begin(), core.end(), 0.0);
+        const std::vector<std::vector<double>> silent = song.unpacked(false);
+        for (const double size : { 1e-80, 1e-86, 1e-87, 1e-88, 1e-160, 1e-166, 1e-167, 1e-300 }) {
+            const Case what("song " + std::to_string(number) + ", decibels " + std::to_string(20 * std::log10(size)));
+            for (size_t c = 0; c < cores.size(); ++c)
+                for (size_t i = 0; i < cores[c].size(); ++i)
+                    song.cores[c][i] = cores[c][i] * size;
+            const std::vector<std::vector<double>> is = song.unpacked(false);
+            for (size_t c = 0; c < is.size(); ++c)
+                CHECK(apart(is[c], silent[c]) < 1e-9);
+        }
+    }
 }
 
 // After a jump the noise and the tones go on as if nothing had happened, wherever the header is known and the levels stand on
@@ -329,7 +389,7 @@ TEST(sbr_after_a_jump_the_upper_half_goes_on_as_before)
             const std::vector<double> a(straight.begin() + ptrdiff_t(from), straight.end());
             const std::vector<double> b(again.begin() + ptrdiff_t(from - size_t(first) * 2048), again.end());
             const double off = apart(a, b) / loudest(straight);
-            furthest = std::max(furthest, off);
+            furthest = larger(furthest, off);
             CHECK(off <= (flattening && first ? 1e-6 : 0));
         }
     }

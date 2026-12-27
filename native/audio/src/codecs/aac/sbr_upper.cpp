@@ -36,7 +36,7 @@ struct Foretelling {
             two = (1 / free) * (nearer * near - last * far);
         if (last != 0)
             one = (-1 / last) * (nearer + two * mirrored(near));
-        if (power(one) >= 16 || power(two) >= 16)
+        if (!(power(one) < 16 && power(two) < 16)) // or no number, where the lower half is next to nothing
             one = two = {};
     }
 };
@@ -232,7 +232,7 @@ void SbrUpper::weigh(const SbrReader &reader, const SbrSide &side, uint32_t part
         for (uint32_t m = first; m < last; ++m)
             gains.copy[m] *= raise, gains.noise[m] *= raise, gains.tone[m] *= raise;
     }
-    for (uint32_t m = 0; m < count; ++m) // the limits may end below the last bands
+    for (uint32_t m = 0; m < count; ++m)
         gains.copy[m] = std::sqrt(gains.copy[m]), gains.noise[m] = std::sqrt(gains.noise[m]), gains.tone[m] = std::sqrt(gains.tone[m]);
 }
 

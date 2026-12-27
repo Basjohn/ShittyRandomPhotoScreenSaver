@@ -1218,6 +1218,13 @@
     "test": "sbr_a_header_divides_the_upper_half_as_the_formulas_do"
   },
   {
+    "name": "sbr: the last limit ends where the upper half does",
+    "file": "src/codecs/aac/sbr_bands.cpp",
+    "code": "ends[copies] = uint8_t(to);",
+    "without": "ends[copies] = uint8_t(ends[copies - 1] + copied[copies - 1].size);",
+    "test": "sbr_a_header_divides_the_upper_half_as_the_formulas_do"
+  },
+  {
     "name": "sbr: limits that are too near each other are joined",
     "file": "src/codecs/aac/sbr_bands.cpp",
     "code": ">= 0.49)",
@@ -1400,11 +1407,11 @@
     "test": "sbr_the_upper_half_is_what_the_formulas_give"
   },
   {
-    "name": "sbr: bands above the last limit are played too",
+    "name": "sbr: a packet that begins too early changes nothing the last one has told",
     "file": "src/codecs/aac/sbr_upper.cpp",
-    "code": "for (uint32_t m = 0; m < count; ++m) // the limits",
-    "without": "for (uint32_t m = 0; from + m < bands.limitEdges[bands.limits]; ++m) // the limits",
-    "test": "sbr_the_upper_half_is_what_the_formulas_give"
+    "code": "if (step < lateBefore)",
+    "without": "if (step < lateBefore && false)",
+    "test": "sbr_a_packet_that_begins_too_early_takes_nothing_from_the_one_before"
   },
   {
     "name": "sbr: the filter that takes tones out grows faster than it goes",
@@ -1430,12 +1437,26 @@
   {
     "name": "sbr: a filter that would get too loud is left out",
     "file": "src/codecs/aac/sbr_upper.cpp",
-    "code": "if (power(one) >= 16 || power(two) >= 16)",
+    "code": "if (!(power(one) < 16 && power(two) < 16))",
     "without": "if (false)",
     "test": "sbr_the_upper_half_is_what_the_formulas_give"
   },
   {
-    "name": "sbr: the filter never divides by nothing",
+    "name": "sbr: a filter that is no number is left out",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "if (!(power(one) < 16 && power(two) < 16))",
+    "without": "if (power(one) >= 16 || power(two) >= 16)",
+    "test": "sbr_a_lower_half_that_is_next_to_nothing_is_like_silence"
+  },
+  {
+    "name": "sbr: a filter where nothing was two steps before",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "        if (free != 0)\n",
+    "without": "",
+    "test": "sbr_a_lower_half_that_is_silent_or_begins_late_in_a_packet"
+  },
+  {
+    "name": "sbr: the filter's divisor is a millionth too large",
     "file": "src/codecs/aac/sbr_upper.cpp",
     "code": "power(near) / (1 + 1e-6)",
     "without": "power(near)",

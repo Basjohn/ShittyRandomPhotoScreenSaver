@@ -169,12 +169,11 @@ void SbrBands::limitTo(uint32_t code)
     }
     static constexpr double kPerOctave[] = { 1.2, 2, 3 };
     uint8_t ends[kSbrMostCopies + 1] = { uint8_t(from) }, table[kSbrMostLevels / 2 + kSbrMostCopies + 1] = {};
-    for (uint32_t i = 0; i < copies; ++i)
-        ends[i + 1] = uint8_t(ends[i] + copied[i].size);
     uint32_t count = levels[0] + 1;
     std::copy_n(edges[0], count, table);
     for (uint32_t i = 1; i < copies; ++i)
-        table[count++] = ends[i];
+        table[count++] = ends[i] = uint8_t(ends[i - 1] + copied[i - 1].size);
+    ends[copies] = uint8_t(to); // also where the piece behind the last one was too narrow
     std::sort(table, table + count);
     const auto isEnd = [&](uint8_t edge) { return std::find(ends, ends + copies + 1, edge) != ends + copies + 1; };
     limitEdges[0] = table[0];
