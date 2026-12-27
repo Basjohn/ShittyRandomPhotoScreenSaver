@@ -25,6 +25,7 @@ already have upmixing which is the same concept no?"
   - [Which of libxaac's files are read](#which-of-libxaacs-files-are-read)
 - [What it stands on, and what is new](#what-it-stands-on-and-what-is-new)
 - [The order of commits](#the-order-of-commits)
+  - [What steps 1 to 4 found](#what-steps-1-to-4-found)
 - [The proof](#the-proof)
   - [How far two decoders may be apart](#how-far-two-decoders-may-be-apart)
 - [What the app gains](#what-the-app-gains)
@@ -106,8 +107,15 @@ apart by name:
   `env_extr` and `env_dec` branches for xHE-AAC. Those branches are not followed: ours has complex bands only and one
   kind of file.
 - **The filterbank comes from its definition,** sums of cosines and sines under a window, which the test computes just
-  so. Of libxaac only the window's 640 numbers come, since no formula gives them. Its speed comes from the FFT that
+  so. Of libxaac only the window's numbers come, since no formula gives them. Its speed comes from the FFT that
   AAC-LC's filterbank has already, our own.
+
+- **Two files that the table does not name were opened, for numbers only, and their numbers are used:**
+  `common/ixheaac_esbr_rom.c` and `decoder/drc_src/impd_drc_rom.c`. The 512 pairs of the noise and the window in our
+  `sbr_tables.h` come from there, because both files have them as decimal numbers. They are v1's own: the permitted
+  `ixheaacd_sbr_rom.c` has the same window to 2⁻³¹ and the same noise, rounded to steps of 2⁻¹¹ (compared on 27 Dec).
+  `ixheaace_sbr_rom.c` and `ixheaace_huffman_rom.c` were looked into as well, and nothing of them is used. No code was
+  taken from any of the four.
 
 **Allowed by the operator (27 Dec),** as the files of Monkey's Audio are: fetched by GitHub's machines for the judge,
 never kept, never published. Each comes with the sound of the format's own decoder, which is a judge that leans on
@@ -228,6 +236,29 @@ main without them.
       next release waits for this step,** not for 6, because a mail sound in v2 is heard today.
 - [ ] **8. For the lead and the operator, after hearing 7:** the places, or mono until 10 December 2028.
 
+### What steps 1 to 4 found
+
+- **In three places ours differs from FFmpeg on purpose.** The drawn songs leave them out (`usual` in `UpperTools` and
+  `Tools`); each was let back in once, on 27 Dec, to see what FFmpeg then does. The standard was not read, so **none of
+  the three is proven right:**
+
+  | Where | Ours | FFmpeg | Songs that then differ |
+  | --- | --- | --- | --- |
+  | the last piece that is copied is too narrow and falls away, so the limits end below the last bands | these bands are played at their level | they are empty, or of another level | 4 of 54 |
+  | another header divides the bands anew, while tones go on until a sudden sound | a tone goes on if one sounded in the same band | another choice | 4 of 54 |
+  | a pair whose file says "all bands mixed", and in it bands where one side is told by the other (the lower half: AAC-LC does the same today) | the second side keeps its sign | it has the other sign, equally loud | 27 of 54 |
+
+  Step 5 can look for them in the published files and the encoders'. If one of those has such a place, it decides.
+- **What a new header changes and what not.** Where it divides the upper half anew, the noise's table begins again, but
+  the tones go on turning. The strengths of the filter that takes tones out outlive it, too: bands that the new header
+  does not have only wait. A jump **onto** such a packet must still count it as new, or the noise begins in the wrong
+  place.
+- **A fill element whose first four bits are 0xB** is read on by FFmpeg as more payloads behind it. The drawn songs have
+  none. Step 5 decides how our reader takes several payloads in one element.
+- **The upper half's checksum has no judge but our own test.** Nobody has tried whether FFmpeg minds a wrong one.
+- **What the drawn songs do not have:** v2's part, a packet without an upper half, and a header that comes late. Our own
+  tests have the last two.
+
 **v2's places, if they are wanted.** The operator's thought is right in one half: the file says for each band how much
 louder one side is, and splitting a sound by frequency is what [our
 upmixing](06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) does. The other half does not carry over. Our
@@ -297,8 +328,8 @@ at the furthest); nothing here is taken from it.
     what then differs from the song without them, over the eight, is the measure.
 - **Why 20 dB:** chance alone. A band and a moment with one short loud part in them may hold a single complex number.
   Its energy lies more than x times above the mean of eight others with a chance of (1 + x ÷ 8)⁻⁸. The 54 songs have 81
-  channels of 40 packets and 64 bands, 207,360 such places. That a right decoder passes at all of them in 999 of 1000
-  cases takes 19.0 dB; at 20 it fails once in 5,300.
+  channels of 40 packets and at most 64 bands, 207,360 such places. That a right decoder passes at all of them in 999 of
+  1000 cases takes 19.0 dB; at 20 it fails once in 5,300.
 - **Where that room comes within 25 dB of the band,** the place is not judged. One level step is 1.5 dB and differs by
   15 dB below the band; a noise index that is off by one differs by 3 dB above it. A limit so near would prove nothing.
   The judge counts these places and tells each song's share; more than 5 % of all places with sound in them is a
