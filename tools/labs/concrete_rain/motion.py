@@ -50,6 +50,7 @@ class Camera:
     def __init__(self, parameters: dict[str, Any], size: tuple[int, int], fills: bool = True) -> None:
         from widgets.spotify_visualizer.presentation_geometry import CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE as card
         from rendering.quick.visualizer import native_capture
+        from rendering.quick.visualizer.native_route import NativeVisualizerRoute
         from tools import _native_snapshot_capture as native
         from widgets.spotify_visualizer.render_state import freeze_render_fields
 
@@ -57,6 +58,7 @@ class Camera:
         self.size, self._native, self._fields, self._serial = size, native, freeze_render_fields(parameters), 0
         self._extent = (card[1] * size[0] / size[1], card[1]) if fills else None      # a card of the frame's shape, or the baseline card in it
         self._capture = native.open_capture(*size)
+        self._route = NativeVisualizerRoute      # its class: the capture makes the route itself with its first picture
 
     def take(self, snapshot: Any, moved: dict[str, float] | None = None, whole: bool = True) -> np.ndarray:
         """The picture of ``snapshot``, with the street whole or as far as this one record brings it. ``moved``: settings that
@@ -72,7 +74,7 @@ class Camera:
         fields = freeze_render_fields({**self._fields, **{f"{MODE}_{key}": value for key, value in moved.items()}}) if moved else self._fields
         frame = ConcreteRainFrame(parameters=fields, **{name: getattr(snapshot, name) for name in snapshot.__slots__})
         shown = studio_snapshot(frame, studio_presentation(MODE, tuple(map(float, size)), extent, (), dpr=1.0), self._serial)
-        with nullcontext() if whole else patch.object(type(self._capture.route), "records_short", 0):
+        with nullcontext() if whole else patch.object(self._route, "records_short", 0):
             got = np.asarray(self._native.draw(self._capture, shown, size))[..., :3]
         if size == self.size:
             return got
