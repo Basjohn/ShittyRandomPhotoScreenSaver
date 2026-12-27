@@ -290,7 +290,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            where the ten recordings lie (27 Dec).
     5. [ ] [FFmpeg leaves all
            products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss):
-           the plan is written (27 Dec) and is audited before anyone builds it.
+           the plan is written and audited (27 Dec, twelve findings, all taken) and at work. It goes to main only after
+           the operator has heard both sounds, old and new, in one run with their yes.
     6. [ ] HE-AAC, last of the formats.
   - *Beside them, now:* [ ] [the GPU on the System Stats card, and a GPU figure for any clock](Docs/Tasks/QoL.md). Moved
     up 25 Dec (operator: useful to every user, and to them in place of the Task Manager's). In main since 26 Dec: the
