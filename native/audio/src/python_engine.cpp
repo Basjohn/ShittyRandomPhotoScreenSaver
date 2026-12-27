@@ -85,12 +85,15 @@ PyObject *clockOf(const Clock &clock)
                          static_cast<long long>(clock.fade.frames));
 }
 
-PyObject *endpointOf(const Endpoint &endpoint) { return Py_BuildValue("(ss)", endpoint.id.c_str(), endpoint.name.c_str()); }
+PyObject *endpointOf(const Endpoint &endpoint)
+{
+    return Py_BuildValue("(ssN)", endpoint.id.c_str(), endpoint.name.c_str(), flag(endpoint.raw));
+}
 
 PyObject *deviceOf(const OutputState &output)
 {
-    return Py_BuildValue("{s:s,s:s,s:N,s:N,s:s,s:K,s:L,s:N}", "id", output.device.c_str(), "name", output.name.c_str(), "alone",
-                         flag(output.alone), "ready", flag(output.ready), "trouble", output.trouble.text.c_str(), "gaps",
+    return Py_BuildValue("{s:s,s:s,s:N,s:N,s:s,s:N,s:s,s:K,s:L,s:N}", "id", output.device.c_str(), "name", output.name.c_str(),
+                         "alone", flag(output.alone), "raw", flag(output.raw), "effects", output.effects.c_str(), "ready", flag(output.ready), "trouble", output.trouble.text.c_str(), "gaps",
                          static_cast<unsigned long long>(output.gaps), "delay", static_cast<long long>(output.delay), "all",
                          listOf(output.devices, endpointOf));
 }
@@ -254,18 +257,18 @@ bool measuredOf(PyObject *record, Loudness &measured)
 PyObject *command(PyObject *self, PyObject *args, PyObject *names)
 {
     static const char *known[] = { "number", "kind", "track", "frame", "path", "level", "on", "device", "alone", "after", "gain",
-                                   "preamp", "join", "seconds", "press", "equalizer", "speakers", "measured", "night", nullptr };
+                                   "preamp", "join", "seconds", "press", "equalizer", "speakers", "measured", "night", "raw", nullptr };
     unsigned long long number = 0, track = 0, after = 0;
     long long frame = 0;
     const char *kind = nullptr, *device = "", *gain = kLevelings[0], *join = kJoins[0];
     PyObject *path = Py_None, *equalizer = Py_None, *speakers = Py_None, *record = Py_None;
     double level = -1.0; // refused, so that it cannot be forgotten
-    int on = 0, alone = 0, press = 0, night = 0;
+    int on = 0, alone = 0, press = 0, night = 0, raw = 0;
     Wishes wishes;
     Loudness measured;
-    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpspKsdsdpOOOp:command", const_cast<char **>(known), &number, &kind, &track,
+    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpspKsdsdpOOOpp:command", const_cast<char **>(known), &number, &kind, &track,
                                      &frame, &path, &level, &on, &device, &alone, &after, &gain, &wishes.more, &join,
-                                     &wishes.seconds, &press, &equalizer, &speakers, &record, &night))
+                                     &wishes.seconds, &press, &equalizer, &speakers, &record, &night, &raw))
         return nullptr;
     wishes.night = night != 0;
     static constexpr const char *kKinds[] = { "track", "play", "pause", "seek", "stop", "volume", "mute", "output", "next", "sound", "ring",
@@ -279,7 +282,8 @@ PyObject *command(PyObject *self, PyObject *args, PyObject *names)
         PyErr_SetString(PyExc_ValueError, "a press is one on Play");
         return nullptr;
     }
-    Command order { number, which, track, frame, nullptr, level, on != 0, { device, alone != 0 }, after, wishes, measured };
+    Command order { number, which, track, frame, nullptr, level, on != 0, 
+                    { .device = device, .alone = alone != 0, .raw = raw != 0 }, after, wishes, measured };
     if (path != Py_None) {
         PyObject *bytes = nullptr; // the name as the system has it, so that every file can be named
         if (!PyUnicode_FSConverter(path, &bytes))
@@ -455,7 +459,8 @@ void destroy(PyObject *self)
 PyMethodDef methods[] = {
     { "command", reinterpret_cast<PyCFunction>(reinterpret_cast<void (*)()>(command)), METH_VARARGS | METH_KEYWORDS,
       "command(number, kind, track=0, frame=0, path=None, level=-1, on=False, device='', alone=False, after=0, gain='off',\n"
-      "preamp=0, join='gapless', seconds=0, press=False, equalizer=None, speakers=None, measured=None, night=False):\n"
+      "preamp=0, join='gapless', seconds=0, press=False, equalizer=None, speakers=None, measured=None, night=False,\n"
+      "raw=False):\n"
       "play, pause, stop, or\n"
       "- track (track, path, frame, measured). Without a path: the one with this number that follows already;\n"
       "- next (track, path, after, on, measured): it follows the track after, in place of all that followed that before. on:\n"
@@ -483,7 +488,10 @@ PyMethodDef methods[] = {
       "  night: inside a song loud places are turned down and quiet ones up, for listening at low volume. It comes and goes\n"
       "  within a second).\n"
       "  All of it holds for this and every later song, and what is left out is as here;\n"
-      "- output (device, '' for wherever the system plays, and whether it is ours alone);\n"
+      "- output (device, '' for wherever the system plays; alone, whether it is ours alone; raw, whether the sound goes past\n"
+      "  the system's effects, as an equalizer or a leveling of the loudness. It stays shared, and what the device itself does\n"
+      "  stays. The state's device says in raw whether it does, in effects why it cannot, and in all for each device, as the\n"
+      "  third entry, whether it offers that. One that does not plays as ever);\n"
       "- ring (on): the sound for the Visualizers, in memory that every program of this user can read: every song at -18 LUFS,\n"
       "  if its loudness is known, whatever the listener gets. state()['ring'] has its name, '' for none, and smp.audio.ring\n"
       "  reads it. A stream that needs more of it gets one with another name.\n"

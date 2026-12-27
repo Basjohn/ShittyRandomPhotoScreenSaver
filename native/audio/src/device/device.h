@@ -33,6 +33,7 @@ struct Setup {
     Format format;       // integers left-justified, as everywhere in the core
     bool packed = false; // 24 bits in three bytes instead of four
     bool alone = false;  // for us only, past the system's mixer
+    bool raw = false;    // past the system's effects. Those of the device itself always stay
 
     bool operator==(const Setup &) const = default;
 };
@@ -69,7 +70,11 @@ public:
     virtual Answer list(std::vector<Endpoint> &all) = 0;
     virtual std::string standard() = 0;       // the one the system plays on; empty: none
     virtual bool present(const std::string &device) = 0;
-    virtual Answer mix(const std::string &device, Format &format) = 0; // what the system mixes for it
+    // Whether sound for it may be asked for past the system's effects: Done, Unfit (not for this device) or Barred (never on
+    // this system). It is written down, as the list is. open() has the last word here too.
+    virtual Answer bypasses(const std::string &device) = 0;
+    // What the system mixes for it. Sound past its effects has a mix of its own.
+    virtual Answer mix(const std::string &device, bool raw, Format &format) = 0;
     virtual bool worn(const std::string &device) = 0; // only its wearer hears it, as far as the system knows
     // Whether it would take that alone: Done, Unfit, or why it takes nothing at all. It may be wrong: open() has the last word.
     virtual Answer takes(const Setup &setup) = 0;
