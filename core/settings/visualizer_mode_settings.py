@@ -2164,6 +2164,8 @@ _EXTRUDED_BUBBLE = ModeSettings(
                tooltip="Adjust the bright specular glints on the bubbles' glass (and the sparkle of glittering specks); 0 removes them, 1 is the original look."),
         Slider("extruded_bubble_lit_glass", "Lit Glass:", 0.0, 1.0, bucket="glass",
                tooltip="Light the bubbles' glass in the Light Colour: burning rims brightest on the side facing the light, an inset hot spot, a warm crescent inside and a faint inner glow, on bubbles and beads alike. 0 keeps the traced glass alone."),
+        Toggle("extruded_bubble_dissolve", "", "Dissolve At The Surface", bucket="glass", when=_EB_SURFACE,
+               tooltip='Let a bubble that reaches the surface open at its top and dissolve down to its bottom, with a wet edge running over it. Frosted bubbles start where they are least frozen, and their thickest ice goes last. Off, the whole bubble fades evenly.'),
         Range("extruded_bubble_particles", "Particles:", 0.0, 1.0, percent=True, bucket="particles",
                tooltip='Set quiet-to-loud particle density: quiet passages sit near the left handle, loud ones near the right. Individual speck radiance stays constant while size and glow release separately.'),
         Slider("extruded_bubble_particle_spread", "Particle Spread:", 0.0, 4.0, bucket="particles",

@@ -69,6 +69,7 @@
         "extruded_bubble_trail_opacity": 0.25,
         "extruded_bubble_soft_tails": 0.65,
         "extruded_bubble_wake_tint": 1.0,
+        "extruded_bubble_dissolve": true,
         "extruded_bubble_doublets": 0.0,
         "extruded_bubble_size_variety": 1.0,
         "extruded_bubble_columns": 0.0,

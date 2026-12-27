@@ -207,6 +207,8 @@ def snapshot(self, direction, speed, controls, dt):
                                       self._drift_log.families, self._drift_log.steps,
                                       chain_drive=self._chain_drive, particle_travel=self._particle_travel,
                                       microbubble_travel=self._microbubble_travel,
+                                      dissolved=tuple(1.0 - b.alpha if b.dissolves else 0.0 for b in self._bubbles)
+                                      if any(b.dissolves for b in self._bubbles) else (),
                                       leans=self._leans_now() if controls.leans else ())
 
 

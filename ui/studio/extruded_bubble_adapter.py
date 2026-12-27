@@ -77,7 +77,8 @@ LAYOUT = Layout(PREFIX, (
             "water_colour", "depth_colour", "haze", "murk", "floor", "veils", "surface_style", "surface_brightness")),
         Panel("Grain", "sparkle", "Dust and embers", ("dust", "ember_grain", "ember_band")),
         Panel("Glass", "material", "Bubble glass", (
-            "clarity", "atmosphere", "rim_glow", "iridescence", "softness", "sparkle", "lit_glass")))),
+            "clarity", "atmosphere", "rim_glow", "iridescence", "softness", "sparkle", "lit_glass",
+            "dissolve")))),
     Page("life", "Particles & Kelp", "strand",
          "The specks drifting in the water, and the kelp habitat: its growth, how it sways and the rocks or the sunlit "
          "ledge it stands on.", (

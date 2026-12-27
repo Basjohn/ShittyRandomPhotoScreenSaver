@@ -1250,6 +1250,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'extruded_bubble_columns': 0.0,
                                     'extruded_bubble_decay': 0.4,
                                     'extruded_bubble_depth_colour': [6, 14, 31, 255],
+                                    'extruded_bubble_dissolve': False,
                                     'extruded_bubble_doublets': 0.0,
                                     'extruded_bubble_drift': [0.3, 0.8],
                                     'extruded_bubble_drift_chains': [0.0, 0.0],

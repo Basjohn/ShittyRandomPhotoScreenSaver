@@ -142,6 +142,7 @@
         "extruded_bubble_light_width": 2.4,
         "extruded_bubble_lighting_coverage": "SCENE",
         "extruded_bubble_lit_glass": 0.1,
+        "extruded_bubble_dissolve": false,
         "extruded_bubble_manual_floor": 0.12,
         "extruded_bubble_microbubble_reactivity": [
           1.0,

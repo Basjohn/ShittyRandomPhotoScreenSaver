@@ -346,18 +346,19 @@ def _drawing(size=_SIZE):
     fixture = evaluator.fixtures()[0].id
     base = {**dict(require_canonical_default("widgets.spotify_visualizer")), _P + "ice": True, _P + "bead_chains": (0, 0), _P + "wake_trails": 0.0}
 
-    def draw(music: float, identity: int | None = 3, steps: int = clock.FROST_STEPS, sphere=(0.0, 0.0, 6.0, 1.3), shells=None, joined=None, grown=None, turned=0.0, travel=None, beads=None, wakes=b"", course=b"", **changes):
+    def draw(music: float, identity: int | None = 3, steps: int = clock.FROST_STEPS, sphere=(0.0, 0.0, 6.0, 1.3), shells=None, joined=None, grown=None, gone=0.0, turned=0.0, travel=None, beads=None, wakes=b"", course=b"", **changes):
         """``shells``: (x, y, z, radius, identity) of several instead of the one; ``joined``: they are one body, and so far have
-        its joins frozen; ``grown``: how far each has frozen on its way."""
+        its joins frozen; ``grown``: how far each has frozen on its way; ``gone``: how much of them
+        has dissolved at the surface."""
         revision = next(counter)
         evaluator.select(fixture)
         frame = evaluator.evaluate(4.0, {**base, **{_P + key: value for key, value in changes.items()}}, revision=revision)
         shown = studio_snapshot(frame, presentation, revision)
         held = shells if shells is not None else () if identity is None else ((*sphere, identity),)
-        rows = tuple(float(v) for x, y, z, r, who in held for v in (x, y, z, r, 1.0, 0.0, who, -1.0 if joined is None else 1.0))
+        rows = tuple(float(v) for x, y, z, r, who in held for v in (x, y, z, r, 1.0 - gone, 0.0, who, -1.0 if joined is None else 1.0))
         clusters = () if joined is None else (float(len(held)), *(float(k) if k < len(held) else -1.0 for k in range(3)))
         state = replace(shown.logical.mode_state, bubbles=rows, clusters=clusters, wakes=wakes, ice=(music, 0.0, 0.0, 1.0, float(steps), turned),
-                        ice_ways=() if grown is None else tuple(float(v) for (x, y, z, *_), far in zip(held, grown) for v in (x, 0.0, z, far)), ice_joins=() if joined is None else (float(joined),) * 3)
+                        ice_ways=() if grown is None else tuple(float(v) for (x, y, z, *_), far in zip(held, grown) for v in (x, 0.0, z, far)), dissolved=(float(gone),) * len(held) if gone else (), ice_joins=() if joined is None else (float(joined),) * 3)
         if beads is not None:                                     # how far the chains of beads have, all of them there
             state = replace(state, microbubble_travel=float(beads), chain_activity=1.0)
         if travel is not None:                                    # how far the stream has come, and what Drift has done until then

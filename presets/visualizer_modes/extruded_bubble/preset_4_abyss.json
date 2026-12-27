@@ -50,6 +50,7 @@
           12,
           255
         ],
+        "extruded_bubble_dissolve": false,
         "extruded_bubble_doublets": 0.35,
         "extruded_bubble_drift": [
           0.1,

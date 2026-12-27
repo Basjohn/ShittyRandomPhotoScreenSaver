@@ -730,6 +730,38 @@ def grown_on_the_way(state: Any, parameters):
     return (1.0 - float(_own(parameters, "frost_grows")) * (1.0 - grown)).astype(np.float32)
 
 
+def surface_opacity(state: Any, shells, clusters) -> tuple:
+    """The rows as the glass's draws read them: a bubble that dissolves at the surface stands whole, but for what the drawing
+    itself takes from it, and its opacity carries in whole pairs how much of it is gone (``DISSOLVE_STEPS``); every other row
+    is as it is. All else that asks a bubble's opacity (its tail, its dust, its glint in others) has the fade."""
+    import numpy as np
+
+    from rendering.gl_programs.extruded_bubble_glass_glsl import DISSOLVE_STEPS
+
+    if not state.dissolved or not any(state.dissolved):
+        return shells, clusters
+    records, gone = np.asarray(state.bubbles, dtype=np.float64).reshape(-1, 8), np.asarray(state.dissolved, dtype=np.float64)
+
+    def held(opacity, slots):
+        """``opacity``: a row's own; ``slots``: whose it is."""
+        fades, far = records[slots, 4], gone[slots]
+        steps = np.clip(np.rint(far * DISSOLVE_STEPS), 1, DISSOLVE_STEPS)
+        return np.where((far > 0.0) & (fades > 0.0), np.minimum(opacity / np.maximum(fades, 1e-6), 1.0) + 2.0 * steps, opacity)
+
+    alone = np.flatnonzero((records[:, 7] < 0.0) & (records[:, 4] > 0.0))[:len(shells)]
+    shells, clusters = shells.copy(), clusters.copy()
+    shells[:, 6] = held(shells[:, 6], alone)
+    row = 0
+    for i in range(0, len(state.clusters), 4):
+        count = int(state.clusters[i])
+        if count < 2 or row >= len(clusters):
+            continue
+        slots = np.asarray(state.clusters[i + 1:i + 1 + count], dtype=int)
+        clusters[row, 16:16 + count] = held(clusters[row, 16:16 + count], slots)
+        row += 1
+    return shells, clusters
+
+
 def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, bytes]]:
     """The frame's state members by program, its counts (the draws' instances, the near layer's gate, each drift
     family's capacity, output offset, carry and groups) and its instance streams' float32 rows (each truncated to its
@@ -774,7 +806,8 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
                                      )[:eb._SHELL_CAPACITY]}
     rows["lantern_glass"] = lantern_glass(rows["shells"], rows["clusters"]) if state.lanterns else np.empty((0, 4), np.float32)
     rows["ice_wakes"] = ice_wakes(state, shells, clusters)[:eb.MAX_BUBBLES] if "dust" in iced else np.empty((0, ICE_WAKE_FLOATS), np.float32)
-    streams = {name: np.ascontiguousarray(r, dtype=np.float32).tobytes() for name, r in rows.items()}
+    drawn_shells, drawn_clusters = surface_opacity(state, rows["shells"], rows["clusters"])
+    streams = {name: np.ascontiguousarray(r, dtype=np.float32).tobytes() for name, r in {**rows, "shells": drawn_shells, "clusters": drawn_clusters}.items()}
     streams["ice_course"] = (state.ice_course or _still_course()) if iced & {"lumps", "dust"} else b""
     shell_count, cluster_count, wake_count = len(rows["shells"]), len(rows["clusters"]), len(rows["wakes"])
 

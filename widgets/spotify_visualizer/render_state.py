@@ -805,6 +805,7 @@ class ExtrudedBubbleFrame:
     ice_ways: tuple[float, ...] = ()  # beside it each bubble's place on its way and how far it has frozen there, four numbers a bubble,
     ice_joins: tuple[float, ...] = ()  # and how far a formation's joins have frozen, three a formation
     ice_course: bytes = b""           # what Drift has done to the ice that is never stored (``DriftCourse.rows``)
+    dissolved: tuple[float, ...] = ()  # how much of each bubble has dissolved at the surface, or nothing
     leans: tuple[float, ...] = ()     # how far aside Drift takes each bubble a unit of the stream: who, and three numbers
     surface: tuple[float, ...] = ()   # over the sunlit shelf: the surface's own travel, its swells' height, its glints; else empty
 
@@ -857,6 +858,10 @@ class ExtrudedBubbleFrame:
                     raise ValueError(f"Extruded Bubble's ice has {whole} numbers in {name}, not {len(getattr(self, name))}")
         if not isinstance(self.ice_course, bytes) or len(self.ice_course) % 16 or not np.isfinite(np.frombuffer(self.ice_course, np.float32)).all():
             raise ValueError("Extruded Bubble's ice course is finite float32 rows of four")
+        if self.dissolved:
+            object.__setattr__(self, "dissolved", _float_tuple(self.dissolved, name="extruded bubble dissolved"))
+            if len(self.dissolved) != len(bubbles) // 8 or not all(0.0 <= gone <= 1.0 for gone in self.dissolved):
+                raise ValueError("Extruded Bubble's dissolved is a share for each bubble")
         if self.leans:
             object.__setattr__(self, "leans", _float_tuple(self.leans, name="extruded bubble leans"))
             if len(self.leans) % 4:

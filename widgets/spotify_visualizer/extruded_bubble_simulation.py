@@ -144,6 +144,7 @@ class ExtrudedBubbleControls:
     ice: IceControls | None = None           # the ice's, the same way
     led: bool = False                        # the ice scene's order: one bubble leads, the rest keep ways of their own
     drift_ice: tuple[float, float] | None = None   # Drift's share for the ice's lumps and its finest bubbles; None: there are none
+    dissolves: bool = False                  # a bubble that meets the surface dissolves there and does not fade
     leans: bool = False                      # something straight lies behind the bubbles (dust, soft tails): how Drift leans it
     lumps: float = 0.0                       # with that order, the loud handle of Ice Chunks: the bubbles set out clear of the lumps
 
@@ -188,6 +189,7 @@ class ExtrudedBubbleSnapshot:
     ice_ways: tuple[float, ...] = ()       # with each bubble's place on its way and how far it has frozen there
     ice_joins: tuple[float, ...] = ()      # and how far a formation's joins have frozen
     ice_course: bytes = b""                # what Drift has done to the lumps and the finest bubbles (``DriftCourse.rows``)
+    dissolved: tuple[float, ...] = ()      # how much of each bubble has dissolved at the surface, a number each; none while none does
     leans: tuple[float, ...] = ()          # each bubble's lean by Drift, those just gone too: who, and three numbers
     surface: tuple[float, ...] = ()        # over a floor: the surface's own travel, its swells' height, its glints (0..1)
 
@@ -217,6 +219,7 @@ class _Bubble:
     alpha: float = 0.0
     lean: tuple[float, float, float] | None = None   # how far aside Drift takes it a unit of the stream, of late
     leaving: bool = False
+    dissolves: bool = False     # it leaves at the surface and was whole then: its fade is how much of it still stands
     popping: float = -1.0       # seconds into its pop, -1 when not popping
     pop_alpha: float = 1.0
     cluster: int = -1
@@ -1342,6 +1345,12 @@ class ExtrudedBubbleSimulation:
                 if b.popping < 0.0 and not b.leaving:
                     if b.y >= WATER_SURFACE_Y:
                         b.leaving = True
+                        if controls.dissolves:
+                            body = [m for m in self._bubbles if m.cluster == b.cluster] if b.cluster >= 0 else (b,)
+                            # A body that is still coming into sight fades as it is, and one that already leaves goes on as it does.
+                            if all(m.alpha >= 1.0 and m.popping < 0.0 for m in body):
+                                for m in body:
+                                    m.dissolves = True
         elif controls.emission_geometry == "SCENE":
             # SCENE's exit is the far physical box face for each individual
             # track, not the global End dot acting as a sink. The ordinary
@@ -1837,6 +1846,8 @@ class ExtrudedBubbleSimulation:
                                       particle_travel=self._particle_travel,
                                       microbubble_travel=self._microbubble_travel,
                                       ice_course=b"" if controls.drift_ice is None else self._course.rows(),
+                                      dissolved=tuple(1.0 - b.alpha if b.dissolves else 0.0 for b in self._bubbles)
+                                      if any(b.dissolves for b in self._bubbles) else (),
                                       leans=self._leans_now() if controls.leans else (),
                                       surface=self._surface if controls.floor is not None else ())
 

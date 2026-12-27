@@ -311,7 +311,7 @@ def test_full_extruded_bubble_geometry_step_wake_and_body_frame_reproduces_old_o
                    clusters=(0.,)*((MAX_BUBBLES//2)*CLUSTER_STRIDE),
                    # The ice's own rows follow the bubbles and the joins, so a full frame carries all of them.
                    ice_ways=(0.,)*(4*MAX_BUBBLES), ice_joins=(0.,)*(3*(MAX_BUBBLES//2)),
-                   ice_course=DriftCourse().rows(), leans=(0.,)*(4*2*MAX_BUBBLES)))
+                   ice_course=DriftCourse().rows(), leans=(0.,)*(4*2*MAX_BUBBLES), dissolved=(.5,)*MAX_BUBBLES))
     old = PacketMailbox()
     admitted = PacketMailbox(slot_bytes=required_slot_bytes('extruded_bubble', activation['logical_kwargs']))
     try:
