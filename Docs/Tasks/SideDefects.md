@@ -43,8 +43,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       well. The picture is `near_bubble_stepped_ring.png` in
       `.artifacts/evidence/visualizers/shared/held_faults/20261227_lead_look/for_operator/`. Likely cause, not proven:
       the near layer's blur is read from a smaller copy, chosen by the widest blur of the layer (`DefocusStep`,
-      `u_defocus_level`), so a bubble that is only a little out of focus comes back up in blocks. Owner: Extruded
-      Bubble's glass.
+      `u_defocus_level`), so a bubble that is only a little out of focus comes back up in blocks. Where: the gather in
+      `native/core/shaders/defocus_gather.frag` (its fine taps, which read the full size, and the share of the wide ones
+      from the smaller copy). First prove which of the two, by switching each off. Owner: the builder of the cores, with
+      a build of the core that is due anyway.
 - [ ] **Light Veils costs about 3 ms at 4K.** Owner: the core's item 5, the exact
       cuts.
 - [ ] **A Studio slider that sets a pace throws the pattern once after a long run.**
@@ -64,8 +66,9 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] <a id="spline-ghost"></a>**Spline Curve's ghosting is a switch that does nothing.** Settings
       offers "Enable Ghosting", "Ghost Opacity" and "Ghost Decay", and no picture changes with them:
       `devcurve_frame_runtime.py` says that the old renderer never drew a ghost either and that none is drawn on
-      purpose. Decided by the lead, 27 Dec: the three controls go, as the mode was accepted without a ghost. A saved
-      value of theirs is read and dropped without a word. Owner: the next side-defect task.
+      purpose. Decided by the lead, 27 Dec: the three controls go, as
+      the mode was accepted without a ghost. A saved value of theirs is read and dropped without a word. Owner: the
+      lead, with the [stored settings that steer nothing](DeadCode.md#order-of-work) (box 4): the same way out.
 - [~] **Back Alley's cables stood in steps while the view moved: mended 27 Dec, to be seen by the operator, who had
       called the stills jagged.** Each cable is now drawn where it hangs, by its own numbers ([a moving
       view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same
@@ -78,8 +81,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       hold were light, water or gone, and are off the list (`AUDIT.md` there). The lower edge of a steep sheet shows
       steps under the rim where a bright strand crosses it. Old and new builds alike. Checked 23 Dec: the threads and
       rims beside it are clean now, the body's own cut edge still steps (the same preset, 1920x1080, 22.0 s of
-      `1985_loud1` at 1700, 730 and 940, 560): its Filament Body of 0.7 fades only partly at its end. Owner: Waveform's
-      ribbon shader (`weaveOutline`), with the bead's next pass.
+      `1985_loud1` at 1700, 730 and 940, 560): its
+      Filament Body of 0.7 fades only partly at its end. Read in the code: `weaveOutline` and `weaveLightOutline`
+      (`rendering/gl_programs/ribbon.py`) multiply the edge's fade by that same Filament Body, so 0.7 leaves about a
+      third of the sheet standing at its last pixel; at 1 the edge is whole. Owner: the lead.
 - [ ] **The bars hear other frequencies on a device that does not run at 48 kHz.** The capture opens at the device's own
       rate (`utils/audio_capture.py`), but `widgets/spotify_visualizer/bar_computation.py` spreads the bars over the
       transform's bins by number, so for one block size a bar lies about 8 % lower at 44.1 kHz and twice as high at 96

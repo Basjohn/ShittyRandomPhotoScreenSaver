@@ -78,38 +78,39 @@ builders' next tasks always comes from the second line. If the week's usage runs
      are being prepared, the new sources page, the two opaque Neon Lake looks.
   3. [ ] Night Mode is judged from the loudness of its three pairs; Vocal Boost gets one strength from its trial, or is
          dropped.
-  4. [ ] The five published HE-AAC test files are fetched to D: (operator's yes of 27 Dec).
+  4. [ ] The stepped lower edge of [Bead Me Up's sheet](Docs/Tasks/SideDefects.md): the cause is read, one place in
+         the ribbon's shader. An accepted look, so only the edge's own pixels change ([the
+         rule](Docs/Guardrails.md#accepted-looks)).
   5. [ ] All shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`): the switch
          stands ready.
   6. [ ] [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night.
   7. [ ] Before the next public release: the whole [list of shaders](Docs/Tasks/Design/Shader_Preparation.md) made on an
      idle machine (36 minutes, last of all, because every change of the core makes it stale), then `--check` in the
      release build.
-- **Visual,** one heavy visualizer job at a time. Boxes 1 and 4 go to a builder; 2 and 3 are looks and so the lead's
-  own, built while the operator is there to see them, with the dead code in between:
-  1. [ ] Both [stepped edges](Docs/Tasks/SideDefects.md) get smooth, the inner ring of a big near bubble and the sheet
-     of Bead Me Up: only the edge's own pixels change ([the rule](Docs/Guardrails.md#accepted-looks)).
-  2. [ ] Corrections and enhancements of the primitives that stand, each on its own page: Rain Slick's
+- **Visual,** one heavy visualizer job at a time. Box 3 goes to a builder; 1 and 2 are looks and so the lead's own,
+  built while the operator is there to see them, with the dead code in between:
+  1. [ ] Corrections and enhancements of the primitives that stand, each on its own page: Rain Slick's
      [stones](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use) (two small faults), Shadow Theatre's shadow edges and
      brown slab, Canopy Cut's stand, Rainfall Echo in orbit and in long silences, and what older presets can take from
      newer ones.
-  3. [ ] A bubble's [way into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13) stands in Ice Passage;
+  2. [ ] A bubble's [way into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13) stands in Ice Passage;
      where else is the lead's choice by the Visual Auditor's comparison. With it the [bubble before the
      lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat, and the highlight one leaves behind
      there.
-  4. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
+  3. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
 - **Interface, side defects and quality of life:**
-  1. [ ] Spline Curve's three [ghost controls that do nothing](Docs/Tasks/SideDefects.md) go; saved values are dropped
-         quietly.
-  2. [ ] The ten improvements a user would feel most, in the order at the top of [QoL](Docs/Tasks/QoL.md).
-  3. [ ] [The GPU's row on the System Stats card](Docs/Tasks/QoL.md) for AMD and Intel.
-  4. [ ] [The slowest tests](Docs/Tasks/Hygiene.md).
+  1. [ ] The improvements a user would feel most, in the order at the top of [QoL](Docs/Tasks/QoL.md): the first two
+         that are a builder's go out together, the [first Visualizer's load](Docs/Tasks/QoL.md#first-visualizer) and the
+         [card's settings](Docs/Tasks/QoL.md#card-settings).
+  2. [ ] [The GPU's row on the System Stats card](Docs/Tasks/QoL.md) for AMD and Intel.
+  3. [ ] [The slowest tests](Docs/Tasks/Hygiene.md).
 - **The cores** ([what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes)); the picture stays
   the same, the lead times each before and after, and what counts is 4K:
   1. [ ] [HE-AAC](Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md#the-order-of-commits), last of the formats, on the
-     branch `worktree-agent-a3d72fe66bbbd711e` (`3b3d43418`, `5557f7734`): its new files into `CMakeLists.txt`, then the
-     judge. v1 first, v2 in mono until 10 December 2028, when the last patent on its stereo ends. The next release needs
-     both: a mail sound in v2 is heard today.
+     branch `worktree-agent-a3d72fe66bbbd711e` (`3b3d43418`, `5557f7734`), in two tasks: steps 1 to 4 built and judged
+     on both systems, audited and merged while nothing plays it yet; then 5 to 7 by a successor. v1 first, v2 in mono
+     until 10 December 2028, when the last patent on its stereo ends. The next release needs both: a mail sound in v2 is
+     heard today.
   2. [ ] Concrete Rain's [street kept on the disk](Docs/Tasks/Design/Concrete_Rain_Handover.md#left-open). Nothing may
          get worse than today.
   3. [ ] Extruded Bubble's shafts where no light falls (Ice Passage's dearest step, 1.9 of 4.4 ms) and kelp behind rock
@@ -117,7 +118,9 @@ builders' next tasks always comes from the second line. If the week's usage runs
   4. [ ] What is left of a resize: a slow drag that costs 1.1 to 1.6 ms a frame more, and the one long frame that makes
      the settled feature (35 to 45 ms with DLSS) ([Performance](Docs/Tasks/Performance.md)).
   5. [ ] What a transition at the app's start still waits for ([side defect](Docs/Tasks/SideDefects.md)).
-  6. [ ] The player's core: a trial of a small [Vocal
+  6. [ ] The [stepped inner ring](Docs/Tasks/SideDefects.md) of a big bubble near the eye: the core's blur, so with
+         the next build that is due anyway, and only the ring's own pixels change.
+  7. [ ] The player's core: a trial of a small [Vocal
      Boost](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones)
      without any AI model, by one amount for the whole song.
 

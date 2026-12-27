@@ -26,7 +26,7 @@ What a user would feel most, first. Each line leads to its box.
 5. [One switch for the Visualizer, not two](#one-switch).
 6. [Presets by picture, in one's own order](#presets-by-picture).
 7. [A run on OpenGL says so where one sees it](#opengl-says-so).
-8. [Spline Curve's ghost switch does nothing](SideDefects.md#spline-ghost).
+8. [Spline Curve's ghost switch does nothing](SideDefects.md#spline-ghost) (the lead's, with the dead settings).
 9. [About lists every key](SideDefects.md#about-keys).
 10. [Steam: last seen, players now, release and discount](#steam-lines).
 
@@ -131,13 +131,21 @@ What a user would feel most, first. Each line leads to its box.
 ## To build
 
 - [ ] <a id="first-visualizer"></a>**The first Visualizer of a run loads only its own mode.**
-  `native_schema.schema_for_mode` imports every mode's record schema and their modules: 275 ms on the GUI thread at the
-  first admission of a start, and once more in the engine's process. Load the asked mode's alone; a later mode's loads
-  on the pool with `native_route.prepare_mode`, which already loads what a first draw imports. Measure a start before
-  and after.
-- [ ] <a id="card-settings"></a>**Right-click a card, open its settings.** The way to one page exists
-  (`settings_target_requested`); only Abandonment Issues uses it. Area: `rendering/quick/context_menu.py`,
-  `engine/display_manager.py`.
+    `core/visualizer_engine/native_schema.py` gathers every mode's record schema at the first question about one: 275 ms
+  on the GUI thread at the first admission of a start, and once more in the engine's process (27 Dec: asked for Bubble's
+  alone it loads 160 modules of ours, Waveform's and Neon Lake's among them). Load the asked mode's alone, by its name
+  or by the code in a record's head. **What today's way gives on the side must not be lost:** after the first load no
+  mode switch imports anything, in either process. So a later mode's schema loads ahead: here on the pool with
+  `native_route.prepare_mode`, in the engine's process before its first record is due, never inside a tick. Measure a
+  start and a mode switch before and after, in both processes.
+- [ ] <a id="card-settings"></a>**Right-click a card, open its settings** (accepted by the operator,
+  24 Dec). Settings always opens where it was last. The way to one page exists (`settings_target_requested`, page names
+  in `ui/settings_launch_targets.py`); Weather's place, Gmail's sign-in and the Studio glyph use it. Decided by the
+  lead: over a card the menu has one more row right above Settings, with the card's name ("Weather Settings"), which
+  opens that card's own page; the Visualizer's opens the page of the mode that runs. Settings itself stays as it is, and
+  away from every card the row is not there. It is a row like the others in `core/settings/context_menu_rows.py`, so it
+  can be turned off. Which page belongs to which card comes from where the cards are declared already, never from a
+  second list. Area: `rendering/quick/context_menu.py`, `engine/display_manager.py`.
 - [ ] <a id="find-a-setting"></a>**Find a setting.** One box at the top of Settings that jumps to the control and marks
   it; well over a hundred pages and folders have none. Area: `ui/settings_dialog.py`; the labels are known
   (`visualizer_mode_settings.py`, the widgets' specs).

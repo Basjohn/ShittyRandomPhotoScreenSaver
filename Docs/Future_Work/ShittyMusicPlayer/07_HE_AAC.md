@@ -109,8 +109,9 @@ apart by name:
   so. Of libxaac only the window's 640 numbers come, since no formula gives them. Its speed comes from the FFT that
   AAC-LC's filterbank has already, our own.
 
-**A wish for the operator's yes,** as for the files of Monkey's Audio: fetched by GitHub's machines for the judge, never
-kept, never published. Each comes with the sound of the format's own decoder, which is a judge that leans on nobody:
+**Allowed by the operator (27 Dec),** as the files of Monkey's Audio are: fetched by GitHub's machines for the judge,
+never kept, never published. Each comes with the sound of the format's own decoder, which is a judge that leans on
+nobody:
 
 | File on fate-suite.ffmpeg.org/aac | Size | Its sound | For |
 | --- | --- | --- | --- |
@@ -118,6 +119,22 @@ kept, never published. Each comes with the sound of the format's own decoder, wh
 | `al_sbr_cm_48_5.1.mp4` | 509 KB | `al_sbr_hq_cm_48_5.1_reorder.s16`, 18 MB | v1, six channels |
 | `al_sbr_sr_48_2_fsaac48.mp4` | 159 KB | `al_sbr_hq_sr_48_2_fsaac48.s16`, 4.5 MB | the upper part without a doubled rate |
 | `al_sbr_ps_04_new.mp4`, `al_sbr_ps_06_new.mp4` | 28 and 55 KB | `al_sbr_ps_04_ur.s16`, `al_sbr_ps_06_ur.s16`, 0.8 and 1.7 MB | v2: our mono, and later the loudness of each side |
+
+Fetched once by the lead on 27 Dec, for `native/audio/tests/outside.json` at steps 5 and 6. The copy lies in
+`D:/Temp/Scratch/SRPSS/scratch/he_aac_published/` and is deleted when step 7 is merged:
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `al_sbr_cm_48_2.mp4` | 199,678 | `7e7c0390c950eda21775d1a193e05ee703257bed85602884e7d30a8b3c65be90` |
+| `al_sbr_cm_48_5.1.mp4` | 521,392 | `c49bf6c206e015b26f34d109693ac11e2434edebc321462c75b254d27a49ccf5` |
+| `al_sbr_hq_cm_48_2.s16` | 6,176,768 | `30e39d88a75e0193d1f3a2cf1c4f15e151f96a86d27dd975ac0508a9871af264` |
+| `al_sbr_hq_cm_48_5.1_reorder.s16` | 18,530,304 | `f85953ca3126ba96ca5c7b86848bbcf1bc5cfbbf22f11e9d8098937bc0424516` |
+| `al_sbr_hq_sr_48_2_fsaac48.s16` | 4,702,208 | `701c77b384ec8261dea54ef65632e3db7405366f73c70d1bb7827e993240c8a0` |
+| `al_sbr_ps_04_new.mp4` | 28,612 | `f5b3271f340162096a153a87e8b67c7e1b69f5c3198a6c6e525daa86ca548bb9` |
+| `al_sbr_ps_04_ur.s16` | 868,352 | `3079ef561ce89d44b4288c8889ffc36e53eb46c25790e4fc2ac044bbf1d1743b` |
+| `al_sbr_ps_06_new.mp4` | 56,598 | `19d241d01cc3490a133ade50f3dec58d2872ada855cf0d0f954102e774cd9841` |
+| `al_sbr_ps_06_ur.s16` | 1,736,704 | `740ea4371031c220c6df7d86c7cf3a412d20e032da420f918c601a438c57bdb7` |
+| `al_sbr_sr_48_2_fsaac48.mp4` | 162,872 | `d0b286c5f9bdb47ee1722ab64775cc507de27744c6a21143ce41fc7410cdbceb` |
 
 Without them v1 is still judged: by FFmpeg, on the files of three encoders.
 

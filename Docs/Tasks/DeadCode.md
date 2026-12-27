@@ -49,9 +49,10 @@ look at what the player will touch, then what is already known, one subject to a
   - `tools/labs/extruded_bubble_lab.py` goes too: the core draws its scenes now, and it feeds the bubbles' programs
     neither opacity nor lens radii, so it no longer shows what the product draws.
 - [ ] **4. Stored settings that steer nothing** ([C5](../Audits/Code_Audit_Python_2026-12-24.md) and
-  [Hygiene](Hygiene.md)): 79 of the 83 folder states, Bubble's and Spline Curve's bar colours,
-  `devcurve_active_layer`. They leave the way every earlier key left, saved values dropped quietly, presets through
-  their repair tool.
+  [Hygiene](Hygiene.md)): 79 of the 83 folder states, Bubble's and Spline Curve's bar colours, `devcurve_active_layer`,
+  and with them the three [ghost controls of Spline Curve](SideDefects.md#spline-ghost), which a user can see and which
+  do nothing. They leave the way every earlier key left, saved values dropped quietly, presets through their repair
+  tool.
 - [ ] **5. The display manager gets smaller** (`engine/display_manager.py`, 7,458 lines;
   [B5](../Audits/Code_Audit_Python_2026-12-24.md)): the pause look, then the start-up reveal, each into an owner the
   manager holds, as `engine/pause_owner.py` is. The [player's
