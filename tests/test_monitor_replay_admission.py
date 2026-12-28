@@ -135,11 +135,34 @@ def test_a_start_that_waits_for_the_online_sources_says_so_and_asks_for_no_pictu
     assert owner.said == [engine] and queue.next_calls == 0 and submissions == []
 
 
+def _with_a_line(owner, went_without) -> None:
+    """The displays' real line and its rule, over a reveal that is only told."""
+    from engine.picture_notice import PictureNotice
+
+    owner._retired, owner._live_quick_units = False, lambda: ()
+    owner.startup_reveal = SimpleNamespace(go_without_a_wallpaper=went_without)
+    owner.picture_notice = PictureNotice(owner)
+
+
+def test_a_first_picture_that_takes_longer_than_the_tries_is_waited_for(replacement_engine, qtbot):
+    """A slow disk: the tries end after 0.7 s, the load goes on. Its display neither goes dark nor says anything."""
+    engine, owner, _queue, submissions = replacement_engine
+    told: list[bool] = []
+    _with_a_line(owner, lambda: told.append(True))
+    assert engine.start() is True and submissions == ["queued_1.jpg"]
+    engine._schedule_startup_first_image_retry()
+    qtbot.wait(1100)
+    assert engine._loading_in_progress is True and told == [] and owner.picture_notice.text == ""
+    engine._loading_in_progress = False                         # and when that load ends with nothing, they are told
+    owner.picture_notice.nothing_came(engine)
+    assert told == [True] and owner.picture_notice.text
+
+
 def test_a_start_that_never_gets_a_picture_lets_the_widgets_come_without_one(replacement_engine, monkeypatch, qtbot):
     engine, owner, _queue, submissions = replacement_engine
     told: list[int] = []
     asked: list[str] = []
-    owner.startup_reveal = SimpleNamespace(go_without_a_wallpaper=lambda: told.append(len(asked)))
+    _with_a_line(owner, lambda: told.append(len(asked)))
     monkeypatch.setattr(engine, "_show_next_image", lambda *, origin: asked.append(origin) or False)
 
     assert engine.start() is True

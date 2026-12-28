@@ -1826,7 +1826,7 @@ class ScreensaverEngine(QObject):
             )
             self._end_replacement_watchdog("first_image_retry_exhausted")
             if self.display_manager is not None:
-                self.display_manager.startup_reveal.go_without_a_wallpaper()
+                self.display_manager.picture_notice.nothing_came(self)
             return
 
         delay_ms = 180

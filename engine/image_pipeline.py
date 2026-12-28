@@ -1754,6 +1754,9 @@ def load_and_display_image_async(
             engine._clear_unaccepted_image_change_work()
             if perf_trace is not None:
                 perf_trace.finish("source_queue_replaced")
+            # The new sources asked for their first picture while this load still ran, and were passed over.
+            from engine.engine_rss import show_first_picture
+            show_first_picture(engine, engine.rss_coordinator, engine.image_queue)
             return
         try:
             if perf_trace is not None:
@@ -1785,6 +1788,7 @@ def load_and_display_image_async(
                         "[ASYNC] Failed to clear transition pending state after worker outage",
                         exc_info=True,
                     )
+                display_manager.picture_notice.nothing_came(engine)
                 return
             data = result.result if result and result.success else None
             if data is None:
@@ -1809,6 +1813,7 @@ def load_and_display_image_async(
                         pending(False)
                 except Exception:
                     logger.debug("[ASYNC] Failed to clear transition pending state", exc_info=True)
+                display_manager.picture_notice.nothing_came(engine)
                 return
 
             processed = data['processed']
@@ -1915,6 +1920,7 @@ def load_and_display_image_async(
                     pending(False)
             except Exception:
                 logger.debug("[ASYNC] Failed to clear transition pending state", exc_info=True)
+            display_manager.picture_notice.nothing_came(engine)
 
     # Submit to COMPUTE pool for processing
     try:

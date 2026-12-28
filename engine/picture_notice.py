@@ -26,6 +26,15 @@ class PictureNotice:
         self.say(WAITING if engine._rss_startup_image_pending()
                  else NONE_LEFT if engine.image_queue.total_images() else NONE_FETCHED)
 
+    def nothing_came(self, engine: Any) -> None:
+        """The start's tries are over, or a load ended without a picture: the widgets come without one. A load that still
+        runs ends in a picture or comes back here (``engine.image_pipeline``)."""
+        manager = self._manager_ref()
+        if manager is None or manager._retired or engine._loading_in_progress or manager.has_presented_image():
+            return
+        self.say_why(engine)
+        manager.startup_reveal.go_without_a_wallpaper()
+
     def say(self, text: str) -> None:
         """``text`` on every display, or nothing; a run that has shown a picture keeps it and says nothing."""
         manager = self._manager_ref()
