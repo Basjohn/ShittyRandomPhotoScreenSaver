@@ -176,12 +176,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   again by itself."; once the start has given up on a first picture the displays go dark and the widgets come. The line
   goes with the first picture, which a later refresh now shows at once (`engine/picture_notice.py`,
   `StartupReveal.go_without_a_wallpaper`). Waits for the operator's eye.
-- [ ] **On a display where nothing moves the next transition is not prepared.** The idle warm-up takes its
-  steps after frames that are rendered anyway. With only a clock it goes on about once a second, so its last step, the
-  run drawn ahead, came 3 to 7 s after a change (two of nine not within 9 s); without a clock or a Visualizer it stands
-  still. Such a run begins at its beginning, but the standing photo waits 30 to 240 ms for it, by whether the driver has
-  its pipelines. Fix: let the idle step ask for its one frame where none comes; that widens `Spec.md`'s exception to "no
-  repaint-for-warmup", so the lead decides. Owner: the lead.
 - [ ] **Page Curl's start drawn ahead holds the GUI thread for 18 to 25 ms.** The others take 2 to 9. About
   half of it are modules that its scene imports only there, the other half its page's grid, made in one go (9 ms the
   first time, 4 later). It falls into the still time between two photos, and a playing Visualizer may lose a frame or
