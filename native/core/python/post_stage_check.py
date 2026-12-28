@@ -1227,23 +1227,34 @@ def round_barriers(core, engine, app, api: str, packs: dict) -> dict:
             facts["control_bloom_same_texture"] = _records(core, engine, app, host, packs,
                                                            Case("osc", "osc", controls=("bloom_same_texture",),
                                                                 changes={"u_hdr_exposure": 0.0}), CONTROL_RECORDS)
-            # The read chain: records each read back (the readback's transition of the layer is the barrier whose first
-            # scope leaves the gather's reads out without the chain; generateMips' own transition does not show it).
-            phase("n34 control read chain")
-            _controls(core, ("skip_read_chain",), True)
-            try:
-                passes, targets, values = build(CASE["eb_1x"], packs)
-                scene = stc.Scene(core, engine, host, CARD, 1.0, packs, passes=passes, targets=targets,
-                                  settings=values)
+            # The read chain: two defocus steps over one layer, so the second's generateMips is the next barrier on what
+            # the first one read. One step alone shows nothing without the chain since ABI 96: the core clears the surface
+            # after it, and that barrier (targets.h primeForClear) waits for every read before it. Then with the chain:
+            # clean, outside the control's phase.
+            from rendering.native.mode import DefocusStep
+
+            passes, targets, values = build(CASE["eb_1x"], packs)
+            after = next(i for i, p in enumerate(passes) if p.name == "defocus") + 1
+            passes = (*passes[:after], DefocusStep("again", "near", "scene"), *passes[after:])
+            for skipped in (True, False):
+                phase("n34 control read chain" if skipped else "n34 after controls")
+                _controls(core, ("skip_read_chain",), skipped)
                 try:
-                    for i in range(4):
-                        scene.mode.settings(dict(values, u_back_gain=values["u_back_gain"] * (0.9 if i % 2 else 1.0)))
-                        scene.targets(app)
+                    scene = stc.Scene(core, engine, host, CARD, 1.0, packs, passes=passes, targets=targets,
+                                      settings=values)
+                    try:
+                        host.frames(2)
+                        host_check.settle_build(app, host, scene.mode.composite)
+                        before = _live(core)["stage_defocus_records"]
+                        for i in range(CONTROL_RECORDS):
+                            scene.mode.settings(dict(values, u_back_gain=values["u_back_gain"] * (1.0 if i % 2 else 0.9)))
+                            host.frames(1)
+                        drawn = _live(core)["stage_defocus_records"] - before
+                        checks[f"read_chain_{'skipped' if skipped else 'kept'}_drew_both_steps"] = drawn == 2 * CONTROL_RECORDS
+                    finally:
+                        _close(scene, host, app)
                 finally:
-                    _close(scene, host, app)
-            finally:
-                _controls(core, ("skip_read_chain",), False)
-            phase("n34 after controls")
+                    _controls(core, ("skip_read_chain",), False)
     finally:
         host.close()
         host_check._flush_deletes(app)
