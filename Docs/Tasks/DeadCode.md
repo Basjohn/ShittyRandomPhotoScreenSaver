@@ -60,9 +60,6 @@ below.
   (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`, 3,427 lines). The [player's
   plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
   before its first window.
-- [ ] **The bridge for old Media Center Feeds snapshots** (`core/feeds/mc_snapshot_bridge.py`, 111 lines and its tests):
-  [its page](../Architecture/Persisted_Input_Compatibility.md) gave it until one release after 5.0.8, and 5.2.1 is out.
-  Only the operator closes such a horizon, so it goes on their word.
 - [x] <a id="manager-audit"></a>**After box 5, once: `engine/display_manager.py` read whole** by the auditor of complex
   work (operator, 28 Dec). It found six faults that one display of several brings on the others, or that need three
   displays; all are mended (`tests/test_display_faults.py`, each broken once to see its test fail). The displays' end

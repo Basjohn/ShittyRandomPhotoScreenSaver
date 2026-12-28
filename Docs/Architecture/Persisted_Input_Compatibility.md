@@ -326,15 +326,6 @@ without the safe path below.
   logged and raised. Shared caches and credentials remain in `SRPSS`. Tests:
   `tests/test_dashboard_storage_migration.py`.
 
-- **MC Feeds snapshot adoption** (`core/feeds/mc_snapshot_bridge.py`, run once per process by `FeedCacheStore` on the
-  canonical shared root). Before the 2026-10-24 shared data-root rule, MC wrote Feeds snapshots/artwork to
-  `SRPSS_MC/cache/feeds`. The settings move may relocate them to `SRPSS_Dashboard/cache/feeds`; the bridge checks both
-  paths and merge-moves them into `SRPSS/cache/feeds` (missing files move; a collision keeps the newer mtime), then
-  removes the emptied MC cache folders and an empty `SRPSS_MC/steam`. The MC folder is derived from the same base as the
-  shared root, so relocated/isolated roots never reach a real profile. Tests: `tests/test_feeds_mc_snapshot_bridge.py`.
-  *Horizon:* remove one release after 5.0.8, with its tests. *Blocked:* copying instead of moving (two live copies),
-  touching per-profile files, or keeping per-profile Feeds caches to avoid the bridge.
-
 - **Now Playing's retired artwork block factors** (`core/settings/fullscreen_overlays.py`, `_bridge_artwork_factors`,
   inside the one normaliser `normalize_fullscreen_overlays`; plan 1B.7d, 2026-11-11).
   `widgets.spotify_visualizer.fullscreen_overlays.now_playing` once carried `artwork_scale`, `artwork_width` and
