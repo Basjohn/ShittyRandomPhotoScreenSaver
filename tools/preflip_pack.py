@@ -448,6 +448,14 @@ def system_displays() -> list[dict]:
              "dpr": d.dpr, "name": d.name} for d in enumerate_displays()]
 
 
+#: The programs a stored table names: Windows' own and ours. The tables are public, and what else runs is the user's.
+NAMED_PROGRAMS = frozenset({"System", "System Idle Process", "dwm.exe", "csrss.exe", "MsMpEng.exe", "python.exe"})
+
+
+def _program(name: str | None) -> str:
+    return name if name in NAMED_PROGRAMS else "another program"
+
+
 def system_cpu_processes(limit: int = 5, sample_s: float = 1.0) -> list[dict]:
     """The busiest processes by CPU over ``sample_s`` seconds (per cent of one core)."""
     import psutil
@@ -464,7 +472,8 @@ def system_cpu_processes(limit: int = 5, sample_s: float = 1.0) -> list[dict]:
     rows = []
     for process in processes:
         try:
-            rows.append({"pid": process.pid, "name": process.info["name"], "cpu_core_pct": process.cpu_percent(None)})
+            rows.append({"pid": process.pid, "name": _program(process.info["name"]),
+                         "cpu_core_pct": process.cpu_percent(None)})
         except psutil.Error:
             continue
     rows = [row for row in rows if row["pid"] not in own and row["cpu_core_pct"] > 0.0]
@@ -486,7 +495,7 @@ def system_gpu_processes(limit: int = 5, sample_s: float = 1.0) -> list[dict] | 
         if value <= 0.0:
             continue
         try:
-            name = psutil.Process(pid).name()
+            name = _program(psutil.Process(pid).name())
         except psutil.Error:
             name = "?"
         rows.append({"pid": pid, "name": name, "gpu_pct": value})

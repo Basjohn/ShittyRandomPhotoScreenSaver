@@ -2,7 +2,7 @@
 
 Recorded 2026-11-28T21:32:12 to 2026-11-28T21:35:52; load none (idle); clip `anything_mixed2.jsonl`; wallpaper `D:\Temp\Scratch\SRPSS\wallpaper_usu`. Invisible saver, recorded music, `--noupdates`. Compare within a session and control-relative (the control row below).
 
-- First row's conditions: displays on; GPU clock 2775.0 MHz, P0, 59.98 C; busiest other processes by CPU [{'pid': 0, 'name': 'System Idle Process', 'cpu_core_pct': 2018.3}, {'pid': 40688, 'name': 'enshrouded.exe', 'cpu_core_pct': 126.3}, {'pid': 40952, 'name': 'python.exe', 'cpu_core_pct': 100.4}, {'pid': 2064, 'name': 'dwm.exe', 'cpu_core_pct': 18.1}, {'pid': 35360, 'name': 'firefox.exe', 'cpu_core_pct': 8.3}].
+- First row's conditions: displays on; GPU clock 2775.0 MHz, P0, 59.98 C; busiest other processes by CPU [{'pid': 0, 'name': 'System Idle Process', 'cpu_core_pct': 2018.3}, {'pid': 40688, 'name': 'another program', 'cpu_core_pct': 126.3}, {'pid': 40952, 'name': 'python.exe', 'cpu_core_pct': 100.4}, {'pid': 2064, 'name': 'dwm.exe', 'cpu_core_pct': 18.1}, {'pid': 35360, 'name': 'another program', 'cpu_core_pct': 8.3}].
 
 | Row | fps | render med / p90 ms | swap gap med / p90 ms | late % | hitches/min | CPU % core | GPU ms/frame | RSS / private MB | first 2 s frames |
 |---|---|---|---|---|---|---|---|---|---|

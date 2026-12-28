@@ -2,7 +2,7 @@
 
 Recorded 2026-11-15T15:38:55 to 2026-11-15T15:43:01; load none (idle); clip `anything_mixed2.jsonl`; wallpaper `D:\Temp\Scratch\SRPSS\wallpaper_usu`. Invisible saver, recorded music, `--noupdates`. Compare within a session and control-relative (the control row below).
 
-- First row's conditions: displays on; GPU clock 210.0 MHz, P8, 48.0 C; busiest other processes by CPU [{'pid': 0, 'name': 'System Idle Process', 'cpu_core_pct': 2278.4}, {'pid': 11668, 'name': 'cam_helper.exe', 'cpu_core_pct': 11.2}, {'pid': 42448, 'name': 'Notepad.exe', 'cpu_core_pct': 11.2}, {'pid': 4, 'name': 'System', 'cpu_core_pct': 7.5}, {'pid': 51540, 'name': 'claude.exe', 'cpu_core_pct': 7.1}].
+- First row's conditions: displays on; GPU clock 210.0 MHz, P8, 48.0 C; busiest other processes by CPU [{'pid': 0, 'name': 'System Idle Process', 'cpu_core_pct': 2278.4}, {'pid': 11668, 'name': 'another program', 'cpu_core_pct': 11.2}, {'pid': 42448, 'name': 'another program', 'cpu_core_pct': 11.2}, {'pid': 4, 'name': 'System', 'cpu_core_pct': 7.5}, {'pid': 51540, 'name': 'another program', 'cpu_core_pct': 7.1}].
 
 | Row | fps | render med / p90 ms | swap gap med / p90 ms | late % | hitches/min | CPU % core | GPU ms/frame | RSS / private MB | first 2 s frames |
 |---|---|---|---|---|---|---|---|---|---|

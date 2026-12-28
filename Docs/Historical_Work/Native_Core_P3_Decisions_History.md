@@ -260,8 +260,8 @@ reads it at frame start and Qt's QRhi imports the slot with `createFrom`, layout
   wait median 19.8 ms (p99 216.7), published a median 26.6 ms after its trigger and swapped in 5 frames later
   (median; p99 36). Round 3 (a new photo): no jobs 0 late, p99 0.024 / 2.20 ms; in-frame 40 late, 185 missed, p99
   31.2 / 32.2 ms (job frames median 20.2 ms); as a job 0 late, p99 0.022 / 2.06 ms, GPU wait median 33.3 ms (p99
-  76.2), swap 6 frames later (median; p99 13). Conditions: other GPU users dwm, Firefox, Spotify, Ld9BoxHeadless
-  and System (round 1), Ld9BoxHeadless, System and another python.exe (round 3); GPU in P0 at 2595 MHz; two
+  76.2), swap 6 frames later (median; p99 13). Conditions: other GPU users dwm, System and three
+  other programs (round 1), System, another python.exe and one more (round 3); GPU in P0 at 2595 MHz; two
   third-party hooks injected into the process (`we-graphics-hook64.dll`, in the `vkCmdBeginRenderPass` chain, and
   `windhawk.dll`).
 - (ii) Hash-identical outputs: the upload's mip 0 equals the photo's own hash and mip 0 and mip 4 equal the in-frame

@@ -76,7 +76,7 @@
      },
      {
       "pid": 5604,
-      "name": "Taskmgr.exe",
+      "name": "another program",
       "cpu_core_pct": 5.4
      },
      {
@@ -98,7 +98,7 @@
      },
      {
       "pid": 3580,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.01
      }
     ],

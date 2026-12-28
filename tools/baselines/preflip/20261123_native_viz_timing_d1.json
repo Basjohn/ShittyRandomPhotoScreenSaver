@@ -66,7 +66,7 @@
      },
      {
       "pid": 25708,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 200.6
      },
      {
@@ -76,24 +76,24 @@
      },
      {
       "pid": 19896,
-      "name": "ChatGPT.exe",
+      "name": "another program",
       "cpu_core_pct": 15.9
      },
      {
       "pid": 20316,
-      "name": "ChatGPT.exe",
+      "name": "another program",
       "cpu_core_pct": 6.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 25708,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 23.09
      },
      {
       "pid": 19896,
-      "name": "ChatGPT.exe",
+      "name": "another program",
       "gpu_pct": 0.48
      },
      {
@@ -108,7 +108,7 @@
      },
      {
       "pid": 13264,
-      "name": "NZXT CAM.exe",
+      "name": "another program",
       "gpu_pct": 0.02
      }
     ],
@@ -207,17 +207,17 @@
      },
      {
       "pid": 25708,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 408.9
      },
      {
       "pid": 4688,
-      "name": "Ld9BoxHeadless.exe",
+      "name": "another program",
       "cpu_core_pct": 13.9
      },
      {
       "pid": 18824,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.6
      },
      {
@@ -229,12 +229,12 @@
     "other_processes_gpu": [
      {
       "pid": 25708,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 45.55
      },
      {
       "pid": 13264,
-      "name": "NZXT CAM.exe",
+      "name": "another program",
       "gpu_pct": 0.01
      },
      {

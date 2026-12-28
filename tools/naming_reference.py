@@ -238,10 +238,9 @@ HAZARDS: tuple[Claim, ...] = (
           (_p("rendering/gl_programs/neon_lake_basin_program.py", r"\bSHOCKWAVE_WAVE_GLSL\b"),
            _p("rendering/gl_programs/neon_lake_basin_program.py", r"\bSHOCKWAVE_DEPTH\b"),
            _p("rendering/gl_programs/neon_terrain_reaction.py", r"\bShockwaveEvent\b"))),
-    Claim('"spline" is generic curve maths (Waveform Ribbon\'s `core/ribbon_geometry.py`, '
-          "`core/ribbon_continuation.py`, `rendering/gl_programs/ribbon*.py`, and others); Spline Curve's own code "
-          "is `devcurve*`",
-          (_p("core/ribbon_geometry.py", r"(?i)spline"), _p("core/ribbon_continuation.py", r"(?i)spline"),
+    Claim('"spline" is generic curve maths (Waveform Ribbon\'s `core/ribbon_continuation.py`, '
+          "`rendering/gl_programs/ribbon*.py`, and others); Spline Curve's own code is `devcurve*`",
+          (_p("core/ribbon_continuation.py", r"(?i)spline"),
            _p("rendering/gl_programs/ribbon*.py", r"(?i)spline"))),
     Claim('"waveform" is also the captured PCM waveform that Oscilloscope draws; Waveform Ribbon\'s code is '
           "`waveform_ribbon*` plus `ui/studio/waveform_adapter.py`",

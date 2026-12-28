@@ -66,29 +66,29 @@
      },
      {
       "pid": 24792,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 62.4
      },
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 24.1
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 9.9
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.4
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "gpu_pct": 11.38
      },
      {
@@ -108,7 +108,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.01
      }
     ],
@@ -222,29 +222,29 @@
      },
      {
       "pid": 24792,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 62.4
      },
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 24.1
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 9.9
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.4
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "gpu_pct": 11.38
      },
      {
@@ -264,7 +264,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.01
      }
     ],
@@ -378,29 +378,29 @@
      },
      {
       "pid": 24792,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 62.4
      },
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 24.1
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 9.9
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.4
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "gpu_pct": 11.38
      },
      {
@@ -420,7 +420,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.01
      }
     ],
@@ -534,29 +534,29 @@
      },
      {
       "pid": 24792,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 62.4
      },
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 24.1
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 9.9
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.4
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "gpu_pct": 11.38
      },
      {
@@ -576,7 +576,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.01
      }
     ],
@@ -690,29 +690,29 @@
      },
      {
       "pid": 24792,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 62.4
      },
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 24.1
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 9.9
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.4
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "gpu_pct": 11.38
      },
      {
@@ -732,7 +732,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.01
      }
     ],
@@ -846,29 +846,29 @@
      },
      {
       "pid": 24792,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 62.4
      },
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 24.1
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 9.9
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.4
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "gpu_pct": 11.38
      },
      {
@@ -888,7 +888,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.01
      }
     ],
@@ -1002,29 +1002,29 @@
      },
      {
       "pid": 24792,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 62.4
      },
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 24.1
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 9.9
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.4
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "gpu_pct": 11.38
      },
      {
@@ -1044,7 +1044,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.01
      }
     ],
@@ -1158,29 +1158,29 @@
      },
      {
       "pid": 24792,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 62.4
      },
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 24.1
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 9.9
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.4
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "gpu_pct": 11.38
      },
      {
@@ -1200,7 +1200,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.01
      }
     ],
@@ -1314,29 +1314,29 @@
      },
      {
       "pid": 24792,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 62.4
      },
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 24.1
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 9.9
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.4
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "gpu_pct": 11.38
      },
      {
@@ -1356,7 +1356,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.01
      }
     ],
@@ -1470,29 +1470,29 @@
      },
      {
       "pid": 24792,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 62.4
      },
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 24.1
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 9.9
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.4
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 27384,
-      "name": "firefox.exe",
+      "name": "another program",
       "gpu_pct": 11.38
      },
      {
@@ -1512,7 +1512,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.01
      }
     ],
