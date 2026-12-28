@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, fields
 from functools import lru_cache
+from math import ceil
 
-from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF
 from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPainterPath, QTransform
 from PySide6.QtWidgets import (
     QAbstractScrollArea, QPushButton, QStyle, QStyleOptionButton, QStylePainter, QWidget,
@@ -167,7 +168,8 @@ def sheet_shares(raised: Raised, fill: QColor) -> tuple[float, float]:
 @lru_cache(maxsize=256)
 def _cut_of_the_sheet(mode: str, fill: tuple[int, int, int, int], place: tuple[int, int], side: tuple[int, int],
                       rect: tuple[float, float, float, float], radius: float, dots: float) -> QImage:
-    """What one control shows of its page's sheet, in device pixels: made once, since it stays while the control does."""
+    """What one control shows of its page's sheet, in device pixels: made once, since it stays while the control does.
+    ``place``: where the picture's corner is on the page, ``side`` how large it is, ``rect`` what of it is covered."""
     raised, where = RAISED[mode], QRectF(*rect)
     image = QImage(round(side[0] * dots), round(side[1] * dots), QImage.Format.Format_ARGB32_Premultiplied)
     image.fill(0)
@@ -188,13 +190,35 @@ def _cut_of_the_sheet(mode: str, fill: tuple[int, int, int, int], place: tuple[i
 
 
 def lay_raised(painter: QPainter, owner: QWidget, rect: QRectF, radius: float, fill: QColor) -> None:
-    """The active theme's material over ``rect`` of ``owner``, which has ``fill`` already; its words come after it."""
+    """The active theme's material over ``rect`` of ``owner``, which has ``fill`` already; its words come after it. What
+    is switched off stays plain."""
     mode = get_active_settings_theme().backdrop.mode
-    if mode in RAISED:
-        place = _page_place(owner)
-        painter.drawImage(QPointF(), _cut_of_the_sheet(
-            mode, fill.getRgb(), (round(place.x()), round(place.y())), (owner.width(), owner.height()), rect.getRect(),
+    if mode in RAISED and owner.isEnabled():
+        # The cut begins where 100, 125, 150 and 175 % all have a whole pixel, or its grain would blur.
+        corner = QPointF(rect.left() // 4 * 4, rect.top() // 4 * 4)
+        place = _page_place(owner) + corner
+        painter.drawImage(corner, _cut_of_the_sheet(
+            mode, fill.getRgb(), (round(place.x()), round(place.y())),
+            (ceil(rect.right() - corner.x()), ceil(rect.bottom() - corner.y())), rect.translated(-corner).getRect(),
             radius, painter.device().devicePixelRatioF()))
+
+
+class _RaisedPaint(QObject):
+    """Paints buttons somebody else made, such as those of Qt's own colour dialog."""
+
+    def eventFilter(self, button, event) -> bool:  # noqa: N802
+        if event.type() != QEvent.Type.Paint:
+            return False
+        fill = f"control.button.{'hover_surface' if button.underMouse() else 'surface'}"
+        raised_button(button, fill, settings_corner_radius(8.0, 15.0), 1.5).end()
+        return True
+
+
+def raise_buttons_of(owner: QWidget) -> None:
+    """The material on every push button in ``owner`` that is not one of ours, for as long as ``owner`` lives."""
+    paint = _RaisedPaint(owner)
+    for button in owner.findChildren(QPushButton):
+        button.installEventFilter(paint)
 
 
 _THROUGH_A_FILL = .42           # what a covering panel's fill lets through
@@ -222,9 +246,8 @@ def raised_button(button: QPushButton, fill: str, radius: float, inset: float) -
     painter = QStylePainter(button)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.drawControl(QStyle.ControlElement.CE_PushButtonBevel, option)
-    if button.isEnabled():
-        lay_raised(painter, button, QRectF(button.rect()).adjusted(inset, inset, -inset, -inset), max(0.0, radius - inset),
-                   QColor(*get_active_settings_theme().color(fill).as_tuple()))
+    lay_raised(painter, button, QRectF(button.rect()).adjusted(inset, inset, -inset, -inset), max(0.0, radius - inset),
+               QColor(*get_active_settings_theme().color(fill).as_tuple()))
     painter.drawControl(QStyle.ControlElement.CE_PushButtonLabel, option)
     return painter
 
@@ -243,4 +266,4 @@ class RaisedButton(QPushButton):
         raised_button(self, fill, settings_corner_radius(*self._corners), 1.0).end()
 
 
-__all__ = ["BUTTON_RELIEF", "PANEL_RELIEF", "Relief", "RAISED", "Raised", "RaisedButton", "lay_panel_relief", "lay_raised", "lay_relief", "raised_button"]
+__all__ = ["BUTTON_RELIEF", "PANEL_RELIEF", "Relief", "RAISED", "Raised", "RaisedButton", "lay_panel_relief", "lay_raised", "lay_relief", "raise_buttons_of", "raised_button"]

@@ -52,6 +52,9 @@ def test_a_page_stands_in_the_one_frame(dialog, key):
     pills = [pill for pill in content.findChildren(NavPill) if pill.isVisibleTo(content)]
     assert len({pill.height() for pill in pills}) <= 1
     right = content.width() - 2 * CAST_ROOM
+    assert all(PAGE_MARGIN <= _in(pill, content)[0] and _in(pill, content)[1] <= right for pill in pills)
+    if len({pill.y() for pill in pills}) > 1:               # a full row ends where the boxes do
+        assert max(_in(pill, content)[1] for pill in pills) == right
     for box in content.findChildren(QGroupBox):
         outer = box.parentWidget()
         while outer is not content and not isinstance(outer, QGroupBox):
@@ -93,8 +96,15 @@ def test_the_words_beside_a_heading_go_where_it_goes(qt_app):
     toggle, _body, _rows = build_bucket_toggle(QVBoxLayout(host), "Layout", words="Font, Margin")
     words = next(label for label in host.findChildren(QLabel) if label.text() == "Font, Margin")
     assert words.isVisibleTo(host) and toggle.accessibleDescription() == "Font, Margin"
+    host.resize(900, 200)
+
+    def place() -> int:
+        host.grab(), host.grab()                            # laid out without a window
+        return toggle.mapTo(host, QPoint(0, 0)).x()
+
+    closed = place()
     toggle.setChecked(True)
-    assert not words.isVisibleTo(host)
+    assert not words.isVisibleTo(host) and place() == closed    # not in the middle of the row its words have left
     toggle.setChecked(False)
     toggle.setVisible(False)
     assert not words.isVisibleTo(host)
@@ -111,3 +121,23 @@ def test_a_heading_names_what_is_in_it():
         for row in spec.rows:
             if isinstance(row, Folded):
                 assert words_of(row) and row.title != words_of(row), (spec.widget_id, row.title)
+
+
+def test_a_pill_has_room_for_its_chosen_name_and_the_dot_behind_it(qt_app, monkeypatch):
+    from PySide6.QtGui import QFontMetrics
+
+    from ui.theme_typography import selected_tab_font
+    from ui.widgets import nav_pill
+
+    pill = NavPill("Waveform Ribbon")
+    pill.ensurePolished()
+    name = QFontMetrics(selected_tab_font(pill.font())).horizontalAdvance(pill.text())
+    assert name > pill.fontMetrics().horizontalAdvance(pill.text()) and pill.sizeHint().width() >= name
+    dots = []
+    monkeypatch.setattr(nav_pill, "paint_marker_dot", lambda _painter, x, _y, _ink: dots.append(x))
+    pill.set_marked(True)
+    pill.setChecked(True)
+    pill.resize(pill.sizeHint())
+    pill.grab()
+    assert dots[-1] >= pill.width() / 2 + name / 2 - 1
+    pill.deleteLater()

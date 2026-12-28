@@ -336,15 +336,13 @@ _SHARED_LABEL_STYLE_ROLES = (
     "LIST_HEADING_STYLE",
     "ADV_HELPER_LABEL_STYLE",
     "INFO_LABEL_STYLE_DISABLED",
-    "ACCESSIBILITY_TITLE_STYLE",
-    "ACCESSIBILITY_DESC_STYLE",
     "ACCESSIBILITY_SECTION_DESC_STYLE",
 )
 
 
 _ANNOTATION_LABEL_STYLE_ROLES = frozenset((
     "INFO_LABEL_STYLE", "INFO_LABEL_EMPHASIS_STYLE", "INFO_LABEL_STYLE_DISABLED", "ADV_HELPER_LABEL_STYLE",
-    "ACCESSIBILITY_DESC_STYLE", "ACCESSIBILITY_SECTION_DESC_STYLE",
+    "ACCESSIBILITY_SECTION_DESC_STYLE",
 ))
 
 
@@ -1870,26 +1868,6 @@ SLIDER_STYLE = _build_slider_style()
 
 
 
-def _build_accessibility_title_style() -> str:
-    return (
-        "font-size: 18px; font-weight: bold; "
-        f"color: {_theme_qss_color('text.primary')};"
-    )
-
-
-ACCESSIBILITY_TITLE_STYLE = _build_accessibility_title_style()
-
-
-def _build_accessibility_desc_style() -> str:
-    return (
-        f"color: {_theme_qss_color('text.secondary')};"
-        " font-size: 11px; margin-bottom: 10px; qproperty-indent: 0;"
-    )
-
-
-ACCESSIBILITY_DESC_STYLE = _build_accessibility_desc_style()
-
-
 def _build_accessibility_section_desc_style() -> str:
     return (
         f"color: {_theme_qss_color('text.tertiary')};"
@@ -1938,8 +1916,6 @@ _THEME_STYLE_BUILDERS = {
     "STATUS_PENDING_LABEL_STYLE": _build_status_pending_label_style,
     "SLIDER_STYLE": _build_slider_style,
     "CIRCLE_CHECKBOX_STYLE": _build_circle_checkbox_style,
-    "ACCESSIBILITY_TITLE_STYLE": _build_accessibility_title_style,
-    "ACCESSIBILITY_DESC_STYLE": _build_accessibility_desc_style,
     "ACCESSIBILITY_SECTION_DESC_STYLE": _build_accessibility_section_desc_style,
 }
 
@@ -2205,8 +2181,7 @@ def build_bucket_toggle(
         toggle_row.addWidget(said, 1)
         toggle.set_words(said)
         toggle.setAccessibleDescription(words)
-    else:
-        toggle_row.addStretch()
+    toggle_row.addStretch(0)                    # what holds an open heading, whose words are gone, at its row's start
 
     from ui.widgets.bucket_tree import BUCKET_CHILD_INDENT, BucketTreeBody
     # Never make an unparented QWidget visible. On Windows that can create a

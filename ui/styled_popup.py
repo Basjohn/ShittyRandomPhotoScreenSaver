@@ -18,6 +18,7 @@ from ui.settings_theme_runtime import get_active_settings_theme
 from ui.settings_theme_spec import SettingsThemeSpec
 from ui.widgets import control_shadow
 from ui.widgets.keyboard_focus import show_keyboard_focus
+from ui.widgets.material_relief import raise_buttons_of
 
 logger = get_logger(__name__)
 
@@ -534,6 +535,7 @@ class _ColorPickerDialog(QDialog):
         # Qt says "color" where the rest of SRPSS says "colour".
         for words in (*self._color_dialog.findChildren(QLabel), *self._color_dialog.findChildren(QPushButton)):
             words.setText(words.text().replace("olor", "olour"))
+        raise_buttons_of(self._color_dialog)
 
         self._color_dialog.accepted.connect(self.accept)
         self._color_dialog.rejected.connect(self.reject)

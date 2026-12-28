@@ -56,7 +56,8 @@ class NavPill(QPushButton):
             return
         ink = theme_color("navigation.subtab.text" if self.isEnabled() else "control.mode.disabled_text")
         middle = QRectF(self.rect()).center()
-        paint_marker_dot(painter, middle.x() + self.fontMetrics().horizontalAdvance(self.text()) / 2.0, middle.y(), ink)
+        drawn = QFontMetrics(selected_tab_font(self.font())) if self.isChecked() else self.fontMetrics()
+        paint_marker_dot(painter, middle.x() + drawn.horizontalAdvance(self.text()) / 2.0, middle.y(), ink)
         painter.end()
 
 

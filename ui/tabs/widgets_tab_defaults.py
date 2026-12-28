@@ -35,6 +35,7 @@ from core.threading.manager import ThreadManager
 from ui.settings_outside_effects import OUTSIDE_EFFECT_NOTE, with_outside_effect_note
 from ui.styled_popup import StyledPopup
 from ui.tabs import shared_styles
+from ui.widgets.material_relief import raised_button
 from ui.widgets.outlined_button import OutlinedButton
 from ui.tabs.shared_styles import (
     add_aligned_row,
@@ -236,8 +237,13 @@ class _ShadowDirectionButton(QPushButton):
         self._grid_col = int(grid_col)
 
     def paintEvent(self, event) -> None:  # noqa: N802
-        super().paintEvent(event)
+        del event
+        state = "checked_surface" if self.isChecked() else "hover_surface" if self.underMouse() else "surface"
+        painter = raised_button(self, f"shadow.direction.{state}", 6.0, 2.0 if self.isChecked() else 1.0)
+        self._paint_arrow(painter)
+        painter.end()
 
+    def _paint_arrow(self, painter: QPainter) -> None:
         dx = float(self._grid_col - 1)
         dy = float(self._grid_row - 1)
         magnitude = (dx * dx + dy * dy) ** 0.5
@@ -249,8 +255,6 @@ class _ShadowDirectionButton(QPushButton):
         cx = (self.width() - 1) * 0.5
         cy = (self.height() - 1) * 0.5
 
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         pen = QPen(QColor(*get_active_settings_theme().color("control.button.text").as_tuple()))
         pen.setWidthF(1.8)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
@@ -267,7 +271,7 @@ class _ShadowDirectionButton(QPushButton):
         py = vx
         painter.drawLine(tip, QPointF(base_x + px * 2.7, base_y + py * 2.7))
         painter.drawLine(tip, QPointF(base_x - px * 2.7, base_y - py * 2.7))
-        painter.end()
+
 
 def _add_shadow_spin_row(
     tab: "WidgetsTab",

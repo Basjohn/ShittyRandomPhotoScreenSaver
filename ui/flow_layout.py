@@ -192,7 +192,7 @@ class FlowLayout(QLayout):
             if not items:
                 return margins.top() + margins.bottom()
             height = max(item.sizeHint().height() for item in items)
-            places = self._in_columns(items, effective.width())
+            places = self._in_columns(items, max(0, effective.width()))
             if not test_only:
                 for item, (row, first, last) in zip(items, places, strict=True):
                     item.setGeometry(QRect(effective.x() + first, effective.y() + row * (height + self._v_spacing),

@@ -119,6 +119,16 @@ def test_a_row_of_tabs_stands_in_columns_and_loses_no_name(qapp):
                        if p.y() == rows[0]) for place in places), room
 
 
+def test_a_tab_that_is_hidden_has_no_column_and_no_room_is_no_fault(qapp):
+    host, flow, _places = _columns([90] * 8, 400)
+    pills = [flow.itemAt(index).widget() for index in range(flow.count())]
+    pills[1].hide()
+    flow.setGeometry(QRect(0, 0, 400, 200))
+    shown = [pill.geometry() for pill in pills if pill is not pills[1]]
+    assert [place.x() for place in shown[:4]] == [0, 102, 204, 306] and shown[1].width() == 94
+    assert flow.heightForWidth(0) > 0 and flow.heightForWidth(-20) > 0
+
+
 def test_tabs_on_one_row_are_all_as_wide_as_the_widest(qapp):
     _host_w, _flow, places = _columns([70, 120, 90], 900)
     assert {place.width() for place in places} == {120} and {place.y() for place in places} == {0}

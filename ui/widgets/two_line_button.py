@@ -111,12 +111,11 @@ class ThemeChoiceButton(QPushButton):
         option.text = ""
         painter.setRenderHint(QStylePainter.RenderHint.Antialiasing)
         painter.drawControl(QStyle.ControlElement.CE_PushButtonBevel, option)
-        if self.isEnabled():
-            state = "checked_surface" if self.isChecked() else "hover_surface" if self.underMouse() else "surface"
-            inset = float(shared_styles.THEME_BUTTON_BORDER_PX)
-            lay_raised(painter, self, QRectF(self.rect()).adjusted(inset, inset, -inset, -inset),
-                       settings_corner_radius(shared_styles.TWO_LINE_RADIUS, shared_styles.TWO_LINE_RADIUS + 2.0) - inset,
-                       theme_color(f"control.mode.{state}"))
+        state = "checked_surface" if self.isChecked() else "hover_surface" if self.underMouse() else "surface"
+        inset = float(shared_styles.THEME_BUTTON_BORDER_PX)
+        lay_raised(painter, self, QRectF(self.rect()).adjusted(inset, inset, -inset, -inset),
+                   settings_corner_radius(shared_styles.TWO_LINE_RADIUS, shared_styles.TWO_LINE_RADIUS + 2.0) - inset,
+                   theme_color(f"control.mode.{state}"))
         pad_x, pad_y = self._margins()
         h1, h2 = self._line_heights()
         top = (self.height() - (h1 + h2 - LINE_OVERLAP_PX)) // 2

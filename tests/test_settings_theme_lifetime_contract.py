@@ -46,7 +46,6 @@ def _load_settings_theme_module(monkeypatch):
     qss = types.ModuleType("ui.settings_theme_qss")
     qss.render_qss_color = lambda _value: "#ffffff"
     qss.render_qss_rgba255 = lambda _value: "rgba(255,255,255,255)"
-    qss.render_qss_raised = lambda _mode, _value: "rgba(255,255,255,255)"
     monkeypatch.setitem(sys.modules, "ui.settings_theme_qss", qss)
 
     # Since adee7b90 a root also receives the shared typography projection after

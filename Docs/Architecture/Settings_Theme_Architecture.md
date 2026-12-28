@@ -95,7 +95,8 @@ the change accepted. Preserve the existing capture/display holds.
 heading and segment shows the part it stands on, between its fill and its words (`RAISED`, `lay_raised`, `RaisedButton`,
 `ui/widgets/material_relief.py`). So no two are alike, and none has a light of its own, which is gloss and looks cheap
 (operator, 28 Dec). The sheet scrolls with its page. Each control's cut is kept, a paint only copies it. A thin fill
-gets less light and a pale one hardly any depth: the words lose at most 3 %. A new button of an ordinary style sheet is
+gets less light and a pale one hardly any depth: the words stay at 4.4 to 1, or keep
+97 % of what they had where that was less. A new button of an ordinary style sheet is
 a `RaisedButton`; the test of every page's buttons finds one that is not.
 
 **Sliders can be seen in every theme:** the filled part stands at 2.4 from its panel, the handle's edge at 3.0, and in

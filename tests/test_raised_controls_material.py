@@ -1,6 +1,6 @@
 """Every button, tab, folding heading and segment of Settings shows its part of one sheet of the theme's material that
 lies across its page (operator, 28 Dec: "a dense readable one"; a light of its own on each: "makes them look cheap";
-the plain fill: "lacking material entirely"). Their words lose nothing by it, in any shipped theme."""
+the plain fill: "lacking material entirely"). In every shipped theme their words stay readable on it."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -37,7 +37,7 @@ def _themes():
 
 
 @pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)
-def test_the_words_lose_nothing_by_it(theme):
+def test_the_words_stay_readable_on_it(theme):
     raised = RAISED.get(theme.backdrop.mode)
     if raised is None:
         return                                              # a flat theme has none
@@ -61,7 +61,7 @@ def test_the_words_lose_nothing_by_it(theme):
 
 @pytest.fixture
 def glass(monkeypatch):
-    """The active theme with a material, whatever the machine's is."""
+    """The active theme with a material."""
     from dataclasses import replace
 
     from ui.settings_theme_runtime import get_active_settings_theme
@@ -70,13 +70,13 @@ def glass(monkeypatch):
     monkeypatch.setattr(material_relief, "get_active_settings_theme", lambda: theme)
 
 
-def _laid(owner: QWidget) -> QImage:
+def _laid(owner: QWidget, fill: QColor = QColor(40, 40, 40)) -> QImage:
     from PySide6.QtCore import QRectF
     from PySide6.QtGui import QPainter
     image = QImage(owner.size(), QImage.Format.Format_ARGB32_Premultiplied)
     image.fill(Qt.GlobalColor.transparent)
     painter = QPainter(image)
-    material_relief.lay_raised(painter, owner, QRectF(owner.rect()), 6.0, QColor(40, 40, 40))
+    material_relief.lay_raised(painter, owner, QRectF(owner.rect()), 6.0, fill)
     painter.end()
     return image
 
@@ -91,7 +91,7 @@ def test_two_buttons_show_two_parts_of_one_sheet_which_scrolls_with_them(qt_app,
     scroll.resize(920, 300)
     try:
         before = _laid(first)
-        assert before != _laid(second)
+        assert before != _laid(second) and before != _laid(first, QColor(120, 120, 120))
         scroll.verticalScrollBar().setValue(120)
         assert material_relief._page_place(first) == QPointF(20, 20) and _laid(first) == before
         # Where the second begins, the first one's sheet goes on: a wider first button shows it.
@@ -106,6 +106,8 @@ def test_every_button_of_every_page_has_it(qt_app, tmp_path, glass, monkeypatch)
     from core.settings.settings_manager import SettingsManager
     from ui import settings_dialog as module
     from ui.widgets import continuous_border, segmented_choice, shader_strip, two_line_button
+    from ui.styled_popup import _ColorPickerDialog
+    from ui.widgets.toggle_switch import ToggleSwitch
     from ui.widgets.window_button import WindowButton
 
     laid, real = set(), material_relief.lay_raised
@@ -118,28 +120,40 @@ def test_every_button_of_every_page_has_it(qt_app, tmp_path, glass, monkeypatch)
         monkeypatch.setattr(holder, "lay_raised", spy)
     dialog = module.SettingsDialog(SettingsManager(application="raised", storage_base_dir=tmp_path))
     dialog.resize(1300, 780)
+    picker = _ColorPickerDialog(QColor(200, 40, 40), None, "One", False)
+
+    def plain(window):
+        window.grab(), window.grab()
+        return [(type(control).__name__, control.toolTip()) for control in window.findChildren(QWidget)
+                if isinstance(control, (QAbstractButton, segmented_choice.SegmentedChoice)) and control.isVisibleTo(window)
+                and control.isEnabled() and control.width() > 6 and control not in laid
+                and not isinstance(control, (QCheckBox, QRadioButton, ToggleSwitch, WindowButton))]
+
     try:
-        for key in ("sources", "display", "widgets", "visualizers", "scene3d", "themes", "about"):
+        for key, view in (("sources", None), ("display", None), ("widgets", {"subtab_id": "setup"}),
+                          ("widgets", {"subtab_id": "defaults"}), ("visualizers", None), ("scene3d", None), ("themes", None),
+                          ("about", None)):
             dialog._switch_tab(dialog._tab_index_for_key(key))
-            dialog.grab(), dialog.grab()
-            plain = [(type(button).__name__, button.text()) for button in dialog.findChildren(QAbstractButton)
-                     if button.isVisibleTo(dialog) and button.isEnabled() and button.width() > 6 and button not in laid
-                     and not isinstance(button, (QCheckBox, QRadioButton, WindowButton))]
-            assert not plain, (key, plain)
+            if view is not None:
+                dialog._tab_widgets[key].restore_view_state(view)
+                for heading in dialog._tab_widgets[key].findChildren(continuous_border.BucketToggle):
+                    if heading.isVisibleTo(dialog):
+                        heading.setChecked(True)
+            assert not plain(dialog), (key, view)
+        assert not plain(picker)
     finally:
         dialog.deleteLater()
+        picker.deleteLater()
 
 
-def test_a_switched_off_button_is_plain(qt_app, glass, monkeypatch):
-    calls = []
-    monkeypatch.setattr(material_relief, "lay_raised", lambda *a: calls.append(a))
+def test_what_is_switched_off_is_plain(qt_app, glass):
     button = RaisedButton("Enable All", "control.setup_action", (8.0, 15.0))
-    button.grab()
-    assert calls
-    calls.clear()
+    button.resize(80, 32)
+    nothing = QImage(button.size(), QImage.Format.Format_ARGB32_Premultiplied)
+    nothing.fill(Qt.GlobalColor.transparent)
+    assert _laid(button) != nothing
     button.setEnabled(False)
-    button.grab()
-    assert not calls
+    assert _laid(button) == nothing
     button.deleteLater()
 
 
