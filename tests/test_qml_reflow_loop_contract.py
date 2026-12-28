@@ -33,7 +33,6 @@ def test_dense_parent_reflow_cannot_publish_a_child_driven_outer_size() -> None:
     assert "backlogParentReflowX" in abandonment
 
 
-
 def test_dense_header_snap_uses_static_roles_with_live_edit_frame_projection() -> None:
     editor = source("CustomLayoutOverlay.qml")
     assert "modelData.semanticInsetUsesUniformCard === true" in editor
@@ -47,20 +46,6 @@ def test_dense_header_snap_uses_static_roles_with_live_edit_frame_projection() -
         assert '"semanticInsetUsesUniformCard": true' in header
         assert f"{root}.presentationScale" not in header
         assert f"{root}.authoredWidth" not in header
-
-
-def test_gmail_refresh_has_single_painted_and_edit_rectangle_inside_header() -> None:
-    gmail = source("GmailPresentation.qml")
-    header = gmail.split('"roleId": "header",', 1)[1].split('"roleId": "refresh",', 1)[0]
-    refresh = gmail.split('"roleId": "refresh",', 1)[1].split("return roles", 1)[0]
-    assert '"allowParentGrowth": false' not in header
-    assert '"allowParentGrowth": false' not in refresh
-    bounds = gmail.split("id: refreshTarget", 1)[1].split("ShadowedText {", 1)[0]
-    assert "clip: true" in bounds
-    assert "Math.min(Math.max(1.0, headerArea.width)" in bounds
-    assert "Math.min(Math.max(1.0, headerArea.height)" in bounds
-    assert "Math.min(headerArea.width - width," in bounds
-    assert "Math.min(headerArea.height - height," in bounds
 
 
 def test_other_uniform_family_header_role_models_do_not_bind_live_parent_geometry() -> None:

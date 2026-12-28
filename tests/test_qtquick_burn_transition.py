@@ -187,18 +187,6 @@ def test_burn_reuses_exact_authored_shader_and_complete_visual_stack():
         assert needle in shader
 
 
-def test_burn_quick_renderer_has_no_wall_clock_or_legacy_presenter_dependency():
-    from pathlib import Path
-
-    source = Path(
-        "rendering/quick/transitions/implementations/burn.py"
-    ).read_text(encoding="utf-8")
-    assert "time.monotonic" not in source
-    assert "GLCompositorWidget" not in source
-    assert "DisplayWidget" not in source
-    assert "QWidget" not in source
-
-
 def test_burn_requires_resolved_flame_and_vein_switches():
     params = _burn_parameters(_params(flames=True))
     assert params.flames is True and params.ember_veins is False

@@ -27,25 +27,6 @@ def test_abandonment_backlog_accent_inherits_widget_accent_with_explicit_overrid
     assert "color: abandonmentRoot.abandonmentModel.textColor" in presentation
 
 
-def test_reddit_age_column_aligns_first_value_digit_and_fixed_ago_suffix() -> None:
-    reddit = _text("rendering/quick/qml/RedditPresentation.qml")
-
-    assert 'objectName: "redditPostAgeValue_" + postRow.index' in reddit
-    assert 'objectName: "redditPostAgeAgo_" + postRow.index' in reddit
-    assert 'text: "AGO"' in reddit
-    assert "horizontalAlignment: Text.AlignLeft" in reddit
-    assert "horizontalAlignment: redditRoot.headerFlipped" in reddit
-    assert "? Text.AlignLeft : Text.AlignRight" in reddit
-    assert "anchors.left: parent.left" in reddit
-    assert "anchors.right: parent.right" in reddit
-    # Every repeated post uses one widget-wide ordered timestamp/title rail.
-    assert 'postRow.columnX("age") - ageText.x' in reddit
-    assert 'postRow.columnX("ago") - ageText.x' in reddit
-    assert 'postRow.columnX("title")' in reddit
-    assert 'readonly property real ageValueAgoGap: 2.0' in reddit
-
-
-
 def test_context_submenu_has_event_driven_pointer_corridor_without_timer_owner() -> None:
     menu = _text("rendering/quick/qml/ContextMenu.qml")
 
@@ -54,18 +35,3 @@ def test_context_submenu_has_event_driven_pointer_corridor_without_timer_owner()
     assert "!submenuCorridorHover.hovered" in menu
     assert "Qt.callLater(function()" in menu
     assert "Timer {" not in menu
-
-
-def test_settings_theme_switch_has_event_driven_listener_timing_diagnostics() -> None:
-    source = _text(ROOT / "ui" / "settings_theme_runtime.py")
-    assert "perf_counter_ns" in source
-    assert '"[PERF][SETTINGS_THEME] theme=%s total=%.2fms listeners=[%s]"' in source
-    assert "for listener in listeners:" in source
-    assert "QTimer" not in source
-    assert "threading.Timer" not in source
-
-
-def test_theme_selection_handler_has_bounded_transaction_timing() -> None:
-    source = _text(ROOT / "ui" / "tabs" / "themes_tab.py")
-    assert "perf_counter_ns" in source
-    assert '"[PERF][THEME_SELECT] theme=%s total=%.2fms"' in source

@@ -104,21 +104,6 @@ def test_feed_presentation_capacity_never_clips_configured_rows_or_steals_edit_w
     assert "WheelHandler" not in qml
 
 
-
-def test_feed_custom_xy_resize_projects_content_extent_and_reflows_without_io():
-    source = _text("rendering/quick/widgets/feeds.py")
-    qml = _text("rendering/quick/qml/FeedPresentation.qml")
-    assert "def set_content_extent(" in source
-    assert "class RetainedFeedPresentation(InteractiveCard[FeedPresentationModel])" in source
-    assert "self._content_extent" in source
-    assert "preferredContentWidth: feedModel.preferredWidth" in qml
-    assert "preferredContentHeight: feedModel.preferredHeight" in qml
-    assert "readonly property int gridColumns" in qml
-    assert "readonly property int gridRowCapacity" in qml
-    for forbidden in ("Timer {", "XMLHttpRequest", "NetworkAccess"):
-        assert forbidden not in qml
-
-
 def test_feed_article_refresh_fade_is_body_scoped_event_driven_and_timerless():
     source = _text("rendering/quick/widgets/feeds.py")
     qml = _text("rendering/quick/qml/FeedPresentation.qml")

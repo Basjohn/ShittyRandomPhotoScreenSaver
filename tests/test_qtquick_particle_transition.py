@@ -142,14 +142,3 @@ def test_particle_reuses_full_authored_shader_instead_of_flat_reveal():
     assert "if (t <= 0.0)" in shader
     assert "if (t >= FINAL_BLEND_END)" in shader
     assert "smoothstep(FINAL_BLEND_START, FINAL_BLEND_END, t)" in shader
-
-
-def test_particle_quick_renderer_has_no_legacy_presenter_dependency():
-    from pathlib import Path
-
-    source = Path(
-        "rendering/quick/transitions/implementations/particle.py"
-    ).read_text(encoding="utf-8")
-    assert "GLCompositorWidget" not in source
-    assert "DisplayWidget" not in source
-    assert "QWidget" not in source

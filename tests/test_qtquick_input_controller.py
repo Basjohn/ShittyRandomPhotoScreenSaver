@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
 from PySide6.QtGui import QKeyEvent, QMouseEvent
 
+from PySide6.QtTest import QTest
 from rendering.quick.ctrl_coordinator import SharedCtrlCoordinator
 from rendering.quick.input_controller import QuickInputController
 from rendering.quick.runtime import QuickDisplayRuntime
@@ -19,6 +21,7 @@ from rendering.runtime_input import (
     clear_runtime_pointer_input_suppression,
     suppress_runtime_pointer_input,
 )
+from tests.test_cursor_shapes_over_controls import display  # noqa: F401  (fixture)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -510,3 +513,15 @@ def test_quick_input_uses_injected_cross_display_ctrl_state():
     assert coord.is_held() is False
     assert peer.handle_key_press(_key_press(Qt.Key.Key_A, "a")) is True
     assert peer_exits == [True]
+
+
+@pytest.mark.qt
+def test_r_asks_the_display_once_to_put_the_view_back(display) -> None:  # noqa: F811
+    """While a 3D Visualizer is shown; another picture has no view to put back."""
+    asked = []
+    display.runtime.view_camera_reset_requested.connect(lambda: asked.append(1))
+    QTest.keyClick(display.window, Qt.Key.Key_R)
+    assert asked == []
+    display.runtime.input_controller.set_view_orbit_enabled(True)
+    QTest.keyClick(display.window, Qt.Key.Key_R)
+    assert asked == [1]

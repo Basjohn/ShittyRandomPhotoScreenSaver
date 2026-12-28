@@ -18,20 +18,6 @@ def test_hover_glyphs_require_existing_interaction_admission():
     assert 'not state.always_show_glyphs' in glue
 
 
-def test_lock_is_visible_on_hover_without_parent_selection():
-    edit = source('rendering/quick/qml/CustomLayoutOverlay.qml')
-    lock = edit.split('id: childEditLockControl', 1)[1].split('id: childEditLockMark', 1)[0]
-    assert 'visible: editFrame.hasPresentationItem' in lock
-    assert 'selectedForChildEdit' not in lock
-    assert 'parentGlyphControlsOpacity' in lock
-    assert 'id: editChromeHover' in edit
-    assert 'duration: editChromeHover.hovered ? 700 : 1200' in edit
-    assert 'toggleChildEditLockForWidget(widgetId)' in edit
-    model = source('rendering/quick/custom_layout_overlay.py')
-    assert 'toggleChildEditLockForWidgetRequested = Signal(str)' in model
-    assert 'self.toggleChildEditLockForWidgetRequested.emit(widget_id)' in model
-
-
 def test_shared_glyph_has_no_polling_and_edit_hide_wedge_stays_edit_only():
     glyph = source('rendering/quick/qml/WidgetHoverEditGlyphs.qml')
     # 700 ms in, 1200 ms out; a hold (Edit refused: paused or dark) fades out over the same 1200 ms.

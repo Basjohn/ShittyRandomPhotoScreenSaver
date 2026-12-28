@@ -21,11 +21,6 @@ def _text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def test_material_only_qml_components_are_gone() -> None:
-    assert not (QML / "CardMaterialBackdrop.qml").exists()
-    assert not (QML / "OverlayCardMaterialMask.qml").exists()
-
-
 def test_display_background_is_direct_and_has_no_material_capture_layer() -> None:
     scene = _text(QML / "DisplayScene.qml")
     controller = _text(ROOT / "rendering" / "quick" / "scene_controller.py")

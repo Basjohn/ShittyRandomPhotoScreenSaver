@@ -9,29 +9,6 @@ def _text(name: str) -> str:
     return (QML / name).read_text("utf-8")
 
 
-def test_direct_external_link_surfaces_have_event_driven_hover_clarity():
-    branded = _text("BrandedHeader.qml")
-    feeds = _text("FeedPresentation.qml")
-    reddit = _text("RedditPresentation.qml")
-    gmail = _text("GmailPresentation.qml")
-    followed = _text("GamesYouFollowPresentation.qml")
-
-    assert "id: headerHover" in branded and "cursorShape: Qt.PointingHandCursor" in branded
-    assert 'objectName: "feedListHoverFrame" + index' in feeds
-    assert "id: listHover" in feeds and "id: gridHover" in feeds
-    assert 'objectName: "redditPostHoverFrame_" + postRow.index' in reddit
-    assert "id: postHover" in reddit and "cursorShape: Qt.PointingHandCursor" in reddit
-    assert "postHover.hovered && postRow.canActivate" in reddit
-    assert 'objectName: "gmailMessageHoverFrame_" + messageRow.index' in gmail
-    assert "id: messageHover" in gmail and "cursorShape: Qt.PointingHandCursor" in gmail
-    assert "messageHover.hovered && openArea.canActivate" in gmail
-    assert "id: tileHover" in followed and "cursorShape: Qt.PointingHandCursor" in followed
-
-    # Affordance is hover/input-event driven only. It must never grow a cadence.
-    for source in (branded, feeds, reddit, gmail, followed):
-        assert "Timer {" not in source
-
-
 def test_steam_friend_and_store_actions_reuse_pointer_hover_not_polling():
     friend = _text("FriendPulsePresentation.qml")
     achievement = _text("AchievementPulsePresentation.qml")

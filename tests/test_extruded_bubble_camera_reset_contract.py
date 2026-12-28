@@ -62,23 +62,6 @@ def test_physical_pan_screen_axes_match_alt_right_drag():
         assert b[1] < a[1], 'drag down must move the subject down in screen coordinates'
 
 
-def test_key_and_glyph_one_reset_signal_and_single_persistence_authority():
-    inp = (ROOT / 'rendering/runtime_input.py').read_text()
-    rt = (ROOT / 'rendering/quick/runtime.py').read_text()
-    scene = (ROOT / 'rendering/quick/scene_controller.py').read_text()
-    connections = (ROOT / 'engine/display_connections.py').read_text(encoding='utf-8')
-    qml = (ROOT / 'rendering/quick/qml/VisualizerPresentation.qml').read_text()
-    assert 'Qt.Key.Key_R' in inp and 'not event.isAutoRepeat()' in inp
-    assert 'view_camera_reset_requested.emit()' in inp
-    assert 'visualizer_camera_reset_requested.connect(self.view_camera_reset_requested.emit)' in rt
-    assert 'cameraResetRequested()' in qml and 'visualizerCameraResetGlyph' in qml
-    assert 'self._visualizer_camera_reset_available' in scene
-    assert 'visualizer_camera_reset_requested.emit' in scene
-    # What the reset stores and ends: test_visualizer_view_persist_off_frame_path, test_framed_camera_home_round_trip,
-    # test_visualizer_view_keeps_to_its_visualizer.
-    assert '(runtime.view_camera_reset_requested, view.reset)' in connections
-
-
 def test_idle_motion_ten_percent_more_without_changing_surface_phase():
     from widgets.spotify_visualizer.extruded_bubble_simulation import (
         ExtrudedBubbleControls, ExtrudedBubbleSimulation, MusicInput,

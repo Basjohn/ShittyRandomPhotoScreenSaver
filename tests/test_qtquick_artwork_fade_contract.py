@@ -9,26 +9,6 @@ ROOT = Path(__file__).resolve().parents[1]
 QML = ROOT / "rendering" / "quick" / "qml"
 
 
-def test_shared_artwork_fade_primitive_is_event_driven_and_timerless() -> None:
-    source = (QML / "ArtworkFadeImage.qml").read_text(encoding="utf-8")
-
-    assert "Qt.callLater" not in source
-    assert "Image.Ready" in source
-    # Functional compositor invariant: crossfade buffers stay clipped to the
-    # card, with the incoming image drawn over the current image in both states.
-    assert "clip: true" in source
-    assert 'z: fadeImage._activeIndex === 0 ? 0 : 1' in source
-    assert 'z: fadeImage._activeIndex === 0 ? 1 : 0' in source
-    assert "_activeIndex" in source
-    assert "_inactiveImage" in source
-    assert "fadeOut.running" in source
-    assert "QTimer" not in source
-    assert "Timer {" not in source
-    assert "onSourceChanged" in source
-    assert "incoming.status !== Image.Ready" in source
-    assert '_setSource(oldIndex, "")' in source
-
-
 def test_all_current_dynamic_artwork_surfaces_use_shared_fade_primitive() -> None:
     cases = {
         "MediaPresentation.qml": (
@@ -142,3 +122,50 @@ def test_both_feed_views_hold_their_press_pictures_above_the_middle() -> None:
     source = (QML / "FeedPresentation.qml").read_text(encoding="utf-8")
     assert source.count("ArtworkFadeImage {") == source.count("cropHold: feedRoot.pressPictureHold")
     assert 0.0 <= float(source.split("readonly property real pressPictureHold:", 1)[1].split()[0]) < 0.5
+
+
+@pytest.mark.qt
+def test_artwork_fades_in_and_out_and_a_new_picture_covers_the_old_one_before_it_goes(qt_app, qtbot, tmp_path) -> None:
+    """Never a pop: a picture begins unseen, the old one stays whole under the new one until that covers it, and one that
+    is taken away begins whole. Read at the change itself, before any time passes."""
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QImage
+    from PySide6.QtQml import QQmlComponent, QQmlEngine
+
+    def picture(name):
+        image = QImage(32, 32, QImage.Format.Format_RGB32)
+        image.fill(0xFF336699)
+        assert image.save(str(tmp_path / name))
+        return QUrl.fromLocalFile(str(tmp_path / name)).toString()
+
+    first, second = picture("first.png"), picture("second.png")
+    engine = QQmlEngine()
+    component = QQmlComponent(engine, QUrl.fromLocalFile(str(QML / "ArtworkFadeImage.qml")))
+    item = component.createWithInitialProperties({"width": 64.0, "height": 64.0, "asynchronous": False})
+    assert item is not None, component.errorString()
+
+    def shown() -> dict[str, float]:
+        """How far each picture that is loaded can be seen."""
+        return {child.property("source").toString(): child.opacity() for child in item.childItems()
+                if child.property("source").toString()}
+
+    try:
+        item.setProperty("source", first)
+        assert shown() == {first: 0.0}
+        qtbot.waitUntil(lambda: shown() == {first: 1.0}, timeout=10000)
+        item.setProperty("source", second)
+        assert shown() == {first: 1.0, second: 0.0}
+        under = []
+        old = next(child for child in item.childItems() if child.property("source").toString() == first)
+        old.opacityChanged.connect(lambda: under.append(dict(shown())))
+        qtbot.waitUntil(lambda: shown() == {second: 1.0}, timeout=10000)
+        assert under and all(state.get(second) == 1.0 for state in under), "the old picture goes only under the whole new one"
+        item.setProperty("source", "")
+        assert shown() == {second: 1.0} and item.property("transitionVisible") is True
+        qtbot.waitUntil(lambda: shown() == {}, timeout=10000)
+        assert item.property("transitionVisible") is False
+    finally:
+        item.deleteLater()
+        component.deleteLater()
+        engine.deleteLater()
+        qt_app.processEvents()
