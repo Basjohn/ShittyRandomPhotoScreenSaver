@@ -1659,6 +1659,20 @@
     "test": "sbr_the_upper_half_is_what_the_formulas_give"
   },
   {
+    "name": "rounding: the formulas read a file as the core does",
+    "file": "tests/rounded.cpp",
+    "code": "left.spectrum[i] = l + r, right.spectrum[i] = l - r;",
+    "without": "left.spectrum[i] = l + r, right.spectrum[i] = r - l;",
+    "test": "he_aac_a_rounding_is_felt_where_it_arises"
+  },
+  {
+    "name": "rounding: it is no larger than what lies around",
+    "file": "tests/rounded.cpp",
+    "code": "std::max<ptrdiff_t>(i - reach, 0), to = std::min(i + reach + 1, count);",
+    "without": "std::max<ptrdiff_t>(i - reach * count, 0), to = std::min(i + reach * count + 1, count);",
+    "test": "he_aac_a_rounding_is_felt_where_it_arises"
+  },
+  {
     "name": "sbr: a jump onto a header finds it as new as it was",
     "file": "src/codecs/aac/sbr_upper.cpp",
     "code": "const auto known = after(packet - 1);",

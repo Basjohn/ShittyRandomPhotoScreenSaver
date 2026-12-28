@@ -1160,7 +1160,7 @@ How far two correct decoders may be apart, full scale being 1 (one step of 16 bi
 | Vorbis | 0.00000012, 0.00000095 | nobody publishes one; rounding of 32 bit floats, one and eight steps of 24 bit sound | 0.000000035, 0.00000039 |
 | Opus | as Vorbis | the same reasoning, against FFmpeg's libopus decoder, another version than ours | 0.00000002, 0.00000036 |
 | AAC | as Vorbis | the same reasoning | 0.000000024, 0.00000043 |
-| HE-AAC v1 | 0.00000048, 0.0000019, and each band of each packet by itself | [computed](07_HE_AAC.md#how-far-two-decoders-may-be-apart) | 0.000000037, 0.0000012; five files are beyond a limit in single places and [not cleared up](07_HE_AAC.md#what-steps-5-and-6-found) |
+| HE-AAC v1 | 0.00000048, 0.0000019, and each band of each packet by itself | [computed](07_HE_AAC.md#how-far-two-decoders-may-be-apart) | 0.000000037, 0.0000012; five files are further off in single places, 0.0000041 at most, by [their own rounding](07_HE_AAC.md#the-five-files-in-which-loud-music-stops) |
 | HE-AAC v1, the published songs | 0.51 and 1.51 steps of 16 bit sound from the format's own decoder, and each band from FFmpeg's | that sound is in 16 bits, with noise of up to a step on it | 0.50 and 1.50 steps |
 | AAC where it is noise | in any band of 1 kHz and any half second at most 20 dB further from us than we are from ourselves with other noise; all noise together within 0.5 dB | computed noise in our own trial came to 7 dB and 0.1 dB: some bands hold noise for one packet only, a handful of random numbers | 17.2 dB, 0.19 dB |
 

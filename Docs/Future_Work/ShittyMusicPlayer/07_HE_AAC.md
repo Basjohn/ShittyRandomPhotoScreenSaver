@@ -211,8 +211,8 @@ behind it, which today only tells us to refuse. New are, for each channel:
 
 Each touches the AAC decoder, its readers and its tests only. **Steps 1 to 4 are built, audited and judged on both
 systems** (28 Dec, `ba4d8de3b`: runs 52191085027 for Windows and 52191089258 for Linux, with the memory checker and all
-672 controls). Steps 5 and 6 are built. Windows' judge agrees with every file; Linux', which has more encoders, does not
-with [five](#how-far-two-decoders-may-be-apart).
+672 controls). Steps 5 and 6 are built. Five files of Linux' encoders broke a limit of the judge's; it was [FFmpeg's
+rounding](#the-five-files-in-which-loud-music-stops), and no fault of ours.
 
 - [x] **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
       FFmpeg may give two equal sides, and `he_aac_v2` (audit, 1 and 8). Beside Apple's and Fraunhofer's encoders comes
@@ -414,10 +414,11 @@ at the furthest); nothing here is taken from it.
   Its energy lies more than x times above the mean of eight others with a chance of (1 + x ÷ 8)⁻⁸. The 54 songs have 81
   channels of 40 packets and at most 64 bands, 207,360 such places. That a right decoder passes at all of them in 999 of
   1000 cases takes 19.0 dB; at 20 it fails once in 5,300.
-- **Where that room comes within 25 dB of the band,** the place is not judged. One level step is 1.5 dB and differs by
-  15 dB below the band; a noise index that is off by one differs by 3 dB above it. A limit so near would prove nothing.
-  The judge counts these places and tells each song's share; more than 5 % of all places with sound in them is a
-  failure, for then the songs prove too little.
+- **Where that room comes within 25 dB of the band,** the place proves nothing about its level. One level step is 1.5 dB
+  and differs by 15 dB below the band; a noise index that is off by one differs by 3 dB above it. The place is held to
+  its room all the same (until 28 Dec it was left out; all 54 songs agree with it, too). The judge counts these places
+  and tells each song's share; more than 5 % of all places with sound in them is a failure, for then the songs prove too
+  little.
 - **Where nothing is, nothing may be:** a band more than 95 dB below the loudest one counts as empty. It is held to the
   same room and is in no share.
 - **What came out** (28 Dec, 54 songs): FFmpeg is nowhere nearer than 19.5 dB to what may differ. 147,934
@@ -426,14 +427,52 @@ at the furthest); nothing here is taken from it.
   band of every packet a level step higher 477 and 52 dB, one sample late in every song, at least 58 dB. Of 270 songs
   drawn once by hand all agree, the nearest 19 dB away.
 - **What came out for the encoders' files** (28 Dec): sixteen of fdkaac's, six of libxaac's, Apple's and one of FFmpeg's
-  writer: 3.7 × 10⁻⁸ in the mean and 1.2 × 10⁻⁶ at the furthest. **Five files are beyond a limit,** in 18 places of all
-  their bands, and have not been looked at: `fdk_he_longer.m4a` 4 places by up to 5.3 dB, `xaac_he_mono.aac` 7 by 14.1,
-  `xaac_he_64.aac` 5 by 1.0, `xaac_he_32.aac` 1 by 0.4, and `xaac_he_48.aac` 1 by 1.7, there also a single sample 2⁻¹⁷·⁹
-  from FFmpeg's. The pieces must lie on the song's packets: laid from the song's first frame on, one of Apple's mono
-  files seemed to miss by 0.8 dB what it keeps by 2.1.
-- **An encoder's file has no such second making.** If one breaks the limits, the place is looked at and written down
-  here, and the limit stays. One good reason is known: where a pure tone is copied upwards and its own tone is taken
-  out, what is left is nearly nothing, and it is then brought up to its level with all of its rounding.
+  writer: 3.7 × 10⁻⁸ in the mean and 1.2 × 10⁻⁶ at the furthest. **Five files are beyond a fixed limit,** in 18 places
+  of all their bands and in eleven samples: [why](#the-five-files-in-which-loud-music-stops). The pieces must lie on the
+  song's packets: laid from the song's first frame on, one of Apple's mono files seemed to miss by 0.8 dB what it keeps
+  by 2.1.
+- **An encoder's file is asked itself.** If one breaks a fixed limit, the test program computes what roundings make of
+  that very file, and it may differ by 20 dB more than that, in a band and in a single sample. How, and what is asked of
+  it: [below](#the-five-files-in-which-loud-music-stops). The published songs have only the fixed limits. In them one
+  good reason is known: where a pure tone is copied upwards and its own tone is taken out, what is left is nearly
+  nothing, and it is then brought up to its level with all of its rounding.
+
+#### The five files in which loud music stops
+
+In each file all places lie in one packet, 48 to 101 dB softer than loud music that stopped one or two packets before it
+or begins in the next. "120 dB below the loudest band of that packet" does not know the neighbour, but FFmpeg's rounding
+of the loud packet reaches into the quiet one, because each block of the lower half sounds on into the next packet, and
+each filterbank looks back. In none of the five packets is a tone taken out or added; every level stands at the format's
+lowest, -72 dB.
+
+| File | Beyond the fixed limits | FFmpeg there lies below the mean of what roundings make of the file, by at least | Places that then prove nothing |
+| --- | --- | --- | --- |
+| `fdk_he_longer.m4a` | packet 359: 4 places by up to 5.3 dB | 5.5 dB | 0.15 % |
+| `xaac_he_mono.aac` | packet 52: 7 by 14.1 | 6.3 | 0.15 % |
+| `xaac_he_64.aac` | packet 55: 5 by 1.0 | 6.3 | 0.60 % |
+| `xaac_he_48.aac` | packet 50: 1 by 1.7, and eleven samples in packet 49, the furthest 4.07 × 10⁻⁶ | 15.7, and in the samples 4.9 | 0.71 % |
+| `xaac_he_32.aac` | packet 37: 1 by 0.4 | 5.8 | 0.05 % |
+
+- **It is not ours.** The same packets, computed by the plain formulas of the test in float64 from the same lower half,
+  give the core's sound in all five files, no further off than 2.98 × 10⁻⁸: the one rounding to 32 bits at the end.
+  FFmpeg's lies up to 4.07 × 10⁻⁶ from both.
+- **The single sample is a filter of the lower half** (TNS): one of order 6 that raises its lines by 16 dB. The same
+  filter with weights and sums of 32 bits, over our own numbers, makes the same burst of twenty samples: likeness 0.996,
+  height 1.00, at the same frame. The weights alone make it 4.18 × 10⁻⁶.
+- **How a file is asked** (`tests/rounded.cpp`, `--rounded`). The core's readers read it, everything behind them are the
+  plain formulas. Eight times over, a rounding is put in where it arises, 2.7 × 10⁻⁷ each time: of every line that is
+  read; of the lines a filter looks back on, and of its weights; of a block's mean, onto its lines, so that it lies
+  under the block's own window; and of the mean over the 320 samples that a step of the filterbank sees. The sums over
+  38 steps are rounded as for the drawn songs. What then differs from the exact sound is this file's own rounding.
+- **What it may excuse.** A band or a sample may be 20 dB above the mean of the eight, as in the drawn songs, and no
+  more. The mean over the file has no such room. The core itself must be the formulas' sound but for one rounding of 32
+  bits, or the file is refused. More than 5 % of places that prove nothing refuse it, too. And in the very packet that
+  needed it, one level step in the softest band that still proves something must be heard.
+- **It fits.** Wherever this room counts, FFmpeg is at most 1.2 dB above the mean of the eight and half the time 10 dB
+  below it. The drawn songs' simpler measure, by the loudest sample of three packets, would excuse the five files as
+  well, but it is 25 to 78 dB too large there, and up to 7 % of the places would prove nothing. Three files in six
+  channels, made here a second longer than the runner's, broke the fixed limits in 31 places and pass in the same way.
+- **Only who breaks a limit is asked:** it takes a second for four seconds of sound.
 
 **Its cost** was counted before it was measured: half a percent of one core in stereo, and less than two seconds to
 measure a song of four minutes. [It is half of that](#what-steps-5-and-6-found).
