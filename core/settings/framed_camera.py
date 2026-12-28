@@ -210,13 +210,6 @@ def grounded_focus_height(spec: FramedCameraSpec, tilt: float, eye) -> float:
     return bottom+(top-bottom)*fraction
 
 
-def grounded_tilt_from_focus_height(spec: FramedCameraSpec, focus_height: float, eye) -> float:
-    """Inverse of the very same body-focus mapping for the existing Settings aim editor."""
-    low,high=spec.tilt_range
-    bottom,top=_grounded_focus_bounds(spec,eye)
-    return max(low,min(high,low+(float(focus_height)-bottom)/(top-bottom)*(high-low)))
-
-
 def tan_half_fov(fov_y_degrees: float, fov_range: tuple[float, float] = FOV_RANGE) -> float:
     return math.tan(math.radians(max(fov_range[0], min(fov_range[1], float(fov_y_degrees)))) / 2.0)
 
@@ -347,16 +340,6 @@ def perspective_matrix(tan: tuple[float, float], near: float, far: float):
     """Projection from the very same aperture used by ray, optical and landmark consumers."""
     return (1. / tan[0], 0., 0., 0., 0., 1. / tan[1], 0., 0., 0., 0.,
             (far + near) / (near - far), -1., 0., 0., 2. * far * near / (near - far), 0.)
-
-
-def view_matrices(spec: FramedCameraSpec, turn: float, tilt: float, aspect: float, fov_y_degrees: float,
-                  near: float, far: float, *, aperture_scale: float = 1.):
-    """(view_to_world, world_to_view) column-major mat3s, (tan x, tan y), and the GL mat4 projection."""
-    view_to_world = camera_axes(spec, turn, tilt)
-    right, up, back = view_to_world[:3], view_to_world[3:6], view_to_world[6:9]
-    world_to_view = (right[0], up[0], back[0], right[1], up[1], back[1], right[2], up[2], back[2])
-    tan = viewport_tangents(fov_y_degrees, aspect, aperture_scale, spec.fov_range)
-    return view_to_world, world_to_view, tan, perspective_matrix(tan, near, far)
 
 
 def project_point(spec: FramedCameraSpec, point, eye, turn: float, tilt: float, aspect: float,

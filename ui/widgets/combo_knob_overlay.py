@@ -24,7 +24,6 @@ class ComboKnobOverlay(QWidget):
     _DOT_DIAMETER = _SPINBOX_DOT_DIAMETER * _DOT_SCALE
     _RIGHT_PADDING = 14.0
     _VERTICAL_MARGIN = 3.0
-    _MIN_CLEARANCE = 2.0
     _CLIP_GUARD = 1.0  # pixel padding so antialiased edge never hits widget bounds
 
     def __init__(self, host: QWidget) -> None:

@@ -210,12 +210,6 @@ def followed_visual_style(
     )
 
 
-def followed_card_style(widgets: Mapping[str, object],
-                        shadow_values: Mapping[str, object] | None = None) -> OverlayCardStyle:
-    """Compatibility with the existing card-shell construction seam."""
-    return followed_visual_style(widgets, shadow_values).card_style
-
-
 class GamesYouFollowPresentationModel(CustomChildren, QObject):
     """Display-only accepted projection and CUSTOM preview; no backend authority."""
 
@@ -370,10 +364,6 @@ class GamesYouFollowPresentationModel(CustomChildren, QObject):
     @Property(int, notify=layoutChanged)
     def visibleStoryCount(self) -> int:
         return self._layout.visible_count
-
-    @Property(int, notify=layoutChanged)
-    def overflowStoryCount(self) -> int:
-        return self._layout.overflow_count
 
     @Property(int, notify=layoutChanged)
     def layoutColumns(self) -> int:
@@ -661,6 +651,6 @@ class RetainedGamesYouFollowPresentation(RetainedCard[GamesYouFollowPresentation
 __all__ = [
     "FOLLOWED_CHILD_ROLES", "FollowedPresentationConfig",
     "FollowedStoryRows", "GamesYouFollowPresentationModel",
-    "RetainedGamesYouFollowPresentation", "followed_card_style",
+    "RetainedGamesYouFollowPresentation",
     "followed_visual_style",
 ]

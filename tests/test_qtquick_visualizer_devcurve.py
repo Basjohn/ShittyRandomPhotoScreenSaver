@@ -21,7 +21,7 @@ from widgets.spotify_visualizer.render_state import (
 from widgets.spotify_visualizer.runtime_controller import (
     VisualizerRuntimeController,
 )
-from widgets.spotify_visualizer.shaders import load_fragment_shader
+from tests._visualizer_mode_sources import flat_shader
 
 
 _LAYERS = ("bass", "vocals", "mids", "transients")
@@ -300,14 +300,14 @@ def test_devcurve_stale_playing_source_is_zeroed_but_paused_idle_stays_alive() -
 
 
 def test_devcurve_shader_does_not_render_migration_invented_ghost_layers() -> None:
-    source = load_fragment_shader("devcurve")
+    source = flat_shader("devcurve")
     assert source is not None
     assert "u_devcurve_ghost_curve_" not in source
     assert "u_devcurve_ghost_enabled" not in source
 
 
 def test_devcurve_quick_aa_keeps_historical_logical_pixel_width() -> None:
-    source = load_fragment_shader("devcurve")
+    source = flat_shader("devcurve")
     assert source is not None
     assert "float aa = max(1.15 / max(inner_h, 1.0), _quick_norm_y(0.0010));" in source
     assert "1.15 * authoredScale" not in source

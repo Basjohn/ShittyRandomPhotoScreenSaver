@@ -990,7 +990,6 @@ class ColoredFormatter(logging.Formatter):
     KEY_COLOR = "\033[38;5;110m"
     VALUE_COLOR = "\033[97m"
     LABEL_COLOR = "\033[38;5;75m"
-    PROSE_COLOR = "\033[97m"
     DIM = "\033[2m"
     RESET = "\033[0m"
     BOLD = "\033[1m"

@@ -27,6 +27,10 @@ from core.expanded_visualizer_takeover import (
 
 GEN = 1
 ACT = 1
+#: A transaction is in flight; its completion must name ``TakeoverState.txn``.
+TRANSACTION_PHASES = frozenset({Phase.ENTER_PENDING, Phase.ENTERING, Phase.EXITING, Phase.TRANSFER_PENDING})
+#: Nothing in flight, the scene is coherent.
+RESTING_PHASES = frozenset({Phase.DORMANT, Phase.ORDINARY, Phase.EXPANDED})
 A, B = "display-A", "display-B"
 CAPABLE, INCAPABLE = "capable-mode", "incapable-mode"
 
@@ -612,7 +616,7 @@ def _check(s0: tk.TakeoverState, event: tk.Event, step: tk.Step) -> None:
     begins = [a for a in actions if isinstance(a, _BEGINS)]
     assert len(begins) <= 1, ctx
     for begin in begins:
-        assert begin.txn == s1.txn == s0.txn + 1 and s1.phase in tk.TRANSACTION_PHASES, ctx
+        assert begin.txn == s1.txn == s0.txn + 1 and s1.phase in TRANSACTION_PHASES, ctx
     for a in actions:
         if isinstance(a, BeginEnter):
             assert s1.phase is Phase.ENTER_PENDING and s1.eligible, ctx
@@ -642,7 +646,7 @@ def _check(s0: tk.TakeoverState, event: tk.Event, step: tk.Step) -> None:
         assert s1.requested is s0.requested, ctx
     # A mode switch never re-expands: an incapable mode never rests holding the intent, and a capable activation
     # never begins an enter from a collapsed view unless the intent was held across a capable -> capable switch.
-    if s1.phase in tk.RESTING_PHASES and s1.activation is not None and not s1.mode_capable:
+    if s1.phase in RESTING_PHASES and s1.activation is not None and not s1.mode_capable:
         assert not s1.requested and not getattr(s1, "clear_intent_at_rest", False), ctx
     if s1.phase in (Phase.DORMANT, Phase.ORDINARY):
         assert not getattr(s1, "clear_intent_at_rest", False), ctx
@@ -842,14 +846,14 @@ def test_accept_reject_permutations_always_settle_coherently(flow, disturbance, 
             assert start.phase is Phase.EXPANDED
         final = _drive(start, events, coordinator, disturb=disturb, at=at)
 
-        assert final.phase in tk.RESTING_PHASES or final.phase is Phase.RETIRING, (flow, disturbance, at, final)
+        assert final.phase in RESTING_PHASES or final.phase is Phase.RETIRING, (flow, disturbance, at, final)
         if final.phase is Phase.EXPANDED:
             assert final.eligible and final.requested
         if final.phase is not Phase.RETIRING and final.requested and final.eligible and prepare and commit:
             # Nothing left an eligible intent collapsed when every enter would have succeeded.
             assert final.phase is Phase.EXPANDED, (flow, disturbance, at, final)
         if disturbance in ("settings", "lost") and at < 6:
-            assert final.phase in (Phase.RETIRING, *tk.RESTING_PHASES)
+            assert final.phase in (Phase.RETIRING, *RESTING_PHASES)
 
 
 def test_immediate_accepts_reach_the_expected_end_states():

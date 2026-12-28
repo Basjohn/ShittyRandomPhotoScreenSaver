@@ -97,10 +97,6 @@ def close_network_admission() -> None:
     interrupt_all_sessions()
 
 
-def network_admission_closed() -> bool:
-    return _admission_closed.is_set()
-
-
 def resolve_bounded(
     host: str,
     port: int,
@@ -172,6 +168,5 @@ __all__ = [
     "MAX_LOOKUPS_IN_PROGRESS",
     "close_network_admission",
     "lookups_in_progress",
-    "network_admission_closed",
     "resolve_bounded",
 ]

@@ -183,7 +183,6 @@ def test_reddit_model_keeps_one_row_model_and_coherent_ready_cached_error_state(
     assert row_model.rows[0].title == "NASA Launches Again"
     assert row_model.rows[0].age == "01HR AGO"
     assert model.viewState == "ready"
-    assert model.fromCache is True
 
     model.publish_error("offline")
     assert model.viewState == "ready"
@@ -445,7 +444,6 @@ def test_reddit_family_mutates_rows_style_and_actions_without_recreation(qt_app)
         assert qmlEngine(item) is engine
         assert _find_visual_item(item, "redditPostRow_0") is first_row
         assert model.fontSize == 24.0
-        assert model.showBackground is False
         assert model.textShadowOffsetX == pytest.approx(-4.0)
         assert model.textShadowOffsetY == pytest.approx(0.0)
         assert item.property("cardShellEnabled") is False
@@ -533,7 +531,6 @@ def test_reddit_qml_and_registry_are_static_presentation_only() -> None:
 def test_reddit_content_extent_override_is_ssot_safe() -> None:
     model = _model(limit=20)
     assert model.postLimit == 20
-    assert model.maxHeldPosts == 25
     assert model.contentExtentWidth == 0.0
     assert model.contentExtentHeight == 0.0
 

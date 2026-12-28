@@ -120,5 +120,6 @@ below.
 
 - The named tests of what it touched, `pixel_keys.py check` where something drawn was near, and for a change of the
   native core [what every such change owes](../Guides/Orchestrator_Handbook.md#core-changes).
+- `tools/lost_names.py` says 0: nothing asks for a name that is gone, not even code Windows never runs.
 - Lines before and after in the commit; no new file that only holds what was cut.
 - An audit before the merge that searches for a caller the builder missed.

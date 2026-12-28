@@ -127,10 +127,6 @@ def edit_part(item: CustomLayoutSessionItem) -> str | None:
     return part if part in PARTS else None
 
 
-def is_fullscreen_overlay_item(item: CustomLayoutSessionItem) -> bool:
-    return edit_part(item) is not None
-
-
 def is_card_item(item: CustomLayoutSessionItem) -> bool:
     """The expanded Visualizer card's item (Rotate Widget Content only)."""
 
@@ -623,6 +619,5 @@ __all__ = [
     "edit_widget_id",
     "extent_value",
     "is_card_item",
-    "is_fullscreen_overlay_item",
     "offsets_for_position",
 ]

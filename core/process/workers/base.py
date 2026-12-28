@@ -92,7 +92,6 @@ class BaseWorker:
     """
     
     POLL_TIMEOUT_S = 0.1  # back-off after an unexpected loop error only; the idle loop never wakes
-    HEARTBEAT_RESPONSE_TIMEOUT_S = 0.5  # Max time to prepare heartbeat response
     
     def __init__(
         self,

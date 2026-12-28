@@ -19,7 +19,6 @@
 """
 from __future__ import annotations
 
-from typing import Iterable
 
 #: The allocation bucket (``kSceneBucket``), the Python renderer's ``SCENE_TARGET_BUCKET``.
 SCENE_BUCKET = 64
@@ -69,27 +68,5 @@ def anchored_allocation(current: tuple[int, int], needed: tuple[int, int]) -> tu
     return bucketed, "grown" if grown else "shrunk"
 
 
-def content_viewport(y_up_in_framebuffer: bool, allocation: tuple[int, int],
-                     content: tuple[int, int]) -> tuple[int, int, int, int]:
-    """QRhi's viewport (x, y from the framebuffer's bottom-left, w, h) of ``content`` in ``allocation``."""
-    width = min(int(content[0]), int(allocation[0]))
-    height = min(int(content[1]), int(allocation[1]))
-    return 0, (int(allocation[1]) - height) if y_up_in_framebuffer else 0, width, height
-
-
-def content_rows(allocation: tuple[int, int], content: tuple[int, int]) -> tuple[int, int]:
-    """The image rows (top first) the content occupies in its allocation: ``[H - h, H)``."""
-    return int(allocation[1]) - int(content[1]), int(allocation[1])
-
-
-def clamp_samples(supported: Iterable[int], requested: int) -> int:
-    """The largest count in ``supported`` not above ``requested``; 1 when there is none."""
-    best = 1
-    for count in supported:
-        if best < int(count) <= int(requested):
-            best = int(count)
-    return best
-
-
-__all__ = ["SCENE_BUCKET", "anchored_allocation", "bucket_pixels", "clamp_samples", "content_rows", "content_viewport",
+__all__ = ["SCENE_BUCKET", "anchored_allocation", "bucket_pixels",
            "next_allocation", "scaled_scene_pixels"]

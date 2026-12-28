@@ -199,10 +199,7 @@ def test_system_stats_metric_selection_and_custom_extent_are_presentation_only()
         ),
     )
     assert model.enabledMetricCount == 2
-    assert model.showCpu is True
-    assert model.showMemory is False
-    assert model.showUptime is True
-    assert model.showNetwork is False
+    assert set(model.rowOrder) >= {"cpu", "uptime"} and not {"memory", "network"} & set(model.rowOrder)
     before = (model.authoredWidth, model.authoredHeight)
     assert model.set_content_extent(760, 640) is True
     assert (model.authoredWidth, model.authoredHeight) == (760.0, 640.0)

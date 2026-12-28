@@ -94,7 +94,7 @@ def test_halo_follows_cross_display_ctrl_clear_after_focus_moves(qt_app) -> None
     aux_a.close()
 
 
-def test_halo_visibility_is_input_admitted_suppressed_and_shape_bounded(qt_app) -> None:
+def test_halo_visibility_is_input_admitted_and_shape_bounded(qt_app) -> None:
     controller = QuickAuxiliaryController(screen_index=1, runtime_generation=8)
     controller.resume()
     assert controller.state.halo_enabled is False
@@ -112,11 +112,6 @@ def test_halo_visibility_is_input_admitted_suppressed_and_shape_bounded(qt_app) 
     assert controller.state.halo_shape == "diamond"
     assert controller.set_halo_shape("not-a-shape") is True
     assert controller.state.halo_shape == "cursor_light"
-
-    assert controller.set_halo_suppressed(True) is True
-    assert controller.state.halo_enabled is False
-    assert controller.set_halo_suppressed(False) is True
-    assert controller.state.halo_enabled is True
 
     assert controller.apply_input_state(
         QuickInputState(

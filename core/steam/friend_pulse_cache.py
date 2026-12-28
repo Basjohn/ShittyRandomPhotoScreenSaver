@@ -48,7 +48,7 @@ def load_friend_pulse_cache_snapshot(
     friend = read_cache_record(cache_path_for_profile_key(profile_key, FRIEND_LIST_CACHE_KEY, profile=profile, root=root))
     summaries = read_cache_record(cache_path_for_profile_key(profile_key, PLAYER_SUMMARIES_CACHE_KEY, profile=profile, root=root))
     stale = _is_stale(friend, now) or _is_stale(summaries, now)
-    return build_friend_pulse_snapshot(friend_result=friend, summaries_result=summaries, now=now, previous=previous, stale=stale)
+    return build_friend_pulse_snapshot(friend_result=friend, summaries_result=summaries, previous=previous, stale=stale)
 
 
 def refresh_friend_pulse_cache(
@@ -71,24 +71,24 @@ def refresh_friend_pulse_cache(
     )
     if not friend.ok:
         cached = load_friend_pulse_cache_snapshot(profile_key=profile_key, profile=profile, root=root, now=reference_now, previous=previous)
-        return cached if cached.usable else build_friend_pulse_snapshot(friend_result=friend, summaries_result=None, now=reference_now, previous=previous)
+        return cached if cached.usable else build_friend_pulse_snapshot(friend_result=friend, summaries_result=None, previous=previous)
     # A fresh FriendList response drives a matching summaries refresh. A cache
     # hit is already a coherent normalized pair, so reuse its cached summaries
     # rather than manufacturing extra network work from the cached identifiers.
     live_ids = friend_ids_from_payload(friend.payload or {})
     if not live_ids and friend.from_cache:
         summaries = read_cache_record(cache_path_for_profile_key(profile_key, PLAYER_SUMMARIES_CACHE_KEY, profile=profile, root=root))
-        return build_friend_pulse_snapshot(friend_result=friend, summaries_result=summaries, now=reference_now, previous=previous, stale=_is_stale(friend, reference_now) or _is_stale(summaries, reference_now))
+        return build_friend_pulse_snapshot(friend_result=friend, summaries_result=summaries, previous=previous, stale=_is_stale(friend, reference_now) or _is_stale(summaries, reference_now))
     if not live_ids:
         empty = SteamResult(status=SteamResultStatus.SUCCESS, source_id=SteamSourceId.PLAYER_SUMMARIES, payload={"players": []}, fetched_at=reference_now)
         _write_sanitized(profile_key, PLAYER_SUMMARIES_CACHE_KEY, empty, profile=profile, root=root, now=reference_now)
-        return build_friend_pulse_snapshot(friend_result=_sanitized_friend_result(friend), summaries_result=empty, now=reference_now, previous=previous)
+        return build_friend_pulse_snapshot(friend_result=_sanitized_friend_result(friend), summaries_result=empty, previous=previous)
     summaries = _fetch_summaries(
         profile_key=profile_key, friend_ids=live_ids, credential=credential, profile=profile, root=root,
         opener=opener, now=reference_now, force=force,
     )
     safe_friend = _sanitized_friend_result(friend)
-    return build_friend_pulse_snapshot(friend_result=safe_friend, summaries_result=summaries, now=reference_now, previous=previous)
+    return build_friend_pulse_snapshot(friend_result=safe_friend, summaries_result=summaries, previous=previous)
 
 
 def _fetch_summaries(**kwargs) -> SteamResult:

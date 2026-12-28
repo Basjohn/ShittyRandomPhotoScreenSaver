@@ -213,19 +213,11 @@ def _validate_role(role: str) -> str:
     return normalized
 
 
-def is_known_widget_theme_color_role(role: str, *, core_roles: Mapping[str, Rgba]) -> bool:
-    """Return whether ``role`` is legal in a serialized Widget Theme."""
-
-    normalized = _validate_role(role)
-    return normalized in core_roles or normalized in WIDGET_THEME_OPTIONAL_COLOR_ROLES
-
-
 @dataclass(frozen=True, slots=True)
 class ResolvedWidgetVisualColor:
     """One resolved colour plus the role/source that supplied it."""
 
     color: Rgba
-    requested_role: str
     source_role: str
     source_kind: str  # explicit | theme | local | fallback
 
@@ -273,7 +265,6 @@ def resolve_widget_visual_color(
     if explicit is not None:
         return ResolvedWidgetVisualColor(
             color=explicit,
-            requested_role=requested,
             source_role=requested,
             source_kind="explicit",
         )
@@ -286,7 +277,6 @@ def resolve_widget_visual_color(
     if themed is not None:
         return ResolvedWidgetVisualColor(
             color=themed,
-            requested_role=requested,
             source_role=source,
             source_kind="theme",
         )
@@ -296,14 +286,12 @@ def resolve_widget_visual_color(
             raise TypeError(f"local role {source!r} must be an Rgba")
         return ResolvedWidgetVisualColor(
             color=local,
-            requested_role=requested,
             source_role=source,
             source_kind="local",
         )
 
     return ResolvedWidgetVisualColor(
         color=fallback,
-        requested_role=requested,
         source_role=requested,
         source_kind="fallback",
     )
@@ -338,7 +326,6 @@ __all__ = [
     "ResolvedWidgetVisualColor",
     "WIDGET_THEME_OPTIONAL_COLOR_ROLES",
     "WIDGET_VISUAL_ROLE_PARENTS",
-    "is_known_widget_theme_color_role",
     "materialize_theme_owned_optional_colors",
     "resolve_widget_visual_color",
 ]

@@ -627,14 +627,6 @@ def spec_properties(spec, prefix: str, *, buckets: Mapping[str, Any], fallback: 
     return props
 
 
-def place_groups(placed: dict[str, list[str]], props: Iterable[StudioProperty]) -> None:
-    """Each property's group under its workspace in ``placed``, in first-appearance order."""
-    for prop in props:
-        groups = placed[prop.workspace]
-        if prop.group not in groups:
-            groups.append(prop.group)
-
-
 __all__ = [
     "RESPONSE_PANEL", "WorkspaceColumn",
     "CardSpec", "GRADIENT", "LifecycleSpec", "StudioPreset",
@@ -642,6 +634,6 @@ __all__ = [
     "CHOICE", "COLOUR", "COUNT", "INSTRUMENTS", "RANGE", "SCALAR", "SHAPE", "SHAPE_BANDS", "SHAPE_BLEND",
     "SWITCH", "SceneObject", "ShapeLayout", "ShapeSpec", "StudioAction", "StudioProperty", "StudioSchema",
     "Workspace", "choice_entries", "condition_hidden", "condition_waiting", "control_available", "control_bucket",
-    "control_condition", "control_label", "control_tooltip", "control_unavailable_reason", "place_groups",
+    "control_condition", "control_label", "control_tooltip", "control_unavailable_reason",
     "settings_label", "slider_display", "spec_properties",
 ]

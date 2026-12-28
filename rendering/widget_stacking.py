@@ -48,7 +48,6 @@ class StackPlan:
 
     placements: Dict[str, StackPlacement]
     lane_fit: Dict[StackLane, bool]
-    lane_spacing: Dict[StackLane, int]
 
 
 def get_stack_lane(position_key: str) -> StackLane | None:
@@ -99,10 +98,9 @@ def build_stack_plan(
 
     placements: Dict[str, StackPlacement] = {}
     lane_fit: Dict[StackLane, bool] = {}
-    lane_spacing: Dict[StackLane, int] = {}
 
     for lane, members in grouped.items():
-        lane_placements, fits, resolved_spacing = _plan_lane(
+        lane_placements, fits = _plan_lane(
             members,
             obstacles=grouped_obstacles[lane],
             container_height=container_height,
@@ -111,9 +109,8 @@ def build_stack_plan(
         )
         placements.update(lane_placements)
         lane_fit[lane] = fits
-        lane_spacing[lane] = resolved_spacing
 
-    return StackPlan(placements=placements, lane_fit=lane_fit, lane_spacing=lane_spacing)
+    return StackPlan(placements=placements, lane_fit=lane_fit)
 
 
 def _plan_lane(
@@ -123,9 +120,9 @@ def _plan_lane(
     container_height: int,
     spacing: int,
     margin: int,
-) -> tuple[Dict[str, StackPlacement], bool, int]:
+) -> tuple[Dict[str, StackPlacement], bool]:
     if not members:
-        return {}, True, spacing
+        return {}, True
 
     fixed_intervals = _normalize_obstacles(
         obstacles,
@@ -206,14 +203,7 @@ def _plan_lane(
             desired_y=desired_y,
             offset_y=desired_y - member.base_y,
         )
-
-    resolved_spacing = spacing
-    if len(desired_positions) > 1:
-        resolved_spacing = min(
-            desired_positions[index + 1] - (desired_positions[index] + ordered[index].height)
-            for index in range(len(desired_positions) - 1)
-        )
-    return placements, fits, resolved_spacing
+    return placements, fits
 
 
 def _normalize_obstacles(

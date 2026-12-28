@@ -99,7 +99,6 @@ class QuickPageCurlRenderer(NativeScenePasses):
                 "uGridCells": (float(columns), float(rows))}
 
     # The photographs each program reads (bind_frame binds them); every other value is in its pass block.
-    _PAGE_SAMPLERS = ("uOldTex",)
     _BACKDROP_SAMPLERS = ("uNewTex",)
 
 

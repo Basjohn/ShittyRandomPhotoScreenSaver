@@ -11,6 +11,7 @@ from rendering.gl_programs.neon_terrain_extent import (
     MAX_GRID_SIZE, _clamp01, _smoothstep, _whole_origin, extend_heightfield, far_hills,
     horizon_extension_cells,
 )
+from tests._neon_view import surface_points
 from tests.test_neon_lake_reaction import _SurfaceProbe
 from core.constants.neon_lake_world import CONTINUATION_DESCENT
 from collections.abc import Mapping
@@ -227,8 +228,8 @@ def test_the_cpu_surface_is_the_scenes_own_and_its_continuation():
         assert bool(water) == (basin_continuation(record, u, v) == 0.0)
     assert bool(surface.scene_surface(grid, basin, np.array(0.5), np.array(1.6))[1])     # the channel runs on
     # Terrain Height scales the drawn land exactly.
-    tall = surface.surface_points(record["size"], record["heights"], basin, np.array([0.1]), np.array([0.1]), 2.0)
-    low = surface.surface_points(record["size"], record["heights"], basin, np.array([0.1]), np.array([0.1]), 1.0)
+    tall = surface_points(record["size"], record["heights"], basin, np.array([0.1]), np.array([0.1]), 2.0)
+    low = surface_points(record["size"], record["heights"], basin, np.array([0.1]), np.array([0.1]), 1.0)
     assert tall[0, 1] == pytest.approx(2.0 * low[0, 1])
 
 

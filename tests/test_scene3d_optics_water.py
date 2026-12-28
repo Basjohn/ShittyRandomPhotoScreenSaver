@@ -12,6 +12,7 @@ from rendering.gl_programs import scene3d_optics as optics
 from core.water_sun import water_sun_below
 from rendering.gl_programs import scene3d_water as water
 from tests.test_scene3d_glsl_mirrors import _check, probe  # noqa: F401  (module-scoped GL probe)
+from tests import _scene3d_maths as maths
 
 pytestmark = pytest.mark.qt
 
@@ -23,15 +24,15 @@ def test_fresnel_and_thin_film_equal_their_mirrors_and_their_physics(probe):
     rows = [[(rng.uniform(0, 1), rng.choice((1.33, 1 / 1.33, 1.5)), rng.uniform(0, 900), 0.0)] for _ in range(128)]
     gpu = probe.run("vec4 a = arg(0); FragColor = vec4(sceneFresnelDielectric(a.x, a.y),"
                     " sceneThinFilm(a.x, a.z, 1.33, 1.0));", rows, DECL)
-    cpu = [(optics.scene3d_fresnel_dielectric(c, eta), *optics.scene3d_thin_film(c, d, 1.33, 1.0))
+    cpu = [(maths.scene3d_fresnel_dielectric(c, eta), *maths.scene3d_thin_film(c, d, 1.33, 1.0))
            for (c, eta, d, _), in rows]
     _check(gpu, cpu, tolerance=2e-4)
-    assert optics.scene3d_fresnel_dielectric(1.0, 1.33) == pytest.approx(((1.33 - 1) / 2.33) ** 2)
+    assert maths.scene3d_fresnel_dielectric(1.0, 1.33) == pytest.approx(((1.33 - 1) / 2.33) ** 2)
     critical = math.sqrt(1 - 1 / 1.33 ** 2)                      # water into air
-    assert optics.scene3d_fresnel_dielectric(critical - 0.01, 1.33) == 1.0
-    assert optics.scene3d_fresnel_dielectric(critical + 0.05, 1.33) < 1.0
-    assert max(optics.scene3d_thin_film(1.0, 0.0, 1.33, 1.0)) < 1e-9   # no film, no colour
-    films = np.array([optics.scene3d_thin_film(1.0, d, 1.33, 1.0) for d in range(150, 750, 25)])
+    assert maths.scene3d_fresnel_dielectric(critical - 0.01, 1.33) == 1.0
+    assert maths.scene3d_fresnel_dielectric(critical + 0.05, 1.33) < 1.0
+    assert max(maths.scene3d_thin_film(1.0, 0.0, 1.33, 1.0)) < 1e-9   # no film, no colour
+    films = np.array([maths.scene3d_thin_film(1.0, d, 1.33, 1.0) for d in range(150, 750, 25)])
     hues = films / films.sum(axis=1, keepdims=True)
     assert np.ptp(hues, axis=0).min() > 0.1, "fringes change colour with thickness"
 
@@ -58,7 +59,7 @@ def test_homogeneous_refraction_returns_the_matching_chord_exit_including_tir(pr
     expected = []
     for (normal_eta,) in rows:
         normal, eta = normal_eta[:3], normal_eta[3]
-        inside = optics._refract((0., 0., -1.), normal, eta)
+        inside = maths._refract((0., 0., -1.), normal, eta)
         # Start at the actual front point and follow its chord to the sphere;
         # entry TIR reflects at that front point instead of inventing an exit.
         exit_point = normal if sum(v*v for v in inside) < 1e-8 else tuple(
@@ -78,16 +79,16 @@ def test_sphere_paths_equal_their_mirror_and_keep_the_physics(probe):
     body = "vec3 r = arg(0).xyz; vec3 n = arg(1).xyz; vec3 a, b, c; vec3 w = sceneSpherePaths(r, n, arg(0).w, a, b, c);"
     for index, output in enumerate(("w", "a", "b", "c")):
         gpu = probe.run(body + f" FragColor = vec4({output}, 0.0);", rows, DECL)
-        cpu = [(*optics.scene3d_sphere_paths(r[:3], n[:3], r[3])[index], 0.0) for r, n in rows]
+        cpu = [(*maths.scene3d_sphere_paths(r[:3], n[:3], r[3])[index], 0.0) for r, n in rows]
         _check(gpu, cpu, tolerance=5e-4)
     for r, n in rows:
-        weights, reflected, transmitted, bounced = optics.scene3d_sphere_paths(r[:3], n[:3], r[3])
+        weights, reflected, transmitted, bounced = maths.scene3d_sphere_paths(r[:3], n[:3], r[3])
         assert sum(weights) <= 1.0 + 1e-9
         incidence = n[2]
         if r[3] > 1.0 and math.sqrt(1 - incidence * incidence) > 1 / r[3]:
             assert weights == (1.0, 0.0, 0.0)                    # an air bubble's mirror band
     # Head on: straight through, reflected straight back, nothing bent.
-    weights, reflected, transmitted, _ = optics.scene3d_sphere_paths((0.0, 0.0, -1.0), (0.0, 0.0, 1.0), 1.33)
+    weights, reflected, transmitted, _ = maths.scene3d_sphere_paths((0.0, 0.0, -1.0), (0.0, 0.0, 1.0), 1.33)
     assert transmitted == pytest.approx((0.0, 0.0, -1.0), abs=1e-9)
     assert reflected == pytest.approx((0.0, 0.0, 1.0), abs=1e-9)
     assert weights[1] > 0.95
@@ -113,7 +114,7 @@ def test_hollow_sphere_trace_equals_its_mirror_and_conserves_light(probe):
         rows.append([(x, y, 3.0, rng.choice((0.0, 0.85, 0.95))), (1.33, 1.5, 1.0, 0.0)])
     head = _EVERY_PATH
     gpu_count = probe.run(head + " FragColor = vec4(float(n), 0.0, 0.0, 0.0);", rows, DECL)
-    cpu = [optics.scene3d_hollow_sphere_trace(r[:3], (0.0, 0.0, -1.0), 1.0, r[3], i[:3]) for r, i in rows]
+    cpu = [maths.scene3d_hollow_sphere_trace(r[:3], (0.0, 0.0, -1.0), 1.0, r[3], i[:3]) for r, i in rows]
     assert [int(round(g[0])) for g in gpu_count] == [len(c) for c in cpu]
     for index in range(8):
         gpu = probe.run(head + f" FragColor = paths[{index}];", rows, DECL)
@@ -125,16 +126,16 @@ def test_hollow_sphere_trace_equals_its_mirror_and_conserves_light(probe):
     for paths in cpu:
         assert sum(w for _, w, _ in paths) <= 1.0 + 1e-6
     # Matched indices everywhere: the light passes straight through untouched.
-    straight = optics.scene3d_hollow_sphere_trace((0.3, 0.2, 3.0), (0.0, 0.0, -1.0), 1.0, 0.9, (1.0, 1.0, 1.0))
+    straight = maths.scene3d_hollow_sphere_trace((0.3, 0.2, 3.0), (0.0, 0.0, -1.0), 1.0, 0.9, (1.0, 1.0, 1.0))
     assert straight[-1][0] == pytest.approx((0.0, 0.0, -1.0), abs=1e-6) and straight[-1][1] == pytest.approx(1.0)
     # No core: the first split is a solid sphere's front reflection.
-    solid = optics.scene3d_hollow_sphere_trace((0.4, 0.0, 3.0), (0.0, 0.0, -1.0), 1.0, 0.0, (1.33, 1.5, 1.5))
+    solid = maths.scene3d_hollow_sphere_trace((0.4, 0.0, 3.0), (0.0, 0.0, -1.0), 1.0, 0.0, (1.33, 1.5, 1.5))
     normal = (0.4, 0.0, math.sqrt(1 - 0.16))
-    assert solid[0][1] == pytest.approx(optics.scene3d_sphere_paths((0.0, 0.0, -1.0), normal, 1.33 / 1.5)[0][0], abs=1e-6)
+    assert solid[0][1] == pytest.approx(maths.scene3d_sphere_paths((0.0, 0.0, -1.0), normal, 1.33 / 1.5)[0][0], abs=1e-6)
     # Near the silhouette of a glass shell the light is guided inside the wall: it leaves far from where it would
     # through solid glass.
-    guided = optics.scene3d_hollow_sphere_trace((0.97, 0.0, 3.0), (0.0, 0.0, -1.0), 1.0, 0.9, (1.0, 1.5, 1.0))
-    through = optics.scene3d_hollow_sphere_trace((0.5, 0.0, 3.0), (0.0, 0.0, -1.0), 1.0, 0.9, (1.0, 1.5, 1.0))
+    guided = maths.scene3d_hollow_sphere_trace((0.97, 0.0, 3.0), (0.0, 0.0, -1.0), 1.0, 0.9, (1.0, 1.5, 1.0))
+    through = maths.scene3d_hollow_sphere_trace((0.5, 0.0, 3.0), (0.0, 0.0, -1.0), 1.0, 0.9, (1.0, 1.5, 1.0))
     assert len(guided) >= 2 and len(through) >= 3
 
 
@@ -145,7 +146,7 @@ def test_hollow_trace_admits_real_origins_in_core_and_wall(probe):
     expected=[((1.-1.5)/(1.+1.5))**2,((1.5-1.33)/(1.5+1.33))**2]
     assert [row[3] for row in gpu]==pytest.approx(expected,abs=1e-5)
     for (origin,iors),weight in zip(rows,expected):
-        paths=optics.scene3d_hollow_sphere_trace(origin[:3],(0,0,-1),1.,.9,iors[:3])
+        paths=maths.scene3d_hollow_sphere_trace(origin[:3],(0,0,-1),1.,.9,iors[:3])
         assert paths[0][1]==pytest.approx(weight)
         assert paths[-1][0]==pytest.approx((0,0,-1))
         assert sum(w for _,w,_ in paths)==pytest.approx(1.)
@@ -157,7 +158,7 @@ def test_hollow_trace_gpu_origins_include_inside_media_and_trapped_tir(probe):
     rows = [[(0.,0.,0.,.9), (1.33,1.5,1.,0.)],
             [(0.,0.,-.95,.9), (1.33,1.5,1.,0.)],
             [(.95,0.,0.,.9), (1.,1.5,1.,0.)]]
-    cpu = [optics.scene3d_hollow_sphere_trace(a[:3], (0.,0.,-1.), 1., a[3], i[:3]) for a,i in rows]
+    cpu = [maths.scene3d_hollow_sphere_trace(a[:3], (0.,0.,-1.), 1., a[3], i[:3]) for a,i in rows]
     head = _EVERY_PATH
     for index in range(8):
         gpu = probe.run(head + f'FragColor=vec4(points[{index}],float(n));', rows, DECL)
@@ -176,14 +177,14 @@ def test_waves_have_matching_gradients_and_equal_their_mirror(probe):
     points = [(rng.uniform(-5, 5), rng.uniform(-5, 5), rng.uniform(0, 20)) for _ in range(96)]
     gpu = probe.run("vec4 a = arg(0); FragColor = vec4(waterWaves(a.xy, a.z, 1.0), 0.0);",
                     [[(x, z, t, 0.0)] for x, z, t in points], DECL)
-    cpu = [(*water.water_waves(x, z, t, 1.0), 0.0) for x, z, t in points]
+    cpu = [(*maths.water_waves(x, z, t, 1.0), 0.0) for x, z, t in points]
     _check(gpu, cpu, tolerance=5e-4)
     for x, z, t in points[:16]:
-        h, gx, gz = water.water_waves(x, z, t, 1.0)
+        h, gx, gz = maths.water_waves(x, z, t, 1.0)
         e = 1e-4
-        assert gx == pytest.approx((water.water_waves(x + e, z, t, 1.0)[0] - water.water_waves(x - e, z, t, 1.0)[0]) / (2 * e),
+        assert gx == pytest.approx((maths.water_waves(x + e, z, t, 1.0)[0] - maths.water_waves(x - e, z, t, 1.0)[0]) / (2 * e),
                                    abs=1e-3)
-        assert gz == pytest.approx((water.water_waves(x, z + e, t, 1.0)[0] - water.water_waves(x, z - e, t, 1.0)[0]) / (2 * e),
+        assert gz == pytest.approx((maths.water_waves(x, z + e, t, 1.0)[0] - maths.water_waves(x, z - e, t, 1.0)[0]) / (2 * e),
                                    abs=1e-3)
 
 
@@ -191,13 +192,13 @@ def test_caustics_are_a_thin_moving_network_equal_to_their_mirror(probe):
     grid = [(x * 0.05, y * 0.05) for y in range(24) for x in range(24)]
     gpu = probe.run("vec4 a = arg(0); FragColor = vec4(waterCaustics(a.xy, a.z));",
                     [[(x, y, 3.0, 0.0)] for x, y in grid], DECL)[:, 0]
-    cpu = np.array([water.water_caustics(x, y, 3.0) for x, y in grid])
+    cpu = np.array([maths.water_caustics(x, y, 3.0) for x, y in grid])
     assert np.abs(gpu - cpu).max() < 2e-3
     rng = random.Random(9)
-    field = np.array([water.water_caustics(rng.uniform(0, 8), rng.uniform(0, 8), 3.0) for _ in range(2000)])
+    field = np.array([maths.water_caustics(rng.uniform(0, 8), rng.uniform(0, 8), 3.0) for _ in range(2000)])
     assert field.min() >= 0.0 and field.max() <= 1.0
     assert 0.03 < (field > 0.6).mean() < 0.35, "bright lines, mostly dim cells"
-    later = np.array([water.water_caustics(x, y, 3.5) for x, y in grid])
+    later = np.array([maths.water_caustics(x, y, 3.5) for x, y in grid])
     assert np.abs(later - cpu).max() > 0.2, "the network moves"
 
 
@@ -243,9 +244,9 @@ def test_volumetric_shafts_follow_the_pattern_converge_on_the_sun_and_fade_with_
     grid = [(x * 0.37, y * 0.29) for y in range(16) for x in range(16)]
     gpu = probe.run("vec4 a = arg(0); FragColor = vec4(waterShaftPattern(a.xy, a.z));",
                     [[(x, y, 2.0, 0.0)] for x, y in grid], DECL)[:, 0]
-    cpu = np.array([water.water_shaft_pattern(x, y, 2.0) for x, y in grid])
+    cpu = np.array([maths.water_shaft_pattern(x, y, 2.0) for x, y in grid])
     assert np.abs(gpu - cpu).max() < 1e-4
-    field = np.array([water.water_shaft_pattern(x * 0.13, y * 0.11, 0.0) for y in range(60) for x in range(60)])
+    field = np.array([maths.water_shaft_pattern(x * 0.13, y * 0.11, 0.0) for y in range(60) for x in range(60)])
     assert 0.05 < (field > 0.5).mean() < 0.45, "beams with dark water between"
 
     def shafts(ray, eye=(0.0, 0.0, 0.0)):
@@ -266,10 +267,10 @@ def test_ripples_equal_their_mirror_and_flatten_as_the_footprint_grows(probe):
     rows = [[(rng.uniform(-20, 20), rng.uniform(-20, 20), rng.uniform(0, 10), rng.choice((0.0, 0.3, 2.0)))]
             for _ in range(96)]
     gpu = probe.run("vec4 a = arg(0); FragColor = vec4(waterRipples(a.xy, a.z, a.w));", rows, DECL)[:, 0]
-    cpu = np.array([water.water_ripples(x, y, t, f) for (x, y, t, f), in rows])
+    cpu = np.array([maths.water_ripples(x, y, t, f) for (x, y, t, f), in rows])
     assert np.abs(gpu - cpu).max() < 1e-4
     points = [(rng.uniform(-30, 30), rng.uniform(-30, 30)) for _ in range(400)]
-    spread = lambda footprint: np.std([water.water_ripples(x, y, 1.0, footprint) for x, y in points])
+    spread = lambda footprint: np.std([maths.water_ripples(x, y, 1.0, footprint) for x, y in points])
     assert spread(0.0) > spread(1.0) > spread(4.0) and spread(10.0) < 1e-9   # detail fades with distance, then gone
 
 
@@ -278,10 +279,10 @@ def test_seabed_and_wisps_equal_their_mirrors_and_their_character(probe):
     rows = [[(rng.uniform(-15, 15), rng.uniform(-15, 15), rng.uniform(0, 8), 1.0)] for _ in range(96)]
     gpu = probe.run("vec4 a = arg(0); FragColor = vec4(waterSeabed(a.xy, a.z, a.w), waterWisps(a.xy, a.z), 0.0);",
                     rows, DECL)
-    cpu = np.array([(*water.water_seabed(x, y, t, s), water.water_wisps(x, y, t), 0.0) for (x, y, t, s), in rows])
+    cpu = np.array([(*maths.water_seabed(x, y, t, s), maths.water_wisps(x, y, t), 0.0) for (x, y, t, s), in rows])
     assert np.abs(gpu - cpu).max() < 2e-3
-    bed = np.array([water.water_seabed(rng.uniform(0, 30), rng.uniform(0, 30), 2.0, 1.0) for _ in range(1500)])
+    bed = np.array([maths.water_seabed(rng.uniform(0, 30), rng.uniform(0, 30), 2.0, 1.0) for _ in range(1500)])
     assert bed[:, 0].std() > 0.08 and 0.0 <= bed.min() and bed.max() <= 1.0        # pebbles and gaps, bounded
-    assert water.water_seabed(3.3, 4.4, 2.0, 0.0)[1] == 0.0                          # no caustics when off
-    wisps = np.array([water.water_wisps(rng.uniform(0, 40), rng.uniform(0, 40), 1.0) for _ in range(3000)])
+    assert maths.water_seabed(3.3, 4.4, 2.0, 0.0)[1] == 0.0                          # no caustics when off
+    wisps = np.array([maths.water_wisps(rng.uniform(0, 40), rng.uniform(0, 40), 1.0) for _ in range(3000)])
     assert (wisps < 0.05).mean() > 0.6 and wisps.max() > 0.5                         # thin bright strands, mostly empty

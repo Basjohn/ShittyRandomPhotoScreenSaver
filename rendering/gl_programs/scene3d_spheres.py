@@ -1,4 +1,4 @@
-"""Sphere impostors: exact, ray-traced spheres from one camera-facing quad each (shared, import-safe GLSL + CPU mirrors).
+"""Sphere impostors: exact, ray-traced spheres from one camera-facing quad each (shared, import-safe GLSL).
 
 For any number of spheres from a few pixels to most of the screen (bubbles, droplets, beads, planets): each instance
 draws one quad in view space that exactly covers the sphere's silhouette cone, and the fragment shader intersects
@@ -38,15 +38,8 @@ Qt's item matrix).
 * ``sceneStarburst(deltaPixels, reach, diagonals)``: a sparkle's light at an offset in pixels from its centre: a
   sharp core, four spikes tapering over ``reach`` pixels inside a faint sheath, a soft halo and, with ``diagonals``
   (0..1), four shorter diagonal spikes. Glints on glass and stars both read as these.
-
-CPU mirrors (``scene3d_sphere_corner``, ``scene3d_sphere_ray``, ``scene3d_cluster_distance``) let tests reason about
-the same geometry.
 """
 from __future__ import annotations
-
-import math
-
-Vec3 = tuple[float, float, float]
 
 SCENE3D_SPHERES_GLSL = """
 #ifndef SCENE3D_SPHERES_GLSL
@@ -217,81 +210,7 @@ float sceneSphereDepth(vec3 point, mat4 projection) {
 """
 
 
-def _sub(a: Vec3, b: Vec3) -> Vec3:
-    return a[0] - b[0], a[1] - b[1], a[2] - b[2]
-
-
-def _dot(a: Vec3, b: Vec3) -> float:
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-
-
-def _cross(a: Vec3, b: Vec3) -> Vec3:
-    return a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]
-
-
-def _normalize(a: Vec3) -> Vec3:
-    length = math.sqrt(_dot(a, a))
-    return a[0] / length, a[1] / length, a[2] / length
-
-
-def scene3d_sphere_corner(centre: Vec3, radius: float, blur: float, corner: tuple[float, float]) -> Vec3:
-    """CPU mirror of ``sceneSphereCorner``."""
-    reach = radius + max(blur, 0.0)
-    d = math.sqrt(_dot(centre, centre))
-    if d <= reach * 1.0001:
-        return centre
-    to_eye = (-centre[0] / d, -centre[1] / d, -centre[2] / d)
-    up = (1.0, 0.0, 0.0) if abs(to_eye[1]) > 0.99 else (0.0, 1.0, 0.0)
-    u = _normalize(_cross(up, to_eye))
-    v = _cross(to_eye, u)
-    half = reach * d / math.sqrt(d * d - reach * reach)
-    return tuple(centre[i] + (u[i] * corner[0] + v[i] * corner[1]) * half for i in range(3))
-
-
-def scene3d_sphere_facing_ray(centre: Vec3, reach: float, corner: tuple[float, float]) -> Vec3:
-    """CPU mirror of ``sceneSphereFacingRay``."""
-    d = math.sqrt(_dot(centre, centre))
-    axis = (centre[0] / d, centre[1] / d, centre[2] / d)
-    to_eye = (-axis[0], -axis[1], -axis[2])
-    up = (1.0, 0.0, 0.0) if abs(to_eye[1]) > 0.99 else (0.0, 1.0, 0.0)
-    u = _normalize(_cross(up, to_eye))
-    v = _cross(to_eye, u)
-    tan_a = reach / math.sqrt(max(d * d - reach * reach, 1e-8))
-    return _normalize(tuple(axis[i] + (u[i] * corner[0] + v[i] * corner[1]) * tan_a for i in range(3)))
-
-
-def scene3d_sphere_ray(ray: Vec3, centre: Vec3, radius: float) -> tuple[bool, float, float]:
-    """CPU mirror of ``sceneSphereRay``: (hit, tNear, tFar)."""
-    b = _dot(centre, ray)
-    nx = centre[0] - ray[0] * b
-    ny = centre[1] - ray[1] * b
-    nz = centre[2] - ray[2] * b
-    h = radius * radius - (nx * nx + ny * ny + nz * nz)
-    if h < 0.0:
-        return False, b, b
-    h = math.sqrt(h)
-    return b + h > 0.0, b - h, b + h
-
-
-def scene3d_smooth_min(a: float, b: float, blend: float) -> float:
-    """CPU mirror of ``sceneSmoothMin``."""
-    if blend <= 0.0:
-        return min(a, b)
-    h = max(blend - abs(a - b), 0.0) / blend
-    return min(a, b) - h * h * blend * 0.25
-
-
-def scene3d_cluster_distance(p: Vec3, spheres, blend: float) -> float:
-    """CPU mirror of ``sceneClusterDistance`` (spheres: [(x, y, z, r), ...], up to four)."""
-    distances = [math.sqrt(_dot(_sub(p, s[:3]), _sub(p, s[:3]))) - s[3] for s in spheres]
-    d = distances[0]
-    for other in distances[1:]:
-        d = scene3d_smooth_min(d, other, blend)
-    return d
-
-
 # The same declarations for vertex stages: without the fragment-only fwidth coverage overload.
 SCENE3D_SPHERES_VERTEX_GLSL = "#define SCENE3D_NO_DERIVATIVES\n" + SCENE3D_SPHERES_GLSL
 
-__all__ = ["SCENE3D_SPHERES_GLSL", "SCENE3D_SPHERES_VERTEX_GLSL", "scene3d_cluster_distance", "scene3d_smooth_min", "scene3d_sphere_corner",
-           "scene3d_sphere_facing_ray", "scene3d_sphere_ray"]
+__all__ = ["SCENE3D_SPHERES_GLSL", "SCENE3D_SPHERES_VERTEX_GLSL"]

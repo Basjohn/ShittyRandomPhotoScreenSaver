@@ -170,13 +170,6 @@ def encode(frames: Iterable[FeatureFrame], *, name: str, provenance: Mapping[str
     return MAGIC + struct.pack("<I", len(head)) + head + body
 
 
-def write_compact(path: str | Path, frames: Iterable[FeatureFrame], *, name: str,
-                  provenance: Mapping[str, Any] | None = None) -> bytes:
-    data = encode(frames, name=name, provenance=provenance)
-    Path(path).write_bytes(data)
-    return data
-
-
 # ----------------------------------------------------------------------------------- decode
 def _split(data: bytes) -> tuple[dict, bytes]:
     if not data.startswith(MAGIC):
@@ -257,5 +250,5 @@ def load_compact(path: str | Path, *, name: str | None = None) -> FeatureClip:
 __all__ = [
     "FORMAT_VERSION", "SUFFIX", "decode", "encode", "first_timestamp_us", "is_compact", "load_compact",
     "load_feature_clip",
-    "quantise", "read_header", "write_compact",
+    "quantise", "read_header",
 ]

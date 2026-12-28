@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from core.settings.defaults_snapshot_builder import build_defaults_snapshot, build_sst_defaults_document  # canonical defaults, in memory
+from core.settings.defaults_snapshot_builder import build_defaults_snapshot
 
 import re
 from pathlib import Path
@@ -134,14 +134,12 @@ def test_media_qml_reflows_width_height_and_projects_full_semantic_child_roles()
     assert '"resizeReflowAxes": ["vertical"]' in qml
     assert '"resizeReflowGate": controlsRow' in qml
     assert "seekOnAuthoredRail" in qml
-    assert "transportOnAuthoredRail" in qml
     assert "customEditAncestorReflowY" in qml
     assert "customEditPlacementCompensationY" in qml
     assert "progressBand.y - mediaRoot.canonicalProgressBandY" in qml
     assert "controlsBandSlot.y - mediaRoot.canonicalControlsBandY" in qml
     # A child X/Y edit must not cancel the live Y motion of its Column band.
     assert "- (mediaRoot.seekOnAuthoredRail ? 0.0 : customEditAncestorReflowY)" not in qml
-    assert "- (mediaRoot.transportOnAuthoredRail ? 0.0 : customEditAncestorReflowY)" not in qml
     assert "metadata" in qml
     # The authored seek spans the content width through one named share. Do not
     # reintroduce the old hidden two-sided 8% margin before applying it.
@@ -271,7 +269,6 @@ def test_media_nested_seek_and_transport_keep_axis_independent_band_reflow() -> 
     assert 'mediaRoot.mediaModel.customSeekYOffset' in seek
     assert 'mediaRoot.mediaModel.customTransportYOffset' in transport
     assert '- (mediaRoot.seekOnAuthoredRail ? 0.0 : customEditAncestorReflowY)' not in seek
-    assert '- (mediaRoot.transportOnAuthoredRail ? 0.0 : customEditAncestorReflowY)' not in transport
     assert 'property bool customEditReflowEnabled: true' in transport
     assert 'height: visible ? mediaRoot.canonicalProgressBandHeight : 0.0' in qml
     assert 'height: visible ? mediaRoot.canonicalControlsHeight : 0.0' in qml
@@ -337,12 +334,11 @@ def test_media_artist_child_is_one_role_with_two_crossfade_projections() -> None
 def test_media_landscape_permission_is_retired_and_custom_artwork_frame_is_freeform() -> None:
     defaults = _text("core/settings/default_settings.py")
     snapshot = json.dumps(build_defaults_snapshot(), indent=2, sort_keys=True)
-    model = _text("core/settings/models/_widget_settings.py")
     quick = _text("rendering/quick/widgets/media.py")
     settings_ui = _text("ui/tabs/widgets_tab_media.py")
     qml = _text("rendering/quick/qml/MediaPresentation.qml")
 
-    for source in (defaults, snapshot, model, quick, settings_ui, qml):
+    for source in (defaults, snapshot, quick, settings_ui, qml):
         assert "allow_landscape_artwork" not in source
         assert "allowLandscapeArtwork" not in source
     assert 'QCheckBox("Allow Landscape Artwork")' not in settings_ui

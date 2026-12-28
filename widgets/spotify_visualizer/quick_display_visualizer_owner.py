@@ -56,7 +56,6 @@ from widgets.spotify_visualizer.visualizer_park import (
 
 logger = get_logger(__name__)
 
-_DEFAULT_MAX_FPS = DEFAULT_LOGICAL_HZ
 _MODE_TRANSITION_HALF_DURATION_S = 0.25
 # Authored first-appearance reveal for the visualizer scene fade. The whole
 # visualizer (card + GL content) eases up from zero once per activation so it

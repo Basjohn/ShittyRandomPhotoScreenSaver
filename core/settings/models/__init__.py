@@ -1,34 +1,9 @@
-"""
-Settings dataclass models for type-safe settings access.
+"""Typed readings of the stored settings: interaction, shadows and the Visualizer's.
 
-This package provides typed dataclass models for all settings sections,
-enabling:
-- Type checking at development time
-- Runtime validation
-- IDE autocompletion
-- Centralized settings schema documentation
-
-Usage:
-    from core.settings.models import DisplaySettings, TransitionSettings
-    
-    display = DisplaySettings.from_settings(settings_manager)
-    display.hw_accel  # bool, type-checked
-"""
-# Re-export all public symbols for backward compatibility.
-# All existing ``from core.settings.models import X`` statements continue to work.
-
-from core.settings.models._enums import (  # noqa: F401
-    DisplayMode,
-    TransitionType,
-    WidgetPosition,
-    parse_widget_position,
-)
-
+A widget's own settings are read by its spec (``core/settings/widget_settings.py``) or by its card."""
 from core.settings.models._core import (  # noqa: F401
-    DisplaySettings,
     InputSettings,
     ShadowSettings,
-    TransitionSettings,
 )
 
 from core.settings.models._visualizer_helpers import (  # noqa: F401
@@ -49,8 +24,4 @@ from core.settings.models.visualizer import (  # noqa: F401
     VisualizerSharedModel,
     normalize_expanded_display_requested,
     normalize_when_nothing_plays,
-)
-
-from core.settings.models._widget_settings import (  # noqa: F401
-    MediaWidgetSettings,
 )

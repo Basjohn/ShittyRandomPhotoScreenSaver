@@ -25,7 +25,7 @@ from rendering.gl_programs.scene3d import SCENE3D_DETAIL_TIERS, SCENE_SAMPLES_MA
 from rendering.native import loader
 from rendering.native.mode import CapturePass, ModePass, ModeTarget, PassOutput, PassSampler, TargetAttachment, \
     program_json
-from rendering.native.scene_targets import (SCENE_BUCKET, bucket_pixels, clamp_samples, content_rows, content_viewport,
+from rendering.native.scene_targets import (SCENE_BUCKET, bucket_pixels,
                                             next_allocation)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -107,6 +107,18 @@ def test_a_drag_across_one_bucket_boundary_does_not_thrash():
     assert _drag(next_allocation, grow) <= 1 + (bucket_pixels(1000) - bucket_pixels(800)) // SCENE_BUCKET
 
 
+# The rules the core module draws by (``native/core/src``), written down a second time here to hold it to them.
+def content_viewport(y_up_in_framebuffer, allocation, content):
+    """QRhi's viewport (x, y from the framebuffer's bottom-left, w, h) of ``content`` in ``allocation``."""
+    width, height = min(content[0], allocation[0]), min(content[1], allocation[1])
+    return 0, (allocation[1] - height) if y_up_in_framebuffer else 0, width, height
+
+
+def clamp_samples(supported, requested):
+    """The largest count in ``supported`` not above ``requested``; 1 when there is none."""
+    return max((count for count in supported if count <= requested), default=1)
+
+
 def _memory_rows(y_up: bool, allocation, viewport) -> tuple[int, int]:
     """The memory rows (row 0 first) a QRhi viewport covers on a core target: on OpenGL the viewport's y counts from
     memory row 0 (F1 flips the core's targets, so memory row 0 is the image's top); elsewhere QRhi turns it into
@@ -119,8 +131,7 @@ def _memory_rows(y_up: bool, allocation, viewport) -> tuple[int, int]:
 @pytest.mark.parametrize("allocation,content", [((128, 128), (100, 70)), ((1920, 1088), (1900, 1080)),
                                                 ((64, 64), (64, 64)), ((320, 192), (301, 131))])
 def test_the_content_lies_at_the_images_bottom_rows_on_both_backends(allocation, content):
-    rows = content_rows(allocation, content)
-    assert rows == (allocation[1] - content[1], allocation[1])
+    rows = (allocation[1] - content[1], allocation[1])                          # the image's last ones, top first
     for y_up in (True, False):                                                  # OpenGL, Vulkan (and D3D)
         viewport = content_viewport(y_up, allocation, content)
         assert viewport[0] == 0 and viewport[2:] == content

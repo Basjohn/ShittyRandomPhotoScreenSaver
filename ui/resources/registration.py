@@ -22,14 +22,6 @@ _CORE_REGISTERED = False
 _ONBOARDING_REGISTERED = False
 
 
-def resource_pack_path(name: str) -> Path:
-    """Return a package-local generated resource pack without path traversal."""
-    candidate = str(name).replace("\\", "/").strip("/")
-    if not candidate or "/" in candidate or candidate in {".", ".."}:
-        raise ValueError(f"invalid Qt resource pack name: {name!r}")
-    return _RESOURCE_DIR / candidate
-
-
 def _register(pack: Path, probe: str) -> None:
     if QFile.exists(probe):
         return
@@ -63,18 +55,12 @@ def ensure_onboarding_resources() -> None:
         _ONBOARDING_REGISTERED = True
 
 
-def core_resources_registered() -> bool:
-    return _CORE_REGISTERED and QFile.exists(_CORE_PROBE)
-
-
 def onboarding_resources_registered() -> bool:
     return _ONBOARDING_REGISTERED and QFile.exists(_ONBOARDING_PROBE)
 
 
 __all__ = [
-    "core_resources_registered",
     "ensure_core_resources",
     "ensure_onboarding_resources",
     "onboarding_resources_registered",
-    "resource_pack_path",
 ]

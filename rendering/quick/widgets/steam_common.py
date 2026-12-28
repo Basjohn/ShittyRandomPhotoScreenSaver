@@ -60,14 +60,10 @@ class SteamSemanticPalette:
     tooltip_surface: tuple[int, int, int, int] = (43, 43, 43, 255)
     tooltip_border: tuple[int, int, int, int] = (154, 154, 154, 200)
     tooltip_text: tuple[int, int, int, int] = (255, 255, 255, 255)
-    artwork_surface: tuple[int, int, int, int] = (12, 15, 20, 230)
     artwork_border: tuple[int, int, int, int] = (255, 255, 255, 175)
-    artwork_stripe: tuple[int, int, int, int] = (255, 255, 255, 38)
     artwork_gradient_start: tuple[int, int, int, int] = (105, 115, 124, 255)
     artwork_gradient_middle: tuple[int, int, int, int] = (105, 115, 124, 255)
     artwork_gradient_end: tuple[int, int, int, int] = (23, 27, 32, 255)
-    metric_surface: tuple[int, int, int, int] = (199, 213, 224, 69)
-    metric_border: tuple[int, int, int, int] = (199, 213, 224, 199)
     metric_inner_border: tuple[int, int, int, int] = (199, 213, 224, 99)
     metric_separator: tuple[int, int, int, int] = (199, 213, 224, 110)
 
@@ -92,9 +88,7 @@ def project_steam_semantic_palette(
         tooltip_surface=resolved("steam.tooltip.surface", "local.surface", fallback.tooltip_surface),
         tooltip_border=resolved("steam.tooltip.border", "local.border", fallback.tooltip_border),
         tooltip_text=resolved("steam.tooltip.text", "local.text", fallback.tooltip_text),
-        artwork_surface=resolved("steam.artwork.surface", "local.surface.alt", fallback.artwork_surface),
         artwork_border=resolved("steam.artwork.border", "local.border", fallback.artwork_border),
-        artwork_stripe=resolved("steam.artwork.stripe", "local.separator", fallback.artwork_stripe),
         artwork_gradient_start=resolved(
             "steam.artwork.gradient.start", "local.gradient.start", fallback.artwork_gradient_start
         ),
@@ -104,8 +98,6 @@ def project_steam_semantic_palette(
         artwork_gradient_end=resolved(
             "steam.artwork.gradient.end", "local.gradient.end", fallback.artwork_gradient_end
         ),
-        metric_surface=resolved("steam.metric.surface", "local.surface.alt", fallback.metric_surface),
-        metric_border=resolved("steam.metric.border", "local.border", fallback.metric_border),
         metric_inner_border=resolved(
             "steam.metric.inner_border", "local.border", fallback.metric_inner_border
         ),

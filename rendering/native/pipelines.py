@@ -14,11 +14,10 @@ from collections.abc import Sequence
 from types import ModuleType, TracebackType
 from typing import NamedTuple
 
-#: Who asked for a pipeline: ``window``, a frame waited for it; ``job``, a field on the job thread; ``twin``, a content's
-#: pipeline made ahead of the window; ``list``, a recipe out of a list, or a program the OpenGL warmer links.
-ASKERS = ("window", "job", "twin", "list")
-#: How a recipe of a list can end, and before that ``waiting`` or ``running``.
-ENDS = ("made", "skipped", "failed", "dropped")
+# Who asked for a pipeline: ``window``, a frame waited for it; ``job``, a field on the job thread; ``twin``, a content's
+# pipeline made ahead of the window; ``list``, a recipe out of a list, or a program the OpenGL warmer links.
+# How a recipe of a list ends: ``made``, ``skipped``, ``failed`` or ``dropped``; before that it is ``waiting`` or ``running``.
+
 
 class Listed(NamedTuple):
     """One recipe to compile, as it was noted: ``recipe`` must be the bytes that ``key`` was made of. ``packs`` hold its

@@ -14,7 +14,6 @@ from typing import Any
 
 from core.logging.logger import get_logger
 from core.settings.storage_paths import ProfileRef, get_steam_cache_dir
-from core.steam.credentials import derive_profile_cache_key
 from core.steam.models import SteamResult, SteamResultStatus, SteamSourceId
 
 logger = get_logger(__name__)
@@ -63,24 +62,6 @@ class SteamCacheRecord:
             "fetched_at": float(self.fetched_at),
             "payload": dict(self.payload),
         }
-
-
-def cache_path_for(
-    profile_identifier: str,
-    cache_key: str,
-    *,
-    profile: ProfileRef = None,
-    root: Path | None = None,
-) -> Path:
-    """Return a safe account-private cache path without raw Steam identifiers."""
-    safe_cache_key = _safe_cache_name(cache_key)
-    if root is None:
-        root = get_steam_cache_dir(
-            profile=profile,
-            profile_key=derive_profile_cache_key(profile_identifier),
-        )
-    root.mkdir(parents=True, exist_ok=True)
-    return root / f"{safe_cache_key}.json"
 
 
 def cache_path_for_profile_key(

@@ -163,13 +163,12 @@ def test_activation_is_deliberate_and_defaults_disabled():
     # Before activation, the process admission is a disabled default.
     assert ef.active_experiment_flags().lifecycle_telemetry_admitted is False
     assert ef.abc_drive_condition() is None
-    assert ef.visualizer_switch_telemetry_admitted() is False
 
     ef.activate_experiment_flags(
         ef.parse_experiment_flags(["main.py", "--abc-drive=C"])
     )
     assert ef.abc_drive_condition() == "C"
-    assert ef.visualizer_switch_telemetry_admitted() is True
+    assert ef.active_experiment_flags().lifecycle_telemetry_admitted is True
 
 
 def test_gpu_pass_timing_is_admitted_only_by_its_own_token():
@@ -241,4 +240,4 @@ def test_activation_with_only_telemetry_flag_leaves_no_abc_condition():
         ef.parse_experiment_flags(["main.py", "--viz-switch-telemetry"])
     )
     assert ef.abc_drive_condition() is None
-    assert ef.visualizer_switch_telemetry_admitted() is True
+    assert ef.active_experiment_flags().lifecycle_telemetry_admitted is True

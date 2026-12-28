@@ -279,7 +279,7 @@ def _running(engine):
     return {
         "folders": [str(source.folder_path) for source in engine.folder_sources],
         "queue": sorted(str(meta.local_path) for meta in queue.get_all_images()),
-        "local_ratio": queue.get_local_ratio(),
+        "local_ratio": queue._local_ratio,
         "coordinator": None if coordinator is None else coordinator.settings(),
         "rss_loads": engine.rss_loads,
         "cache": None if engine._image_cache is None else (engine._image_cache.max_items,
@@ -597,8 +597,8 @@ def _media_models(manager):
 
 
 def _store_provider(settings) -> str:
-    from core.settings.models._widget_settings import MediaWidgetSettings
-    return MediaWidgetSettings.from_mapping(settings.get_widgets_map()["media"]).provider
+    from core.media.provider_registry import preserve_provider_setting
+    return preserve_provider_setting(settings.get_widgets_map()["media"]["provider"])
 
 
 def _providers(manager):

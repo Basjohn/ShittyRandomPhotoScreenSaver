@@ -65,7 +65,6 @@ def _keyring_decrypt(ciphertext: bytes, purpose: str) -> bytes:
 
 # Lazily defined inside each function because ctypes/wintypes are only available on Windows.
 # Kept as a module-level helper to avoid duplication between encrypt and decrypt.
-_DATA_BLOB = None
 
 
 def _make_data_blob():
@@ -197,17 +196,6 @@ def decrypt_user_data(ciphertext: bytes, *, purpose: str = "generic") -> bytes:
     except Exception as exc:
         logger.error("[DPAPI] Decryption failed: %s", exc)
         raise
-
-
-def save_encrypted(path: Path, data: bytes, *, purpose: str = "generic") -> None:
-    """Encrypt before touching the destination; Linux replaces atomically (0600)."""
-    payload = encrypt_user_data(data, purpose=purpose)
-    if _PLATFORM == "win32":
-        path.write_bytes(payload)
-    else:
-        from core.utils.atomic_files import atomic_write_bytes
-        atomic_write_bytes(path, payload)
-    logger.debug("[DPAPI] Saved encrypted data to %s", path)
 
 
 def load_encrypted(path: Path, *, purpose: str = "generic") -> Optional[bytes]:

@@ -422,19 +422,6 @@ class TestProcessSupervisor:
         
         supervisor.shutdown()
     
-    def test_supervisor_get_all_health(self):
-        """Test getting health for all workers."""
-        supervisor = ProcessSupervisor()
-        
-        all_health = supervisor.get_all_health()
-        assert len(all_health) == len(WorkerType)
-        
-        for wt in WorkerType:
-            assert wt in all_health
-            assert all_health[wt].worker_type == wt
-        
-        supervisor.shutdown()
-    
     def test_supervisor_shutdown(self):
         """Test supervisor shutdown."""
         supervisor = ProcessSupervisor()

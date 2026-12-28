@@ -44,8 +44,6 @@ logger = get_logger(__name__)
 @dataclass(frozen=True, slots=True)
 class GCPolicySnapshot:
     active: bool
-    original_thresholds: tuple[int, int, int]
-    active_thresholds: tuple[int, int, int]
     collections: tuple[int, int, int]
     collected: tuple[int, int, int]
     uncollectable: tuple[int, int, int]
@@ -370,8 +368,6 @@ class RuntimeGCPolicy:
         with self._lock:
             return GCPolicySnapshot(
                 active=self._active,
-                original_thresholds=self._original_thresholds,
-                active_thresholds=self._active_thresholds,
                 collections=tuple(self._collections),
                 collected=tuple(self._collected),
                 uncollectable=tuple(self._uncollectable),

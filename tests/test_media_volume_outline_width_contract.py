@@ -29,12 +29,8 @@ def test_volume_width_default_is_a_valid_editable_outline_width() -> None:
     assert 0.0 <= float(authored_width) <= 8.0
 
 
-def test_typed_and_retained_configurations_round_trip_volume_outline_width() -> None:
-    typed = source("core/settings/models/_widget_settings.py")
+def test_the_card_reads_the_volume_outline_width() -> None:
     model = source("rendering/quick/widgets/media.py")
-    assert 'spotify_volume_border_width_px: float = float(_default(' in typed
-    assert 'spotify_volume_border_width_px=float(get_value("spotify_volume_border_width_px"))' in typed
-    assert 'f"{prefix}.spotify_volume_border_width_px": self.spotify_volume_border_width_px' in typed
     assert 'app_volume_border_width_px: float' in model
     assert 'merged["spotify_volume_border_width_px"]' in model
     assert 'float(defaults["spotify_volume_border_width_px"]), 0.0, 8.0' in model

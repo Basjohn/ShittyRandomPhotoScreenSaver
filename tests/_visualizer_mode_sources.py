@@ -13,3 +13,10 @@ _ELSEWHERE = {
 
 def mode_source_path(mode_id: str) -> Path:
     return ROOT / _ELSEWHERE.get(mode_id, f"rendering/quick/visualizer/implementations/{mode_id}.py")
+
+
+def flat_shader(mode_id: str) -> str:
+    """A 2D mode's fragment shader with its includes, as the native core's bake composes it."""
+    from widgets.spotify_visualizer.shaders import compose_shader_source
+
+    return compose_shader_source(ROOT / "widgets/spotify_visualizer/shaders" / f"{mode_id}.frag")

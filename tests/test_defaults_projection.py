@@ -7,9 +7,9 @@ from typing import Any, Mapping
 
 import pytest
 
-from core.settings.defaults import DASHBOARD_PROFILE, NORMAL_PROFILE, get_profile_default_overrides
+from core.settings.defaults import DASHBOARD_PROFILE, NORMAL_PROFILE
+from core.settings.default_profile_overrides import PROFILE_DEFAULT_OVERRIDES
 from core.settings.defaults_snapshot_builder import (
-    build_sst_defaults_document,
     build_sst_defaults_snapshot,
 )
 from tools.defaults_foundry_core import walk_private_paths
@@ -51,8 +51,9 @@ _PROFILES = (NORMAL_PROFILE, DASHBOARD_PROFILE)
 
 
 def _load_outputs() -> dict[str, dict[str, Any]]:
-    """Every profile's SST defaults document, built from the canonical source."""
-    return {profile: build_sst_defaults_document(profile) for profile in _PROFILES}
+    """Every profile's defaults as an export file carries them."""
+    return {profile: {"settings_version": 2, "application": profile, "snapshot": build_sst_defaults_snapshot(profile)}
+            for profile in _PROFILES}
 
 
 def test_sst_projection_is_deterministic_and_profile_canonical() -> None:
@@ -60,15 +61,10 @@ def test_sst_projection_is_deterministic_and_profile_canonical() -> None:
     second = _load_outputs()
     for application in _PROFILES:
         assert json.dumps(first[application], sort_keys=True) == json.dumps(second[application], sort_keys=True)
-        payload = first[application]
-        assert payload["application"] == application
-        assert payload["profile"] == application
-        assert "migrated_at" not in payload["metadata"]
-        assert "last_migration_completed" not in payload["metadata"]
-        assert payload["snapshot"] == build_sst_defaults_snapshot(application)
-        assert "latitude" not in payload["snapshot"]["widgets"]["weather"]
-        assert "longitude" not in payload["snapshot"]["widgets"]["weather"]
-        assert not walk_private_paths(payload["snapshot"])
+        snapshot = first[application]["snapshot"]
+        assert "latitude" not in snapshot["widgets"]["weather"]
+        assert "longitude" not in snapshot["widgets"]["weather"]
+        assert not walk_private_paths(snapshot)
 
 
 def test_dashboard_sst_delta_is_exactly_the_canonical_profile_override() -> None:
@@ -79,7 +75,7 @@ def test_dashboard_sst_delta_is_exactly_the_canonical_profile_override() -> None
         key for key in normal.keys() | mc.keys() if normal.get(key) != mc.get(key)
     }
     override_delta = set(
-        _flatten_leaves(get_profile_default_overrides()[DASHBOARD_PROFILE])
+        _flatten_leaves(PROFILE_DEFAULT_OVERRIDES[DASHBOARD_PROFILE])
     )
 
     assert actual_delta == override_delta
