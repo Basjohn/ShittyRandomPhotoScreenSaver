@@ -141,8 +141,9 @@ QString vkResultName(VkResult r)
 }
 
 // Every debug-utils message, counted per phase. Qt's own QRhi filter hides two known false positives of its calls
-// (excusedOfQt); they are counted apart, never as clean, and nothing else is set aside. Errors and warnings keep their phase, thread and the
-// caller's stack, so the harness attributes each to its owner (Qt's recorded defects are excused only by id there).
+// (excusedOfQt); they are counted apart, never as clean, and nothing else is set aside. Errors and warnings keep their
+// phase, thread and the caller's stack, so the harness attributes each to its owner (Qt's recorded defects are excused
+// only by id there).
 struct MessageStats
 {
     struct Counts

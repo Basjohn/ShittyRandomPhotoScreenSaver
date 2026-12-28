@@ -303,9 +303,10 @@ private:
     // window on its own (GUI) thread, dropped by Qt if the window goes first.
     void requestFrame();
 
-    // Set by forWindow, and the key of this registry's entry. Read by requestFrame (a retire) to queue the window's update with the window as context, so
-    // ~QObject drops it if the window goes first; after the window's invalidation a retire never reaches it
-    // (m_invalidated, plan 13.1), and Qt invalidates every window with a scene graph before it goes.
+    // Set by forWindow, and the key of this registry's entry. Read by requestFrame (a retire) to queue the window's
+    // update with the window as context, so ~QObject drops it if the window goes first; after the window's invalidation a
+    // retire never reaches it (m_invalidated, plan 13.1), and Qt invalidates every window with a scene graph before it
+    // goes.
     QQuickWindow *m_window = nullptr;
     QAtomicInteger<qint64> m_frameRequests { 0 };
     mutable QMutex m_mutex;

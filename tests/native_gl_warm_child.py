@@ -220,8 +220,6 @@ def run(module_dir: Path, scenario: str) -> dict:
     from rendering import native
 
     core = native.load(module_dir)
-    if core.gl_shader_warm_state() is None:
-        return {"skip": "the module has no OpenGL warmer"}
     if scenario == "exit":
         result = exit_scenario(core, app)
     else:

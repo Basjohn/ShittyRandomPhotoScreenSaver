@@ -119,7 +119,8 @@ QByteArray pipelineCacheSelfTestJson(const QString &directory)
     refuse("checksum", withByte(good, good.size() - 1, char(good.at(good.size() - 1) ^ 0x20)), id);
     refuse("magic", withByte(good, 0, 'X'), id);
     refuse("format", withByte(good, 4, char(kPipelineCacheFormat + 1)), id);
-    refuse("sections", withByte(good, kPipelineCacheCountAt, char(pipelineCacheU32At(good, kPipelineCacheCountAt) + 1)), id);
+    refuse("sections",
+           withByte(good, kPipelineCacheCountAt, char(pipelineCacheU32At(good, kPipelineCacheCountAt) + 1)), id);
     o.insert(QStringLiteral("refusals"), refusals);
     o.insert(QStringLiteral("refusals_left_sections"), refusalsLeftSections);
 

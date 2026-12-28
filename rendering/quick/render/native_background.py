@@ -483,12 +483,9 @@ _RUN_MODULES = ("rendering.gl_programs.scene3d", "rendering.native.mode", "rende
 _PACK_SETS_A_UNIT = 4
 
 
-def _gl_warm_wanted(core: Any) -> bool:
+def _gl_warm_wanted() -> bool:
     """N5.2h Fix 7: whether the layer's warm-up queues a run's programs to the core's OpenGL warmer: on OpenGL (Vulkan
-    has its job QRhi and pipeline cache file), with a core built with the warmer (an earlier ABI 45 build has none)."""
-    module = getattr(core, "module", None)
-    if module is None or getattr(module, "gl_shader_warm", None) is None:
-        return False
+    has its job QRhi and pipeline cache file)."""
     from rendering.quick.bootstrap import quick_backend_api
 
     return quick_backend_api() == "opengl"
@@ -645,7 +642,7 @@ class NativeBackgroundLayer:
     def rehearses(self) -> bool:
         """Whether a run's pipelines may be made ahead in this window (``transition_rehearsal``): it draws its photo and
         no run, on Vulkan (OpenGL links ahead on its warmer: ``next_warm_unit``)."""
-        return not self.closed and self._run is None and self.opaque and not _gl_warm_wanted(self._core)
+        return not self.closed and self._run is None and self.opaque and not _gl_warm_wanted()
 
     def next_warm_unit(self, transition_id: str) -> Callable[[], None] | None:
         """The layer's next warm-up unit for ``transition_id`` after its renderer module's (None: nothing left, or the
@@ -680,7 +677,7 @@ class NativeBackgroundLayer:
                 _read(*(path for paths in unread[:_PACK_SETS_A_UNIT] for path in paths))
 
             return read
-        if key in self._gl_warmed or not _gl_warm_wanted(self._core):
+        if key in self._gl_warmed or not _gl_warm_wanted():
             return None
 
         def gl_unit() -> None:

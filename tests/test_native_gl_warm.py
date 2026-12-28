@@ -8,8 +8,7 @@ QRhi), one GUI-thread unit a transition that only reads the packs, so the run's 
   transition (``gl_warm_sets``), as the core pairs it: a pass with its own vertex stage as (vertex, fragment), a pass
   on the core's triangle as its fragment alone, a compute entry alone. Control: the sets a fragment-only enumerator
   gives miss the scene programs.
-- The warm-up's last unit for a transition, on OpenGL with a core that has the warmer, queues those sets before any
-  run. Controls: on Vulkan, and with a core built before the warmer, no such unit.
+- The warm-up's last unit for a transition, on OpenGL, queues those sets before any run. Control: on Vulkan no such unit.
 - The core's own programs a mode program links only at first use (scene clears and resolves, composite, environment,
   bloom and defocus stages, mips, storage copies; the 2160p cold session's Glass Shatter and Exploding Tiles first
   frames linked them) are not in any program's packs: the warmer queues them itself (``gl_warm.cpp`` kBuiltIns). Every
@@ -21,7 +20,6 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -127,11 +125,10 @@ def test_control_a_fragment_only_enumerator_misses_the_scene_programs():
 
 
 class _Core:
-    """A stand-in core: what the layer queues to the warmer; ``warmer`` False is a module built before it."""
+    """A stand-in core: what the layer queues to the warmer."""
 
-    def __init__(self, warmer: bool = True) -> None:
+    def __init__(self) -> None:
         self.queued: list[list[tuple[bytes, ...]]] = []
-        self.module = SimpleNamespace(gl_shader_warm=(lambda sets: len(sets)) if warmer else None)
 
     def gl_shader_warm(self, sets):
         self.queued.append([tuple(stage_set) for stage_set in sets])
@@ -176,15 +173,13 @@ def test_on_opengl_the_warm_up_queues_the_runs_programs_before_a_run(transition_
     assert set(core.queued[0]) == set(gl_warm_sets(native_transition_renderer(transition_id)))
 
 
-@pytest.mark.parametrize("backend, warmer", (("vulkan", True), ("opengl", False)))
-def test_control_no_warmer_unit_on_vulkan_or_an_earlier_build(backend, warmer, monkeypatch):
-    """The controls: Vulkan (its job QRhi and pipeline cache file) and a core built before the warmer queue nothing,
-    and the warm-up ends one unit earlier."""
+def test_control_no_warmer_unit_on_vulkan(monkeypatch):
+    """The control: Vulkan (its job QRhi and pipeline cache file) queues nothing, and the warm-up ends one unit earlier."""
     _warm_all(_Core(), "crumble", "opengl", monkeypatch)               # the run modules and packs read first
     warmed = _Core()
     assert _warm_all(warmed, "crumble", "opengl", monkeypatch) == 2 and len(warmed.queued) == 1   # resolve, warmer
-    core = _Core(warmer)
-    assert _warm_all(core, "crumble", backend, monkeypatch) == 1                                   # the resolve alone
+    core = _Core()
+    assert _warm_all(core, "crumble", "vulkan", monkeypatch) == 1                                   # the resolve alone
     assert core.queued == []
 
 

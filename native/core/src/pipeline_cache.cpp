@@ -108,7 +108,8 @@ QString decodePipelineCache(const QByteArray &file, const PipelineCacheIdentity 
         return QStringLiteral("format");
     if (pipelineCacheU32At(file, 8) != quint32(SRPSS_NATIVE_CORE_ABI))
         return QStringLiteral("abi");
-    if (file.mid(kPipelineCacheBackendAt, kPipelineCacheBackendBytes) != fixedBytes(identity.backend.toLatin1(), kPipelineCacheBackendBytes))
+    if (file.mid(kPipelineCacheBackendAt, kPipelineCacheBackendBytes)
+        != fixedBytes(identity.backend.toLatin1(), kPipelineCacheBackendBytes))
         return QStringLiteral("backend");
     if (pipelineCacheU32At(file, 12) != identity.driverVersion)
         return QStringLiteral("driver_version");
@@ -116,7 +117,8 @@ QString decodePipelineCache(const QByteArray &file, const PipelineCacheIdentity 
         return QStringLiteral("vendor");
     if (pipelineCacheU32At(file, 20) != identity.deviceId)
         return QStringLiteral("device");
-    if (file.mid(kPipelineCacheUuidAt, kPipelineCacheUuidBytes) != fixedBytes(identity.cacheUuid, kPipelineCacheUuidBytes))
+    if (file.mid(kPipelineCacheUuidAt, kPipelineCacheUuidBytes)
+        != fixedBytes(identity.cacheUuid, kPipelineCacheUuidBytes))
         return QStringLiteral("cache_uuid");
     const quint32 count = pipelineCacheU32At(file, kPipelineCacheCountAt);
     const quint64 size = u64At(file, kSizeAt);

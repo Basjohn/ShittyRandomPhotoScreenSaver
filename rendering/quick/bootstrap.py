@@ -616,10 +616,7 @@ def prepare_upscalers(method: str) -> bool:
     process. Whether it was asked now."""
     if method in _owner.upscalers_prepared or _owner.core is None:
         return False
-    prepare = getattr(_owner.core.module, "upscale_prepare", None)
-    if prepare is None:
-        return False
-    prepare(method)
+    _owner.core.module.upscale_prepare(method)
     _owner.upscalers_prepared.add(method)
     return True
 
@@ -632,11 +629,10 @@ def report_upscalers(*, frames: bool = False) -> None:
     size an upscaler refused (ABI 89) is logged once and takes nothing away: another card may still have it. The model DLSS
     draws with (ABI 97) is logged as it changes, in the library's own word for it, with the one it has not. A report
     that cannot be made is logged and never reaches the reveal or the teardown it was called from."""
-    state_of = getattr(getattr(_owner.core, "module", None), "upscale_state", None)
-    if not _owner.upscalers_prepared or state_of is None:
+    if not _owner.upscalers_prepared or _owner.core is None:
         return
     try:
-        _report_upscaler_state(json.loads(state_of()), frames)
+        _report_upscaler_state(json.loads(_owner.core.module.upscale_state()), frames)
     except Exception:
         _logger().warning("[UPSCALER] The upscalers' state could not be read", exc_info=True)
 
