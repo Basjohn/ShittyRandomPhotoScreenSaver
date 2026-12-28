@@ -56,6 +56,8 @@ struct Contents {
     bool doubled = false;
     // HE-AAC: frames by which its upper half makes all of the sound late. iTunes' way to tell an encoder's delay leaves them out.
     int64_t late = 0;
+    // HE-AAC v2: the sound has two sides, and both are played as one channel.
+    bool asOne = false;
 };
 
 // For a codec that must look at packets before it can say what they are: puts one behind the setup, its length in front.

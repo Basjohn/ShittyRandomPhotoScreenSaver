@@ -1,11 +1,13 @@
 // The upper half of HE-AAC's sound, part by part (sbr_*.cpp), against the formulas (sbr_song.h). Real encoders' files are judged
 // by FFmpeg (judge.py).
 #include "mp4.h"
+#include "player.h"
 #include "sbr_song.h"
 
 #include <fstream>
 
 #include "../src/codecs/aac/sbr_upper.h"
+#include "../src/measure.h"
 
 using namespace srpss_audio;
 using namespace test;
@@ -94,7 +96,7 @@ TEST(sbr_both_filterbanks_give_the_sound_back)
     for (const bool halved : { false, true })
         for (const double tone : { 0.004, 0.0501, 0.1234, 0.25, 0.31, 0.4, 0.47 }) { // turns in a sample
             const Case what((halved ? "at the same rate, tone " : "at twice the rate, tone ") + std::to_string(tone));
-            const auto at = [&](double time) { return time < 0 ? 0 : 0.9 * std::sin(2 * kPi * tone * time); };
+            const auto at = [&](double time) { return time < 0 ? 0 : 0.9 * std::sin(2 * test::kPi * tone * time); };
             SbrAnalysis analysis;
             SbrSynthesis synthesis;
             const uint32_t count = halved ? 1024 : 2048;
@@ -219,7 +221,7 @@ enum class Change { None, Without, Spoiled }; // what becomes of a packet's uppe
 
 struct WholeSong {
     uint32_t rate;
-    Song lower;
+    test::Song lower;
     std::vector<std::vector<double>> cores;      // of each channel
     std::vector<std::vector<Bytes>> elements;    // of each part and packet
     std::vector<std::vector<DrawnUpper>> uppers;
@@ -628,8 +630,8 @@ TEST(he_aac_the_delay_and_the_end_in_either_count)
     for (const uint32_t units : { 22050u, 44100u }) {
         const Case at("units of " + std::to_string(units));
         const int64_t each = 44100 / units; // frames in one of them
-        const auto prove = [&](const Shape &shape, int64_t first, int64_t frames, uint32_t last = 1024) {
-            Shape one = shape;
+        const auto prove = [&](const test::Shape &shape, int64_t first, int64_t frames, uint32_t last = 1024) {
+            test::Shape one = shape;
             one.tablesFirst = true, one.units = units;
             const Bytes file = makeMp4(song.lower.packed(last), song.lower.described(), one);
             proveJumps(file, proveFile(file, song, must, 44100, first, frames), 12);
@@ -757,40 +759,95 @@ TEST(he_aac_who_doubles_the_rate)
     }
 }
 
-TEST(he_aac_its_second_version_is_refused_in_words)
+// Its two sides are played as one channel, which is all of the sound but for where it comes from. That is known from the opening on
+// and is no fault.
+TEST(he_aac_its_second_version_plays_as_one_channel_and_says_so)
 {
-    const auto ending = [](const Bytes &file) {
+    struct Heard {
+        bool asOne;
+        Reason ending;
+    };
+    const auto heard = [](const Bytes &file) {
         Reason reason;
         const auto track = openTrack(file, reason);
-        if (!track)
-            return reason;
-        readOn(*track);
-        return track->ending();
+        CHECK(track != nullptr);
+        const bool atOnce = track->asOne();
+        const Bytes got = readOn(*track);
+        CHECK_SAME(track->asOne(), atOnce);
+        MemoryReader reader(file);
+        const std::atomic<bool> goOn { false };
+        const auto found = measure(reader, 10, goOn);
+        CHECK_SAME(found->asOne, atOnce);
+        CHECK_SAME(found->trouble.text, track->ending().text);
+        Player player;
+        player.track(file, 3);
+        player.settle();
+        CHECK_SAME(player.state().asOne, atOnce);
+        player.send(Kind::Play);
+        CHECK(player.run(track->frames()) == got);
+        CHECK_SAME(player.state().asOne, atOnce);
+        return Heard { atOnce, track->ending() };
     };
-    const auto isRefused = [](const Bytes &file) {
-        Reason reason;
-        CHECK(openTrack(file, reason) == nullptr);
-        CHECK(reason.fault == Fault::Unsupported && reason.text.find("v2") != std::string::npos);
+    const auto isOne = [&](const WholeSong &song, const Bytes &file) {
+        proveFile(file, song, song.unpacked(false), 44100);
+        const Heard is = heard(file);
+        CHECK(is.asOne && !is.ending.failed());
+    };
+    const auto isPlain = [&](const Bytes &file) {
+        const Heard is = heard(file);
+        CHECK(!is.asOne && !is.ending.failed());
     };
     WholeSong second(44100, kArrangements[0], 20, 31, { .usual = true, .second = 0 }), plain(44100, kArrangements[0], 20, 31, kPlain);
     for (const Tells tells : { Tells::No, Tells::Behind, Tells::InFront }) // only the packets tell which version it is
-        isRefused(described(second, tells).lower.mp4());
-    isRefused(adts(second.lower));
-    BitWriter behind, front;
-    behind.put(2, 5), behind.put(7, 4), behind.put(1, 4), behind.put(0, 3), behind.put(0x2B7, 11), behind.put(5, 5), behind.put(1, 1);
-    behind.put(4, 4), behind.put(0x548, 11), behind.put(1, 1);
-    front.put(29, 5), front.put(7, 4), front.put(1, 4), front.put(4, 4), front.put(2, 5), front.put(0, 3);
-    for (const BitWriter &description : { behind, front }) {
-        plain.lower.description = description.bytes;
-        isRefused(plain.lower.mp4());
+        isOne(second, described(second, tells).lower.mp4());
+    isOne(second, adts(second.lower));
+    isPlain(described(plain, Tells::Behind).lower.mp4());
+    // The description says it, and is believed: in the packets it may begin later.
+    WholeSong pair(44100, kArrangements[1], 20, 31, kPlain);
+    for (const uint32_t speakers : { 1u, 2u }) {
+        BitWriter behind, front;
+        behind.put(2, 5), behind.put(7, 4), behind.put(speakers, 4), behind.put(0, 3), behind.put(0x2B7, 11), behind.put(5, 5), behind.put(1, 1);
+        behind.put(4, 4), behind.put(0x548, 11), behind.put(1, 1);
+        front.put(29, 5), front.put(7, 4), front.put(speakers, 4), front.put(4, 4), front.put(2, 5), front.put(0, 3);
+        for (const BitWriter &description : { behind, front }) {
+            WholeSong &song = speakers == 1 ? plain : pair;
+            song.lower.description = description.bytes;
+            if (speakers == 1)
+                isOne(song, song.lower.mp4());
+            else // there are two sides already, and both are played
+                isPlain(song.lower.mp4());
+        }
     }
     // One packet that says so may be damaged. What comes later is told at the end.
     described(plain, Tells::No);
     plain.lower.packets[2] = second.lower.packets[2];
-    CHECK(!ending(plain.lower.mp4()).failed());
+    isPlain(plain.lower.mp4());
     WholeSong later(44100, kArrangements[0], 20, 31, { .usual = true, .second = 9 });
     described(later, Tells::No);
-    CHECK(ending(later.lower.mp4()).fault == Fault::Unsupported);
+    proveFile(later.lower.mp4(), later, later.unpacked(false), 44100);
+    const Heard is = heard(later.lower.mp4());
+    CHECK(!is.asOne && is.ending.fault == Fault::Unsupported);
+}
+
+// The judge compares its samples with those of FFmpeg, which would make two sides of it.
+TEST(he_aac_the_mark_of_two_sides_can_be_crossed_out)
+{
+    WholeSong song(44100, kArrangements[0], 30, 33, { .usual = true, .second = 0 });
+    described(song, Tells::Behind);
+    for (const Bytes &file : { song.lower.mp4(), adts(song.lower) }) {
+        int marks = 0;
+        const Bytes other = crossedOut(file, marks);
+        CHECK_SAME(marks, 30);
+        CHECK_SAME(other.size(), file.size());
+        const auto sound = [](const Bytes &of, bool asOne) {
+            Reason reason;
+            const auto track = openTrack(of, reason);
+            CHECK(track != nullptr);
+            CHECK_SAME(track->asOne(), asOne);
+            return readOn(*track);
+        };
+        CHECK(sound(file, true) == sound(other, false));
+    }
 }
 
 // A damaged upper half costs the upper half of its packet. A damaged packet costs itself and the two that lean on it, and the
@@ -847,8 +904,8 @@ TEST(he_aac_a_rounding_is_felt_where_it_arises)
     const auto part = [](uint32_t packets, double level) {
         return WholeSong(44100, kArrangements[0], packets, 5, { .usual = true }, [](uint32_t) { return Change::Without; }, level).lower;
     };
-    Song song = part(6, 3e3);
-    const Song soft = part(6, 0.03);
+    test::Song song = part(6, 3e3);
+    const test::Song soft = part(6, 0.03);
     song.packets.insert(song.packets.end(), soft.packets.begin(), soft.packets.end());
     BitWriter description;
     description.put(5, 5), description.put(7, 4), description.put(1, 4), description.put(4, 4), description.put(2, 5), description.put(0, 3);

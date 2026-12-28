@@ -13,9 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable, List, Optional
 
-from core.gmail.gmail_deeplinks import gmail_thread_url
 from core.logging.logger import get_logger
-from core.windows.secure_url_launcher import open_url
 
 logger = get_logger(__name__)
 
@@ -49,7 +47,6 @@ class EmailMetadata:
     rfc822_message_id: Optional[str] = None
     gmail_thread_id: Optional[str] = None
     gmail_message_id: Optional[str] = None
-    open_url: Optional[str] = None
 
     def __post_init__(self):
         # Security invariant: metadata-only by design
@@ -58,6 +55,12 @@ class EmailMetadata:
         # from every source together, and one naive date made that sort raise (7 Nov 2026).
         if isinstance(self.date, datetime) and self.date.tzinfo is None:
             object.__setattr__(self, "date", self.date.astimezone())
+
+    @property
+    def handle(self) -> str:
+        """What a card's row names this mail by, and what the actions take: over IMAP its number in the inbox, which is
+        another one than ``id``."""
+        return str(self.imap_uid if self.imap_uid and self.provider in {"gmail", "imap"} else self.id)
 
 
 class GmailClient:
@@ -211,7 +214,6 @@ class GmailClient:
             provider="gmail_api",
             gmail_thread_id=data.get("threadId", message_id),
             gmail_message_id=message_id,
-            open_url=f"https://mail.google.com/mail/u/0/#all/{data.get('threadId', message_id)}",
         )
 
     def mark_as_read(self, message_id: str) -> bool:
@@ -274,11 +276,3 @@ class GmailClient:
         except Exception as exc:
             logger.warning("[GMAIL_CLIENT] trash failed for %s: %s", message_id, exc)
             return False
-
-    def open_message_in_browser(self, message_id: str) -> bool:
-        """Open the Gmail web interface for a specific message."""
-        try:
-            url = gmail_thread_url(message_id)
-        except (TypeError, ValueError):
-            url = f"https://mail.google.com/mail/u/0/#all/{message_id}"
-        return open_url(url, source="gmail:message")

@@ -73,14 +73,6 @@ def test_saver_runtime_modules_cannot_grow_direct_browser_launches() -> None:
     assert offenders == []
 
 
-def test_gmail_runtime_propagates_secure_handoff_failure() -> None:
-    source = _text("widgets/gmail_runtime.py")
-    block = source.split("def open_message_in_browser(self, message_id: str) -> bool:", 1)[1]
-    block = block.split("# ------------------------------------------------------------------", 1)[0]
-    assert "return bool(opener(message_id))" in block
-    assert "opener(message_id)\n            return True" not in block
-
-
 def test_secure_launcher_fails_closed_for_ordinary_saver_and_task_owns_helper() -> None:
     launcher = _text("core/windows/secure_url_launcher.py")
     runtime = _text("core/windows/reddit_helper_runtime.py")
@@ -136,3 +128,17 @@ def test_only_dashboard_and_diagnostic_keep_running_after_a_link_and_never_on_a_
         run_as(monkeypatch, DASHBOARD if is_dashboard else SCREENSAVER)
         monkeypatch.setattr(secure_url_launcher, "is_diagnostic_build", lambda v=is_diagnostic: v)
         assert secure_url_launcher.stays_after_link() is stays
+
+
+def test_no_test_can_open_the_users_browser(qt_app) -> None:
+    import webbrowser
+
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QDesktopServices
+
+    from tests import conftest
+
+    asked = conftest._BROWSER.asked
+    before = len(asked)
+    assert QDesktopServices.openUrl(QUrl("https://example.test/a")) and webbrowser.open("https://example.test/b") is False
+    assert asked[before:] == ["https://example.test/a", "https://example.test/b"]

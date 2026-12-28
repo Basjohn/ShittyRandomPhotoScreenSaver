@@ -102,6 +102,7 @@ class GmailRuntimeConfig:
     sound_volume_percent: int = field(
         default_factory=lambda: int(_gmail_default("sound_volume_percent"))
     )
+    account_slot: str = field(default_factory=lambda: str(_gmail_default("account_slot")))
     cache_path: Path = CACHE_PATH
 
     @classmethod
@@ -136,6 +137,7 @@ class GmailRuntimeConfig:
                 0,
                 100,
             ),
+            account_slot=str(config.get("account_slot", _gmail_default("account_slot"))),
             cache_path=CACHE_PATH,
         )
 
@@ -1104,19 +1106,11 @@ class _SharedGmailRuntimeOwner(SharedRuntimeOwner):
             return False
 
     def open_message_in_browser(self, message_id: str) -> bool:
-        client = (
-            self._backend.client
-            if bool(getattr(self._backend, "is_authenticated", False))
-            else None
-        )
-        opener = getattr(client, "open_message_in_browser", None)
-        if not callable(opener):
-            return False
-        try:
-            return bool(opener(message_id))
-        except Exception:
-            logger.debug("[GMAIL_RUNTIME] Message open failed", exc_info=True)
-            return False
+        from core.gmail.gmail_deeplinks import gmail_mail_url
+        from core.windows.secure_url_launcher import open_url
+
+        mail = next((email for email in self._emails if email.handle == message_id), None)
+        return mail is not None and bool(open_url(gmail_mail_url(mail, self._config.account_slot), source="gmail:message"))
 
     # ------------------------------------------------------------------
     # Configuration / retirement

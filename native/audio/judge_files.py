@@ -50,7 +50,7 @@ class File:
     md5: str = ""     # published: of the samples as 32 bit numbers
     says: str = ""    # what the core must say of it, word by word
     gaps: list[list[int]] = field(default_factory=list)   # vectors: where the core must be silent because a frame is broken
-    references: list[Path] = field(default_factory=list)  # vectors, he_reference: the reference's own sound of each part; drawn: how
+    references: list[Path] = field(default_factory=list)  # vectors, he_reference(_v2): the reference's own sound of each part; drawn: how
                                                           # far roundings move the song, and spoiled ones that must be refused
     packet: int = 0   # drawn, he_reference: frames in a packet
     original: np.ndarray | None = None  # HE-AAC: frames by channels, full scale being 1

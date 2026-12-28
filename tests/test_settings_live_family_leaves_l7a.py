@@ -176,27 +176,14 @@ def test_the_renewal_retires_on_every_display_before_it_admits_on_any(frig, monk
     assert events == sorted(events, key=lambda event: event != "retire")     # every retirement first
 
 
-@pytest.mark.parametrize("key, leaf", [(key, leaf) for key, leaves in sorted(session_changes.INERT_LEAVES.items())
-                                       if key != "widgets.global" for leaf in sorted(leaves)])
-def test_a_leaf_with_no_runtime_reader_is_no_change_for_the_close(frig, key, leaf):
+@pytest.mark.parametrize("marked", (True, False))
+def test_a_leaf_marked_as_read_by_nobody_is_no_change_for_the_close_and_unmarked_it_rebuilds(frig, monkeypatch, marked):
     m = frig
-    store = m.rig.manager
-    current = store.get(f"{key}.{leaf}")
-    m.rig.open()
-    store.set(f"{key}.{leaf}", _other(leaf, current) if not isinstance(current, str) else f"{current}1")
-    _deliver()
-    session = m.rig.engine._settings_session
-    assert session.net_changed_keys(store) == []
-    _close(m.rig)
-    assert m.rig.stops == []
-
-
-def test_negative_control_without_the_inert_entry_the_leaf_rebuilds(frig, monkeypatch):
-    m = frig
-    monkeypatch.setitem(session_changes.INERT_LEAVES, "widgets.gmail", frozenset())
+    monkeypatch.setitem(session_changes.INERT_LEAVES, "widgets.gmail", frozenset({"read_by_nobody"} if marked else ()))
     store = m.rig.manager
     m.rig.open()
-    store.set("widgets.gmail.account_slot", f"{store.get('widgets.gmail.account_slot')}1")
+    store.set("widgets.gmail.read_by_nobody", 1)
     _deliver()
+    assert (m.rig.engine._settings_session.net_changed_keys(store) == []) is marked
     _close(m.rig)
-    assert m.rig.stops == REBUILD
+    assert m.rig.stops == ([] if marked else REBUILD)

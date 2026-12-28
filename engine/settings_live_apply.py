@@ -488,10 +488,10 @@ _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
         "playback_progress_track_color", "rounded_artwork_border", "show_album", "show_controls", "show_header_frame",
         "show_playback_state", "spotify_volume_border_color", "spotify_volume_border_width_px",
         "spotify_volume_enabled", "spotify_volume_fill_color", "spotify_volume_track_color"}),
-    "reddit": frozenset({"limit", "provider", "show_refresh_spiral", "show_separators", "subreddit"}),
+    "reddit": frozenset({"exit_on_click", "limit", "provider", "show_refresh_spiral", "show_separators", "subreddit"}),
     "reddit2": frozenset({"limit", "subreddit"}),
     "gmail": frozenset({
-        "auto_title_case", "boundary_separator_color", "boundary_separator_thickness", "clean_sender_names",
+        "account_slot", "auto_title_case", "boundary_separator_color", "boundary_separator_thickness", "clean_sender_names",
         "date_display_mode", "desaturate_when_no_unread", "filter_label", "group_threads", "limit", "max_sender_words",
         "max_subject_words", "play_sound_on_new_mail", "refresh_minutes", "sender_subject_ratio", "separator_color",
         "separator_thickness", "show_envelope_icon", "show_header_border", "show_refresh_spiral", "show_sender",

@@ -307,7 +307,7 @@ def _validate_queue_payload(data: Any) -> Dict[str, Any]:
     if token and not QUEUE_SAFE_TOKEN.fullmatch(token):
         raise ValueError("invalid queue token")
 
-    for field in ("timestamp", "not_before_ts", "next_attempt_ts"):
+    for field in ("timestamp", "not_before_ts", "next_attempt_ts", "deferred_at"):
         if data.get(field) is None:
             continue
         try:
@@ -663,6 +663,8 @@ def _entry_is_expired(data: Dict[str, Any], *, action: str) -> bool:
         return False
     if timestamp <= 0.0:
         return False
+    if data.get("defer_reason") == "session_active":        # a link waits for the saver's end, however long it runs
+        timestamp = max(timestamp, float(data.get("deferred_at") or 0.0))
 
     max_age = OPEN_URL_MAX_AGE_SECONDS if action == "open_url" else OPEN_SETTINGS_MAX_AGE_SECONDS
     return (time.time() - timestamp) > max_age

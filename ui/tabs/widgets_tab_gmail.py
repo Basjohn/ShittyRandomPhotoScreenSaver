@@ -478,7 +478,7 @@ def _on_gmail_auth_failed(tab: WidgetsTab, message: str) -> None:
 
 
 def _on_gmail_browse_sound(tab: WidgetsTab) -> None:
-    """Open a file dialog to pick the notification sound, and say at once if it cannot be played."""
+    """Open a file dialog to pick the notification sound, and say at once if it cannot be played, or not in stereo."""
     from PySide6.QtWidgets import QFileDialog
 
     from core.audio.app_sounds import FILES, app_sounds
@@ -506,7 +506,7 @@ def _on_gmail_test_sound(tab: WidgetsTab) -> None:
 
 
 def _say_of_sound(tab: WidgetsTab, why: str) -> None:
-    """The one sentence about a sound that is not heard. Its file may have taken seconds: the page can be gone."""
+    """The one sentence about a sound that is not heard, or not as it was made. Its file may have taken seconds: the page can be gone."""
     if Shiboken.isValid(tab):
         StyledPopup.show_warning(tab, "Notification Sound", why)
 
@@ -917,6 +917,9 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_account_slot.setRange(0, 9)
     tab.gmail_account_slot.setValue(tab._default_int('gmail', 'account_slot'))
     tab.gmail_account_slot.setAccelerated(True)
+    tab.gmail_account_slot.setToolTip(
+        "Which account your browser opens mails and the inbox in, if several are signed in to Gmail there: "
+        "0 is the first one signed in, 1 the second.")
     tab.gmail_account_slot.valueChanged.connect(tab._save_settings)
     account_slot_row.addWidget(tab.gmail_account_slot)
     account_slot_row.addStretch()
