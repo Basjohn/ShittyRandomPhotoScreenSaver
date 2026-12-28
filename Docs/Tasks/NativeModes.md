@@ -17,6 +17,7 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
   in…](#n5-background-track-one-high-slot-transitions-grouped-by-what-they-share-needs-are-in-the-matrix-section-2)
 - [NF residuals (the flip is done, operator 29 Nov; these are needed fixes, section 1's
   step…](#nf-residuals-the-flip-is-done-operator-29-nov-these-are-needed-fixes-section-1s-step-6-slot)
+- [Said once, not enough to start](#said-once-not-enough-to-start)
 
 #### N5, modes track (one High slot; each box is one port under the port rule)
 
@@ -33,8 +34,7 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
 
 - [ ] N5.1 Oscilloscope (registered on the route and offered on Vulkan). Values:
   `rendering/quick/visualizer/implementations/oscilloscope.py`; harness `native/core/python/oscilloscope_check.py`; D12
-  "Rules the first product modes set", "The pixel tolerance"; evidence `n5_1_oscilloscope/`. Open parity and offer boxes:
-  [Parked](Parked.md#native-core-leftovers-n24-to-n57c-item-8b-keeps-one-verdict-line-each).
+  "Rules the first product modes set", "The pixel tolerance"; evidence `n5_1_oscilloscope/`.
   - [ ] Side defect: the legacy `widgets/spotify_visualizer/shaders/oscilloscope.frag` (and
     its `.qsb`) is drawn by no renderer (its own header says so; the beam files are the mode's shaders now), yet it is
     still the mode's registered fragment (`shaders._ALL_SHADER_FILES["oscilloscope"]`): the
@@ -48,10 +48,10 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
     362), so its float32 snap misses an edge that is a whole pixel. The card's `scene_item` copies it, but the
     SceneTarget is a pixel larger than the item. Reproduce: `_card` and `_pythons_scene_rect` of
     `tests/test_native_oscilloscope.py` with `viewport_extent=(641.0, 361.0)`, `outer_origin=(803.0, 517.0)`, dpr 1.
-- [ ] N5.1 Bubble (registered on the route, offered on Vulkan; parity L and P accepted; D12 "Rules the first product modes set";
-  statistics and eliminated suspicions `Docs/Historical_Work/Native_Bubble_Parity_Investigation.md`; tools [the proof
-  guide](../Guides/Visualizer_Proofs.md#13-special-tools); no further tolerance widening). Layer T and the
-  current-source replay of the tracked scene-fade inputs remain open.
+- [ ] N5.1 Bubble (registered on the route, offered on Vulkan; parity L and P accepted; D12 "Rules the first product
+  modes set"; statistics and eliminated suspicions `Docs/Historical_Work/Native_Bubble_Parity_Investigation.md`; tools
+  [the proof guide](../Guides/Visualizer_Proofs.md#13-special-tools); no further tolerance widening). Layer T remains
+  open.
   - [ ] Layer T on Vulkan (lead, Display 1): the median and tick-to-publish are fine; the tail is heavier (27 to 39
     frames over 16.7 ms a take against 11 to 18 of the Python control of that day), all of it after rendering ends, not
     sync or recording. A post-port optimisation item, not a parity gate (lead, 28 Nov). Evidence:
@@ -60,10 +60,9 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
       consistently), comparing the gap with recorded GPU clocks when it repeats; measure GUI sync before changing there.
     - [ ] Fix at the owner if ours, then three Vulkan runs; if it is the driver's or Qt's, record it in D12 and ask the
       operator. Then Bubble's own T tools.
-  - The masked tie at mode-switch input 337 (offer directions 2 and 6) can never be replayed: its Python reference is deleted ([record](../Historical_Work/Native_Core_P3_Decisions_History.md)). Keep the operator's fullscreen density and breathing improvements.
-    
-    changing either path. Use the proof in `Docs/Historical_Work/Native_Bubble_Parity_Investigation.md` and retain the
-    
+  - The masked tie at mode-switch input 337 (offer directions 2 and 6) can never be replayed: its Python reference is
+    deleted ([record](../Historical_Work/Native_Core_P3_Decisions_History.md)). The operator's fullscreen density and
+    breathing improvements stay.
   - [ ] Ambience-off reads higher than ambience-on at 4K: variant b differs from variant a in many settings, so measure
     one frame with only the ambience switched (`bubble_cost_matrix.py`; `bubble_check.py`'s `_VARIANT` has
     `empty_twice`).
@@ -77,13 +76,6 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
   port playbook](../Guides/Native_Port_Playbook.md) owns its shader and pass contracts; evidence under
   `.artifacts/evidence/native_core/n5_6/`; its references are the small stored set
   (`tools/baselines/reactivity/extruded_bubble_*`).
-  - [ ] E8's drift slot shrink: the whole drift window per record is up to 384 KB (limit 2 MiB). Performance work,
-    parked with section 1's step 8.
-  - [ ] Confirm each of these was judged at the merge's P and T, and open a box for any that was not: whether the
-    ABI 46 hold (`consumed_sequence` shows the main process took a frame, not that the core read it) ever fires on
-    the long takes; the five named approximations (a rebase's old steps at the smaller capacity, the `drift_out`
-    relayout edge, the probe cube with no depth, a held geometry key leaving draws reading stale `drift_out`, the
-    near layer's edge with no shells); whether to omit the scene depth and resolve in both renderers.
   - [ ] Nothing registers `on_state_lost` for Extruded Bubble (a content made again starts its drift from zeroed
     storage; a display move carries it, N3.9).
   - [ ] The coverage alternates: two whole-take references, one 30 s take each (audio block size 2 on ragdoll; drift
@@ -94,11 +86,6 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
     (`.artifacts/evidence/native_core/n3_9/20261207_lens_output_before/`). Find whether the drift, the multisampling or
     a defect differs between the backends before judging it; Vulkan's own P stays the acceptance.
 - [ ] N5.5 Neon Lake residuals (the mode is native and registered on Vulkan; judged by the lower strictness below).
-  - [ ] Name the cause of the fade frames (max 54 levels in the 29 Nov isolation, skyline off on both sides); fix at
-    the owner only if it is a structural class (flicker, missing or extra geometry).
-  - [ ] Side notes found before the port, not gates: NVIDIA reports `uTerrainDelta` active in programs that never
-    read it (probe `uTerrainOrigin`); the cost probe miscounts aliases; far land at 6x shows a faint checker before
-    any paint.
   - [ ] Orbit-save residuals, recorded and not chased (feeds step 8): the store writer's
     `json.dumps` holds the GIL about 6 ms after any settings write; while a Settings dialog is open a view write
     reaches its handler once per changed key (up to 6, about 2 ms each). Evidence
@@ -125,8 +112,6 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
        set is a few hundred KB (`sphere_L.json.xz`); no pixels are stored (operator, 26 Dec).
     4. Done when the compare is identical, a deliberately wrong control fails, `sphere` leaves the deferred list in
        `reactivity_store.py`, and the proof guide's section 8 and `Performance.md` say it is protected.
-  - [ ] Sphere's three outtake overlay draws run every frame with every fragment discarded unless the record u32
-    that skips an entry (Extruded Bubble's box) is used: cost only; if the lead drops that box, record Sphere's cost.
 
 #### N5, background track (one High slot; transitions grouped by what they share; needs are in the matrix, section 2)
 
@@ -140,10 +125,10 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
 **Open work**
 
 - [ ] Pre-flip reference pack (operator, 15 Nov: "measure the gain instead of just telling ourselves it is good"). The
-  old renderers' "before" rows for the modes and the five-transition load set are stored (`Docs/Historical_Work/Benchmarks_Sessions_2026-11.md`,
-  `tools/baselines/preflip/`); their rows cannot be added again. One script
-  (`tools/visualizer_live_check.py`, `tools/overhead_baseline.py`, `tools/preflip_pack.py`) runs the matrix once after
-  the flip:
+  old renderers' "before" rows for the modes and the five-transition load set are stored
+  (`Docs/Historical_Work/Benchmarks_Sessions_2026-11.md`, `tools/baselines/preflip/`); their rows cannot be added again.
+  One script (`tools/visualizer_live_check.py`, `tools/overhead_baseline.py`, `tools/preflip_pack.py`) runs the matrix
+  once after the flip:
   - [ ] One post-flip table, taken once: every Visualizer mode (its default preset) and the transitions as one set, on
     Display 1 at 3840 x 2160, idle, invisible saver, recorded music (`anything_mixed2`) over the Usu wallpaper: fps,
     render time median/p90, swap gap, late %, hitches a minute, saver CPU % of a core, GPU ms per frame, RSS and private
@@ -170,16 +155,24 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
 
 - [ ] N5.8 residuals (the Studio, release media and `NativeFrameCapture` draw through the screensaver's route on both
   APIs; evidence `visualizers/shared/studio_native/20261129_*`):
-  - [ ] Capture tools still on the GL offscreen surface: `studio_drag_profile` (measures the Python cost),
-    `studio_shape_capture`, `waveform_studio_capture`; verify current callers and move any surviving GL-only paths, or
-    delete
-    them if caller-dead.
   - [ ] The product's hidden host is screen-sized (3840x2160 here) and kept until quit: every Studio snapshot reads
     back the full frame, and the Settings process holds a second Vulkan device. Read back only the snapshot's rect,
     and release the host when the Studio closes (step 8, deferred performance).
   - [ ] On Vulkan a failed Studio host quits Settings (`host_or_quit_quick_window`), losing unsaved edits, and records a
     failed Vulkan start when no window presented yet. Ruling: the Studio refuses to open instead.
-  - [ ] Latent: `StudioWindowSurface` builds `NativeStudioViewport` without checking `NATIVE_MODE_IDS` (a new mode
-    must register natively before its Studio); inspector-only Studios still create native items in `prepare()`;
-    `StudioVisualizerRoute.held_factories` maps every held mode to `StudioReflection`.
-  - [ ] Side defect: the first Studio in a process shows "Analysing..." until its analysis lands.
+  - [ ] Latent: `StudioWindowSurface` builds `NativeStudioViewport` without checking `NATIVE_MODE_IDS` (a new mode must
+    register natively before its Studio); inspector-only Studios still create native items in `prepare()`; only Extruded
+    Spectrum's held state is the Studio's own (`StudioVisualizerRoute.held_factories`), so a new reflecting mode has to
+    be named there.
+
+#### Said once, not enough to start
+
+For the lead to settle.
+
+- Extruded Bubble's port (November): whether the ABI 46 hold (`consumed_sequence` shows the main process took a frame,
+  not that the core read it) ever fires on long takes; and five approximations nobody is known to have judged (a
+  rebase's old steps at the smaller capacity, the `drift_out` relayout edge, the probe cube with no depth, a held
+  geometry key leaving draws reading stale `drift_out`, the near layer's edge with no shells).
+- Neon Lake (November, before the port): far land at a zoom of 6 shows a faint checker before any paint.
+- The first Studio of a process shows "Analysing..." until its analysis lands (`preview_busy`,
+  `ui/studio/controller.py`): how long, and what it should show instead, is not said.
