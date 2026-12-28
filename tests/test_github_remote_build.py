@@ -1154,3 +1154,17 @@ def test_a_returned_run_is_verified_by_workflow_event_and_commit_and_its_unfille
             cli.dispatched_run("dashboard", sha, token, 7)
     assert GitHubCli(run=lambda c, t: subprocess.CompletedProcess(c, 0, "", "")).dispatch(
         "dashboard", "main", sha, token) is None                 # no run returned: found by its title as before
+
+
+def test_a_workflow_builds_only_what_lies_on_a_branch_of_this_repository():
+    """GitHub finds a commit of anybody's copy by its number here, too: asked before anything of the commit runs."""
+    owed = {"audio-module.yml", "native-module-linux.yml"}      # their text is a part of the stored builds' identity
+    asked = set()
+    for path in sorted((Path(remote.__file__).resolve().parents[1] / ".github/workflows").glob("*.yml")):
+        text = path.read_text(encoding="utf-8")
+        assert "inputs.commit" in text, path.name
+        found = re.search(r"for-each-ref --contains \S+ refs/heads\).*?(?:exit 1|throw)", text, re.DOTALL)
+        if found:
+            asked.add(path.name)
+            assert found.start() < text.index("uses: actions/setup-python@") and found[0].count("\n") <= 1
+    assert asked == {"audio-search.yml", "linux-build.yml", "native-module.yml", "windows-build.yml"} and not asked & owed

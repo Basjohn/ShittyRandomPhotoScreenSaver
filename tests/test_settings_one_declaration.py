@@ -10,7 +10,8 @@ not values: nothing here counts keys or reads a value.
   its canonical default's type.
 - A Custom row (a record the Studio edits as one) names keys its mode's model declares as own rules: the row is UI
   membership and never declares a key itself.
-- ``widgets.<widget>`` of a widget with a spec: each key is one control of the spec, or its place.
+- ``widgets.<widget>`` of a widget with a spec: each key is one control of the spec, or its place. The widgets without
+  one are named here, and no new one joins them.
 - ``scene3d``: each key is one tier key (General, a family, a mode's own entry) or one admitted quality feature's
   ``<mode>_<feature>``, never both.
 
@@ -20,6 +21,7 @@ overlaps it does not see: an own rule against a stamp, a mode against the shared
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Mapping
 
 from core.settings.default_contract import require_canonical_default
 from core.settings.models.visualizer import VisualizerSharedModel, visualizer_slice_model
@@ -99,3 +101,19 @@ def test_every_key_of_a_widget_with_a_spec_is_declared_once_by_it():
         assert len(spec.keys) == len(set(spec.keys)), f"{widget_id}: declared more than once"
         assert set(spec.keys) == set(require_canonical_default(f"widgets.{widget_id}")), widget_id
         assert set(spec.sizes) <= {control.key for control in spec.page_controls}, widget_id
+
+
+#: The widgets whose settings are still written by hand in five places. The list only gets shorter: whoever gives one its
+#: spec takes it out, and a new widget begins with a spec (Docs/Guides/10_WIDGET_GUIDELINES.md, "Its settings").
+BY_HAND = {"abandonment_issues", "achievement_pulse", "clock", "feeds", "friend_pulse", "gmail", "media", "reddit", "steam",
+           "steam_progress", "weather"}
+#: What all widgets share, and the Visualizer, whose modes have their own specs.
+NO_WIDGET = {"custom_layout", "custom_layout_restore", "family_activation", "global", "layout_slots", "monitor_bindings",
+             "shadows", "spotify_visualizer"}
+
+
+def test_a_new_widget_declares_its_settings_once():
+    """Asked of the names of the sections alone: ``clock2`` is one of the clocks, ``feeds_news_world`` one of the feeds."""
+    sections = {name for name, value in require_canonical_default("widgets").items() if isinstance(value, Mapping)}
+    families = {"feeds" if name.startswith("feeds_") else name.rstrip("0123456789") for name in sections}
+    assert families - NO_WIDGET - set(WIDGET_SETTINGS) == BY_HAND

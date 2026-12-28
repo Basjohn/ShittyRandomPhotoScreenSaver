@@ -768,13 +768,6 @@ def test_the_search_ends_before_the_machine_is_taken_away_and_saves_what_it_has(
     assert re.findall(r"^ +if: (.+)$", behind, re.MULTILINE) == ["${{ always() && steps.search.outcome != 'skipped' }}"] * 2
 
 
-def test_the_search_builds_only_what_lies_on_a_branch_of_this_repository():
-    """GitHub finds a commit of anybody's copy by its number here, too."""
-    build = SEARCH.read_text(encoding="utf-8").split("\n  search:")[0]
-    check = build.index('for-each-ref --contains "$COMMIT" refs/heads')
-    assert check < build.index("uses: actions/checkout@") and "exit 1" in build[check:build.index("exit 1", check) + 6]
-
-
 @pytest.mark.parametrize("what, code, tried, kept, fails, merged, wrong", [
     ("all is well", 0, 900, True, False, 0, ""),
     ("a file fails", 77, 900, True, True, 0, "a cause"),
