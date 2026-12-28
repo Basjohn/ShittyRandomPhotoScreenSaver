@@ -5,9 +5,10 @@ from __future__ import annotations
 import pytest
 from PySide6.QtWidgets import QToolButton
 
-from core.settings.controls import Choice, Colour, FontFamily, Slider, Toggle
+from core.media.provider_registry import iter_media_providers
+from core.settings.controls import Choice, Colour, FontFamily, Range, Slider, Toggle
 from core.settings.default_contract import require_canonical_default
-from core.settings.widget_settings import PLACE_KEYS, SYSTEM_STATS, WIDGET_SETTINGS, Folded
+from core.settings.widget_settings import MEDIA, PLACE_KEYS, SYSTEM_STATS, WIDGET_SETTINGS, Folded, Kept
 from rendering.widget_descriptors import (
     CUSTOM_POSITION_OPTION_LABEL, get_widget_family_descriptors, get_widget_position_option_labels,
 )
@@ -27,7 +28,19 @@ def _another(control, value):
         return next(choice for choice in control.choices if choice != value)
     if isinstance(control, FontFamily):
         return "Consolas" if value != "Consolas" else "Arial"
+    if isinstance(control, Colour):
+        return [10, 20, 30, 40] if value != [10, 20, 30, 40] else [9, 9, 9, 9]
+    if isinstance(control, Kept):                           # the one there is: Media's player
+        return next(player.provider_id for player in iter_media_providers() if player.provider_id != value)
     return control.low if value != control.low else control.high
+
+
+def _hand(page, control, value):
+    """What a hand on the control does: the value stands on it and the page is told."""
+    field = page._fields[control.key]
+    field.show(value)
+    if isinstance(control, Colour):                         # the picker tells it; setting a swatch does not
+        field.widget.color_changed.emit(field.widget.color())
 
 
 @pytest.fixture
@@ -61,7 +74,7 @@ def test_a_row_stores_its_one_key_and_shows_what_is_stored(tab, store, spec, con
     told: dict = {}
     store.settings_changed.connect(lambda changed, value: told.__setitem__(changed, value))
     wanted = _another(control, field.said())
-    field.show(wanted)                                      # as a hand on the control does: the signal tells the page
+    _hand(page, control, wanted)
     assert page.changed == {control.key: wanted}
     tab.flush_pending_changes()
     assert told == {key: wanted} and store.get(key) == wanted and page.changed == {}
@@ -139,7 +152,7 @@ def test_what_the_page_shows_while_it_loads_is_no_change(tab, spec):
     tab._loading = True
     try:
         for control in spec.page_controls:
-            page._fields[control.key].show(_another(control, page._fields[control.key].said()))
+            _hand(page, control, _another(control, page._fields[control.key].said()))
     finally:
         tab._loading = False
     assert page.changed == {}
@@ -170,10 +183,13 @@ def test_the_display_can_be_any_and_its_control_is_known_to_who_assigns_it(tab, 
 @pytest.mark.parametrize("spec, control", ROWS, ids=NAMES)
 def test_a_control_says_what_the_spec_says(tab, spec, control):
     widget = _page(tab, spec)._fields[control.key].widget
-    assert widget.toolTip() == control.tooltip
-    if isinstance(control, Slider):
+    if spec.own is None or control.key not in spec.own.words:
+        assert widget.toolTip() == control.tooltip
+    if isinstance(control, Slider) and control.percent:
+        assert (widget.minimum(), widget.maximum()) == (control.position(control.low), control.position(control.high))
+    elif isinstance(control, Slider):
         assert (widget.minimum(), widget.maximum(), widget.singleStep(), widget.suffix()) == (
-            control.low, control.high, control.step, control.suffix)
+            control.low, control.high, control.step / control.scale, control.suffix)
     elif isinstance(control, Choice):
         assert [widget.itemText(row) for row in range(widget.count())] == list(control.labels or control.choices)
 
@@ -246,19 +262,24 @@ def test_anything_a_file_can_hold_is_read_as_a_value_of_its_kind(spec):
 def test_a_kind_no_page_has_a_row_for_is_refused_and_not_drawn_wrongly(qt_app):
     from ui.tabs.spec_page import _field
 
-    for control in (Colour("c", "C", "C"), Slider("s", "S", 0.0, 1.0), Toggle("t", "", "T", when=("other", True)),
-                    Toggle("t", "", "T", enabled_when=("other", True)), Toggle("t", "", "T", bucket="more")):
+    for control in (Range("r", "R", 0.0, 1.0), Toggle("t", "", "T", when=("other", True)),
+                    Toggle("t", "", "T", bucket="more")):
         with pytest.raises(TypeError):
             _field(control)
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.widget_id)
 def test_the_close_of_settings_renews_the_card_for_what_it_reads(spec):
-    from engine.settings_live_apply import APPEARANCE_TABLE, FAMILY_PRESENCE, GEOMETRY, RENEWED_FAMILY_READ
+    from engine.settings_live_apply import (
+        APPEARANCE_TABLE, FAMILY, FAMILY_INSTANCES, FAMILY_LEAVES, FAMILY_PRESENCE, FAMILY_RUNTIME_LEAVES, GEOMETRY,
+        RENEWED_FAMILY_READ,
+    )
 
     table = APPEARANCE_TABLE[f"widgets.{spec.widget_id}"]
     others = {row.toggle.key for row in spec.while_off}                       # a switch that is not the card's own
-    groups = {key: RENEWED_FAMILY_READ for key in spec.read({}) if key not in others} | dict.fromkeys(PLACE_KEYS, GEOMETRY)
+    live = FAMILY_LEAVES | FAMILY_RUNTIME_LEAVES.get(spec.widget_id, frozenset())      # a running card takes these
+    live = live if spec.widget_id in FAMILY_INSTANCES else frozenset()
+    groups = {key: FAMILY if key in live else RENEWED_FAMILY_READ for key in spec.read({}) if key not in others} | dict.fromkeys(PLACE_KEYS, GEOMETRY)
     assert {key: table[key] for key in spec.keys if key not in others} == groups | {spec.switch.key: FAMILY_PRESENCE}
     assert all(table[key] != RENEWED_FAMILY_READ for key in others)           # each has an owner that applies it
 
@@ -276,8 +297,29 @@ def test_the_line_under_the_place_follows_the_page(tab, store):
     tab._update_stack_status = lambda: said.append(True)
     for control in page.spec.page_controls:
         said.clear()
-        page._fields[control.key].show(_another(control, page._fields[control.key].said()))
+        _hand(page, control, _another(control, page._fields[control.key].said()))
         assert said, control.key
+
+
+def test_a_change_estimates_the_cards_once_however_many_lines_there_are(tab, monkeypatch):
+    """Each line estimated every card anew: a tick on Media's page took 30 ms on the GUI thread, on its old page 3."""
+    import ui.tabs.widgets_tab as widgets_tab
+    import ui.widget_stack_predictor as predictor
+    from rendering.widget_descriptors import collect_widget_stack_status_targets
+
+    assert len(collect_widget_stack_status_targets(tab)) > 1
+    real, asked = predictor.build_widget_estimates, []
+
+    def counted(*args, **kwargs):
+        asked.append(True)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(predictor, "build_widget_estimates", counted)
+    monkeypatch.setattr(widgets_tab, "build_widget_estimates", counted)
+    for page in (tab.media_page, tab.system_stats_page):
+        asked.clear()
+        page._fields["show_background" if page is tab.media_page else "show_cpu"].widget.click()
+        assert len(asked) == 1
 
 
 def test_the_line_under_the_place_counts_what_the_page_says_before_it_is_stored(tab, store, monkeypatch):
@@ -299,3 +341,156 @@ def test_the_line_under_the_place_counts_what_the_page_says_before_it_is_stored(
     assert height() == AUTHORED_HEIGHT + EXTRA_ROW_HEIGHT
     page._fields["show_uptime"].show(False)
     assert store.get("widgets.system_stats.show_uptime") is True and height() == AUTHORED_HEIGHT
+
+
+def test_the_margin_is_one_number_of_its_own(tab, store):
+    page = tab.media_page
+    page._fields["margin"].show(41)
+    assert page.changed == {"margin": 41}
+    tab.flush_pending_changes()
+    assert store.get("widgets.media.margin") == 41
+    for stored, shown in (("wide", MEDIA.margin.box.admit(None, tab._widget_default("media", "margin"))), (900, 100)):
+        store.set("widgets.media.margin", stored)
+        tab.load_from_settings()
+        assert page._fields["margin"].said() == shown and page.changed == {}
+
+
+def test_what_another_control_greys_or_hides_follows_it_in_chains_and_when_it_loads(tab, store):
+    page = tab.media_page
+
+    def free(key):
+        return page._fields[key].widget.isEnabledTo(page.widget)
+
+    def hidden(key):
+        widget = page._fields[key].widget
+        while widget is not page._rows:
+            if widget.property("settingsBucketBody") is None and widget.isHidden() and widget in ruled:
+                return True
+            widget = widget.parentWidget()
+        return False
+
+    ruled = [widget for widget, when, _enabled in page._ruled if when]
+    for load in (False, True):
+        for bar in (False, True):
+            for part in (False, True):
+                said = {"playback_progress_enabled": bar, "playback_progress_shadow_enabled": part,
+                        "playback_progress_glow_enabled": not part, "show_background": part}
+                if load:
+                    store.set_many({f"widgets.media.{key}": value for key, value in said.items()})
+                    tab.load_from_settings()
+                else:
+                    for key, value in said.items():
+                        page._fields[key].show(value)
+                    tab.flush_pending_changes()
+                assert free("playback_progress_height") is free("playback_progress_track_color") is bar
+                assert free("playback_progress_shadow_enabled") is bar
+                assert free("playback_progress_shadow_color") is (bar and part)
+                assert free("playback_progress_glow_color") is (bar and not part)
+                assert hidden("bg_color") is hidden("border_opacity") is (not part)
+
+
+def test_edit_and_the_switch_both_grey_a_size_and_neither_undoes_the_other(tab):
+    """The old page set the box free by itself while Edit owned it, or left it grey after the bar was turned on."""
+    page = tab.media_page
+    bar, height, place = (page._fields[key] for key in ("playback_progress_enabled", "playback_progress_height", "position"))
+    place.show("Top Right")
+    bar.show(False)
+    tab.flush_pending_changes()
+    bar.show(True)
+    tab.flush_pending_changes()
+    assert height.widget.isEnabledTo(page.widget)
+    place.show(CUSTOM_POSITION_OPTION_LABEL)
+    tab.flush_pending_changes()
+    bar.show(False)
+    bar.show(True)
+    assert not height.widget.isEnabledTo(page.widget)
+
+
+def test_a_player_this_system_does_not_have_is_kept_and_named(tab, store):
+    page = tab.media_page
+    player, volume = page._fields["provider"], page._fields["spotify_volume_enabled"].widget
+    store.set("widgets.media.provider", "of another system")
+    tab.load_from_settings()
+    assert player.said() == "of another system" and "of another system" in player.widget.currentText()
+    assert page.changed == {} and not volume.isEnabledTo(page.widget)
+    page._fields["show_album"].show(not page._fields["show_album"].said())
+    tab.flush_pending_changes()
+    assert store.get("widgets.media.provider") == "of another system"
+    player.show("spotify")
+    assert volume.isEnabledTo(page.widget) and player.widget.findData("of another system") < 0
+
+
+@pytest.mark.parametrize("key, attr, stored", [
+    (control.key, attr, stored)
+    for keys, attr, values in (
+        ("font_size", "font_size", (4, 9, 19.6, "21", 200, 900, "wide")),
+        ("artwork_size", "artwork_size", (10, 60, 400, 900, None)),
+        ("playback_progress_height", "playback_progress_height", (1, 6.7, 40)),
+        ("spotify_volume_border_width_px", "app_volume_border_width_px", (-1, 3.25, 99)),
+        ("mute_button_enabled", "system_mute_enabled", ("yes", "rubbish", [1])),
+        ("provider", "provider", ("SPOTIFY", "of another system", "")))
+    for control in MEDIA.page_controls if control.key == keys for stored in values])
+def test_medias_card_draws_what_its_page_says(tab, store, key, attr, stored):
+    """One reading: the page shows the same number, only held in its own box, and reading it writes nothing."""
+    from rendering.quick.widgets.media import MediaPresentationConfig
+
+    control = next(control for control in MEDIA.page_controls if control.key == key)
+    store.set(f"widgets.media.{key}", stored)
+    widgets = store.get("widgets")
+    tab.load_from_settings()
+    drawn = getattr(MediaPresentationConfig.from_mapping(widgets["media"]), attr)
+    assert drawn == MEDIA.read(widgets)[key] == MEDIA.value(widgets, key)
+    said = tab.media_page.field(key).said()
+    if isinstance(control, Slider):
+        places = 0 if control.integer else control.decimals
+        assert said == pytest.approx(max(control.low, min(control.high, round(drawn, places))), abs=10.0 ** -places)
+        low = control.low if control.admission_low is None else control.admission_low
+        high = control.high if control.admission_high is None else control.admission_high
+        assert low <= drawn <= high
+        if isinstance(stored, (int, float)) and low <= stored <= high:
+            assert abs(drawn - stored) <= 0.5                   # beyond the box but not beyond the card: drawn as stored
+    else:
+        assert said == drawn
+    tab.flush_pending_changes(force=True)
+    assert store.get(f"widgets.media.{key}") == stored
+
+
+def test_each_of_medias_settings_reaches_its_own_place_on_the_card_and_no_other():
+    from rendering.quick.widgets.media import MediaPresentationConfig
+
+    own = {"color": "text_color", "bg_color": "background_color", "bg_opacity": "background_opacity",
+           "mute_button_enabled": "system_mute_enabled"}
+    first, plain = MEDIA.read({}), vars(MediaPresentationConfig.from_mapping({}))
+    moved_by: dict[str, str] = {}
+    for control in (*MEDIA.page_controls, *MEDIA.offpage):
+        if control.key in ("enabled", "surface_material"):      # the family's switch, and the frame every card has
+            continue
+        value = _another(control, first[control.key])
+        now = vars(MediaPresentationConfig.from_mapping({control.key: value}))
+        place = own.get(control.key, control.key.replace("spotify_volume", "app_volume"))
+        assert now[place] == (tuple(value) if isinstance(control, Colour) else value), control.key
+        for field in (field for field in now if now[field] != plain[field]):
+            assert moved_by.setdefault(field, control.key) == control.key, field
+    assert set(plain) - set(moved_by) == {"widget_id", "controls_surface_material"}         # the bar's is a shared choice
+
+
+def test_every_reader_of_medias_player_takes_the_one_reading():
+    from core.settings.widget_family_catalog import given_widget_names
+    from rendering import widget_runtime_services as services
+    from rendering.quick.widgets.logos import provider_logo, widget_logo
+
+    for stored in ("MUSICBEE", " musicbee ", None, "of another system"):
+        widgets = {"media": {"provider": stored}}
+        player = MEDIA.read(widgets)["provider"]
+        assert services._media_provider(widgets) == player
+        assert widget_logo("media", widgets, (0, 0, 0, 255)) == provider_logo(player)
+        assert given_widget_names(widgets) == given_widget_names({"media": {"provider": player}})
+
+
+def test_an_own_style_of_a_broken_value_is_what_the_card_draws():
+    from ui.studio.appearance.own_styles import _general_styles
+
+    said = dict(_general_styles({"media": {"spotify_volume_border_width_px": 90}}))
+    assert said["widgets.roles.media.volume.outline.width"] == 8.0
+    assert "widgets.roles.media.volume.outline.width" not in dict(
+        _general_styles({"media": {"spotify_volume_border_width_px": "rubbish"}}))

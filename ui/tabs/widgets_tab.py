@@ -7,9 +7,8 @@ Allows users to configure overlay widgets:
 - Media/Spotify widget
 - Reddit widget
 
-Per-widget UI, load, and save logic is delegated to extraction modules:
-  widgets_tab_clock.py, widgets_tab_weather.py, widgets_tab_media.py,
-  widgets_tab_reddit.py
+A widget with a spec (core/settings/widget_settings.py) has its page from it (spec_page.py); the others' pages, with
+their load and save, are widgets_tab_<widget>.py.
 """
 import time
 from typing import Optional, Dict, Any, Mapping
@@ -82,7 +81,7 @@ from ui.tabs.widget_surface_material_row import drop_surface_material_rows
 
 _WIDGET_MODULE_ROW_MIN_WIDTH = 220
 from ui.styled_popup import StyledPopup
-from ui.widget_stack_predictor import WidgetType, get_position_status_for_widget
+from ui.widget_stack_predictor import WidgetType, build_widget_estimates, get_position_status_for_widget
 from widgets.timezone_utils import get_local_timezone, get_common_timezones
 
 logger = get_logger(__name__)
@@ -1447,12 +1446,13 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
     def _update_stack_status(self) -> None:
         """Update all widget stack status labels based on current settings.
         
-        This is called when any position combo changes. It recalculates
-        stacking predictions for all widgets and updates their status labels.
+        This is called when any position combo changes, and at every change of a page whose spec
+        says its card stands in line: the cards are estimated once for all the labels.
         """
         try:
             # Build current settings from UI state (not saved yet)
             widgets_config = self._build_current_widgets_config()
+            estimates = build_widget_estimates(widgets_config, defaults=self._widget_defaults)
 
             for target in collect_widget_stack_status_targets(self):
                 status_label = target.status_label
@@ -1465,6 +1465,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
                     target.position_value,
                     target.monitor_value,
                     defaults=self._widget_defaults,
+                    estimates=estimates,
                 )
                 
                 if message:

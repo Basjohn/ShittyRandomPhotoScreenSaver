@@ -108,7 +108,7 @@ def test_custom_child_geometry_stays_on_one_session_owner_and_is_event_driven() 
     clock_digital_qml = _text("rendering/quick/qml/ClockDigitalFace.qml")
     descriptors = _text("rendering/widget_descriptors.py")
     general_settings = _text("ui/tabs/widgets_tab_defaults.py")
-    media_settings = _text("ui/tabs/widgets_tab_media.py")
+    media_settings = _text("core/settings/widget_settings.py")
     steam_settings = _text("ui/tabs/widgets_tab_steam.py")
 
     assert 'CUSTOM_CHILD_GEOMETRY_PAYLOAD_KEY = "child_geometry"' in child

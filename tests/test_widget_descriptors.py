@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from core.settings.defaults import get_default_settings
+from core.settings.widget_settings import MEDIA
 from rendering.widget_descriptors import (
     CUSTOM_POSITION_OPTION_LABEL,
     WidgetSettingsSectionDescriptor,
@@ -73,10 +74,9 @@ def test_widget_settings_section_descriptors_capture_loader_routing():
     gmail = next(item for item in descriptors if item.section_id == "gmail")
     defaults = next(item for item in descriptors if item.section_id == "defaults")
 
-    assert media.loader_module == "ui.tabs.widgets_tab_media"
-    assert media.loader_name == "load_media_settings"
-    assert media.loader_guard_attrs == ("media_enabled",)
-    assert "media_provider_combo" in media.signal_block_attrs
+    assert media.spec is MEDIA and media.loader_module is None          # its page and its loader come from the spec
+    assert media.loader_guard_attrs == (MEDIA.page_attr,)
+    assert {"media_provider", "media_position", "media_monitor_combo", "media_margin"} <= set(media.signal_block_attrs)
     assert gmail.loader_module == "ui.tabs.widgets_tab_gmail"
     assert gmail.loader_name == "load_gmail_settings"
     assert defaults.loader_module == "ui.tabs.widgets_tab_defaults"
@@ -506,7 +506,6 @@ def test_widget_default_init_descriptors_cover_standard_widgets_tab_attrs():
 
     assert "_clock_color" in attr_names
     assert "_weather_color" in attr_names
-    assert "_media_color" in attr_names
     assert "_reddit_color" in attr_names
     assert "_gmail_color" in attr_names
 

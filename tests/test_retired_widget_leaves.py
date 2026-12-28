@@ -13,6 +13,8 @@ from core.settings.layout_slots import apply_layout_slot, save_layout_slot
 from core.settings.retired_widget_leaves import RETIRED_WIDGET_LEAVES, drop_retired_widget_leaves
 from core.settings.settings_manager import SettingsManager
 from core.settings.sst_io import import_from_sst
+from core.settings.surface_materials import SURFACE_MATERIALS
+from rendering.quick.widgets.surface_material import resolve_media_controls_surface_mode
 
 HELD = {(name, key) for name, retired in RETIRED_WIDGET_LEAVES.items() for key in retired}
 
@@ -88,3 +90,76 @@ def test_an_older_settings_file_brings_none(tmp_path, merge):
     widgets = manager.get("widgets")
     assert widgets["friend_pulse"]["preferred_width"] == 612
     assert _held(widgets) == set() and _held(widgets["layout_slots"]["slots"]["1"]["widgets"]) == set()
+
+
+# The Media bar's surface: the one of them that says something ----------------------------------------------------------
+
+THEN, NOW = "controls_surface_material", "media_controls_surface_mode"
+
+
+def _older_bar(said, now=None) -> dict:
+    """An older profile: no present key unless ``now`` says one, and a layout that somebody wrote the older one into."""
+    widgets = deepcopy(DEFAULT_SETTINGS["widgets"])
+    del widgets["global"][NOW]
+    if now is not None:
+        widgets["global"][NOW] = now
+    if said is not None:
+        widgets["media"][THEN] = said
+    widgets["layout_slots"] = save_layout_slot(widgets, "1")["layout_slots"]
+    widgets["layout_slots"]["slots"]["1"]["widgets"]["media"][THEN] = "normal"
+    return widgets
+
+
+def _drawn_then(widgets) -> str:
+    """The bar's surface as it was read while both keys were: the present key, else the older one."""
+    said = str(widgets["global"].get(NOW, widgets["media"].get(THEN, "inherit")) or "inherit").strip().lower()
+    said = "normal" if said == "flat" else said
+    return said if said in SURFACE_MATERIALS else "inherit"
+
+
+BARS = [(None, None), ("normal", None), ("flat", None), (" Normal ", None), ("glass", None), ("inherit", None),
+        ("of another version", None), (None, "glass"), ("normal", "inherit"), ("inherit", "normal"), ("normal", "mica")]
+
+
+@pytest.mark.parametrize("said, now", BARS)
+def test_the_older_choice_of_the_bars_surface_is_kept_at_the_load_and_moved_once(tmp_path, said, now):
+    older, name = _older_bar(said, now), f"bar_{uuid.uuid4().hex}"
+    manager = _load(tmp_path, name)
+    manager._settings.setValue("widgets", older)
+    assert manager._settings.sync(wait=True)
+
+    manager = _load(tmp_path, name)
+    widgets = manager.get("widgets")
+    seen = _drawn_then(older)
+    assert resolve_media_controls_surface_mode(widgets) == seen == widgets["global"][NOW]
+    assert THEN not in widgets["media"] and _held(widgets["layout_slots"]["slots"]["1"]["widgets"]) == set()
+    loaded = apply_layout_slot(widgets, "1")                    # a layout never said what surface the bar has
+    assert resolve_media_controls_surface_mode(loaded) == seen and THEN not in loaded["media"]
+    assert manager.flush(timeout=5.0)
+
+    other = "glass" if seen != "glass" else "inherit"           # chosen now: no later start gives the older one back
+    manager.set(f"widgets.global.{NOW}", other)
+    assert manager.flush(timeout=5.0)
+    assert _load(tmp_path, name).get(f"widgets.global.{NOW}") == other
+
+
+@pytest.mark.parametrize("merge", (True, False))
+@pytest.mark.parametrize("said, now", BARS)
+def test_an_older_settings_file_says_the_bars_surface_as_it_did(tmp_path, said, now, merge):
+    older = _older_bar(said, now)
+    path = tmp_path / "older.sst"
+    path.write_text(json.dumps({"settings_version": 2, "snapshot": {"widgets": older}}), encoding="utf-8")
+    manager = _load(tmp_path, f"bar_{uuid.uuid4().hex}")
+    assert import_from_sst(manager, str(path), merge=merge) is True
+    widgets = manager.get("widgets")
+    assert resolve_media_controls_surface_mode(widgets) == _drawn_then(older) and THEN not in widgets["media"]
+
+
+def test_a_file_that_says_nothing_of_the_bar_leaves_the_users_choice(tmp_path):
+    path = tmp_path / "part.sst"
+    path.write_text(json.dumps({"settings_version": 2, "snapshot": {"widgets": {"media": {THEN: "inherit"}}}}),
+                    encoding="utf-8")
+    manager = _load(tmp_path, f"bar_{uuid.uuid4().hex}")
+    manager.set(f"widgets.global.{NOW}", "glass")
+    assert import_from_sst(manager, str(path), merge=True) is True
+    assert manager.get(f"widgets.global.{NOW}") == "glass"

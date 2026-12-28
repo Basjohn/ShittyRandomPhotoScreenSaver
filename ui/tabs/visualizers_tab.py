@@ -63,7 +63,7 @@ from ui.tabs.visualizer_settings_context import (
     VisualizerSettingsContextMixin,
 )
 from ui.tabs.visualizers_fullscreen_page import FULLSCREEN_BUCKET_SCOPE, FullscreenModePage
-from ui.tabs.widgets_tab_media import (
+from ui.tabs.visualizers_page_settings import (
     _install_visualizer_body_host,
     _update_visualizers_enabled_visibility,
     load_visualizer_settings,

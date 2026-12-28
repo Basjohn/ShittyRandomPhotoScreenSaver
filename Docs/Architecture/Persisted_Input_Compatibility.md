@@ -101,6 +101,13 @@ without the safe path below.
   writes its defaults back, and the next load here drops them again. *Blocked:* dropping them from the cards alone (a
   stored layout would put them back in the middle of a session, and closing Settings would rebuild the displays for a
   setting nobody reads). Tests: `tests/test_retired_widget_leaves.py`.
+- **The Media bar's surface has one key (28 Dec 2026).** `widgets.media.controls_surface_material` counted wherever
+  `widgets.global.media_controls_surface_mode` was absent, so it was migrated at every read. The present key has its
+  default now, and the same step says the older choice in it first (`_bar_surface_moved`), only where the present key is
+  absent and the older one names a surface (`flat` is Normal); then the older leaf goes. "Inherit" is what the default
+  says and is not written, so a file that holds only that leaves the user's choice alone. A layout never carried the
+  leaf: one written into it by hand is dropped, not moved. *Blocked:* the default alone (it would hide the older choice
+  and change what the user sees), and reading the older leaf again beside it. Tests: the same file.
 - **Two themes become one (bridge, 22 Dec 2026, `[~]`).** `ui.settings_theme_selection`, `ui.theme_favourites` and the
   `widget_theme` root (`selected_id`, `keep_synced`, `custom`) are replaced by the `appearance` root. A profile that has
   an older key (`core/settings/older_theme_input_compat.py`) and no `appearance` root is converted once, in the
