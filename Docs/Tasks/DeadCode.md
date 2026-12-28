@@ -54,7 +54,7 @@ below.
   - `tools/labs/extruded_bubble_lab.py` goes too: the core draws its scenes now, and it feeds the bubbles' programs
     neither opacity nor lens radii, so it no longer shows what the product draws.
 - [ ] **5. The largest owners get smaller** ([B5](../Audits/Code_Audit_Python_2026-12-24.md)). The display manager is
-  done: 1,103 lines after 7,420. It holds the list of displays, their birth, their end and the pictures handed to
+  done: 1,049 lines after 7,840. It holds the list of displays, their birth, their end and the pictures handed to
   them. Every other part is a module of `engine/` whose first lines say what it owns, and `display_connections.py` ties
   what a display asks for to the part that does it. Next: the Visualizer's owner
   (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`, 3,427 lines). The [player's
@@ -63,10 +63,21 @@ below.
 - [ ] **The bridge for old Media Center Feeds snapshots** (`core/feeds/mc_snapshot_bridge.py`, 111 lines and its tests):
   [its page](../Architecture/Persisted_Input_Compatibility.md) gave it until one release after 5.0.8, and 5.2.1 is out.
   Only the operator closes such a horizon, so it goes on their word.
-- [ ] <a id="manager-audit"></a>**After box 5, once:** the auditor of complex work reads `engine/display_manager.py`
-  whole, on extra effort (operator, 28 Dec: "ONLY Once completely done with display manager's dead code"). That is when
-  every part with an owner of its own is out of it and merged, and nothing in it is without a caller. Then its findings,
-  and the search for dead code goes on elsewhere.
+- [x] <a id="manager-audit"></a>**After box 5, once: `engine/display_manager.py` read whole** by the auditor of complex
+  work (operator, 28 Dec). It found six faults that one display of several brings on the others, or that need three
+  displays; all are mended (`tests/test_display_faults.py`, each broken once to see its test fail). The displays' end
+  was right.
+- [ ] <a id="after-the-manager"></a>**What that audit found needless, in this order:**
+  1. The Visualizer's record (`_quick_visualizer_owner`, `_quick_visualizer_unit`) moves from the manager into
+     `engine/visualizer_admission.py`, its only writer, under public names. 58 of the 239 reads of the manager's private
+     names are of these two, and the player's hand-over [needs it](../Future_Work/ShittyMusicPlayer/Hosts.md). Before
+     the Visualizer's owner is cut.
+  2. The widgets the displays show become the store's frozen root. Four modules patch the held copy by hand today
+     (`_widgets_config_snapshot`), and `layout_shown` is there because of it.
+  3. Small ones: `pause.power_on` says what `pause.state` says; `current_images` what `startup_reveal.wallpaper_screens`
+     says; the `getattr` guards that only stand-ins in tests need (`describe_display_states`,
+     `snapshot_processing_descriptors`, `set_settings_session_lowered`); whether the expanded view's coordinator still
+     has to be told in `retire_runtime`, for `owner_retired` has run by then and no test misses it.
 - [ ] <a id="test-audit"></a>**After that audit, once: the tests and the tools** (operator, 28 Dec: "given how much dead
   code you've removed I am suspicious much of it probably just kept dead code asserted"). One usual auditor, high
   effort, which only reports. In this order: tests that hold nothing a user or the code depends on (what is gone, a

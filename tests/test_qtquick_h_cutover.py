@@ -1039,7 +1039,6 @@ def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app
             )
             self.retirement_qobject = QObject()
             self.retirement_owner = SimpleNamespace(screen_index=screen_index)
-            self.clear_calls = 0
             self.quiesce_calls = 0
             self.transitions = []
             self._running_request = None
@@ -1089,10 +1088,6 @@ def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app
 
         def runtime_retirement_roots(self):
             return ((self.retirement_qobject,), (self.retirement_owner,))
-
-        def clear(self) -> None:
-            self.clear_calls += 1
-            self.runtime.scene_controller.presentation_image = None
 
         def quiesce(self) -> None:
             self.quiesce_calls += 1
@@ -1198,10 +1193,7 @@ def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app
         assert manager.has_transition_work_pending() is False
         manager.quiesce_all()
         assert [unit.quiesce_calls for unit in manager.displays] == [1, 1]
-        manager.clear_all()
-        assert [unit.clear_calls for unit in manager.displays] == [1, 1]
-        assert manager.current_images == {}
-        manager.displays[1].runtime.scene_controller.presentation_image = object()
+        manager.current_images.clear()              # the displays still show theirs
         assert manager.has_presented_image() is True
         with pytest.raises(IndexError):
             manager.present_processed_presentation_image(

@@ -309,7 +309,7 @@ def worker(monkeypatch):
 def test_the_covered_display_is_an_ordinary_destination_of_the_batch(worker, same_image, covered):
     manager = _manager(current={0: "a", 1: "b"}, covered=covered)
     engine = _engine(manager, same_image=same_image, queue=[_meta("next1")])
-    engine._display_image_history.append([_meta("a"), _meta("b")])
+    engine._display_image_history.append({0: _meta("a"), 1: _meta("b")})
     manager.set_transition_work_pending(True)        # the engine's claim (``_try_begin_image_change_work``)
     assert manager.image_batch.expected == {0, 1}
     assert manager.image_batch.crossfade_screens == (frozenset() if covered is None else {covered})
@@ -321,7 +321,7 @@ def test_the_covered_display_is_an_ordinary_destination_of_the_batch(worker, sam
     assert len(engine.pulled) == (0 if same_image else 1)
     assert sorted(manager.presented) == [0, 1] and manager.current_images[1] != "b"
     assert manager.idle == [True] and not manager.image_batch.is_open
-    assert len(engine._display_image_history[-1]) == 2 and engine._display_image_history[-1][1].name != "b"
+    assert list(engine._display_image_history[-1]) == [0, 1] and engine._display_image_history[-1][1].name != "b"
 
 
 # --- paused (Pause_Controls_and_Hidden_Work.md decision 3): every display crossfades, the batch's own timing --------

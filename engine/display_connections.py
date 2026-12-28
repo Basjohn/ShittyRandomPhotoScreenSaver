@@ -31,6 +31,9 @@ def connect_display(manager: Any, unit: QuickDisplayUnit, startup_generation: in
     def input_to(asked: Callable[..., Any]) -> Callable[..., None]:
         return lambda display, *args: pass_input(manager, display, asked, display, *args)
 
+    index = int(unit.screen_index)              # its end first: whatever fails from here on, the manager hears of that
+    runtime.retirement_completed.connect(lambda _generation: manager._on_quick_runtime_retired(index))
+
     # The engine's -----------------------------------------------------------------------------------------------------
     for signal, asked in (
         (runtime.exit_requested, manager._on_exit_requested),
@@ -112,8 +115,6 @@ def connect_display(manager: Any, unit: QuickDisplayUnit, startup_generation: in
         display, readiness, startup_generation))
     on(runtime.display_identity_changed, lambda display, _identity: display.reanchor_for_current_bounds())
     runtime.topology_loss_detected.connect(lambda _loss: manager.monitor_watch.look_again("quick_binding_loss"))
-    index = int(unit.screen_index)
-    runtime.retirement_completed.connect(lambda _generation: manager._on_quick_runtime_retired(index))
 
 
 def pass_input(manager: Any, unit: QuickDisplayUnit, asked: Callable[..., Any], *args: Any) -> None:

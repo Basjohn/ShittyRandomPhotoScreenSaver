@@ -213,9 +213,6 @@ class QuickDisplayUnit:
 
         return self._runtime.cancel_transition(reason=reason)
 
-    def clear(self) -> None:
-        self._runtime.clear()
-
     def target_size(self) -> QSize:
         return self._runtime.get_target_size()
 
@@ -490,7 +487,12 @@ def create_quick_display_unit(
         ctrl_key,
         runtime.input_controller.set_shared_ctrl_held,
     )
-    presenter = QuickDisplayPresenter(runtime, adapters=adapters)
+    try:
+        presenter = QuickDisplayPresenter(runtime, adapters=adapters)
+    except BaseException:
+        ctrl_coordinator.forget(ctrl_key)
+        runtime.abandon()
+        raise
     return QuickDisplayUnit(
         runtime=runtime,
         presenter=presenter,

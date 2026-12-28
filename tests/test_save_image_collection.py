@@ -80,7 +80,7 @@ def test_engine_saves_the_displayed_file_and_registers_the_collection_without_re
     engine._update_rotation_interval = engine._update_display_mode = engine._update_shuffle_mode = lambda: None
     engine._own_sources_write = None
     engine._current_image = None
-    engine._display_image_history = [[SimpleNamespace(local_path=tmp_path / "left.png"), SimpleNamespace(local_path=source)]]
+    engine._display_image_history = [{0: SimpleNamespace(local_path=tmp_path / "left.png"), 1: SimpleNamespace(local_path=source)}]
     engine.settings_manager = _Settings(
         {"sources.rss_save_directory": "", "sources.folders": ["C:/Pictures"]},
         on_set=lambda key: engine._on_settings_changed(SimpleNamespace(data={"key": key})),

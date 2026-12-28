@@ -257,18 +257,16 @@ def test_runtime_owns_transition_lifecycle_without_renderer_dispatch():
         assert "transition_id in" not in source
 
 
-def test_full_runtime_teardown_never_uses_live_clear_transition_contract():
+def test_a_teardown_fences_its_displays_and_retires_them():
     lifecycle_source = (ROOT / "engine" / "engine_lifecycle.py").read_text(encoding="utf-8")
     teardown_start = lifecycle_source.index("def teardown_display_runtime")
     teardown_source = lifecycle_source[teardown_start:]
-    assert 'getattr(manager, "clear_all"' not in teardown_source
     assert 'getattr(manager, "quiesce_all"' in teardown_source
 
     manager_source = (ROOT / "engine" / "display_manager.py").read_text(encoding="utf-8")
     cleanup_start = manager_source.index("    def cleanup(self) -> None:")
     cleanup_end = manager_source.index("    def retire_runtime(self) -> None:", cleanup_start)
     cleanup_source = manager_source[cleanup_start:cleanup_end]
-    assert "unit.clear()" not in cleanup_source
     assert "self._begin_quick_unit_retirement(unit)" in cleanup_source
 
 
