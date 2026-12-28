@@ -4,7 +4,6 @@ from types import SimpleNamespace
 import pytest
 from PySide6.QtCore import QRect
 
-from engine.display_manager import DisplayManager
 from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner, _DisplayBinding
 from rendering.quick.scene_controller import QuickSceneController
 from tests._display_manager_doubles import bare_display_manager, display_runtime_double, display_unit_double
@@ -59,7 +58,7 @@ def _manager_for_click(*, options=(True, True), moved=True, existing_edit=False)
 @pytest.mark.parametrize("moved,existing_edit", [(True, False), (False, False), (False, True)])
 def test_transfer_click_reuses_session_and_cancels_only_its_failed_new_edit(moved, existing_edit):
     manager, source, calls = _manager_for_click(moved=moved, existing_edit=existing_edit)
-    assert DisplayManager._route_hover_edit_glyph(manager, source, "transfer_right", "spotify_visualizer") == moved
+    assert manager.hover_edit_glyphs.press(source, "transfer_right", "spotify_visualizer") == moved
     assert calls == ["start", ("transfer", 0, "right")] + (["cancel"] if not moved and not existing_edit else [])
     # A click that moved leaves the prepared display to the hop that adopted it; one that did not releases it once.
     assert manager._quick_custom_layout_owner.released == ([] if moved else [True])
@@ -72,29 +71,29 @@ def test_the_hover_arrows_edges_prepare_and_release_and_the_clicks_own_leave_is_
     have released the prepared display before the hop."""
     manager, source, calls = _manager_for_click()
     owner = manager._quick_custom_layout_owner
-    assert DisplayManager._route_hover_transfer_preparation(manager, source, "transfer_right", True)
+    assert manager.hover_edit_glyphs.point_at_arrow(source, "transfer_right", True)
     assert owner.prepared == ["right"]
-    assert DisplayManager._route_hover_transfer_preparation(manager, source, "transfer_right", False)
+    assert manager.hover_edit_glyphs.point_at_arrow(source, "transfer_right", False)
     assert owner.released == [True]
     model = source.runtime.scene_controller.custom_layout_overlay.model
     held = []
 
     def transfer(row, direction):
-        held.append(DisplayManager._route_hover_transfer_preparation(manager, source, "transfer_" + direction, False))
+        held.append(manager.hover_edit_glyphs.point_at_arrow(source, "transfer_" + direction, False))
         return True
     model.transferItem = transfer
-    assert DisplayManager._route_hover_edit_glyph(manager, source, "transfer_right", "spotify_visualizer")
+    assert manager.hover_edit_glyphs.press(source, "transfer_right", "spotify_visualizer")
     assert held == [False] and owner.released == [True]
     # Not the Visualizer's display, or Edit already open: an entry prepares nothing.
     owner.is_active = True
-    assert not DisplayManager._route_hover_transfer_preparation(manager, source, "transfer_left", True)
+    assert not manager.hover_edit_glyphs.point_at_arrow(source, "transfer_left", True)
     assert owner.prepared == ["right"]
 
 
 def test_transfer_exception_cancels_new_edit_and_remains_loud():
     manager, source, calls = _manager_for_click(moved=RuntimeError("transfer failed"))
     with pytest.raises(RuntimeError, match="transfer failed"):
-        DisplayManager._route_hover_edit_glyph(manager, source, "transfer_left", "spotify_visualizer")
+        manager.hover_edit_glyphs.press(source, "transfer_left", "spotify_visualizer")
     assert calls[-1] == "cancel"
 
 
@@ -104,7 +103,7 @@ def test_transfer_exception_cancels_new_edit_and_remains_loud():
 def test_stale_or_ineligible_hover_does_not_enter_edit(options, widget, blocked):
     manager, source, calls = _manager_for_click(options=options)
     source.runtime.scene_controller._input_state.context_menu_active = blocked
-    assert not DisplayManager._route_hover_edit_glyph(manager, source, "transfer_left", widget)
+    assert not manager.hover_edit_glyphs.press(source, "transfer_left", widget)
     assert calls == []
 
 
@@ -137,15 +136,15 @@ def test_manager_projection_follows_current_owner_and_excludes_retired_units(mon
     manager = bare_display_manager(displays=[source, target, retired], _quick_visualizer_unit=source,
                                    _quick_custom_layout_owner=SimpleNamespace(
                                        visualizer_display_transfer_options=lambda unit: resolved.append(unit) or (False, True)))
-    DisplayManager._refresh_quick_visualizer_transfer_glyphs(manager)
+    manager.hover_edit_glyphs.refresh_arrows()
     assert published == [("source", (False, True)), ("target", (False, False))]
     manager._quick_visualizer_unit = target
     published.clear()
-    DisplayManager._refresh_quick_visualizer_transfer_glyphs(manager)
+    manager.hover_edit_glyphs.refresh_arrows()
     assert published == [("source", (False, False)), ("target", (False, True))]
     assert resolved == [source, target]
     manager._quick_visualizer_unit = retired
     published.clear()
-    DisplayManager._refresh_quick_visualizer_transfer_glyphs(manager)
+    manager.hover_edit_glyphs.refresh_arrows()
     assert published == [("source", (False, False)), ("target", (False, False))]
     assert resolved == [source, target]

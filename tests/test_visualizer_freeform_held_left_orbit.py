@@ -3,7 +3,7 @@
 Operator 7 Nov: "Extruded Spectrum does not rotate/orbit with left click held, both it and sphere are supposed to."
 Held-left orbit was admitted only for framed card modes (scene transform + card shell), so a plain left drag on a
 freeform stage did nothing. Real hidden Quick window, real scene controller and DisplayManager's own admission
-projection (``_configure_quick_visualizer_input_admission``); no visible window, no native pointer capture.
+projection (``VisualizerView.admit_input``); no visible window, no native pointer capture.
 """
 from __future__ import annotations
 
@@ -57,23 +57,22 @@ def stage(qt_app, tmp_path, monkeypatch, request):
     unit.attach_visualizer_owner(visualizer)
     manager = bare_display_manager(
         _quick_visualizer_owner=visualizer, _quick_visualizer_unit=unit, _runtime_generation=719,
-        _quick_view_orbit_pending=None, _quick_view_pose_owner=None, _quick_scene_view_gesture=None,
         _widgets_config_snapshot=widgets, settings_manager=settings,
-        _refresh_all_quick_context_menus=lambda: None,
-        _refresh_quick_visualizer_edit_content_envelope=lambda *a: None)
+        _refresh_all_quick_context_menus=lambda: None)
+    manager.visualizer_edit_frame.refresh = lambda *a: None
     _configure_visualizer(visualizer, playing=True)
     visualizer.configure_committed_layout(local_rect=(220., 180., 480., 210.), viewport_extent=(160., 90.))
     visualizer.bind(engine_generation=3, activation_id=5)
     visualizer._apply_resolved_presentation(visualizer._resolve_current_presentation())
     rates = []
-    for signal, callback in [('view_orbit_requested', manager._orbit_quick_visualizer_view),
-                             ('view_orbit_finished', manager._persist_quick_visualizer_view)]:
+    for signal, callback in [('view_orbit_requested', manager.visualizer_view.orbit),
+                             ('view_orbit_finished', manager.visualizer_view.save)]:
         getattr(unit.runtime, signal).connect(
             lambda *args, cb=callback: manager._route_quick_visualizer_input(unit, cb, *args))
     unit.runtime.input_controller.view_orbit_rates_changed.connect(lambda *args: rates.append(args))
     unit.runtime.input_controller.set_interaction_mode_enabled(True)
     # The production mode-capability projection (startup, replacement binds and mode edges).
-    manager._configure_quick_visualizer_input_admission(unit, admitted=True)
+    manager.visualizer_view.admit_input(unit, admitted=True)
     window = unit.runtime.window
 
     class Capture:  # never confine the real desktop pointer
@@ -183,7 +182,7 @@ def test_a_switch_between_the_freeform_modes_ends_a_held_orbit(stage):
     _send(stage, QEvent.Type.MouseMove, p + QPointF(20., 10.), Qt.MouseButton.NoButton, LEFT, NONE)
     assert stage.window._plain_orbit_card is not None and stage.controller._view_orbit_drag is not None
     stage.visualizer.controller.set_mode(other)                                   # the mode edge
-    stage.manager._configure_quick_visualizer_input_admission(stage.unit, admitted=True)
+    stage.manager.visualizer_view.admit_input(stage.unit, admitted=True)
     assert 'mode' in cancels, 'the switch did not end the held orbit'
     assert stage.window._plain_orbit_card is None and stage.controller._view_orbit_drag is None
     before = view_orbit_values(stage.visualizer.controller.presentation_state, other)
@@ -201,6 +200,6 @@ def test_a_projection_for_the_same_freeform_mode_keeps_the_held_orbit(stage):
     p = _centre(stage)
     _send(stage, QEvent.Type.MouseButtonPress, p, LEFT, LEFT, NONE)
     _send(stage, QEvent.Type.MouseMove, p + QPointF(20., 10.), Qt.MouseButton.NoButton, LEFT, NONE)
-    stage.manager._configure_quick_visualizer_input_admission(stage.unit, admitted=True)
+    stage.manager.visualizer_view.admit_input(stage.unit, admitted=True)
     assert cancels == [] and stage.window._plain_orbit_card is not None
     _send(stage, QEvent.Type.MouseButtonRelease, p + QPointF(20., 10.), LEFT, Qt.MouseButton.NoButton, NONE)

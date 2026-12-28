@@ -497,8 +497,10 @@ player's window needs a session without one, which is SMP's own step and not a c
   the manager holds. Next, in this order: links (B4); the pause look (its fade, pulse, dim and lift touch the rest only
   through live units, the generation and the input hold); the start-up reveal. The Visualizer's part follows A4.
 - **State, 28 Dec:** the pause look (`engine/paused_overlay.py`), the start-up reveal (`engine/startup_reveal.py`), the
-  change of the wallpaper (`engine/image_batch.py`), its warm-up (`engine/transition_warmup.py`) and the watch over the
-  monitors (`engine/monitor_watch.py`) are owners now.
+  change of the wallpaper (`engine/image_batch.py`), its warm-up (`engine/transition_warmup.py`), the watch over the
+  monitors (`engine/monitor_watch.py`), the Visualizer's view (`engine/visualizer_view.py`), Edit's frame around it
+  (`engine/visualizer_edit_frame.py`) and the edit glyphs under the pointer (`engine/hover_edit_glyphs.py`) are owners
+  now; what Edit and the expanded view are doing is asked in `engine/edit_state.py`.
 - **Gain** clarity; no speed. **Risk** medium: timers and generation checks. **Size** L in all, M for the pause look.
   Not urgent. SMP needs only B4.
 

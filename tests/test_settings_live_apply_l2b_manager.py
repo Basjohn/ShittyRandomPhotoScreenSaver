@@ -231,7 +231,7 @@ def test_the_ordinary_completion_runs_the_shared_work_and_announces_to_a_takeove
     manager = two_displays
     seen: list[str] = []
     monkeypatch.setattr(manager, "_refresh_all_quick_context_menus", lambda: seen.append("menus"))
-    monkeypatch.setattr(manager, "_refresh_quick_visualizer_edit_content_envelope", lambda: seen.append("envelope"))
+    monkeypatch.setattr(manager.visualizer_edit_frame, "refresh", lambda: seen.append("envelope"))
     monkeypatch.setattr(manager, "_announce_expanded_overlay_preset", lambda: seen.append("announce"))
     manager._expanded_display_coordinator = SimpleNamespace(mode_activated=lambda: seen.append("mode_activated"))
     mode, _mine, _theirs = _two_modes()
@@ -241,9 +241,9 @@ def test_the_ordinary_completion_runs_the_shared_work_and_announces_to_a_takeove
                              target_index=0, custom_presets_changed=False)
     persisted: list = []
     manager.settings_manager.replace_visualizer_runtime_preset_state = lambda config, presets: persisted.append(config)
-    manager._quick_view_orbit_pending = ("x", {"a": 1.0})
+    manager.visualizer_view._unsaved = (owner, "x", {"a": 1.0})
     manager._complete_quick_visualizer_preset_change(mode, expected_owner=owner, target=target)
-    assert len(persisted) == 1 and manager._quick_view_orbit_pending is None
+    assert len(persisted) == 1 and manager.visualizer_view._unsaved is None
     assert seen == ["menus", "envelope", "announce", "mode_activated"]
 
 

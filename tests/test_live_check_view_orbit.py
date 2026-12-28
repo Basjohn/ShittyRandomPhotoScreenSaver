@@ -27,10 +27,10 @@ def test_the_two_times_parse_in_order_and_are_forwarded_to_the_runner(tmp_path):
 
 def _state(commit_ms: float, *, reset_commits: bool = True) -> dict:
     ms = 1_000_000
-    calls = [{"call": "_write_quick_visualizer_view", "gesture": "orbit", "depth": 0, "begin_ns": 100 * ms,
+    calls = [{"call": "store", "gesture": "orbit", "depth": 0, "begin_ns": 100 * ms,
               "end_ns": int((100 + commit_ms) * ms), "ms": commit_ms}]
     if reset_commits:
-        calls.append({"call": "_write_quick_visualizer_view", "gesture": "reset", "depth": 0, "begin_ns": 300 * ms,
+        calls.append({"call": "store", "gesture": "reset", "depth": 0, "begin_ns": 300 * ms,
                       "end_ns": 302 * ms, "ms": 2.0})
     return {"gestures": [{"kind": "orbit", "fired_at": 1.0}, {"kind": "reset", "fired_at": 3.0}], "calls": calls,
             "events": [{"event": "exit_after_stop"}]}
@@ -67,25 +67,27 @@ def _fakes():
         view_orbit_finished = Signal()
         view_camera_reset_requested = Signal()
 
+    class _View:
+        # As the product (18 Dec): each gesture writes the view and refreshes no context menu.
+        def save(self, *, settle_motion=True):
+            self.store("mode", {})
+
+        def reset(self):
+            self.store("mode", {})
+
+        def store(self, mode_id, values):
+            time.sleep(0.001)
+            return {}
+
     class _Manager:
         def __init__(self):
             self.steps = []
+            self.visualizer_view = _View()
             self.runtime = _Runtime()
             self.displays = [SimpleNamespace(is_retired=False, runtime=self.runtime)]
             self.runtime.view_orbit_requested.connect(lambda *step: self.steps.append(step))
-            self.runtime.view_orbit_finished.connect(lambda: self._persist_quick_visualizer_view())
-            self.runtime.view_camera_reset_requested.connect(lambda: self._reset_quick_visualizer_camera())
-
-        # As the product (18 Dec): each gesture writes the view and refreshes no context menu.
-        def _persist_quick_visualizer_view(self, *, settle_motion=True):
-            self._write_quick_visualizer_view("mode", {})
-
-        def _reset_quick_visualizer_camera(self):
-            self._write_quick_visualizer_view("mode", {})
-
-        def _write_quick_visualizer_view(self, mode_id, values):
-            time.sleep(0.001)
-            return {}
+            self.runtime.view_orbit_finished.connect(lambda: self.visualizer_view.save())
+            self.runtime.view_camera_reset_requested.connect(lambda: self.visualizer_view.reset())
 
         def _refresh_all_quick_context_menus(self):
             time.sleep(0.002)
@@ -104,35 +106,36 @@ def _fakes():
         def _freeze_revealed_generation(self):
             return None
 
-    return _Engine, _Manager
+    return _Engine, _Manager, _View
 
 
 @pytest.mark.qt
 def test_the_orbit_and_the_reset_go_through_the_runtime_signals_and_time_each_write(qt_app, qtbot, monkeypatch,
                                                                                    tmp_path):
-    engine_class, manager_class = _fakes()
+    engine_class, manager_class, view_class = _fakes()
     # The reset comes 1.45 s after the orbit: both are timed from `began`, so a GUI stall at the orbit's start (a full
     # run's earlier modules) once let the 0.4 s reset land mid-drag, with 4 of the 12 steps delivered.
     driver = view_orbit.ViewOrbitDriver([0.05, 1.5], began=time.monotonic(), state_path=tmp_path / "view_orbit.json")
-    driver.install(engine_class=engine_class, manager_class=manager_class, patch=monkeypatch.setattr)
+    driver.install(engine_class=engine_class, manager_class=manager_class, view_class=view_class,
+                   patch=monkeypatch.setattr)
     engine = engine_class()
     assert engine.initialize()
     engine._freeze_revealed_generation()
     qtbot.waitUntil(lambda: len(engine.display_manager.steps) == view_orbit.DRAG_STEPS and any(
-        c["call"] == "_write_quick_visualizer_view" and c["gesture"] == "reset" for c in driver.calls), timeout=8000)
+        c["call"] == "store" and c["gesture"] == "reset" for c in driver.calls), timeout=8000)
     assert engine.display_manager.steps == [view_orbit.DRAG_STEP] * view_orbit.DRAG_STEPS
     engine.stop(reason="cli_exit_after")
     state = json.loads((tmp_path / "view_orbit.json").read_text("utf-8"))
     by_gesture = {kind: [(c["call"], c["depth"]) for c in state["calls"] if c["gesture"] == kind]
                   for kind in ("orbit", "reset")}
-    assert by_gesture["orbit"] == [("_write_quick_visualizer_view", 1), ("_persist_quick_visualizer_view", 0)]
-    assert by_gesture["reset"] == [("_write_quick_visualizer_view", 1), ("_reset_quick_visualizer_camera", 0)]
+    assert by_gesture["orbit"] == [("store", 1), ("save", 0)]
+    assert by_gesture["reset"] == [("store", 1), ("reset", 0)]
     around = [min(c["begin_ns"] for c in state["calls"]) - 1, max(c["end_ns"] for c in state["calls"]) + 1]
     summary = view_orbit.analyse_view_orbit(state, {0: around}, late_ms=25.0, returncode=0)
     assert summary["failures"] == []
     # The view write inside the gesture's handler is read as that handler's GUI turn.
     assert [w["call"] for row in summary["gestures"] for w in row["writes"]] == [
-        "_persist_quick_visualizer_view", "_reset_quick_visualizer_camera"]
+        "save", "reset"]
 
 
 def test_the_native_routes_swaps_are_read_and_a_commit_without_swaps_around_it_fails(tmp_path):

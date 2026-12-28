@@ -110,10 +110,9 @@ def test_held_orbit_updates_from_gui_publication_and_audio_only_has_no_observer(
         _quick_visualizer_owner=owner,
         _quick_visualizer_unit=display_unit_double(display_runtime_double(scene_controller=scene)),
         _quick_custom_layout_owner=custom_owner,
-        _quick_view_orbit_pending=None,
     )
     model = CustomLayoutOverlayModel(session=session, display_identity="display:a")
-    model.selection_changed.connect(manager._refresh_quick_visualizer_edit_content_envelope)
+    model.selection_changed.connect(manager.visualizer_edit_frame.refresh)
     resolutions = []
     resolve = framing.resolve_edit_content_envelope
 
@@ -167,7 +166,7 @@ def test_held_orbit_updates_from_gui_publication_and_audio_only_has_no_observer(
         # the edge. Re-arm exactly until a current visible draw is admitted.
         identity.activation_id += 1
         retained[0] = accepted_slot[0] = None
-        manager._refresh_quick_visualizer_edit_content_envelope()
+        manager.visualizer_edit_frame.refresh()
         structural = published[-1][1]
         assert structural["admitted"] is False
         assert structural["mode"] == "extruded_spectrum"
@@ -189,7 +188,7 @@ def test_held_orbit_updates_from_gui_publication_and_audio_only_has_no_observer(
 
         identity.activation_id += 1
         retained[0] = accepted_slot[0] = None
-        manager._refresh_quick_visualizer_edit_content_envelope()
+        manager.visualizer_edit_frame.refresh()
         publish(100.46, empty_bars=True, parameter_changes={
             "extruded_spectrum_reflection": 0.0,
             "extruded_spectrum_shadow_enabled": False,
@@ -203,7 +202,7 @@ def test_held_orbit_updates_from_gui_publication_and_audio_only_has_no_observer(
         })
         assert resolutions == []                 # empty is valid, never an endless audio observer
 
-        manager._set_quick_view_orbit_rates(1.0, 0.0)
+        manager.visualizer_view.set_orbit_rates(1.0, 0.0)
         resolutions.clear()
         publish(100.5)
         first = published[-1][1]
@@ -228,9 +227,9 @@ def test_held_orbit_updates_from_gui_publication_and_audio_only_has_no_observer(
 
         queued = publish(102.5, deliver=False)
         now[0] = 102.75
-        manager._set_quick_view_orbit_rates(-1.0, 0.0)
+        manager.visualizer_view.set_orbit_rates(-1.0, 0.0)
         apply_presentation_vis_mode_kwargs(host, {"extruded_spectrum_depth": 4.0})
-        manager._refresh_quick_visualizer_edit_content_envelope()
+        manager.visualizer_edit_frame.refresh()
         current_authored = published[-1][1]
         qt_app.processEvents()
         accepted = dict(queued.mode_state.parameters)
@@ -239,24 +238,24 @@ def test_held_orbit_updates_from_gui_publication_and_audio_only_has_no_observer(
         assert published[-1][1] != current_authored   # queued snapshot keeps its captured view/shape
 
         stop_view_orbit_motion(host, 102.0)
-        manager._refresh_quick_visualizer_edit_content_envelope()
+        manager.visualizer_edit_frame.refresh()
         resolutions.clear()
         publish(102.5)
         assert resolutions == []
         host._extruded_spectrum_tilt = presentation_setting_range("extruded_spectrum_tilt")[1]
         now[0] = 103.0
-        manager._set_quick_view_orbit_rates(0.0, 1.0)
+        manager.visualizer_view.set_orbit_rates(0.0, 1.0)
         resolutions.clear()
         publish(103.5, parameter_changes={"floor_snapshot": 0.4, "audio_revision": 93})
         publish(104.0, parameter_changes={"floor_snapshot": 0.8, "audio_revision": 94})
         assert len(resolutions) == 1             # first accepted pose only; clamped tilt then stays dormant
         now[0] = 103.0
-        manager._set_quick_view_orbit_rates(1.0, 0.0)
+        manager.visualizer_view.set_orbit_rates(1.0, 0.0)
         custom_owner.is_editing = False
         def closed_item_must_not_be_sampled(_identity):
             raise AssertionError("closed Edit sampled retained renderer input")
         scene.visualizer_item.retained_snapshot = closed_item_must_not_be_sampled
-        manager._refresh_quick_visualizer_edit_content_envelope()
+        manager.visualizer_edit_frame.refresh()
         resolutions.clear()
         publish(103.5)
         assert resolutions == []                 # closed Edit remains dormant even if keys are held
