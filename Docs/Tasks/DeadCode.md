@@ -84,10 +84,6 @@ below.
   - `anchored_allocation` (`rendering/native/scene_targets.py`): R-271's test holds this copy to itself, so it would
     miss the bug's return. The core offers its rule beside `scene_target_next_allocation`, the test asks that, and the
     copy moves into the test. With a build that is due anyway.
-  - `MaterialDriftReference`, `MaterialPaths` and `ProceduralOffsets` (`extruded_bubble_drift_log.py`,
-    `extruded_bubble_material_paths.py`): the CPU reference of the drift solver, asked by six test files. It moves to
-    them; `KnotDecisions` beside it is alive. `tools/eb_logical_cost_probe.py` times it as if the product ran it, and is
-    mended or goes.
   - The numbers in `RibbonSparks` (`core/ribbon_style.py`): made every frame and carried to the drawing, which only asks
     whether they are there. A yes or no does it; with the frame codec's next new schema, whose list of types is never
     renumbered.

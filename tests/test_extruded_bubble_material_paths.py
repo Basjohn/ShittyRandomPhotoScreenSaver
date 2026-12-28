@@ -1,7 +1,7 @@
 """Falsifiers for bounded logical displacement transport, independent of pixels."""
 import numpy as np
 import pytest
-from widgets.spotify_visualizer.extruded_bubble_material_paths import MaterialPaths
+from tests._extruded_bubble_drift_reference import MaterialPaths
 from widgets.spotify_visualizer.extruded_bubble_drift import DRIFT_DIRECTIONS, velocity
 
 DIRECTION=(0.,1.,0.);ACROSS=(1.,0.,0.);DEPTH=(0.,0.,-1.)
