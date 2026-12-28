@@ -63,10 +63,11 @@ class ByDisplay:
 @dataclass(frozen=True)
 class Several:
     """Any number of ``choices``, always in their order; a name that is none of them is ignored. None at all is a choice
-    too."""
+    too. ``names``: what each is called on the page."""
 
     key: str
     choices: tuple[str, ...]
+    names: tuple[str, ...] = ()
     label: str = ""
     tooltip: str = ""
 
@@ -216,6 +217,8 @@ def _names_in(rows: tuple[Row | Rows | Folded, ...]) -> Iterator[str]:
             yield from ("Position", "Display")
         elif isinstance(row, Margin):
             yield "Margin"
+        elif isinstance(row, Own) and isinstance(row.control, Several):
+            yield from row.control.names
         else:
             yield from map(name_of, _controls_of((row,)))
 
@@ -784,9 +787,10 @@ def _own_feed(number: int) -> WidgetSettings:
 
 
 def _news_feed(widget_id: str) -> WidgetSettings:
-    publishers = tuple(provider.provider_id for provider in news_providers_for(widget_id))
+    providers = news_providers_for(widget_id)
+    publishers = Several("providers", tuple(one.provider_id for one in providers), tuple(one.display_name for one in providers))
     return _feed_card(widget_id, news_category(widget_id).label, Folded(f"{_feed_fold(widget_id)}_source", "Sources", (
-        Own(Several("providers", publishers), "ui.tabs.feed_rows:add_publishers"),)), "providers")
+        Own(publishers, "ui.tabs.feed_rows:add_publishers"),)), "providers")
 
 
 OWN_FEEDS = tuple(_own_feed(number) for number in range(1, 5))
