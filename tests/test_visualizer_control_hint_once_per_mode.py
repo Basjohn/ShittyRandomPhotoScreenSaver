@@ -149,7 +149,7 @@ def test_display_manager_hands_every_display_the_sessions_one_set():
         return SimpleNamespace(runtime=SimpleNamespace(scene_controller=scene, input_controller=inputs))
 
     def Manager(mode):
-        return bare_display_manager(_quick_visualizer_owner=visualizer_owner_double(
+        return bare_display_manager(visualizer=visualizer_owner_double(
             VisualizerRuntimeController(runtime_generation=0, initial_mode=mode, engine_factory=lambda _n: None)))
 
     session: set[str] = set()

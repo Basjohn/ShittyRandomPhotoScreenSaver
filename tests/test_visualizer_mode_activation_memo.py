@@ -19,6 +19,7 @@ from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
 from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, is_mode_active
 from core.settings.visualizer_settings_snapshot import ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS
+from tests._display_manager_doubles import admit_double
 
 SECTION = "widgets.spotify_visualizer"
 MODES = tuple(mode for mode in VISUALIZER_MODE_IDS if is_mode_active(mode))
@@ -110,7 +111,7 @@ def test_the_expanded_preset_announce_reads_only_its_keys(tmp_path):
     announced: list[str] = []
     scene = SimpleNamespace(announce_visualizer_preset=lambda name, reveal=False: announced.append(name))
     display = bare_display_manager(settings_manager=manager)
-    display._quick_visualizer_unit = SimpleNamespace(is_retired=False, runtime=SimpleNamespace(scene_controller=scene))
+    admit_double(display, display=SimpleNamespace(is_retired=False, runtime=SimpleNamespace(scene_controller=scene)))
     expected = resolve_active_preset_display_name(manager.get(SECTION))
 
     reads: list[str] = []
@@ -140,7 +141,7 @@ def test_the_expanded_overlays_publish_reads_only_its_keys(tmp_path):
                             set_visualizer_overlay_media_model=lambda _model: None,
                             set_visualizer_overlay_stats_model=lambda _model: None)
     display = bare_display_manager(settings_manager=manager)
-    display._quick_visualizer_unit = SimpleNamespace(is_retired=False, runtime=SimpleNamespace(scene_controller=scene))
+    admit_double(display, display=SimpleNamespace(is_retired=False, runtime=SimpleNamespace(scene_controller=scene)))
     whole = manager.get(SECTION)
 
     reads: list[str] = []

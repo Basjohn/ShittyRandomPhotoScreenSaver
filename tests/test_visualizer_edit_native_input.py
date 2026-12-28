@@ -53,11 +53,11 @@ def edit_scene(qt_app, monkeypatch):
     layout = QuickCustomLayoutOwner(
         settings_manager=settings, participants_provider=lambda: (unit,),
         visualizer_provider=lambda: (visualizer, unit), reload_request=lambda _reason: None,
-        live_config_commit=lambda _config: None,
+        live_config_commit=lambda: None,
     )
     scene = unit.runtime.scene_controller
     window = unit.runtime.window
-    manager = bare_display_manager(_quick_visualizer_owner=visualizer)
+    manager = bare_display_manager(visualizer=visualizer)
     manager.visualizer_edit_frame.refresh = lambda *a: None
     scene.custom_layout_visualizer_orbit_requested.connect(manager.visualizer_view.orbit_by_edit_drag)
     try:

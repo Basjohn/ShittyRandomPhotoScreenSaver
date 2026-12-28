@@ -113,7 +113,7 @@ def test_number_key_slot_load_ends_edit_and_asks_for_the_layout_exactly_once() -
 
     manager = bare_display_manager()
     steps: list[object] = []
-    manager._request_custom_layout_runtime_reload = lambda kind, *, shown=None: steps.append((kind, shown))
+    manager._request_custom_layout_runtime_reload = lambda kind: steps.append((kind, manager.look.held_widgets))
     manager.layout_edit.cancel = lambda **_kw: steps.append("cancel") or True
 
     owner = Mock()
@@ -133,7 +133,7 @@ def test_number_key_slot_load_ends_edit_and_asks_for_the_layout_exactly_once() -
     }
     saved_maps: list[tuple[dict, bool]] = []
     settings = SimpleNamespace(
-        peek_store_key=lambda _key: widgets_map,
+        peek_store_key=lambda _key: widgets_map, get=lambda _key, _default=None: widgets_map,
         set_widgets_map=lambda widgets, *, emit_change=True: (
             saved_maps.append((widgets, emit_change)), steps.append("write")),
         save=Mock(),

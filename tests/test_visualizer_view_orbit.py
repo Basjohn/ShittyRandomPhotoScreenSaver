@@ -247,9 +247,8 @@ def _manager(section, mode="extruded_spectrum"):
 
     controller = SimpleNamespace(mode_id=mode, presentation_state=_host())
     manager = bare_display_manager(
-        _quick_visualizer_owner=visualizer_owner_double(controller),
+        visualizer=visualizer_owner_double(controller),
         settings_manager=_Settings(section),
-        _widgets_config_snapshot={},
         context_menus=dict(refresh_all=lambda: None),
     )
     manager.visualizer_edit_frame.refresh = lambda: None
@@ -303,7 +302,7 @@ def test_the_view_is_saved_once_when_orbiting_stops_never_per_step():
     manager.visualizer_view.save()        # a second release saves nothing
     assert len(manager.settings_manager.writes) == 1
     mode, saved = manager.settings_manager.writes[0]
-    live = view_orbit_values(manager._quick_visualizer_owner.controller.presentation_state, "extruded_spectrum")
+    live = view_orbit_values(manager.visualizer_admission.visualizer.controller.presentation_state, "extruded_spectrum")
     assert {key: saved[key] for key in live} == pytest.approx(live)
     assert mode == "extruded_spectrum"
 
@@ -561,7 +560,7 @@ def test_framed_orbit_settlement_preserves_the_complete_internal_pose():
     mode = 'shockwave_grid'
     section = {**deepcopy(_DEFAULTS), 'mode': mode}
     manager = _manager(section, mode)
-    transform_visualizer_scene(manager._quick_visualizer_owner.controller.presentation_state, mode, {
+    transform_visualizer_scene(manager.visualizer_admission.visualizer.controller.presentation_state, mode, {
         'shockwave_grid_scene_scale': 1.7, 'shockwave_grid_scene_pan_x': .4, 'shockwave_grid_scene_pan_y': -.3,
     })
     manager.visualizer_view.orbit(1., .5)

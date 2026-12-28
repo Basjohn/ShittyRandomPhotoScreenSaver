@@ -16,6 +16,7 @@ import pytest
 from PySide6.QtCore import QCoreApplication
 
 from engine import settings_live_apply as live
+from tests._display_manager_doubles import admit_double
 from tests.test_settings_live_apply_l2b import _card_properties
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_apply_l2b_manager import _two_displays
@@ -60,8 +61,7 @@ def frig(real_rig, monkeypatch, qt_app):  # noqa: F811
 
 
 def _retire_manager(qt_app, manager):
-    manager._quick_visualizer_owner = None
-    manager._quick_visualizer_unit = None
+    admit_double(manager)
     manager._expanded_display_coordinator = None
     if manager.displays:
         manager.cleanup()

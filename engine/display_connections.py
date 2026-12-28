@@ -128,7 +128,7 @@ def pass_touch(manager: Any, unit: QuickDisplayUnit, moves: Callable[..., Any], 
     """The same for what moves its view or its card: one that stands still because nothing plays wakes for it
     (``VisualizerPark.stir``)."""
     def touched() -> None:
-        owner = manager._quick_visualizer_owner
+        owner = manager.visualizer_admission.visualizer
         if owner is not None and not owner.is_retired:
             owner.stir()
         moves(*args)

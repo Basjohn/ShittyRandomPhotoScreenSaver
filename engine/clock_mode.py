@@ -39,12 +39,10 @@ def store_clock_mode(manager: Any, widget_id: str, display_identity: str, mode: 
         return
     mode = normalize_clock_display_mode(mode)
     widgets = settings.get("widgets", {})
-    section = widgets.get(widget_id, {})
     changed: dict[str, Any] = {}
-    modes = with_clock_mode(section.get("display_mode_overrides", {}), display_identity, mode)
+    modes = with_clock_mode(widgets.get(widget_id, {}).get("display_mode_overrides", {}), display_identity, mode)
     if modes is not None:
         changed[f"{widget_id}.display_mode_overrides"] = modes
-        section = {**section, "display_mode_overrides": modes}
     # An open Edit owns the working places. Its overlay takes the double clicks; should one come through, nothing goes
     # past its Save and Cancel.
     if (geometry is not None and is_custom_position_selected_for_widget(widget_id, widgets)
@@ -58,11 +56,6 @@ def store_clock_mode(manager: Any, widget_id: str, display_identity: str, mode: 
         for key, value in changed.items():
             settings.set(f"widgets.{key}", value, emit_change=False)
     settings.save()
-    # What this generation goes by, so that nothing it does later brings the older face back.
-    shown = {**manager._widgets_config_snapshot, widget_id: section}
-    if CUSTOM_LAYOUT_SETTINGS_KEY in changed:
-        shown[CUSTOM_LAYOUT_SETTINGS_KEY] = changed[CUSTOM_LAYOUT_SETTINGS_KEY]
-    manager._widgets_config_snapshot = shown
     logger.info("[CLOCK] %s shows %s on %s%s", widget_id, mode, display_identity,
                 ", with its own place" if CUSTOM_LAYOUT_SETTINGS_KEY in changed else "")
 

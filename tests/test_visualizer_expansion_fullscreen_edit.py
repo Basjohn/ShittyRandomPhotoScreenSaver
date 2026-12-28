@@ -590,7 +590,7 @@ def _manager_host(display, settings):
     edit = _Fullscreen(display, settings)
     visualizer = _VisualizerOwner()
     host = bare_display_manager(
-        _quick_custom_layout_owner=edit.owner, _quick_visualizer_unit=edit.unit, _quick_visualizer_owner=visualizer,
+        _quick_custom_layout_owner=edit.owner, visualizer_on=edit.unit, visualizer=visualizer,
         settings_manager=settings, authored_calls=[], menu_refreshes=[], published=[], settings_emits=[],
         renewal_fades=SimpleNamespace(is_fading_out=False, is_revealing=False),        # running: Edit is admitted
         layout_edit=dict(rest_authored_layout=lambda: host.authored_calls.append(False),
@@ -616,7 +616,7 @@ def _expanded(host, visualizer):
 
     coordinator = host._expanded_display_coordinator
     coordinator.generation_ready()
-    assert coordinator.glyph_pressed(host._quick_visualizer_unit, True)
+    assert coordinator.glyph_pressed(host.visualizer_admission.display, True)
     assert coordinator.phase is Phase.EXPANDED and visualizer.calls == [(True, True)]
     return coordinator
 

@@ -22,6 +22,7 @@ import pytest
 
 from engine import settings_live_apply as live
 from engine import settings_session as s
+from tests._display_manager_doubles import admit_double
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_apply_l2b_manager import two_displays  # noqa: F401  (fixture)
 from tests.test_settings_live_mode_switch_l3d import _real_owner, rrig  # noqa: F401  (fixture)
@@ -129,7 +130,7 @@ def _overlay_session(m):
     target = _other_style(start)
     m.rig.manager.set(_OVERLAYS, {**overlays, "display_style": target, "font_size": int(overlays["font_size"]) + 3})
     _deliver()
-    assert m.manager._quick_visualizer_owner is m.owner and m.owner.session_parked      # held while parked
+    assert m.manager.visualizer_admission.visualizer is m.owner and m.owner.session_parked      # held while parked
     _close(m.rig)
     return start, target
 
@@ -149,7 +150,7 @@ def test_the_close_admits_a_fresh_owner_that_ends_in_the_style_a_fresh_start_res
     m = rrig
     styled_at_start = len(m.owner.styles or [])
     _start, target = _overlay_session(m)
-    new = m.manager._quick_visualizer_owner
+    new = m.manager.visualizer_admission.visualizer
     assert m.rig.stops == [] and m.rig.engine.display_manager is m.manager and new is not m.owner and m.owner.is_retired
     fresh_style, fresh_config = _fresh_start_overlays(m.rig)
     assert fresh_style == target
@@ -166,7 +167,7 @@ def test_negative_control_without_any_overlays_publish_the_scene_keeps_the_old_c
     monkeypatch.setattr(type(m.manager.expanded_overlays), "publish", lambda self: None)
     _start, _target = _overlay_session(m)
     assert m.rig.stops == []
-    new = m.manager._quick_visualizer_owner
+    new = m.manager.visualizer_admission.visualizer
     _style, fresh_config = _fresh_start_overlays(m.rig)
     scene = m.manager.displays[0].runtime.scene_controller
     assert dict(scene._visualizer_overlay_config) != dict(fresh_config)
@@ -184,7 +185,7 @@ def test_negative_control_an_overlays_publish_before_the_unpark_styles_a_parked_
 
     monkeypatch.setattr(type(m.manager.renewal), "renew", early)
     _overlay_session(m)
-    new = m.manager._quick_visualizer_owner
+    new = m.manager.visualizer_admission.visualizer
     assert new.styles and new.styles[0][1] is True                           # the style reached a parked owner
 
 
@@ -196,13 +197,11 @@ def test_direct_overlay_event_publishes_all_options_without_a_session(real_rig, 
     try:
         owner = _styled_owner(manager, str(rig.manager.get(f"{_SECTION}.mode")),
                               _fresh_start_overlays(rig)[0])
-        manager._quick_visualizer_owner = owner
-        manager._quick_visualizer_unit = manager.displays[0]
+        admit_double(manager, owner, manager.displays[0])
         overlays = dict(rig.manager.get(_OVERLAYS))
         rig.manager.set(_OVERLAYS, {**overlays, "font_size": int(overlays["font_size"]) + 3})
         ScreensaverEngine._on_settings_changed(rig.engine, SimpleNamespace(data={"key": key}))
         scene = manager.displays[0].runtime.scene_controller
         assert dict(scene._visualizer_overlay_config) == dict(_fresh_start_overlays(rig)[1])
     finally:
-        manager._quick_visualizer_owner = None
-        manager._quick_visualizer_unit = None
+        admit_double(manager)

@@ -479,7 +479,7 @@ def test_the_real_manager_follows_an_edit_and_its_revert_while_open_and_keeps_it
     moved_configs, moved_styles = _clock_configs(manager), _clock_styles(manager)
     assert all(m != o for m, o in zip(moved_configs, start_configs))
     assert all(m != o for m, o in zip(moved_styles, start_styles))
-    assert manager._widgets_config_snapshot["global"]["widget_opacity_adjust"] == 0.2
+    assert manager.look.widgets["global"]["widget_opacity_adjust"] == 0.2
     assert s.revert_session(rig.engine).reverted
     _deliver()
     assert _clock_configs(manager) == start_configs and _clock_styles(manager) == start_styles
@@ -613,11 +613,11 @@ def test_a_kept_close_after_live_applies_replaces_a_stale_snapshot(real_rig):
         lambda: rig.manager.set("widgets.global.widget_opacity_adjust", start_chrome),
         lambda: rig.manager.set(key, start_look),
     ])
-    assert manager._widgets_config_snapshot["spotify_visualizer"][leaf] == value        # the stale V'
+    assert manager.look.widgets["spotify_visualizer"][leaf] == value        # the stale V'
     _close(rig)
     assert rig.stops == [] and rig.engine.display_manager is manager
-    assert manager._widgets_config_snapshot["spotify_visualizer"] == rig.manager.get_widgets_map()["spotify_visualizer"]
-    assert manager._widgets_config_snapshot == rig.manager.get_widgets_map()
+    assert manager.look.widgets["spotify_visualizer"] == rig.manager.get_widgets_map()["spotify_visualizer"]
+    assert manager.look.widgets == rig.manager.get_widgets_map()
 
 
 def test_the_same_trace_through_store_step_undo_replaces_the_stale_snapshot(real_rig, qt_app):
@@ -643,9 +643,9 @@ def test_the_same_trace_through_store_step_undo_replaces_the_stale_snapshot(real
             owner.undo,
         ])
         assert not owner.can_undo
-        assert manager._widgets_config_snapshot["spotify_visualizer"] != rig.manager.get_widgets_map()["spotify_visualizer"]
+        assert manager.look.widgets["spotify_visualizer"] != rig.manager.get_widgets_map()["spotify_visualizer"]
         _close(rig)
-        assert rig.stops == [] and manager._widgets_config_snapshot == rig.manager.get_widgets_map()
+        assert rig.stops == [] and manager.look.widgets == rig.manager.get_widgets_map()
     finally:
         host.deleteLater()
 

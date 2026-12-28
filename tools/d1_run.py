@@ -1260,7 +1260,7 @@ class D1Driver:
 
     def _visualizer_facts(self) -> dict:
         manager = getattr(self._engine, "display_manager", None)
-        owner = getattr(manager, "_quick_visualizer_owner", None)
+        owner = None if manager is None else manager.visualizer_admission.visualizer
         facts = {"mode": None, "expanded_requested": None, "covered_screen": None}
         with contextlib.suppress(Exception):
             facts["mode"] = str(owner.controller.mode_id)

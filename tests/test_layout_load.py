@@ -18,7 +18,8 @@ from engine import engine_handlers as h
 from engine import layout_load
 from engine.pause_owner import PAUSE_USER
 from engine.renewal_fades import LAYOUT_LOAD
-from tests._display_manager_doubles import settings_exit_lengths
+from engine.displays_look import LAYOUT
+from tests._display_manager_doubles import displays_stay_behind, settings_exit_lengths
 from tests.test_settings_exit_renewal import _first, _gates, _last, _paused, _presentations, _record_order
 from tests.test_settings_exit_renewal import _startup_revealed, _visit
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
@@ -155,13 +156,13 @@ def test_every_switch_keeps_the_windows_and_equals_a_fresh_start(lrig, before, a
     _load(m, after)
     assert [unit.runtime.window for unit in m.manager.displays] == windows
     assert [_projection(unit) for unit in m.manager.displays] != shown         # the slots do differ on screen
-    assert _gates(m) == {1.0} and _paused(m) == {0.0} and m.manager.layout_shown is None
+    assert _gates(m) == {1.0} and _paused(m) == {0.0} and LAYOUT not in m.manager.look._ahead
     _assert_a_fresh_starts_layout(m)
 
 
 def test_negative_control_without_the_snapshot_the_old_layout_comes_back(lrig):
     m = lrig
-    m.monkeypatch.setattr(m.manager.look, "take_snapshots", lambda: None)
+    displays_stay_behind(m.manager, m.monkeypatch)
     _load(m, "2")
     with pytest.raises(AssertionError):
         _assert_a_fresh_starts_layout(m)
@@ -201,6 +202,7 @@ def test_a_slot_already_on_screen_fades_and_builds_nothing(lrig):
     after = _presentations(m)
     assert events == [] and all(after[key] is before[key] for key in before)
     assert m.pictures == [{1.0}] and m.rig.engine._pending_custom_layout_reload_intent is None
+    assert m.manager.look.held_widgets is None                                   # nothing was renewed: still let go
     _load(m, "2")
     assert _retired(events)                                                      # another one is loaded
 
@@ -255,7 +257,7 @@ def test_loaded_there_and_back_during_the_fade_the_old_layer_returns_untouched(l
     _reveal(m)
     after = _presentations(m)
     assert _gates(m) == {1.0} and all(after[key] is before[key] for key in before)
-    assert m.rig.stops == [] and m.pictures == [{1.0}]
+    assert m.rig.stops == [] and m.pictures == [{1.0}] and m.manager.look.held_widgets is None
 
 
 def test_a_load_while_the_new_layer_fades_in_goes_on_from_there(lrig):
@@ -292,7 +294,7 @@ def test_a_settings_request_during_the_fade_opens_once_the_layout_is_there(lrig)
     _reveal(m)
     m.rig.drain()
     session = m.rig.engine._settings_session
-    assert session is not None and m.manager.layout_shown is None
+    assert session is not None and LAYOUT not in m.manager.look._ahead
     _close(m.rig)
     assert m.rig.stops == [] and _gates(m) == {1.0}
 
@@ -304,7 +306,7 @@ def test_settings_asked_for_before_the_load_waits_for_it_too(lrig):
     h.request_settings_requested(m.rig.engine, target="")
     _press(m, "2")
     m.rig.drain()
-    assert m.rig.engine._settings_session is not None and m.manager.layout_shown is None
+    assert m.rig.engine._settings_session is not None and LAYOUT not in m.manager.look._ahead
     _close(m.rig)
     _assert_a_fresh_starts_layout(m)
 
@@ -547,10 +549,50 @@ def test_an_edit_save_that_edit_cannot_hand_over_takes_the_same_route(lrig, monk
     assert m.manager.layout_edit.start(m.manager.displays[0]) is True
     monkeypatch.setattr(owner, "_live_commit_topology_reason", lambda: "family_presence_changed")
     assert owner.save() is True and m.reloads[-1] == "save_continue"
-    assert m.manager.layout_shown is not None
+    assert LAYOUT in m.manager.look._ahead
     m.rig.drain()
     _deliver()
     _assert_a_fresh_starts_layout(m)
+
+
+def test_a_save_that_is_stored_and_then_fails_leaves_the_displays_with_what_is_stored(lrig, monkeypatch):
+    m = lrig
+    owner = m.manager._quick_custom_layout_owner
+    assert m.manager.layout_edit.start(m.manager.displays[0]) is True
+
+    def broken(_widgets) -> None:
+        assert m.manager.look.held_widgets is not None
+        raise TypeError("a fault of our own")
+
+    monkeypatch.setattr(owner, "_promote_live_geometry_commit", broken)
+    with pytest.raises(TypeError):
+        owner.save()
+    assert m.manager.look.held_widgets is None and not owner.is_active
+
+
+@pytest.mark.parametrize("ask", ("save", "reset_to_authored", "a slot"))
+def test_a_layout_that_could_not_be_stored_holds_nothing_back(lrig, monkeypatch, ask):
+    """A full disk: nothing comes that would show the layout, so the displays go on with what is stored."""
+    m = lrig
+    _load(m, "3")
+    m.rig.drain()
+    _deliver()
+    owner, asked = m.manager._quick_custom_layout_owner, list(m.reloads)
+    if ask != "a slot":
+        assert m.manager.layout_edit.start(m.manager.displays[0]) is True
+
+    def full() -> None:
+        assert m.manager.look.held_widgets is not None          # held while it is being written
+        raise OSError("no space left")
+
+    monkeypatch.setattr(m.manager.settings_manager, "save", full)
+    if ask == "a slot":
+        assert m.manager.layout_slots.load("2") is False
+    else:
+        with pytest.raises(OSError):
+            getattr(owner, ask)()
+        assert owner.is_active
+    assert m.manager.look.held_widgets is None and m.reloads == asked
 
 
 # --- the garbage collector ---------------------------------------------------------------------------------------------------

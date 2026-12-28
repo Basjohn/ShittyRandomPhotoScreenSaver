@@ -57,8 +57,8 @@ def stage(qt_app, tmp_path, monkeypatch, request):
         engine_factory=lambda count: _LiveCommitEngine())
     unit.attach_visualizer_owner(visualizer)
     manager = bare_display_manager(
-        _quick_visualizer_owner=visualizer, _quick_visualizer_unit=unit, _runtime_generation=719,
-        _widgets_config_snapshot=widgets, settings_manager=settings,
+        visualizer=visualizer, visualizer_on=unit, _runtime_generation=719,
+        shown_widgets=widgets, settings_manager=settings,
         context_menus=dict(refresh_all=lambda: None))
     manager.visualizer_edit_frame.refresh = lambda *a: None
     _configure_visualizer(visualizer, playing=True)

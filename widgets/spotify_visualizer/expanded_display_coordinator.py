@@ -160,7 +160,6 @@ class ExpandedDisplayCoordinator:
         self._fade_half_s = 0.0
         self._transfer_done = False
         self._moving_display = False
-        self._retired = False
 
     # ---------------------------------------------------------------------------------------------- facts
 
@@ -223,8 +222,6 @@ class ExpandedDisplayCoordinator:
         state) and Edit's exit re-applies it.
         """
 
-        if self._retired:
-            return
         owner = self._services.admitted_owner()
         unit = self._services.admitted_unit()
         self._generation += 1
@@ -248,7 +245,7 @@ class ExpandedDisplayCoordinator:
     def glyph_pressed(self, unit: Any, expand: bool) -> bool:
         """The visible glyph on ``unit`` was pressed. Returns True when the reducer admitted it."""
 
-        if self._retired or self._glyph_activation is None:
+        if self._glyph_activation is None:
             return False
         self._press_serial += 1
         step_outcomes = self._feed(GlyphPressed(
@@ -262,7 +259,7 @@ class ExpandedDisplayCoordinator:
         expanded there); on another display it is one transfer transaction of the reducer: a collapsed view moves
         and then expands there, an expanded one moves expanded. Returns True when the reducer admitted it."""
 
-        if self._retired or self._glyph_activation is None or target is None:
+        if self._glyph_activation is None or target is None:
             return False
         state = self._state
         if display_key(unit) != state.display:
@@ -281,8 +278,6 @@ class ExpandedDisplayCoordinator:
         view is expanded and the target is incapable (its ``True`` then only means the request is in flight).
         """
 
-        if self._retired:
-            return bool(forward())
         return self._route_request(
             lambda request_id: ModeRequested(self._generation, request_id, str(mode_id),
                                              bool(self._services.mode_capable(str(mode_id)))),
@@ -297,8 +292,6 @@ class ExpandedDisplayCoordinator:
         next mode. Returns False when nothing was requested."""
 
         candidates = tuple((str(mode), bool(self._services.mode_capable(str(mode)))) for mode in order)
-        if self._retired:
-            return bool(candidates) and bool(request(candidates[0][0]))
         return self._route_request(
             lambda request_id: ModeCycleRequested(self._generation, request_id, candidates),
             request,
@@ -323,8 +316,6 @@ class ExpandedDisplayCoordinator:
     def mode_activated(self) -> None:
         """A canonical mode or preset activation completed (its activation id is the engine's newest)."""
 
-        if self._retired:
-            return
         owner = self._services.admitted_owner()
         unit = self._services.admitted_unit()
         if owner is None or unit is None or bool(getattr(owner, "is_retired", True)):
@@ -340,7 +331,7 @@ class ExpandedDisplayCoordinator:
         """The ordinary Visualizer moved to another display (the CUSTOM transaction already committed the move
         through the host binding; the display manager refuses one while the view is not ordinary)."""
 
-        if self._retired or self._state.activation is None:
+        if self._state.activation is None:
             return
         self._request_serial += 1
         self._transfer_done = True
@@ -356,30 +347,23 @@ class ExpandedDisplayCoordinator:
         ordinary Edit of the other displays (``edit_elsewhere``). A view still entering or moving collapses at its
         commit edge, as before (an ordinary Edit)."""
 
-        if not self._retired and not self._state.edit_active:
+        if not self._state.edit_active:
             self._feed(EditEntered(self._generation, bool(on_view_display)))
 
     def edit_exited(self, *, saved: bool) -> None:
-        if not self._retired and self._state.edit_active:
+        if self._state.edit_active:
             self._feed(EditExited(self._generation, bool(saved)))
 
     def owner_retired(self, reason: str = "owner") -> None:
         """The admitted owner went (Settings, reload, Visualizer off, topology, shutdown): the state dies, the
-        intent persists, the glyph is withdrawn."""
+        intent persists, the glyph is withdrawn. The display manager's own end has no other word for it: every
+        admission ends here (``VisualizerAdmission._record``), and until a next one is ready everything late is stale."""
 
         if self._state.generation is None or self._state.phase is Phase.RETIRING:
             self._withdraw_glyph()
             self._cover_widgets(False, animate=True)
             return
         self._feed(OwnerRetired(self._generation, str(reason)))
-
-    def retire(self) -> None:
-        """The display manager retires: drop everything; nothing is called afterwards."""
-
-        self.owner_retired("manager")
-        self._retired = True
-        self._forwards.clear()
-        self._events.clear()
 
     # ------------------------------------------------------------------------------------------- dispatch
 
@@ -526,8 +510,7 @@ class ExpandedDisplayCoordinator:
 
         def current() -> bool:
             state = self._state
-            return (not self._retired and state.generation == generation
-                    and state.txn == action.txn and state.phase is phase)
+            return state.generation == generation and state.txn == action.txn and state.phase is phase
 
         def hop() -> bool:
             return current() and self._move(target_display)
@@ -633,7 +616,7 @@ class ExpandedDisplayCoordinator:
     def _publish_glyph(self) -> None:
         state = self._state
         unit = self._services.admitted_unit()
-        if state.phase is Phase.RETIRING or self._retired or unit is None:
+        if state.phase is Phase.RETIRING or unit is None:
             self._withdraw_glyph()
             return
         if self._glyph_unit is not None and self._glyph_unit is not unit:

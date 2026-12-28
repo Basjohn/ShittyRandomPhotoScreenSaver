@@ -74,14 +74,14 @@ class _Stack:
         self.authored: list[bool] = []
         self.manager = bare_display_manager(
             _retired=False, displays=[self.unit], settings_manager=self.settings,
-            _quick_visualizer_unit=self.unit, _quick_visualizer_owner=self.owner, _widgets_config_snapshot={},
+            visualizer_on=self.unit, visualizer=self.owner,
             layout_edit=dict(rest_authored_layout=lambda: self.authored.append(False),
                              resume_authored_layout=lambda: (self.manager.layout_edit._authored_layout_stored()
                                                              and self.authored.append(True))))
         self.edit = QuickCustomLayoutOwner(
             settings_manager=self.settings, participants_provider=lambda: (self.unit,),
             visualizer_provider=lambda: (self.owner, self.unit), reload_request=self.reloads.append,
-            live_config_commit=self.manager._commit_quick_custom_layout_config_snapshot)
+            live_config_commit=self.manager._layout_write_is_shown)
         self.manager._quick_custom_layout_owner = self.edit
         self.scene = self.runtime.scene_controller
         self.scene.apply_input_state(QuickInputState(screen_index=0, runtime_generation=1307,
@@ -226,6 +226,37 @@ def test_rotate_inside_edit_stays_an_undoable_draft_step(stack):
     assert stack.saves == 0 and stack.committed_rotation() == {}
 
 
+@pytest.mark.parametrize("stack", ["expanded"], indirect=True)
+def test_a_turn_saved_in_fullscreen_edit_stays_when_the_mode_changes_and_comes_back(stack):
+    """A mode of another kind takes its place and turn from what the displays go by. Fullscreen Edit's Save never reached
+    the copy they kept of that, so the return brought the turn from before the Save back."""
+    from core.settings.visualizer_mode_registry import (
+        VISUALIZER_MODE_IDS, build_visualizer_mode_activation, get_visualizer_layout_profile)
+
+    owner, manager = stack.owner, stack.manager
+    owner._committed_layout_profile_resolver = manager.visualizer_admission.layout_profile
+    stack.settings.set("widgets.spotify_visualizer.mode_activation",
+                       build_visualizer_mode_activation(VISUALIZER_MODE_IDS))
+
+    def turn_and_save():
+        assert manager.layout_edit.start(stack.unit) and stack.rotate() and manager.layout_edit.save()
+
+    def change_to(mode):
+        assert manager.visualizer_change.request_mode(mode, through_takeover=False)
+        owner._mode_transition_fade = 0.0
+        owner._activate_pending_mode(10.0)
+        owner._mode_transition_phase, owner._pending_mode_activation = "idle", None
+
+    turn_and_save()
+    manager.look.take_snapshots()                       # the next run starts with one turn stored
+    turn_and_save()
+    assert stack.committed_rotation() == {stack.mode: 2}
+    change_to(next(mode for mode in VISUALIZER_MODE_IDS
+                   if get_visualizer_layout_profile(mode) != get_visualizer_layout_profile(stack.mode)))
+    change_to(stack.mode)
+    assert owner.controller.committed_content_rotation_quarters == 2
+
+
 # ------------------------------------------------- Restore Size and Child Lock still enter Edit (operator, 14 Nov)
 
 
@@ -253,7 +284,7 @@ def _manager_for_edit_entry(widget_id: str):
         ordinary_widget_host=SimpleNamespace(presentation_for_model_identity=lambda _identity: presentation))))
     owner = SimpleNamespace(is_editing=False, is_active=False, session=session,
                             _bindings={"source": SimpleNamespace(identity="source", unit=source)})
-    manager = bare_display_manager(_retired=False, displays=[source], _quick_visualizer_unit=source,
+    manager = bare_display_manager(_retired=False, displays=[source], visualizer_on=source,
                                    _quick_custom_layout_owner=owner,
                                    layout_edit=dict(start=lambda _entry: calls.append("start") or True,
                                                     cancel=lambda: calls.append("cancel") or True,

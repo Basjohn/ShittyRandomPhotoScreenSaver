@@ -20,6 +20,7 @@ from core.settings.framed_camera import spec_for_mode
 from core.settings.visualizer_mode_registry import (
     get_visualizer_view_pose_keys, iter_visualizer_mode_descriptors,
 )
+from tests._display_manager_doubles import admit_double
 
 ORBITING = tuple(d.mode_id for d in iter_visualizer_mode_descriptors() if d.view_orbit_settings)
 
@@ -40,7 +41,7 @@ def manager(qt_app, tmp_path, preset_root):
     from core.settings import SettingsManager
     from tests._display_manager_doubles import bare_display_manager, visualizer_owner_double
     settings = SettingsManager(application=f"CameraHome_{uuid.uuid4().hex}", storage_base_dir=tmp_path / "profile")
-    manager = bare_display_manager(settings_manager=settings, _widgets_config_snapshot={})
+    manager = bare_display_manager(settings_manager=settings)
     manager.visualizer_edit_frame.refresh = lambda *a: None
     manager.context_menus.refresh_all = lambda: None
     manager.visualizer_view.can_orbit = lambda: True
@@ -54,7 +55,7 @@ def manager(qt_app, tmp_path, preset_root):
         controller = VisualizerRuntimeController(runtime_generation=0, initial_mode=mode_id,
                                                  engine_factory=lambda _n: None)
         install_default_presentation_state(controller.presentation_state)
-        manager._quick_visualizer_owner = visualizer_owner_double(controller)
+        admit_double(manager, visualizer_owner_double(controller), manager.visualizer_admission.display)
         return controller
     manager.own = own
     return manager
@@ -239,7 +240,7 @@ def test_the_in_saver_save_writes_the_flown_camera_and_leaves_the_home(manager, 
     flown = {key: value for key, value in _moved_camera(mode, home).items()
              if key in pose_keys or spec is not None and key == spec.key("camera_position")}
     apply_presentation_vis_mode_kwargs(controller.presentation_state, flown)
-    manager.visualizer_view._unsaved = (manager._quick_visualizer_owner, mode, {key: flown[key] for key in pose_keys})
+    manager.visualizer_view._unsaved = (manager.visualizer_admission.visualizer, mode, {key: flown[key] for key in pose_keys})
     manager.visualizer_view.save(settle_motion=False)
     persisted = manager.settings_manager.get("widgets.spotify_visualizer")
     assert _flat({key: persisted[key] for key in flown}) == _close((_live_camera(controller, mode, flown))), \
@@ -266,7 +267,7 @@ def test_a_camera_save_and_reset_write_the_view_and_refresh_no_context_menu(mana
     pose_keys = set(get_visualizer_view_pose_keys(mode))
     flown = {key: value for key, value in _moved_camera(mode, home_view(mode, custom)).items() if key in pose_keys}
     apply_presentation_vis_mode_kwargs(controller.presentation_state, flown)
-    manager.visualizer_view._unsaved = (manager._quick_visualizer_owner, mode, flown)
+    manager.visualizer_view._unsaved = (manager.visualizer_admission.visualizer, mode, flown)
     manager.visualizer_view.save(settle_motion=False)
     manager.visualizer_view.reset()
     assert writes == [mode, mode], f"{mode}: the save and the reset each write the view once"

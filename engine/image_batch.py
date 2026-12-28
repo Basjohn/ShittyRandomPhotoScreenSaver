@@ -211,7 +211,7 @@ class ImageBatch:
             manager._on_image_displayed(screen, path)
             return "base_published"
 
-        if screen in manager.startup_reveal.desktop_screens and screen not in manager.current_images:
+        if screen in manager.startup_reveal.desktop_screens:
             request = desktop_crossfade().build_request(runtime_generation=int(manager._runtime_generation or 0),
                                                         source_image=source, destination_image=image)
             logger.info("[STARTUP_DESKTOP] Crossfade admitted screen=%s duration_ms=%s", screen, request.duration_ms)

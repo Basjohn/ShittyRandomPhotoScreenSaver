@@ -68,7 +68,7 @@ class HoverEditGlyphs:
         live = manager._live_quick_units()
         if not live:
             return
-        source, neither = manager._quick_visualizer_unit, (False, False)
+        source, neither = manager.visualizer_admission.display, (False, False)
         options = (manager._quick_custom_layout_owner.visualizer_display_transfer_options(source)
                    if source in live else neither)
         for unit in live:
@@ -94,7 +94,7 @@ class HoverEditGlyphs:
             return False
         if not is_over:
             return False if self._is_moving else layout.release_visualizer_display_preparation()
-        if (source.is_retired or source not in manager.displays or source is not manager._quick_visualizer_unit
+        if (source.is_retired or source not in manager.displays or source is not manager.visualizer_admission.display
                 or takeover_blocks_layout(manager) or layout.is_active):
             return False
         return layout.prepare_visualizer_display_transfer(source, _ARROWS[action])
@@ -131,9 +131,9 @@ class HoverEditGlyphs:
 
     def _visualizer_on(self, manager: Any, source: Any) -> Any | None:
         """The running Visualizer, if ``source`` is its display."""
-        owner = manager._quick_visualizer_owner
+        owner = manager.visualizer_admission.visualizer
         runs = owner is not None and not owner.is_retired and owner.is_started
-        return owner if runs and source is manager._quick_visualizer_unit else None
+        return owner if runs and source is manager.visualizer_admission.display else None
 
     def _open_studio(self, manager: Any, source: Any, widget_id: str) -> bool:
         """The mode's Studio, a window of Settings: the engine ends these displays first, so it gets plain values."""
@@ -213,12 +213,12 @@ class HoverEditGlyphs:
 
     # Edit's own actions -----------------------------------------------------------------------------------------------
     def _move(self, manager: Any, source: Any, action: str, widget_id: str) -> bool:
-        if widget_id != _VISUALIZER or source is not manager._quick_visualizer_unit:
+        if widget_id != _VISUALIZER or source is not manager.visualizer_admission.display:
             return False
         layout = manager._quick_custom_layout_owner
         if not layout.visualizer_display_transfer_options(source)[tuple(_ARROWS).index(action)]:
             return False
-        visualizer = manager._quick_visualizer_owner
+        visualizer = manager.visualizer_admission.visualizer
         if visualizer is not None and visualizer.when_awake(lambda: self._run(source, action, widget_id),
                                                             given_up=layout.release_visualizer_display_preparation):
             return True

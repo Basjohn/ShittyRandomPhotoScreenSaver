@@ -27,6 +27,7 @@ from types import SimpleNamespace
 import pytest
 
 from engine import settings_live_apply as live
+from tests._display_manager_doubles import admit_double, displays_stay_behind
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_apply_l2b_manager import two_displays  # noqa: F401  (fixture)
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (fixture)
@@ -213,16 +214,19 @@ def _fresh_start(manager, monkeypatch) -> dict:
         def retire(self):
             self.is_retired = True
 
-    admitted, snapshot = manager._quick_visualizer_owner, manager._widgets_config_snapshot
+    admission, look = manager.visualizer_admission, manager.look
+    behind = look._held, look._ahead
+    admitted = admission.visualizer, admission.display
     with monkeypatch.context() as patch:
         patch.setattr(owner_module, "QuickDisplayVisualizerOwner", _Recorder)
-        manager._quick_visualizer_owner = None
-        manager._widgets_config_snapshot = manager.settings_manager.get_widgets_map()
+        admit_double(manager)
+        look._held, look._ahead = None, set()
         try:
             with pytest.raises(_ConstructProbe):
                 manager.visualizer_admission.binding.construct(manager.displays[0])
         finally:
-            manager._quick_visualizer_owner, manager._widgets_config_snapshot = admitted, snapshot
+            admit_double(manager, *admitted)
+            look._held, look._ahead = behind
     return seen
 
 
@@ -242,8 +246,7 @@ def mrig(real_rig, monkeypatch):  # noqa: F811
     rig.manager.set(f"{_SECTION}.enabled", True)          # a fresh start builds a Visualizer from this store
     running, target = _modes(rig.manager)
     owner = _Owner(running, _failure_wiring(manager))
-    manager._quick_visualizer_owner = owner
-    manager._quick_visualizer_unit = manager.displays[0]
+    admit_double(manager, owner, manager.displays[0])
     # The completion's projections read the real owner's presentation state; recorded here (the L2-b manager tests'
     # way): that the ordinary completion ran them is what this box needs, their bodies are not changed by it.
     completed: list[str] = []
@@ -256,8 +259,7 @@ def mrig(real_rig, monkeypatch):  # noqa: F811
         yield SimpleNamespace(rig=rig, manager=manager, owner=owner, running=running, target=target,
                               completed=completed, reloads=reloads, monkeypatch=monkeypatch)
     finally:
-        manager._quick_visualizer_owner = None
-        manager._quick_visualizer_unit = None
+        admit_double(manager)
 
 
 @pytest.fixture
@@ -299,24 +301,23 @@ def rrig(real_rig, monkeypatch):  # noqa: F811
     monkeypatch.setattr(owner_module, "QuickDisplayVisualizerOwner", _Stand)
     _capable(rig.manager)
     running, target = _modes(rig.manager)
-    manager._widgets_config_snapshot = rig.manager.get_widgets_map()
+    manager.look.follow()
     assert manager.visualizer_admission.admit(list(manager._live_quick_units())) is True
     reloads: list[str] = []
     manager.custom_layout_reload_requested.connect(lambda kind, _generation, _identity: reloads.append(kind))
     try:
-        yield SimpleNamespace(rig=rig, manager=manager, owner=manager._quick_visualizer_owner, running=running,
+        yield SimpleNamespace(rig=rig, manager=manager, owner=manager.visualizer_admission.visualizer, running=running,
                               target=target, owners=owners, reloads=reloads, monkeypatch=monkeypatch)
     finally:
         for unit in manager.displays:
             held = unit.visualizer_owner
             if held is not None:
                 unit.detach_visualizer_owner(held)
-        manager._quick_visualizer_owner = None
-        manager._quick_visualizer_unit = None
+        admit_double(manager)
 
 
 def _renewed_owner(m):
-    new = m.manager._quick_visualizer_owner
+    new = m.manager.visualizer_admission.visualizer
     assert new is not None and new is not m.owner and m.owner.is_retired     # the close replaced the owner
     return new
 
@@ -340,7 +341,7 @@ def _use_real_owner(m, *, other_profile: bool = False):
     if other_profile:
         m.running, m.target = _modes(m.rig.manager, other_profile=True)
     m.owner = _real_owner(m.manager, m.running)
-    m.manager._quick_visualizer_owner = m.owner
+    admit_double(m.manager, m.owner, m.manager.visualizer_admission.display)
     return m.owner
 
 
@@ -356,7 +357,7 @@ def _renewal_close(m, writes):
     m.rig.open()
     writes()
     _deliver()
-    assert m.manager._quick_visualizer_owner is m.owner and not m.owner.is_retired      # nothing switches while open
+    assert m.manager.visualizer_admission.visualizer is m.owner and not m.owner.is_retired      # nothing switches while open
     _close(m.rig)
 
 
@@ -403,7 +404,7 @@ def test_negative_control_a_close_that_chooses_nothing_keeps_the_running_mode(rr
     m = rrig
     monkeypatch.setattr(VisualizersTab, "choose_shown_visualizer", lambda self: False)
     _close_the_real_settings_on_the_targets_page(m, tmp_path)
-    assert m.rig.manager.get(_MODE) == m.running == m.manager._quick_visualizer_owner.controller.mode_id
+    assert m.rig.manager.get(_MODE) == m.running == m.manager.visualizer_admission.visualizer.controller.mode_id
     with pytest.raises(AssertionError):
         _assert_the_renewed_owner_runs_a_fresh_start(m, m.target)
 
@@ -419,7 +420,7 @@ def test_negative_control_mode_only_without_the_table_entry_rebuilds(rrig, monke
 
 def test_negative_control_an_owner_admitted_from_the_session_start_snapshot_differs_from_a_fresh_start(rrig, monkeypatch):
     m = rrig
-    monkeypatch.setattr(type(m.manager.look), "take_snapshots", lambda self: None)
+    displays_stay_behind(m.manager, monkeypatch)
     _mode_only_close(m)
     with pytest.raises(AssertionError):
         _assert_the_renewed_owner_runs_a_fresh_start(m, m.target)
@@ -450,7 +451,7 @@ def test_a_mode_change_with_edits_of_that_mode_runs_the_edited_values(rrig):
 
 def test_negative_control_an_owner_built_from_the_session_start_misses_the_edits(rrig, monkeypatch):
     m = rrig
-    monkeypatch.setattr(type(m.manager.look), "take_snapshots", lambda self: None)
+    displays_stay_behind(m.manager, monkeypatch)
     _mode_and_values_close(m)
     with pytest.raises(AssertionError):
         _assert_the_renewed_owner_runs_a_fresh_start(m, m.target)
@@ -702,7 +703,7 @@ def test_the_session_is_released_on_success_and_on_refusal(rrig):
     assert session() is None and m.rig.engine._settings_session is None and m.rig.stops == []
     assert old() is None                                      # the retired owner is held by nothing the close leaves
     # refusal: the session ends and the refused renewal holds nothing of it
-    held = m.manager._quick_visualizer_owner
+    held = m.manager.visualizer_admission.visualizer
     held.retire = lambda: None
     m.rig.open()
     session = weakref.ref(m.rig.engine._settings_session)

@@ -19,6 +19,7 @@ from engine.displays_look import DisplaysLook
 from engine.layout_slot_previews import LayoutSlotPreviews
 from rendering.quick.display_unit import QuickDisplayUnit
 from rendering.quick.window import QuickDisplayWindow
+from tests._display_manager_doubles import admit_double
 
 _GENERATIONS = counted(9100)
 
@@ -112,11 +113,11 @@ def test_the_others_go_on_when_one_cannot_be_shown(displays_on, shows, qtbot, mo
     manager.authoritative_first_frames_ready.connect(first_frames.append)
     manager.initialize_displays()
     stays = manager.displays[0]
-    manager._quick_visualizer_unit = stays
+    admit_double(manager, manager.visualizer_admission.visualizer, stays)
     monkeypatch.setattr(manager.expanded_overlays, "bind_media", bound.append)
-    manager.startup_reveal.wallpaper_screens.add(0)
+    manager.current_images[0] = "first.jpg"
     qtbot.waitUntil(lambda: manager.displays == [stays], timeout=3000)
-    manager._quick_visualizer_unit = None
+    admit_double(manager, manager.visualizer_admission.visualizer)
     assert first_frames == [manager._runtime_generation]        # it waits for the failed one no longer
     assert bound == [stays]                                     # Now Playing has its card again
     qtbot.waitUntil(lambda: not manager._retiring_quick_units, timeout=5000)

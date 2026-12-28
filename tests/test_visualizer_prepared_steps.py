@@ -23,7 +23,7 @@ from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
 from core.settings.visualizer_runtime_preset_cycle import resolve_next_visualizer_runtime_preset
 from core.settings.stored_values import same_stored_value
-from tests._display_manager_doubles import bare_display_manager, visualizer_owner_double
+from tests._display_manager_doubles import admit_double, bare_display_manager, visualizer_owner_double
 
 
 def _manager(tmp_path: Path, mode: str) -> SettingsManager:
@@ -250,7 +250,7 @@ class _InlineCompute:
 def _saver(store: SettingsManager, mode: str):
     owner = _Owner(mode)
     compute = _InlineCompute()
-    manager = bare_display_manager(_quick_visualizer_owner=owner.double, settings_manager=store,
+    manager = bare_display_manager(visualizer=owner.double, settings_manager=store,
                                    _thread_manager=compute)
     manager.context_menus.refresh_all = lambda: None
     manager.visualizer_edit_frame.refresh = lambda: None
@@ -310,7 +310,8 @@ def test_the_preparation_starts_once_the_activation_has_presented_its_settling_f
     mode = _steppable_modes()[0]
     manager, _owner, compute = _saver(_manager(tmp_path, mode), mode)
     window = _Window()
-    manager._quick_visualizer_unit = SimpleNamespace(runtime=SimpleNamespace(window=window))
+    admit_double(manager, manager.visualizer_admission.visualizer,
+                 SimpleNamespace(runtime=SimpleNamespace(window=window)))
     manager.visualizer_next_steps.prepare()
     present(SETTLE_FRAMES - 1)
     assert compute.submitted == []
@@ -332,7 +333,8 @@ def _counting_saver(tmp_path):
     mode = _steppable_modes()[0]
     manager, owner, compute = _saver(_manager(tmp_path, mode), mode)
     window = _Window()
-    manager._quick_visualizer_unit = SimpleNamespace(runtime=SimpleNamespace(window=window))
+    admit_double(manager, manager.visualizer_admission.visualizer,
+                 SimpleNamespace(runtime=SimpleNamespace(window=window)))
     return manager, owner, compute, window
 
 
@@ -372,7 +374,7 @@ def test_an_ended_admission_or_a_retired_manager_never_prepares(tmp_path, qt_app
 def test_with_no_window_the_preparation_starts_at_once(tmp_path, qt_app):
     mode = _steppable_modes()[0]
     manager, _owner, compute = _saver(_manager(tmp_path, mode), mode)
-    manager._quick_visualizer_unit = None
+    admit_double(manager, manager.visualizer_admission.visualizer, SimpleNamespace())          # its window is gone
     manager.visualizer_next_steps.prepare()
     assert compute.submitted == ["visualizer_next_click"]
 
@@ -388,7 +390,7 @@ def test_every_mode_a_click_may_ask_for_is_loaded_after_the_steps_the_next_one_f
     mode = _steppable_modes()[0]
     manager, _owner, compute = _saver(_manager(tmp_path, mode), mode)
     monkeypatch.setattr(native_route, "load_ahead", lambda modes, pool: asked.append((list(modes), pool, list(compute.submitted))))
-    manager._quick_visualizer_unit = None
+    admit_double(manager, manager.visualizer_admission.visualizer, SimpleNamespace())          # its window is gone
     manager.visualizer_next_steps.prepare()
     QCoreApplication.processEvents()
     [(names, pool, before)] = asked
@@ -434,7 +436,7 @@ def _orbit_saver(tmp_path):
     mode = next(mode for mode in _steppable_modes() if get_visualizer_view_pose_keys(mode))
     store = _manager(tmp_path, mode)
     manager, owner, compute = _saver(store, mode)
-    manager._quick_visualizer_unit = None                             # no window: a request prepares at once
+    admit_double(manager, manager.visualizer_admission.visualizer, SimpleNamespace())          # no window: a request prepares at once
     manager.visualizer_next_steps.begin()
     manager.visualizer_next_steps.prepare()
     assert compute.submitted == ["visualizer_next_click"]
