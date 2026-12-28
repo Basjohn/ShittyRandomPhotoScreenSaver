@@ -69,8 +69,8 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
   glass step a tenth to a sixth less). Built after it, one level apart at most: the eight rays' reads taken in turns,
   only for a bubble over 60 px radius (a great bubble's glass x.76 of the first cut). Night Water from 71 % of the card
   to 53 in its loudest moment. Run in the app on Display 1 (`.artifacts/evidence/display/d1_run/20261227_night_water/`).
-  The operator's condition (27 Dec): "It better examine every bubble in night water and kelp when it does, especially
-  that it does not degrade them when they line up against the surface of the water behind them." Evidence:
+  The operator's condition (27 Dec): every bubble in night water and in kelp is looked at, above all where it stands
+  before the water's surface, and none may look worse. Evidence:
   `.artifacts/evidence/visualizers/extruded_bubble/glass/`.
 - **Tried and not built, not exact:** a quarter of the reads per ray (up to 35 of 255 levels in 1.5 % of pixels); one
   ray to three quarters of the disc for bubbles over 100 px (21 levels, .9 %); both. Kelp Cathedral, Abyssal Lanterns
@@ -132,10 +132,10 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
   size: the variant change (keep the last variant's program or build the next one ahead, in the core; each item already
   keeps its last two programs' shaders, so a seen combination costs 7-13 ms and a first appearance 43), the reset and
   re-apply of every control (only what the activation changes; 8-14 ms), the store write (6-7.7 ms), the per-activation
-  frame mapping (one a stream). The next click's preparation waits `SETTLE_FRAMES` (`engine/visualizer_next_steps.py`), because pure Python
-  beside the apply holds the GIL. Entering Arrange costs 25-38 ms on the GUI thread (the edit chrome for the selected
-  frame only, if wanted). A click leaves no lasting latency (publish to swap 9.5-10.5 ms throughout). Evidence:
-  `.artifacts/evidence/settings/preset_click_cost/20261219_step3/`.
+  frame mapping (one a stream). The next click's preparation waits `SETTLE_FRAMES` (`engine/visualizer_next_steps.py`),
+  because pure Python beside the apply holds the GIL. Entering Arrange costs 25-38 ms on the GUI thread (the edit chrome
+  for the selected frame only, if wanted). A click leaves no lasting latency (publish to swap 9.5-10.5 ms throughout).
+  Evidence: `.artifacts/evidence/settings/preset_click_cost/20261219_step3/`.
 - [ ] Attribute shared program changes on D1 before any fix: Waveform's 286 ms worst switch gap (Extruded Bubble's 247,
   Shockwave Grid's 217), and Neon Lake's and Extruded Bubble's native draw pausing ~265 ms with Qt's own render pass
   ~145 ms at a program change (not pipeline creates): target allocation, uploads, first records. Evidence:

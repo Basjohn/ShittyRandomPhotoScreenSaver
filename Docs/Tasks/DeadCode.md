@@ -4,11 +4,10 @@
 
 ## Summary
 
-Dead code goes before the music player is built (operator, 27 Dec: "especially to help make SMP's implementation easier
-and route out worms and distractions, it is much more valuable than the plan had it"). It is the lead's own work, this
-one's and the next one's; the builders go on with theirs, and no file is changed while a builder has it. One
-subject to a merge. The fresh look at the whole repository (27 Dec) and its eight cuts are done; what is left stands
-below.
+Dead code goes before the music player is built (operator, 27 Dec: it makes the player easier to build, brings hidden
+faults out, and is worth far more than the plan had it). It is the lead's own work, this one's and the next one's; the
+builders go on with theirs, and no file is changed while a builder has it. One subject to a merge. The fresh look at the
+whole repository (27 Dec) and its eight cuts are done; what is left stands below.
 
 ## Index
 
@@ -84,11 +83,11 @@ below.
      | The change of mode | one request from the click to the last frame of its fade, its deadline, what is prepared for it | `_mode_transition_*`, `_pending_mode_activation`, `_worker_commit`, `_preparing_*`, `_transition_*` | the clicks, Settings |
      | The engine's process | the link, its identity, recovery, falling back | `_worker*`, `_recovery_*`, `_activation_inputs`, `_frame_completion`, `_renewing` | the owner, the pause |
      | What stays | the host, the controller, the sync, start and end | `_host`, `_controller`, `_sync`, `_publication_wake`, `_render_identity`, `_started`, `_retired` | everybody |
-- [ ] <a id="alt-controls"></a>**The Alt controls of the 3D Visualizers go** (operator, 28 Dec: "fine to remove if we
-  keep the hold left and hold right click"; no priority of its own). With the owner's part "The full display and moves",
-  whose lines they share: Alt and left drag, right drag and wheel in `rendering/runtime_input.py`, the direct move and
-  resize they start (`custom_layout_owner.py`, `engine/visualizer_view.py`, `scene_controller.py`), their half of
-  `CustomLayoutOverlay.qml`, and the pages. Holding left (turn) and right (pan) stay as they are. Two things only Alt
+- [ ] <a id="alt-controls"></a>**The Alt controls of the 3D Visualizers go** (operator, 28 Dec: they may go as long as
+  holding the left and the right button stays; no priority of its own). With the owner's part "The full display and
+  moves", whose lines they share: Alt and left drag, right drag and wheel in `rendering/runtime_input.py`, the direct
+  move and resize they start (`custom_layout_owner.py`, `engine/visualizer_view.py`, `scene_controller.py`), their half
+  of `CustomLayoutOverlay.qml`, and the pages. Holding left (turn) and right (pan) stay as they are. Two things only Alt
   does today: *in Edit* the left drag moves the card, so the view is turned there by dragging with the right button;
   *zoom*, which the framed scenes have on W and S, and the others by their size in Edit.
 - [x] <a id="manager-audit"></a>**After box 5, once: `engine/display_manager.py` read whole** by the auditor of complex
@@ -121,15 +120,15 @@ below.
   `tests/test_product_shape.py`), each with the next real change to its file, never for the number's sake. Box 5 has the
   large owners. Of the 46 times that `core` asks something above it, 12 are `core/visualizer_engine`: it is the engine
   worker's program and stands in the wrong folder; before it moves, find out which stored proof names its path.
-- [ ] <a id="test-audit"></a>**After that audit, once: the tests and the tools** (operator, 28 Dec: "given how much dead
-  code you've removed I am suspicious much of it probably just kept dead code asserted"). One usual auditor, high
-  effort, which only reports. In this order: tests that hold nothing a user or the code depends on (what is gone, a
-  file's wording, a second copy of the code they test); tests that break when nothing is wrong; tests that say the same
-  as another, or take far more machinery than what they guard; the slowest, with their times out of the kept logs,
-  beside [Hygiene's list](Hygiene.md). The tools in the same sweep: which no page, build, test or workflow names, which
-  cannot start any more, which do what another does. Each finding with its proof: what still catches the fault when the
-  test is gone. The lead checks each and cuts in batches; a guard with a story behind it (`Docs/Historical_Bugs/`)
-  stays. Already suspected: `test_startup_desktop_qpixmap_exception_has_one_production_callsite`,
+- [ ] <a id="test-audit"></a>**After that audit, once: the tests and the tools** (operator, 28 Dec: with so much dead
+  code gone, much of the suite may only have held dead code up). One usual auditor, high effort, which only reports. In
+  this order: tests that hold nothing a user or the code depends on (what is gone, a file's wording, a second copy of
+  the code they test); tests that break when nothing is wrong; tests that say the same as another, or take far more
+  machinery than what they guard; the slowest, with their times out of the kept logs, beside [Hygiene's
+  list](Hygiene.md). The tools in the same sweep: which no page, build, test or workflow names, which cannot start any
+  more, which do what another does. Each finding with its proof: what still catches the fault when the test is gone. The
+  lead checks each and cuts in batches; a guard with a story behind it (`Docs/Historical_Bugs/`) stays. Already
+  suspected: `test_startup_desktop_qpixmap_exception_has_one_production_callsite`,
   `test_runtime_is_a_narrow_qobject_owner_with_queued_window_retirement` (both read source text),
   `test_native_record_identity.py` (3.5 minutes alone), `tools/ordinary_widget_resize_capture.py`,
   `test_a_worker_paced_session_in_the_worker_process_for_every_mode` (28 Dec: two modes missed its pace beside other

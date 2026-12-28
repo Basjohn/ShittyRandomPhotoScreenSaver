@@ -74,7 +74,7 @@ United States patents, without saying which part of the family each covers; most
   Dolby's 8983834 and Philips' 9992599 do and run until 2032 and 2031; both ask for more than one packed channel. The
   office's files, where an owner may have given up a part of the time, were not read, nor what was declared to ISO and
   ETSI, nor who is in no pool, but for 28 patents that were looked up by name.
-- **Settled by the operator, 28 Dec:** "We've already cleared the patents", and "Our upmix method is fine". The reading
+- **Settled by the operator, 28 Dec:** the patents are cleared and our own upmix stays. The reading
   is over, nobody takes up the unread dates again, and no release waits for them. The table stays as what was read: the
   format's own stereo for v2 is not built before the dates in it, and ours takes its place.
 - **What follows for the code.** Only what the text of 2003 itself says: the full filterbank, and not the later ways to

@@ -227,8 +227,8 @@ Each is a proposal for the operator to accept or strike; none changes plan 02's 
     tree](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal)). It is
     not the wide dock model with floating panels, which stays out.
 
-- <a id="a12"></a>[~] A12. **The parts inside a section can be sized as well as moved** (operator, 28 December, "not
-  final, you may have better methods": the full view should have rearrangeable children "like our widgets do", with live
+- <a id="a12"></a>[~] A12. **The parts inside a section can be sized as well as moved** (operator, 28 December, not
+  final and open to a better way: the full view should have rearrangeable children "like our widgets do", with live
   swaps and sizes, and a child edit mode for "the size, placement and proportions of each element"). A10 shows, hides
   and moves them. The lead's proposal for the rest:
   - *Two levels, as in the widgets.* SMP Edit first moves, swaps and sizes whole sections. The lock glyph on a section

@@ -55,10 +55,9 @@ lead clears dead code out of that player's way (14b). Accepted reactivity stays 
 ## 1. Order of work (strict)
 
 **Where it stands.** 5.2.1 is public since 24 Dec, Concrete Rain included; 5.2.2 is built and not published. **The next
-product build, and every trial of a built product, waits for the stable point** (operator, 28 Dec: "a version stable
-enough (as in pre-smp little no work happening outside of QoL and SMP work or prep) to not suspect breaks every build"
-[the rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Until then the app is tried from
-source.
+product build, and every trial of a built product, waits for the stable point** (operator, 28 Dec: a version in which
+hardly anything but the player and QoL still moves, so that a build is not expected to break [the
+rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Until then the app is tried from source.
 
 **The way there** (the lead's order, 28 Dec; the boxes below say what each is):
 1. What is built lands: Settings' pages and material, the limiter, the Visualizer's full display, the cut of the tests.
@@ -75,12 +74,12 @@ with DLSS or FSR, the Visualizer without a Media card, the Steam switch, the The
 Linux packages.
 
 **How the slots are filled** ([roster](Docs/Guides/Orchestrator_Handbook.md#1-roles-and-roster)): **few at once**
-(operator, 28 Dec: "Keep agent counts modest"): one builder, beside it one auditor or one builder for the cores, and the
+(operator, 28 Dec): one builder, beside it one auditor or one builder for the cores, and the
 lead. In each line the box that stands higher starts first. Every
 second task comes from the interface line. If the week's usage runs ahead, the player pauses first.
 
 - **The lead's own:**
-  1. [ ] **[Dead code](Docs/Tasks/DeadCode.md)** (operator, 27 Dec: "much more valuable than the plan had it"): it
+  1. [ ] **[Dead code](Docs/Tasks/DeadCode.md)** (operator, 27 Dec: worth far more than the plan had it): it
      clears the ground for the player. It fills all the time the lead has beside orders, audits and merges, and holds up
      no builder.
   2. [ ] [Raised parts of Settings without the material](Docs/Tasks/SideDefects.md#material-audit) (operator, 28 Dec):
