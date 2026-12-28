@@ -5,8 +5,9 @@ from types import SimpleNamespace
 import time
 
 import pytest
+import requests
 
-from core.reddit_post_provider import RedditProviderResult
+from core.reddit_post_provider import FallbackRedditPostProvider, RedditProviderHttpError, RedditProviderResult
 from core.reddit_preparation import (
     RedditPost,
     read_reddit_post_cache,
@@ -184,7 +185,7 @@ def test_reddit_runtime_fetch_owns_accepted_state_and_preserves_it_on_empty(
     assert consumer.posts[-1][1]["from_cache"] is False
     assert service.fetch()
     assert service.candidates == accepted
-    assert consumer.errors == ["No Reddit posts returned"]
+    assert consumer.errors == ["No posts available"]
 
 
 def test_reddit_runtime_rejects_stale_fetch_after_subreddit_change(
@@ -483,7 +484,7 @@ def test_expected_reddit_provider_unavailability_is_not_a_failed_thread_task(
     assert threads.failed_outcomes == 0
     assert "reddit_fetch" in threads.categories
     assert "reddit_service_gate" in threads.categories
-    assert consumer.errors == ["Reddit public sources returned HTTP 429/403"]
+    assert consumer.errors == ["Reddit is refusing requests for now"]
     assert service._fetch_in_progress is False
 
 
@@ -518,7 +519,7 @@ def test_an_arctic_shift_http_error_is_not_a_failed_thread_task(monkeypatch, tmp
     assert service.start()
     assert service.fetch() is True
     assert failed == []
-    assert len(consumer.errors) == 1 and "HTTP 422" in consumer.errors[0]
+    assert consumer.errors == ["Reddit cannot be reached"]
     assert service._fetch_in_progress is False
 
 
@@ -726,3 +727,22 @@ def test_reddit_stop_cancels_its_pending_due_timer_so_restarts_never_stack_them(
     assert [h.cancelled for h in handles] == [True, False]
     service.retire()
     assert all(h.cancelled for h in handles)
+
+
+@pytest.mark.parametrize("failure, words", [
+    (requests.ConnectionError("HTTPSConnectionPool(host='www.reddit.com', port=443): Max retries exceeded"), "Reddit cannot be reached"),
+    (requests.exceptions.ProxyError("Cannot connect to proxy."), "Reddit cannot be reached"),
+    (RedditProviderHttpError("rss", "python", 429, "https://www.reddit.com/r/python"), "Reddit is refusing requests for now"),
+    (RedditProviderHttpError("rss", "pyhton", 404, "https://www.reddit.com/r/pyhton"), "Reddit has no subreddit of this name"),
+    (KeyError("children"), "Reddit cannot be reached"),
+])
+def test_a_card_without_a_post_says_in_plain_words_why(monkeypatch, tmp_path, failure, words) -> None:
+    """The network library's own message, address and all, stood on the card until 28 Dec."""
+    def refuse(_self, _request, _source_id):
+        raise failure
+
+    monkeypatch.setattr(FallbackRedditPostProvider, "_fetch_source", refuse)
+    monkeypatch.setattr("core.reddit_post_provider._record_reddit_blocked_response", lambda _reason: None)
+    service, consumer = _started_service(FallbackRedditPostProvider(_Provider([])), tmp_path, monkeypatch)
+    assert service.fetch()
+    assert consumer.errors == [words]

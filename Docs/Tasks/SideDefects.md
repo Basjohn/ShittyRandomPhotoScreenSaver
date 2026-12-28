@@ -179,8 +179,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] **Two small losses while a paused Visualizer wakes.** A Save that still waits when another pause comes is
   dropped, because that pause cancels Edit; and a layout slot saved from an open Edit in the first second answers "Not
   saved". Fix: the Save is done before the pause takes the card, and the slot waits for the card. Owner: the lead.
-- [ ] **Reddit cards show the raw `requests` error to the user** (proxy and connection errors; seen in Linux suite runs,
-  not rechecked).
 
 ## Start, transitions and shaders
 
