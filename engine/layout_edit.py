@@ -19,7 +19,6 @@ from engine.edit_state import (
     takeover_blocks_layout,
     takeover_coordinator,
     takeover_edit_exited,
-    visualizer_waking,
 )
 
 if TYPE_CHECKING:
@@ -78,12 +77,9 @@ class LayoutEdit:
         if layout.is_active:
             if unit is None or layout.edits_display(unit):
                 return True
-            waits_for = ("the open Edit edits another display and has unsaved changes (Save or Cancel first)"
-                         if layout.unsaved_changes else
-                         "the Visualizer is waking" if visualizer_waking(manager) else "")
-            if waits_for:
-                logger.info("[CUSTOM_LAYOUT] Edit request from screen=%s waits: %s",
-                            getattr(unit, "screen_index", None), waits_for)
+            if layout.unsaved_changes:
+                logger.info("[CUSTOM_LAYOUT] Edit request from screen=%s waits: the open Edit edits another display and "
+                            "has unsaved changes (Save or Cancel first)", getattr(unit, "screen_index", None))
                 return False
             if not self.cancel() or layout.is_active:       # nothing to lose
                 return False
@@ -132,26 +128,18 @@ class LayoutEdit:
 
     # Its end ----------------------------------------------------------------------------------------------------------
     def save(self) -> bool:
-        """Save and close the session. Asked while the Visualizer wakes it is done once that runs: True."""
+        """Save and close the session."""
         manager = self._manager_ref()
         layout = manager._quick_custom_layout_owner
-        if (layout.is_active and visualizer_waking(manager)
-                and manager._quick_visualizer_owner.when_awake(self.save)):
-            return True
         fullscreen = fullscreen_edit_open(manager)
         saved = layout.save()
         self._ended(saved, saved=True, fullscreen=fullscreen)
         return saved
 
     def cancel(self, *, closing: bool = False) -> bool:
-        """End the session with nothing saved. ``closing``: a pause's (``QuickCustomLayoutOwner.cancel``). Asked while
-        the Visualizer wakes it is done once that runs, or at once should anything else park it meanwhile: True."""
+        """End the session with nothing saved. ``closing``: a pause's (``QuickCustomLayoutOwner.cancel``)."""
         manager = self._manager_ref()
         layout = manager._quick_custom_layout_owner
-        if (not closing and layout.is_active and visualizer_waking(manager)
-                and manager._quick_visualizer_owner.when_awake(
-                    self.cancel, given_up=lambda: self.cancel(closing=True))):
-            return True
         fullscreen = fullscreen_edit_open(manager)
         cancelled = layout.cancel(closing=closing)
         self._ended(cancelled, saved=False, fullscreen=fullscreen)

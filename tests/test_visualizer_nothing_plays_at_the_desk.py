@@ -217,6 +217,37 @@ def test_save_and_cancel_asked_while_it_wakes_close_edit_once_it_runs(desk, endi
     _stands_still(at.rig, at.owner)
 
 
+@pytest.mark.parametrize("stage", ("recovering", "fading_in"))
+@pytest.mark.parametrize("through", ("edit", "slot"))
+def test_a_save_on_a_waking_card_is_done_at_once_and_nothing_can_take_it_back(desk, monkeypatch, stage, through):
+    """A pause a moment later used to drop the Save that waited, and a slot said "Not saved"."""
+    from core.settings.layout_slots import stored_layout_slot
+
+    at = desk()
+    asked: list = []
+    monkeypatch.setattr(at.edit, "_reload_request", asked.append)
+    _fall_silent(at.rig, at.owner)
+    assert at.manager.layout_edit.start(at.unit)
+    item = next(iter(at.edit.session.items()))
+    item.set_geometry(item.current_global_rect.translated(25, 15))
+    at.edit.session.notify_item_changed(item)
+    moved = item.current_global_rect
+    at.until(lambda: at.owner._mode_transition_phase == stage)
+    assert at.owner.returning
+    at.manager.layout_slots.previews = SimpleNamespace(loaded=lambda *_args: None)
+    assert at.manager.layout_edit.save() if through == "edit" else at.manager.layout_slots.save("1")
+    placed = at.layout()[0]
+    assert placed is not None and not at.edit.is_active
+    assert through == "edit" or stored_layout_slot(at.settings.get_widgets_map(), "1") is not None
+    at.owner.set_park_reason(PARK_REASON_PAUSED, True)
+    _pump(at.rig, 0.3)
+    at.owner.set_park_reason(PARK_REASON_PAUSED, False)
+    at.owner.set_playing(True)
+    _shown(at.rig, at.owner)
+    assert at.owner.host.visualizer_item.presentation.outer_rect == moved.getRect()
+    assert at.layout()[0] == placed and asked == []
+
+
 def test_a_cancel_is_never_lost_to_what_parks_it_meanwhile(desk):
     at = desk()
     _fall_silent(at.rig, at.owner)
