@@ -53,9 +53,8 @@ ends with an error, so an old file never passes for "no regressions".
 
 ## Expected results
 
-No reference has been recorded with today's tool yet ([Hygiene](../Tasks/Hygiene.md) holds the box). Every transition's
-own steady cost is recorded beside it in `Docs/Reference/Transitions.md`. What the stored files hold, how they were
-measured and what was expected of them is in this file at commit `491ebdec6`.
+No reference has been recorded with today's tool yet ([Hygiene](../Tasks/Hygiene.md) holds the box). What the stored
+files hold, how they were measured and what was expected of them is in this file at commit `491ebdec6`.
 
 ## Lifecycle contract (no timing)
 
@@ -193,4 +192,3 @@ held at its clocks; the processor and the pictures a second stand:
 The November 2026 sessions (overhead re-baselines, load sessions, card materials, the Python renderers' "before" rows
 and the first native timings) are [history](../Historical_Work/Benchmarks_Sessions_2026-11.md). Their data:
 `tools/baselines/preflip/` and `tools/baselines/overhead/`.
-
