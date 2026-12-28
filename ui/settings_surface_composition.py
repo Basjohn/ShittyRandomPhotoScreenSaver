@@ -314,6 +314,42 @@ def _words_on_glass(colors, native, ring):
     colors["@text.halo"] = Rgba(pole, pole, pole, round(255 * ring) if lost else 0)
 
 
+def _carried_by_a_shadow(edge, ink):
+    """The focus edge where a tight shadow of the pole opposite to ``ink`` carries it: ``edge`` if that shadow can."""
+    return edge if edge.a and _is_light_ink(edge) == _is_light_ink(ink) else ink
+
+
+# What a push button of Settings can be filled with where the keyboard stands on it, and the ink on it: the sidebar's
+# pages, the heads that fold, and every other one; at rest and chosen (open).
+_PILL = (*_CONTENT, "navigation.subtab.surface")
+FOCUS_GROUNDS = {
+    ("page", False): ("navigation.tab.text", ((*_SIDEBAR, "navigation.tab.surface"),)),
+    ("page", True): ("navigation.tab.selected_text", ((*_SIDEBAR, "navigation.tab.selected_surface"),)),
+    ("button", False): ("control.button.text", (
+        *((*parent, "control.button.surface") for parent in (_CONTENT, _GROUP, _SUBSECTION, _SIDEBAR)), _PILL,
+        (*_GROUP, "control.mode.surface"), (*_SUBSECTION, "control.mode.surface"),
+        (*_GROUP, "control.setup_action.surface"), (*_CONTENT, "about.card.surface", "about.link.surface"))),
+    ("button", True): ("navigation.subtab.text", (
+        (*_CONTENT, "navigation.subtab.selected_surface"), (*_GROUP, "control.mode.checked_surface"),
+        (*_SUBSECTION, "control.mode.checked_surface"))),
+    ("fold", False): ("bucket.closed.text", tuple((*under, "bucket.closed.surface") for under in (_CONTENT, _GROUP, _SUBSECTION))),
+    ("fold", True): ("bucket.open.text", tuple((*under, "bucket.open.surface") for under in (_CONTENT, _GROUP, _SUBSECTION))),
+}
+
+
+def focus_edge(colors, native, kind, chosen):
+    """(the edge of keyboard focus on a push button, the tight shadow around it) on the composed ``colors``: the look the
+    window's buttons have. Asked for when the keyboard first comes to such a button."""
+    ink, stacks = FOCUS_GROUNDS[kind, chosen]
+    fills = [(_surface(native, colors, stack, desktop), TITLEBAR_STROKE_FLOOR) for stack in stacks for desktop in (0, 255)]
+    edge, clear = colors["control.mode.checked_border"], Rgba(0, 0, 0, 0)
+    seen = _correct_ink(edge, fills, state_ink=True)
+    if min(contrast_ratio(composite_over(seen, fill), fill) for fill, _floor in fills) >= TITLEBAR_STROKE_FLOOR:
+        return seen, clear
+    pole = 0 if _is_light_ink(colors[ink]) else 255
+    return _carried_by_a_shadow(edge, colors[ink]), Rgba(pole, pole, pole)
+
+
 def _titlebar_buttons(colors, native):
     ink = colors["window.titlebar.text"]
     bare = _worst_contrast(native, colors, ink, colors["window.titlebar.button.surface"])
@@ -324,37 +360,39 @@ def _titlebar_buttons(colors, native):
     # Keyboard focus: the edge the theme's choices and switches draw. Where the shadow has to carry it, it is one the
     # shadow can carry; elsewhere it is held to the strokes' floor on the glass itself.
     if bare < TITLEBAR_STROKE_FLOOR:
-        colors["@titlebar.button.focus"] = edge if edge.a and _is_light_ink(edge) == _is_light_ink(ink) else ink
+        colors["@titlebar.button.focus"] = _carried_by_a_shadow(edge, ink)
     else:
         fills = [(composite_over(colors["window.titlebar.button.surface"], _surface(native, colors, _SHELL, desktop)),
                   TITLEBAR_STROKE_FLOOR) for desktop in (0, 255)]
         colors["@titlebar.button.focus"] = _correct_ink(edge, fills, state_ink=True)
 
 
-# Usage Ratio on the Sources page: a frame with a slider and two figures, straight on the page. The figures hold the text
-# bar on the frame's own fill, on and off. A theme may give the frame any fill for "off", and many give it their accent,
-# which made it the loudest thing on the page: it is drawn no further than this from the fill it has while it is on, and its
-# edge no further from that fill than a switched-off field's.
-RATIO_ON, RATIO_OFF = "sources.ratio.surface", "sources.ratio.disabled_surface"
-RATIO_OFF_STEP = 1.5
+# Usage Ratio on the Sources page is a panel like the group boxes and stays one while it is off: only what stands in it
+# goes quiet. Its figures are the panel's own words, dimmed as far as switched-off words may be over any desktop, and always
+# by a fifth; its slider and notches are the panels' edge, brought as near to the panel's fill as a switched-off field's is.
+QUIET_WORDS_SHARE = .8
 
 
-def _toward(color, target, most):
-    """``color``, or the least move toward ``target`` that brings it within ``most`` of it; its own alpha."""
-    for step in range(101):
-        moved = Rgba(*(round(c + (t - c) * step / 100) for c, t in zip(color.as_tuple()[:3], target.as_tuple()[:3])), color.a)
-        if contrast_ratio(Rgba(moved.r, moved.g, moved.b), Rgba(target.r, target.g, target.b)) <= most:
-            break
-    return moved
+def _switched_off_on_a_panel(raw, colors, native):
+    fill, words = colors[_SUBSECTION[-1]].as_tuple()[:3], colors["text.primary"]
+    surfaces = [_surface(native, colors, _SUBSECTION, desktop) for desktop in (0, 255)]
 
+    def read(ink):
+        return min(contrast_ratio(composite_over(ink, surface), surface) for surface in surfaces)
 
-def _ratio_frame(raw, colors, native):
-    off = _toward(colors[RATIO_OFF], colors[RATIO_ON], RATIO_OFF_STEP)
-    look = {"off_surface": off, "off_border": _toward(colors["sources.ratio.disabled_border"], off, SWITCHED_OFF_FRAMES[0][1])}
-    for part, ink, fill in (("text", colors["text.primary"], colors[RATIO_ON]), ("off_text", raw["text.disabled"], off)):
-        look[part] = _correct_ink(ink, [(composite_over(fill, _surface(native, colors, _CONTENT, pole)), 4.5)
-                                        for pole in (0, 255)])
-    colors.update((f"@sources.ratio.{part}", color) for part, color in look.items())
+    def nearer(color, holds):
+        """``color`` moved toward the fill, as far as it holds."""
+        best = Rgba(*color.as_tuple()[:3])
+        for step in range(1, 101):
+            moved = Rgba(*(round(c + (t - c) * step / 100) for c, t in zip(color.as_tuple()[:3], fill)))
+            if not holds(moved):
+                break
+            best = moved
+        return best
+
+    least = min(DISABLED_TEXT_FLOOR, read(words) * QUIET_WORDS_SHARE)
+    colors["@panel.off_text"] = nearer(words, lambda ink: read(ink) >= least)
+    colors["@panel.off_line"] = nearer(raw["panel.border"], lambda line: contrast_ratio(line, Rgba(*fill)) >= SWITCHED_OFF_FRAMES[0][1])
 
 
 def project_settings_composition(theme, adjustment, *, borderless=False):
@@ -373,13 +411,10 @@ def project_settings_composition(theme, adjustment, *, borderless=False):
         for role, color in list(colors.items()):
             if is_decorative_border_role(role):
                 colors[role] = Rgba(color.r, color.g, color.b, 0)
-    # With or without edges, the resting dots and combo knob stay visible on the resting field fill (the hover and
-    # pressed colours are the theme's own unless Borderless moved a fill).
-    _readable_steppers(colors, native, [role for role in STEPPER_FIELD_ROLES if colors.get(role) is not None],
-                       roles=RESTING_STEPPER_ROLES)
+    _readable_steppers(colors, native)
     _titlebar_buttons(colors, native)
     _words_on_glass(colors, native, theme.values["text.ring"])
-    _ratio_frame(theme.colors, colors, native)
+    _switched_off_on_a_panel(theme.colors, colors, native)
     return colors, native
 
 
@@ -399,7 +434,6 @@ def _readable_fields(raw, colors, native):
     ink_is_light = _is_light_ink(ink)
     opposite = Rgba(0, 0, 0) if ink_is_light else Rgba(255, 255, 255)   # away from the ink: always legible
     text_roles = ("control.input.surface", "control.input.hover_surface", "control.input.focus_surface")
-    before = {role: colors.get(role) for role in BORDERLESS_FIELD_ROLES}
 
     def legibility(trial, role):
         if role not in text_roles:
@@ -441,43 +475,76 @@ def _readable_fields(raw, colors, native):
             if chosen is not None:
                 break
         colors[role] = chosen or Rgba(opposite.r, opposite.g, opposite.b, 255)
-    moved = [role for role in BORDERLESS_FIELD_ROLES if role in colors and colors[role] != before[role]]
-    if moved:
-        _readable_steppers(colors, native, moved)
 
 
-# The spin-box dots and the combo knob (one owner: the control.stepper roles) sit on the field fill; where the
-# borderless projection moved a fill they keep this least contrast (WCAG non-text) against every moved fill.
-BORDERLESS_STEPPER_ROLES = ("control.stepper.surface", "control.stepper.hover_surface",
-                            "control.stepper.pressed_surface")
-BORDERLESS_STEPPER_CONTRAST = 3.0
-STEPPER_FIELD_ROLES = ("control.input.surface",)
-RESTING_STEPPER_ROLES = ("control.stepper.surface",)
+# The spin-box dots and the combo knob, each on the fills it is drawn on: the resting one on a resting field, the one
+# pointed at and the pressed one on a field that may be pointed at or have the focus. Each keeps this contrast (WCAG's
+# for what is no text) in every theme, also a user's own; one that has it keeps the theme's colour. Where a window made very clear leaves it out of reach, the
+# resting dot goes as far as it can and the other two keep the theme's colour, which says more there than a third white.
+STEPPER_CONTRAST = 3.0
+PRESSED_STEP = 1.6
+STEPPER_FIELDS = {
+    "control.stepper.surface": ("control.input.surface",),
+    **{f"control.stepper.{state}": ("control.input.surface", "control.input.hover_surface", "control.input.focus_surface")
+       for state in ("hover_surface", "pressed_surface")}}
 
 
-def _readable_steppers(colors, native, moved, roles=None):
-    def worst(candidate, trial):
-        return min(contrast_ratio(composite_over(candidate, surface), surface)
-                   for role in moved for pole in (0, 255)
-                   for surface in (_surface(native, trial, (*_SUBSECTION, role), pole),))
-
-    for role in roles or BORDERLESS_STEPPER_ROLES:
+def _readable_steppers(colors, native):
+    for role, fields in STEPPER_FIELDS.items():
         stepper = colors.get(role)
-        if stepper is None or worst(stepper, colors) >= BORDERLESS_STEPPER_CONTRAST:
+        if stepper is None:
             continue
-        best = (worst(stepper, colors), stepper)
+        surfaces = [_surface(native, colors, (*_SUBSECTION, field), pole)
+                    for field in fields if colors.get(field) is not None for pole in (0, 255)]
+
+        def worst(candidate):
+            return min((contrast_ratio(composite_over(candidate, surface), surface) for surface in surfaces), default=99.0)
+
+        if worst(stepper) >= STEPPER_CONTRAST:
+            continue
+        best = (worst(stepper), stepper)
         for pole in (0, 255):
             for step in range(1, 101):
                 candidate = Rgba(*(round(c + (pole - c) * step / 100.0) for c in (stepper.r, stepper.g, stepper.b)),
                                  stepper.a)
-                ratio = worst(candidate, colors)
+                ratio = worst(candidate)
                 if ratio > best[0]:
                     best = (ratio, candidate)
-                if ratio >= BORDERLESS_STEPPER_CONTRAST:
+                if ratio >= STEPPER_CONTRAST:
                     break
-            if best[0] >= BORDERLESS_STEPPER_CONTRAST:
+            if best[0] >= STEPPER_CONTRAST:
                 break
-        colors[role] = best[1]
+        if best[0] >= STEPPER_CONTRAST or role == "control.stepper.surface":
+            colors[role] = best[1]
+    _pressed_dot(colors, native)
+
+
+def looks_the_same(first, second):
+    """Two dots nobody tells apart."""
+    return max(abs(a - b) for a, b in zip(first.as_tuple()[:3], second.as_tuple()[:3])) < 40
+
+
+def _pressed_dot(colors, native):
+    """The pressed dot answers the click: where it looks like the one pointed at, or like the resting one, it becomes the
+    one pointed at, lighter or darker by ``PRESSED_STEP``, and stays as clear of the field as the dots are held to, or as
+    that one is where a very clear window holds none to it."""
+    rest, over, pressed = (colors.get(f"control.stepper.{state}surface") for state in ("", "hover_", "pressed_"))
+    if None in (rest, over, pressed) or not (looks_the_same(pressed, over) or looks_the_same(pressed, rest)):
+        return
+    fields = [_surface(native, colors, (*_SUBSECTION, field), pole)
+              for field in STEPPER_FIELDS["control.stepper.pressed_surface"] if colors.get(field) is not None for pole in (0, 255)]
+
+    def clear(dot):
+        return min((contrast_ratio(composite_over(dot, field), field) for field in fields), default=99.0)
+
+    floor, found = min(STEPPER_CONTRAST, clear(over)) * .9, []
+    for pole in (0, 255):
+        for step in range(1, 101):
+            dot = Rgba(*(round(c + (pole - c) * step / 100.0) for c in over.as_tuple()[:3]), pressed.a)
+            if clear(dot) >= floor and not (looks_the_same(dot, rest) or looks_the_same(dot, over)):
+                found.append((max(0.0, PRESSED_STEP - contrast_ratio(dot, over)), step, dot))
+    if found:
+        colors["control.stepper.pressed_surface"] = min(found, key=lambda one: one[:2])[2]
 
 
 def _semantic_inks(raw, colors, native):

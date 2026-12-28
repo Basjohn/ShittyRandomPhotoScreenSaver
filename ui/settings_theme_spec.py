@@ -366,6 +366,17 @@ class SettingsThemeSpec:
                 self.colors, self._surface_projection_cache, self._native_projection_tint, kind)
         return self._surface_projection_cache[role]
 
+    def focus_edge(self, kind: str, chosen: bool) -> tuple[Rgba, Rgba]:
+        """The edge of keyboard focus on a push button, and the shadow around it (``FOCUS_GROUNDS`` has the kinds)."""
+        self._ensure_surface_projection_epoch()
+        roles = tuple(f"@focus.{kind}.{chosen}.{part}" for part in ("edge", "halo"))
+        if roles[0] not in self._surface_projection_cache:
+            from ui.settings_surface_composition import focus_edge
+
+            self._surface_projection_cache.update(zip(roles, focus_edge(
+                self._surface_projection_cache, self._native_projection_tint, kind, chosen)))
+        return tuple(self._surface_projection_cache[role] for role in roles)
+
     def native_backdrop_request(self) -> tuple[str, Rgba | None]:
         from ui.settings_surface_composition import native_backdrop_request
         return native_backdrop_request(self.backdrop.mode)
@@ -481,8 +492,8 @@ _DEFAULT_DARK_COLORS: dict[str, Rgba] = {
     "control.input.disabled_text": Rgba(255, 255, 255, 115),
     "control.input.disabled_border": Rgba(106, 106, 106, 255),
     "control.stepper.surface": WHITE,
-    "control.stepper.hover_surface": Rgba(77, 77, 77, 255),
-    "control.stepper.pressed_surface": Rgba(45, 45, 45, 255),
+    "control.stepper.hover_surface": Rgba(134, 134, 134, 255),
+    "control.stepper.pressed_surface": Rgba(174, 174, 174, 255),
     "control.stepper.disabled_surface": Rgba(106, 106, 106, 255),
 
     # Shared custom-combo popup palette.

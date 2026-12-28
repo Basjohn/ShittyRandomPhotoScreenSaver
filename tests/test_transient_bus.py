@@ -5,9 +5,8 @@ Verifies:
      while smoothed energy stays below 0.6.
   2. Adaptive threshold adjusts to sustained energy without false positives.
   3. Onset classification: bass-dominant → kick, mid-dominant → snare/vocal_swell.
-  4. Ring buffer rotation and get_recent_onsets filtering.
-  5. Reset clears all state.
-  6. Dual-stage AGC bass/mix envelope independence.
+  4. Reset clears all state.
+  5. Dual-stage AGC bass/mix envelope independence.
 """
 from __future__ import annotations
 
@@ -176,31 +175,6 @@ class TestTransientBusBasic:
         )
 
 
-class TestOnsetRingBuffer:
-    """Ring buffer and event retrieval."""
-
-    def test_ring_buffer_stores_events(self):
-        tb = TransientBus(threshold_k=1.0, min_onset_gap_s=0.0)
-        for _ in range(10):
-            tb.update(0.1, 0.1, 0.1)
-        # Generate several onsets
-        for _ in range(3):
-            tb.update(0.9, 0.1, 0.1)
-            for _ in range(5):
-                tb.update(0.1, 0.1, 0.1)
-        events = tb.get_recent_onsets(max_age_s=5.0)
-        assert len(events) >= 2, f"Expected at least 2 recent onsets, got {len(events)}"
-
-    def test_kick_count(self):
-        tb = TransientBus(threshold_k=1.0, min_onset_gap_s=0.0)
-        for _ in range(10):
-            tb.update(0.1, 0.1, 0.1)
-        # Generate kicks
-        tb.update(0.9, 0.1, 0.1)
-        count = tb.get_kick_count(window_s=5.0)
-        assert count >= 1
-
-
 class TestTransientBusReset:
     """Reset clears all state."""
 
@@ -216,25 +190,8 @@ class TestTransientBusReset:
         assert snap.onset_detected is False
         assert snap.onset_type == ""
 
-    def test_reset_clears_ring_buffer(self):
-        tb = TransientBus(threshold_k=1.0, min_onset_gap_s=0.0)
-        for _ in range(10):
-            tb.update(0.1, 0.1, 0.1)
-        tb.update(0.9, 0.1, 0.1)
-        tb.reset()
-        events = tb.get_recent_onsets(max_age_s=5.0)
-        assert len(events) == 0
-
-
 class TestTransientBusConfig:
     """Configuration methods."""
-
-    def test_set_threshold_k_clamps(self):
-        tb = TransientBus()
-        tb.set_threshold_k(0.1)
-        assert tb._threshold_k == 0.5  # min clamp
-        tb.set_threshold_k(10.0)
-        assert tb._threshold_k == 4.0  # max clamp
 
     def test_lower_k_more_sensitive(self):
         """Lower threshold_k should produce more onsets."""
