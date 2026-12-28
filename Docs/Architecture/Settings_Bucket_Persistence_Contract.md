@@ -62,9 +62,9 @@ or not yet built has loaded nothing.
   `tests/test_settings_chosen_visualizer_two_owners.py`.
 - **A page shows its own preset.** Every way that fills a mode's page (its first build, a preset moved on any page,
   Reset, Import, a display switched on leaving) goes through `_hydrate_visualizer_mode_body`, which lays that mode's own
-  preset over the stored section (`visualizer_page_config`, `ui/tabs/widgets_tab_media.py`). Under a curated preset the
-  stored values are not the shown ones, and looking at a page stores nothing, so a page filled with another mode's
-  preset showed the stored values and Move To Custom kept them. Same bar.
+  preset over the stored section (`visualizer_page_config`, `ui/tabs/visualizers_page_settings.py`). Under a curated
+  preset the stored values are not the shown ones, and looking at a page stores nothing, so a page filled with another
+  mode's preset showed the stored values and Move To Custom kept them. Same bar.
 - **Sections as pills:** a tab of a few sections shows one at a time through `ui/tabs/section_pills.py` (`SectionPills`:
   Display, Accessibility), which owns the pills, the pages and the tab's view state; a chosen pill opens its page at the
   top. Its pills, like the Transitions and 3D Quality ones, are `ui/widgets/nav_pill.py`'s `NavPill`, measured in the

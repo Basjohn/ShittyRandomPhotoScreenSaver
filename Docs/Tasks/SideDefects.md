@@ -133,12 +133,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       buttons at the right end of a row, one stretched over its page, the last heading of Layout), the label "Show
       Screensaver On:", two headings in capitals. Left: over a white desktop Ghost's chosen page in the sidebar is
       hardly darker than the others. Owner: the lead, with the focus edge of the push buttons.
-- [ ] **The Media bar's surface choice has no default of its own.**
-      `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
-      `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
-      `widgets.media.controls_surface_material` speak while the new key is absent, so it migrates at every read.
-      Proposed: move the old value once at load, declare the default `inherit` beside the header's and the border's,
-      read one key. Harmless today: both spellings give the same look.
 - [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in
       `ui/studio/appearance/parts.py`. In Settings: the size grip, disabled helper text, group title text, the slider's
       recommended mark, the ghost action's own colours, the check box's four edge colours twice, the popup's own
@@ -322,6 +316,15 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 - [ ] **The game's stand-in load has not run since the old OpenGL stage left the tools** (`visualizer_live_check.py
       --load game60`; its parts import). Owner: the lead, ten minutes at most, on Display 1, while nobody plays.
+
+- [ ] **Reddit 2 does not take Reddit 1's colours, though its page says so** ("Reddit 2 Inherits Typography and
+      Appearance from Reddit 1"). Its section stores `bg_color`, `bg_opacity`, `border_color`, `border_opacity`, `color`
+      and `show_background` with defaults of their own, no page offers them, and the card reads them first: Reddit 1
+      without its frame leaves Reddit 2 with one. Cure: these six go at the load (`retired_widget_leaves.py`), out of
+      `REDDIT2.offpage` and the defaults. It changes the picture for whoever changed Reddit 1's colours: the lead's yes.
+- [ ] **Reddit 1 cannot go alone.** Its tick is the family's, so Edit's X on Reddit 1 takes Reddit 2 off with it at the
+      save, and a setup in which only Reddit 2 was ticked shows nothing of Reddit. Cure: a switch of its own for the
+      first card, as Steam's cards have beside the family's.
 
 ## Said once, not enough to start
 

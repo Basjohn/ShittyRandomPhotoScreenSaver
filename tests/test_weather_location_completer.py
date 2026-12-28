@@ -12,6 +12,8 @@ from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QLabel
 
+from core.settings.widget_settings import WEATHER, Note
+
 pytestmark = pytest.mark.qt
 
 THEMES = sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.srappearance"))
@@ -51,7 +53,8 @@ def weather(tmp_path, monkeypatch):
 
 
 def _note(tab) -> QLabel:
-    return next(label for label in tab.findChildren(QLabel) if label.objectName() == "weatherServiceNote")
+    words = next(row.words for fold in WEATHER.rows for row in fold.rows if isinstance(row, Note))
+    return next(label for label in tab.weather_page.widget.findChildren(QLabel) if label.text() == words)
 
 
 def _qss_color(label: QLabel) -> QColor:
@@ -62,7 +65,7 @@ def _qss_color(label: QLabel) -> QColor:
 
 def test_the_location_completer_uses_the_theme_filters_popup(weather):
     from ui.widgets.theme_filter import ThemedCompleterPopup
-    popup = weather._geocode_completer.popup()
+    popup = weather.weather_location.completer().popup()
     assert type(popup) is ThemedCompleterPopup                     # the shared class, not a copy
     assert popup.property("customComboPopup")
 

@@ -39,8 +39,9 @@ class WidgetFamilyDescriptor:
     # This is the single neutral dependency authority (e.g. Visualizers requires
     # Media); do not scatter per-family ``if family_id == ...`` checks elsewhere.
     required_family_ids: tuple[str, ...] = ()
-    # The settings section whose ``enabled`` switches every member beside its own switch (Steam). Whether a widget is on
-    # is ``capability_activation.is_widget_switched_on``; nothing else reads this rule.
+    # The settings section whose ``enabled`` switches every member beside its own switch: Steam's, which is no card, and
+    # Reddit's, which is the first card's own. Whether a widget is on is ``capability_activation.is_widget_switched_on``;
+    # nothing else reads this rule.
     shared_switch_section: str | None = None
 
 
@@ -79,6 +80,7 @@ WIDGET_FAMILY_DESCRIPTORS: tuple[WidgetFamilyDescriptor, ...] = (
         label="Reddit",
         member_widget_ids=("reddit", "reddit2"),
         settings_section_id="reddit",
+        shared_switch_section="reddit",
         description="Subreddit post feeds, with two independently configured instances.",
     ),
     WidgetFamilyDescriptor(
@@ -186,6 +188,7 @@ def given_widget_names(widgets: Mapping[str, Any] | None) -> dict[str, str]:
 
     from core.media.provider_registry import get_media_provider
     from core.reddit_preparation import subreddit_slug
+    from core.settings.widget_settings import MEDIA
 
     def chosen(widget_id: str, key: str) -> str:
         section = widgets.get(widget_id) if isinstance(widgets, Mapping) else None
@@ -196,7 +199,7 @@ def given_widget_names(widgets: Mapping[str, Any] | None) -> dict[str, str]:
     for widget_id in get_widget_family_descriptor("reddit").member_widget_ids:
         slug = subreddit_slug(chosen(widget_id, "subreddit"))
         names[widget_id] = f"r/{slug}" if slug else ""
-    player = get_media_provider(chosen("media", "provider"))
+    player = get_media_provider(MEDIA.value(widgets, "provider")) if isinstance(widgets, Mapping) else None
     names["media"] = player.display_name.partition(" (")[0] if player is not None else ""
     return {widget_id: name for widget_id, name in names.items() if name}
 

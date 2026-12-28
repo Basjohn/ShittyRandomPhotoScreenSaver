@@ -563,7 +563,7 @@ def _chrome_moves():
     from core.settings.surface_materials import NORMAL, SURFACE_MATERIALS
     material = next(m for m in SURFACE_MATERIALS if m not in {NORMAL, "inherit", "theme"})
     return {"surface_material": material, "widget_opacity_adjust": 0.2, "border_surface_mode": material,
-            "header_surface_mode": material}
+            "header_surface_mode": material, "media_controls_surface_mode": material}
 
 
 def _card_properties(presentation):

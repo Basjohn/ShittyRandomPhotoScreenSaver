@@ -32,7 +32,8 @@ class Bucket:
     advanced: bool = False
 
 
-Predicate = tuple[str, bool | str | int | tuple[str, ...]]
+#: A key and the value it must have, or one of several. On a widget's page also several keys, any one of which will do.
+Predicate = tuple[str | tuple[str, ...], bool | str | int | tuple[str, ...]]
 When = Predicate | tuple[Predicate, ...]
 EnabledWhen = When | tuple[Predicate, ...]
 
@@ -50,7 +51,7 @@ class Slider:
     a slider position is always the nearest one (``position``), so a stored value reloads exactly. Admission bounds
     preserve a wider stored domain than the slider; runtime bounds independently retain existing
     consumer caps. ``display_multiplier`` changes only the label's units. ``step``: how many positions one press of an arrow
-    moves, where a page shows the value as a number box."""
+    moves, where a page shows the value as a number box; ``accelerated``: it runs faster while the arrow is held."""
 
     key: str
     label: str
@@ -79,6 +80,7 @@ class Slider:
     runtime_high: float | None = None
     display_multiplier: float = 1.0
     step: int = 1
+    accelerated: bool = False
     needs: Needs | None = None
 
     def position(self, value: object) -> int:
@@ -350,6 +352,22 @@ class FontFamily:
         return name or str(default)
 
 
+@dataclass(frozen=True)
+class Text:
+    """A line the user writes, without the blanks around it; an empty one is the default. ``placeholder`` stands in the
+    empty field. ``helped_by``: ``module:class`` that is given the field and offers what fits while it is written."""
+
+    key: str
+    label: str
+    placeholder: str = ""
+    tooltip: str = ""
+    helped_by: str = ""
+
+    def admit(self, value: object, default: object) -> str:
+        written = isinstance(value, (str, int, float)) and not isinstance(value, bool)
+        return (str(value).strip() if written else "") or str(default)
+
+
 def control_condition(control: object, attribute: str = "when") -> tuple:
     """A control's ``when`` (or ``enabled_when``) as terms that must all hold: ((key, (accepted values...)), ...)."""
     when = getattr(control, attribute, None)
@@ -368,5 +386,5 @@ def read_control_value(control: object, read_value, default: object) -> object:
     return read_value(control.key, default)
 
 
-__all__ = ["Bucket", "Choice", "Colour", "EnabledWhen", "FontFamily", "Predicate", "Range", "Slider", "Toggle", "When",
+__all__ = ["Bucket", "Choice", "Colour", "EnabledWhen", "FontFamily", "Predicate", "Range", "Slider", "Text", "Toggle", "When",
            "control_condition", "finite_number", "read_control_value"]

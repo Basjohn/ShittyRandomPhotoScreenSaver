@@ -301,14 +301,14 @@ def test_per_family_row_round_trips_and_a_page_save_keeps_unbuilt_values(qt_app,
     })
     tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "weather"})
     try:
-        combo = tab._surface_material_rows["weather"]
+        combo = tab.weather_surface_material
         assert combo.currentData() == "glass"
         combo.setCurrentIndex(combo.findData("frosted"))      # saves through the tab (debounced)
         tab.flush_pending_changes()
         widgets = settings_manager.get("widgets")
         assert widgets["weather"]["surface_material"] == "frosted"
         # The clock page was never built: its value survives the weather page's save.
-        assert "clock" not in tab._surface_material_rows
+        assert not hasattr(tab, "clock_enabled")
         assert widgets["clock"]["surface_material"] == "mica"
         assert widgets["global"]["surface_material"] == "acrylic"
         assert resolve_surface_material(widgets, "weather") == "frosted"

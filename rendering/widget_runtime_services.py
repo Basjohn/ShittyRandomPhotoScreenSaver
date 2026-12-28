@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Optional
 
 from core.settings.default_contract import require_canonical_default
+from core.settings.widget_settings import REDDIT
 
 
 @dataclass(frozen=True)
@@ -39,14 +40,9 @@ def _build_reddit_service(widget_id: str, widgets_config: Mapping[str, Any]) -> 
     from core.reddit_post_provider import build_reddit_post_provider
     from widgets.reddit_runtime import RedditRuntimeConfig, RedditRuntimeService
 
-    values = _section(widgets_config, widget_id)
-    # A member's own provider wins; ``reddit2`` otherwise has the family's. None is the default provider.
-    provider_id = values.get("provider")
-    if provider_id is None and widget_id == "reddit2":
-        provider_id = _section(widgets_config, "reddit").get("provider")
     return RedditRuntimeService(
-        config=RedditRuntimeConfig.from_mapping(values, widget_id=widget_id),
-        provider=build_reddit_post_provider(provider_id),
+        config=RedditRuntimeConfig.from_mapping(_section(widgets_config, widget_id), widget_id=widget_id),
+        provider=build_reddit_post_provider(REDDIT.value(widgets_config, "provider")),      # both cards share it
     )
 
 
@@ -135,10 +131,9 @@ def _build_system_stats_service(widget_id: str, widgets_config: Mapping[str, Any
 
 
 def _media_provider(widgets_config: Mapping[str, Any]) -> str:
-    from core.media.provider_registry import preserve_provider_setting
+    from core.settings.widget_settings import MEDIA
 
-    return preserve_provider_setting(
-        _section(widgets_config, "media").get("provider", require_canonical_default("widgets.media.provider")))
+    return MEDIA.value(widgets_config, "provider")
 
 
 def _build_media_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:

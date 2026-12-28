@@ -344,7 +344,7 @@ def test_sphere_rainbow_ui_binding_never_requires_or_persists_retired_keys() -> 
     assert "sphere_rainbow_speed" not in saved
 
 
-def _load_widgets_tab_media_functions(*names: str):
+def _load_page_settings_functions(*names: str):
     """Load selected pure/early-exit functions without importing PySide6.
 
     The production module is Qt-heavy, but these contract tests need to prove
@@ -355,7 +355,7 @@ def _load_widgets_tab_media_functions(*names: str):
     """
     import ast
 
-    path = Path(__file__).resolve().parents[1] / "ui/tabs/widgets_tab_media.py"
+    path = Path(__file__).resolve().parents[1] / "ui/tabs/visualizers_page_settings.py"
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     selected = [
         node for node in tree.body
@@ -396,7 +396,7 @@ class _NoSphereAppearanceDefaultTab:
 
 
 def test_sphere_shared_bar_appearance_ui_load_and_save_do_not_touch_retired_keys() -> None:
-    functions = _load_widgets_tab_media_functions("save_visualizer_settings")
+    functions = _load_page_settings_functions("save_visualizer_settings")
     saver = functions["save_visualizer_settings"]
 
     # Inject only the globals the exact production function needs on the Sphere path; the

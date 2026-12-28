@@ -123,6 +123,7 @@ APPEARANCE_TABLE: dict[str, dict[str, str]] = {
         "header_surface_mode": CHROME,
         "header_surface_opacity_adjust": CHROME,
         "media_controls_opacity_adjust": CHROME,
+        "media_controls_surface_mode": CHROME,
         "widget_opacity_adjust": CHROME,
         "card_border_width_px": CARD_FRAME,
         "borders": CARD_FRAME,
@@ -456,11 +457,15 @@ del _instance
 #: Typography (``font_size``, ``font_family``) of every instance with its own: read by the family's config at admission
 #: (``*Config.from_widgets_mapping``) and by the CUSTOM size payload's hydration in the same admission
 #: (``custom_layout_hydration``; a committed Clock payload owns its font size there, as at a fresh start); the card's
-#: preferred size and its layout follow from that config. ``reddit2`` draws Reddit's section (no typography of its own).
+#: preferred size and its layout follow from that config. Clocks 2 and 3 and ``reddit2`` have the first card's.
 TYPOGRAPHY_LEAVES = frozenset({"font_size", "font_family"})
-TYPOGRAPHY_INSTANCE_IDS = tuple(instance for instance in PRESENCE_INSTANCE_IDS if instance != "reddit2")
+TYPOGRAPHY_INSTANCE_IDS = tuple(instance for instance in PRESENCE_INSTANCE_IDS
+                                if instance not in WIDGET_SETTINGS or TYPOGRAPHY_LEAVES <= set(WIDGET_SETTINGS[instance].keys))
 RENEWED_FAMILY_LEAVES: dict[str, frozenset[str]] = {instance: TYPOGRAPHY_LEAVES for instance in TYPOGRAPHY_INSTANCE_IDS}
-RENEWED_FAMILY_LEAVES.update({widget_id: spec.renewed_keys for widget_id, spec in WIDGET_SETTINGS.items()})
+#: What a running card takes as it is changed (``FAMILY``) keeps its group: the close has nothing left to renew there.
+RENEWED_FAMILY_LEAVES.update({
+    widget_id: spec.renewed_keys - frozenset(APPEARANCE_TABLE.get(f"widgets.{widget_id}", {}))
+    for widget_id, spec in WIDGET_SETTINGS.items()})
 #: L7-a: every other leaf of an instance's section that its config, model, card or runtime service reads at admission
 #: (audit 7 Dec): the renewal retires each instance with its services and admits it from the snapshot. A family on two
 #: or more displays shares one runtime owner per generation (Gmail's sound and query leaves, System Stats' interval and
@@ -470,26 +475,9 @@ RENEWED_FAMILY_LEAVES.update({widget_id: spec.renewed_keys for widget_id, spec i
 _CARD_SURFACE_LEAVES = frozenset({"bg_color", "bg_opacity", "border_color", "border_opacity", "color", "show_background",
                                   "surface_material"})
 _HEADER_LEAVES = frozenset({"header_border_color", "header_fill_color", "header_text_color"})
-_CLOCK_INSTANCE_LEAVES = frozenset({"display_mode", "display_mode_overrides", "format", "show_numerals", "show_seconds",
-                                    "show_timezone", "timezone"})
 _FEED_CARD_LEAVES = _CARD_SURFACE_LEAVES | {"item_limit", "preferred_height", "preferred_width", "show_images",
                                             "show_subtitle", "view_mode"}
 _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
-    "clock": _CLOCK_INSTANCE_LEAVES | {"analog_face_shadow", "calendar_font_size", "calendar_layout",
-                                       "separator_thickness", "show_date", "show_day_of_week", "show_separator"},
-    "clock2": _CLOCK_INSTANCE_LEAVES,
-    "clock3": _CLOCK_INSTANCE_LEAVES,
-    "weather": frozenset({"detail_icon_size", "icon_alignment", "icon_size", "location", "show_condition_icon",
-                          "show_details_row", "show_five_day_forecast", "show_forecast"}),
-    "media": frozenset({
-        "artwork_size", "controls_surface_material", "mute_button_enabled", "playback_progress_enabled",
-        "playback_progress_fill_color", "playback_progress_glow_color", "playback_progress_glow_enabled",
-        "playback_progress_height", "playback_progress_shadow_color", "playback_progress_shadow_enabled",
-        "playback_progress_track_color", "rounded_artwork_border", "show_album", "show_controls", "show_header_frame",
-        "show_playback_state", "spotify_volume_border_color", "spotify_volume_border_width_px",
-        "spotify_volume_enabled", "spotify_volume_fill_color", "spotify_volume_track_color"}),
-    "reddit": frozenset({"exit_on_click", "limit", "provider", "show_refresh_spiral", "show_separators", "subreddit"}),
-    "reddit2": frozenset({"limit", "subreddit"}),
     "gmail": frozenset({
         "account_slot", "auto_title_case", "boundary_separator_color", "boundary_separator_thickness", "clean_sender_names",
         "date_display_mode", "desaturate_when_no_unread", "filter_label", "group_threads", "limit", "max_sender_words",

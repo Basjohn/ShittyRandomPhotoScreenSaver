@@ -14,13 +14,12 @@ def _text(relative: str) -> str:
 
 
 def test_media_show_header_returns_to_normal_appearance_bucket() -> None:
-    source = _text("ui/tabs/widgets_tab_media.py")
-    assert '"Header Appearance"' not in source
-    assert '"header_appearance"' not in source
-    assert 'tab.media_show_header_frame = QCheckBox("Show Header Pill (Logo + Title)")' in source
-    assert 'shown_lines = add_check_columns(appearance_layout)' in source
-    assert 'shown_lines.addWidget(tab.media_show_header_frame)' in source
-    assert 'header_layout.insertWidget' not in source
+    from core.settings.widget_settings import MEDIA, Checks, Folded
+
+    folds = {row.key: row for row in MEDIA.rows if isinstance(row, Folded)}
+    assert "header_appearance" not in folds
+    ticks = [toggle.key for row in folds["appearance"].rows if isinstance(row, Checks) for toggle in row.toggles]
+    assert "show_header_frame" in ticks
 
 
 def test_retired_header_swatches_have_no_phantom_runtime_expectations() -> None:
@@ -46,18 +45,13 @@ def test_retired_header_swatches_have_no_phantom_runtime_expectations() -> None:
     )
     audited = {
         "rendering/widget_descriptors.py": _text("rendering/widget_descriptors.py"),
-        "ui/tabs/widgets_tab_media.py": _text("ui/tabs/widgets_tab_media.py"),
-        "ui/tabs/widgets_tab_reddit.py": _text("ui/tabs/widgets_tab_reddit.py"),
+        "core/settings/widget_settings.py": _text("core/settings/widget_settings.py"),
         "ui/tabs/widgets_tab_gmail.py": _text("ui/tabs/widgets_tab_gmail.py"),
         "ui/tabs/widgets_tab_steam.py": _text("ui/tabs/widgets_tab_steam.py"),
     }
     for relative, source in audited.items():
         for name in retired_button_names:
             assert name not in source, (relative, name)
-
-    media = audited["ui/tabs/widgets_tab_media.py"]
-    assert "header_toggle" not in media
-    assert "header_body" not in media
 
 
 def test_reset_scope_covers_every_ordinary_theme_family_but_not_visualizer() -> None:

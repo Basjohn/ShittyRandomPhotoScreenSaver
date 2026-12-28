@@ -622,7 +622,7 @@ class VisualizerSettingsContextMixin:
         # cached-body contract, so unsaved edits are never re-hydrated on a normal
         # reselect and unbuilt modes stay dormant until selected. A construction
         # failure is deliberately NOT swallowed — it must stay visible/actionable.
-        from ui.tabs.widgets_tab_media import (
+        from ui.tabs.visualizers_page_settings import (
             _VIS_MODE_CONTAINER_ATTR,
             ensure_visualizer_mode_body,
         )
