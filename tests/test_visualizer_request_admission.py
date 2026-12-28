@@ -25,6 +25,8 @@ from tests._display_manager_doubles import bare_display_manager
 
 
 class _Owner:
+    controller = SimpleNamespace(mode_id="spectrum")          # every real one has it
+
     def __init__(self) -> None:
         self.is_retired = False
         self.request_calls: list[tuple[str, dict]] = []
