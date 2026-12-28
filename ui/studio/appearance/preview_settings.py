@@ -82,11 +82,9 @@ class SettingsPreview:
     COMES_IN_SLOWLY: Final = False
 
     def __init__(self, settings: Any, themes_directory: Any) -> None:
-        from core.settings.surface_borders import BORDERED, WIDGETS_BORDERS_KEY
         from core.settings.window_motion import FADE_KEY, SLIDE_KEY
 
-        # It opens where it is put, at once; and one button of the Themes page stands latched, as after somebody's choice.
-        settings.set_many({FADE_KEY: False, SLIDE_KEY: False, WIDGETS_BORDERS_KEY: BORDERED})
+        settings.set_many({FADE_KEY: False, SLIDE_KEY: False})      # it opens where it is put, at once
         dialog = _PreviewDialog(settings, themes_directory=themes_directory)
         dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
         dialog.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
@@ -120,7 +118,17 @@ class SettingsPreview:
             self._shown = (page, "")                # the next frame
         set_active_widget_theme(cards)              # what the swatches of the shared widget colours show
         set_active_settings_theme(window)
+        self._latch_a_button()
         return False
+
+    def _latch_a_button(self) -> None:
+        """One button of the Themes page stands as after somebody's choice, for what a theme says of a latched one. It is
+        only drawn so: a stored choice would overrule the theme's own borders on every card of this preview."""
+        from core.settings.surface_borders import BORDERED
+
+        button = getattr(self._dialog._tab_widgets.get("themes"), "widget_borders_btn", None)      # none before a visit
+        if button is not None:
+            button.show_choice(BORDERED, BORDERED)
 
     def show_page(self, request: ViewRequest) -> bool:
         """Whether another page, or the same in another state, was opened."""
@@ -149,6 +157,7 @@ class SettingsPreview:
         tab = dialog._tab_widgets[place.tab]
         if place.view is not None:
             tab.restore_view_state(dict(place.view))
+        self._latch_a_button()
         if place.bucket is not None:
             set_bucket_toggle_checked(place.bucket(tab), True)
         if place.passing is not None:
