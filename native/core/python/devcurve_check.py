@@ -13,7 +13,7 @@ delivered streams through the same pieces (``Scene``, ``Stream``, ``program_item
 The records are the product route's own (one renderer): the OpenGL child runs the mode's span
 of the parity script on the shipped clip GPU-free (``delivered_records``: the deliveries ``native_record_identity.py``
 writes) and keeps them for the Vulkan child. The block, the drawn pixels and Vulkan against OpenGL are judged by the
-stored baselines (``tools/visualizer_replay/reactivity_store.py``, layers L and P); the Python renderer they were once
+stored baselines (``tools/visualizer_replay/reactivity_store.py``) and the pixel keys (``pixel_keys.py``); the Python renderer they were once
 compared with is gone, and its rounds with it.
 
 Rounds:

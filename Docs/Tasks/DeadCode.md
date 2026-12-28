@@ -37,9 +37,10 @@ below.
 ## Order of work
 
 - [ ] **3. The native checks' halves that compare with the old stage** (about 1,500 lines), with the old stage's classes
-  in `tools/gl_reference/`, their tests, and what stored whole takes of pixels: **only layer P**, in
-  `native_stream_player.py` (`--store`), `native_record_identity.py`, `reactivity_plan.py`, `reactivity_store.py`,
-  `record.py` and the [guide's](../Guides/Visualizer_Proofs.md#13-special-tools) section 13.
+  in `tools/gl_reference/`, and their tests.
+  - [x] What stored whole takes of pixels (layer P) is gone from the replay tools, their tests and the guide (28
+    Dec). `"P"` stays as a word in `recordings.json` and `reactivity_store.py`: every stored run's provenance
+    holds its material whole, that word included.
   - **What stays:** `recordings.json` to the letter, because its own sum is part of every stored proof; those files with
     everything of layer L and its stores; the frozen settings, from which the pixel keys are drawn too; `gl_resources`,
     `gl_query` and `offscreen_target`, on which the `game60` load, labs and 33 GPU test files stand.
