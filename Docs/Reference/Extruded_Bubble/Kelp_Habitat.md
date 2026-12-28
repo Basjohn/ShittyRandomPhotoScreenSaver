@@ -2,11 +2,11 @@
 
 ## Summary
 
-Rock slopes with rooted kelp at both sides of an open valley, standing in the mode's own water. It is off by default and
-turned on by Kelp Habitat (Settings, Kelp Habitat bucket). The native core makes all of it: compute entries settle the
-ground, the plants and their fine relief once a change, two more work out each frame how much light arrives where, and
-three draws bend and light everything. It is Vulkan only; on OpenGL the
-mode draws as it always did and the control says why. 
+Rock slopes with rooted kelp at both sides of an open valley, standing in the mode's own water. A scene has it while its
+control Kelp Habitat is on (the Studio, Particles & Kelp page). The native core makes all of it: compute entries settle
+the ground, the plants and their fine relief once a change, two more work out each frame how much light arrives where,
+and three draws bend and light everything. It is Vulkan only; on OpenGL the mode draws without it and the control says
+why.
 
 ## Index
 
@@ -35,14 +35,13 @@ mode draws as it always did and the control says why.
 | Passes, buffers, images, the variants | `rendering/native/extruded_bubble_program.py` (`variant_of`: samples, habitat, clear bubbles) |
 | Settings to values, the layout key, the current, the lens | `rendering/native/extruded_bubble_values.py` (`kelp_layout`, `kelp_current`, `kelp_counts`, `_placed_light`) |
 | The sunlit shelf: its texts, its net of light, its slabs; its settings, sun, map and passes | `rendering/gl_programs/extruded_bubble_shelf.py`, `extruded_bubble_shelf_net.py`, `extruded_bubble_shelf_slabs.py`; `rendering/native/extruded_bubble_shelf.py` (`shelf_shadow` says whether a scene stands on it, `shelf_of` reads the rest) |
-| Record fields (version 3) | `core/visualizer_engine/extruded_bubble_native_schema.py` |
+| Record fields, and their version (`VERSION`) | `core/visualizer_engine/extruded_bubble_native_schema.py` |
 | Tests | `tests/test_extruded_bubble_kelp.py`, `tests/test_extruded_bubble_shelf.py`, `tests/test_extruded_bubble_shelf_current.py`, `tests/test_native_eb_shaders.py`, `tests/test_eb_native_placement.py` |
 
 Python sends the layout key, the current's four numbers and the settings. It builds no geometry and sends no mesh. With
 the habitat off the program has none of its passes, buffers or images, and the record's habitat fields are declared
-unread. With it on the mode uses 46 passes with clear bubbles and 49 without (Atmosphere at 0 brings the near layer's
-three), of the core's 128 since ABI 65 (48 before; the limits were raised for the planned primitives,
-[N4.h](../../Tasks/Design/N4_h_Shadows.md)).
+unread. Atmosphere at 0 brings the near layer's three passes. The whole program stays within the core's limit
+(`MAX_PASSES`), which `tests/test_extruded_bubble_kelp.py` holds.
 
 ## The ground
 
@@ -87,11 +86,11 @@ water. Surface, rays, habitat and bubbles all take that place, so the scene hold
 one body of light with brighter parts in it, worked out along the view ray and never drawn in screen space. With the
 habitat, mist hangs low over the rock; in open water the preset's Haze brings it.
 
-**Opening Width** says how wide the light comes in. The kelp's narrow one (1x) is a near light: crisp slivers over it,
+**Opening Width** says how wide the light comes in. The kelp's narrow one (1x) is a close light: crisp slivers over it,
 thin beams, points of light inside the glass. A wide one lies under a farther light. Its beams run wider and more alike,
 the surface is long, calm waves with soft edges, its bright heart hardly grows, and each bubble's glint moves out to the
-rim. That last part decides whether an older preset keeps its character: lit from close by, Night Water's bubbles showed
-two points inside, like eyes. Ray Softness past a third takes the thin threads and the fine grain out of the beams. A
+rim. That last part decides whether an older preset keeps its character: lit from close by, a bubble shows two points
+inside, like eyes. Ray Softness past a third takes the thin threads and the fine grain out of the beams. A
 bubble more than eight radii from a fixed light is aimed at it once, from its centre (`glassAim`): aiming every
 reflected path from its own exit cost 0.8 ms at 4K and looked the same.
 
@@ -124,15 +123,15 @@ shows what stands behind it, softened by its own width, with an uneven rim of wh
 the opening. It dims away from the light, is veiled by distance, and takes the colour of the light it stands in. It
 softens near the eye by itself, so a clear scene has no near layer and is cheaper for it.
 
-Nothing in a clear bubble steps from one pixel to the next (18 Dec, a hard dark sliver inside the rim; the reflection
-probe was measured seam-free and the same on both APIs, so it was never the cause). Its rim's noise is read by angle
+Nothing in a clear bubble steps from one pixel to the next: a step shows as a hard dark sliver inside the rim, and never
+comes from the reflection probe, which is free of seams. Its rim's noise is read by angle
 through `glassAround`, which joins atan's cut straight out left of the middle. Its lens view eases into the mirrored
 view over the last pixels before the angle where light stops passing (`glassBent`). Where that view leaves the frame,
 it eases over a few pixels of the bubble, however fast the lens sweeps it, into the frame's own broad light there
 (`pastFrame`, from the small image `eb_frame_edge` makes once a frame) and the part of its disc still inside the frame.
-Every look of the glass does this, in every scene, Atmosphere at 0 included (21 Dec).
+Every look of the glass does this, in every scene, Atmosphere at 0 included.
 
-The glass covers the glow behind it by the share it covers of the scene (22 Dec), since what it shows of a glint is its
+The glass covers the glow behind it by the share it covers of the scene, since what it shows of a glint is its
 own bent view of it. The glow's alpha is 1 until the glass, and each glass pass multiplies it by what it lets through,
 which comes out the same in any order. The bloom reads a copy of the glow from before the glass, less what was covered,
 plus the glass's own (`_glow_files`: `glow_behind`, `glow_shown`, and `glow_near` for the near layer). Light that covers
@@ -171,7 +170,7 @@ The rock gives way under the eye in both.
 
 ## The sunlit shelf
 
-Ground's second choice (21 Dec, a candidate; [N4.h](../../Tasks/Design/N4_h_Shadows.md), Canopy Cut): a pale ledge with
+Ground's second choice (a candidate; [N4.h](../../Tasks/Design/N4_h_Shadows.md), Canopy Cut): a pale ledge with
 one sparse stand of long winding blades, whose shadows lie across it with edges. It needs Sunlit Surface; under Deep
 Light the valley is drawn. The habitat's own texts are used with these parts of their own:
 
@@ -195,18 +194,18 @@ Light the valley is drawn. The habitat's own texts are used with these parts of 
   out as teeth there. Inside one, the rock's fragment finds where the eye's ray meets a wall of the V, reads the grain
   at that place, turns the normal to the wall, asks whether the other lip hides the sun, and shuts out the open water by
   depth. The front runs from `FRONT_CORNER` along `FRONT_WAY`; the slabs' places in `SLAB_LIST` follow it by hand.
-- **One current** (`current_way`, a candidate of 22 Dec): where Stream Direction carries the bubbles across the world,
+- **One current** (`current_way`, a candidate): where Stream Direction carries the bubbles across the world,
   or to the right when the stream rises straight up. The kelp leans and trails down it, the surface's waves travel down
   it, in the picture and in the bubbles' mirror cube (`uSurfaceWay`), and so does the net of light on the ledge. Nothing
   else may give one of them a way of its own. Current still sets how far the kelp leans. The surface and the light it
-  gathers run by a clock of their own (`_advance_surface`, 23 Dec): a slow one, only a little quicker at the loudest.
+  gathers run by a clock of their own (`_advance_surface`): a slow one, only a little quicker at the loudest.
   What the music moves is how high the swells stand, how much light comes through and how the surface glints
   (`shelf_surface`), each from a least it never goes under. The kelp and the beams keep the scene's pace. The valley's
   one way is `CURRENT_WAY`, and its surface
-  goes down it too since the fifth round (`current_surface`, `eb_kelp_backdrop`, `eb_kelp_probe_backdrop`). Both kinds
+  goes down it too (`current_surface`, `eb_kelp_backdrop`, `eb_kelp_probe_backdrop`). Both kinds
   of water read it: the far sun's waves and those under Fixed Light Place, which drift by an expression of their own.
 - **The bubbles rise from the ledge** (`ledge`: its height over its swells and its slopes, the simulation's `floor`),
-  and from all of it that the home view sees (`open_water`, 23 Dec): near the eye to the haze, to both sides and behind
+  and from all of it that the home view sees (`open_water`): near the eye to the haze, to both sides and behind
   the stand, few before it, the large ones never far off. They rise in loose groups, each new one where that view has
   the most room, and the haze pales them with their distance (`paled`). Bubble Spread draws them in to the Source below
   1 and loosens the groups above it. A
@@ -215,7 +214,7 @@ Light the valley is drawn. The habitat's own texts are used with these parts of 
   come in over the first 0.9 units above it (`uBirthFloor`) and stand in up to six uneven columns (Lane Count,
   `COLUMN`), placed in a block of their own in `beadInstance`: the lanes' sums before it are shared with other presets,
   and a branch inside them changes how those round. Off the shelf there is no floor: the bubbles rise out of
-  the deep, as they did.
+  the deep.
 - **Two directions of one sun.** What casts stands behind the ledge, to the side Light Source sets and as high as Sun
   Height says. The water, rays and glass are lit from nearer the middle of the view and lower (`GLARE_TURN`,
   `GLARE_HEIGHT`). With one real sun in the frame every shadow would run at the eye.
@@ -257,8 +256,7 @@ Light the valley is drawn. The habitat's own texts are used with these parts of 
   Opening Width and Water Surface (`extruded_bubble_adapter._extra_conditions`). Its water is wavelets whatever Water
   Surface holds, in the picture and in the bubbles' mirror cube.
 
-With clear bubbles the shelf is 49 passes, 8 targets and 5 images; with Leaf Shadows at 0 it is 46 and 7, no map and no
-sampler of it. The valley is 46, 6 and 6. The rock declares 7 pass samplers (5 without the shadow, 5 in the valley).
+With Leaf Shadows at 0 the shelf has no depth map, none of its passes and no sampler of it.
 
 ## Order in the frame
 
@@ -305,7 +303,6 @@ which of its assumptions go with it.
 - A new way for a plant to move goes into `kelpStem`, so stalk, leaves and light grid stay one.
 - Keep the program without the habitat free of its passes: `test_without_the_habitat_the_program_has_none_of_it`.
 - Anything new that lights or hides must hold from every side: no screen-space light, nothing that follows the camera.
-- What a primitive makes better is offered to the older presets, shown as before and after clips first (Current Plan,
-  step 10).
+- What a primitive makes better is offered to the older presets, shown as before and after clips first.
 - The 17 October ruling against a seabed (T7 in [Target](Target.md)) stands for the mode without the habitat; the kelp
   goal picture is the operator's later, separate choice.

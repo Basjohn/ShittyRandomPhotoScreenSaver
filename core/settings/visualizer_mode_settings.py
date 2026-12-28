@@ -1,21 +1,22 @@
 """Each Visualizer mode's own Settings, declared once.
 
-A mode's spec lists the controls its Settings body offers, in order, grouped into its collapsible
-buckets: the persisted key, label, range, tooltip and who consumes the value (the renderer, by
-default, or the mode's authored logical evolution). From the spec:
+A mode's spec lists the controls its Studio offers, in order, grouped into buckets: the persisted
+key, label, range, tooltip and who consumes the value (the renderer, by default, or the mode's
+authored logical evolution). From the spec:
 
 - the settings model gains the fields, reads, clamps and serializes them
   (the slice models, ``core/settings/models/visualizer/``);
 - the logical and presentation appliers store them on their owner, so canonical defaults install
   through the same path (``widgets/spotify_visualizer/config_applier.py``);
 - the renderer receives every presentation value in the mode's parameters under its own key;
-- the Visualizers tab builds, loads and saves the body (``ui/tabs/media/spec_mode_builder.py``);
+- the Visualizers tab loads, holds and saves the values in a cache, without a widget for any of them
+  (``ui/tabs/media/spec_mode_builder.py``);
 - ``tests/test_visualizer_mode_settings_spec.py`` checks each spec against the canonical defaults,
   the registry and the real Settings body.
 
 Values never live here: defaults stay in the canonical defaults and presets stay authored. A body
 part no control type describes (Spectrum's shape editor, smoothing controls) is a ``Custom`` entry
-naming its own build/load/collect functions by import path, so this module stays free of Qt.
+naming the keys of its record, so this module stays free of Qt.
 
 ``source=True`` delegates a control to the existing descriptor source-profile projection, without
 creating private logical or presentation attributes under its authored mode key. That projection
@@ -260,7 +261,6 @@ class Choice:
     normalizer: str = ""
     uppercase: bool = False
     labels: tuple[str, ...] = ()
-    direction_mapper: bool = False
     # Authoring availability only: preserve stored experimental values during
     # hydration/import/repair rather than destructively normalizing them away.
     unavailable_choices: tuple[tuple[str, str], ...] = ()
@@ -606,7 +606,7 @@ class VisualEditor:
 
 Control = Union[Slider, Toggle, Choice, Colour, Range, Triangle, Gradient, Direction, SceneVolumePath, SceneCameraPosition, VisualEditor]
 Entry = Union[Slider, Toggle, Choice, Colour, Range, Triangle, Gradient, Direction, SceneVolumePath, SceneCameraPosition, VisualEditor, Custom]
-# Controls shown by a shared visual control (``ui/widgets/visual_controls.py``) rather than a stock widget.
+# Controls the Studio shows as a visual editor rather than a stock row.
 VISUAL_CONTROLS = (Range, Triangle, Gradient, Direction, ScenePath, SceneVolumePath, SceneCameraPosition, VisualEditor)
 
 
@@ -1635,7 +1635,7 @@ _SPHERE = ModeSettings(
         Slider('sphere_taste_the_rainbow_extent', 'Rainbow Extent:', 0.0, 1.0,
                'How much of the colour wheel spans the voxel field; zero gives one uniform hue.', bucket='appearance', logical=True, runtime_strict=True, enabled_when=('sphere_taste_the_rainbow_enabled', True)),
         Choice("sphere_light_direction", "Light Direction:", ("N", "NE", "E", "SE", "S", "SW", "W", "NW"),
-               bucket="appearance", logical=True, compact=False, uppercase=True, runtime_strict=True, ingress_strict=True, direction_mapper=True),
+               bucket="appearance", logical=True, compact=False, uppercase=True, runtime_strict=True, ingress_strict=True),
         Slider('sphere_perspective_strength', 'Perspective Strength:', 0.0, 1.0,
                'Controls only the existing voxel camera perspective. 1.0 is the accepted current projection; lower values flatten toward orthographic. The range cannot exceed the current golden perspective.', bucket='appearance', logical=True, runtime_strict=True, suffix='x', recommended=1.0),
         Slider('sphere_gloss', 'Gloss:', 0.0, 1.0,
@@ -1738,7 +1738,7 @@ _BUBBLE = ModeSettings(
                ("top", "bottom", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right"),
                bucket="appearance",
                labels=("Top", "Bottom", "Left", "Right", "Top Left", "Top Right", "Bottom Left", "Bottom Right"),
-               normalizer="core.settings.bubble_gradient_semantics:normalize_bubble_specular_direction", direction_mapper=True),
+               normalizer="core.settings.bubble_gradient_semantics:normalize_bubble_specular_direction"),
         Choice("bubble_gradient_direction", "Gradient Direction:",
                ("top", "bottom", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right",
                 "center_out", "center_out_reverse", "custom"), bucket="appearance",
@@ -1758,7 +1758,7 @@ _BUBBLE = ModeSettings(
                ("none", "up", "down", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right", "random"),
                bucket="motion", logical=True,
                labels=("None", "Up", "Down", "Left", "Right", "Top Left", "Top Right", "Bottom Left", "Bottom Right", "Random"),
-               normalizer="core.settings.visualizer_mode_settings:_bubble_stream_direction", direction_mapper=True),
+               normalizer="core.settings.visualizer_mode_settings:_bubble_stream_direction"),
         Slider("bubble_stream_constant_speed", "Stream Constant Speed:", 0.0, 2.0, bucket="motion",
                logical=True, percent=True, tick=25, truncate=True),
         Slider("bubble_stream_speed_cap", "Stream Speed Cap:", 0.5, 4.0, bucket="motion",

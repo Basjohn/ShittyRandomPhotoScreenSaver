@@ -1,10 +1,9 @@
-"""Neon Lake's native program (N5.5; persisted id ``shockwave_grid``): the Python
-renderer's frame (``rendering/quick/visualizer/implementations/shockwave_grid.py``,
-``QuickShockwaveGridRenderer.render`` and ``_draw_scene``) as one declared program of the generic mode, drawn from its
-packs (``shockwave_grid_shaders``).
+"""Neon Lake's native program (persisted id ``shockwave_grid``): its frame as one declared program of the generic
+mode, drawn from its packs (``shockwave_grid_shaders``). What the route reads of a frame is in
+``rendering/quick/visualizer/implementations/shockwave_grid.py``.
 
-In the renderer's order, into one scene target (colour; the emission while Glow is above 0; the shafts' source while
-the rays are admitted), every pass skipped where the record's ``drawn`` is 0 (Python's early return):
+In this order, into one scene target (colour; the emission while Glow is above 0; the shafts' source while
+the rays are admitted), every pass skipped where the record's ``drawn`` is 0:
 
 1. **Depth prepass** (Sky or Sun on): the basin's depth, a hair behind the land
    (``shockwave_grid_shaders.PREPASS_BEHIND``), so the surface's LESS_EQUAL always passes where it is the nearest, and
@@ -14,7 +13,7 @@ the rays are admitted), every pass skipped where the record's ``drawn`` is 0 (Py
    taken out again under the land, which cost 0.75 to 1.7 ms at 4K for a half that was never seen (21 Dec 2026).
 3. **Mirrored lines** (Water Lines above 0) and **mirrored marks** (a marks style), while the record's
    ``reflections``: under the later surface (ALWAYS after a prepass), never writing depth.
-4. **Surface**, writing depth, and the **marks** over it (a marks style; Python's points as instanced quads).
+4. **Surface**, writing depth, and the **marks** over it (a marks style; its points as instanced quads).
 5. **Skyline**, then the Sun or Moon's **body** (Sun on).
 6. **Shaft source** (rays admitted), while the record's ``shaft_on``: the shafts attachment alone, replaced.
 7. **Rays** (``LightShafts.apply``): the half-size downsample, the gather over the reach, the gather over a sixteenth
@@ -22,11 +21,11 @@ the rays are admitted), every pass skipped where the record's ``drawn`` is 0 (Py
 8. The emission's **bloom** and the **composite** (the overlay, with the glow and the rays when either is drawn), in
    the content's orientation.
 
-The scene target takes Python's 64 px bucketed allocation (``SceneTarget.allocation``; the content at its bottom
+The scene target is allocated in steps of 64 px (the content at its bottom
 rows), as the bloom chain's levels (half the allocation, then halved again) and the shaft levels (half the allocation:
 ``target_sizes``) are sized from it, and the rays' light (``rays_u_light``) is in the allocation's uv, its rows
-top-down. At the content's exact size the glow's levels fell on another grid than Python's: every glowing pixel a
-few percent off (P's first run, N5.5).
+top-down. At the content's exact size the glow's levels would fall on another grid: every glowing pixel a
+few percent off.
 """
 from __future__ import annotations
 
