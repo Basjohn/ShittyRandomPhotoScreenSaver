@@ -305,6 +305,10 @@ From the main checkout, on `main`:
   start one. Core and audio modules as often as the work needs. **A product only on the operator's word, for that one
   build.** The Build Runner compiles the two installers here when its products have arrived; nothing else is compiled
   here. The whole suite runs once before an ordered product build, when the operator allows it or is away.
+- **Product builds and trials of built products wait for the stable point** (operator, 28 Dec): the version after which
+  little is worked on but quality of life and the player ([the plan's way
+  there](../../Current_Plan.md#1-order-of-work-strict)). A build in the middle of rebuilding proves nothing that still
+  holds the next day. Until then the app is tried from source.
 - **No product build while a significant bug is open** (operator, 24 Dec), an ordered one included: a crash, a hang or a
   freeze a user notices, lost settings or data, sound that is too loud, and anything in ordinary use that does not work
   or visibly breaks or stutters. The lead reads `SideDefects.md`, the open audits and the last reports first, and writes

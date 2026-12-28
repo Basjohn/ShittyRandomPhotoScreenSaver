@@ -101,14 +101,13 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 <a id="stats-hover"></a>
 - [~] **System Stats over the fullscreen Visualizer comes back on hover,** as Now Playing does (operator, 27 Dec).
       Built, waiting for the operator's eye: [System Stats](../Reference/System_Stats_Widget.md) 9.1, "When it shows".
-- [ ] <a id="large-overlays"></a>**Three overlays in one corner of the fullscreen Visualizer lie over each other when
-      the text is very large.** Measured 28 Dec, all three with their panels: at 1707 x 960 from a text size of about 60
-      (the largest is 72; the preset's name lies 67 to 156 px over Now Playing), at 1280 x 720 from 48. Each is stacked
-      beyond the one before (`stackPlace` in `ExpandedVisualizerOverlays.qml`) and then clamped to the screen, back onto
-      its neighbour. Decided (lead): what no longer fits in the column stands beside it, a gap from the widest, and
-      keeps its text size; the places kept for Show On Hover, the glide and Edit's offsets follow. Two overlays never
-      reach it below 72. The measuring test lies in `.artifacts/handover/large_overlay_text/`. Owner: the next UX
-      builder.
+- [ ] <a id="overlay-glides"></a>**Three small flaws of the fullscreen overlays, seen by the audit of 28 Dec** (none at
+      rest; the scripts: `.artifacts/handover/audits_20261228/overlays/scripts/`). *A long preset name's room stays
+      after it:* with text of 60 to 72 at 1280x720 the next short name stands mid-screen until it fades and comes again;
+      it should give the room back when the song changes (`presetSlot.forgetRoom()`). *A glide crosses a neighbour:* 260
+      to 400 ms, up to 96x117 px, when a long name pushes another aside; `takeStand` should fade instead where the
+      straight way meets one. *An overlay moved by hand and then pushed out of its column* is drawn with its offset,
+      which the search for a place leaves out: it may land on a neighbour (only read). Owner: the next UX builder.
 - [ ] <a id="material-audit"></a>**Raised parts of Settings without the material** (operator, 28 Dec: "a visual audit of
       settings for UI/UX consistency/uplift. There are other raised sections and items like buttons don't carry a hint
       of material when they could have a dense readable one (if performance doesn't change ...)"). The lead and the

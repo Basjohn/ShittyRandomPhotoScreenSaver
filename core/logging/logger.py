@@ -2237,7 +2237,7 @@ class FeedsLogFilter(_TaggedFamilyFilter):
         "core.feeds",
         "widgets.feed_runtime",
         "rendering.quick.widgets.feeds",
-        "ui.tabs.widgets_tab_feeds",
+        "ui.tabs.feed_rows",
     )
     _MESSAGE_TOKENS = (
         "[FEEDS]",

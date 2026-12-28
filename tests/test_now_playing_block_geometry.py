@@ -134,3 +134,42 @@ def test_a_child_gesture_stores_the_same_record_on_either_side_and_the_part_foll
     assert moved["bottom_left"] == pytest.approx(22.0, abs=2.5)
     assert moved["bottom_right"] == pytest.approx(-22.0, abs=2.5)  # the part follows the pointer on either side
     assert stored["bottom_left"] == pytest.approx(stored["bottom_right"], abs=0.002)
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("corner", ("bottom_left", "bottom_right"))
+@pytest.mark.parametrize("size", (30, 48, 60, 72))
+def test_at_the_largest_text_the_buttons_stay_beside_the_artwork(display, corner, size):
+    """Seen 28 Dec: from about 60 on they lay across it, for the bar grew with the text and its room did not."""
+    config = {**_projection(_with_buttons(corner)), "fontSize": size}
+    _draw(display, media=_Media(title="A Track Title", artist="An Artist"), config=config)
+    _open(display)
+    _run(display, 200)
+    parts = _parts(display)
+    block = _rect(_slot(display, "expandedOverlayNowPlaying"), _root(display))
+    assert not parts["controls"].intersects(parts["artwork"]) and parts["controls"].width() >= 48
+    assert block.contains(parts["controls"])
+    if size == 30:                                                              # where it has its room it is as ever
+        assert parts["controls"].width() > 5.5 * parts["controls"].height()
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("size", (56, 58, 60))
+def test_a_song_that_two_lines_would_hold_is_not_cut_in_one(display, size):
+    """Seen 28 Dec: the second line lacked a few pixels. A little smaller, the song is there whole."""
+    _draw(display, media=_Media(title="Roll The Credits", artist="An Artist"),
+          config={**_projection(_with_buttons("bottom_left")), "fontSize": size})
+    _open(display)
+    _run(display, 200)
+    title = _root(display).findChild(QQuickItem, "expandedOverlayTitle")
+    lines = [item for item in title.childItems() if item.property("truncated") is not None and item.isVisible()]
+    assert lines and not any(item.property("truncated") for item in lines)
+
+
+def _with_buttons(corner: str) -> dict:
+    from core.settings.fullscreen_overlays import canonical_fullscreen_overlays
+
+    value = canonical_fullscreen_overlays()
+    value["now_playing"].update({"corner": corner, "always_show": True, "card": True, "media_controls": True,
+                                 "seek_bar": True})
+    return value
