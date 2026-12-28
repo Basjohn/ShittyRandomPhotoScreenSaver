@@ -40,7 +40,7 @@ void checkFade(const Bytes &got, const Bytes &whole, int64_t frame, int64_t leng
         for (int c = 0; c < 2; ++c) {
             const double level = from + (to - from) * double(i) / double(length);
             const double wanted = sampleAt(whole, frame + i, 2, c) * level;
-            if (std::abs(wanted - sampleAt(got, i, 2, c)) > kNear)
+            if (!(std::abs(wanted - sampleAt(got, i, 2, c)) <= kNear))
                 fail("fade", 0, "is wrong at frame " + std::to_string(i));
         }
 }
@@ -706,7 +706,7 @@ TEST(the_render_thread_takes_over_only_what_still_fits)
     // It broke off in the middle of a wave. It comes back with the very next frame, but out of silence.
     const auto rises = [](const std::vector<double> &sound) {
         for (size_t i = 0; i < sound.size(); ++i)
-            if (std::abs(sound[i] - 0.75 * std::min(double(i) / 480.0, 1.0)) > 1e-12)
+            if (!(std::abs(sound[i] - 0.75 * std::min(double(i) / 480.0, 1.0)) <= 1e-12))
                 return false;
         return true;
     };

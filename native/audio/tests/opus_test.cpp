@@ -125,7 +125,7 @@ double worstJump(const Packed &packed, uint32_t channels)
         double off = 0;
         for (size_t k = 0; k < got.size(); ++k)
             off += (double(got[k]) - double(wanted[k])) * (double(got[k]) - double(wanted[k])) / double(got.size());
-        worst = std::max(worst, 10 * std::log10(off / level + 1e-20));
+        worst = larger(worst, 10 * std::log10(off / level + 1e-20));
         if (place == 0)
             checkBytes(bytesOf(got), slice(all, frame, 0, 4800), frame, "back at the beginning");
     }
@@ -140,7 +140,7 @@ struct Jumps {
     void add(const std::string &what, double decibels)
     {
         told += what + ": " + std::to_string(int(std::floor(decibels))) + " dB; ";
-        worst = std::max(worst, decibels);
+        worst = larger(worst, decibels);
     }
     void check(double most)
     {

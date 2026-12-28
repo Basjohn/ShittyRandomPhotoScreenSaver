@@ -105,11 +105,10 @@ builders' next tasks always comes from the second line. If the week's usage runs
   4. [ ] [The slowest tests](Docs/Tasks/Hygiene.md).
 - **The cores** ([what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes)); the picture stays
   the same, the lead times each before and after, and what counts is 4K:
-  1. [ ] [HE-AAC](Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md#the-order-of-commits), last of the formats, on the
-     branch `worktree-agent-a3d72fe66bbbd711e` (`3b3d43418`, `5557f7734`), in two tasks: steps 1 to 4 built and judged
-     on both systems, audited and merged while nothing plays it yet; then 5 to 7 by a successor. v1 first, v2 in mono
-     until 10 December 2028, when the last patent on its stereo ends. The next release needs both: a mail sound in v2 is
-     heard today.
+  1. [ ] [HE-AAC](Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md#the-order-of-commits), last of the formats: steps 1 to
+     4 are on `main` (28 Dec), and nothing plays it yet. Next 5 to 7 by a successor, once the patents' last dates are
+     read. v1 first, v2 in mono until 10 December 2028, when the last patent on its stereo ends. The next release needs
+     both: a mail sound in v2 is heard today.
   2. [ ] Concrete Rain's [street kept on the disk](Docs/Tasks/Design/Concrete_Rain_Handover.md#left-open). Nothing may
          get worse than today.
   3. [ ] Extruded Bubble's shafts where no light falls (Ice Passage's dearest step, 1.9 of 4.4 ms) and kelp behind rock

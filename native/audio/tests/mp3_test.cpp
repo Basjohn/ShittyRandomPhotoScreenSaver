@@ -139,7 +139,7 @@ void checkClose(const std::vector<float> &got, const std::vector<float> &wanted,
     double sum = 0, furthest = 0;
     for (size_t i = first; i < got.size(); ++i) {
         const double off = std::abs(double(got[i]) - double(wanted[i]));
-        sum += off * off, furthest = std::max(furthest, off);
+        sum += off * off, furthest = larger(furthest, off);
     }
     const double mean = std::sqrt(sum / double(std::max<size_t>(got.size() - first, 1)));
     const Case at("mean " + std::to_string(mean * 32768) + ", furthest " + std::to_string(furthest * 32768) + " of 16 bit steps");

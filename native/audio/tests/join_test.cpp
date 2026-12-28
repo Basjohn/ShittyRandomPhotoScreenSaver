@@ -50,7 +50,7 @@ void checkNear(const Numbers &got, const Numbers &wanted, double most, const cha
 {
     CHECK_SAME(got.size(), wanted.size());
     for (size_t i = size_t(first) * 2; i < got.size() && int64_t(i / 2) < last; ++i)
-        if (std::abs(got[i] - wanted[i]) > most)
+        if (!(std::abs(got[i] - wanted[i]) <= most))
             fail(what, 0, "frame " + std::to_string(i / 2) + " of " + std::to_string(got.size() / 2) + " is " + std::to_string(got[i])
                      + " instead of " + std::to_string(wanted[i]));
 }

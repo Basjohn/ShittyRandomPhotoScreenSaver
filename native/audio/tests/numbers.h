@@ -15,6 +15,12 @@ constexpr double kTurn = 6.283185307179586;
 using Numbers = std::vector<double>;
 using Filter = std::shared_ptr<const srpss_audio::RateFilter>;
 
+// Without this the lowest and the highest of them say nothing.
+inline bool allNumbers(const Numbers &sound)
+{
+    return std::all_of(sound.begin(), sound.end(), [](double value) { return std::isfinite(value); });
+}
+
 inline double decibels(double value) { return 20.0 * std::log10(std::max(value, 1e-30)); }
 
 inline std::string shown(double value, int digits = 1)
