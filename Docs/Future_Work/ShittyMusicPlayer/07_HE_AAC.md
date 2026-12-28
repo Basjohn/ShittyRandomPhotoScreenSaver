@@ -17,8 +17,8 @@ already have upmixing which is the same concept no?"
   refused in words. One that becomes v2 later plays, and says at its end that both sides were played as one.
 - **v2's stereo in the format's own way waits until 10 December 2028,** when the last of three United States patents
   ends.
-- **A way of our own has room, but only for the places:** how much louder one side is, for each band of frequencies. The
-  width of the sound has none until then. Whether that half is worth hearing is a question for the ear, after v1.
+- **v2's stereo comes from a way of our own** (operator, 28 Dec: "Our upmix method is fine"), for the places: how much
+  louder one side is, for each band of frequencies. The width of the sound has no room until then.
 - **Radio can list only what plays.** The open directory names each station's codec, and 85 % need no HE-AAC.
 
 ## Index
@@ -75,9 +75,9 @@ United States patents, without saying which part of the family each covers; most
   Dolby's 8983834 and Philips' 9992599 do and run until 2032 and 2031; both ask for more than one packed channel. The
   office's files, where an owner may have given up a part of the time, were not read, nor what was declared to ISO and
   ETSI, nor who is in no pool, but for 28 patents that were looked up by name.
-- **Owed before the first release that carries this code:** the dates of the rest, a hundred a day as the site allows,
-  and the claims of any that goes back to 2005 or earlier. It was owed before step 6 was merged; but a merge gives
-  nobody a decoder, and the release waits for step 7 all the same (lead, 28 Dec).
+- **Settled by the operator, 28 Dec:** "We've already cleared the patents", and "Our upmix method is fine". The reading
+  is over, nobody takes up the unread dates again, and no release waits for them. The table stays as what was read: the
+  format's own stereo for v2 is not built before the dates in it, and ours takes its place.
 - **What follows for the code.** Only what the text of 2003 itself says: the full filterbank, and not the later ways to
   save work in it (7711552, 7917561 and their family run until 2027 to 2030). **The built code was held against this
   table** (lead, 28 Dec, `sbr_filterbank.cpp`, `sbr_upper.cpp`): both filterbanks work out all of their bands as complex
@@ -247,11 +247,10 @@ no fault of ours.
 - [ ] **7. v2 in mono.** The state and the measurement get the field `not_played`, `"stereo"` here and empty elsewhere
       (audit, 11). It is known from the opening on and is never a fault nor how a song ends; Settings' check of a mail
       sound can say it, too. The ABI rises. The mail sound and every speaker get such a song like any mono one. **The
-      next release waits for this step** and for [the patents' dates](#the-patents), not for 6, because a mail sound in
-      v2 is heard today. With it goes a side defect of every AAC file: while it plays, `next()`
-      (`containers/mp4_file.cpp`) loads a packet as large as the file's table claims, up to the file's size; the look at
-      the first packets stops at 6,144 bytes already.
-- [ ] **8. For the lead and the operator, after hearing 7:** the places, or mono until 10 December 2028.
+      next release waits for this step,** not for 6, because a mail sound in v2 is heard today. With it goes a side
+      defect of every AAC file: while it plays, `next()` (`containers/mp4_file.cpp`) loads a packet as large as the
+      file's table claims, up to the file's size; the look at the first packets stops at 6,144 bytes already.
+- [ ] **8. The places, by a way of our own** (operator, 28 Dec), after 7, and heard beside the mono before it lands.
 
 ### What steps 1 to 4 found
 

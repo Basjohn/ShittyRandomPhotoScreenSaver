@@ -106,9 +106,9 @@ builders' next tasks always comes from the second line. If the week's usage runs
 - **The cores** ([what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes)); the picture stays
   the same, the lead times each before and after, and what counts is 4K:
   1. [ ] [HE-AAC](Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md#the-order-of-commits), last of the formats: v1
-     (steps 1 to 6) is on `main` and audited (28 Dec). Next step 7 by a successor: v2 in mono until 10 December 2028,
-     when the last patent on its stereo ends. The next release needs it, for a mail sound in v2 is heard today, and the
-     patents' last dates (the lead, a hundred a day).
+     (steps 1 to 6) is on `main` and audited (28 Dec). Step 7 is being built: v2 in mono. The next release needs it, for
+     a mail sound in v2 is heard today. Then step 8: its stereo by a way of our own (operator, 28 Dec). The patents are
+     settled and read no further.
   2. [ ] Concrete Rain's [street kept on the disk](Docs/Tasks/Design/Concrete_Rain_Handover.md#left-open). Nothing may
          get worse than today.
   3. [ ] Extruded Bubble's shafts where no light falls (Ice Passage's dearest step, 1.9 of 4.4 ms) and kelp behind rock
