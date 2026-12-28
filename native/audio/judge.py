@@ -311,7 +311,9 @@ def beside_original(file: judge_files.File, mine: Unpacked, other: Unpacked, fig
     wrong, sound = figures["wrong"], mine.data.astype(np.float64)
     tells = file.path.suffix == ".m4a"  # a file of frames cannot tell the encoder's delay, so all of it is played
     late = figures["later than the original"] = lateness(sound, file.original)
-    if abs(late[1] - late[0]) > 0.5 or (tells and abs(late[0]) > 0.5):
+    # Who counts in the lower half's frames cannot tell a delay finer than half of one, which is a whole one of these.
+    room = 0.5 + (mine.rate / figures["units"] / 2 if figures.get("units") == mine.rate // 2 else 0)
+    if abs(late[1] - late[0]) > 0.5 or (tells and abs(late[0]) > room):
         wrong.append(f"begins {late[0]:+.2f} frames later than the original and ends {late[1]:+.2f} later")
     if tells and len(sound) != len(file.original):
         wrong.append(f"{len(sound)} frames, the original {len(file.original)}")

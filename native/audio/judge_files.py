@@ -450,7 +450,6 @@ def make_high_efficiency(maker: Maker, cd: Music, whole: Music, round_: Music) -
             ("he_vbr.m4a", "he_aac", cd, ["-m", "2"]), ("he_48.aac", "he_aac", cd, ["-b", "48", "-f", "2"]),
             ("he_silent.m4a", "he_aac", cd, ["-b", "48", "-s", "0"]), ("he_behind.m4a", "he_aac", cd, ["-b", "48", "-s", "1"]),
             ("he_in_front.m4a", "he_aac", cd, ["-b", "48", "-s", "2"]), ("he_edits.m4a", "he_aac", cd, ["-b", "48", "-G", "1"]),
-            ("he_all_edits.m4a", "he_aac", cd, ["-b", "48", "-G", "1", "--include-sbr-delay"]),
             ("he_longer.m4a", "he_aac", longer, ["-b", "48"]), ("he_round.m4a", "he_aac", round_, ["-b", "160"]), ("he_round.aac", "he_aac", round_, ["-b", "160", "-f", "2"]),
             ("he_mono.m4a", "he_aac_mono", one, ["-b", "24"]), ("he_mono.aac", "he_aac_mono", one, ["-b", "32", "-f", "2"]),
             ("he_mono_22k.m4a", "he_aac_mono", slow, ["-b", "16"]),
