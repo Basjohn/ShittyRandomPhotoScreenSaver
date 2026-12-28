@@ -23,6 +23,7 @@ struct Measurement {
     Digest::Value packets {};       // of all packets in the file. A tag or another name changes nothing of it
     int64_t frames = 0;             // as the player counts them: at the rate the song begins with
     CodecId codec = CodecId::Pcm;
+    bool asOne = false;             // it has two sides, and both are played as one channel. That is no trouble
     Format format;                  // rate 0: the file could not be opened, and `trouble` says why
     std::vector<Gap> gaps;
     Reason trouble;                 // why it is not all of the song

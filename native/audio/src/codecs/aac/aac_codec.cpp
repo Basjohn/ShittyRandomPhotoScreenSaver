@@ -1,7 +1,8 @@
-// AAC, the profile called LC, and HE-AAC in its first version, unpacked by our own code after ISO/IEC 14496-3. In this order:
+// AAC, the profile called LC, and HE-AAC, unpacked by our own code after ISO/IEC 14496-3. In this order:
 // aac_channel.cpp brings a channel from bits to its spectrum, this file joins pairs and knows which channel belongs to which
 // speaker, filterbank.cpp makes sound of it. In HE-AAC that is the lower half of the sound, at half the rate, and sbr_upper.cpp
-// makes the whole of it. The upper half stands behind each channel or pair, where older players find nothing they know.
+// makes the whole of it. The upper half stands behind each channel or pair, where older players find nothing they know. In its second
+// version HE-AAC tells there, too, how one channel becomes two sides. That is skipped: the one channel is what is heard.
 //
 // The format has no checksum. Damage is noticed where the bits make no sense any more, where a packet's sound does not end
 // where the packet does, and where it would be far louder than any music is.
@@ -18,7 +19,6 @@ namespace srpss_audio {
 
 namespace {
 
-Reason secondVersion() { return unsupported("HE-AAC v2 is not supported yet."); }
 Reason otherKind() { return unsupported("This kind of AAC is not supported."); }
 Reason otherSpeakers() { return unsupported("The file's arrangement of speakers is not supported."); }
 
@@ -87,6 +87,7 @@ public:
             contents.frames = std::max<int64_t>(contents.frames - span(), 0);
         }
         contents.doubled = span() > kAacFrames;
+        contents.asOne = high_ && second_;
         contents.late = high_ ? (kSbrDelay + 6 * kSbrBands) * span() / (2 * kAacFrames) : 0;
         contents.format = { contents.doubled ? 2 * rate_ : rate_, uint32_t(std::popcount(layout_)), layout_, SampleType::F32, 32, false };
         return {};
@@ -115,7 +116,7 @@ public:
         if (opened_ && !reason.failed()) {
             unexpected_.note(!high_ && said_ == Said::Nothing
                              && std::any_of(places_.begin(), places_.end(), [](const Place &place) { return place.upper.has_value(); }));
-            second_.note(high_ && isSpatial());
+            later_.note(!second_ && isSpatial());
         }
         return reason;
     }
@@ -128,7 +129,7 @@ public:
     int64_t soft() const override { return span(); }
     Reason missing() const override
     {
-        return second_.sure() ? unsupported("The file becomes HE-AAC v2 on its way. Of that both sides were played as one.")
+        return later_.sure() ? unsupported("The file becomes HE-AAC v2 on its way. Of that both sides were played as one.")
             : unexpected_.sure() ? unsupported("The file becomes HE-AAC on its way. Of that only the lower half of the sound was played.")
                                  : Reason {};
     }
@@ -185,8 +186,7 @@ private:
         if (refusal.failed() && !ends && !leaves)
             return refusal;
         const uint32_t enough = std::min(all, 2u);
-        if (high_ && spatial > 0 && spatial >= enough)
-            return secondVersion();
+        second_ = channels_.size() == 1 && (second_ || (spatial > 0 && spatial >= enough));
         if (said_ == Said::Nothing && (high == 0 || high < enough))
             high_ = false;
         if (!high_)
@@ -194,11 +194,8 @@ private:
         return places_.empty() ? damaged("The beginning of the file is damaged.") : Reason {};
     }
 
-    // Whether the packet that was read last could make two channels of one: HE-AAC v2.
-    bool isSpatial() const
-    {
-        return std::any_of(uppers_.begin(), uppers_.end(), [](const SbrElement &upper) { return upper.spatial(); });
-    }
+    // Whether the packet that was read last could make two sides of the only channel: HE-AAC v2.
+    bool isSpatial() const { return high_ && channels_.size() == 1 && uppers_[0].spatial(); }
 
     // Whether the packet that was read last has an upper half that makes sense, or one that has no header and came before the
     // first: that one nobody can read.
@@ -260,9 +257,8 @@ private:
         uint32_t kind = readKind();
         rate_ = readRate();
         const uint32_t speakers = in.read(4);
-        if (kind == 29)
-            return secondVersion();
-        if (kind == 5) {
+        second_ = kind == 29;
+        if (kind == 5 || kind == 29) {
             sayHigh();
             kind = readKind();
         }
@@ -286,8 +282,7 @@ private:
             said_ = Said::No;
             if (in.read(1)) {
                 sayHigh();
-                if (in.read(11) == 0x548 && in.read(1))
-                    return secondVersion();
+                second_ = in.read(11) == 0x548 && in.read(1);
                 makeUppers();
             }
         }
@@ -523,7 +518,8 @@ private:
     enum class Said : uint8_t { Nothing, No, Yes } said_ = Said::Nothing; // by the description: whether there is an upper half
     bool high_ = false;   // there is one
     bool halved_ = false; // and it does not double the rate, because the file says so
-    Unexpected unexpected_, second_; // an upper half where there was none, and the second version of one
+    bool second_ = false; // the file is of the second version: its only channel stands for two sides
+    Unexpected unexpected_, later_; // an upper half where there was none, and the second version where the first was
     uint32_t rate_ = 0, layout_ = 0; // the rate of the lower half
     AacBands bands_ { 44100 };
     std::vector<Place> places_;

@@ -329,7 +329,7 @@ PyObject *state(PyObject *self, PyObject *)
         const State now = player.engine.state();
         const Segment here = now.where(now.clock.at(player.output->now()));
         return Py_BuildValue(
-            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:(KL),s:{s:N,s:d,s:d},s:{s:N,s:N,s:d},s:s}", "phase",
+            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:s,s:(KL),s:{s:N,s:d,s:d},s:{s:N,s:N,s:d},s:s}", "phase",
             kPhases[size_t(now.phase)], "track", static_cast<unsigned long long>(now.track), "format", formatOf(now.format),
             "frames", static_cast<long long>(now.frames), "waiting", flag(now.waiting), "open", flag(now.open), "output",
             formatOf(now.given),
@@ -342,7 +342,7 @@ PyObject *state(PyObject *self, PyObject *)
             static_cast<unsigned long long>(now.limited), "breaches",
             static_cast<unsigned long long>(now.breaches), "wakes", static_cast<unsigned long long>(now.wakes), "news",
             static_cast<unsigned long long>(now.news), "codec",
-            now.format.rate ? codecName(now.codec) : "", "at", static_cast<unsigned long long>(here.track),
+            now.format.rate ? codecName(now.codec) : "", "not_played", notPlayed(now.asOne), "at", static_cast<unsigned long long>(here.track),
             static_cast<long long>(here.frame), "equalizer", "on", flag(now.equalized), "highest", now.highest, "pregain",
             now.pregain, "speakers", "on", flag(now.staged), "there", speakersIn(now.there), "quieter", now.quieter,
             "ring", now.ring.c_str());
@@ -523,7 +523,10 @@ PyMethodDef methods[] = {
       "  reads it. A stream that needs more of it gets one with another name.\n"
       "The number only rises; the answer comes with the state's results. press: this play is the listener's own press on Play,\n"
       "which opens a listener's engine's way to a device. To every other engine it means nothing." },
-    { "state", state, METH_NOARGS, "state() -> dict: everything about the engine at this moment." },
+    { "state", state, METH_NOARGS,
+      "state() -> dict: everything about the engine at this moment. not_played: what of the track is there and is not played, known\n"
+      "as soon as it is open: 'stereo' where both sides are heard as one channel (HE-AAC v2), else ''. It is no fault, and no\n"
+      "result tells of it." },
     { "event", event, METH_NOARGS,
       "event() -> int: a Windows event's handle, or a Linux eventfd, set while state() has something new to say and cleared by\n"
       "asking for it. core.audio.news.wait sleeps until then. Only what changes sets it, never a song that simply plays: the\n"
