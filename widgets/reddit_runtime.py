@@ -80,10 +80,19 @@ def normalize_subreddit(value: object) -> str:
     return slug.strip("/ ")
 
 
+#: What a card without a post says when a fetch failed. The providers' own words (an address, a status, a library's
+#: message) are the log's.
+REDDIT_REFUSES = "Reddit is refusing requests for now"
+REDDIT_UNREACHABLE = "Reddit cannot be reached"
+REDDIT_KNOWS_NONE = "Reddit has no subreddit of this name"
+NO_POSTS = "No posts available"
+
+
 @dataclass(frozen=True)
 class _ExpectedRedditFetchFailure:
     error: str
     blocked: bool = False
+    missing: bool = False
 
 
 @dataclass(frozen=True)
@@ -786,7 +795,7 @@ class RedditRuntimeService:
                 # Expected remote-service exhaustion is a successful IO task:
                 # ThreadManager did its job and must not report CORE THREADING
                 # failure merely because Reddit returned 403/429/no listing.
-                return _ExpectedRedditFetchFailure(str(exc), blocked=exc.blocked)
+                return _ExpectedRedditFetchFailure(str(exc), blocked=exc.blocked, missing=exc.missing)
             if result.skip_reason:
                 return PreparedRedditFeed(
                     (), result.source_id, tuple(result.attempted_sources), 0,
@@ -884,11 +893,8 @@ class RedditRuntimeService:
             return
         if not prepared.candidates:
             self._mark_periodic_terminal("all_sources_failed")
-            self._deliver_error(
-                "No authoritative Reddit posts remained after filtering"
-                if prepared.filtered_empty
-                else "No Reddit posts returned"
-            )
+            logger.info("[REDDIT_RT] No posts%s", " left after filtering" if prepared.filtered_empty else "")
+            self._deliver_error(NO_POSTS)
             return
         self._startup_request_id += 1
         self._accepted_revision += 1
@@ -918,7 +924,8 @@ class RedditRuntimeService:
             "[REDDIT_RT] Reddit provider unavailable; retained current/cache state: %s",
             failure.error,
         )
-        self._deliver_error(failure.error)
+        self._deliver_error(REDDIT_KNOWS_NONE if failure.missing else REDDIT_REFUSES if failure.blocked
+                            else REDDIT_UNREACHABLE)
 
     def _commit_fetch_error(
         self,
@@ -940,7 +947,8 @@ class RedditRuntimeService:
                 logger.debug("[REDDIT_RT] blocked response record failed", exc_info=True)
             self._queue_service_gate_touch()
         self._mark_periodic_terminal("all_sources_failed")
-        self._deliver_error(error)
+        logger.warning("[REDDIT_RT] Fetch failed; retained current/cache state: %s", error)
+        self._deliver_error(REDDIT_UNREACHABLE)
 
     def _queue_service_gate_touch(self) -> None:
         if self._thread_manager is None:

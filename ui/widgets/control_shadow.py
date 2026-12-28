@@ -884,11 +884,11 @@ def _layout_containing_widget(layout, widget: QWidget):
     return None
 
 
-def _reserve_parent_layout_shadow_clearance(widget: QWidget, config: ShadowConfig) -> None:
-    """Reserve right/bottom room when a cast would otherwise be clipped by layout bounds."""
+def _reserve_parent_layout_shadow_clearance(widget: QWidget, config: ShadowConfig, *, below: bool = True) -> None:
+    """Reserve right (and bottom) room when a cast would otherwise be clipped by layout bounds."""
 
     required_right = int(math.ceil(max(0.0, float(config.offset.x())))) + 2
-    required_bottom = int(math.ceil(max(0.0, float(config.offset.y())))) + 2
+    required_bottom = int(math.ceil(max(0.0, float(config.offset.y())))) + 2 if below else 0
     child: QWidget = widget
     parent = widget.parentWidget()
     while parent is not None:
@@ -1127,6 +1127,8 @@ def _style_one_widget(
         else:
             attach_control_shadow(widget, PILL_BUTTON_SHADOW, replace_existing=True)
             _reserve_flow_shadow_clearance(widget, PILL_BUTTON_SHADOW)
+            if widget.property("endsItsRow"):               # at its container's right edge, where the shadow would be cut
+                _reserve_parent_layout_shadow_clearance(widget, PILL_BUTTON_SHADOW, below=False)
 
     elif isinstance(widget, QToolButton) and _is_bucket_toggle(widget):
         attach_control_shadow(

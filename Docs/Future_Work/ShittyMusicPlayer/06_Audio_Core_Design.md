@@ -81,17 +81,37 @@ This page owns the core's shape. Chapter 03 owns what it must be able to do, `Ve
 for sound and drives. Nothing here is a setting or a screen. Accepted by the lead on 23 December 2026, with seven points
 that are worked in; `[~]` until it is built.
 
-Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format, volume, mute),
-the containers and codecs of the table below, HE-AAC v2 excepted, what a running stream needs (our own resampler,
-speaker maps and dither), [ReplayGain](#loudness), the [one pass that measures a song](#measuring-a-song), [gapless
-joins and fades](#from-one-track-to-the-next), the [equalizer](#the-equalizer), the [speakers with upmixing and
-crossfeed](#the-speakers-one-stage-behind-the-ring), the [limiter](#the-limiter), the [ring for the
-Visualizers](#5-the-ring-for-the-visualizers) with its Python reader, the [event that wakes
-Python](#how-python-is-woken), and the outputs of Windows and Linux: everything they decide is proven on devices that
-are only pretended, and the first readings on a real one are of [27 Dec](#the-operators-listening) ([what is still
-owed](#owed-on-a-real-device)). To listen to it there is a [small test player](#11-both-systems), `tools/smp_player.py`.
-The Visualizers' own side of the ring is built too ([what they hear](#what-the-visualizers-hear)), and so is [Night
-Mode](#night-mode). Whoever builds something more begins at [For the next builder](#14-for-the-next-builder).
+**What is built, and what it was seen to do** (28 December, everything played into memory; the judges are formulas and
+decoders that are not ours; scripts and figures in `.artifacts/evidence/media/core_examination/20261228/`). `[~]` until
+the operator accepts it. The [examination](../../../Current_Plan.md#1-order-of-work-strict) goes on: devices, processor
+time and memory, and the reading of every part are still to come.
+
+| What | Built | Seen |
+| --- | --- | --- |
+| Rates and widths | every rate from 8 to 768 kHz, 8 to 32 bit whole numbers, floats, up to 32 channels | 14 rates and 1 to 8 channels come out as they are in the file, with all that lies above 20 kHz |
+| Formats | [the table below](#what-each-format-does-at-its-edges), HE-AAC v1 with it | FLAC, ALAC, WavPack, WAV and AIFF give the same numbers as FFmpeg; MP3, AAC, Opus and Vorbis differ from it by 117 to 138 dB less than the sound, on made files and 135 of the operator's songs (16 more are FLAC). Lengths differ from FFmpeg's in 33 of them: ours leave out the delay and the end that the file or the decoder tells. Monkey's Audio and HE-AAC: by their own tests, not in this round |
+| Damaged files | silence in the place of what is lost, and the state says so; else a plain refusal | 320 files damaged at random in 20 kinds: none crashed it, none came out louder than full scale |
+| Resampler | our own, only where the device wants another rate | level true to 0.0001 dB, what it adds 150 dB below, what must vanish 155 dB below |
+| From song to song | [gapless, fade and crossfade](#from-one-track-to-the-next) up to 12 s | a sound cut in two comes out as if it had never been cut, to the bit, also with equalizer, mono, surround or Night Mode on; the crossfade keeps the power even |
+| Loudness | [ReplayGain](#loudness) per track or album from every kind of tag, and the [one pass that measures a song](#measuring-a-song) without | the loudness agrees with a second computation to 0.01; songs come out at -18.00 |
+| Equalizer | [10, 15 or 31 sliders](#the-equalizer) or up to 64 free bands, its own room before it | within 0.004 dB of the analog curve up to 20 kHz from 44.1 to 192 kHz; off, the numbers are the file's; no click when it is turned while it plays |
+| Speakers and headphones | [2 to 7.1](#the-speakers-one-stage-behind-the-ring): level, distance, bass to the bass speaker, upmixing in two ways, balance, mono, swapped sides, crossfeed | each does what it says; a distance is right to the frame |
+| Night Mode | [planned from the whole song](#night-mode) | on six songs the range went from 4.5 to 12.1 LU down to 3.5 to 8.3, and the song stayed as loud as it was |
+| Limiter | [the last stage](#the-limiter) | no sample above full scale. *Between* two samples up to 3 dB more, for sound that is far too loud |
+| Play, pause, seek, volume | as named | a seek is right to the frame; pause and play without a click in 30 ms; the volume rises by 20 dB a second |
+| Visualizers | the [ring](#5-the-ring-for-the-visualizers), half a second ahead, and [what they hear](#what-the-visualizers-hear) | every song at one level, with the equalizer, without the speakers and the volume; one look costs 8 microseconds |
+| Devices | Windows shared and alone, Linux shared, another device, unplugged and lost, [past the PC's effects](#past-the-pcs-sound-effects) | pretended devices, and one [first reading on a real one](#the-operators-listening), shared; [still owed](#owed-on-a-real-device) |
+| Host | the [event that wakes Python](#how-python-is-woken), a [small test player](#11-both-systems), `tools/smp_player.py` | |
+
+**What is not built:** HE-AAC v2 (its mono waits for its audit, its stereo comes after: [page
+07](07_HE_AAC.md#the-order-of-commits)); [Vocal
+Boost](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), of which there is a trial
+only (the test player's curve "Voices" is a setting of the equalizer and lifts everything in the voice's range); the
+[beat map](#a-beat-map-per-song); a file's title, artist and picture (it reads the tags for the loudness only); a
+limiter that sees what lies between two samples; reading from the network, which radio needs last of all; DSD, ASIO and
+PipeWire without its Pulse side, which nothing here promises. The player that uses all this, with its queue, settings
+and saved state, is not begun (`smp/` holds the ring's reader). Whoever builds something more begins at [For the next
+builder](#14-for-the-next-builder).
 
 ## The path of a sample
 
@@ -1950,7 +1970,7 @@ parts of one song may have unlike channels. A stage that must know what a song h
 | **DSD without conversion** needs DoP or a driver of its own | the format carries it; drivers decide | the first DSD step finds out |
 | **ASIO** has its own licence terms | not read yet | an output of its own if exclusive WASAPI is not enough |
 | **AAC** without delay data | such a file has to join by the usual delay of its encoder | our own decoder, MP4 reader and count around it |
-| **v2 of HE-AAC in stereo:** the format's own way is under United States patents until 9 December 2028 | claims and dates [read 27 Dec](07_HE_AAC.md#the-patents); v1 is free of what was read | mono with all frequencies; perhaps the places by a way of our own |
+| **v2 of HE-AAC in stereo:** the format's own way is under United States patents until 9 December 2028 | claims and dates [read 27 Dec](07_HE_AAC.md#the-patents); v1 is free of what was read | mono with all frequencies, then the places by a way of our own (operator, 28 Dec) |
 | **Rare formats** (TAK, TTA and the like; WMA is dropped) | each needs a container reader and a codec | our own or a plain refusal, one by one, when a format is wanted |
 | **The media host is Python** | a stopped Python delays commands, never sound | the engine plays on, also through the next track it already has |
 | **A seek or equalizer change takes the lead back** | a Visualizer that looked ahead must let go of about 0.5 s | the revision number |

@@ -125,9 +125,11 @@ class RedditProviderUnavailableError(RuntimeError):
         *,
         attempted_sources: tuple[str, ...] = (),
         blocked: bool = False,
+        missing: bool = False,
     ) -> None:
         self.attempted_sources = tuple(attempted_sources)
         self.blocked = bool(blocked)
+        self.missing = bool(missing)            # Reddit knows no subreddit of this name
         super().__init__(str(message or "Reddit provider chain unavailable"))
 
 
@@ -885,6 +887,7 @@ class FallbackRedditPostProvider:
                     summary,
                     attempted_sources=tuple(attempted_sources),
                     blocked=blocked,
+                    missing=any(isinstance(error, RedditProviderHttpError) and error.status_code == 404 for error in errors),
                 )
             raise RuntimeError(summary)
         raise RuntimeError("reddit provider chain had no sources")
