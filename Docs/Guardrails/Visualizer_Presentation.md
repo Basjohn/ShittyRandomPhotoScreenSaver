@@ -273,7 +273,7 @@ input before tuning anything.
 
 ## 10. Readiness
 
-`presentation_ready` is not `reactive_source_ready`: paused Spectrum may reveal presentation-owned idle state while
+Ready to be shown is not `reactive_source_ready`: paused Spectrum may reveal presentation-owned idle state while
 source identity is absent. Readiness depends only on resources the resolved shell policy requires (a frameless mode
 never waits for card resources). On Play, fresh current-generation, current-activation data replaces idle state in
 place.

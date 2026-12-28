@@ -5,7 +5,8 @@
 ## Summary
 
 The temporary checklist for live display moves and Neon Lake editing. Display moves retarget the live Visualizer rather
-than tearing it down, with one preparation-bound item left. Then Neon Lake: one side defect for the operator's call.
+than tearing it down, with one preparation-bound item left. Then Neon Lake: one side defect for the operator's call and
+what Rainfall Echo's picture gains next.
 
 ## Index
 
@@ -16,6 +17,7 @@ than tearing it down, with one preparation-bound item left. Then Neon Lake: one 
     order)](#1c10-neon-lake-round-3-operator-11-nov-evening-in-this-order)
   - [Growth hardly stands on some loud songs (side defect, 16 Dec; the operator's
     call)](#growth-hardly-stands-on-some-loud-songs-side-defect-16-dec-the-operators-call)
+  - [Rainfall Echo's next gains](#rainfall-echos-next-gains)
 
 ## 1C. Operator's diagnostic run (11 Nov, evening; ahead of everything in 1B that is not already in flight)
 
@@ -55,3 +57,11 @@ than tearing it down, with one preparation-bound item left. Then Neon Lake: one 
   samesea, dontyouseemetrying), so on the first three almost no spire stands and Spire Glow has little to light. The
   hits themselves are even (median 0.27 to 0.47 on all nine). The drive reads the passage's intensity through
   `FORMS_PASSAGE` (0.10 to 0.90). This is accepted reactivity: nothing changes unless the operator asks.
+
+### Rainfall Echo's next gains
+
+In this order, beside [its plate](Design/N6_1_Surface.md#rainfall-echo-composition); reactivity stays as it is.
+
+- [ ] Broader, clearer reflections of the sky and of the ridge's glow on the near swell.
+- [ ] The hills' foot on the water is hard.
+- [ ] One or two more mid-sized splashes between the hero and the far ones.

@@ -2,10 +2,9 @@
 
 ## Summary
 
-The checklist for static geometry and materials (step 10). Its first consumer, the Kelp Cathedral habitat in Extruded
-Bubble, is **done** (18 Dec; see [Kelp Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md)). What is left is the
-retained mesh route's own proof (API validation and cost), which waits for the first consumer that sends a mesh: Kelp
-uses compute buffers, not that route.
+What is left of static geometry and materials: one proof of the retained mesh route, which no mode uses yet, and shared
+helpers that still live in Extruded Bubble's files. The page also says what of Concrete Rain's street another mode can
+take. The Kelp Cathedral habitat is done and has [its own page](../../Reference/Extruded_Bubble/Kelp_Habitat.md).
 
 ## Index
 
@@ -18,10 +17,9 @@ uses compute buffers, not that route.
 
 [Kelp Cathedral concept](Mockups.md#kelp-cathedral) · [Canopy Cut](Mockups.md#extruded-bubble-studies)
 
-**Step 10.** Extruded Bubble's habitat is worked out in the core's compute entries and drawn from their buffers, so it
-uses none of the retained mesh route. The two boxes here are that route's own open proof, held until the first consumer
-that sends a mesh (none is scheduled; not on the primitives' path) (`core/scene_geometry.py`,
-`native/core/src/mesh_buffers.cpp`). Later chamber or street consumers do not justify building whole modes here.
+Extruded Bubble's habitat is worked out in the core's compute entries and drawn from their buffers, so it uses none of
+the retained mesh route (`core/scene_geometry.py`, `native/core/src/mesh_buffers.cpp`). That route waits for the first
+consumer that sends a mesh; none is scheduled.
 
 - [ ] Rerun the static scene round with validation: `mesh_buffer_check.py --apis vulkan --rounds static_scene
   --require-validation --layer-path
@@ -29,9 +27,8 @@ that sends a mesh (none is scheduled; not on the primitives' path) (`core/scene_
   `native_core/n3_2/20261212_n62_corner_final`, went without it). That run proves retained uploads, resize, loss/resend,
   orbit, contact shading and reversed normals/winding. Record CPU and GPU median and p90 at card size and
   4K with it: no cost is stored yet.
-- [ ] Reuse `core/scene_geometry.py`'s Y-up, CCW and unfolded-receiver conventions for the admitted
-  consumer. Measure upload bytes, card and 4K performance at the selected detail tiers before integration.
-  Extend the construction to skyline or tunnel slices only for a scheduled consumer.
+- That consumer takes `core/scene_geometry.py`'s conventions (Y up, counter-clockwise, unfolded receivers) and measures
+  upload bytes and the time at card size and 4K before it is integrated.
 
 ## Concrete Rain's street: what others can use
 
@@ -45,16 +42,16 @@ Read in the code that day: the foundations it needed are the core's and every mo
 | How strong a hit is and how loud a voice sings, on fixed scales | `heard_music.py` | shared: Neon Lake takes it |
 | Thick liquid that necks, joins and lets drops go | `liquid_body.py` ([E30](../../Reference/Primitives.md)) | written for any mode; Concrete Rain is the only one yet |
 | A place marched once over many frames and kept, a view that moves without starting from the dark (`concrete_past.py`, the bands in `concrete_street.py`, the steps in `concrete_rain_program.py`) | the mode's own files | nobody: the parts are general, their names, sizes and lamps are the street's |
-| Wet ground: reflected light in long columns, puddles, running waves, struck rings (`concrete_water.py`) | the mode's own files | nobody |
+| Wet ground: reflected light in long columns, puddles, running waves, struck rings (`concrete_water.py`) | the mode's own files | nobody. Waveform's puddles use another text, `wet_ground.py` ([N4.d](N4_d_Receivers.md#rain-slick-floor)), which has no mode's name in it and which Concrete Rain does not use |
 | Rain lit by the lamps behind it, splashes, a window with a figure behind the blind | the mode's own files | nobody |
 
-- [ ] **Lift, when the second user comes and not before** (each piece moves as it is, Concrete Rain drawn to the byte as
-  before): first the wet ground, whose next user is Smoke Signals' floor (a soft reflection of a city at night); then
-  the marched and kept place, with the first new mode or preset that is a place; the lit rain with the first scene that
-  wants weather. A shared text without a second user would be shaped by guessing.
+- **Lifted when the second user comes and not before.** Each piece moves as it is, Concrete Rain drawn to the byte as
+  before: the marched and kept place with the first new mode or preset that is a place, the lit rain with the first
+  scene that wants weather, the wet ground with the next wet floor, which first chooses between the two there are. A
+  shared text without a second user would be shaped by guessing.
 - [ ] **Shared helpers that still live in Extruded Bubble's files** (`_ByIdentity`, `_ReadMemo`, `member_name`,
   `instance_name`, `upscale_method`; five modes take them from there): move them to a module of their own under
-  `rendering/native/`, when the ice's builder is out of those files.
+  `rendering/native/`. No picture and no pack changes.
 
 ## Kelp Cathedral
 

@@ -3,9 +3,10 @@
 ## Summary
 
 Standing ice crystals as real geometry, for Extruded Bubble's ice: on the bubbles first, then on the sheet's broken rim,
-and nowhere else. Designed by the lead on 23 Dec 2026, not started; it follows the [frost
-film](N6_8_Frost.md#shell-frost-as-built), which stays as the ground they stand on, and comes after the [whole scene
-stands rough](N6_8_Frost.md#whole-scene-first).
+and nowhere else. **Deferred** (operator, 27 Dec 2026: [Future
+Work](../../../Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026)): designed by the lead on 23 Dec, never
+begun, and no work until the operator takes it up again. It would follow the [frost
+film](N6_8_Frost.md#shell-frost-as-built), which stays as the ground they stand on.
 
 ## Index
 
@@ -53,8 +54,8 @@ limit, and no shading of the film gives an outline.
   narrower than about 1.2 pixels is drawn that wide and fainter by the same share. Without this the frost crawls.
 - **Light:** each side has its own way it faces. The sun reaches it through the clear half of the glass: near white on
   the lit side, the water's dark blue on the other, a little light through thin tips. The foot is darker where splinters
-  stand close, from the distance to the nearest stem, which their own map works out (the film's holds it no more since
-  26 Dec). High notes light single splinters (Rime Sparkle).
+  stand close, from the distance to the nearest stem, which their own map works out (the film's does not hold it). High
+  notes light single splinters (Rime Sparkle).
 - **A fused pair:** the foot has to lie on the joined skin, groove included, and the join's own branches (`frostJoin`)
   become splinters too, so the collar gets a body.
 - **Cost:** .3 ms at 3840 x 2160 in the song's scene, inside the ice's 2.5 ms. The film uses .11 of its .6 there.
@@ -72,12 +73,12 @@ It belongs to Extruded Bubble only, as all ice does. Every other preset stays id
 
 ## What has to be proved first
 
-- [ ] Splinters inside the sorted glass target: right against nearer and farther bubbles and against the shell they
-  stand on, multisampled and not, on Vulkan and OpenGL.
-- [ ] One still bubble of about 380 pixels with 5,000 splinters beside the mock's right-hand bubble, same enlargement.
+- Splinters inside the sorted glass target: right against nearer and farther bubbles and against the shell they
+  stand on, multisampled and not, on Vulkan.
+- One still bubble of about 380 pixels with 5,000 splinters beside the mock's right-hand bubble, same enlargement.
   Only when that holds does anything else follow.
-- [ ] Forty neighbouring frames of a drifting, slowly rising bubble without a crawling or blinking splinter.
-- [ ] The foot on a fused pair while it draws together.
+- Forty neighbouring frames of a drifting, slowly rising bubble without a crawling or blinking splinter.
+- The foot on a fused pair while it draws together.
 
 ## Judged
 

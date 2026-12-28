@@ -2,15 +2,15 @@
 
 ## Summary
 
-The checklist for planar reflection, the probe and wet receivers. It reuses Waveform's mipped mirror and Extruded
-Bubble's six-face probe, closes missing evidence first, then adds an optional floor-space wet mask. It also carries the
-Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
+Planar reflection, the probe and wet receivers: Waveform's mirror, its puddles and Extruded Bubble's six-face probe are
+built. What is left is the mirror's missing harness evidence and the puddles' time in a turning view. The Probe Room and
+Shoreline studies are deferred; their notes stand at the end.
 
 ## Index
 
 - [Scope and status](#scope-and-status)
 - [Rain-Slick Floor](#rain-slick-floor)
-- [Views to reproduce](#views-to-reproduce)
+- [Deferred views](#deferred-views)
 
 ## Scope and status
 
@@ -22,16 +22,14 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
 `rendering/native/extruded_bubble_program.py` with `native/core/src/cube_prefilter.cpp`.
 [Playbook E13/E14](../../Guides/Native_Port_Playbook.md#pb-e13) owns the coordinate and filter rules.
 
-- [ ] Close missing evidence first. Sweep a coloured strip across the plane, clip the wrong half and check
-  reversed winding, grazing angles, receiver UV from the main clip position and Y orientation. Resize across
-  allocation boundaries, refuse an invalid target and ensure no stale mirror survives.
-  `waveform_check.py` holds only the `item` round now, so these scenes are new harness work.
-- [ ] For probe changes, run `eb_core_check.py --rounds probe` on both backends. Read every face and mip,
-  check seam rays, swapped faces and a deliberately wrong roughness chain. Keep cone prefiltering for cubes.
-- [ ] Add an optional floor-space wet mask and continuous film, roughness and normal terms at the receiver.
-  Separate fixed seeded geography from time-varying disturbance. Invalidate static data only on its real
-  dependencies. Exercise reflection-strength and roughness extremes, dry edges and sharp pools. Share only
-  relevant optical terms with N6.1 and N6.8. Neon Lake keeps its analytic basin reflection.
+- [ ] **The mirror's missing scenes.** Sweep a coloured strip across the plane, clip the wrong half and check reversed
+  winding, grazing angles, the receiver's UV from the main clip position and Y orientation. Resize across allocation
+  boundaries, refuse an invalid target and ensure no stale mirror survives. `waveform_check.py` holds only the `item`
+  round, so these scenes are new harness work.
+- **When the probe changes,** run `eb_core_check.py --rounds probe` on Vulkan: every face and mip, seam rays, swapped
+  faces and a deliberately wrong roughness chain. Keep cone prefiltering for cubes.
+- **Neon Lake keeps its analytic basin reflection.** The struck water ([N6.1](N6_1_Surface.md)) and the ice share only
+  the optical terms they really have in common with a wet floor.
 
 ## Rain-Slick Floor
 
@@ -52,7 +50,7 @@ Built as a candidate `[~]` (22 Dec): `rendering/gl_programs/wet_ground.py`, `pud
 - **Cost** ([at 4K](../../Reference/Benchmarks.md#what-each-visualizer-costs), camera still, 27 Dec, card held): 3.83 ms
   for the whole picture, 1.4 of them the stones. The field costs nothing that shows; the dry ground's stones cost .25
   ms, and [kept while the camera holds](../Performance.md#8w-waveform-reference) they moved a pixel, so they are worked
-  out each frame. Turning is not timed.
+  out each frame. 
 - **What the pictures taught:**
   - Grey dry ground beside black water reads as camouflage. Dry ground stays dark and shows itself by glints.
   - One bright line round every pool reads as a map. The shore catches light only where the grain faces it.
@@ -68,25 +66,23 @@ Built as a candidate `[~]` (22 Dec): `rendering/gl_programs/wet_ground.py`, `pud
     steep dimming curve cut soft lights out with a hard edge. Far off, the lean averaged the waves into a grey sheet, so
     a light is drawn out by so much at most (`WATER_DRAWN`): judge far water by the spread of its brightness, never by
     its mean.
-- Left: a thin broken rim of colour along the waterline, rain rings on the pools (N6.1's field), form on the near right
-  bank, the lone boulder on its edge.
+- Left in the picture: [Waveform's list](../Waveform.md#floor-coverage-collision-reflection-and-viewport-changes).
 
-- [ ] Implement the [demonstration controls and review](README.md#shared-proof-for-primitive-sheets) for wet/dry
-  material, placement and independent sustained/transient breakup. Prove moving ribbons change their reflections while
-  puddles stay fixed through pan and music. Reject sliding highlights, black mirror patches and lost dry texture.
-  Compare cache rebuilds, mirror bandwidth and total cost with the dry reference.
+- [ ] **Time a turning view** at 4K against its ceiling above, with the mirror's share by itself.
+- What acceptance looks at: moving ribbons change their reflections while the puddles stay fixed through pan and music;
+  with only the puddles off the dry edges are where they were. No sliding highlights, no black mirror patches, no dry
+  texture lost.
 
-## Views to reproduce
+## Deferred views
 
-- [ ] **[Rain-Slick Floor](Plates/Rain_Slick_Floor.jpg).** Aim Camera Position low along two ribbons.
-  Push Ribbon Separation and Depth Bending to reveal successive arcs. Use lime and violet Gradient Nodes,
-  dark Surface Tint and short Streak Length. Tune Wetness and Reflectivity before adding the missing
-  patch mask to `floor_values` and the floor shader. Orbit and mute only the mask to isolate fixed dry edges.
-- [ ] **[Probe Room · lower left](Plates/EB_Studies.jpg).** Use Deep Light, dark Depth Colour, a warm
+Deferred with the other studies (operator, 27 Dec: [Future
+Work](../../../Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026)); no work now.
+
+- **[Probe Room, lower left](Plates/EB_Studies.jpg).** Use Deep Light, dark Depth Colour, a warm
   Light Colour, sparse Large Bubbles and close Focus. Raise Lit Glass while restraining Sparkle. Follow
   one warm source through EB's existing probe and prefilter. Remove it and inspect the curved highlight
   across mips. Change the probe only if a stale face or incorrect roughness is demonstrated.
-- [ ] **[Shoreline · middle](Plates/Lake_Studies.jpg).** Sculpt a single offset blue summit with Contour
+- **[Shoreline, middle](Plates/Lake_Studies.jpg).** Sculpt a single offset blue summit with Contour
   Lines against a dark sky. Use Water Reflection and gentle Wave Height. Check the existing analytic path
   in `rendering/native/shockwave_grid_shaders.py` before feeding in N6.1 normals. Zero Water Reflection,
   then restore it. The distorted inverted summit must disappear and return without moving the bank.

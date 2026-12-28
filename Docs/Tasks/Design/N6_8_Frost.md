@@ -216,9 +216,9 @@ between; idle is slow.
 
 Each missing capability is proved alone before it joins the scene. The mock's parts are mapped to what composes them
 [above](#how-the-mock-is-built), with the [probe and rough receiver](N4_d_Receivers.md),
-[environment](N4_j_Environment.md), [surface field](N6_1_Surface.md), [shell optics](N4_g_Optics.md) and
-[shafts](N4_k_Shafts.md). Harnesses: `eb_core_check.py`, `eb_stream_check.py`, [shared
-proof](README.md#shared-proof-for-primitive-sheets).
+[environment](../../Reference/Primitives.md#e7), [surface field](N6_1_Surface.md), [shell
+optics](../../Reference/Primitives.md#e18) and [shafts](N4_k_Shafts.md). Harnesses: `eb_core_check.py`,
+`eb_stream_check.py`, [shared proof](README.md#shared-proof-for-primitive-sheets).
 
 ## Shell frost as built
 
@@ -420,7 +420,6 @@ own motion is told to it, so both may smear with DLSS or FSR (read by the code's
 stretched, glassy neck (back view at 28 s, 1470-1540 x 760-835). Two values go to the card and nobody reads them:
 `SHEET_DEEP` in `ice_sheet` and the snow in the light map's last channel. Break-up and the preset are still to come.
 
-
 ## Demonstration 7 · Ice chunks below the surface
 
 ### Lumps, not shards
@@ -434,7 +433,6 @@ trails.
 
 **The operator, 26 Dec 2026:** "And the Ice Lumps need a sense of travelling in the water around them, not to simply
 exist."
-
 
 How it is built *(lead, 25 Dec)*:
 
@@ -476,7 +474,6 @@ was to them not perfect and the right direction.
   glint on high notes: neither is built, and none is to be added.
 - **Not in it yet:** standing crystals; the chunks' break-up is in [what comes
   next](#what-comes-next-on-top-of-the-checkpoint).
-
 
 ## What comes next, on top of the checkpoint
 

@@ -2,10 +2,9 @@
 
 ## Summary
 
-The checklist for a dynamic surface field (step 10): a bounded height and velocity simulation proved against a CPU
-reference before Rainfall Echo is integrated. Neon Lake's water fragment then reads it (slope and bend, not a displaced
-grid), and droplets, crowns and spray are bound to the real water. It reuses the terrain, receiver and population sheets
-and carries the Rainfall Echo composition.
+Water that is struck: a bounded field of height and velocity, stepped by the core and checked against a CPU reference.
+Neon Lake's water reads its slope and bend, and drops, crowns and spray stand on the real water. Built with Rainfall
+Echo; what is left is a look at a running card, and the picture's next gains in Neon Lake's own list.
 
 ## Index
 
@@ -17,9 +16,8 @@ and carries the Rainfall Echo composition.
 
 [Rainfall Echo concept](Mockups.md#rainfall-echo) · [EB ice reference](Mockups.md#frost-and-ice)
 
-**Step 10.** Prove the field before integrating Rainfall Echo. Reuse [terrain coordinates](N4_e_Terrain.md),
-[receiver optics](N4_d_Receivers.md) and only the needed [impact population](N4_c_Populations.md).
-The native compute declarations live in `rendering/native/mode.py` and `native/core/src/compute_passes.cpp`.
+It stands on the lake's [terrain coordinates](../../Reference/Primitives.md#e24). The native compute declarations live
+in `rendering/native/mode.py` and `native/core/src/compute_passes.cpp`.
 
 - [~] **The field** (22 Dec 2026): `core/surface_field.py` holds its numbers and its CPU reference,
   `rendering/gl_programs/surface_field.py` the compute entries any mode with water can use. Height and velocity in every
@@ -68,6 +66,5 @@ The native compute declarations live in `rendering/native/mode.py` and `native/c
   against the plate and on its own: 3.5 / 4.5, 5 / 6, 5.5 / 6.5, 6 / 7, 6.5 / 7.5. The last round's one blocker (low
   splashes as flat jagged hoops) is fixed after it and not audited again. Evidence
   `.artifacts/evidence/visualizers/shockwave_grid/rainfall_echo/`.
-- Next gains, in order: broader, clearer reflections of the sky and the ridge's glow on the near swell; the hills' hard
-  foot on the water; one or two more mid-sized splashes between the hero and the far ones.
+- Next gains: [Neon Lake's list](../Lake.md#rainfall-echos-next-gains).
 - Keep [Ice Passage](N6_8_Frost.md) in EB's own surface domain.

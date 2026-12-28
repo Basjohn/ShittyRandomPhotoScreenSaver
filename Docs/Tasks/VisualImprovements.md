@@ -87,8 +87,9 @@ calm version softened comes halfway back (box A). Boxes 8 and 9 are judged by ho
 - [~] **7. Waveform's Rain Slick: finer geometry**, clearly smoother and rounder ribbons. *Built 23 Dec, for every
   preset:* twice the pieces across a bowed ribbon for the same number of points; threads, rims and free strands without
   stairs or dots, as strong as before; rounder stones; Rain Slick's light on the water larger, brighter and more
-  colourful than before, with soft edges. How it works: [lines of light](Design/N4_h_Shadows.md#lines-of-light).
-  Pictures and strips of neighbouring frames: `waveform/ribbon_rims/`.
+  colourful than before, with soft edges. How it works: [lines of
+  light](../Reference/Waveform_Ribbon.md#lines-of-light). Pictures and strips of neighbouring frames:
+  `waveform/ribbon_rims/`.
   - **Decided 23 Dec:** the smooth ribbons go to every Waveform preset, not Rain Slick alone (they come from the ribbon
     text all presets share). The operator, after seeing old and new: "I don't see a loss so far", then "The rim light
     should be restored but the smoothness of these ribbons maintained." So: rims as bright and strong as before, no
@@ -164,7 +165,8 @@ Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, af
     for both and for the even fade ([how it works](../Reference/Extruded_Bubble/README.md#contracts-that-hold)). Ice
     Passage has the soft one, 12 % below and 0.63 s (operator: they "stand out for too long"); Dissolve is off there
     until they have tried it again. Every other preset keeps the even fade; where else is the lead's choice by the
-    Visual Auditor's comparison. Films: `.artifacts/evidence/visualizers/extruded_bubble/ice/20261227_swell_and_surface/`.
+    Visual Auditor's comparison. Films:
+    `.artifacts/evidence/visualizers/extruded_bubble/ice/20261227_swell_and_surface/`.
   - Fading in, popping and leaving at a side or an end plane keep the even fade; so do the scenes without a surface.
   - The edge is uneven by the noise the shader has, with a thin bright line of wet film on it that thins as it runs. A
     formation has one edge for all its members (its highest top, its lowest bottom), because it leaves as one body. The

@@ -266,32 +266,223 @@ the border colour. Evidence: `.artifacts/evidence/settings/light_themes/20261222
 
 ## One Appearance Theme
 
-**Built 22 Dec 2026, `[~]` until accepted** ([the design](../Tasks/Design/M4_Appearance.md#the-design)): one document
-(`ui/appearance_theme.py`, `.srappearance`), one catalogue (`ui/appearance_catalog.py`) and one stored choice
-(`appearance.selected_id`), with independently authored `settings.*` and `widgets.*` scopes. The native Windows Settings
-window and the retained Qt Quick widgets stay separate renderers; neither invents backdrop pixels to imitate glass.
+One document (`ui/appearance_theme.py::AppearanceTheme`, `.srappearance`), one catalogue (`ui/appearance_catalog.py`)
+and one stored choice (`appearance.selected_id`). The document is the only authored appearance: format
+`srpss.appearance-theme`, `schema_version` 1, `theme_id`, `name` and two scopes that never read each other. The native
+Windows Settings window and the retained Qt Quick widgets stay separate renderers; neither invents backdrop pixels to
+imitate glass. What still waits for acceptance is in the [sheet](../Tasks/Design/M4_Appearance.md).
+
+| Scope | Holds |
+| --- | --- |
+| `settings` | `backdrop` (material and tint), `colors`, `shadows`, `gradients` (all complete), `roles` |
+| `widgets` | `colors` (the 15 core roles, optional roles sparse), `roles` |
+
+`load_appearance_file` reads a whole document or refuses it with the path of the fault.
+
+### The roles that are not colours
+
+`roles` holds every value that is not a colour. A role is declared once, in `ui/appearance_roles.py`, with its kind, its
+bounds, its parent and its default. **A role exists only if a renderer draws it.** An unknown role is refused, so a
+document can never promise a look the product ignores.
+
+| Kind | Value | Refused |
+| --- | --- | --- |
+| material | one of the six surface materials, or `inherit` where the default is `inherit` | anything else |
+| bias | a density offset, -1 to 1 | a bool, NaN, out of range |
+| length | logical px within the control's own range | a bool, NaN, out of range |
+| corners | four radii (top left, top right, bottom right, bottom left), 0 to 48; one number means all four | any other count |
+| fraction | 0 to 1 | out of range |
+| flag | true or false | anything else |
+| tone | `auto`, `light` or `dark` | anything else |
+
+**Settings roles:** `window.opacity` (bias, 0), `border.shown` (true), `text.tone` (`auto`). The Settings window has no
+thickness or corner role: its lines and corners belong to its style sheet and to the native window.
+
+**Widget roles.** A default is what the product draws without a theme saying otherwise.
+
+| Role | Default | Elements that may differ |
+| --- | --- | --- |
+| `card.material` | `normal` | the user's per-widget choice |
+| `card.border.material`, `header.material`, `media.transport.material` | `inherit` (the card's drawn material) | |
+| `card.opacity` | -0.35 (`WIDGET_OPACITY_BASE`); a light theme's +0.5 (`WIDGET_OPACITY_BASE_LIGHT`) | |
+| `card.border.opacity`, `header.opacity`, `media.transport.opacity` | 0 | |
+| `card.border.width` | the Settings default of Card Border Width | `<card>.card.border.width` |
+| `card.corners` | 8 | `<card>.card.corners`: Steam 10; clocks, System Stats, Volume OSD 12; Media 18 |
+| `media.volume.outline.width` | the Settings default of Outline Width (2.5) | |
+| `card.guard` | on | `<card>.card.guard` |
+| `header.guard`, `context.menu.guard` | on, parent `card.guard` | |
+| `media.transport.guard`, `media.volume.guard` | off, no parent: a card's choice never reaches them | |
+| `border.shown` | true | |
+| `overlay.control.opacity` | 0.6 | |
+| `text.tone` | `auto` (from the card's ink and surface) | |
+
+`<card>` is `clock`, `weather`, `media`, `reddit`, `gmail`, `feeds`, `steam`, `system_stats` or `system_audio_osd`.
+The Volume OSD has no guard role: its card takes no material. The Context Menu and the Visualizer card follow
+`card.material`; the Visualizer's frame also follows `card.border.width` and `border.shown`, and its corners are not
+a theme value. The two fullscreen Now Playing fill biases stay neutral user adjustments and are no role. Fonts are
+user settings per widget and no renderer reads a theme font, so typography has no role either.
+
+A **guard** is the legibility layer a material face holds under its text. The fullscreen Control Bar draws no
+material, so its guard has nothing to draw there.
+
+**Colours keep their one table** (`ui/widget_visual_roles.py`). Its `local.*` ends (the Control Bar's surface and
+outline, volume and seek tracks, fills, glow and shadow, header fill, border and ink, PAUSED and the control glyphs)
+depend on the family's own swatches, so writing them into a theme as fixed colours would change the look of everyone who
+edited a swatch. They stay the default of their role, and a theme overrides them by naming the role.
+
+### Precedence
+
+**Lowest first:** the role's default; the nearest authored parent; the authored element; the user's Style Override. An
+element (a widget's border, the volume bar's outline) may so carry a meaning of its own under the role's (operator, 20
+Nov); one is written only where the element is meant to differ. A user value equal to the Settings default means
+*inherit*, the rule every swatch follows, and never cancels the theme's. A stored zero width differs from the default,
+so it stays an intentional none. Biases add once (theme plus user) and are then bounded to -1..1. Borderless is drawn
+when the theme hides borders or the user asks for it.
+
+The user's part and the theme's part of the Settings window (density, borders) are kept apart in
+`core/settings/surface_opacity.py` and `core/settings/surface_borders.py`; what is drawn is their combination, so a
+theme that is only previewed never picks up the active theme's values.
+
+### The two projections
+
+`ui/appearance_projection.py` turns a document into the two flat records the renderers read: `SettingsThemeSpec` for the
+native Settings window and `WidgetThemeSpec` for the Quick scene. They are projections, never authored.
+
+- Every role that is not a colour is resolved when the projection is made. A renderer reads
+  `theme.value("media.card.corners")`: one lookup and no chain. A colour's route through its table is found the
+  first time it is asked and kept with the theme, which never changes.
+- Style builds read these values on a theme or settings change only. Nothing is read per frame.
+- Each projection lives with its readers (`ui/settings_theme_runtime.py`, `ui/widget_theme_active.py`), which own the
+  subscriptions. `ui/appearance_active.py` owns the pair, and `activate_appearance` is the product's only way in ([what
+  it does](#one-choice-for-the-window-and-the-widgets)). A tool or test that sets one projection still gets a document
+  from `get_active_appearance`: the one that draws that pair.
+- The `.srtheme` and `.srwtheme` readers build the document's scopes, which check themselves, and project them.
+  `appearance_from_projections` makes the document of a pair, leaving out values equal to what the role would inherit.
+
+### The catalogue, its IDs and the stored choice
 
 **Opening the catalogue** (`open_appearance_catalog`) reads the selected theme's file only, found by its name, before
 the first widget. The rest is read at Settings' idle in short slices, or by the first reader that needs the whole list.
 A dialog releases its catalogue when it is destroyed; the compiled theme and the active one stay.
 
-**Older themes are converted once each, whenever they appear,** where settings are loaded and nowhere else
-(`ui/appearance_conversion.py`): the settings store is switched last, after a verified backup and after every new file
-was read back and found to draw the same. A failure keeps the older look on screen, says why on the Themes page and is
-tried again at the next start. A choice whose file is not here is remembered until it is. A start with nothing new lists
-the theme folders and opens no theme file. Where the older keys and files went: [Persisted Input
-Compatibility](Persisted_Input_Compatibility.md).
+**IDs.** `builtin:default-dark`, `srpss:<name>` for shipped documents, `user:<hash>` for the user's. A shipped ID holds
+no material, so a theme that moves to another material keeps its ID. A user ID is the hash of the document's content:
+writing the same document twice gives the same file, and an edited theme is another file. A file is named after its ID.
 
-Theme-authored semantic controls include surface material/colour and **surface transparency bias** (neutral 0),
-border-surface material/colour and **border transparency bias** (neutral 0), **border thickness**, and **four-corner
-curvature** (correct inner/outer relationship), plus other existing palettes and typography. A neutral user Style
-Override inherits the authored theme value rather than cancelling it; a nonzero user adjustment applies relative to that
-baseline once. Preserve useful family-specific settings and existing contrast rules.
+**The structured root `appearance`** holds the choice:
 
-The [current-product Theme Studio](../Tasks/Design/Theme_Studio.md) edits this
-unified theme. [SMP](../Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md) takes its looks from the same theme;
-whether skins with artwork of their own follow is decided after its release. Unskinned surfaces continue to use
-the theme. Current theme work has no dependency on player packages or player screens.
+| Leaf | Holds |
+| --- | --- |
+| `selected_id` | the selected document; `custom` for the working copy; empty while the older keys still wait; an older theme's ID while its file is not here |
+| `custom` | the working copy: one whole document as JSON text; the look without it while an older theme's file is not here; empty without one |
+| `favourites` | document IDs, and older IDs whose file is not here |
+| `conversion` | `new` (nothing to convert), empty (waiting), or the name of the backup folder |
+
+The working copy is text because a version from before this root flattens every mapping it does not know into dotted
+keys, and theme roles have dots in their names: starting the previous version once would take an edited theme apart.
+Text survives it unread. The document inside an exported snapshot is text for the same reason.
+
+Startup, a click, a colour edit, Reset, Import, Revert, Undo and Guided Setup's draft each resolve one document,
+activate it once and write once. If the write fails, the previous document is active again and its value is back in the
+store. A swatch edit stays in settings, not in a file: Undo, Revert and export already carry settings, and an edit must
+not write to the disk on the GUI thread.
+
+**The fifteen Widget themes that had no Settings theme** got their own on 22 Dec, made once from their own card
+colours. Every text role holds its bar on its material: on dark Glass, Acrylic and Frosted that takes a half-dense
+`content.surface`. Lilac Frost is Frosted in window and cards, because a light theme on Glass is not allowed.
+
+[SMP](../Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md) takes its looks from the same theme; whether skins with
+artwork of their own follow is decided after its release. Theme work has no dependency on player packages or screens.
+
+### Converting older themes
+
+`ui/appearance_conversion.py` runs where settings are loaded and nowhere else: in the `SettingsManager` constructor
+before the defaults merge, and for an older snapshot when it is imported. It never changes a look the user made. It is
+never "finished", because an older file can appear at any time: an installed build does not see a checkout's folder, a
+file can be locked, a user can copy one in. So every start asks what is new, and two things have their own memory:
+
+- **Theme files: a ledger,** `state/older_themes.json` in the data root the saver and the Dashboard share. It holds
+  each older file's size, time and mark, and which document each older theme became. A start lists the folders and reads
+  only files the ledger does not know. With nothing new that is one listing for each folder and no theme file opened.
+  The ledger is a record of work, not a setting: when it is lost or cannot be written, the work is done again and finds
+  the same documents.
+- **The profile's choice: the `appearance` root.** It is taken over as a whole once. What of it has no file yet stays in
+  `selected_id` or `favourites` under its older ID, and is taken up when its file is here.
+
+**Whose file it is** is decided by name and content together, not by name. `themes/shipped-older-themes.txt` holds a
+mark (a short hash of both) of every older theme file SRPSS ever shipped; it is whole and never changes. Any other file
+is its user's own and gets its own document and ID, also when its name is almost a shipped theme's (`Alpha ★`,
+`Alpha [Mine]`). A shipped file changed in place becomes "Alpha (edited)". Favourites follow the file.
+
+The order, when there is something to do:
+
+1. Resolve the older selection exactly as the old code drew it, from every theme folder a build on this computer reads:
+   the running build's first, then the installed one and the checkout's.
+2. Copy the selected theme files, the user's own theme files and the raw older values to `backups/themes-<hash>` beside
+   the profile. Flush each to the disk, read it back and compare hashes. What another folder holds under the same name
+   with other content goes to `other-root-<n>/`.
+3. Find the document. A pair that draws like a shipped document becomes its ID. Anything else becomes a user document
+   named after both (an unedited pair of two shipped themes too). A stored Custom that is not selected, and every file
+   of the user's own, get a user document too, so nothing leaves the list. A document never takes the place of a file
+   that holds something else, which its user may have edited: it is written beside it as "Name (2)" and that one is
+   used.
+4. Write each document, flush it, read it back, and require that it projects to the same two records as the old pair.
+   Then write the ledger.
+5. Write the `appearance` root once. That is the switch. Older keys and files stay ([until
+   when](Persisted_Input_Compatibility.md)).
+
+**When a step fails** nothing is switched: `selected_id` stays empty, the older look is drawn from memory, the reason is
+logged and shown on the Themes page, and the next launch tries again. Every name comes from content, so a retry finds
+the same backup and the same files. Picking a theme meanwhile is allowed; the next launch then converts only the
+favourites, Custom and user files.
+
+**What waits, and for what:**
+
+| Case | Meanwhile | Ends when |
+| --- | --- | --- |
+| The selected theme's file, or a Widget file that may be its partner, would not open | the whole choice waits; the older look is drawn as far as it can be read | the file opens |
+| No shipped documents, or a write failed | the same | the next launch manages it |
+| The selected theme has no file here, or one nobody can read | the look without it is drawn, the Themes page says so, the older ID is remembered | the file is here, or another start made its document; a theme chosen meanwhile stays chosen |
+| A favourite has no file here | its older ID is remembered; the list shows the others | the same |
+| A file nobody selected would not open | it is noted once | it opens |
+| One half of a user's pair would not open | the other half waits too: a pair with the wrong half is never made | both can be read |
+
+Nothing else waits. A file that opens but cannot be read (broken text, a number of 400 digits, endless nesting) is noted
+once, kept in the backup and skipped, and never holds a launch. Numbers the older reader accepted are accepted: a shadow
+may have an endless or undefined blur, and its document says the same. A theme an update moved to another material is
+found under its new name, and so is its widget partner. A gone file whose name is a shipped theme's is drawn from the
+shipped document of that name at once, and the Themes page says that the file could not be found.
+
+**When the settings are replaced while something waits.** Reset To Defaults and a replacing import keep the older theme
+keys in the store until the next launch has backed them up and converted them, so nothing is lost before there is a
+backup. The older favourites are therefore back after that launch, until a second Reset, and the older Custom is a
+document in the list, which no Reset deletes. An export carries a choice that waits as the older pair. A settings file
+that is refused goes to `backups/` whole; a profile without any settings lists the user's own theme files like every
+other.
+
+**Two first launches at once** write the same names with the same bytes. Windows refuses one of two writers, so a failed
+write is checked again before it counts, a read that is refused is tried again for a tenth of a second, and a start
+whose own conversion waits takes over the root the other start has stored.
+
+**An older copy of a shipped theme** that is neither selected nor used by Custom gets no document: a hundred old
+versions must not flood the list. It is not in the backup either, because it is known to be SRPSS's own. When it is
+selected or in a mix, it is taken as it ships today. Favourites follow the name. A document its user deleted does not
+come back.
+
+**An older SRPSS started again after the conversion** still finds its own keys and files and works as before. A theme
+chosen there is **not** taken over at the next start of the new version: the choice made in the new version stands, and
+the older keys are not read again once the choice has been carried over. A theme file made there is new, so it is
+converted. This is on purpose: the two versions would otherwise keep changing each other's choice.
+
+**Installers** always bring the list of shipped older files with the shipped documents: without it the conversion cannot
+tell whose a file is, and waits. They ship no older pair, and what an earlier version left is neither replaced nor
+deleted: it can hold a user's own files.
+
+**What goes when the conversion is retired** (blocked until [its horizon](Persisted_Input_Compatibility.md) is closed):
+`ui/settings_theme_io.py`, `ui/widget_theme_io.py`, `ui/settings_theme_input_compat.py`,
+`ui/appearance_older_themes.py`, `ui/appearance_conversion.py`, `ui/appearance_older_files.py`,
+`themes/shipped-older-themes.txt`, and the identity fields (`theme_id`, `linked_settings_theme_id`, `schema_version`) of
+the two projection records.
 
 ## Settings and Studio lifecycle
 
@@ -825,8 +1016,3 @@ across the row's free space.
   seams). The clear (x) is painted in the input ink and shows only while there is text.
 - Tests: `tests/test_theme_filter_terms.py` (synthetic specs), `tests/test_theme_filter_real_dialog.py` (real
   `SettingsDialog` with one theme of the user's own; expectations derived from the catalogue).
-
-## M4 Unified Appearance Theme: design detail
-
-`Docs/Tasks/Design/M4_Appearance.md` and `Docs/Tasks/Appearance.md` own the design, the operator's words on semantic
-completeness, sub-semantics, legibility guards and the Media volume outline, and the open boxes.

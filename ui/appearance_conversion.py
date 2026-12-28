@@ -1,8 +1,8 @@
 """Older theme pairs become Appearance Themes. What the user made keeps its look; SRPSS's own themes are today's.
 
 ``SettingsManager`` calls :func:`convert_profile` at every start, before defaults are merged; an older ``.sst`` snapshot
-goes through :func:`convert_snapshot` when it is imported. Design: ``Docs/Tasks/Design/M4_Appearance.md``, "The design
-of section 3".
+goes through :func:`convert_snapshot` when it is imported. Design: ``Docs/Architecture/Settings_Theme_Architecture.md``,
+"Converting older themes".
 
 Two things are converted. **The theme files** the user made, in every theme root a build of SRPSS on this computer
 reads: whenever one appears, once each (``ui/appearance_older_files.py`` says which are new, and a start without any
