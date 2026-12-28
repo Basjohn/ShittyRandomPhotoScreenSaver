@@ -29,6 +29,20 @@ def test_what_a_cut_left_behind_is_found(cut, left_behind) -> None:
     assert lost({**BEFORE, **cut}, BEFORE) == left_behind
 
 
+@pytest.mark.parametrize("asks", [
+    "import core.doors\n\ncore.doors.shut()\n",
+    "from core import doors\n\ngetattr(doors, \"shut\")()\n",
+    "from core import doors\n\n\ndef test(monkeypatch):\n    monkeypatch.setattr(doors, \"shut\", print)\n",
+    "def test(monkeypatch):\n    monkeypatch.setattr(\"core.doors.shut\", print)\n",
+])
+@pytest.mark.parametrize("still_there", [
+    "OPEN = 1\n", "class Door:\n    def shut(self):\n        return 1\n", "def ask():\n    shut = 1\n    return shut\n",
+    "NAMES = {\"shut\": 1}\n",
+])
+def test_every_way_to_ask_is_seen_and_a_namesake_is_no_answer(asks, still_there) -> None:
+    assert ("tests/test_it.py", "core.doors.shut") in lost({**BEFORE, "core/doors.py": still_there, "tests/test_it.py": asks}, BEFORE)
+
+
 def test_a_module_that_is_gone_is_found_at_everyone_who_asks_for_it() -> None:
     here = {name: text for name, text in BEFORE.items() if name != "core/doors.py"}
     assert {name for name, _wanted in lost(here, BEFORE)} == {"ui/page.py", "ui/near.py"}

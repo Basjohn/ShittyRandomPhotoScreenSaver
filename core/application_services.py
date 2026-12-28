@@ -23,8 +23,8 @@ whose descriptors are unavailable, e.g. Standard SRPSS without ``--smp``) regist
 
 **Service rules.** A factory imports its implementation lazily (import dormancy). An instance exposes ``retire()``,
 called exactly once, in reverse creation order at terminal shutdown. A service never tags its own delayed work with a
-display or Settings generation (that would let a generation teardown cancel it); it uses
-``service_owner_key(name)`` and cancels that key in its own ``retire()``.
+display or Settings generation (that would let a generation teardown cancel it): it uses a key of its own and cancels
+that in its own ``retire()``.
 """
 
 from __future__ import annotations

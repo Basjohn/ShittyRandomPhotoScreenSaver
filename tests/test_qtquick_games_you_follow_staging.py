@@ -135,7 +135,7 @@ def test_followed_stable_grouped_children_reflow_and_restore_without_delegate_ch
             item.setWidth(width)
             item.setHeight(height)
             qt_app.processEvents()
-            assert 0 <= model.visibleStoryCount <= 8
+            assert (0 if (width, height) == (180, 130) else 1) <= model.visibleStoryCount <= 8     # too narrow for one
             assert all(_find_visual(item, f"followedStoryTile{n}") is tile for n, tile in enumerate(tiles))
             live_roles = item.property("customEditableChildRoles")
             if hasattr(live_roles, "toVariant"):

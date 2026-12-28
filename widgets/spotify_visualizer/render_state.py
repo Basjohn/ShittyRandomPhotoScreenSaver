@@ -771,7 +771,7 @@ class ExtrudedBubbleFrame:
     parameters: FrozenFields = FrozenFields()
     motion_phase: float = 0.0  # music-owned integrated visual phase; never elapsed wall time
     # Stable wake emitters, live/retiring, WAKE_STRIDE floats each, as the float32 records the renderer uploads
-    # (native little-endian bytes; a float sequence is converted here). See ``wake_floats`` for the values.
+    # (native little-endian bytes; a float sequence is converted here).
     wakes: bytes = b""
     passage: float = 0.0  # how loud the passage is, 0..1: where the renderer's quiet-to-loud Ranges sit
     chain_activity: float = 0.0  # logical free-chain visibility; never inferred from audio in the renderer
