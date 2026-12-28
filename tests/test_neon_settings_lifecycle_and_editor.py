@@ -98,7 +98,7 @@ def test_quick_runtime_callbacks_do_not_retain_retired_display_unit(monkeypatch)
             # The real ones: they must not keep the unit either.
             self._layout_slot_previews = LayoutSlotPreviews(self)
             self.visualizer_view, self.visualizer_edit_frame = VisualizerView(self), VisualizerEditFrame(self)
-            self.layout_edit = LayoutEdit(self, lambda _manager: None)
+            self.layout_edit = LayoutEdit(self)
 
         def _route_quick_media_transport(self, _display, key):
             events.append(key)

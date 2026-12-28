@@ -280,7 +280,7 @@ def test_new_display_bind_seeds_hint_capability_with_existing_owner(mode, retire
             self._layout_slot_previews = Mock()
             self._control_hint_shown_modes = set()
             self.visualizer_view, self.visualizer_edit_frame = VisualizerView(self), VisualizerEditFrame(self)
-            self.layout_edit = LayoutEdit(self, lambda _manager: None)
+            self.layout_edit = LayoutEdit(self)
         def __getattr__(self, name):
             if name in ("previous_requested", "next_requested", "cycle_transition_requested", "jedi_mode_requested",
                         "pointer_moved"):
