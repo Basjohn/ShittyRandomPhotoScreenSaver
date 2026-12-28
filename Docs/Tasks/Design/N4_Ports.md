@@ -8,6 +8,18 @@ do not have yet, each a box, and the notes of the study presets, which are defer
 
 ## Index
 
+- [Scope and status](#scope-and-status)
+- [Gaps in the harnesses](#gaps-in-the-harnesses)
+- [Deferred studies](#deferred-studies)
+  - [Cold Sparks](#cold-sparks)
+  - [Bias Cut](#bias-cut)
+  - [First Drops](#first-drops)
+  - [Contour Map](#contour-map)
+  - [Lightwell](#lightwell)
+  - [Glass Choir](#glass-choir)
+  - [Facet Atlas and Night Skyline](#facet-atlas-and-night-skyline)
+  - [Fine fog and Veil Study](#fine-fog-and-veil-study)
+
 ## Scope and status
 
 The parts themselves, their owners and their rules are in the [catalogue](../../Reference/Primitives.md) (E4, E10 to
@@ -48,10 +60,11 @@ Harness names stand under `native/core/python/`.
 
 ## Deferred studies
 
-**Deferred** (operator, 27 Dec: [Future
-Work](../../../Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026)). None of this is work now; the notes are
-kept so that nothing has to be found again. What each must show: [the matrix](ProofPresets.md#deferred) and [the
-gallery](Mockups.md).
+**Deferred** (operator, 27 Dec: [Future Work](../../../Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026)).
+None of this is work now; the notes are kept so that nothing has to be found again. What each must show: [the
+matrix](ProofPresets.md#deferred) and [the gallery](Mockups.md). Notes of the others stand in their own sheets: [Probe
+Room and Shoreline](N4_d_Receivers.md#deferred-views), [Blue Vault](N4_k_Shafts.md#deferred-blue-vault), [Smoke
+Signals](N6_3_Smoke.md), [Violet Storm](N6_Parked.md).
 
 ### Cold Sparks
 

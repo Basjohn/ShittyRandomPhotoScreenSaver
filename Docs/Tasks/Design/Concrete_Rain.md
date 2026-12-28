@@ -253,7 +253,7 @@ code.
   zoom or new size is dark.
 - [x] 6e. **The street built lightly, its text compiled quickly:** [the
   handover](Concrete_Rain_Handover.md#6e-step-by-step). The times are accepted and the bar of 1.5 ms over a standing
-  frame is dropped (lead, 24 Dec). Its shaders are [prepared ahead](../../Architecture/Shader_Preparation.md).
+  frame is dropped (lead, 24 Dec). Its shaders are [prepared ahead](Shader_Preparation.md).
 - [~] 6c. **The alley** (Preset 2), held to "equal or better" than the plate (operator, 22 Dec: "moving slowly to
   the quality parity part now instead of 1:1 placement"; "a dark oppressive scene not a disco"; "Our windows are better
   than the mock now": leave their look; keep our colours). It is in the mode as Back Alley.

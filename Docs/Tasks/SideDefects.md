@@ -108,7 +108,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
         `rendering/native/shockwave_grid_values.py`) from the body's point and radius. Give both one place. Guard: the
         rays' middle stays on the lit edge at several orbit angles.
       - [ ] The land and the water do not reach on where an orbit looks past them.
-
 - [~] **Neon Lake's rain, after a frame longer than 33 ms** (found with the clocks): the steps left out kept the
       splashes of two seconds before in their places, which stood up a second time, after a longer gap all at once in
       the middle of their lives. The places are emptied (`surface_field.strike_text`; round `gap`).

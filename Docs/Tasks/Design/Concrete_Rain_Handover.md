@@ -175,7 +175,7 @@ On a cold cache the first whole picture comes after 5 to 6 s in the corner and 6
   needed; the first hop out of the loop took 20 s, all hops laid out 27.
 - **Limits:** 128 passes, 12 targets, 16 storage images (all 16 used here), 8 storage bindings in one compute entry
   (`street` uses 7), a flat image's side 16384 (`band_rows` holds the rows for it), a deep one's 2048.
-- [Shaders that prepare themselves](../../Architecture/Shader_Preparation.md) compile these entries ahead.
+- [Shaders that prepare themselves](Shader_Preparation.md) compile these entries ahead.
 
 ## The lab
 
@@ -302,7 +302,6 @@ From the auditor's last list and my own eyes, places at 1920x1080.
       each by its name in its own program, and its progress row stays emptied; the core goes on emptying everybody
       else's, because Extruded Bubble fills its images in parts over many steps and would show what lay there before
       (plan audit, 27 Dec).
-
 - [ ] Not measured: the frame rate live; the frame's cost with the windows' depth (no pass and no sample more, a little
       arithmetic while a voice is heard); that depth under DLSS or FSR in motion; the frame's cost on an idle card (the
       corner's two passes differed by .25 to .4 ms beside another run); the light over whole songs since the last change

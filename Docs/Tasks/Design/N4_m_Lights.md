@@ -27,8 +27,8 @@ lead, the rest is `[~]`.
   and dropped: the plate asks for something with a body.
 - **Few real lights, many small ones:** at most three lights a colony; sparks bloom but light nothing.
 - **Light on glass is a reflection, not a wash:** a warm crescent on the near inner wall, a small image on the outer
-  wall and a thinner arc through the glass on the far side ([N4.g](N4_g_Optics.md) shell model), so they slide round the
-  shell. Each shell keeps its four strongest lights, chosen in its vertex stage.
+  wall and a thinner arc through the glass on the far side ([E18](../../Reference/Primitives.md#e18)'s shell model), so
+  they slide round the shell. Each shell keeps its four strongest lights, chosen in its vertex stage.
 - **On everything else it is irradiance** (`IRRADIANCE_GLSL` in `rendering/gl_programs/extruded_bubble_lanterns.py`); in
   the water a small halo, never a fog.
 - **The music:** the voice opens the lanterns (larger, rounder, wider halo), warms the threads and swings the curve; a
