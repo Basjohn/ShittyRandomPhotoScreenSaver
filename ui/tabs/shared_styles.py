@@ -34,7 +34,7 @@ from ui.settings_theme_runtime import (
     subscribe_settings_theme,
 )
 from ui.settings_theme_spec import SettingsThemeSpec
-from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
+from ui.settings_theme_qss import render_qss_color, render_qss_raised, render_qss_rgba255
 
 from ui.font_registration import ensure_custom_fonts
 
@@ -80,6 +80,12 @@ def _theme_qss_color(token: str) -> str:
     """Render a semantic QSS colour without imposing an opacity restriction."""
 
     return render_qss_color(_SETTINGS_THEME.color(token))
+
+
+def _theme_raised(token: str) -> str:
+    """The fill of a raised control: one semantic colour with the light and shade of the theme's material."""
+
+    return render_qss_raised(_SETTINGS_THEME.backdrop.mode, _SETTINGS_THEME.color(token))
 
 
 def _unit_alpha_text(alpha: int) -> str:
@@ -1372,17 +1378,17 @@ def _build_widget_nav_pill_style() -> str:
     return (
         "QPushButton {"
         f" {NAV_TAB_FONT_STYLE}"
-        f" background-color: {_theme_rgba255('navigation.subtab.surface')};"
+        f" background-color: {_theme_raised('navigation.subtab.surface')};"
         f" color: {_theme_qss_color('navigation.subtab.text')};"
         f" border-radius: {_corner(8, 15)}; padding: 6px 18px; min-width: 70px;"
         f" border: 1px solid {_theme_qss_color('navigation.subtab.border')};"
         " }"
         "QPushButton:hover {"
-        f" background-color: {_theme_rgba255('navigation.subtab.hover_surface')};"
+        f" background-color: {_theme_raised('navigation.subtab.hover_surface')};"
         " }"
         "QPushButton:checked {"
         f" {NAV_TAB_FONT_STYLE_ACTIVE}"
-        f" background-color: {_theme_rgba255('navigation.subtab.selected_surface')};"
+        f" background-color: {_theme_raised('navigation.subtab.selected_surface')};"
         f" border: 1px solid {_theme_qss_color('navigation.subtab.border')};"
         " }"
     )
@@ -1394,16 +1400,16 @@ WIDGET_NAV_PILL_STYLE = _build_widget_nav_pill_style()
 def _build_transition_nav_pill_style() -> str:
     return (
         "QPushButton {"
-        f" background-color: {_theme_rgba255('navigation.subtab.surface')};"
+        f" background-color: {_theme_raised('navigation.subtab.surface')};"
         f" color: {_theme_qss_color('navigation.subtab.text')};"
         f" border: 1px solid {_theme_qss_color('navigation.subtab.border')};"
         f" border-radius: {_corner(8, 14)}; padding: 5px 14px;"
         " }"
         "QPushButton:hover {"
-        f" background-color: {_theme_rgba255('navigation.subtab.hover_surface')};"
+        f" background-color: {_theme_raised('navigation.subtab.hover_surface')};"
         " }"
         "QPushButton:checked {"
-        f" background-color: {_theme_rgba255('navigation.subtab.selected_surface')};"
+        f" background-color: {_theme_raised('navigation.subtab.selected_surface')};"
         " }"
     )
 
@@ -1414,13 +1420,13 @@ TRANSITION_NAV_PILL_STYLE = _build_transition_nav_pill_style()
 def _build_transition_setup_action_style() -> str:
     return (
         "QPushButton {"
-        f" background-color: {_theme_rgba255('control.setup_action.surface')};"
+        f" background-color: {_theme_raised('control.setup_action.surface')};"
         f" color: {_theme_qss_color('control.setup_action.text')};"
         f" border: 1px solid {_theme_qss_color('control.setup_action.border')};"
         f" border-radius: {_corner(8, 15)}; padding: 6px 18px; min-width: 90px;"
         " }"
         "QPushButton:hover {"
-        f" background-color: {_theme_rgba255('control.setup_action.hover_surface')};"
+        f" background-color: {_theme_raised('control.setup_action.hover_surface')};"
         " }"
     )
 
@@ -1432,7 +1438,7 @@ def _build_widget_setup_action_style() -> str:
     return (
         _build_transition_setup_action_style()
         + "QPushButton:pressed {"
-        f" background-color: {_theme_rgba255('control.setup_action.pressed_surface')};"
+        f" background-color: {_theme_raised('control.setup_action.pressed_surface')};"
         " }"
     )
 
@@ -1444,16 +1450,16 @@ def _build_source_action_button_style() -> str:
     return (
         "QPushButton {"
         " font-family: 'Jost'; font-size: 12px; font-weight: 500;"
-        f" background-color: {_theme_rgba255('control.button.surface')};"
+        f" background-color: {_theme_raised('control.button.surface')};"
         f" color: {_theme_qss_color('control.button.text')};"
         f" border-radius: {_corner(8, 15)}; padding: 7px 18px; min-width: 90px;"
         f" border: 1px solid {_theme_qss_color('control.button.border')};"
         " }"
         "QPushButton:hover {"
-        f" background-color: {_theme_rgba255('control.button.hover_surface')};"
+        f" background-color: {_theme_raised('control.button.hover_surface')};"
         " }"
         "QPushButton:pressed {"
-        f" background-color: {_theme_rgba255('control.button.pressed_surface')};"
+        f" background-color: {_theme_raised('control.button.pressed_surface')};"
         f" border: 1px solid {_theme_rgba255('control.button.pressed_border')};"
         " }"
     )
@@ -1467,16 +1473,16 @@ def _build_compact_action_button_style() -> str:
     return (
         "QPushButton {"
         " font-family: 'Jost'; font-size: 12px; font-weight: 500;"
-        f" background-color: {_theme_rgba255('control.button.surface')};"
+        f" background-color: {_theme_raised('control.button.surface')};"
         f" color: {_theme_qss_color('control.button.text')};"
         f" border: 1px solid {_theme_qss_color('control.button.border')};"
         f" border-radius: {_corner(7, 14)}; padding: 3px 10px; min-height: 22px;"
         " }"
         "QPushButton:hover {"
-        f" background-color: {_theme_rgba255('control.button.hover_surface')};"
+        f" background-color: {_theme_raised('control.button.hover_surface')};"
         " }"
         "QPushButton:pressed {"
-        f" background-color: {_theme_rgba255('control.button.pressed_surface')};"
+        f" background-color: {_theme_raised('control.button.pressed_surface')};"
         f" border: 1px solid {_theme_rgba255('control.button.pressed_border')};"
         " }"
         # A latched (checkable) compact button reads as pressed IN: a clearly darker fill than
@@ -1565,18 +1571,18 @@ SHADOW_DIRECTION_CELL_STYLE = _build_shadow_direction_cell_style()
 def _build_mode_toggle_button_style() -> str:
     return (
         "QPushButton {"
-        f" background-color: {_theme_qss_color('control.mode.surface')};"
+        f" background-color: {_theme_raised('control.mode.surface')};"
         f" color: {_theme_qss_color('control.mode.text')};"
         f" border: 2px solid {_theme_qss_color('control.mode.border')};"
         f" border-radius: {_corner(18, 21)}; padding: 10px 20px;"
         " font-weight: 600; min-height: 18px;"
         " }"
         "QPushButton:hover {"
-        f" background-color: {_theme_qss_color('control.mode.hover_surface')};"
+        f" background-color: {_theme_raised('control.mode.hover_surface')};"
         f" color: {render_qss_color(_SETTINGS_THEME.mode_state_ink('hover'))};"
         " }"
         "QPushButton:checked {"
-        f" background-color: {_theme_qss_color('control.mode.checked_surface')};"
+        f" background-color: {_theme_raised('control.mode.checked_surface')};"
         f" color: {render_qss_color(_SETTINGS_THEME.mode_state_ink('checked'))};"
         f" border-color: {_theme_qss_color('control.mode.checked_border')};"
         " }"
@@ -1602,7 +1608,7 @@ def _build_theme_two_line_button_style() -> str:
 
     return (
         "QPushButton {"
-        f" background-color: {_theme_qss_color('control.mode.surface')};"
+        f" background-color: {_theme_raised('control.mode.surface')};"
         f" color: {_theme_qss_color('control.mode.text')};"
         f" border: {THEME_BUTTON_BORDER_PX}px solid {_theme_qss_color('control.mode.border')};"
         f" border-radius: {_corner(TWO_LINE_RADIUS, TWO_LINE_RADIUS + 2)};"
@@ -1610,11 +1616,11 @@ def _build_theme_two_line_button_style() -> str:
         " font-weight: 600; min-height: 14px;"
         " }"
         "QPushButton:hover {"
-        f" background-color: {_theme_qss_color('control.mode.hover_surface')};"
+        f" background-color: {_theme_raised('control.mode.hover_surface')};"
         f" color: {render_qss_color(_SETTINGS_THEME.mode_state_ink('hover'))};"
         " }"
         "QPushButton:checked {"
-        f" background-color: {_theme_qss_color('control.mode.checked_surface')};"
+        f" background-color: {_theme_raised('control.mode.checked_surface')};"
         f" color: {render_qss_color(_SETTINGS_THEME.mode_state_ink('checked'))};"
         f" border-color: {_theme_qss_color('control.mode.checked_border')};"
         " }"

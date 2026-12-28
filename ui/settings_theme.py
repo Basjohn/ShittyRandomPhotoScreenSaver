@@ -21,7 +21,7 @@ from ui.settings_theme_runtime import (
     subscribe_settings_theme,
 )
 from ui.settings_theme_spec import SettingsThemeSpec
-from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
+from ui.settings_theme_qss import render_qss_color, render_qss_raised, render_qss_rgba255
 
 logger = get_logger(__name__)
 
@@ -37,6 +37,12 @@ def _theme_rgba(theme: SettingsThemeSpec, token: str) -> str:
     """Render one semantic Settings colour as Qt's integer-alpha rgba syntax."""
 
     return render_qss_rgba255(theme.color(token))
+
+
+def _theme_raised(theme: SettingsThemeSpec, token: str) -> str:
+    """The fill of a raised control: one semantic colour with the light and shade of the theme's material."""
+
+    return render_qss_raised(theme.backdrop.mode, theme.color(token))
 
 
 def _theme_qss_color(theme: SettingsThemeSpec, token: str) -> str:
@@ -331,14 +337,14 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
         "titlebar_surface": _theme_rgba(theme, "window.titlebar.surface"),
         "titlebar_text": _theme_rgba(theme, "window.titlebar.text"),
         "sidebar_surface": _theme_rgba(theme, "navigation.sidebar.surface"),
-        "tab_surface": _theme_rgba(theme, "navigation.tab.surface"),
+        "tab_surface": _theme_raised(theme, "navigation.tab.surface"),
         "tab_text": _theme_rgba(theme, "navigation.tab.text"),
-        "tab_hover_surface": _theme_rgba(
+        "tab_hover_surface": _theme_raised(
             theme,
             "navigation.tab.hover_surface",
         ),
         "tab_hover_text": _theme_rgba(theme, "navigation.tab.hover_text"),
-        "tab_selected_surface": _theme_rgba(
+        "tab_selected_surface": _theme_raised(
             theme,
             "navigation.tab.selected_surface",
         ),
@@ -371,18 +377,18 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
             theme,
             "control.list.hover_surface",
         ),
-        "button_surface": _theme_rgba(theme, "control.button.surface"),
+        "button_surface": _theme_raised(theme, "control.button.surface"),
         "button_text": _theme_qss_color(theme, "control.button.text"),
         # A disabled button without a colour rule of its own (the standard OutlinedButton role, plain buttons, popup
         # buttons) takes the disabled action text the styled roles use, held at 3:1 by the theme's projection
         # (``ui.settings_surface_composition.DISABLED_TEXT_FLOOR``); before 7 Dec it kept the enabled colour.
         "button_disabled_text": _theme_qss_color(theme, "control.ghost_action.disabled_text"),
         "button_border": _theme_qss_color(theme, "control.button.border"),
-        "button_hover_surface": _theme_rgba(
+        "button_hover_surface": _theme_raised(
             theme,
             "control.button.hover_surface",
         ),
-        "button_pressed_surface": _theme_rgba(
+        "button_pressed_surface": _theme_raised(
             theme,
             "control.button.pressed_surface",
         ),
@@ -426,19 +432,19 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
         # Geometry shared with BucketToggle's own content layout.
         "bucket_padding": "%dpx %dpx" % BUCKET_PADDING,
         "bucket_large_padding": "%dpx %dpx" % BUCKET_LARGE_PADDING,
-        "bucket_closed_surface": _theme_rgba(theme, "bucket.closed.surface"),
+        "bucket_closed_surface": _theme_raised(theme, "bucket.closed.surface"),
         "bucket_closed_text": _theme_rgba(theme, "bucket.closed.text"),
         "bucket_closed_border": _theme_rgba(theme, "bucket.closed.border"),
-        "bucket_closed_hover_surface": _theme_rgba(
+        "bucket_closed_hover_surface": _theme_raised(
             theme, "bucket.closed.hover_surface"
         ),
         "bucket_closed_hover_border": _theme_rgba(
             theme, "bucket.closed.hover_border"
         ),
-        "bucket_open_surface": _theme_rgba(theme, "bucket.open.surface"),
+        "bucket_open_surface": _theme_raised(theme, "bucket.open.surface"),
         "bucket_open_text": _theme_rgba(theme, "bucket.open.text"),
         "bucket_open_border": _theme_rgba(theme, "bucket.open.border"),
-        "bucket_open_hover_surface": _theme_rgba(
+        "bucket_open_hover_surface": _theme_raised(
             theme, "bucket.open.hover_surface"
         ),
         "tooltip_surface": _theme_rgba(theme, "tooltip.surface"),
