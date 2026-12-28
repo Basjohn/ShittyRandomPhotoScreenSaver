@@ -51,6 +51,16 @@ def _open_list(combo: QComboBox, dialog: Any) -> Guest:
     return Guest(window, combo.mapTo(dialog, QPoint(0, combo.height())))
 
 
+def _widget(watched: Any) -> QWidget:
+    """The widget that a filter was handed. A layout item that Python still holds from a page that is gone stands in its
+    place when the new widget was made at the same address: that is let go, and the widget asked for again."""
+    if isinstance(watched, QObject):
+        return watched
+    address = shiboken6.getCppPointer(watched)[0]
+    shiboken6.invalidate(watched)
+    return shiboken6.wrapInstance(address, QWidget)
+
+
 def _tooltip(text: str, owner: QWidget, dialog: Any) -> Guest:
     """The application's tooltip over ``owner``. Qt makes it and shows it in one call: it is caught in between."""
 
@@ -58,9 +68,9 @@ def _tooltip(text: str, owner: QWidget, dialog: Any) -> Guest:
         caught: QWidget | None = None
 
         def eventFilter(self, watched, event) -> bool:  # noqa: N802 - Qt override
-            if event.type() == QEvent.Type.Polish and watched.metaObject().className() == "QTipLabel":
-                watched.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
-                self.caught = watched
+            if event.type() == QEvent.Type.Polish and (widget := _widget(watched)).metaObject().className() == "QTipLabel":
+                widget.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+                self.caught = widget
             return False
 
     QToolTip.hideText()

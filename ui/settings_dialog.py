@@ -47,6 +47,7 @@ from ui.widgets.control_shadow import (
     apply_shadows_to_existing,
     apply_shadows_to_inputs,
 )
+from ui.widgets.keyboard_focus import show_keyboard_focus
 from ui.widgets.window_button import WindowButton
 from ui.settings_menu_style import build_settings_menu_stylesheet
 from ui.settings_theme_runtime import (
@@ -1251,7 +1252,7 @@ class SettingsDialog(QDialog):
         # before the first visible frame. Lazy children still use their normal
         # watcher when they are actually created later.
         apply_shadows_to_existing(self)
-
+        show_keyboard_focus(self)
 
 
     def _create_quick_start_tab(self) -> QWidget:

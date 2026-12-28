@@ -1374,35 +1374,6 @@ NAV_TAB_FONT_STYLE_ACTIVE = (
 )
 
 
-def _build_nav_pill_style() -> str:
-    """Theme-aware checkable pill used for Settings sub-navigation."""
-
-    return (
-        "QPushButton {"
-        f" {NAV_TAB_FONT_STYLE}"
-        f" background-color: {_theme_rgba255('control.button.surface')};"
-        f" color: {_theme_qss_color('control.button.text')};"
-        f" border: 1px solid {_theme_qss_color('control.button.border')};"
-        f" border-radius: {_corner(8, 15)};"
-        " padding: 6px 18px;"
-        " min-width: 70px;"
-        " }"
-        "QPushButton:hover {"
-        f" background-color: {_theme_rgba255('control.button.hover_surface')};"
-        f" border: 1px solid {_theme_qss_color('control.button.border')};"
-        " }"
-        "QPushButton:checked {"
-        f" {NAV_TAB_FONT_STYLE_ACTIVE}"
-        f" background-color: {_theme_rgba255('control.button.hover_surface')};"
-        f" color: {_theme_qss_color('control.button.text')};"
-        f" border: 1px solid {_theme_qss_color('control.button.border')};"
-        " }"
-    )
-
-
-NAV_PILL_STYLE = _build_nav_pill_style()
-
-
 def _build_widget_nav_pill_style() -> str:
     return (
         "QPushButton {"
@@ -2017,7 +1988,6 @@ _THEME_STYLE_BUILDERS = {
     "LIST_HEADING_STYLE": _build_list_heading_style,
     "ADV_HELPER_LABEL_STYLE": _build_adv_helper_label_style,
     "INFO_LABEL_STYLE_DISABLED": _build_info_label_style_disabled,
-    "NAV_PILL_STYLE": _build_nav_pill_style,
     "WIDGET_NAV_PILL_STYLE": _build_widget_nav_pill_style,
     "TRANSITION_NAV_PILL_STYLE": _build_transition_nav_pill_style,
     "TRANSITION_SETUP_ACTION_STYLE": _build_transition_setup_action_style,

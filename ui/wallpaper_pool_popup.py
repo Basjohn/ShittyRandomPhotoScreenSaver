@@ -57,7 +57,7 @@ class WallpaperPoolPopup(StyledPopup):
             button = QPushButton()
             button.setCheckable(True)
             button.setToolTip(tooltip)
-            shared_styles.bind_shared_styles(button, "NAV_PILL_STYLE", base_style="")
+            shared_styles.bind_shared_styles(button, "WIDGET_NAV_PILL_STYLE", base_style="")
             self._navigation.addButton(button, index)
             nav.addWidget(button)
             body = QWidget()

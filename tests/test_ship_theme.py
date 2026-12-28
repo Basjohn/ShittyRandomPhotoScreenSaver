@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.ship_theme import falls_on_clear_glass, legibility_faults, main, pack_faults, shadow_faults
+from tools.ship_theme import choice_faults, falls_on_clear_glass, legibility_faults, main, pack_faults, shadow_faults
 from tools.shipped_themes import shipped_themes
 from ui.appearance_catalog import AppearanceFolders, appearance_filename, build_appearance_catalog, shipped_appearance_id
 from ui.appearance_projection import project_appearance
@@ -46,9 +46,9 @@ def test_every_shipped_theme_is_fit_to_ship_and_in_the_file_of_its_name(shipped)
             assert pack_faults(entry.theme) == [], entry.name
 
 
-def test_the_compiled_theme_holds_the_rule_for_shadows():
+def test_the_compiled_theme_holds_the_rules_for_shadows_and_for_what_is_chosen():
     [compiled] = [theme for theme in shipped_themes(THEMES, builtin=True) if theme.source_path is None]
-    assert shadow_faults(compiled.theme) == []
+    assert shadow_faults(compiled.theme) == [] and choice_faults(compiled.theme) == []
 
 
 def test_a_theme_exported_from_the_studio_becomes_a_shipped_one(shipped, tmp_path):
@@ -112,6 +112,13 @@ def _heavy_shadow(shipped):
                    "button.pill", Rgba(0, 0, 0, 235))
 
 
+def _chosen_like_the_rest(role, other):
+    def damage(shipped):
+        theme = _on(shipped, "mica")
+        return _painted(theme, window={role: theme.settings.colors[other]})
+    return damage
+
+
 def _material(theme, window, cards):
     return replace(theme, settings=replace(theme.settings, backdrop=replace(theme.settings.backdrop, mode=window)),
                    widgets=replace(theme.widgets, roles={**theme.widgets.roles, "card.material": cards}))
@@ -129,6 +136,9 @@ def _light_on_clear_glass(shipped):
     (_unreadable, "does not read"), (_weak_window, "window text"), (_weak_card, "card text"),
     (_pale_shadow, "shadow button.pill"), (_faint_shadow, "shadow bucket.open"),
     (_heavy_shadow, "over a bright desktop"),
+    (_chosen_like_the_rest("navigation.tab.selected_surface", "navigation.tab.surface"), "navigation.tab.selected_surface is"),
+    (_chosen_like_the_rest("navigation.subtab.selected_surface", "navigation.subtab.surface"),
+     "navigation.subtab.selected_surface is"),
     (_two_materials, "one material"), (_light_on_clear_glass, "tinted material"),
 ])
 def test_a_theme_that_is_not_fit_is_refused_and_nothing_is_written(shipped, tmp_path, capsys, damage, says):
