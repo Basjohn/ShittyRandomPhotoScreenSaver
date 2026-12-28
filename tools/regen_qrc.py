@@ -719,18 +719,24 @@ def _bake_quick_shader(
     shaderc: Path | None = None,
 ) -> None:
     """``source`` baked to ``output``. A fragment that takes a value for each triangle (``tools/mesh_shader_bake.py``
-    ``PER_TRIANGLE``) gets its SPIR-V from ``shaderc`` (None: this machine's), which ``qsb`` puts in its pack."""
+    ``PER_TRIANGLE``) gets its SPIR-V from ``shaderc`` (None: this machine's), which ``qsb`` puts in its pack. Any other
+    text baked before on this machine is not baked again (``tools/shader_bake_memory.py``)."""
     import tempfile
 
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
-    from tools import mesh_shader_bake
+    from tools import mesh_shader_bake, shader_bake_memory
 
     output.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(prefix="srpss_compose_") as folder:
         baked = _composed_shader(source, Path(folder))
         text, code = baked.read_text(encoding="utf-8"), Path(folder) / f"{source.name}.spv"
-        if per_triangle := mesh_shader_bake.per_triangle(text):
+        per_triangle = mesh_shader_bake.per_triangle(text)
+        kept = None if per_triangle or run is not subprocess.run else shader_bake_memory.key(qsb, text, source.name, targets)
+        if kept and (pack := shader_bake_memory.recall(kept)):
+            output.write_bytes(pack)
+            return
+        if per_triangle:
             try:
                 plain, whole = mesh_shader_bake.fragment_texts(text)
                 code.write_bytes(mesh_shader_bake.compile_stage(whole, source.name, shaderc=shaderc))
@@ -747,6 +753,8 @@ def _bake_quick_shader(
         detail = "\n".join(part.strip() for part in (completed.stdout, completed.stderr) if part and part.strip())
         raise QrcRegenerationError(f"qsb failed for {source.name} (exit {completed.returncode})"
                                    + (f": {detail}" if detail else ""))
+    if kept:
+        shader_bake_memory.keep(kept, output.read_bytes())
 
 
 def quick_shader_status(

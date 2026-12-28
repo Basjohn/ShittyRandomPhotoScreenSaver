@@ -91,7 +91,9 @@ status.
   operator's mutable files; no auto-repair, no pinning or replacement of curated presets. New Studio integrations must
   not introduce any such test.
 - [ ] **The slowest tests get faster:** 17 of 1,593 files are a third of a whole run (26 Dec), no check dropped. At work
-  since 27 Dec.
+  since 27 Dec; the list with a proposal for each is part 4 of
+  `.artifacts/handover/audits_20261228/tests_and_tools/REPORT.md`. Done from it (29 Dec): the derivative scan (9 s in
+  place of 80), and everything that bakes a shader pack to compare it (`tools/shader_bake_memory.py`).
 - [ ] The test runner says how many tests skipped because `release/native_module/` is missing: a green run there proves
   less than it seems (`tests/run_chunked.py`).
 - [ ] **ThreadManager hygiene (AC-13 remainder).** `core/threading/manager.py` sizes COMPUTE at `cpu_count - 1` (23 on
