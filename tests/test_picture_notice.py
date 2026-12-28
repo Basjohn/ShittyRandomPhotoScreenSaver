@@ -10,7 +10,6 @@ from PySide6.QtQuick import QQuickItem
 
 from engine import engine_rss
 from engine.picture_notice import NONE_FETCHED, NONE_LEFT, WAITING, PictureNotice
-from engine.screensaver_engine import ScreensaverEngine
 from sources.rss.coordinator import RSSState
 
 WIDTH, HEIGHT = 960, 540
@@ -45,7 +44,7 @@ def _engine(manager, *, state=RSSState.LOADING, pictures=0):
     (RSSState.LOADING, 0, WAITING), (RSSState.LOADED, 0, NONE_FETCHED), (RSSState.LOADED, 3, NONE_LEFT)))
 def test_every_display_says_what_is_the_case(state, pictures, words):
     manager = _Manager()
-    ScreensaverEngine._say_why_no_picture(_engine(manager, state=state, pictures=pictures))
+    manager.picture_notice.say_why(_engine(manager, state=state, pictures=pictures))
     assert manager.said == {0: words, 1: words}
     manager.picture_notice.say("")
     assert manager.said == {0: "", 1: ""}
@@ -54,7 +53,7 @@ def test_every_display_says_what_is_the_case(state, pictures, words):
 def test_a_run_that_has_shown_a_picture_says_nothing_later():
     manager = _Manager()
     manager.shown = True
-    ScreensaverEngine._say_why_no_picture(_engine(manager, state=RSSState.LOADED))
+    manager.picture_notice.say_why(_engine(manager, state=RSSState.LOADED))
     assert manager.said == {0: "", 1: ""}
 
 

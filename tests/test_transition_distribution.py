@@ -530,8 +530,8 @@ def test_empty_queue_result_releases_opened_batch_and_shows_nothing() -> None:
         _process_supervisor=SimpleNamespace(is_running=lambda _worker: True),
         _current_image=None,
         _end_replacement_watchdog=lambda _reason: None,
-        _say_why_no_picture=lambda: calls.__setitem__("said", calls["said"] + 1),
     )
+    display_manager.picture_notice = SimpleNamespace(say_why=lambda _engine: calls.__setitem__("said", calls["said"] + 1))
     # Exercise the real image-change admission gate (it marks the batch pending
     # True through the current transition-work contract) rather than stubbing it.
     _admission_engine_stub(engine)

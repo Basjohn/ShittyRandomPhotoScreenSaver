@@ -18,7 +18,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from engine.picture_notice import WAITING
 from engine.screensaver_engine import EngineState, ScreensaverEngine
 from sources.base_provider import ImageMetadata, ImageSourceType
 
@@ -128,12 +127,24 @@ def test_topology_replay_is_the_only_first_image_admission(replacement_engine, q
 def test_a_start_that_waits_for_the_online_sources_says_so_and_asks_for_no_picture(replacement_engine, monkeypatch):
     engine, owner, queue, submissions = replacement_engine
     owner.said = []
-    owner.picture_notice = SimpleNamespace(say=owner.said.append)
+    owner.picture_notice = SimpleNamespace(say_why=owner.said.append)
     monkeypatch.setattr(queue, "total_images", lambda: 0)
     monkeypatch.setattr(engine, "_rss_startup_image_pending", lambda: True)
 
     assert engine.start() is True
-    assert owner.said == [WAITING] and queue.next_calls == 0 and submissions == []
+    assert owner.said == [engine] and queue.next_calls == 0 and submissions == []
+
+
+def test_a_start_that_never_gets_a_picture_lets_the_widgets_come_without_one(replacement_engine, monkeypatch, qtbot):
+    engine, owner, _queue, submissions = replacement_engine
+    told: list[int] = []
+    asked: list[str] = []
+    owner.startup_reveal = SimpleNamespace(go_without_a_wallpaper=lambda: told.append(len(asked)))
+    monkeypatch.setattr(engine, "_show_next_image", lambda *, origin: asked.append(origin) or False)
+
+    assert engine.start() is True
+    qtbot.waitUntil(lambda: bool(told), timeout=3000)
+    assert told == [5] and submissions == []                    # after the start's own request and its four retries
 
 
 def test_rejected_replay_admission_hands_first_image_to_bounded_retry(

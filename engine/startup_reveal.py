@@ -7,7 +7,9 @@
   ``QUICK_STARTUP_REVEAL_STALL_DEADLINE_MS``; it gets a fade of its own when it is ready.
 
 A display is ready once its first authored wallpaper was displayed, its scene has presented a frame and its background
-drew a photo (N5.2h audit item 1): without the last two the widgets would fade in over black or the desktop.
+drew a photo (N5.2h audit item 1): without the last two the widgets would fade in over black or the desktop. A start that
+finds no picture at all stops waiting for one (``go_without_a_wallpaper``): the widgets come over what is there, and the
+first wallpaper, whenever it comes, still crossfades out of the desktop beneath them.
 
 ``DisplayManager`` holds the owner and tells it what happens to its displays; a later renewal closes and opens the same
 gates (``engine.renewal_fades``). GUI thread only; the one deadline is the generation's, and nothing polls."""
@@ -59,6 +61,7 @@ class StartupReveal:
     def _forget(self) -> None:
         #: Screens that still show the desktop's picture: no wallpaper, and never queue, history or current-image truth.
         self.desktop_screens: set[int] = set()
+        self._without_wallpaper = False         # a start that found no picture (``go_without_a_wallpaper``)
         self.wallpaper_screens: set[int] = set()        # whose first authored wallpaper was displayed
         self.first_frames_shown = False                 # on every awaited display (``authoritative_first_frames_ready``)
         self.is_complete = False                        # the shared fade has ended (``startup_reveal_completed``)
@@ -139,10 +142,10 @@ class StartupReveal:
         """A display's scene moved on; its reveal starts with its first drawn wallpaper, here or in
         ``wallpaper_displayed``, whichever comes last."""
         screen = int(screen)
-        if not (readiness.scene_presentable and readiness.frame_presented and readiness.background_drawn
-                and screen in self.wallpaper_screens):
+        if not (readiness.scene_presentable and readiness.frame_presented and (
+                self._without_wallpaper or readiness.background_drawn and screen in self.wallpaper_screens)):
             return
-        if screen not in self._ready:
+        if screen not in self._ready and not self._without_wallpaper:
             from rendering.quick.bootstrap import quick_backend_api
 
             logger.info("[STARTUP_REVEAL] Display ready: its first wallpaper is displayed and its background drew it "
@@ -155,6 +158,16 @@ class StartupReveal:
         self.wallpaper_screens.add(int(screen))
         self._tell_first_frames()
         if readiness is not None:
+            self.readiness_changed(screen, readiness)
+
+    def go_without_a_wallpaper(self) -> None:
+        """No picture was found and none is on its way: the widgets wait no longer."""
+        manager = self._live_manager()
+        if manager is None or self._without_wallpaper or self.is_complete or self._started:
+            return
+        self._without_wallpaper = True
+        logger.info("[STARTUP_REVEAL] No wallpaper to wait for: the widgets come without one")
+        for screen, readiness in tuple(manager._quick_readiness_by_screen.items()):
             self.readiness_changed(screen, readiness)
 
     def display_failed(self, screen: int) -> None:
