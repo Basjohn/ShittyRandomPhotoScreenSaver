@@ -52,8 +52,7 @@ Every tool writes evidence and scratch through one owner, `tools/artifact_paths.
   deletes) PNG frame sequences (12 or more numbered frames in one folder), WebPs over 10 MB and `profile/` folders under
   `evidence/` or `webp/`. The lead runs it at milestones; nothing schedules it. Nothing deletes `logs/`. **Protected,
   never deleted by any cleanup:** every accepted `native_render_parity.json` (`artifact_paths.is_protected`;
-  `prune-scratch` refuses to delete it). `D:\Temp\Scratch\SRPSS\fast_proof\transition_references` (3.2 GB, the retired
-  OpenGL stage's transition pictures) is read by nothing any more; it stays until the operator says otherwise.
+  `prune-scratch` refuses to delete it).
 - **What must outlive every cleanup** lies outside `.artifacts`, in `D:\SRPSS_Keep` (`artifact_paths.KEEP_ROOT`): copies
   of the operator's profiles, approved pictures, collected songs, audio test sets. No cleanup looks there; a run copies
   a profile out first and never writes into it.

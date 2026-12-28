@@ -69,7 +69,7 @@ def test_reddit_members_setup_independently_through_draft(qapp, settings):
     page = SetupPage(draft)
     try:
         for toggle in page.findChildren(QToolButton):
-            if toggle.text() in ("Reddit", "Reddit 2"):
+            if toggle.text() in ("Reddit 1", "Reddit 2"):
                 toggle.setChecked(True)
         for member, name in (("reddit", "Games"), ("reddit2", "cats")):
             field = page.findChild(QLineEdit, f"{member}_subreddit")

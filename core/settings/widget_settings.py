@@ -21,22 +21,43 @@ from core.gpu_load import GPU_LOAD_EXPLAINED
 from core.settings.controls import Choice, Colour, EnabledWhen, FontFamily, Range, Slider, Text, Toggle, When
 from core.settings.default_contract import frozen_canonical_default
 from core.settings.surface_materials import INHERIT, SURFACE_MATERIALS, SURFACE_MATERIAL_LABELS
+from core.settings.widget_capacity_policy import LIST_WIDGET_MAX_CAPACITY, LIST_WIDGET_MIN_CAPACITY
 
 @dataclass(frozen=True)
 class Kept:
-    """A name whose list is not the spec's to say (the players differ by system): an unknown one is kept as it is stored
-    and never becomes the default. ``admitted_by``: ``module:function`` of ``(value, default=...)``."""
+    """A name whose list is not the spec's to say (the players differ by system, a timezone can be one the system found):
+    an unknown one is kept as it is stored and never becomes the default. ``admitted_by``: ``module:function`` of
+    ``(value, default=...)``, where the name has other spellings. ``offered_by``: ``module:function`` that gives the list,
+    ``(words, name)`` each; without it the widget's own code makes the row (``Own``)."""
 
     key: str
     label: str
-    admitted_by: str
+    admitted_by: str = ""
+    offered_by: str = ""
+    tooltip: str = ""
 
     def admit(self, value: object, default: object) -> str:
+        if not self.admitted_by:
+            return (value.strip() if isinstance(value, str) else "") or str(default)
         module, _, name = self.admitted_by.partition(":")
         return getattr(import_module(module), name)(value, default=str(default))
 
 
-Control = Union[Slider, Toggle, Choice, Colour, Range, FontFamily, Text, Kept]
+@dataclass(frozen=True)
+class ByDisplay:
+    """One of ``choices`` for each display that was given one, under the display's own identity. The card's to change,
+    never a page's."""
+
+    key: str
+    choices: tuple[str, ...]
+
+    def admit(self, value: object, default: object) -> dict[str, str]:
+        said = {str(display or "").strip(): str(one or "").strip().lower()
+                for display, one in (value if isinstance(value, Mapping) else default).items()}
+        return {display: one for display, one in said.items() if display and one in self.choices}
+
+
+Control = Union[Slider, Toggle, Choice, Colour, Range, FontFamily, Text, Kept, ByDisplay]
 
 
 @dataclass(frozen=True)
@@ -44,9 +65,12 @@ class Place:
     """Where the card stands: its position and its display, side by side. The placement owners admit and apply them
     (``rendering/widget_descriptors.py``, ``core/settings/monitor_routes.py``). ``stacks``: the card stands in line with
     the others of its corner, and the row says what it runs into (``ui/widget_stack_predictor.py``); these are the keys
-    that change the card's size there, so the row is asked anew for them, the switch and the place alone."""
+    that change the card's size there, so the row is asked anew for them, the switch and the place alone.
+    ``position_tip`` and ``display_tip``: the tooltips of the two boxes."""
 
     stacks: tuple[str, ...] = ()
+    position_tip: str = ""
+    display_tip: str = ""
 
 
 #: What the placement owners read of a card: the two that ``Place`` shows, and the margin from the display's edge, which
@@ -55,10 +79,21 @@ PLACE_KEYS = ("position", "monitor", "margin")
 
 @dataclass(frozen=True)
 class Note:
-    """Words that stand on the page, in one of the shared label styles (``ui/tabs/shared_styles.py``)."""
+    """Words that stand on the page. ``look``: ``info`` explains, ``good`` says that something is as it should be,
+    ``aside`` is smaller and quieter, about the rows under it. ``wraps``: a text longer than the page is wide goes on in
+    the next line."""
 
     words: str
-    style: str = "INFO_LABEL_STYLE"
+    look: str = "info"
+    wraps: bool = False
+
+
+@dataclass(frozen=True)
+class Explained:
+    """A control, and behind it on the same line the words that explain it."""
+
+    control: Control
+    words: str
 
 
 @dataclass(frozen=True)
@@ -96,27 +131,46 @@ class Own:
     words: tuple[str, ...] = ()
 
 
-#: One row of a page: words, a control, or two that belong together side by side.
-Row = Union[Place, Margin, Note, Control, tuple[Control, Control], Checks, Strength, Own]
+@dataclass(frozen=True)
+class Line:
+    """A section in short: its switch, its position and its display in one line behind ``label``, and one control more under
+    it."""
+
+    label: str
+    control: Control
+
+
+#: One row of a page: words, a control, or two that belong together side by side; or another section, whose rows stand
+#: there (``WidgetSettings.sections``).
+Row = Union[Place, Margin, Note, Explained, Control, tuple[Control, Control], Checks, Strength, Own, Line, "WidgetSettings"]
 
 
 @dataclass(frozen=True)
 class Rows:
     """Rows that another control hides (``when``) or greys (``enabled_when``) as one. A single control that another one
-    greys says so itself (``enabled_when`` of its kind); inside such rows it needs both."""
+    greys says so itself (``enabled_when`` of its kind); inside such rows it needs both. ``or_when``: what shows them all
+    the same, where ``when`` would hide them. ``while_on``: the page's
+    sections any one of which keeps them there while it is on, as a heading's (``Folded``); for rows that stand under
+    no heading."""
 
     rows: tuple[Row, ...]
     when: When = ()
+    or_when: When = ()
     enabled_when: EnabledWhen = ()
+    while_on: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class Folded:
-    """Rows under a heading that opens and closes. ``key``: under it the page remembers that it was open."""
+    """Rows under a heading that opens and closes. ``key``: under it the page remembers that it was open.
+
+    ``while_on``: the page's sections any one of which keeps the heading on the page while it is on. Without it that is
+    the page's own section; empty: the heading always stays."""
 
     key: str
     title: str
     rows: tuple[Row | Rows, ...]
+    while_on: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -134,14 +188,22 @@ def _controls_of(rows: tuple[Row | Rows | Folded, ...]) -> Iterator[Control]:
             yield from _controls_of(row.rows)
         elif isinstance(row, Strength):
             yield from (row.colour, row.opacity)
-        elif isinstance(row, Own):
+        elif isinstance(row, (Own, Line, Explained)):
             yield row.control
         elif isinstance(row, Checks):
             yield from row.toggles
         elif isinstance(row, tuple):
             yield from row
-        elif not isinstance(row, (Place, Margin, Note)):
+        elif not isinstance(row, (Place, Margin, Note, WidgetSettings)):
             yield row
+
+
+def _sections_in(rows: tuple[Row | Rows | Folded, ...]) -> Iterator[WidgetSettings]:
+    for row in rows:
+        if isinstance(row, WidgetSettings):
+            yield from row.sections
+        elif isinstance(row, (Folded, Rows)):
+            yield from _sections_in(row.rows)
 
 
 def _first(kind: type, rows: tuple[Row | Rows | Folded, ...]) -> Any:
@@ -155,9 +217,13 @@ def _first(kind: type, rows: tuple[Row | Rows | Folded, ...]) -> Any:
 
 @dataclass(frozen=True)
 class WidgetSettings:
-    """``switch`` turns the widget on; ``rows`` are shown while it is, ``while_off`` always. ``offpage``: keys that are stored and read but
-    have no row here (colours are the Theme Studio's). ``sizes``: the keys whose place Edit takes over while the card
-    stands where Edit put it; the first one carries the note that says so."""
+    """One stored section, and the page it opens. ``switch`` turns the widget on; ``rows`` are shown while it is,
+    ``while_off`` always. ``offpage``: keys that are stored and read but have no row here (colours are the Theme
+    Studio's). ``sizes``: the keys whose place Edit takes over while the card stands where Edit put it; the first one
+    carries the note that says so.
+
+    A section can stand among another one's rows: its switch and its rows are drawn there, shown whether it is on or
+    not, and it stays a section of its own. ``read``, ``keys`` and all else here are this section's alone."""
 
     widget_id: str
     title: str
@@ -172,6 +238,15 @@ class WidgetSettings:
     def page_controls(self) -> tuple[Control, ...]:
         """The controls with a place on the page, in its order; ``Place`` is not one of them."""
         return (self.switch, *(row.toggle for row in self.while_off), *_controls_of(self.rows))
+
+    @cached_property
+    def sections(self) -> tuple[WidgetSettings, ...]:
+        """The sections whose rows the page shows: this one, then those among its rows."""
+        return (self, *_sections_in(self.rows))
+
+    @cached_property
+    def line(self) -> Line | None:
+        return _first(Line, self.rows)
 
     @cached_property
     def place(self) -> Place | None:
@@ -223,6 +298,8 @@ class WidgetSettings:
     @cached_property
     def stack_keys(self) -> frozenset[str]:
         """The keys that can move the line under the place (``Place.stacks``); none where the card stands for itself."""
+        if self.line:                           # its size is the first section's to say
+            return frozenset((self.switch.key, *PLACE_KEYS[:2]))
         stacks = self.place.stacks if self.place else ()
         return frozenset((self.switch.key, *PLACE_KEYS[:2], *stacks)) if stacks else frozenset()
 
@@ -233,7 +310,7 @@ class WidgetSettings:
 
     @property
     def control_attrs(self) -> tuple[str, ...]:
-        placed = (*(PLACE_KEYS[:2] if self.place else ()), *(("margin",) if self.margin else ()))
+        placed = (*(PLACE_KEYS[:2] if self.place or self.line else ()), *(("margin",) if self.margin else ()))
         return tuple(self.control_attr(key) for key in (*(control.key for control in self.page_controls), *placed))
 
 
@@ -414,7 +491,7 @@ WEATHER = WidgetSettings(
     Toggle("enabled", "", "Enable Weather Widget"),
     rows=(
         Folded("source_layout", "Location & Layout", (
-            Note("\u2713 Uses Open-Meteo API (Free, No API Key Required)", "STATUS_SUCCESS_LABEL_STYLE"),
+            Note("\u2713 Uses Open-Meteo API (Free, No API Key Required)", "good"),
             Text("location", "Location:", "City name...", helped_by="ui.widgets.geocode_completer:GeocodeCompleter"),
             Place(stacks=("font_size", "show_forecast")),
             (FontFamily("font_family", "Font"), _number("font_size", "Font Size", 12, 72, reads=(8, 256), accelerated=True)),
@@ -443,14 +520,172 @@ WEATHER = WidgetSettings(
             ), when=("show_background", True)),
         )),
     ),
-    offpage=(_number("detail_icon_size", "Detail Icon Size", 8, 96),),
     sizes=("font_size", "icon_size"),
     foot=12,
 )
 
-WIDGET_SETTINGS: Mapping[str, WidgetSettings] = MappingProxyType(
-    {spec.widget_id: spec for spec in (MEDIA, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER)})
+_ZONE = Kept("timezone", "Timezone:", offered_by="widgets.timezone_utils:get_common_timezones")
+_FACE = Choice("display_mode", "", ("digital", "analog"),
+               "Render the main clock as an analogue clock face with hour/minute/second hands.")
+#: A double click on a clock changes its face on that display alone (``engine/clock_mode.py``).
+_FACES = ByDisplay("display_mode_overrides", _FACE.choices)
+_DAY_OR_DATE = ((("show_day_of_week", "show_date"), True),)
 
-__all__ = ["Checks", "Control", "Folded", "Kept", "MEDIA", "Margin", "Note", "Own", "PLACE_KEYS", "Place", "Row", "Rows", "Strength",
-           "SYSTEM_AUDIO_OSD", "SYSTEM_STATS",
-           "WEATHER", "WIDGET_SETTINGS", "WhileOff", "WidgetSettings"]
+
+def _further_clock(number: int) -> WidgetSettings:
+    """A clock that looks like the first one: its own are its switch, its place, its timezone and its faces."""
+    return WidgetSettings(f"clock{number}", f"Clock {number}", Toggle("enabled", "", "Enable"),
+                          rows=(Line(f"Clock {number}:", _ZONE),), offpage=(_FACES,))
+
+
+#: What the clocks share stays on the page while any of them is on.
+_ANY_CLOCK = ("clock", "clock2", "clock3")
+#: What is the first card's alone goes with it, though the rows around it stay for the further ones.
+_FIRST_ON = ("enabled", True)
+
+CLOCK = WidgetSettings(
+    "clock",
+    "Clock Widget",
+    Toggle("enabled", "", "Enable Clock"),
+    rows=(
+        Folded("time", "Time Content", (
+            (Choice("format", "Format:", ("12h", "24h"), labels=("12 Hour", "24 Hour")),
+             Toggle("show_seconds", "", "Show Seconds")),
+            Rows((Own(_ZONE, "ui.tabs.clock_rows:add_zone_row"),), when=_FIRST_ON),
+            Toggle("show_timezone", "", "Show Timezone Abbreviation"),
+            Checks("", (
+                Toggle("show_day_of_week", "", "Show Day of the Week", "Show the timezone-aware weekday below the clock."),
+                Toggle("show_date", "", "Show Date", "Show the timezone-aware date as DD/MM/YYYY."),
+            )),
+            Rows((
+                Rows((
+                    Choice("calendar_layout", "Day / Date Layout:", ("shared_line", "two_lines"),
+                           "Shared Line: WEDNESDAY - 01/01/2026. Two Lines: one row for each.",
+                           labels=("Shared Line", "Two Lines")),
+                ), when=(("show_day_of_week", True), ("show_date", True))),
+                _number("calendar_font_size", "Day / Date Font Size:", 8, 96, reads=(8, 256), accelerated=True),
+            ), when=_DAY_OR_DATE),
+            Own(_FACE, "ui.tabs.clock_rows:add_face_tick"),
+            Rows((
+                Checks("", (
+                    Toggle("analog_face_shadow", "", "Analogue Face Shadow",
+                           "Enable a subtle drop shadow under the analogue clock face and hands."),
+                    Toggle("show_numerals", "", "Show Hour Numerals"),
+                )),
+            ), when=("display_mode", "analog")),
+            (Toggle("show_separator", "", "Show Separator Above Day / Date",
+                    "Draw the shared horizontal separator between the clock face/time and optional day/date text.",
+                    enabled_when=_DAY_OR_DATE),
+             _number("separator_thickness", "Separator Thickness:", 1, 8, accelerated=True,
+                     tooltip="Thickness of the shared analogue/digital separator line in logical pixels.",
+                     enabled_when=(*_DAY_OR_DATE, ("show_separator", True)))),
+        ), while_on=_ANY_CLOCK),
+        Folded("layout", "Layout", (
+            Rows((
+                Place(stacks=("font_size", "calendar_font_size", "calendar_layout", "display_mode", "show_date",
+                              "show_day_of_week", "show_seconds", "show_timezone")),
+            ), when=_FIRST_ON, or_when=("position", "Custom")),     # Edit places them all, and here is the way back
+            (FontFamily("font_family", "Font"), _number("font_size", "Font Size", 12, 144, reads=(8, 512), accelerated=True)),
+            Rows((Margin(_number("margin", "Margin:", 0, 100, accelerated=True)),), when=_FIRST_ON),
+        ), while_on=_ANY_CLOCK),
+        Folded("appearance", "Appearance", (
+            Colour("color", "Text Colour:", "Choose Clock Colour"),
+            (Toggle("show_background", "", "Show Background Frame"), _surface_material()),
+            _strength("Background", "Clock", "bg_color", "bg_opacity"),
+            _strength("Border", "Clock", "border_color", "border_opacity"),
+        ), while_on=_ANY_CLOCK),
+        Folded("additional", "Additional Clocks", (
+            Note("Additional Clocks (Optional, Share Style with Main Clock)"),
+            _further_clock(2),
+            _further_clock(3),
+        ), while_on=()),
+    ),
+    offpage=(_FACES,),
+    sizes=("font_size", "calendar_font_size"),
+    foot=12,
+)
+
+
+def _subreddit(placeholder: str, *stacks: str) -> tuple[Row, ...]:
+    """What each Reddit card has for itself: whose posts, how many, and where it stands."""
+    return (
+        (Text("subreddit", "Subreddit:", placeholder, "Enter the subreddit name (without r/ prefix)"),
+         _number("limit", "Items:", LIST_WIDGET_MIN_CAPACITY, LIST_WIDGET_MAX_CAPACITY, suffix="", reads=(1, 25),
+                 accelerated=True, tooltip="Number of Reddit posts to display in the widget")),
+        Place(stacks=("limit", *stacks), position_tip="Screen position for the Reddit widget (9-grid layout)",
+              display_tip="Which monitor(s) to show the Reddit widget on"),
+    )
+
+
+#: What the two cards share stays on the page while either is on.
+_ANY_REDDIT = ("reddit", "reddit2")
+
+#: The second card. It looks like the first one (``reddit_card``).
+REDDIT2 = WidgetSettings(
+    "reddit2",
+    "Reddit 2",
+    Toggle("enabled", "", "Enable Reddit 2",
+           "Shows a second list of posts, with a subreddit and a place of its own. Reddit 1 can be on or off."),
+    rows=_subreddit("e.g. earthporn"),
+)
+
+REDDIT = WidgetSettings(
+    "reddit",
+    "Reddit",
+    Toggle("enabled", "", "Enable Reddit 1",
+           "Shows a small list of posts from a subreddit using the selected Reddit provider. Reddit 2 has a tick of its "
+           "own under its heading."),
+    rows=(
+        Rows((Explained(Choice("provider", "Shared Provider:", ("arctic_shift", "rss", "html", "pullpush", "public_json"),
+                               "Shared post source for Reddit 1 and Reddit 2. Arctic Shift lists newest archived posts; indexing "
+                               "may lag Reddit. Saved provider selections are respected.",
+                               labels=("Arctic Shift (Archive)", "Reddit RSS (Live)", "Reddit HTML (Direct)",
+                                       "PullPush (Hosted)", "Reddit Public JSON")),
+                        "Shared by Reddit 1 and Reddit 2."),), while_on=_ANY_REDDIT),
+        Folded("reddit1", "Reddit 1", _subreddit("e.g. wallpapers", "font_size")),
+        Folded("secondary", "Reddit 2", (
+            Note("Reddit 2 Inherits Typography and Appearance from Reddit 1.", "aside"),
+            REDDIT2,
+        ), while_on=()),
+        Folded("interaction", "Link Behavior", (
+            Note("Links open in your browser and only respond while Ctrl-held or Interaction Mode interaction modes are "
+                 "active.", wraps=True),
+            Toggle("exit_on_click", "", "Exit Screensaver When Reddit Links Are Opened",
+                   "On: a click opens the link in your browser and ends the screensaver.\n"
+                   "Off: the screensaver stays, so you can open several links and read them later."),
+        ), while_on=_ANY_REDDIT),
+        Folded("shared_layout", "Shared Layout", (
+            (FontFamily("font_family", "Font", "Font family for Reddit post titles"),
+             _number("font_size", "Font Size", 10, 72, reads=(8, 96), accelerated=True,
+                     tooltip="Font size for Reddit post titles (10-72px)")),
+            Rows((Margin(_number("margin", "Margin:", 0, 100, accelerated=True)),), when=_FIRST_ON),
+        ), while_on=_ANY_REDDIT),
+        Folded("shared_appearance", "Shared Appearance", (
+            Colour("color", "Text Colour:", "Choose Reddit Text Colour"),
+            Checks("", (
+                Toggle("show_separators", "", "Show Separator Lines between Posts"),
+                Toggle("show_refresh_spiral", "", "Show Refresh Spiral"),
+            )),
+            (Toggle("show_background", "", "Show Background Frame"), _surface_material()),
+            _strength("Background", "Reddit", "bg_color", "bg_opacity"),
+            _strength("Border", "Reddit", "border_color", "border_opacity"),
+        ), while_on=_ANY_REDDIT),
+    ),
+    offpage=tuple(control for control in _CARD_COLOURS if control.key.startswith("header_")),
+    sizes=("font_size",),
+    foot=12,
+)
+
+
+def reddit_card(widgets: Mapping[str, Any], widget_id: str) -> dict[str, Any]:
+    """What a Reddit card is drawn with. Reddit 2 takes from Reddit 1 what it has no setting for: its whole look."""
+    return {**REDDIT.read(widgets), **WIDGET_SETTINGS[widget_id].read(widgets)}
+
+
+WIDGET_SETTINGS: Mapping[str, WidgetSettings] = MappingProxyType(
+    {section.widget_id: section for page in (CLOCK, MEDIA, REDDIT, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER)
+     for section in page.sections})
+
+__all__ = ["ByDisplay", "CLOCK", "Checks", "Control", "Explained", "Folded", "Kept", "Line", "MEDIA", "Margin", "Note", "Own", "PLACE_KEYS",
+           "Place", "REDDIT", "REDDIT2", "Row", "Rows", "Strength", "SYSTEM_AUDIO_OSD", "SYSTEM_STATS",
+           "WEATHER", "WIDGET_SETTINGS", "WhileOff", "WidgetSettings", "reddit_card"]

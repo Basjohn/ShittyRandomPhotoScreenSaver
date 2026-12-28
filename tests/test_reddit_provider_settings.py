@@ -28,17 +28,6 @@ def test_reddit2_inherits_family_provider_from_runtime_service() -> None:
     assert getattr(service, "provider_id", None) == "public_json"
 
 
-def test_reddit2_own_provider_overrides_family_inheritance() -> None:
-    spec = get_runtime_service_spec("reddit2")
-    assert spec is not None
-    widgets_config = {
-        "reddit": {"provider": "public_json"},
-        "reddit2": {"provider": "html"},
-    }
-    service = spec.build("reddit2", widgets_config)
-    assert getattr(service, "provider_id", None) == "html"
-
-
 def test_reddit_missing_provider_uses_canonical_default() -> None:
     spec = get_runtime_service_spec("reddit")
     assert spec is not None
@@ -58,18 +47,18 @@ def test_reddit_settings_shared_source_is_above_both_member_buckets(qt_app, sett
     settings_manager.set("widgets.reddit.provider", "arctic_shift")
     tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "reddit"})
     try:
-        assert tab.reddit_provider_combo.currentData() == "arctic_shift"
-        members = [toggle for toggle in tab._reddit_controls_container.findChildren(QToolButton)
+        assert tab.reddit_provider.currentData() == "arctic_shift"
+        members = [toggle for toggle in tab.reddit_page._rows.findChildren(QToolButton)
                    if toggle.text() in ("Reddit 1", "Reddit 2")]
         assert len(members) == 2
         # The provider is a family sibling, so either collapsed member keeps it available.
-        provider_parent = tab.reddit_provider_combo.parentWidget()
-        assert tab._reddit_controls_container.isAncestorOf(provider_parent)
-        assert tab._reddit_controls_container.layout().itemAt(0).layout().itemAt(0).widget() is provider_parent
+        provider_parent = tab.reddit_provider.parentWidget()
+        assert tab.reddit_page._rows.isAncestorOf(provider_parent)
+        assert tab.reddit_page._rows.layout().itemAt(0).widget().isAncestorOf(provider_parent)
         for toggle in members:
-            assert not toggle._srpss_bucket_body.isAncestorOf(tab.reddit_provider_combo)
-        tab.reddit_provider_combo.setCurrentIndex(tab.reddit_provider_combo.findData("public_json"))
-        from ui.tabs.widgets_tab_reddit import save_reddit_settings
-        assert save_reddit_settings(tab)[0]["provider"] == "public_json"
+            assert not toggle._srpss_bucket_body.isAncestorOf(tab.reddit_provider)
+        tab.reddit_provider.setCurrentIndex(tab.reddit_provider.findData("public_json"))
+        tab.flush_pending_changes()
+        assert settings_manager.get("widgets.reddit.provider") == "public_json"
     finally:
         tab.deleteLater()

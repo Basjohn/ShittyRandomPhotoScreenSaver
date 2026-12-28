@@ -82,7 +82,6 @@ from ui.tabs.widget_surface_material_row import drop_surface_material_rows
 _WIDGET_MODULE_ROW_MIN_WIDTH = 220
 from ui.styled_popup import StyledPopup
 from ui.widget_stack_predictor import WidgetType, build_widget_estimates, get_position_status_for_widget
-from widgets.timezone_utils import get_local_timezone, get_common_timezones
 
 logger = get_logger(__name__)
 
@@ -202,9 +201,10 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         return pages
 
     def _spec_pages(self) -> list:
-        """The standing pages of widgets that have a spec: each knows what the user changed on it."""
-        return [getattr(self, descriptor.spec.page_attr) for descriptor in self._widget_section_descriptors
-                if descriptor.spec is not None and hasattr(self, descriptor.spec.page_attr)]
+        """The standing sections of widgets that have a spec: each knows what the user changed of it."""
+        return [getattr(self, section.page_attr) for descriptor in self._widget_section_descriptors
+                if descriptor.spec is not None
+                for section in descriptor.spec.sections if hasattr(self, section.page_attr)]
 
     def load_from_settings(self) -> None:
         """Reload controls and retire stale accordion caches after reset/import."""
@@ -1416,33 +1416,6 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             self._settings.save()
         self._refresh_custom_resize_lock_state()
 
-    def _populate_timezones_for_combo(self, combo) -> None:
-        timezones = get_common_timezones()
-        for display_name, tz_str in timezones:
-            combo.addItem(display_name, tz_str)
-
-    def _populate_timezones(self) -> None:
-        """Populate timezone dropdown with common timezones and UTC offsets."""
-        self._populate_timezones_for_combo(self.clock_timezone)
-    
-    def _auto_detect_timezone(self) -> None:
-        """Auto-detect user's local timezone."""
-        detected_tz = get_local_timezone()
-        
-        # Find the timezone in the dropdown
-        tz_index = self.clock_timezone.findData(detected_tz)
-        if tz_index >= 0:
-            self.clock_timezone.setCurrentIndex(tz_index)
-            logger.info(f"Auto-detected timezone: {detected_tz}")
-        else:
-            # Try to add it if not found
-            self.clock_timezone.addItem(f"Detected: {detected_tz}", detected_tz)
-            self.clock_timezone.setCurrentIndex(self.clock_timezone.count() - 1)
-            logger.info(f"Added detected timezone: {detected_tz}")
-        
-        # Save settings with new timezone
-        self._save_settings()
-    
     def _update_stack_status(self) -> None:
         """Update all widget stack status labels based on current settings.
         

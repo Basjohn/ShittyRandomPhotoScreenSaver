@@ -90,7 +90,9 @@ def test_hidden_preset_activation_rebases_motion_before_first_target_capture(mon
                   thread_manager=None,process_supervisor=None,playing=True,logical_tick_state=NS(),
                   display_motion_span_px=None,set_display_motion_span_px=lambda _:None,
                   render_bridge=NS(discard_pending=lambda:None))
-    owner=QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner=bare_visualizer_owner()
     owner._controller=controller
     owner._host=visualizer_host_double(bind_visualizer_render_source=lambda *a,**kw:object())
     owner._pending_mode_activation=dict(kind='preset',mode=MODE,settings_model=object(),
@@ -98,7 +100,8 @@ def test_hidden_preset_activation_rebases_motion_before_first_target_capture(mon
     import importlib
     owner_module=importlib.import_module('widgets.spotify_visualizer.quick_display_visualizer_owner')
     monkeypatch.setattr(__import__('core.authored_clock').authored_clock,'authored_clock_source',lambda:100.)
-    owner._apply_configuration=lambda **kw:apply_presentation_vis_mode_kwargs(state,kw['presentation_kwargs'])
+    monkeypatch.setattr(owner_module,'apply_logical_configuration',
+        lambda _controller,**kw:apply_presentation_vis_mode_kwargs(state,kw['presentation_kwargs']))
     captures=[]
     def start():
         assert state._view_orbit_drag_velocity is None

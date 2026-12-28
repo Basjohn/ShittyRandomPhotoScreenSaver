@@ -28,9 +28,10 @@ logging.getLogger().addHandler(Capture())
 engine_worker_link.reset_run_state_for_testing()
 if {disabled_for_run!r}:
     engine_worker_link.disable_worker_for_run('an earlier session failed')
-owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
-owner._controller = SimpleNamespace(mode_id='fallback-probe')
-owner._configure_services = {{'process_supervisor': None}}
+from tests._display_manager_doubles import bare_visualizer_owner
+
+owner = bare_visualizer_owner()
+owner._controller = SimpleNamespace(mode_id='fallback-probe', thread_manager=None, process_supervisor=None)
 assert owner._configure_on_engine_worker({{}}, playing=False) is False
 log.flush_and_close_logging()
 text = (Path({str(tmp_path)!r})/'screensaver.log').read_text(encoding='utf-8')

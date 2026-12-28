@@ -131,7 +131,7 @@ def test_owner_scene_fade_eases_from_zero_on_activation():
 
     from widgets.spotify_visualizer.quick_display_visualizer_owner import (
         QuickDisplayVisualizerOwner,
-        _ACTIVATION_SCENE_FADE_DURATION_S,
+        ACTIVATION_SCENE_FADE_DURATION_S,
     )
 
     @dataclass(frozen=True)
@@ -140,7 +140,9 @@ def test_owner_scene_fade_eases_from_zero_on_activation():
         content_fade: float = 1.0
 
     clock = {"now": 100.0}
-    owner = object.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     # The mode id is read first, whichever path resolves the presentation.
     owner._controller = SimpleNamespace(mode_id="spectrum")
     owner._presentation_resolver = lambda: _StubPresentation()
@@ -154,10 +156,10 @@ def test_owner_scene_fade_eases_from_zero_on_activation():
     # Armed -> starts hidden, eases up, lands exactly on 1.0 and stays there.
     owner._activation_fade_started_at = 100.0
     assert owner._resolve_current_presentation().scene_fade == 0.0
-    clock["now"] = 100.0 + _ACTIVATION_SCENE_FADE_DURATION_S / 2.0
+    clock["now"] = 100.0 + ACTIVATION_SCENE_FADE_DURATION_S / 2.0
     midway = owner._resolve_current_presentation().scene_fade
     assert 0.0 < midway < 1.0
-    clock["now"] = 100.0 + _ACTIVATION_SCENE_FADE_DURATION_S + 5.0
+    clock["now"] = 100.0 + ACTIVATION_SCENE_FADE_DURATION_S + 5.0
     assert owner._resolve_current_presentation().scene_fade == 1.0
     # content_fade stays the mode-transition layer, untouched by the scene fade.
     assert owner._resolve_current_presentation().content_fade == 1.0

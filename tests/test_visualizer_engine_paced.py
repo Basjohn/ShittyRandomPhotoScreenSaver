@@ -347,7 +347,9 @@ def test_a_step_that_raises_once_is_logged_and_the_next_step_publishes_in_proces
                                              engine_factory=lambda _count: engine)
     controller.engine = engine
     configure_offline_controller(controller, "spectrum")
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._controller = controller
     # The bare owner has no scene: the drawn route's record is the code-owned offline card, which
     # ``_start_logical_runtime`` turns into the Spectrum motion span the display filter needs.
