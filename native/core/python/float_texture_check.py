@@ -305,7 +305,7 @@ def lattice_uv(size: int):
 
 
 def cpu_bilinear(channel, size: int):
-    """float64 bilinear of ``channel`` (size, size) at the lattice: sample_heightfield's own weights, the fact the
+    """float64 bilinear of ``channel`` (size, size) at the lattice: plain bilinear weights, the fact the
     hardware's 8-bit sub-texel weights are measured against (never a check: the GPUs agree with each other)."""
     import numpy as np
 

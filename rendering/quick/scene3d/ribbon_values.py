@@ -3,8 +3,7 @@ colour grade and sweep, GL-free, so Waveform's native record never loads PyOpenG
 ``RibbonPrimitive`` imports them back)."""
 from __future__ import annotations
 
-from core.ribbon_frames import MAX_STRIP_STATIONS
-from core.ribbon_geometry import MAX_PATH_SAMPLES
+from core.ribbon_geometry import MAX_PATH_SAMPLES, MAX_STRIP_STATIONS
 from core.ribbon_packet import KNOT_ROWS
 from core.ribbon_strand_cohorts import COHORT_BYTES
 from core.ribbon_strand_cohorts import COHORT_ROWS

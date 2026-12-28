@@ -5,8 +5,26 @@ from __future__ import annotations
 import math
 
 from core.sky_lattice import MASK32, X, Y, Z
-from rendering.gl_programs.scene3d import scene3d_random
 from rendering.gl_programs.scene3d_optics import _WAVELENGTHS, _WEIGHTS
+
+# --- scene3d.py ---
+
+
+def _mix_bits(x: int) -> int:
+    x &= MASK32
+    x ^= x >> 16
+    x = (x * 0x7FEB352D) & MASK32
+    x ^= x >> 15
+    x = (x * 0x846CA68B) & MASK32
+    x ^= x >> 16
+    return x
+
+
+def scene3d_random(key: int, salt: int, seed: int) -> float:
+    """CPU mirror of ``sceneRandom`` (exact 32-bit integer arithmetic)."""
+    inner = _mix_bits((seed * 0x85EBCA6B + salt) & MASK32)
+    return _mix_bits(((key * 0x9E3779B9) & MASK32) ^ inner) / 4294967295.0
+
 
 # --- scene3d_optics.py ---
 Vec3 = tuple[float, float, float]

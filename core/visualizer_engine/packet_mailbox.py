@@ -6,8 +6,9 @@ reads the newest whole frame with ``FramePacketReader``, decodes it and acknowle
 in-process mailbox: one latest-wins slot (never a queue), superseded states counted, a GUI wake on the
 empty -> populated edge in process (one lock serialises publish and take), and across processes one wake byte per
 publish (audit C1: the reader acknowledges only after decoding, so an edge derived from its acknowledgement can be
-missed for good; the owner's wake emitter coalesces repeated wakes), short-lived protected edges carried into the newest unread state until the reader
-acknowledges, and a retired generation's frame never handed to a replacement runtime.
+missed for good; the owner's wake emitter coalesces repeated wakes), and short-lived protected edges carried into the
+newest unread state until the reader acknowledges. A retired generation's frame is refused by who takes it
+(``quick_presentation_sync``) and by the render bridge, not here.
 
 Work order 3 proves the codec and the reader on the production owner's live publication path with identical frame
 digests (``tests/test_visualizer_engine_packet_mailbox.py``). Production keeps the in-process mailbox until the
@@ -169,7 +170,6 @@ class PacketMailbox(LatestStateMailbox):
         # ``multiprocessing.Pipe``); the reader's ``listen_for_wakes`` turns it back into the wake callback, and the
         # owner's emitter coalesces repeats (``quick_presentation_sync``).
         self._wake_sender = wake_sender
-        self._wakes_dropped = 0                      # writer side: wake bytes a full pipe refused (never blocked)
         self._wake_lock = threading.Lock()          # a sender close (``close_wake_sender``) never races a send
         self._wake_thread: Any = None                # reader side: the wake listener (``listener_threads.ListenerHandle``)
         self._wake_receiver: Any = None
@@ -284,15 +284,10 @@ class PacketMailbox(LatestStateMailbox):
             if sender is None:
                 return
             try:
-                if not send_wake_byte_without_blocking(sender):
-                    self._wakes_dropped += 1        # the pipe is full: the reader has wakes pending (it coalesces)
+                # A full pipe refuses the byte: the reader has wakes pending, and it coalesces them.
+                send_wake_byte_without_blocking(sender)
             except (OSError, ValueError):
                 pass                                # the owner has gone; its reader no longer needs waking
-
-    @property
-    def wakes_dropped(self) -> int:
-        """Writer side: wake bytes a full pipe refused (the reader had wakes pending; nothing blocked)."""
-        return self._wakes_dropped
 
     def close_wake_sender(self) -> None:
         """Writer side: close this end of the wake pipe now (idempotent). With no other writer end open the
@@ -431,14 +426,6 @@ class PacketMailbox(LatestStateMailbox):
         with self._lock:
             publication = self._consume()
         self._report_failure()
-        return publication
-
-    def take_for_generation(self, generation: int) -> Optional[LogicalPublication]:
-        with self._lock:
-            publication = self._consume()
-        self._report_failure()
-        if publication is None or int(publication.generation) != int(generation):
-            return None
         return publication
 
     def set_wake_callback(self, callback: Optional[Callable[[], None]]) -> None:

@@ -249,7 +249,16 @@ def test_on_the_worker_the_main_process_keeps_no_engine_and_runs_no_tick(qt_app,
             owner._publication_wake._closed)
         assert rig.engines == []                       # the controller's engine factory was never asked
         assert owner.render_identity == controller.render_identity
-        assert controller.logical_mailbox is owner._worker.mailbox and owner._worker.label_namespace >= 1
+        mailbox = controller.logical_mailbox
+        assert mailbox is owner._worker.mailbox and owner._worker.label_namespace >= 1
+        # A frame of a generation that has ended is never shown; the same frame of this one is.
+        newest = dataclasses.replace(mailbox.last_taken, revision=mailbox.last_taken.revision + 10_000)
+        retired = dataclasses.replace(newest, state=dataclasses.replace(
+            newest.state, runtime_generation=newest.state.runtime_generation - 1))
+        monkeypatch.setattr(mailbox, "take", lambda: retired)
+        assert not sync()
+        monkeypatch.setattr(mailbox, "take", lambda: newest)
+        assert sync()
     finally:
         rig.close()
 

@@ -6,13 +6,14 @@ import pytest
 from OpenGL import GL as gl
 
 from rendering.gl_programs.heightfield import (
-    heightfield_bytes, heightfield_surface_bytes, normalize_heightfield, sample_heightfield,
+    heightfield_bytes, heightfield_surface_bytes, normalize_heightfield,
 )
-from tests.test_heightfield import sample_heightfield_curve
+from tests.test_heightfield import sample_heightfield, sample_heightfield_curve
 from rendering.gl_programs.neon_lake_basin_program import NEON_VERTEX_SOURCE
 from rendering.gl_programs.shockwave_grid_program import (
-    SHOCKWAVE_DEPTH, SHOCKWAVE_EVENTS, shockwave_height,
+    SHOCKWAVE_DEPTH, SHOCKWAVE_EVENTS,
 )
+from tests.test_qtquick_shockwave_grid import shockwave_height
 from tools.gl_reference.heightfield import HeightfieldTexture
 from tools.gl_reference.stream import StreamRing
 from tests.test_scene3d_heightfield import _VERTEX

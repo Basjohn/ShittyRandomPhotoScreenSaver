@@ -5,8 +5,9 @@ import pytest
 from OpenGL import GL as gl
 
 from rendering.gl_programs.heightfield import (
-    heightfield_basin, heightfield_grid_transform, heightfield_origin, normalize_heightfield, sample_heightfield,
+    heightfield_basin, heightfield_grid_transform, heightfield_origin, normalize_heightfield,
 )
+from tests.test_heightfield import sample_heightfield
 from rendering.gl_programs.neon_terrain_extent import (
     MAX_GRID_SIZE, _clamp01, _smoothstep, _whole_origin, extend_heightfield, far_hills,
     horizon_extension_cells,
@@ -213,7 +214,6 @@ def test_extension_is_bounded_and_keeps_cells_square():
 def test_the_cpu_surface_is_the_scenes_own_and_its_continuation():
     """The CPU surface the Studio's brush picks on is the scene's: the smooth cubic land (not raw cells), water where
     the scene has it, and past the grid the scene's continuation (a stream at the edge flows on as water)."""
-    from rendering.gl_programs.heightfield import sample_heightfield
     from tests.test_heightfield import sample_heightfield_curve
     from rendering.gl_programs import neon_terrain_surface as surface
     record = _stream_terrain()

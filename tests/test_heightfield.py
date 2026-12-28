@@ -5,9 +5,100 @@ import struct
 import pytest
 
 from rendering.gl_programs.heightfield import (
-    basin_profile, heightfield_bytes, heightfield_surface_bytes, normalize_heightfield, sample_heightfield,
+    basin_profile, heightfield_bytes, heightfield_surface_bytes, normalize_heightfield,
 )
 from collections.abc import Mapping
+
+
+def sample_heightfield(data: Mapping, u: float, v: float) -> float:
+    """Bilinear sampling of a canonical record; finite UV coordinates clamp to its edges."""
+    u, v = float(u), float(v)
+    if not math.isfinite(u) or not math.isfinite(v):
+        raise ValueError("heightfield sample coordinates must be finite")
+    n = data["size"]
+    x, y = max(0.0, min(1.0, u)) * (n - 1), max(0.0, min(1.0, v)) * (n - 1)
+    x0, y0 = int(x), int(y)
+    x1, y1 = min(n - 1, x0 + 1), min(n - 1, y0 + 1)
+    fx, fy = x - x0, y - y0
+    heights = data["heights"]
+    near = heights[y0 * n + x0] * (1.0 - fx) + heights[y0 * n + x1] * fx
+    far = heights[y1 * n + x0] * (1.0 - fx) + heights[y1 * n + x1] * fx
+    return near * (1.0 - fy) + far * fy
+
+
+def _distance_transform_1d(costs: list[float]) -> list[float]:
+    """Squared Euclidean distance to the nearest finite site in one dimension."""
+    size = len(costs)
+    first = next((index for index, cost in enumerate(costs) if math.isfinite(cost)), None)
+    if first is None:
+        return [math.inf] * size
+
+    sites = [0] * size
+    boundaries = [0.0] * (size + 1)
+    envelope = 0
+    sites[0] = first
+    boundaries[0] = -math.inf
+    boundaries[1] = math.inf
+    for index in range(first + 1, size):
+        if not math.isfinite(costs[index]):
+            continue
+        site = sites[envelope]
+        crossing = ((costs[index] + index * index) - (costs[site] + site * site)) / (2 * (index - site))
+        while crossing <= boundaries[envelope]:
+            envelope -= 1
+            site = sites[envelope]
+            crossing = ((costs[index] + index * index) - (costs[site] + site * site)) / (2 * (index - site))
+        envelope += 1
+        sites[envelope] = index
+        boundaries[envelope] = crossing
+        boundaries[envelope + 1] = math.inf
+
+    result = [0.0] * size
+    envelope = 0
+    for index in range(size):
+        while boundaries[envelope + 1] < index:
+            envelope += 1
+        delta = index - sites[envelope]
+        result[index] = delta * delta + costs[sites[envelope]]
+    return result
+
+
+def _surface_bytes_reference(data: Mapping) -> bytes:
+    """The scalar form of ``heightfield_surface_bytes`` (test oracle; nothing in the product calls it)."""
+    size = data["size"]
+    heights = data["heights"]
+    support = [False] * (size * size)
+    has_land = False
+    for y in range(size):
+        for x in range(size):
+            if heights[y * size + x] <= 0.0:
+                continue
+            has_land = True
+            for support_y in range(max(0, y - 1), min(size, y + 2)):
+                start = support_y * size
+                for support_x in range(max(0, x - 1), min(size, x + 2)):
+                    support[start + support_x] = True
+
+    if has_land:
+        horizontal = [math.inf] * (size * size)
+        for y in range(size):
+            start = y * size
+            row = [0.0 if support[start + x] else math.inf for x in range(size)]
+            horizontal[start:start + size] = _distance_transform_1d(row)
+
+        squared_distance = [math.inf] * (size * size)
+        for x in range(size):
+            column = _distance_transform_1d([horizontal[y * size + x] for y in range(size)])
+            for y, distance in enumerate(column):
+                squared_distance[y * size + x] = distance
+        distances = [math.sqrt(distance) / (size - 1) for distance in squared_distance]
+    else:
+        distances = [1.0] * (size * size)
+
+    interleaved = []
+    for height, distance in zip(heights, distances):
+        interleaved.extend((height, distance))
+    return struct.pack(f"<{len(interleaved)}f", *interleaved)
 
 
 def sample_heightfield_curve(data: Mapping, u: float, v: float) -> float:
@@ -205,7 +296,7 @@ def test_the_surface_payload_is_the_scalar_transforms_bytes_on_every_shape_of_fi
     fields at every small size, all water, all land, sparse cells of each, and the largest grid."""
     import random
 
-    from rendering.gl_programs.heightfield import HEIGHTFIELD_MAX_SIZE, _surface_bytes_reference
+    from rendering.gl_programs.heightfield import HEIGHTFIELD_MAX_SIZE
     rng = random.Random(5)
     fields = []
     for size in list(range(2, 24)) + [33, 65]:

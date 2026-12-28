@@ -8,7 +8,19 @@ import random
 import pytest
 
 from rendering.gl_programs.scene3d import SCENE3D_CAMERA
-from rendering.gl_programs.sheet_fold import SHEET_SIDES_GLSL, SHEET_TWIST_GLSL, sheet_twist
+from rendering.gl_programs.sheet_fold import SHEET_SIDES_GLSL, SHEET_TWIST_GLSL
+
+
+def sheet_twist(p: tuple[float, float], axis: tuple[float, float], pivot: tuple[float, float], angle: float,
+                half_width: float) -> tuple[float, float, float]:
+    """CPU mirror of ``sheetTwist``."""
+    across = (-axis[1], axis[0])
+    rel = (p[0] - pivot[0], p[1] - pivot[1])
+    along = rel[0] * axis[0] + rel[1] * axis[1]
+    off = rel[0] * across[0] + rel[1] * across[1]
+    c, s = math.cos(angle), math.sin(angle)
+    return (pivot[0] + axis[0] * along + across[0] * off * c, pivot[1] + axis[1] * along + across[1] * off * c,
+            (off + half_width) * s)
 
 
 @pytest.mark.qt

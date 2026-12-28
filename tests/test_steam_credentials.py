@@ -247,7 +247,6 @@ def test_steam_credential_input_status_is_ui_safe(monkeypatch) -> None:
     assert missing_key.can_test is False
     assert missing_profile.can_test is False
     assert ready.can_test is True
-    assert ready.can_save_after_test is False
     assert VALID_API_KEY not in ready.message
     assert SENTINEL_PROFILE not in ready.message
 

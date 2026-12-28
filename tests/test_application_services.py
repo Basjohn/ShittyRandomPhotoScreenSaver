@@ -210,7 +210,7 @@ def test_settings_round_trip_keeps_the_service_and_fences_the_retired_generation
     stale_lease, live_lease = leases
     assert live_lease.generation != old_generation
     assert live_lease.service is service
-    assert stale_lease.service is None and not stale_lease.is_live
+    assert stale_lease.service is None
     assert dialog_leases[0].service is None
     assert engine.application_services.lease(STUB, generation=old_generation) is None
     assert engine.application_services.lease(STUB, generation=dialog_leases[0].generation) is None

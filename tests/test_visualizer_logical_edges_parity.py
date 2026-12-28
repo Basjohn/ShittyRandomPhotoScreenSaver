@@ -262,7 +262,7 @@ class _OwnerHost:
         self.owner._activate_pending_mode(0.0)
 
     def adopt_runtime(self) -> None:
-        self.controller.adopt_logical_runtime(_RecordingRuntime(self.log))
+        self.controller._logical_runtime = _RecordingRuntime(self.log)
 
 
 class _SessionHost:
@@ -299,7 +299,7 @@ class _SessionHost:
         self.session._apply_pending_mode()
 
     def adopt_runtime(self) -> None:
-        self.controller.adopt_logical_runtime(_RecordingRuntime(self.log))
+        self.controller._logical_runtime = _RecordingRuntime(self.log)
 
 
 _SCRIPTS = {

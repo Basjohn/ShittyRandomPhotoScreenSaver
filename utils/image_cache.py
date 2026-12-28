@@ -61,7 +61,6 @@ class ImageCache:
         self.max_memory_bytes = max(1, int(float(max_memory_mb) * 1024 * 1024))
         
         self._cache: OrderedDict[str, QImage] = OrderedDict()
-        self._current_memory = 0
         self._tracked_bytes_by_key: dict[str, int] = {}
         self._resource_metadata_by_key: dict[str, MappingProxyType] = {}
         self._current_tracked_bytes = 0
@@ -138,7 +137,6 @@ class ImageCache:
                 else:
                     old_img = self._cache.pop(key)
                     retired_images.append(old_img)
-                    self._current_memory -= self._tracked_size(old_img)
                     self._current_tracked_bytes -= self._tracked_bytes_by_key.pop(key, 0)
                     self._resource_metadata_by_key.pop(key, None)
                     self._replacement_count += 1
@@ -146,7 +144,6 @@ class ImageCache:
             if not identical:
                 self._cache[key] = image
                 tracked_bytes = self._tracked_size(image)
-                self._current_memory += tracked_bytes
                 self._tracked_bytes_by_key[key] = tracked_bytes
                 self._resource_metadata_by_key[key] = MappingProxyType({
                     "key": key,
@@ -164,7 +161,7 @@ class ImageCache:
                         evicted_key, evicted_image, forced_protected = evicted
                         retired_images.append(evicted_image)
                         evictions.append((evicted_key, forced_protected))
-            item_count, memory_mb = len(self._cache), self._current_memory / (1024 * 1024)
+            item_count, memory_mb = len(self._cache), self._current_tracked_bytes / (1024 * 1024)
 
         for evicted_key, forced in evictions:
             _cache_trace("Hard-cap eviction overrode protection: %s" if forced
@@ -234,7 +231,6 @@ class ImageCache:
         with self._lock:
             if key in self._cache:
                 retired_image = self._cache.pop(key)
-                self._current_memory -= self._tracked_size(retired_image)
                 self._current_tracked_bytes -= self._tracked_bytes_by_key.pop(key, 0)
                 self._resource_metadata_by_key.pop(key, None)
                 self._protected_keys.discard(key)
@@ -250,7 +246,6 @@ class ImageCache:
             count = len(self._cache)
             retired_images.extend(self._cache.values())
             self._cache.clear()
-            self._current_memory = 0
             self._tracked_bytes_by_key.clear()
             self._resource_metadata_by_key.clear()
             self._protected_keys.clear()
@@ -263,21 +258,11 @@ class ImageCache:
         with self._lock:
             return len(self._cache)
     
-    def memory_usage(self) -> int:
-        """Get exact logical retained image bytes."""
-        with self._lock:
-            return self._current_memory
-    
     def memory_usage_mb(self) -> float:
         """Get exact logical retained image bytes in MiB."""
         with self._lock:
-            return self._current_memory / (1024 * 1024)
+            return self._current_tracked_bytes / (1024 * 1024)
     
-    def tracked_memory_usage(self) -> int:
-        """Return exact logical bytes tracked for current cache entries."""
-        with self._lock:
-            return self._current_tracked_bytes
-
     def get_accounting_snapshot(self):
         """Return an immutable, detached snapshot of logical cache resources."""
         with self._lock:
@@ -306,7 +291,7 @@ class ImageCache:
         """
         with self._lock:
             item_count = len(self._cache)
-            memory_mb = self._current_memory / (1024 * 1024)
+            memory_mb = self._current_tracked_bytes / (1024 * 1024)
             max_memory_mb = self.max_memory_bytes / (1024 * 1024)
             total_accesses = self._hit_count + self._miss_count
             hit_rate = (self._hit_count / total_accesses * 100.0) if total_accesses > 0 else 0.0
@@ -362,7 +347,6 @@ class ImageCache:
             key = next(iter(self._cache))
         img = self._cache.pop(key)
         tracked_bytes = self._tracked_bytes_by_key.pop(key, 0)
-        self._current_memory -= self._tracked_size(img)
         self._current_tracked_bytes -= tracked_bytes
         self._resource_metadata_by_key.pop(key, None)
         self._evict_count += 1

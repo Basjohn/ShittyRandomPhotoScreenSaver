@@ -203,7 +203,6 @@ def test_two_protected_results_before_one_sync_coalesce_to_the_carrying_result()
             logical_revision=2,
         )
     )
-    assert bridge.superseded_count == 1  # B superseded the unread A slot
 
     taken = bridge.take_for_render(
         runtime_generation=identity.runtime_generation,

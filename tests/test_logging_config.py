@@ -350,7 +350,7 @@ def test_diagnostic_build_enables_every_family_beside_frozen_executable(
     assert logger_mod.get_log_dir() == expected
     rotating = [
         handler
-        for handler in logger_mod.get_logging_output_handlers()
+        for handler in logger_mod._ACTIVE_LOGGING_CONTROLLER.output_handlers
         if isinstance(handler, RotatingFileHandler)
     ]
     assert rotating
@@ -397,7 +397,6 @@ def test_diagnostic_build_enables_every_family_beside_frozen_executable(
     assert logger_mod.is_cache_logging_enabled() is True
     assert logger_mod.is_steam_logging_enabled() is True
     assert logger_mod.is_feeds_logging_enabled() is True
-    assert logger_mod.is_studio_logging_enabled() is True
     assert {
         "screensaver.log",
         "screensaver_verbose.log",
@@ -595,7 +594,7 @@ def test_script_mode_retains_main_log_only_without_diagnostic_flags(
     logger_mod.setup_logging()
     handlers = [
         handler
-        for handler in logger_mod.get_logging_output_handlers()
+        for handler in logger_mod._ACTIVE_LOGGING_CONTROLLER.output_handlers
         if isinstance(handler, RotatingFileHandler)
     ]
 

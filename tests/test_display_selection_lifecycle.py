@@ -101,7 +101,6 @@ def test_suspended_engine_has_no_queue_retry_workers_or_watchdog(qt_app, monkeyp
         engine._start_rss_background_refresh_if_needed()
         engine._background_refresh_rss()
         engine._schedule_startup_first_image_retry()
-        engine._schedule_prefetch()
         assert engine.start()
         assert engine._show_next_image() is False
         assert engine._admit_monitor_replay_image(object()) is False

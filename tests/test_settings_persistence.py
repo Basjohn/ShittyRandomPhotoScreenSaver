@@ -13,7 +13,6 @@ from core.settings.json_store import JsonSettingsStore
 from core.settings.persistence import (
     OrderedSettingsPersistence,
     flush_and_close_settings_persistence,
-    flush_settings_persistence,
     get_settings_persistence,
 )
 from core.settings.settings_manager import SettingsManager
@@ -536,7 +535,7 @@ def test_one_process_writer_serializes_distinct_profile_paths(tmp_path: Path) ->
     first.sync()
     second.sync()
 
-    assert flush_settings_persistence(timeout=2.0) is True
+    assert first.sync(wait=True, timeout=2.0) and second.sync(wait=True, timeout=2.0)
     assert _read_value(Path(first.fileName()), "profile", "name") == "first"
     assert _read_value(Path(second.fileName()), "profile", "name") == "second"
     assert get_settings_persistence() is controller

@@ -3,7 +3,7 @@
 The production owner replays a shipped clip for every mode with its logical mailbox replaced by ``PacketMailbox``:
 every frame then crosses a real shared-memory triple buffer through the exact codec, and the published frame digests
 equal the in-process mailbox's. The mailbox keeps the in-process contract: latest wins, superseded states counted,
-one wake per empty -> populated edge, protected edges survive skipped frames, a retired generation never leaks."""
+one wake per empty -> populated edge, protected edges survive skipped frames."""
 from dataclasses import dataclass, field
 
 import pytest
@@ -152,9 +152,7 @@ def test_one_wake_per_empty_to_populated_edge(mailbox):
     assert len(wakes) == 2
 
 
-def test_a_retired_generation_never_reaches_its_replacement(mailbox):
-    mailbox.publish(_Frame(1.0), generation=5)
-    assert mailbox.take_for_generation(6) is None and mailbox.take() is None   # consumed and dropped
+def test_a_cleared_mailbox_hands_nothing_out(mailbox):
     mailbox.publish(_Frame(2.0), generation=6)
     mailbox.clear()
     assert mailbox.take() is None

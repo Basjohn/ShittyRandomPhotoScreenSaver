@@ -81,7 +81,7 @@ def test_visualizer_owner_join_timeout_is_not_reported_as_retired() -> None:
         engine_factory=lambda _bar_count: object(),
     )
     logical = _RetryableUnjoinedRuntime()
-    owner.controller.adopt_logical_runtime(logical)  # type: ignore[arg-type]
+    owner.controller._logical_runtime = logical  # type: ignore[assignment]
 
     try:
         first_result = owner.retire()
@@ -114,7 +114,7 @@ def test_visualizer_owner_stop_exception_is_not_swallowed() -> None:
         engine_factory=lambda _bar_count: object(),
     )
     logical = _ExplodingRuntime()
-    owner.controller.adopt_logical_runtime(logical)  # type: ignore[arg-type]
+    owner.controller._logical_runtime = logical  # type: ignore[assignment]
 
     with pytest.raises(Exception):
         owner.retire()

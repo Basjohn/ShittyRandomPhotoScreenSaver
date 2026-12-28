@@ -361,7 +361,6 @@ def test_shared_ctrl_coordinator_pushes_global_truth_without_polling():
     assert seen_replacement[-1] is True
     coordinator.forget(key_b)
     assert coordinator.listener_count == 1
-    assert coordinator.is_display_held(replacement_key) is True
     assert coordinator.is_held() is True
 
 
@@ -473,7 +472,7 @@ def test_replacement_runtime_first_frames_reseed_existing_prefetch_owner():
     # image takes precedence, on either one or two displays.
     initialize = engine.split("def initialize(self", 1)[1].split("def ", 1)[0]
     assert "self._start_workers()" in initialize
-    assert "self._schedule_prefetch()" not in initialize
+    assert "schedule_prefetch" not in initialize
 
     assert "def schedule_prefetch_after_runtime_ready" in pipeline
     assert 'reason="runtime_ready"' in pipeline

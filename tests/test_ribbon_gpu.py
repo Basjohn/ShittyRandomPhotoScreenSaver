@@ -5,8 +5,7 @@ import pytest
 from tools.gl_error_policy import disable_per_call_gl_error_checking
 disable_per_call_gl_error_checking()
 from OpenGL import GL as gl
-from core.ribbon_geometry import PathSample
-from core.ribbon_packet import pack_ribbons
+from tests.test_ribbon_ring import PathSample, pack_ribbons, strip_frames
 from core.settings.framed_camera import perspective_matrix
 from core.ribbon_geometry import BOW_STATIONS, BOW_STRIPS
 from tools.gl_reference import gl_query
@@ -288,7 +287,6 @@ def test_context_reactivation_recomputes_larger_alignment_budget(qt_app, monkeyp
 
 def test_native_wrapped_ring_renders_like_the_stateless_oracle(qt_app):
     import math
-    from core.ribbon_frames import strip_path
     from core.ribbon_ring import RibbonRing
     # Dyadic positions keep both packets' float32 locals exact, so any pixel difference is ring addressing.
     points = [(i/16 - 2, round(math.sin(i*.6)*32)/64, -10.) for i in range(40)]
@@ -297,7 +295,7 @@ def test_native_wrapped_ring_renders_like_the_stateless_oracle(qt_app):
         ring.append(i/8, [point], .125)
     tangents = [np.subtract(points[1], points[0])] + [np.subtract(b, a) for a, b in zip(points, points[1:])]
     samples = [PathSample(i/8, p, .125) for i, p in enumerate(points)]
-    anchor = strip_path(samples, tangents)[-17].frame
+    anchor = strip_frames(samples, tangents)[-17]
     oracle = pack_ribbons([(samples[-16:], tangents[-16:], anchor)], subdivisions=4)
     packet = ring.packet()
     assert np.frombuffer(packet.payload, np.float32)[4+1] != 0  # ring start is mid-buffer

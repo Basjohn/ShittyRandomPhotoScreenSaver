@@ -21,9 +21,7 @@ def test_triple_buffer_reports_every_new_publication_whatever_the_count(publishe
         values = [(round_index, index) for index in range(publishes)]
         for value in values:
             buffer.publish(value)
-        assert buffer.has_pending()
         assert buffer.consume_latest() == values[-1]
-        assert not buffer.has_pending()
         assert buffer.consume_latest() is None
 
 

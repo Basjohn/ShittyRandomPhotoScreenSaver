@@ -128,11 +128,6 @@ def _beat_cells(key, choose):
     return cells
 
 
-def reset_beat_star_choices() -> None:
-    """Forget every beat's chosen stars (a new scene: mode activation, terrain change, tests)."""
-    _BEAT_CELLS.clear()
-
-
 def _choose_beat_cells(seed, view, eye, terrain, body):
     cells = []
     for i in range(3):

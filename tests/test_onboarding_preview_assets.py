@@ -215,9 +215,10 @@ def test_spectrum_preview_crosses_the_logical_capture_seam_with_its_settings(mon
                 "spectrum_unique_colors": True, "spectrum_rainbow_fill": False, "spectrum_rainbow_border": True}
     model = VisualizerSettings.from_mapping(settings, apply_preset_overlay=False)
     expected_count = model.resolve_bar_count("spectrum")
-    expected_fill = tuple(model.resolve_bar_fill_color("spectrum"))
-    expected_border = tuple(model.resolve_bar_border_color("spectrum"))
-    assert model.resolve_bar_border_opacity("spectrum") == 1.0  # the frozen copy keeps the colour's own alpha
+    expected_fill = tuple(model._resolve_mode_value_with("spectrum", "bar_fill_color"))
+    expected_border = tuple(model._resolve_mode_value_with("spectrum", "bar_border_color"))
+    # The frozen copy keeps the colour's own alpha.
+    assert model._resolve_mode_value_with("spectrum", "bar_border_opacity") == 1.0
     calls = []
     production_capture = logical_frame_capture.capture_visualizer_logical_frame
 

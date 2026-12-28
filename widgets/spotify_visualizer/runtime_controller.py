@@ -564,12 +564,6 @@ class VisualizerRuntimeController:
             observer()
 
     @property
-    def presentation_physical_viewport_extent(self) -> tuple[float, float]:
-        """Physical CUSTOM viewport extent before content orientation."""
-
-        return self.presentation_layout_metrics[0]
-
-    @property
     def presentation_content_rotation_quarters(self) -> int:
         """Effective quarter-turn token for the current mode presentation."""
 
@@ -871,23 +865,6 @@ class VisualizerRuntimeController:
     @property
     def logical_runtime(self) -> VisualizerLogicalRuntime | None:
         return self._logical_runtime
-
-    def adopt_logical_runtime(
-        self,
-        runtime: VisualizerLogicalRuntime | None,
-    ) -> None:
-        """Adopt a preconstructed runtime used by diagnostic harnesses.
-
-        Production starts through :meth:`start_logical_runtime`; this narrow
-        seam keeps production-shaped diagnostics working without giving
-        presentation code ownership of the runtime lifecycle.
-        """
-
-        with self._lock:
-            current = self._logical_runtime
-            if current is not None and current is not runtime and current.is_running():
-                raise RuntimeError("cannot replace a running visualizer runtime")
-            self._logical_runtime = runtime
 
     @property
     def logical_present_pending(self) -> bool:

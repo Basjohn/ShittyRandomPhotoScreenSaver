@@ -5,7 +5,6 @@ Tests cover:
 - Supervisor lifecycle (start/stop/restart)
 - Health monitoring (heartbeat, missed heartbeat threshold)
 - Message schema validation
-- Shared memory header serialization
 - Worker state transitions
 """
 import queue
@@ -16,8 +15,6 @@ import pytest
 from core.process.types import (
     HealthStatus,
     MessageType,
-    RGBAHeader,
-    SharedMemoryHeader,
     WorkerMessage,
     WorkerResponse,
     WorkerState,
@@ -219,86 +216,6 @@ class TestWorkerResponse:
         assert restored.success == original.success
         assert restored.shm_handle == original.shm_handle
         assert restored.processing_time_ms == original.processing_time_ms
-
-
-class TestSharedMemoryHeader:
-    """Tests for SharedMemoryHeader serialization."""
-    
-    def test_header_creation(self):
-        """Test creating a shared memory header."""
-        header = SharedMemoryHeader(
-            handle="shm_test_123",
-            size_bytes=1024 * 1024,
-            producer_pid=12345,
-            generation=1,
-        )
-        assert header.handle == "shm_test_123"
-        assert header.size_bytes == 1024 * 1024
-        assert header.producer_pid == 12345
-        assert header.generation == 1
-        assert header.valid is True
-    
-    def test_header_serialization(self):
-        """Test header to_bytes and from_bytes."""
-        original = SharedMemoryHeader(
-            handle="test_handle",
-            size_bytes=2048,
-            producer_pid=9999,
-            generation=42,
-            valid=True,
-        )
-        
-        data = original.to_bytes()
-        assert len(data) == SharedMemoryHeader.HEADER_SIZE
-        
-        restored = SharedMemoryHeader.from_bytes(data)
-        assert restored.handle == original.handle
-        assert restored.size_bytes == original.size_bytes
-        assert restored.producer_pid == original.producer_pid
-        assert restored.generation == original.generation
-        assert restored.valid == original.valid
-
-
-class TestRGBAHeader:
-    """Tests for RGBAHeader serialization."""
-    
-    def test_rgba_header_creation(self):
-        """Test creating an RGBA header."""
-        header = RGBAHeader(
-            handle="rgba_test",
-            size_bytes=1920 * 1080 * 4,
-            producer_pid=12345,
-            generation=1,
-            width=1920,
-            height=1080,
-            stride=1920 * 4,
-            format="RGBA8",
-        )
-        assert header.width == 1920
-        assert header.height == 1080
-        assert header.format == "RGBA8"
-    
-    def test_rgba_header_serialization(self):
-        """Test RGBA header to_bytes and from_bytes."""
-        original = RGBAHeader(
-            handle="rgba_shm",
-            size_bytes=3840 * 2160 * 4,
-            producer_pid=5678,
-            generation=10,
-            width=3840,
-            height=2160,
-            stride=3840 * 4,
-            format="RGBA8",
-        )
-        
-        data = original.to_bytes()
-        assert len(data) == RGBAHeader.HEADER_SIZE
-        
-        restored = RGBAHeader.from_bytes(data)
-        assert restored.width == original.width
-        assert restored.height == original.height
-        assert restored.stride == original.stride
-        assert restored.format == original.format
 
 
 class TestHealthStatus:

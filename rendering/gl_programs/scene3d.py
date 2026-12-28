@@ -751,53 +751,8 @@ def scene3d_trail_ghosts(progress: float, duration_ms: float) -> tuple[tuple[flo
                  for age in range(count, 0, -1))
 
 
-# ---- The CPU's side of the hash and the vectors (the other functions' copies: tests/test_scene3d_glsl_mirrors.py) ----
-
-_MASK32 = 0xFFFFFFFF
+# The functions' copies in Python: tests/_scene3d_maths.py, tests/test_scene3d_glsl_mirrors.py.
 Vec3 = tuple[float, float, float]
-
-
-def _mix_bits(x: int) -> int:
-    x &= _MASK32
-    x ^= x >> 16
-    x = (x * 0x7FEB352D) & _MASK32
-    x ^= x >> 15
-    x = (x * 0x846CA68B) & _MASK32
-    x ^= x >> 16
-    return x
-
-
-def scene3d_random(key: int, salt: int, seed: int) -> float:
-    """CPU mirror of ``sceneRandom`` (exact 32-bit integer arithmetic)."""
-    inner = _mix_bits((seed * 0x85EBCA6B + salt) & _MASK32)
-    return _mix_bits(((key * 0x9E3779B9) & _MASK32) ^ inner) / 4294967295.0
-
-
-def _dot(a: Vec3, b: Vec3) -> float:
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-
-
-def _cross(a: Vec3, b: Vec3) -> Vec3:
-    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
-
-
-def _normalize(a: Vec3) -> Vec3:
-    length = math.sqrt(_dot(a, a))
-    return (a[0] / length, a[1] / length, a[2] / length)
-
-
-def _smoothstep(edge0: float, edge1: float, value: float) -> float:
-    t = max(0.0, min(1.0, (value - edge0) / (edge1 - edge0)))
-    return t * t * (3.0 - 2.0 * t)
-
-
-def _mix(a: Vec3, b: Vec3, t: float) -> Vec3:
-    return tuple(x + (y - x) * t for x, y in zip(a, b))
-
-
-def _apply(matrix: tuple[float, ...], vector: tuple[float, float, float, float]) -> list[float]:
-    # Column-major 4x4, as Qt/OpenGL uniforms.
-    return [sum(matrix[column * 4 + row] * vector[column] for column in range(4)) for row in range(4)]
 
 
 # ---- std140 uniform blocks (pure layout) ----
