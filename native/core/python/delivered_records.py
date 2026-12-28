@@ -7,12 +7,14 @@ shipped clip, the route's deliveries written to ``folder``, and returns one entr
 key, the index among them, the record, the card the route handed the item, its settings and target sizes, and the
 program variant. A Spectrum entry's card carries its settings (``card["settings"]``, as ``spectrum_check`` places it);
 a generic mode's entry holds the delivered card as both ``card`` and ``shown`` (``native_stream_player``'s entry).
-``save`` and ``load`` keep the entries for another API's child (the OpenGL child delivers them).
+The route hosts a window on the core's device, so it runs in a process of its own (this file as a program): the caller
+has a core and an instance already. ``save`` and ``load`` keep the entries for another API's child.
 """
 from __future__ import annotations
 
 import base64
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -59,7 +61,27 @@ def entries_of(mode: str, folder: Path, key: str, switch_input: int | None = Non
 def delivered(mode: str, folder: Path, runs: tuple[str, ...] = ("",), seconds: float = SECONDS) -> list[dict]:
     """The entries of ``mode``'s runs (``conventions_identity.mode_runs`` key suffixes; "" the mode's variant a), each
     run's deliveries written under ``folder``. Refused when a run delivers no record."""
+    made = Path(folder) / f"{mode}_records.json"
+    made.unlink(missing_ok=True)
+    asked = json.dumps({"mode": mode, "folder": str(folder), "runs": list(runs), "seconds": seconds, "made": str(made)})
+    done = subprocess.run([sys.executable, __file__, asked], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                          errors="replace")
+    if done.returncode or not made.is_file():
+        raise RuntimeError(f"{mode}: the route delivered nothing: {(done.stderr or done.stdout)[-1500:]}")
+    return load(made)
+
+
+def _deliver(mode: str, folder: str, runs: list[str], seconds: float, made: str) -> None:
+    from rendering.quick.bootstrap import configure_quick_graphics
+
+    configure_quick_graphics(reason="delivered-records")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication(sys.argv[:1])
+    from tools.tool_backend import start_tool_backend
     from tools.visualizer_replay import native_record_identity as nri
+
+    start_tool_backend()
 
     entries: list[dict] = []
     for suffix in runs:
@@ -70,7 +92,8 @@ def delivered(mode: str, folder: Path, runs: tuple[str, ...] = ("",), seconds: f
         if not found:
             raise RuntimeError(f"{key}: the route delivered no record before the mode switch")
         entries += found
-    return entries
+    save(Path(made), entries)
+    del app
 
 
 def save(path: Path, entries: list[dict]) -> None:
@@ -82,3 +105,7 @@ def save(path: Path, entries: list[dict]) -> None:
 def load(path: Path) -> list[dict]:
     rows = json.loads(Path(path).read_text(encoding="utf-8"))
     return [dict(row, record=base64.b64decode(row["record"])) for row in rows]
+
+
+if __name__ == "__main__":
+    _deliver(**json.loads(sys.argv[1]))

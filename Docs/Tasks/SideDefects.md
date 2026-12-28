@@ -42,6 +42,12 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       `native/core/shaders/defocus_gather.frag` (its fine taps, which read the full size, and the share of the wide ones
       from the smaller copy). First prove which of the two, by switching each off. Owner: the builder of the cores, with
       a build of the core that is due anyway.
+- [ ] **A control of the post stages' check no longer sees its fault (28 Dec).** `post_stage_check.py`, round
+      `barriers`: with `skip_read_chain` on, the validation layer must report a write after a read, and reports nothing.
+      It did at ABI 82 (21 Dec, eight times) and does not at ABI 99. Either the near layer is no longer read in two
+      shader stages of one pass, then `chainShaderReads` in `mode_content.cpp` is a barrier for nothing and goes with
+      its switch; or the case no longer draws the defocus pass, then it gets one that does. Owner: the builder of the
+      stepped ring.
 - [ ] **A Studio slider that sets a pace throws the pattern once after a long run.**
       Where a pace comes from a setting (Extruded Bubble's surface way, light width, path length), a new value applies
       to the whole way gone so far, so the pattern jumps while the slider moves. Cure: keep the way gone at a change and

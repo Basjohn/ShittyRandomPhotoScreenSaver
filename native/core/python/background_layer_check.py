@@ -215,6 +215,11 @@ class Scene:
             raise RuntimeError("the upload jobs did not finish within 20 s")
         self.frames(2)
         deadline = time.monotonic() + 10.0
+        # A device just made compiles the layer's pipelines on threads of their own: that takes time, not frames.
+        while time.monotonic() < deadline and str(self.mode_state().get("last_reason") or "").startswith("warming:"):
+            time.sleep(0.002)
+            self.layer.mode.update()
+            self.frames(1)
         while self.layer is not None and self.layer.mode is not None and time.monotonic() < deadline:
             if not self.layer.mode.composite.state().get("fading"):
                 break
