@@ -1109,15 +1109,21 @@ class TestWidgetsTab:
 
             tab._widget_section_descriptors = (
                 SimpleNamespace(
+                    section_id="a",
                     can_load_for_owner=lambda owner: True,
+                    persisted_widget_keys=(),
                     resolve_loader=lambda: _loader_a,
                 ),
                 SimpleNamespace(
+                    section_id="b",
                     can_load_for_owner=lambda owner: False,
+                    persisted_widget_keys=(),
                     resolve_loader=lambda: _loader_b,
                 ),
                 SimpleNamespace(
+                    section_id="c",
                     can_load_for_owner=lambda owner: True,
+                    persisted_widget_keys=(),
                     resolve_loader=lambda: None,
                 ),
             )
