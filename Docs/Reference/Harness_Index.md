@@ -51,9 +51,9 @@ Every tool writes evidence and scratch through one owner, `tools/artifact_paths.
   size and age and, with `--apply`, deletes runs older than the age whose process has exited. It only reports (never
   deletes) PNG frame sequences (12 or more numbered frames in one folder), WebPs over 10 MB and `profile/` folders under
   `evidence/` or `webp/`. The lead runs it at milestones; nothing schedules it. Nothing deletes `logs/`. **Protected,
-  never deleted by any cleanup:** `D:\Temp\Scratch\SRPSS\fast_proof\transition_references` (the transition pictures four
-  checks read) and every accepted `native_render_parity.json` (`artifact_paths.is_protected`; `prune-scratch` refuses to
-  delete either).
+  never deleted by any cleanup:** every accepted `native_render_parity.json` (`artifact_paths.is_protected`;
+  `prune-scratch` refuses to delete it). `D:\Temp\Scratch\SRPSS\fast_proof\transition_references` (3.2 GB, the retired
+  OpenGL stage's transition pictures) is read by nothing any more; it stays until the operator says otherwise.
 - **What must outlive every cleanup** lies outside `.artifacts`, in `D:\SRPSS_Keep` (`artifact_paths.KEEP_ROOT`): copies
   of the operator's profiles, approved pictures, collected songs, audio test sets. No cleanup looks there; a run copies
   a profile out first and never writes into it.
@@ -288,6 +288,8 @@ rules for them: TestSuite 6.4 and Visualizer_Proofs section 10. `tools/music_rec
 | Ordinary widget pixels and resize geometry | `-m tools.ordinary_widget_resize_capture --output <scratch dir>` (a real window on the main screen: the lead only) |
 | Deterministic replay floors | `-m pytest tests/test_visualizer_replay.py`; `-m tools.visualizer_replay` |
 | Reactivity on real recordings, per mode | `-m tools.visualizer_replay.mode_audit`, `sphere_ramp`, `sphere_zones`, `light_flicker`, `mode_load` |
+| Every transition still draws the picture it drew | `tools/visualizer_replay/transition_keys.py check` (seconds) |
+| Every level of the backdrop pyramid still holds what it held | `tools/visualizer_replay/backdrop_keys.py check` (seconds) |
 | Two trees draw the same pictures of a preset from any view | `tools/visualizer_replay/same_pictures.py` (with `pixel_keys.py`) |
 | Voxel Sphere golden visuals | `-m tools.visualizer_replay.sphere_golden` |
 | Bubble radius judder, by production-object identity (negative control: instant release) | `-m tools.visualizer_replay.bubble_judder --compare-release --px-per-unit 300 --min-px 0.5 --report <path>` (`--fixtures --frozen` for committed evidence) |

@@ -5,8 +5,7 @@ contract D3 in `Docs/Future_Work/Native_Core_P3_Decisions.md`, "Residency and re
 `tests/test_extruded_bubble_drift_solver.py` (failed allocation, dispatch raise at a geometry edit, a carried history
 whose target allocation fails, a handoff whose fence wait fails, a drift output that cannot be allocated),
 `tests/test_extruded_bubble_drift_gpu.py::test_a_drift_program_that_fails_to_compile_is_logged_once_and_the_mode_draws_without_drift`
-and `tests/test_scene3d_resources.py::test_a_program_that_fails_to_compile_is_cached_logged_once_and_settles_the_warm_up`;
-each red on the code before its fix.
+and, until its class went on 28 Dec 2026, `tests/test_scene3d_resources.py`; each red on the code before its fix.
 
 ## Symptom
 

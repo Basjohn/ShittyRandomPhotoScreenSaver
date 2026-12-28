@@ -5,7 +5,7 @@ D15; N5.1 Bubble), through ``rendering.native``: the item's contract, with the r
 The records are the product route's own (``delivered_records``: Bubble's span of the parity script on the shipped clip,
 GPU-free, the deliveries ``native_record_identity.py`` writes). The block, the drawn pixels and Vulkan against OpenGL
 (rule (b), ``VULKAN_RULE_B``) are judged by the stored baselines (``tools/visualizer_replay/reactivity_store.py``,
-layers L and P, through ``native_stream_player.py``); the Python renderer they were once compared with is gone, and
+layer L) and the pixel keys (``pixel_keys.py``); the Python renderer they were once compared with is gone, and
 the block and pixel rounds with it.
 
 Bubble's pieces here serve ``native_stream_player.py`` and ``bubble_cost_matrix.py`` as well: ``program_item`` (the

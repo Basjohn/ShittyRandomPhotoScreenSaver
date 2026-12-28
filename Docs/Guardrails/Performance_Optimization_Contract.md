@@ -496,10 +496,8 @@ ready wait, supervisor `shutdown()` aborts the wait, and the engine stops the su
 ### OpenGL state reads
 
 Every `glGet*`, `glIsEnabled*` and `glGetUniformLocation` is a round trip to the driver thread (about 20 us quiet,
-milliseconds with the CPU saturated) while the GPU idles. Code that still reads GL state (the references under
-`tools/gl_reference/`) reads through `gl_query.py`, looks uniform locations up once per program, and lets an owned frame
-use `restore=False` (`Docs/Reference/Scene3D_Resources.md`, "Owned frames";
-`tests/test_waveform_render_thread_queries.py`).
+milliseconds with the CPU saturated) while the GPU idles. Only tools and tests
+still do it.
 
 **No readback in the product.** Nothing the product draws or computes on the GPU is read back to the CPU, and no
 frame waits on a fence for it (the native core's rule, `Docs/Future_Work/Native_Core_P3_Decisions.md` D5's "What a

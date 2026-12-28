@@ -25,8 +25,8 @@ from rendering.gl_programs.conventions import (
     conventions_block,
     front_face_clockwise,
 )
-from rendering.gl_programs.scene3d import SCENE3D_COMPUTE_BLOCK_BINDING, SCENE3D_CONVENTIONS_BLOCK_BINDING
-from tools.gl_reference.uniforms import SCENE3D_UNIFORM_BINDING
+from rendering.gl_programs.scene3d import (SCENE3D_COMPUTE_BLOCK_BINDING, SCENE3D_CONVENTIONS_BLOCK_BINDING,
+                                           SCENE3D_FRAME_BLOCK_BINDING)
 
 _QUICK_MATRIX = (2 / 640, 0, 0, 0, 0, -2 / 360, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1)   # Quick's item matrix: Y down
 _MIRRORED = (-2 / 640, 0, 0, 0, 0, -2 / 360, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1)
@@ -69,7 +69,7 @@ def test_the_include_bakes_for_every_shipped_target(tmp_path):
 def test_the_block_has_one_reserved_binding_no_other_resource_takes():
     from tools.vulkan_shader_readiness import discover
 
-    assert SCENE3D_CONVENTIONS_BLOCK_BINDING not in (SCENE3D_UNIFORM_BINDING, SCENE3D_COMPUTE_BLOCK_BINDING)
+    assert SCENE3D_CONVENTIONS_BLOCK_BINDING not in (SCENE3D_FRAME_BLOCK_BINDING, SCENE3D_COMPUTE_BLOCK_BINDING)
     declaration = re.compile(rf"binding\s*=\s*{SCENE3D_CONVENTIONS_BLOCK_BINDING}\b")
     block_line = next(line for line in SRPSS_CONVENTIONS_GLSL.splitlines() if declaration.search(line))
     assert len(declaration.findall(SRPSS_CONVENTIONS_GLSL)) == 1

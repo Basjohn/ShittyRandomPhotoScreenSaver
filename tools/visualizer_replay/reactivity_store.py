@@ -1,31 +1,23 @@
 """The stored reactivity baselines (``Docs/Guides/Visualizer_Proofs.md`` section 10): per accepted run of
-a mode, layer L's per-input digests and layer P's per-frame pixel hashes per backend, from native-only runs, kept
+a mode, layer L's per-input digests from native-only runs, kept
 compressed under ``tools/baselines/reactivity/`` (never shipped: no build or installer script names ``tools``).
 
-Written and read by the two tools that make the digests, never by a tool of its own:
+Written and read by the tool that makes the digests: ``native_record_identity.py --store capture|compare`` (the
+product's owner ticks, its route delivers to a recording core, and the native module packs the blocks; ``--stored``
+selects declared material and refuses unselected windows). Pixels are not stored here: a mode's picture is judged by
+its pixel keys (``pixel_keys.py``).
 
-- layer L: ``native_record_identity.py --store capture|compare`` (the product's
-  owner ticks, its route delivers to a recording core, and the native module packs the blocks; ``--stored`` selects
-  declared material and refuses unselected windows; acceptance P awaits adapter provenance);
-- layer P: ``native_stream_player.py --store capture|compare`` (the delivery stream drawn by the native item alone,
-  hashes only, on each API; started by the former per run).
-
-**Layout.** One file per mode and layer, and per backend for P: ``<mode>_L.json.xz``, ``<mode>_P_<api>.json.xz``
-(LZMA/xz over one JSON document). Acceptance ``runs`` use ``material_key`` (role, recording, window and run),
+**Layout.** One file per mode, ``<mode>_L.json.xz`` (LZMA/xz over one JSON document). Acceptance ``runs`` use
+``material_key`` (role, recording, window and run),
 each with the module that made it (``abi``, ``commit``, ``sha256``) and its take length. A run's columns are one hex
 string each, ``DIGEST_BYTES`` per input (BLAKE2b, truncated; an input the native path does not draw holds zeros):
 
-- L: ``record`` (the record the core holds), ``settings`` (the settings JSON the core is given), ``card`` (the card,
-  the target sizes and the program variant), ``blocks`` (every pass's packed block, in program order, from the
-  module's GPU-free packer) and, for a mode with a geometry arena, ``geometry`` (the arena writes made for the input);
-- P: ``hashes`` (each frame's readback); an OpenGL multisampled run also ``repeat`` (a second "before" run, its
-  noise floor: OpenGL's multisampled translucent blends differ by a level between identical runs on this driver).
+``record`` (the record the core holds), ``settings`` (the settings JSON the core is given), ``card`` (the card,
+the target sizes and the program variant), ``blocks`` (every pass's packed block, in program order, from the
+module's GPU-free packer) and, for a mode with a geometry arena, ``geometry`` (the arena writes made for the input).
 
-**Compare.** Byte identity on L and on every P run that is single-sampled or on Vulkan. An OpenGL multisampled run is
-judged against its stored floor: a frame passes when its hash is either stored run's; the frames that match neither
-may number at most twice the floor's (the frames where the two stored runs differ), the guide's 2x margin. The pixel
-levels of the guide's rule need the before pixels, which the store does not keep: a run past its floor is a change.
-Each run reports its first differing input or frame and the count; a run with a different input count fails.
+**Compare.** Byte identity. Each run reports its first differing input and the count; a run with a different input
+count fails.
 
 **Re-baselining** is a lead decision, recorded with its reason in ``reason`` (``--reason``) and in the guide.
 
@@ -59,21 +51,7 @@ UNNAMED_NOT_JUDGED = ("settings", "card", "blocks")
 NOT_JUDGED_WHY = "the capture predates names (Visualizer_Proofs.md 10): reported, not judged"
 RECORD_LAYOUT_WHY = ("the record's layout gained or lost members since the capture (its response view's layout "
                      "fingerprint or schema id is not today's): reported, not judged until the capture is converted")
-#: The guide's margin over the two-run noise floor (OpenGL multisampled frames).
-FLOOR_MARGIN = 2
-#: Accepted speckle (the guide's section 9, "First capture determinism"): modes whose Vulkan draw does not repeat byte
-#: for byte at isolated frames, accepted by the operator and never chased. A P run of such a mode passes with at most
-#: ``frames`` differing frames when each is isolated (both neighbours equal): a reactivity change carries on over the
-#: frames after it, a speckle does not. Every other mode, and every wider difference, stays byte identity.
-ACCEPTED_SPECKLE = {
-    "waveform_ribbon": {"frames": 2, "why": "1 level at 2 pixels of single frames (input 1406 of the canonical take, "
-                        "about 1 play in 4); no synchronisation hazard under validation with shader accesses (8 Dec)"},
-}
 
-
-def speckle_frames(mode: str) -> int:
-    """The isolated differing frames ``mode``'s P runs may carry (``ACCEPTED_SPECKLE``); 0 for byte identity."""
-    return int(ACCEPTED_SPECKLE.get(mode, {}).get("frames", 0))
 
 # ------------------------------------------------------------------------------------------------- tiers and material
 # ``Docs/Guides/Visualizer_Proofs.md`` section 10. The recordings and their fixed windows (input
@@ -96,39 +74,16 @@ _TIER2_DECISION = ("Visualizer_Proofs.md section 10, 30 Nov 2026 (operator): sim
 #: The recorded decision for every mode below Tier 1 (a demotion is a lead/operator decision, never an agent's).
 TIER_DECISIONS: dict[str, str] = {mode: _TIER2_DECISION for mode, level in TIERS.items() if level == 2}
 
-#: Each tier's canonical full takes (60 s, cold from input 0) per layer. Tier 1: the three L takes and the Bubble-family
-#: P stress take; Tier 2: ``nightsolong_acousticsoft1`` (its regression history). A mode's other canonical take is a
-#: recorded lead/operator decision in ``CANONICAL_OVERRIDES``.
+#: Each tier's canonical full takes (60 s, cold from input 0). Tier 1: three; Tier 2: ``nightsolong_acousticsoft1`` (its
+#: regression history). A mode's other canonical take is a recorded lead/operator decision in ``CANONICAL_OVERRIDES``.
+#: "P" (stored pictures) is retired and nothing plays it, but it stays named here, in ``SENTINELS`` and in
+#: ``recordings.json``: a stored run's provenance holds its material whole, these layers included.
 CANONICAL: dict[int, dict[str, tuple[str, ...]]] = {
     1: {"L": ("human_heavy1", "nightsolong_acousticsoft1", "1985_loud1"), "P": ("human_heavy1",)},
     2: {"L": ("nightsolong_acousticsoft1",), "P": ("nightsolong_acousticsoft1",)},
 }
 CANONICAL_OVERRIDES: dict[str, dict[str, tuple[str, ...]]] = {}
 CANONICAL_SECONDS = 60.0
-
-#: Explicit admitted P definitions. Each capture starts a separate expanded production owner at input zero.
-#: Other modes remain diagnostic until independently admitted; no operator-desktop geometry is inferred.
-from tools.visualizer_replay.virtual_display import normalize as _expanded_presentation
-
-P_PRESENTATIONS = {"oscilloscope": _expanded_presentation(
-    {"display_pixels": [3840, 2160], "dpr": 1.0, "style": "default"}),
-    "extruded_spectrum": _expanded_presentation(
-        {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"}),
-    "waveform_ribbon": _expanded_presentation(
-        {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"}),
-    # Native expanded-owner controls admitted in guide 18.8-18.12; permanent reference gates stay separate.
-    "devcurve": _expanded_presentation(
-        {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"}),
-    "spectrum": _expanded_presentation(
-        {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"}),
-    "bubble": _expanded_presentation(
-        {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"}),
-    # All 384 High Neon tuples have observed native controls (guide 18.11).
-    "shockwave_grid": _expanded_presentation(
-        {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"}),
-    # Frozen EB fixture and four distinct branch controls have native proof (guide 18.12).
-    "extruded_bubble": _expanded_presentation(
-        {"display_pixels": [3840, 2160], "dpr": 1.5, "style": "default"})}
 
 FIXTURE_FOLDER = STORE / "settings"
 #: The frozen acceptance fixtures (section 8; never presets). A mode without one is fingerprinted on the code-defined
@@ -163,11 +118,11 @@ class Sentinel(tuple):
 
 _EB_SENTINEL_WINDOW = ("human_heavy1", "branch_sentinel")
 #: The short branch sentinels per mode. Extruded Bubble's replace its old 30 s runs on two songs (28 Nov, the lead's
-#: cut): variant b and the three materially distinct Choice offers (L and P: each changes the frame runtime or the
-#: packed values as well as pixels). Acceptance quality is High only (operator, 1 Dec); lower-quality captures
+#: cut): variant b and the three materially distinct Choice offers (each changes the frame runtime or the
+#: packed values). Acceptance quality is High only (operator, 1 Dec); lower-quality captures
 #: are outside this scope. Oscilloscope's Glow off changes both delivered fields and its native program.
 def _branch_sentinels(mode: str, window: tuple[str, str]) -> tuple[Sentinel, ...]:
-    """The mode's declared setting edges as L and P branch sentinels, named as their run without the colon."""
+    """The mode's declared setting edges as branch sentinels, named as their run without the colon."""
     from tools.visualizer_replay import pairwise_sets
 
     names = {"shockwave_grid": (pairwise_sets.neon_rows, pairwise_sets.neon_name),
@@ -430,7 +385,7 @@ def _es_variant_of_configuration(configuration) -> tuple:
     return variant_of(snapshot)
 
 
-#: ES's all-reachable partition is diagnostic; only material-required variants enter positive L/P admission.
+#: ES's all-reachable partition is diagnostic; only material-required variants enter positive admission.
 def _es_skipped_variants() -> dict[tuple, str]:
     from rendering.native.extruded_spectrum_program import pass_names
 
@@ -563,7 +518,7 @@ def uncovered_variants(mode: str) -> list[str]:
 
     A multi-program mode without an enumerator fails closed. Settings reachability
     alone does not admit missing material or establish per-pass draw coverage. ES's two transparent skipped
-    tuples are separately exposed by _es_skipped_variants and verified by CPU schema controls, never P baselines.
+    tuples are separately exposed by _es_skipped_variants and verified by CPU schema controls, never by stored runs.
     """
     from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
 
@@ -593,10 +548,6 @@ def _switch_names(mode: str) -> tuple[str, ...]:
             "extruded_spectrum": ("smooth edges (samples)", "bar fill", "reflection", "ghost", "cast shadow")}[mode]
 
 
-#: The acceptance P backend; routine OpenGL proof is retired for the new material.
-P_APIS: dict[str, tuple[str, ...]] = {mode: ("vulkan",) for mode in TIERS}
-
-
 def digest(*parts: bytes | str) -> str:
     """The stored digest of ``parts`` (each length-prefixed, so a boundary cannot move), hex."""
     h = hashlib.blake2b(digest_size=DIGEST_BYTES)
@@ -605,11 +556,6 @@ def digest(*parts: bytes | str) -> str:
         h.update(len(data).to_bytes(8, "little"))
         h.update(data)
     return h.hexdigest()
-
-
-def short(full_hex: str | None) -> str:
-    """A full pixel hash (the player's sha256) as stored: its first ``DIGEST_BYTES``; an undrawn frame, zeros."""
-    return ZERO if not full_hex else str(full_hex)[:2 * DIGEST_BYTES]
 
 
 def variant_label(run: str) -> str:
@@ -628,18 +574,18 @@ def material_key(item: dict) -> str:
 
 def select_material(mode: str, *, recording: str | None = None, window: str | None = None,
                     role: str | None = None, run: str | None = None, all_material: bool = False,
-                    layers: tuple[str, ...] = ('L',), manifest: dict | None = None) -> list[dict]:
+                    manifest: dict | None = None) -> list[dict]:
     """Resolve only declared material; unselected or ambiguous windows are never guessed."""
     if mode in DEFERRED_MODES:
         raise Refused(DEFERRED_MODES[mode])
-    items = [m for m in material(mode, manifest) if set(m['layers']) & set(layers)]
+    items = [m for m in material(mode, manifest) if 'L' in m['layers']]
     if not all_material:
         items = [m for m in items if m['recording'] == recording and m['window'] == window
                  and (role is None or m['role'] == role) and m['run'] == (run or '')]
         if len(items) != 1:
             raise Refused(f"material selection matched {len(items)} entries; name the recording, window, role and run")
     if not items:
-        raise Refused('no material is declared for the requested layers')
+        raise Refused('no material is declared for the mode')
     from tools import recording_corpus as corpus
     entries = corpus.admitted(manifest)
     for item in items:
@@ -658,13 +604,8 @@ def select_material(mode: str, *, recording: str | None = None, window: str | No
     return items
 
 
-def path(mode: str, layer: str, api: str | None = None, store: Path | None = None) -> Path:
-    if layer == "P" and (store is None or Path(store).resolve() == STORE):
-        raise Refused("pixels are not stored in the repository (Visualizer_Proofs.md 2): compare the tree before "
-                      "a change with the changed one, owner_render_parity.py --native-only --against")
-    folder = Path(store) if store is not None else STORE
-    name = f"{mode}_{layer}" if layer == "L" else f"{mode}_{layer}_{api}"
-    return folder / f"{name}.json.xz"
+def path(mode: str, store: Path | None = None) -> Path:
+    return (Path(store) if store is not None else STORE) / f"{mode}_L.json.xz"
 
 
 class StaleStore(ValueError):
@@ -738,23 +679,22 @@ def module_identity(info: dict, module_dir: Path | None) -> dict:
     return found
 
 
-def store_run(file: Path, *, mode: str, layer: str, api: str | None, key: str, entry: dict,
+def store_run(file: Path, *, mode: str, key: str, entry: dict,
               reason: str | None = None, side: str = "native", source_key: str | None = None,
               drawn_on: str | None = None) -> int:
     """Put one run into ``file`` (created if missing), replacing a run of the same key; the file's size. A file holds
-    one mode, layer, backend, side and source key (``check``)."""
+    one mode, side and source key (``check``)."""
     if side not in SIDES or (side == "python") != (source_key is not None):
         raise ValueError(f"side {side!r} with source key {source_key!r}: a python side needs its sources' key, "
                          "a native side has none")
     file = Path(file)
-    document = load(file) if file.is_file() else {"format": FORMAT, "mode": mode, "layer": layer, "api": api,
+    document = load(file) if file.is_file() else {"format": FORMAT, "mode": mode, "layer": "L", "api": None,
                                                     "side": side, "source_key": source_key,
                                                     "digest_bytes": DIGEST_BYTES, "runs": {}}
     if drawn_on is not None and not document.get("runs") and "drawn_on" not in document:
         document["drawn_on"] = drawn_on          # a new store's first run names the API its settings were drawn under
-    if document["mode"] != mode or document["layer"] != layer or document.get("api") != api:
-        raise ValueError(f"{file} holds {document['mode']} {document['layer']} {document.get('api')}, "
-                         f"not {mode} {layer} {api}")
+    if document["mode"] != mode or document["layer"] != "L":
+        raise ValueError(f"{file} holds {document['mode']} {document['layer']}, not {mode} L")
     check(document, side=side, source_key=source_key, drawn_on=drawn_on)
     entry = dict(entry, stored=time.strftime("%Y-%m-%d %H:%M:%S"))
     if reason:
@@ -843,51 +783,6 @@ def compare_l(stored: dict, columns: dict[str, list[str]], mode: str | None = No
     return result
 
 
-def isolated(differing: list[int]) -> bool:
-    """Whether no two of the sorted frame indices ``differing`` are neighbours (each one's neighbours are equal)."""
-    return all(b - a > 1 for a, b in zip(differing, differing[1:]))
-
-
-def compare_p(stored: dict, hashes: list[str], *, speckle: int = 0) -> dict:
-    """A native-only layer P run's frame hashes against its stored run: byte identity, or for an OpenGL
-    multisampled run (``repeat`` stored) the two-run floor with the guide's margin. ``speckle``
-    (``speckle_frames``): up to that many isolated differing frames are accepted speckle, reported and passed."""
-    old = split(stored["hashes"])
-    new = [short(h) if h is None or len(h) != 2 * DIGEST_BYTES else h for h in hashes]
-    repeat = split(stored["repeat"]) if stored.get("repeat") else None
-    result: dict = {"frames": [len(old), len(new)], "rule": "byte identity" if repeat is None else "noise floor"}
-    if repeat is None:
-        differing = [i for i, (a, b) in enumerate(zip(old, new)) if a != b]
-        result.update(first_differing_frame=differing[0] if differing else None, differing_frames=len(differing))
-        accepted = bool(differing) and len(differing) <= speckle and isolated(differing)
-        if speckle:
-            result.update(rule="byte identity, accepted speckle", speckle_allowed=speckle,
-                          accepted_speckle_frames=differing if accepted else [])
-        result["pass"] = (not differing or accepted) and len(old) == len(new) and any(h != ZERO for h in new)
-        return result
-    floor = sum(1 for a, b in zip(old, repeat) if a != b)
-    outside = [i for i, (a, b, c) in enumerate(zip(old, repeat, new)) if c != a and c != b]
-    differing = [i for i, (a, c) in enumerate(zip(old, new)) if a != c]
-    result.update(floor_frames=floor, allowed=FLOOR_MARGIN * floor, outside_floor=len(outside),
-                  first_outside_frame=outside[0] if outside else None, differing_frames=len(differing),
-                  first_differing_frame=differing[0] if differing else None)
-    result["pass"] = (len(outside) <= FLOOR_MARGIN * floor and len(old) == len(new)
-                      and any(h != ZERO for h in new))
-    # A floor whose margin covers every frame cannot fail: such a run is no judge (Vulkan's byte identity is).
-    result["vacuous"] = FLOOR_MARGIN * floor >= len(old)
-    return result
-
-
-def vacuous(stored_p: dict) -> bool:
-    """A stored OpenGL multisampled P run whose margin over its two-run floor covers every frame: it cannot fail, so
-    it judges nothing (``compare_p``'s ``vacuous``)."""
-    if not stored_p.get("repeat"):
-        return False
-    old = split(stored_p["hashes"])
-    floor = sum(1 for a, b in zip(old, split(stored_p["repeat"])) if a != b)
-    return FLOOR_MARGIN * floor >= len(old)
-
-
 #: A stored-baseline invocation estimated past this needs ``full`` (``--full``): the whole set runs once, at the end
 #: of an optimisation pass; a check during one is one take the change can touch.
 FULL_LIMIT_S = 600.0
@@ -901,11 +796,6 @@ class BackendMismatch(Refused):
     """A store drawn under the other graphics API than this run's (``check``'s ``drawn_on``)."""
 
 
-class NoJudge(Refused):
-    """A run that cannot judge anything: a backend outside the mode's ``P_APIS``, or a stored floor run that is
-    ``vacuous``."""
-
-
 class TooCostly(Refused):
     """Past ``FULL_LIMIT_S`` (or of unknown cost) without ``full``."""
 
@@ -914,123 +804,56 @@ def _stored_runs(file: Path) -> dict:
     return check(load(file))["runs"] if Path(file).is_file() else {}
 
 
-def refuse_unjudged(mode: str, action: str, keys, apis, store: Path | None = None) -> None:
-    """``NoJudge`` for a P backend the mode is not judged on, or (compare) a stored run on it that is ``vacuous``."""
-    judged = P_APIS.get(mode, ())
-    for api in apis:
-        if api not in judged:
-            raise NoJudge(f"{mode}'s {api} P cannot judge a change (its runs are judged on {', '.join(judged)}): "
-                          f"run P on --apis {' '.join(judged)}")
-        if action == "compare":
-            stored = _stored_runs(path(mode, "P", api, store))
-            for key in keys:
-                if key in stored and vacuous(stored[key]):
-                    raise NoJudge(f"{mode} {key} {api}: its stored two-run floor covers every frame, so it cannot "
-                                  "fail: not run")
-
-
-def estimate(mode: str, action: str, runs, layers, apis, store: Path | None = None) -> dict:
-    """Selected ordinary L, independent expanded delivery CPU and API render costs (capture renders twice).
-
-    Old projected-P/l_wall_s measurements cannot estimate the new owner run. Unknown components keep total unknown.
-    """
-    files = {"L": _stored_runs(path(mode, "L", store=store))} if "L" in layers else {}
-    if "P" in layers:
-        from tools.visualizer_replay.virtual_display import METHOD
-
-        for api in apis:
-            compatible = {}
-            for key, entry in _stored_runs(path(mode, "P", api, store)).items():
-                presentation = (entry.get('render') or {}).get('presentation')
-                if (isinstance(presentation, dict) and presentation.get('method') == METHOD
-                        and (mode not in P_PRESENTATIONS or presentation == P_PRESENTATIONS[mode])):
-                    compatible[key] = entry
-            files[api] = compatible
-
-    def rate(stored: dict) -> float | None:
-        timed = [(r["wall_s"], r.get("seconds")) for r in stored.values() if r.get("wall_s") and r.get("seconds")]
-        return sum(w for w, _s in timed) / sum(s for _w, s in timed) if timed else None
-
-    rates = {name: rate(stored) for name, stored in files.items()}
-    deliveries = {}
-    for name, stored in files.items():
-        if name != 'L':
-            for key, entry in stored.items():
-                if entry.get('delivery_wall_s') is not None:
-                    deliveries.setdefault(key, {'wall_s': entry['delivery_wall_s'], 'seconds': entry.get('seconds')})
-    if "P" in layers:
-        files['delivery_cpu'] = deliveries
-        rates['delivery_cpu'] = rate(deliveries)
-    plan: dict = {"mode": mode, "action": action, "layers": list(layers), "apis": list(apis) if "P" in layers else [],
-                  "runs": [], "total_s": 0.0, "limit_s": FULL_LIMIT_S}
+def estimate(mode: str, action: str, runs, store: Path | None = None) -> dict:
+    """The selected runs and their cost, from the measured times stored with the baselines: a run's own, else the mode's
+    rate. A cost nothing measured tells keeps the total unknown."""
+    stored = _stored_runs(path(mode, store))
+    timed = [(r["wall_s"], r["seconds"]) for r in stored.values() if r.get("wall_s") and r.get("seconds")]
+    rate = sum(w for w, _s in timed) / sum(s for _w, s in timed) if timed else None
+    plan: dict = {"mode": mode, "action": action, "runs": [], "total_s": 0.0, "limit_s": FULL_LIMIT_S}
     for item in runs:
-        structured = isinstance(item, dict)
-        if structured:
-            take, run, seconds = item['recording'], item['run'], item['_seconds']
-            key = material_key(item)
-            active = set(item['layers']) & set(layers)
-        else:
-            take, run, seconds = item
-            key = run_key(take, run)
-            active = set(layers)
-        parts: dict = {}
-        for name, stored in files.items():
-            if (name == 'L' and 'L' not in active) or (name != 'L' and 'P' not in active):
-                continue
-            measured = (stored.get(key) or {}).get("wall_s")
-            if measured is None and rates[name] is not None:
-                measured = rates[name] * float(seconds)
-            draws = 2 if action == "capture" and name in ("opengl", "vulkan") else 1
-            parts[name] = None if measured is None else round(draws * float(measured), 1)
-        total = None if None in parts.values() else round(sum(parts.values()), 1)
-        plan["runs"].append({"key": key, "take": take, "run": run, "seconds": seconds, "parts_s": parts,
-                             "total_s": total, "window": item.get('window') if structured else None,
-                             "role": item.get('role') if structured else None,
-                             "admitted_layers": item['layers'] if structured else list(layers)})
+        key, seconds = material_key(item), item['_seconds']
+        measured = (stored.get(key) or {}).get("wall_s")
+        if measured is None and rate is not None:
+            measured = rate * float(seconds)
+        total = None if measured is None else round(float(measured), 1)
+        plan["runs"].append({"key": key, "take": item['recording'], "run": item['run'], "seconds": seconds,
+                             "total_s": total, "window": item.get('window'), "role": item.get('role')})
         plan["total_s"] = None if total is None or plan["total_s"] is None else round(plan["total_s"] + total, 1)
     return plan
 
 
 def describe(plan: dict) -> str:
     """The runs an invocation will make and their estimated minutes."""
-    lines = [f"[BASELINE] {plan['mode']} {plan['action']} {'+'.join(plan['layers'])}"
-             + (f" on {', '.join(plan['apis'])}" if plan["apis"] else "") + f": {len(plan['runs'])} runs, "
+    lines = [f"[BASELINE] {plan['mode']} {plan['action']}: {len(plan['runs'])} runs, "
              + ("cost unknown (nothing measured is stored)" if plan["total_s"] is None
                 else f"about {plan['total_s'] / 60:.1f} min")]
     for entry in plan["runs"]:
         minutes = "unknown" if entry["total_s"] is None else f"{entry['total_s'] / 60:.1f} min"
-        lines.append(f"  {entry['key']} ({entry['seconds']:g} s): {minutes} "
-                     + json.dumps({k: v for k, v in entry["parts_s"].items()}))
+        lines.append(f"  {entry['key']} ({entry['seconds']:g} s): {minutes}")
     return "\n".join(lines)
 
 
 def scoped_command(plan: dict) -> str:
-    """The cheapest check of ``plan``'s runs: its least costly run, layer L only (the default during an
-    optimisation)."""
+    """The cheapest check of ``plan``'s runs: its least costly one."""
     from shlex import quote
-    eligible = [e for e in plan['runs'] if 'L' in e['admitted_layers']]
-    if not eligible:
-        return 'No selected material admits L; select an admitted L material separately.'
-    known = [e for e in eligible if e["parts_s"].get("L") is not None] or eligible
-    entry = min(known, key=lambda e: e["parts_s"].get("L") or 0.0)
+    known = [e for e in plan["runs"] if e["total_s"] is not None] or plan["runs"]
+    entry = min(known, key=lambda e: e["total_s"] or 0.0)
     command = (f"python tools/visualizer_replay/native_record_identity.py --mode {plan['mode']} "
                f"--recording {quote(entry['take'])}" + (f" --run {quote(entry['run'])}" if entry["run"] else "")
                + (f" --window {quote(entry['window'])}" if entry.get('window') else "")
                + (f" --role {quote(entry['role'])}" if entry.get('role') else "")
-               + f" --seconds {entry['seconds']:g} --store {plan['action']} --layers L --out <evidence folder>")
-    cost = entry["parts_s"].get("L")
+               + f" --seconds {entry['seconds']:g} --store {plan['action']} --out <evidence folder>")
+    cost = entry["total_s"]
     return command + ("" if cost is None else f"  (about {cost / 60:.1f} min)")
 
 
-def guard(mode: str, action: str, runs, layers, apis, store: Path | None = None, full: bool = False,
+def guard(mode: str, action: str, runs, store: Path | None = None, full: bool = False,
           milestone_reason: str | None = None) -> dict:
-    """The plan of an invocation (``estimate``), refused before anything runs: ``NoJudge`` for a run that cannot
-    judge, ``TooCostly`` past ``FULL_LIMIT_S`` or of unknown cost without ``full`` (naming the scoped command)."""
+    """The plan of an invocation (``estimate``), refused before anything runs: ``TooCostly`` past
+    ``FULL_LIMIT_S`` or of unknown cost without ``full`` (naming the scoped command)."""
     runs = tuple(runs)
-    if "P" in layers:
-        refuse_unjudged(mode, action, [material_key(item) if isinstance(item, dict) else run_key(item[0], item[1])
-                                      for item in runs if not isinstance(item, dict) or 'P' in item['layers']], apis, store)
-    plan = estimate(mode, action, runs, layers, apis, store)
+    plan = estimate(mode, action, runs, store)
     total = plan["total_s"]
     if total is not None and total > 900 and not (milestone_reason and milestone_reason.strip()):
         raise TooCostly(f"{describe(plan)}\n[BASELINE] refused: over 15 minutes per mode needs --milestone-reason")
@@ -1052,7 +875,7 @@ __all__ = ["CANONICAL", "CANONICAL_DETAIL", "CANONICAL_OVERRIDES", "CODE_VARIANT
            "DEFERRED_MODES",
            "FIXTURES", "SENTINELS", "Sentinel", "TIERS", "TIER_DECISIONS", "TIER_RUN", "VARIANT_ENUMERATORS",
            "canonical", "fixture", "fixture_identity", "material", "material_problems", "tier",
-           "tier_problems", "uncovered_variants", "DIGEST_BYTES", "FLOOR_MARGIN", "FULL_LIMIT_S", "L_COLUMNS", "NoJudge", "P_APIS", "Refused",
-           "SIDES", "STORE", "StaleStore", "TooCostly", "check", "column_names", "compare_l", "compare_p", "describe",
-           "digest", "estimate", "guard", "load", "module_identity", "path", "refuse_unjudged", "run_key", "save",
-           "scoped_command", "short", "sizes", "split", "store_run", "vacuous", "variant_label"]
+           "tier_problems", "uncovered_variants", "DIGEST_BYTES", "FULL_LIMIT_S", "L_COLUMNS", "Refused",
+           "SIDES", "STORE", "StaleStore", "TooCostly", "check", "column_names", "compare_l", "describe",
+           "digest", "estimate", "guard", "load", "module_identity", "path", "run_key", "save",
+           "scoped_command", "sizes", "split", "store_run", "variant_label"]

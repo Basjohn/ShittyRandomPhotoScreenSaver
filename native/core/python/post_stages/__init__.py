@@ -16,8 +16,7 @@ registered (like ``scene_targets``). Stills (no stream): a program, its settings
 - ``solo``: a one-attachment owner (RGBA8 colour, depth) with three transparent discs on ``solo_glass`` and the plain
   overlay composite: the scene the sorted fallback rescues (D17's lead answers).
 
-Each pass's fragment is product-shaped (``vUv`` y up over the content, one block at binding 18) so the Python reference
-(``SceneTarget``, ``BloomChain``, ``DefocusLayer`` in an offscreen GL context) draws the same text. A transparent pass
+Each pass's fragment is product-shaped (``vUv`` y up over the content, one block at binding 18). A transparent pass
 ships its sorted pack (D17 choice D): the same text writing premultiplied colour at location 0 (and the emission at 1).
 """
 from __future__ import annotations

@@ -48,10 +48,11 @@ MUSIC = ("anything_mixed2", 1620, (180, 300))
 
 class Key(NamedTuple):
     """A feature: its settings when off, those that make it plain to see when on (else the frozen ones), and the feature
-    it needs beneath it."""
+    it needs beneath it. ``size``: another than the store's, for what is drawn on larger displays alone."""
     off: dict[str, Any]
     on: dict[str, Any] = {}
     under: str = BARE
+    size: tuple[int, int] | None = None
 
 
 #: Switches with settings of their own and nothing to see in a picture.
@@ -167,6 +168,8 @@ FEATURES: dict[str, dict[str, Key]] = {
         "bead_breathing": Key({"waveform_ribbon_bead_breathing": False}, {"waveform_ribbon_bead_breathing": True}, "bead"),
         "gathering": Key({"waveform_ribbon_gather": 0.0}, {"waveform_ribbon_gather": 1.0}),
         "tilt_shift": Key({"waveform_ribbon_tilt_shift": False}),
+        # Above 1080 lines the floor's reflection is drawn first, smaller, and read back (``specular_max_height``).
+        "large_display": Key({}, size=(2560, 1440)),
     },
     # ``bare`` is still water, dark, without a body in it.
     "extruded_bubble": {
@@ -207,13 +210,18 @@ FEATURES: dict[str, dict[str, Key]] = {
 
 def packs_sum(mode: str) -> str:
     """One sum over the mode's own shader packs and the core's ABI: what a stored proof was last held against."""
-    from rendering.native.loader import EXPECTED_ABI
-
     folder = SHADERS / mode
     files = sorted(p for p in (folder.iterdir() if folder.is_dir() else SHADERS.glob(f"{mode}*"))
                    if p.suffix in (".qsb", ".spv"))
     if not files:
         raise ValueError(f"{mode}: no shader packs in {SHADERS}")
+    return files_sum(files)
+
+
+def files_sum(files: list[Path]) -> str:
+    """One sum over these packs, by name and content, and the core's ABI."""
+    from rendering.native.loader import EXPECTED_ABI
+
     total = hashlib.sha256(f"abi {EXPECTED_ABI}".encode())
     for path in files:
         total.update(path.name.encode() + hashlib.sha256(path.read_bytes()).digest())
@@ -276,6 +284,7 @@ def drawn(mode: str, wanted: dict[str, list[str] | None], music, pictures: Path 
 
     with tempfile.TemporaryDirectory(prefix="srpss_pixel_keys_", ignore_cleanup_errors=True) as profile:
         isolate_profile_paths(Path(profile))
+        from rendering.quick import bootstrap
         from tools.visualizer_replay.light_flicker import draw_clip
         from widgets.spotify_visualizer.feature_frame import FeatureClip, FeatureFrame
 
@@ -294,18 +303,25 @@ def drawn(mode: str, wanted: dict[str, list[str] | None], music, pictures: Path 
                     pictures.mkdir(parents=True, exist_ok=True)
                     Image.fromarray(rows[..., :3].copy()).save(pictures / f"{mode}_{feature}_{index}.png")
 
-            draw_clip(clip, mode, entry_settings(mode, feature, known), start=0.0, seconds=1e9, size=SIZE,
+            own = FEATURES[mode].get(feature)
+            size = own and own.size or SIZE
+            window = bootstrap.native_hidden_host_size()
+            if window is not None and window[:2] != size:       # in a larger one a picture's last digits round otherwise
+                bootstrap.close_native_hidden_host()
+            draw_clip(clip, mode, entry_settings(mode, feature, known), start=0.0, seconds=1e9, size=size,
                       on_frame=keep, wanted=set(moments), background=BEHIND, shadow_color=SHADOW,
                       quality={"scene3d_detail": "High", "scene3d_vrs": True})
         return sums, card()
 
 
 def card() -> dict:
-    """The graphics card and its driver, as the hidden host names them."""
+    """The graphics card and its driver, as the core names those of the hidden host."""
     from rendering.quick import bootstrap
 
-    device = (bootstrap._owner.hidden_host.state() or {}).get("device") or {}
-    return {key: device.get(key) for key in ("device_name", "driver_version")}
+    handle = bootstrap._owner.hidden_host.state()["device"]["vk_device"]
+    facts = bootstrap.native_core().module.vulkan_device_facts(int(handle))
+    facts = json.loads(facts) if isinstance(facts, str) else facts
+    return {key: facts[key] for key in ("device_name", "driver_version")}
 
 
 def path_of(mode: str) -> Path:
@@ -319,6 +335,15 @@ def stored(mode: str) -> dict:
 def write(mode: str, store: dict) -> None:
     STORE.mkdir(parents=True, exist_ok=True)
     path_of(mode).write_text(json.dumps(store, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
+def held_today(name: str, store: dict, packs: str, on: dict) -> None:
+    """After a whole check that moved nothing: the store is good for these shaders and this core, and it names the card
+    if it had no name for it."""
+    now = {**store, "packs": packs, "card": store["card"] if store["card"].get("device_name") else on}
+    if now != store:
+        write(name, now)
+        print("   held against today's shaders and core from now on: commit the store along with them")
 
 
 def unseen(mode: str, store: dict) -> list[str]:
@@ -346,10 +371,8 @@ def check(mode: str, features: list[str], pictures: Path | None) -> int:
         print("   " + feature + ": " + "; ".join(f"picture {k}, {len(parts)} of {PARTS[0] * PARTS[1]} parts, first {parts[:4]}" for k, parts in what))
     if moved and on != store["card"]:
         print(f"   drawn on {on}, taken on {store['card']}: draw the tree before the change here to know which of the two it is")
-    if not moved and not features and store["packs"] != packs_sum(mode):
-        store["packs"] = packs_sum(mode)
-        write(mode, store)
-        print("   held against today's shaders and core from now on: commit the store along with them")
+    if not moved and not features:
+        held_today(mode, store, packs_sum(mode), on)
     return len(moved)
 
 

@@ -3,12 +3,13 @@
 **Status:** fixed 12 Nov 2026 (Current_Plan 1C.2, the slow-move box). `tools/d1_run.py` encodes grabbed frames on a
 worker thread and records them on the GUI thread (`_FrameWriter`), and arms its steps on precise timers. Extruded
 Bubble's preparation resolves each program's uniform locations (`_Uniforms.resolve`, riding the compile units), and the
-defocus layer warms one program per step (`DefocusLayer.warm`, `_compile_next`). Regression bars:
-`tests/test_d1_run.py` (a grab returns with its record open, the encode runs off the GUI thread, completion on it, the
-exit drain writes what is pending; steps armed precise and fired in order: both red on the pre-fix harness),
+defocus layer warms one program per step (`DefocusLayer.warm`, `_compile_next`). Regression bars: `tests/test_d1_run.py`
+(a grab returns with its record open, the encode runs off the GUI thread, completion on it, the exit drain writes what
+is pending; steps armed precise and fired in order: both red on the pre-fix harness),
 `tests/test_visualizer_prepared_reveal.py` (Extruded Bubble's first visible frame asks GL for no uniform location and
-every held location equals GL's: red on the pre-fix renderer with 864 lookups), `tests/test_scene3d_defocus.py` (at
-most one compile per warm step, a warm-up cut short finished by `begin`: red on the pre-fix layer with three).
+every held location equals GL's: red on the pre-fix renderer with 864 lookups), `tests/test_scene3d_defocus.py`, gone
+with its class on 28 Dec 2026 (at most one compile per warm step, a warm-up cut short finished by `begin`: red on the
+pre-fix layer with three).
 
 ## Symptom
 

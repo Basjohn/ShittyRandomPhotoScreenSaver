@@ -36,23 +36,23 @@ below.
 
 ## Order of work
 
-- [ ] **3. The native checks' halves that compare with the old stage** (about 1,500 lines), with the old stage's classes
-  in `tools/gl_reference/`, their tests, and what stored whole takes of pixels: **only layer P**, in
-  `native_stream_player.py` (`--store`), `native_record_identity.py`, `reactivity_plan.py`, `reactivity_store.py`,
-  `record.py` and the [guide's](../Guides/Visualizer_Proofs.md#13-special-tools) section 13.
-  - **What stays:** `recordings.json` to the letter, because its own sum is part of every stored proof; those files with
-    everything of layer L and its stores; the frozen settings, from which the pixel keys are drawn too; `gl_resources`,
-    `gl_query` and `offscreen_target`, on which the `game60` load, labs and 33 GPU test files stand.
-  - With it the record mode of `backdrop_pyramid_check.py`, `fullscreen_pass_check.py` and `transition_route_check.py`:
-    it imports the old classes (`surface_backdrop`, `TransitionCapture`), which are gone, so it can only fail.
-  - `native/core/python/transition_references.py` and its pictures stay until these halves end ([finding
-    12](../Audits/Code_Audit_Native_Core_2026-12-24.md#12-the-checks-reference-halves)).
-  - In the product's own files only the old stage still draws `RIBBON_SPARK_*` (`rendering/gl_programs/ribbon.py`),
-    `fog_march_source`, `fog_detail_noise` and `FOG_MARCH_*` (`fog_volume.py`, about 150 lines) and `FLAT`
-    (`waveform_ribbon.py`): they go with it.
-  - After it: `pixel_keys.py check`, one L compare, and `visualizer_live_check.py --load game60` starts.
-  - `tools/labs/extruded_bubble_lab.py` goes too: the core draws its scenes now, and it feeds the bubbles' programs
-    neither opacity nor lens radii, so it no longer shows what the product draws.
+- [x] **3. What only the old OpenGL stage needs** is gone (28 Dec, audited): the native checks' halves that compared
+  with it, its classes in `tools/gl_reference/`, both labs, layer P, the stored transition pictures' comparison, and
+  their tests. Lines out and in, stored data apart: product 155 and 43, tools and checks 12,626 and 1,125, tests 6,574
+  and 799; stored data 8,143 and 842. What to know:
+  - **The pictures are what they were:** every pixel key of the ten modes and every transition key, before the last cuts
+    and after them; one stored stretch each of Neon Lake and Waveform, IDENTICAL.
+  - **What holds the looks now:** the modes' keys, the transitions' (`transition_keys.py`) and the backdrop pyramid's
+    (`backdrop_keys.py`), all in `tools/visualizer_replay/`. Nothing reads the old pictures on D: any more; the operator
+    is asked. The audit's gaps have their keys: a Waveform picture of a large display, whose reflection is drawn
+    smaller first, and the options of five transitions with a path of their own. A ceiling on light is held by the keys
+    alone, so a key is never taken anew without its cause.
+  - **What stays:** `recordings.json` to the letter, `"P"` in it and in `reactivity_store.py` included, because its own
+    sum is part of every stored proof; everything of layer L; `gl_resources`, `offscreen_target` and `heightfield`, on
+    which the `game60` load, a lab and the shader tests stand, with two small rigs (`tests/_gl_draw_rig.py`,
+    `tests/_gl_compute_rig.py`).
+  - **The fog march stays** (`rendering/gl_programs/fog_volume.py`: `fog_march_source`, `FOG_MARCH_*`,
+    `FOG_COMPOSITE_*`, `fog_detail_noise`): [the fine fog](Design/N4_Ports.md#fine-fog-and-veil-study) waits for it.
 - [ ] **5. The largest owners get smaller** ([B5](../Audits/Code_Audit_Python_2026-12-24.md)). The display manager is
   done: 1,049 lines after 7,840. It holds the list of displays, their birth, their end and the pictures handed to
   them. Every other part is a module of `engine/` whose first lines say what it owns, and `display_connections.py` ties
@@ -84,6 +84,9 @@ below.
     `extruded_bubble_material_paths.py`): the CPU reference of the drift solver, asked by six test files. It moves to
     them; `KnotDecisions` beside it is alive. `tools/eb_logical_cost_probe.py` times it as if the product ran it, and is
     mended or goes.
+  - The numbers in `RibbonSparks` (`core/ribbon_style.py`): made every frame and carried to the drawing, which only asks
+    whether they are there. A yes or no does it; with the frame codec's next new schema, whose list of types is never
+    renumbered.
   - `settings_prefixes` (`rendering/widget_descriptors.py`), read by nobody, and `ensure_all_sections_built`
     (`ui/tabs/widgets_tab.py`), asked by two tests: with [the widgets' specs](#widget-specs).
 - [ ] <a id="dead-names-guard"></a>**Then the fourth guard rail** (operator's yes, 28 Dec), once the list above is

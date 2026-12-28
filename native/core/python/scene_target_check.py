@@ -5,19 +5,17 @@ emission and a D32F depth, Extruded Bubble's shape; an explicit-size ``ambient``
 RGBA16F light, Bubble's shape; a capture step between the scene's passes; a surface pass sampling both).
 
 The module (``release/native_module``, built on GitHub) is loaded the product's way in one child process per graphics
-API (OpenGL, then Vulkan on the module's own instance and devices, D6), and the Python reference in a child of its own
-(an offscreen OpenGL context). No window is ever visible.
+API (OpenGL, then Vulkan on the module's own instance and devices, D6). No window is ever visible.
 
 Rounds:
-  parity     (each API; and the reference) every readable texture of both targets read back at dpr 1 and 1.5 and with
+  parity     (each API) every readable texture of both targets read back at dpr 1 and 1.5 and with
              the ambient light off: the scene's colour and emission, its capture's colour and nearest window depth, the
              ambient coverage and light. Analytic checks on the native frames: the captured depth is the tilted plane's
              and the nearer plane's (the nearer wins), the slack holds the clear (far plane), the pass after the capture
              changes only where the loaded depth is at or behind it (the depth is loaded across the split; a cleared
              depth would let it cover everything), colour past white is kept (the HDR intermediate), the emission pass's
-             attachment is masked where a pass writes none, the light holds its clear with nothing glowing. Then rule (a):
-             native OpenGL against the Python reference (``SceneTarget`` with ``depth_texture``, ``background()`` and
-             ``hdr``; a GL target with the ambient owner's states); rule (b): native Vulkan against native OpenGL.
+             attachment is masked where a pass writes none, the light holds its clear with nothing glowing. Then
+             rule (b): native Vulkan against native OpenGL.
   msaa       (each API) the scene requested at 2x, 4x and 8x: the effective count reported (the count created), the
              frames repeat exactly; without partial coverage every resolve equals the single-sampled frame; with the
              nearer plane's two bands of partial coverage (gl_SampleMask) the core's nearest resolve (D14 point 10:
@@ -51,8 +49,9 @@ Run alone (not in the default set):
   scissor_control (each API) the same enlarged viewport and quad, with UsesScissor disabled: actual colour and depth
              writes fill the slack and fail the positive predicate. Restoring scissor on the same item restores the
              frame (pipeline flags must rebuild), without reallocating targets. Controls reset in finally.
-  placement_control (--apis opengl) put content at the image top; rule (a) rejects the edge reads against the unchanged
-             independent Python renderer. Parity includes an aligned 512x320 scene beside 480x270 and 720x405.
+  placement_control (with parity, --apis opengl) put content at the image top; the edge reads must then leave
+             rule (b)'s bound against the right frames. Parity includes an aligned 512x320 scene beside 480x270
+             and 720x405.
   resize_control (each API) the native owner uses a true one-pixel allocation bucket, including two-pixel shrink
              hysteresis; its allocations match the independent control oracle and fail the normal 64px rule.
   partial_retire_control / invalidation_control (each API, separate runs) skip the destruction between steps or the
@@ -63,16 +62,13 @@ Run alone (not in the default set):
              skipped show write-after-write hazards on the resolves (defect B's UNDEFINED transition), none with it.
   cost_parts (each API) where the four-sample time goes at 4K: a clearing draw and plane, three passes, a colour read,
              the capture split; each at 1x and 4x.
-  python_cost (the reference child, OpenGL) the Python renderer's ``SceneTarget`` on the same load at 2560x1440 and 4K,
-             1x and 4x (the lead's measure for the native four-sample figure: accepted when no worse).
 N5.4 (ABI 33; Waveform's five C++ boxes; ``native/core/python/waveform_primitives``), alone or together, evidence
 under .artifacts/evidence/native_core/n5_4/ when run without the N3.1 rounds:
-  wave_floor (each API, and the reference child) the floor scene: an exact, mipped, drawable reflection at odd sizes
-             (two-output passes into its one attachment), the exact pre-pass, the RGBA16F slope map's GPU levels, the
-             floor's anisotropic taps; rule (a) per texture against the Python reference, every reflection level
-             against Python's glGenerateTextureMipmap (the odd-built ones reported apart), the controls (one read at
-             1x, the bucketed reflection, the slope stored as RGBA8) leaving the bound, the taps against Python's
-             hardware anisotropy reported (wave_sheet_<api>.png); nothing at rest; the new declarations' refusals.
+  wave_floor (each API) the floor scene: an exact, mipped, drawable reflection at odd sizes
+             (two-output passes into its one attachment), the exact pre-pass, the RGBA16F slope map's GPU
+             levels, the floor's anisotropic taps; Vulkan against OpenGL per texture and reflection level;
+             the controls (one read at 1x, the bucketed reflection, the slope stored as RGBA8) leaving the
+             bound (wave_sheet_<api>.png); nothing at rest; the new declarations' refusals.
   wave_limits (each API) Waveform's shape (28 passes, 9 storage images, 4 targets) admitted and built, nothing at
              rest; one pass, one image and one target past the limits refused with their reasons.
   wave_filter (each API) linear_filter_formats in the device facts, an RGBA32F storage image read linearly drawn, the
@@ -116,8 +112,6 @@ ROUNDS = ("parity", "msaa", "rest", "resize", "retire", "scissor", "cost")
 CONTROL_ROUNDS = ("prime_control", "cost_parts", "placement_control", "resize_control",
                   "partial_retire_control", "invalidation_control", "scissor_control", "readback_metadata",
                   "r16f_readback")
-# The Python renderer's cost on the same load (the reference child, OpenGL): --rounds python_cost
-PYTHON_ROUNDS = ("python_cost",)
 CHILD_TIMEOUT_S = 1500
 MARGIN = 8
 CARD = (480, 270)                  # the item's logical size (parity, msaa, rest, retire)
@@ -126,16 +120,8 @@ DPRS = (1.0, 1.5)
 AMBIENT = (300, 170)               # the ambient target's explicit size (parity)
 REST_FRAMES = 4
 HALF_ULP = 2.0 ** -10              # one float16 ulp, relative
-RULE_A_LEVELS = 1                  # RGBA8 (the tie budget of D13: a NativeFragmentPass within 1 level)
-RULE_A_TIE_PIXELS = 8
+RGBA8_LEVELS = 1                   # D13: a NativeFragmentPass within 1 level
 DEPTH_TOLERANCE = 2e-7             # N0.3 scene 2's bound
-# Rules (a) and (b), judged by the shared pixel tolerance (tools/pixel_tolerance.py, D12 "The pixel tolerance"):
-# an RGBA8 texture may sit 1 level off only where the reference is translucent (its alpha strictly between 0 and 255);
-# a float texture's unit is its own rounding (one float16 ulp of the larger value, or the depth bound), which every
-# texel may reach (each renderer rounds its fp32 value into the format). Past that, rule (a) admits RULE_A_TIE_PIXELS
-# texels a texture at 2 units at most, isolated or on an edge (measured: 3 texels of scene.colour at 1.41 ulps, dpr 1),
-# rule (b) none.
-SCENE_RULE_A = pt.Tolerance("scene target, rule (a)", masked_level=1, tie_pixels=RULE_A_TIE_PIXELS)
 SCENE_RULE_B = pt.Tolerance("scene target, rule (b)", masked_level=1)
 DRAG = (800, 1000, 1)              # the resize round's widths (start, end, step); its card is 400 px high
 DRAG_HEIGHT = 400
@@ -145,7 +131,6 @@ COST_FRAMES = 240                   # the records timed at least
 COST_MIN_SAMPLES = 30               # Qt's OpenGL backend reports a GPU time only for frames whose query was ready
 COST_MAX_FRAMES = 1200              # ... so the records go on until this many times arrived, at most this many records
 RESOLVE_CONTROL_FRAMES = 40         # prime_control's consecutive 4x records per phase (audit 2, H1)
-PYTHON_COST_FRAMES = 120            # the Python path's timed frames per size and count (python_cost)
 RESOLVE_BUDGET_MS = {(2560, 1440): 0.3, (3840, 2160): 0.6}   # choice G (D7's budgets, until the lead sets another)
 CLEAR_BUDGET_MS = 0.05             # choice F: "negligible" (the lead's word), stated here as 0.05 ms at 2048 x 1152
 _ALLOWED_ENV: set[str] = set()
@@ -269,7 +254,7 @@ def compare(a: dict, b: dict) -> dict:
         return {"shape": [list(x.shape), list(y.shape)], "exact": False, "past": -1, "max": None}
     if a["format"] == "rgba8":
         diff = np.abs(x.astype(np.int16) - y.astype(np.int16))
-        past = diff.reshape(diff.shape[0], diff.shape[1], -1).max(axis=2) > RULE_A_LEVELS
+        past = diff.reshape(diff.shape[0], diff.shape[1], -1).max(axis=2) > RGBA8_LEVELS
         return {"exact": bool((diff == 0).all()), "max": int(diff.max()), "past": int(past.sum())}
     fx, fy = x.astype(np.float64), y.astype(np.float64)
     diff = np.abs(fx - fy)
@@ -284,7 +269,7 @@ def compare(a: dict, b: dict) -> dict:
 
 
 def judged(candidate: dict, reference: dict, tolerance) -> dict:
-    """``tolerance`` (``SCENE_RULE_A`` or ``SCENE_RULE_B``) over two readbacks of one texture: RGBA8 in levels with the
+    """``tolerance`` over two readbacks of one texture: RGBA8 in levels with the
     reference's translucent texels as the mask; a float texture in its own units (``compare``'s tolerance), every texel
     in the mask."""
     import numpy as np
@@ -593,7 +578,7 @@ def round_parity(core, engine, app, api: str, packs: dict, out: Path, *, top_con
         host_check._flush_deletes(app)
     _save(out, "placement_control" if top_control else f"parity_{api}", frames)
     _sheet(out, api, frames)
-    # The broken form's pixel verdict belongs to the parent, against its independent Python child.
+    # The broken form's pixel verdict belongs to the parent, against parity's frames.
     return {"pass": True if top_control else all(checks.values()), "checks": {} if top_control else checks,
             "facts": {**facts, **({"broken_analytic_checks": checks} if top_control else {})}}
 
@@ -1421,288 +1406,26 @@ def round_cost(core, engine, app, packs: dict, folder: Path) -> dict:
     return {"pass": all(checks.values()), "checks": checks, "facts": facts}
 
 
-# --------------------------------------------------------------------------------------------------- the reference
-
-REFERENCE_VERTEX = """#version 440
-layout(location = 0) out vec2 vUv;
-void main()
-{
-    vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
-    vUv = p * 0.5 + 0.5;
-    gl_Position = vec4(p, 0.0, 1.0);
-}
-"""
-
-
-def reference_frames(core, packs: dict, case_dpr: float, glow: float, card: tuple[int, int] = CARD) -> dict:
-    """The Python renderer's owners drawing the same fragments: SceneTarget (depth_texture, background(), hdr: Extruded
-    Bubble's scope) and a GL target with the ambient owner's formats and blend states; read back as the core reads its
-    own (rows flipped to the image's top first)."""
-    import ctypes
-    from types import SimpleNamespace
-
-    import numpy as np
-    from OpenGL import GL as gl
-
-    from rendering.native.scene_targets import bucket_pixels
-    from tools.gl_reference.gl_resources import compile_program, delete_program
-    from tools.gl_reference.resources import MeshResources
-    from tools.gl_reference.target import SceneTarget
-    from tools.labs.render_target import OffscreenRenderTarget
-
-    st = _scene_module()
-    width, height = _pixels(card, case_dpr)
-    settings = dict(st.settings(ambient_size=AMBIENT, with_show=False), u_glow=float(glow))
-    target_gl = OffscreenRenderTarget(width, height, label="n31-reference")
-    frames: dict = {}
-    with target_gl.current():
-        programs = {name: compile_program(REFERENCE_VERTEX, st.shader_text(file), label=f"n31 {name}")
-                    for name, file in st.FRAGMENTS if name in ("planes", "nearer", "after", "ambient")}
-        blocks = {}
-        names = {"planes": "ScenePlanes", "nearer": "SceneNearer", "after": "SceneAfter", "ambient": "AmbientLight"}
-        for name, block in names.items():
-            members = {k: v for k, v in settings.items()
-                       if k in st.shader_text(dict(st.FRAGMENTS)[name])}
-            data, _facts = core.program_block_pack(packs[name], block, members)
-            buffer = (ctypes.c_uint * 1)()
-            gl.glCreateBuffers(1, buffer)
-            gl.glNamedBufferData(int(buffer[0]), len(data), data, gl.GL_STATIC_DRAW)
-            blocks[name] = int(buffer[0])
-
-        def draw(name: str) -> None:
-            gl.glUseProgram(programs[name])
-            gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, 18, blocks[name])
-            gl.glBindVertexArray(target_gl.vao)
-            gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
-
-        def read(texture: int, w: int, h: int, fmt: str, content):
-            if fmt == "rgba8":
-                array = np.empty((h, w, 4), np.uint8)
-                gl.glGetTextureImage(texture, 0, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE, array.nbytes, array)
-            elif fmt == "rgba16f":
-                array = np.empty((h, w, 4), np.float16)
-                gl.glGetTextureImage(texture, 0, gl.GL_RGBA, gl.GL_HALF_FLOAT, array.nbytes, array)
-            else:
-                array = np.empty((h, w), np.float32)
-                gl.glGetTextureImage(texture, 0, gl.GL_RED, gl.GL_FLOAT, array.nbytes, array)
-            return {"array": array[::-1].copy(), "content": content, "size": (w, h), "format": fmt, "samples": 1}
-
-        # The scene: SceneTarget over the whole capture (its item rect), as Extruded Bubble opens it.
-        resources, scene = MeshResources("n31 reference"), SceneTarget("n31 reference")
-        frame = SimpleNamespace(viewport=(0, 0, width, height), logical_size=(width, height),
-                                matrix_values=(2 / width, 0, 0, 0, 0, -2 / height, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1),
-                                quad_vao=target_gl.vao)
-        gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, target_gl.fbo)
-        scene.begin(frame, 1, overlay=1.0, emission=True, depth_texture=True, hdr=True)
-        gl.glEnable(gl.GL_DEPTH_TEST)
-        gl.glDepthMask(gl.GL_TRUE)
-        gl.glDisablei(gl.GL_BLEND, 0)
-        gl.glDepthFunc(gl.GL_ALWAYS)
-        with scene.emission_writes():
-            draw("planes")
-        gl.glDepthFunc(gl.GL_LESS)
-        draw("nearer")
-        background_colour, background_depth = scene.background(frame, resources)
-        gl.glEnablei(gl.GL_BLEND, 0)
-        gl.glBlendEquationSeparatei(0, gl.GL_FUNC_ADD, gl.GL_FUNC_ADD)
-        gl.glBlendFuncSeparatei(0, gl.GL_SRC_ALPHA, gl.GL_ONE_MINUS_SRC_ALPHA, gl.GL_ONE, gl.GL_ONE_MINUS_SRC_ALPHA)
-        gl.glDepthFunc(gl.GL_LEQUAL)
-        gl.glDepthMask(gl.GL_FALSE)
-        draw("after")
-        gl.glDisablei(gl.GL_BLEND, 0)
-        gl.glDisable(gl.GL_DEPTH_TEST)
-        gl.glDepthMask(gl.GL_TRUE)
-        gl.glFinish()
-        aw, ah = scene._key[0], scene._key[1]
-        content = (width, height)
-        frames["scene.colour"] = read(scene._names["colour"], aw, ah, "rgba16f", content)
-        frames["scene.emission"] = read(scene._names["emission"], aw, ah, "rgba16f", content)
-        frames["scene.capture_colour"] = read(background_colour, aw, ah, "rgba16f", content)
-        frames["scene.capture_depth"] = read(background_depth, aw, ah, "r32f", content)
-        scene._restore_inherited(frame)
-        scene.release()
-        resources.release_resources()
-
-        # The ambient target: RGBA8 coverage (premultiplied over) and RGBA16F light (ONE, ONE), bucketed as the core's.
-        cw, ch = AMBIENT
-        bw, bh = bucket_pixels(cw), bucket_pixels(ch)
-        names = (ctypes.c_uint * 2)()
-        gl.glCreateTextures(gl.GL_TEXTURE_2D, 2, names)
-        cover, light = int(names[0]), int(names[1])
-        gl.glTextureStorage2D(cover, 1, gl.GL_RGBA8, bw, bh)
-        gl.glTextureStorage2D(light, 1, gl.GL_RGBA16F, bw, bh)
-        fbo = (ctypes.c_uint * 1)()
-        gl.glCreateFramebuffers(1, fbo)
-        fbo = int(fbo[0])
-        gl.glNamedFramebufferTexture(fbo, gl.GL_COLOR_ATTACHMENT0, cover, 0)
-        gl.glNamedFramebufferTexture(fbo, gl.GL_COLOR_ATTACHMENT1, light, 0)
-        gl.glNamedFramebufferDrawBuffers(fbo, 2, [gl.GL_COLOR_ATTACHMENT0, gl.GL_COLOR_ATTACHMENT1])
-        gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, fbo)
-        gl.glViewport(0, 0, bw, bh)
-        gl.glClearBufferfv(gl.GL_COLOR, 0, (0.0, 0.0, 0.0, 0.0))
-        gl.glClearBufferfv(gl.GL_COLOR, 1, (0.0, 0.0, 0.0, 0.0))
-        gl.glViewport(0, 0, cw, ch)
-        for index in (0, 1):
-            gl.glEnablei(gl.GL_BLEND, index)
-            gl.glBlendEquationSeparatei(index, gl.GL_FUNC_ADD, gl.GL_FUNC_ADD)
-        gl.glBlendFuncSeparatei(0, gl.GL_ONE, gl.GL_ONE_MINUS_SRC_ALPHA, gl.GL_ONE, gl.GL_ONE_MINUS_SRC_ALPHA)
-        gl.glBlendFuncSeparatei(1, gl.GL_ONE, gl.GL_ONE, gl.GL_ONE, gl.GL_ONE)
-        draw("ambient")
-        for index in (0, 1):
-            gl.glDisablei(gl.GL_BLEND, index)
-        gl.glFinish()
-        frames["ambient.coverage"] = read(cover, bw, bh, "rgba8", AMBIENT)
-        frames["ambient.light"] = read(light, bw, bh, "rgba16f", AMBIENT)
-        gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, target_gl.fbo)
-        gl.glDeleteFramebuffers(1, [fbo])
-        gl.glDeleteTextures([cover, light])
-        for buffer in blocks.values():
-            gl.glDeleteBuffers(1, [buffer])
-        for program in programs.values():
-            delete_program(program)
-    target_gl.close()
-    return frames
-
-
-def python_cost(core, packs: dict, size: tuple[int, int], samples: int, frames: int) -> dict:
-    """The Python renderer's GPU time for the harness scene's load at ``size`` and ``samples`` (OpenGL, the
-    production owner ``SceneTarget``): begin, planes, nearer, ``background()``, after, ``end()`` (the overlay composite,
-    reading the samples when multisampled), timed with GL_TIME_ELAPSED around the whole scope, one query a frame."""
-    import ctypes
-    from types import SimpleNamespace
-
-    from OpenGL import GL as gl
-
-    from tools.gl_reference.gl_resources import compile_program, delete_program
-    from tools.gl_reference.resources import MeshResources
-    from tools.gl_reference.target import SceneTarget
-    from tools.labs.render_target import OffscreenRenderTarget
-
-    st = _scene_module()
-    width, height = size
-    settings = dict(st.settings(ambient_size=COST_AMBIENT, with_show=False), u_glow=1.0)
-    target_gl = OffscreenRenderTarget(width, height, label="n31-python-cost")
-    times: list[int] = []
-    with target_gl.current():
-        programs = {name: compile_program(REFERENCE_VERTEX, st.shader_text(file), label=f"n31 cost {name}")
-                    for name, file in st.FRAGMENTS if name in ("planes", "nearer", "after")}
-        blocks = {}
-        for name, block in (("planes", "ScenePlanes"), ("nearer", "SceneNearer"), ("after", "SceneAfter")):
-            members = {k: v for k, v in settings.items() if k in st.shader_text(dict(st.FRAGMENTS)[name])}
-            data, _facts = core.program_block_pack(packs[name], block, members)
-            buffer = (ctypes.c_uint * 1)()
-            gl.glCreateBuffers(1, buffer)
-            gl.glNamedBufferData(int(buffer[0]), len(data), data, gl.GL_STATIC_DRAW)
-            blocks[name] = int(buffer[0])
-
-        def draw(name: str) -> None:
-            gl.glUseProgram(programs[name])
-            gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, 18, blocks[name])
-            gl.glBindVertexArray(target_gl.vao)
-            gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
-
-        resources, scene = MeshResources("n31 python cost"), SceneTarget("n31 python cost")
-        frame = SimpleNamespace(viewport=(0, 0, width, height), logical_size=(width, height),
-                                matrix_values=(2 / width, 0, 0, 0, 0, -2 / height, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1),
-                                quad_vao=target_gl.vao)
-        query = (ctypes.c_uint * 1)()
-        gl.glGenQueries(1, query)
-        try:
-            for index in range(frames + 4):
-                gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, target_gl.fbo)
-                gl.glBeginQuery(gl.GL_TIME_ELAPSED, int(query[0]))
-                scene.begin(frame, samples, overlay=1.0, emission=True, depth_texture=True, hdr=True)
-                gl.glEnable(gl.GL_DEPTH_TEST)
-                gl.glDepthMask(gl.GL_TRUE)
-                gl.glDisablei(gl.GL_BLEND, 0)
-                gl.glDepthFunc(gl.GL_ALWAYS)
-                with scene.emission_writes():
-                    draw("planes")
-                gl.glDepthFunc(gl.GL_LESS)
-                draw("nearer")
-                scene.background(frame, resources)
-                gl.glEnablei(gl.GL_BLEND, 0)
-                gl.glBlendEquationSeparatei(0, gl.GL_FUNC_ADD, gl.GL_FUNC_ADD)
-                gl.glBlendFuncSeparatei(0, gl.GL_SRC_ALPHA, gl.GL_ONE_MINUS_SRC_ALPHA, gl.GL_ONE,
-                                        gl.GL_ONE_MINUS_SRC_ALPHA)
-                gl.glDepthFunc(gl.GL_LEQUAL)
-                gl.glDepthMask(gl.GL_FALSE)
-                draw("after")
-                gl.glDisablei(gl.GL_BLEND, 0)
-                scene.end(frame, resources)
-                gl.glDisable(gl.GL_DEPTH_TEST)
-                gl.glDepthMask(gl.GL_TRUE)
-                gl.glEndQuery(gl.GL_TIME_ELAPSED)
-                value = (ctypes.c_uint64 * 1)()
-                gl.glGetQueryObjectui64v(int(query[0]), gl.GL_QUERY_RESULT, value)
-                if index >= 4:                       # the allocation's and the programs' first frames left out
-                    times.append(int(value[0]))
-        finally:
-            gl.glDeleteQueries(1, query)
-            scene.release()
-            resources.release_resources()
-            for buffer in blocks.values():
-                gl.glDeleteBuffers(1, [buffer])
-            for program in programs.values():
-                delete_program(program)
-    target_gl.close()
-    times.sort()
-    return _time_summary(times)
-
-
-def round_python_cost(core, packs: dict) -> dict:
-    """The lead's measure for the 4K four-sample cost (15 Nov): the Python path's 4x minus 1x on the same load, OpenGL;
-    the native figure (the cost round's ``resolve_bound_ms``) is accepted when no worse."""
-    facts = {}
-    for size in COST_HOSTS:
-        label = f"{size[0]}x{size[1]}"
-        timings = {f"x{n}": python_cost(core, packs, size, n, PYTHON_COST_FRAMES) for n in (1, 4)}
-        single, multi = timings["x1"]["median_ms"], timings["x4"]["median_ms"]
-        timings["four_minus_one_ms"] = None if single is None or multi is None else round(multi - single, 4)
-        timings["four_minus_one_p10_ms"] = round(timings["x4"]["p10_ms"] - timings["x1"]["p10_ms"], 4)
-        facts[label] = timings
-    ok = all(facts[f"{s[0]}x{s[1]}"]["four_minus_one_ms"] is not None for s in COST_HOSTS)
-    return {"pass": ok, "facts": facts}
-
-
-def round_reference(core, packs: dict, out: Path) -> dict:
-    frames = {}
-    for case, card, dpr, glow in PARITY_CASES:
-        frames[case] = reference_frames(core, packs, dpr, glow, card)
-    _save(out, "parity_reference", frames)
-    return {"pass": True, "cases": [c for c, _card, _d, _g in PARITY_CASES]}
-
-
 def cross_compare(out: Path) -> dict:
-    """Rule (a): native OpenGL against the reference; rule (b): native Vulkan against native OpenGL."""
-    gl, vk, ref = _load(out, "parity_opengl"), _load(out, "parity_vulkan"), _load(out, "parity_reference")
-    result: dict = {}
-    for rule, a, b in (("rule_a", gl, ref), ("rule_b", vk, gl)):
-        if not a or not b:
-            result[rule] = {"pass": False, "error": "a frame set is missing"}
-            continue
-        per = {}
-        ok = True
-        for case in a:
-            for texture in a[case]:
-                if texture not in b.get(case, {}):
-                    continue                              # the surface's own textures (show) are not in the reference
-                c = compare(a[case][texture], b[case][texture])
-                tolerance = SCENE_RULE_A if rule == "rule_a" else SCENE_RULE_B
-                c["tolerance"] = judged(a[case][texture], b[case][texture], tolerance)
-                per[f"{case}|{texture}"] = c
-                ok = ok and c["tolerance"]["pass"]
-        result[rule] = {"pass": ok and bool(per), "compared": per,
-                        "bound": (SCENE_RULE_A if rule == "rule_a" else SCENE_RULE_B).bound(),
-                        "exact": sorted(k for k, v in per.items() if v["exact"])}
-    return result
+    """Rule (b): native Vulkan against native OpenGL."""
+    gl, vk = _load(out, "parity_opengl"), _load(out, "parity_vulkan")
+    if not gl or not vk:
+        return {"rule_b": {"pass": False, "error": "a frame set is missing"}}
+    per = {}
+    for case in vk:
+        for texture, entry in vk[case].items():
+            c = compare(entry, gl[case][texture])
+            c["tolerance"] = judged(entry, gl[case][texture], SCENE_RULE_B)
+            per[f"{case}|{texture}"] = c
+    return {"rule_b": {"pass": bool(per) and all(c["tolerance"]["pass"] for c in per.values()), "compared": per,
+                       "bound": SCENE_RULE_B.bound(), "exact": sorted(k for k, v in per.items() if v["exact"])}}
 
 
 def placement_control_verdict(out: Path) -> dict:
-    """Hold the native content-at-top broken form to the unchanged Python renderer's edge reads."""
+    """Hold the native content-at-top broken form to the right frames' edge reads."""
     import numpy as np
 
-    candidate, reference = _load(out, "placement_control"), _load(out, "parity_reference")
+    candidate, reference = _load(out, "placement_control"), _load(out, "parity_opengl")
     compared = {}
     for case in (name for name, _card, _dpr, _glow in PARITY_CASES if name != "aligned"):
         for texture, expected in reference.get(case, {}).items():
@@ -1721,10 +1444,10 @@ def placement_control_verdict(out: Path) -> dict:
             channels = actual["array"].shape[2:]  # keep a two-dimensional pixel grid for shared tolerance masks
             a = {**actual, "array": actual["array"][mask].reshape((-1, 1, *channels))}
             b = {**expected, "array": expected["array"][mask].reshape((-1, 1, *channels))}
-            compared[f"{case}|{texture}"] = judged(a, b, SCENE_RULE_A)
+            compared[f"{case}|{texture}"] = judged(a, b, SCENE_RULE_B)
     rejected = [name for name, result in compared.items() if not result["pass"]]
-    return {"pass": bool(rejected), "edge_reads_rejected_by_rule_a": rejected, "compared": compared,
-            "bound": SCENE_RULE_A.bound()}
+    return {"pass": bool(rejected), "edge_reads_rejected": rejected, "compared": compared,
+            "bound": SCENE_RULE_B.bound()}
 
 
 def _sheet(out: Path, api: str, frames: dict) -> None:
@@ -1761,10 +1484,8 @@ def _sheet(out: Path, api: str, frames: dict) -> None:
 #   exact pre-pass; the RGBA16F slope map's GPU levels; the floor's anisotropic taps), native frames per variant: taps
 #   (the means chosen), plain (box 2's control: one read at 1x), bucket (box 1's control: the reflection bucketed),
 #   slope_rgba8 (box 3's control: the slope map stored as RGBA8); the state (allocation, self mips, the chains counted,
-#   nothing at rest). The reference child draws the same text (waveform_primitives.reference_frames). The parent judges
-#   (wave_verdict): rule (a) per texture against the reference on each API, every reflection level reported (odd
-#   levels apart on Vulkan), the controls failing where their box says, and the taps against Python's hardware
-#   anisotropy reported as a fact.
+#   nothing at rest). The parent judges (wave_verdict): Vulkan
+#   against OpenGL per texture and reflection level, and the controls failing where their box says.
 # - wave_limits: Waveform's shape (28 passes, 9 storage images, 4 targets) admitted and built (its objects counted,
 #   the first record's wall time, nothing at rest); one pass, one image and one target past the limits refused with
 #   their reasons.
@@ -1816,7 +1537,7 @@ class WaveScene:
             self.stream = mbc.Stream(schema)
             self.mode.bind(self.stream.name, schema, expect=self.stream.expect)
         for name, pixels, size, fmt in textures:
-            # ABI 35: every mipped item texture's chain is the core's box kernel (the reference's text).
+            # ABI 35: every mipped item texture's chain is the core's box kernel.
             self.mode.texture(name, pixels, size, mips=True, format=fmt, in_frame=in_frame)
         self.expected_textures = len(textures)
 
@@ -1984,36 +1705,13 @@ def round_wave_chain(core, engine, app, api: str, packs: dict, out: Path) -> dic
     return {"pass": all(checks.values()), "checks": checks, "facts": facts}
 
 
-def round_wave_chain_reference(out: Path) -> dict:
-    wp = _wave_module()
-    frames = {variant: wp.chain_reference(variant) for variant in ("box", "driver")}
-    _save(out, "wave_chain_reference", frames)
-    return {"pass": True, "checks": {}, "facts": {"textures": sorted(frames["box"])}}
-
-
 def wave_chain_verdict(out: Path, apis) -> dict:
-    """Rule (a): native OpenGL's levels against the Python renderer's box chain (SCENE_RULE_A, the float texels);
-    rule (b): Vulkan's (each route) against native OpenGL's; Vulkan's job route equal to its in-frame route. The
-    negative control: the native levels against Python's former driver chain (glGenerateTextureMipmap) leave rule (a)."""
+    """Rule (b): Vulkan's levels (each route) against native OpenGL's; Vulkan's job route equal to its in-frame route."""
     wp = _wave_module()
-    reference = _load(out, "wave_chain_reference")
     gl_frames = _load(out, "wave_chain_opengl")
-    result: dict = {"pass": True, "reasons": [], "rule_a": {}, "rule_b": {}, "control": {}, "routes": {}}
-    if not reference or not gl_frames:
-        return {"pass": False, "reasons": ["the reference or the OpenGL frames are missing"]}
-    for fmt in wp.CHAIN_FORMATS:
-        name = f"chain_{fmt}.colour"
-        native = gl_frames["in_frame"][name]
-        verdict = judged(native, reference["box"][name], SCENE_RULE_A)
-        result["rule_a"][name] = {k: verdict.get(k) for k in ("pass", "differing", "reasons")}
-        result["pass"] = result["pass"] and bool(verdict.get("pass"))
-        control = judged(native, reference["driver"][name], SCENE_RULE_A)
-        result["control"][name] = {"fails_the_bound": not control.get("pass"), "differing": control.get("differing")}
-        if control.get("pass"):
-            result["pass"] = False
-            result["reasons"].append(f"control {name}: the driver chain stayed inside rule (a)")
-        if not verdict.get("pass"):
-            result["reasons"].append(f"opengl {name}: rule (a)")
+    result: dict = {"pass": True, "reasons": [], "rule_b": {}, "routes": {}}
+    if not gl_frames:
+        return {"pass": False, "reasons": ["the OpenGL frames are missing"]}
     if "vulkan" in apis:
         vk = _load(out, "wave_chain_vulkan")
         if not vk:
@@ -2080,41 +1778,25 @@ def _wave_floor_refusals(core, engine, app, host, packs: dict) -> dict:
     return results
 
 
-def round_wave_reference(out: Path) -> dict:
-    wp = _wave_module()
-    frames = {variant: wp.reference_frames(variant) for variant in wp.REFERENCE_VARIANTS}
-    _save(out, "wave_reference", frames)
-    again = wp.reference_frames("taps")
-    import numpy as np
-
-    repeat = all(np.array_equal(again[k]["array"], frames["taps"][k]["array"]) for k in again)
-    return {"pass": repeat, "checks": {"reference_repeats_exactly": repeat},
-            "facts": {"textures": sorted(frames["taps"])}}
-
-
 WAVE_JUDGED = ("floor.checker", "floor.reflection", "floor.relief", "floor.mean", "prepass.colour",
                "slope_levels.colour")
-#: Each control's textures that must leave rule (a)'s bound (the box's negative control), against the taps reference.
+#: Each control's textures that must leave the bound (the box's negative control), against the API's own taps.
 WAVE_CONTROLS = {"plain": ("floor.checker", "floor.reflection"), "bucket": ("floor.mean",),
                  "slope_rgba8": ("floor.relief", "slope_levels.colour")}
 #: The floor's filtered reads (derivative-driven: trilinear levels and the taps' weights), judged in 8-bit levels, what
-#: a frame shows, over every pixel: the core rasterises its targets top first (F1), mirrored from Python, so vUv and
-#: its derivatives differ in their last bits (prepass.colour, no filter: 185 texels a float16 ulp apart). Measured on
-#: the ABI 33 build (21 Nov, the target reads through the conventions, the continuous taps): floor.checker 191 and
-#: floor.relief 141 pixels at 1 level, none past it, on both APIs (with the first, discrete tap count: one pixel at 4
-#: levels where the count flipped); the bound is that: 1 level everywhere, no tie, no flip. The float textures that
-#: are no filter's output (the levels, the mean, the pre-pass, the slope's levels) keep SCENE_RULE_A.
+#: a frame shows, over every pixel: 1 level everywhere, no tie, no flip. The float textures that are no filter's
+#: output (the levels, the mean, the pre-pass, the slope's levels) keep SCENE_RULE_B.
 WAVE_FILTERED = ("floor.checker", "floor.reflection", "floor.relief")
-WAVE_FILTERED_RULE = pt.Tolerance("the floor's filtered reads (8-bit), rule (a)", masked_level=1)
+WAVE_FILTERED_RULE = pt.Tolerance("the floor's filtered reads (8-bit)", masked_level=1)
 
 
 def wave_judged(name: str, candidate: dict, reference: dict) -> dict:
-    """One texture of the floor scene against the reference: a filtered read in 8-bit levels (WAVE_FILTERED_RULE,
-    every pixel in the mask), anything else by ``judged`` with SCENE_RULE_A."""
+    """One texture of the floor scene against another frame's: a filtered read in 8-bit levels (WAVE_FILTERED_RULE,
+    every pixel in the mask), anything else by ``judged`` with SCENE_RULE_B."""
     import numpy as np
 
     if name not in WAVE_FILTERED:
-        return judged(candidate, reference, SCENE_RULE_A)
+        return judged(candidate, reference, SCENE_RULE_B)
     x, y = candidate["array"], reference["array"]
     if x.shape != y.shape:
         return {"pass": False, "reasons": ["shapes differ"], "differing": -1}
@@ -2125,76 +1807,34 @@ def wave_judged(name: str, candidate: dict, reference: dict) -> dict:
 
 
 def wave_verdict(out: Path, apis) -> dict:
-    """Rule (a) of every judged texture of each API's taps frames against the reference's taps frames; every
-    reflection level against Python's glGenerateTextureMipmap (reported per level, the odd-built ones apart); each
-    control failing where its box says; Python's hardware anisotropy against the taps (a fact)."""
-    import numpy as np
-
+    """Each API's controls failing where their box says, against its own taps frames; rule (b), Vulkan's taps frames
+    against OpenGL's: every judged texture and every reflection level."""
     wp = _wave_module()
-    reference = _load(out, "wave_reference")
-    result: dict = {"pass": True, "apis": {}, "reasons": []}
-    if not reference:
-        return {"pass": False, "reasons": ["no reference frames"]}
-    taps = reference["taps"]
-    for api in apis:
-        native = _load(out, f"wave_{api}")
+    result: dict = {"pass": True, "apis": {}, "rule_b": {}, "reasons": []}
+    frames = {api: _load(out, f"wave_{api}") for api in apis}
+    for api, native in frames.items():
         if not native:
-            result["pass"] = False
             result["reasons"].append(f"{api}: no native frames")
             continue
-        record: dict = {"rule_a": {}, "levels": {}, "controls": {}}
-        for name in WAVE_JUDGED:
-            judged_result = wave_judged(name, native["taps"][name], taps[name])
-            record["rule_a"][name] = {k: judged_result.get(k) for k in ("pass", "differing", "reasons")}
-            if not judged_result.get("pass"):
-                result["pass"] = False
-                result["reasons"].append(f"{api} {name}: rule (a)")
-        size = wp.REFLECTION
-        for level in range(1 + int(math.floor(math.log2(max(size))))):
-            name = "reflection.colour" + (f"@{level}" if level else "")
-            parent = (max(1, size[0] >> (level - 1)), max(1, size[1] >> (level - 1))) if level else size
-            judged_result = judged(native["taps"][name], taps[name], SCENE_RULE_A)
-            diff = np.abs(native["taps"][name]["array"].astype(np.float64) - taps[name]["array"].astype(np.float64))
-            record["levels"][name] = {"pass": judged_result.get("pass"), "differing": judged_result.get("differing"),
-                                      "max_abs": float(diff.max()),
-                                      "made_from_odd": level > 0 and (parent[0] % 2 == 1 or parent[1] % 2 == 1)}
-        # Every level on both APIs: the core's box kernel is the reference's text (never the driver's chain).
-        failed_levels = [n for n, v in record["levels"].items() if not v["pass"]]
-        if failed_levels:
-            result["pass"] = False
-            result["reasons"].append(f"{api} levels {failed_levels}: the shared box chain should match")
+        controls = {}
         for variant, names in WAVE_CONTROLS.items():
             for name in names:
-                judged_result = wave_judged(name, native[variant][name], taps[name])
-                record["controls"][f"{variant}:{name}"] = {"fails_the_bound": not judged_result.get("pass"),
-                                                           "differing": judged_result.get("differing")}
-                if judged_result.get("pass"):
-                    result["pass"] = False
+                verdict = wave_judged(name, native[variant][name], native["taps"][name])
+                controls[f"{variant}:{name}"] = {"fails_the_bound": not verdict.get("pass"),
+                                                 "differing": verdict.get("differing")}
+                if verdict.get("pass"):
                     result["reasons"].append(f"{api} control {variant} {name} stayed inside the bound")
-        result["apis"][api] = record
-        wp.sheet({"python taps": taps, f"{api} taps": native["taps"], f"{api} 1x (control)": native["plain"],
-                  "python hardware": reference["hardware"]}, out / f"wave_sheet_{api}.png", reference="python taps")
-    facts = {}
-    for name in ("floor.checker", "floor.reflection", "floor.relief"):
-        x, y = reference["taps"][name]["array"], reference["hardware"][name]["array"]
-        diff = np.abs(x.astype(np.float64) - y.astype(np.float64))
-        judged_result = judged(reference["taps"][name], reference["hardware"][name], SCENE_RULE_A)
-        facts[name] = {"inside_rule_a": judged_result.get("pass"), "differing": judged_result.get("differing"),
-                       "mean_abs": float(diff.mean()), "max_abs": float(diff.max())}
-    result["taps_against_pythons_hardware_anisotropy"] = facts
-    # Python's shipping chain (glGenerateTextureMipmap, the driver's odd levels) against the shared box chain: what the
-    # Python renderer's reflection changes by when the port takes the box kernel (a fact).
-    chain = {}
-    for level in range(1 + int(math.floor(math.log2(max(wp.REFLECTION))))):
-        name = "reflection.colour" + (f"@{level}" if level else "")
-        diff = np.abs(reference["driver_chain"][name]["array"].astype(np.float64)
-                      - reference["taps"][name]["array"].astype(np.float64))
-        chain[name] = {"max_abs": float(diff.max()), "mean_abs": float(diff.mean())}
-    for name in ("floor.reflection", "floor.mean"):
-        diff = np.abs(reference["driver_chain"][name]["array"].astype(np.float64)
-                      - reference["taps"][name]["array"].astype(np.float64))
-        chain[name] = {"max_abs": float(diff.max()), "mean_abs": float(diff.mean())}
-    result["pythons_driver_chain_against_the_box_chain"] = chain
+        result["apis"][api] = {"controls": controls}
+        wp.sheet({"taps": native["taps"], "1x (control)": native["plain"]}, out / f"wave_sheet_{api}.png",
+                 reference="taps")
+    if frames.get("opengl") and frames.get("vulkan"):
+        levels = 1 + int(math.floor(math.log2(max(wp.REFLECTION))))
+        for name in (*WAVE_JUDGED, *("reflection.colour" + (f"@{level}" if level else "") for level in range(levels))):
+            verdict = wave_judged(name, frames["vulkan"]["taps"][name], frames["opengl"]["taps"][name])
+            result["rule_b"][name] = {k: verdict.get(k) for k in ("pass", "differing", "reasons")}
+            if not verdict.get("pass"):
+                result["reasons"].append(f"{name}: rule (b)")
+    result["pass"] = not result["reasons"]
     return result
 
 
@@ -2338,7 +1978,7 @@ def child(args) -> dict:
     root = host_check._root(args.repo)
     out = Path(args.out_dir)
     record: dict = {"api": args.api, "rounds": list(args.rounds), "module_loaded": False, "instance_created": False}
-    if args.api in ("opengl", "reference"):
+    if args.api == "opengl":
         from rendering.quick.bootstrap import configure_quick_graphics
 
         configure_quick_graphics(backend="opengl", reason="scene-target-check")
@@ -2377,77 +2017,58 @@ def child(args) -> dict:
         # N5.4: the waveform_primitives scenes' packs, only when one of its rounds runs.
         wave_packs = _wave_module().bake_all(folder / "wave") if set(args.rounds) & set(WAVE_ROUNDS) else {}
         try:
-            if args.api == "reference":
-                if "wave_floor" in args.rounds:
-                    try:
-                        record["wave_reference"] = round_wave_reference(out)
-                    except Exception:
-                        record["wave_reference"] = {"pass": False, "error": traceback.format_exc()}
-                if "wave_chain" in args.rounds:
-                    try:
-                        record["wave_chain_reference"] = round_wave_chain_reference(out)
-                    except Exception:
-                        record["wave_chain_reference"] = {"pass": False, "error": traceback.format_exc()}
-                if "parity" in args.rounds or "placement_control" in args.rounds:
-                    record["reference"] = round_reference(core, packs, out)
-                if "python_cost" in args.rounds:
-                    try:
-                        record["python_cost"] = round_python_cost(core, packs)
-                    except Exception:
-                        record["python_cost"] = {"pass": False, "error": traceback.format_exc()}
-            else:
-                for name in args.rounds:
-                    if vulkan:
-                        core.set_vulkan_phase(f"n31 {name}")
-                    try:
-                        if name == "parity":
-                            record[name] = round_parity(core, engine, app, args.api, packs, out)
-                        elif name == "placement_control":
-                            core.scene_target_control("content_at_top", 1)
-                            try:
-                                record[name] = round_parity(core, engine, app, args.api, packs, out, top_control=True)
-                            finally:
-                                core.scene_target_control("content_at_top", 0)
-                        elif name == "msaa":
-                            record[name] = round_msaa(core, engine, app, args.api, packs)
-                        elif name == "rest":
-                            record[name] = round_rest(core, engine, app, packs)
-                        elif name == "resize":
-                            record[name] = round_resize(core, engine, app, packs)
-                        elif name == "resize_control":
-                            core.scene_target_control("one_pixel_bucket", 1)
-                            try:
-                                record[name] = round_resize(core, engine, app, packs, one_pixel_control=True)
-                            finally:
-                                core.scene_target_control("one_pixel_bucket", 0)
-                        elif name == "retire":
-                            record[name] = round_retire(core, engine, app, packs, folder)
-                        elif name == "readback_metadata":
-                            record[name] = round_readback_metadata(core, engine, app, packs, folder)
-                        elif name == "r16f_readback":
-                            record[name] = round_r16f_readback(core, engine, app, folder)
-                        elif name in ("scissor", "scissor_control"):
-                            record[name] = round_scissor(core, engine, app, args.api, folder, out,
-                                                         skip_control=name == "scissor_control")
-                        elif name in ("partial_retire_control", "invalidation_control"):
-                            case = "mid_allocation" if name == "partial_retire_control" else "scene_graph_invalidated"
-                            record[name] = _retire_edge(core, engine, app, packs, case, skip_control=True)
-                        elif name == "cost":
-                            record[name] = round_cost(core, engine, app, packs, folder)
-                        elif name == "prime_control" and vulkan:
-                            record[name] = round_prime_control(core, engine, app, packs)
-                        elif name == "cost_parts":
-                            record[name] = round_cost_parts(core, engine, app, packs)
-                        elif name == "wave_floor":
-                            record[name] = round_wave_floor(core, engine, app, args.api, wave_packs, out)
-                        elif name == "wave_limits":
-                            record[name] = round_wave_limits(core, engine, app, wave_packs, folder)
-                        elif name == "wave_filter":
-                            record[name] = round_wave_filter(core, engine, app, wave_packs)
-                        elif name == "wave_chain":
-                            record[name] = round_wave_chain(core, engine, app, args.api, wave_packs, out)
-                    except Exception:
-                        record[name] = {"pass": False, "error": traceback.format_exc()}
+            for name in args.rounds:
+                if vulkan:
+                    core.set_vulkan_phase(f"n31 {name}")
+                try:
+                    if name == "parity":
+                        record[name] = round_parity(core, engine, app, args.api, packs, out)
+                    elif name == "placement_control":
+                        core.scene_target_control("content_at_top", 1)
+                        try:
+                            record[name] = round_parity(core, engine, app, args.api, packs, out, top_control=True)
+                        finally:
+                            core.scene_target_control("content_at_top", 0)
+                    elif name == "msaa":
+                        record[name] = round_msaa(core, engine, app, args.api, packs)
+                    elif name == "rest":
+                        record[name] = round_rest(core, engine, app, packs)
+                    elif name == "resize":
+                        record[name] = round_resize(core, engine, app, packs)
+                    elif name == "resize_control":
+                        core.scene_target_control("one_pixel_bucket", 1)
+                        try:
+                            record[name] = round_resize(core, engine, app, packs, one_pixel_control=True)
+                        finally:
+                            core.scene_target_control("one_pixel_bucket", 0)
+                    elif name == "retire":
+                        record[name] = round_retire(core, engine, app, packs, folder)
+                    elif name == "readback_metadata":
+                        record[name] = round_readback_metadata(core, engine, app, packs, folder)
+                    elif name == "r16f_readback":
+                        record[name] = round_r16f_readback(core, engine, app, folder)
+                    elif name in ("scissor", "scissor_control"):
+                        record[name] = round_scissor(core, engine, app, args.api, folder, out,
+                                                     skip_control=name == "scissor_control")
+                    elif name in ("partial_retire_control", "invalidation_control"):
+                        case = "mid_allocation" if name == "partial_retire_control" else "scene_graph_invalidated"
+                        record[name] = _retire_edge(core, engine, app, packs, case, skip_control=True)
+                    elif name == "cost":
+                        record[name] = round_cost(core, engine, app, packs, folder)
+                    elif name == "prime_control" and vulkan:
+                        record[name] = round_prime_control(core, engine, app, packs)
+                    elif name == "cost_parts":
+                        record[name] = round_cost_parts(core, engine, app, packs)
+                    elif name == "wave_floor":
+                        record[name] = round_wave_floor(core, engine, app, args.api, wave_packs, out)
+                    elif name == "wave_limits":
+                        record[name] = round_wave_limits(core, engine, app, wave_packs, folder)
+                    elif name == "wave_filter":
+                        record[name] = round_wave_filter(core, engine, app, wave_packs)
+                    elif name == "wave_chain":
+                        record[name] = round_wave_chain(core, engine, app, args.api, wave_packs, out)
+                except Exception:
+                    record[name] = {"pass": False, "error": traceback.format_exc()}
         finally:
             host_check._flush_deletes(app)
             record["live_hosts_at_end"] = core.live_hosts()
@@ -2462,9 +2083,6 @@ def child(args) -> dict:
                                         **{k: v for k, v in summary.items() if k != "groups"},
                                         "attribution": summary["groups"]}
             del engine
-    if args.api == "reference":
-        record["rounds"] = [name for name in ("reference", "python_cost", "wave_reference", "wave_chain_reference")
-                            if name in record]
     return record
 
 
@@ -2497,14 +2115,6 @@ def prime_control_validation(record: dict) -> dict:
 def api_verdict(api: str, record: dict, require_validation: bool) -> tuple[bool, list[str]]:
     if record.get("exit_code", 0) != 0:
         return False, [f"{api}: child process failed ({record['exit_code']})"]
-    if api == "reference":
-        rounds = [name for name in ("reference", "python_cost", "wave_reference", "wave_chain_reference")
-                  if name in record]
-        failed = [f"{name}: {record[name].get('error') or 'failed'}"[:1500] for name in rounds
-                  if not record[name].get("pass")]
-        if not rounds:
-            failed.append(f"reference: {record.get('error')}")
-        return not failed, failed
     ok, failed = host_check.api_verdict(api, record, require_validation)
     if (api == "vulkan" and "cost" in (record.get("rounds") or []) and record.get("instance_created")
             and not (record.get("validation") or {}).get("layer_loaded")):
@@ -2533,7 +2143,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", default=".", help="the repository root (default: the current directory)")
     parser.add_argument("--apis", nargs="+", default=list(APIS), choices=APIS)
     parser.add_argument("--rounds", nargs="+", default=list(ROUNDS),
-                        choices=(*ROUNDS, *CONTROL_ROUNDS, *PYTHON_ROUNDS, *WAVE_ROUNDS))
+                        choices=(*ROUNDS, *CONTROL_ROUNDS, *WAVE_ROUNDS))
     parser.add_argument("--label", default=None, help="default n31_scene_targets (n54_waveform_primitives for the "
                                                       "wave rounds alone)")
     parser.add_argument("--layer-path", type=Path, default=None,
@@ -2541,14 +2151,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--require-validation", action="store_true",
                         help="a Vulkan run whose validation layer did not load is a FAIL, never a pass")
     parser.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
-    parser.add_argument("--api", choices=(*APIS, "reference"), help=argparse.SUPPRESS)
+    parser.add_argument("--api", choices=APIS, help=argparse.SUPPRESS)
     parser.add_argument("--out-dir", help=argparse.SUPPRESS)
     parser.add_argument("--child-json", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
-    if not args.child and "placement_control" in args.rounds and args.apis != ["opengl"]:
-        parser.error("placement_control uses --apis opengl (its oracle is the Python OpenGL renderer)")
-    for control in ("placement_control", "resize_control", "partial_retire_control", "invalidation_control",
+    if not args.child and "placement_control" in args.rounds and (
+            args.apis != ["opengl"] or set(args.rounds) != {"parity", "placement_control"}):
+        parser.error("placement_control runs with parity alone, whose frames judge it, on --apis opengl")
+    for control in ("resize_control", "partial_retire_control", "invalidation_control",
                     "scissor_control", "readback_metadata"):
         if control in args.rounds and len(args.rounds) != 1:
             parser.error(f"{control} runs alone in its own child process")
@@ -2572,17 +2183,12 @@ def main(argv: list[str] | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     environment = vk_validation.environment_record(_ALLOWED_ENV)
     results: dict = {}
-    children = [a for a in APIS if a in args.apis and set(args.rounds) - set(PYTHON_ROUNDS)]
-    if (("parity" in args.rounds or "placement_control" in args.rounds) and "opengl" in args.apis) \
-            or "python_cost" in args.rounds or "wave_floor" in args.rounds or "wave_chain" in args.rounds:
-        children.append("reference")
-    for api in children:
+    for api in args.apis:
         child_json = out / f"child_{api}.json"
         child_json.unlink(missing_ok=True)  # an interrupted earlier run cannot supply this child's proof
         command = [sys.executable, str(Path(__file__).resolve()), "--child", "--api", api, "--repo", str(root),
                    "--module-dir", args.module_dir, "--out-dir", str(out), "--child-json", str(child_json),
-                   "--rounds", *(args.rounds if api == "reference"
-                                 else [r for r in args.rounds if r not in PYTHON_ROUNDS])]
+                   "--rounds", *args.rounds]
         started = time.monotonic()
         try:
             proc = subprocess.run(command, capture_output=True, text=True, timeout=CHILD_TIMEOUT_S, cwd=str(root))
@@ -2603,23 +2209,21 @@ def main(argv: list[str] | None = None) -> int:
     cross = None
     placement_control = placement_control_verdict(out) if "placement_control" in args.rounds else None
     if placement_control is not None and not placement_control["pass"]:
-        failed.append("content-at-top control: the Python oracle did not reject the broken edge reads")
+        failed.append("content-at-top control: the broken edge reads were not rejected")
     if "parity" in args.rounds:
         cross = cross_compare(out)
-        for rule in ("rule_a", "rule_b"):
-            needed = ("opengl" in args.apis) if rule == "rule_a" else ("vulkan" in args.apis and "opengl" in args.apis)
-            if needed and not cross[rule].get("pass"):
-                failed.append(f"{rule}: " + json.dumps({k: v for k, v in cross[rule].get("compared", {}).items()
-                                                        if v.get("past", 0) != 0} or cross[rule])[:1500])
+        if set(APIS) <= set(args.apis) and not cross["rule_b"]["pass"]:
+            failed.append("rule_b: " + json.dumps({k: v for k, v in cross["rule_b"].get("compared", {}).items()
+                                                   if v.get("past", 0) != 0} or cross["rule_b"])[:1500])
     wave = None
     if "wave_floor" in args.rounds:
-        # N5.4: rule (a) of the floor scene per API against the Python reference, the levels, the controls.
+        # N5.4: the floor scene's controls per API, Vulkan against OpenGL.
         wave = wave_verdict(out, [api for api in APIS if api in args.apis])
         if not wave["pass"]:
             failed.append("wave_floor: " + "; ".join(wave.get("reasons", []))[:1500])
     wave_chain = None
     if "wave_chain" in args.rounds:
-        # ABI 35 (C1): the item textures' box chains against the Python renderer's, both routes on Vulkan.
+        # ABI 35 (C1): the item textures' box chains, both routes on Vulkan.
         wave_chain = wave_chain_verdict(out, [api for api in APIS if api in args.apis])
         if not wave_chain["pass"]:
             failed.append("wave_chain: " + "; ".join(wave_chain.get("reasons", []))[:1500])

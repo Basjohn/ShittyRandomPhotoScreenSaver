@@ -1,9 +1,8 @@
 """The 3D transitions the native core draws as data (N5.2c: Blinds, Cube Turn, Depth Card Cascade, Jigsaw).
 
 A ``NativeScenePasses`` renderer draws its run as a few passes into one scene target (colour, depth, the run's samples)
-over meshes it builds once per run, with N4.j's photo environment, then composites the scene opaque: the Python
-renderer's own shape (``tools/gl_reference/target.py``'s opaque scope, or Quick's framebuffer with 0 samples,
-which the core draws as a one-sample target copied exactly). It gives the native core three things and is the one
+over meshes it builds once per run, with N4.j's photo environment, then composites the scene opaque: a run asked for
+0 samples gets a one-sample target copied exactly. It gives the native core three things and is the one
 owner of each:
 
 - ``native_scene_passes()``: every pass any run may draw (its vertex and fragment texts are its own;

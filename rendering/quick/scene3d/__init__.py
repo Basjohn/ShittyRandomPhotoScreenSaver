@@ -11,6 +11,4 @@ for the texts and values they hand it. The GLSL library and its CPU mirrors live
   the two fields;
 * ``particles``, ``environment`` -- a tier's particle budget; the size of a photograph's copy for reflections;
 * ``ribbon_values``, ``waveform_values``, ``waveform_plan``, ``waveform_prefetch`` -- Waveform Ribbon's scene.
-
-The OpenGL renderer that once drew them stands in ``tools/gl_reference``, for the labs and the native core's checks.
 """

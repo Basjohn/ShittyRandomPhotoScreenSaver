@@ -1,6 +1,7 @@
-"""Extruded Bubble on-screen composition: how many bubbles a preset shows at each on-screen size, against the lab.
+"""Extruded Bubble on-screen composition: how many bubbles a preset shows at each on-screen size, against the
+first look lab's scenes.
 
-The composition lab (``tools/labs/extruded_bubble_lab.py``), whose scenes came closest to the goal mocks, composes
+That lab (its values stand here), whose scenes came closest to the goal mocks, composed
 each scene by on-screen radius: about 10 large (40-85 px), 26 mid (18-40), 60 small (8-18) and 150 tiny (2-7),
 ~40% of the large and mid fused into doublets/triplets, and two or three near, defocused giants at the edges (scaled
 by each scene's ``mid_count`` / ``small_count``). This replays a real recording through the production simulation to

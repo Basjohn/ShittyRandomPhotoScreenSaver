@@ -71,9 +71,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       Python audit](../Audits/Code_Audit_Python_2026-12-24.md), not tried). A playing one follows by itself, an ordinary
       card is placed anew. To see it: full display, music paused, change the display's resolution; the picture must be
       drawn anew at the new size.
-- [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
-  historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
-  owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
 - [~] **Back Alley's cables stood in steps while the view moved: mended 27 Dec, to be seen by the operator, who had
       called the stills jagged.** Each cable is now drawn where it hangs, by its own numbers ([a moving
       view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same
@@ -324,8 +321,9 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   host, timer, upscale-step and run-drawable test files on the current module, draw one frame of each mode and look.
 - [ ] `tools/ordinary_widget_resize_capture.py` shows a real window on the main screen and writes "OpenGL" into its
       ledger whatever drew: it takes a hidden host and records the backend in use. Until then only the lead runs it.
-- [ ] `native/core/python/transition_references.py` finds its references only in a scratch folder on D:. They move to
-      the kept evidence, or the tool says plainly how to take them again.
+
+- [ ] **The game's stand-in load has not run since the old OpenGL stage left the tools** (`visualizer_live_check.py
+      --load game60`; its parts import). Owner: the lead, ten minutes at most, on Display 1, while nobody plays.
 
 ## Said once, not enough to start
 

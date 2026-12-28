@@ -4,15 +4,13 @@ Box 1, the 32-bit float item texture: the face's ``r32f`` call, the core's sourc
 gate for 32-bit float item textures, the builds counter), and the proof harness's pure judgement
 (``native/core/python/float_texture_check.py``): texels placed by the texel each pixel names, the exact check refusing
 flipped rows and half floats, the byte counts, the classification and the ulp bound. Each test holds its negative
-control. The drawn proof is ``mesh_buffer_check.py --rounds float_textures`` (hidden hosts, both APIs, the Python
-reference child).
+control. The drawn proof is ``mesh_buffer_check.py --rounds float_textures`` (hidden hosts, both APIs).
 
 Box 2, the composite with light shafts: the two core shaders are ``composite_overlay_glow.frag`` line for line but
 the shafts' lines, their term is Python's ``_with_shafts`` term at the glow's uv and sits where Python's does; the
 core's parse, warm-up and description; the face's ``CompositeStep``; the block's mode members; the harness
-(``native/core/python/shafts_composite_check.py``): its controls anchored once in the core's text, its programs and
-its wiring. The drawn proofs are its emulation (the reference child: the core's text run on Python's inputs, before
-any build) and ``post_stage_check.py --rounds shafts`` (hidden hosts, both APIs).
+(``native/core/python/shafts_composite_check.py``): its judgement, its programs and its wiring. The drawn proof is
+``post_stage_check.py --rounds shafts`` (hidden hosts, both APIs).
 """
 from __future__ import annotations
 
@@ -232,15 +230,13 @@ def test_the_cpu_bilinear_fact_matches_the_product_sampler():
         assert np.mean(~np.isclose(texel, np.round(texel), atol=1e-3)) > 0.9
 
 
-def test_the_round_is_wired_into_the_mesh_buffer_harness_with_its_reference_child():
+def test_the_round_is_wired_into_the_mesh_buffer_harness():
     import mesh_buffer_check
 
     ft = _ft()
     assert "float_textures" in mesh_buffer_check.OPTIONAL_ROUNDS
-    assert "float_textures" in mesh_buffer_check.REFERENCE_ROUNDS and "parity" in mesh_buffer_check.REFERENCE_ROUNDS
     text = (HARNESS / "mesh_buffer_check.py").read_text(encoding="utf-8")
     assert "float_texture_check.round_float_textures(" in text
-    assert "float_texture_check.round_reference(out)" in text
     assert "float_texture_check.cross_compare(out)" in text
     assert ft.MODE_CODE not in {250} | set(__import__("mesh_buffers").MODE_CODES.values())
     # Control: the round's shaders read the product's heightfield text (never a copy of its own).
@@ -328,37 +324,6 @@ def test_the_shafts_shaders_are_overlay_glow_but_for_the_shafts_lines_in_their_p
     assert kept != alone and _shafts_problems(glow, shafts, kept)
 
 
-def _python_term() -> str:
-    """Python's shafts term (target.py ``_with_shafts``) in the core's names: its uv the glow's, its colour the
-    block's ``u_shaft_colour``, its read at level 0."""
-    from tools.gl_reference import target
-
-    (line,) = [ln.strip() for ln in target._COMPOSITE_OVERLAY_SHAFTS_FRAGMENT.splitlines() if "uShafts," in ln]
-    return (line.replace("texture(uShafts, (vec2(texel) + 0.5) * uBloomScale)", "textureLod(uShafts, glowUv, 0.0)")
-            .replace("uShaftColour", "u_shaft_colour"))
-
-
-def test_the_core_term_is_python_s_shafts_term_and_python_adds_it_where_the_core_does():
-    from tools.gl_reference import target
-
-    assert _python_term() == SHAFT_ADD
-    assert SHAFT_ALONE == SHAFT_ADD.replace("glow += ", "vec3 glow = ")
-    # Python's order: the glow, the shafts, then the discard and the dither key (both read the summed glow).
-    for fragment in (target._COMPOSITE_OVERLAY_SHAFTS_FRAGMENT, target._COMPOSITE_OVERLAY_SHAFTS_SAMPLES_FRAGMENT):
-        at = fragment.index("uShafts, (vec2(texel)")
-        assert fragment.index("uBloomStrength;") < at < fragment.index("discard", at) < fragment.index(
-            "SCENE_DITHER_FLOOR) light +=", at)
-    # Python binds the shafts in the glow's place at strength 0 where Glow is 0 (the shafts alone).
-    end = target.SceneTarget.end.__code__
-    assert "_composite_overlay_bloom" in end.co_names
-    import inspect
-
-    source = inspect.getsource(target.SceneTarget.end)
-    assert "glow or shafts, bloom if emitting else 0.0" in source
-    # Control: Python's term read at the content's uv, or another colour, is no longer the core's.
-    assert _python_term().replace("glowUv", "contentUv") != SHAFT_ADD
-
-
 def _parse_problems(cpp: str) -> list[str]:
     parse = cpp[cpp.index('const bool withShafts = o.contains(QStringLiteral("shafts"));'):]
     parse = parse[:parse.index("const char *blend =")]
@@ -430,9 +395,8 @@ def _core_members() -> set[str]:
 
 
 def _mode_members(shader: str) -> set[str]:
-    import shafts_composite_check as sc
-
-    return {name for _kind, name in sc.block_members(_shader(shader), "SceneComposite")} - _core_members()
+    body = re.search(r"uniform SceneComposite \{(.*?)\};", _shader(shader), re.S).group(1)
+    return set(re.findall(r"\b(?:float|vec[234])\s+(\w+);", body)) - _core_members()
 
 
 def test_the_block_s_mode_members_are_the_ones_the_harness_settings_name():
@@ -452,63 +416,31 @@ def test_the_block_s_mode_members_are_the_ones_the_harness_settings_name():
     assert set(post_stages.values_for([plain], values)) == {"u_bloom_strength", "u_hdr_exposure"}
 
 
-def test_the_harness_controls_are_anchored_once_in_the_core_text_and_change_it():
-    import shafts_composite_check as sc
-
-    for control, forms, mutate in sc.CONTROLS:
-        for form in forms:
-            text = sc.core_text(sc.CORE_SHADERS[form])
-            assert mutate(text) != text, (control, form)
-    # The rays-off program draws overlay_glow (no control applies to it); a missing anchor is refused, not ignored.
-    assert sc.CORE_SHADERS["rays_off"] == "composite_overlay_glow.frag"
-    with pytest.raises(ValueError):
-        sc._no_coverage(sc.core_text("composite_overlay_glow.frag"))
-
-
-def test_the_harness_std140_packing_matches_the_block_layout():
-    import struct
-
-    import shafts_composite_check as sc
-
-    text = sc.core_text("composite_overlay_shafts.frag")
-    data = sc.pack_block(text, "SceneComposite", {"u_target_px": [640.0, 384.0], "u_fade": 1.0,
-                                                  "u_bloom_strength": 0.5, "u_shaft_colour": [0.1, 0.2, 0.3]})
-    # vec2 0, float 8, float 12, float 16, vec4 32, vec3 48, vec3 64, vec3 80: 96 bytes.
-    assert len(data) == 96
-    assert struct.unpack_from("<2f", data, 0) == (640.0, 384.0)
-    assert struct.unpack_from("<f", data, 8) == (1.0,) and struct.unpack_from("<f", data, 12) == (0.5,)
-    assert struct.unpack_from("<3f", data, 80) == pytest.approx((0.1, 0.2, 0.3))
-    # Control: a vec3 aligned to 4 bytes (not 16) would move the shafts' colour off its offset.
-    loose = dict(sc._STD140)
-    sc._STD140["vec3"] = (12, 4, 3)
-    try:
-        moved = sc.pack_block(text, "SceneComposite", {"u_shaft_colour": [0.1, 0.2, 0.3]})
-        assert len(moved) < 92 or struct.unpack_from("<3f", moved, 80) != pytest.approx((0.1, 0.2, 0.3))
-    finally:
-        sc._STD140.update(loose)
-
-
-def test_the_native_judgement_reads_python_s_alpha_and_the_colour_channels():
+def test_the_native_judgement_admits_one_level_on_translucent_pixels_alone():
     import numpy as np
 
     import shafts_composite_check as sc
 
-    python = np.zeros((8, 8, 4), np.uint8)
-    python[:, :4] = (60, 40, 20, 255)                     # opaque content
-    python[:, 4:6] = (30, 20, 10, 127)                    # translucent band
-    native = python.copy()
-    native[..., 3] = 255                                  # the hidden host's opaque surface
+    mask = sc.translucent(sc.CARD)
+    # The band past v 0.8 (the top rows) and the hole's soft edge are translucent; the hole, the empty card, the rest not.
+    assert mask[10, 10] and mask[int((1.0 - 0.45) * 384), int((0.3 + 0.12 / sc.ASPECT) * 640)]
+    assert not mask[200, 10] and not mask[int((1.0 - 0.45) * 384), int(0.3 * 640)] and not mask[10, 600]
+    opengl = np.full((*mask.shape, 4), 60, np.uint8)
+    opengl[..., 3] = 255                                  # the hidden host's opaque surface
     entry = lambda a: {"array": a}                        # noqa: E731
-    assert sc.judge(entry(native), entry(python), python=entry(python))["pass"]
-    # Control: the four channels against Python's alpha (the first built run's false failure) never pass.
-    assert not sc.judge(entry(native), entry(python))["pass"]
-    # One level inside the band is the explained class; one opaque pixel one level off is scatter only.
-    band, opaque = native.copy(), native.copy()
-    band[0, 4, 1] += 1
-    opaque[0, 0, 1] += 1
-    assert sc.judge(entry(band), entry(python), python=entry(python))["pass"]
-    assert not sc.judge(entry(opaque), entry(python), python=entry(python), scatter=sc.FRAME_RULE_SCATTER["a"])["pass"]
-    assert sc.judge(entry(opaque), entry(native), python=entry(python), scatter=sc.FRAME_RULE_SCATTER["b"])["pass"]
+
+    def moved(pixels, levels=1):
+        a = opengl.copy()
+        for y, x in pixels:
+            a[y, x, 1] += levels
+        return sc.judge(entry(a), entry(opengl), mask)["pass"]
+
+    assert moved([(10, 10), (10, 11), (11, 10), (12, 40)])
+    scattered = [(200, 10 + 20 * n) for n in range(sc.FRAME_RULE_SCATTER)]
+    assert moved(scattered)
+    # Controls: one opaque pixel more than the scatter, and two levels on the band.
+    assert not moved([*scattered, (300, 300)])
+    assert not moved([(10, 10)], levels=2)
 
 
 def test_the_harness_programs_declare_every_case(tmp_path):
@@ -532,14 +464,13 @@ def test_the_harness_programs_declare_every_case(tmp_path):
     assert {c.samples for c in sc.CASES} == {1, 2, 4} and any(c.card != sc.CARD for c in sc.CASES)
 
 
-def test_the_shafts_round_is_wired_with_its_reference_child():
+def test_the_shafts_round_is_wired():
     import post_stage_check
 
-    assert "shafts" in post_stage_check.ALONE_ROUNDS and "shafts" in post_stage_check.REFERENCE_ROUNDS
+    assert "shafts" in post_stage_check.ALONE_ROUNDS
     text = (HARNESS / "post_stage_check.py").read_text(encoding="utf-8")
-    for call in ("sc.round_native(core, engine, app, args.api, packs, out)", "sc.round_reference(out)",
-                 "sc.cross_compare(out, args.apis)", "packs.update(sc.bake(Path(scratch)))",
-                 '("reference", "shafts_reference", *PYTHON_ROUNDS)'):
+    for call in ("sc.round_native(core, engine, app, args.api, packs, out)",
+                 "sc.cross_compare(out, args.apis)", "packs.update(sc.bake(Path(scratch)))"):
         assert call in text, call
 
 

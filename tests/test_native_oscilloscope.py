@@ -541,18 +541,17 @@ def _member(facts: dict, block: bytes, index: int, name: str, count: int) -> tup
 @pytest.mark.qt
 @pytest.mark.parametrize("quarters", (1, 2, 3))
 def test_a_turned_card_keeps_the_scene_in_the_windows_frame(quarters, qt_app):
-    """ABI 29 (checkpoint audit 10, M3; N5.1's turned-card box): under a turned card the Oscilloscope's scene target is
-    Python's SceneTarget of the physical frame. Every expectation is the Python renderer's own: its item_pixel_rect
-    (the SceneTarget's origin and size, its bucket the allocation) and its float32 item matrix (where the beam's item
-    pixels land in that target), and its composite's texel gl_FragCoord.xy - uOrigin through the card's
-    window_from_target. Controls: the same program without the scene frame is refused (M3, fail closed); the
+    """ABI 29 (checkpoint audit 10, M3; N5.1's turned-card box): under a turned card the Oscilloscope's scene target the
+    physical frame's. Every expectation comes from that frame: ``item_pixel_rect`` (the target's origin and size, its
+    bucket the allocation), its item matrix (where the beam's item pixels land in that target), and the composite's
+    texel, the window pixel less that origin, through the card's window_from_target. Controls: the same program without the scene frame is refused (M3, fail closed); the
     scene_frame_surface control (the scene in the surface's turned frame) moves the composite's texels."""
     if _abi() < 29:
         pytest.skip("the module predates ABI 29 (turned-card anchoring): its GitHub build is pending")
     from core.visualizer_engine import oscilloscope_native_schema as schema_module
     from rendering import native
     from rendering.native.mode import CompositeStep, _card as card_json, program_json, schema_table_entry
-    from tools.gl_reference.target import _bucket
+    from rendering.native.scene_targets import bucket_pixels
     from rendering.quick.visualizer import native_route
 
     core = native.load(MODULE_DIR)
@@ -568,22 +567,22 @@ def test_a_turned_card_keeps_the_scene_in_the_windows_frame(quarters, qt_app):
         (left, bottom, width, height), frame = _pythons_scene_rect(presentation, card)
         assert width % 2 == 1 and height % 2 == 1                       # odd sides: another corner pairs otherwise
         names = [p.name for p in program["passes"]]
-        # The beam's item pixels land where Python's SceneTarget holds them: the window pixel less the rect's origin,
+        # The beam's item pixels land where the frame puts them: the window pixel less the rect's origin,
         # rows top first over the allocation's content (the bucket of the rect).
         beam = names.index("oscilloscope_beam")
         matrix = np.array(_member(facts, found[beam], beam, "uMatrix", 16), dtype=np.float64).reshape(4, 4).T
         python = np.array(frame.matrix_values, dtype=np.float64).reshape(4, 4).T
-        scene_h = _bucket(height)
+        scene_h = bucket_pixels(height)
         vw, vh = frame.viewport[2], frame.viewport[3]
         item_w, item_h = card["item_size"]
         for x, y in ((0.0, 0.0), (item_w, 0.0), (0.0, item_h), (item_w, item_h), (0.3 * item_w, 0.7 * item_h)):
             clip = python @ np.array([x, y, 0.0, 1.0])
             wx, wy = (clip[0] / clip[3] + 1.0) * 0.5 * vw, (clip[1] / clip[3] + 1.0) * 0.5 * vh
             native_clip = matrix @ np.array([x, y, 0.0, 1.0])
-            tx = (native_clip[0] / native_clip[3] + 1.0) * 0.5 * _bucket(width)
+            tx = (native_clip[0] / native_clip[3] + 1.0) * 0.5 * bucket_pixels(width)
             ty = (1.0 - native_clip[1] / native_clip[3]) * 0.5 * scene_h
             assert abs(tx - (wx - left)) < 2e-3 and abs(ty - (scene_h - (wy - bottom))) < 2e-3, (x, y, tx, ty)
-        # The composite reads Python's texel: gl_FragCoord.xy - uOrigin of the window pixel each surface pixel shows.
+        # The composite reads the window pixel each surface pixel shows, less the rect's origin.
         show = names.index("oscilloscope_show")
         rows = [_member(facts, found[show], show, f"u_scene_from_target_{axis}", 3) for axis in "xy"]
         a, b, c, d, e, f = card["window_from_target"]

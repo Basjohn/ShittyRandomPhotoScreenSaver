@@ -20,7 +20,6 @@ def test_inventory_is_one_mode_and_reports_unselected_material(monkeypatch):
     assert any(item['window'] and item['start_input'] is None for item in result['inventory'])
     assert result['quality_scope']['detail'] == plan.rs.CANONICAL_DETAIL
     assert result['coverage_blockers']['variants']
-    assert not result['p_policy']['admitted']
     assert 'not checked' in result['preflight']
 
 
@@ -28,7 +27,7 @@ def test_selected_material_cost_unknown_without_store(tmp_path):
     result = plan.describe_selection('oscilloscope', recording='nightsolong_acousticsoft1', store_dir=tmp_path)
     assert len(result['selected']) == 1 and result['selected'][0]['role'] == 'canonical'
     assert result['estimate']['total_s'] is None
-    assert result['estimate']['runs'][0]['parts_s']['L'] is None
+    assert result['estimate']['runs'][0]['total_s'] is None
 
 
 def test_deferred_mode_inventory_is_honest_and_execution_refuses_before_replay(monkeypatch, capsys):
@@ -46,7 +45,7 @@ def test_deferred_mode_inventory_is_honest_and_execution_refuses_before_replay(m
 @pytest.mark.parametrize('kwargs', [
     {'window': 'missing'}, {'role': 'canonical'}, {'run': ':b'},
     {'stored': True, 'recording': 'nightsolong_acousticsoft1'},
-    {'recording': 'not-a-recording'}, {'layers': ('L', 'L')},
+    {'recording': 'not-a-recording'},
 ])
 def test_invalid_selector_refused(kwargs):
     with pytest.raises(ValueError):
@@ -84,7 +83,7 @@ def checked_open(path, *args, **kwargs):
     return real_open(path, *args, **kwargs)
 Path.open = checked_open
 from tools.visualizer_replay.reactivity_plan import describe_selection
-result = describe_selection('oscilloscope', recording='nightsolong_acousticsoft1', layers=('L',))
+result = describe_selection('oscilloscope', recording='nightsolong_acousticsoft1')
 from PySide6.QtWidgets import QApplication
 assert QApplication.instance() is None
 import sys
@@ -98,11 +97,11 @@ assert len(result['selected']) == 1
 
 
 def test_case_resolves_unique_material_and_command(tmp_path):
-    result = plan.describe_selection('oscilloscope', case='canonical', layers=('L', 'P'), out=tmp_path,
+    result = plan.describe_selection('oscilloscope', case='canonical', out=tmp_path,
                                      store_dir=tmp_path / 'store')
     assert result['selected'][0]['role'] == 'canonical'
     assert result['compare_argv'] == ['--mode', 'oscilloscope', '--recording', 'nightsolong_acousticsoft1',
-        '--store', 'compare', '--layers', 'L', 'P', '--role', 'canonical', '--out', str(tmp_path),
+        '--store', 'compare', '--role', 'canonical', '--out', str(tmp_path),
         '--store-dir', str(tmp_path / 'store')]
 
 
@@ -127,7 +126,7 @@ def test_execute_forwards_exact_command_and_return_code(monkeypatch, tmp_path, c
     fake = SimpleNamespace(main=lambda argv: calls.append(argv) or 7)
     monkeypatch.setitem(sys.modules, 'tools.visualizer_replay.native_record_identity', fake)
     monkeypatch.setattr(package, 'native_record_identity', fake, raising=False)
-    result = plan.main(['--mode', 'oscilloscope', '--case', 'canonical', '--layers', 'L', 'P',
+    result = plan.main(['--mode', 'oscilloscope', '--case', 'canonical',
                         '--out', str(tmp_path), '--store-dir', str(tmp_path / 'store'), '--execute'])
     report = json.loads(capsys.readouterr().out)
     assert result == 7 and calls == [report['compare_argv']]

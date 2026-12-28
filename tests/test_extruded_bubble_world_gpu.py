@@ -82,20 +82,15 @@ def sphere_pixels(qt_app, request):
         for option in (gl.GL_BLEND,gl.GL_DEPTH_TEST,gl.GL_CULL_FACE):gl.glDisable(option)
 
         def draw(kind,centre=(0.,0.,-6.),radius=.6,alpha=1.,second=None,alphas=None,diag=5,
-                 circle=False,composite=False,orientation=None,extra=(.3,0.),
+                 circle=False,orientation=None,extra=(.3,0.),
                  depth=False,occluder_depth=1.,blend=0.,**uniforms):
-            from tools.gl_reference.defocus import DefocusLayer
             span=tan
             projection_matrix=projection
             budget=_near_spread(height)
-            layer=DefocusLayer('native EB lens protection') if composite else None
-            if layer is not None:
-                layer.begin(width,height)
-            else:
-                gl.glBindFramebuffer(gl.GL_FRAMEBUFFER,target.fbo)
-                gl.glDrawBuffers(2 if kind.startswith('near') else 1,
-                                 [gl.GL_COLOR_ATTACHMENT0,gl.GL_COLOR_ATTACHMENT1] if kind.startswith('near')
-                                 else [gl.GL_COLOR_ATTACHMENT0])
+            gl.glBindFramebuffer(gl.GL_FRAMEBUFFER,target.fbo)
+            gl.glDrawBuffers(2 if kind.startswith('near') else 1,
+                             [gl.GL_COLOR_ATTACHMENT0,gl.GL_COLOR_ATTACHMENT1] if kind.startswith('near')
+                             else [gl.GL_COLOR_ATTACHMENT0])
             program=programs[kind];gl.glUseProgram(program)
             loc=lambda key:gl.glGetUniformLocation(program,key)
             for name,value in {'uPixel':2*span[1]/height,'uPixelSize':2*span[1]/height,'uCrisp':1.,
@@ -128,10 +123,6 @@ def sphere_pixels(qt_app, request):
             gl.glDepthMask(True);gl.glDepthFunc(gl.GL_LESS);gl.glClearDepth(occluder_depth)
             gl.glClearColor(0,0,0,0);gl.glClear(gl.GL_COLOR_BUFFER_BIT | gl.GL_DEPTH_BUFFER_BIT)
             gl.glDrawArraysInstanced(gl.GL_TRIANGLE_STRIP,0,4,1)
-            if layer is not None:
-                layer.end()
-                gl.glClearColor(0,0,0,0);gl.glClear(gl.GL_COLOR_BUFFER_BIT)
-                layer.composite(budget)
             gl.glReadBuffer(gl.GL_COLOR_ATTACHMENT0)
             raw=gl.glReadPixels(0,0,width,height,gl.GL_RGBA,gl.GL_FLOAT)
             pixels=np.frombuffer(raw,dtype='f4').reshape(height,width,4)
@@ -141,8 +132,6 @@ def sphere_pixels(qt_app, request):
                 gl.glReadBuffer(gl.GL_COLOR_ATTACHMENT1)
                 coverage=np.frombuffer(gl.glReadPixels(0,0,width,height,gl.GL_RGBA,gl.GL_FLOAT),dtype='f4').reshape(height,width,4)
                 gl.glReadBuffer(gl.GL_COLOR_ATTACHMENT0)
-            if layer is not None:
-                layer.release()
             if depth:
                 values=np.frombuffer(gl.glReadPixels(0,0,width,height,gl.GL_DEPTH_COMPONENT,gl.GL_FLOAT),dtype='f4').reshape(height,width)
                 return pixels,coverage,values
@@ -428,10 +417,6 @@ def test_half_viewport_shell_blurs_even_at_zero_aperture_and_uses_only_near_pass
     assert near[:,:,3].max()>.9
     coc=np.divide(circle[:,:,0],circle[:,:,1],out=np.zeros((320,480)),where=circle[:,:,1]>1e-6)
     assert 1.5<coc.max()<=EB_LENS_FADE[1]*sphere_pixels.near_budget
-    blurred,_=sphere_pixels(near_kind,(0.,0.,-depth(.36)),radius=radius,composite=True)
-    # Actual shared defocus composite must soften the white diagnostic silhouette.
-    edge=blurred[160,:,0]
-    assert np.count_nonzero((edge>.1)&(edge<.9))>=4
 
 
 @pytest.mark.qt

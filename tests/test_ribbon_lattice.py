@@ -8,13 +8,11 @@ from tools.gl_error_policy import disable_per_call_gl_error_checking
 disable_per_call_gl_error_checking()
 from OpenGL import GL as gl
 from core.ribbon_ring import RibbonRing
+from tests._gl_draw_rig import DrawRig
 from tests.test_ribbon_gpu import parallel_mvp
 from rendering.gl_programs.portable import pack_block
 from rendering.gl_programs.ribbon import RIBBON_BLOCK
-from tools.gl_reference.resources import MeshResources
 from core.ribbon_style import RibbonMaterial
-from tools.gl_reference.ribbon import RibbonPrimitive
-from tools.gl_reference.target import SceneTarget
 from tools.labs.render_target import OffscreenRenderTarget
 
 pytestmark = pytest.mark.qt
@@ -29,15 +27,10 @@ LATTICE_ONLY = dict(strand_light=0., rim_light=0., fill_light=0., rim_glow_light
 @pytest.fixture
 def scene(qt_app):
     target = OffscreenRenderTarget(W, H)
-    parts = SimpleNamespace(target=target, primitive=RibbonPrimitive(), resources=MeshResources('lattice test', block_bytes=RIBBON_BLOCK.size),
-                            scene=SceneTarget('lattice test'))
-    parts.card = SimpleNamespace(viewport=(0, 0, W, H), logical_size=(float(W), float(H)),
-                                 matrix_values=(2/W, 0, 0, 0, 0, -2/H, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1), quad_vao=target.vao)
+    parts = SimpleNamespace(target=target, rig=DrawRig())
     yield parts
     with target.current():
-        parts.primitive.release()
-        parts.scene.release()
-        parts.resources.release_resources()
+        parts.rig.release()
     target.close()
 
 
@@ -52,26 +45,7 @@ def light(parts, packet, material):
     """The light pass alone (additive, no tone map): the material's own emitted light."""
     parts.target.bind(clear=(0., 0., 0., 0.))
     gl.glDisable(gl.GL_DEPTH_TEST)
-    parts.primitive.draw(packet, MVP, shading='light', view=VIEW, material=material)
-    return parts.target.read_rgba()[:, :, :3].astype(float)
-
-
-def scene_render(parts, packet, material):
-    """Body through OIT, then light with bloom and the scene's single tone map, as the Visualizer draws it."""
-    parts.target.bind(clear=(0., 0., 0., 0.))
-    with parts.scene.scope(parts.card, 4, parts.resources, overlay=1.0, bloom=.4, oit=True, hdr=1.0):
-        gl.glViewport(0, 0, W, H)
-        gl.glClearBufferfv(gl.GL_COLOR, 0, (0., 0., 0., 1.))
-        gl.glEnable(gl.GL_DEPTH_TEST)
-        with parts.scene.transparent_writes(parts.card, parts.resources):
-            parts.primitive.draw(packet, MVP, shading='body', view=VIEW, material=material)
-        with parts.scene.emission_writes():
-            gl.glEnablei(gl.GL_BLEND, 0)
-            gl.glBlendFuncSeparatei(0, gl.GL_ONE, gl.GL_ONE, gl.GL_ZERO, gl.GL_ONE)
-            gl.glDepthMask(gl.GL_FALSE)
-            parts.primitive.draw(packet, MVP, shading='light', view=VIEW, material=material)
-            gl.glDepthMask(gl.GL_TRUE)
-            gl.glDisablei(gl.GL_BLEND, 0)
+    parts.rig.ribbon(packet, MVP, shading='light', view=VIEW, material=material)
     return parts.target.read_rgba()[:, :, :3].astype(float)
 
 
@@ -97,14 +71,14 @@ void main() {
 def surface(parts, material, phase_per_pixel, across_per_pixel, phase_offset=0.):
     from rendering.gl_programs.ribbon import RIBBON_LIGHT_FRAGMENT
     parts.target.bind(clear=(0., 0., 0., 0.))
-    program = parts.resources.program('lattice surface', SURFACE_VERTEX, RIBBON_LIGHT_FRAGMENT)
+    program = parts.rig.program('lattice surface', SURFACE_VERTEX, RIBBON_LIGHT_FRAGMENT)
     gl.glUseProgram(program)
     gl.glUniform3f(gl.glGetUniformLocation(program, 'uSheet'), phase_per_pixel, across_per_pixel, phase_offset)
     gl.glDisable(gl.GL_DEPTH_TEST)
     gl.glDisable(gl.GL_BLEND)
     gl.glBindVertexArray(parts.target.vao)
-    with parts.resources.pass_blocks.bound(pack_block(RIBBON_BLOCK, {**material.uniforms(), 'uEnds': (1e6, 2e6, 1., 0.)})):
-        gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
+    parts.rig.block(pack_block(RIBBON_BLOCK, {**material.uniforms(), 'uEnds': (1e6, 2e6, 1., 0.)}))
+    gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
     image = parts.target.read_rgba()[:, :, 0].astype(float)
     # Rows inside the sheet (across in 0..1) and away from its rims.
     return image[H//2 - 25:H//2 + 25, 10:W - 10]
@@ -140,10 +114,6 @@ def test_lattice_uniforms_reach_the_light_pass(scene):
     off = light(scene, packet, RibbonMaterial(**LATTICE_ONLY, lattice_light=0.))
     on = light(scene, packet, RibbonMaterial(**LATTICE_ONLY, lattice_light=1.))
     assert not off.any() and on.sum() > 0
-    program = scene.primitive.resources._programs['light']
-    assert gl.glGetUniformBlockIndex(program, RIBBON_BLOCK.name) != gl.GL_INVALID_INDEX
-    for name in ('uLattice', 'uLatticeTone'):
-        assert name in dict(RIBBON_BLOCK.fields)
 
 
 def test_lattice_lines_lie_on_the_sheet_coordinates_and_travel_with_its_phase(scene):
@@ -191,13 +161,3 @@ def test_lattice_brightens_with_the_music_only_above_quiet_emission(scene):
     np.testing.assert_array_equal(light(scene, quiet, calm), light(scene, quiet, reactive))
     loud = strip(emission=1.5)
     assert light(scene, loud, reactive).sum() > 1.5*light(scene, loud, calm).sum()
-
-
-def test_lattice_bloom_share_is_separate_from_the_sheet(scene):
-    packet = strip(emission=2.)
-    low = scene_render(scene, packet, RibbonMaterial(**LATTICE_ONLY, lattice_light=1., lattice_glow=0.))
-    high = scene_render(scene, packet, RibbonMaterial(**LATTICE_ONLY, lattice_light=1., lattice_glow=1.))
-    # The bloom spills beyond the sheet: rows beside it get more halo with a larger glow share.
-    rows = np.abs(np.arange(H) + .5 - H/2)
-    halo = (rows > 28) & (rows < 50)
-    assert high[halo].sum() > low[halo].sum()

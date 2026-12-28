@@ -206,7 +206,7 @@ def test_only_a_caches_mesh_clips_when_nothing_will_read_it(qt_app):
     from OpenGL import GL as gl
     from rendering.gl_programs.scene3d import SCENE3D_CONVENTIONS_BLOCK_BINDING, SCENE3D_PASS_BLOCK_BINDING
     from rendering.gl_programs.waveform_ribbon import FLOOR_BLOCK
-    from tools.gl_reference.resources import MeshResources
+    from tests._gl_draw_rig import DrawRig
     from tools.labs.render_target import OffscreenRenderTarget
     from widgets.spotify_visualizer.shaders import compose_shader_source
 
@@ -214,7 +214,7 @@ def test_only_a_caches_mesh_clips_when_nothing_will_read_it(qt_app):
     marker = "#version 460 core\nlayout(location=0) out vec4 c; void main(){c=vec4(1.0);}"
     try:
         with target.current():
-            mesh = MeshResources("floor coverage")
+            mesh = DrawRig()
             buffers = gl.glGenBuffers(2)
             try:
                 vao, _ = mesh.mesh("floor", (0., 0., 0., 1., 0., 0., 0., 0., 1., 1., 0., 1.), (3,))
@@ -237,6 +237,6 @@ def test_only_a_caches_mesh_clips_when_nothing_will_read_it(qt_app):
                         assert (target.read_rgba()[:, :, 0] == expected).all(), (name, enabled)
             finally:
                 gl.glDeleteBuffers(2, buffers)
-                mesh.release_resources()
+                mesh.release()
     finally:
         target.close()

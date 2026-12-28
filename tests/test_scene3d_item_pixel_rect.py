@@ -79,3 +79,18 @@ def test_remembered_rects_are_bounded_and_unhashable_frames_still_resolve(monkey
     listed = frame(630., 420., 1.)
     listed.matrix_values = list(listed.matrix_values)
     assert item_pixel_rect(listed) == item_pixel_rect(frame(630., 420., 1.))
+
+
+def test_a_cards_rect_counts_its_rows_from_the_bottom_and_ends_at_the_windows_edge():
+    from types import SimpleNamespace
+
+    from rendering.quick.scene3d.frame import item_pixel_rect as rect
+
+    width, height = 256, 144
+
+    def card(left, top, w, h):
+        return SimpleNamespace(viewport=(0, 0, width, height), logical_size=(w, h), matrix_values=(
+            2 / width, 0, 0, 0, 0, -2 / height, 0, 0, 0, 0, 1, 0, 2 * left / width - 1, 1 - 2 * top / height, 0, 1))
+    assert rect(card(0, 0, width, height)) == (0, 0, width, height)
+    assert rect(card(40, 20, 120, 80)) == (40, height - 20 - 80, 120, 80)
+    assert rect(card(200, -10, 120, 80)) == (200, height - 70, width - 200, 70)
