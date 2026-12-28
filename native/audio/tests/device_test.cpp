@@ -976,8 +976,8 @@ TEST(volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer)
         const Hesitation all(*player.world);
         while (!player.world->asked())
             std::this_thread::yield();
-        const auto calm = [&player] { // the engine's control thread stands, and is not waited for
-            while (!player.world->calm())
+        const auto calm = [&player] { // the engine's control thread stands, and is not waited for. The others mix ahead
+            while (!(player.world->calm() && player.engine.settled(true, false) && player.world->calm()))
                 std::this_thread::yield();
         };
         const auto becomes = [&](double level, const char *what) {

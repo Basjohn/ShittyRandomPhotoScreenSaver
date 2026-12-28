@@ -189,7 +189,7 @@ State Engine::newest()
     return state;
 }
 
-bool Engine::settled(bool decoders)
+bool Engine::settled(bool decoders, bool control)
 {
     std::lock_guard lock(decksMutex_);
     const auto rings = [this] {
@@ -200,7 +200,7 @@ bool Engine::settled(bool decoders)
     };
     // A sleeping thread only starts again when it is rung. If all sleep and nobody rang meanwhile, nothing is under way.
     const uint32_t before = rings();
-    if (!bell_.quiet() || !mixerBell_.quiet() || !render_.quiet())
+    if ((control && !bell_.quiet()) || !mixerBell_.quiet() || !render_.quiet())
         return false;
     if (decoders)
         for (const auto &deck : decks_)

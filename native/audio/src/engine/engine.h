@@ -125,8 +125,8 @@ public:
     intptr_t event() const { return event_.handle(); }
 
     // For outputs with a clock of their own making: true once every thread has done all it can do for now. Without
-    // `decoders`, those may still be busy or waiting for a disk.
-    bool settled(bool decoders = true);
+    // `decoders`, those may still be busy or waiting for a disk; without `control`, that thread may wait for the system.
+    bool settled(bool decoders = true, bool control = true);
     void settle(bool decoders = true);
 
 private:
