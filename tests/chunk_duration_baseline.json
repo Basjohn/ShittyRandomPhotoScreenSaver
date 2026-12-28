@@ -241,7 +241,6 @@
  "test_feed_settings_page.py": 3.0,
  "test_feed_terminal_outcomes.py": 1.45,
  "test_feed_transport_cancellation.py": 1.36,
- "test_feeds_mc_snapshot_bridge.py": 1.41,
  "test_ffx_shader_permutations.py": 6.0,
  "test_first_use_frame_trace_contract.py": 1.51,
  "test_flow_layout.py": 1.48,

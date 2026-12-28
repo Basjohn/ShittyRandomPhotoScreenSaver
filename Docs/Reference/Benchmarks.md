@@ -185,4 +185,5 @@ and the first native timings) are [history](../Historical_Work/Benchmarks_Sessio
 
 **28 Dec, the stand-in game (`--load game60`: 22 processor workers, 6.7 ms of the card for each of its 90 frames a
 second), the saver hidden on Display 1, 4K, each mode 60 to 100 s:** Extruded Bubble 86.6 frames a second (89.5 without
-the load), Concrete Rain 89.8, neither with a frame over 50 ms; Waveform 73.6 with one such frame in a minute.
+the load), Concrete Rain 89.8, neither with a frame over 50 ms; Waveform 73.6 with one such frame in a minute (89.7 and
+none when nothing ran beside it).
