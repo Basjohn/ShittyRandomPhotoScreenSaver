@@ -82,6 +82,7 @@ def _manager(position: str) -> DisplayManager:
     manager._runtime_generation = 805
     manager._quick_visualizer_owner = None
     manager._quick_visualizer_unit = None
+    manager._quick_custom_layout_owner = SimpleNamespace(is_active=False)
     manager.visualizer_admission.result = "not_attempted"
     manager.visualizer_admission.refusal = None
     manager._thread_manager = None

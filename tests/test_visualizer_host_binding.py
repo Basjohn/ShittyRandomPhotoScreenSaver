@@ -16,7 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from engine.pause_owner import PAUSE_SETTINGS_SESSION
-from tests._display_manager_doubles import bound_pause_owner, visualizer_host_double
+from tests._display_manager_doubles import bound_pause_owner, scene_controller_double, visualizer_host_double
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -421,7 +421,7 @@ def test_display_manager_routes_through_the_binding_with_one_owner(constructed) 
     manager = _manager("Center")
     display = _today_unit()
     second_host = _StubHost(7)
-    second_host.runtime.scene_controller = SimpleNamespace()      # the manager's units are displays, with a scene
+    second_host.runtime.scene_controller = scene_controller_double()      # the manager's units are displays, with a scene
     manager.displays = [display, second_host]
     manager._retired = False
     manager._display_power_on = True
