@@ -111,12 +111,22 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       builder.
 - [ ] <a id="material-audit"></a>**Raised parts of Settings without the material** (operator, 28 Dec: "a visual audit of
       settings for UI/UX consistency/uplift. There are other raised sections and items like buttons don't carry a hint
-      of material when they could have a dense readable one (if performance doesn't change ...)"). Usage Ratio was the
-      first: a solid slab in colours of its own, now a panel like the group boxes. Every page is looked at in four
-      themes by the lead and by the Visual Auditor, each for itself; then buttons, folding heads, popups and what else
-      is raised get a dense relief of the theme's material (`ui/widgets/material_relief.py`), the words on them as
-      readable as now. What it costs to draw is measured before and after. This is an accepted look: the operator sees
-      both before the merge.
+      of material when they could have a dense readable one (if performance doesn't change ...)"). The lead and the
+      Visual Auditor looked at 35 pages in four themes, each for itself
+      (`.artifacts/handover/audits_20261228/settings_pages/`). An accepted look: the operator sees before and after,
+      then it is merged.
+  - [~] Usage Ratio is a panel; buttons, tabs, folding heads and the chosen segment have a dense relief in their own
+    fill (`lead-material`). Nothing more is drawn and it costs nothing.
+  - [ ] **Cut or invisible, no question of taste:** cards end at four right edges (1187 to 1210) and the widest lose
+    their cast, with "Move To Custom" and a last letter; 1202 wins. The Reddit page's Shared Provider is cut at its
+    foot. Default Dark's slider cannot be seen (1.1 to 1.8 to 1). About's banner casts on the first line under it, and
+    its three dots look switched off.
+  - [ ] **One look for one job:** folding heads as ordinary buttons (32 px, 13 px bold, the theme's edge); tabs of 32 px
+    bold on every page (3D Quality and Visualizers have 44 px pills, Transitions thin letters); one Open Studio; one
+    switch; page headings at one place; the cards of 3D Quality built as the others are.
+  - [ ] **What is off, and what is chosen:** a switched-off row is hardly dimmer in two themes and nearly gone in
+    Default Dark; a popup's main button has the other's fill and only a paler edge.
+  - [ ] A faint relief for popups, value fields, slider handles. None for lists, text fields, menus and tooltips.
 - [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in
       `ui/studio/appearance/parts.py`. In Settings: the size grip, disabled helper text, group title text, the slider's
       recommended mark, the ghost action's own colours, the check box's four edge colours twice, the popup's own
