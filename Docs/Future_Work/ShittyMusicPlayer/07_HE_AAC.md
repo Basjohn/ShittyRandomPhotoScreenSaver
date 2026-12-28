@@ -213,10 +213,10 @@ behind it, which today only tells us to refuse. New are, for each channel:
 
 Each touches the AAC decoder, its readers and its tests only. **Steps 1 to 4 are built, audited and judged on both
 systems** (28 Dec, `ba4d8de3b`: runs 52191085027 for Windows and 52191089258 for Linux, with the memory checker and all
-672 controls). Steps 5 and 6 are built and judged on both systems (28 Dec, `21f496ec0`: runs 52213380533 for Windows,
-354 files, and 52213384632 for Linux, 475 files, with the memory checker and all 697 controls). Five files of Linux'
-encoders had broken a limit of the judge's; it was [FFmpeg's rounding](#the-five-files-in-which-loud-music-stops), and
-no fault of ours.
+672 controls). Steps 5 and 6 are built and judged on both systems (28 Dec, `1e7dab641`, after the audit: runs
+52232180278 for Windows, 354 files, and 52232186226 for Linux, 475 files, with the memory checker and all 702 controls).
+Five files of Linux' encoders had broken a limit of the judge's; it was [FFmpeg's
+rounding](#the-five-files-in-which-loud-music-stops), and no fault of ours.
 
 - [x] **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
       FFmpeg may give two equal sides, and `he_aac_v2` (audit, 1 and 8). Beside Apple's and Fraunhofer's encoders comes
