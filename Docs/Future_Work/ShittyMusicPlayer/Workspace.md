@@ -1,18 +1,17 @@
-# M1–M2 · Dashboard workspace and storage
+# Steps 6 and 7 · The library's storage and the Dashboard's panes
 
 ## Summary
 
-The chapter for M1 and M2: a Library and Playlists Settings entry with two independently movable panes and no
-player backend, then the identity and schema decision, the first usable UI and the persistence layout with an initial
-database. M1 is the first SMP feature after the native media core. All boxes are future work.
+The library's database (step 6), which the music's process owns and alone writes, and the Library & Playlists entry with
+its two independently movable panes (step 7). It holds the identity and schema decision, what each pane does, the
+persistence layout and what each event may write. All boxes are future work.
 
 ## Index
 
 - [Scope and status](#scope-and-status)
-- [3. First visible deliverable: one Library & Playlists widget entry, TWO movable
-  panes](#3-first-visible-deliverable-one-library--playlists-widget-entry-two-movable-panes)
+- [3. One Library & Playlists widget entry, two movable panes](#3-one-library--playlists-widget-entry-two-movable-panes)
   - [3.1 Identity/schema decision (mandatory preflight)](#31-identityschema-decision-mandatory-preflight)
-  - [3.2 Initial working UI with no music engine yet](#32-initial-working-ui-with-no-music-engine-yet)
+  - [3.2 What each pane does](#32-what-each-pane-does)
   - [3.3 Persistence layout and initial DB](#33-persistence-layout-and-initial-db)
 
 ## Scope and status
@@ -21,7 +20,7 @@ database. M1 is the first SMP feature after the native media core. All boxes are
 Admitted 23 Dec 2026, waits for its
 [step](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)
 
-Read [M0 and the launch gate](Reentry.md), [Settings §14](Settings.md) and [style at first
+Read [re-entry and the launch gate](Reentry.md), [Settings §14](Settings.md) and [style at first
 paint](05_Theme_Skin_Studio.md). [Mock R7–R10](04_Full_Player_Mock_2026-11-11.md) distinguishes Library, Playlist and
 the eventual compact queue.
 
@@ -30,26 +29,27 @@ ladder](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-
 player and the library database come first, so the two panes show real songs from their first frame. The empty state
 below is what a user without a library sees, never a stage of its own.
 
-**M1 | MusicWorkspace capability + independent Library/Playlist panes**
+**Step 7 | MusicWorkspace capability + independent Library/Playlist panes**
 
 - [ ] One `Library & Playlists` Settings entry, two independently routed/resized/movable QML panes; master capability
       and ordinary on/off, pane visibility, proper CUSTOM and Dashboard profile persistence.
-- [ ] Pane UI on the real library, its empty state included, and same-generation icon/theme/hitbox/native Quick
-      geometry tests. Render both panes through section 8.2A semantic styles and Studio-derived motion tokens from first
-      paint, including zero-radius, nested radii and disabled-motion proof; no hard-coded one-off QML skin. No import
-      startup of music backend from family registry alone.
-- [ ] **Gate M1:** two distinct rectangles can be moved onto different monitors and restored; only one Settings
+- [ ] Pane UI on the real library, its empty state included, and same-generation icon/theme/hitbox/native Quick geometry
+      tests. Render both panes through section 8.2A semantic styles and Studio-derived motion tokens from first paint,
+      including zero-radius, nested radii and disabled-motion proof; no hard-coded one-off QML skin. The family registry
+      alone starts no music's process.
+- [ ] **Gate, step 7:** two distinct rectangles can be moved onto different monitors and restored; only one Settings
       row/family and one neutral library ownership authority. Other widgets/visualizer unchanged.
 
-1. Add the launch predicate and prove the disabled process remains dormant. Establish one family and its
-   grouped navigation before drawing either member. Introduce only the Library tab at this stage.
+1. Add the launch predicate and prove the disabled process remains dormant. Establish one family and its grouped
+   navigation before drawing either member. The player's side of Settings comes with this step
+   ([when](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)).
 2. Drive both empty states through real descriptors, binder and `rendering/quick/display_presenter.py`.
    Move one pane across displays, cancel, then save. Inspect `rendering/quick/custom_layout_owner.py` to
    ensure the other member and unrelated slots remain identical.
-3. Admit the [M1 appearance proof](05_Theme_Skin_Studio.md) with blank views. Exercise delayed model arrival after
+3. Admit the [appearance proof](05_Theme_Skin_Studio.md) with blank views. Exercise delayed model arrival after
    hiding one member. Verify no audio or library backend appears merely because the descriptor exists.
 
-## 3. First visible deliverable: one Library & Playlists widget entry, TWO movable panes
+## 3. One Library & Playlists widget entry, two movable panes
 
 ### 3.1 Identity/schema decision (mandatory preflight)
 
@@ -95,42 +95,39 @@ canonical mapping once and test it through both schema and retained Quick projec
 - [ ] Each pane can be independently moved, resized, hidden/closed/restored. Dragging the library does not move
       playlist; resizing playlist does not reflow library except through intentionally selected global automatic stack
       policy. Preset/click/edit semantics remain coherent across separate displays.
-- [ ] When a pane is hidden, release only its per-display view/adapters; retain one database/index owner when another
-      pane or active playback needs it. Master family OFF retires both panes. If this process owns playing music
-      ([Reentry §2A](Reentry.md#2a-one-player-per-user-session)), it fades out and the queue and position are saved
-      for the next start (operator-approved, 13 Dec).
-- [ ] When both panes hidden and no playback/library background jobs are authorized, the library owner can close/idle
-      connections; avoid persistent IO threads solely for a toolbar label.
+- [ ] When a pane is hidden, release only its per-display view/adapters and what they lease. Master family OFF retires
+      both panes; music that plays then fades out in [the music's process](Reentry.md#2a-one-player-per-user-session),
+      and the queue and position are saved for the next start (operator-approved, 13 Dec).
+- [ ] When both panes hidden and no playback/library background jobs are authorized, the media host closes or rests its
+      library connections; avoid persistent IO threads solely for a toolbar label.
 - [ ] In SMP desktop host these same pane IDs are separate dockable/splittable regions, not SRPSS CUSTOM editor
       impersonations. Dashboard uses current retained scene/edit mechanisms.
 - [ ] Test display transfer, monitor off/return, mixed DPI, saved layout slot, theme, double click, selected Edit
       mapping, disabled family and Settings restart. No saved rect disappears because its pane is hidden.
 
-**M2 | Offline indexed Library + editable saved Playlists [FIRST USEFUL BEHAVIOUR]**
+**Step 6 | Indexed library + editable saved playlists, in the music's process**
 
-- [ ] Shared-root SQLite DB with isolated test root, transactional migrations/backups and a safe scanner that reads
-      tags, art and the packet-hash identity through MC's probe
-      ([03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core)). Implement
-      section 3.3 identity/provenance, mandatory FTS5, query indexes, paged immutable models and bounded write
-      transactions from the first schema version. Indexed list, search, sort, track status, playlist
-      create/rename/reorder/add/remove; no playback dependency.
+- [ ] Shared-root SQLite DB with isolated test root, transactional migrations/backups and a safe scanner in the media
+      host that reads tags and art through the core's probe
+      ([03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core)); how a song is known again stands
+      [below](#song-identity). Implement section 3.3 identity/provenance, mandatory FTS5, query indexes, paged immutable
+      models and bounded write transactions from the first schema version. Indexed list, search, sort, track status,
+      playlist create/rename/reorder/add/remove; all of it also while nothing plays and no device is there.
 - [ ] Background bounded/cancellable scanning + immutable revisions; correct missing/renamed/unavailable track identity,
-      dual-process lock tests, safe GUI virtualization.
-- [ ] **Gate M2:** sizable real folder can be indexed and playlist edited with GUI responsive, and every action survives
-      restart/Settings opening. No track file altered.
+      a second media host refused, safe GUI virtualization.
+- [ ] **Gate, step 6:** sizable real folder can be indexed and playlist edited with GUI responsive, and every action
+      survives restart/Settings opening. No track file altered.
 
-1. Prove storage isolation before opening any DB. Start with a migration round-trip, forced lock and crash
-   boundary. Demonstrate that the previous schema remains recoverable and a failed commit publishes nothing.
+1. Prove storage isolation before opening any DB. Start with a migration round-trip, a crash in the middle of a write
+   and a second media host that must not start. Demonstrate that the previous schema remains recoverable and a failed
+   commit publishes nothing.
 2. Index a bounded test root, persist identities, page one query and edit one ordered playlist end to end.
    Inject a rename plus an ambiguous duplicate, a stalled reader and stale scan completion.
-3. Scale only after restart, cancellation and durability pass. Model two clients with independent processes
-   before M7. Repeat with real product entry points at M9. [M4](Library.md) owns richer metadata and browsing.
+3. Scale only after restart, cancellation and durability pass. Test two programs as clients of one media host before
+   step 9, and again with the real products at step 11. [The library's chapter](Library.md) owns richer metadata and
+   browsing.
 
-### 3.2 Initial working UI with no music engine yet
-
-The first *functional* milestone should produce a useful offline library and saved-playlist organiser **before** adding
-a durable playback backend. It may expose 'Play' disabled with an honest tooltip until later milestone. Do not build
-placeholder play buttons pretending playback exists.
+### 3.2 What each pane does
 
 **Library pane:** folder picker; incremental scan progress/status/cancel; live list of indexed tracks (track, title,
 artist, album, duration, optional genre), filter/search/sort, explicit refresh/rescan, track properties, safe
@@ -138,28 +135,28 @@ missing/unknown file treatment. Do not require audio output to browse files. Sea
 accessible; large collections use bounded pagination/virtualization rather than thousands of simultaneous Quick
 delegates. The search and filter entry points of this pane follow the full-player mock: a search glyph that opens a
 library filter drop-down and a favourites heart that applies the favourites filter, both owned by one filter owner
-(§5.1; mock R7, R8). The first milestone needs only the plain search; the glyph pair is the long-range shape.
+(§5.1; mock R7, R8). The plain search comes first; the glyph pair is the long-range shape.
 
 **Playlist pane:** list of named playlists; create/rename/delete with confirmation; select list, order items by
 drag/move/keyboard, add/remove selected tracks, reorder persistently, explicit save, distinguish frozen playlist vs
-dynamic query. A separate *current queue* tab/view can be introduced **inside the playlists pane** when playback
-arrives; this is not a third separately placed widget unless operator later authorizes it. Support an empty playlist
-gracefully. In the full-player mock the right column's "Playing Tracks" is this same Playlist pane shown as a compact
-presentation (artwork, title, artist, duration and a menu per row, the playing row highlighted); it is one widget entry
-with the pane, not a second widget (§4.1; mock R10).
+dynamic query. The *current queue* is a tab/view **inside the playlists pane**; this is not a third separately placed
+widget unless operator later authorizes it. Support an empty playlist gracefully. In the full-player mock the right
+column's "Playing Tracks" is this same Playlist pane shown as a compact presentation (artwork, title, artist, duration
+and a menu per row, the playing row highlighted); it is one widget entry with the pane, not a second widget (§4.1; mock
+R10).
 
 **Interaction between panes:** selecting Library tracks and 'Add to playlist' should update Playlist pane through shared
-immutable library/playlist revision (not direct QML-to-QML references). Independent layout roots but one query/service
-owner. Deleting a playlist never deletes tracks. Duplicate named playlists require a clear policy. Missing-file entries
-remain visible/repairable rather than silently disappearing and reindexing the playlist order.
+immutable library/playlist revision (not direct QML-to-QML references). Independent layout roots but one client, which
+asks the media host. Deleting a playlist never deletes tracks. Duplicate named playlists require a clear policy.
+Missing-file entries remain visible/repairable rather than silently disappearing and reindexing the playlist order.
 
 ### 3.3 Persistence layout and initial DB
 
-**Database architecture decision (16 Nov 2026): use SQLite, with a deliberately designed schema and query model from
-M2.** The library database is not a home-grown native storage engine: SQLite already implements performant native
-B-tree/FTS indexes and ACID transactions. Avoid a custom C++ DB or live ORM objects per QML row unless measurements
-prove a need. The first schema version must accommodate future detailed metadata and high-frequency library edits
-without a destructive rewrite.
+**Database architecture decision (16 Nov 2026): use SQLite, with a deliberately designed schema and query model from its
+first version.** The library database is not a home-grown native storage engine: SQLite already implements performant
+native B-tree/FTS indexes and ACID transactions. Avoid a custom C++ DB or live ORM objects per QML row unless
+measurements prove a need. The first schema version must accommodate future detailed metadata and high-frequency library
+edits without a destructive rewrite.
 
 **Operator's test-storage decision (16 Nov 2026; binding at M0/M2):** all SMP **library database read/write, scan,
 index/FTS rebuild, bulk-edit, backup/restore, migration, WAL-concurrency and large-fixture performance tests** use a
@@ -175,9 +172,9 @@ estimated fixture footprint and disk headroom, cap generated output, exclude pro
 precisely owned test-run directory after verification (retaining evidence when requested). If the D: root is unavailable
 or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real-user paths.
 
-- [ ] `LibraryRepository` owns the database above display generations. Choose one **local-disk** shared non-settings
+- [ ] `LibraryRepository` lives in the media host and owns the database. Choose one **local-disk** shared non-settings
       database root under SRPSS, with isolated `StorageRoot` for tests; the existing `%APPDATA%/SRPSS/` path is a
-      candidate to audit against local/roaming and WAL constraints at M0. It is the roaming root
+      candidate to audit against local/roaming and WAL constraints before step 6. It is the roaming root
       (`core/settings/storage_paths.py`); `core/platform_paths.py::user_local_root` names the local one. Do not put the
       live WAL database on a network filesystem even when media files live there. Keep theme/layout/profile preferences
       out of library tables.
@@ -187,7 +184,7 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
       formats and user ratings/play counts/last-played, favourites, playlists with stable ordered entries, groups,
       artwork references and later audiobook bookmarks/chapters through linked records. Preserve unknown tags, multiple
       performers, differing editions and missing files without conflating track identities.
-- [ ] **Mandatory FTS5:** verify the shipped SQLite's FTS5 at M0, with one maintained index over searchable
+- [ ] **Mandatory FTS5:** verify the shipped SQLite's FTS5 before step 6, with one maintained index over searchable
       title/artist/album and selected metadata. Define case/accent/Unicode and prefix search behaviour. Incrementally
       maintain/rebuild it on ingest, edit, delete, restore and migration; FTS is derived, not canonical metadata. Add
       trigram substring indexing only if a real substring-search use case justifies write/disk overhead.
@@ -195,16 +192,20 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
       membership, availability, recent plays and each offered sort. Use selective composite/covering indexes based on
       realistic predicates; deterministic `track_id` tie-breakers. Record `EXPLAIN QUERY PLAN` and index size on
       representative data rather than multiplying speculative indexes for every column combination.
-- [ ] **Virtualised reads:** repository workers return immutable, bounded pages/row revisions to QML. No per-delegate
-      SQL, filesystem stat, tag parser or image decode. Stable keyset pagination on indexed sort keys where applicable,
-      not deep `OFFSET`; refresh changed rows/affected ranges rather than resetting the entire 50k list. Artwork
-      thumbnails use a separate bounded byte-LRU cache.
-- [ ] **Single-writer transactions:** enable foreign keys on every connection; worker-owned SQLite connections with WAL,
-      finite busy timeout, bounded retries and short commits. WAL enables readers alongside **one** writer, not
-      concurrent writes; Dashboard and SMP must coordinate through transaction locks or a single proved cross-process
-      writer policy. Publish one coherent revision only after commit; broadcast/reconcile other-process changes without
-      GUI blocking or constant polling. Make DB-only favourite/rating/group/playlist reorder and bulk tag-overlay edits
-      fast, validated and rollbackable.
+- [ ] **Virtualised reads:** the repository's workers in the media host return immutable, bounded pages and row
+      revisions over the pipe; a window's model holds them for QML. No per-delegate SQL, filesystem stat, tag parser or
+      image decode. Stable keyset pagination on indexed sort keys where applicable, not deep `OFFSET`; refresh changed
+      rows/affected ranges rather than resetting the entire 50k list. Artwork thumbnails use a separate bounded byte-LRU
+      cache.
+- [ ] **One writer:** only the media host opens the database for writing, and the scanner runs there. Every window reads
+      through the host. A program that opens the file itself, read only, needs a measured reason on this page; there is
+      none today. The lock of the user's session ([2A](Reentry.md#2a-one-player-per-user-session)) is taken before the
+      database is opened, so a second host never opens it. Enable foreign keys on every connection; connections belong
+      to worker threads of the host, with short commits, a finite busy timeout and bounded retries, for its own readers
+      and its backup stand beside its writer. WAL or not is decided by measuring that one writer with its own readers. A
+      host that is killed in the middle of a write opens the last committed revision again. Publish one coherent
+      revision only after commit; the host tells every window what changed, and no window polls. Make DB-only
+      favourite/rating/group/playlist reorder and bulk tag-overlay edits fast, validated and rollbackable.
 - [ ] **Metadata edit semantics:** distinguish source tags, user-controlled library-only overrides and effective display
       metadata. DB edits are transactional; writing tags back into media is an explicit, separately recoverable
       filesystem job with a durable intent/result journal, file identity recheck, backup/temp-file policy where safe,
@@ -243,7 +244,7 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
     | --- | --- | --- |
     | Rescan, nothing changed | nothing at all | touch a row to note that it was seen |
     | File changed | that song's facts and its search entry | touch hearts, groups, edits |
-    | File moved or renamed | its place, found by the hash of its sound | make a second song |
+    | File moved or renamed | its place, if the song [is known again](#song-identity) | make a second song of it |
     | File gone, or its drive | one mark for the folder or the drive | one write a song; deleting anything |
     | Heart, rating, group, playlist entry | one row in one step | rewrite the list: entries have spaced places, so a move is one row |
     | A song played | one count and the time, once, at its end or when left | write while it plays |
@@ -264,24 +265,27 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
     hearts, 200 list edits, weekly rescans) leaves `library.db` within 10 % of a fresh one of the same content;
     deleting `derived.db` loses nothing the user made; the table's numbers at 100,000 songs, first page under 50 ms on
     the hard disk.
-- [ ] **Stable identity and bounded scanning:** recognise verified renames/moves with persisted file identifiers and
-      selective fingerprints, escalate to expensive hashing only on ambiguity, never merge different recordings based on
-      title/duration. Journal scan progress and failures, batch inserts/index updates, honour cancellation, yield to
-      interactive reads and writes; explicit roots, no surprise whole-drive scans, symlink cycles or unbounded directory
-      walks.
+- [ ] <a id="song-identity"></a>**A song's identity.** A song has a track ID of its own; its path is only where it lies.
+      Once it has been read whole, which happens while it plays, its identity is the [hash of its
+      sound](06_Audio_Core_Design.md#measuring-a-song). A song that was never read whole is found again by size, length
+      and tags, if exactly one new file fits. If several fit or none does, the file is a new song, and the old one is
+      kept as missing, never deleted, with what the user gave it (hearts, groups). No pass reads the whole library for
+      it. Two recordings are never made one because title and length are the same, and a rescan writes over a song's
+      fields only after it is known to be that song. Proved on real files: moved, renamed, retagged, two that fit, none
+      that fits.
+- [ ] **Bounded scanning:** journal scan progress and failures, batch inserts/index updates, honour cancellation, yield
+      to interactive reads and writes; explicit roots, no surprise whole-drive scans, symlink cycles or unbounded
+      directory walks.
 - [ ] **Safe migrations and recovery:** versioned schema/migration ledger, foreign-key/integrity checks,
       backup-before-destructive migration, restore round-trip and FTS rebuild. Use SQLite online backup or `VACUUM INTO`
       with a compatible version, not a blind copy of a live WAL `.db` alone. Bound/checkpoint WAL growth when readers
       stay open. Keep missing tracks and user associations until explicit clean-up.
-- [ ] **Evidence at M2:** real 5k-folder scan and representative 50k/250k fixtures with Unicode, duplicate-looking
+- [ ] **Evidence at step 6:** real 5k-folder scan and representative 50k/250k fixtures with Unicode, duplicate-looking
       tracks, missing/network paths, multi-valued tags and edited albums; prove query/edit budgets under simultaneous
-      scan, cold/warm use and two separate Dashboard/SMP processes. DB and generated fixture reads/writes, WAL,
+      scan, cold/warm use and two programs that ask the media host at once. DB and generated fixture reads/writes, WAL,
       FTS/indexes and backups all live under the dedicated `D:\Temp\SRPSS\SMP_Library_Tests\<run-id>` root; log actual
       HDD/SSD media and avoid filling the drive. Never auto-fallback to the repo SSD. Do not move SQL to the native
       audio engine or render thread.
-- [ ] Track identity must survive safe rename/move where deterministically recognised; path alone is not the identity.
-      Avoid false merges when same title/duration exists in two recordings. Rescan has conflict policy and only updates
-      authoritative fields after a verified identity match.
 - [ ] Select paths/root folders explicitly; avoid scanning entire drives, system directories, removable/network drives
       unexpectedly. Prevent symlink cycles, out-of-root traversal, duplicate roots and unbounded recursive directory
       work.
@@ -291,5 +295,5 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
 - [ ] Asset validation: path containment, media format detection, filename surrogate/Unicode, missing file, permission
       error, odd tags, corrupt/truncated audio and very large directories. No unexplained silent skip; record per-file
       errors compactly.
-- [ ] Cross-process Dashboard/SMP compatibility requires independent process contention and backup/restore
-  proof before the separate SMP entry point is admitted. Keep the database out of settings JSON.
+- [ ] Before the player's own window (step 9): Dashboard and player on one media host show the same revision, and backup
+      and restore are proven with both connected. Keep the database out of settings JSON.
