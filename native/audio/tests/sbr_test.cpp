@@ -275,7 +275,7 @@ TEST(sbr_places_that_make_no_sense_are_the_middle)
     }
     CHECK(waited > 5);
     // Ten levels at the last step there is, alone or behind others in time. One step further would be no level.
-    for (const bool inTime : { false, true })
+    for (const int inTime : { 0, 1 })
         for (const int further : { 0, 1 }) {
             BitWriter part;
             part.put(1, 1), part.put(1, 1), part.put(0, 3), part.put(0, 2); // the header: ten levels in the wide steps, and nothing else
