@@ -91,25 +91,6 @@ def abandonment_field_slot_count(
     )
 
 
-def abandonment_artwork_dimensions(
-    *,
-    show_artwork: bool,
-    artwork_shape: str,
-    artwork_size: int,
-) -> QSizeF:
-    """Return the authored artwork target for layout and presentation tests."""
-
-    if not show_artwork:
-        return QSizeF()
-    resolved_size = normalize_abandonment_artwork_size(artwork_size)
-    if normalize_abandonment_artwork_shape(artwork_shape) == "portrait":
-        return QSizeF(float(resolved_size), resolved_size * 1.4)
-    return QSizeF(
-        min(238.0, resolved_size * 1.45),
-        max(78.0, resolved_size * 0.66),
-    )
-
-
 __all__ = [
     "ABANDONMENT_ACCENT_RGBA",
     "ABANDONMENT_ARTWORK_SIZE_DEFAULT",
@@ -118,7 +99,6 @@ __all__ = [
     "ABANDONMENT_AUTHORED_SIZE",
     "ABANDONMENT_FIELD_DEFAULTS",
     "ABANDONMENT_LEDGER_ROW_HEIGHT",
-    "abandonment_artwork_dimensions",
     "abandonment_authored_size",
     "abandonment_field_slot_count",
     "normalize_abandonment_artwork_shape",

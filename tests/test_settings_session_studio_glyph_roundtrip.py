@@ -120,10 +120,10 @@ def test_live_to_studio_by_the_glyph_and_back_to_live_by_closing_the_studio_and_
     assert fade is not None and fade.is_started
     fade._timeline.pause()
     assert session.state == s.OPENING and session.dialog is None and m.made == []
-    assert m.manager._settings_input_hold is not None                    # no modal dialog yet: the fade holds input
+    assert m.manager.pause.input_hold is not None                    # no modal dialog yet: the fade holds input
     fade._timeline.setCurrentTime(PAUSED_FADE_MS)                        # PAUSED is up: the dialog is built and shown
     dialog = session.dialog
-    assert session.state == s.OPEN and dialog is not None and m.manager._settings_input_hold is None
+    assert session.state == s.OPEN and dialog is not None and m.manager.pause.input_hold is None
     _record_settings(dialog, m.record)
     m.rig.drain()                                                        # open_initial_studio, one turn after the show
     assert len(m.made) == 1
@@ -131,7 +131,7 @@ def test_live_to_studio_by_the_glyph_and_back_to_live_by_closing_the_studio_and_
     assert controller is not None and controller.adapter.mode_id == MODE
     m.made[0].presented.emit()                                           # the Studio's first frame reached the screen
     assert controller.presence.concealed and controller.presence.widget is dialog
-    assert _overlay(m.manager) == {1.0} and m.manager._pause_state.paused and m.rig.stops == []
+    assert _overlay(m.manager) == {1.0} and m.manager.pause.state.paused and m.rig.stops == []
 
     m.record.recording = True
     _leave(controller, m.made[0], "close button")                        # closing the Studio
@@ -145,7 +145,7 @@ def test_live_to_studio_by_the_glyph_and_back_to_live_by_closing_the_studio_and_
     _turns()
     assert m.rig.stops == [] and m.rig.engine._settings_session is None  # back to live without a full stop
     assert _overlay(m.manager) == {0.0} and _gates(m) == {1.0}
-    assert not m.manager._pause_state.paused and m.manager._settings_input_hold is None
+    assert not m.manager.pause.state.paused and m.manager.pause.input_hold is None
     renewed = _running(m)
     assert renewed is not None and renewed is not owner                  # the exit's renewal: a fresh Visualizer owner
     assert StudioController.active() is None and not shiboken6.isValid(dialog)

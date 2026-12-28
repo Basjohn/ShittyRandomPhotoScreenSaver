@@ -123,7 +123,6 @@ class QuickGlassShatterRenderer(NativeScenePasses):
             values["u" + name.capitalize()] = float(params[name])
 
     # The photographs bind_frame binds (units 0 and 1); every other value is in the program's pass block.
-    _SHARD_SAMPLERS = ("uOldTex", "uNewTex")
 
 
 def create_transition_renderer() -> QuickGlassShatterRenderer:

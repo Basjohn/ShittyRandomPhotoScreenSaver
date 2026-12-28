@@ -75,12 +75,12 @@ def test_negative_control_without_the_cap_the_wide_card_test_fails(monkeypatch):
         _assert_capped(fov, aspect, aperture)
 
 
-def test_project_point_and_view_matrices_project_through_the_capped_lens():
+def test_project_point_and_the_projection_go_through_the_capped_lens():
     spec = fc.FRAMED_CAMERA_SPECS()[0]
     fov, aspect = spec.fov_range[1], 4.0
     assert _hfov(_uncapped(fov, aspect, 1.0, spec.fov_range)[0]) > fc.FRAMED_MAX_HORIZONTAL_FOV_DEG
-    _v2w, _w2v, tan, projection = fc.view_matrices(spec, 0.0, 0.0, aspect, fov, 0.1, 100.0)
-    assert tan == fc.viewport_tangents(fov, aspect, 1.0, spec.fov_range)
+    tan = fc.viewport_tangents(fov, aspect, 1.0, spec.fov_range)
+    projection = fc.perspective_matrix(tan, 0.1, 100.0)
     assert projection[0] == pytest.approx(1.0 / tan[0])
     axes = fc.camera_axes(spec, 0.0, 0.0)
     eye = (0.0, 0.0, 0.0)

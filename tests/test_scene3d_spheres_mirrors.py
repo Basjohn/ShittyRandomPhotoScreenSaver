@@ -7,6 +7,7 @@ import pytest
 
 from rendering.gl_programs import scene3d_spheres as spheres
 from tests.test_scene3d_glsl_mirrors import _check, probe  # noqa: F401  (module-scoped GL probe)
+from tests import _scene3d_maths as maths
 
 pytestmark = pytest.mark.qt
 
@@ -17,13 +18,13 @@ def test_sphere_ray_and_corner_equal_their_mirrors(probe):
     for _ in range(96):
         centre = (rng.uniform(-2, 2), rng.uniform(-2, 2), rng.uniform(-9, -3))
         radius = rng.uniform(0.1, 1.2)
-        ray = spheres._normalize((centre[0] + rng.uniform(-1, 1), centre[1] + rng.uniform(-1, 1), centre[2]))
+        ray = maths._normalize((centre[0] + rng.uniform(-1, 1), centre[1] + rng.uniform(-1, 1), centre[2]))
         corner = (rng.choice((-1.0, 1.0)), rng.choice((-1.0, 1.0)))
         blur = rng.uniform(0.0, 0.3)
         rows.append([(*centre, radius), (*ray, blur), (*corner, 0.0, 0.0)])
-        hit, near, far = spheres.scene3d_sphere_ray(ray, centre, radius)
+        hit, near, far = maths.scene3d_sphere_ray(ray, centre, radius)
         cpu_ray.append((float(hit), near, far, 0.0))
-        cpu_corner.append((*spheres.scene3d_sphere_corner(centre, radius, blur, corner), 0.0))
+        cpu_corner.append((*maths.scene3d_sphere_corner(centre, radius, blur, corner), 0.0))
     decl = spheres.SCENE3D_SPHERES_GLSL
     gpu_ray = probe.run("vec4 s = arg(0); vec4 r = arg(1); float n, f; bool hit = sceneSphereRay(r.xyz, s.xyz, s.w, n, f);"
                         " FragColor = vec4(float(hit), n, f, 0.0);", rows, decl)
@@ -42,7 +43,7 @@ def test_facing_rays_equal_their_mirror_and_draw_every_sphere_round(probe):
         reach = rng.uniform(0.1, 1.0)
         corner = (rng.uniform(-1, 1), rng.uniform(-1, 1))
         rows.append([(*centre, reach), (*corner, 0.0, 0.0)])
-        cpu.append((*spheres.scene3d_sphere_facing_ray(centre, reach, corner), 0.0))
+        cpu.append((*maths.scene3d_sphere_facing_ray(centre, reach, corner), 0.0))
     gpu = probe.run("vec4 s = arg(0); vec4 c = arg(1); FragColor = vec4(sceneSphereFacingRay(s.xyz, s.w, c.xy), 0.0);",
                     rows, spheres.SCENE3D_SPHERES_GLSL)
     _check(gpu, cpu, tolerance=2e-4)
@@ -50,12 +51,12 @@ def test_facing_rays_equal_their_mirror_and_draw_every_sphere_round(probe):
     centre, reach = (5.0, 3.0, -4.0), 0.8
     for angle in range(0, 360, 30):
         corner = (math.cos(math.radians(angle)), math.sin(math.radians(angle)))
-        ray = spheres.scene3d_sphere_facing_ray(centre, reach, corner)
-        along = spheres._dot(centre, ray)
-        miss = math.sqrt(max(spheres._dot(centre, centre) - along * along, 0.0))
+        ray = maths.scene3d_sphere_facing_ray(centre, reach, corner)
+        along = maths._dot(centre, ray)
+        miss = math.sqrt(max(maths._dot(centre, centre) - along * along, 0.0))
         assert miss == pytest.approx(reach, rel=1e-6)
-    assert spheres.scene3d_sphere_facing_ray(centre, reach, (0.0, 0.0)) == pytest.approx(
-        spheres._normalize(centre), abs=1e-9)
+    assert maths.scene3d_sphere_facing_ray(centre, reach, (0.0, 0.0)) == pytest.approx(
+        maths._normalize(centre), abs=1e-9)
 
 
 def test_cluster_distance_equals_its_mirror(probe):
@@ -67,7 +68,7 @@ def test_cluster_distance_equals_its_mirror(probe):
         p = (rng.uniform(-2, 3), rng.uniform(-1.5, 1.5), rng.uniform(-7, -3))
         blend = rng.choice((0.0, 0.2, 0.5))
         rows.append([a, b, (*p, blend)])
-        cpu.append((spheres.scene3d_cluster_distance(p, [a, b], blend), 0.0, 0.0, 0.0))
+        cpu.append((maths.scene3d_cluster_distance(p, [a, b], blend), 0.0, 0.0, 0.0))
     gpu = probe.run("vec4 s[4] = vec4[4](arg(0), arg(1), vec4(0), vec4(0)); vec4 p = arg(2);"
                     " FragColor = vec4(sceneClusterDistance(p.xyz, s, 2, p.w), 0.0, 0.0, 0.0);", rows,
                     spheres.SCENE3D_SPHERES_GLSL)

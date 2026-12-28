@@ -11,6 +11,7 @@ from rendering.gl_programs import scene3d_sky as sky
 from core.sky_lattice import sky_lattice2
 from core.steady_clock import steady
 from tests.test_scene3d_glsl_mirrors import _check, probe  # noqa: F401  (module-scoped GL probe)
+from tests import _scene3d_maths as maths
 
 pytestmark = pytest.mark.qt
 
@@ -28,8 +29,8 @@ def test_noise_and_octave_sums_equal_their_mirrors_including_negative_cells(prob
     rows = [[(*p, s)] for p, s in zip(points, seeds)]
     gpu = probe.run("vec4 a = arg(0); FragColor = vec4(skyNoise2(a.xy, uint(a.w)), skyNoise3(a.xyz, uint(a.w)), "
                     "skyFbm2(a.xy, 5, uint(a.w)), skyFbm3(a.xyz, 4, uint(a.w)));", rows, DECL)
-    cpu = [(sky.sky_noise2(p[0], p[1], s), sky.sky_noise3(*p, s), sky.sky_fbm2(p[0], p[1], 5, s),
-            sky.sky_fbm3(*p, 4, s)) for p, s in zip(points, seeds)]
+    cpu = [(maths.sky_noise2(p[0], p[1], s), maths.sky_noise3(*p, s), maths.sky_fbm2(p[0], p[1], 5, s),
+            maths.sky_fbm3(*p, 4, s)) for p, s in zip(points, seeds)]
     _check(gpu, cpu, tolerance=2e-5)
     values = np.asarray(cpu)
     assert values.min() >= 0.0 and values.max() <= 1.0
@@ -39,14 +40,14 @@ def test_noise_and_octave_sums_equal_their_mirrors_including_negative_cells(prob
 def test_the_lattice_of_many_cells_is_the_one_of_each():
     cells = np.random.default_rng(3).integers(-2000, 2000, (200, 2))
     for seed in (0, 821, 4095):
-        assert sky_lattice2(cells[:, 0], cells[:, 1], seed).tolist() == [sky._lattice2(int(x), int(y), seed) for x, y in cells]
+        assert sky_lattice2(cells[:, 0], cells[:, 1], seed).tolist() == [maths._lattice2(int(x), int(y), seed) for x, y in cells]
 
 
 def test_a_drifted_mirror_is_caught(probe):
     rng = random.Random(5)
     points = _points(rng, 64, 10.0)
     gpu = probe.run("vec4 a = arg(0); FragColor = vec4(skyNoise2(a.xy, 7u));", [[p] for p in points], DECL)
-    drifted = [sky.sky_noise2(p[0] + 0.25, p[1], 7) for p in points]
+    drifted = [maths.sky_noise2(p[0] + 0.25, p[1], 7) for p in points]
     with pytest.raises(AssertionError):
         _check(gpu, drifted, tolerance=2e-5)
 
@@ -173,9 +174,9 @@ def test_noise_that_runs_is_the_same_noise_further_on(probe):
     points, paces, times = _points(rng, 128, 20.0), _points(rng, 128, 0.3), [rng.uniform(0.0, 40.0) for _ in range(128)]
     got = probe.run(RUNNING, [[p, v, steady(t)] for p, v, t in zip(points, paces, times)], DECL)
     come = [tuple(p + v * t for p, v in zip(point, pace)) for point, pace, t in zip(points, paces, times)]
-    want = [(sky.sky_noise2(*p[:2], 7), sky.sky_noise3(*p, 7), sky.sky_fbm2(*p[:2], 5, 7), sky.sky_fbm3(*p, 4, 7)) for p in come]
+    want = [(maths.sky_noise2(*p[:2], 7), maths.sky_noise3(*p, 7), maths.sky_fbm2(*p[:2], 5, 7), maths.sky_fbm3(*p, 4, 7)) for p in come]
     _check(got, want, tolerance=0.02)                       # a pace is kept to 1/16384 a second
-    still = [(sky.sky_noise2(*p[:2], 7), sky.sky_noise3(*p, 7), sky.sky_fbm2(*p[:2], 5, 7), sky.sky_fbm3(*p, 4, 7)) for p in points]
+    still = [(maths.sky_noise2(*p[:2], 7), maths.sky_noise3(*p, 7), maths.sky_fbm2(*p[:2], 5, 7), maths.sky_fbm3(*p, 4, 7)) for p in points]
     assert np.abs(got - np.asarray(still)).max() > 0.3, "control: it has moved"
 
 

@@ -105,10 +105,9 @@ builders' next tasks always comes from the second line. If the week's usage runs
   4. [ ] [The slowest tests](Docs/Tasks/Hygiene.md).
 - **The cores** ([what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes)); the picture stays
   the same, the lead times each before and after, and what counts is 4K:
-  1. [ ] [HE-AAC](Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md#the-order-of-commits), last of the formats: v1
-     (steps 1 to 6) is on `main` and audited (28 Dec). Step 7 is being built: v2 in mono. The next release needs it, for
-     a mail sound in v2 is heard today. Then step 8: its stereo by a way of our own (operator, 28 Dec). The patents are
-     settled and read no further.
+  1. [ ] [HE-AAC](Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md#the-order-of-commits), last of the formats: v1 and v2
+     in mono (steps 1 to 7) are on `main` and audited (28 Dec). Left is step 8: its stereo by a way of our own
+     (operator, 28 Dec). The patents are settled and read no further.
   2. [ ] Concrete Rain's [street kept on the disk](Docs/Tasks/Design/Concrete_Rain_Handover.md#left-open). Nothing may
          get worse than today.
   3. [ ] Extruded Bubble's shafts where no light falls (Ice Passage's dearest step, 1.9 of 4.4 ms) and kelp behind rock
@@ -153,8 +152,8 @@ The steps keep their numbers, because other pages name them.
   own its steps. Nothing of it is in a Screensaver or Dashboard build until the operator calls it production ready.
   - [~] Sound (steps 2 and 3) and what the Visualizers hear (step 4) are in main, proven in memory. Owed: [the first
     runs on a real device](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#owed-on-a-real-device), the
-    lead's, softly and shared; the speakers, which nobody has heard; one level of every song for the Visualizers,
-    whatever the ear is given.
+    lead's, softly and shared; the speakers, right by measure and heard by nobody; one level of every song for the
+    Visualizers, whatever the ear is given.
   - [ ] **The core is examined properly** (operator, 28 Dec), as soon as the four open branches are merged: every part
     read, built and run, and what it does held against what [chapter
     03](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) and the design promise:

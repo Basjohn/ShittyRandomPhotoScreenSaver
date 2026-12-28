@@ -230,7 +230,7 @@ def test_every_build_on_every_desktop_opens_settings_over_its_live_displays(
     monkeypatch.setattr(engine_handlers, "_record_diagnostic_stage", lambda *a, **kw: None)
     monkeypatch.setattr(lifecycle_window, "open_window", lambda *a, **kw: None)
     monkeypatch.setattr(destruction, "continue_after_runtime_destruction", lambda *a, **kw: events.append("barrier"))
-    manager = SimpleNamespace(cancel_custom_layout_session=lambda: False, wake_media_runtime=lambda: None)
+    manager = SimpleNamespace(layout_edit=SimpleNamespace(cancel=lambda: False), media_routes=SimpleNamespace(wake=lambda: None))
     engine = SimpleNamespace(display_manager=manager, _display_initialized=True,
                              _settings_session=None, _settings_dialog_active=False,
                              _pending_runtime_destruction_barrier=None,

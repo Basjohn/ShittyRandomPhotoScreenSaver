@@ -42,8 +42,8 @@ def _renew(rig, settings, **media):
     """What the end of a Settings session does to the running displays, after *media* was changed in it."""
     for leaf, value in media.items():
         settings.set(f"widgets.media.{leaf}", value)
-    rig.manager.replace_widgets_snapshots()
-    rig.manager.renew_live_presentation(SETTINGS_EXIT)
+    rig.manager.look.take_snapshots()
+    rig.manager.renewal.renew(SETTINGS_EXIT)
 
 
 @pytest.mark.parametrize("card", ["ALL", None], ids=["with_a_card", "without_a_card"])
@@ -95,7 +95,7 @@ def test_a_visualizer_that_joins_while_the_music_plays_starts_with_it(stage, mon
 
     rig = stage(card="ALL")
     rig.say(_track(PLAYING))
-    assert rig.manager._commit_quick_visualizer_presence(False) is True and rig.owner is None
+    assert rig.manager.visualizer_admission.leave() is True and rig.owner is None
     at_the_start, start = [], QuickDisplayVisualizerOwner.start
 
     def recorded(owner, **how):
@@ -103,7 +103,7 @@ def test_a_visualizer_that_joins_while_the_music_plays_starts_with_it(stage, mon
         start(owner, **how)
 
     monkeypatch.setattr(QuickDisplayVisualizerOwner, "start", recorded)
-    assert rig.manager._admit_quick_visualizer(list(rig.manager.displays)) is True
+    assert rig.manager.visualizer_admission.admit(list(rig.manager.displays)) is True
     assert at_the_start == [True] and rig.hears_playing
 
 
@@ -119,16 +119,16 @@ def test_it_hears_on_when_the_cards_go_and_the_runtime_goes_with_the_last_of_the
         assert rig.hears_playing
     assert rig.cards() == [] and rig.runtime() is runtime and runtime.is_running()
 
-    assert rig.manager._commit_quick_visualizer_presence(False) is True
+    assert rig.manager.visualizer_admission.leave() is True
     assert runtime.is_retired() and shared_media_owner_count() == 0
 
 
 def test_a_visualizer_that_asked_too_early_hears_when_the_runtime_starts_for_another(stage, monkeypatch):
     rig = stage(card=None, first=_track(PLAYING))
-    assert rig.manager._commit_quick_visualizer_presence(False) is True
+    assert rig.manager.visualizer_admission.leave() is True
     with monkeypatch.context() as broken:
         broken.setattr(_SharedMediaRuntimeOwner, "activate", lambda _owner, _lease: False)
-        assert rig.manager._admit_quick_visualizer(list(rig.manager.displays)) is True
+        assert rig.manager.visualizer_admission.admit(list(rig.manager.displays)) is True
     assert not rig.runtime().is_running() and not rig.hears_playing
 
     another = _Consumer(rig.threads, generation=rig.manager._runtime_generation)
@@ -148,10 +148,10 @@ def test_a_visualizer_that_cannot_end_yet_holds_no_runtime(stage, monkeypatch):
     runtime = rig.runtime()
     with monkeypatch.context() as stuck:
         stuck.setattr(rig.owner.controller, "stop_logical_runtime", lambda: False)
-        assert rig.manager._commit_quick_visualizer_presence(False) is False
+        assert rig.manager.visualizer_admission.leave() is False
     assert rig.owner is not None and not rig.owner.is_retired
     assert runtime.is_retired() and shared_media_owner_count() == 0
-    assert rig.manager._commit_quick_visualizer_presence(False) is True
+    assert rig.manager.visualizer_admission.leave() is True
 
 
 def test_the_cards_keep_the_runtime_when_the_visualizer_goes(stage):
@@ -161,7 +161,7 @@ def test_the_cards_keep_the_runtime_when_the_visualizer_goes(stage):
     runtime = rig.runtime()
     gc.disable()
     try:
-        assert rig.manager._commit_quick_visualizer_presence(False) is True
+        assert rig.manager.visualizer_admission.leave() is True
         assert owner() is None                      # no lease, card or runtime holds a retired Visualizer
     finally:
         gc.enable()
@@ -193,18 +193,18 @@ def test_a_wake_from_idle_asks_what_plays_without_a_card_too(stage, card, asked)
     rig.threads.answer_media()
     player = rig.players.controllers[-1][1]
     player.info = _track(PLAYING)                   # and no event came
-    assert rig.manager.wake_media_runtime() == asked
+    assert rig.manager.media_routes.wake() == asked
     assert rig.threads.answer_media() == 1 and rig.hears_playing
 
 
 def test_without_threads_nothing_tells_it_and_it_stands_still(stage, monkeypatch):
     """The displays of a tool or a test: no card runs there either."""
     rig = stage(card=None)
-    assert rig.manager._commit_quick_visualizer_presence(False) is True
+    assert rig.manager.visualizer_admission.leave() is True
     monkeypatch.setattr(rig.manager, "_thread_manager", None)
-    assert rig.manager._admit_quick_visualizer(list(rig.manager.displays)) is True
+    assert rig.manager.visualizer_admission.admit(list(rig.manager.displays)) is True
     assert rig.runtime() is None and not rig.hears_playing
-    assert rig.manager.wake_media_runtime() == 0
+    assert rig.manager.media_routes.wake() == 0
 
 
 def test_with_the_media_family_off_there_is_neither_a_visualizer_nor_a_runtime(stage, settings_manager):
@@ -212,8 +212,8 @@ def test_with_the_media_family_off_there_is_neither_a_visualizer_nor_a_runtime(s
     rig = stage(card=None)
     rig.say(_track(PLAYING))
     settings_manager.set("widgets.family_activation.media", False)
-    rig.manager.replace_widgets_snapshots()
-    rig.manager.renew_live_presentation(SETTINGS_EXIT)
+    rig.manager.look.take_snapshots()
+    rig.manager.renewal.renew(SETTINGS_EXIT)
     assert rig.owner is None and shared_media_owner_count() == 0
 
 
@@ -222,13 +222,13 @@ def test_now_playing_shows_a_media_card_that_is_there(stage):
     rig = stage(card="ALL")
     manager = rig.manager
     models = [card.model for card in rig.cards()]
-    assert manager._expanded_display(create=True) is not None           # a full display could be drawn now
+    assert manager.expanded_view.make_coordinator() is not None           # a full display could be drawn now
     scene = manager._quick_visualizer_unit.runtime.scene_controller
-    assert manager._quick_visualizer_media_model is scene.visualizer_overlay_media_model is models[0]
+    assert manager.expanded_overlays.media_model is scene.visualizer_overlay_media_model is models[0]
     for unit, then in zip(tuple(manager.displays), (models[1], None)):
         assert unit.presenter.retire_live_custom_layout_item("media")
         manager._commit_quick_custom_layout_config_snapshot(manager._widgets_config_snapshot)
-        assert manager._quick_visualizer_media_model is scene.visualizer_overlay_media_model is then
+        assert manager.expanded_overlays.media_model is scene.visualizer_overlay_media_model is then
 
 
 def test_a_display_that_cannot_show_takes_nothing_from_the_other(stage, monkeypatch):
@@ -243,6 +243,6 @@ def test_a_display_that_cannot_show_takes_nothing_from_the_other(stage, monkeypa
     monkeypatch.setattr(type(fails), "show_on_screen", refuse)
     assert rig.manager._show_display_widget(fails) is False
     assert rig.manager.displays == [stays]
-    assert rig.manager._quick_visualizer_media_model is model
+    assert rig.manager.expanded_overlays.media_model is model
     rig.say(_track(PLAYING))
     assert rig.hears_playing

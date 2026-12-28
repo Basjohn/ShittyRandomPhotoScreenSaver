@@ -135,7 +135,7 @@ def teardown_display_runtime(
     # state is kept for the next generation, which binds at its construction).
     pause_owner = getattr(engine, "pause_owner", None)
     if pause_owner is not None:
-        pause_owner.unbind(manager)
+        pause_owner.unbind(manager.pause)
     from core.diagnostics import lifecycle_window
 
     lifecycle_window.open_window(f"teardown:{reason}")   # closed by the next reveal, if any

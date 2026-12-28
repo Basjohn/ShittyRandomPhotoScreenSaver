@@ -58,7 +58,8 @@ def test_same_variant_is_independent_per_display_and_transfer_updates_current_ke
     session.add_item(other)
 
     transferred_rect = QRect(880, 120, 320, 140)
-    source.transfer_to_display("display:b", transferred_rect)
+    source.set_current_display("display:b")
+    source.current_global_rect = QRect(transferred_rect)
 
     assert source.source_key == source_key
     assert source.current_key == CustomLayoutKey("clock", "display:b", "digital")
@@ -161,7 +162,7 @@ def test_cancel_restores_geometry_payload_display_enabled_and_removed_working_st
         size_payload={"font_size": 24, "icon_size": 42},
         resize_scale=1.25,
     )
-    item.transfer_to_display("display:b", item.current_global_rect)
+    item.set_current_display("display:b")
     item.current_monitor_route = "2"
     item.current_enabled = False
     item.removed = True

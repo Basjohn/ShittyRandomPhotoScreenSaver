@@ -58,7 +58,6 @@ _message_count = 0
 _counts_by_level: Counter[str] = Counter()
 _counts_by_category: Counter[str] = Counter()
 _write_errors = 0
-_last_metrics: dict[str, Any] = {}
 
 # Windows gives a process 16 precise timers, and Qt says so once for each it is refused: a page of combo boxes wrote 80
 # equal lines, none of which named the asker (R-311). The first of a burst is written with our own call stack, the rest
@@ -494,7 +493,6 @@ def uninstall_qt_message_capture() -> None:
 
     global _installed, _handler, _capture_path, _qt_handler
     global _previous_qt_handler, _session_id, _session_started_monotonic
-    global _last_metrics
 
     with _state_lock:
         if not _installed and _handler is None:
@@ -502,7 +500,6 @@ def uninstall_qt_message_capture() -> None:
 
         _end_burst()
         metrics = get_qt_message_capture_metrics()
-        _last_metrics = dict(metrics)
         _record_marker(
             "session_end",
             session=metrics.get("session_id") or "-",
@@ -545,17 +542,9 @@ def uninstall_qt_message_capture() -> None:
         _session_started_monotonic = None
 
 
-def get_last_qt_message_capture_metrics() -> dict[str, Any]:
-    """Return the most recent completed-session metrics (mainly for tests)."""
-
-    with _state_lock:
-        return dict(_last_metrics)
-
-
 __all__ = [
     "QT_MESSAGE_LOG_NAME",
     "flush_qt_message_capture",
-    "get_last_qt_message_capture_metrics",
     "get_qt_message_capture_metrics",
     "install_qt_message_capture",
     "uninstall_qt_message_capture",

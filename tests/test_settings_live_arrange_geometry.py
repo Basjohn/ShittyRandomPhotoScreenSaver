@@ -125,7 +125,7 @@ def test_unavailable_visualizer_route_retires_locally_and_return_readmits_after_
     m = vrig
     owner = _admit_at_start(m)
     ready = []
-    m.monkeypatch.setattr(m.manager, "_expanded_display_ready", lambda: ready.append(
+    m.monkeypatch.setattr(m.manager.expanded_view, "visualizer_ready", lambda: ready.append(
         m.manager._quick_visualizer_owner.session_parked))
     m.rig.open()
     m.rig.manager.set("widgets.spotify_visualizer.monitor", "99")
@@ -199,7 +199,7 @@ def test_control_the_geometry_stage_alone_moves_no_owner_the_renewal_places_it(v
     transfers = _record_transfers(m, run=False)
     _visualizer_on(m, other.screen_index)
     m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
-    m.manager.apply_live_geometry()
+    m.manager.renewal.place()
     assert transfers == [] and m.manager._quick_visualizer_owner is owner
     assert m.manager._quick_visualizer_unit is first and first.visualizer_owner is owner
 
@@ -231,12 +231,12 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
                        "spotify_visualizer.mode": "spectrum",
                        "spotify_visualizer.monitor": "ALL", "media.monitor": "ALL"}.items():
         settings.set(f"widgets.{key}", value)
-    m.manager.replace_widgets_snapshots()
+    m.manager.look.take_snapshots()
     unit = m.manager.displays[0]
     engine = _LiveCommitEngine()
     owner = make_visualizer_owner(unit.runtime, initial_mode="spectrum", bar_count=24,
                                   engine_factory=lambda _count: engine,
-                                  committed_layout_profile_resolver=m.manager._resolve_quick_visualizer_layout_profile)
+                                  committed_layout_profile_resolver=m.manager.visualizer_admission.layout_profile)
     _configure_visualizer(owner)
     owner.bind(engine_generation=3, activation_id=5)
     owner._apply_resolved_presentation(owner._resolve_current_presentation())

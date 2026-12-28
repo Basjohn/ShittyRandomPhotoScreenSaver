@@ -291,10 +291,6 @@ def get_cycle_transition_names() -> list[str]:
     return [item.setting_name for item in _TRANSITION_DESCRIPTORS if item.include_in_cycle]
 
 
-def get_hw_accel_transition_names() -> list[str]:
-    return [item.setting_name for item in _TRANSITION_DESCRIPTORS if item.requires_hw_accel]
-
-
 def get_transition_descriptor_for_runtime_identity(value: object) -> Optional[TransitionDescriptor]:
     """Resolve a descriptor from a runtime-facing transition identity.
 

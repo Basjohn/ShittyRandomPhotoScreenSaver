@@ -7,7 +7,7 @@ existing expanded-to-expanded fade-through: out in the old style, the swap at th
 one, sampled on the publication edge against the owner's transition clock (no timer). The engine, controller, scene
 item and render item stay the same objects, the full-display overlays stay drawn, and no frame is drawn without the
 card. A change while collapsed draws nothing then and applies at the next expansion; the collapsed card never moves.
-The display manager's route hands the stored value to the owner (``refresh_expanded_display_style``).
+The display manager's route hands the stored value to the owner (``ExpandedOverlays.apply_display_style``).
 """
 from __future__ import annotations
 
@@ -180,7 +180,7 @@ def test_a_change_during_an_expansion_fade_lands_on_its_target_side(qt_app, clip
 
 
 def test_the_display_managers_route_hands_the_stored_style_to_the_owner(tmp_path):
-    """``refresh_expanded_display_style`` reads ``fullscreen_overlays.display_style`` from a real SettingsManager
+    """``ExpandedOverlays.apply_display_style`` reads ``fullscreen_overlays.display_style`` from a real SettingsManager
     (normalised by its owner) and hands it to the admitted owner; a malformed value is the canonical style; no owner,
     nothing."""
     import uuid
@@ -195,25 +195,25 @@ def test_the_display_managers_route_hands_the_stored_style_to_the_owner(tmp_path
                                storage_base_dir=tmp_path)
     manager = bare_display_manager(settings_manager=settings, _quick_visualizer_owner=owner)
     settings.set(FULLSCREEN_OVERLAYS_KEY, {**canonical_fullscreen_overlays(), "display_style": "hide_borders"})
-    assert manager.refresh_expanded_display_style() is True
+    assert manager.expanded_overlays.apply_display_style() is True
     settings.set(FULLSCREEN_OVERLAYS_KEY, {**canonical_fullscreen_overlays(), "display_style": "nonsense"})
-    manager.refresh_expanded_display_style()
+    manager.expanded_overlays.apply_display_style()
     assert received == ["hide_borders", canonical_fullscreen_overlays()["display_style"]]
     manager._quick_visualizer_owner = None
-    assert manager.refresh_expanded_display_style() is False
+    assert manager.expanded_overlays.apply_display_style() is False
 
 
 def test_a_settings_change_reaches_the_display_manager_through_the_engines_route():
     """The engine's ``settings.changed`` route (the bridge of ``SettingsManager.settings_changed``) publishes the
-    expanded overlays (``apply_live_expanded_overlays``, aa407b412) for a write of the Visualizer section or the record,
+    expanded overlays (``ExpandedOverlays.publish_if_changed``) for a write of the Visualizer section or the record,
     and for nothing else; never while a Settings session is open (its close presents them). It asks for the publish
-    only when the overlays' inputs changed (``unless_unchanged``, settings proposal 2 step 3)."""
+    only where the overlays' inputs changed."""
     from types import SimpleNamespace
 
     from engine.screensaver_engine import ScreensaverEngine
 
     calls = []
-    manager = SimpleNamespace(apply_live_expanded_overlays=lambda *, unless_unchanged: calls.append(unless_unchanged))
+    manager = SimpleNamespace(expanded_overlays=SimpleNamespace(publish_if_changed=lambda: calls.append(1)))
     for session, key, expected in ((None, "widgets.spotify_visualizer.fullscreen_overlays", 1),
                                    (None, "widgets.spotify_visualizer", 1), (None, "widgets", 1),
                                    (None, "widgets.clock.enabled", 0), (None, "accessibility.dimming.enabled", 0),
@@ -222,7 +222,6 @@ def test_a_settings_change_reaches_the_display_manager_through_the_engines_route
         engine = SimpleNamespace(display_manager=manager, _settings_session=session)
         ScreensaverEngine._on_settings_changed(engine, SimpleNamespace(data={"key": key, "value": None}))
         assert len(calls) == expected, (key, session)
-        assert all(calls), "the route asked for an unconditional publish"
 
 
 

@@ -19,7 +19,6 @@ from shiboken6 import isValid as _is_valid_qobject
 from core.logging.logger import get_logger
 from core.build_profile import is_diagnostic_build
 from core.performance.resource_metrics import log_lifecycle_resource_snapshot
-from core.settings import SettingsManager
 from core.threading.manager import ThreadManager
 from rendering.transition_registry import get_transition_descriptor, is_transition_available_for_hw
 from core.settings.capability_activation import (
@@ -352,7 +351,7 @@ def on_settings_requested(
 
     try:
         manager = engine.display_manager
-        if manager is not None and manager.cancel_custom_layout_session():
+        if manager is not None and manager.layout_edit.cancel():
             logger.info(
                 "Settings requested during active CUSTOM edit session; "
                 "cancelled session before teardown"
@@ -364,7 +363,7 @@ def on_settings_requested(
     # This ensures Spotify detection resumes if user opened Spotify while in settings
     try:
         if engine.display_manager:
-            engine.display_manager.wake_media_runtime()
+            engine.display_manager.media_routes.wake()
     except Exception as e:
         logger.debug("[ENGINE] Failed to wake Media runtime from idle: %s", e)
 

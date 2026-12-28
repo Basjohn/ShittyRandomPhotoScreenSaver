@@ -6,7 +6,7 @@ import pytest
 from core.settings.visualizer_mode_registry import (
     build_visualizer_mode_activation,
     iter_visualizer_mode_descriptors,
-    mode_has_rainbow_controls,
+    mode_owns_setting_family,
 )
 from core.settings.visualizer_presets import get_custom_preset_index
 from rendering.widget_descriptors import get_widgets_tab_settings_section_descriptors
@@ -148,7 +148,7 @@ def test_all_current_3d_settings_pages_construct_and_roundtrip_owned_values(
             tab._select_mode_page(mode)
             assert tab._vis_body_host.is_constructed(mode)
             assert tab._vis_body_host.selected_mode == mode
-            assert not mode_has_rainbow_controls(mode)
+            assert not mode_owns_setting_family(mode, "rainbow")
 
             bar_count = require_mode_settings(mode).control(f"{mode}_bar_count")
             current_bar_count = _cache(tab, mode)[f"{mode}_bar_count"]

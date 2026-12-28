@@ -28,8 +28,6 @@ from core.settings.default_contract import require_canonical_default
 THICKNESS_DIVISOR = 180
 THICKNESS_MIN_PX = 6
 THICKNESS_MAX_PX = 12
-#: The text size's reference height: ``font_size`` is device pixels at this display height and scales with it.
-FONT_REFERENCE_HEIGHT = 1080
 #: Float Speed runs 1 to 10 and Motion Trail 0 to 10, 0 for no trail (decision 15).
 FLOAT_STEP_MIN = 1
 FLOAT_STEP_MAX = 10
@@ -133,5 +131,5 @@ def resolve_paused_look(get: Callable[[str], Any], *, theme: Any = None) -> Paus
     )
 
 
-__all__ = ["FLOAT_STEP_MAX", "FLOAT_STEP_MIN", "FLOAT_TRAIL_MIN", "FONT_REFERENCE_HEIGHT", "PausedLook", "THICKNESS_DIVISOR",
+__all__ = ["FLOAT_STEP_MAX", "FLOAT_STEP_MIN", "FLOAT_TRAIL_MIN", "PausedLook", "THICKNESS_DIVISOR",
            "THICKNESS_MAX_PX", "THICKNESS_MIN_PX", "resolve_paused_look", "thickness_for_height"]

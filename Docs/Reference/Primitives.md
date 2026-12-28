@@ -367,14 +367,14 @@ extent), no input picture (`native_fields.py` `propagation_recipe`; playbook
 
 <a id="e18"></a>
 ### E18. Sphere impostors, optics and water
-`rendering/gl_programs/scene3d_spheres.py`, `scene3d_optics.py`, `scene3d_water.py`, `scene3d_sky.py` (import-safe GLSL
-plus CPU mirrors, no resources). Exact sphere silhouettes from one quad per instance with true surface depth; exact
-Fresnel, thin film, sphere refraction and hollow-sphere light-path tracing (up to eight paths); deep-water waves,
-caustics, Snell's window and medium absorption. Consumers: Extruded Bubble (`extruded_bubble_glass_glsl.py`,
-`extruded_bubble_populations_glsl.py`, `extruded_bubble_scene.py`); the sky functions by Neon Lake
-(`neon_celestial.py`). Whatever moves in them, and in any mode, asks a clock for a pace and never gets the time as a
-float (`rendering/gl_programs/steady_clock.py`, which says what to know). What the engine's steps share with them is in
-`core/steady_clock.py`, `core/sky_lattice.py` and `core/water_sun.py`, without shader text. Tests:
+`rendering/gl_programs/scene3d_spheres.py`, `scene3d_optics.py`, `scene3d_water.py`, `scene3d_sky.py` (import-safe GLSL,
+no resources; its CPU reference stands in `tests/_scene3d_maths.py`). Exact sphere silhouettes from one quad per
+instance with true surface depth; exact Fresnel, thin film, sphere refraction and hollow-sphere light-path tracing (up
+to eight paths); deep-water waves, caustics, Snell's window and medium absorption. Consumers: Extruded Bubble
+(`extruded_bubble_glass_glsl.py`, `extruded_bubble_populations_glsl.py`, `extruded_bubble_scene.py`); the sky functions
+by Neon Lake (`neon_celestial.py`). Whatever moves in them, and in any mode, asks a clock for a pace and never gets the
+time as a float (`rendering/gl_programs/steady_clock.py`, which says what to know). What the engine's steps share with
+them is in `core/steady_clock.py`, `core/sky_lattice.py` and `core/water_sun.py`, without shader text. Tests:
 `test_scene3d_spheres.py`, `test_scene3d_spheres_mirrors.py`, `test_scene3d_optics_water.py`, `test_scene3d_sky.py`,
 `test_scene3d_glsl_mirrors.py`. Native: **N4.g** ("sphere impostors, shared optics and underwater light (Extruded
 Bubble)"). No class stated. Notes: rough transmission and dispersion were evaluated and recorded unnecessary for the

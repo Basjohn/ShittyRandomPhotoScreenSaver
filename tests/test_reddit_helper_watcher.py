@@ -225,6 +225,20 @@ class TestQueueProcessing:
         assert "retry_count" not in payload
         mock_open.assert_not_called()
 
+    def test_a_link_that_waited_for_the_savers_end_opens_however_long_that_took(self, tmp_path: Path):
+        """Two hours after the click; one that waited for nothing is given up after one."""
+        for waited, opens in ((True, True), (False, False)):
+            entry = {"action": "open_url", "url": f"https://example.com/{waited}", "timestamp": time.time() - 7200.0}
+            if waited:
+                entry |= {"defer_reason": "session_active", "deferred_at": time.time() - 2.0, "not_before_ts": time.time() - 1.0}
+            (tmp_path / f"{waited}.json").write_text(json.dumps(entry), encoding="utf-8")
+            signals = tmp_path / f"signals_{waited}"
+            signals.mkdir()
+            with patch("helpers.reddit_helper_worker.open_url", return_value=True) as opener, \
+                 patch("helpers.reddit_helper_worker.bring_browser_foreground", return_value=False):
+                process_queue(tmp_path, 10, signals, session_ticket_path=None)
+            assert opener.called is opens
+
     def test_winlogon_link_waits_for_original_saver_process_after_ticket_removed(self, tmp_path: Path):
         """Explorer existing is not proof that the saver desktop has exited."""
         import helpers.reddit_helper_worker as worker

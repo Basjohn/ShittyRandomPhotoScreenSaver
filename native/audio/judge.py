@@ -22,7 +22,11 @@ how high every whole file is, by the core's one pass over it, is judged in ``jud
 HE-AAC is judged by its original too: where a file tells the encoder's delay, the core has to begin and to end with it to the
 frame, which FFmpeg does not (it leaves the upper half's delay in). FFmpeg's sound is held against it from where the core begins,
 sample by sample and band by band. ``judge_drawn.py`` does the same with songs that the core's test program draws at random, and
-published files bring the sound of the format's own decoder. Its second version the core must refuse.
+published files bring the sound of the format's own decoder.
+
+HE-AAC v2 has two sides, and the core plays both as one channel and must say so. That channel is judged sample by sample: the core's test
+program crosses out in a copy of the file what makes two sides of it, and FFmpeg plays the copy. And the file itself, as FFmpeg plays it,
+has to have in each band the mean power that the core's one channel has.
 
     python native/audio/judge.py --program FILE --opus-compare FILE --work DIR --json FILE [--only WORD]
 """
@@ -54,16 +58,17 @@ SPEAKERS = {"FL": 0x1, "FR": 0x2, "FC": 0x4, "LFE": 0x8, "BL": 0x10, "BR": 0x20,
 #: Files of encoders these runners do not have (apple_files.py).
 KEPT = Path(__file__).resolve().parent / "tests" / "apple"
 #: What the core does not play. It must say so in plain words, and not play half of what is there.
-REFUSED = {"he_aac_v2", "old_ape", "refused"}
+REFUSED = {"old_ape", "refused"}
 #: HE-AAC. In mono FFmpeg gives two equal sides, because a file may turn out to be of the second version.
-HIGH = ("he_aac", "he_aac_mono")
+HIGH = ("he_aac", "he_aac_mono", "he_aac_v2")
 PIECE = 8192  # frames at each end of a song that are held against its original
 #: The largest mean error and the largest single one, full scale being 1. MP3: ISO 11172-4 and 13818-4, for a decoder of
 #: full accuracy. Nobody publishes one for Vorbis, and the one for Opus is made for the ear. But decoders that all compute
 #: in 32 bit floats or finer, AAC's too, differ by their rounding only: one step of 24 bit sound in the mean, eight at the
 #: furthest. The way to HE-AAC's upper half is longer: Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md computes it.
 TOLERANCES = {"mp3": (2 ** -15 / math.sqrt(12), 2 ** -14), "vorbis": (2 ** -23, 2 ** -20), "opus": (2 ** -23, 2 ** -20),
-              "aac": (2 ** -23, 2 ** -20), "he_aac": (2 ** -21, 2 ** -19), "he_aac_mono": (2 ** -21, 2 ** -19)}
+              "aac": (2 ** -23, 2 ** -20), "he_aac": (2 ** -21, 2 ** -19), "he_aac_mono": (2 ** -21, 2 ** -19),
+              "he_aac_v2": (2 ** -21, 2 ** -19)}
 #: The published HE-AAC songs come in 16 bits, with a noise of up to a step on them or cut off: in steps, in the mean and at most.
 REFERENCE = 0.51, 1.51
 #: Noise, in decibels: how much further FFmpeg's sound may be from the core's than the core's is from itself with other noise,
@@ -96,15 +101,18 @@ def asked(program: Path, file: Path, scratch: Path, jumps: int = 0, again: Path 
     return json.loads(done.stdout)
 
 
-def ours(program: Path, file: Path, scratch: Path, jumps: int, is_aac: bool, is_cut: bool = False) -> Unpacked:
+def ours(program: Path, file: Path, scratch: Path, jumps: int, is_aac: bool, is_cut: bool = False, *, not_played: str = "", says: str = "") -> Unpacked:
+    """``says``: what the core must say at the end though nothing is damaged; ``not_played``: and what from the beginning on."""
     again = scratch.with_name("again.raw") if is_aac else None
     told = asked(program, file, scratch, jumps, again)
     if "rate" not in told:
         raise ValueError(f"the core refuses it: {told['fault']}: {told['reason']}")
     data = np.fromfile(scratch, TYPES[told["type"]]).reshape(-1, told["channels"])
     scratch.unlink()
-    if told["fault"] != ("cut_short" if is_cut else "") or told["gaps"]:
+    if told["fault"] != ("cut_short" if is_cut else "unsupported" if says else "") or told["gaps"] or (says and told["reason"] != says):
         raise ValueError(f"the core finds something wrong: {told['fault']} {told['reason']} gaps {told['gaps']}")
+    if not told["not_played"] == told["measured"]["not_played"] == not_played:
+        raise ValueError(f"of what is not played it says {told['not_played']!r} and {told['measured']['not_played']!r}, not {not_played!r}")
     if told["next"]:
         raise ValueError(f"the core finds a further part at the byte {told['next']}")
     noise = None
@@ -265,6 +273,37 @@ def referenced(program: Path, file: judge_files.File, scratch: Path, spoiled: di
     return figures | {"wrong": [f"the judge would not notice: {name}" for name in missed]}
 
 
+def crossed(program: Path, file: Path, scratch: Path) -> Unpacked:
+    """An HE-AAC v2 file by FFmpeg, once its packets no longer say that there are two sides (tests/crossed.cpp)."""
+    copy = scratch.with_name("crossed" + file.suffix)
+    done = subprocess.run([str(program), "--cross-out", str(file), str(copy)], capture_output=True, text=True, errors="replace")
+    if done.returncode or not json.loads(done.stdout)["marks"]:
+        raise ValueError(f"nothing is crossed out in it: {(done.stdout + done.stderr).strip()[:500]}")
+    other = theirs(copy, is_all=True)
+    copy.unlink()
+    return other
+
+
+def two_sides(mine: np.ndarray, two: np.ndarray, packet: int, noticed: dict[str, bool]) -> dict:
+    """HE-AAC v2: the core's one channel beside both sides as another decoder makes them. ``noticed`` learns which sounds that are
+    not the core's were refused. Not in every song do they differ from it, but each has to be refused in one of them."""
+    figures = judge_drawn.as_two(mine, two, packet)
+    louder, lines = mine[:, 0].copy(), np.fft.rfft(mine[:, 0])
+    band = np.arange(len(lines)) * 2 * packet // len(mine) // (2 * judge_drawn.LINES)
+    louder += np.fft.irfft(np.where(band == figures["loudest"], lines, 0), len(mine)) * (10 ** (1.5 / 20) - 1)
+    hole, whole = mine.copy(), len(mine) // packet
+    hole[packet * int((mine[:whole * packet, 0].reshape(whole, packet) ** 2).sum(axis=1).argmax()):][:packet] = 0
+    always = {"silence": mine * 0, "a hole of one packet": hole, "a band one step of its level louder": louder[:, None],
+              "3 dB louder": mine * math.sqrt(2), "its lower half alone": np.fft.irfft(np.where(band < packet // judge_drawn.LINES // 4, lines, 0), len(mine))[:, None], **no_numbers(mine)}
+    for name, sound in {**always, "the left side alone": two[:, :1], "the right side alone": two[:, 1:],
+                        "the sum of both sides": two.mean(axis=1, keepdims=True)}.items():
+        refused = bool(judge_drawn.as_two(sound, two, packet)["wrong"])
+        noticed[name] = noticed.get(name, False) or refused
+        if name in always and not refused:
+            figures["wrong"].append(f"the judge would not notice: {name}")
+    return figures
+
+
 def theirs(file: Path, decoder: str = "", is_cut: bool = False, is_all: bool = False) -> Unpacked:
     """By FFmpeg's usual decoder for the format, or by the one named. Of a cut file what it has until it gives up. ``is_all``:
     with what an encoder put in front and behind."""
@@ -297,6 +336,35 @@ def theirs(file: Path, decoder: str = "", is_cut: bool = False, is_all: bool = F
     if data.dtype == np.uint8:
         data = (data.astype(np.int16) - 128) << 8
     return Unpacked(rate, layout, data, said=said, speech=speech)
+
+
+def referenced_as_one(program: Path, file: judge_files.File, scratch: Path, noticed: dict[str, bool]) -> dict:
+    """A published song of HE-AAC v2, with both sides as the format's own decoder makes them beside it."""
+    mine = ours(program, file.path, scratch, 0, False, says=file.says)
+    data, other = mine.data.astype(np.float64), crossed(program, file.path, scratch).data.astype(np.float64)
+    reference = np.fromfile(file.references[0], "<i2").reshape(-1, 2) / 32768.0
+    two = theirs(file.path, is_all=True).data.astype(np.float64)
+    figures = {"encoder": file.encoder, "rate": mine.rate, "channels": data.shape[1], "frames": len(data), "says": file.says, "wrong": []}
+    if not (data.shape[1] == 1 and len(data) == len(reference) == len(two) == len(other)):
+        return figures | {"wrong": [f"{data.shape} frames and channels, the reference {reference.shape}, FFmpeg {two.shape}"]}
+
+    def verdict(sound: np.ndarray) -> dict:
+        off = sound - other[:, :1]
+        found = {"mean": float(np.sqrt(np.mean(off ** 2))), "furthest": float(np.abs(off).max())}
+        mean, furthest = TOLERANCES["he_aac_v2"]
+        good = found["mean"] <= mean and found["furthest"] <= furthest
+        bands = judge_drawn.agrees(sound, other[:, :1], None, file.packet)
+        return found | {"bands": bands["over"], "wrong": ([] if good else [f"mean {found['mean']:.2e}, furthest {found['furthest']:.2e} from FFmpeg's one channel"])
+                        + ([judge_drawn.missed(bands)] if bands["missed"] else [])}
+    figures |= verdict(data)
+    if not np.array_equal(other[:, 0], other[:, -1]):
+        figures["wrong"].append("FFmpeg's two sides are not the same")
+    bad = {"a frame late": np.concatenate([data[:1], data[:-1]]), "one percent quieter": data * 0.99, **no_numbers(data)}
+    figures["wrong"] += [f"the judge would not notice: {name}" for name, sound in bad.items() if not verdict(sound)["wrong"]]
+    for name, sides in (("the reference", reference), ("FFmpeg", two)):
+        figures[f"beside {name}"] = found = two_sides(data, sides, file.packet, noticed)
+        figures["wrong"] += [f"{name}: {one}" for one in found.pop("wrong")]
+    return figures
 
 
 def shift(one: np.ndarray, other: np.ndarray) -> int:
@@ -492,6 +560,11 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
     return figures
 
 
+def beside_two(figures: dict) -> str:
+    return "".join(f"  {name} at most {one['moment']:.2f} dB at a moment, {one['song']:.2f} dB in a band of the song"
+                   for name, one in figures.items() if name.startswith("beside "))
+
+
 def no_numbers(data: np.ndarray) -> dict[str, np.ndarray]:
     """The same sound with a last sample that is none."""
     spoiled = {}
@@ -564,6 +637,7 @@ def main() -> int:
                         for name, about in kept["files"].items() if args.only in name]
     results: dict[str, dict] = {}
     spoiled: dict[str, list[str]] = {}
+    noticed: dict[str, bool] = {}  # HE-AAC v2: whether a sound that is not the core's was refused in some file
     scratch = args.work / "unpacked.raw"
     for file in maker.files:
         try:
@@ -593,9 +667,10 @@ def main() -> int:
                 for problem in figures["wrong"]:
                     print(f"        {problem}", flush=True)
                 continue
-            if file.judge in ("frames", "vectors", "he_reference"):
-                results[file.name] = figures = (referenced if file.judge == "he_reference" else odd)(program, file, scratch, spoiled)
-                told = "".join(f"  {name} {figures[name]:.3g}" for name in ("mean", "furthest", "bands", "furthest from FFmpeg") if name in figures)
+            if file.judge in ("frames", "vectors", "he_reference", "he_reference_v2"):
+                how = {"he_reference": referenced, "he_reference_v2": referenced_as_one}.get(file.judge, odd)
+                results[file.name] = figures = how(program, file, scratch, noticed if file.judge == "he_reference_v2" else spoiled)
+                told = "".join(f"  {name} {figures[name]:.3g}" for name in ("mean", "furthest", "bands", "furthest from FFmpeg") if name in figures) + beside_two(figures)
                 print(f"{'WRONG ' if figures['wrong'] else 'agrees'}  {file.name}  [{file.encoder}]{told}", flush=True)
                 for problem in figures["wrong"]:
                     print(f"        {problem}", flush=True)
@@ -603,7 +678,8 @@ def main() -> int:
             # Opus carries its past in every packet, so only the C++ tests look at its jumps, and at those in cut files.
             opus = file.judge == "opus"
             cut = file.judge == "cut"
-            mine = ours(program, file.path, scratch, 0 if opus or cut else 40 if file.judge in HIGH else 8, file.judge in ("aac", *HIGH), cut)
+            mine = ours(program, file.path, scratch, 0 if opus or cut else 40 if file.judge in HIGH else 8, file.judge in ("aac", *HIGH), cut,
+                        not_played="stereo" if file.judge == "he_aac_v2" else "")
             if file.judge in HIGH:
                 mine = replace(mine, rounds=cache(partial(rounded, program, file.path, scratch, mine.data.shape[1])))
             if cut and not file.frames:  # not one whole packet: nothing to compare
@@ -611,8 +687,13 @@ def main() -> int:
                 results[file.name] = {"encoder": file.encoder, "ours": mine.said, "wrong": wrong}
                 print(f"{'WRONG ' if wrong else 'agrees'}  {file.name}  [{file.encoder}]  cut short before its first packet ends", flush=True)
                 continue
-            other = theirs(file.path, "libopus" if opus else "", cut, file.judge in HIGH)
+            other = crossed(program, file.path, scratch) if file.judge == "he_aac_v2" \
+                else theirs(file.path, "libopus" if opus else "", cut, file.judge in HIGH)
             figures = compared(file, mine, other)
+            if file.judge == "he_aac_v2" and not figures["wrong"]:
+                two = theirs(file.path, is_all=True).data.astype(np.float64)[figures["in FFmpeg's from"]:]
+                figures["beside FFmpeg"] = found = two_sides(mine.data[:len(two)].astype(np.float64), two[:len(mine.data)], 2048, noticed)
+                figures["wrong"] += found.pop("wrong")
             if opus and not other.speech and (verdict := opus_quality(compare, mine.data, theirs(file.path).data, scratch)):
                 figures["wrong"].append(verdict)
             if heard := judge_loudness.judged(mine.measured, mine.data, mine.rate, mine.layout, scratch):
@@ -639,6 +720,7 @@ def main() -> int:
         if "later than the original" in figures:
             told += "  later than the original " + " and ".join(f"{one:+.2f}" for one in figures["later than the original"])
             told += f"  needs {figures['needs']} packets" + (f"  units {figures['units']} edits {figures['edits']}" if "units" in figures else "")
+        told += beside_two(figures)
         if (heard := figures.get("measured")) and "LU from FFmpeg" in heard and "dB from FFmpeg" in heard:
             told += f"  {heard['loudness']:.2f} LUFS ({heard['LU from FFmpeg']:+.2f}), {heard['peak']:.4f} high ({heard['dB from FFmpeg']:+.2f} dB)"
         print(f"{'WRONG ' if figures['wrong'] else 'agrees'}  {file.name}  [{file.encoder}]{told}", flush=True)
@@ -651,7 +733,9 @@ def main() -> int:
     for figures in results.values():
         figures["agrees"] = not figures["wrong"]
     good = sum(figures["agrees"] for figures in results.values())
-    unproven = set() if args.only else ({kind_of(file) for file in maker.files} | {"aac with noise"}) - REFUSED - {"long"} - set(spoiled)
+    unproven = set() if args.only else ({kind_of(file) for file in maker.files} | {"aac with noise"}) - REFUSED - {"long", "he_reference_v2"} - set(spoiled)
+    if not args.only:
+        unproven |= {f"HE-AAC v2: {name}" for name, was in (noticed or {"any": False}).items() if not was}
     measured = [figures["measured"] for figures in results.values() if "measured" in figures]
     apart = [max((abs(one[name]) for one in measured if name in one), default=math.nan) for name in ("LU from FFmpeg", "dB from FFmpeg")]
     if not measured and not args.only:

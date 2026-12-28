@@ -92,7 +92,7 @@ def test_later_slots_inherit_the_custom_1_header_theme_roles():
 
 def test_settings_feeds_section_builds_and_round_trips_all_four_slots(qt_app, settings_manager):
     from ui.tabs.widgets_tab import WidgetsTab
-    from ui.tabs.widgets_tab_feeds import feed_slot_attr, load_feeds_settings, save_feeds_settings
+    from ui.tabs.widgets_tab_feeds import feed_attr, feed_slot_widget_id, load_feeds_settings, save_feeds_settings
 
     # Feeds is a deactivated family by default; its page is only built once active.
     settings_manager.set("widgets.family_activation.feeds", True)
@@ -100,9 +100,9 @@ def test_settings_feeds_section_builds_and_round_trips_all_four_slots(qt_app, se
     try:
         for slot in (1, 2, 3, 4):
             container = getattr(tab, f"_feeds_custom{slot}_controls_container")
-            getattr(tab, feed_slot_attr(slot, "enabled")).setChecked(False)
+            getattr(tab, feed_attr(feed_slot_widget_id(slot), "enabled")).setChecked(False)
             assert container.isHidden() is True
-            getattr(tab, feed_slot_attr(slot, "enabled")).setChecked(True)
+            getattr(tab, feed_attr(feed_slot_widget_id(slot), "enabled")).setChecked(True)
             assert container.isHidden() is False
 
         widgets = {

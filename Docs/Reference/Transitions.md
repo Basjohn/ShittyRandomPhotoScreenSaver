@@ -244,8 +244,7 @@ replacement returns transition-specific resources to the expected parked floor.
   above. High and Balanced admit post effects (Auto Bloom on); Performance does not.
 - **Camera.** Effects project through `sceneProjectAt` (their authored resting distance) or `sceneProjectCamera`
   (offset, tilt, zoom). An effect whose camera moves projects the photograph through it as well, with the zoom from
-  `scene3d_camera_overscan`, so no frame edge is ever exposed (R-63); shake comes from `scene3d_camera_shake` at
-  real-time rates.
+  `scene3d_camera_overscan`, so no frame edge is ever exposed (R-63).
 - **Page Curl** (`rendering/gl_programs/page_curl_program.py`) is the first consumer of the bendable grid. Each strip of
   the page along the peel direction winds behind the moving line into an Archimedean roll: at the largest Curl Size the
   free edge is innermost at radius 0.05 of the picture's height with 0.01 more radius per radian, so the roll grows with

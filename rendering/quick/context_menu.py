@@ -332,7 +332,7 @@ def build_quick_context_menu_entries(
     return tuple(entries)
 
 
-#: The Pause row's action: the Pause glyph's and P's toggle (``DisplayManager._toggle_user_pause``).
+#: The Pause row's action: the Pause glyph's and P's toggle (``DisplaysPause.toggle``).
 PAUSE_ACTION = "toggle_pause"
 #: The card's own Settings row: the model hands on the id of the card it was opened over.
 CARD_SETTINGS_ACTION = "card_settings"

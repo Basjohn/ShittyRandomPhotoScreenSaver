@@ -203,6 +203,15 @@ def keyring(private_bus):
     return private_bus
 
 
+def _save(target, data: bytes) -> None:
+    """As the product keeps a secret: encrypted first, then put in the old file's place."""
+    from core.utils.atomic_files import atomic_write_bytes
+    from core.windows import dpapi
+
+    atomic_write_bytes(target, dpapi.encrypt_user_data(data, purpose="steam"))
+
+
+
 def test_pinned_dependencies_are_the_ones_under_test():
     requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8")
     pins = dict(re.findall(r'^(jeepney|secretstorage|cryptography)==([\w.]+); sys_platform == "linux"$',
@@ -224,7 +233,7 @@ def test_first_save_creates_one_binary_key_and_owner_only_files(keyring, tmp_pat
     target.parent.mkdir()
     umask = os.umask(0o022)
     try:
-        dpapi.save_encrypted(target, b'{"api_key": "test-steam-value"}', purpose="steam")
+        _save(target, b'{"api_key": "test-steam-value"}')
     finally:
         os.umask(umask)
     blob = target.read_bytes()
@@ -247,7 +256,7 @@ def test_first_save_creates_one_binary_key_and_owner_only_files(keyring, tmp_pat
     assert dpapi.load_encrypted(target, purpose="steam") == b'{"api_key": "test-steam-value"}'
     with pytest.raises(Exception):
         dpapi.load_encrypted(target, purpose="gmail-oauth")         # the purpose is authenticated
-    dpapi.save_encrypted(target, b"second", purpose="steam")
+    _save(target, b"second")
     assert len(keyring.key_items()) == 1 and dpapi.load_encrypted(target, purpose="steam") == b"second"
 
 
@@ -274,7 +283,7 @@ def test_locked_keyring_fails_closed_and_srpss_never_unlocks_it(keyring, tmp_pat
     from core.windows import dpapi
 
     protected = tmp_path / "steam.bin"
-    dpapi.save_encrypted(protected, b"before-lock", purpose="steam")
+    _save(protected, b"before-lock")
     before = protected.read_bytes()
     legacy = tmp_path / "imap.bin"
     legacy_bytes = b"plain::" + json.dumps({"email": "reader@example.invalid",
@@ -290,9 +299,9 @@ def test_locked_keyring_fails_closed_and_srpss_never_unlocks_it(keyring, tmp_pat
     with pytest.raises(Exception):
         dpapi.load_encrypted(protected, purpose="steam")
     with pytest.raises(Exception):
-        dpapi.save_encrypted(protected, b"overwritten", purpose="steam")
+        _save(protected, b"overwritten")
     with pytest.raises(Exception):
-        dpapi.save_encrypted(tmp_path / "new.bin", b"new", purpose="steam")
+        _save(tmp_path / "new.bin", b"new")
     assert protected.read_bytes() == before and not (tmp_path / "new.bin").exists()
     assert imap.load_imap_credentials(legacy) == (None, None)       # the legacy file stays unused and untouched
     assert legacy.read_bytes() == legacy_bytes
@@ -333,7 +342,7 @@ def test_absent_service_or_default_collection_is_refused_and_nothing_is_created(
     assert not private_bus.service_present()                        # nothing on this bus can activate one
     assert not dpapi.protected_storage_available()
     with pytest.raises(Exception):
-        dpapi.save_encrypted(target, b"value", purpose="steam")
+        _save(target, b"value")
     with pytest.raises(ssk.SecretServiceUnavailable):
         ssk.user_key(create=False)
     assert not target.exists() and not private_bus.service_present()
@@ -345,7 +354,7 @@ def test_absent_service_or_default_collection_is_refused_and_nothing_is_created(
         with pytest.raises(ssk.SecretServiceUnavailable):
             ssk.user_key(create=create)
     with pytest.raises(Exception):
-        dpapi.save_encrypted(target, b"value", purpose="steam")
+        _save(target, b"value")
     assert not target.exists()
     assert private_bus.collection_paths() == [SESSION_COLLECTION]  # no collection was created
     assert private_bus.default_collection_state() == "absent"
@@ -356,7 +365,7 @@ def test_a_stalled_or_vanished_keyring_fails_closed_within_the_bound(keyring, tm
     from core.windows import dpapi
 
     target = tmp_path / "steam.bin"
-    dpapi.save_encrypted(target, b"kept", purpose="steam")
+    _save(target, b"kept")
     before = target.read_bytes()
 
     os.kill(keyring.daemon.pid, signal.SIGSTOP)                     # owns its name but never answers
@@ -367,7 +376,7 @@ def test_a_stalled_or_vanished_keyring_fails_closed_within_the_bound(keyring, tm
         elapsed = time.monotonic() - started
         assert ssk.BUS_TIMEOUT - 1.0 <= elapsed <= ssk.BUS_TIMEOUT + 2.0
         with pytest.raises(Exception):
-            dpapi.save_encrypted(target, b"replaced", purpose="steam")
+            _save(target, b"replaced")
         assert target.read_bytes() == before
     finally:
         os.kill(keyring.daemon.pid, signal.SIGCONT)
@@ -379,7 +388,7 @@ def test_a_stalled_or_vanished_keyring_fails_closed_within_the_bound(keyring, tm
     with pytest.raises(Exception):
         dpapi.load_encrypted(target, purpose="steam")
     with pytest.raises(Exception):
-        dpapi.save_encrypted(target, b"replaced", purpose="steam")
+        _save(target, b"replaced")
     assert time.monotonic() - started < 2.0
     assert target.read_bytes() == before
 

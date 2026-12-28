@@ -98,7 +98,7 @@ def test_held_orbit_pitch_and_approach_stay_grounded_and_persist_the_same_admitt
     assert tuple(offset)==pytest.approx(persisted[SPEC.key('camera_position')])
 
 
-def test_near_level_tilt_is_half_a_degree_down_at_every_admitted_radius_with_shared_inverse():
+def test_near_level_tilt_is_half_a_degree_down_at_every_admitted_radius():
     assert SPEC.grounded_orbit.eye_height==4.5
     assert SPEC.grounded_orbit.radius_range==(64.,104.)
     for turn,scale,tilt in itertools.product((-1.,0.,1.),(.25,1.,4.),(-.5,0.,.5)):
@@ -108,7 +108,6 @@ def test_near_level_tilt_is_half_a_degree_down_at_every_admitted_radius_with_sha
         bottom,top=1.5,4.5-radius*math.tan(math.radians(.5))
         focus=bottom+(top-bottom)*(tilt+.5)
         assert fc.grounded_focus_height(SPEC,tilt,eye)==pytest.approx(focus,abs=1e-12)
-        assert fc.grounded_tilt_from_focus_height(SPEC,focus,eye)==pytest.approx(tilt,abs=1e-12)
         if tilt==.5:assert math.degrees(math.asin(axes[7]))==pytest.approx(.5,abs=1e-12)
         assert eye[1]==4.5 and 1.5<=focus<4.5
 

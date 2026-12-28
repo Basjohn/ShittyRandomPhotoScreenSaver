@@ -133,14 +133,6 @@ OverlayWidget {
     readonly property bool tomorrowVisible: weatherModel.showForecast
         && verticalBudget >= Math.max(240.0, afterDetailsRequiredHeight
             + readyColumn.spacing + tomorrowAdmissionHeight)
-    readonly property real compactReadyContentHeight:
-        primaryRow.height
-        + (detailsVisible ? readyColumn.spacing + detailsColumn.implicitHeight : 0.0)
-        + (tomorrowVisible ? readyColumn.spacing + forecastColumn.implicitHeight : 0.0)
-    readonly property real compactIntrinsicContentHeight: Math.max(
-        60.0, compactReadyContentHeight
-    ) + weatherRoot.shellInset
-        + 2.0 * weatherRoot.legacyVerticalInset
     readonly property real extendedForecastRequiredHeight:
         afterDetailsRequiredHeight
         + (tomorrowVisible ? readyColumn.spacing + tomorrowAdmissionHeight : 0.0)

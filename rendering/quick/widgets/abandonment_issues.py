@@ -73,10 +73,6 @@ _FIELD_IDS: tuple[str, ...] = (
     "source",
     "pinned",
 )
-_FIELD_DEFAULTS: tuple[tuple[str, bool], ...] = tuple(
-    (field_id, bool(_ABANDONMENT_DEFAULTS[f"show_{field_id}"]))
-    for field_id in _FIELD_IDS
-)
 
 
 @dataclass(frozen=True)
@@ -299,14 +295,10 @@ class AbandonmentIssuesPresentationConfig:
         semantic_palette = project_steam_semantic_palette(
             fallback=SteamSemanticPalette(
                 info_text=(30, 20, 10, 230),
-                artwork_surface=(20, 21, 24, 190),
                 artwork_border=(accent_r, accent_g, accent_b, 199),
-                artwork_stripe=(255, 255, 255, 38),
                 artwork_gradient_start=(accent_r, accent_g, accent_b, 79),
                 artwork_gradient_middle=(72, 48, 32, 150),
                 artwork_gradient_end=(18, 20, 23, 205),
-                metric_surface=(accent_r, accent_g, accent_b, 69),
-                metric_border=(accent_r, accent_g, accent_b, 199),
                 metric_inner_border=(accent_r, accent_g, accent_b, 99),
                 metric_separator=(accent_r, accent_g, accent_b, 110),
             )
@@ -786,10 +778,6 @@ class AbandonmentIssuesPresentationModel(CustomChildren, QObject):
     def artworkSource(self) -> str:
         return self._snapshot.artwork_source
 
-    @Property(str, notify=stateChanged)
-    def artworkIdentity(self) -> str:
-        return self._snapshot.artwork_identity
-
     @Property(int, notify=stateChanged)
     def desaturationBucket(self) -> int:
         return self._snapshot.desaturation_bucket
@@ -866,16 +854,8 @@ class AbandonmentIssuesPresentationModel(CustomChildren, QObject):
         return QColor(*self.config.semantic_palette.tooltip_text)
 
     @Property(QColor, notify=stateChanged)
-    def steamArtworkSurfaceColor(self) -> QColor:
-        return QColor(*self.config.semantic_palette.artwork_surface)
-
-    @Property(QColor, notify=stateChanged)
     def steamArtworkBorderColor(self) -> QColor:
         return QColor(*self.config.semantic_palette.artwork_border)
-
-    @Property(QColor, notify=stateChanged)
-    def steamArtworkStripeColor(self) -> QColor:
-        return QColor(*self.config.semantic_palette.artwork_stripe)
 
     @Property(QColor, notify=stateChanged)
     def steamArtworkGradientStartColor(self) -> QColor:
@@ -888,18 +868,6 @@ class AbandonmentIssuesPresentationModel(CustomChildren, QObject):
     @Property(QColor, notify=stateChanged)
     def steamArtworkGradientEndColor(self) -> QColor:
         return QColor(*self.config.semantic_palette.artwork_gradient_end)
-
-    @Property(QColor, notify=stateChanged)
-    def steamMetricSurfaceColor(self) -> QColor:
-        return QColor(*self.config.semantic_palette.metric_surface)
-
-    @Property(QColor, notify=stateChanged)
-    def steamMetricBorderColor(self) -> QColor:
-        return QColor(*self.config.semantic_palette.metric_border)
-
-    @Property(QColor, notify=stateChanged)
-    def steamMetricInnerBorderColor(self) -> QColor:
-        return QColor(*self.config.semantic_palette.metric_inner_border)
 
     @Property(QColor, notify=stateChanged)
     def steamMetricSeparatorColor(self) -> QColor:

@@ -60,7 +60,6 @@ class SteamSourceEvidence:
     endpoint: str
     requires_user_key: bool
     publisher_only: bool = False
-    public_without_key: bool = False
     notes: tuple[str, ...] = ()
 
 

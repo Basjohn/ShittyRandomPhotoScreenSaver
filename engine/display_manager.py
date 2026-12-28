@@ -1,71 +1,50 @@
-"""
-Display manager for multi-monitor support.
-
-Owns one authoritative Quick display unit for each selected screen.
-"""
+"""The displays of one run of the saver, or of what replaces it (a runtime generation): which screens take part, their birth,
+their end, and the pictures handed to them. What else a display can do is one part's each (``engine/``), and
+``engine.display_connections`` ties what a display asks for to the part that does it."""
 import logging
 import weakref
 from copy import deepcopy
 from dataclasses import asdict
-from typing import Any, Callable, Dict, Optional, Set, Mapping
-from PySide6.QtCore import QObject, QPoint, Signal, Qt
+from typing import Any, Mapping
+from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QGuiApplication
 
 from core.logging.logger import (
     get_logger,
     is_perf_metrics_enabled,
 )
-from core.resources.manager import ResourceManager
-from core.settings.capability_activation import (
-    apply_transition_menu_selection,
-    is_widget_family_effective,
-)
 from core.settings.default_contract import require_canonical_default
-from core.settings.stored_values import freeze
-from engine.edit_state import (
-    edit_holds_visualizer,
-    edit_open_on,
-    fullscreen_draft_pending,
-    fullscreen_edit_open,
-    keep_visualizer_awake_for_edit,
-    takeover_blocks_layout,
-    takeover_coordinator,
-    takeover_edit_exited,
-    takeover_owner_retired,
-    visualizer_waking,
-)
+from engine.context_menus import ContextMenus
+from engine.display_connections import connect_display
+from engine.displays_look import DisplaysLook
+from engine.displays_pause import DisplaysPause
+from engine.displays_renewal import DisplaysRenewal
+from engine.edit_state import takeover_coordinator
+from engine.expanded_overlays import ExpandedOverlays
+from engine.expanded_view import ExpandedView
 from engine.hover_edit_glyphs import HoverEditGlyphs
 from engine.image_batch import ImageBatch
-from engine.layout_slot_previews import LayoutSlotPictures, LayoutSlotPreviews
+from engine.layout_edit import LayoutEdit
+from engine.layout_slots import LayoutSlots
+from engine.link_routes import family_adapters
+from engine.media_routes import MediaRoutes
 from engine.monitor_watch import MonitorWatch
-from engine.link_routes import leave_after_link, open_page, open_steam, while_current
-from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SAVER, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseState
 from engine.paused_overlay import PausedOverlay
-from engine.renewal_fades import RenewalFade, RenewalFades
-from engine.settings_input_hold import SettingsInputHold
+from engine.renewal_fades import RenewalFades
 from engine.startup_reveal import StartupReveal
 from engine.transition_warmup import TransitionWarmup
+from engine.visualizer_admission import VisualizerAdmission
+from engine.visualizer_change import VisualizerChange
 from engine.visualizer_edit_frame import VisualizerEditFrame
+from engine.visualizer_next_steps import VisualizerNextSteps
 from engine.visualizer_view import VisualizerView
 from rendering.display_modes import DisplayMode
-from rendering.quick.context_menu import (
-    CARD_SETTINGS_ACTION,
-    PAUSE_ACTION,
-    SELECT_LAYOUT_SLOT_ACTION,
-    SELECT_PRESET_ACTION,
-    QuickLayoutSlotMenuRows,
-    QuickPresetMenuRows,
-    build_quick_context_menu_entries,
-    enforce_single_visible_context_menu,
-    parse_preset_menu_payload,
-)
 from rendering.quick.ctrl_coordinator import SharedCtrlCoordinator
 from rendering.quick.custom_layout_hydration import (
     apply_quick_committed_payloads,
     resolve_quick_committed_geometry,
     resolve_quick_committed_variant_state,
     resolve_quick_committed_entry,
-    resolve_visualizer_custom_entry,
 )
 from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
 from rendering.quick.display_unit import QuickDisplayUnit, create_quick_display_unit
@@ -82,295 +61,14 @@ from rendering.quick.transitions.request_resolution import RandomTransitionSelec
 logger = get_logger(__name__)
 
 
-def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
-    """The Visualizer host binding over this manager's "which unit" record.
-
-    Every service reaches the manager through a weak reference: the binding's
-    Media-docking observer lives on a display presenter and must never keep a
-    retired manager alive.
-    """
-
-    from widgets.spotify_visualizer.visualizer_host_binding import (
-        VisualizerHostBinding,
-        VisualizerHostServices,
-    )
-
-    manager_ref = weakref.ref(manager)
-
-    def _live() -> Any:
-        live = manager_ref()
-        if live is None:
-            raise RuntimeError("visualizer host binding outlived its display manager")
-        return live
-
-    def _playback_lease() -> Any:
-        live = _live()
-        if live._thread_manager is None:        # no card runs either then
-            return None
-        from rendering.widget_runtime_services import build_playback_lease
-
-        return build_playback_lease(live._widgets_config_snapshot)
-
-    def _record_admission(owner: Any, unit: Any) -> None:
-        live = _live()
-        live._quick_visualizer_owner = owner
-        live._quick_visualizer_unit = unit
-        if owner is None:
-            # The one place an admission ends (retire, reload, Settings, topology, a failed construction).
-            live._drop_quick_visualizer_preparation()
-            takeover_owner_retired(live)
-        else:
-            # The first click of a run is prepared too, once the first Visualizer is on screen and has settled; from now
-            # every write of its inputs prepares again.
-            live._watch_prepared_step_inputs()
-            owner.when_first_shown(live._prepare_quick_visualizer_next_steps)
-
-    def _record_unit(unit: Any) -> None:
-        live = _live()
-        live._quick_visualizer_unit = unit
-        countdown = live._quick_visualizer_settle_edge
-        if countdown is not None and countdown.armed:
-            live._prepare_quick_visualizer_next_steps()     # the count moves to the new unit's window
-
-    def _caller_retired() -> bool:
-        live = manager_ref()
-        return live is None or bool(live._retired)
-
-    def _edit_layout_profile_activator(target: str) -> bool:
-        live = _live()
-        layout = live._quick_custom_layout_owner
-        # Fullscreen Edit, and an Edit beside the expanded view (plan 1B.1), hold no Visualizer item: a capable ->
-        # capable switch has no profile to stage.
-        return (not layout.is_editing or not edit_holds_visualizer(live)
-                or layout.activate_edit_visualizer_profile(target))
-
-    def _release_view_state() -> None:
-        live = _live()
-        live.visualizer_view.save()
-        live.visualizer_view.forget()
-
-    # Input admissions live on a scene controller: a late click after the
-    # manager is gone is ignored, never raised into Qt's event handler.
-    def _cycle_mode() -> None:
-        live = manager_ref()
-        if live is not None:
-            live._cycle_quick_visualizer_mode()
-
-    def _cycle_preset() -> None:
-        live = manager_ref()
-        if live is not None:
-            live._cycle_quick_visualizer_preset()
-
-    def _volume_step(direction: int) -> bool:
-        live = manager_ref()
-        return False if live is None else bool(
-            live._request_quick_app_volume_step_from_visualizer(direction)
-        )
-
-    return VisualizerHostBinding(VisualizerHostServices(
-        admitted_owner=lambda: _live()._quick_visualizer_owner,
-        admitted_unit=lambda: _live()._quick_visualizer_unit,
-        record_admission=_record_admission,
-        record_unit=_record_unit,
-        live_units=lambda: _live().displays,
-        caller_retired=_caller_retired,
-        widgets_config=lambda: _live()._widgets_config_snapshot,
-        shadow_values=lambda: _live()._shadow_values_snapshot,
-        thread_manager=lambda: _live()._thread_manager,
-        process_supervisor=lambda: _live()._process_supervisor,
-        display_power_on=lambda: _live()._display_power_on,
-        paused=lambda: bool(_live()._pause_state.reasons - {PAUSE_SETTINGS_SESSION}),
-        settings_session_paused=lambda: PAUSE_SETTINGS_SESSION in _live()._pause_state.reasons,
-        set_construct_outcome=lambda *args: _live()._set_quick_visualizer_construct_outcome(*args),
-        committed_layout_profile_resolver=lambda target: (
-            _live()._resolve_quick_visualizer_layout_profile(target)
-        ),
-        edit_layout_profile_activator=_edit_layout_profile_activator,
-        transition_failure=lambda _reason: _live()._request_custom_layout_runtime_reload(
-            "visualizer_activation_failed"
-        ),
-        presentation_kwargs=lambda model, mode: _live()._visualizer_presentation_kwargs(model, mode),
-        playback_lease=_playback_lease,
-        bind_now_playing=lambda unit: _live()._bind_now_playing_media(unit),
-        release_now_playing=lambda: _live()._release_now_playing_media(),
-        publish_view_orbit_admission=lambda: _live().visualizer_view.publish_admission(),
-        release_view_state=_release_view_state,
-        cycle_mode=_cycle_mode,
-        cycle_preset=_cycle_preset,
-        volume_step=_volume_step,
-        refresh_context_menus=lambda: _live()._refresh_all_quick_context_menus(),
-        refresh_transfer_glyphs=lambda: _live().hover_edit_glyphs.refresh_arrows(),
-    ))
-
-
-# ---------------------------------------------------------------- Expanded Visualizer (plan 01 M2) helpers
-# Module functions over the manager's one optional coordinator, so the routes that consult it read nothing that a
-# manager without one (none created yet, or a partially built stand-in) lacks.
-
-
-def _pause_menu_row(manager: Any) -> tuple[bool, bool]:
-    """The menu's Pause row: whether it does anything (P's own refusals: not while the Settings session or the
-    Screensaver over the Dashboard holds the pause, nor in Edit, whose draft a pause would discard), and whether it
-    resumes (PAUSED's own answer) instead of pausing."""
-    available = (getattr(manager, "_pause_owner", None) is not None and not manager._retired
-                 and PAUSE_SETTINGS_SESSION not in manager._pause_state.reasons
-                 and not getattr(getattr(manager, "_quick_custom_layout_owner", None), "is_editing", False))
-    resumes = available and manager._paused_click_resumes()
-    return resumes or available and not manager._pause_state.paused, resumes
-
-
-def _publish_expand_glyph(unit: Any, available: bool, expanded: bool, *,
-                          sides: tuple[bool, bool] = (False, False)) -> None:
-    """``sides`` (plan 1B.12, relative form): whether a display lies to the left and to the right of ``unit``'s
-    display (``core.display_neighbours``), so the card offers the diagonal glyphs beside its own display's glyph."""
-    setter = getattr(unit.runtime.scene_controller, "set_visualizer_expand_glyph", None)
-    if callable(setter):
-        setter(available, expanded, sides=(bool(sides[0]), bool(sides[1])))
-
-
-def _cover_ordinary_widgets(unit: Any, covered: bool, fade_s: float) -> None:
-    """The expanded display's ordinary widgets fade out (and back in): a visual policy on its scene (plan 01 M3)."""
-    setter = getattr(unit.runtime.scene_controller, "set_ordinary_widgets_covered", None)
-    if callable(setter):
-        setter(covered, fade_s=fade_s)
-
-
-# Presented frames after a Visualizer activation before the next click's settings are prepared: the preparation is
-# pure Python on a worker, and started at the completion it held the GIL against the GUI thread's own apply work in
-# every click of the 19 Dec hidden run. Counting swaps waits out slow frames by itself (~0.5 s at 90 Hz).
-_NEXT_CLICK_SETTLE_FRAMES = 45
-
-#: The stored inputs a prepared preset step is resolved from (``core.settings.visualizer_prepared_steps``): the Visualizer
-#: section and the Custom cache, as the store names their changes (a structured root's changed child, or below it).
-_PREPARED_STEP_INPUTS = ("widgets.spotify_visualizer", "visualizer_custom_presets")
-
-
-def _touches_prepared_step_inputs(keys) -> bool:
-    """Whether a store change named by ``keys`` replaced a prepared step's inputs (a reload, or a whole ``widgets`` root
-    that was no mapping, replaced everything)."""
-    from core.settings.session_changes import STORE_RELOADED
-
-    for key in keys:
-        if key in (STORE_RELOADED, "widgets"):
-            return True
-        for prefix in _PREPARED_STEP_INPUTS:
-            if key == prefix or key.startswith(prefix + "."):
-                return True
-    return False
-
-
-class _PreparedStepInputsWatch(QObject):
-    """Settings proposal 2's first listener: every write that replaces a prepared step's inputs asks for the steps
-    again, whatever wrote them (a Settings save, an orbit save, a route save that publishes no notice, a reset).
-
-    ``observe`` is the store's change observer: it runs under the store's lock on the writing thread, so it only posts;
-    ``posted`` is queued to the GUI thread, where the display manager prepares again once its window settles."""
-
-    posted = Signal()
-
-    def __init__(self, manager: Any) -> None:
-        super().__init__(manager)
-        self._manager = weakref.ref(manager)
-        self.posted.connect(self._run, Qt.ConnectionType.QueuedConnection)
-
-    def observe(self, keys, _previous) -> None:
-        if _touches_prepared_step_inputs(keys):
-            self.posted.emit()
-
-    def _run(self) -> None:
-        manager = self._manager()
-        if manager is not None:
-            manager.visualizer_settings_written()
-
-
-class _PresentedFrameCountdown(QObject):
-    """Calls ``fired`` once a window has presented ``count`` frames: one queued connection to its ``frameSwapped``
-    while counting, dropped at zero or when disarmed or re-armed. An event count, never a timer or a poll; ``fired``
-    is a weak method, so the countdown never keeps its owner alive (``DisplayManager._prepare_quick_visualizer_
-    next_steps``). One class for every countdown: a class made per use is a Shiboken type the process keeps."""
-
-    def __init__(self, fired: "weakref.WeakMethod", parent: QObject) -> None:
-        super().__init__(parent)
-        self._fired = fired
-        self._window: Any = None
-        self._left = 0
-
-    @property
-    def armed(self) -> bool:
-        return self._window is not None
-
-    def arm(self, window: Any, count: int) -> bool:
-        """Start the count on ``window``; False (nothing armed) when it has no frames to count."""
-
-        self.disarm()
-        signal = getattr(window, "frameSwapped", None)
-        if signal is None:
-            return False
-        try:
-            signal.connect(self.swapped, Qt.ConnectionType.QueuedConnection)
-        except (RuntimeError, TypeError):
-            return False                                    # the window went first
-        self._window = window
-        self._left = max(1, int(count))
-        return True
-
-    def disarm(self) -> None:
-        window, self._window = self._window, None
-        if window is not None:
-            try:
-                window.frameSwapped.disconnect(self.swapped)
-            except (RuntimeError, TypeError):
-                pass                                        # the window went first
-
-    def swapped(self) -> None:
-        if self._window is None:
-            return                                          # a frame queued before the disarm
-        self._left -= 1
-        if self._left > 0:
-            return
-        self.disarm()
-        fired = self._fired()
-        if fired is not None:
-            fired()
-
-
-def _prepare_upscalers(section: Any) -> None:
-    """Each upscaler any mode's Render Method draws with starts on the core's devices (the Upscalers guide's P3, P4):
-    at the first activation, or the first after an edit picks it, so a later switch to that mode finds it ready."""
-    from core.settings.scene3d_quality_features import RENDER_METHOD_UPSCALERS, resolve_method_feature
-    from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
-    from rendering.quick.bootstrap import prepare_upscalers, report_upscalers
-
-    report_upscalers()      # first: a start that failed since the last activation makes this one draw Native
-    for method in {RENDER_METHOD_UPSCALERS[choice] for mode in VISUALIZER_MODE_IDS
-                   if (choice := resolve_method_feature(section, mode, "render_method")) in RENDER_METHOD_UPSCALERS}:
-        prepare_upscalers(method)
-
-
 class DisplayManager(QObject):
-    """
-    Manage authoritative Quick display units across multiple monitors.
-    
-    Features:
-    - Multi-monitor detection
-    - Quick display-unit creation per selected monitor
-    - Monitor hotplug handling
-    - Same/different image modes
-    - Coordinated exit
-    
-    Signals:
-    - exit_requested: Emitted when any display requests exit
-    - monitors_changed: Emitted when monitor configuration changes
-    """
-    
+    """One generation's. Its parts are attributes: each holds it weakly and is asked directly. GUI thread only."""
+
     exit_requested = Signal()
     monitors_changed = Signal(int)  # new monitor count
     pointer_moved = Signal()  # one pointer move on any display (AUTO-PAUSE's idle stamp)
     display_lost = Signal(str)  # a display SRPSS is shown on disconnected (its screen key; AUTO-PAUSE, decision 19)
     displays_kept = Signal()  # a settled monitor change that left every running display alone (no monitors_changed)
-    # Not retired until retire_runtime; __init__ owns the instance value (a class default, like the owner's
-    # display-power defaults, so a route reached on a manager built without __init__ reads it too).
-    _retired = False
     displays_ready = Signal(int)  # startup generation ready for image replay
     wake_settled = Signal()  # the settle after a wake ran its length on this generation (AUTO-PAUSE, decision 20)
     # Startup generation in which every display's show failed (the last pending one included): nothing is on screen.
@@ -389,51 +87,24 @@ class DisplayManager(QObject):
     # The overlay Minimize glyph: the engine hides the displays to the tray. Parked, drawn by no product
     # (Docs/Future_Work/Minimize_Options.md).
     minimize_requested = Signal()
-    # Console display power defaults (on); __init__ and set_display_power own the instance values.
-    _display_power_on = True
-    _display_power_generation = 0
-    # The pause owner's composed state as this generation last applied it (``apply_pause_state``; engine.pause_owner):
-    # new units and owners inherit it.
-    _pause_state = PauseState()
     # An open Settings session's display windows out of the topmost band (set_settings_session_lowered, R-279).
     _settings_session_lowered = False
-    # The store observer of a prepared step's inputs while a Visualizer is admitted (``_watch_prepared_step_inputs``).
-    _prepared_step_inputs_watch: tuple[Any, Any] | None = None
-    # The stored Visualizer section's shared slice the overlays were last published from (``_publish_expanded_overlays``;
-    # settings proposal 2 step 3): every input they publish lives there.
-    _published_overlay_inputs: Any = None
-    _renewal_fades: RenewalFades | None = None      # the fades around a renewal (``renewal_fades``)
     # The stored widgets (frozen) the displays still show while a layout load's write waits to reach them; None: they
     # show the store (``engine.layout_load``).
     layout_shown: Mapping[str, Any] | None = None
-    _paused_overlay: PausedOverlay | None = None    # what a pause looks like (``paused_overlay``)
-    _startup_reveal: StartupReveal | None = None    # how the displays come up (``startup_reveal``)
-    _overlay_controls_held = False  # what they were last told about the overlay glyphs (``_overlay_controls_refused``)
-    _settings_input_hold = None     # SettingsInputHold while a PAUSED fade or the exit's fade-out runs (no modal dialog)
-
     settings_target_requested = Signal(str)  # runtime widget -> semantic Settings target
     # The exact DisplayManager identity is a pointer-width Python integer.
     custom_layout_reload_requested = Signal(str, int, object)
     jedi_mode_requested = Signal(str, str)
-    
+
     def __init__(
         self,
         display_mode: DisplayMode = DisplayMode.FILL,
-        same_image_mode: bool = True,
         settings_manager=None,
-        resource_manager: ResourceManager | None = None,
         thread_manager=None,
         runtime_generation: int | None = None,
         desktop_startup_crossfade_enabled: bool = False,
     ):
-        """
-        Initialize display manager.
-        
-        Args:
-            display_mode: Display mode for all screens
-            same_image_mode: True = same image on all screens, False = different images
-            settings_manager: SettingsManager for widget configuration
-        """
         super().__init__()
 
         self._runtime_generation = (
@@ -447,13 +118,9 @@ class DisplayManager(QObject):
             desktop_startup_crossfade_enabled
         )
         self._retired = False
-        
+
         self.display_mode = display_mode
-        self.same_image_mode = same_image_mode
         self.settings_manager = settings_manager
-        self._resource_manager: ResourceManager | None = (
-            resource_manager or ResourceManager.get_or_create_app_shared()
-        )
         self._thread_manager = thread_manager
         self._process_supervisor = None
         self._runtime_signal_connections: list[tuple[str, Any]] = []
@@ -465,21 +132,8 @@ class DisplayManager(QObject):
         # Expanded Visualizer (plan 01 M2): the takeover coordinator beside the host binding. Created only when a
         # capable mode or a saved intent needs it, so an incapable Visualizer constructs and imports nothing new.
         self._expanded_display_coordinator: Any | None = None
-        # Console display power as last applied by the engine's process-scoped
-        # core.display_power authority; new units and owners inherit it.
-        self._display_power_on = True
-        self._display_power_generation = 0
-        # The worker job that prepares the next click's settings (``_prepare_quick_visualizer_next_steps``): one at a
-        # time, and whether another was asked for while it ran.
-        self._quick_visualizer_next_steps_running = False
-        self._quick_visualizer_next_steps_again = False
-        # The countdown of presented frames before that job starts (``_PresentedFrameCountdown``).
-        self._quick_visualizer_settle_edge: _PresentedFrameCountdown | None = None
         self._quick_visualizer_unit: QuickDisplayUnit | None = None
-        self._quick_visualizer_media_model: Any | None = None
-        self._quick_visualizer_construct_result = "not_attempted"
-        self._quick_visualizer_construct_reject_reason: str | None = None
-        self._quick_visualizer_routing_trace_emitted = False
+        self.visualizer_admission = VisualizerAdmission(self)
         self._quick_custom_layout_owner = QuickCustomLayoutOwner(
             settings_manager=settings_manager,
             participants_provider=lambda: tuple(self.displays),
@@ -488,36 +142,42 @@ class DisplayManager(QObject):
                 self._quick_visualizer_unit,
             ),
             reload_request=self._request_custom_layout_runtime_reload,
-            visualizer_unit_transfer=self._transfer_quick_visualizer_unit,
+            visualizer_unit_transfer=self.visualizer_admission.move_to,
             live_config_commit=self._commit_quick_custom_layout_config_snapshot,
-            visualizer_presence_commit=self._commit_quick_visualizer_presence,
+            visualizer_leave=self.visualizer_admission.leave,
             # Fullscreen Edit (M3c): Settings waits while its draft is unsaved; the menus show it.
-            fullscreen_draft_listener=lambda _pending: self._refresh_all_quick_context_menus(),
+            fullscreen_draft_listener=lambda _pending: self.context_menus.refresh_all(),
         )
         self._retiring_quick_units: dict[int, QuickDisplayUnit] = {}
         self._retire_manager_when_quick_complete = False
         self._widgets_config_snapshot: dict[str, Any] = {}
         self._shadow_values_snapshot: dict[str, Any] = {}
-        self.current_images: Dict[int, str] = {}  # screen_index -> image_path
+        self.current_images: dict[int, str] = {}  # screen_index -> image_path
         self._display_startup_generation = 0
-        self._display_startup_ready_expected: Set[int] = set()
-        self._display_startup_ready_seen: Set[int] = set()
+        self._display_startup_ready_expected: set[int] = set()
+        self._display_startup_ready_seen: set[int] = set()
         self._display_startup_ready_emitted_generation: int = -1
         self.image_batch = ImageBatch(self)
         self.transition_warmup = TransitionWarmup(self)
         self.visualizer_view = VisualizerView(self)
+        self.visualizer_change = VisualizerChange(self)
+        self.visualizer_next_steps = VisualizerNextSteps(self)
         self.visualizer_edit_frame = VisualizerEditFrame(self)
+        self.layout_edit = LayoutEdit(self)
+        self.expanded_view, self.expanded_overlays = ExpandedView(self), ExpandedOverlays(self)
         self.hover_edit_glyphs = HoverEditGlyphs(self)
+        self.context_menus, self.layout_slots, self.pause = ContextMenus(self), LayoutSlots(self), DisplaysPause(self)
+        self.look, self.renewal, self.media_routes = DisplaysLook(self), DisplaysRenewal(self), MediaRoutes(self)
+        self.startup_reveal, self.paused_overlay = StartupReveal(self), PausedOverlay(self)
+        self.renewal_fades = RenewalFades(self)
         # Plan 1D.12 C: the Visualizer modes whose 3D control hint has played. The engine hands each generation its
         # session's one set (set_control_hint_memory); this default serves a manager used alone.
         self._control_hint_shown_modes: set[str] = set()
-        # The number keys' layout slots: a slot shows itself before it loads or is replaced.
-        self._layout_slot_previews = LayoutSlotPreviews(self)
         self._selection_suspended = False
-        
+
         self.monitor_watch = MonitorWatch(self)
-        
-        logger.info("DisplayManager initialized (mode=%s, same_image=%s)" % (display_mode, same_image_mode))
+
+        logger.info("DisplayManager initialized (mode=%s)", display_mode)
 
     def track_runtime_signal_connection(
         self,
@@ -548,7 +208,7 @@ class DisplayManager(QObject):
                     signal_name,
                     exc_info=True,
                 )
-    
+
     def disconnect_monitor_detection(self) -> None:
         """Follow the monitors no more (``MonitorWatch.stop``): this generation is being replaced."""
 
@@ -603,1434 +263,6 @@ class DisplayManager(QObject):
             always_on_top=always_on_top,
         )
 
-    def _interaction_mode_enabled(self) -> bool:
-        from core.product import effective_interaction_mode
-
-        manager = self.settings_manager
-        return effective_interaction_mode(manager is not None and manager.get_bool("input.interaction_mode"))
-
-    def _set_quick_interaction_mode_enabled(self, enabled: bool) -> None:
-        """Push one Settings/context-menu interaction change to live Quick inputs."""
-
-        normalized = bool(enabled)
-        for display in tuple(self.displays):
-            if not isinstance(display, QuickDisplayUnit) or display.is_retired:
-                continue
-            try:
-                display.runtime.input_controller.set_interaction_mode_enabled(
-                    normalized
-                )
-            except RuntimeError:
-                # A replacement generation can retire between snapshot and push.
-                continue
-
-    def _quick_custom_layout_active(self) -> bool:
-        # Edit's own keys (undo, lock, Save/Cancel) belong to Edit, never to a direct gesture.
-        return bool(self._quick_custom_layout_owner.is_editing)
-
-    def _begin_quick_visualizer_gesture(self) -> bool:
-        """Open (or continue) a direct Visualizer gesture: never inside Edit, with authored
-        placement quiesced for its duration exactly as Edit does."""
-        owner = self._quick_custom_layout_owner
-        if owner.is_direct:
-            return True
-        if (owner.is_active or takeover_blocks_layout(self) or self._layout_edit_refused()
-                or self.renewal_fades.is_fading_out):       # this layer is about to be replaced
-            # Paused or dark: the Visualizer's session is ended (6B-1), so a gesture's Save would refuse until the
-            # pause's end; the pause closes any open one (``_close_edit_for_pause``).
-            return False
-        visualizer = self._quick_visualizer_owner
-        if visualizer is not None and visualizer.returning:
-            return False                        # just woken (nothing played): the gesture's next step tries again
-        self._set_quick_authored_layout_enabled(False)
-        try:
-            began = owner.begin_direct_visualizer_gesture()
-        except Exception:
-            if self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True)
-            raise
-        if began:
-            keep_visualizer_awake_for_edit(self)
-        elif self._authored_layout_allowed_by_settings():
-            self._set_quick_authored_layout_enabled(True)
-        return began
-
-    def _finish_direct_visualizer_session(self) -> None:
-        """Commit and release the chrome-less direct session (a gesture's, or Rotate's outside Edit), then restore the
-        authored placement it quiesced when Settings still allow it."""
-        owner = self._quick_custom_layout_owner
-        if not owner.is_direct:
-            return
-        owner.finish_direct_visualizer_gesture()
-        keep_visualizer_awake_for_edit(self)
-        if self._authored_layout_allowed_by_settings():
-            self._set_quick_authored_layout_enabled(True)
-
-    def _route_quick_visualizer_input(self, unit, callback, *args) -> None:
-        if (unit.is_retired or unit.runtime.runtime_generation != self._runtime_generation
-                or not unit.runtime.input_controller.input_state.admission_open):
-            return
-        callback(*args)
-
-    def _route_quick_visualizer_touch(self, unit, callback, *args) -> None:
-        """``_route_quick_visualizer_input`` for what moves the view or the card: a Visualizer standing still because
-        nothing plays wakes for it (``VisualizerPark.stir``)."""
-        def touched(*values) -> None:
-            owner = self._quick_visualizer_owner
-            if owner is not None and not owner.is_retired:
-                owner.stir()
-            callback(*values)
-
-        self._route_quick_visualizer_input(unit, touched, *args)
-
-    def _configure_quick_auxiliary(self, unit: QuickDisplayUnit) -> None:
-        """Apply canonical generation-scoped auxiliary state once before show."""
-
-        if self.settings_manager is None:
-            return
-        # The fresh-bind order, unchanged by the live entries' extraction: dimming, pixel shift, halo and glow, chrome.
-        self._apply_quick_hud_presentation(unit)
-        self._apply_quick_card_chrome(unit)
-
-    def _apply_quick_hud_presentation(self, unit: QuickDisplayUnit) -> list[bool]:
-        """Dimming, pixel shift, halo shape, widget glow and the PAUSED look from the store (one display), in the fresh bind's order.
-        Re-callable: the controllers' setters compare before they publish, and an identical pixel-shift configuration
-        neither stops nor restarts its timer. Returns each setter's answer, the PAUSED look's included (False: a closed
-        admission, not applied)."""
-
-        return (self._apply_quick_dimming(unit) + self._apply_quick_pixel_shift(unit)
-                + self._apply_quick_halo_and_glow(unit) + self.paused_overlay.apply_look(unit)
-                + self._apply_quick_overlay_controls(unit))
-
-    def _apply_quick_overlay_controls(self, unit: QuickDisplayUnit) -> list[bool]:
-        """The overlay control glyphs on one display (Pause_Controls_and_Hidden_Work decisions 6 and 7): the product's
-        set (the display window policy's role), their tooltips and the active Widget Theme's ``overlay.control.glyph``
-        colour, and whether they are held back (``_overlay_controls_refused``). Re-callable."""
-        from rendering.quick.display_look import apply_overlay_controls
-
-        controller = unit.runtime.scene_controller
-        applied = [apply_overlay_controls(controller, self._quick_window_policy().role)]
-        controller.set_overlay_controls_held(self._overlay_controls_refused())
-        controller.set_hover_edit_held(self._layout_edit_refused())
-        return applied
-
-    def _apply_quick_pixel_shift(self, unit: QuickDisplayUnit) -> list[bool]:
-        settings = self.settings_manager
-        if settings is None:
-            return []
-        try:
-            rate = int(settings.get("accessibility.pixel_shift.rate"))
-        except (TypeError, ValueError):
-            from core.settings.default_contract import require_canonical_default
-
-            rate = int(require_canonical_default("accessibility.pixel_shift.rate", settings.get_application_name()))
-        return [unit.runtime.auxiliary_controller.configure_pixel_shift(
-            settings.get_bool("accessibility.pixel_shift.enabled"), rate)]
-
-    def _apply_quick_dimming(self, unit: QuickDisplayUnit) -> list[bool]:
-        settings = self.settings_manager
-        if settings is None:
-            return []
-        auxiliary = unit.runtime.auxiliary_controller
-        dimming_enabled = settings.get_bool("accessibility.dimming.enabled")
-        try:
-            dimming_opacity = max(
-                10,
-                min(90, int(settings.get("accessibility.dimming.opacity"))),
-            )
-        except (TypeError, ValueError):
-            from core.settings.default_contract import require_canonical_default
-
-            dimming_opacity = int(
-                require_canonical_default(
-                    "accessibility.dimming.opacity",
-                    settings.get_application_name(),
-                )
-            )
-        answer = auxiliary.set_dimming(dimming_enabled, dimming_opacity / 100.0)
-        return [bool(answer) if isinstance(answer, bool) else True]
-
-    def _apply_quick_halo_and_glow(self, unit: QuickDisplayUnit) -> list[bool]:
-        settings = self.settings_manager
-        if settings is None:
-            return []
-        from rendering.quick.display_look import apply_halo_and_glow
-
-        return apply_halo_and_glow(unit.runtime, settings)
-
-    def _apply_quick_card_chrome(self, unit: QuickDisplayUnit) -> list[bool]:
-        """The context menu's shadow, palette and surface material and the Visualizer's frame material from this
-        generation's snapshots (one display). The scene entries compare before they set. Returns each entry's answer."""
-
-        from rendering.quick.display_look import apply_card_chrome
-
-        return apply_card_chrome(unit.runtime.scene_controller, self._widgets_config_snapshot,
-                                 self._shadow_values_snapshot)
-
-    # Live appearance apply (L2-b): the Settings session's close hands the kept generation a new snapshot --------------
-    def replace_widgets_snapshots(self) -> None:
-        """Replace the widgets snapshot and the shadow values with a new projection of the store (never an in-place
-        edit of the held one: the geometry resolvers and the Visualizer binding read the attribute on every call)."""
-
-        from core.settings.models import ShadowSettings
-
-        settings = self.settings_manager
-        if settings is None:
-            raise RuntimeError("no Settings authority to project a new snapshot from")
-        self._widgets_config_snapshot = settings.get_widgets_map()
-        self._shadow_values_snapshot = asdict(ShadowSettings.from_settings(settings))
-
-    def apply_live_card_chrome(self) -> None:
-        """Re-project the menu and Visualizer frame chrome on every display. Raises when a scene refuses."""
-
-        for unit in self._live_quick_units():
-            if False in self._apply_quick_card_chrome(unit):
-                raise RuntimeError("a scene refused the card chrome (its admission is closed)")
-        owner = self._quick_visualizer_owner
-        if owner is not None and not owner.is_retired:
-            from widgets.spotify_visualizer.visualizer_host_binding import resolve_visualizer_card_shadow_kwargs
-
-            owner.apply_card_chrome(resolve_visualizer_card_shadow_kwargs(
-                self._widgets_config_snapshot, self._shadow_values_snapshot))
-
-    def apply_live_theme_typography(self) -> None:
-        """Commit shared Quick text inputs at the close; geometry keeps its existing signal owner."""
-        for unit in self._live_quick_units():
-            unit.runtime.scene_controller.apply_widget_theme_typography()
-
-    def apply_live_family_appearance(self, widget_ids=None, *, theme_changed: bool = False) -> int:
-        """Present every display's bound families with the current snapshots (``widget_ids``: only those; None: all).
-        Raises ``LiveApplyUnavailable`` (family_binder) when a family cannot be presented faithfully. Returns the count."""
-
-        applied = 0
-        for unit in self._live_quick_units():
-            if theme_changed:
-                applied += len(unit.presenter.apply_live_appearance(
-                    self._widgets_config_snapshot, self._shadow_values_snapshot, widget_ids, theme_changed=True))
-            else:
-                applied += len(unit.presenter.apply_live_appearance(
-                    self._widgets_config_snapshot, self._shadow_values_snapshot, widget_ids))
-        return applied
-
-    def apply_live_hud_presentation(self, refresh_menus: bool = False) -> None:
-        """Re-project dimming, pixel shift, halo and widget glow on every display. The controllers' setters answer "changed", not
-        "applied", so only an exception (a refused value) is a failure here. ``refresh_menus``: the context menus show
-        the dimming check, so a dimming change refreshes them as the menu's own toggle does."""
-
-        for unit in self._live_quick_units():
-            self._apply_quick_hud_presentation(unit)
-        if refresh_menus:
-            self._refresh_all_quick_context_menus()
-
-    def apply_live_stacking(self) -> None:
-        """L7-a: the stacking switch from the current widgets snapshot (as a bind reads it) on every live display's
-        presenter (``QuickDisplayPresenter.set_stacking_enabled``)."""
-
-        from core.settings.default_contract import require_canonical_default
-
-        snapshot = self._widgets_config_snapshot if isinstance(self._widgets_config_snapshot, Mapping) else {}
-        global_config = snapshot.get("global", {})
-        if not isinstance(global_config, Mapping):
-            global_config = {}
-        enabled = bool(global_config.get("stacking_enabled",
-                                         require_canonical_default("widgets.global.stacking_enabled")))
-        for unit in self._live_quick_units():
-            unit.presenter.set_stacking_enabled(enabled)
-
-    def apply_live_interaction_mode(self) -> None:
-        """Push the stored Interaction Mode (the effective one: the Dashboard forces it on) to every live display's input
-        controller and rebuild the menus, as the context menu's own toggle does (L7-a)."""
-
-        self._set_quick_interaction_mode_enabled(self._interaction_mode_enabled())
-        self._refresh_all_quick_context_menus()
-
-    def apply_live_context_menus(self) -> None:
-        """Rebuild every display's context menu rows from the store (the transition rows list the activated
-        transitions), as the menu's own transition selection does."""
-
-        self._refresh_all_quick_context_menus()
-
-    def apply_live_expanded_overlays(self, *, unless_unchanged: bool = False) -> None:
-        """Publish the stored ``fullscreen_overlays`` to the scene (every option, the active preset's name, the media
-        model), which includes the display style refresh: the one route a fresh bind's takeover creation also uses.
-
-        ``unless_unchanged`` (the engine's settings route, settings proposal 2 step 3): nothing when the stored section's
-        shared slice is the very object the last publish read, so a write that changed only a mode's own slice (an orbit
-        save, a look edit) publishes nothing. The store keeps a slice's identity while nothing in it changes."""
-
-        if unless_unchanged:
-            inputs = self._overlay_inputs()
-            if inputs is not None and inputs is self._published_overlay_inputs:
-                return
-        self._publish_expanded_overlays()
-
-    def _overlay_inputs(self) -> Any:
-        """The stored Visualizer section's shared slice, which holds every input the overlays publish (their options,
-        the mode, its preset index, the preset references); None when the store cannot say."""
-
-        from core.settings.sliced_roots import SHARED_SLICE
-
-        peek = getattr(self.settings_manager, "peek_store_key", None)
-        section = peek("widgets.spotify_visualizer") if callable(peek) else None
-        slices = getattr(section, "slices", None)
-        return slices.get(SHARED_SLICE) if isinstance(slices, Mapping) else None
-
-    def _reconcile_live_families(self) -> None:
-        """A renewal's families (``renew_live_presentation``): on every live display, every bound instance
-        is retired through the presenter's Edit-disable route and every instance the snapshot admits there
-        (``admitted_widget_ids``, a fresh bind's set) is admitted anew through its per-display two-phase batch
-        (``admit_live_family_widgets``), then its committed payloads are hydrated as a fresh bind does. Nothing of the
-        old presentation is kept.
-
-        Every display's retirements run before any display's admissions: a family on two or more displays shares one
-        runtime owner per generation (Gmail, System Stats, Media, the Feeds and Steam leases), which retires with its last
-        lease, so the admissions build it from the snapshot as a fresh start does instead of joining the owner another
-        display's old lease kept alive, with its first config (L7-a). Any refusal raises (``LiveApplyUnavailable`` or
-        ``RuntimeError``): the caller rebuilds. (Before L7-b it could also be scoped to a plan's flipped families and
-        instances; every close renews, so nothing reached that scope.)
-        """
-
-        snapshot, shadows = self._widgets_config_snapshot, self._shadow_values_snapshot
-        changed = False
-        admissions: list[tuple[Any, list[str], list[str]]] = []
-        for unit in self._live_quick_units():
-            presenter = unit.presenter
-            bound = list(presenter.bound_widget_ids)
-            wanted = list(presenter.admitted_widget_ids(snapshot))      # asked first: an invalid binder refuses untouched
-            for widget_id in bound:
-                if not presenter.retire_live_family_widget(widget_id):
-                    raise RuntimeError(f"{widget_id} was not retired on screen {unit.screen_index}")
-                changed = True
-            admissions.append((unit, bound, wanted))
-        for unit, bound, admitted in admissions:
-            if admitted:
-                unit.presenter.admit_live_family_widgets(admitted, snapshot, shadows)
-                apply_quick_committed_payloads(unit, snapshot, widget_ids=admitted)
-                changed = True
-            logger.info("[RENEWAL] Presentation renewal screen=%s retired=%s admitted=%s",
-                        unit.screen_index, bound, admitted)
-        if changed:
-            self._refresh_all_quick_context_menus()
-
-    def apply_live_geometry(self) -> None:
-        """The geometry stage after a renewal: the stored committed payloads and layout through the
-        retained payload and layout owners on every display, and the Visualizer's stored layout.
-
-        The renewal has just admitted every instance and the Visualizer from this snapshot, on the displays a fresh
-        start chooses (the Visualizer through the start-up's own unit choice), so this stage admits, retires and moves
-        nothing. (Before L7-b it could also reconcile moved instances and transfer or retire a Visualizer kept through
-        the close; every close renews, so nothing reached those branches.)"""
-
-        snapshot = self._widgets_config_snapshot
-        self._set_quick_authored_layout_enabled(False)
-        for unit in self._live_quick_units():
-            apply_quick_committed_payloads(unit, snapshot, reset_missing=unit.presenter.custom_widget_ids)
-            unit.presenter.refresh_live_geometry(snapshot)
-        owner = self._quick_visualizer_owner
-        if owner is not None:
-            owner.refresh_stored_layout()
-        self._set_quick_authored_layout_enabled(self._authored_layout_allowed_by_settings())
-
-    def finish_live_presence(self, admitted: tuple[str, ...]) -> None:
-        """What a fresh start does for an admitted owner once it runs: the Visualizer's expanded-display intent is
-        evaluated after the unpark (a restore issued while parked would wait on a clock that is not running). After a
-        renewal (``renew_live_presentation``) its coordinated reveal then starts: a restored takeover has covered
-        its display again behind the closed gate, so its widgets never show."""
-
-        from engine.settings_live_apply import VISUALIZER_PRESENCE
-
-        if VISUALIZER_PRESENCE in admitted:
-            self._expanded_display_ready()
-        self.renewal_fades.start_reveal()
-
-    @property
-    def startup_reveal(self) -> StartupReveal:
-        """How this generation's displays come up (``engine.startup_reveal``)."""
-
-        if self._startup_reveal is None:
-            self._startup_reveal = StartupReveal(self)
-        return self._startup_reveal
-
-    @property
-    def paused_overlay(self) -> PausedOverlay:
-        """What a pause looks like on this generation's displays (``engine.paused_overlay``)."""
-
-        if self._paused_overlay is None:
-            self._paused_overlay = PausedOverlay(self)
-        return self._paused_overlay
-
-    @property
-    def renewal_fades(self) -> RenewalFades:
-        """This generation's fades around a renewal (``engine.renewal_fades``)."""
-
-        if self._renewal_fades is None:
-            self._renewal_fades = RenewalFades(self)
-        return self._renewal_fades
-
-    def renew_live_presentation(self, fade: RenewalFade) -> tuple[str, ...]:
-        """The gentle partial rebuild (operator, 6 Dec: "reinits everything but the compositor with a gentle fade in") of
-        the Settings exit and of a layout load, whose ``fade`` it is: from the current snapshot every family instance on
-        every live display is retired and admitted anew (``_reconcile_live_families``) and the Visualizer
-        is retired and admitted fresh, out first and in last (L3-a's order: it never shows a retired Media card). The
-        display windows, wallpaper, photo transitions, image sources and runtime data services stay.
-
-        The start-up reveal gate closes first on every display (``RenewalFades.close_gates``), so the renewed widgets and
-        Visualizer are admitted behind it and an Expanded Visualizer takeover's uncover at the retirement never shows;
-        ``finish_live_presence`` starts its reveal (and what lifts PAUSED, at the Settings exit). Returns what was admitted, for
-        ``finish_live_presence``. Raises when an owner refuses (the caller takes the full rebuild, which replaces
-        whatever was renewed). Each caller has checked that this is its own live generation."""
-
-        from engine.settings_live_apply import VISUALIZER_PRESENCE
-
-        units = list(self._live_quick_units())
-        self.renewal_fades.close_gates(fade)
-        if self._quick_visualizer_owner is not None and not self._commit_quick_visualizer_presence(False):
-            raise RuntimeError("the Visualizer owner refused its retirement")
-        self._reconcile_live_families()
-        admitted = (VISUALIZER_PRESENCE,) if self._admit_live_visualizer(units) else ()
-        logger.info("[RENEWAL] Presentation renewed displays=%d visualizer=%s", len(units),
-                    "admitted" if admitted else self._quick_visualizer_construct_reject_reason)
-        return admitted
-
-    def _admit_live_visualizer(self, units: list[QuickDisplayUnit]) -> bool:
-        """The start-up admission itself (``_admit_quick_visualizer``: gates, unit choice, ``construct``, the outcome
-        record, an "exception" outcome when construct raises) over the live units; it differs only in leaving the
-        expanded-display evaluation to ``finish_live_presence`` and in writing no monitor bindings (a fresh start's
-        ``ensure_widget_monitor_bindings`` runs before its snapshot; the live route reads the bindings the store holds)."""
-
-        admitted = self._admit_quick_visualizer(units, defer_expanded_ready=True)
-        logger.info("[SETTINGS_SESSION] Live Visualizer admission: %s",
-                    "admitted" if admitted else self._quick_visualizer_construct_reject_reason)
-        return admitted
-
-    def _finish_quick_visualizer_activation(self) -> None:
-        """What every completed same-mode activation does after its state is persisted (or already stored)."""
-
-        self._refresh_all_quick_context_menus()
-        self.visualizer_edit_frame.refresh()
-        self._prepare_quick_visualizer_next_steps()
-
-    def _prepare_quick_visualizer_next_steps(self) -> None:
-        """After an activation, the first admission or a write of the Visualizer's settings, a worker resolves what the
-        next click may ask for: the preset step either way and the next mode of the cycle. The click then takes it
-        instead of resolving it on the GUI thread (Performance.md, "A preset or mode click pays for what it changes";
-        ``core.settings.visualizer_prepared_steps``). The job starts once the window has presented
-        ``_NEXT_CLICK_SETTLE_FRAMES`` frames, so it never holds the GIL against an apply's own GUI work. Asked again
-        meanwhile, the count starts over. Best effort: a click that finds nothing prepared resolves as before."""
-
-        if self._retired:
-            return
-        countdown = self._quick_visualizer_settle_edge
-        if countdown is None:
-            countdown = self._quick_visualizer_settle_edge = _PresentedFrameCountdown(
-                weakref.WeakMethod(self._submit_quick_visualizer_next_steps), self)
-        unit = self._quick_visualizer_unit
-        try:
-            window = unit.runtime.window if unit is not None else None
-        except (AttributeError, RuntimeError):
-            window = None                                   # the unit's runtime or window has retired
-        if not countdown.arm(window, _NEXT_CLICK_SETTLE_FRAMES):
-            self._submit_quick_visualizer_next_steps()     # no window that presents: prepare now
-
-    def _drop_quick_visualizer_preparation(self) -> None:
-        """The admission ended: a countdown still running never starts a job, and writes no longer prepare."""
-
-        countdown = self._quick_visualizer_settle_edge
-        if countdown is not None:
-            countdown.disarm()
-        watch, self._prepared_step_inputs_watch = self._prepared_step_inputs_watch, None
-        if watch is not None:
-            if callable(watch[1]):
-                watch[1]()
-            watch[0].deleteLater()                          # the next admission makes its own
-
-    def _watch_prepared_step_inputs(self) -> None:
-        """Observe the store for writes of a prepared step's inputs (``_PreparedStepInputsWatch``), once per admission."""
-
-        store = self.settings_manager
-        if self._prepared_step_inputs_watch is not None or store is None:
-            return
-        observe = getattr(store, "observe_store_changes", None)
-        if not callable(observe):
-            return
-        watch = _PreparedStepInputsWatch(self)
-        self._prepared_step_inputs_watch = (watch, observe(watch.observe))
-
-    def visualizer_settings_written(self) -> None:
-        """The Visualizer section or its Custom presets were written (``_PreparedStepInputsWatch``, on the GUI thread):
-        every prepared step was resolved from the old ones, so prepare again once the window settles. Not while
-        Settings is open: the Visualizer is parked and its exit admits a new one, which prepares at its admission."""
-
-        if self._quick_visualizer_owner is None or self._retired:
-            return
-        pause = getattr(self, "_pause_state", None)
-        if pause is not None and PAUSE_SETTINGS_SESSION in pause.reasons:
-            return
-        self._prepare_quick_visualizer_next_steps()
-
-    def _load_quick_visualizer_modes_ahead(self, mode_ids: list[str]) -> None:
-        if self._retired:
-            return
-        from rendering.quick.visualizer.native_route import load_ahead
-
-        try:
-            load_ahead(mode_ids, self._thread_manager)
-        except Exception:
-            logger.debug("[SPOTIFY_VIS] The coming modes are not loaded ahead", exc_info=True)
-
-    def _submit_quick_visualizer_next_steps(self) -> None:
-        """The preparation job itself: one at a time; asked again while one runs, one more follows it."""
-
-        owner = self._quick_visualizer_owner
-        settings = self.settings_manager
-        submit = getattr(self._thread_manager, "submit_compute_task", None)
-        prepare_steps = getattr(settings, "prepare_visualizer_preset_steps", None)
-        if self._retired or owner is None or owner.is_retired or not callable(submit) or not callable(prepare_steps):
-            return
-        if self._quick_visualizer_next_steps_running:
-            self._quick_visualizer_next_steps_again = True
-            return
-        mode = str(owner.controller.mode_id)
-        next_mode = None
-        from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
-
-        # Every mode a click may ask for, the next of the cycle first: their modules load after this job, not at the
-        # click (Extruded Bubble's take longer than the fade-out that ``prepare_mode`` has).
-        activation = getattr(getattr(owner.controller, "settings_model", None), "mode_activation", None)
-        coming, following = [], str(next_visualizer_mode_id(mode, activation))
-        while following != mode and following not in coming:
-            coming.append(following)
-            following = str(next_visualizer_mode_id(following, activation))
-        resolve_mode = getattr(settings, "resolve_visualizer_mode_activation", None)
-        if callable(resolve_mode) and takeover_coordinator(self) is None:
-            # The expanded view's cycle skips modes it cannot expand; its next mode is not prepared.
-            next_mode = coming[0] if coming else None
-        manager_ref = weakref.ref(self)
-
-        def prepare() -> None:
-            try:
-                # The next mode first: its first read may load its preset list, which changes the catalogue the
-                # preset steps are keyed by. Each half on its own: one failing never costs the other.
-                if next_mode is not None:
-                    try:
-                        resolve_mode(next_mode)
-                    except Exception:
-                        logger.warning("[VIS_PRESETS] Preparing the next mode failed mode=%s", next_mode,
-                                       exc_info=True)
-                try:
-                    prepare_steps(mode)
-                except Exception:
-                    logger.warning("[VIS_PRESETS] Preparing the next preset steps failed mode=%s", mode,
-                                   exc_info=True)
-            finally:
-                from core.threading.manager import ThreadManager
-
-                ThreadManager.run_on_ui_thread(_prepared)
-
-        def _prepared() -> None:
-            manager = manager_ref()
-            if manager is None:
-                return
-            manager._quick_visualizer_next_steps_running = False
-            manager._load_quick_visualizer_modes_ahead(coming)
-            if manager._quick_visualizer_next_steps_again:
-                manager._quick_visualizer_next_steps_again = False
-                countdown = manager._quick_visualizer_settle_edge
-                if countdown is None or not countdown.armed:   # an armed count submits when it ends
-                    manager._submit_quick_visualizer_next_steps()
-
-        self._quick_visualizer_next_steps_running = True
-        try:
-            submit(prepare, category="visualizer_next_click")
-        except Exception:
-            self._quick_visualizer_next_steps_running = False
-            logger.debug("[VIS_PRESETS] Could not submit the next click's preparation", exc_info=True)
-
-    def _announce_quick_visualizer_activation_to_takeover(self) -> None:
-        """An activation advances the activation id; the takeover (and an expanded view) stays and hears it."""
-
-        coordinator = takeover_coordinator(self)
-        if coordinator is not None:
-            self._announce_expanded_overlay_preset()
-            coordinator.mode_activated()
-
-    def _refresh_quick_context_menu(self, unit: QuickDisplayUnit, opens_at: QPoint | None = None) -> None:
-        """Refresh one retained menu from current product authorities: what the settings say
-        (``context_menu_facts``, the preview's source too) plus what only this run knows. ``opens_at``: the desktop
-        point it is about to open at, whose card gets its own Settings row; an open menu keeps its card."""
-
-        from rendering.quick.context_menu_facts import stored_menu_facts, visualizer_menu_modes
-
-        settings = self.settings_manager
-        visualizer = self._quick_visualizer_owner
-        visualizer_available = bool(
-            visualizer is not None
-            and visualizer.is_started
-            and not visualizer.is_retired
-        )
-        visualizer_modes: tuple[tuple[str, str], ...] = ()
-        current_visualizer = "spectrum"
-        if visualizer_available:
-            visualizer_modes = visualizer_menu_modes(
-                getattr(getattr(visualizer.controller, "settings_model", None), "mode_activation", None))
-            current_visualizer = str(visualizer.controller.mode_id)
-        preset_entries = ()
-        if visualizer_available and settings is not None:
-            from core.settings.visualizer_presets import get_active_preset_index
-
-            # Select Preset: built from the preset owner's catalogue only when it, the mode or the active preset
-            # changed (this refresh runs on every open).
-            preset_rows = vars(self).setdefault("_quick_preset_menu_rows", QuickPresetMenuRows())
-            preset_entries = preset_rows.rows(current_visualizer,
-                                              get_active_preset_index(settings, current_visualizer))
-        fullscreen_edit = fullscreen_edit_open(self)
-        # Select Layout Slot: a load rebuilds the runtime, so Fullscreen Edit refuses it (``_load_layout_slot``).
-        from core.settings.widget_family_catalog import get_widget_member_label, given_widget_names
-
-        given_names = given_widget_names(settings.get("widgets")) if settings is not None else {}
-        slot_rows = vars(self).setdefault("_quick_layout_slot_menu_rows", QuickLayoutSlotMenuRows())
-        layout_slot_entries = slot_rows.rows(
-            settings.get("widgets.layout_slots") if settings is not None
-            else require_canonical_default("widgets.layout_slots"),
-            names=given_names,
-            enabled=not fullscreen_edit)
-        pause_available, pause_resumes = _pause_menu_row(self)
-        entries = build_quick_context_menu_entries(
-            **stored_menu_facts(settings),
-            visualizer_modes=visualizer_modes,
-            current_visualizer=current_visualizer,
-            visualizer_available=visualizer_available,
-            # Per display (plan 1B.1): a display the open Edit does not edit offers Edit Layout (entering Edit there
-            # edits it), never the other session's Save/Cancel.
-            edit_mode_active=edit_open_on(self, unit),
-            layout_actions_available=self._quick_custom_layout_owner.can_start() and not self._layout_edit_refused(),
-            # Fullscreen Edit (M3c): Settings waits for its unsaved draft (Save or Cancel first); the overlays have
-            # no authored layout to reset to.
-            settings_available=not fullscreen_draft_pending(self),
-            layout_reset_available=not fullscreen_edit,
-            preset_entries=preset_entries,
-            layout_slot_entries=layout_slot_entries,
-            pause_available=pause_available,
-            pause_resumes=pause_resumes,
-            # In no Edit, not even another display's: opening Settings would throw its draft away.
-            card_row=not self._quick_custom_layout_owner.is_editing,
-        )
-        unit.configure_context_menu(
-            entries,
-            action_handler=lambda action_id, payload, display=unit: (
-                self._handle_quick_context_action(display, action_id, payload)
-            ),
-        )
-        model = unit.runtime.context_menu_model
-        if opens_at is not None or model.menuVisible:
-            card = unit.card_at(opens_at) if opens_at is not None else model.card_id
-            # A feed or a subreddit by the name its header shows; the player's page is Media's, whatever plays.
-            name = given_names.get(card) if card != "media" else None
-            model.set_card(card, f"{name or get_widget_member_label(card)} Settings"
-                           if self._card_settings_target(card) else "")
-
-    def _card_settings_target(self, card: str) -> str:
-        """The Settings page of a card as things stand now ("" without one): the Visualizer's is the running mode's."""
-        from rendering.quick.context_menu_facts import visualizer_menu_modes
-        from ui.settings_launch_targets import card_settings_target
-
-        visualizer, mode = self._quick_visualizer_owner, ""
-        if (card == "spotify_visualizer" and visualizer is not None and visualizer.is_started
-                and not visualizer.is_retired):
-            running = str(visualizer.controller.mode_id)
-            shown = visualizer_menu_modes(
-                getattr(getattr(visualizer.controller, "settings_model", None), "mode_activation", None))
-            mode = running if running in dict(shown) else ""
-        settings = self.settings_manager
-        families = settings.get("widgets.family_activation") if settings is not None else None
-        return card_settings_target(card, {"family_activation": families}, mode)
-
-    def _refresh_all_quick_context_menus(self) -> None:
-        self.hover_edit_glyphs.refresh_arrows()
-        for display in tuple(self.displays):
-            if isinstance(display, QuickDisplayUnit) and not display.is_retired:
-                self._refresh_quick_context_menu(display)
-
-    def _enforce_single_quick_context_menu(
-        self, opening_unit: QuickDisplayUnit
-    ) -> None:
-        """Keep exactly one retained context menu visible across all displays.
-
-        Fired when one display's menu becomes visible. Every other live display's
-        menu is dismissed so a second display cannot leave a stale menu on screen.
-        Only the opening display keeps its menu; retired/absent units are skipped.
-        """
-
-        try:
-            opened_model = opening_unit.runtime.context_menu_model
-        except RuntimeError:
-            return
-        models = []
-        for display in tuple(self.displays):
-            if not isinstance(display, QuickDisplayUnit) or display.is_retired:
-                continue
-            try:
-                models.append(display.runtime.context_menu_model)
-            except RuntimeError:
-                continue
-        enforce_single_visible_context_menu(models, opened_model)
-
-    @staticmethod
-    def _context_toggle_value(payload: str) -> bool | None:
-        normalized = str(payload or "").strip().lower()
-        if normalized == "true":
-            return True
-        if normalized == "false":
-            return False
-        return None
-
-    def _handle_quick_context_action(
-        self,
-        unit: QuickDisplayUnit,
-        action_id: str,
-        payload: str,
-    ) -> bool:
-        """Route one admitted retained-menu action to existing product owners."""
-
-        # A retained-menu item is activated by a pointer tap. Because Qt Quick
-        # TapHandlers take non-exclusive passive grabs, that same press/release
-        # is also recognised by any widget TapHandler (Reddit post, Gmail row)
-        # sitting beneath the menu surface - firing its browser-open/exit action
-        # in the same gesture. Arm the shared pointer-input guard here, before
-        # the action routes and before the menu dismisses, so the phantom widget
-        # open that fires microseconds later on the same release is refused. This
-        # is the arming site the Reddit open path already checks but that no
-        # menu-action boundary previously supplied; the Gmail open path checks it
-        # too. It is a passive monotonic-deadline flag, not a timer.
-        from rendering.runtime_input import suppress_runtime_pointer_input
-
-        suppress_runtime_pointer_input(700, reason="context_menu_action")
-
-        action = str(action_id or "").strip()
-        if action == "previous":
-            self.previous_requested.emit()
-            return True
-        if action == "next":
-            self.next_requested.emit()
-            return True
-        if action == "save_image":
-            self.save_image_requested.emit(int(unit.screen_index))
-            return True
-        if action == "ban_image":
-            self.ban_image_requested.emit(int(unit.screen_index))
-            return True
-        if action == "clear_image_bans":
-            self.clear_image_bans_requested.emit()
-            return True
-        if action == "settings":
-            if self._fullscreen_edit_holds_draft("Settings"):
-                return False
-            if self._quick_custom_layout_owner.is_active:
-                if not self.cancel_custom_layout_session():
-                    return False
-            self.settings_requested.emit()
-            return True
-        if action == CARD_SETTINGS_ACTION:
-            # Asked again at the click: the mode may have changed under the open menu, or an Edit begun.
-            return not self._quick_custom_layout_owner.is_editing and self._open_settings_at(
-                self._card_settings_target(payload))
-        if action == "exit":
-            self._on_exit_requested()
-            return True
-
-        settings = self.settings_manager
-        if settings is None:
-            return False
-        try:
-            if action == "transition":
-                transitions = apply_transition_menu_selection(settings.get("transitions"), payload)
-                if transitions is None:
-                    return False
-                settings.set("transitions", transitions)
-                settings.save()
-                logger.info(
-                    "Context menu: transition selection=%s screen=%s",
-                    payload,
-                    unit.screen_index,
-                )
-                self._refresh_all_quick_context_menus()
-                return True
-            if action == "visualizer":
-                return self._request_quick_visualizer_mode(payload)
-            if action == SELECT_PRESET_ACTION:
-                return self._select_quick_visualizer_preset(payload)
-            if action == SELECT_LAYOUT_SLOT_ACTION:
-                return self._load_layout_slot(payload)      # the number keys' own load, with its refusals
-            if action == PAUSE_ACTION:
-                available, _resumes = _pause_menu_row(self)
-                if available:
-                    self._toggle_user_pause("Context menu")
-                return available
-            if action == "edit_layout":
-                return self._start_quick_custom_layout_session(unit)
-            if action == "save_layout":
-                # The one Save route (Enter and the background double-click take it too): the takeover hears that
-                # Edit ended, so Fullscreen Edit and an ordinary Edit's held expansion resolve exactly as with Enter.
-                return self._save_quick_custom_layout()
-            if action == "cancel_layout":
-                return self.cancel_custom_layout_session()
-            if action == "reset_layout":
-                reset = self._quick_custom_layout_owner.reset_to_authored()
-                keep_visualizer_awake_for_edit(self)
-                if reset:
-                    self._refresh_all_quick_context_menus()
-                return reset
-
-            enabled = self._context_toggle_value(payload)
-            if enabled is None:
-                return False
-            if action == "toggle_dimming":
-                settings.set("accessibility.dimming.enabled", enabled)
-                settings.save()
-                try:
-                    opacity = max(
-                        10,
-                        min(
-                            90,
-                            int(settings.get("accessibility.dimming.opacity")),
-                        ),
-                    ) / 100.0
-                except (TypeError, ValueError):
-                    from core.settings.default_contract import require_canonical_default
-
-                    opacity = float(
-                        require_canonical_default(
-                            "accessibility.dimming.opacity",
-                            settings.get_application_name(),
-                        )
-                    ) / 100.0
-                self.set_dimming_all_displays(enabled, opacity)
-                self._refresh_all_quick_context_menus()
-                return True
-            if action == "toggle_interaction":
-                from core.product import effective_interaction_mode
-
-                persisted = effective_interaction_mode(enabled)
-                settings.set("input.interaction_mode", persisted)
-                settings.save()
-                self._set_quick_interaction_mode_enabled(persisted)
-                self._refresh_all_quick_context_menus()
-                return True
-        except Exception:
-            logger.error(
-                "[CONTEXT_MENU] Quick action failed action=%s screen=%s",
-                action,
-                unit.screen_index,
-                exc_info=True,
-            )
-            return False
-
-        return False
-
-    def _request_quick_visualizer_mode(
-        self,
-        mode_id: str,
-        *,
-        completion_observer: Callable[[str], None] | None = None,
-        _through_takeover: bool = True,
-    ) -> bool:
-        """Resolve and request one canonical activation on the admitted owner.
-
-        ``completion_observer`` is an OPTIONAL experimental hook (opt-in A/B/C
-        driver) chained *after* the existing persistence completion. Ordinary
-        callers pass nothing and behaviour is unchanged; the observer, when
-        given, fires only on a genuine fully-presented target completion — never
-        on a rejected or timed-out request.
-
-        """
-
-        owner = self._quick_visualizer_owner
-        settings = self.settings_manager
-        if owner is None or settings is None or owner.is_retired:
-            return False
-        from core.settings.visualizer_mode_registry import (
-            coerce_visualizer_mode_id,
-            is_mode_active,
-            mode_unmet_reason,
-            resolve_effective_enabled_modes,
-        )
-        from widgets.spotify_visualizer.technical_config import build_technical_cache
-
-        target = str(mode_id or "").strip().lower()
-        if coerce_visualizer_mode_id(target) != target or not is_mode_active(target):
-            return False
-        # The activation is the Settings authority's (resolved once per set of inputs, audit G6 item 1); one that
-        # cannot resolve one (no stored section) admits no request, as a missing section did.
-        resolve_activation = getattr(settings, "resolve_visualizer_mode_activation", None)
-        if not callable(resolve_activation):
-            return False
-        # Deepest request-admission gate (pre-V5/V6): a normal runtime/UI request
-        # must never silently route to, or re-enable, a mode outside the effective
-        # enabled set — that would create a second enable authority. Startup/stale
-        # persisted selection substitutes at the startup resolver with an explicit
-        # log; this seam rejects instead. With every mode enabled (today's
-        # default) this never rejects.
-        enabled_modes = resolve_effective_enabled_modes(settings.get("widgets.spotify_visualizer.mode_activation"))
-        if target not in enabled_modes:
-            logger.info(
-                "[VISUALIZER] Rejected runtime request for disabled mode=%s "
-                "(enabled=%s)",
-                target,
-                ",".join(enabled_modes),
-            )
-            return False
-        if reason := mode_unmet_reason(target):
-            logger.info("[VISUALIZER] Rejected runtime request for mode=%s: %s", target, reason)
-            return False
-        controller = getattr(owner, "controller", None)
-        current_mode = getattr(controller, "mode_id", None)
-        if current_mode is not None:
-            from core.settings.visualizer_mode_registry import get_visualizer_layout_profile
-
-            if (
-                get_visualizer_layout_profile(target)
-                != get_visualizer_layout_profile(current_mode)
-            ):
-                layout = self._quick_custom_layout_owner
-                # Edit drafts are exchanged at the HIDDEN activation edge by
-                # the one session owner; Save/Cancel continue to span all modes.
-                if layout.is_direct:
-                    # Direct Alt placement has the same session identity but no
-                    # chrome. Finish it through its one existing Save boundary
-                    # before selecting the target profile.
-                    self.visualizer_view.finish()
-                    if layout.is_active:
-                        return False
-        resolved = resolve_activation(target)
-        if resolved is None:
-            return False
-        activation, model = resolved
-        technical_cache = build_technical_cache(None, model)
-        on_complete: Callable[[str], None] = self._complete_quick_visualizer_mode_change
-        if completion_observer is not None:
-            persist_completion = on_complete
-
-            def on_complete(completed_mode_id: str) -> None:
-                # Persist first (existing behaviour), then notify the experiment
-                # observer on the same genuine completion edge.
-                persist_completion(completed_mode_id)
-                try:
-                    completion_observer(completed_mode_id)
-                except Exception:
-                    # An optional experiment/diagnostic observer never owns
-                    # product Settings or a completed retained activation.
-                    logger.exception("[SPOTIFY_VIS] Optional mode-completion observer failed")
-
-        def _forward() -> bool:
-            return bool(
-                owner.request_mode_change(
-                    target,
-                    settings_model=model,
-                    resolved_activation=activation,
-                    technical_cache=technical_cache,
-                    logical_kwargs=model.kwargs(),
-                    presentation_kwargs=self._visualizer_presentation_kwargs(model, target),
-                    on_complete=on_complete,
-                )
-            )
-
-        # Expanded Visualizer: capable -> incapable collapses first and only then requests the mode (§D3).
-        if not _through_takeover:
-            # The takeover coordinator already admitted this request (a cycle it resolved).
-            return _forward()
-        coordinator = takeover_coordinator(self)
-        if coordinator is None and self._expanded_display_mode_capable(target):
-            coordinator = self._expanded_display(create=True)
-            if coordinator is not None:
-                coordinator.generation_ready()
-        if coordinator is None:
-            return _forward()
-        return coordinator.mode_requested(target, _forward)
-
-    def _cycle_quick_visualizer_mode(self) -> None:
-        owner = self._quick_visualizer_owner
-        if owner is None or owner.is_retired:
-            return
-        from rendering.quick.visualizer.double_click_admission import (
-            next_visualizer_mode_id,
-        )
-
-        # Cycle only the effective enabled modes (V3): a disabled mode must never
-        # be reachable by double-click/context-menu cycling.
-        model = getattr(owner.controller, "settings_model", None)
-        mode_activation = getattr(model, "mode_activation", None)
-        coordinator = takeover_coordinator(self)
-        if coordinator is not None:
-            # Expanded Visualizer: while expanded the cycle skips modes that cannot be expanded (operator, 7 Nov).
-            from rendering.quick.visualizer.double_click_admission import visualizer_mode_cycle_order
-
-            accepted = coordinator.mode_cycle_requested(
-                visualizer_mode_cycle_order(owner.controller.mode_id, mode_activation),
-                lambda target: self._request_quick_visualizer_mode(target, _through_takeover=False),
-            )
-        else:
-            accepted = self._request_quick_visualizer_mode(
-                next_visualizer_mode_id(owner.controller.mode_id, mode_activation)
-            )
-        if not accepted:
-            # The Visualizer still owns this hit: do not turn a refused cycle
-            # into the display's global next-image gesture.
-            logger.info("[SPOTIFY_VIS] Visualizer mode cycle refused current=%s takeover=%s",
-                        owner.controller.mode_id, coordinator is not None)
-
-    def _select_quick_visualizer_preset(self, payload: str) -> bool:
-        """The context menu's Select Preset: one preset of the running mode, through the same-mode preset activation
-        the preset step uses. A pick naming another mode than the one running (it changed under the open menu), the
-        preset already selected, or one this run cannot draw (the rows' own check, ``preset_unmet_reason``, asked again
-        now) is refused."""
-
-        picked = parse_preset_menu_payload(payload)
-        owner = self._quick_visualizer_owner
-        if picked is None or owner is None or owner.is_retired:
-            return False
-        mode, index = picked
-        if str(owner.controller.mode_id) != mode:
-            logger.info("[VIS_PRESETS] Select Preset refused: mode=%s is not the running %s", mode,
-                        owner.controller.mode_id)
-            return False
-        from core.settings.visualizer_presets import get_active_preset_index
-
-        if self.settings_manager is None or get_active_preset_index(self.settings_manager, mode) == index:
-            return False
-        from core.settings.visualizer_drawable import preset_unmet_reason
-
-        if reason := preset_unmet_reason(mode, index):
-            logger.info("[VIS_PRESETS] Select Preset refused: mode=%s preset=%d: %s", mode, index, reason)
-            return False
-        return self._request_quick_visualizer_preset_change(index=index)
-
-    def _request_quick_visualizer_preset_change(self, direction: int = 1, *, index: int | None = None) -> bool:
-        """Resolve one detached same-mode preset target on the admitted owner: the step in ``direction``, or preset
-        ``index`` when one is named (Select Preset)."""
-
-        owner = self._quick_visualizer_owner
-        settings = self.settings_manager
-        if owner is None or settings is None or owner.is_retired:
-            return False
-
-        from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
-        from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
-        from core.settings.visualizer_runtime_preset_cycle import (
-            resolve_next_visualizer_runtime_preset,
-            resolve_visualizer_runtime_preset,
-        )
-        from widgets.spotify_visualizer.technical_config import build_technical_cache
-
-        # A step a worker prepared after the last activation (``_prepare_quick_visualizer_next_steps``) is taken
-        # while the settings it was resolved from are still the stored ones; anything else resolves here, as before
-        # (Performance.md, "A preset or mode click pays for what it changes").
-        take = getattr(settings, "take_prepared_visualizer_preset_step", None)
-        prepared = take(owner.controller.mode_id, direction) if index is None and callable(take) else None
-        try:
-            if prepared is not None:
-                target, activation, model = prepared.target, prepared.activation, prepared.model
-            else:
-                section = settings.get("widgets.spotify_visualizer")
-                custom_presets = settings.get(VISUALIZER_CUSTOM_STORAGE_KEY, {})
-                if not isinstance(section, Mapping) or not isinstance(custom_presets, Mapping):
-                    logger.warning(
-                        "[VIS_PRESETS] Quick preset cycle rejected malformed settings roots"
-                    )
-                    return False
-                # The step's section is normalised through the store's preparation: the slices it changed, each
-                # remembered, so the completion's write costs identity checks.
-                prepare = getattr(settings, "prepare_visualizer_section_for_write", None)
-                if index is None:
-                    target = resolve_next_visualizer_runtime_preset(
-                        section,
-                        custom_presets,
-                        mode=owner.controller.mode_id,
-                        direction=direction,
-                        normalize_section=prepare,
-                    )
-                else:
-                    target = resolve_visualizer_runtime_preset(
-                        section,
-                        custom_presets,
-                        mode=owner.controller.mode_id,
-                        index=index,
-                        normalize_section=prepare,
-                    )
-                activation, model = resolve_visualizer_mode_activation(target.visualizer_config, target.mode)
-            technical_cache = build_technical_cache(None, model)
-        except (TypeError, ValueError):
-            logger.warning(
-                "[VIS_PRESETS] Quick preset cycle resolution failed mode=%s",
-                owner.controller.mode_id,
-                exc_info=True,
-            )
-            return False
-
-        accepted = bool(
-            owner.request_preset_change(
-                target.mode,
-                settings_model=model,
-                resolved_activation=activation,
-                technical_cache=technical_cache,
-                logical_kwargs=model.kwargs(),
-                presentation_kwargs=self._visualizer_presentation_kwargs(model, target.mode),
-                on_complete=(
-                    lambda completed_mode, expected_owner=owner, resolved=target:
-                    self._complete_quick_visualizer_preset_change(
-                        completed_mode,
-                        expected_owner=expected_owner,
-                        target=resolved,
-                    )
-                ),
-            )
-        )
-        return accepted
-
-    def _cycle_quick_visualizer_preset(self, direction: int = 1) -> None:
-        self._request_quick_visualizer_preset_change(direction)
-
-    def _visualizer_presentation_kwargs(self, model: Any, mode_id: str) -> dict[str, Any]:
-        """The activation's presentation values: the model's, plus the 3D Detail tier the 3D
-        Settings resolve for ``mode_id`` (renderers never read Settings themselves)."""
-        from core.settings.scene3d_quality import read_scene3d_section, resolve_visualizer_tier
-        from core.settings.scene3d_quality_features import resolved_quality_features
-        from rendering.quick.bootstrap import last_validated_gpu
-
-        section = None if self.settings_manager is None else read_scene3d_section(self.settings_manager.get)
-        gpu = last_validated_gpu()
-        _prepare_upscalers(section)
-        # And each 3D quality feature the mode admits, resolved (``scene3d_vrs``: Native_Core_Vulkan_Performance_Research 6.2).
-        return {**model.kwargs(), "scene3d_detail": resolve_visualizer_tier(section, str(mode_id), gpu=gpu),
-                **resolved_quality_features(section, str(mode_id))}
-
-
-
-    def _complete_quick_visualizer_mode_change(self, mode_id: str) -> None:
-        """Persist one fully presented target activation and refresh menu truth."""
-
-        settings = self.settings_manager
-        if settings is None:
-            raise RuntimeError("visualizer mode completion has no Settings authority")
-        owner = self._quick_visualizer_owner
-        legacy_profile = getattr(owner, "_legacy_layout_profile", None)
-        legacy_source = getattr(owner, "_legacy_layout_source_variant", None)
-        custom_map = self._widgets_config_snapshot.get("custom_layout", {})
-        displays = custom_map.get("displays", {}) if isinstance(custom_map, Mapping) else {}
-        has_default = isinstance(displays, Mapping) and any(
-            isinstance(layouts, Mapping)
-            and isinstance(layouts.get("spotify_visualizer"), Mapping)
-            and "default" in layouts["spotify_visualizer"]
-            for layouts in displays.values()
-        )
-        has_freeform_legacy = isinstance(displays, Mapping) and any(
-            isinstance(layouts, Mapping)
-            and isinstance(layouts.get("spotify_visualizer"), Mapping)
-            and "freeform_3d" in layouts["spotify_visualizer"]
-            for layouts in displays.values()
-        )
-        if legacy_profile is not None or legacy_source is not None or has_default or has_freeform_legacy:
-            from rendering.custom_layout_commit import migrate_visualizer_legacy_geometry
-            from core.settings.visualizer_mode_registry import (
-                coerce_visualizer_mode_id,
-                get_visualizer_geometry_kind,
-                get_visualizer_layout_profile,
-            )
-
-            widgets = settings.get_widgets_map()
-            section = widgets.get("spotify_visualizer", {})
-            authored_mode = coerce_visualizer_mode_id(str(
-                section.get("mode", "spectrum") if isinstance(section, Mapping) else "spectrum"
-            ))
-            claim_profile = legacy_profile or get_visualizer_layout_profile(authored_mode)
-            source_variant = legacy_source
-            if source_variant is None:
-                if get_visualizer_geometry_kind(authored_mode) == "freeform_3d" and has_freeform_legacy:
-                    source_variant = "freeform_3d"
-                elif has_default:
-                    source_variant = "default"
-            if source_variant is not None:
-                migrate_visualizer_legacy_geometry(
-                    widgets,
-                    target_profile=claim_profile,
-                    source_variant=source_variant,
-                )
-                settings.set_widgets_map(widgets, emit_change=False)
-                self._widgets_config_snapshot["custom_layout"] = deepcopy(widgets["custom_layout"])
-        settings.set("widgets.spotify_visualizer.mode", str(mode_id))
-        settings.save()
-        if legacy_profile is not None or legacy_source is not None:
-            owner._legacy_layout_profile = None
-            owner._legacy_layout_source_variant = None
-        section = self._widgets_config_snapshot.get("spotify_visualizer")
-        if isinstance(section, dict):
-            section["mode"] = str(mode_id)
-        self._refresh_all_quick_context_menus()
-        self.visualizer_view.publish_admission()
-        self.visualizer_edit_frame.refresh()
-        self._prepare_quick_visualizer_next_steps()
-        logger.info("[SPOTIFY_VIS] Persisted Quick visualizer mode=%s", mode_id)
-        coordinator = takeover_coordinator(self)
-        if coordinator is not None:
-            # The active preset changed with the mode: the full-display preset toast shows it (M3b).
-            self._announce_expanded_overlay_preset()
-            coordinator.mode_activated()
-
-    def _complete_quick_visualizer_preset_change(
-        self,
-        mode_id: str,
-        *,
-        expected_owner: Any,
-        target: Any,
-    ) -> None:
-        """Persist only a fresh, fully visible same-owner preset activation."""
-
-        owner = self._quick_visualizer_owner
-        if (
-            owner is not expected_owner
-            or owner is None
-            or owner.is_retired
-            or str(mode_id) != str(target.mode)
-            or owner.controller.mode_id != str(target.mode)
-        ):
-            logger.warning(
-                "[VIS_PRESETS] Dropped stale Quick preset completion mode=%s target=%s",
-                mode_id,
-                getattr(target, "mode", None),
-            )
-            return
-        settings = self.settings_manager
-        if settings is None:
-            raise RuntimeError("visualizer preset completion has no Settings authority")
-        persist = getattr(
-            settings,
-            "replace_visualizer_runtime_preset_state",
-            None,
-        )
-        if not callable(persist):
-            raise RuntimeError(
-                "Settings authority has no atomic visualizer preset persistence"
-            )
-        persist(target.visualizer_config, target.custom_presets)
-        # Motion was rebased by the hidden activation transaction before its
-        # first capture. Completion must not restart it at the authored pose.
-        self.visualizer_view.drop_unsaved()
-        # The manager's own top level (it assigns ``mode`` and the expanded intent into it) over the section's frozen
-        # values (proposal 3): no copy of the section.
-        self._widgets_config_snapshot["spotify_visualizer"] = {
-            key: freeze(value) for key, value in target.visualizer_config.items()
-        }
-        self._finish_quick_visualizer_activation()
-        logger.info(
-            "[VIS_PRESETS] Persisted Quick preset mode=%s source=%s target=%s custom_cache_changed=%s",
-            target.mode,
-            target.source_index,
-            target.target_index,
-            target.custom_presets_changed,
-        )
-        self._announce_quick_visualizer_activation_to_takeover()
-
-    def _route_quick_media_transport(self, source: QuickDisplayUnit, key: str) -> bool:
-        """Route a shortcut to one live Media owner, regardless of focused screen.
-
-        The focused display gets first refusal when it hosts Media; otherwise
-        try other current units in display order.  Never fan a transport
-        command out to multiple media controllers or retired generations.
-        """
-        if self._retired or source.is_retired or source not in self.displays:
-            return False
-        for unit in (source, *(unit for unit in self.displays if unit is not source)):
-            if not unit.is_retired and unit.request_media_transport(key):
-                return True
-        return False
-
-    def _connect_quick_runtime(
-        self,
-        unit: QuickDisplayUnit,
-        *,
-        startup_generation: int,
-    ) -> None:
-        """Connect one unit's explicit runtime events to product orchestration."""
-
-        runtime = unit.runtime
-        screen_index = int(unit.screen_index)
-        # Qt retains callable slots separately from QObject wrapper lifetime.
-        # These routes must not pin the Python display owner after destruction.
-        unit_ref = weakref.ref(unit)
-
-        def live_unit_route(callback, *args):
-            active = unit_ref()
-            if active is None or active.is_retired:
-                return None
-            return callback(active, *args)
-        runtime.exit_requested.connect(self._on_exit_requested)
-        runtime.previous_requested.connect(self.previous_requested.emit)
-        runtime.next_requested.connect(self.next_requested.emit)
-        runtime.cycle_transition_requested.connect(
-            self.cycle_transition_requested.emit
-        )
-        runtime.scene_controller.paused_resume_clicked.connect(lambda: live_unit_route(self._route_paused_click))
-        runtime.scene_controller.overlay_control_clicked.connect(
-            lambda control: live_unit_route(self._route_overlay_control, control))
-        runtime.scene_controller.visualizer_preset_step_requested.connect(
-            lambda direction: live_unit_route(
-                lambda display, step: self._route_quick_visualizer_input(
-                    display, self._cycle_quick_visualizer_preset, step), direction
-            )
-        )
-        view = self.visualizer_view
-        for signal, moves in (
-            (runtime.view_orbit_rates_changed, view.set_orbit_rates),
-            (runtime.view_framed_flight_rates_changed, view.set_flight_rates),
-            (runtime.view_orbit_requested, view.orbit),
-            (runtime.view_orbit_finished, view.save),
-            (runtime.view_camera_reset_requested, view.reset),
-            (runtime.view_auto_rotate_toggle_requested, view.toggle_auto_rotate),
-            (runtime.visualizer_move_started, view.start_move),
-            (runtime.visualizer_move_requested, view.move),
-            (runtime.visualizer_scale_requested, view.scale),
-            (runtime.visualizer_gesture_finished, view.finish),
-            (runtime.scene_pan_started, view.start_pan),
-            (runtime.scene_pan_requested, view.pan),
-            (runtime.scene_pan_finished, view.finish),
-        ):
-            signal.connect(lambda *args, moves=moves: live_unit_route(self._route_quick_visualizer_touch, moves, *args))
-        self.visualizer_view.admit_input(unit)
-        runtime.context_menu_requested.connect(
-            lambda position: live_unit_route(self._refresh_quick_context_menu, position)
-        )
-        # Exactly one product context menu globally: when this display's retained
-        # menu becomes visible, retire any menu still open on another display.
-        runtime.context_menu_model.visibilityChanged.connect(
-            lambda visible: live_unit_route(self._enforce_single_quick_context_menu)
-            if visible else None
-        )
-        runtime.pointer_moved.connect(self.pointer_moved.emit)
-        runtime.play_pause_requested.connect(
-            lambda: live_unit_route(self._route_space)
-        )
-        runtime.pause_toggle_requested.connect(
-            lambda: live_unit_route(self._route_pause_key)
-        )
-        runtime.home_play_pause_requested.connect(
-            lambda: live_unit_route(self._route_quick_media_transport, "play")
-        )
-        runtime.previous_track_requested.connect(
-            lambda: live_unit_route(self._route_quick_media_transport, "previous")
-        )
-        runtime.next_track_requested.connect(
-            lambda: live_unit_route(self._route_quick_media_transport, "next")
-        )
-        runtime.slider_volume_up_requested.connect(
-            lambda: live_unit_route(lambda display: display.request_app_volume_step(+1))
-        )
-        runtime.slider_volume_down_requested.connect(
-            lambda: live_unit_route(lambda display: display.request_app_volume_step(-1))
-        )
-        runtime.global_volume_up_requested.connect(
-            lambda: live_unit_route(lambda display: display.request_system_volume_step(+0.05))
-        )
-        runtime.global_volume_down_requested.connect(
-            lambda: live_unit_route(lambda display: display.request_system_volume_step(-0.05))
-        )
-        runtime.global_mute_toggle_requested.connect(
-            lambda: live_unit_route(lambda display: display.request_system_mute_toggle())
-        )
-        slots = self._layout_slot_previews
-        slots.attach(unit)
-        for signal, pressed in ((runtime.layout_slot_load_requested, slots.load_pressed),
-                                (runtime.layout_slot_save_requested, slots.save_pressed)):
-            signal.connect(lambda slot_id, pressed=pressed: live_unit_route(pressed, str(slot_id)))
-        runtime.layout_slot_preview_dismiss_requested.connect(slots.dismiss)
-        runtime.custom_layout_edit_requested.connect(
-            lambda: live_unit_route(self._start_quick_custom_layout_from_shortcut)
-        )
-        runtime.custom_layout_save_requested.connect(
-            self._save_quick_custom_layout
-        )
-        runtime.custom_layout_cancel_requested.connect(
-            self.cancel_custom_layout_session
-        )
-        runtime.custom_layout_undo_requested.connect(
-            self._quick_custom_layout_owner.undo_last_change
-        )
-        runtime.scene_controller.jedi_mode_requested.connect(
-            self.jedi_mode_requested.emit
-        )
-        runtime.scene_controller.hover_edit_glyph_requested.connect(
-            lambda action, widget_id: live_unit_route(
-                self.hover_edit_glyphs.press, str(action), str(widget_id)
-            )
-        )
-        runtime.scene_controller.visualizer_transfer_hover_changed.connect(
-            lambda action, hovered: live_unit_route(
-                self.hover_edit_glyphs.point_at_arrow, str(action), bool(hovered)
-            )
-        )
-        runtime.scene_controller.visualizer_expand_requested.connect(
-            lambda expand: live_unit_route(
-                lambda display, value: self._route_quick_visualizer_input(
-                    display, self._route_quick_visualizer_expand_glyph, display, value),
-                bool(expand),
-            )
-        )
-        runtime.scene_controller.visualizer_expand_to_side_requested.connect(
-            lambda side: live_unit_route(
-                lambda display, value: self._route_quick_visualizer_input(
-                    display, self._route_quick_visualizer_expand_to_side, display, value),
-                int(side),
-            )
-        )
-        runtime.visualizer_expand_toggle_requested.connect(
-            lambda: live_unit_route(
-                lambda display: self._route_quick_visualizer_input(
-                    display, self._toggle_quick_visualizer_expansion_from_key, display),
-            )
-        )
-        runtime.scene_controller.visualizer_overlay_transport_requested.connect(
-            lambda key: live_unit_route(
-                lambda display, value: self._route_quick_visualizer_input(
-                    display, self._route_expanded_overlay_transport, display, value),
-                str(key),
-            )
-        )
-        runtime.scene_controller.visualizer_overlay_seek_requested.connect(
-            lambda fraction: live_unit_route(
-                lambda display, value: self._route_quick_visualizer_input(
-                    display, self._route_expanded_overlay_seek, display, value),
-                float(fraction),
-            )
-        )
-        runtime.scene_controller.custom_layout_visualizer_orbit_requested.connect(
-            self.visualizer_view.orbit_by_edit_drag
-        )
-        runtime.scene_controller.custom_layout_visualizer_orbit_finished.connect(
-            self.visualizer_view.save
-        )
-        runtime.scene_controller.custom_layout_visualizer_geometry_changed.connect(
-            self.visualizer_edit_frame.refresh
-        )
-        runtime.scene_controller.custom_layout_selection_changed.connect(
-            self.visualizer_edit_frame.refresh
-        )
-        runtime.transition_finalized.connect(
-            lambda completion: live_unit_route(self.image_batch.finalized, completion)
-        )
-        runtime.readiness_changed.connect(
-            lambda readiness, generation=startup_generation: live_unit_route(
-                self._on_quick_readiness_changed, readiness, generation
-            )
-        )
-        runtime.display_identity_changed.connect(
-            lambda _identity: live_unit_route(lambda display: display.reanchor_for_current_bounds())
-        )
-        runtime.topology_loss_detected.connect(
-            lambda _loss: self.monitor_watch.look_again("quick_binding_loss")
-        )
-        runtime.retirement_completed.connect(
-            lambda _generation, idx=screen_index: self._on_quick_runtime_retired(idx)
-        )
-        self._quick_readiness_by_screen[screen_index] = runtime.scene_readiness
-
     def _commit_quick_custom_layout_config_snapshot(
         self, widgets: Mapping[str, object]
     ) -> None:
@@ -2042,26 +274,7 @@ class DisplayManager(QObject):
             raise TypeError("CUSTOM live config commit requires a mapping")
         self._widgets_config_snapshot = deepcopy(dict(widgets))
         if self._quick_visualizer_unit is not None:         # the Save may have closed the Media card it showed
-            self._bind_now_playing_media(self._quick_visualizer_unit)
-
-    def _commit_quick_visualizer_presence(self, enabled: bool) -> bool:
-        """Reconcile the single Visualizer owner without replacing DisplayManager.
-
-        CUSTOM Edit disable retires the current logical and retained owner before
-        dropping either ownership reference. A failed retirement stays attached
-        for the runtime destruction barrier to retry.
-        """
-
-        if self._retired:
-            return False
-        if bool(enabled):
-            return self._quick_visualizer_owner is not None
-        retired = _visualizer_host_binding(self).retire()
-        if retired is None:
-            return True
-        if not retired:
-            return False
-        return self._quick_visualizer_owner is None
+            self.expanded_overlays.bind_media(self._quick_visualizer_unit)
 
     def _request_custom_layout_runtime_reload(self, request_kind: str, *, shown: Any = None) -> None:
         """Publish one manager-identity-fenced runtime layout reload request. ``shown``: the stored widgets before the
@@ -2076,377 +289,6 @@ class DisplayManager(QObject):
             int(generation) if generation is not None else -1,
             int(id(self)),
         )
-
-    def _set_quick_authored_layout_enabled(self, enabled: bool) -> None:
-        """Switch the authored stacking/adjacency subsystem at an event edge.
-
-        CUSTOM is global. This is the single manager-level switch used by the
-        live edit transaction and a renewal's geometry stage; persisted/effective
-        CUSTOM is also enforced independently by each presenter's construction
-        snapshot. Off, every card stays where it is. There is no timer, polling
-        loop or render-cadence owner here.
-        """
-
-        target = bool(enabled)
-        owner = self._quick_visualizer_owner
-        ordinary_host = None if owner is None else owner.ordinary_host
-        visualizer_unit = self._quick_visualizer_unit
-        if ordinary_host is not None:
-            visualizer_unit = next((unit for unit in self._live_quick_units() if unit.runtime is ordinary_host), None)
-        for unit in tuple(self.displays):
-            if not isinstance(unit, QuickDisplayUnit) or unit.is_retired:
-                continue
-            if not target:
-                # Make dormant mean dormant: detach the stronger ordinary
-                # relationship snapshot as well as disabling generic packing.
-                # Cancel/recreation reinstalls it from current retained state.
-                unit.presenter.set_layout_observer(None)
-                unit.presenter.set_external_stack_obstacles(None, reflow=False)
-            # On re-enable, defer the chosen Visualizer display's reflow until
-            # its stronger Media+Visualizer obstacle snapshot is restored.
-            unit.presenter.set_authored_layout_enabled(
-                target,
-                reflow=target and unit is not visualizer_unit,
-            )
-
-        if not target:
-            return      # Edit captures the visible placement: detaching adjacency moves no card
-
-        if owner is None or visualizer_unit is None or visualizer_unit.is_retired:
-            return
-        if not _visualizer_host_binding(self).install_authored_layout(
-            visualizer_unit,
-            owner,
-            install_observer=True,
-        ):
-            # No ordinary adjacency applies (for example persisted CUSTOM). If
-            # the presenter is otherwise eligible, allow its generic pack once.
-            visualizer_unit.presenter.set_authored_layout_enabled(True, reflow=True)
-
-    def _authored_layout_allowed_by_settings(self) -> bool:
-        """Return whether the persisted/effective widgets map is non-CUSTOM."""
-
-        settings = self.settings_manager
-        if settings is None:
-            return True
-        try:
-            widgets = settings.get_widgets_map()
-        except Exception:
-            logger.warning(
-                "[CUSTOM_LAYOUT] Failed to inspect persisted layout mode",
-                exc_info=True,
-            )
-            return False
-        from rendering.widget_descriptors import is_global_custom_layout_mode_selected
-
-        return not is_global_custom_layout_mode_selected(widgets)
-
-    def _start_quick_custom_layout_from_shortcut(
-        self, unit: QuickDisplayUnit
-    ) -> bool:
-        """Dismiss the first right-click menu, then enter the existing Edit owner."""
-
-        try:
-            unit.runtime.context_menu_model.dismiss()
-        except RuntimeError:
-            pass
-        from rendering.runtime_input import suppress_runtime_pointer_input
-
-        # The second right-click release belongs to the shortcut, not to the
-        # freshly exposed widget scene underneath the dismissed menu.
-        suppress_runtime_pointer_input(700, reason="double_right_edit")
-        return self._start_quick_custom_layout_session(unit)
-
-    def _start_quick_custom_layout_session(self, unit: QuickDisplayUnit | None = None) -> bool:
-        """Enter CUSTOM edit mode from ``unit`` (the display the request came from) with authored layout dormant.
-
-        Edit edits the display it was entered on (operator, 11 Nov; plan 1B.1). With no expanded Visualizer that is
-        every display (one global Edit, from whichever display it was entered). With a resting expanded view, Edit
-        entered on the view's display is Fullscreen Edit (its overlays, M3c), and Edit entered on another display is
-        an ordinary Edit of every display but the view's, which stays expanded and running outside the session.
-        ``unit`` None (no entry display named) is treated as the view's display. A request from a display the open
-        session does not edit moves Edit there when the session holds nothing to lose; otherwise it waits for that
-        session's own Save or Cancel (never discarded or saved implicitly).
-        """
-
-        if self._layout_edit_refused():
-            # No Edit while paused or with the displays off (operator, 14 Dec; Pause_Controls_and_Hidden_Work.md
-            # decision 2): the pause closes Edit (``_close_edit_for_pause``), and the menus offer no Edit row.
-            logger.info("[CUSTOM_LAYOUT] Edit refused: %s", "paused" if self._pause_state.paused else "displays off")
-            return False
-        if self.renewal_fades.is_fading_out:
-            logger.info("[CUSTOM_LAYOUT] Edit refused: the layer is fading out to be renewed")
-            return False
-        layout = self._quick_custom_layout_owner
-        if layout.is_direct:
-            self.visualizer_view.finish()
-            if layout.is_direct:
-                return False                    # its Save is refused (a mode is on its way): there is no Edit to show
-        if layout.is_active:
-            if unit is None or layout.edits_display(unit):
-                return True
-            if layout.unsaved_changes:
-                logger.info("[CUSTOM_LAYOUT] Edit request from screen=%s waits: the open Edit edits another display "
-                            "and has unsaved changes (Save or Cancel first)", getattr(unit, "screen_index", None))
-                return False
-            # Nothing to lose: end the open session through its own Cancel, then enter Edit on this display.
-            if visualizer_waking(self):
-                logger.info("[CUSTOM_LAYOUT] Edit request from screen=%s waits: the Visualizer is waking",
-                            getattr(unit, "screen_index", None))
-                return False
-            if not self.cancel_custom_layout_session() or layout.is_active:
-                return False
-        # Wait for a cross-display handoff to settle so the session captures the correct retained display.
-        # A resting expansion still admits Fullscreen Edit or an ordinary Edit beside it.
-        coordinator = takeover_coordinator(self)
-        if coordinator is not None and coordinator.display_move_pending:
-            return False
-        excluded: tuple[QuickDisplayUnit, ...] = ()
-        if coordinator is not None:
-            coordinator.edit_entered(on_view_display=unit is None or unit is self._quick_visualizer_unit)
-            if coordinator.fullscreen_edit:
-                return self._start_fullscreen_overlay_edit()
-            if coordinator.edit_elsewhere and self._quick_visualizer_unit is not None:
-                excluded = (self._quick_visualizer_unit,)
-        # Quiesce placement callbacks before capture, preserving the visible
-        # stacked/Media-relative rectangles as the initial edit geometry.
-        self._set_quick_authored_layout_enabled(False)
-        try:
-            started = (self._quick_custom_layout_owner.start(excluded_units=excluded) if excluded
-                       else self._quick_custom_layout_owner.start())
-        except Exception:
-            if self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True)
-            takeover_edit_exited(self, saved=False)
-            raise
-        if not started:
-            if self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True)
-            takeover_edit_exited(self, saved=False)
-            return False
-        keep_visualizer_awake_for_edit(self)
-        self.visualizer_edit_frame.refresh()
-        self._refresh_all_quick_context_menus()
-        return True
-
-    def _start_fullscreen_overlay_edit(self) -> bool:
-        """Open Fullscreen Edit on the expanded display's overlays (the owner's one session, overlays only).
-
-        Nothing on the ordinary layout is quiesced or captured: no ordinary widget, Visualizer item or other display
-        joins the session, so the ordinary layout and CUSTOM stay exactly as they are (other displays keep running
-        without Edit chrome; their layout is edited from an ordinary Edit, after collapsing).
-        """
-
-        from core.settings.fullscreen_overlays import normalize_fullscreen_overlays
-
-        unit = self._quick_visualizer_unit
-        committed = normalize_fullscreen_overlays(self._visualizer_setting("fullscreen_overlays"))
-        try:
-            started = bool(unit is not None and not unit.is_retired
-                           and self._quick_custom_layout_owner.start_fullscreen(unit, committed))
-        except Exception:
-            takeover_edit_exited(self, saved=False)
-            raise
-        if not started:
-            takeover_edit_exited(self, saved=False)
-            return False
-        keep_visualizer_awake_for_edit(self)
-        self._refresh_all_quick_context_menus()
-        return True
-
-    def _fullscreen_edit_holds_draft(self, what: str) -> bool:
-        """Fullscreen Edit's unsaved draft is never discarded or saved implicitly: ``what`` waits for Save/Cancel."""
-
-        if not fullscreen_draft_pending(self):
-            return False
-        logger.info("[EXPANDED_VIS] %s refused: Fullscreen Edit has unsaved changes (Save or Cancel first)", what)
-        return True
-
-    def _end_fullscreen_overlay_edit(self) -> None:
-        """The takeover's forced end of Fullscreen Edit (its view cannot stay expanded): Cancel, nothing saved."""
-
-        if fullscreen_edit_open(self):
-            logger.warning("[EXPANDED_VIS] Fullscreen Edit cancelled with its view (the mode is no longer capable)")
-            self.cancel_custom_layout_session()
-
-    def _save_quick_custom_layout(self) -> bool:
-        """Save and close the session. Asked while the Visualizer wakes (``when_awake``) it is done once that runs: True."""
-        if (self._quick_custom_layout_owner.is_active and visualizer_waking(self)
-                and self._quick_visualizer_owner.when_awake(self._save_quick_custom_layout)):
-            return True
-        fullscreen = fullscreen_edit_open(self)
-        saved = self._quick_custom_layout_owner.save()
-        keep_visualizer_awake_for_edit(self)
-        if saved:
-            # A geometry-only Save stays in this generation. Keep authored
-            # placement dormant now that persisted CUSTOM owns the geometry.
-            self._refresh_all_quick_context_menus()
-            self.visualizer_edit_frame.refresh()
-            takeover_edit_exited(self, saved=True)
-            if fullscreen:
-                # The overlays show the committed value (the draft just saved).
-                self._publish_expanded_overlays()
-        return saved
-
-    def cancel_custom_layout_session(self, *, closing: bool = False) -> bool:
-        """Cancel CUSTOM and restore authored layout only when globally eligible. ``closing``: the pause's close
-        (``_close_edit_for_pause``; ``QuickCustomLayoutOwner.cancel``). Asked while the Visualizer wakes it is done once
-        that runs, or at once should anything else park it meanwhile: True."""
-
-        if (not closing and self._quick_custom_layout_owner.is_active and visualizer_waking(self)
-                and self._quick_visualizer_owner.when_awake(
-                    self.cancel_custom_layout_session,
-                    given_up=lambda: self.cancel_custom_layout_session(closing=True))):
-            return True
-        fullscreen = fullscreen_edit_open(self)
-        cancelled = self._quick_custom_layout_owner.cancel(closing=closing)
-        keep_visualizer_awake_for_edit(self)
-        if cancelled:
-            # Fullscreen Edit never quiesced the authored layout, so there is nothing to restore there.
-            if not fullscreen and self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True)
-            self._refresh_all_quick_context_menus()
-            self.visualizer_edit_frame.refresh()
-            takeover_edit_exited(self, saved=False)
-            if fullscreen:
-                # The overlays return to the committed value (the pre-Edit geometry, exactly).
-                self._publish_expanded_overlays()
-        return cancelled
-
-    def _layout_edit_refused(self) -> bool:
-        """No Edit or direct Visualizer gesture while paused (any reason) or with the displays off."""
-        return self._widget_work_held()
-
-    def _close_edit_for_pause(self, what: str) -> None:
-        """A pause or the displays going off cancels an open Edit or direct gesture before the Visualizer parks
-        (operator, 14 Dec: "the pause cancelling edit"; Pause_Controls_and_Hidden_Work.md decision 2): its own Cancel,
-        nothing saved (Fullscreen Edit's draft included), also during a Visualizer activation, which the park ends
-        (``QuickCustomLayoutOwner.cancel(closing=True)``)."""
-        if self._retired or not self._quick_custom_layout_owner.is_active:
-            return
-        if self.cancel_custom_layout_session(closing=True):
-            logger.info("[CUSTOM_LAYOUT] Edit cancelled: %s", what)
-        else:
-            logger.warning("[CUSTOM_LAYOUT] Edit could not be cancelled: %s", what)
-
-    def set_layout_slot_pictures(self, pictures: LayoutSlotPictures) -> None:
-        """Adopt the session's slot pictures: a load replaces this generation, and the next one takes its picture."""
-        self._layout_slot_previews.set_pictures(pictures)
-
-    def _layout_slots_refused(self) -> bool:
-        """Fullscreen Edit: a slot is the ordinary layout, which it does not edit (both owners below say so)."""
-        return fullscreen_edit_open(self)
-
-    def _layout_picture_unit(self, pressed: QuickDisplayUnit | None) -> QuickDisplayUnit | None:
-        """The display a slot's picture shows: the one with the most cards of the layout (the Visualizer is one), and
-        where two have as many, the one whose key was pressed."""
-        units = self._live_quick_units()
-        return max(units, default=None, key=lambda unit: (
-            unit.runtime.scene_controller.ordinary_widget_host.live_count + (unit is self._quick_visualizer_unit),
-            unit is pressed))
-
-    def _shows_plain_layout(self, unit: QuickDisplayUnit) -> bool:
-        """Whether ``unit``'s scene shows the layout as a load gives it: revealed and not fading, with no Edit, menu or
-        PAUSED over it, and not covered by the display-wide Visualizer."""
-        fades = self.renewal_fades
-        return bool(self.startup_reveal.is_complete and not fades.is_fading_out and not fades.is_revealing
-                    and not self._widget_work_held() and self.paused_overlay.opacity <= 0.0
-                    and not self._quick_custom_layout_owner.is_active and not takeover_blocks_layout(self)
-                    and not unit.runtime.scene_controller.ordinary_widgets_covered
-                    and not unit.runtime.context_menu_model.menuVisible)
-
-    def _save_layout_slot(self, slot_id: str) -> bool:
-        """Persist one source-free layout slot through SettingsManager."""
-
-        settings = self.settings_manager
-        if settings is None:
-            return False
-        if fullscreen_edit_open(self):
-            # A slot holds the ordinary layout, which Fullscreen Edit does not edit (and its Save would save the
-            # overlays' draft implicitly).
-            logger.info("[LAYOUT_SLOT] Slot save refused during Fullscreen Edit: %s", slot_id)
-            return False
-        custom_save_completed = False
-        try:
-            if self._quick_custom_layout_owner.is_active:
-                if not self._quick_custom_layout_owner.save(
-                    defer_topology_reconciliation=True
-                ):
-                    return False
-                custom_save_completed = True
-            from core.settings.layout_slots import save_layout_slot
-
-            widgets_map = save_layout_slot(settings.peek_store_key("widgets"), slot_id)     # which changes none of it
-            if widgets_map is None:
-                logger.info(
-                    "[LAYOUT_SLOT] Ignored invalid Quick layout slot save: %s",
-                    slot_id,
-                )
-                return False
-            settings.set_widgets_map(widgets_map, emit_change=False)
-            settings.save()
-            logger.info("[LAYOUT_SLOT] Saved Quick layout slot %s", slot_id)
-            return True
-        except Exception:
-            logger.error(
-                "[LAYOUT_SLOT] Quick layout slot save failed: %s",
-                slot_id,
-                exc_info=True,
-            )
-            return False
-        finally:
-            if custom_save_completed:
-                keep_visualizer_awake_for_edit(self)
-                topology_reason = (
-                    self._quick_custom_layout_owner.take_deferred_topology_reconciliation()
-                )
-                if topology_reason is not None:
-                    logger.info(
-                        "[LAYOUT_SLOT] Reconcile persisted CUSTOM topology after slot attempt reason=%s",
-                        topology_reason,
-                    )
-                    self._request_custom_layout_runtime_reload("save_continue")
-
-    def _load_layout_slot(self, slot_id: str) -> bool:
-        """Apply one saved layout slot to the store and ask for it on the displays (``engine.layout_load``)."""
-
-        settings = self.settings_manager
-        if settings is None:
-            return False
-        if fullscreen_edit_open(self):
-            # A slot load renews the widgets and would discard Fullscreen Edit's draft implicitly.
-            logger.info("[LAYOUT_SLOT] Slot load refused during Fullscreen Edit: %s", slot_id)
-            return False
-        try:
-            from core.settings.layout_slots import apply_layout_slot
-
-            shown = settings.peek_store_key("widgets")      # the stored value itself: ``apply_layout_slot`` changes none
-            widgets_map = apply_layout_slot(shown, slot_id)
-            if widgets_map is None:
-                logger.info(
-                    "[LAYOUT_SLOT] Empty or invalid Quick layout slot load: %s",
-                    slot_id,
-                )
-                return False
-
-            # An open Edit ends as its own Cancel ends it: this generation stays. The cards keep their places until
-            # they have faded out; the renewal's geometry stage derives the mode (authored or CUSTOM) from the slot.
-            if self._quick_custom_layout_owner.is_active:
-                # At once, also while the Visualizer wakes: a Cancel done later would put the old places back.
-                self.cancel_custom_layout_session(closing=visualizer_waking(self))
-            settings.set_widgets_map(widgets_map, emit_change=False)
-            settings.save()
-            logger.info("[LAYOUT_SLOT] Loaded Quick layout slot %s", slot_id)
-            self._layout_slot_previews.loaded(slot_id, widgets_map)
-            self._request_custom_layout_runtime_reload("slot_load", shown=shown)
-            return True
-        except Exception:
-            logger.error(
-                "[LAYOUT_SLOT] Quick layout slot load failed: %s",
-                slot_id,
-                exc_info=True,
-            )
-            return False
 
     def _on_quick_readiness_changed(
         self,
@@ -2510,62 +352,6 @@ class DisplayManager(QObject):
                 f"Quick display unit retirement did not start for screen {screen_index}"
             )
         return started
-    
-    @property
-    def display_power_on(self) -> bool:
-        return self._display_power_on
-
-    def set_display_power(self, on: bool, *, generation: int = 0) -> int:
-        """Apply the console display power edge to this generation's per-frame consumers.
-
-        The engine's ``core.display_power`` authority is the only caller. Each
-        live Quick runtime snaps an in-flight transition to its destination and
-        suspends transition frames; the Visualizer owner parks and ends its
-        session (6B-1), renewed at the return unless a pause still holds it
-        (``QuickDisplayVisualizerOwner.set_display_power``); the widgets' work
-        stops as under a pause (``_project_widget_work_held``). Topology stays
-        with ``engine.monitor_watch``: this neither hides, rebinds nor rebuilds
-        anything, and a unit or owner built while off inherits the state.
-        Returns how many consumers changed.
-        """
-
-        on = bool(on)
-        generation = int(generation)
-        if generation < self._display_power_generation:
-            logger.info("[DISPLAY_POWER] Stale edge ignored on=%s generation=%d applied=%d",
-                        on, generation, self._display_power_generation)
-            return 0
-        self._display_power_generation = generation
-        self._display_power_on = on
-        if self._retired:
-            return 0
-        if not on:
-            self._close_edit_for_pause("displays off")       # before the park, as a pause's
-        self.hover_edit_glyphs.refresh_held()
-        changed = 0
-        for unit in tuple(self.displays):
-            if not isinstance(unit, QuickDisplayUnit) or unit.is_retired:
-                continue
-            try:
-                changed += int(bool(unit.runtime.set_display_power(on)))
-            except Exception:
-                logger.exception("[DISPLAY_POWER] Display runtime power edge failed screen=%s",
-                                 unit.screen_index)
-        owner = self._quick_visualizer_owner
-        if owner is not None:
-            try:
-                changed += int(bool(owner.set_display_power(on)))
-            except Exception:
-                logger.exception("[DISPLAY_POWER] Visualizer power edge failed")
-        self._project_widget_work_held()    # after the runtimes: a provider's catch-up may start a fade
-        self.paused_overlay.sync_move()     # dark displays get no burn-in moves (decision 16)
-        try:
-            self._refresh_all_quick_context_menus()     # no Edit while dark: the menus' Edit row
-        except Exception:
-            logger.exception("[DISPLAY_POWER] Context menu refresh failed on=%s", on)
-        logger.info("[DISPLAY_POWER] Displays %s applied generation=%d consumers_changed=%d",
-                    "ON" if on else "OFF", generation, changed)
-        return changed
 
     def set_settings_session_lowered(self, lowered: bool) -> int:
         """Move every display window kept on top out of the topmost band for an open Settings session, or back at its
@@ -2591,234 +377,17 @@ class DisplayManager(QObject):
                     "left" if lowered else "returned to", moved)
         return moved
 
-    def _widget_work_held(self) -> bool:
-        """Paused (any reason) or the displays off: one rule (``PauseState.work_held``), from what this generation has
-        applied."""
-        return bool(self._pause_state.paused) or not self._display_power_on
-
-    def _project_widget_work_held(self) -> None:
-        """Every live display's draw-only widget work and provider cadences stop, or catch up once, at an edge of
-        ``_widget_work_held``; an unchanged answer writes nothing (``QuickSceneController`` keeps it)."""
-        held = self._widget_work_held()
-        for unit in self._live_quick_units():
-            setter = getattr(unit.runtime.scene_controller, "set_ordinary_widgets_held", None)
-            if callable(setter):
-                try:
-                    setter(held)
-                except Exception:
-                    logger.exception("[PAUSE] Widget work edge failed screen=%s held=%s", unit.screen_index, held)
-
-    def attach_pause_owner(self, owner: object) -> None:
-        """The pause owner binding this generation hands itself over, for the manual resume (``_route_space``)."""
-        self._pause_owner = owner
-
-    def _paused_click_resumes(self) -> bool:
-        """Clicking PAUSED resumes while a user or AUTO-PAUSE reason holds and the Settings session's does not (the
-        session's pause is never resumed by hand; Pause_Controls_and_Hidden_Work.md, decision 17)."""
-        reasons = self._pause_state.reasons
-        return (not self._retired and PAUSE_SETTINGS_SESSION not in reasons
-                and any(reason in reasons for reason in MANUAL_RESUME_REASONS))
-
-    def _route_paused_click(self, display: object) -> None:
-        """A click on PAUSED: the one manual resume, like Space, only while a click resumes (a late click after the
-        Settings session took over, or after the pause ended, changes nothing)."""
-        del display
-        owner = getattr(self, "_pause_owner", None)
-        if owner is not None and self._paused_click_resumes() and owner.manually_resumable:
-            from rendering.runtime_input import suppress_runtime_pointer_input
-
-            logger.info("[PAUSE] PAUSED clicked: manual resume")
-            owner.manual_resume()
-            suppress_runtime_pointer_input(700, reason="paused_click")     # a double click's second press opens nothing
-
-    def _route_overlay_control(self, display: object, control: str) -> None:
-        """An overlay control glyph's click (Pause_Controls_and_Hidden_Work decision 7). Settings and Exit are the
-        context menu's own routes, its checks and pointer guard included. Pause toggles the ``user`` reason: while a click
-        resumes (PAUSED's own answer, which the glyph shows as Resume) it is the one manual resume, otherwise it adds
-        ``user``. Minimize asks the engine to hide the displays to the tray; it is parked, drawn by no product
-        (``Docs/Future_Work/Minimize_Options.md``), so the set check refuses it. A glyph the product does not draw, or a
-        late click after the Settings session took over, changes nothing."""
-        from rendering.quick.overlay_controls import EXIT, MINIMIZE, PAUSE, SETTINGS, controls_for_role
-
-        control = str(control or "")
-        if (self._retired or PAUSE_SETTINGS_SESSION in self._pause_state.reasons
-                or control not in controls_for_role(self._quick_window_policy().role)):
-            return
-        if control in (SETTINGS, EXIT):
-            self._handle_quick_context_action(display, control, "")
-            return
-        from rendering.runtime_input import suppress_runtime_pointer_input
-
-        suppress_runtime_pointer_input(700, reason="overlay_control")   # a widget beneath never opens on this click
-        if control == MINIMIZE:
-            logger.info("[PAUSE] Minimize glyph clicked")
-            self.minimize_requested.emit()
-            return
-        if control == PAUSE:
-            self._toggle_user_pause("Pause glyph clicked")
-
-    def _route_pause_key(self, _display: object) -> None:
-        """P: the Pause glyph's toggle on every product, whether or not it draws the glyph. Nothing while the Settings
-        session holds the pause (only its close ends that one)."""
-        if self._retired or PAUSE_SETTINGS_SESSION in self._pause_state.reasons:
-            return
-        self._toggle_user_pause("P pressed")
-
-    def _toggle_user_pause(self, source: str) -> None:
-        """The one user pause toggle: the manual resume while a user or AUTO-PAUSE reason holds, otherwise ``user``;
-        nothing while a pause holds that no hand ends (the Screensaver over the Dashboard)."""
-        owner = getattr(self, "_pause_owner", None)
-        if owner is None:
-            return
-        if self._paused_click_resumes() and owner.manually_resumable:
-            logger.info("[PAUSE] %s: manual resume", source)
-            owner.manual_resume()
-        elif not self._pause_state.paused:
-            logger.info("[PAUSE] %s: user pause", source)
-            owner.set_reason(PAUSE_USER, True)
-
-    def _overlay_controls_refused(self) -> bool:
-        """The overlay glyphs are held back while a pause holds that Pause can neither end nor add to: the Settings
-        session's (its window owns the session, the cog would mean nothing either) and the Screensaver's over the
-        Dashboard (the context menu still opens Settings and exits)."""
-        return bool(self._pause_state.reasons & {PAUSE_SETTINGS_SESSION, PAUSE_SAVER})
-
-    def _project_overlay_controls_held(self) -> None:
-        """Tells the live displays when that changes; an unchanged answer writes nothing."""
-        held = self._overlay_controls_refused()
-        if held == self._overlay_controls_held:
-            return
-        self._overlay_controls_held = held
-        for unit in self._live_quick_units():
-            try:
-                unit.runtime.scene_controller.set_overlay_controls_held(held)
-            except Exception:
-                logger.debug("[PAUSE] Overlay glyph hold failed screen=%s", unit.screen_index, exc_info=True)
-
-    def _route_space(self, display: object) -> None:
-        """Space (design decision 11): while a user or AUTO-PAUSE reason holds it resumes through the one owner call and
-        is consumed; otherwise it is media Play/Pause. It never starts a pause and never clears Settings' pause."""
-        owner = getattr(self, "_pause_owner", None)
-        if owner is not None and owner.manually_resumable:
-            owner.manual_resume()
-            return
-        self._route_quick_media_transport(display, "play")
-
-    def apply_pause_state(self, state: PauseState, previous: PauseState | None) -> bool:
-        """The pause owner's sink (``engine.pause_owner.PauseOwner``): apply its composed state to this generation.
-        ``previous`` is what this generation last applied, None when it has just been bound (it is brought to the
-        state at once: a generation built while the displays are off, or while paused, starts that way).
-
-        Display power keeps its own effects (``set_display_power``). Paused (any pause reason), as one edge however
-        many reasons compose it, so clearing one never unparks another:
-
-        * the Visualizer parks with its last frame on screen, frozen (``_apply_visualizer_pause``): a user, AUTO-PAUSE
-          or Minimize pause also ends its session and the pause's end renews it gently (6B-1); the Settings session's
-          pause parks it warm and the session's close renews it with everything else;
-        * every display's draw-only widget work and provider cadences stop through the widget hosts' suspension edge
-          (``_project_widget_work_held``, as with the displays off); nothing is hidden or retired, and live edits still
-          apply and render;
-        * image batches opened from now on run as the Crossfade on every display (``ImageBatch.crossfade_rule``);
-        * the PAUSED overlay fades in. When the edge is the Settings session's open the fade is readied and the session
-          starts it (``PausedOverlay.fade_in``: its dialog is built once the overlay is up); every other edge starts
-          it at once. Unpaused, it lifts, unless the Settings exit's renewal reveal lifts it later.
-
-        Returns whether the Visualizer's park changed (False: no owner, a retired manager, or no change)."""
-        menu_row = _pause_menu_row(self)
-        self._pause_state = state       # recorded like _display_power_on: units and owners built later inherit it
-        overlay = self.paused_overlay
-        overlay.project_click(self._paused_click_resumes())     # every reason change, edge or not (Settings opened during a user pause)
-        self._project_overlay_controls_held()
-        self.hover_edit_glyphs.refresh_held()
-        power = (state.display_power_on, state.display_power_generation)
-        if previous is None and not state.display_power_on or previous is not None and power != (
-                previous.display_power_on, previous.display_power_generation):
-            self.set_display_power(state.display_power_on, generation=state.display_power_generation)
-        paused = state.paused
-        if paused == (previous.paused if previous is not None else False):
-            # Display power only, or the reasons changed while paused (Settings during a user pause): only the
-            # Visualizer's own split may move (6B-1: a pause reason other than the Settings session's ends its session)
-            # and the menus' Pause row (Resume, or nothing to resume while Settings holds).
-            if not self._retired and _pause_menu_row(self) != menu_row:
-                try:
-                    self._refresh_all_quick_context_menus()
-                except Exception:
-                    logger.exception("[PAUSE] Context menu refresh failed")
-            return self._apply_visualizer_pause(state)
-        overlay.sync_move()             # the burn-in moves' deadline: none until the overlay is fully in again
-        lift = False
-        if not self._retired:
-            overlay.project_shield(bool(paused))
-            if paused:
-                self._close_edit_for_pause("paused")             # before the park
-                self.renewal_fades.displays_paused()            # reopened during the exit's fade-out or reveal
-                opening = previous is not None and PAUSE_SETTINGS_SESSION in state.reasons - previous.reasons
-                overlay.fade_to(1.0, start=not opening)
-            else:       # not the Settings exit's, whose reveal lifts the overlay later
-                lift = not self.renewal_fades.lifts_paused
-            self._project_widget_work_held()
-            try:
-                self._refresh_all_quick_context_menus()     # no Edit while paused; the Pause row reads Resume
-            except Exception:
-                logger.exception("[PAUSE] Context menu refresh failed paused=%s", paused)
-        logger.info("[PAUSE] Displays %s reasons=%s", "paused" if paused else "resumed",
-                    ",".join(sorted(state.reasons)) or "-")
-        changed = self._apply_visualizer_pause(state)
-        if lift:
-            overlay.fade_to(0.0, start=True)     # once the Visualizer renews: PAUSED lifts on its first frame
-        return changed
-
-    def _apply_visualizer_pause(self, state: PauseState) -> bool:
-        """The Visualizer's part of the pause state (Pause_Controls_and_Hidden_Work.md decision 2, 6B-1): the
-        Settings session's pause parks it warm (the session's close renews it with everything else); any other pause
-        reason (the user's, AUTO-PAUSE's, Minimize) parks it with its frame on screen, frozen, and ends its session, and
-        that pause's end renews it with a gentle fade out then in (``VisualizerHostBinding.apply_paused``). Whether the
-        Visualizer's park changed (False: no owner, a retired manager, or no change)."""
-        if self._quick_visualizer_owner is None or self._retired:
-            return False
-        settings_session = PAUSE_SETTINGS_SESSION in state.reasons
-        paused = bool(state.reasons - {PAUSE_SETTINGS_SESSION})
-        try:
-            return _visualizer_host_binding(self).apply_paused(paused, settings_session=settings_session)
-        except Exception:
-            logger.exception("[PAUSE] Visualizer park edge failed paused=%s settings_session=%s", paused,
-                             settings_session)
-            return False
-
-    def _hold_settings_input(self) -> None:
-        self._release_settings_input_hold()
-        windows = []
-        for unit in self._live_quick_units():
-            try:
-                windows.append(unit.runtime.window)
-            except RuntimeError:
-                continue                                    # a retired window takes no input
-        self._settings_input_hold = SettingsInputHold(windows)
-        logger.info("[SETTINGS_SESSION] Display input held while PAUSED fades in windows=%d", len(windows))
-
-    def _release_settings_input_hold(self) -> None:
-        hold, self._settings_input_hold = self._settings_input_hold, None
-        if hold is None:
-            return
-        hold.release()
-        logger.info("[SETTINGS_SESSION] Display input released held_events=%d", hold.held)
-
     def is_selection_suspended(self) -> bool:
         """No selected physical screen is present in this generation."""
         return self._selection_suspended
 
     def initialize_displays(self) -> int:
-        """
-        Create and show the one authoritative Quick unit for each selected monitor.
-        
-        Returns:
-            Number of displays created
-        """
+        """A display on each selected screen, shown one after another; how many there are."""
         screens = QGuiApplication.screens()
         screen_count = len(screens)
-        
+
         logger.info("Initializing displays for %d screens" % screen_count)
-        
+
         if (
             self.displays
             or self._retiring_quick_units
@@ -2843,17 +412,14 @@ class DisplayManager(QObject):
         self._quick_scene_factory = QuickSceneFactory(parent=self)
         self._quick_ctrl_coordinator.reset()
         self._quick_readiness_by_screen.clear()
-        from core.settings.models import ShadowSettings
-
         if self.settings_manager is not None:
             bind_routes = getattr(self.settings_manager, "ensure_widget_monitor_bindings", None)
             if callable(bind_routes):
                 bind_routes()
-            self._widgets_config_snapshot = self.settings_manager.get_widgets_map()
-            self._shadow_values_snapshot = asdict(
-                ShadowSettings.from_settings(self.settings_manager)
-            )
+            self.look.take_snapshots()
         else:
+            from core.settings.models import ShadowSettings
+
             self._widgets_config_snapshot = {}
             # Headless/focused construction still receives the same canonical
             # resolved shadow contract; downstream Quick consumers are strict.
@@ -2866,7 +432,7 @@ class DisplayManager(QObject):
         pending_displays: list[QuickDisplayUnit] = []
         for i in range(screen_count):
             if i in allowed_indices:
-                display = self._create_display_for_screen(i, show_immediately=False)
+                display = self._create_display_for_screen(i)
                 if display is not None:
                     pending_displays.append(display)
             else:
@@ -2879,7 +445,7 @@ class DisplayManager(QObject):
         self._display_startup_ready_seen = set()
         self._display_startup_ready_emitted_generation = -1
 
-        self._admit_quick_visualizer(pending_displays)
+        self.visualizer_admission.admit(pending_displays)
         if self._desktop_startup_crossfade_enabled:     # a run's first generation; a replacement's displays show at once
             self.startup_reveal.seed_from_desktop(pending_displays)
         self.startup_reveal.prime()
@@ -2935,315 +501,9 @@ class DisplayManager(QObject):
                     exc_info=True,
                 )
                 self._show_display_widget(display, startup_generation=startup_generation)
-        
+
         logger.info("Created %d Quick display units" % len(self.displays))
         return len(self.displays)
-
-    @staticmethod
-    def _requested_visualizer_screen_index(monitor: object) -> int:
-        """Resolve the 1-based persisted monitor route; ALL means first live."""
-
-        from rendering.quick.visualizer_admission import (
-            requested_visualizer_screen_index,
-        )
-
-        requested = requested_visualizer_screen_index(monitor)
-        normalized = str(monitor or "ALL").strip().upper()
-        if requested < 0 and normalized != "ALL":
-            logger.warning(
-                "[SPOTIFY_VIS] Invalid Quick monitor route %r; using first participant",
-                monitor,
-            )
-        return requested
-
-    @classmethod
-    def _resolve_visualizer_requested_screen_index(
-            cls, widgets: object, screens: tuple[str, ...] | None = None) -> int:
-        """Resolve the visualizer's canonical effective monitor route.
-
-        Delegates to the descriptor/effective-routing authority so the product
-        contract is honoured without duplicating it here: outside CUSTOM the
-        ``spotify_visualizer`` edge follows Media's effective monitor route, while
-        CUSTOM ownership makes the visualizer's own persisted monitor route
-        authoritative. The resolved ``ALL``/1-based value is normalised to a
-        zero-based requested screen index (``ALL`` -> first participant). ``screens``: the identities by the index the
-        running displays carry (the list now, when omitted).
-        """
-
-        from rendering.widget_descriptors import (
-            get_effective_monitor_value_for_widget,
-            get_effective_monitor_settings_key_for_widget,
-        )
-
-        effective_monitor = get_effective_monitor_value_for_widget(
-            "spotify_visualizer",
-            widgets if isinstance(widgets, dict) else {},
-        )
-        if isinstance(widgets, dict):
-            from core.settings.monitor_routes import (
-                bound_monitor_identity, bound_monitor_index, current_screen_identities,
-            )
-            section = get_effective_monitor_settings_key_for_widget("spotify_visualizer", widgets)
-            identity = bound_monitor_identity(widgets, section, effective_monitor)
-            if identity is not None:
-                return bound_monitor_index(identity, screens or current_screen_identities())
-        return cls._requested_visualizer_screen_index(effective_monitor)
-
-    def _set_quick_visualizer_construct_outcome(
-        self,
-        result: str,
-        reject_reason: str | None = None,
-    ) -> None:
-        """Retain one bounded construction outcome for the generation trace."""
-
-        self._quick_visualizer_construct_result = str(result)
-        self._quick_visualizer_construct_reject_reason = (
-            None if reject_reason is None else str(reject_reason)
-        )
-
-    def _log_quick_visualizer_routing_trace(
-        self,
-        participants: list[QuickDisplayUnit],
-        *,
-        chosen: QuickDisplayUnit | None,
-        construct_result: str,
-        reject_reason: str | None,
-    ) -> None:
-        """Emit one bounded, generation-level Visualizer routing record."""
-
-        if getattr(self, "_quick_visualizer_routing_trace_emitted", False):
-            return
-        self._quick_visualizer_routing_trace_emitted = True
-
-        from rendering.widget_descriptors import (
-            get_effective_monitor_value_for_widget,
-            is_custom_position_selected_for_widget,
-        )
-
-        widgets = (
-            self._widgets_config_snapshot
-            if isinstance(self._widgets_config_snapshot, dict)
-            else {}
-        )
-        section = widgets.get("spotify_visualizer", {})
-        if not isinstance(section, Mapping):
-            section = {}
-        media = widgets.get("media", {})
-        if not isinstance(media, Mapping):
-            media = {}
-        effective_monitor = get_effective_monitor_value_for_widget(
-            "spotify_visualizer",
-            widgets,
-        )
-        requested = self._requested_visualizer_screen_index(effective_monitor)
-        custom = bool(
-            is_custom_position_selected_for_widget("spotify_visualizer", widgets)
-        )
-
-        participant_state: list[dict[str, object]] = []
-        for unit in participants:
-            probe = getattr(unit, "is_visualizer_participant", None)
-            try:
-                participating = bool(probe()) if callable(probe) else False
-            except Exception:
-                participating = False
-            runtime = getattr(unit, "runtime", None)
-            binding_loss = getattr(runtime, "binding_loss", None)
-            if binding_loss is None:
-                binding_loss_state = None
-            else:
-                as_dict = getattr(binding_loss, "as_dict", None)
-                try:
-                    binding_loss_state = (
-                        as_dict() if callable(as_dict) else type(binding_loss).__name__
-                    )
-                except Exception:
-                    binding_loss_state = type(binding_loss).__name__
-            participant_state.append(
-                {
-                    "screen": getattr(unit, "screen_index", None),
-                    "participating": participating,
-                    "binding_loss": binding_loss_state,
-                }
-            )
-
-        selected = chosen if chosen is not None else self._quick_visualizer_unit
-        logger.info(
-            "[VIS_ROUTING] runtime_generation=%s spotify_enabled=%r "
-            "spotify_position=%r spotify_monitor=%r "
-            "media_enabled=%r media_position=%r media_monitor=%r custom=%s "
-            "effective_monitor=%r requested_screen=%s participants=%s "
-            "chosen_screen=%s construct_result=%s reject_reason=%s",
-            self._runtime_generation,
-            section.get("enabled"),
-            section.get("position"),
-            section.get("monitor"),
-            media.get("enabled"),
-            media.get("position"),
-            media.get("monitor"),
-            custom,
-            effective_monitor,
-            requested,
-            participant_state,
-            getattr(selected, "screen_index", None),
-            construct_result,
-            reject_reason,
-        )
-
-    def _admit_quick_visualizer(
-        self,
-        participants: list[QuickDisplayUnit],
-        *,
-        defer_expanded_ready: bool = False,
-    ) -> bool:
-        """Admit one owner on its participating assigned display.
-
-        CUSTOM and Media-derived routes use the same admission boundary. An
-        unavailable assignment stays suppressed until a topology replacement
-        returns it; ALL chooses the first participating display.
-
-        ``defer_expanded_ready`` (L3-b, the Settings close's live admission): the
-        same gates, unit choice, construct and outcome record, but the expanded
-        display's evaluation is left to the caller (it runs after the unpark).
-        """
-
-        if self._quick_visualizer_owner is not None:
-            raise RuntimeError("Quick visualizer owner already admitted")
-        self._set_quick_visualizer_construct_outcome("not_attempted")
-
-        def _finish(
-            admitted: bool,
-            *,
-            chosen: QuickDisplayUnit | None = None,
-            result: str | None = None,
-            reason: str | None = None,
-        ) -> bool:
-            resolved_result = result or self._quick_visualizer_construct_result
-            if admitted:
-                resolved_result = "admitted"
-                reason = None
-            elif reason is None:
-                reason = self._quick_visualizer_construct_reject_reason
-            elif result is not None:
-                # A gate's refusal before construct is the outcome too (L3-b audit: the live route reports it).
-                self._set_quick_visualizer_construct_outcome(result, reason)
-            self._log_quick_visualizer_routing_trace(
-                participants,
-                chosen=chosen,
-                construct_result=resolved_result,
-                reject_reason=reason,
-            )
-            return admitted
-
-        widgets = self._widgets_config_snapshot
-        section = widgets.get("spotify_visualizer", {})
-        if not isinstance(section, dict):
-            return _finish(
-                False,
-                result="rejected",
-                reason="invalid_visualizer_section",
-            )
-        if not is_widget_family_effective(widgets, "visualizers"):
-            return _finish(
-                False,
-                result="rejected",
-                reason="visualizer_capability_not_effective",
-            )
-
-        requested = self._resolve_visualizer_requested_screen_index(widgets, self.monitor_watch.kept_identities)
-
-        from rendering.quick.visualizer_admission import (
-            resolve_quick_visualizer_owner_unit,
-        )
-
-        chosen = resolve_quick_visualizer_owner_unit(requested, participants)
-        if chosen is None:
-            logger.warning(
-                "[SPOTIFY_VIS] Requested display %s unavailable; visualizer suppressed",
-                requested,
-            )
-            return _finish(
-                False,
-                result="rejected",
-                reason=(
-                    "requested_display_not_participating" if requested >= 0
-                    else "no_participating_quick_display"
-                ),
-            )
-        try:
-            if defer_expanded_ready:
-                admitted = bool(_visualizer_host_binding(self).construct(chosen))
-            else:
-                admitted = self._construct_quick_visualizer_owner_on(chosen)
-        except Exception as exc:
-            if self._quick_visualizer_construct_result != "exception":
-                self._set_quick_visualizer_construct_outcome(
-                    "exception",
-                    f"construct_raised_{type(exc).__name__}",
-                )
-            _finish(False, chosen=chosen)
-            raise
-        return _finish(admitted, chosen=chosen)
-
-    def _construct_quick_visualizer_owner_on(
-        self,
-        chosen: QuickDisplayUnit,
-    ) -> bool:
-        """Construct, bind and start the single visualizer owner on ``chosen``.
-
-        The host binding owns construction, the one-owner rejection, authored
-        layout and admissions; this manager only chose ``chosen``.
-        """
-
-        admitted = _visualizer_host_binding(self).construct(chosen)
-        if admitted:
-            # One evaluation of the persisted intent, before the generation is revealed.
-            self._expanded_display_ready()
-        return admitted
-
-    # ------------------------------------------------------------- Expanded Visualizer (plan 01 M2)
-
-    def _expanded_display(self, *, create: bool) -> Any | None:
-        coordinator = takeover_coordinator(self)
-        if coordinator is not None or not create or self._retired:
-            return coordinator
-        from widgets.spotify_visualizer.expanded_display_coordinator import (
-            ExpandedDisplayCoordinator,
-            ExpandedDisplayServices,
-        )
-
-        manager_ref = weakref.ref(self)
-
-        def _call(name: str, *args: Any, default: Any = None) -> Any:
-            live = manager_ref()
-            return default if live is None else getattr(live, name)(*args)
-
-        coordinator = ExpandedDisplayCoordinator(ExpandedDisplayServices(
-            admitted_owner=lambda: getattr(manager_ref(), "_quick_visualizer_owner", None),
-            admitted_unit=lambda: getattr(manager_ref(), "_quick_visualizer_unit", None),
-            requested=lambda: bool(_call("_expanded_display_requested", default=False)),
-            persist_requested=lambda value: _call("_persist_expanded_display_requested", value),
-            mode_capable=lambda mode_id: bool(_call("_expanded_display_mode_capable", mode_id, default=False)),
-            edit_active=lambda: bool(_call("_quick_custom_layout_session_active", default=False)),
-            publish_glyph=lambda unit, available, expanded: _publish_expand_glyph(
-                unit, available, expanded,
-                sides=_call("_expand_glyph_sides", unit, default=(False, False))),
-            cover_widgets=_cover_ordinary_widgets,
-            end_fullscreen_edit=lambda: _call("_end_fullscreen_overlay_edit"),
-            move_to_display=lambda display: bool(_call("_move_quick_visualizer_to_display", display, default=False)),
-            display_unit=lambda display: _call("_quick_unit_for_display", display, default=None),
-        ))
-        self._expanded_display_coordinator = coordinator
-        # The full-display overlays' inputs exist only where a takeover can draw them (M3b).
-        self._publish_expanded_overlays()
-        return coordinator
-
-    def _visualizer_section(self) -> Mapping[str, Any]:
-        settings = self.settings_manager
-        section = settings.get("widgets.spotify_visualizer") if settings is not None else None
-        if not isinstance(section, Mapping):
-            section = self._widgets_config_snapshot.get("spotify_visualizer", {})
-        return section if isinstance(section, Mapping) else {}
 
     def _visualizer_setting(self, key: str, default: Any = None) -> Any:
         """One key of the Visualizer section: the stored, read-only value itself (proposal 3).
@@ -3259,659 +519,12 @@ class DisplayManager(QObject):
             value = snapshot.get(key, default) if isinstance(snapshot, Mapping) else default
         return value
 
-    def _expanded_display_mode_capable(self, mode_id: object) -> bool:
-        from core.settings.visualizer_mode_registry import resolve_expanded_display_capable
-
-        return bool(resolve_expanded_display_capable(mode_id, self._visualizer_setting("mode_activation")))
-
-    def _expanded_display_requested(self) -> bool:
-        from core.settings.models import normalize_expanded_display_requested
-
-        return normalize_expanded_display_requested(self._visualizer_setting("expanded_display_requested", False))
-
-    def _persist_expanded_display_requested(self, requested: bool) -> None:
-        """The intent's one narrow canonical write (only the reducer asks for it)."""
-
-        settings = self.settings_manager
-        if settings is None:
-            return
-        settings.set("widgets.spotify_visualizer.expanded_display_requested", bool(requested))
-        settings.save()
-        section = self._widgets_config_snapshot.get("spotify_visualizer")
-        if isinstance(section, dict):
-            section["expanded_display_requested"] = bool(requested)
-        logger.info("[EXPANDED_VIS] Persisted expanded_display_requested=%s", bool(requested))
-
     def _live_quick_units(self) -> tuple[QuickDisplayUnit, ...]:
         return tuple(display for display in self.displays
                      if isinstance(display, QuickDisplayUnit) and not display.is_retired)
 
-    def _expand_glyph_neighbours(self, unit: Any) -> tuple[QuickDisplayUnit | None, QuickDisplayUnit | None]:
-        """The live displays to the left and to the right of ``unit``'s display (plan 1B.12, relative form).
-
-        The one place the card's side glyphs are resolved to displays, both for what the row offers and for a press:
-        ``core.display_neighbours`` over the virtual-desktop geometry each unit carries (``display_identity``),
-        never the display index (which only breaks an exact tie)."""
-        from core.display_neighbours import side_neighbours
-
-        def rect(live: Any) -> tuple[float, float, float, float] | None:
-            try:
-                x, y, width, height = live.runtime.display_identity.geometry
-                return float(x), float(y), float(width), float(height)
-            except Exception:
-                return None
-
-        source = rect(unit) if unit is not None else None
-        if source is None:
-            return None, None
-        others = {int(live.screen_index): live for live in self._live_quick_units() if live is not unit}
-        left, right = side_neighbours(source, {index: rect(live) for index, live in others.items()})
-        return others.get(left), others.get(right)
-
-    def _expand_glyph_sides(self, unit: Any) -> tuple[bool, bool]:
-        """Whether the card on ``unit`` offers the up-left and the up-right glyph (a display on that side)."""
-        left, right = self._expand_glyph_neighbours(unit)
-        return left is not None, right is not None
-
-    def _route_quick_visualizer_expand_to_side(self, unit: QuickDisplayUnit, side: int) -> bool:
-        """A side glyph on ``unit`` (the card's): full display on the display to the left (-1) or right (+1).
-
-        The relative choice is resolved to a display here, at the press, through the same neighbour rule the row was
-        published with; the request is then "expand on display N" at the takeover owner (one transfer transaction:
-        a collapsed view moves, then expands there; an expanded view moves expanded). Refused like the glyph (no
-        admission, a menu open, no display on that side any more)."""
-        if unit is not self._quick_visualizer_unit or unit.is_retired or int(side) not in (-1, 1):
-            return False
-        state = unit.runtime.input_controller.input_state
-        if not state.admission_open or state.context_menu_active:
-            return False
-        left, right = self._expand_glyph_neighbours(unit)
-        target = left if int(side) < 0 else right
-        coordinator = takeover_coordinator(self)
-        if coordinator is None or target is None:
-            return False
-        return coordinator.expand_on_display(unit, target)
-
-    def _quick_unit_for_display(self, display: str) -> QuickDisplayUnit | None:
-        """The live unit a takeover event's display key names (the move's target, 1C.2)."""
-        from widgets.spotify_visualizer.expanded_display_coordinator import display_key
-
-        return next((live for live in self._live_quick_units() if display_key(live) == display), None)
-
-    def _move_quick_visualizer_to_display(self, display: str) -> bool:
-        """Retarget the takeover through the shared retained transfer without committing ordinary geometry."""
-        target = self._quick_unit_for_display(display)
-        if target is None:
-            return False
-        moved = self._quick_custom_layout_owner.transfer_visualizer_presentation_to(target)
-        if moved:
-            self._refresh_all_quick_context_menus()
-        return moved
-
-    def _quick_custom_layout_session_active(self) -> bool:
-        layout = getattr(self, "_quick_custom_layout_owner", None)
-        return bool(layout is not None and layout.is_active)
-
-    def _expanded_display_ready(self) -> None:
-        owner = self._quick_visualizer_owner
-        if owner is None or owner.is_retired:
-            return
-        coordinator = takeover_coordinator(self)
-        if coordinator is None:
-            if not (self._expanded_display_mode_capable(owner.controller.mode_id)
-                    or self._expanded_display_requested()):
-                return
-            coordinator = self._expanded_display(create=True)
-            if coordinator is None:
-                return
-        else:
-            # A re-admitted owner (possibly on another unit): its scene gets the overlays' inputs before any restore.
-            self._publish_expanded_overlays()
-        coordinator.generation_ready()
-
-    # ----------------------------------------------------- Expanded Visualizer overlays (plan 01 §G, M3b)
-
-    def _publish_expanded_overlays(self) -> None:
-        """Project the full-display overlays' inputs onto the admitted unit's scene: their options (Settings'
-        ``fullscreen_overlays``), the active preset's name (no reveal) and the Media card Now Playing shows. Called
-        where a takeover can draw them (the coordinator's creation, a re-admission, a transfer); the scene keeps them
-        for its Visualizer card, whose overlay Loader stays inactive until the card is drawn display-wide."""
-
-        unit = self._quick_visualizer_unit
-        if unit is None or unit.is_retired:
-            return
-        from widgets.spotify_visualizer.expanded_overlays import (
-            resolve_active_preset_display_name,
-            resolve_expanded_overlay_config,
-        )
-
-        self._published_overlay_inputs = self._overlay_inputs()
-        scene = unit.runtime.scene_controller
-        self.refresh_expanded_display_style()
-        configure = getattr(scene, "set_visualizer_expanded_overlay_config", None)
-        if callable(configure):
-            # Only the key the options are resolved from: the engine's settings route runs this on a write that changed
-            # the section's shared slice, where a copy of the whole section cost ~5-14 ms of GUI time per preset click.
-            configure(resolve_expanded_overlay_config(
-                {"fullscreen_overlays": self._visualizer_setting("fullscreen_overlays")}))
-        announce = getattr(scene, "announce_visualizer_preset", None)
-        if callable(announce):
-            announce(resolve_active_preset_display_name(self._active_preset_name_inputs()), reveal=False)
-        self._publish_expanded_overlay_media(self._quick_visualizer_media_model)
-        self._publish_expanded_overlay_stats()
-
-    def refresh_expanded_display_style(self) -> bool:
-        """Hand the admitted Visualizer owner the stored display style (1D.2, ``fullscreen_overlays.display_style``).
-
-        Called where the overlays' inputs are published (a takeover's creation, a re-admission, a transfer, a
-        Fullscreen Edit Save) and on a live settings change (the engine's ``settings.changed`` route). The owner keeps
-        it, retargets an expanded card in place with a fade-through, and changes nothing when it is the same; a
-        collapsed card takes it at its next expansion. True when the owner's style changed.
-        """
-
-        owner = self._quick_visualizer_owner
-        if owner is None or owner.is_retired or self._retired:
-            return False
-        setter = getattr(owner, "set_expanded_display_style", None)
-        if not callable(setter):
-            return False
-        from core.settings.fullscreen_overlays import resolve_display_style
-
-        return bool(setter(resolve_display_style(self._visualizer_setting("fullscreen_overlays"))))
-
-    def _publish_expanded_overlay_media(self, model: Any) -> None:
-        unit = self._quick_visualizer_unit
-        if unit is None or unit.is_retired:
-            return
-        setter = getattr(unit.runtime.scene_controller, "set_visualizer_overlay_media_model", None)
-        if callable(setter):
-            setter(model)
-
-    def _publish_expanded_overlay_stats(self) -> None:
-        """The System Stats card whose rows stand over the full display: the card's own model, with the widget and its
-        "Show Over Fullscreen Visualizer" on, else none. Never a second reader."""
-
-        unit = self._quick_visualizer_unit
-        if unit is None or unit.is_retired:
-            return
-        setter = getattr(unit.runtime.scene_controller, "set_visualizer_overlay_stats_model", None)
-        if not callable(setter):
-            return
-        from core.settings.fullscreen_overlays import system_stats_overlay_wanted
-
-        settings = self.settings_manager
-        section = settings.get("widgets.system_stats") if settings is not None else None
-        if not isinstance(section, Mapping):
-            section = self._widgets_config_snapshot.get("system_stats")
-        setter(self._card_model("system_stats", unit) if system_stats_overlay_wanted(section) else None)
-
-    def _announce_expanded_overlay_preset(self) -> None:
-        """A preset (or mode) activation completed: the preset toast shows the new preset's name."""
-
-        unit = self._quick_visualizer_unit
-        if unit is None or unit.is_retired:
-            return
-        announce = getattr(unit.runtime.scene_controller, "announce_visualizer_preset", None)
-        if not callable(announce):
-            return
-        from widgets.spotify_visualizer.expanded_overlays import resolve_active_preset_display_name
-
-        announce(resolve_active_preset_display_name(self._active_preset_name_inputs()), reveal=True)
-
-    def _active_preset_name_inputs(self) -> dict[str, Any]:
-        """Only the keys the playing preset's name is resolved from (mode, its preset index, the stored references),
-        not a copy of the whole section (~8.5 ms a read on a real profile, audit G6 item 1)."""
-
-        from widgets.spotify_visualizer.expanded_overlays import active_preset_display_name_keys
-
-        mode = self._visualizer_setting("mode")
-        section: dict[str, Any] = {}
-        for key in active_preset_display_name_keys(mode):
-            value = mode if key == "mode" else self._visualizer_setting(key)
-            if value is not None:
-                section[key] = value
-        return section
-
-    def _route_expanded_overlay_transport(self, unit: QuickDisplayUnit, key: str) -> bool:
-        """A Media Controls press on the full-display Now Playing: the Media card's own transport owner, through the
-        one route keyboard shortcuts take (never a second controller, never fanned out)."""
-
-        if unit is not self._quick_visualizer_unit or unit.is_retired:
-            return False
-        if str(key) not in {"previous", "play", "next"}:
-            return False
-        state = unit.runtime.input_controller.input_state
-        if not state.admission_open or state.context_menu_active:
-            return False
-        return self._route_quick_media_transport(unit, str(key))
-
-    def _route_expanded_overlay_seek(self, unit: QuickDisplayUnit, fraction: float) -> bool:
-        """A seek on the full-display Now Playing's seek bar (plan 1B.7g): the Media card's own seek owner, with the
-        Media Controls' admission and owner order (never a second controller, never fanned out)."""
-
-        if unit is not self._quick_visualizer_unit or unit.is_retired or self._retired:
-            return False
-        state = unit.runtime.input_controller.input_state
-        if not state.admission_open or state.context_menu_active:
-            return False
-        for candidate in (unit, *(other for other in self.displays if other is not unit)):
-            if not candidate.is_retired and candidate.request_media_seek(float(fraction)):
-                return True
-        return False
-
-    def _route_quick_visualizer_expand_glyph(self, unit: QuickDisplayUnit, expand: bool) -> bool:
-        if unit is not self._quick_visualizer_unit or unit.is_retired:
-            return False
-        state = unit.runtime.input_controller.input_state
-        if not state.admission_open or state.context_menu_active:
-            return False
-        coordinator = takeover_coordinator(self)
-        return False if coordinator is None else coordinator.glyph_pressed(unit, bool(expand))
-
-    def _toggle_quick_visualizer_expansion_from_key(self, source: QuickDisplayUnit) -> bool:
-        """The V key, pressed on ``source``: exactly a press of the Visualizer's expand/collapse glyph.
-
-        The press goes in the direction the glyph shows and through the glyph's own route, so every rule of the glyph
-        holds (a capable mode, the Visualizer's own display, no context menu, Edit or closed input, the takeover's
-        fences and its persisted intent). Where the glyph is not offered the press is refused as the glyph's would be.
-        """
-
-        if self._retired or source.is_retired:
-            return False
-        state = source.runtime.input_controller.input_state
-        if not state.admission_open or state.context_menu_active:
-            return False
-        unit = self._quick_visualizer_unit
-        if unit is None or unit.is_retired:
-            return False
-        _available, expanded = unit.runtime.scene_controller.visualizer_expand_glyph
-        return self._route_quick_visualizer_expand_glyph(unit, not bool(expanded))
-
-    def _request_quick_app_volume_step_from_visualizer(self, direction: int) -> bool:
-        """Route Visualizer wheel input through an already-admitted Media owner.
-
-        The Visualizer may be CUSTOM-routed to a different display from Media, so
-        same-unit assumptions are invalid. This is a bounded event dispatch only:
-        prefer the current Visualizer unit, then search the remaining live units;
-        never construct/mirror Media and never add a cadence owner.
-        """
-
-        step = 1 if int(direction) > 0 else -1 if int(direction) < 0 else 0
-        if step == 0:
-            return False
-        preferred = self._quick_visualizer_unit
-        units: list[QuickDisplayUnit] = []
-        if preferred is not None and not preferred.is_retired:
-            units.append(preferred)
-        units.extend(
-            unit
-            for unit in self.displays
-            if isinstance(unit, QuickDisplayUnit)
-            and not unit.is_retired
-            and unit is not preferred
-        )
-        for unit in units:
-            if unit.request_app_volume_step(step):
-                return True
-        return False
-
-    def _resolve_quick_visualizer_media_model(
-        self,
-        preferred_unit: QuickDisplayUnit,
-    ) -> Any | None:
-        """Resolve one retained Media model without requiring local presentation.
-
-        Same-display Media remains preferred so ordinary/non-CUSTOM and ``ALL``
-        routes retain their existing identity.  A CUSTOM Visualizer may live on
-        another display, so the remaining active units are then searched in
-        their stable manager order.  This only discovers an already-admitted
-        presentation; it never constructs or mirrors a Media card.
-        """
-
-        return self._card_model("media", preferred_unit)
-
-    def _card_model(self, widget_id: str, preferred_unit: QuickDisplayUnit) -> Any | None:
-        """The model of ``widget_id``'s admitted card: the preferred unit's, else the first other display's."""
-
-        units = [preferred_unit]
-        units.extend(
-            unit for unit in self.displays if unit is not preferred_unit
-        )
-        for unit in units:
-            presentation = unit.presenter.presentation_for_widget_id(widget_id)
-            if presentation is None:
-                continue
-            model = getattr(presentation, "model", None)
-            if model is None:
-                raise RuntimeError(f"Quick {widget_id} presentation has no model authority")
-            return model
-        return None
-
-    def _bind_now_playing_media(self, unit: QuickDisplayUnit) -> None:
-        """The Media card whose state the full-display Now Playing on *unit* shows; without a card it shows nothing.
-        Whether music plays the Visualizer hears itself (``follow_playback``)."""
-
-        if takeover_coordinator(self) is not None:
-            self._publish_expanded_overlay_stats()      # that card comes and goes at the same edges
-        model = self._resolve_quick_visualizer_media_model(unit)
-        if model is None:
-            self._release_now_playing_media()
-            return
-        self._quick_visualizer_media_model = model
-        if takeover_coordinator(self) is not None:
-            self._publish_expanded_overlay_media(model)
-
-    def _release_now_playing_media(self) -> None:
-        """Take the Media card off the full-display Now Playing."""
-
-        if self._quick_visualizer_media_model is not None:
-            unit = self._quick_visualizer_unit
-            setter = getattr(getattr(getattr(unit, "runtime", None), "scene_controller", None),
-                             "set_visualizer_overlay_media_model", None)
-            if callable(setter) and not bool(getattr(unit, "is_retired", True)):
-                setter(None)
-        self._quick_visualizer_media_model = None
-
-    def _resolve_quick_visualizer_layout_profile(
-        self, target_mode: str,
-    ) -> tuple[
-        tuple[float, float, float, float], tuple[float, float] | None, object
-    ] | None:
-        """Resolve one target family pose from the sole CUSTOM authority."""
-
-        from rendering.custom_layout_session import normalize_viewport_extent
-        from rendering.quick.custom_layout_hydration import (
-            resolve_committed_visualizer_rect,
-            resolve_visualizer_custom_entry,
-        )
-        from widgets.spotify_visualizer.presentation_orientation import (
-            CONTENT_ROTATION_BY_MODE_PAYLOAD_KEY,
-            CONTENT_ROTATION_QUARTERS_PAYLOAD_KEY,
-        )
-
-        unit = self._quick_visualizer_unit
-        owner = self._quick_visualizer_owner
-        if unit is None or owner is None:
-            raise RuntimeError("visualizer profile activation has no admitted display owner")
-        if owner.host is not unit.runtime:
-            raise RuntimeError("visualizer profile display disagrees with the owner's host")
-        screen = owner.ordinary_host.visualizer_screen
-        layout = getattr(self, "_quick_custom_layout_owner", None)
-        if layout is not None and layout.is_editing and layout.session is not None:
-            from core.settings.visualizer_mode_registry import get_visualizer_layout_profile
-            profile = get_visualizer_layout_profile(target_mode)
-            staged = next((entry for entry in layout.session.items()
-                           if entry.model_identity == "spotify_visualizer"
-                           and entry.source_key.geometry_variant == profile
-                           and not entry.profile_parked and not entry.removed), None)
-            if staged is not None:
-                rect = staged.current_global_rect
-                screen_geom = screen.geometry()
-                return (
-                    (float(rect.x() - screen_geom.x()), float(rect.y() - screen_geom.y()),
-                     float(rect.width()), float(rect.height())),
-                    staged.current_viewport_extent,
-                    staged.current_size_payload.get("content_rotation_by_mode", {}),
-                )
-        # Keep transient legacy interpretation tied to the startup family until
-        # the normal mode/CUSTOM Save boundary canonicalizes it. A missing
-        # sibling uses its fitted baseline rather than cloning the old pose.
-        entry = resolve_visualizer_custom_entry(
-            self._widgets_config_snapshot,
-            screen,
-            target_mode,
-            legacy_layout_profile=getattr(owner, "_legacy_layout_profile", None),
-        )
-        if entry is None:
-            return None
-        local_rect = resolve_committed_visualizer_rect(
-            entry, screen.geometry().size()
-        )
-        return (
-            (
-                float(local_rect.x()),
-                float(local_rect.y()),
-                float(local_rect.width()),
-                float(local_rect.height()),
-            ),
-            normalize_viewport_extent(entry.size_payload.get("viewport_extent")),
-            entry.size_payload.get(
-                CONTENT_ROTATION_BY_MODE_PAYLOAD_KEY,
-                entry.size_payload.get(CONTENT_ROTATION_QUARTERS_PAYLOAD_KEY, 0),
-            ),
-        )
-
-    def _transfer_quick_visualizer_unit(self, target: QuickDisplayUnit) -> bool:
-        """Move the single visualizer to ``target`` through the host binding's transaction."""
-
-        coordinator = takeover_coordinator(self)
-        # The takeover's own transfer (a display glyph, plan 1B.12) is the one move admitted while layout waits: it
-        # runs inside the reducer's transfer transaction, so it is not reported back to it.
-        own = coordinator is not None and coordinator.transfer_in_flight
-        if takeover_blocks_layout(self) and not own:
-            raise RuntimeError("visualizer display transfer refused while the view is display-wide")
-        moved = _visualizer_host_binding(self).transfer(target)
-        if moved and coordinator is not None:
-            if not own:
-                coordinator.display_transferred()
-            self._publish_expanded_overlays()
-        return moved
-
-    def _release_quick_visualizer_routes(
-        self,
-        unit: QuickDisplayUnit | None = None,
-    ) -> bool:
-        """Drop manager routing references; the chosen unit owns retirement."""
-
-        return _visualizer_host_binding(self).release_routes(unit)
-
-    def _quick_ordinary_family_adapters(self):
-        """This generation's family adapters. A card says what was asked of it; what follows is the manager's, and only
-        while that generation is on the displays (``while_current``)."""
-
-        from core.gmail.gmail_deeplinks import gmail_inbox_url
-        from rendering.quick.widgets.family_binder import default_ordinary_family_adapters
-
-        return default_ordinary_family_adapters(
-            clock_mode_toggle=while_current(
-                self, lambda manager, *mode: manager._persist_quick_clock_mode_override(*mode)),
-            reddit_open_requested=while_current(
-                self, lambda manager, name, url: open_page("reddit", name, url, manager._on_exit_requested)),
-            feed_open_requested=while_current(
-                self, lambda manager, name, url: open_page("feed", name, url, manager._on_exit_requested)),
-            steam_open_requested=while_current(
-                self, lambda manager, name, kind, value: open_steam(name, kind, value, manager._on_exit_requested)),
-            gmail_open_inbox_requested=while_current(
-                self, lambda manager: open_page("gmail", "inbox", gmail_inbox_url(), manager._on_exit_requested)),
-            gmail_browser_opened=while_current(
-                self, lambda manager: leave_after_link(manager._on_exit_requested)),
-            settings_target_requested=while_current(
-                self, lambda manager, target: manager._open_settings_at(target)),
-        )
-
-    def _open_settings_at(self, target_id: str) -> bool:
-        """Open Settings where a card points, once an open Edit has ended."""
-        target = str(target_id or "").strip()
-        if not target or self._fullscreen_edit_holds_draft("Settings"):
-            return False
-        if self._quick_custom_layout_owner.is_active and not self.cancel_custom_layout_session():
-            return False
-        self.settings_target_requested.emit(target)
-        return True
-
-    def _persist_quick_clock_mode_override(
-        self,
-        widget_id: str,
-        display_identity: str,
-        mode: str,
-        geometry: object | None = None,
-        size_payload: Mapping[str, object] | None = None,
-    ) -> None:
-        """Persist one retained Clock's per-display mode and CUSTOM variant.
-
-        The shared ``display_mode`` setting remains the authored baseline. Runtime
-        double-click writes only the matching screen override. If this Clock is
-        CUSTOM-positioned, the exact target mode rect + resize-derived font scale
-        are committed under that mode's independent geometry variant as well.
-        Behavior never leaks into the geometry payload.
-        """
-
-        if self._retired:
-            return
-        settings = self.settings_manager
-        normalized_widget_id = str(widget_id or "")
-        identity = str(display_identity or "").strip()
-        if (
-            settings is None
-            or normalized_widget_id not in {"clock", "clock2", "clock3"}
-            or not identity
-        ):
-            return
-
-        from PySide6.QtCore import QRect
-
-        from core.widget_product_actions import update_clock_display_mode_override
-        from rendering.custom_layout_contract import (
-            CustomLayoutEntry,
-            canonicalize_screen_layout_bucket,
-            clamp_local_rect_to_bounds,
-            get_screen_signature,
-            load_custom_layout_map,
-            normalize_local_rect,
-            set_screen_layout_entry,
-            write_custom_layout_map,
-        )
-        from rendering.quick.widgets.clock import normalize_clock_display_mode
-        from rendering.widget_descriptors import is_custom_position_selected_for_widget
-
-        normalized_mode = normalize_clock_display_mode(mode)
-        widgets, mode_changed = update_clock_display_mode_override(
-            settings.get_widgets_map(),
-            widget_id=normalized_widget_id,
-            display_identity=identity,
-            normalized_mode=normalized_mode,
-        )
-
-        geometry_changed = False
-        if (
-            geometry is not None
-            and is_custom_position_selected_for_widget(normalized_widget_id, widgets)
-        ):
-            # CUSTOM's edit transaction owns working geometry. The edit overlay
-            # normally consumes Clock double-clicks; if one leaks through, do not
-            # bypass Save/Cancel by mutating committed geometry behind the session.
-            if self._quick_custom_layout_owner.is_active:
-                logger.debug(
-                    "[CLOCK] Deferred CUSTOM variant persistence during active edit "
-                    "widget=%s display=%s mode=%s",
-                    normalized_widget_id,
-                    identity,
-                    normalized_mode,
-                )
-            else:
-                live_screen = next(
-                    (
-                        screen
-                        for screen in QGuiApplication.screens()
-                        if get_screen_signature(screen) == identity
-                    ),
-                    None,
-                )
-                if live_screen is None:
-                    logger.warning(
-                        "[CLOCK] Could not resolve display for CUSTOM variant "
-                        "widget=%s display=%s mode=%s",
-                        normalized_widget_id,
-                        identity,
-                        normalized_mode,
-                    )
-                else:
-                    try:
-                        local = clamp_local_rect_to_bounds(
-                            QRect(
-                                int(round(float(getattr(geometry, "x")))),
-                                int(round(float(getattr(geometry, "y")))),
-                                max(1, int(round(float(getattr(geometry, "width"))))),
-                                max(1, int(round(float(getattr(geometry, "height"))))),
-                            ),
-                            live_screen.geometry().size(),
-                        )
-                    except (TypeError, ValueError, AttributeError):
-                        logger.warning(
-                            "[CLOCK] Invalid CUSTOM target geometry "
-                            "widget=%s display=%s mode=%s geometry=%r",
-                            normalized_widget_id,
-                            identity,
-                            normalized_mode,
-                            geometry,
-                        )
-                    else:
-                        custom_map = load_custom_layout_map(widgets)
-                        signature = canonicalize_screen_layout_bucket(
-                            custom_map, live_screen
-                        ) or identity
-                        payload = (
-                            dict(size_payload)
-                            if isinstance(size_payload, Mapping)
-                            else {}
-                        )
-                        payload.pop("display_mode", None)
-                        payload.pop("geometry_variant", None)
-                        if "font_size" in payload:
-                            try:
-                                payload["font_size"] = max(
-                                    8, int(payload["font_size"])
-                                )
-                            except (TypeError, ValueError):
-                                payload.pop("font_size", None)
-                        set_screen_layout_entry(
-                            custom_map,
-                            signature,
-                            normalized_widget_id,
-                            CustomLayoutEntry(
-                                widget_id=normalized_widget_id,
-                                geometry_variant=normalized_mode,
-                                rect=normalize_local_rect(
-                                    local, live_screen.geometry().size()
-                                ),
-                                size_payload=payload,
-                                resize_mode="clock_font",
-                            ),
-                        )
-                        write_custom_layout_map(widgets, custom_map)
-                        geometry_changed = True
-
-        if not mode_changed and not geometry_changed:
-            return
-
-        settings.set_widgets_map(widgets, emit_change=False)
-        settings.save()
-
-        # Keep this generation's detached routing/config snapshot coherent so a
-        # later owner-local operation cannot re-publish stale Clock state before
-        # the next full Settings snapshot is taken.
-        self._widgets_config_snapshot = dict(widgets)
-        logger.info(
-            "[CLOCK] Persisted Quick per-display mode%s "
-            "widget=%s display=%s mode=%s",
-            " + CUSTOM variant" if geometry_changed else "",
-            normalized_widget_id,
-            identity,
-            normalized_mode,
-        )
-
-    def _create_display_for_screen(
-        self,
-        screen_index: int,
-        *,
-        show_immediately: bool = True,
-    ) -> Optional[QuickDisplayUnit]:
-        """
-        Create the authoritative Quick display unit for a specific screen.
-        
-        Args:
-            screen_index: Screen index
-        """
+    def _create_display_for_screen(self, screen_index: int) -> QuickDisplayUnit | None:
+        """Its display, whole and still hidden; None, and a line in the log, when it cannot be made."""
         try:
             screens = QGuiApplication.screens()
             if not 0 <= int(screen_index) < len(screens):
@@ -3926,11 +539,13 @@ class DisplayManager(QObject):
                 scene_factory=factory,
                 window_policy=self._quick_window_policy(),
                 ctrl_coordinator=self._quick_ctrl_coordinator,
-                interaction_mode_enabled=self._interaction_mode_enabled(),
-                custom_layout_active_provider=self._quick_custom_layout_active,
-                adapters=self._quick_ordinary_family_adapters(),
+                interaction_mode_enabled=self.look.is_interactive(),
+                # Edit's own keys (undo, lock, Save, Cancel) belong to Edit, never to a direct gesture.
+                custom_layout_active_provider=lambda: self._quick_custom_layout_owner.is_editing,
+                adapters=family_adapters(self),
             )
-            self._connect_quick_runtime(display, startup_generation=self._display_startup_generation)
+            connect_display(self, display, self._display_startup_generation)
+            self._quick_readiness_by_screen[display.screen_index] = display.runtime.scene_readiness
             screen = screens[int(screen_index)]
             display.bind_families(
                 widgets_config=self._widgets_config_snapshot,
@@ -3967,19 +582,17 @@ class DisplayManager(QObject):
                 display,
                 self._widgets_config_snapshot,
             )
-            self._configure_quick_auxiliary(display)
-            self._refresh_quick_context_menu(display)
-            if not self._display_power_on:
+            self.look.configure(display)
+            self.context_menus.refresh(display)
+            if not self.pause.power_on:
                 display.runtime.set_display_power(False)
-            if self._widget_work_held():
+            if self.pause.work_held:
                 display.runtime.scene_controller.set_ordinary_widgets_held(True)
-            if self._pause_state.paused:
+            if self.pause.state.paused:
                 display.runtime.scene_controller.set_paused_shield(True)
             self.displays.append(display)
             self.hover_edit_glyphs.refresh_arrows()
             logger.info("Quick display unit created for screen %d" % screen_index)
-            if show_immediately:
-                self._show_display_widget(display)
             return display
         except Exception as e:
             logger.error("Failed to create display for screen %d: %s" % (screen_index, e), exc_info=True)
@@ -4001,7 +614,7 @@ class DisplayManager(QObject):
                 exc_info=True,
             )
             try:
-                self._release_now_playing_media()
+                self.expanded_overlays.release_media()
                 self._begin_quick_unit_retirement(display)
             except Exception:
                 logger.error(
@@ -4009,11 +622,11 @@ class DisplayManager(QObject):
                     exc_info=True,
                 )
             else:
-                self._release_quick_visualizer_routes(display)
+                self.visualizer_admission.binding.release_routes(display)
                 if display in self.displays:
                     self.displays.remove(display)
                 if self._quick_visualizer_unit is not None:         # on another display, which goes on
-                    self._bind_now_playing_media(self._quick_visualizer_unit)
+                    self.expanded_overlays.bind_media(self._quick_visualizer_unit)
             if startup_generation is not None and startup_generation == self._display_startup_generation:
                 expected = self._display_startup_ready_expected
                 was_pending = id(display) in expected
@@ -4138,7 +751,7 @@ class DisplayManager(QObject):
         from rendering.quick.bootstrap import report_upscalers
         report_upscalers()      # started with the first activation, normally settled by now
         self.startup_reveal_completed.emit(generation)
-        self._layout_slot_previews.revealed()
+        self.layout_slots.previews.revealed()
 
     def set_process_supervisor(self, supervisor) -> None:
         """Retain the process owner used by admitted generation services."""
@@ -4147,7 +760,7 @@ class DisplayManager(QObject):
         owner = self._quick_visualizer_owner
         if owner is not None:
             owner.controller.process_supervisor = supervisor
-    
+
     def _display_for_screen_index(self, screen_index: int) -> object | None:
         """Return the selected Quick display bound to ``screen_index``."""
 
@@ -4168,31 +781,7 @@ class DisplayManager(QObject):
         if display is None:
             raise IndexError(f"no selected display for screen index {screen_index}")
         return self.image_batch.present(display, presentation_image, image_path)
-    
-    def show_error(self, message: str, screen_index: Optional[int] = None) -> None:
-        """
-        Show error message on display(s).
-        
-        Args:
-            message: Error message
-            screen_index: Specific screen, or None for all screens
-        """
-        if screen_index is not None:
-            display = self._display_for_screen_index(screen_index)
-            if display is not None:
-                logger.error(
-                    "[DISPLAY] Runtime error for screen %s: %s",
-                    screen_index,
-                    message,
-                )
-        else:
-            for display in self.displays:
-                logger.error(
-                    "[DISPLAY] Runtime error for screen %s: %s",
-                    getattr(display, "screen_index", "?"),
-                    message,
-                )
-    
+
     def clear_all(self) -> None:
         """Clear all displays (removes image but keeps windows visible)."""
         self.transition_warmup.cancel()
@@ -4212,48 +801,24 @@ class DisplayManager(QObject):
         from rendering.quick.bootstrap import report_upscalers
         report_upscalers(frames=True)
         shader_notes.quiet_moment()
-    
+
     def hide_all(self) -> None:
-        """Hide all display widgets (for showing dialogs on top)."""
+        """Minimize's: to the tray (parked, ``Docs/Future_Work/Minimize_Options.md``)."""
         for display in self.displays:
             display.hide()
         logger.info("All displays hidden")
-    
+
     def show_all(self) -> None:
-        """Show all Quick display windows after dialogs close."""
+        """Back from the tray."""
         for display in self.displays:
             display.show_on_screen()
         logger.info("All displays shown")
-    
+
     def set_display_mode(self, mode: DisplayMode) -> None:
-        """
-        Change display mode for all screens.
-        
-        Args:
-            mode: New display mode
-        """
+        """How the pictures from now on fill their screens."""
         self.display_mode = mode
         logger.info(f"Display mode changed to {mode} for all screens")
 
-    def set_dimming_all_displays(self, enabled: bool, opacity: float) -> None:
-        """
-        Update dimming on ALL displays.
-        
-        Called when dimming is toggled via context menu to ensure all displays
-        stay synchronized.
-        
-        Args:
-            enabled: True to enable dimming, False to disable
-            opacity: Dimming opacity 0.0-1.0
-        """
-        for display in self.displays:
-            try:
-                display.runtime.auxiliary_controller.set_dimming(enabled, opacity)
-            except Exception as e:
-                logger.debug("[DISPLAY_MANAGER] Exception suppressed: %s", e)
-        logger.debug("Dimming updated on all %d displays: enabled=%s, opacity=%.0f%%",
-                     len(self.displays), enabled, opacity * 100)
-    
     def get_display_count(self) -> int:
         """Get number of active displays."""
         return len(self.displays)
@@ -4292,23 +857,6 @@ class DisplayManager(QObject):
             if scene is not None and getattr(scene, "presentation_image", None) is not None:
                 return True
         return False
-
-    def wake_media_runtime(self) -> int:
-        """Wake the Media runtime from idle through each display's card, or the Visualizer's lease where no card is."""
-
-        awakened = 0
-        for display in self.displays:
-            runtime = getattr(display, "runtime", None)
-            runtime_manager = getattr(runtime, "widget_runtime_manager", None)
-            service_getter = getattr(runtime_manager, "get_widget_service", None)
-            service = service_getter("media") if callable(service_getter) else None
-            wake = getattr(service, "wake_from_idle", None)
-            if callable(wake):
-                wake()
-                awakened += 1
-        if not awakened and self._quick_visualizer_owner is not None:
-            awakened = int(self._quick_visualizer_owner.wake_playback())
-        return awakened
 
     def describe_display_states(self) -> tuple[dict[str, Any], ...]:
         """Return bounded runtime diagnostics without exposing display owners."""
@@ -4427,11 +975,7 @@ class DisplayManager(QObject):
                 _append_unique(python_owners, owner)
 
         return qobjects, python_owners
-    
-    def get_screen_count(self) -> int:
-        """Get number of detected screens."""
-        return len(QGuiApplication.screens())
-    
+
     def has_running_transition(self) -> bool:
         """Return True if any display currently has a running transition."""
 
@@ -4454,9 +998,7 @@ class DisplayManager(QObject):
         # What PAUSED has running (a session's fade and its input hold too), the exit's fade-out and its reveal end with
         # the generation they belong to.
         self.paused_overlay.end()
-        self._overlay_controls_held = False
-        if self._renewal_fades is not None:
-            self._renewal_fades.end()
+        self.renewal_fades.end()
         self._display_startup_generation += 1
         self._display_startup_ready_expected = set()
         self._display_startup_ready_seen = set()
@@ -4473,7 +1015,7 @@ class DisplayManager(QObject):
         failed_units: list[QuickDisplayUnit] = []
         cleanup_errors: list[str] = []
         self._quick_custom_layout_owner.retire()
-        self._release_now_playing_media()
+        self.expanded_overlays.release_media()
         for unit in tuple(self.displays):
             screen_index = int(unit.screen_index)
             try:
@@ -4490,7 +1032,7 @@ class DisplayManager(QObject):
                 # generation we are tearing down. ``close_runtime`` owns silent
                 # transition terminalization and scene retirement.
                 self._begin_quick_unit_retirement(unit)
-                self._release_quick_visualizer_routes(unit)
+                self.visualizer_admission.binding.release_routes(unit)
             except Exception as exc:
                 failed_units.append(unit)
                 cleanup_errors.append(
@@ -4542,10 +1084,9 @@ class DisplayManager(QObject):
         self.image_batch.end()
 
         self._quick_custom_layout_owner.retire()
-        self._layout_slot_previews.retire()
+        self.layout_slots.previews.retire()
         self.settings_manager = None
         self._thread_manager = None
-        self._resource_manager = None
         self._retire_manager_when_quick_complete = True
         if self._retiring_quick_units:
             return

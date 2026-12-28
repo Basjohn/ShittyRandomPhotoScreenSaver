@@ -277,7 +277,6 @@ def test_twenty_expand_collapse_cycles_through_the_coordinator_change_nothing_bu
     Steam) can change; the retained roots are the same objects; the QObject tree does not grow; the frame returns."""
     import importlib
 
-    from engine.display_manager import _cover_ordinary_widgets, _publish_expand_glyph
     from widgets.spotify_visualizer.expanded_display_coordinator import (
         ExpandedDisplayCoordinator,
         ExpandedDisplayServices,
@@ -311,7 +310,8 @@ def test_twenty_expand_collapse_cycles_through_the_coordinator_change_nothing_bu
         admitted_owner=lambda: owner, admitted_unit=lambda: unit, requested=lambda: state["requested"],
         persist_requested=lambda value: state.update(requested=bool(value)),
         mode_capable=lambda _mode: True, edit_active=lambda: False,
-        publish_glyph=_publish_expand_glyph, cover_widgets=_cover_ordinary_widgets))
+        publish_glyph=lambda _unit, available, expanded: scene.set_visualizer_expand_glyph(available, expanded),
+        cover_widgets=lambda _unit, covered, fade_s: scene.set_ordinary_widgets_covered(covered, fade_s=fade_s)))
     coordinator.generation_ready()
 
     def tree_size() -> int:

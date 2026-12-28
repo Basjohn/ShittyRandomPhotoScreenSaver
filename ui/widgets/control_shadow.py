@@ -100,7 +100,6 @@ def _theme_shadow_config(
 # These names remain stable renderer vocabulary for the rest of this module.
 # Their values are replaced atomically whenever the active ThemeSpec changes.
 SPIN_COMBO_SHADOW: ShadowConfig
-LINE_EDIT_SHADOW: ShadowConfig
 PILL_BUTTON_SHADOW: ShadowConfig
 NAV_TAB_SHADOW: ShadowConfig
 BUCKET_CLOSED_SHADOW: ShadowConfig
@@ -110,7 +109,6 @@ NAV_ICON_SHADOW: ShadowConfig
 PAGE_TEXT_SHADOW: ShadowConfig
 TITLE_TEXT_SHADOW: ShadowConfig
 SHELL_PANEL_SHADOW: ShadowConfig
-SCROLLBAR_SHADOW: ShadowConfig
 GROUP_FRAME_SHADOW: ShadowConfig
 RATIO_FRAME_SHADOW: ShadowConfig
 
@@ -119,7 +117,6 @@ def _install_theme_shadow_configs(theme: SettingsThemeSpec) -> None:
     """Replace renderer-facing shadow configs from one resolved ThemeSpec."""
 
     global SPIN_COMBO_SHADOW
-    global LINE_EDIT_SHADOW
     global PILL_BUTTON_SHADOW
     global NAV_TAB_SHADOW
     global BUCKET_CLOSED_SHADOW
@@ -129,7 +126,6 @@ def _install_theme_shadow_configs(theme: SettingsThemeSpec) -> None:
     global PAGE_TEXT_SHADOW
     global TITLE_TEXT_SHADOW
     global SHELL_PANEL_SHADOW
-    global SCROLLBAR_SHADOW
     global GROUP_FRAME_SHADOW
     global RATIO_FRAME_SHADOW
 
@@ -137,7 +133,6 @@ def _install_theme_shadow_configs(theme: SettingsThemeSpec) -> None:
 
     # Entry boxes deliberately share the same crisp input cast as combo/spin
     # shells. There is no separate blurred line-edit visual authority anymore.
-    LINE_EDIT_SHADOW = SPIN_COMBO_SHADOW
 
     PILL_BUTTON_SHADOW = _theme_shadow_config("button.pill", theme)
 
@@ -152,7 +147,6 @@ def _install_theme_shadow_configs(theme: SettingsThemeSpec) -> None:
     PAGE_TEXT_SHADOW = _theme_shadow_config("text.page", theme)
     TITLE_TEXT_SHADOW = _theme_shadow_config("text.title", theme)
     SHELL_PANEL_SHADOW = _theme_shadow_config("shell.panel", theme)
-    SCROLLBAR_SHADOW = _theme_shadow_config("scrollbar", theme)
     GROUP_FRAME_SHADOW = _theme_shadow_config("panel.group", theme)
 
     # ratioFrame intentionally reuses the semantic panel-group cast.
@@ -1436,7 +1430,6 @@ _THEME_UNSUBSCRIBE = subscribe_settings_theme(_refresh_registered_shadows)
 __all__ = [
     "ShadowConfig",
     "SPIN_COMBO_SHADOW",
-    "LINE_EDIT_SHADOW",
     "PILL_BUTTON_SHADOW",
     "NAV_TAB_SHADOW",
     "BUCKET_CLOSED_SHADOW",
@@ -1446,7 +1439,6 @@ __all__ = [
     "PAGE_TEXT_SHADOW",
     "TITLE_TEXT_SHADOW",
     "SHELL_PANEL_SHADOW",
-    "SCROLLBAR_SHADOW",
     "GROUP_FRAME_SHADOW",
     "attach_control_shadow",
     "follow_checked_state",

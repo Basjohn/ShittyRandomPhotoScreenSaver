@@ -86,7 +86,7 @@ def test_every_resume_route_pulses_before_its_fade(frig, route):
     if route == "auto_reason":
         m.rig.engine.pause_owner.set_reason(PAUSE_AUTO_TIME, False)
     else:
-        m.manager._route_space(m.manager.displays[0])                  # the Space route: manual resume
+        m.manager.pause.press_space(m.manager.displays[0])                  # the Space route: manual resume
     fade = m.manager.paused_overlay._fade
     fade._timeline.pause()
     assert m.manager.paused_overlay._pulse is not None
@@ -117,8 +117,8 @@ def _resumed_over_a_renewal(m, monkeypatch, *, waits=True):
     owner, armed = _RenewingOwner(waits), []
     _paused_and_settled(m)
     monkeypatch.setattr(m.manager, "_quick_visualizer_owner", owner, raising=False)
-    monkeypatch.setattr(m.manager, "_apply_visualizer_pause",
-                        lambda state: owner.set_park_reason("paused", bool(state.paused)))
+    monkeypatch.setattr(m.manager.pause, "_pause_visualizer",
+                        lambda: owner.set_park_reason("paused", m.manager.pause.state.paused))
 
     def single_shot(delay_ms, callback, *args):
         handle = SimpleNamespace(delay_ms=delay_ms, fire=lambda: callback(*args), cancelled=False)
@@ -232,13 +232,13 @@ def test_the_strength_and_the_toggle_reach_the_scene(frig):
     m = frig
     store = m.rig.manager
     store.set("accessibility.pause.resume_glow_strength", 100)
-    m.manager.apply_live_hud_presentation(refresh_menus=False)
+    m.manager.look.apply_hud()
     assert {round(float(r.property("pausedGlowStrength")), 2) for r in _roots(m)} == {1.0}
     store.set("accessibility.pause.resume_glow_strength", 20)
-    m.manager.apply_live_hud_presentation(refresh_menus=False)
+    m.manager.look.apply_hud()
     assert {round(float(r.property("pausedGlowStrength")), 2) for r in _roots(m)} == {0.2}
     store.set("accessibility.pause.resume_glow_enabled", False)
-    m.manager.apply_live_hud_presentation(refresh_menus=False)
+    m.manager.look.apply_hud()
     assert {float(r.property("pausedGlowStrength")) for r in _roots(m)} == {0.0}     # the toggle off: absent
 
 
@@ -246,7 +246,7 @@ def _frame(sc, *, enabled: bool, strength: int = 50, overlay: float = 1.0, facto
     store = sc.store
     store.set("accessibility.pause.resume_glow_enabled", enabled)
     store.set("accessibility.pause.resume_glow_strength", strength)
-    sc.manager.apply_live_hud_presentation(refresh_menus=False)
+    sc.manager.look.apply_hud()
     controller = sc.display.unit.runtime.scene_controller
     controller.set_settings_paused_opacity(overlay)
     controller.set_paused_glow_factor(factor)

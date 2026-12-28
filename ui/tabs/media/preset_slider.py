@@ -1,13 +1,11 @@
 """Reusable preset slider for per-visualizer-mode presets.
 
 Provides a compact slider spanning however many named presets a mode
-exposes plus the trailing Custom slot. When Custom is selected, emits a
-signal so the parent can show the Advanced settings container.
+exposes plus the trailing Custom slot.
 
 Usage:
     slider = VisualizerPresetSlider("spectrum")
     slider.preset_changed.connect(on_preset_changed)
-    slider.set_advanced_container(my_settings_widget)
 """
 from __future__ import annotations
 
@@ -37,7 +35,7 @@ from ui.tabs.shared_styles import (
 )
 
 from core.logging.logger import get_logger
-from core.settings.visualizer_drawable import preset_unmet_reason, step_preset_index
+from core.settings.visualizer_drawable import preset_unmet_reason
 from core.settings.visualizer_presets import (
     check_presets_on_disk,
     get_active_preset_index,
@@ -130,8 +128,6 @@ class VisualizerPresetSlider(QWidget):
     def __init__(self, mode: str, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self._mode = mode
-        self._advanced_container: Optional[QWidget] = None
-        self._technical_container: Optional[QWidget] = None
         self._preset_names = get_preset_names(mode)
         self._preset_count = get_preset_count(mode)
         self._custom_index = get_custom_preset_index(mode)
@@ -225,16 +221,6 @@ class VisualizerPresetSlider(QWidget):
         button.setFixedWidth(self._custom_action_btn.width())       # one button size across the row
         self._row.insertWidget(self._row.indexOf(self._custom_action_btn), button)
 
-    def set_advanced_container(self, container: QWidget) -> None:
-        """Register the widget that should show/hide based on preset."""
-        self._advanced_container = container
-        self._update_advanced_visibility()
-
-    def set_technical_container(self, container: QWidget) -> None:
-        """Register the Technical group widget for auto-hide on non-Custom presets."""
-        self._technical_container = container
-        container.setVisible(self._slider.value() == self._custom_index)
-
     def set_preset_index(self, index: int) -> None:
         """Programmatically set the slider to slot ``index`` of the mode's current catalogue, without triggering save.
         A reload its notice has not brought here yet is shown first, so slot and names are always one list's."""
@@ -262,10 +248,6 @@ class VisualizerPresetSlider(QWidget):
 
     def custom_index(self) -> int:
         return self._custom_index
-
-    def cycle_previous(self) -> None:
-        """Move to the previous preset slot (wraps to last slot)."""
-        self._cycle_by(-1)
 
     # ------------------------------------------------------------------
     # Internal
@@ -312,11 +294,6 @@ class VisualizerPresetSlider(QWidget):
         if tab is not None:
             tab._preset_slider_changing = False
 
-    def _cycle_by(self, delta: int) -> None:
-        if self._preset_count <= 0 or not delta:
-            return
-        self._slider.setValue(step_preset_index(self._mode, self._slider.value(), delta, self._preset_count))
-
     def _find_tab(self):
         """Walk up to the shared Visualizer Settings owner."""
         w = self.parent()
@@ -337,10 +314,6 @@ class VisualizerPresetSlider(QWidget):
         is_custom = idx == self._custom_index
         if self._include_starting_view is not None:
             self._include_starting_view.setVisible(is_custom)
-        if self._advanced_container is not None:
-            self._advanced_container.setVisible(is_custom)
-        if self._technical_container is not None:
-            self._technical_container.setVisible(is_custom)
         # Move To Custom: only enabled when on a non-custom preset
         if self._custom_action_btn is not None:
             if is_custom:

@@ -2,7 +2,7 @@
 
 A stored value is frozen, so a transition choice that edited the stored ``transitions`` in place raised: the context
 menu's choice did nothing and the C key's cycle raised mid-saver (Auditor, 19 Dec). These drive both real seams,
-``DisplayManager._handle_quick_context_action("transition", ...)`` and ``engine_handlers.on_cycle_transition`` (with
+``DisplayManager.context_menus.act("transition", ...)`` and ``engine_handlers.on_cycle_transition`` (with
 its fallback's repair and re-read), against a real store over a copy of the frozen saver profile
 (``tests/fixtures/saver_frozen_profile``, never the operator's), whose values are frozen as every reader gets them. No
 window is created.
@@ -50,7 +50,7 @@ def transition_writes(store, monkeypatch):
 def _menu(store, monkeypatch):
     manager = bare_display_manager(settings_manager=store)
     refreshed: list[bool] = []
-    monkeypatch.setattr(manager, "_refresh_all_quick_context_menus", lambda: refreshed.append(True))
+    monkeypatch.setattr(manager.context_menus, "refresh_all", lambda: refreshed.append(True))
     return manager, refreshed
 
 
@@ -68,7 +68,7 @@ def test_a_concrete_choice_in_the_context_menu_is_stored(store, monkeypatch):
     target = _activated_other_than(stored, str(stored.get("type")))
     manager, refreshed = _menu(store, monkeypatch)
 
-    assert manager._handle_quick_context_action(display_unit_double(screen_index=0), "transition", target) is True
+    assert manager.context_menus.act(display_unit_double(screen_index=0), "transition", target) is True
 
     after = store.get("transitions")
     assert after["type"] == target and after["random_always"] is False
@@ -81,7 +81,7 @@ def test_random_in_the_context_menu_is_stored(store, monkeypatch):
     store.set("transitions", {**thaw(store.get("transitions")), "random_always": False})
     manager, refreshed = _menu(store, monkeypatch)
 
-    assert manager._handle_quick_context_action(display_unit_double(screen_index=0), "transition", "Random") is True
+    assert manager.context_menus.act(display_unit_double(screen_index=0), "transition", "Random") is True
 
     assert store.get("transitions")["random_always"] is True
     assert refreshed == [True]
@@ -95,7 +95,7 @@ def test_a_deactivated_choice_is_refused_and_nothing_is_written(store, monkeypat
     stored = store.get("transitions")
     manager, refreshed = _menu(store, monkeypatch)
 
-    assert manager._handle_quick_context_action(display_unit_double(screen_index=0), "transition", target) is False
+    assert manager.context_menus.act(display_unit_double(screen_index=0), "transition", target) is False
 
     assert store.get("transitions") is stored and refreshed == []
 

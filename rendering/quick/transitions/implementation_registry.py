@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from dataclasses import dataclass
 from importlib import import_module
 
@@ -154,18 +154,6 @@ _BY_ID = {descriptor.transition_id: descriptor for descriptor in _IMPLEMENTATION
 def iter_quick_transition_implementations(
 ) -> tuple[QuickTransitionImplementationDescriptor, ...]:
     return _IMPLEMENTATIONS
-
-
-def canonical_enabled_transition_ids(values: Iterable[object]) -> frozenset[str]:
-    enabled: set[str] = set()
-    for value in values:
-        descriptor = get_transition_descriptor_for_runtime_identity(value)
-        if descriptor is None:
-            raise ValueError(f"unknown canonical transition: {value!r}")
-        if not is_transition_available(descriptor.setting_name):
-            continue
-        enabled.add(descriptor.stable_id)
-    return frozenset(enabled)
 
 
 #: The modules the renderer classes' modules still import (shared by them, leaves first), so the idle warm-up imports

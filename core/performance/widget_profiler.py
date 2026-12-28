@@ -20,7 +20,6 @@ from core.logging.tags import TAG_WIDGET_PERF
 
 __all__ = [
     "widget_timer_sample",
-    "widget_paint_sample",
     "record_widget_timer_result",
     "record_widget_paint_result",
     "flush_widget_perf_metrics",
@@ -119,15 +118,6 @@ def widget_timer_sample(
     """Context manager that records a timer callback duration."""
 
     return _WidgetPerfContext(widget, metric_name, "timer", interval_ms)
-
-
-def widget_paint_sample(
-    widget: object,
-    metric_name: str,
-) -> _WidgetPerfContext:
-    """Context manager that records a paint event duration."""
-
-    return _WidgetPerfContext(widget, metric_name, "paint")
 
 
 def record_widget_timer_result(

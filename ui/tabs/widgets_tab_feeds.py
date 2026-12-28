@@ -97,12 +97,6 @@ def feed_attr(widget_id: str, name: str) -> str:
     return f"{feed_settings_attr_stem(widget_id)}_{name}"
 
 
-def feed_slot_attr(slot: int, name: str) -> str:
-    """Tab attribute of one CUSTOM slot's control, e.g. ``feeds_custom2_url``."""
-
-    return feed_attr(feed_slot_widget_id(slot), name)
-
-
 def news_provider_attr(widget_id: str, provider_id: str) -> str:
     return feed_attr(widget_id, f"provider_{provider_id}")
 
@@ -723,7 +717,6 @@ __all__ = [
     "build_feeds_ui",
     "feed_attr",
     "feed_card_bucket_key",
-    "feed_slot_attr",
     "feed_slot_widget_id",
     "load_feeds_settings",
     "news_provider_attr",

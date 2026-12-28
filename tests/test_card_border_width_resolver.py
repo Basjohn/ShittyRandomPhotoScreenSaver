@@ -55,9 +55,9 @@ def _family_binder_width(qt_app, widgets: dict) -> float:
 
 
 def _games_you_follow_width(_qt_app, widgets: dict) -> float:
-    from rendering.quick.widgets.games_you_follow import followed_card_style
+    from rendering.quick.widgets.games_you_follow import followed_visual_style
 
-    return float(followed_card_style(widgets).border_width)
+    return float(followed_visual_style(widgets).card_style.border_width)
 
 
 def _system_audio_osd_width(_qt_app, widgets: dict) -> float:
@@ -96,7 +96,7 @@ def _visualizer_card_width(_qt_app, widgets: dict, monkeypatch) -> float:
     manager = _manager("Center")
     manager._widgets_config_snapshot.update(widgets)
     with pytest.raises(_CapturedCard):
-        manager._construct_quick_visualizer_owner_on(_live_unit(0))
+        manager.visualizer_admission.construct_on(_live_unit(0))
     return float(captured["border_width"])
 
 

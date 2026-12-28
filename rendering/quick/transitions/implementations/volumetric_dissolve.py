@@ -133,7 +133,6 @@ class QuickVolumetricDissolveRenderer(NativeScenePasses):
     # The photographs each program reads (bind_frame binds them); the copies' samplers are bound in the sources, the
     # quad's values are in each program's pass block and the rest in the frame block.
     _BACKDROP_SAMPLERS = ("uOldTex", "uNewTex")
-    _PARTICLE_SAMPLERS = ("uOldTex",)
 
 
 def create_transition_renderer() -> QuickVolumetricDissolveRenderer:

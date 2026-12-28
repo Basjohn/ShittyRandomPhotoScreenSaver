@@ -81,9 +81,9 @@ def test_a_retired_display_generation_leaves_no_qt_object_to_the_collector(frig)
     with QtGarbageCensus() as census:
         manager = _fresh_start(frig)
         assert manager.displays
-        manager._watch_prepared_step_inputs()                  # what a Visualizer's admission starts
-        manager._drop_quick_visualizer_preparation()
-        manager._watch_prepared_step_inputs()
+        manager.visualizer_next_steps.begin()                  # what a Visualizer's admission starts
+        manager.visualizer_next_steps.end()
+        manager.visualizer_next_steps.begin()
         _retire_manager(frig.app, manager)
         frig.fresh.remove(manager)
         del manager                                            # the engine drops its reference; the end is not delivered
@@ -218,15 +218,15 @@ def test_a_retired_display_generation_ends_on_the_main_thread(frig):  # noqa: F8
     from PySide6.QtQml import QQmlComponent
 
     manager, ends = _fresh_start(frig), {}
-    manager._watch_prepared_step_inputs()
-    manager._prepare_quick_visualizer_next_steps()
+    manager.visualizer_next_steps.begin()
+    manager.visualizer_next_steps.prepare()
     factory = manager._quick_scene_factory
     components = [value for value in vars(factory).values() if isinstance(value, QQmlComponent)]
     components += factory._ordinary_widget_family_components.values()
     assert len(components) > 3
     watched = {"manager": manager, "warm reporter": manager.transition_warmup,
-               "inputs watch": manager._prepared_step_inputs_watch[0],
-               "countdown": manager._quick_visualizer_settle_edge, "factory": factory, "engine": factory._engine}
+               "inputs watch": manager.visualizer_next_steps.watch[0],
+               "countdown": manager.visualizer_next_steps.countdown, "factory": factory, "engine": factory._engine}
     watched.update((f"component {index}", component) for index, component in enumerate(components))
     watched.update((f"runtime {unit.screen_index}", unit.runtime) for unit in manager.displays)
     for name, obj in watched.items():

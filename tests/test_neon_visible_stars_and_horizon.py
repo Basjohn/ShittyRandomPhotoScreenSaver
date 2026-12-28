@@ -22,7 +22,7 @@ def _fresh_beat_choices():
 
 def _view(turn=.016, tilt=.05, **pose):
     """A shared-camera view looking almost level, so the upper card is sky."""
-    from rendering.gl_programs.neon_lake_basin_program import orbit_view
+    from tests._neon_view import orbit_view
     return orbit_view(turn, tilt, FIELD, **pose)
 
 

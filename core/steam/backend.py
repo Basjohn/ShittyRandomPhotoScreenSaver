@@ -103,7 +103,6 @@ SOURCE_EVIDENCE: dict[SteamSourceId, SteamSourceEvidence] = {
         status=SteamSourceStatus.CONDITIONAL,
         endpoint="ISteamNews/GetNewsForApp/v2",
         requires_user_key=False,
-        public_without_key=True,
         notes=("Public app-specific news; not a personalized library-wide update feed.",),
     ),
     SteamSourceId.GAMES_FOLLOWED: SteamSourceEvidence(
@@ -111,7 +110,6 @@ SOURCE_EVIDENCE: dict[SteamSourceId, SteamSourceEvidence] = {
         status=SteamSourceStatus.CONDITIONAL,
         endpoint="IStoreService/GetGamesFollowed/v1",
         requires_user_key=False,
-        public_without_key=True,
         notes=("Only SteamID is listed in endpoint metadata; actual access and response shape must pass G0 live probe.",),
     ),
     SteamSourceId.SINGLE_GAME_PLAYTIME: SteamSourceEvidence(

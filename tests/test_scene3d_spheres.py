@@ -13,6 +13,7 @@ from OpenGL import GL as gl
 
 from rendering.gl_programs import scene3d_spheres as spheres
 from tools.gl_reference.gl_resources import delete_program
+from tests import _scene3d_maths as maths
 
 pytestmark = pytest.mark.qt
 
@@ -123,10 +124,10 @@ def _cpu_ids(items):
     for y in range(HEIGHT):
         for x in range(WIDTH):
             ndc = ((x + 0.5) / WIDTH * 2 - 1, (y + 0.5) / HEIGHT * 2 - 1)
-            ray = spheres._normalize((ndc[0] * t * WIDTH / HEIGHT, ndc[1] * t, -1.0))
+            ray = maths._normalize((ndc[0] * t * WIDTH / HEIGHT, ndc[1] * t, -1.0))
             best, nearest = 0, float("inf")
             for index, (centre, radius, _blur) in enumerate(items):
-                hit, near, _far = spheres.scene3d_sphere_ray(ray, centre, radius)
+                hit, near, _far = maths.scene3d_sphere_ray(ray, centre, radius)
                 if hit and 0 < near < nearest:
                     best, nearest = index + 1, near
             ids[y, x] = best

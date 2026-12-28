@@ -229,13 +229,13 @@ def test_menu_contract_is_real_source_not_baked_preset():
     root = Path(__file__).resolve().parents[1]
     source = (root / "rendering/quick/context_menu.py").read_text(encoding="utf-8")
     engine = (root / "engine/screensaver_engine.py").read_text(encoding="utf-8")
-    manager = (root / "engine/display_manager.py").read_text(encoding="utf-8")
+    menus = (root / "engine/context_menus.py").read_text(encoding="utf-8")
     assert 'QuickContextMenuEntry("ban_image",' in source
     assert 'QuickContextMenuEntry("clear_image_bans",' in source
     assert '"ban_image_requested"' in engine
     assert '"clear_image_bans_requested"' in engine
-    assert 'if action == "ban_image":' in manager
-    assert 'if action == "clear_image_bans":' in manager
+    assert 'case "ban_image":' in menus
+    assert 'case "clear_image_bans":' in menus
 
 
 @pytest.mark.parametrize("damage", ["stale_build_copy", "no_build_copy", "sibling_not_its_manifest",

@@ -15,6 +15,7 @@ from PySide6.QtGui import QKeyEvent, QMouseEvent
 
 from core.settings import SettingsManager
 from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+from engine.display_connections import pass_input
 from rendering.quick.ctrl_coordinator import SharedCtrlCoordinator
 from rendering.quick.display_unit import create_quick_display_unit
 from rendering.quick.scene_controller import QuickSceneFactory
@@ -58,7 +59,7 @@ def stage(qt_app, tmp_path, monkeypatch, request):
     manager = bare_display_manager(
         _quick_visualizer_owner=visualizer, _quick_visualizer_unit=unit, _runtime_generation=719,
         _widgets_config_snapshot=widgets, settings_manager=settings,
-        _refresh_all_quick_context_menus=lambda: None)
+        context_menus=dict(refresh_all=lambda: None))
     manager.visualizer_edit_frame.refresh = lambda *a: None
     _configure_visualizer(visualizer, playing=True)
     visualizer.configure_committed_layout(local_rect=(220., 180., 480., 210.), viewport_extent=(160., 90.))
@@ -68,7 +69,7 @@ def stage(qt_app, tmp_path, monkeypatch, request):
     for signal, callback in [('view_orbit_requested', manager.visualizer_view.orbit),
                              ('view_orbit_finished', manager.visualizer_view.save)]:
         getattr(unit.runtime, signal).connect(
-            lambda *args, cb=callback: manager._route_quick_visualizer_input(unit, cb, *args))
+            lambda *args, cb=callback: pass_input(manager, unit, cb, *args))
     unit.runtime.input_controller.view_orbit_rates_changed.connect(lambda *args: rates.append(args))
     unit.runtime.input_controller.set_interaction_mode_enabled(True)
     # The production mode-capability projection (startup, replacement binds and mode edges).

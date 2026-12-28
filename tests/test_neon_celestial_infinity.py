@@ -4,7 +4,7 @@ import math
 import pytest
 
 from rendering.gl_programs.neon_celestial import CELESTIAL_DISTANCE, CELESTIAL_REFERENCE, celestial_placement
-from rendering.gl_programs.neon_lake_basin_program import orbit_view
+from tests._neon_view import orbit_view
 
 FIELD = (0.0, 0.0, 1600.0, 900.0)
 

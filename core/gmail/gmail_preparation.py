@@ -68,7 +68,6 @@ def _email_to_cache_dict(email: EmailMetadata) -> dict[str, Any]:
         "rfc822_message_id": email.rfc822_message_id,
         "gmail_thread_id": email.gmail_thread_id,
         "gmail_message_id": email.gmail_message_id,
-        "open_url": email.open_url,
     }
 
 
@@ -96,7 +95,6 @@ def _email_from_cache_dict(data: Any) -> Optional[EmailMetadata]:
             rfc822_message_id=data.get("rfc822_message_id"),
             gmail_thread_id=data.get("gmail_thread_id"),
             gmail_message_id=data.get("gmail_message_id"),
-            open_url=data.get("open_url"),
         )
     except (KeyError, ValueError, TypeError) as exc:
         logger.warning("[GMAIL] Failed to deserialize cached email: %s", exc)

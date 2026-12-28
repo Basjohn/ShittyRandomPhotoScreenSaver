@@ -92,7 +92,7 @@ from rendering.quick.widgets.host import OverlayWidgetGeometry
 from widgets.spotify_visualizer.render_state import CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
 from rendering.quick.visualizer_admission import (
     requested_visualizer_screen_index,
-    resolve_quick_visualizer_owner_unit,
+    unit_for_visualizer,
 )
 from rendering.quick.widgets.authored_layout_projection import (
     ProjectedPlacement,
@@ -250,10 +250,10 @@ class ArrangeModel:
             # ALL selects the first participating display.
             requested = requested_visualizer_screen_index(route)
             participants = [
-                SimpleNamespace(screen_index=int(display.monitor_route) - 1, participating=True, display=display)
+                SimpleNamespace(screen_index=int(display.monitor_route) - 1, display=display)
                 for display in self.displays if str(display.monitor_route).isdigit()
             ]
-            chosen = resolve_quick_visualizer_owner_unit(requested, participants)
+            chosen = unit_for_visualizer(requested, participants)
             return (chosen.display,) if chosen is not None else ()
         route = str(route)
         if route.strip().upper() == "ALL":

@@ -325,8 +325,6 @@ def test_the_settings_slider_keeps_a_stored_preset_shown_and_steps_over_the_rest
         slider._slider.setValue(1)
         slider._slider.setValue(0)                                            # the left end is one it cannot draw
         assert slider.preset_index() == 1
-        slider.cycle_previous()                                               # wraps past it to Custom
-        assert slider.preset_index() == slider.custom_index()
         assert set(chosen) <= {1, 3, slider.custom_index()}
     finally:
         slider.deleteLater()

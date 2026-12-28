@@ -240,8 +240,6 @@ OverlayWidget {
         Math.abs(Number(mediaModel.customArtworkXOffset || 0.0)) <= childPlacementEpsilon
     readonly property bool seekOnAuthoredRail:
         Math.abs(Number(mediaModel.customSeekXOffset || 0.0)) <= childPlacementEpsilon
-    readonly property bool transportOnAuthoredRail:
-        Math.abs(Number(mediaModel.customTransportXOffset || 0.0)) <= childPlacementEpsilon
     readonly property bool muteOnAuthoredRail: childOnAuthoredRail(
         mediaRoot.childOffsetX("mute_button"), mediaRoot.childOffsetY("mute_button")
     )
@@ -259,9 +257,6 @@ OverlayWidget {
     readonly property real canonicalArtworkWidth:
         mediaModel.artworkSize * 0.85 * 0.85
     readonly property real canonicalVolumeTrackWidth: 18.0
-    readonly property real canonicalVolumeTrackHeight: Math.max(
-        1.0, canonicalPreferredHeight - 2.0 * mediaRoot.cardPadding - 12.0
-    )
     // Use the very same authored outer Y extent as the card. The former
     // canonical-only height left the volume rail stranded when the parent
     // was stretched or compressed vertically.
@@ -332,10 +327,6 @@ OverlayWidget {
         if (height <= 0.0)
             return 0.0
         return Math.max(0.0, Math.min(1.0, 1.0 - y / height))
-    }
-
-    function seekFractionAt(x, width) {
-        return progressTrack.fractionAt(x, width)
     }
 
     readonly property int visibleSectionCount: 1

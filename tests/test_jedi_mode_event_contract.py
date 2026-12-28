@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from core.settings.defaults_snapshot_builder import build_defaults_snapshot, build_sst_defaults_document  # canonical defaults, in memory
+from core.settings.defaults_snapshot_builder import build_defaults_snapshot
 
 import ast
 import json

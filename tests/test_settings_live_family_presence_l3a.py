@@ -294,7 +294,7 @@ def test_a_live_instance_enable_equals_a_fresh_start(frig):
 def test_negative_control_a_close_that_skips_the_admission_differs_from_a_fresh_start(frig):
     m = frig
     _start_without_the_instance(m)
-    m.monkeypatch.setattr(type(m.manager), "_reconcile_live_families", lambda self: None)
+    m.monkeypatch.setattr(type(m.manager.renewal), "_renew_cards", lambda self, units: None)
     _session(m, _SWITCH, True)
     _close(m.rig)
     with pytest.raises(AssertionError):
@@ -410,7 +410,7 @@ def test_a_live_disable_leaves_nothing_of_the_family_and_equals_a_fresh_start(fr
     assert all(p is not None for w in widget_ids for p in _bound(m, w))
     # Establish a real per-instance appearance baseline first; without this the presented-input release check
     # was vacuous because a fresh bind keeps only its shared baseline, not these per-instance records.
-    m.manager.apply_live_family_appearance(widget_ids=widget_ids)
+    m.manager.look.apply_to_cards(widget_ids=widget_ids)
     assert all(widget_id in unit.presenter._binder._presented_inputs
                for unit in m.manager.displays for widget_id in widget_ids)
     _session(m, key, value)
@@ -424,7 +424,7 @@ def test_mixed_retire_and_admit_removes_old_inputs_before_building_the_replaceme
     from rendering.quick.display_presenter import QuickDisplayPresenter
 
     m = frig
-    m.manager.apply_live_family_appearance(widget_ids=("clock2",))
+    m.manager.look.apply_to_cards(widget_ids=("clock2",))
     assert all("clock2" in unit.presenter._binder._presented_inputs for unit in m.manager.displays)
     admitted = []
     real = QuickDisplayPresenter.admit_live_family_widgets
@@ -451,7 +451,7 @@ def test_mixed_retire_and_admit_removes_old_inputs_before_building_the_replaceme
 
 def test_negative_control_the_presence_stage_skipped_keeps_the_family_under_a_store_that_names_none(frig):
     m = frig
-    m.monkeypatch.setattr(type(m.manager), "_reconcile_live_families", lambda self: None)
+    m.monkeypatch.setattr(type(m.manager.renewal), "_renew_cards", lambda self, units: None)
     _session(m, "widgets.media.enabled", False)
     _close(m.rig)
     assert "family" in _remains(m, "media")
@@ -520,15 +520,15 @@ def test_negative_control_a_swallowed_refusal_keeps_the_old_presence_under_the_s
 
     m = frig
     m.monkeypatch.setattr(QuickDisplayPresenter, "retire_live_family_widget", lambda self, widget_id: True)
-    real = type(m.manager).renew_live_presentation
+    real = type(m.manager.renewal).renew
 
     def _swallowing(self, fade):
         try:
             return real(self, fade)          # the retirement that kept the old instances makes the readmission refuse
         except Exception:
-            return ()
+            return False
 
-    m.monkeypatch.setattr(type(m.manager), "renew_live_presentation", _swallowing)
+    m.monkeypatch.setattr(type(m.manager.renewal), "renew", _swallowing)
     _session(m, "widgets.media.enabled", False)
     _close(m.rig)
     assert m.rig.stops == [] and "family" in _remains(m, "media")      # the ruling's forbidden end state

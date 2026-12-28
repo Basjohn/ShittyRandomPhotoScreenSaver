@@ -21,8 +21,6 @@ from . import edge_field as ef
 from . import propagation_field as pf
 from .propagation_field import _portable_seed
 
-#: The edge field's stages' pack stems, in the owner's order (``EDGE_FIELD_PROGRAMS``).
-EDGE_FIELD_PACKS = tuple(key for key, _source in ef.EDGE_FIELD_PROGRAMS)
 PROPAGATION_RELAX_FORWARD = "propagation_relax_forward"
 PROPAGATION_RELAX_BACK = "propagation_relax_back"
 PROPAGATION_EXTENT = "propagation_extent"
@@ -185,6 +183,6 @@ def propagation_recipe(name: str, seed_layout: Scene3DBlockLayout, pixel_size: t
     return b.recipe(None, [(newest, arrival), ("extent", extent)])
 
 
-__all__ = ["EDGE_FIELD_PACKS", "NativeFieldRecipe", "PROPAGATION_EXTENT", "PROPAGATION_RELAX_BACK",
+__all__ = ["NativeFieldRecipe", "PROPAGATION_EXTENT", "PROPAGATION_RELAX_BACK",
            "PROPAGATION_RELAX_FORWARD", "edge_field_recipe", "edge_field_sources", "propagation_recipe",
            "propagation_seed_source", "propagation_seed_stem", "propagation_sources"]

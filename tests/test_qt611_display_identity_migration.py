@@ -5,7 +5,7 @@ import pytest
 from PySide6.QtCore import QRect
 
 from core.settings.default_settings import DEFAULT_SETTINGS
-from core.widget_product_actions import update_clock_display_mode_override
+from engine.clock_mode import with_clock_mode
 from rendering.custom_layout_contract import (
     canonicalize_screen_layout_bucket,
     get_screen_layout_entries_for_screen,
@@ -117,13 +117,10 @@ def test_arrange_reads_and_commits_the_same_box_and_migrates_all_face_variants()
 def test_clock_action_retires_old_override_key_without_changing_other_displays():
     value = widgets()
     value["clock"]["display_mode_overrides"]["screen:other"] = "analog"
-    updated, changed = update_clock_display_mode_override(value, widget_id="clock", display_identity=CANONICAL,
-                                                          normalized_mode="digital")
-    assert changed
-    assert updated["clock"]["display_mode_overrides"] == {CANONICAL: "digital", "screen:other": "analog"}
-    assert value["clock"]["display_mode_overrides"][OLD] == "digital"
-    assert not update_clock_display_mode_override(updated, widget_id="clock", display_identity=CANONICAL,
-                                                  normalized_mode="digital")[1]
+    stored = value["clock"]["display_mode_overrides"]
+    updated = with_clock_mode(stored, CANONICAL, "digital")
+    assert updated == {CANONICAL: "digital", "screen:other": "analog"} and stored[OLD] == "digital"
+    assert with_clock_mode(updated, CANONICAL, "digital") is None
 
 
 def test_serialless_quick_keys_migrate_encoding_without_guessing_identity():

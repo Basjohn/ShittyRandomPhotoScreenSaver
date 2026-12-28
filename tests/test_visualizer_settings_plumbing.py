@@ -1589,10 +1589,6 @@ class TestVisualizerModeEnum:
         from widgets.spotify_visualizer.audio_worker import VisualizerMode
         assert hasattr(VisualizerMode, "BUBBLE")
 
-    def test_bubble_in_shader_registry(self):
-        from widgets.spotify_visualizer.shaders import _ALL_SHADER_FILES
-        assert "bubble" in _ALL_SHADER_FILES
-
 
 # ==========================================================================
 # 11. Preset repair sanitization + migrations

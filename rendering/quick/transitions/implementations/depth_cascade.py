@@ -87,7 +87,6 @@ class QuickDepthCascadeRenderer(NativeScenePasses):
 
     # The photographs bind_frame binds (units 0 and 1; the cards read only the old); every other value is in the
     # programs' pass blocks.
-    _CARD_SAMPLERS = ("uOldTex", "uNewTex")
 
 
 def create_transition_renderer() -> QuickDepthCascadeRenderer:

@@ -41,7 +41,7 @@ def _steppable_modes():
 
 
 def _click(manager: SettingsManager, mode: str, direction: int):
-    """What the click resolves itself (``DisplayManager._request_quick_visualizer_preset_change``'s own path)."""
+    """What the click resolves itself (``VisualizerChange.request_preset``'s own path)."""
     target = resolve_next_visualizer_runtime_preset(
         manager.get("widgets.spotify_visualizer"), manager.get(VISUALIZER_CUSTOM_STORAGE_KEY, {}), mode=mode,
         direction=direction, normalize_section=manager.prepare_visualizer_section_for_write)
@@ -252,9 +252,9 @@ def _saver(store: SettingsManager, mode: str):
     compute = _InlineCompute()
     manager = bare_display_manager(_quick_visualizer_owner=owner.double, settings_manager=store,
                                    _thread_manager=compute)
-    manager._refresh_all_quick_context_menus = lambda: None
+    manager.context_menus.refresh_all = lambda: None
     manager.visualizer_edit_frame.refresh = lambda: None
-    manager._announce_quick_visualizer_activation_to_takeover = lambda: None
+    manager.visualizer_change._tell_takeover = lambda: None
     return manager, owner, compute
 
 
@@ -264,7 +264,7 @@ def test_the_click_after_an_activation_takes_its_prepared_step_and_resolves_noth
     expected, _activation, _model = _click(_manager(tmp_path, mode), mode, 1)
     manager, owner, compute = _saver(store, mode)
 
-    manager._prepare_quick_visualizer_next_steps()
+    manager.visualizer_next_steps.prepare()
     assert compute.submitted == ["visualizer_next_click"]
     from core.settings import visualizer_runtime_preset_cycle as cycle_module
 
@@ -273,7 +273,7 @@ def test_the_click_after_an_activation_takes_its_prepared_step_and_resolves_noth
     monkeypatch.setattr(cycle_module, "resolve_next_visualizer_runtime_preset", no_resolve)
     monkeypatch.setattr(activation_module, "resolve_visualizer_mode_activation", no_resolve)
 
-    assert manager._request_quick_visualizer_preset_change(1) is True
+    assert manager.visualizer_change.request_preset(1) is True
     [request] = owner.requests
     assert request["resolved_activation"].preset_index == expected.target_index
     owner.complete()                                                     # persisted, then the next click prepared
@@ -287,7 +287,7 @@ def test_a_click_with_nothing_prepared_resolves_as_before(tmp_path, qt_app):
     store = _manager(tmp_path, mode)
     expected, _activation, _model = _click(_manager(tmp_path, mode), mode, -1)
     manager, owner, _compute = _saver(store, mode)
-    assert manager._request_quick_visualizer_preset_change(-1) is True
+    assert manager.visualizer_change.request_preset(-1) is True
     [request] = owner.requests
     assert request["resolved_activation"].preset_index == expected.target_index
 
@@ -297,7 +297,7 @@ def test_the_preparation_starts_once_the_activation_has_presented_its_settling_f
     it waits for the settling frames, and a new activation meanwhile starts the count again."""
     from PySide6.QtCore import QCoreApplication, QObject, Signal
 
-    from engine.display_manager import _NEXT_CLICK_SETTLE_FRAMES
+    from engine.visualizer_next_steps import SETTLE_FRAMES
 
     class _Window(QObject):
         frameSwapped = Signal()
@@ -311,15 +311,15 @@ def test_the_preparation_starts_once_the_activation_has_presented_its_settling_f
     manager, _owner, compute = _saver(_manager(tmp_path, mode), mode)
     window = _Window()
     manager._quick_visualizer_unit = SimpleNamespace(runtime=SimpleNamespace(window=window))
-    manager._prepare_quick_visualizer_next_steps()
-    present(_NEXT_CLICK_SETTLE_FRAMES - 1)
+    manager.visualizer_next_steps.prepare()
+    present(SETTLE_FRAMES - 1)
     assert compute.submitted == []
-    manager._prepare_quick_visualizer_next_steps()                     # another activation: the count starts over
-    present(_NEXT_CLICK_SETTLE_FRAMES - 1)
+    manager.visualizer_next_steps.prepare()                     # another activation: the count starts over
+    present(SETTLE_FRAMES - 1)
     assert compute.submitted == []
     present(1)
     assert compute.submitted == ["visualizer_next_click"]
-    present(_NEXT_CLICK_SETTLE_FRAMES)                                  # and the edge is disarmed after it
+    present(SETTLE_FRAMES)                                  # and the edge is disarmed after it
     assert compute.submitted == ["visualizer_next_click"]
 
 
@@ -345,27 +345,27 @@ def _present(window, count):
 
 
 def test_a_settings_write_prepares_again_once_the_window_settles(tmp_path, qt_app):
-    from engine.display_manager import _NEXT_CLICK_SETTLE_FRAMES
+    from engine.visualizer_next_steps import SETTLE_FRAMES
 
     manager, _owner, compute, window = _counting_saver(tmp_path)
-    manager.visualizer_settings_written()
+    manager.visualizer_next_steps.settings_written()
     QCoreApplication_process()
-    _present(window, _NEXT_CLICK_SETTLE_FRAMES)
+    _present(window, SETTLE_FRAMES)
     assert compute.submitted == ["visualizer_next_click"]
 
 
 def test_an_ended_admission_or_a_retired_manager_never_prepares(tmp_path, qt_app):
-    from engine.display_manager import _NEXT_CLICK_SETTLE_FRAMES
+    from engine.visualizer_next_steps import SETTLE_FRAMES
 
     manager, _owner, compute, window = _counting_saver(tmp_path)
-    manager._prepare_quick_visualizer_next_steps()
-    manager._drop_quick_visualizer_preparation()                       # the admission ends: the count is dropped
-    _present(window, _NEXT_CLICK_SETTLE_FRAMES)
-    assert compute.submitted == [] and not manager._quick_visualizer_settle_edge.armed
+    manager.visualizer_next_steps.prepare()
+    manager.visualizer_next_steps.end()                       # the admission ends: the count is dropped
+    _present(window, SETTLE_FRAMES)
+    assert compute.submitted == [] and not manager.visualizer_next_steps.countdown.armed
     manager, _owner, compute, window = _counting_saver(tmp_path)
-    manager._prepare_quick_visualizer_next_steps()
+    manager.visualizer_next_steps.prepare()
     manager._retired = True
-    _present(window, _NEXT_CLICK_SETTLE_FRAMES)
+    _present(window, SETTLE_FRAMES)
     assert compute.submitted == []
 
 
@@ -373,7 +373,7 @@ def test_with_no_window_the_preparation_starts_at_once(tmp_path, qt_app):
     mode = _steppable_modes()[0]
     manager, _owner, compute = _saver(_manager(tmp_path, mode), mode)
     manager._quick_visualizer_unit = None
-    manager._prepare_quick_visualizer_next_steps()
+    manager.visualizer_next_steps.prepare()
     assert compute.submitted == ["visualizer_next_click"]
 
 
@@ -389,7 +389,7 @@ def test_every_mode_a_click_may_ask_for_is_loaded_after_the_steps_the_next_one_f
     manager, _owner, compute = _saver(_manager(tmp_path, mode), mode)
     monkeypatch.setattr(native_route, "load_ahead", lambda modes, pool: asked.append((list(modes), pool, list(compute.submitted))))
     manager._quick_visualizer_unit = None
-    manager._prepare_quick_visualizer_next_steps()
+    manager.visualizer_next_steps.prepare()
     QCoreApplication.processEvents()
     [(names, pool, before)] = asked
     assert pool is compute and before == ["visualizer_next_click"]
@@ -435,8 +435,8 @@ def _orbit_saver(tmp_path):
     store = _manager(tmp_path, mode)
     manager, owner, compute = _saver(store, mode)
     manager._quick_visualizer_unit = None                             # no window: a request prepares at once
-    manager._watch_prepared_step_inputs()
-    manager._prepare_quick_visualizer_next_steps()
+    manager.visualizer_next_steps.begin()
+    manager.visualizer_next_steps.prepare()
     assert compute.submitted == ["visualizer_next_click"]
     return mode, store, manager, owner, compute
 
@@ -466,7 +466,7 @@ def test_an_orbit_save_prepares_again_so_the_next_click_resolves_nothing(tmp_pat
         raise AssertionError("the click resolved its step on the GUI thread")
     monkeypatch.setattr(cycle_module, "resolve_next_visualizer_runtime_preset", no_resolve)
     monkeypatch.setattr(activation_module, "resolve_visualizer_mode_activation", no_resolve)
-    assert manager._request_quick_visualizer_preset_change(1) is True and owner.requests
+    assert manager.visualizer_change.request_preset(1) is True and owner.requests
 
 
 def test_a_silent_route_write_or_a_custom_presets_write_prepares_again(tmp_path, qt_app):
@@ -490,12 +490,12 @@ def test_another_widgets_write_settings_open_or_an_ended_admission_never_prepare
     store.set("widgets.clock.enabled", not store.get("widgets.clock.enabled", True))
     QCoreApplication_process()
     assert compute.submitted == ["visualizer_next_click"]             # not the Visualizer's inputs
-    manager._pause_state = SimpleNamespace(reasons={PAUSE_SETTINGS_SESSION})
+    manager.pause.state = SimpleNamespace(reasons={PAUSE_SETTINGS_SESSION})
     _orbit_save(store, mode)
     QCoreApplication_process()
     assert compute.submitted == ["visualizer_next_click"]             # parked: the exit's new owner prepares
-    manager._pause_state = SimpleNamespace(reasons=set())
-    manager._drop_quick_visualizer_preparation()                       # the admission ends: the watch goes
+    manager.pause.state = SimpleNamespace(reasons=set())
+    manager.visualizer_next_steps.end()                       # the admission ends: the watch goes
     _orbit_save(store, mode)
     QCoreApplication_process()
-    assert compute.submitted == ["visualizer_next_click"] and manager._prepared_step_inputs_watch is None
+    assert compute.submitted == ["visualizer_next_click"] and manager.visualizer_next_steps.watch is None

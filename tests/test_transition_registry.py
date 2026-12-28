@@ -5,7 +5,6 @@ from rendering.transition_registry import (
     canonicalize_transition_name,
     get_cycle_transition_names,
     get_transition_descriptor_for_runtime_identity,
-    get_hw_accel_transition_names,
     get_transition_setting_names,
     is_transition_available_for_hw,
     iter_transition_descriptors,
@@ -32,8 +31,6 @@ def test_engine_cycle_list_comes_from_transition_registry() -> None:
 
 
 def test_transition_registry_hw_gating_metadata_is_queryable() -> None:
-    hw_names = set(get_hw_accel_transition_names())
-    assert "Burn" in hw_names
     assert is_transition_available_for_hw("Crossfade", False) is True
     assert is_transition_available_for_hw("Burn", False) is False
 

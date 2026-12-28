@@ -147,7 +147,8 @@ def build_reddit_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.reddit_exit_on_click = QCheckBox("Exit Screensaver When Reddit Links Are Opened")
     tab.reddit_exit_on_click.setProperty("circleIndicator", True)
     tab.reddit_exit_on_click.setToolTip(
-        "When enabled, clicking a Reddit link will exit the screensaver and open the link in your browser."
+        "On: a click opens the link in your browser and ends the screensaver.\n"
+        "Off: the screensaver stays, so you can open several links and read them later."
     )
     tab.reddit_exit_on_click.setChecked(tab._default_bool('reddit', 'exit_on_click'))
     tab.reddit_exit_on_click.stateChanged.connect(tab._save_settings)

@@ -1,5 +1,5 @@
 """Shared optics for transparent 3D surfaces (§4A G3B): exact Fresnel, thin-film interference, refraction through a
-sphere. Import-safe GLSL plus CPU mirrors (no GL).
+sphere. Import-safe GLSL (no GL).
 
 * ``sceneFresnelDielectric(cosIncident, eta)``: the exact unpolarised Fresnel reflectance at a smooth interface,
   ``eta`` = outside index / inside index along the incident ray (water into air is 1.33). Past the critical angle the
@@ -33,10 +33,6 @@ sphere. Import-safe GLSL plus CPU mirrors (no GL).
   A consumer looks each direction up in its scene (a ``SceneProbe``), or evaluates a positional source there.
 """
 from __future__ import annotations
-
-import math
-
-Vec3 = tuple[float, float, float]
 
 # Seven wavelengths (nm) and their smooth RGB weights (each column sums to one over the samples).
 _WAVELENGTHS = (440.0, 480.0, 520.0, 560.0, 600.0, 640.0, 680.0)
@@ -162,116 +158,4 @@ vec3 sceneSpherePaths(vec3 ray, vec3 normal, float eta, out vec3 reflected, out 
 """ % (", ".join(f"{w:.1f}" for w in _WAVELENGTHS), ", ".join(f"vec3({r:.2f}, {g:.2f}, {b:.2f})" for r, g, b in _WEIGHTS))
 
 
-def scene3d_fresnel_dielectric(cos_incident: float, eta: float) -> float:
-    """CPU mirror of ``sceneFresnelDielectric``."""
-    c = max(0.0, min(1.0, cos_incident))
-    sin_t2 = eta * eta * (1.0 - c * c)
-    if sin_t2 >= 1.0:
-        return 1.0
-    cos_t = math.sqrt(1.0 - sin_t2)
-    rs = (eta * c - cos_t) / max(eta * c + cos_t, 1e-6)
-    rp = (c - eta * cos_t) / max(c + eta * cos_t, 1e-6)
-    return 0.5 * (rs * rs + rp * rp)
-
-
-def scene3d_thin_film(cos_incident: float, thickness_nm: float, film_ior: float, outside_ior: float) -> Vec3:
-    """CPU mirror of ``sceneThinFilm``."""
-    c = max(0.0, min(1.0, cos_incident))
-    ratio = outside_ior / film_ior
-    cos_t = math.sqrt(max(1.0 - ratio * ratio * (1.0 - c * c), 0.0))
-    r = scene3d_fresnel_dielectric(c, ratio)
-    colour = [0.0, 0.0, 0.0]
-    for wavelength, weight in zip(_WAVELENGTHS, _WEIGHTS):
-        phase = 2.0 * math.pi * (2.0 * film_ior * thickness_nm * cos_t / wavelength + 0.5)
-        reflectance = 2.0 * r * (1.0 + math.cos(phase)) / max(1.0 + r * r + 2.0 * r * math.cos(phase), 1e-6)
-        for channel in range(3):
-            colour[channel] += weight[channel] * reflectance
-    return colour[0], colour[1], colour[2]
-
-
-def _refract(i, n, eta):
-    d = sum(a * b for a, b in zip(n, i))
-    k = 1.0 - eta * eta * (1.0 - d * d)
-    if k < 0.0:
-        return (0.0, 0.0, 0.0)
-    s = eta * d + math.sqrt(k)
-    return tuple(eta * a - s * b for a, b in zip(i, n))
-
-
-def _reflect(i, n):
-    d = sum(a * b for a, b in zip(n, i))
-    return tuple(a - 2.0 * d * b for a, b in zip(i, n))
-
-
-def _normalize(v):
-    length = math.sqrt(sum(a * a for a in v))
-    return tuple(a / length for a in v)
-
-
-def _shell_hit(o, d, r):
-    b = sum(a * c for a, c in zip(o, d))
-    c = sum(a * a for a in o) - r * r
-    h = b * b - c
-    if h < 0.0:
-        return -1.0
-    h = math.sqrt(h)
-    t0, t1 = -b - h, -b + h
-    eps = 1e-5 * r
-    return t0 if t0 > eps else (t1 if t1 > eps else -1.0)
-
-
-def scene3d_hollow_sphere_trace(origin, ray, outer_radius, inner_radius, iors):
-    """CPU mirror of ``sceneHollowSphereNext``, every path in a list: (direction, weight, local point) paths."""
-    o, d = tuple(origin), _normalize(ray)
-    start_radius = math.sqrt(sum(v*v for v in o))
-    region = 0 if start_radius >= outer_radius else (2 if inner_radius > 0 and start_radius < inner_radius else 1)
-    weight, paths = 1.0, []
-    for _step in range(12):
-        t_outer = _shell_hit(o, d, outer_radius) if region <= 1 else -1.0
-        t_inner = _shell_hit(o, d, inner_radius) if region >= 1 and inner_radius > 0.0 else -1.0
-        if region == 0 and t_outer < 0.0:
-            break
-        inner = t_inner > 0.0 and (t_outer < 0.0 or t_inner < t_outer)
-        t_hit = t_inner if inner else t_outer
-        if t_hit < 0.0:
-            break
-        p = tuple(a + b * t_hit for a, b in zip(o, d))
-        outward = _normalize(p)
-        entering = sum(a * b for a, b in zip(d, outward)) < 0.0
-        facing = outward if entering else tuple(-a for a in outward)
-        nxt = (2 if entering else 1) if inner else (1 if entering else 0)
-        eta = iors[region] / iors[nxt]
-        f = scene3d_fresnel_dielectric(-sum(a * b for a, b in zip(d, facing)), eta)
-        mirrored = _reflect(d, facing)
-        if f >= 1.0:
-            d, o = mirrored, p
-            continue
-        if len(paths) < 7:
-            paths.append((mirrored, weight * f, p))
-        weight *= 1.0 - f
-        d, o, region = _normalize(_refract(d, facing, eta)), p, nxt
-        if region == 0:
-            break
-    paths.append((d, weight, o))
-    return paths
-
-
-def scene3d_sphere_paths(ray, normal, eta):
-    """CPU mirror of ``sceneSpherePaths``: ((F, T, B) weights, reflected, transmitted, bounced)."""
-    f = scene3d_fresnel_dielectric(-sum(a * b for a, b in zip(ray, normal)), eta)
-    reflected = _reflect(ray, normal)
-    inside = _refract(ray, normal, eta)
-    if f >= 1.0 or sum(a * a for a in inside) < 1e-8:
-        return (1.0, 0.0, 0.0), reflected, reflected, reflected
-    inside = _normalize(inside)
-    exit_normal = _reflect(normal, inside)
-    transmitted = _normalize(_refract(inside, tuple(-a for a in exit_normal), 1.0 / eta))
-    back = _reflect(inside, exit_normal)
-    second = _reflect(exit_normal, back)
-    bounced = _normalize(_refract(back, tuple(-a for a in second), 1.0 / eta))
-    t = 1.0 - f
-    return (f, t * t, t * t * f), reflected, transmitted, bounced
-
-
-__all__ = ["SCENE3D_OPTICS_GLSL", "scene3d_fresnel_dielectric", "scene3d_hollow_sphere_trace", "scene3d_sphere_paths",
-           "scene3d_thin_film"]
+__all__ = ["SCENE3D_OPTICS_GLSL"]
