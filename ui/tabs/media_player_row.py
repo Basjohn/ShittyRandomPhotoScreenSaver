@@ -6,13 +6,13 @@ anything."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-import webbrowser
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QVBoxLayout
 
 from core import platform_paths
 from core.media.provider_registry import iter_media_providers, normalize_provider_id, provider_supports_app_volume
+from core.windows.secure_url_launcher import open_url
 from ui.tabs.shared_styles import add_aligned_row, apply_shared_label_style
 from ui.widgets import StyledComboBox
 from ui.widgets.outlined_button import OutlinedButton
@@ -74,7 +74,7 @@ def add_player_row(page: "SpecPage", rows: QVBoxLayout, control: "Kept") -> "Fie
                       "This plugin lets MusicBee register with Windows GSMTC for\n"
                       "track info, artwork, and playback controls.")
     plugin.setCursor(Qt.CursorShape.PointingHandCursor)
-    plugin.clicked.connect(lambda: webbrowser.open(_PLUGIN_PAGE))
+    plugin.clicked.connect(lambda: open_url(_PLUGIN_PAGE))
     plugin.setVisible(False)
     line.addWidget(players)
     line.addWidget(plugin)

@@ -585,8 +585,10 @@ def test_widget_preview_and_custom_position_repair_use_canonical_sections() -> N
 
     # Previously this registry duplicated positions such as Top Left/Bottom
     # Right for Custom-slot recovery; current profile canonical state owns them.
-    assert 'WidgetCustomPositionOptionDescriptor("weather", "weather_position")' in descriptors
-    assert 'WidgetCustomPositionOptionDescriptor("media", "media_position")' in descriptors
+    from rendering.widget_descriptors import get_widget_custom_position_option_descriptors
+
+    boxes = {option.widget_id: option.combo_attr for option in get_widget_custom_position_option_descriptors()}
+    assert {"weather": "weather_position", "media": "media_position"}.items() <= boxes.items()
     assert 'self._widget_default(settings_key, "position")' in widgets_tab
 
 

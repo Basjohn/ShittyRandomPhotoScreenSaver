@@ -49,7 +49,9 @@ def test_osd_uses_only_shared_audio_lease_and_one_event_owned_deadline():
 def test_edit_places_the_osd_by_its_descriptor():
     descriptors = _source("rendering/widget_descriptors.py")
     assert 'widget_id="system_audio_osd"' in descriptors
-    assert 'WidgetCustomPositionOptionDescriptor("system_audio_osd",' in descriptors
+    from rendering.widget_descriptors import get_widget_custom_position_option_descriptors
+
+    assert "system_audio_osd" in {option.widget_id for option in get_widget_custom_position_option_descriptors()}
 
 
 def test_osd_has_one_foreground_lane_without_relayering_visualizers():

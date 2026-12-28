@@ -23,12 +23,9 @@ def test_a_fraction_stays_in_its_range(stored, expected):
 
 @pytest.mark.parametrize("default", (True, False))
 def test_a_switch_reads_the_words_people_store(default):
-    for read in (as_bool, feeds_bool):
-        assert all(read(word, default) for word in (True, "true", " ON ", "yes", "1", 1))
-        assert not any(read(word, default) for word in (False, "false", " Off ", "no", "0", 0))
-        assert read(None, default) is default
-    # Feeds alone takes a word that is neither for a damaged one; everywhere else any other word is a yes.
-    assert as_bool("perhaps", default) is True
+    assert all(as_bool(word, default) for word in (True, "true", " ON ", "yes", "1", 1, "perhaps"))
+    assert not any(as_bool(word, default) for word in (False, "false", " Off ", "no", "0", 0))
+    assert as_bool(None, default) is default
 
 
 def test_a_colour_is_read_from_every_spelling_the_settings_hold(qt_app):
@@ -37,7 +34,6 @@ def test_a_colour_is_read_from_every_spelling_the_settings_hold(qt_app):
     assert rgba(QColor(5, 6, 7, 8), DEFAULT) == (5, 6, 7, 8)
     for damaged in (None, [1, 2], ["x", 2, 3], "nonsense", {}):
         assert rgba(damaged, DEFAULT) == DEFAULT
-    # Feeds stores channels only.
     assert rgba("#80aabbcc", DEFAULT) == (0xAA, 0xBB, 0xCC, 0x80)
 
 
