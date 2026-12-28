@@ -287,6 +287,15 @@ OSD owns volume), no permanent timer or poller, no second transport controller.
   the edge; Always Show (content still crossfades; off by default); Media Controls (the Media card's one transport bar,
   `bar` or `floating` style; off); Seek Bar (off); Show On Hover, Now Playing (off) and System Stats (on), one
   non-blocking hover handler each, no timer; a theme card around an overlay (off).
+- **Where three do not fit in one corner** (a very large text): what no longer fits in the corner's column stands beside
+  it, a gap from the widest it would touch, beginning again at the corner's edge. The text keeps its size. Everything
+  that fits stands in the one column, also a little nearer to its neighbour than the gap (down to half of it). The
+  column beside keeps clear of the card's controls and of an overlay in another corner. What finds no room there either,
+  the oldest, fades away and comes back as soon as there is room; Fullscreen Edit shows it. One that changes its column
+  does not travel across the others: it fades out, they glide, it fades in at its new place. A moved overlay's offset
+  counts from its place in the endless column as long as that puts it inside the safe area, else from its place beside,
+  so an arrangement made in Edit stays as it was made (`stackPlace` and `freePlace` in
+  `ExpandedVisualizerOverlays.qml`).
 - **Fades** are one-shot QML animations from the event, never vanishing, never looping.
 - **Priority:** the volume OSD over the overlay (which fades aside), then collapse, camera and preset controls, then the
   overlays; nothing steals focus, drag or wheel from the card. Overlays keep inside a safe area (border plus

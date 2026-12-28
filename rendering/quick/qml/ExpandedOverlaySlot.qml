@@ -109,14 +109,98 @@ Item {
     width: frameWidth
     height: frameHeight
 
-    // Distance from the corner's edge an older overlay in the same corner keeps for a newer one (the stage sets it).
-    property real stackShift: 0.0
-    // The distance it had when it last faded out: Show On Hover finds it and brings it back there. An event that makes
+    // Its place in its corner (the stage's stackPlace), as distances from the corner: ``x`` from its side (0 = the
+    // corner's column, more = the column beside it; -1 = there is no room for it), ``y`` from its edge.
+    readonly property point place: stage ? stage.stackPlace(slot) : Qt.point(0.0, 0.0)
+    // The place it had when it last faded out: Show On Hover finds it and brings it back there. An event that makes
     // it appear, a change of the options and Fullscreen Edit forget it (the stage).
-    property real keptPlace: 0.0
-    Behavior on stackShift { enabled: slot.presence > 0.0 && !slot.editing
-        NumberAnimation { duration: slot.stackGlideMs; easing.type: Easing.InOutSine } }
+    property point keptPlace: Qt.point(0.0, 0.0)
+    // Where it stands on the way there. Within its column, and beside a column that grows wider or
+    // narrower, it glides. From one to the other it would cross its neighbours: it fades out, they glide, and it fades in where it now belongs. Without room it stays away until
+    // there is some (not in Fullscreen Edit, where it stays to be grabbed).
+    property real stackShift: 0.0
+    property real stackAside: 0.0
+    property real placeYield: 1.0
+    property bool hasRoom: true
+    property bool leaving: false
     property int stackGlideMs: 650
+    onPlaceChanged: takeStand()
+    onEditingChanged: takeStand()
+    function takeStand() {
+        const aside = Math.max(0.0, place.x), room = editing || place.x >= 0.0
+        if (presence > 0.0 && !editing) {
+            if ((aside > 0.0) !== (stackAside > 0.0) || room !== hasRoom) {
+                if (!leaving) {
+                    leaving = true
+                    changeBack.stop()
+                    changeColumn.restart()
+                }
+                return
+            }
+            if (glide.running ? glide.to !== place.y : stackShift !== place.y) {
+                glide.to = place.y
+                glide.restart()
+            }
+            if (glideAside.running ? glideAside.to !== aside : stackAside !== aside) {
+                glideAside.to = aside
+                glideAside.restart()
+            }
+            if (leaving) {              // it belongs where it still is after all
+                leaving = false
+                changeColumn.stop()
+                _comeBack()
+            }
+            return
+        }
+        changeColumn.stop()
+        changeBack.stop()
+        leaving = false
+        _standThere()
+        if (presence > 0.0)
+            _comeBack()
+        else
+            placeYield = hasRoom ? 1.0 : 0.0
+    }
+    function _comeBack() {
+        if (placeYield !== changeBack.to)
+            changeBack.restart()
+    }
+    function _standThere() {
+        glide.stop()
+        glideAside.stop()
+        stackAside = Math.max(0.0, place.x)
+        stackShift = place.y
+        hasRoom = editing || place.x >= 0.0
+    }
+    NumberAnimation {
+        id: glide
+        target: slot
+        property: "stackShift"
+        duration: slot.stackGlideMs
+        easing.type: Easing.InOutSine
+    }
+    NumberAnimation {
+        id: glideAside
+        target: slot
+        property: "stackAside"
+        duration: slot.stackGlideMs
+        easing.type: Easing.InOutSine
+    }
+    SequentialAnimation {
+        id: changeColumn
+        NumberAnimation { target: slot; property: "placeYield"; to: 0.0; duration: slot.stackGlideMs * 0.3
+            easing.type: Easing.InOutSine }
+        PauseAnimation { duration: slot.stackGlideMs * 0.7 }
+        ScriptAction { script: { slot.leaving = false; slot._standThere(); slot._comeBack() } }
+    }
+    NumberAnimation {
+        id: changeBack
+        target: slot
+        property: "placeYield"
+        to: slot.hasRoom ? 1.0 : 0.0
+        duration: slot.stackGlideMs
+        easing.type: Easing.InOutSine
+    }
 
     // Right-hand corners anchor clear of the card's controls (the collapse glyph and 3D hints above, Reset Camera,
     // the preset steps and their tips below). The anchor is the corner's; the offset (Fullscreen Edit) moves the
@@ -125,25 +209,55 @@ Item {
                                                          : stage.safeInset) : 0.0
     readonly property real cornerBottom: stage ? (rightSide ? Math.max(stage.safeInset, stage.bottomRightReserve)
                                                             : stage.safeInset) : 0.0
-    readonly property real anchoredX: stage ? (rightSide ? stage.width - stage.safeInset - width : stage.safeInset)
-                                            : 0.0
-    readonly property real anchoredY: stage ? (bottomSide ? stage.height - cornerBottom - height - stackShift
-                                                          : cornerTop + stackShift) : 0.0
+    readonly property real anchoredX: stage ? anchorX(stackAside) : 0.0
+    readonly property real anchoredY: stage ? anchorY(stackShift) : 0.0
+    function anchorX(aside) {
+        return rightSide ? stage.width - stage.safeInset - width - aside : stage.safeInset + aside
+    }
+    function anchorY(shift) { return bottomSide ? stage.height - cornerBottom - height - shift : cornerTop + shift }
     function clamp(value, low, high) { return Math.max(low, Math.min(Math.max(low, high), value)) }
     // An overlay whose lines must end on whole pixels gives the display's pixels to one of ours (0: placed freely).
     property real pixelGrid: 0.0
     function onGrid(value) { return pixelGrid > 0.0 ? Math.round(value * pixelGrid) / pixelGrid : value }
-    x: stage ? onGrid(clamp(anchoredX + offsetX * stage.safeWidth, stage.safeInset,
-                            stage.width - stage.safeInset - width)) : 0.0
+    x: stage ? onGrid(insideX(anchoredX)) : 0.0
+    function insideX(anchor) {
+        return clamp(anchor + offsetX * stage.safeWidth, stage.safeInset, stage.width - stage.safeInset - width)
+    }
     // Wherever an overlay reaches into the column of the card's right-hand controls (from any corner), it keeps
     // clear of them vertically: no overlay ever sits under the collapse glyph, Reset Camera or the preset steps.
     readonly property bool reachesControls: stage ? x + width > stage.rightControlsLeft : false
-    readonly property real topBound: stage ? (reachesControls ? Math.max(stage.safeInset, stage.topRightReserve)
-                                                              : stage.safeInset) : 0.0
-    readonly property real bottomBound: stage ? (reachesControls ? Math.max(stage.safeInset, stage.bottomRightReserve)
-                                                                 : stage.safeInset) : 0.0
-    y: stage ? onGrid(clamp(anchoredY + offsetY * stage.safeHeight, topBound,
-                            stage.height - bottomBound - height)) : 0.0
+    function topBound(left) {
+        return left + width > stage.rightControlsLeft ? Math.max(stage.safeInset, stage.topRightReserve)
+                                                      : stage.safeInset
+    }
+    function bottomBound(left) {
+        return left + width > stage.rightControlsLeft ? Math.max(stage.safeInset, stage.bottomRightReserve)
+                                                      : stage.safeInset
+    }
+    y: stage ? onGrid(insideY(anchoredY, x)) : 0.0
+    function insideY(anchor, left) {
+        return clamp(anchor + offsetY * stage.safeHeight, topBound(left), stage.height - bottomBound(left) - height)
+    }
+    // For the stage's stacking: what it covers at a place, and whether that place lies beyond the safe area's far end.
+    function rectAt(place) {
+        const left = insideX(anchorX(place.x))
+        return Qt.rect(left, insideY(anchorY(place.y), left), width, height)
+    }
+    // The same without its offset.
+    function unmovedAt(place) {
+        const left = clamp(anchorX(place.x), stage.safeInset, stage.width - stage.safeInset - width)
+        return Qt.rect(left, clamp(anchorY(place.y), topBound(left), stage.height - bottomBound(left) - height),
+                       width, height)
+    }
+    // How far from the corner's edge it reaches there, drawn (the card's controls may hold it off the edge).
+    function reachAt(place) {
+        const rect = rectAt(place)
+        return bottomSide ? stage.height - cornerBottom - rect.y : rect.y + rect.height - cornerTop
+    }
+    function overflowsAt(place) {
+        const left = insideX(anchorX(place.x)), top = anchorY(place.y) + offsetY * stage.safeHeight
+        return bottomSide ? top < topBound(left) - 1.0 : top + height > stage.height - bottomBound(left) + 1.0
+    }
     onXChanged: if (editing) stage.noteEditGeometry()
     onYChanged: if (editing) stage.noteEditGeometry()
     onWidthChanged: if (editing) stage.noteEditGeometry()
@@ -164,10 +278,11 @@ Item {
     readonly property bool osdBlocked: stage && !editing ? stage.osdCovers(slot) : false
     property real osdYield: osdBlocked ? 0.0 : 1.0
     Behavior on osdYield { NumberAnimation { duration: 350; easing.type: Easing.InOutSine } }
-    opacity: presence * osdYield
+    opacity: presence * osdYield * placeYield
     visible: opacity > 0.0
     // Its controls take input only while it is plainly there.
-    readonly property bool interactive: presence > 0.6 && osdYield > 0.6 && !!stage && stage.inputAdmitted
+    readonly property bool interactive: presence > 0.6 && osdYield > 0.6 && placeYield > 0.6 && !!stage
+        && stage.inputAdmitted
 
     function reveal() {
         editPresenceFade.stop()
@@ -312,8 +427,9 @@ Item {
     function _settled() {
         if (presence > 0.0 || !shown)
             return
-        keptPlace = stackShift
+        keptPlace = Qt.point(stackAside, stackShift)
         shown = false
+        takeStand()
     }
 
     NumberAnimation {

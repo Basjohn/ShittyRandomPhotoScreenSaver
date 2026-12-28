@@ -76,7 +76,9 @@ Item {
     readonly property real topRightTaken: Math.max(takenBy(presetSlot), takenBy(nowPlayingSlot),
                                                    takenBy(systemStatsSlot))
     function takenBy(slot) {
-        return slot.visible && slot.reachesControls && slot.y < controlHintReach ? width - slot.x : 0.0
+        // Beside the corner's column one stands where the hint would step to.
+        return slot.visible && (slot.reachesControls || (slot.rightSide && slot.stackAside > 0.0))
+            && slot.y < controlHintReach ? width - slot.x : 0.0
     }
     // The display's pixels to one of ours.
     property real pixelRatio: 1.0
@@ -154,30 +156,26 @@ Item {
     // An event makes ``slot`` appear: its corner stacks afresh, without the places kept for Show On Hover.
     property int revealCounter: 0
     function nextRevealOrder(slot) {
-        slot.keptPlace = 0.0
-        for (const peer of [presetSlot, nowPlayingSlot, systemStatsSlot]) {
-            if (peer.shown && peer.corner === slot.corner)
-                peer.keptPlace = 0.0
-        }
+        slot.keptPlace = Qt.point(0.0, 0.0)
+        for (const peer of peersOf(slot, true))
+            peer.keptPlace = Qt.point(0.0, 0.0)
         revealCounter += 1
         return revealCounter
     }
     // The pointer brings ``slot`` back: what stands keeps its ground, so it takes its old place or, where that is
     // taken, the next free one beyond.
     function takePlace(slot) {
-        const standing = [presetSlot, nowPlayingSlot, systemStatsSlot].filter(
-            peer => peer !== slot && peer.shown && peer.corner === slot.corner)
-        for (const peer of standing)
-            peer.keptPlace = stackPlace(peer)
-        standing.sort((a, b) => a.keptPlace - b.keptPlace)
-        let place = slot.keptPlace
-        for (const peer of standing) {
-            if (place < peer.keptPlace + peer.height + stackGap && peer.keptPlace < place + slot.height + stackGap)
-                place = peer.keptPlace + peer.height + stackGap
-        }
-        slot.keptPlace = place
-        // The order says the same: the nearer the edge, the newer.
-        const stack = standing.concat(slot).sort((a, b) => a.keptPlace - b.keptPlace)
+        const nearer = (a, b) => a.keptPlace.x - b.keptPlace.x || a.keptPlace.y - b.keptPlace.y
+        const peers = peersOf(slot, true).map(peer => ({ slot: peer, place: stackPlace(peer) }))
+        const standing = peers.filter(one => one.place.x >= 0.0)
+        for (const one of standing)
+            one.slot.keptPlace = one.place
+        const found = freePlace(slot, slot.keptPlace, standing, true)
+        if (found)
+            slot.keptPlace = found
+        // The order says the same: the nearer the corner, the newer; last what has no room.
+        const stack = standing.map(one => one.slot).concat(found ? slot : []).sort(nearer)
+            .concat(found ? [] : slot, peers.filter(one => one.place.x < 0.0).map(one => one.slot))
         revealCounter += stack.length
         stack.forEach((peer, index) => { peer.order = revealCounter - index })
     }
@@ -185,22 +183,22 @@ Item {
     function forgetPlaces(all) {
         for (const slot of [presetSlot, nowPlayingSlot, systemStatsSlot]) {
             if (all || !slot.hoverHeld)
-                slot.keptPlace = 0.0
+                slot.keptPlace = Qt.point(0.0, 0.0)
         }
     }
     onConfigChanged: forgetPlaces(false)
 
     // A showing older overlay in the same corner stands where ``slot`` comes (it has to make room).
     function cornerPeerShowing(slot) {
-        const peers = [presetSlot, nowPlayingSlot, systemStatsSlot]
-        for (let i = 0; i < peers.length; ++i) {
-            const peer = peers[i]
-            if (peer !== slot && peer.corner === slot.corner && peer.shown && peer.presence > 0.001
-                    && peer.order < slot.order
-                    && peer.stackShift < stackPlace(slot) + slot.height + stackGap - 0.5)
-                return true
-        }
-        return false
+        const place = stackPlace(slot)
+        return place.x >= 0.0 && peersOf(slot, true).some(peer => peer.presence > 0.001 && peer.order < slot.order
+            && peer.stackAside < place.x + slot.width && place.x < peer.stackAside + peer.width
+            && peer.stackShift < place.y + slot.height + stackGap - 0.5)
+    }
+    // The other overlays that show, in the corner of ``slot`` or in the others.
+    function peersOf(slot, sameCorner) {
+        return [presetSlot, nowPlayingSlot, systemStatsSlot].filter(
+            peer => peer !== slot && peer.shown && (peer.corner === slot.corner) === sameCorner)
     }
 
     // Whether a showing OSD overlaps ``slot`` (reads the OSD roots' geometry and fade, so it updates on their edges).
@@ -223,16 +221,60 @@ Item {
     }
 
     // Stacking: overlays in one corner stack without overlapping, the newer nearer the corner's edge. One that faded
-    // out keeps the place it had (``keptPlace``); one that shows goes beyond it where a newer one reaches there.
+    // out keeps the place it had (``keptPlace``); one that shows goes beyond it where a newer one reaches there, and
+    // beside the column where that lies beyond the safe area. x -1: there is no room for it.
     function stackPlace(slot) {
-        let place = slot.keptPlace
-        if (!slot.shown)
-            return place
-        for (const peer of [presetSlot, nowPlayingSlot, systemStatsSlot]) {
-            if (peer.corner === slot.corner && peer.shown && peer.order > slot.order)
-                place = Math.max(place, stackPlace(peer) + peer.height + stackGap)
+        const newer = slot.shown ? peersOf(slot, true).filter(peer => peer.order > slot.order) : []
+        if (newer.length === 0)
+            return slot.keptPlace
+        // An overlay moved in Fullscreen Edit out of a column too long for the display stays where it was put.
+        const column = Qt.point(0.0, columnPlace(slot))
+        if (slot.keptPlace.x === 0.0 && !slot.overflowsAt(column))
+            return column
+        return freePlace(slot, slot.keptPlace, newer.map(peer => ({ slot: peer, place: stackPlace(peer) }))
+            .filter(one => one.place.x >= 0.0), false) || Qt.point(-1.0, column.y)
+    }
+    // Its distance from the edge in a column without an end.
+    function columnPlace(slot) {
+        return peersOf(slot, true).filter(peer => peer.order > slot.order).reduce(
+            (along, peer) => Math.max(along, columnPlace(peer) + peer.height + stackGap), slot.keptPlace.y)
+    }
+    // The first place from ``start`` that is free of ``others`` ({slot, place}): beyond them in that column, else in the
+    // columns beside, each from the corner's edge; null where there is none. ``between``: also in a gap they leave.
+    function freePlace(slot, start, others, between) {
+        const near = stackGap * 0.5
+        const inOrder = others.slice().sort((a, b) => a.place.y - b.place.y)
+        // An overlay alone in another corner stands at its own place; a column beside keeps clear of it too.
+        const elsewhere = peersOf(slot, false).map(peer => ({ slot: peer, place: peer.keptPlace }))
+        let aside = start.x, along = start.y
+        for (let step = 0; step < 6; ++step) {
+            for (const one of inOrder) {
+                const end = stackGap + (one.place.x > 0.0 ? one.slot.reachAt(one.place)
+                                                          : one.place.y + one.slot.height)
+                if (one.place.x < aside + slot.width && aside < one.place.x + one.slot.width && along < end
+                        && !(between && one.place.y >= along + slot.height + stackGap))
+                    along = end
+            }
+            const place = Qt.point(aside, along)
+            if (aside === 0.0 && !slot.overflowsAt(place) && others.every(one => one.place.x === 0.0))
+                return place
+            // Beside, its own offset does not count: it leads away from the place that is looked for here.
+            const corner = slot.anchorX(aside), here = aside > 0.0 ? slot.unmovedAt(place) : slot.rectAt(place)
+            // How far it has to go from the corner's side to stand a gap beside each one it would touch.
+            const ways = (aside > 0.0 ? others.concat(elsewhere) : others).map(one => one.slot.rectAt(one.place))
+                .filter(there => here.x < there.x + there.width + near && there.x < here.x + here.width + near
+                    && here.y < there.y + there.height + near && there.y < here.y + here.height + near)
+                .map(there => stackGap + (slot.rightSide ? corner + slot.width - there.x
+                                                         : there.x + there.width - corner))
+            if (ways.length === 0)
+                return place
+            const way = Math.min(...ways)
+            if (way <= 0.0)
+                return null
+            aside += way
+            along = 0.0
         }
-        return place
+        return null
     }
 
     // ---- events
@@ -339,7 +381,6 @@ Item {
         fadeOutMs: 1400
         swapOutMs: 420
         swapInMs: 560
-        stackShift: overlays.stackPlace(presetSlot)
         // A set text width replaces the natural one (the name elides in it); a set height is at least one line and
         // gives the name as many lines as fit (it wraps, then elides). Unset, it is one line at its natural width.
         readonly property real lineHeight: Math.max(1.0, Math.ceil(presetMetrics.height))
@@ -415,7 +456,6 @@ Item {
         fadeOutMs: 2000
         swapOutMs: 700
         swapInMs: 900
-        stackShift: overlays.stackPlace(nowPlayingSlot)
         // The block is its content box: the artwork beside the text group (plan 1C.3).
         naturalWidth: blockWidth
         naturalHeight: blockHeight
@@ -430,8 +470,9 @@ Item {
         // ``semantic_corner_anchor``, as Media's header) is the explicit override on top (it mirrors the block where it
         // is); the artist line flips its own text alignment on top of that (Media's orientedChildAlignment). The Media
         // card's app-volume rail follows its side of the display the same way.
-        readonly property bool positionRight: !!stage && stage.width > 0.0 ? x + width * 0.5 > stage.width * 0.5
-                                                                         : rightSide
+        // Beside its corner's column (``stackAside``) it is still the corner's: it keeps the side it has there.
+        readonly property bool positionRight: !!stage && stage.width > 0.0
+            ? x + (rightSide ? stackAside : -stackAside) + width * 0.5 > stage.width * 0.5 : rightSide
         function childAlignment(roleId) {
             const record = childGeometry[roleId]
             return record && record.alignment !== undefined ? String(record.alignment) : "left"
@@ -1108,7 +1149,6 @@ Item {
         fadeInMs: 1300
         holdMs: 5200
         fadeOutMs: 2000
-        stackShift: overlays.stackPlace(systemStatsSlot)
         // Always Show turned on or off while it is here: it comes to stand, or goes as after an event.
         onAlwaysShowChanged: if (overlays.entered && overlays.statsWanted && !overlays.editing) _showAgain()
 
