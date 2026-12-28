@@ -92,6 +92,11 @@ jobs:
           COMMIT: ${{ inputs.commit }}
         run: |
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "commit must be a full 40-character SHA: $COMMIT"; exit 1; }
+          # Whoever copies this repository can bring a commit to GitHub that is found by its number here too. Only one that
+          # lies on a branch of this repository is built. Commits alone are fetched for that.
+          git clone --quiet --bare --filter=tree:0 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$RUNNER_TEMP/branches"
+          [[ -n "$(git -C "$RUNNER_TEMP/branches" for-each-ref --contains "$COMMIT" refs/heads)" ]] \
+            || { echo 'the commit lies on no branch of this repository' >&2; exit 1; }
           [[ "$(git rev-parse HEAD)" == "$COMMIT" ]] || { echo "checked out $(git rev-parse HEAD), not $COMMIT"; exit 1; }
 
       - uses: actions/setup-python@v5

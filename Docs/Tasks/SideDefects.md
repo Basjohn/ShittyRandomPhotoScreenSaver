@@ -276,10 +276,12 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       plays to its end since 26 December; an AIFF is called damaged, or plays nothing and counts as played
       (`native/audio/src/containers/pcm_file.cpp`, `AiffFile::open`). Rare: such programs mostly write WAV. Owner:
       whoever touches that reader next.
-- [ ] **The module's workflow builds any commit that GitHub finds by its number.** That is also one of a
-      stranger's copy of the repository, if its number is given by mistake (`audio-module.yml`, "Validate inputs", and
-      the product workflows). `audio-search.yml` asks since 26 December whether the commit lies on a branch of ours;
-      the same four lines would do there. Only the lead starts them. Owner: whoever touches those workflows next.
+- [ ] **Two workflows still build any commit that GitHub finds by its number**, also one of a stranger's copy of the
+      repository, if its number is given by mistake: `audio-module.yml` and `native-module-linux.yml`. The others ask
+      whether it lies on a branch of ours (28 Dec). These two are a part of the stored builds' identity, so their four
+      lines go in with the next change that builds the module anyway, and their names out of `owed` in
+      `tests/test_github_remote_build.py`. Build Runner itself only ever sends a branch's commit. Owner: whoever makes
+      that change.
 - [ ] **The audio core's tests do not compile with GCC 13 and newer.** Two of its new warnings
       are wrong about older lines (`Writer::text` in `native/audio/tests/support.h`, called by `makeWav`: "writing 1
       byte into a region of size 0"; `loudness_test.cpp` 94 and 198: "possibly dangling reference"), and warnings are
@@ -321,10 +323,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   more: search `tests` for `"native_module"`), where `tests/_native_module.py` knows the platform's own.
   `test_native_gl_warm.py` is mended; its nine live tests pass in Debian at the first try. Owner: the next builder with
   a Linux run.
-- [ ] **The Reddit helper is packed with 918 of our own files.** The packer's analysis follows a late import
-      out of what the helper needs into most of the product, so its exe is 14 MB; it also carried PyOpenGL's DLLs until
-      that left the product. Cure: find the import that leads out and name it as excluded, or move what the helper needs
-      out of its module. Owner: the lead.
 - [ ] <a id="documents"></a>**The documents have outgrown their readers.** The operator chose a read-only audit of
   every document but the historical records, then one area after the other: each rule kept in one place,
   finished history out. The audit is being carried out (27 Dec). Owner: the lead.
