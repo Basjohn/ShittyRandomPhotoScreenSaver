@@ -7,13 +7,14 @@ takes to the user's browser is ``core.windows.secure_url_launcher``'s; what only
 from __future__ import annotations
 
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
 from PySide6.QtGui import QGuiApplication
 
 from core.logging.logger import get_logger
+from core.settings.default_contract import require_canonical_default
 from rendering.runtime_input import runtime_pointer_input_is_suppressed
 
 logger = get_logger(__name__)
@@ -42,13 +43,27 @@ def family_adapters(manager: Any) -> Any:
 
     return default_ordinary_family_adapters(**{name: while_current(manager, route) for name, route in {
         "clock_mode_toggle": store_clock_mode,
-        "reddit_open_requested": lambda live, name, url: open_page("reddit", name, url, live._on_exit_requested),
+        "reddit_open_requested": lambda live, name, url: open_page(
+            "reddit", name, url, live._on_exit_requested if _setting(live, "reddit", "exit_on_click") else _stay),
         "feed_open_requested": lambda live, name, url: open_page("feed", name, url, live._on_exit_requested),
         "steam_open_requested": lambda live, name, kind, value: open_steam(name, kind, value, live._on_exit_requested),
-        "gmail_open_inbox_requested": lambda live: open_page("gmail", "inbox", gmail_inbox_url(), live._on_exit_requested),
+        "gmail_open_inbox_requested": lambda live: open_page(
+            "gmail", "inbox", gmail_inbox_url(_setting(live, "gmail", "account_slot")), live._on_exit_requested),
         "gmail_browser_opened": lambda live: leave_after_link(live._on_exit_requested),
         "settings_target_requested": open_settings_at,
     }.items()})
+
+
+def _setting(manager: Any, card: str, key: str) -> Any:
+    """What the card on the displays was made with."""
+    section = manager._widgets_config_snapshot.get(card)
+    if isinstance(section, Mapping) and key in section:
+        return section[key]
+    return require_canonical_default(f"widgets.{card}.{key}")
+
+
+def _stay() -> None:
+    """The user opens several links before they leave (Reddit's "Exit Screensaver When Reddit Links Are Opened", off)."""
 
 
 def open_settings_at(manager: Any, target: str) -> bool:

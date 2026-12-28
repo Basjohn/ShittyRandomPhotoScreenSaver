@@ -1,115 +1,54 @@
-"""Tests for Gmail web deep-link helpers."""
+"""Where in Gmail's web page a mail and the inbox are."""
 from __future__ import annotations
 
 from datetime import datetime
 
+import pytest
 
-def test_gmail_thread_url_converts_decimal_to_hex() -> None:
-    from core.gmail.gmail_deeplinks import gmail_thread_url
+from core.gmail.gmail_client import EmailMetadata
+from core.gmail.gmail_deeplinks import gmail_inbox_url, gmail_mail_url
 
-    url = gmail_thread_url("1372213338078123456")
-
-    assert url == "https://mail.google.com/mail/u/0/#all/130b14c2bc3315c0"
-    assert "1372213338078123456" not in url
+INBOX = "https://mail.google.com/mail/u/0/#inbox"
 
 
-def test_gmail_message_id_search_url_strips_and_encodes() -> None:
-    from core.gmail.gmail_deeplinks import gmail_message_id_search_url
-
-    url = gmail_message_id_search_url("<abc+def@example.com>", account_slot="1")
-
-    assert url == "https://mail.google.com/mail/u/1/#search/rfc822msgid:abc%2Bdef%40example.com"
-    assert "<" not in url
-    assert ">" not in url
+def _mail(**given) -> EmailMetadata:
+    return EmailMetadata(**{"id": "41", "thread_id": "t", "sender": "A", "subject": "S", "date": datetime(2026, 4, 28),
+                            "labels": (), "is_unread": False, "provider": "gmail", **given})
 
 
-def test_build_open_url_uses_thread_before_message_id() -> None:
-    from core.gmail.gmail_client import EmailMetadata
-    from core.gmail.gmail_deeplinks import build_open_url
-
-    meta = EmailMetadata(
-        id="msg",
-        thread_id="thread",
-        sender="fake_sender@example.com",
-        subject="Fake Subject",
-        date=datetime.now(),
-        labels=("INBOX",),
-        is_unread=False,
-        provider="gmail",
-        rfc822_message_id="<abc@example.com>",
-        gmail_thread_id="1372213338078123456",
-    )
-
-    assert build_open_url(meta, account_slot="2") == (
-        "https://mail.google.com/mail/u/2/#all/130b14c2bc3315c0"
-    )
+@pytest.mark.parametrize("given, address", [
+    # The mail server numbers a conversation in decimal, the page in hex.
+    ({"gmail_thread_id": "1372213338078123456", "rfc822_message_id": "<x@y>"}, "#all/130b14c2bc3315c0"),
+    # Gmail's own API says it in hex already, also where every digit of it could be decimal.
+    ({"provider": "gmail_api", "gmail_thread_id": "18c1f0a2b3d4e5f6"}, "#all/18c1f0a2b3d4e5f6"),
+    ({"provider": "gmail_api", "gmail_thread_id": "1801234567890123"}, "#all/1801234567890123"),
+    ({"rfc822_message_id": "<abc+def@example.com>"}, "#search/rfc822msgid:abc%2Bdef%40example.com"),
+    ({"gmail_thread_id": "not a number"}, "#inbox"),
+    ({"provider": "imap", "rfc822_message_id": "<abc@example.com>"}, "#inbox"),
+    ({}, "#inbox"),
+])
+def test_a_mail_is_opened_where_it_is(given, address) -> None:
+    assert gmail_mail_url(_mail(**given)) == f"https://mail.google.com/mail/u/0/{address}"
+    assert gmail_mail_url(_mail(**given), "3") == f"https://mail.google.com/mail/u/3/{address}"
 
 
-def test_build_open_url_non_gmail_without_thread_returns_none() -> None:
-    from core.gmail.gmail_client import EmailMetadata
-    from core.gmail.gmail_deeplinks import build_open_url
-
-    meta = EmailMetadata(
-        id="msg",
-        thread_id="thread",
-        sender="fake_sender@example.com",
-        subject="Fake Subject",
-        date=datetime.now(),
-        labels=("INBOX",),
-        is_unread=False,
-        provider="imap",
-        rfc822_message_id="<abc@example.com>",
-    )
-
-    assert build_open_url(meta) is None
+@pytest.mark.parametrize("slot, number", [("0", "0"), (2, "2"), (" 1 ", "1"), ("", "0"), (None, "0"), ("../x", "0")])
+def test_only_a_number_chooses_the_account(slot, number) -> None:
+    assert gmail_inbox_url(slot) == INBOX.replace("/0/", f"/{number}/")
 
 
-def test_imap_metadata_builds_gmail_open_url() -> None:
+@pytest.mark.parametrize("extensions, thread, provider", [(True, "1372213338078123456", "gmail"), (False, None, "imap")])
+def test_a_fetched_mail_knows_its_conversation_where_the_server_names_it(extensions, thread, provider) -> None:
     from core.gmail.gmail_imap import GmailImapClient
 
-    class FakeConn:
-        def fetch(self, msg_id, _query):
-            header_info = (
-                b"1 (FLAGS (\\Seen) X-GM-MSGID 123 X-GM-THRID "
-                b"1372213338078123456 X-GM-LABELS (\\Inbox))"
-            )
-            headers = (
-                b"From: fake_sender@example.com\r\n"
-                b"Subject: Fake Subject\r\n"
-                b"Date: Tue, 28 Apr 2026 12:00:00 +0000\r\n"
-                b"Message-ID: <abc@example.com>\r\n\r\n"
-            )
-            return "OK", [(header_info, headers)]
+    class Connection:
+        def fetch(self, _message_id, _query):
+            info = (b"1 (FLAGS (\\Seen) X-GM-MSGID 123 X-GM-THRID 1372213338078123456 X-GM-LABELS (\\Inbox))"
+                    if extensions else b"1 (FLAGS ())")
+            return "OK", [(info, b"From: a@example.com\r\nSubject: S\r\nDate: Tue, 28 Apr 2026 12:00:00 +0000\r\n"
+                                 b"Message-ID: <abc@example.com>\r\n\r\n")]
 
-    client = GmailImapClient("fake_user@gmail.com", "fake_app_password")
-    client._supports_gmail_extensions = True
-
-    meta = client._fetch_message_metadata(FakeConn(), b"42")
-
-    assert meta is not None
-    assert meta.gmail_thread_id == "1372213338078123456"
-    assert meta.open_url == "https://mail.google.com/mail/u/0/#all/130b14c2bc3315c0"
-    assert meta.provider == "gmail"
-
-
-def test_imap_metadata_without_gmail_extensions_has_no_open_url() -> None:
-    from core.gmail.gmail_imap import GmailImapClient
-
-    class FakeConn:
-        def fetch(self, msg_id, _query):
-            headers = (
-                b"From: fake_sender@example.com\r\n"
-                b"Subject: Fake Subject\r\n"
-                b"Date: Tue, 28 Apr 2026 12:00:00 +0000\r\n"
-                b"Message-ID: <abc@example.com>\r\n\r\n"
-            )
-            return "OK", [(b"1 (FLAGS ())", headers)]
-
-    client = GmailImapClient("fake_user@example.com", "fake_app_password")
-    client._supports_gmail_extensions = False
-
-    meta = client._fetch_message_metadata(FakeConn(), b"42")
-
-    assert meta is not None
-    assert meta.provider == "imap"
-    assert meta.open_url is None
+    client = GmailImapClient("a@gmail.com", "app password")
+    client._supports_gmail_extensions = extensions
+    mail = client._fetch_message_metadata(Connection(), b"42")
+    assert (mail.gmail_thread_id, mail.provider, mail.rfc822_message_id) == (thread, provider, "<abc@example.com>")

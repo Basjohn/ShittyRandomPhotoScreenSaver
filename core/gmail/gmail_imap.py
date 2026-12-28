@@ -28,11 +28,9 @@ from email.header import decode_header as _decode_header
 from email.utils import parsedate_to_datetime
 from typing import Callable, List, Optional
 
-from core.gmail.gmail_deeplinks import build_open_url, gmail_inbox_url
 from core.gmail.gmail_client import EmailMetadata, GmailFetchCancelled
 from core.logging.logger import get_logger
 from core.network.interruptible_socket import SocketInterrupt
-from core.windows.secure_url_launcher import open_url
 
 logger = get_logger(__name__)
 
@@ -373,7 +371,7 @@ class GmailImapClient:
             if "UNREAD" not in label_list:
                 label_list.append("UNREAD")
 
-        meta = EmailMetadata(
+        return EmailMetadata(
             id=gmail_msgid or msg_id.decode("utf-8", errors="replace"),
             thread_id=gmail_thrid or gmail_msgid or msg_id.decode("utf-8", errors="replace"),
             sender=sender,
@@ -388,24 +386,6 @@ class GmailImapClient:
             gmail_thread_id=gmail_thrid or None,
             gmail_message_id=gmail_msgid or None,
         )
-        if self._supports_gmail_extensions:
-            return EmailMetadata(
-                id=meta.id,
-                thread_id=meta.thread_id,
-                sender=meta.sender,
-                subject=meta.subject,
-                date=meta.date,
-                labels=meta.labels,
-                is_unread=meta.is_unread,
-                provider=meta.provider,
-                account_email=meta.account_email,
-                imap_uid=meta.imap_uid,
-                rfc822_message_id=meta.rfc822_message_id,
-                gmail_thread_id=meta.gmail_thread_id,
-                gmail_message_id=meta.gmail_message_id,
-                open_url=build_open_url(meta),
-            )
-        return meta
 
     def _coerce_imap_uid(self, message_id: str) -> str:
         uid = str(message_id or "").strip()
@@ -507,10 +487,6 @@ class GmailImapClient:
             return added and removed
 
         return self._run_uid_action(message_id, "trash_message", _trash, interrupt)
-
-    def open_message_in_browser(self, message_id: str) -> bool:
-        """Open Gmail inbox as a fallback for IMAP messages."""
-        return open_url(gmail_inbox_url(), source="gmail:inbox")
 
     def test_connection(self, *, interrupt: Optional[SocketInterrupt] = None) -> bool:
         """Verify credentials by attempting login."""

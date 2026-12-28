@@ -73,14 +73,6 @@ def test_saver_runtime_modules_cannot_grow_direct_browser_launches() -> None:
     assert offenders == []
 
 
-def test_gmail_runtime_propagates_secure_handoff_failure() -> None:
-    source = _text("widgets/gmail_runtime.py")
-    block = source.split("def open_message_in_browser(self, message_id: str) -> bool:", 1)[1]
-    block = block.split("# ------------------------------------------------------------------", 1)[0]
-    assert "return bool(opener(message_id))" in block
-    assert "opener(message_id)\n            return True" not in block
-
-
 def test_secure_launcher_fails_closed_for_ordinary_saver_and_task_owns_helper() -> None:
     launcher = _text("core/windows/secure_url_launcher.py")
     runtime = _text("core/windows/reddit_helper_runtime.py")

@@ -122,6 +122,22 @@ def test_a_message_gmail_opened_itself_ends_the_saver(product, cards, kind, leav
     assert (len(cards.exits), product.queued) == (int(leaves), [])
 
 
+@pytest.mark.parametrize("stored, leaves", [({}, True), ({"exit_on_click": True}, True), ({"exit_on_click": False}, False)])
+def test_reddits_switch_decides_whether_a_link_ends_the_saver(product, cards, stored, leaves) -> None:
+    """Off, the saver stays and the next link opens too. Every other card's link ends it whatever Reddit's switch says."""
+    cards.manager._widgets_config_snapshot = {"reddit": stored}
+    assert cards.click("reddit") is cards.click("reddit") is True
+    assert (len(product.queued), len(cards.exits)) == (2, 2 if leaves else 0)
+    assert cards.click("feed") is True
+    assert len(cards.exits) == (3 if leaves else 1)
+
+
+def test_the_inbox_is_the_chosen_accounts(product, cards) -> None:
+    cards.manager._widgets_config_snapshot = {"gmail": {"account_slot": "1"}}
+    assert cards.click("gmail inbox") is True
+    assert product.queued[0][0] == "https://mail.google.com/mail/u/1/#inbox"
+
+
 @pytest.mark.parametrize("link", LINKS)
 def test_a_link_clicked_while_the_app_exits_opens_nothing_more(product, cards, link) -> None:
     """The first link's exit retires the displays before the click returns, as the engine's stop does."""
