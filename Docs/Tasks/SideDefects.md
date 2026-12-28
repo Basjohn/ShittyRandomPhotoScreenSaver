@@ -184,8 +184,8 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [~] **While no wallpaper is there the displays say why, and show their widgets** (28 Dec; until then a first start
   without a network was the desktop's picture, frozen, with nothing on it and no word). One line low on each display, in
   the cards' look, after 2.5 s: "Waiting for the first picture", then "No pictures from your online sources yet. Trying
-  again by itself."; the widgets come once the start has given up on a first picture. The line goes with the first
-  picture, which a later refresh now shows at once (`engine/picture_notice.py`,
+  again by itself."; once the start has given up on a first picture the displays go dark and the widgets come. The line
+  goes with the first picture, which a later refresh now shows at once (`engine/picture_notice.py`,
   `StartupReveal.go_without_a_wallpaper`). Waits for the operator's eye.
 - [ ] **On a display where nothing moves the next transition is not prepared.** The idle warm-up takes its
   steps after frames that are rendered anyway. With only a clock it goes on about once a second, so its last step, the
