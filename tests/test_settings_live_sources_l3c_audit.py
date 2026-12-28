@@ -77,7 +77,7 @@ def _m1_engine():
         _shutting_down=False, rss_coordinator=_LoadCoordinator("old"), image_queue=_Queue("old"),
         thread_manager=SimpleNamespace(single_shot=lambda *_a, **_k: None), _runtime_generation=1,
         _rss_merge_lock=threading.Lock(), event_system=None, settings_manager=None, _running=False,
-        _prefetcher=None, _image_cache=None, _rss_refresh_timer=None, folder_sources=[])
+        _prefetcher=None, _image_cache=None, _rss_refresh_timer=None, folder_sources=[], display_manager=None)
 
     def _initialize_sources():
         engine.rss_coordinator = _LoadCoordinator("new")
