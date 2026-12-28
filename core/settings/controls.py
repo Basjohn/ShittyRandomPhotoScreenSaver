@@ -52,7 +52,8 @@ class Slider:
     a slider position is always the nearest one (``position``), so a stored value reloads exactly. Admission bounds
     preserve a wider stored domain than the slider; runtime bounds independently retain existing
     consumer caps. ``display_multiplier`` changes only the label's units. ``step``: how many positions one press of an arrow
-    moves, where a page shows the value as a number box; ``accelerated``: it runs faster while the arrow is held."""
+    moves, where a page shows the value as a number box; ``accelerated``: it runs faster while the arrow is held; ``lowest``: what the box says in place of its lowest
+    number."""
 
     key: str
     label: str
@@ -82,6 +83,7 @@ class Slider:
     display_multiplier: float = 1.0
     step: int = 1
     accelerated: bool = False
+    lowest: str = ""
     needs: Needs | None = None
 
     def position(self, value: object) -> int:

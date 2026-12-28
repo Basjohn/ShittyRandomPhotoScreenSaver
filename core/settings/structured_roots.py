@@ -34,7 +34,6 @@ ATOMIC_SETTINGS_MAPPING_KEYS = frozenset({"display.monitor_bindings"})
 # open bucket would immediately expand back into a full boolean map.
 SPARSE_STRUCTURED_MAPPING_PATHS = frozenset(
     {
-        ("ui", "gmail_bucket_states"),
         ("ui", "visualizer_bucket_states"),
         ("ui", "widget_bucket_states"),
     }

@@ -468,7 +468,7 @@ class SetupPage(Page):
     def _build_gmail_sound(self, layout):
         """New-mail sound: most users would never find it in full Settings."""
         from PySide6.QtWidgets import QSlider
-        from ui.tabs import widgets_tab_gmail as gmail
+        from ui.tabs.gmail_rows import browse_sound, try_sound
         from ui.tabs.shared_styles import NoWheelSlider
         play = checkbox("Play Sound on New Mail")
         play.setChecked(bool(self.settings.get("widgets.gmail.play_sound_on_new_mail")))
@@ -480,8 +480,8 @@ class SetupPage(Page):
         self.gmail_sound_file.textChanged.connect(lambda text: self.settings.set("widgets.gmail.sound_file_path", text))
         row = self._labelled_row("Sound File")
         row.addWidget(self.gmail_sound_file, 1)
-        row.addWidget(action("Browse…", lambda: gmail._on_gmail_browse_sound(self)))
-        row.addWidget(action("Test", lambda: gmail._on_gmail_test_sound(self)))
+        row.addWidget(action("Browse…", lambda: browse_sound(self, self.gmail_sound_file)))
+        row.addWidget(action("Test", lambda: try_sound(self, self.gmail_sound_file.text(), self.gmail_sound_volume.value())))
         layout.addLayout(row)
         volume_row = self._labelled_row("Sound Volume")
         self.gmail_sound_volume = NoWheelSlider(Qt.Orientation.Horizontal)

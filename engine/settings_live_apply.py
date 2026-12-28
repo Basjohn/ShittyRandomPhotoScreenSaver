@@ -468,7 +468,7 @@ RENEWED_FAMILY_LEAVES.update({
     for widget_id, spec in WIDGET_SETTINGS.items()})
 #: L7-a: every other leaf of an instance's section that its config, model, card or runtime service reads at admission
 #: (audit 7 Dec): the renewal retires each instance with its services and admits it from the snapshot. A family on two
-#: or more displays shares one runtime owner per generation (Gmail's sound and query leaves, System Stats' interval and
+#: or more displays shares one runtime owner per generation (Gmail's sound and mail, System Stats' interval and
 #: metrics); the renewal retires on every display before it admits on any, so that owner is built from the snapshot
 #: too (``DisplaysRenewal``). Leaves with no runtime reader are ``INERT_LEAVES``
 #: (``core.settings.session_changes``). Plain data, exact leaves.
@@ -476,13 +476,6 @@ _CARD_SURFACE_LEAVES = frozenset({"bg_color", "bg_opacity", "border_color", "bor
                                   "surface_material"})
 _HEADER_LEAVES = frozenset({"header_border_color", "header_fill_color", "header_text_color"})
 _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
-    "gmail": frozenset({
-        "account_slot", "auto_title_case", "boundary_separator_color", "boundary_separator_thickness", "clean_sender_names",
-        "date_display_mode", "desaturate_when_no_unread", "filter_label", "group_threads", "limit", "max_sender_words",
-        "max_subject_words", "play_sound_on_new_mail", "refresh_minutes", "sender_subject_ratio", "separator_color",
-        "separator_thickness", "show_envelope_icon", "show_header_border", "show_refresh_spiral", "show_sender",
-        "show_separators", "show_subject", "show_three_dot_menu", "show_timestamp", "show_unread_count_in_header",
-        "sound_file_path", "sound_volume_percent", "width"}),
     "steam_progress": _CARD_SURFACE_LEAVES | {
         "artwork_shape", "headline_alignment", "headline_truncation_chars", "preferred_height", "preferred_width",
         "show_artwork", "show_refresh_frame", "story_cap"},
