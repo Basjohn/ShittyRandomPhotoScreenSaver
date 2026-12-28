@@ -475,8 +475,6 @@ RENEWED_FAMILY_LEAVES.update({
 _CARD_SURFACE_LEAVES = frozenset({"bg_color", "bg_opacity", "border_color", "border_opacity", "color", "show_background",
                                   "surface_material"})
 _HEADER_LEAVES = frozenset({"header_border_color", "header_fill_color", "header_text_color"})
-_FEED_CARD_LEAVES = _CARD_SURFACE_LEAVES | {"item_limit", "preferred_height", "preferred_width", "show_images",
-                                            "show_subtitle", "view_mode"}
 _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
     "gmail": frozenset({
         "account_slot", "auto_title_case", "boundary_separator_color", "boundary_separator_thickness", "clean_sender_names",
@@ -503,17 +501,13 @@ _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
     "friend_pulse": _CARD_SURFACE_LEAVES | _HEADER_LEAVES | {
         "accent_color", "name_font_size", "preferred_width", "show_names", "show_online_count", "view_mode",
         "visible_row_capacity"},
-    **{f"feeds_custom_{slot}": _FEED_CARD_LEAVES | {"feed_url", "name"} for slot in range(1, 5)},
-    **{f"feeds_news_{topic}": _FEED_CARD_LEAVES | {"providers"}
-       for topic in ("world", "us", "politics", "gaming", "tech", "anime")},
 }
 for _instance, _leaves in _ADMISSION_READ_LEAVES.items():
     RENEWED_FAMILY_LEAVES[_instance] = RENEWED_FAMILY_LEAVES.get(_instance, frozenset()) | _leaves
-#: L7-a: the shared family sections, read at admission too: Steam's (the Friend Pulse adapter's switch, the Steam cards'
+#: L7-a: Steam's shared section, read at admission too (the Friend Pulse adapter's switch, the Steam cards'
 #: configs and the Friend Pulse and Games You Follow services read ``enabled``, ``privacy_mode``, ``refresh_minutes``
-#: and ``show_connection_info_icon``) and the Feeds family's ``refresh_minutes`` (every feed service's cadence).
+#: and ``show_connection_info_icon``).
 RENEWED_FAMILY_LEAVES["steam"] = frozenset({"enabled", "privacy_mode", "refresh_minutes", "show_connection_info_icon"})
-RENEWED_FAMILY_LEAVES["feeds"] = frozenset({"refresh_minutes"})
 #: L7-a: the saved layout slots, read from the store by the slot save and load actions (``DisplayManager``'s number
 #: keys and menu) when used: nothing for the close to present.
 APPEARANCE_TABLE["widgets.layout_slots"] = {"version": LAYOUT_SLOTS_READ, "slots": LAYOUT_SLOTS_READ}

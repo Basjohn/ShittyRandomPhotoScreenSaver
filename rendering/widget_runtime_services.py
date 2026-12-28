@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Optional
 
 from core.settings.default_contract import require_canonical_default
-from core.settings.widget_settings import REDDIT
+from core.settings.widget_settings import FEEDS, REDDIT
 
 
 @dataclass(frozen=True)
@@ -54,8 +54,7 @@ def _build_weather_service(widget_id: str, widgets_config: Mapping[str, Any]) ->
 
 def _build_feed_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
     """A CUSTOM slot gets one lease; a NEWS card gets one per selected provider on the same shared family owner."""
-    from core.feeds.config import feed_widget_config, feeds_refresh_minutes
-    from core.feeds.news import NewsFeedConfig
+    from core.feeds.config import NewsFeedConfig, feed_widget_config
     from widgets.feed_runtime import (
         FeedRuntimeConfig,
         FeedRuntimeLease,
@@ -66,7 +65,7 @@ def _build_feed_service(widget_id: str, widgets_config: Mapping[str, Any]) -> An
     config = feed_widget_config(widget_id, _section(widgets_config, widget_id))
     if not config.configured:
         return None
-    refresh_minutes = feeds_refresh_minutes(widgets_config)
+    refresh_minutes = FEEDS.value(widgets_config, "refresh_minutes")
     if isinstance(config, NewsFeedConfig):
         return NewsRuntimeService(config=NewsRuntimeConfig.from_news(config, refresh_minutes))
     return FeedRuntimeLease(config=FeedRuntimeConfig.from_custom(config, refresh_minutes))

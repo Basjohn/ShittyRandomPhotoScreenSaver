@@ -199,8 +199,8 @@ class SetupPage(Page):
 
     def _build_feeds(self, layout):
         from PySide6.QtWidgets import QGridLayout
-        from core.feeds.config import CUSTOM_FEED_WIDGET_IDS, CustomFeedConfig
-        from core.feeds.news import NEWS_CATEGORIES, NewsFeedConfig, news_providers_for
+        from core.feeds.config import CUSTOM_FEED_WIDGET_IDS, CustomFeedConfig, NewsFeedConfig
+        from core.feeds.news import NEWS_CATEGORIES, news_providers_for
         layout.addWidget(text_label("Configure the feed cards you enabled in Widgets. Changes are saved when you finish setup. Editing makes no network requests."))
         layout.addWidget(text_label("List: image beside headline and age. Grid: image tiles with headlines underneath. Compact: text headlines and ages, without images."))
         for category in NEWS_CATEGORIES:
@@ -266,7 +266,8 @@ class SetupPage(Page):
         layout.addWidget(choice)
 
     def _set_feed_publisher(self, widget_id, provider_id, enabled):
-        from core.feeds.news import NewsFeedConfig, news_providers_for
+        from core.feeds.config import NewsFeedConfig
+        from core.feeds.news import news_providers_for
         config = NewsFeedConfig.from_mapping(widget_id, self.settings.get(f"widgets.{widget_id}"))
         selected = {provider.provider_id for provider in config.providers}
         if enabled:

@@ -824,14 +824,10 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         the physical binding; user activation deliberately selects today's screen.
         Controls own their connections and retire with their lazy section.
         """
-        from core.feeds.config import FEED_WIDGET_IDS
-        from rendering.widget_descriptors import get_widget_runtime_descriptors, feed_settings_attr_stem
+        from rendering.widget_descriptors import get_widget_runtime_descriptors
         for descriptor in get_widget_runtime_descriptors():
-            # Monitor controls use the widget identity (FEEDS uses its shared
-            # attribute stem). Include non-stacking widgets such as volume OSD.
-            stem = (feed_settings_attr_stem(descriptor.widget_id)
-                    if descriptor.widget_id in FEED_WIDGET_IDS else descriptor.widget_id)
-            combo = getattr(self, f"{stem}_monitor_combo", None)
+            # Also what stands in no line, as the volume OSD.
+            combo = getattr(self, f"{descriptor.widget_id}_monitor_combo", None)
             if combo is None or combo.property("physicalAssignmentWidgetId"):
                 continue
             combo.setProperty("physicalAssignmentWidgetId", descriptor.widget_id)
