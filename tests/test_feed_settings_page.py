@@ -141,6 +141,7 @@ def test_the_publishers_are_stored_in_the_catalogues_order_and_none_at_all_is_sa
     tab, key = feeds_tab, "widgets.feeds_news_world.providers"
     field = tab.feeds_news_world_page.field("providers")
     first, second = NEWS_FEEDS[0].own.control.choices[:2]
+    assert NEWS_FEEDS[0].value({"feeds_news_world": {"providers": [second, first]}}, "providers") == [first, second]
     none = next(label for label in field.widget.findChildren(QLabel) if "will not appear" in label.text())
     for chosen in ([second, first], [], [first]):
         if load:

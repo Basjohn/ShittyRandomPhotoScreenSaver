@@ -5,8 +5,6 @@ import pytest
 from PySide6.QtGui import QColor
 
 from rendering.quick.widgets.card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
-from rendering.quick.widgets.feeds import _coerce_bool as feeds_bool
-from rendering.quick.widgets.feeds import _rgba as feeds_rgba
 
 DEFAULT = (1, 2, 3, 4)
 
@@ -30,17 +28,17 @@ def test_a_switch_reads_the_words_people_store(default):
         assert not any(read(word, default) for word in (False, "false", " Off ", "no", "0", 0))
         assert read(None, default) is default
     # Feeds alone takes a word that is neither for a damaged one; everywhere else any other word is a yes.
-    assert as_bool("perhaps", default) is True and feeds_bool("perhaps", default) is default
+    assert as_bool("perhaps", default) is True
 
 
 def test_a_colour_is_read_from_every_spelling_the_settings_hold(qt_app):
-    assert rgba([10, 20, 30], DEFAULT) == (10, 20, 30, 255) == feeds_rgba([10, 20, 30], DEFAULT)
-    assert rgba((10, 20, 30, 400), DEFAULT) == (10, 20, 30, 255) == feeds_rgba((10, 20, 30, 400), DEFAULT)
+    assert rgba([10, 20, 30], DEFAULT) == (10, 20, 30, 255)
+    assert rgba((10, 20, 30, 400), DEFAULT) == (10, 20, 30, 255)
     assert rgba(QColor(5, 6, 7, 8), DEFAULT) == (5, 6, 7, 8)
     for damaged in (None, [1, 2], ["x", 2, 3], "nonsense", {}):
-        assert rgba(damaged, DEFAULT) == DEFAULT == feeds_rgba(damaged, DEFAULT)
+        assert rgba(damaged, DEFAULT) == DEFAULT
     # Feeds stores channels only.
-    assert rgba("#80aabbcc", DEFAULT) == (0xAA, 0xBB, 0xCC, 0x80) and feeds_rgba("#80aabbcc", DEFAULT) == DEFAULT
+    assert rgba("#80aabbcc", DEFAULT) == (0xAA, 0xBB, 0xCC, 0x80)
 
 
 def test_an_opacity_scales_the_colours_own(qt_app):

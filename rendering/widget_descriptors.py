@@ -2336,15 +2336,8 @@ def _read_preview_attr(owner: Any, field: WidgetPreviewFieldDescriptor) -> Any:
             return widget.value()
         if field.reader == "current_text":
             return widget.currentText()
-        if field.reader == "current_data":
-            value = widget.currentData()
-            return _NOTHING_SAID if value in (None, "") else value
-        if field.reader == "current_text_int":
-            return int(widget.currentText())
-        if field.reader == "text":
-            return widget.text()
         return widget
-    except (RuntimeError, ValueError):                      # a deleted page's control; a combo without a number
+    except RuntimeError:                                    # a deleted page's control
         return _NOTHING_SAID
 
 
