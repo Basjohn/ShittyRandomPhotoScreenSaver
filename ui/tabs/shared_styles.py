@@ -275,15 +275,10 @@ def _derived_qss_color(name: str) -> str:
     return render_qss_color(_SETTINGS_THEME.derived_color(name))
 
 
-def _build_source_ratio_figure_style() -> str:
-    return _build_form_row_label_style(_derived_qss_color("sources.ratio.text"))
-
-
 def _build_source_ratio_off_figure_style() -> str:
-    return _build_form_row_label_style(_derived_qss_color("sources.ratio.off_text"))
+    return _build_form_row_label_style(_derived_qss_color("panel.off_text"))
 
 
-SOURCE_RATIO_FIGURE_STYLE = _build_source_ratio_figure_style()
 SOURCE_RATIO_OFF_FIGURE_STYLE = _build_source_ratio_off_figure_style()
 
 def _build_form_label_style_disabled() -> str:
@@ -332,7 +327,6 @@ _SHARED_LABEL_STYLE_ROLES = (
     "FORM_ROW_LABEL_STYLE",
     "FORM_LABEL_STYLE_DISABLED",
     "FORM_ROW_LABEL_STYLE_DISABLED",
-    "SOURCE_RATIO_FIGURE_STYLE",
     "SOURCE_RATIO_OFF_FIGURE_STYLE",
     "PAGE_TITLE_STYLE",
     "SECTION_HEADING_STYLE",
@@ -1507,29 +1501,20 @@ COMPACT_ACTION_BUTTON_STYLE = _build_compact_action_button_style()
 
 
 def _build_source_ratio_active_style() -> str:
-    return (
-        "#ratioFrame {"
-        f" background-color: {_theme_qss_color('sources.ratio.surface')};"
-        f" border: 2px solid {_theme_qss_color('sources.ratio.border')};"
-        f" border-radius: {_corner(6)}; padding: 8px;"
-        " }"
-    )
+    """A panel like the group boxes."""
+    return f"#ratioFrame {{{_build_subsection_divider_style()} padding: 8px 18px;}}"
 
 
 SOURCE_RATIO_ACTIVE_STYLE = _build_source_ratio_active_style()
 
 
 def _build_source_ratio_disabled_style() -> str:
+    line = _derived_qss_color("panel.off_line")
     return (
-        "#ratioFrame {"
-        f" background-color: {_derived_qss_color('sources.ratio.off_surface')};"
-        f" border: 2px solid {_derived_qss_color('sources.ratio.off_border')};"
-        f" border-radius: {_corner(6)}; padding: 8px;"
-        " }"
-        "#ratioFrame QSlider::groove:horizontal, #ratioFrame QSlider::sub-page:horizontal,"
+        _build_source_ratio_active_style()
+        + "#ratioFrame QSlider::groove:horizontal, #ratioFrame QSlider::sub-page:horizontal,"
         " #ratioFrame QSlider::handle:horizontal {"
-        f" background: {_derived_qss_color('sources.ratio.off_border')};"
-        f" border-color: {_derived_qss_color('sources.ratio.off_border')};"
+        f" background: {line}; border-color: {line};"
         " }"
     )
 
@@ -1971,7 +1956,6 @@ ACCESSIBILITY_SECTION_DESC_STYLE = _build_accessibility_section_desc_style()
 _THEME_STYLE_BUILDERS = {
     "FORM_LABEL_STYLE": _build_form_label_style,
     "FORM_ROW_LABEL_STYLE": _build_form_row_label_style,
-    "SOURCE_RATIO_FIGURE_STYLE": _build_source_ratio_figure_style,
     "SOURCE_RATIO_OFF_FIGURE_STYLE": _build_source_ratio_off_figure_style,
     "FORM_LABEL_STYLE_DISABLED": _build_form_label_style_disabled,
     "FORM_ROW_LABEL_STYLE_DISABLED": _build_form_row_label_style_disabled,

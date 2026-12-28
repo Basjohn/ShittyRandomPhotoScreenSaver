@@ -125,11 +125,11 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       keeps its text size; the places kept for Show On Hover, the glide and Edit's offsets follow. Two overlays never
       reach it below 72. The measuring test lies in `.artifacts/handover/large_overlay_text/`. Owner: the next UX
       builder.
-- [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in
-      `ui/studio/appearance/parts.py`. In Settings: the size grip, disabled helper text, group title text, the slider's
-      recommended mark, the ghost action's own colours, the check box's four edge colours twice, the popup's own
-      container, button and input colours, two popup icons, the context submenu and the colour dialog's own palette. In
-      the widgets: `gmail.action.hover`, `media.mute.border`, `media.mute.inner_border`, `media.transport.separator`,
+- [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in `ui/studio/appearance/parts.py`. In
+      Settings: the size grip, disabled helper text, group title text, the slider's recommended mark, the ghost action's
+      own colours, the check box's four edge colours twice, the popup's own container, button and input colours, two
+      popup icons, the context submenu, the colour dialog's own palette and Usage Ratio's four colours. In the widgets:
+      `gmail.action.hover`, `media.mute.border`, `media.mute.inner_border`, `media.transport.separator`,
       `steam.panel.alt_surface`, `steam.artwork.surface`, `steam.artwork.stripe`, `system_audio_osd.icon`,
       `context.menu.disabled_text`, `context.submenu.checked_surface` (since 23 Dec the lit bar is the pointer's alone,
       and a ring marks the chosen row). Each control takes another role today (the mute button the transport bar's

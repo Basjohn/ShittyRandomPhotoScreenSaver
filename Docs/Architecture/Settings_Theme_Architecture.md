@@ -663,10 +663,11 @@ place they stand in, computed when first asked for; `shared_styles.show_status` 
   is the largest of whole pixels inside its button: a style sheet's began on half a pixel at 150 % and bled at its
   corners. Keyboard focus is an edge inside the button, in the colour of the theme's choices and switches; only Tab
   gives it, and a Settings that opens has the focus on the window itself.
-- *Usage Ratio on the Sources page* (`sources.ratio.*`, `_ratio_frame`). Its two figures hold 4.5:1 on the frame's own
-  fill, on and off. Off, the frame's fill keeps within `RATIO_OFF_STEP` of the one it has while on and its edge steps
-  back like a switched-off field's: many themes give "off" their accent, which was the loudest thing on the page. The
-  slider and its notches take that edge, and a line under the frame says what it needs.
+- *Usage Ratio on the Sources page* is a panel like the group boxes, with their fill, edge, corner, cast and relief
+  (operator, 28 Dec: it was a solid slab in colours of its own, `sources.ratio.*`, which nothing draws any more). A
+  panel stays as it is while what stands in it is off: the figures are its own words, dimmed (`@panel.off_text`), slider
+  and notches its edge, brought near to its fill (`@panel.off_line`), and a line under it says what it needs. A new box
+  on a page takes `SUBSECTION_DIVIDER_STYLE` and `attach_cast_shadow(panel=True)`, never colours of its own.
 
 <a id="words-over-clear-glass"></a>
 **Words over clear glass** (operator, 28 Dec: "keep it with material"). Glass and Acrylic themes that let a bright
