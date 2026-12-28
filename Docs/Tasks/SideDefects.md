@@ -136,7 +136,9 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   panel covers a third, so over white it is 178 and the words (`text.secondary`, 170) stand at about 1.1 to 1, white
   words at about 2 to 1. Over real wallpapers both read well. First a look at the real window over a white one, because
   what Windows adds to the glass is not in the pictures; then the panel's cover follows how bright it is behind it,
-  never the words' colour alone. Owner: the lead, with the entry above.
+  never the words' colour alone. Measured since: in 32 of the 34 Glass themes and 23 of the 28 Acrylic ones the page's
+  own panel has no cover at all and the quiet words fall under 3 to 1 over white. Three proposals with pictures wait
+  for a decision (`.artifacts/evidence/settings/readable/20261228_second/`). Owner: the lead, with the entry above.
 - [ ] **The Media bar's surface choice has no default of its own.**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
@@ -161,7 +163,9 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   transition's duration) is announced as its kind alone. Cure to look at: the one place that already visits every field
   of a page with its column (`ui/settings_control_columns.py`) gives a nameless one the words of its row's label. (2)
   Tab passes the headers of all buckets before it enters the open one, because the headers are built first
-  (`build_bucket_toggle`'s callers); it should go from a header into its own body. Owner: the lead; nothing owed now.
+  (`build_bucket_toggle`'s callers); it should go from a header into its own body. (3) The pages' and the sidebar's push
+  buttons have no `:focus` rule either, so Tab is lost to the eye on them: only segmented choices, switches and, since
+  28 Dec, the window's buttons show it. Cure: the window buttons' focus edge for all. Owner: the lead.
 - [ ] **A screen reader hears a segmented choice's name and never which one is chosen.** `SegmentedChoice`
       (`ui/widgets/segmented_choice.py`) is one painted widget without a value for assistive tools: every quality row in
       Settings, and Guided Setup's picture fit and 3D Quality since. Cure: an accessible interface with one radio button
