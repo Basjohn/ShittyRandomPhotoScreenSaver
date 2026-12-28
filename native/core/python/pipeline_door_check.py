@@ -1,4 +1,4 @@
-"""What the core gives of its pipelines (ABI 92, ``native/core/src/pipeline_door.h``; Docs/Tasks/Design/
+"""What the core gives of its pipelines (ABI 92, ``native/core/src/pipeline_door.h``; Docs/Architecture/
 Shader_Preparation.md, "What the core gives"), asked of a real driver. Without one: ``tests/test_native_core_pipelines.py``
 and the lists in ``tests/test_native_core_jobs.py``.
 

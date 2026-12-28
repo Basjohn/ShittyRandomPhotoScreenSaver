@@ -6,7 +6,7 @@ Everything small the [native core's audit](../Audits/Code_Audit_Native_Core_2026
 an upscaler's feature is made once a resize has stopped and a refused one is not asked for again (ABI 89), reports
 nobody reads are no longer written every frame, one device admission serves Linux and Windows, the core names the limits
 Python repeats, the upscaler probe has a small entry, and mesh pipelines are made ahead while the core notes and remakes
-its pipelines ([shaders that prepare themselves](../Tasks/Design/Shader_Preparation.md)). No picture changed, but an
+its pipelines ([shaders that prepare themselves](../Architecture/Shader_Preparation.md)). No picture changed, but an
 upscaled one while its card is being resized. The two open ends of the resize are boxes in [the performance
 list](../Tasks/Performance.md#8v-vulkan-path).
 

@@ -1,5 +1,5 @@
 """The file name of the program that runs, as a graphics driver sees it: NVIDIA's keeps what it compiled by that name with
-its ending, so a compile helps only a program of the same one (measured, ``Docs/Tasks/Design/Shader_Preparation.md``)."""
+its ending, so a compile helps only a program of the same one (measured, ``Docs/Architecture/Shader_Preparation.md``)."""
 from __future__ import annotations
 
 import os
