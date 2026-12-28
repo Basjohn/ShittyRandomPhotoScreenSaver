@@ -87,6 +87,7 @@ public:
             contents.frames = std::max<int64_t>(contents.frames - span(), 0);
         }
         contents.doubled = span() > kAacFrames;
+        contents.late = high_ ? (kSbrDelay + 6 * kSbrBands) * span() / (2 * kAacFrames) : 0;
         contents.format = { contents.doubled ? 2 * rate_ : rate_, uint32_t(std::popcount(layout_)), layout_, SampleType::F32, 32, false };
         return {};
     }
@@ -111,6 +112,11 @@ public:
         lost_ = reason.failed() ? leaning() : packet.frame > 0 ? lost_ - std::min(lost_, partsOf(packet)) : 0;
         if (reason.failed() || block.hollow)
             block.frames = 0;
+        if (opened_ && !reason.failed()) {
+            unexpected_.note(!high_ && said_ == Said::Nothing
+                             && std::any_of(places_.begin(), places_.end(), [](const Place &place) { return place.upper.has_value(); }));
+            second_.note(high_ && isSpatial());
+        }
         return reason;
     }
 
@@ -122,10 +128,19 @@ public:
     int64_t soft() const override { return span(); }
     Reason missing() const override
     {
-        return late_ < 2 ? Reason {} : unsupported("The file becomes HE-AAC on its way. Of that only the lower half of the sound was played.");
+        return second_.sure() ? unsupported("The file becomes HE-AAC v2 on its way. Of that both sides were played as one.")
+            : unexpected_.sure() ? unsupported("The file becomes HE-AAC on its way. Of that only the lower half of the sound was played.")
+                                 : Reason {};
     }
 
 private:
+    // Packets in a row that have what nobody expected when the file was opened. One alone may be damaged, two are believed.
+    struct Unexpected {
+        uint32_t packets = 0;
+        void note(bool is) { packets = sure() ? packets : is ? packets + 1 : 0; }
+        bool sure() const { return packets >= 2; }
+    };
+
     // Frames of the finished sound that one packet gives.
     int64_t span() const { return high_ && !halved_ ? 2 * kAacFrames : kAacFrames; }
     // How many packets before a packet it needs to sound right. The filterbank of the whole sound is late by half a packet.
@@ -161,7 +176,7 @@ private:
             if (reason.fault == Fault::Unsupported)
                 refusal = std::move(reason);
             else if (!reason.failed() && high_)
-                high += hasUpper(), spatial += std::any_of(uppers_.begin(), uppers_.end(), [](const SbrElement &upper) { return upper.spatial(); });
+                high += hasUpper(), spatial += isSpatial();
             packet.frame += partsOf(packet) * span();
         }
         exact_ = ends || !leaves;
@@ -175,13 +190,23 @@ private:
         return places_.empty() ? damaged("The beginning of the file is damaged.") : Reason {};
     }
 
-    // Whether the packet that was read last has an upper half that makes sense, or one that nobody can read before the first
-    // header has come.
+    // Whether the packet that was read last could make two channels of one: HE-AAC v2.
+    bool isSpatial() const
+    {
+        return std::any_of(uppers_.begin(), uppers_.end(), [](const SbrElement &upper) { return upper.spatial(); });
+    }
+
+    // Whether the packet that was read last has an upper half that makes sense, or one that has no header and came before the
+    // first: that one nobody can read.
     bool hasUpper() const
     {
         for (size_t i = 0; i < places_.size(); ++i)
-            if (places_[i].upper && (uppers_[i].there() || !uppers_[i].begun()))
-                return true;
+            if (const std::optional<UpperBits> &upper = places_[i].upper) {
+                Bits in = upper->in;
+                in.skip(upper->checked ? 10 : 0);
+                if (uppers_[i].there() || (!uppers_[i].begun() && !in.read(1)))
+                    return true;
+            }
         return false;
     }
 
@@ -347,7 +372,6 @@ private:
     Reason readElements(Bits &in, uint64_t seed)
     {
         Place *before = nullptr; // the element that was read last
-        bool isHigh = false;
         for (Place &place : places_)
             place.filled = false, place.upper = {};
         for (;;) {
@@ -357,11 +381,7 @@ private:
             if (kind == End) {
                 in.align();
                 const bool all = std::all_of(places_.begin(), places_.end(), [](const Place &place) { return place.filled; });
-                if (!all || places_.empty())
-                    return damagedHere();
-                if (late_ < 2 && !high_ && said_ == Said::Nothing)
-                    late_ = isHigh ? late_ + 1 : 0; // one alone may be damage
-                return {};
+                return !all || places_.empty() ? damagedHere() : Reason {};
             }
             if (kind == Coupling)
                 return otherKind();
@@ -372,7 +392,6 @@ private:
                 if (before && (what == 13 || what == 14)) { // the upper half of HE-AAC's sound, the second with a checksum
                     before->upper = { in, in.at() + uint64_t(count) * 8, what == 14 };
                     before->upper->in.skip(4);
-                    isHigh = true;
                 }
                 in.skip(uint64_t(count) * 8);
             } else if (kind == Data) {
@@ -498,7 +517,7 @@ private:
     enum class Said : uint8_t { Nothing, No, Yes } said_ = Said::Nothing; // by the description: whether there is an upper half
     bool high_ = false;   // there is one
     bool halved_ = false; // and it does not double the rate, because the file says so
-    uint32_t late_ = 0;   // packets in a row that have one though none was to be expected; two are believed
+    Unexpected unexpected_, second_; // an upper half where there was none, and the second version of one
     uint32_t rate_ = 0, layout_ = 0; // the rate of the lower half
     AacBands bands_ { 44100 };
     std::vector<Place> places_;

@@ -29,7 +29,7 @@ FORMATS = ("pcm", "flac", "mp3", "opus", "vorbis", "alac", "wavpack", "aac", "ap
 TESTS = (
     "broken_wav_and_aiff_files_harm_nobody", "flac_broken_files_harm_nobody", "mp3_broken_files_harm_nobody",
     "opus_broken_files_harm_nobody", "vorbis_broken_files_harm_nobody", "alac_and_mp4_cut_and_broken_files_harm_nobody",
-    "wavpack_broken_files_harm_nobody", "aac_cut_and_broken_files_harm_nobody", "ape_broken_files_harm_nobody",
+    "wavpack_broken_files_harm_nobody", "aac_cut_and_broken_files_harm_nobody", "he_aac_damage_costs_only_itself", "ape_broken_files_harm_nobody",
     "damaged_tags_never_keep_a_song_from_being_played_as_it_is", "mp4_says_in_a_box_how_loud_it_is",
 )
 #: A whole trial has at most 10 s for each of its stretches (``Limits``); a file on which it never ends is stopped here.

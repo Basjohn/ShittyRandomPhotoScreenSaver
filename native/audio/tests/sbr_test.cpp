@@ -215,6 +215,8 @@ void read(SbrElement &element, const Bytes &told, int64_t packet)
     element.read(packet, &one.in, one.end, one.checked);
 }
 
+enum class Change { None, Without, Spoiled }; // what becomes of a packet's upper half before it is packed
+
 struct WholeSong {
     uint32_t rate;
     Song lower;
@@ -222,16 +224,24 @@ struct WholeSong {
     std::vector<std::vector<Bytes>> elements;    // of each part and packet
     std::vector<std::vector<DrawnUpper>> uppers;
     const Arrangement &arrangement;
+    bool changed;
 
-    WholeSong(uint32_t whole, const Arrangement &shape, uint32_t packets, uint64_t seed, const UpperTools &tools) : rate(whole), arrangement(shape)
+    WholeSong(uint32_t whole, const Arrangement &shape, uint32_t packets, uint64_t seed, const UpperTools &tools,
+              const std::function<Change(uint32_t)> &change = {})
+        : rate(whole), arrangement(shape), changed(bool(change))
     {
         std::vector<UpperDrawer> drawers;
         for (const Part &part : shape.parts)
             drawers.emplace_back(rate, part.channels.size(), seed * 16 + drawers.size(), tools);
         elements.resize(drawers.size()), uppers.resize(drawers.size());
-        lower = makeSong(rate / 2, shape, packets, seed, { .level = 1e3, .usual = true }, false, [&](BitWriter &out, uint32_t, size_t part) {
+        lower = makeSong(rate / 2, shape, packets, seed, { .level = 1e3, .usual = true }, false, [&](BitWriter &out, uint32_t packet, size_t part) {
             BitWriter element;
             uppers[part].push_back(drawers[part].draw(element));
+            if (const Change now = change ? change(packet) : Change::None; now != Change::None) {
+                uppers[part].back() = {}, element = {};
+                if (now == Change::Spoiled) // ten bytes, of which none makes sense
+                    element.put(6, 3), element.put(10, 4), element.put(13, 4), element.put(~uint64_t(0) >> 24, 40), element.put(~uint64_t(0) >> 28, 36);
+            }
             elements[part].push_back(element.bytes);
             for (size_t i = 0; i < element.count(); ++i)
                 out.put((element.bytes[i / 8] >> (7 - i % 8)) & 1u, 1);
@@ -250,7 +260,8 @@ struct WholeSong {
             SbrElement element { rate, uint32_t(channels.size()), halved };
             for (size_t packet = 0; packet < elements[part].size(); ++packet) {
                 read(element, elements[part][packet], int64_t(packet));
-                CHECK_SAME(element.there(), uppers[part][packet].there);
+                if (const bool there = uppers[part][packet].there; !changed || !there) // the header may have gone with another one
+                    CHECK_SAME(element.there(), there);
                 for (size_t c = 0; c < channels.size(); ++c) {
                     double sound[2048];
                     element.run(uint32_t(c), cores[channels[c]].data() + packet * 1024, sound);
@@ -261,6 +272,61 @@ struct WholeSong {
         return all;
     }
 };
+
+// How a file says that it is HE-AAC: not at all, behind what older players read, or in front of it.
+enum class Tells { No, Behind, InFront };
+
+WholeSong &described(WholeSong &song, Tells tells, bool halved = false)
+{
+    const auto indexOf = [](uint32_t rate) {
+        return uint64_t(std::find_if(std::begin(kAacRates), std::end(kAacRates), [&](const AacRate &one) { return one.rate == rate; }) - kAacRates);
+    };
+    const uint64_t low = indexOf(song.lower.rate), whole = halved ? low : indexOf(song.rate);
+    BitWriter out;
+    if (tells == Tells::InFront)
+        out.put(5, 5), out.put(low, 4), out.put(song.arrangement.number, 4), out.put(whole, 4), out.put(2, 5);
+    else
+        out.put(2, 5), out.put(low, 4), out.put(song.arrangement.number, 4);
+    out.put(0, 3);
+    if (tells == Tells::Behind)
+        out.put(0x2B7, 11), out.put(5, 5), out.put(1, 1), out.put(whole, 4);
+    out.align();
+    song.lower.description = out.bytes;
+    return song;
+}
+
+double furthestInFile = 0; // beside the loudest sample
+
+// The whole sound of a file is the song's, from the frame `first` of its coded sound on. `must`: of each channel.
+Bytes proveFile(const Bytes &file, const WholeSong &song, const std::vector<std::vector<double>> &must, uint32_t rate, int64_t first = 0,
+                int64_t frames = -1)
+{
+    Reason reason;
+    const auto track = openTrack(file, reason);
+    if (!track)
+        fail("open", 0, reason.text);
+    CHECK_SAME(track->format().rate, rate);
+    CHECK_SAME(track->format().layout, song.lower.layout);
+    if (frames < 0)
+        frames = int64_t(must[0].size()) - first;
+    CHECK_SAME(track->frames(), frames);
+    const Bytes got = readOn(*track);
+    CHECK(track->gaps().empty());
+    CHECK_SAME(int64_t(got.size() / track->format().frameBytes()), frames);
+    double most = 0;
+    for (const std::vector<double> &channel : must)
+        for (const double value : channel)
+            most = std::max(most, std::abs(value));
+    for (size_t i = 0; i < size_t(frames); ++i)
+        for (size_t c = 0; c < must.size(); ++c) {
+            const double is = valueAt(got, SampleType::F32, i * must.size() + c), was = must[c][size_t(first) + i], away = std::abs(is - was) / most;
+            furthestInFile = std::max(furthestInFile, away);
+            if (!(away <= 1e-5))
+                fail("he-aac", 0, "sample " + std::to_string(i) + " of channel " + std::to_string(c) + " is " + std::to_string(is) + " instead of "
+                         + std::to_string(was));
+        }
+    return got;
+}
 
 double loudest(const std::vector<double> &sound)
 {
@@ -498,9 +564,222 @@ TEST(sbr_an_upper_half_that_makes_no_sense_is_left_out)
     CHECK(silent > 5);
 }
 
-// Songs for FFmpeg to judge (judge_drawn.py), each packed as a file, and beside it what the core makes of its packets and, eight times
-// over, how far the formulas are from themselves when they are rounded as FFmpeg rounds. Every fifth one says that its upper half does
-// not double the rate. Beside the first one lie two sounds that the judge must refuse.
+constexpr UpperTools kPlain { .usual = true }; // nothing that would make it the second version
+constexpr int64_t kLate = 962;                 // frames by which the upper half's filterbank is late
+
+TEST(he_aac_a_file_gives_the_whole_song)
+{
+    int number = 0;
+    for (const size_t arrangement : { size_t(0), size_t(1), size_t(5) })
+        for (const Tells tells : { Tells::No, Tells::Behind, Tells::InFront })
+            for (const bool halved : { false, true }) {
+                if (halved && tells == Tells::No)
+                    continue;
+                const Case at("arrangement " + std::to_string(arrangement) + ", told in way " + std::to_string(int(tells)) + (halved ? ", halved" : ""));
+                ++number;
+                WholeSong song(uint32_t(kRates[number % 6]), kArrangements[arrangement], 24, uint64_t(300 + number), kPlain);
+                described(song, tells, halved);
+                const std::vector<std::vector<double>> must = song.unpacked(halved);
+                const uint32_t rate = halved ? song.lower.rate : song.rate;
+                proveFile(song.lower.mp4(), song, must, rate);
+                proveFile(song.lower.mp4({ .tablesFirst = true, .units = rate }), song, must, rate);
+                if (halved || arrangement == 5)
+                    continue;
+                proveFile(adts(song.lower), song, must, rate);
+                proveFile(adts(song.lower, true, 2), song, must, rate);
+            }
+    note("furthest from the song: " + std::to_string(furthestInFile * 1e9) + "e-9 of the loudest");
+}
+
+// Some files count in frames of the finished sound, some in those of its lower half, and what iTunes and those who learned from
+// it say of the encoder's delay does not hold the upper half's.
+TEST(he_aac_the_delay_and_the_end_in_either_count)
+{
+    WholeSong song(44100, kArrangements[1], 30, 77, kPlain);
+    described(song, Tells::Behind);
+    const std::vector<std::vector<double>> must = song.unpacked(false);
+    constexpr int64_t all = 30 * 2048;
+    const auto noted = [](int64_t delay, int64_t frames) {
+        char text[100];
+        std::snprintf(text, sizeof text, " 00000000 %08X 00000000 %016llX 00000000 00000000", unsigned(delay), static_cast<unsigned long long>(frames));
+        return std::string(text);
+    };
+    for (const uint32_t units : { 22050u, 44100u }) {
+        const Case at("units of " + std::to_string(units));
+        const int64_t each = 44100 / units; // frames in one of them
+        const auto prove = [&](const Shape &shape, int64_t first, int64_t frames, uint32_t last = 1024) {
+            Shape one = shape;
+            one.tablesFirst = true, one.units = units;
+            const Bytes file = makeMp4(song.lower.packed(last), song.lower.described(), one);
+            proveJumps(file, proveFile(file, song, must, 44100, first, frames), 12);
+        };
+        prove({}, 0, all);
+        prove({ .note = noted(2112 * 2 / each, 25001 * 2 / each) }, 4224 + kLate, 50002);
+        prove({ .skipped = 100, .note = noted(1600 / each, 25001 * 2 / each) }, 1600 + kLate, 50002);
+        prove({ .note = noted(2112 * 2 / each, 1 << 20) }, 4224 + kLate, all - 4224 - kLate); // more than there is
+        // An edit in the lower half's frames is iTunes' way, too; one in whole frames is as its writer meant it.
+        const int64_t skipped = 3000 / each, first = 3000 + (each == 2 ? kLate : 0), kept = (all - 3000) / 2;
+        prove({ .skipped = skipped, .kept = kept }, first, all - first);
+        prove({ .skipped = skipped, .kept = kept }, first, all - first - 2048 + 600, 300); // the table: of the last packet not all is sound
+        prove({ .skipped = skipped, .kept = 22050, .clock = 22050 }, first, 44100);
+    }
+}
+
+TEST(he_aac_a_jump_begins_as_far_back_as_the_codec_asks)
+{
+    // The header stands in the first packet only, and the levels are told as differences for many packets.
+    for (const size_t arrangement : { size_t(0), size_t(1) })
+        for (const uint64_t seed : { uint64_t(5), uint64_t(6) }) {
+            const Case at("arrangement " + std::to_string(arrangement) + ", seed " + std::to_string(seed));
+            WholeSong song(44100, kArrangements[arrangement], 90, seed, { .usual = true, .rare = true });
+            described(song, Tells::No);
+            const std::vector<std::vector<double>> must = song.unpacked(false);
+            for (const Bytes &file : { song.lower.mp4(), adts(song.lower), adts(song.lower, false, 2) })
+                proveJumps(file, proveFile(file, song, must, 44100));
+        }
+    // Where the header changes, a song that was played before is the same behind a jump. (But for the filter's strength in bands
+    // that not every header has.)
+    WholeSong song(48000, kArrangements[1], 90, 9, { .changing = true, .flattening = false, .usual = true });
+    described(song, Tells::InFront);
+    for (const Bytes &file : { song.lower.mp4(), adts(song.lower) }) {
+        Reason reason;
+        const auto track = openTrack(file, reason);
+        CHECK(track != nullptr);
+        const Bytes whole = readOn(*track);
+        const size_t frame = track->format().frameBytes();
+        for (int64_t place = track->frames() - 1; place > 0; place -= 9973) {
+            track->seek(place);
+            const Bytes got = readOn(*track, 0, 5000);
+            checkBytes(got, slice(whole, frame, place, 5000), frame, ("behind a jump to " + std::to_string(place)).c_str());
+        }
+    }
+}
+
+TEST(he_aac_who_doubles_the_rate)
+{
+    const auto make = [](uint32_t packets, const std::function<Change(uint32_t)> &change) {
+        return WholeSong(44100, kArrangements[1], packets, 21, kPlain, change);
+    };
+    const auto lowerOnly = [](const WholeSong &song, const Bytes &file) { // it plays as what it says: AAC-LC
+        Reason reason;
+        const auto track = openTrack(file, reason);
+        CHECK(track != nullptr);
+        CHECK_SAME(track->format().rate, song.lower.rate);
+        const Bytes got = readOn(*track);
+        CHECK_SAME(got.size() / 8, size_t(song.lower.packets.size() * 1024));
+        for (size_t i = 0; i < got.size() / 4; ++i)
+            CHECK(std::abs(valueAt(got, SampleType::F32, i) - song.lower.sound[i]) <= 1e-6);
+        CHECK(track->gaps().empty());
+        return track->ending();
+    };
+    const auto files = [](const WholeSong &song) { return std::vector<Bytes> { song.lower.mp4(), adts(song.lower) }; };
+
+    // Two of the first five packets are enough, damaged or missing ones beside them do not matter; one is not.
+    for (const uint32_t good : { 1u, 2u, 5u }) {
+        const Case at(std::to_string(good) + " of the first five");
+        for (const Change other : { Change::Without, Change::Spoiled }) {
+            WholeSong song = make(20, [&](uint32_t packet) { return packet < 5 - good ? other : packet < 5 || good > 1 ? Change::None : Change::Without; });
+            described(song, Tells::No);
+            for (const Bytes &file : files(song))
+                if (good > 1)
+                    proveFile(file, song, song.unpacked(false), 44100);
+                else // damaged ones are told as an upper half that is not played
+                    CHECK_SAME(lowerOnly(song, file).failed(), other == Change::Spoiled);
+        }
+    }
+    WholeSong single = make(1, {});
+    described(single, Tells::No);
+    for (const Bytes &file : files(single))
+        proveFile(file, single, single.unpacked(false), 44100);
+
+    // A description decides alone.
+    WholeSong none = make(20, [](uint32_t) { return Change::Without; });
+    for (const Tells tells : { Tells::Behind, Tells::InFront })
+        proveFile(described(none, tells).lower.mp4(), none, none.unpacked(false), 44100);
+    WholeSong denied = make(20, {});
+    BitWriter out;
+    out.put(2, 5), out.put(7, 4), out.put(2, 4), out.put(0, 3), out.put(0x2B7, 11), out.put(5, 5), out.put(0, 1);
+    denied.lower.description = out.bytes;
+    CHECK(!lowerOnly(denied, denied.lower.mp4()).failed());
+
+    // Before the first header the upper half is empty, and the rate is the whole one all the same.
+    WholeSong late(44100, kArrangements[1], 20, 22, { .usual = true, .rare = true }, [](uint32_t packet) { return packet ? Change::None : Change::Without; });
+    for (DrawnUpper &one : late.uppers[0])
+        one.there = false;
+    described(late, Tells::No);
+    for (const Bytes &file : files(late))
+        proveFile(file, late, late.unpacked(false), 44100);
+
+    // An upper half that comes later is not played, and that is told at the end. One packet with it is nothing.
+    for (const uint32_t many : { 1u, 2u }) {
+        WholeSong song = make(30, [&](uint32_t packet) { return packet >= 12 && packet < 12 + many ? Change::None : Change::Without; });
+        described(song, Tells::No);
+        for (const Bytes &file : files(song))
+            CHECK_SAME(faultName(lowerOnly(song, file).fault), std::string(many > 1 ? "unsupported" : ""));
+    }
+}
+
+TEST(he_aac_its_second_version_is_refused_in_words)
+{
+    const auto ending = [](const Bytes &file) {
+        Reason reason;
+        const auto track = openTrack(file, reason);
+        if (!track)
+            return reason;
+        readOn(*track);
+        return track->ending();
+    };
+    const auto isRefused = [](const Bytes &file) {
+        Reason reason;
+        CHECK(openTrack(file, reason) == nullptr);
+        CHECK(reason.fault == Fault::Unsupported && reason.text.find("v2") != std::string::npos);
+    };
+    WholeSong second(44100, kArrangements[0], 20, 31, { .usual = true, .second = 0 }), plain(44100, kArrangements[0], 20, 31, kPlain);
+    for (const Tells tells : { Tells::No, Tells::Behind, Tells::InFront }) // only the packets tell which version it is
+        isRefused(described(second, tells).lower.mp4());
+    isRefused(adts(second.lower));
+    BitWriter behind, front;
+    behind.put(2, 5), behind.put(7, 4), behind.put(1, 4), behind.put(0, 3), behind.put(0x2B7, 11), behind.put(5, 5), behind.put(1, 1);
+    behind.put(4, 4), behind.put(0x548, 11), behind.put(1, 1);
+    front.put(29, 5), front.put(7, 4), front.put(1, 4), front.put(4, 4), front.put(2, 5), front.put(0, 3);
+    for (const BitWriter &description : { behind, front }) {
+        plain.lower.description = description.bytes;
+        isRefused(plain.lower.mp4());
+    }
+    // One packet that says so may be damaged. What comes later is told at the end.
+    described(plain, Tells::No);
+    plain.lower.packets[2] = second.lower.packets[2];
+    CHECK(!ending(plain.lower.mp4()).failed());
+    WholeSong later(44100, kArrangements[0], 20, 31, { .usual = true, .second = 9 });
+    described(later, Tells::No);
+    CHECK(ending(later.lower.mp4()).fault == Fault::Unsupported);
+}
+
+// A damaged upper half costs the upper half of its packet. A damaged packet costs itself and the two that lean on it, and the
+// upper half behind them finds back once its levels stand alone.
+TEST(he_aac_damage_costs_only_itself)
+{
+    WholeSong spoiled(44100, kArrangements[1], 40, 41, kPlain, [](uint32_t packet) { return packet % 9 == 7 ? Change::Spoiled : Change::None; });
+    described(spoiled, Tells::Behind);
+    for (const Bytes &file : { spoiled.lower.mp4(), adts(spoiled.lower) })
+        proveFile(file, spoiled, spoiled.unpacked(false), 44100);
+
+    WholeSong song(44100, kArrangements[1], 60, 42, kPlain);
+    described(song, Tells::Behind);
+    const Bytes file = song.lower.mp4();
+    std::vector<Mark> marks = marksOf(song.lower.packed(), file);
+    for (size_t i = 0; i < marks.size(); ++i)
+        marks[i].frame *= 2, marks[i].lean = i + 3 < marks.size() ? 2 * 2048 : i + 2 < marks.size() ? 2048 : 0;
+    const Bytes whole = proveFile(file, song, song.unpacked(false), 44100);
+    proveGaps(file, whole, marks, { .gone = false, .first = false, .other = 8 }, 0, { .settle = 14 * 2048, .spare = 1e-6 }); // the header is in the first
+
+    survive(file, 12000);
+    survive(adts(song.lower), 12000);
+}
+
+// Songs for FFmpeg to judge (judge_drawn.py), each packed as a file, and beside it, eight times over, how far the formulas are from
+// themselves when they are rounded as FFmpeg rounds. Every fifth one says that its upper half does not double the rate. Beside the
+// first one lie two sounds that the judge must refuse.
 int test::draw(const std::string &folder, int count)
 {
     const auto write = [&](const std::string &name, const void *data, size_t bytes) {
@@ -519,16 +798,11 @@ int test::draw(const std::string &folder, int count)
         const auto rate = uint32_t(kRates[number % 9]);
         const bool halved = number % 5 == 4;
         WholeSong song(rate, kArrangements[size_t(number % 2)], 40, uint64_t(1000 + number), { .changing = number % 3 == 2, .usual = true });
-        if (halved) {
-            BitWriter description;
-            const auto index = uint64_t(std::find_if(std::begin(kAacRates), std::end(kAacRates), [&](const AacRate &one) { return one.rate == rate / 2; }) - kAacRates);
-            description.put(5, 5), description.put(index, 4), description.put(song.arrangement.number, 4), description.put(index, 4);
-            description.put(2, 5), description.put(0, 3), description.align();
-            song.lower.description = description.bytes;
-        }
+        if (halved)
+            described(song, Tells::InFront, true);
         const Bytes file = halved ? song.lower.mp4() : adts(song.lower);
         write(name + (halved ? ".m4a" : ".aac"), file.data(), file.size());
-        writeSound(name, song.unpacked(halved));
+
         const auto formulas = [&](const std::vector<std::vector<double>> &cores, Random *rounding) {
             std::vector<std::vector<double>> sound(cores.size());
             for (size_t part = 0; part < song.uppers.size(); ++part)

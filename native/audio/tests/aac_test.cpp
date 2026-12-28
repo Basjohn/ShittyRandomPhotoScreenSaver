@@ -250,9 +250,6 @@ TEST(aac_other_kinds_of_it_are_refused_in_words)
         return song;
     };
     prove(described({ { 2, 5 }, { 4, 4 }, { 2, 4 }, { 0, 3 } }).mp4(), described({ { 2, 5 }, { 4, 4 }, { 2, 4 }, { 0, 3 } }));
-    refused(described({ { 5, 5 }, { 7, 4 }, { 2, 4 }, { 4, 4 }, { 2, 5 }, { 0, 3 } }).mp4(), Fault::Unsupported);  // HE-AAC
-    refused(described({ { 29, 5 }, { 7, 4 }, { 2, 4 }, { 4, 4 }, { 2, 5 }, { 0, 3 } }).mp4(), Fault::Unsupported); // and its second version
-    refused(described({ { 2, 5 }, { 7, 4 }, { 2, 4 }, { 0, 3 }, { 0x2B7, 11 }, { 5, 5 }, { 1, 1 }, { 4, 4 } }).mp4(), Fault::Unsupported);
     refused(described({ { 1, 5 }, { 4, 4 }, { 2, 4 }, { 0, 3 } }).mp4(), Fault::Unsupported);          // Main
     refused(described({ { 2, 5 }, { 4, 4 }, { 2, 4 }, { 4, 3 } }).mp4(), Fault::Unsupported);          // packets of 960
     refused(described({ { 31, 5 }, { 10, 6 }, { 4, 4 }, { 2, 4 }, { 0, 3 } }).mp4(), Fault::Unsupported); // USAC
@@ -265,42 +262,34 @@ TEST(aac_other_kinds_of_it_are_refused_in_words)
     other.config[13] = 0x6B; // MP3 in MP4
     refused(makeMp4(other, song.described()), Fault::Unsupported);
 
-    // The upper half of HE-AAC's sound, which only the packets tell of; and channels that are mixed into others.
-    for (const uint32_t extra : { 13u, 14u, 0u }) {
-        Song told = song;
-        BitWriter out;
-        if (extra) {
-            out.put(6, 3), out.put(1, 4), out.put(extra, 4), out.put(0, 4);
-            for (int i = 0; i < 7; ++i) // and empty ones, up to a whole number of bytes
-                out.put(6, 3), out.put(0, 4);
-        } else {
-            out.put(2, 3);
-        }
-        for (const uint8_t byte : song.packets[0])
-            out.put(byte, 8);
-        told.packets[0] = told.packets[1] = out.bytes;
-        refused(told.mp4(), Fault::Unsupported);
-        refused(adts(told), Fault::Unsupported);
-        // Damage may look like that, too: where the next packet is as it should be, and later in a song.
-        told.packets[1] = song.packets[1];
-        for (const Bytes &file : { told.mp4(), adts(told) }) {
-            Reason nothing;
-            const auto played = openTrack(file, nothing);
-            CHECK(played != nullptr);
-            checkBridged(*played, readOn(*played), whole(song.mp4(), song));
-            CHECK(!played->ending().failed());
-            CHECK(played->gaps() == (std::vector<Gap> { { 0, 2 * 1024, true } }));
-        }
-        told = makeSong(44100, kArrangements[1], 12, 15);
-        const Bytes good = whole(told.mp4(), told);
-        told.packets[5] = told.packets[11] = Bytes(out.bytes.begin(), out.bytes.begin() + 40);
-        Reason reason;
-        const auto track = openTrack(told.mp4(), reason);
-        CHECK(track != nullptr);
-        checkBridged(*track, readOn(*track), good);
-        CHECK(track->ending().fault == Fault::Damaged);
-        CHECK(track->gaps() == (std::vector<Gap> { { 5 * 1024, 2 * 1024, true } }));
+    // Channels that are mixed into others.
+    Song told = song;
+    BitWriter out;
+    out.put(2, 3);
+    for (const uint8_t byte : song.packets[0])
+        out.put(byte, 8);
+    std::fill(told.packets.begin(), told.packets.begin() + 5, out.bytes);
+    refused(told.mp4(), Fault::Unsupported);
+    refused(adts(told), Fault::Unsupported);
+    // Damage may look like that, too: where the next packet is as it should be, and later in a song.
+    std::copy_n(song.packets.begin() + 1, 4, told.packets.begin() + 1);
+    for (const Bytes &file : { told.mp4(), adts(told) }) {
+        Reason nothing;
+        const auto played = openTrack(file, nothing);
+        CHECK(played != nullptr);
+        checkBridged(*played, readOn(*played), whole(song.mp4(), song));
+        CHECK(!played->ending().failed());
+        CHECK(played->gaps() == (std::vector<Gap> { { 0, 2 * 1024, true } }));
     }
+    told = makeSong(44100, kArrangements[1], 12, 15);
+    const Bytes good = whole(told.mp4(), told);
+    told.packets[5] = told.packets[11] = Bytes(out.bytes.begin(), out.bytes.begin() + 40);
+    Reason reason;
+    const auto track = openTrack(told.mp4(), reason);
+    CHECK(track != nullptr);
+    checkBridged(*track, readOn(*track), good);
+    CHECK(track->ending().fault == Fault::Damaged);
+    CHECK(track->gaps() == (std::vector<Gap> { { 5 * 1024, 2 * 1024, true } }));
 }
 
 TEST(aac_a_damaged_packet_is_silent_as_long_as_it_was_and_the_song_goes_on)

@@ -52,7 +52,10 @@ struct Contents {
     // Frames of the longest packet, where packets stand on their own and are so long that unpacking one takes a while. The
     // track then keeps the last one for jumps, begins with the next one early, and does not end over a single lost one.
     int64_t longest = 0;
-    bool doubled = false; // HE-AAC: the sound has twice the rate of its lower half, and some files count everything in that one's
+    // HE-AAC: the sound has twice the rate of its lower half, and some files count everything in that one's.
+    bool doubled = false;
+    // HE-AAC: frames by which its upper half makes all of the sound late. iTunes' way to tell an encoder's delay leaves them out.
+    int64_t late = 0;
 };
 
 // For a codec that must look at packets before it can say what they are: puts one behind the setup, its length in front.

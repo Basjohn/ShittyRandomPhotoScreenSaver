@@ -80,12 +80,14 @@ public:
         if (usual < 0)
             return reader_.failed() ? cannotRead() : damaged("The beginning of the sound is damaged.");
         const uint32_t rate = contents.format.rate;
-        if (contents.doubled && uint64_t(units_) * 2 == rate) { // everything in this file counts the lower half's frames
+        if (contents.doubled && uint64_t(units_) * 2 == rate) { // iTunes' way: everything counts the lower half's frames
             units_ = rate;
             skipped_ *= 2, last_ *= 2, delay_ *= 2, frames_ *= 2;
             for (Entry &entry : packets_)
                 entry.frame *= 2;
+            skipped_ += skipped_ ? contents.late : 0;
         }
+        delay_ += contents.late;
         if (units_ != rate) {
             skipped_ = units_ ? int64_t(double(skipped_) * rate / units_ + 0.5) : 0;
             for (size_t i = 0; i < there; ++i)
