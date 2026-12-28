@@ -125,14 +125,15 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       keeps its text size; the places kept for Show On Hover, the glide and Edit's offsets follow. Two overlays never
       reach it below 72. The measuring test lies in `.artifacts/handover/large_overlay_text/`. Owner: the next UX
       builder.
-- [ ] **Porcelain Cobalt shows two chosen things too faintly.** The dot of
-      a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
-      Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
-      in all light themes and give them the contrast the other themes have. Owner: the next theme round.
-- [ ] <a id="blind-look"></a>**Small flaws two blind looks at Settings found (28 Dec).** Mended: cut shadows (two
-      buttons at the right end of a row, one stretched over its page, the last heading of Layout), the label "Show
-      Screensaver On:", two headings in capitals. Left: over a white desktop Ghost's chosen page in the sidebar is
-      hardly darker than the others. Owner: the lead, with the focus edge of the push buttons.
+- [ ] <a id="chosen-over-grey"></a>**On clear glass there is one grey desktop over which the chosen page melts into the
+      others.** Their fill lets the desktop through, so somewhere between white and black it has the chosen one's own
+      lightness: in Ghost 0.01 apart in Oklab over a middle grey, where white, black and blue give 0.1. The bolder
+      name is all that is left there, and no value of one colour mends it. Cure: a mark that is not a fill, such as
+      the dot the segmented choices have after their name. Owner: the lead decides whether the sidebar gets one.
+- [ ] **A user's own theme can still hide its dots under the pointer and with the focus.** The shipped ones are held at
+      3:1 by `choice_faults`; the projection does it for the resting dot alone (`RESTING_STEPPER_ROLES`,
+      `ui/settings_surface_composition.py`). Cure: let `_readable_steppers` hold the other two as well, on the fields'
+      three fills. Owner: the next theme round.
 - [ ] **The Media bar's surface choice has no default of its own.**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
@@ -152,12 +153,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [~] **Eight product faults the Theme Studio's coverage found are mended, each with its test:** roles a theme
   sets and a surface did not show, and things unreadable in some themes (the list: this file at `491ebdec6`). Close with
   the Studio's acceptance.
-- [ ] <a id="button-focus"></a>**Tab is lost to the eye on the push buttons of Settings:** only segmented choices,
-      switches and the window's buttons show that the keyboard stands on them. Cure: the edge the window's buttons have
-      (`ui/widgets/window_button.py`), for the page's and the sidebar's as well, only where the keyboard brought the
-      focus and never after a click, held against pictures in light, dark and clear themes. Owner: the next UX builder,
-      with Porcelain Cobalt and Ghost above. (Every field says its name and Tab follows the page since 28 Dec:
-      `ui/settings_reading_order.py`.)
 - [ ] **Onboarding media disagree with their generator.** The committed source PNGs are smaller
       than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`

@@ -88,10 +88,12 @@ def fill_role(kind: str, *, over: bool, pressed: bool) -> str:
     return "window.titlebar.button." + ("pressed" if pressed else "hover" if over else "surface")
 
 
-def paint_focus_edge(painter: QPainter, body: QRectF, radius: float, dots: float, color: QColor, halo: QColor) -> None:
-    """The edge of keyboard focus inside ``body``; all in device pixels, ``dots`` of them to a logical one."""
+def paint_focus_edge(painter: QPainter, body: QRectF, radius: float, dots: float, color: QColor, halo: QColor,
+                     within: float = _FOCUS_INSET) -> None:
+    """The edge of keyboard focus, ``within`` logical pixels inside ``body``; all else in device pixels, ``dots`` of them to a
+    logical one."""
     line = round(_FOCUS * dots)
-    inset = round(_FOCUS_INSET * dots) + line / 2
+    inset = round(within * dots) + line / 2
     edge = QPainterPath()
     edge.addRoundedRect(body.adjusted(inset, inset, -inset, -inset), radius, radius)
     _strokes(painter, edge, line, dots, color, halo)

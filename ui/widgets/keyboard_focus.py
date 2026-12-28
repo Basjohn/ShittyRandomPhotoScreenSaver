@@ -21,8 +21,8 @@ from ui.widgets.control_shadow import _body_radius
 from ui.widgets.window_button import WindowButton, into_device_pixels, paint_focus_edge
 
 _POINTER = (QEvent.Type.MouseButtonPress, QEvent.Type.TouchBegin, QEvent.Type.TabletPress)
-_WITHIN = 4.0               # from the button's side to the middle of the edge: its corner is that much tighter
-_TIGHTEST = 3.0
+_WITHIN = 4.5               # clear of the button's own border, whose twin it would be beside it
+_TIGHTEST = 2.0             # of its corners, where the button's own are nearly square
 
 
 class _Edge(QWidget):
@@ -55,7 +55,7 @@ class _Edge(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         dots, body = into_device_pixels(painter, body)
-        paint_focus_edge(painter, body, max(_TIGHTEST, radius - _WITHIN) * dots, dots, color, halo)
+        paint_focus_edge(painter, body, max(_TIGHTEST, radius - _WITHIN) * dots, dots, color, halo, _WITHIN)
         painter.end()
 
 

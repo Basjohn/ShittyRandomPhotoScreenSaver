@@ -93,8 +93,21 @@ the change accepted. Preserve the existing capture/display holds.
 
 **What is chosen stands out by its fill.** The sidebar's page and the pill of the open page differ from their neighbours
 by about 0.1 (light themes) to 0.14 and more in Oklab, in the theme's own hue, and the chosen row of an open list is the
-row its menus use; text on them keeps 4.5:1. The shipped pairs were lifted to this on 22 Dec; a theme's own choice is
-not checked.
+row its menus use; text on them keeps 4.5:1. Clear glass takes much of that away again, so the shipped themes are judged
+over a white, a black and a coloured desktop, where 0.08 is the least (`choice_faults` in `tools/ship_theme.py`; a
+user's own theme is not checked). The tabs of the window that picks the wallpaper pools are the same pills
+(`navigation.subtab.*`): no control may show what is chosen in the colour of what is pointed at. The dots of spin boxes
+and drop-downs hold 3:1 pointed at, focused and pressed, on every fill their field has then; at rest the projection
+holds it (`_readable_steppers`).
+
+**Where the keyboard stands** (`ui/widgets/keyboard_focus.py`). The push buttons of a page, of the sidebar and of a
+popup get the edge the window's buttons have, inside their own border, as one overlay for each window that goes with the
+focus. It comes only with a key: a click, a window that opens or comes back, and a focus that Qt passes on because a
+button was switched off or hidden (which Qt also calls a Tab) show none, so it asks what the user did last on that
+window and never Qt's reason. The buttons keep their focus policy, because a click on one ends the typing beside it. Its
+colour is the theme's `control.mode.checked_border`, held at 3:1 on every fill such a button has, at rest and chosen
+(`FOCUS_GROUNDS`, `SettingsThemeSpec.focus_edge`); where none can hold it, a tight shadow carries the edge as it does
+the window's buttons. Switches, segmented choices, folds and the window's buttons draw their own.
 
 Shared combo/spin controls own row alignment. User-data combos use `StyledComboBox.use_bounded_width` and `widen_popup`
 for a bounded resting control and a screen-capped list that can show longer entries; models filled later must follow
@@ -239,7 +252,8 @@ darker than what they fall on (`shadow_faults`: 6 steps of L* or more, 5 under a
 own panels, 1.5 behind words, over a middle grey and a dark desktop, the weaker counting; a panel too dark for that is
 lifted in its own hue, as eight near-black themes were on 26 Dec; and on a page that lets more than half of the desktop
 through, no hard shadow over 18 steps on a bright desktop, which there sets the strength; which shadow falls on which
-surface is `SETTINGS_SHADOW_STACKS` in `ui/settings_surface_composition.py`). To take a theme out, delete its file. The
+surface is `SETTINGS_SHADOW_STACKS` in `ui/settings_surface_composition.py`), and what is chosen or pointed at told
+clearly from the rest (`choice_faults`). To take a theme out, delete its file. The
 pack includes genuinely light/white-adjacent and silver/metal themes; the folder owns membership and count.
 
 **Materials and light themes (operator, 8 Nov 2026).** A theme's material is the window's base, not decoration under an

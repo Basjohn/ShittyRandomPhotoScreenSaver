@@ -27,7 +27,7 @@
       "navigation.subtab.text": [20, 32, 31, 255],
       "navigation.subtab.border": [48, 78, 75, 255],
       "navigation.subtab.hover_surface": [209, 219, 197, 230],
-      "navigation.subtab.selected_surface": [171, 170, 137, 230],
+      "navigation.subtab.selected_surface": [158, 176, 142, 230],
       "bucket.closed.surface": [236, 240, 227, 235],
       "bucket.closed.text": [20, 32, 31, 255],
       "bucket.closed.border": [48, 78, 75, 225],
