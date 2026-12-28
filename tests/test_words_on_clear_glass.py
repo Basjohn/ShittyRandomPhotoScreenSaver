@@ -432,6 +432,41 @@ def test_panels_say_that_they_are_panels_and_wear_the_material(qt_app, in_theme,
     holder.deleteLater()
 
 
+def _popup(_settings):
+    from ui.widgets.continuous_border import PopupSurface
+
+    return PopupSurface()
+
+
+def _guided_setup(settings):
+    from ui.onboarding.wizard import GuidedSetupPanel
+
+    return GuidedSetupPanel(settings)
+
+
+def _quality_card(settings):
+    from ui.tabs.scene3d_quality_card import general_card
+
+    return general_card(settings)
+
+
+def _usage_ratio(settings):
+    from ui.tabs.sources_tab import SourcesTab
+
+    return SourcesTab(settings).ratio_frame
+
+
+@pytest.mark.parametrize("build", [_popup, _guided_setup, _quality_card, _usage_ratio])
+def test_words_on_the_apps_own_panels_get_no_strip(qt_app, settings_manager, build):
+    from ui.widgets.control_shadow import _stands_on_glass
+
+    panel = build(settings_manager)
+    try:
+        assert not _stands_on_glass(QLabel("A small line", panel))
+    finally:
+        panel.window().deleteLater()
+
+
 def test_the_ring_follows_its_words_their_state_and_the_theme(qt_app, in_theme, clear):
     light = next(theme for theme in clear if composition._is_light_ink(theme.colors["text.primary"]))
     in_theme(light)
