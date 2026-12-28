@@ -2418,6 +2418,9 @@ _CONCRETE_RAIN = ModeSettings(
         Range("concrete_rain_lamp_brightness", "Lamp Brightness:", 0.2, 3.0, bucket="light", percent=True,
               tooltip="Left: how bright the lamps are between pulses. Right: the brightest a pulse may make them. "
                       "Put both together for lamps that never pulse."),
+        Slider("concrete_rain_window_brightness", "Window Brightness:", 0.3, 2.0, bucket="light", percent=True,
+               tooltip="How bright the street's own lit window is, with the light it throws on the wall, the wet air and the water. "
+                       "100% is its own light; the lamps and the windows far off stay as they are."),
         Slider("concrete_rain_window_beat", "Window Beat:", 0.0, 1.0, bucket="light", percent=True,
                tooltip="How much the drums turn up the light in the windows: up to 40% in the street's own lit window, up to 20% in "
                        "every other one, up with the beat and gently down again. They never give less than their own light. 0% keeps "

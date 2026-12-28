@@ -69,18 +69,23 @@ float boxOnRope(vec2 p, float lean) {      // from the middle of the box; it swi
 bool throughWindow(vec3 eye, vec3 v, float t) {      // seen through the hole in the wall as well as through the pane
     vec3 pane = atWindow(eye, v, 0.0); vec2 in_ = WINDOW_HALF - max(abs(pane.xy), abs(atWindow(eye, v, -REVEAL).xy)); return min(in_.x, in_.y) > 0.0 && abs(t - pane.z) < 0.03 * t;
 }
-// How much of what is seen there is the window's own light, by colour: all of it through the glass (``glass``), and of the wall round it
-// ``WALL_TAKES``, less the farther off. soft: how wide the look is there, in the window's own measure; near_: how exact ``t`` is.
-vec3 windowShare(vec3 eye, vec3 v, float t, float soft, float near_, out float glass) {
-    glass = 0.0; vec3 pane = atWindow(eye, v, 0.0); if (!(pane.z > 0.0) || abs(t - pane.z) > near_ * t + 0.2) return vec3(0.0);
+// How much of what is seen there is the window's own light: all of it through the glass (``glass``), and of the wall round it, returned,
+// this share of ``WALL_TAKES``, less the farther off. soft: how wide the look is there, in the window's own measure; near_: how exact ``t`` is.
+float windowShare(vec3 eye, vec3 v, float t, float soft, float near_, out float glass) {
+    glass = 0.0; vec3 pane = atWindow(eye, v, 0.0); if (!(pane.z > 0.0) || abs(t - pane.z) > near_ * t + 0.2) return 0.0;
     vec2 wall = abs(atWindow(eye, v, -REVEAL).xy) - WINDOW_HALF, in_ = max(abs(pane.xy) - WINDOW_HALF, wall); glass = smoothstep(soft, -soft, max(in_.x, in_.y));
-    float off = length(max(wall, 0.0)); return max(vec3(glass), 0.45 * WALL_TAKES * (0.77 * exp(-3.4 * off) + 0.23 * exp(-1.1 * off)));
+    float off = length(max(wall, 0.0)); return 0.77 * exp(-3.4 * off) + 0.23 * exp(-1.1 * off);
 }
-// What is seen in the window, ``c``, with a voice's light in it (``more``: how much of its own): warm however strong, and a pane near
+// Whether the window gives other light than the kept street has of it: a beat, or Window Brightness off its middle. Above that middle
+// it is as a beat that stays (``u_windows.x``), below it a share less of all it gives (``u_windows.z``, 0 to -1).
+#define WINDOW_MOVED (u_windows.x > 0.0 || u_windows.z < 0.0)
+vec3 dimmed(float glass, float wall) { return 1.0 + u_windows.z * max(vec3(glass), WALL_TAKES * wall); }
+// What is seen in the window, ``c``, with a beat's light in it (``more``: how much of its own): warm however strong, and a pane near
 // what the picture can show without turning white rises little, a dim one the most. Bars, frame and drops are lit from outside and
 // stay: they are grey where a pane is amber.
-vec3 sung(vec3 c, float more) {
-    bool near_ = STANDING > 0.0; float warm = c.r / max(c.b, 1e-5); more *= near_ ? smoothstep(0.9, 1.5, warm) : smoothstep(1.5, 7.0, warm);
+vec3 sung(vec3 c, float glass, float wall) {
+    bool near_ = STANDING > 0.0; float warm = c.r / max(c.b, 1e-5), lit_ = smoothstep(0.9, 1.5, warm), more = u_windows.x * glass; more *= near_ ? lit_ : smoothstep(1.5, 7.0, warm);
+    c *= dimmed(glass * lit_, wall);      // a pane's soft edge goes down with it, or it stands as a bright line round a dim one
     vec3 lit = c * (1.0 + more * (near_ ? vec3(1.0, 0.90, 0.62) : vec3(1.0, 0.97, 0.75))); float was = max(c.r, max(c.g, c.b)), top = max(lit.r, max(lit.g, lit.b)), room = max(PANE_MOST - was, 0.12 * was);
     return top > was + 1e-5 ? lit * (was + room * (1.0 - exp(-(top - was) / room))) / top : lit;
 }

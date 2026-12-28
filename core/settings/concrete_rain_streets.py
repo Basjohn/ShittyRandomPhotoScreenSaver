@@ -39,7 +39,7 @@ class Street:
     ``window``: what the strongest hit adds to the light of the street's own lit window, so that the picture shows two fifths
     more of it: of a bright pane's light the picture's curve takes a part.
     ``together``: lamps that stand so close that their sparks are one light to the eye (places in ``lamps``).
-    ``pours``: whether a pipe gives and a grate steams."""
+    ``pours``: whether a pipe gives and a grate steams. ``window_lamp``: which lamp is what the lit window throws, if one is."""
 
     eye: tuple[float, float, float]
     yaw: float
@@ -53,6 +53,7 @@ class Street:
     together: tuple[int, ...]
     window: float
     pours: bool = True
+    window_lamp: int | None = None
 
 
 _AMBER = (1.0, 0.27, 0.036)
@@ -79,7 +80,7 @@ STREETS: Mapping[str, Street] = MappingProxyType({
                Lamp("far_lamp", _FAR), Lamp("street_lamp", _WARM), Lamp("signal_light", _COLD), Lamp("street_lamp", _WARM)),      # the seventh only fills: a spark there hung in the empty air
         marched=MappingProxyType({"street_lamp": (1.0, 0.95, 0.86), "far_lamp": (0.80, 0.94, 1.0), "side_lamp": (1.0, 0.56, 0.21),
                                   "signal_light": (0.62, 0.84, 1.0)}),
-        together=(1, 3), window=1.85, pours=False),
+        together=(1, 3), window=1.85, pours=False, window_lamp=2),
 })
 #: A strike's rings have faded away after the first of these seconds, and the second for each of its size up to the third.
 #: The runtime forgets a strike then, and the water fades it by the same rule: a busy song's drops all fit the record, and
