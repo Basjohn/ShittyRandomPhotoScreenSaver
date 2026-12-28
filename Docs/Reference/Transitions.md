@@ -107,10 +107,10 @@ replacement returns transition-specific resources to the expected parked floor.
   selected implementation and CPU run geometry prepared ahead of the next batch. Warm-up is one unit at a time over all
   displays, spaced through the existing ThreadManager behind a generation/seed fence. Only the same selected
   implementation and parameters are warmed, never the entire registry.
-- Ordinary multi-display transitions start 1,200 ms apart, while first-image/gentle-start publications retain their
-  original 200 ms stagger. Secondary transition requests extend their duration by their own start offset without
-  altering the shared resolved batch spec, the Random choice, or single-display authored durations. The same delay
-  applies to Previous.  Deferred owners remain runtime-generation fenced.
+- Ordinary multi-display transitions start `TRANSITION_STAGGER_MS` apart (`core/constants/timing.py`), first images and
+  the gentle start `FIRST_IMAGE_STAGGER_MS`. Secondary transition requests extend their duration by their own start
+  offset without altering the shared resolved batch spec, the Random choice, or single-display authored durations. The
+  same delay applies to Previous. Deferred owners remain runtime-generation fenced.
 - Random rotation is session memory. The engine picks the transition (plus a Slide/Wipe direction, with anti-repeat) and
   hands `RandomTransitionSelection` to `DisplayManager`, which resolves one batch spec from it; Previous reuses the
   current pick. Rotation never writes Settings and never overwrites the authored Slide/Wipe `direction`; a persisted

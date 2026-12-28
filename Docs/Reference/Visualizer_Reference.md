@@ -872,7 +872,8 @@ A test name does not prove it exercises the real output path.
 Extruded Spectrum and Neon Lake use the shared 3D foundation the transitions use. Voxel Sphere also uses its GPU
 resource/ring substrate while its reaction semantics remain mode-owned and its authoring/product promotion remains in
 `Docs/Reference/Sphere_Visualizer.md` (already operator-accepted). The binding lessons in
-`Docs/Reference/Transitions.md` ("3D foundation lessons") apply to modes as well.
+`Docs/Reference/Transitions.md` ("3D foundation lessons") and `Docs/Reference/Scene3D_Resources.md` ("What binds a pass
+and its resources") apply to modes as well.
 
 **Framed physical camera (the standard for framed 3D modes).** Extruded Bubble's camera is the standard (operator
 2026-10-24): `core/settings/framed_camera.py` owns orbit, dolly (Scene Scale), eye-translating pan, Camera Position,
