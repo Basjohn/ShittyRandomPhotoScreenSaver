@@ -195,9 +195,6 @@ class Choice:
     normalizer: str = ""
     uppercase: bool = False
     labels: tuple[str, ...] = ()
-    # Authoring availability only: preserve stored experimental values during
-    # hydration/import/repair rather than destructively normalizing them away.
-    unavailable_choices: tuple[tuple[str, str], ...] = ()
     # The persisted values are the whole numbers in ``choices`` themselves (an audio block size), shown by
     # ``labels``; a stored number outside them becomes the default.
     numeric: bool = False

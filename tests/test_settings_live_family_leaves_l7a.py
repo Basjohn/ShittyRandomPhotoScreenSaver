@@ -53,10 +53,17 @@ def _other(leaf: str, value):
     raise AssertionError((leaf, value))
 
 
+def _own_leaves() -> dict:
+    """What each instance's card reads when it is made: listed, or said by the widget's spec."""
+    from core.settings.widget_settings import WIDGET_SETTINGS
+
+    return live._ADMISSION_READ_LEAVES | {name: spec.renewed_keys for name, spec in WIDGET_SETTINGS.items()}
+
+
 def _write_every_admission_leaf(m, instance) -> list[str]:
     store = m.rig.manager
     written = []
-    for leaf in sorted(live._ADMISSION_READ_LEAVES[instance]):
+    for leaf in sorted(_own_leaves()[instance]):
         key = f"widgets.{instance}.{leaf}"
         current = store.get(key)
         wanted = _other(leaf, current if current is not None else {})
@@ -70,7 +77,7 @@ def test_every_tabled_leaf_is_a_default_leaf_of_its_section_and_every_default_le
     from core.settings.default_contract import require_canonical_default
 
     widgets = require_canonical_default("widgets")
-    for instance, leaves in live._ADMISSION_READ_LEAVES.items():
+    for instance, leaves in _own_leaves().items():
         section = widgets[instance]
         assert leaves - {"display_mode_overrides"} <= set(section), (instance, leaves - set(section))
         inert = session_changes.INERT_LEAVES.get(f"widgets.{instance}", frozenset())
