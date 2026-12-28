@@ -239,8 +239,9 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     checks, tools and tests call (`module_harness*.cpp`, each with its own table, which `module.cpp` adds). Every switch
     a check sets is in `harness_switches.*`, off until one does. What both halves use has one owner:
     `module_shared.*`, `upscaler_libraries.*`. They are in the shipped module all the same, so that what ships is the
-    file the checks ran. Two stay with the product's code, since they need its private state: a host's forced loss
-    (`host_adapter.cpp`) and the salt of a pipeline's code (`pipeline_door.cpp`).
+    file the checks ran. Three stay with the product's code, since they need its private state: a host's forced loss
+    (`host_adapter.cpp`), the salt of a pipeline's code and the self test's way through the door (`throughTheDoor`, both
+    `pipeline_door.cpp`). The product's sources do without the checks' (`tests/test_native_harness_apart.py`).
   - No STL container, lock or function wrapper: their code is in `msvcp140.dll`, which the module never imports (the
     loader's runtime rule); Qt's types instead.
 - `shaders/`: GLSL 440 sources (`.vert`, `.frag`, `.comp`), each baked by PySide6's `qsb` for every shipped backend

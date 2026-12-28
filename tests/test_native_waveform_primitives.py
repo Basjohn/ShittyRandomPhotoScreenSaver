@@ -225,6 +225,7 @@ def test_a_linear_sampler_over_a_storage_image_is_checked_against_the_device():
     compute = core_source("compute_passes.cpp")
     check = _function(compute, "bool storageImageLinearFilter(", "QJsonObject computeDeviceFacts(")
     assert "computeNoFloat32Linear()" in check and "QRhiTexture::RGBA32F" in check and "QRhiTexture::R32F" in check
+    assert "{ return g_computeNoFloat32Linear.get(); }" in core_source("compute_passes.cpp")
     assert '"no_float32_linear"' in core_source("module.cpp")
     # Negative control: the build without its check is caught.
     assert not linear_filter_is_checked(mode_source().replace(

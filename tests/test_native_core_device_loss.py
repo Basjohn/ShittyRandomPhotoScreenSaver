@@ -705,6 +705,9 @@ def mesh_probe_problems(source: str) -> list[str]:
         problems.append("enablement is inferred, not read from the created device")
     if 'facts.insert(QStringLiteral("mesh_shader"), meshFacts);' not in create:
         problems.append("the device facts carry no mesh_shader")
+    if not all(line in source for line in ("{ g_deviceWithoutMeshShader.set(without); }",
+                                           "{ return g_deviceWithoutMeshShader.get(); }")):
+        problems.append("the negative control's switch does not hold what it is told")
     if "meshAbsentForced = deviceWithoutMeshShader();" not in create:
         problems.append("the negative control is not read at creation")
     return problems
@@ -719,7 +722,8 @@ def test_the_device_probes_and_enables_the_mesh_shader_extension_only_where_supp
     chained = source.replace("        *meshLink = mesh.pNext; //", "        (void)mesh.pNext; //", 1)
     inferred = source.replace('getDeviceProcAddr(device, "vkCmdDrawMeshTasksEXT") != nullptr', "meshEnable", 1)
     queries = source.replace("        mesh.meshShaderQueries = VK_FALSE;\n", "", 1)
-    for changed in (always, chained, inferred, queries):
+    deaf = source.replace("{ return g_deviceWithoutMeshShader.get(); }", "{ return false; }", 1)
+    for changed in (always, chained, inferred, queries, deaf):
         assert changed != source and mesh_probe_problems(changed)
     facts = core_source("host_adapter.cpp")
     assert 'facts.insert(QStringLiteral("mesh_shader"), vulkanDeviceFacts(device.device()).value(' in facts
