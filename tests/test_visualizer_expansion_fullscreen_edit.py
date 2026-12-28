@@ -1197,6 +1197,7 @@ class _Visualizer:
             committed_viewport_extent=tuple(ordinary.viewport_extent),
             committed_content_rotations=dict(rotations or {}))
         self.ordinary_presentation = ordinary
+        self.full_display = SimpleNamespace(release_prepared_display=lambda: False)      # no neighbour is ever prepared
         self.promoted: list[dict] = []
 
     def present_custom_layout_draft(self) -> None:

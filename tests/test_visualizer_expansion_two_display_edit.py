@@ -98,6 +98,9 @@ class _View:
 
     full_display = property(lambda self: self)
 
+    def release_prepared_display(self) -> bool:
+        return False                  # no neighbour is ever prepared
+
     def set_expanded_display(self, expanded, *, animate=False, on_complete=None):
         self.calls.append((bool(expanded), bool(animate)))
         self.expanded_display = bool(expanded)

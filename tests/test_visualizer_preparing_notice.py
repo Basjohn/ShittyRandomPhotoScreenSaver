@@ -45,6 +45,9 @@ class _Host:
     def show_visualizer_preparation(self, name, share) -> None:
         self.said.append((name, share))
 
+    def set_visualizer_expanded_overlays_drawn(self, _drawn) -> None:
+        pass
+
 
 @pytest.fixture
 def card():
