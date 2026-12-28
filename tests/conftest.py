@@ -82,6 +82,8 @@ def _refuse_the_users_desktop() -> None:
                         "command line, so that the run can move to the test desktop", returncode=4)
 
 
+from PySide6.QtCore import QObject, QUrl, Slot
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication
 
 from core.diagnostics.experiment_flags import GRAPHICS_BACKEND_FLAG, GRAPHICS_BACKENDS
@@ -894,10 +896,32 @@ except Exception:  # pragma: no cover
 _RUNNING = {"config": None, "nodeid": ""}
 
 
+class _Browser(QObject):
+    """Takes every address a test sends to the user's browser; ``asked`` holds them and nothing opens."""
+
+    asked: list[str] = []
+
+    @Slot(QUrl)
+    def take(self, url: QUrl) -> None:
+        self.asked.append(url.toString())
+
+
+_BROWSER = _Browser()
+
+
+def _refuse_the_users_browser() -> None:
+    import webbrowser
+
+    for scheme in ("http", "https", "magnet", "steam", "mailto"):
+        QDesktopServices.setUrlHandler(scheme, _BROWSER, "take")
+    webbrowser.open = lambda url, new=0, autoraise=True: _BROWSER.asked.append(str(url)) or False
+
+
 def pytest_configure(config):
     _refuse_the_users_desktop()
     _RUNNING["config"] = config
     _start_the_process_qt(config.getoption(GRAPHICS_BACKEND_FLAG))
+    _refuse_the_users_browser()
 
 
 def pytest_report_header(config):

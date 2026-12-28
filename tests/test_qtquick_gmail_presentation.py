@@ -233,11 +233,6 @@ class _RuntimeClient:
         self.actions.append(("mark_read", message_id))
         return True
 
-    def open_message_in_browser(self, message_id: str) -> bool:
-        self.actions.append(("open", message_id))
-        return True
-
-
 class _RuntimeBackend:
     def __init__(self, client: _RuntimeClient) -> None:
         self.client = client
@@ -615,6 +610,8 @@ def test_real_gmail_runtime_drives_registered_scene_host_actions_and_state_in_pl
     qt_app, monkeypatch
 ) -> None:
     reset_shared_gmail_runtime_for_tests()
+    opened_mails: list[str] = []
+    monkeypatch.setattr("core.windows.secure_url_launcher.open_url", lambda url, source: opened_mails.append(source) or True)
     cached = (
         _email("one", subject="cached first message"),
         _email("two", subject="cached second message", minute=1),
@@ -733,7 +730,7 @@ def test_real_gmail_runtime_drives_registered_scene_host_actions_and_state_in_pl
         item.authRequested.emit()
         item.actionRequested.emit("mark_read", "one")
         assert opened_inbox == ["inbox"]
-        assert client.actions == [("open", "one")]
+        assert opened_mails == ["gmail:message"] and client.actions == []
         assert backend.auth_calls == 1
         assert [task.category for task in manager.tasks] == ["gmail_action"]
 

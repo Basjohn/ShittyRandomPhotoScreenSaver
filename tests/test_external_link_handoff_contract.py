@@ -128,3 +128,17 @@ def test_only_dashboard_and_diagnostic_keep_running_after_a_link_and_never_on_a_
         run_as(monkeypatch, DASHBOARD if is_dashboard else SCREENSAVER)
         monkeypatch.setattr(secure_url_launcher, "is_diagnostic_build", lambda v=is_diagnostic: v)
         assert secure_url_launcher.stays_after_link() is stays
+
+
+def test_no_test_can_open_the_users_browser(qt_app) -> None:
+    import webbrowser
+
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QDesktopServices
+
+    from tests import conftest
+
+    asked = conftest._BROWSER.asked
+    before = len(asked)
+    assert QDesktopServices.openUrl(QUrl("https://example.test/a")) and webbrowser.open("https://example.test/b") is False
+    assert asked[before:] == ["https://example.test/a", "https://example.test/b"]
