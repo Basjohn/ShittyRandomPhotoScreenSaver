@@ -82,7 +82,7 @@ for sound and drives. Nothing here is a setting or a screen. Accepted by the lea
 that are worked in; `[~]` until it is built.
 
 Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format, volume, mute),
-the containers and codecs of the table below, HE-AAC v2 excepted, what a running stream needs (our own resampler,
+the containers and codecs of the table below, HE-AAC v2 in mono, what a running stream needs (our own resampler,
 speaker maps and dither), [ReplayGain](#loudness), the [one pass that measures a song](#measuring-a-song), [gapless
 joins and fades](#from-one-track-to-the-next), the [equalizer](#the-equalizer), the [speakers with upmixing and
 crossfeed](#the-speakers-one-stage-behind-the-ring), the [limiter](#the-limiter), the [ring for the
@@ -228,7 +228,7 @@ packet takes long, `prepare(packet, block)` does it in small parts ([Monkey's Au
 samples (one more than the format allows; libFLAC refuses them, too), MPEG layers I and II (so far only "not a sound
 file the player knows"), Opus for ambisonics, MP4 made of pieces for streaming, ALAC in CAF files, WavPack with one bit
 sound (DSD), Monkey's Audio of versions before 3.93, songs locked by their shop, AAC of other profiles than LC, with
-packets of 960 frames or with coupled channels, HE-AAC v2 until [its step](07_HE_AAC.md#the-order-of-commits). **WMA is
+packets of 960 frames or with coupled channels. **WMA is
 dropped** (operator, 23 Dec): it is refused by its name.
 
 ### A song of several parts
@@ -399,10 +399,12 @@ in the tests, and AAC is unpacked by us.
 - **Speakers:** the arrangements with a number, and those a file describes element by element.
 - **HE-AAC v1 plays** `[~]`, in MP4 and in ADTS, in mono, stereo and six channels: [how, and what was
   found](07_HE_AAC.md#what-steps-5-and-6-found).
-- **v2 is refused with its reason until its own step** (decided 23 Dec). Many HE-AAC files do not announce themselves,
-  so the first five packets are asked, not only the header. What else an AAC file is, and what its encoder leaves behind
-  each packet, the first two tell, as before. One packet alone refuses nothing: it may be damaged, and then the song
-  plays without it.
+- **v2 plays as one channel** `[~]`, with all frequencies, and the state and the measurement say so from the opening on:
+  `not_played` is then `"stereo"` ([when, and how it was judged](07_HE_AAC.md#what-step-7-found)). It is no fault and
+  not how a song ends. Many HE-AAC files do not announce themselves, so the first five packets are asked, not only the
+  header. What else an AAC file is, and what its encoder leaves behind
+  each packet, the first two tell, as before. One packet alone decides nothing: it may be damaged, and then the song
+  plays without it. No packet is larger than 6,144 bytes; one whose table claims more counts as damaged.
 
 ### Gains: the format's and the host's
 
@@ -525,7 +527,7 @@ Python's lock, without an engine or a device, and `stop()` ends it at once, what
 | `hash` | BLAKE2b, 128 bits, of all packets as they lie in the file. Another name or other tags change nothing of it |
 | `line` | two bytes for every half second: how loud it is to the ear and its highest value, -70 LUFS or dB of full scale and 0.3 for each step. [Night Mode](#night-mode) is planned from it |
 | `blocks` | how many pieces of 0.4 s were how loud, in 1000 steps of 0.1 LU: 4000 bytes, most of them 0 |
-| `frames`, `format`, `codec`, `gaps`, `fault`, `reason` | as the engine's state has them |
+| `frames`, `format`, `codec`, `not_played`, `gaps`, `fault`, `reason` | as the engine's state has them |
 
 - **It hears what is played:** the core's own decoders, all [parts of a song](#a-song-of-several-parts), without the
   encoder's delay and padding, silence where the file is damaged. Of a song that breaks off it measures what is there,
@@ -1161,6 +1163,7 @@ How far two correct decoders may be apart, full scale being 1 (one step of 16 bi
 | Opus | as Vorbis | the same reasoning, against FFmpeg's libopus decoder, another version than ours | 0.00000002, 0.00000036 |
 | AAC | as Vorbis | the same reasoning | 0.000000024, 0.00000043 |
 | HE-AAC v1 | 0.00000048, 0.0000019, and each band of each packet by itself | [computed](07_HE_AAC.md#how-far-two-decoders-may-be-apart) | 0.000000037, 0.0000012; five files are further off in single places, 0.0000041 at most, by [their own rounding](07_HE_AAC.md#the-five-files-in-which-loud-music-stops) |
+| HE-AAC v2, against FFmpeg's one channel | as v1; and in power at most 3.02 dB at a moment and 0.75 dB in a band of the song from FFmpeg's two sides | [the format's mixture, and half a level step](07_HE_AAC.md#what-step-7-found) | 0.00000003, 0.00000042; 1.84 dB, 0.49 dB |
 | HE-AAC v1, the published songs | 0.51 and 1.51 steps of 16 bit sound from the format's own decoder, and each band from FFmpeg's | that sound is in 16 bits, with noise of up to a step on it | 0.50 and 1.50 steps |
 | AAC where it is noise | in any band of 1 kHz and any half second at most 20 dB further from us than we are from ourselves with other noise; all noise together within 0.5 dB | computed noise in our own trial came to 7 dB and 0.1 dB: some bands hold noise for one packet only, a handful of random numbers | 17.2 dB, 0.19 dB |
 
