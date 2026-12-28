@@ -13,15 +13,30 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from functools import cached_property
+from importlib import import_module
 from types import MappingProxyType
 from typing import Any, Union
 
 from core.gpu_load import GPU_LOAD_EXPLAINED
-from core.settings.controls import Choice, Colour, FontFamily, Range, Slider, Toggle
+from core.settings.controls import Choice, Colour, EnabledWhen, FontFamily, Range, Slider, Toggle, When
 from core.settings.default_contract import require_canonical_default
 from core.settings.surface_materials import INHERIT, SURFACE_MATERIALS, SURFACE_MATERIAL_LABELS
 
-Control = Union[Slider, Toggle, Choice, Colour, Range, FontFamily]
+@dataclass(frozen=True)
+class Kept:
+    """A name whose list is not the spec's to say (the players differ by system): an unknown one is kept as it is stored
+    and never becomes the default. ``admitted_by``: ``module:function`` of ``(value, default=...)``."""
+
+    key: str
+    label: str
+    admitted_by: str
+
+    def admit(self, value: object, default: object) -> str:
+        module, _, name = self.admitted_by.partition(":")
+        return getattr(import_module(module), name)(value, default=str(default))
+
+
+Control = Union[Slider, Toggle, Choice, Colour, Range, FontFamily, Kept]
 
 
 @dataclass(frozen=True)
@@ -33,20 +48,57 @@ class Place:
     stacks: bool = False
 
 
-#: What the placement owners read of a card: the two that ``Place`` shows, and the margin from the display's edge. Clock,
-#: Media, Gmail and Feeds have a row for the margin; no spec has needed one yet, so ``Place`` does not draw it.
+#: What the placement owners read of a card: the two that ``Place`` shows, and the margin from the display's edge, which
+#: has a row where the page has a ``Margin``.
 PLACE_KEYS = ("position", "monitor", "margin")
 
 @dataclass(frozen=True)
 class Checks:
-    """Switches of one kind in columns, under a line that says what they choose."""
+    """Switches of one kind in columns, under a line that says what they choose (none: without one)."""
 
     says: str
     toggles: tuple[Toggle, ...]
 
 
+@dataclass(frozen=True)
+class Margin:
+    """How far the card stands from the display's edge: a number the placement owners read."""
+
+    box: Slider
+
+
+@dataclass(frozen=True)
+class Strength:
+    """A colour and how much of it, on one row: a swatch, then a slider and its percent."""
+
+    label: str
+    colour: Colour
+    opacity: Slider
+
+
+@dataclass(frozen=True)
+class Own:
+    """A place on the page that the widget's own code fills, for what no other widget has. ``built_by``:
+    ``module:function`` of ``(page, rows, control)``, which returns the control's ``Field``. ``words``: the controls
+    elsewhere on the page whose tooltips and greying are that code's to say."""
+
+    control: Control
+    built_by: str
+    words: tuple[str, ...] = ()
+
+
 #: One row of a page: a control, or two that belong together side by side.
-Row = Union[Place, Control, tuple[Control, Control], Checks]
+Row = Union[Place, Margin, Control, tuple[Control, Control], Checks, Strength, Own]
+
+
+@dataclass(frozen=True)
+class Rows:
+    """Rows that another control hides (``when``) or greys (``enabled_when``) as one. A single control that another one
+    greys says so itself (``enabled_when`` of its kind); inside such rows it needs both."""
+
+    rows: tuple[Row, ...]
+    when: When = ()
+    enabled_when: EnabledWhen = ()
 
 
 @dataclass(frozen=True)
@@ -55,7 +107,7 @@ class Folded:
 
     key: str
     title: str
-    rows: tuple[Row, ...]
+    rows: tuple[Row | Rows, ...]
 
 
 @dataclass(frozen=True)
@@ -67,21 +119,26 @@ class WhileOff:
     reason: str
 
 
-def _controls_of(rows: tuple[Row | Folded, ...]) -> Iterator[Control]:
+def _controls_of(rows: tuple[Row | Rows | Folded, ...]) -> Iterator[Control]:
     for row in rows:
-        if isinstance(row, Folded):
+        if isinstance(row, (Folded, Rows)):
             yield from _controls_of(row.rows)
+        elif isinstance(row, Strength):
+            yield from (row.colour, row.opacity)
+        elif isinstance(row, Own):
+            yield row.control
         elif isinstance(row, Checks):
             yield from row.toggles
         elif isinstance(row, tuple):
             yield from row
-        elif not isinstance(row, Place):
+        elif not isinstance(row, (Place, Margin)):
             yield row
 
 
-def _place_of(rows: tuple[Row | Folded, ...]) -> Place | None:
+def _first(kind: type, rows: tuple[Row | Rows | Folded, ...]) -> Any:
+    """The page's one row of that kind, or none."""
     for row in rows:
-        found = _place_of(row.rows) if isinstance(row, Folded) else row if isinstance(row, Place) else None
+        found = row if isinstance(row, kind) else _first(kind, row.rows) if isinstance(row, (Folded, Rows)) else None
         if found is not None:
             return found
     return None
@@ -96,10 +153,11 @@ class WidgetSettings:
     widget_id: str
     title: str
     switch: Toggle
-    rows: tuple[Row | Folded, ...]
+    rows: tuple[Row | Rows | Folded, ...]
     while_off: tuple[WhileOff, ...] = ()
     offpage: tuple[Control, ...] = ()
     sizes: tuple[str, ...] = ()
+    foot: int = 8                               # the room under the last heading
 
     @cached_property
     def page_controls(self) -> tuple[Control, ...]:
@@ -108,7 +166,15 @@ class WidgetSettings:
 
     @cached_property
     def place(self) -> Place | None:
-        return _place_of(self.rows)
+        return _first(Place, self.rows)
+
+    @cached_property
+    def margin(self) -> Margin | None:
+        return _first(Margin, self.rows)
+
+    @cached_property
+    def own(self) -> Own | None:
+        return _first(Own, self.rows)
 
     @cached_property
     def keys(self) -> tuple[str, ...]:
@@ -144,15 +210,17 @@ class WidgetSettings:
 
     @property
     def control_attrs(self) -> tuple[str, ...]:
-        placed = PLACE_KEYS[:2] if self.place else ()
+        placed = (*(PLACE_KEYS[:2] if self.place else ()), *(("margin",) if self.margin else ()))
         return tuple(self.control_attr(key) for key in (*(control.key for control in self.page_controls), *placed))
 
 
 def _number(key: str, label: str, low: int, high: int, *, step: int = 1, suffix: str = " px", tooltip: str = "",
-            reads: tuple[int, int] | None = None) -> Slider:
+            reads: tuple[int, int] | None = None, enabled_when: EnabledWhen = (),
+            accelerated: bool = False) -> Slider:
     """A whole number, shown as a number box. ``reads``: the wider limits the card takes from a profile, where the box
     offers less."""
     return Slider(key, label, low, high, tooltip, scale=1, decimals=0, suffix=suffix, integer=True, step=step,
+                  enabled_when=enabled_when, accelerated=accelerated,
                   admission_low=reads and reads[0], admission_high=reads and reads[1])
 
 
@@ -243,8 +311,87 @@ SYSTEM_STATS = WidgetSettings(
     sizes=("font_size",),
 )
 
-WIDGET_SETTINGS: Mapping[str, WidgetSettings] = MappingProxyType(
-    {spec.widget_id: spec for spec in (SYSTEM_AUDIO_OSD, SYSTEM_STATS)})
+def _strength(label: str, name: str, colour: str, opacity: str) -> Strength:
+    return Strength(label, Colour(colour, label, f"Choose {name} {label} Colour"),
+                    Slider(opacity, f"{label} Opacity", 0.0, 1.0, percent=True, tick=10))
 
-__all__ = ["Checks", "Control", "Folded", "PLACE_KEYS", "Place", "Row", "SYSTEM_AUDIO_OSD", "SYSTEM_STATS",
+
+_BAR_ON = ("playback_progress_enabled", True)
+
+MEDIA = WidgetSettings(
+    "media",
+    "Media Widget",
+    Toggle("enabled", "", "Enable Media Widget"),
+    rows=(
+        Folded("provider_layout", "Provider & Layout", (
+            Own(Kept("provider", "Provider:", "core.media.provider_registry:preserve_provider_setting"),
+                "ui.tabs.media_player_row:add_player_row",
+                words=("enabled", "provider", "mute_button_enabled", "spotify_volume_enabled")),
+            Place(stacks=True),
+            (FontFamily("font_family", "Font"), _number("font_size", "Font Size", 10, 72, reads=(8, 256), accelerated=True)),
+            Margin(_number("margin", "Margin:", 0, 100, accelerated=True)),
+        )),
+        Folded("appearance", "Appearance", (
+            Colour("color", "Text Colour:", "Choose Spotify Text Colour"),
+            Checks("", (
+                Toggle("show_album", "", "Show Album Line"),
+                Toggle("show_playback_state", "", "Show Playback State Line",
+                       "Shows the Playing/Paused state line beneath the track metadata."),
+                Toggle("show_header_frame", "", "Show Header Pill (Logo + Title)"),
+            )),
+            (Toggle("show_background", "", "Show Background Frame"), _surface_material()),
+            Rows((
+                _strength("Background", "Spotify", "bg_color", "bg_opacity"),
+                _strength("Border", "Spotify", "border_color", "border_opacity"),
+            ), when=("show_background", True)),
+        )),
+        Folded("artwork_header", "Artwork", (
+            (_number("artwork_size", "Artwork Size:", 100, 300, reads=(48, 512), accelerated=True),
+             Toggle("rounded_artwork_border", "", "Rounded Artwork Border")),
+        )),
+        Folded("controls", "Transport Controls", (
+            Checks("", (
+                Toggle("show_controls", "", "Show Transport Controls"),
+                Toggle("mute_button_enabled", "", "Enable System Mute Button"),
+            )),
+        )),
+        Folded("seek_bar", "Seek Bar", (
+            (Toggle("playback_progress_enabled", "", "Show Playback Progress Bar",
+                    "Draws the interactive playback/seek pill from the existing Media runtime snapshot. "
+                    "It adds no timer, polling cadence, or independent media request."),
+             _number("playback_progress_height", "Bar Height:", 3, 18, enabled_when=_BAR_ON)),
+            Rows((
+                (Colour("playback_progress_track_color", "Track Colour:", "Choose Media Seek Track Colour"),
+                 Colour("playback_progress_fill_color", "Fill Colour:", "Choose Media Playback Progress Fill Colour")),
+                (Toggle("playback_progress_shadow_enabled", "", "Progress Bar Shadow"),
+                 Colour("playback_progress_shadow_color", "Shadow Colour:", "Choose Media Seek Shadow Colour",
+                        enabled_when=(_BAR_ON, ("playback_progress_shadow_enabled", True)))),
+                (Toggle("playback_progress_glow_enabled", "", "Progress Bar Glow"),
+                 Colour("playback_progress_glow_color", "Glow Colour:", "Choose Media Playback Progress Glow Colour",
+                        enabled_when=(_BAR_ON, ("playback_progress_glow_enabled", True)))),
+            ), enabled_when=_BAR_ON),
+        )),
+        Folded("volume_control", "Volume Control", (
+            Toggle("spotify_volume_enabled", "", "Enable App Volume Slider"),
+            (Colour("spotify_volume_track_color", "Track Colour:", "Choose App Volume Track Colour"),
+             Colour("spotify_volume_fill_color", "Fill Colour:", "Choose Spotify Volume Fill Colour")),
+            (Colour("spotify_volume_border_color", "Outline Colour:", "Choose Spotify Volume Outline Colour"),
+             Slider("spotify_volume_border_width_px", "Outline Width:", 0.0, 8.0, scale=10, decimals=1, suffix=" px",
+                    step=5)),
+        )),
+    ),
+    offpage=(
+        *(control for control in _CARD_COLOURS if control.key.startswith("header_")),
+        # Of older profiles: the choice stands under Themes > Style Overrides (``media_controls_surface_mode``).
+        Choice("controls_surface_material", "Bar Surface", (INHERIT, "normal")),
+    ),
+    sizes=("font_size", "artwork_size", "playback_progress_height"),
+    foot=12,
+)
+
+WIDGET_SETTINGS: Mapping[str, WidgetSettings] = MappingProxyType(
+    {spec.widget_id: spec for spec in (MEDIA, SYSTEM_AUDIO_OSD, SYSTEM_STATS)})
+
+__all__ = ["Checks", "Control", "Folded", "Kept", "MEDIA", "Margin", "Own", "PLACE_KEYS", "Place", "Row", "Rows", "Strength",
+           "SYSTEM_AUDIO_OSD", "SYSTEM_STATS",
            "WIDGET_SETTINGS", "WhileOff", "WidgetSettings"]

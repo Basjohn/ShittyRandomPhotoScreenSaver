@@ -460,7 +460,10 @@ del _instance
 TYPOGRAPHY_LEAVES = frozenset({"font_size", "font_family"})
 TYPOGRAPHY_INSTANCE_IDS = tuple(instance for instance in PRESENCE_INSTANCE_IDS if instance != "reddit2")
 RENEWED_FAMILY_LEAVES: dict[str, frozenset[str]] = {instance: TYPOGRAPHY_LEAVES for instance in TYPOGRAPHY_INSTANCE_IDS}
-RENEWED_FAMILY_LEAVES.update({widget_id: spec.renewed_keys for widget_id, spec in WIDGET_SETTINGS.items()})
+#: What a running card takes as it is changed (``FAMILY``) keeps its group: the close has nothing left to renew there.
+RENEWED_FAMILY_LEAVES.update({
+    widget_id: spec.renewed_keys - frozenset(APPEARANCE_TABLE.get(f"widgets.{widget_id}", {}))
+    for widget_id, spec in WIDGET_SETTINGS.items()})
 #: L7-a: every other leaf of an instance's section that its config, model, card or runtime service reads at admission
 #: (audit 7 Dec): the renewal retires each instance with its services and admits it from the snapshot. A family on two
 #: or more displays shares one runtime owner per generation (Gmail's sound and query leaves, System Stats' interval and
@@ -481,13 +484,6 @@ _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
     "clock3": _CLOCK_INSTANCE_LEAVES,
     "weather": frozenset({"detail_icon_size", "icon_alignment", "icon_size", "location", "show_condition_icon",
                           "show_details_row", "show_five_day_forecast", "show_forecast"}),
-    "media": frozenset({
-        "artwork_size", "controls_surface_material", "mute_button_enabled", "playback_progress_enabled",
-        "playback_progress_fill_color", "playback_progress_glow_color", "playback_progress_glow_enabled",
-        "playback_progress_height", "playback_progress_shadow_color", "playback_progress_shadow_enabled",
-        "playback_progress_track_color", "rounded_artwork_border", "show_album", "show_controls", "show_header_frame",
-        "show_playback_state", "spotify_volume_border_color", "spotify_volume_border_width_px",
-        "spotify_volume_enabled", "spotify_volume_fill_color", "spotify_volume_track_color"}),
     "reddit": frozenset({"exit_on_click", "limit", "provider", "show_refresh_spiral", "show_separators", "subreddit"}),
     "reddit2": frozenset({"limit", "subreddit"}),
     "gmail": frozenset({
