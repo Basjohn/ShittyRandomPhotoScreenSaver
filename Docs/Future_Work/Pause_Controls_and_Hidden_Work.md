@@ -335,8 +335,9 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       (`test_cursor_halo_uses_native_cursor_and_cached_semantic_input`, which `e1200ce15` left red until 14 Dec). The
       tap emits the scene's `pausedResumeClicked`, routed through `live_unit_route` to `_route_paused_click`, which asks
       again and checks the owner's `manually_resumable` (a late click changes nothing).
-    - Cost: nothing per frame; one property write per display when the answer changes.
-    - Cost: nothing per frame. Proof: `tests/test_paused_click_resume.py`, `tests/test_waking_input.py`.
+    - Cost: nothing per frame; one property write per display when the answer changes. Proof:
+      `tests/test_paused_click_resume.py`, `tests/test_waking_input.py`.
+    - **The input that wakes the displays only wakes them (16 Dec, C5).** The first key or click that arrives while they
       are off, and any within 700 ms of it or of their return, does nothing else: the waking Space neither resumes nor
       plays, and in interaction mode (or with Ctrl) the waking click, double click or wheel reaches nothing. Windows may
       deliver it before or after it says the displays are on, so both sides are covered; only the first one of a dark
@@ -359,7 +360,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
     - SRPSS never holds a display request itself (a static test guards it); `tools/visualizer_live_check.py` and
       `tools/display_control.py` do, so runs under them never idle-pause.
     - Other platforms: an explicit inert path (no answer), keeping the saver-window stamp until they get their own probe
-      (Current_Plan, Linux compatibility).
+      (a box in `Linux_Plan.md`, Phase 2).
     - Cost: two system calls (about 10 us) per idle deadline; nothing runs between deadlines.
     - Proof: `tests/test_auto_pause.py` (injected probe) and the static guard.
 
@@ -388,7 +389,6 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       that ends while Settings holds gives no pause.
     - Cost: nothing between edges; one screen-list read per edge, and only while a loss is pending or held.
     - Proof: `tests/test_auto_pause.py`.
-      trigger's switch-off, the ready edge.
 
 20. **Auto-Resume (operator, 17 Dec): the counters to AUTO-PAUSE, off by default.**
     - What ends: any pause held by `auto_*` reasons alone. "A non-manual or settings pause is just a pause", so either

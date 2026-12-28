@@ -45,7 +45,7 @@ force construction of the saver.
   Verify one publication per actual change. Leave an apply failure visible and retryable.
 - [ ] Test retained presentation and forced retirement independently. During a live player Settings session
   hold Media and playback active and park the Visualizer as specified in [§0A.6](Verification.md).
-  On close, compare resumed mode, camera and first valid frames at equivalent input time. Negative control
+  On close, compare the renewed mode and camera, and that no old frame shows. Negative control
   keeps a hidden Visualizer ticking. Count lost leases and retained handles across repeated cycles.
 - [ ] Verify an output-device transaction can be refused without silently changing service identity or
   clearing queue history. Keep explicit scans, network requests and file writes outside reversible previews.

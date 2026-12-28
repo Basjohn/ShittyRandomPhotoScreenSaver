@@ -87,7 +87,7 @@ at 0 does not even draw from a random stream. How to prove it, and what a simula
 - **Attached elements follow their owner, not the music.** A wake steered by a global uniform (the live stream
   direction) swings with every musical turn while its bubble only drifts, and reads as detached; easing a per-trail
   direction is not enough either (its tail still moves on its own). Model the physics: a wake is the water the
-  bubble passed through (EB `extruded_bubble_wake.WakePath`: sampled path history, dragged after the bubble a moment,
+  bubble passed through (EB `extruded_bubble_wake.WakeField`: sampled path history, dragged after the bubble a moment,
   then drifting with the water and smoothing out with age). Root it at the owner's own size (the bubble's lower sides).
 - **Per-tick numpy in the logical thread starves the app.** Each small numpy call holds the GIL the GUI and render
   threads need: a per-wake, per-tick resample (`np.interp`) took a 90 fps scene to 4 fps although the simulation

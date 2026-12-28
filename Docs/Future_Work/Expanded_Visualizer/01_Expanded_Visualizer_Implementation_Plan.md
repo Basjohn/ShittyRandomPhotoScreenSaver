@@ -269,7 +269,7 @@ widgets underneath had showed through as a double border.
 Family services are **not** retired and re-admitted (Media keeps feeding the Visualizer's playback truth and volume
 wheel, other backends are shared with other displays, and a rebuild could not return each widget as it was). What a
 covered display still does beyond that is the operator's 11 Dec question, answered in
-`Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` (`Current_Plan.md` 13.4). The clock and the refresh edge already
+`Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`. The clock and the refresh edge already
 stop. Tests: `tests/test_visualizer_expansion_widget_cover.py`, `..._covered_presentation.py`.
 
 ## G. Overlays

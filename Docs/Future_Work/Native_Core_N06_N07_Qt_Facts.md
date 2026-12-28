@@ -119,11 +119,10 @@ module's Qt), and the `6.12` head where they differ. The harness classifies thes
 Every QRhi texture on Vulkan: callers `Qt6Gui.dll` (QRhi) from our `createOffscreenTarget`, from the job service's
 bodies, on both devices alike. [SRC] `v6.12.0` `QVkTexture::create`: `imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
 imageInfo.initialLayout = VK_IMAGE_LAYOUT_PREINITIALIZED;` and `prepareCreate` tracks
-`usageState.layout = VK_IMAGE_LAYOUT_PREINITIALIZED`. The released Qt 6.12.1 tag uses `UNDEFINED` for optimal tiling.
-Retire the exception only after D11's upgrade reruns every gate with the matching PySide6 wheels. Until then excused by
-id and the Qt caller only. [Qt 6.12.1 source](https://github.com/qt/qtbase/blob/v6.12.1/src/gui/rhi/qrhivulkan.cpp). The
-native core does not work around it (it would mean creating every image raw); D9's slots already read the true initial
-layout from `nativeTexture()`.
+`usageState.layout = VK_IMAGE_LAYOUT_PREINITIALIZED`. The released Qt 6.12.1 tag uses `UNDEFINED` for optimal tiling. So
+since the change to 6.12.1 it is never excused: a message of this kind is a finding. [Qt 6.12.1
+source](https://github.com/qt/qtbase/blob/v6.12.1/src/gui/rhi/qrhivulkan.cpp). The native core does not work around it
+(it would mean creating every image raw); D9's slots already read the true initial layout from `nativeTexture()`.
 
 **B. `SYNC-HAZARD-WRITE-AFTER-WRITE` at `vkCmdBeginRenderPass` (a target rendered every frame): Qt's QRhi, triggered by
 a target that does not keep its contents.** On Qt's own device and ours alike (device round, lifecycle round); callers

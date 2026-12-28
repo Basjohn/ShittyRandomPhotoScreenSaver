@@ -1559,43 +1559,6 @@ def test_checked_in_appdata_fixture_uses_modern_visualizer_schema():
     assert not retired, f"tests_tmp_appdata fixture still carries retired visualizer keys: {retired}"
 
 
-def test_release_dashboard_curated_tree_matches_source_when_complete():
-    root = Path(__file__).resolve().parents[1]
-    source_root = root / "presets" / "visualizer_modes"
-    release_root = root / "release" / "dashboard" / "presets" / "visualizer_modes"
-
-    if not release_root.exists():
-        pytest.skip("release/dashboard preset tree not present in this checkout")
-
-    source_files = sorted(
-        path.relative_to(source_root).as_posix()
-        for path in source_root.rglob("*.json")
-    )
-    release_files = sorted(
-        path.relative_to(release_root).as_posix()
-        for path in release_root.rglob("*.json")
-    )
-
-    if release_files != source_files:
-        pytest.skip(
-            "ignored release/dashboard output is stale or incomplete; "
-            "the build/package validation owns regenerating and verifying it"
-        )
-
-    mismatched: list[str] = []
-    for rel in source_files:
-        source_text = (source_root / rel).read_text(encoding="utf-8")
-        release_text = (release_root / rel).read_text(encoding="utf-8")
-        if source_text != release_text:
-            mismatched.append(rel)
-
-    if mismatched:
-        pytest.skip(
-            "ignored release/dashboard output contains stale preset payloads: "
-            f"{mismatched}; packaging validation must rebuild/check this output"
-        )
-
-
 def test_malformed_curated_preset_is_skipped_without_crashing_reload(monkeypatch, tmp_path):
     from core.settings import visualizer_presets as vp_mod
 

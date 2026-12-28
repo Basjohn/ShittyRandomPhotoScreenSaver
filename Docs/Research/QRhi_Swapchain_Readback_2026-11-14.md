@@ -7,4 +7,4 @@ presents (partly inferred from Qt 6.12's sources; why the compositor then shows 
 
 Safe form: queue `readBackTexture(QRhiReadbackDescription(), result)` on the frame's command buffer after the pass
 (`afterRendering`), keep the result alive and read it in a later frame, when its `pixelSize` is set (about two frames on
-Vulkan). Applied in `tools/d1_run.py` `read_back_frame` and `rendering/quick/scene_picture.py`.
+Vulkan). Applied in `tools/d1_run.py` `request_back_buffer_read` and `rendering/quick/scene_picture.py`.

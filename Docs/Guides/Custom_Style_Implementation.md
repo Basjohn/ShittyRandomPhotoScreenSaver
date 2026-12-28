@@ -99,7 +99,7 @@ All:         direction = NW/N/NE/W/E/SW/S/SE
 Direction resolves in Python. `shadowtuning.json` / `core.settings.shadow_tuning` is retired and must not return under
 another name, nor be reconstructed from old sidecar data.
 
-Branded headers (Media, Gmail, Reddit, Achievement Pulse, Abandonment Issues) use `BrandedHeader.qml`, so geometry,
+Branded headers use `BrandedHeader.qml`, so geometry,
 casing, width, logo and text shadows are one shared contract. Its small local `MultiEffect` use is image masking, not
 permission for card or display backdrop capture.
 

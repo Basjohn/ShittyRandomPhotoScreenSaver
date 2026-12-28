@@ -27,11 +27,11 @@ Runner, Nuitka, installers, trial builds or helper freezes; they diagnose the re
 scripts (`scripts/venv/`, not `script/venv`): `build_nuitka.ps1` (Standard and Diagnostic, one compile),
 `build_nuitka_dashboard_onedir.ps1`, `build_reddit_helper.ps1`.
 
-Each Build Runner job leaves an **Evidence ZIP** (`logs/build_evidence_<job>_<run-id>.zip`): `evidence.json` (size and
-SHA-256 of the product, not the product), the transcript and the reports of that run; an absent XML is reported as
-missing. Nuitka workers also check critical modules (`rendering.quick.context_menu`, `core.sources.image_bans`, engine
-modules) in the XML before publishing, and a source fingerprint keeps a onefile extraction directory from being reused
-across revisions. That is build provenance, not proof of what appears on screen.
+Each Build Runner job leaves an **Evidence ZIP** (`build_evidence/build_evidence_<job>_<run-id>.zip`): `evidence.json`
+(size and SHA-256 of the product, not the product), the transcript and the reports of that run; an absent XML is
+reported as missing. Nuitka workers also check critical modules (`rendering.quick.context_menu`,
+`core.sources.image_bans`, engine modules) in the XML before publishing, and a source fingerprint keeps a onefile
+extraction directory from being reused across revisions. That is build provenance, not proof of what appears on screen.
 
 A build is accepted on Windows by frozen launch and exit, dual-display transitions (400 ms desync, 200 ms first-image
 stagger), audio and widgets, image cache and prefetch, footprint and clean retirement.

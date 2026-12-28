@@ -23,7 +23,6 @@ from PySide6.QtCore import QObject, Signal, QCoreApplication
 from core.logging.logger import get_logger
 from core.threading.manager import ThreadManager
 from core.utils.atomic_files import atomic_write_bytes
-from core.platform_paths import IS_LINUX
 from core.windows.dpapi import is_protected, encrypt_user_data
 
 logger = get_logger(__name__)
@@ -228,10 +227,7 @@ class GmailOAuthManager(QObject):
                     "refusing plaintext token write"
                 )
                 return
-            if IS_LINUX:
-                atomic_write_bytes(self._token_path, ciphertext)
-            else:
-                self._token_path.write_bytes(ciphertext)
+            atomic_write_bytes(self._token_path, ciphertext)
             logger.info("[GMAIL_OAUTH] Saved credentials")
         except Exception as exc:
             logger.error("[GMAIL_OAUTH] Failed to save credentials: %s", exc)
