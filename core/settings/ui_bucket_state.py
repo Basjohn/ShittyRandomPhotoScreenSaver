@@ -103,7 +103,7 @@ def flat_bucket_scope(_key: str) -> str:
 
 
 def visualizer_bucket_scope(key: str) -> str:
-    """Visualizer leaf buckets coordinate within their canonical mode page."""
+    """Visualizer buckets coordinate within their page (``fullscreen``; a mode page has none)."""
 
     mode, separator, _bucket = str(key).partition(":")
     if not separator or not mode:
@@ -224,7 +224,7 @@ RETIRED_VISUALIZER_DISCLOSURE_KEYS = (
 def normalize_active_visualizer_leaf_path(
     custom_keys: Iterable[str], custom_raw: object, active_mode: str | None,
 ) -> dict[str, bool]:
-    """Only the active mode's one remembered Custom leaf survives legacy persistence."""
+    """Only the active page's one remembered bucket survives; an old profile's mode buckets are no key."""
     custom = dict.fromkeys(tuple(str(k) for k in custom_keys), False)
     if active_mode and isinstance(custom_raw, Mapping):
         winner = None

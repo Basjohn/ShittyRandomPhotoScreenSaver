@@ -34,7 +34,7 @@ def _nodes():
     }
 
 
-def _parameters(*, ghosting: bool = True) -> dict[str, object]:
+def _parameters() -> dict[str, object]:
     values: dict[str, object] = {
         "devcurve_base_level": 0.58,
         "devcurve_motion_power": 1.0,
@@ -43,9 +43,6 @@ def _parameters(*, ghosting: bool = True) -> dict[str, object]:
         "devcurve_smoothness": 0.55,
         "devcurve_swell_strength": 1.0,
         "devcurve_swell_speed": 1.0,
-        "devcurve_ghosting_enabled": ghosting,
-        "devcurve_ghost_alpha": 0.65 if ghosting else 0.0,
-        "devcurve_ghost_decay": 0.4,
         "devcurve_foreground_shadow_enabled": True,
         "devcurve_foreground_shadow_alpha": 0.36,
         "devcurve_foreground_shadow_darken": 0.42,
@@ -358,26 +355,6 @@ def test_devcurve_transients_layer_ramps_with_the_passage() -> None:
     assert silent == pytest.approx(0.0, abs=1e-9)
     assert 0.0 < quiet < usual < loud
     assert quiet < 0.35 * loud
-
-
-def test_devcurve_ghost_settings_remain_visual_noop_for_historical_parity() -> None:
-    runtime = DevCurveFrameRuntime()
-    first = _advance(runtime, now_ts=5.0)
-    second = _advance(
-        runtime,
-        now_ts=5.05,
-        energy=VisualizerEnergyState(bass=0.1, mid=0.2, high=0.9, overall=0.5),
-    )
-
-    assert first is not None and second is not None
-    assert second.curves != first.curves
-    # The pre-migration shader accepted the persisted ghost controls but never
-    # sampled a ghost curve. Quick must not invent duplicate filled/outlined
-    # layers merely because the saved preset has ghosting=true.
-    assert first.parameters["devcurve_ghosting_enabled"] is True
-    assert first.parameters["devcurve_ghost_alpha"] == pytest.approx(0.65)
-    assert first.ghost_curves == ()
-    assert second.ghost_curves == ()
 
 
 def test_devcurve_runtime_retirement_is_authoritative() -> None:

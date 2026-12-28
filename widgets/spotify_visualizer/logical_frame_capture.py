@@ -842,7 +842,6 @@ def _capture_devcurve(
     return (
         DevCurveFrame(
             curves=resolved.curves,
-            ghost_curves=resolved.ghost_curves,
             draw_order=resolved.draw_order,
             foreground_layer_id=resolved.foreground_layer_id,
             specular_slots=resolved.specular_slots,
@@ -893,8 +892,8 @@ def _common_style(widget: Any) -> dict[str, object]:
         "border_radius": float(pres._spectrum_border_radius),
         "bar_gap": float(pres._spectrum_bar_gap),
     }
-    # Shared bar colours exist only for a mode that owns or borrows them (the descriptor's
-    # shared_bar_appearance / shared_bar_profile_mode); Oscilloscope draws none.
+    # Shared bar colours are stored and drawn only by a mode that owns or borrows them (the descriptor's
+    # shared_bar_appearance / shared_bar_profile_mode): Spectrum and Extruded Spectrum.
     for key, attr in (("fill_color", "_bar_fill_color"), ("border_color", "_bar_border_color")):
         value = getattr(pres, attr, None)
         if value is not None:

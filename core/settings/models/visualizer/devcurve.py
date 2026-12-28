@@ -1,5 +1,5 @@
-"""DevCurve's slice model: its spec's controls, plus its layer stack (four layers, each with its shape, colour, alpha,
-power, offset, outline and rank) and the active layer, which its spec does not declare."""
+"""DevCurve's slice model: its spec's controls and its layer stack (four layers, each with its shape, colour, alpha,
+power, offset, outline and rank)."""
 from __future__ import annotations
 
 from typing import Any, Callable, Dict, Tuple
@@ -7,7 +7,6 @@ from typing import Any, Callable, Dict, Tuple
 from core.settings.models.visualizer._mode_model import HandRule, KeyRule, coerced, mode_model, visualizer_default
 
 LAYERS: Tuple[str, ...] = ("bass", "vocals", "mids", "transients")
-_ACTIVE_LAYER = "devcurve_active_layer"
 _OUTLINE_WIDTH_LIMITS = (0.001, 0.020)
 
 
@@ -34,8 +33,7 @@ _LAYER_MEMBERS: Tuple[Tuple[str, Callable[[Any], Any], Callable[[Any], Any]], ..
 
 
 def _own_rules() -> Dict[str, KeyRule]:
-    rules: Dict[str, KeyRule] = {_ACTIVE_LAYER: coerced(str)}
-    rules.update({_layer_key(layer, "shape_nodes"): coerced(list) for layer in LAYERS})
+    rules: Dict[str, KeyRule] = {_layer_key(layer, "shape_nodes"): coerced(list) for layer in LAYERS}
     for layer in LAYERS:
         rules.update({_layer_key(layer, member): coerced(read, store) for member, read, store in _LAYER_MEMBERS})
     return rules
@@ -52,11 +50,6 @@ def _missing_lists_are_defaults(target: Any) -> None:
     for key in (*_SHAPES, *_COLOURS):
         if getattr(target, key) is None:
             setattr(target, key, visualizer_default(key))
-
-
-def _active_layer_is_a_layer(target: Any) -> None:
-    text = str(getattr(target, _ACTIVE_LAYER)).strip().lower()
-    setattr(target, _ACTIVE_LAYER, text if text in LAYERS else "bass")
 
 
 def _outline_widths_clamp(target: Any) -> None:
@@ -93,11 +86,10 @@ DevCurveModel = mode_model(
     own_rules=_own_rules(),
     hand_rules=(
         HandRule((*_SHAPES, *_COLOURS), _missing_lists_are_defaults),
-        HandRule((_ACTIVE_LAYER,), _active_layer_is_a_layer),
         HandRule(_OUTLINE_WIDTHS, _outline_widths_clamp),
         HandRule(_OUTLINE_COLOURS, _outline_colours_are_opaque),
         HandRule(_SHAPES, _shapes_are_not_empty),
         HandRule(_ORDERS, _ranks_are_one_to_four),
     ),
-    doc="DevCurve's slice: its controls, its layer stack and its active layer.",
+    doc="DevCurve's slice: its controls and its layer stack.",
 )

@@ -387,6 +387,11 @@ def test_its_buckets_start_closed_one_opens_at_a_time_and_settings_reopens_on_it
     pill = settings_tab_descriptor("visualizers").pill_of(view)
     project_settings_bucket_context(manager, "visualizers", pill)
     assert manager.get("ui.visualizer_bucket_states") == remembered
+    # An older profile also holds a mode page's bucket, which is no bucket any more: this page's stays open.
+    manager.set("ui.visualizer_bucket_states", {"bubble:appearance": True, **remembered, "spectrum:shape": True})
+    assert {key for key, opened in tab._load_bucket_states().items() if opened} == set(remembered)
+    project_settings_bucket_context(manager, "visualizers", pill)
+    assert manager.get("ui.visualizer_bucket_states") == remembered
     # Leaving it for Setup closes its editing path.
     tab._setup_pill.click()
     assert not any(button.isChecked() for button in toggles) and not manager.get("ui.visualizer_bucket_states")

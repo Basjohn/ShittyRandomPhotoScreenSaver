@@ -28,7 +28,7 @@ from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_mode_settings import Choice, Colour, Custom, Slider, Toggle, require_mode_settings
 from ui.studio import engine_answers
 from ui.studio.devcurve_adapter import (
-    ACTIVE_LAYER, ADD_NODE, REMOVE_NODE, DevCurveStudioAdapter, DevCurveStudioEvaluator, build_schema, engine_key,
+    ADD_NODE, REMOVE_NODE, DevCurveStudioAdapter, DevCurveStudioEvaluator, build_schema, engine_key,
     contour_group, engine_values, follow, layer_key, layer_label, layers, node_limits, owned_keys,
 )
 from ui.studio.devcurve_recorded_inputs import extract, frame_digest, to_inputs
@@ -176,14 +176,11 @@ def _vector_elements() -> set[tuple]:
 
 def _uncovered(properties) -> set:
     """Registry keys (every spec control, every Custom row key, every technical control and the rainbow family Settings
-    shows on DevCurve's page) with no Studio property, plus vector elements no property edits. (The shared bar family
-    DevCurve owns is not on its Settings page and DevCurve never draws it: Settings shows it for the Spectrum family
-    only.)"""
+    shows on DevCurve's page) with no Studio property, plus vector elements no property edits."""
     roots = {p.path[0] for p in properties}
     paths = {tuple(p.path) for p in properties}
     every = {c.key for c in spec().body_controls} | custom_keys() | technical_keys() | rainbow_keys()
-    # The stored edit layer has no row: it marked what the old Settings page edited and changes nothing on screen.
-    return (every - roots - {ACTIVE_LAYER}) | {element for element in _vector_elements() if element not in paths}
+    return (every - roots) | {element for element in _vector_elements() if element not in paths}
 
 
 def test_every_devcurve_control_is_editable_in_the_studio():
@@ -311,7 +308,7 @@ def _flipped(key: str, value):
     if isinstance(value, bool):
         return not value
     if isinstance(value, str):
-        return next(n for n in layers() if n != value) if key == ACTIVE_LAYER else value
+        return value
     if isinstance(value, list) and value and isinstance(value[0], list):
         return [[x, 1.0 - y] for x, y in value]
     if isinstance(value, list):
@@ -332,11 +329,8 @@ def test_mode_owned_edits_leave_the_engine_answers_unchanged(qt_app, decode_each
     clip = shipped_clip().description
     values = canonical_section()
     baseline = _answers(extract(clip, values, seconds=1.0))
-    from core.settings.visualizer_mode_registry import get_owned_mode_setting_keys
     owned = owned_keys()
-    # Stored, never shown or drawn.
-    off_page = {ACTIVE_LAYER, *get_owned_mode_setting_keys(MODE, "shared_bar").values()}
-    assert owned and owned - off_page <= build_schema().keys
+    assert owned and owned <= build_schema().keys
     edits = {key: _flipped(key, values[key]) for key in sorted(owned)}
     edited = {**values, **edits}
     for key in edits:
@@ -728,6 +722,33 @@ def test_edits_save_through_the_settings_owners_and_every_exit_restores_settings
         else:
             surfaces[0].closeRequested.emit()
         assert _settings_restored(controller, dialog), path
+
+
+def test_undo_and_revert_work_on_the_page_the_ghost_controls_left(qt_app, dialog_tab, settings_manager, no_gl_checks):
+    """Shadow, Specular and the rainbow are what the page holds: every panel has rows, and an edit of each goes back."""
+    from ui.studio.settings_link import open_mode_studio
+    _dialog, tab = dialog_tab()
+    surfaces = []
+    controller = open_mode_studio(tab, MODE, adapter=LightAdapter(), surface_factory=_surfaces(surfaces))
+    surfaces[0].pump(2)
+    bridge, session = controller.bridge, controller.session
+    schema = build_schema()
+    rainbow = next(key for key in rainbow_keys() if key.endswith("enabled"))
+    home = next(prop.workspace for prop in schema.properties if prop.id == rainbow)
+    page = next(page for page in schema.workspaces if page.id == home)
+    held = {prop.group for prop in schema.properties if prop.workspace == home}
+    assert {group for column in page.columns for group in column.groups} == held == set(page.groups)
+    stored = lambda key: settings_manager.get("widgets")["spotify_visualizer"][key]      # noqa: E731
+    keys = [PREFIX + "foreground_shadow_enabled", PREFIX + "foreground_specular_enabled", rainbow]
+    before = {key: stored(key) for key in keys}
+    for key in keys:
+        bridge.commitValue(key, 0, not before[key])
+        assert stored(key) is (not before[key])
+    bridge.undo()
+    assert stored(rainbow) == before[rainbow] and stored(keys[0]) is (not before[keys[0]])
+    assert session.revert_all()
+    assert {key: stored(key) for key in keys} == before
+    bridge.requestClose()
 
 
 def test_restore_check_detects_a_concealed_settings_negative_control(qt_app, dialog_tab, no_gl_checks):

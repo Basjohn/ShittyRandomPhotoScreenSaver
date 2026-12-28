@@ -241,9 +241,6 @@ def test_widget_section_signal_block_attrs_follow_descriptor_registry():
     assert "media_enabled" in attrs
     assert "reddit_enabled" in attrs
     assert "vis_enabled_checkbox" in attrs
-    assert "devcurve_base_level" in attrs
-    # Growth was retired; the signal-block registry must not resurrect its UI.
-    assert "devcurve_growth" not in attrs
 
 
 def test_collect_widget_section_containers_uses_descriptor_metadata():

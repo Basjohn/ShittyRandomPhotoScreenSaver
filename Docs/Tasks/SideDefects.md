@@ -79,12 +79,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
-- [ ] <a id="spline-ghost"></a>**Spline Curve's ghosting is a switch that does nothing.** Settings
-      offers "Enable Ghosting", "Ghost Opacity" and "Ghost Decay", and no picture changes with them:
-      `devcurve_frame_runtime.py` says that the old renderer never drew a ghost either and that none is drawn on
-      purpose. Decided by the lead, 27 Dec: the three controls go, as
-      the mode was accepted without a ghost. A saved value of theirs is read and dropped without a word. Owner: the
-      lead, with the [stored settings that steer nothing](DeadCode.md#order-of-work) (box 4): the same way out.
 - [~] **Back Alley's cables stood in steps while the view moved: mended 27 Dec, to be seen by the operator, who had
       called the stills jagged.** Each cable is now drawn where it hangs, by its own numbers ([a moving
       view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same

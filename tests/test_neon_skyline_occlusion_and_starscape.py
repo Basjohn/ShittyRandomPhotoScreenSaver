@@ -17,12 +17,6 @@ def _framed_stars(events, tilt, turn):
     return starscape_beat_cells(events, orbit_view(turn / pi, tilt / (pi / 2)))
 
 
-def test_canonical_ui_bucket_defaults_cover_all_mode_declared_buckets():
-    buckets = {bucket.key for bucket in mode_settings("shockwave_grid").buckets}
-    defaults = DEFAULT_SETTINGS["ui"]["visualizer_bucket_states"]
-    assert {f"shockwave_grid:{bucket}" for bucket in buckets} <= set(defaults)
-    assert all(isinstance(defaults[f"shockwave_grid:{bucket}"], bool) for bucket in buckets)
-
 def test_starscape_beat_is_opt_in_canonical_spec_value():
     entries = mode_settings("shockwave_grid").entries
     assert any(isinstance(item,Toggle) and item.key == "shockwave_grid_starscape_beat" for item in entries)

@@ -126,8 +126,6 @@ def test_devcurve_all_layers_at_maximum_authored_nodes_have_fixed_sample_history
         assert all(len(values) == DEVCURVE_SAMPLE_COUNT for name, values in state.curves)
         assert all(len(state.parameters[layer_key(layer, 'shape_nodes')]) == maximum_nodes for layer in layers())
         assert set(state.draw_order) == set(layers()) and len(state.specular_slots) == 3
-        # The production runtime deliberately publishes no ghost history; retained solver state is one prior curve.
-        assert not state.ghost_curves
         frames.append(frame)
         return digest(frame)
 
