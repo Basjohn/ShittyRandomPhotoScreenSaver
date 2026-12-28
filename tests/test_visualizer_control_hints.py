@@ -257,6 +257,7 @@ def _manager_method(name):
     ("bubble",False,False), (None,False,False), ("extruded_bubble",True,False),
 ])
 def test_new_display_bind_seeds_hint_capability_with_existing_owner(mode, retired, expected):
+    from engine.layout_edit import LayoutEdit
     from engine.visualizer_edit_frame import VisualizerEditFrame
     from engine.visualizer_view import VisualizerView
     from tests._display_manager_doubles import visualizer_owner_double
@@ -279,6 +280,7 @@ def test_new_display_bind_seeds_hint_capability_with_existing_owner(mode, retire
             self._layout_slot_previews = Mock()
             self._control_hint_shown_modes = set()
             self.visualizer_view, self.visualizer_edit_frame = VisualizerView(self), VisualizerEditFrame(self)
+            self.layout_edit = LayoutEdit(self, lambda _manager: None)
         def __getattr__(self, name):
             if name in ("previous_requested", "next_requested", "cycle_transition_requested", "jedi_mode_requested",
                         "pointer_moved"):
