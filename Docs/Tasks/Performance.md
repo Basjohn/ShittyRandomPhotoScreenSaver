@@ -46,8 +46,6 @@ Bubble and Concrete Rain lighter than Native in all seven moments measured, with
 VRS on: -.08 ms for the Bubble without kelp to -1.69 for Canopy Cut). Evidence:
 `.artifacts/evidence/performance/upscalers/20261227_dlss_models/`.
 
-- [x] VRS reaches Concrete Rain in the product, under Native, DLSS and FSR alike (a 4K corner 5.27 to 3.13 ms; every
-  mode with a quality feature is tested to follow its switch while drawing). At 3x the glitter is softer.
 - [~] Exact cuts for every Render Method: clears by the pass's own begin, Concrete Rain's `lift` gone, Extruded Bubble's
   near layer drawn only while a body stands in it (.1 to .2 ms each, the same to the pixel).
 - [~] DLSS draws with its light model, and there is no row to choose another (operator, 26 Dec: "Non-transformer DLSS is
@@ -77,12 +75,9 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
 - **Tried and not built, not exact:** a quarter of the reads per ray (up to 35 of 255 levels in 1.5 % of pixels); one
   ray to three quarters of the disc for bubbles over 100 px (21 levels, .9 %); both. Kelp Cathedral, Abyssal Lanterns
   and Ice Passage draw the clear look (one ray): nothing exact was found.
-- [ ] Left on the same take (`.artifacts/evidence/performance/upscalers/20261219_eb_kelp`): the shafts' march through
-  empty light grid (.71 ms) and the opaque scene run (2.3 of 5.4 ms on the Soft Focus take), which draws leaves before
-  the rock that hides some of them: measure the order before changing it. The probe's six faces (.5 ms) and the kelp's
-  light sweep (.33 ms) are redrawn each frame because water and kelp move: drawing them less often changes pixels, so it
-  needs sheets. A primitive that touches Extruded Bubble is measured on this take before and after, and presets that do
-  not use it must not move.
+- What is left to cut in Extruded Bubble, its shafts and what hides behind rock, stands in [8.V](#8v-vulkan-path). A
+  primitive that touches the mode is measured on one take with kelp before and after, and presets that do not use it
+  must not move.
 
 - [~] Concrete Rain takes 22 % of the card for 26 in Amber Night and 17 for 22 in Back Alley, every bit of what its
   water gives the same: the water costs 1.79 ms for 2.24 in the corner and 1.28 for 1.78 in the alley at 4K, 17 and 27 %
@@ -140,49 +135,33 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
   frame mapping (one a stream). The next click's preparation waits `_NEXT_CLICK_SETTLE_FRAMES`, because pure Python
   beside the apply holds the GIL. Entering Arrange costs 25-38 ms on the GUI thread (the edit chrome for the selected
   frame only, if wanted). A click leaves no lasting latency (publish to swap 9.5-10.5 ms throughout). Evidence:
-  `.artifacts/evidence/settings/preset_click_cost/20261219/`.
+  `.artifacts/evidence/settings/preset_click_cost/20261219_step3/`.
 - [ ] Attribute shared program changes on D1 before any fix: Waveform's 286 ms worst switch gap (Extruded Bubble's 247,
   Shockwave Grid's 217), and Neon Lake's and Extruded Bubble's native draw pausing ~265 ms with Qt's own render pass
   ~145 ms at a program change (not pipeline creates): target allocation, uploads, first records. Evidence:
   `visualizers/devcurve/live_check/20261208_step6_switch_*_d1`.
-- [ ] The first-entry resource work on the GUI edge: Waveform's floor PNG/slope decode and Shockwave Grid's basin
-     mesh (83 ms at most, R-281). Move each off the GUI edge at its owner and prove the switch's longest GUI stall
-     before and after on D1 (`live_check_mode_switch.py`). Cadence, swap interval and the Quick pacer remain untouched.
+- [ ] Neon Lake's basin mesh is made on the GUI thread at the mode's first entry (`meshes`,
+      `rendering/native/shockwave_grid_program.py`; 83 ms at most, R-281). Make it on the pool, as Waveform's floor is
+      (`_prepare_waveform`, `rendering/quick/visualizer/native_route.py`), and prove the switch's longest GUI stall
+      before and after on D1 (`live_check_mode_switch.py`). Cadence, swap interval and the Quick pacer remain untouched.
 
 ## 8.V Vulkan path
 
 - [ ] 8.V General Vulkan cost: the saver's CPU on native Vulkan is 28-36 % of a core inside a transition run, more
   than OpenGL's was (the performance item in [NativeChecks](NativeChecks.md) owns the like-for-like measurement and the
   root cause at the present path, frame driver, trace and sampler), and 8.0's per-frame cost outside the mode's passes.
-  - [ ] Attribution (lead, 12 Dec; Spectrum expanded over D1, hidden, 90 a second; the frame trace of
-    `display/d1_run/20261212_8c_spectrum_covered_b`, `tools/frame_trace_report.py`). The GUI thread's chain from the
-    worker's wake to the present request is about 0.92 ms a frame:
-    - the wake to the snapshot, 0.26 ms;
-    - the snapshot to the commit, 0.05 ms;
-    - **the commit to the present request, 0.61 ms median.** That is `_request_present()`
-      (`widgets/spotify_visualizer/quick_presentation_sync.py:275`): the owner's `sync_present` into the native route's
-      `sync`/`card` and the mode's presentation (`spectrum_presentation`, `_ortho_item_matrix`, `_host_window_origin`,
-      `scene_controller.apply_visualizer_presentation`), rebuilt every frame. About 5.5 % of a core at 90 a second.
-
-    Qt's render-thread phases sum to about 0.26 ms. Split (the lead's probe, 12 Dec; hidden Spectrum take
-    `display/d1_run/20261212_8v_probe_present`, 5225 frames): the 0.55 ms is almost all one call, `item.update()` on
-    the native `CompositeItem` (`rendering/quick/scene_controller.py`, `request_visualizer_present`), which is Qt's own
-    `QQuickItem::update()` (no override in `native/core/src/composite.h`): about 0.34 ms of thread CPU and 0.2 ms
-    waiting, per frame, about 3 % of a core at 90 a second. That is the window's update request, so it is
-    presentation and wake timing: off limits, and not cut here. The Python around it costs about 0.01 ms.
-    - [ ] On a shared delivery regression, trace the gap from GUI snapshot to native swap.
-      Leave Qt update, polish, wake and cadence intact.
-      Hidden expanded 4K D1 `display/d1_run/20261212_8v_direct_waveform_ribbon` received 1,350
-      GUI snapshots but delivered 855 native swaps in seconds 5–20 after first swap (median interval
-      17.72 ms). The separate `8v_timed_waveform_ribbon` run delivered 862. At median 1,485 MHz
-      and 82% GPU load its whole-run GPU frame median/p95 was 9.76/14.97 ms and the surface
-      8.64/13.85 ms. Attribute stalls with paired timestamps before inferring presentation cost.
-      The dual reconstruction runs `8v_final_{spectrum,waveform_ribbon}` each matched 1,350 cards.
-      - [ ] Use `tools/scheduler_trace_capture.py` where WPR is available to separate wait from
-        CPU time. The local sync profile (`20261212_8v_sync_spectrum`) identified repeated window
-        math. After bounded reuse the median reconstruction alone fell 156.55 → 99.00 µs on
-        Spectrum and 127.50 → 77.50 µs on Waveform. Monitor miss cost during motion (~4 µs extra
-        in the forced all-miss CPU probe). No whole-frame saving inferred.
+  - **Where the GUI thread's time goes** (lead, 12 Dec; Spectrum expanded over D1, hidden, 90 a second): from the
+    worker's wake to the present request about 0.92 ms a frame: the wake to the snapshot 0.26, the snapshot to the
+    commit 0.05, the commit to the present request 0.61 (`_request_present()`,
+    `widgets/spotify_visualizer/quick_presentation_sync.py`). Of that 0.55 is one call, `item.update()` on the native
+    `CompositeItem` (`rendering/quick/scene_controller.py`, `request_visualizer_present`), Qt's own: 0.34 ms of thread
+    CPU and 0.2 waiting, about 3 % of a core at 90 a second. It is the window's update request, so presentation and
+    wake timing: off limits, not cut here. The Python around it costs about 0.01 ms; Qt's render-thread phases sum to
+    about 0.26 ms.
+  - **If pictures are lost again between the GUI snapshot and the native swap** (12 Dec, Waveform expanded at 4K: 1,350
+    snapshots gave 855 swaps in 15 s, at 82 % GPU load), pair the timestamps of both before inferring a cost, and use
+    `tools/scheduler_trace_capture.py` where WPR is available to tell waiting from CPU time. Qt's update, polish, wake
+    and cadence stay as they are.
 - [ ] A drag of small resize steps costs 1.1 to 1.6 ms a frame more than Native's with DLSS and FSR
   ([R-315](../Historical_Bugs/R-315_Every_Step_Of_A_Resize_Made_A_New_Upscaler_Feature.md)). Likely the scaled targets,
   made again each step because their allocation is exact; test it first (Native with the harness's `one_pixel_bucket`
@@ -191,34 +170,43 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
 - [ ] The one frame that makes the settled feature stays on the render thread: about 35 to 45 ms after a resize with
   DLSS and 11 to 14 with FSR. `upscaler_benchmark` already makes features on the job service's queue; doing that for the
   card, lifted meanwhile, would take the frame away.
-- [ ] Side defect (lead, 12 Dec, `display/d1_run/20261212_8c_spectrum_covered_game60`): under a CPU-starved machine
+- [ ] Side defect (lead, 12 Dec): under a CPU-starved machine
   the engine worker did not answer its first configure in 6000 ms, so the Visualizer ran in process for the whole run
   (`[SPOTIFY_VIS][ENGINE_WORKER] ... disabling the worker for this run`), adding its logical tick, compute lanes and
   loopback to the main process exactly when the machine is busiest. The fallback is the designed, warned one; the
   defect is that it never re-attempts the worker once it answers. The worker no longer builds presets before its first
   answer (merged 12 Dec); whether that alone keeps it inside 6000 ms under load is the lead's hidden take.
-- [ ] Startup (the lazy-preset audit, 12 Dec): the main process still builds all nine modes' presets on its main
-  thread inside `SettingsManager()` (`main.py:609` and `:870`, through `normalize_visualizer_section_mapping` and
-  `resolve_all_preset_indices_from_mapping`, `visualizer_preset_indices.py:217`), about 1 s of startup; normalising
-  needs each mode's Custom index, not its presets. Find whether a per-mode Custom index can be read without a build.
+- [ ] Startup (the lazy-preset audit, 12 Dec): the main process still builds all nine modes' presets on its main thread
+  inside `SettingsManager()` (`main.py`, through `normalize_visualizer_section_mapping` and `repair_preset_references`,
+  `core/settings/visualizer_preset_indices.py`), about 1 s of startup; normalising needs each mode's Custom index, not
+  its presets. Find whether a per-mode Custom index can be read without a build.
 - [ ] Side defect (tooling, 12 Dec): `tools/gpu_load_generator.py --profile game60` on an already busy machine took 102
   s to calibrate, then achieved 0.4 fps at 4 % GPU (22 CPU workers at duty 0.95 starved its own frame loop): the
   reference load did not form, so that take is a CPU-starvation case, not game60. The generator must report a load that
   did not form as a failure (and stop), never as `ready`.
 
-- [ ] **Pixel-identical cut candidates** (operator, 18 Dec: "document any other potential cuts you eyeball as you
-  work"; per pass at display-wide 4K, D1 hidden). Neon Lake: the basin surface, about a third of the scene run. Extruded
-  Bubble: the shafts' light-grid march. Tried and dropped: a stencil mark for the transparency resolve (identical, no
-  saving), the near-layer gate by the glass's own rule (shut for most of a song).
+- [ ] **Extruded Bubble's shafts where no light falls, and kelp behind rock** (exact cuts, 4K; the operator, 18 Dec:
+  "document any other potential cuts you eyeball as you work").
+  - [ ] The shafts march through empty light grid: .71 ms in the kelp scenes, in Ice Passage 1.9 of 4.4 ms, its dearest
+    step. A stretch no light reaches is skipped, the picture the same to the bit.
+  - [ ] The opaque scene run (2.3 of 5.4 ms on a kelp take in Soft Focus) draws leaves before the rock that hides some
+    of them. And the order may save nothing yet: a fragment drawn into the scene's shared target ends in
+    `srpssItemOnly`, which may throw the pixel away, and with a depth write the driver then tests depth after shading.
+    First `layout(early_fragment_tests) in;` in each fragment of the leaves, stems, rock and shelf
+    (`extruded_bubble_program.py`, `extruded_bubble_shelf.py`; the ice's bodies have it) that neither writes its own
+    depth nor cuts a shape out by throwing pixels away; then the order, front to back. Measure before and after each.
+  - Changes pixels, so it needs sheets: the probe's six faces (.5 ms) and the kelp's light sweep (.33 ms) are redrawn
+    each frame because water and kelp move. Tried and dropped: a stencil mark for the transparency resolve (identical,
+    no saving), the near-layer gate by the glass's own rule (shut for most of a song).
 
 ## 8.0 Shared per-frame work
 
-- [ ] 8.0 The broad per-frame fault (operator, 29 Nov: "There is a broad architectural performance fault. Even
-  Devcurve uses 30% GPU when it would use under 10% before"). Devcurve expanded at 4K on Vulkan, D1 fullscreen
-  (`display/d1_run/20261129_gpu_attr_devcurve_fullscreen`): about 2.9 ms busy a frame at ~750 MHz, of which the mode's
-  own passes are ~1.4 ms; the window is composed by GDI copy. Find and rank what every frame pays outside the mode's
-  passes (the native surface and its composite, the Quick scene's whole-window render, card materials, widgets, the
-  background presenter, the swapchain format, extra copies or resolves) and fix it at its owner.
+- [ ] 8.0 The broad per-frame fault (operator, 29 Nov: "There is a broad architectural performance fault. Even Devcurve
+  uses 30% GPU when it would use under 10% before"). Devcurve expanded at 4K on Vulkan, D1 fullscreen: about 2.9 ms busy
+  a frame at ~750 MHz, of which the mode's own passes are ~1.4 ms; the window is composed by GDI copy. Find and rank
+  what every frame pays outside the mode's passes (the native surface and its composite, the Quick scene's whole-window
+  render, card materials, widgets, the background presenter, the swapchain format, extra copies or resolves) and fix it
+  at its owner.
   - [ ] Round 2 residuals (8.6 folded in, same mechanism; exact lobe sharing and opaque-cover rejection are landed; the
     time outside the timed command buffer is attributed, ~0.35 ms, and the window is composed by GDI copy): (b) every
     full-screen 4K layer that is static or hidden between Visualizer frames: skip what the mode's output covers opaquely
@@ -237,12 +225,12 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
 ## Conditional and side investigations
 
 - [ ] **The no-Python GUI stalls are Extruded Bubble's GPU cost under game-like load.** Display-wide at 4K with
-  `--game60` (GPU 92 %) the saver holds about 62 fps; 45-64 ms stalls inside Qt's native loop all fall inside photo
+  `--load game60` (GPU 92 %) the saver holds about 62 fps; 45-64 ms stalls inside Qt's native loop all fall inside photo
   transitions, which on the covered display are Crossfades as designed (the Qt Quick crossfade makes the GUI thread sync
   every frame, and it waits on the saturated render thread). Levers: the mode's GPU cost (8.4), and whether the covered
   Crossfade is visible at all through an opaque display-wide mode (if Extruded Bubble's glass samples the photo it is,
-  else it is hidden work). Not the fix: no transitions while fullscreen (operator, 19 Dec). Analysis:
-  `.artifacts/evidence/performance/stall_hunt/xfade_gpu.py <trace.bin>`.
+  else it is hidden work). Not the fix: no transitions while fullscreen (operator, 19 Dec). To see it: the frame trace
+  of such a run (`tools/frame_trace_report.py`), its stalls against its photo changes.
 - [ ] **Beside a game** (the operator's run, 21 Dec: a Switch 2 emulator over Kelp display-wide at 4K): the saver held
   90 fps; the card read 60-85 % and 224-304 W against 33-43 % and 195-220 W for Kelp alone. A card a third as fast has
   nothing left for a game (an estimate). Whether the Dashboard backs off when one starts is the operator's decision.
@@ -254,10 +242,6 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
   showing the difference. No fall smoothing that delays a fall.
 - [ ] Extruded Bubble near-defocus residual: after the landed lens-budget correction, inspect the fine-gather hand-over
   around 8 px and highlight-sprite coin chains on bright rims; shader work belongs with 8.4, not baseline capture.
-- [ ] **Shared Extra Calm quality edge:** carry Spectrum's demonstrated tiny alternating-input latch cycle into the
-  separately authorized 8.19 mechanism review. Extra Calm is optional/default-off and the shared implementation is
-  unchanged. The port has no identified wiring blocker, but increasing Calm is not guaranteed to reduce every final
-  motion metric. Preserve the retained counterexample; do not retune Bubble/EB or solid-bar hysteresis under this item.
 
 Present-path experiments, ideas only (none run; each is measured with `tools/gpu_present_trace.py` on a visible run the
 operator sanctions; the background is `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` section 2):
@@ -285,10 +269,10 @@ operator sanctions; the background is `Docs/Future_Work/Native_Core_Vulkan_Perfo
       Decided against: TAA (motion vectors for every procedural surface, ghosting on beat flashes, breaks the stores)
       and SMAA as a default (softens stars and sparks, shimmers). Neon Lake's stair-steps are its ray-marched surface:
       analytic (fwidth) antialiasing inside 8.3. Figures: `visualizers/msaa_2x_vs_4x/20261208`.
-  - [x] **8.10d VRS is user-controllable only after admission under 8.9:** one switch a mode, on by default at every
-    tier (operator, 18 Dec: "even on high unless I say otherwise"; on is the mode's accepted recipe, never blanket 2x2).
-    Built for Extruded Bubble, Waveform Ribbon and Concrete Rain. The stored choice is kept and an unavailable reason
-    shown on OpenGL or unsupported hardware; no OpenGL VRS.
+  - **8.10d VRS,** built for Extruded Bubble, Waveform Ribbon and Concrete Rain: a mode gets its switch only after 8.9
+    admits it, one a mode, on by default at every tier (operator, 18 Dec: "even on high unless I say otherwise"; on is
+    the mode's accepted recipe, never blanket 2x2). The stored choice is kept and an unavailable reason shown on OpenGL
+    or unsupported hardware; no OpenGL VRS.
   - [ ] **8.10e Later controls** (reflection, shadow, atmosphere, soft-layer resolution, surface quality) use the same
     registry only when they matter. Frame Generation is open as an option, not built (quality design, 6.4); 3D
     Transitions gain no DLSS/FSR controls without a measured need; mesh shaders, subgroups, raw Vulkan and the like are
@@ -320,7 +304,6 @@ operator sanctions; the background is `Docs/Future_Work/Native_Core_Vulkan_Perfo
   mode-specific admission is still required before claiming all-nine-mode accepted stream cost
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs). The usage log records the GPU
   clock; a per-pass split inside one Vulkan target's run; the card backdrop's GPU time reaches the timer readout.
-  - [x] The exact-optimisation proof on Vulkan: `owner_render_parity --native --api vulkan` runs (display placement).
 - [ ] 8.8 Once a mode's boxes pass: its full reactivity check (the store compare against stored hashes), once (guide
       1.1).
 - [ ] 8.9 Lossy levers last, each with stills for the operator. VRS, DLSS and FSR are built (8.10). Left: the heavy

@@ -4,7 +4,7 @@
 
 ## Summary
 
-The quality of life round, which comes before the new modes. First the order of work: the ten open items a user would
+The quality of life round, which comes before the new modes. First the order of work: the eight open items a user would
 feel most. Then the rules of the round, what is built and waits to be accepted, and what is still to be built. A closed
 box leaves this page. New ideas are collected in [QoL Suggestions](../QoLSuggestions.md) until the operator marks them.
 
@@ -59,13 +59,6 @@ What a user would feel most, first. Each line leads to its box.
 - [~] "Colour" everywhere in Settings and the Studios (words only, keys unchanged;
   `tests/test_colour_label_spelling.py`). Colour rows' labels line up with the rows around them, in one size.
 - [~] The General page's shadow amounts are ordinary form rows.
-- [~] **Alignment and wasted space in Settings** (operator: "where two related settings could sit side by side instead
-  of making the boxes even longer"): what was done is in [Settings alignment](Settings_Alignment.md). Left over: a
-  column is not re-measured when a number box's range or unit changes without a style pass; no page does that. From the
-  Visual Auditor, to see:
-  - [~] Widgets, Setup: a dot that is on stays white under the pointer and its ring gets stronger, on every check box.
-  - [~] The same page: Enable All stands under the dots.
-  - [~] The theme list and Guided Setup's lists in columns end at a whole row at every height.
 - [~] **Studio leftovers:** the "Preparing the production scene" chip takes the panel's colour, so a light theme's text
   can be read; fixed widths hold their words in the widest interface font.
 - [~] **Context Menu settings** (operator), Layout, Context Menu: each row can be turned off, with a live preview built
@@ -105,10 +98,8 @@ What a user would feel most, first. Each line leads to its box.
   only ever want one visualizer and one audio core going at once"): `core/running_apps.py`, `PAUSE_SAVER` in
   `engine/pause_owner.py`; rules in [Contracts](../Contracts.md), "Which of our apps run", and [pause decision
   21](../Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec).
-  - [ ] The real saver with a password reaches the Dashboard on the other desktop, and an unlock sets it going.
-  - [ ] One of the two started as administrator, the other not.
-  - [ ] The next built products: the packed Screensaver holds `QtNetwork`. Linux: a socket file left by a crash is
-    cleared at the next start.
+  - [ ] Linux: a socket file left by a crash is cleared at the next start (`QLocalServer.removeServer`,
+    `core/running_apps.py`): kill the app there once and start it again.
 - [~] **Shaders prepare themselves ahead** (operator: it may run beside Settings, but must survive being interrupted):
   `rendering/quick/shaders_ahead.py`, the strip in Settings and the line on the card; the operator has not seen them.
   Design and what was measured: [Shader preparation](../Architecture/Shader_Preparation.md). Left: [its
@@ -135,8 +126,9 @@ What a user would feel most, first. Each line leads to its box.
   empty time before the new one fell from 173 to 33 ms, but the fading picture stands still once for 65 ms. Cure: the
   numbers a step needs live in modules without shader text, and the registry's `first_step_modules` name those. In the
   same way a record's module loads more than the record needs (Extruded Bubble 188 ms, Waveform 125, Neon Lake 87,
-  Sphere 31), which every start pays. Measured by `tip_worker.py` in the first Visualizer's evidence; a test holds that
-  the engine's steps import no `*_glsl` module.
+  Sphere 31), which every start pays. Measured by `tip_worker.py`
+  (`.artifacts/handover/retired/agent-a7a703c8d81051348/probe/`); done when a test holds that the engine's steps import
+  no `*_glsl` module.
 - [ ] <a id="find-a-setting"></a>**Find a setting.** One box at the top of Settings that jumps to the control and marks
   it; well over a hundred pages and folders have none. Area: `ui/settings_dialog.py`; the labels are known
   (`visualizer_mode_settings.py`, the widgets' specs).
