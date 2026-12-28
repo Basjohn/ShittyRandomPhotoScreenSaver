@@ -62,12 +62,11 @@ a cache-first body is already painted when the family barrier closes, the final 
 staggered provider/source. The barrier is sticky for ordinary work: later source additions and ordinary refreshes (one
 source at a time, each on its own slot) never reopen it. A **catch-up** does: when two or more sources are due at once
 (a resume, a stalled lane), the owner reopens the same family barrier, so every card keeps its painted body through the
-train and commits once, with one slow fade at most, when the catch-up settles (soak 13 Dec: 36 refreshes at 14:02-14:03,
-each committed on its own). A manual refresh is not a catch-up, however many NEWS publishers it makes due at once
-(audit, 14 Dec): only sources due on their own count, and the NEWS card's merge already commits once. A later ordinary
-refresh reopens only that source's settlement until its text + optional artwork bundle completes, then emits at most one
-replacement fade. Equivalent settled publications update the latest retained target without restarting an
-already-requested fade-out.
+train and commits once, with one slow fade at most, when the catch-up settles. A manual refresh is not a catch-up,
+however many NEWS publishers it makes due at once: only sources due on their own count, and the NEWS card's merge
+already commits once. A later ordinary refresh reopens only that source's settlement until its text + optional artwork
+bundle completes, then emits at most one replacement fade. Equivalent settled publications update the latest retained
+target without restarting an already-requested fade-out.
 
 The body fade is intentionally sparse and presentation-owned: no `Timer`, polling loop, worker/thread, per-frame Python
 publication or per-delegate row animation is added. A newer accepted intermediate simply replaces the pending retained
@@ -85,12 +84,11 @@ or GUI dispatch as a terminal outcome, retaining last-good stories/local artwork
 failure never becomes a fabricated successful refresh or persisted provider backoff. Cache failure still answers NEWS
 cache admission and family startup; optional artwork failure settles that attempt without pulling healthy text
 acquisition earlier. A failed refresh or cache attempt holds its source for one minute before it retries (no persisted
-backoff, no spin); re-deriving its slot when the family's sources change, or its cadence, keeps that hold (audit, 14
-Dec). Cancellation retains provider health and cannot publish a canceled generation. Each completion is source/token
-fenced; duplicate or late callbacks cannot close a newer transport/bundle or release its gate claim. Consumer exceptions
-are loud and isolated so other leases and terminal accounting still complete. Dispatch recovery uses the canonical GUI
-owner once; if no legal dispatcher remains, the gate closes and retirement owns cleanup, with no publication/transition
-callback on IO.
+backoff, no spin); re-deriving its slot when the family's sources change, or its cadence, keeps that hold. Cancellation
+retains provider health and cannot publish a canceled generation. Each completion is source/token fenced; duplicate or
+late callbacks cannot close a newer transport/bundle or release its gate claim. Consumer exceptions are loud and
+isolated so other leases and terminal accounting still complete. Dispatch recovery uses the canonical GUI owner once; if
+no legal dispatcher remains, the gate closes and retirement owns cleanup, with no publication/transition callback on IO.
 
 Busy starts at accepted manual intent, including family/gate/backoff queue time. NEWS stages every selected publisher's
 intent before admission; settlement includes queued intent even when no usable stories exist. A source's
@@ -111,10 +109,9 @@ polling log.
   before `requests` connects; the connection then reuses the operating system's cached answer. Redirects are followed by
   the transport one bounded hop at a time (HTTP/S targets only, five hops). At most eight lookups may be in progress;
   beyond that a lookup fails at once as an offline-class failure. The artwork transport resolves through the same bound.
-  Before this, one stalled lookup pinned a worker of the four-worker IO lane shared with Media, Weather, Reddit, Gmail
-  and Steam, blocked the engine's exit wait for its full 5 s, and kept the process alive afterwards because the
-  interpreter joins thread-pool workers (measured 12.2 s for a 12 s stall). A DNS failure has no HTTP status, so it
-  never starts feed discovery.
+  Without the bound one stalled lookup pins a worker of the IO lane shared with Media, Weather, Reddit, Gmail and Steam,
+  uses up the engine's exit wait, and keeps the process alive, because the interpreter joins thread-pool workers. A DNS
+  failure has no HTTP status, so it never starts feed discovery.
 - Streaming cancellation checks allow later runtime retirement to stop bounded work.
 - Conditional `If-None-Match` / `If-Modified-Since` is sent only when the cached endpoint fingerprint still matches the
   current endpoint.
@@ -160,9 +157,8 @@ from the site that published it, including a directly entered feed that later di
 triggers discovery. Settings TEST FEED uses the same resolver and reports the feed it found. `resolved_url` is an
 optional field inside cache schema 1: older records read as unresolved and older readers ignore it.
 
-Discovery was exercised against 24 live sites (news, blog, forge, video, fediverse and itch.io platforms), which resolve
-in 2–5 fetches; Reuters, GameSpot and Medium bot-wall their feed paths and a Steam news page advertises none, so they
-fail cleanly as `FeedDiscoveryError`.
+A site that walls off its feed paths too, or advertises no feed (Reuters, GameSpot, Medium, a Steam news page), fails
+cleanly as `FeedDiscoveryError`.
 
 Wallpaper feeds acquire their documents through this same `FeedSource` path; see § Wallpaper feeds.
 
@@ -208,9 +204,7 @@ associations. A storage-write failure never converts a valid in-memory generatio
 failure backoff prevents restart/retry churn.
 
 CUSTOM cache keys include endpoint fingerprint. URL replacement therefore has no path that can render the previous
-endpoint's snapshot. Future built-in providers may opt into endpoint migration under a stable provider cache key: an old
-snapshot may remain visible while a replacement official endpoint is failing, but old validators are fenced off and
-success advances the stored endpoint fingerprint.
+endpoint's snapshot. NEWS providers alone may move their endpoint under a stable key (NEWS, Identity).
 
 ## Presentation and images
 
@@ -244,7 +238,7 @@ Feed-contained image discovery covers Media RSS, image enclosures, ordinary/lazy
 (otherwise the feed endpoint). Because `feedparser` may sanitize modern lazy/srcset attributes before normalization, the
 parser also inspects only the matching summary/description/content markup from the already-downloaded XML bytes and
 merges those candidates into the same bounded per-entry discovery order. This companion is image-candidate recovery
-only: `feedparser` remains the feed/model authority, and no article HTML page is fetched.
+only: `feedparser` remains the feed/model authority, and it fetches no page.
 
 FEEDS uses the product-wide event-driven clickability language. Semantic colour is the resting/state language.
 Text-dense List rows use a small inset **neutral-white** surface wash plus pointing cursor and deliberately **no row
@@ -302,40 +296,41 @@ for wallpaper rotation, not a list of stories, acquiring through the same core. 
 
 ## Cache maintenance
 
-The Feeds cache is explicit under the canonical application cache root (`cache/feeds`). User-facing cache maintenance
-may clear this last-good data; it does not clear CUSTOM URLs/names or any settings/credential material. Feed cache
-records are bounded by schema and file size. The `FeedArtworkCache` is invoked by the shared source-owner IO lane below
-`cache/feeds/artwork/`. A warm covers only the leading stories an active image-showing card can show (the largest item
-limit among that source's cards); later stories never show art, so they are never fetched, published or protected, and a
-card with a larger limit joining an already-warmed source gets one more warm. Protection is therefore bounded by the
-live cards' item limits (`tests/test_feed_live_artwork_f3.py::test_artwork_warms_only_rows_an_active_card_can_show`). It
-uses URL-hash local filenames, verified normalized PNGs, 256-file/128-MiB worker-write eviction and protection for
-published images of currently observed source generations. One warm may accept at most four newly network-owned story
-images and may try at most eight bounded feed-advertised candidates, all inside the existing shared eight-second batch
-deadline. Before network work it scans every candidate for a valid local cache hit, so a failed preferred URL cannot
-hide a cached lower-ranked fallback. The `core/feeds/artwork_transport.py` callback pins a publicly vetted DNS answer
-before connecting, validates every redirect, retains HTTPS hostname verification and bounds response
-bytes/time/cancellation. Accepted article text publishes cache-first; one event-admitted optional artwork batch
-publishes a retained local-file image generation atomically. An unchanged source document does not trigger repeated
-missing-image requests on every normal source refresh. The runtime has no new image timer, separate downloader or
-GUI-thread file validation; multi-source eviction is proven (`tests/test_feed_artwork_multisource.py`) and stalled DNS
-is bounded (see Transport). Eviction is least-recently-used: every file a warm selects, including a cache hit, has its
-age refreshed. Protection is read when a warm evicts, from the family owner's immutable set of every currently published
-image (replaced whole on the GUI thread whenever a result is accepted or a source is pruned), never a submit-time copy,
-so a source that publishes meanwhile, including an older cached file, is never evicted from under its card. A source
-retired during its image job is cancelled before it evicts anything.
+The Feeds cache is explicit under the canonical application cache root (`cache/feeds`). No control in Settings clears
+it: the Sources page's button clears the wallpaper pool alone. Whatever clears it leaves CUSTOM URLs/names and every
+setting and credential. Feed cache records are bounded by schema and file size. The `FeedArtworkCache` is invoked by the
+shared source-owner IO lane below `cache/feeds/artwork/`. A warm covers only the leading stories an active image-showing
+card can show (the largest item limit among that source's cards); later stories never show art, so they are never
+fetched, published or protected, and a card with a larger limit joining an already-warmed source gets one more warm.
+Protection is therefore bounded by the live cards' item limits
+(`tests/test_feed_live_artwork_f3.py::test_artwork_warms_only_rows_an_active_card_can_show`). It uses URL-hash local
+filenames, verified normalized PNGs, 256-file/128-MiB worker-write eviction and protection for published images of
+currently observed source generations. One warm may accept at most four newly network-owned story images and may try at
+most eight bounded feed-advertised candidates, all inside the existing shared eight-second batch deadline. Before
+network work it scans every candidate for a valid local cache hit, so a failed preferred URL cannot hide a cached
+lower-ranked fallback. The `core/feeds/artwork_transport.py` callback pins a publicly vetted DNS answer before
+connecting, validates every redirect, retains HTTPS hostname verification and bounds response bytes/time/cancellation.
+Accepted article text publishes cache-first; one event-admitted optional artwork batch publishes a retained local-file
+image generation atomically. An unchanged source document does not trigger repeated missing-image requests on every
+normal source refresh. The runtime has no new image timer, separate downloader or GUI-thread file validation;
+multi-source eviction is proven (`tests/test_feed_artwork_multisource.py`) and stalled DNS is bounded (see Transport).
+Eviction is least-recently-used: every file a warm selects, including a cache hit, has its age refreshed. Protection is
+read when a warm evicts, from the family owner's immutable set of every currently published image (replaced whole on the
+GUI thread whenever a result is accepted or a source is pruned), never a submit-time copy, so a source that publishes
+meanwhile, including an older cached file, is never evicted from under its card. A source retired during its image job
+is cancelled before it evicts anything.
 
 ## NEWS
 
-`core/feeds/news.py` is the product catalog: official publisher RSS feeds that need no account, 16 to 22 independent
+`core/feeds/news.py` is the product catalog: official publisher RSS feeds that need no account, many independent
 publishers per category, so a category outlives many publishers withdrawing or moving their feeds. It is plain data:
 `_PUBLISHERS` names each publisher once (display name, homepage, feed directory when it has one) and `_CATALOG` lists
 each category's rows as `(provider ID, publisher key, feed URL)` in Settings order; `NEWS_PROVIDERS` is derived from
 them. Adding a publisher is one `_PUBLISHERS` entry plus a row per category; withdrawing an endpoint is deleting its
 row, and dropping it from the category's canonical `providers` default if it was one (`tests/test_feed_news.py` keeps
 both tables and the defaults consistent). Provider IDs are never renamed or reused. A card's `providers` setting lists
-the selected IDs (default: about five majors per category); a withdrawn ID is ignored and an empty selection leaves the
-card unconfigured and dormant. The card name is the category label, not a setting.
+the selected IDs; a withdrawn ID is ignored and an empty selection leaves the card unconfigured and dormant. The card
+name is the category label, not a setting.
 
 - **Acquisition.** `widgets.feed_runtime.NewsRuntimeService` gives the card one ordinary `FeedRuntimeLease` per selected
   publisher on the shared family owner, so cadence, cache-first admission, conditional fetches, persisted backoff,
@@ -350,7 +345,8 @@ card unconfigured and dormant. The card name is the category label, not a settin
   completes at once can never be overtaken by an older merge.
 - **Identity.** A provider's cache key (`news_<id>`) and source ID (`news:<id>`) never contain the URL, and its spec
   sets `allow_endpoint_migration`: when a publisher moves its feed, the catalog URL changes under the same ID, the
-  last-good snapshot stays visible while the new address validates, and the old ETag/Last-Modified are never sent to it.
+  last-good snapshot stays visible while the new address validates, the old ETag/Last-Modified are never sent to it, and
+  success advances the stored endpoint fingerprint.
 - **Merge** (`merge_news_results`, pure). Newest first by publication time, undated stories after dated ones in
   publisher then feed order. Deduplication is exact only: the same publisher item, or the same story URL after
   scheme/host case, default port and fragment normalization. Headlines and different outlets' coverage are never
@@ -390,29 +386,27 @@ never by changing the card's identity.
 
 The runtime uses one `_FeedFamilyOwner` per active runtime generation (or helper-manager fallback in isolated tests).
 Retained cards hold lightweight leases. The whole family refreshes on one cadence, `widgets.feeds.refresh_minutes` (5 to
-1440, default 15), rather than a period per card. The owner keeps one earliest-due deadline across active sources, and
-**each source refreshes on its own slot**: the family's active sources (sorted by cache key) divide the interval evenly
-on wall-clock time (about 64 s apart for 14 sources at 15 minutes; the slots survive a restart), and a source's next
-refresh is the first of its slots no sooner than one slot spacing (at most a quarter interval) before a full interval
-after its last success. So a success off its slot (start-up, a catch-up) is followed by one longer or shorter wait,
-between a full interval less one spacing and twice it less one spacing (0.75 to 1.75 intervals for a lone source); from
-its slot on, each wait is one interval. A source never moves toward another publisher's time, only to its own slot.
-Remote work is family-serialized: one source owns its HTTP refresh, isolated child-process document examination and
-optional artwork follow-on as one bundle, then a 2.5-second event-driven cooldown separates the next source admission.
-This prevents simultaneous publisher refreshes from bunching into one burst. A source whose whole interval has passed (a
-resume, an old cache at start) is due at once, so a catch-up runs as one serialized train, and each source's next
-refresh then lands on its own slot: the train dissolves within one interval. (Before slots, the last success plus the
-interval kept 14 sources in a 45-second train every 15 minutes: soak, 13 Dec.) The parser process is a single lazy
-family resource, not another scheduler: it starts only on real remote document examination, admits one parse at a time,
-and is closed when the final active FEEDS lease becomes dormant/retired. A parser failure never falls back to the
-main-process parser. A source in persisted failure backoff remains an absolute floor. Manual refresh queues behind an
-occupied source bundle instead of bypassing the lane. Cache-first local publication reconstructs validated cached
-artwork bindings and does not construct network transport or parser machinery until refresh is actually due. Fetches run
-on the shared IO pool at LOW priority; serialization is admission policy, not a poll, recurring timer or sleep loop.
-Parsing/normalization is bounded to the rows a card can actually consume: CUSTOM and each NEWS provider use
-`max(12, item_limit)` rather than the historical fixed 40-item normalization ceiling. The owner deduplicates CUSTOM
-acquisition by endpoint fingerprint, so the same feed used on multiple displays or future CUSTOM slots shares last-good
-state and network cadence while each card keeps independent presentation settings.
+1440), rather than a period per card. The owner keeps one earliest-due deadline across active sources, and **each source
+refreshes on its own slot**: the family's active sources (sorted by cache key) divide the interval evenly on wall-clock
+time (about 64 s apart for 14 sources at 15 minutes; the slots survive a restart), and a source's next refresh is the
+first of its slots no sooner than one slot spacing (at most a quarter interval) before a full interval after its last
+success. So a success off its slot (start-up, a catch-up) is followed by one longer or shorter wait, between a full
+interval less one spacing and twice it less one spacing (0.75 to 1.75 intervals for a lone source); from its slot on,
+each wait is one interval. A source never moves toward another publisher's time, only to its own slot. Remote work is
+family-serialized: one source owns its HTTP refresh, isolated child-process document examination and optional artwork
+follow-on as one bundle, then a 2.5-second event-driven cooldown separates the next source admission. This prevents
+simultaneous publisher refreshes from bunching into one burst. A source whose whole interval has passed (a resume, an
+old cache at start) is due at once, so a catch-up runs as one serialized train, and each source's next refresh then
+lands on its own slot: the train dissolves within one interval. The parser process is a single lazy family resource, not
+another scheduler: it starts only on real remote document examination, admits one parse at a time, and is closed when
+the final active FEEDS lease becomes dormant/retired. A parser failure never falls back to the main-process parser. A
+source in persisted failure backoff remains an absolute floor. Manual refresh queues behind an occupied source bundle
+instead of bypassing the lane. Cache-first local publication reconstructs validated cached artwork bindings and does not
+construct network transport or parser machinery until refresh is actually due. Fetches run on the shared IO pool at LOW
+priority; serialization is admission policy, not a poll, recurring timer or sleep loop. Parsing/normalization is bounded
+to the rows a card can actually consume: CUSTOM and each NEWS provider use `max(12, item_limit)`. The owner deduplicates
+CUSTOM acquisition by endpoint fingerprint, so the same feed used on multiple displays or future CUSTOM slots shares
+last-good state and network cadence while each card keeps independent presentation settings.
 
 Cadence is projected from **currently active** leases; retiring a short fast lease cannot permanently ratchet the shared
 source. An idle source releases its HTTP transport state while retaining the immutable accepted result. Reactivation
@@ -430,9 +424,8 @@ contain only RFC 3986 characters with well-formed `%XX` escapes (nothing that co
 quoting) and fit in 4096 characters; anything else is not clickable. The card validates each row once when rows publish
 (`FeedRowsModel.replace_rows`), so role reads, hover and highlight do no Python work and a click is one set lookup; the
 product action and the secure helper each repeat the same rule once per click. On the saver the magnet takes the same
-Winlogon handoff as a page (the helper opens it with `os.startfile` and skips browser foregrounding), so the installed
-helper must be rebuilt to admit it. There is no managed `.torrent` download: an HTTP/S `.torrent` link opens in the
-browser like any page (`tests/test_feed_magnet.py`).
+Winlogon handoff as a page (the helper opens it with `os.startfile` and skips browser foregrounding). There is no
+managed `.torrent` download: an HTTP/S `.torrent` link opens in the browser like any page (`tests/test_feed_magnet.py`).
 
 Each source state also has a job-scoped cancellation event. When its last **active** lease disappears, that event
 cancels queued/streaming work without stopping other sources owned by the same family generation. The worker checks it
@@ -452,8 +445,7 @@ even when the parent parser is poisoned, parser/examiner failure must retain las
 must restore cached rows plus their validated cached artwork with network construction forbidden.
 `tests/test_feed_runtime.py` additionally guards family staggering, the per-source slots after startup and after a
 catch-up, the eight-source startup barrier and parser-process retirement when the final active FEEDS lease becomes
-dormant. These tests are the acceptance mechanism; no long soak or special build profile is required to prove the
-contracts.
+dormant. These tests are the acceptance; no soak is needed.
 
 The runtime admits every registered CUSTOM slot with event-driven optional local artwork. Source-specific in-flight
 cancellation/pruning is part of the shared family owner: the last active lease cancels that endpoint without disturbing

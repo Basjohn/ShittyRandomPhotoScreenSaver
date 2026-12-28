@@ -4,13 +4,13 @@ The README's animations were a one-off (operator, 20 Dec 2026): there is no anim
 regenerate, before a release or after graphics change. `tools/release_media.py` makes one showcase when one is asked
 for (a primitive's or a transition's look); the rest of this page is how it draws one.
 
-`tools/release_media.py` owns animated WebP generation. Output never enters product QRCs, persisted
-Settings, the normal GODZIP, or runtime asset trees. Use a dedicated ignored `logs/<directory>` or an external release
-directory.
+`tools/release_media.py` owns animated WebP generation. Output never enters product QRCs, persisted Settings, the normal
+GODZIP, or runtime asset trees. Without `--output-dir` it goes to ignored folders: `assets/webp/trans/` for transitions,
+`assets/webp/viz/` for Visualizers. Another folder is an ignored one under `logs/`, or outside the repository.
 
 ```powershell
 python tools/release_media.py --list
-python tools/release_media.py --kind transition --id jigsaw      # -> assets/webp/trans (the default for transitions)
+python tools/release_media.py --kind transition --id jigsaw      # -> assets/webp/trans
 python tools/release_media.py --kind visualizer --clip logs/visualizer_recordings/dontyouseemetrying_mixed.jsonl --start-seconds 5 --output-dir logs/release_media
 ```
 
@@ -37,10 +37,9 @@ immediately with its index and reason. The tool never silently skips selected fr
 Transition identities come from `rendering.transition_registry`; unavailable identities are excluded. Frames go through
 `tools.native_transition_capture.NativeTransitionCapture` (the native core's frame, as the product draws it) and
 production request parameter resolution. The same authored seed and deterministic fixture images are reused; lossless
-endpoint captures must exactly match those photographs. There is currently no separate curated transition preset
-catalogue. Canonical appearance is captured for every identity; Blinds' authored styles and Block Spins' edge-glass
-options are additionally enumerated from their canonical option owners. This does not claim exhaustive surface-control
-combinations or physical appearance approval.
+endpoint captures must exactly match those photographs. Canonical appearance is captured for every identity; Blinds'
+authored styles and Block Spins' edge-glass options are additionally enumerated from their canonical option owners. This
+does not claim exhaustive surface-control combinations or physical appearance approval.
 
 **Transition showcase contract:** the tool loads every Windows-local original `assets/usu/scenes/UsuScene<N>.png`
 (`tools/usu_scenes.py`). Missing originals fail loudly; fixtures are never substituted for published artwork. Each
@@ -52,11 +51,10 @@ keyframes every 150 frames. About 10 MB is comfortable, not a cap; do not squeez
 An explicit `--max-bytes` request admits the tool's bounded quality reduction and loud failure below its quality floor.
 Scene pairs/seeds remain stable in the manifest for unchanged entries; random choice does not itself stale a capture.
 
-Transition outputs default to ignored `assets/webp/trans/` and Visualizer outputs to `assets/webp/viz/`, both excluded
-from normal Godzips. Generation happens only on explicit request, never after new or changed graphics. Guided Setup's
-still images are maintained separately. The tool's list leaves out Warp Dissolve, Particle and Blinds Flat
-(`SHOWCASE_TRANSITION_EXCLUSIONS`).
-These transition publication rules do not change Visualizer capture/encoding rules below.
+Both default folders are excluded from normal Godzips. Generation happens only on explicit request, never after new or
+changed graphics. Guided Setup's still images are maintained separately. The tool's list leaves out Warp Dissolve,
+Particle and Blinds Flat (`SHOWCASE_TRANSITION_EXCLUSIONS`). These transition publication rules do not change Visualizer
+capture/encoding rules below.
 
 Visualizer identities come from the active canonical mode registry and each mode's actual curated preset catalogue;
 Custom is excluded. The filename-derived variant survives sparse authored slots. The tool accepts only non-archived,
@@ -74,12 +72,12 @@ frames; the replay's own activation applies that starting view as the product do
 union over the run of every pixel the mode drew (`content_box`, a 1% margin, even dimensions), so no showcase carries
 empty space around its content and nothing a frame drew is cut. This is a production-renderer showcase, not a
 full-desktop or mixed-refresh acceptance test. The capture runs on the product default, Vulkan, so the Vulkan-only modes
-and features capture as the product draws them. Three rules keep the native route's frame exact (20 Dec, the Capture
-Studio's Vulkan-only failures): the stage's item lies on whole pixels at any capture width (the route refuses a half
-pixel); a sparse capture hands Extruded Bubble at most the renderer's drift window (`STEP_HISTORY`,
-`tools/visualizer_replay/driver.py`), so a first snapshot seconds into the clip restarts drift as the product's renderer
-does after a long gap; and a frame is read only once its texture uploads committed (`DrawWatch(settled=True)`).
-`tests/test_capture_studio_vulkan_gpu.py` captures Extruded Bubble through the Capture Studio's own path.
+and features capture as the product draws them. Three rules keep the native route's frame exact: the stage's item lies
+on whole pixels at any capture width (the route refuses a half pixel); a sparse capture hands Extruded Bubble at most
+the renderer's drift window (`STEP_HISTORY`, `tools/visualizer_replay/driver.py`), so a first snapshot seconds into the
+clip restarts drift as the product's renderer does after a long gap; and a frame is read only once its texture uploads
+committed (`DrawWatch(settled=True)`). `tests/test_capture_studio_vulkan_gpu.py` captures Extruded Bubble through the
+Capture Studio's own path.
 
 **A wallpaper behind a capture** (operator, 4 Dec): `--wallpaper PICTURE` (Visualizers only) puts a picture behind the
 card in place of the grey, decoded and Fill-cropped as the product fits a wallpaper (`fit_wallpaper`);
@@ -94,8 +92,8 @@ the capture with its path and what to do. Bar: `tests/test_capture_studio_wallpa
 massive border"): with `--fill-scenes`, on by default in the Capture Studio, a look that is a whole scene of its own is
 drawn edge to edge, without wallpaper. The look is drawn small over black and over white at three moments
 (`scene_bare`): where more than half of what stands behind shows, it is bare; up to 5 % bare is a scene. Nothing is
-declared per mode or preset, so an edited look is judged as it is. Measured over all 79 shipped presets: 43 scenes at 0
-%, 36 bars, layers and figures at 49 % and more.
+declared per mode or preset, so an edited look is judged as it is. The two kinds lie far apart: a scene bares nothing,
+bars, layers and figures about half and more.
 
 **A film that is played round and round** (23 Dec): `--loop-ms N` draws N ms more than are shown and fades them into the
 beginning (`close_loop`, light mixed as light): the first picture then is the natural next one after the last. With
@@ -197,9 +195,8 @@ be read. The same without a window: `PY tools/showcase_core.py propose`, `make -
   one nobody has looked at is only taken where every other one is refused, for an address may stand on it, and the
   caption says so (a glance with **Mark the subject** and no box settles it). Wallpapers with black bars are left out.
   **Mark the subject** opens the wallpaper with the slide's cards over it to draw the boxes with the mouse; they are
-  kept in `subjects.json` beside the shows, never committed. 180 of the operator's wallpapers were boxed beforehand, 64
-  of them with writing. A picture unfit for a release stays the operator's to see (**Never this wallpaper**; **Allow one
-  again** beside it brings it back).
+  kept in `subjects.json` beside the shows, never committed. A picture unfit for a release stays the operator's to see
+  (**Never this wallpaper**; **Allow one again** beside it brings it back).
 - **It remembers:** each show is a folder under `.artifacts/evidence/media/showcase/` with its slides (`show.json`) and
   stills; a proposal avoids the wallpapers, themes and presets of the last three. The page's own state is `page.json`
   beside them.
