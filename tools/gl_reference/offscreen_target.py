@@ -52,8 +52,7 @@ class OffscreenRenderTarget:
         self.surface = None
         self.fbo = self.depth = self.color_texture = 0
         self.width = self.height = 0
-        self._mesh = None
-        self._vao = 0
+        self._vao = self._corners = 0
         self._images = []
         self._closed = False
         previous = QOpenGLContext.currentContext()
@@ -130,10 +129,16 @@ class OffscreenRenderTarget:
             raise RuntimeError("Offscreen target is closed")
         if not self._vao:
             with self.current():
-                from tools.gl_reference.resources import MeshResources
-                if self._mesh is None:
-                    self._mesh = MeshResources("diagnostic quad")
-                self._vao = self._mesh.mesh("quad", (0., 0., 1., 0., 0., 1., 1., 1.), (2,))[0]
+                import numpy as np
+                from OpenGL import GL as gl
+                corners = np.array((0., 0., 1., 0., 0., 1., 1., 1.), np.float32)
+                self._vao, self._corners = int(gl.glGenVertexArrays(1)), int(gl.glGenBuffers(1))
+                gl.glBindVertexArray(self._vao)
+                gl.glBindBuffer(gl.GL_ARRAY_BUFFER, self._corners)
+                gl.glBufferData(gl.GL_ARRAY_BUFFER, corners.nbytes, corners, gl.GL_STATIC_DRAW)
+                gl.glVertexAttribPointer(0, 2, gl.GL_FLOAT, gl.GL_FALSE, 0, None)
+                gl.glEnableVertexAttribArray(0)
+                gl.glBindVertexArray(0)
         return self._vao
 
     @staticmethod
@@ -235,14 +240,14 @@ class OffscreenRenderTarget:
         previous_surface = previous.surface() if previous is not None else None
         owned_context = self.context
         try:
-            has_resources = bool(self.fbo or self.depth or self.color_texture or self._mesh is not None
+            has_resources = bool(self.fbo or self.depth or self.color_texture or self._vao
                                  or self._images)
             if has_resources:
                 self.make_current()
-                if self._mesh is not None:
-                    self._mesh.release_resources()
-                    self._mesh = None
-                    self._vao = 0
+                if self._vao:
+                    gl.glDeleteVertexArrays(1, [self._vao])
+                    gl.glDeleteBuffers(1, [self._corners])
+                    self._vao = self._corners = 0
                 gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, 0)
                 if self._images:
                     gl.glDeleteTextures(self._images)

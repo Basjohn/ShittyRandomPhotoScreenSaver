@@ -1,4 +1,4 @@
-"""No product module imports PyOpenGL, or the tools that still draw with it (``tools/gl_reference``).
+"""No product module imports PyOpenGL, or the tools that still run a shader text with it (``tools/gl_reference``).
 
 The native core draws everything. PyOpenGL took 0.3 to 1.1 s to load cold on the GUI thread and is not in the shipped
 programs, so an import of it anywhere in the product is a stall in the source tree and a crash in the build. The scan
@@ -45,11 +45,11 @@ def test_the_scan_sees_every_way_to_import_it(tmp_path) -> None:
         "main.py": "def later():\n    from OpenGL import GL\n",
         "core/a.py": "try:\n    import OpenGL.GL as gl\nexcept ImportError:\n    gl = None\n",
         "rendering/b.py": "import importlib\nGL = importlib.import_module('OpenGL.GL')\n",
-        "ui/c.py": "from tools.gl_reference.target import SceneTarget\n",
+        "ui/c.py": "from tools.gl_reference.gl_resources import compile_program\n",
         "widgets/fine.py": "from PySide6 import QtOpenGL\nfrom .tools import x\nNAME = 'OpenGL'\n",
     }.items():
         path = tmp_path / name
         path.parent.mkdir(exist_ok=True)
         path.write_text(text, encoding="utf-8")
     assert barred_imports(tmp_path) == [
-        "core/a.py:2 OpenGL.GL", "main.py:2 OpenGL", "rendering/b.py:2 OpenGL.GL", "ui/c.py:1 tools.gl_reference.target"]
+        "core/a.py:2 OpenGL.GL", "main.py:2 OpenGL", "rendering/b.py:2 OpenGL.GL", "ui/c.py:1 tools.gl_reference.gl_resources"]

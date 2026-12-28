@@ -638,32 +638,12 @@ def test_the_n52e_bounds_cover_every_moving_form():
         "page_curl_options"}
 
 
-def test_the_trail_edges_keep_the_scenes_alpha_as_python_blends_them():
-    """Python blends the trails' edges with ``blend_scope(ADD, SRC_ALPHA, ONE_MINUS_SRC_ALPHA)``, whose alpha is
-    (ZERO, ONE): kept. With bloom the alpha is emitted light; N5.2d's alpha (SRC_ALPHA, ONE_MINUS_SRC_ALPHA) lit every
-    trail outline (n52e_r1: Exploding Tiles with bloom, motion and trails, 100k pixels off; 236 once kept)."""
-    from unittest import mock
-
-    from OpenGL import GL as gl
-
-    from tools.gl_reference import passes
+def test_the_trail_edges_keep_the_scenes_alpha():
+    """With bloom the alpha is emitted light: an alpha blended like the colour lit every trail's outline (Exploding Tiles
+    with bloom, motion and trails, 100k pixels off)."""
     from rendering.quick.transitions.native_scene import TRAIL_EDGES_PASS
 
-    names = {gl.GL_ZERO: "zero", gl.GL_ONE: "one", gl.GL_SRC_ALPHA: "src_alpha",
-             gl.GL_ONE_MINUS_SRC_ALPHA: "one_minus_src_alpha", gl.GL_FUNC_ADD: "add"}
-    calls = {}
-    with mock.patch.object(passes, "gl") as fake:
-        for constant in ("GL_ZERO", "GL_ONE", "GL_SRC_ALPHA", "GL_ONE_MINUS_SRC_ALPHA", "GL_FUNC_ADD", "GL_BLEND"):
-            setattr(fake, constant, getattr(gl, constant))
-        fake.glBlendFuncSeparate.side_effect = lambda *a: calls.setdefault("func", a)
-        fake.glBlendEquationSeparate.side_effect = lambda *a: calls.setdefault("equation", a)
-        with passes.blend_scope(gl.GL_FUNC_ADD, gl.GL_SRC_ALPHA, gl.GL_ONE_MINUS_SRC_ALPHA):
-            pass
-    src, dst, src_a, dst_a = (names[v] for v in calls["func"])
-    python = ((names[calls["equation"][0]], src, dst), (names[calls["equation"][1]], src_a, dst_a))
-    assert tuple(map(tuple, TRAIL_EDGES_PASS.blend)) == python
-    # Control: N5.2d's blend (the colour's factors on the alpha too) is not Python's.
-    assert (("add", "src_alpha", "one_minus_src_alpha"), ("add", "src_alpha", "one_minus_src_alpha")) != python
+    assert tuple(map(tuple, TRAIL_EDGES_PASS.blend)) == (("add", "src_alpha", "one_minus_src_alpha"), ("add", "zero", "one"))
 
 
 def test_the_merge_refuses_a_doubled_member_and_a_third_block():

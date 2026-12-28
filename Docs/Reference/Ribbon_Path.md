@@ -4,7 +4,7 @@ The strip the Waveform Ribbon is drawn from: its limits (`core/ribbon_geometry.p
 (`core/ribbon_packet.py`), the incremental producer (`core/ribbon_ring.py`), the shader texts
 (`rendering/gl_programs/ribbon.py`), the look's values (`core/ribbon_style.py`) and the numbers of each draw
 (`rendering/quick/scene3d/ribbon_values.py`). The native core draws it for the Waveform Ribbon, its only mode.
-`tools/gl_reference/ribbon.py` (`RibbonPrimitive`) is the reference drawing the checks use; the product never runs it.
+Its tests run the texts one by one on a hidden context (`tests/_gl_draw_rig.py`).
 How the mode looks is owned by [Waveform Ribbon](Waveform_Ribbon.md).
 
 ## What a knot may be, and the curve through them

@@ -10,11 +10,9 @@ disable_per_call_gl_error_checking()
 from OpenGL import GL as gl
 from core.ribbon_ring import RibbonRing
 from core.settings.framed_camera import perspective_matrix
+from tests._gl_draw_rig import DrawRig
 from tests.test_ribbon_gpu import parallel_mvp
-from tools.gl_reference.resources import MeshResources
 from core.ribbon_style import RibbonMaterial
-from tools.gl_reference.ribbon import RibbonPrimitive
-from tools.gl_reference.target import SceneTarget
 from tools.labs.render_target import OffscreenRenderTarget
 
 pytestmark = pytest.mark.qt
@@ -33,94 +31,19 @@ def strip(y, z, colour, *, width=.3, emission=1.):
 @pytest.fixture
 def scene(qt_app):
     target = OffscreenRenderTarget(W, H)
-    parts = SimpleNamespace(target=target, primitive=RibbonPrimitive(), resources=MeshResources('material test'),
-                            scene=SceneTarget('material test'))
-    parts.card = SimpleNamespace(viewport=(0, 0, W, H), logical_size=(float(W), float(H)),
-                                 matrix_values=(2/W, 0, 0, 0, 0, -2/H, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1), quad_vao=target.vao)
+    parts = SimpleNamespace(target=target, rig=DrawRig())
     yield parts
     with target.current():
-        parts.primitive.release()
-        parts.scene.release()
-        parts.resources.release_resources()
+        parts.rig.release()
     target.close()
 
 
-def render(parts, packets, *, opaque=None, material=None):
-    """Body through OIT, then additive light, as the Visualizer draws it; optional opaque strip first."""
-    parts.target.bind(clear=(0., 0., 0., 0.))
-    with parts.scene.scope(parts.card, 4, parts.resources, overlay=1.0, bloom=.4, oit=True, hdr=1.0):
-        gl.glViewport(0, 0, W, H)
-        gl.glClearBufferfv(gl.GL_COLOR, 0, (.01, .01, .02, 1.))
-        gl.glEnable(gl.GL_DEPTH_TEST)
-        gl.glDepthFunc(gl.GL_LESS)
-        gl.glDepthMask(gl.GL_TRUE)
-        if opaque is not None:
-            parts.primitive.draw(opaque, MVP)
-        with parts.scene.transparent_writes(parts.card, parts.resources):
-            for packet in packets:
-                parts.primitive.draw(packet, MVP, shading='body', view=VIEW, material=material)
-        with parts.scene.emission_writes():
-            gl.glEnablei(gl.GL_BLEND, 0)
-            gl.glBlendFuncSeparatei(0, gl.GL_ONE, gl.GL_ONE, gl.GL_ZERO, gl.GL_ONE)
-            gl.glDepthMask(gl.GL_FALSE)
-            for packet in packets:
-                parts.primitive.draw(packet, MVP, shading='light', view=VIEW, material=material)
-            gl.glDepthMask(gl.GL_TRUE)
-            gl.glDisablei(gl.GL_BLEND, 0)
-    return parts.target.read_rgba().astype(int)
-
-
-def test_header_alpha_fades_body_coverage_and_zero_removes_it(scene):
-    material = RibbonMaterial(body_alpha=.4, strand_light=0., rim_light=0., fill_light=0.,
-                              rim_glow_light=0., glint_light=0.)
-    background = render(scene, [], material=material)
-    full = render(scene, [strip(0.,-5.,(.1,.7,.9,1.),emission=0.)], material=material)
-    half = render(scene, [strip(0.,-5.,(.1,.7,.9,.5),emission=0.)], material=material)
-    zero = render(scene, [strip(0.,-5.,(.1,.7,.9,0.),emission=0.)], material=material)
-    np.testing.assert_array_equal(zero, background)
-    assert np.abs(full-background).sum() > np.abs(half-background).sum() > 0
-
-
-def test_crossing_ribbons_give_the_same_picture_in_either_order_and_brighten(scene):
-    cyan = strip(0., -10., (.1, .7, 1., 1.))
-    magenta = strip(.15, -12., (.9, .2, .9, 1.))
-    forward, backward = render(scene, [cyan, magenta]), render(scene, [magenta, cyan])
-    assert np.abs(forward - backward).max() <= 1
-    alone = render(scene, [cyan])
-    column = W//2
-    # Where both sheets cover the pixel, light adds: brighter than either alone, and still finite colour.
-    rows = np.where((forward[:, column, :3].sum(1) > 0))[0]
-    assert rows.size and forward[:, column, :3].sum(1).max() > alone[:, column, :3].sum(1).max()
-
-
-def test_opaque_geometry_in_front_hides_body_and_light(scene):
-    glowing = strip(0., -12., (.1, .7, 1., 1.), emission=4.)
-    wall = strip(0., -5., (0., 1., 0., 1.), width=.6)  # opaque diagnostic strip, nearer, writes depth
-    covered, bare, behind = render(scene, [glowing], opaque=wall), render(scene, [], opaque=wall), render(scene, [glowing])
-    centre = np.s_[H//2, W//2 - 20:W//2 + 20]
-    assert behind[centre][:, 2].min() > 100  # the glowing strip is bright where the wall will be
-    # Through the (tone-mapped) wall nothing of the strip behind shows: bloom spill may only touch its edges.
-    assert np.abs(covered[centre] - bare[centre]).max() <= 2
-
-
-def test_extreme_hdr_overlap_stays_finite(scene):
-    hot = [strip(0., -10. - i*.2, (1., 1., 1., 1.), width=.5, emission=64.) for i in range(8)]
-    pixels = render(scene, hot, material=RibbonMaterial(strand_light=8., rim_light=8., body_alpha=.9))
-    centre = pixels[H//2 - 5:H//2 + 5, W//2 - 20:W//2 + 20]
-    # NaN/inf accumulation resolves to black holes or garbage; saturated light must read as white.
-    assert (centre[:, :, :3] >= 200).all()
-
-
-def test_material_programs_compile_only_when_used_and_inputs_are_validated(scene):
+def test_a_draw_refuses_values_outside_the_material(scene):
     packet = strip(0., -10., (.1, .7, 1., 1.))
-    scene.target.bind()
-    scene.primitive.draw(packet, MVP)
-    assert scene.primitive.resources.has_program('diagnostic')
-    assert not scene.primitive.resources.has_program('body') and not scene.primitive.resources.has_program('light')
     with pytest.raises(ValueError, match='view matrix'):
-        scene.primitive.draw(packet, MVP, shading='light')
+        scene.rig.ribbon(packet, MVP, shading='light')
     with pytest.raises(ValueError):
-        scene.primitive.draw(packet, MVP, shading='glow', view=VIEW)
+        scene.rig.ribbon(packet, MVP, shading='glow', view=VIEW)
     for bad in (dict(strands=0), dict(body_alpha=1.), dict(rim_light=-1.), dict(strand_half_width=float('nan')),
                 dict(cross_curve=1.1), dict(strand_variation=1.1)):
         with pytest.raises(ValueError):
@@ -130,7 +53,7 @@ def test_material_programs_compile_only_when_used_and_inputs_are_validated(scene
     np.testing.assert_allclose(_sweep_axis((1.7e308,1.7e308,0.)), (2**-.5,2**-.5,0.))
     for axis in ((0.,0.,0.), (1.,2.), (1.,float('nan'),0.)):
         with pytest.raises(ValueError):
-            scene.primitive.draw(packet,MVP,sweep_axis=axis)
+            scene.rig.ribbon(packet,MVP,sweep_axis=axis)
 
 
 def test_native_filament_coordinates_never_reverse_even_at_maximum_gather(scene):
@@ -146,7 +69,7 @@ void main() {
 }
 '''
     scene.target.bind()
-    program = scene.resources.compute_program('monotone strands', source)
+    program = scene.rig.compute_program('monotone strands', source)
     count = 257*33
     allocation = ((count+63)//64)*64
     buffer = int(np.asarray(gl.glGenBuffers(1)).reshape(-1)[0])
@@ -205,68 +128,33 @@ def _flowing_ribbons(state, aspect):
     return ring.packet(), tuple((projection @ view).flatten(order='F')), tuple(view.flatten(order='F'))
 
 
-def test_edge_on_slivers_cannot_overflow_into_the_bloom(qt_app):
+def test_edge_on_slivers_never_burn(scene):
     # Three flowing, twisting ribbons fold their sheets edge-on: MSAA shades sliver pixels at centres far outside the
     # triangle. Unclamped across-width inputs there overflowed exp() to infinity and the bloom spread solid colour blocks.
-    target = OffscreenRenderTarget(640, 709)
-    primitive, resources, scene = RibbonPrimitive(), MeshResources('sliver test'), SceneTarget('sliver test')
-    try:
-        card = SimpleNamespace(viewport=(0, 0, 640, 709), logical_size=(640., 709.), quad_vao=target.vao,
-                               matrix_values=(2/640, 0, 0, 0, 0, -2/709, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1))
-        for state in _FLOWS:  # without the clamp the low scene showed 4862 garbage pixels, high none
+    from rendering.gl_programs.ribbon import RIBBON_LIGHT_FRAGMENT, RIBBON_VERTEX
+    clamped = 'float acrossClamped() { return clamp(vAcross,0.0,1.0); }'
+    assert RIBBON_LIGHT_FRAGMENT.count(clamped) == 1
+
+    def brightest(rig):
+        found = []
+        for state in _FLOWS:
             packet, mvp, view = _flowing_ribbons(state, 640/709)
-            target.bind(clear=(0., 0., 0., 0.))
-            with scene.scope(card, 4, resources, overlay=1.0, bloom=.55, oit=True, hdr=1.0):
-                gl.glViewport(0, 0, 640, 709)
-                gl.glClearBufferfv(gl.GL_COLOR, 0, (.012, .016, .035, 1.))
-                gl.glEnable(gl.GL_DEPTH_TEST)
-                gl.glDepthFunc(gl.GL_LESS)
-                with scene.transparent_writes(card, resources):
-                    primitive.draw(packet, mvp, shading='body', view=view, material=RibbonMaterial())
-                with scene.emission_writes():
-                    gl.glEnablei(gl.GL_BLEND, 0)
-                    gl.glBlendEquationSeparatei(0, gl.GL_FUNC_ADD, gl.GL_FUNC_ADD)
-                    gl.glBlendFuncSeparatei(0, gl.GL_ONE, gl.GL_ONE, gl.GL_ZERO, gl.GL_ONE)
-                    gl.glDepthMask(gl.GL_FALSE)
-                    primitive.draw(packet, mvp, shading='light', view=view, material=RibbonMaterial())
-                    gl.glDepthMask(gl.GL_TRUE)
-                    gl.glDisablei(gl.GL_BLEND, 0)
-            pixels = target.read_rgba()
-            rgb = pixels[:, :, :3].astype(int)
-            garbage = (rgb.max(2) >= 250) & (np.sort(rgb, axis=2)[:, :, 1] < 20)  # a saturated pure primary/secondary
-            assert rgb.max() > 200 and not garbage.any(), state
+            with rig.floating(640, 709, 4) as read:
+                gl.glDisable(gl.GL_DEPTH_TEST)
+                gl.glEnable(gl.GL_BLEND)
+                gl.glBlendFunc(gl.GL_ONE, gl.GL_ONE)
+                rig.ribbon(packet, mvp, shading='light', view=view, material=RibbonMaterial())
+                gl.glDisable(gl.GL_BLEND)
+                found.append(read()[:, :, :3].max())
+        return found
+    burnt = DrawRig()                       # negative control: the text without its clamp
+    try:
+        burnt.program('light', RIBBON_VERTEX, RIBBON_LIGHT_FRAGMENT.replace(clamped, 'float acrossClamped() { return vAcross; }'))
+        without = brightest(burnt)
     finally:
-        with target.current():
-            primitive.release()
-            scene.release()
-            resources.release_resources()
-        target.close()
-
-
-def test_history_sparks_cover_the_whole_ribbon_statelessly(scene):
-    # Sparks re-emit for as long as their knot lives (knots are born far off view at a flowing head), are gated by
-    # per-knot sparkle, and are a pure function of the packet and the clock: no state, nothing per tick.
-    from core.ribbon_style import RibbonSparks
-    sparks = RibbonSparks(light=40., lifetime=2., per_knot=12, rise=0.)
-
-    def draw(sparkle, now):
-        ring = RibbonRing(1)
-        for i in range(48):
-            ring.append(i*.25, [(i*.1 - 2.4, 0., -10.)], .3, 0., 1., sparkle)
-        scene.target.bind(clear=(0., 0., 0., 1.))
-        gl.glDisable(gl.GL_DEPTH_TEST)
-        gl.glEnable(gl.GL_BLEND)
-        gl.glBlendFunc(gl.GL_ONE, gl.GL_ONE)
-        scene.primitive.draw(ring.packet(), MVP, shading='sparks', sparks=sparks, now=now)
-        gl.glDisable(gl.GL_BLEND)
-        return scene.target.read_rgba()[:, :, :3].max(2) > 30
-    lit = draw(1., 11.75)
-    columns = np.where(lit.any(0))[0]
-    # The oldest knots (11.75 s old, far beyond the 2 s lifetime) still carry sparks: across most of the ribbon.
-    assert lit.sum() > 40 and columns.min() < W*.3 and columns.max() > W*.7
-    assert not draw(0., 11.75).any()
-    np.testing.assert_array_equal(lit, draw(1., 11.75))
-    assert (lit != draw(1., 12.6)).any()
+        burnt.release()
+    held = brightest(scene.rig)
+    assert max(held) < 100. < max(without), (held, without)
 
 
 def test_both_boundary_filaments_keep_their_light_on_a_curved_quiet_sheet(scene):
@@ -279,7 +167,7 @@ def test_both_boundary_filaments_keep_their_light_on_a_curved_quiet_sheet(scene)
                             glint_light=0.,rim_light=1.,rim_white=1.,lattice_light=0.)
     scene.target.bind(clear=(0.,0.,0.,0.))
     gl.glDisable(gl.GL_DEPTH_TEST)
-    scene.primitive.draw(ring.packet(),MVP,shading='light',view=VIEW,material=material,sweep_axis=(1.,0.,0.))
+    scene.rig.ribbon(ring.packet(),MVP,shading='light',view=VIEW,material=material,sweep_axis=(1.,0.,0.))
     profile=scene.target.read_rgba()[:,W//2,0].astype(float)
     rows=np.where(profile>2)[0]
     groups=np.split(rows,np.where(np.diff(rows)>1)[0]+1)
@@ -314,16 +202,13 @@ void main() {
     scene.target.bind(clear=(0.,0.,0.,0.))
     from rendering.gl_programs.portable import pack_block
     from rendering.gl_programs.ribbon import RIBBON_BLOCK
-    from tools.gl_reference.uniforms import PassBlocks
-    program=scene.resources.program('skewed glint',vertex,RIBBON_LIGHT_FRAGMENT)
+    program=scene.rig.program('skewed glint',vertex,RIBBON_LIGHT_FRAGMENT)
     gl.glUseProgram(program)
     gl.glDisable(gl.GL_DEPTH_TEST)
     gl.glDisable(gl.GL_BLEND)
     gl.glBindVertexArray(scene.target.vao)
-    blocks=PassBlocks('skewed glint',block_bytes=RIBBON_BLOCK.size)
-    with blocks.bound(pack_block(RIBBON_BLOCK,{**material.uniforms(),'uEnds':(1e6,2e6,1.,0.)})):
-        gl.glDrawArrays(gl.GL_TRIANGLES,0,3)
-    blocks.release()
+    scene.rig.block(pack_block(RIBBON_BLOCK,{**material.uniforms(),'uEnds':(1e6,2e6,1.,0.)}))
+    gl.glDrawArrays(gl.GL_TRIANGLES,0,3)
     crop=scene.target.read_rgba()[H//2-15:H//2+15,W//2-15:W//2+15,0].astype(float)
     y,x=np.indices(crop.shape,dtype=float)
     assert crop.sum()>30
@@ -356,7 +241,7 @@ void main() {
 }
 '''
     scene.target.bind(clear=(0., 0., 0., 0.))
-    program = scene.resources.program('cell hash ' + str(hash(hash_glsl)), vertex, fragment)
+    program = scene.rig.program('cell hash ' + str(hash(hash_glsl)), vertex, fragment)
     gl.glUseProgram(program)
     gl.glDisable(gl.GL_DEPTH_TEST)
     gl.glDisable(gl.GL_BLEND)
@@ -391,7 +276,7 @@ void main() {
 }
 ''')
     scene.target.bind(clear=(0., 0., 0., 0.))
-    program = scene.resources.program('ground ' + str(hash(ground_glsl)), vertex, fragment)
+    program = scene.rig.program('ground ' + str(hash(ground_glsl)), vertex, fragment)
     gl.glUseProgram(program)
     gl.glUniform1fv(gl.glGetUniformLocation(program, 'uHeights'), W, np.asarray(heights, np.float32))
     gl.glDisable(gl.GL_DEPTH_TEST)
@@ -425,30 +310,19 @@ def test_the_fog_fades_below_the_ground_plane_continuously(scene):
         assert np.abs(smooth[:W // 2].max() - smooth[W // 2:].min()) <= 1.5 / 255.
 
 
-def test_a_light_write_keeps_to_the_ceiling_with_its_hue(scene, monkeypatch):
+def test_a_light_write_keeps_to_the_ceiling_with_its_hue(scene):
     # Group Wave stacked writes of thousands into one 4x half-float sample and OpenGL's resolve went infinite (the
     # bloom's squares, N5.4): each write is scaled to at most RIBBON_LIGHT_CEILING, its hue kept. A reflection's alpha
     # adds each write's luminance-weighted height and went infinite too (its mips NaN): one ceiling a write.
-    import tools.gl_reference.ribbon as ribbon_module
     from rendering.gl_programs import ribbon as programs
-    from tools.gl_reference.reflection import PlanarReflection
 
-    def light(emission):
-        reflection = PlanarReflection('ceiling test')
-        try:
-            scene.target.bind()
-            reflection.begin(W, H)
-            gl.glDisablei(gl.GL_BLEND, 0)
+    def light(emission, rig=scene.rig):
+        with rig.floating(W, H) as read:
+            gl.glDisable(gl.GL_BLEND)
             gl.glDisable(gl.GL_DEPTH_TEST)
-            scene.primitive.draw(strip(0., -10., (.2, .6, 1., 1.), emission=emission), MVP, shading='light', view=VIEW,
-                                 material=material, mist_frame=(0., 5., 0.))
-            reflection.end()
-            pixels = np.empty((H, W, 4), np.float32)
-            gl.glGetTextureImage(reflection.texture, 0, gl.GL_RGBA, gl.GL_FLOAT, pixels.nbytes, pixels)
-            return pixels.reshape(-1, 4).astype(float)
-        finally:
-            with scene.target.current():
-                reflection.release()
+            rig.ribbon(strip(0., -10., (.2, .6, 1., 1.), emission=emission), MVP, shading='light', view=VIEW,
+                       material=material, mist_frame=(0., 5., 0.))
+            return read().reshape(-1, 4)
 
     # Light linear in the knot's emission (no lattice, glints not admitted by the music): 64x the quiet strip's light
     # would pass the ceiling wherever the quiet strip is past a 64th of it.
@@ -473,40 +347,32 @@ def test_a_light_write_keeps_to_the_ceiling_with_its_hue(scene, monkeypatch):
     unclipped = programs.RIBBON_LIGHT_FRAGMENT.replace(
         'const float RIBBON_LIGHT_CEILING=' + repr(ceiling), 'const float RIBBON_LIGHT_CEILING=6e4')
     assert unclipped != programs.RIBBON_LIGHT_FRAGMENT
-    monkeypatch.setitem(ribbon_module._FRAGMENTS, 'light', unclipped)
-    with scene.target.current():
-        scene.primitive.release()
-        scene.resources.release_resources()
-    unclipped_pixels = light(64.)
+    bare = DrawRig()
+    try:
+        bare.program('light', programs.RIBBON_VERTEX, unclipped)
+        unclipped_pixels, quiet_again = light(64., bare), light(1., bare)
+    finally:
+        bare.release()
     assert unclipped_pixels[:, :3].max() > ceiling * 2 and unclipped_pixels[:, 3].max() > ceiling * 4
-    np.testing.assert_array_equal(light(1.), quiet_pixels)   # under the ceiling a write is exactly what it was
+    np.testing.assert_array_equal(quiet_again, quiet_pixels)   # under the ceiling a write is exactly what it was
 
 
 def test_light_pass_alpha_carries_luminance_weighted_world_height(scene):
     # Reflection receivers recover the height of reflected light as alpha/luminance (contact hardening).
     # The packet's own rebased origin and the caller's frame both count; scene targets keep their alpha.
-    from tools.gl_reference.reflection import PlanarReflection
-    reflection = PlanarReflection('height test')
-    try:
-        for height in (.6, 1.8):
-            scene.target.bind()
-            reflection.begin(W, H)
-            gl.glEnablei(gl.GL_BLEND, 0)
-            gl.glBlendFuncSeparatei(0, gl.GL_ONE, gl.GL_ONE, gl.GL_ONE, gl.GL_ONE)
+    for height in (.6, 1.8):
+        with scene.rig.floating(W, H) as read:
+            gl.glEnable(gl.GL_BLEND)
+            gl.glBlendFunc(gl.GL_ONE, gl.GL_ONE)
             gl.glDisable(gl.GL_DEPTH_TEST)
-            scene.primitive.draw(strip(height - 1., -10., (.1, .7, 1., 1.)), MVP, shading='light', view=VIEW,
-                                 mist_frame=(0., 1., 0.))
-            gl.glDisablei(gl.GL_BLEND, 0)
-            reflection.end()
-            pixels = np.empty((H, W, 4), np.float32)
-            gl.glGetTextureImage(reflection.texture, 0, gl.GL_RGBA, gl.GL_FLOAT, pixels.nbytes, pixels)
-            luminance = pixels[..., :3] @ np.array((.2126, .7152, .0722), np.float32)
-            lit = luminance > .05
-            assert lit.sum() > 100
-            np.testing.assert_allclose(pixels[..., 3][lit].sum()/luminance[lit].sum(), height, rtol=.02)
-    finally:
-        with scene.target.current():
-            reflection.release()
+            scene.rig.ribbon(strip(height - 1., -10., (.1, .7, 1., 1.)), MVP, shading='light', view=VIEW,
+                             mist_frame=(0., 1., 0.))
+            gl.glDisable(gl.GL_BLEND)
+            pixels = read()
+        luminance = pixels[..., :3] @ np.array((.2126, .7152, .0722))
+        lit = luminance > .05
+        assert lit.sum() > 100
+        np.testing.assert_allclose(pixels[..., 3][lit].sum()/luminance[lit].sum(), height, rtol=.02)
 
 
 def _light_only(parts, packet, **draw):
@@ -515,7 +381,7 @@ def _light_only(parts, packet, **draw):
     gl.glDisable(gl.GL_DEPTH_TEST)
     gl.glEnablei(gl.GL_BLEND, 0)
     gl.glBlendFuncSeparatei(0, gl.GL_ONE, gl.GL_ONE, gl.GL_ONE, gl.GL_ONE)
-    parts.primitive.draw(packet, MVP, shading='light', view=VIEW, **draw)
+    parts.rig.ribbon(packet, MVP, shading='light', view=VIEW, **draw)
     gl.glDisablei(gl.GL_BLEND, 0)
     return parts.target.read_rgba().astype(int)
 
@@ -562,7 +428,7 @@ def test_free_strands_follow_sparkle_and_leave_the_sheet(scene):
         gl.glDisable(gl.GL_DEPTH_TEST)
         gl.glEnablei(gl.GL_BLEND, 0)
         gl.glBlendFuncSeparatei(0, gl.GL_ONE, gl.GL_ONE, gl.GL_ONE, gl.GL_ONE)
-        scene.primitive.draw(sheet(sparkle), MVP, shading='strays', strays=strays, now=12., view=VIEW)
+        scene.rig.ribbon(sheet(sparkle), MVP, shading='strays', strays=strays, now=12., view=VIEW)
         gl.glDisablei(gl.GL_BLEND, 0)
         lit = rows(scene.target.read_rgba().astype(int))
         assert (lit.size > 0) == expect
@@ -570,15 +436,3 @@ def test_free_strands_follow_sparkle_and_leave_the_sheet(scene):
             assert lit.max() - lit.min() > 24
     with pytest.raises(ValueError):
         RibbonStrays(per_knot=9)
-
-
-def test_glow_sends_more_light_to_the_bloom_without_brightening_the_sheet(scene):
-    packet = strip(0., -10., (.2, .5, 1., 1.), width=.2)
-    plain, glowing = (render(scene, [packet], material=RibbonMaterial(glow=g)) for g in (1., 3.))
-    rows = np.arange(H)
-    # Strip rows +-0.2 world units around the centre (H/2); bloom spreads light well beyond them.
-    inside, outside = abs(rows - H//2) <= 6, (abs(rows - H//2) >= 14) & (abs(rows - H//2) <= 30)
-    assert glowing[outside, 40:-40, :3].sum() > 1.5*plain[outside, 40:-40, :3].sum()
-    assert glowing[inside, 40:-40, :3].sum() < 1.6*plain[inside, 40:-40, :3].sum()
-    with pytest.raises(ValueError):
-        RibbonMaterial(hot=1.5)

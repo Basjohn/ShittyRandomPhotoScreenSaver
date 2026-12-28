@@ -205,36 +205,23 @@ _NATIVE_SAMPLES = {"shockwave_grid": "rendering.native.shockwave_grid_program",
 
 @contextlib.contextmanager
 def single_sample_scene_targets():
-    """Every scene target opened single-sampled, for the block: ``SceneTarget.begin`` takes one sample whatever its
-    caller asks for (a tier's overlay samples, Waveform Ribbon's fixed four). Nothing else about a draw changes: the
-    same passes, programs, post chain and tier. The native route's Waveform program takes the same single sample
-    (``native_route.waveform_program`` reads ``waveform_plan.SCENE_SAMPLES`` when it builds): rule (a) judges a multisampled
-    scene by its single-sampled form, as the transitions' (D8 point 1; the proof guide, section 3), and its 4x form by
-    rule (b) (N5.4: P's first run compared the route's 4x scene with Python's single-sampled one). Extruded Bubble's
-    native program variant is its tier's samples (``extruded_bubble_program.variant_of`` reads ``_scene_samples``), so
-    that reads one sample too (N5.6: its first rule (a) runs compared the core's 4x scene with Python's one)."""
-    from tools.gl_reference import waveform
-    from tools.gl_reference.target import SceneTarget
+    """Waveform's and Extruded Bubble's native scenes drawn with one sample, for the block, whatever their tier asks: a
+    multisampled scene is judged by its single-sampled form (rule (a); the proof guide, section 3), its 4x form by rule
+    (b). Waveform's program reads ``waveform_plan.SCENE_SAMPLES`` when it is built, Extruded Bubble's variant its tier's
+    samples (``_scene_samples``)."""
     from rendering.quick.visualizer.implementations import extruded_bubble
 
-    begin = SceneTarget.begin
     from rendering.quick.scene3d import waveform_plan
 
     samples_before = waveform_plan.SCENE_SAMPLES
     bubble_samples = extruded_bubble._scene_samples
 
-    def single(self, frame, samples, *args, **kwargs):
-        del samples
-        return begin(self, frame, 1, *args, **kwargs)
-
-    SceneTarget.begin = single
-    waveform.SCENE_SAMPLES = waveform_plan.SCENE_SAMPLES = 1
+    waveform_plan.SCENE_SAMPLES = 1
     extruded_bubble._scene_samples = lambda parameters: 1
     try:
         yield
     finally:
-        SceneTarget.begin = begin
-        waveform.SCENE_SAMPLES = waveform_plan.SCENE_SAMPLES = samples_before
+        waveform_plan.SCENE_SAMPLES = samples_before
         extruded_bubble._scene_samples = bubble_samples
 
 

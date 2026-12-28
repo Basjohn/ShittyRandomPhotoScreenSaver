@@ -15,8 +15,8 @@ from rendering.gl_programs.neon_lake_basin_program import NEON_DEFAULTS, NEON_HE
 from rendering.gl_programs.neon_shore import NEON_SHORE_BLOCK, NEON_SHORE_SIZE, shore_groups, shore_sources
 from rendering.gl_programs.neon_terrain_reaction import GROWTH_BLOCK, GROWTH_PATCHES, GROWTH_SLOTS
 from rendering.gl_programs.portable import pack_block
+from rendering.gl_programs.scene3d import SCENE3D_COMPUTE_BLOCK_BINDING
 from tools.gl_reference.gl_resources import compile_compute_program, delete_program
-from tools.gl_reference.compute import COMPUTE_BLOCK_BINDING
 
 
 class GrowthSettler:
@@ -44,7 +44,7 @@ class GrowthSettler:
             return sites
         gl.glBindBuffer(gl.GL_UNIFORM_BUFFER, self._block)
         gl.glBufferData(gl.GL_UNIFORM_BUFFER, len(data), data, gl.GL_STREAM_DRAW)
-        gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, COMPUTE_BLOCK_BINDING, self._block)
+        gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, SCENE3D_COMPUTE_BLOCK_BINDING, self._block)
         groups = ((-(-GROWTH_BLOCK[0] // 8), -(-GROWTH_BLOCK[1] // 8), 1), growth_groups())
         with terrain.bound(NEON_HEIGHT_UNIT), (overlay or terrain).bound(NEON_OVERLAY_UNIT):
             for program, access, count in zip(self._programs, ((gl.GL_WRITE_ONLY,), (gl.GL_READ_ONLY, gl.GL_WRITE_ONLY)),
@@ -55,7 +55,7 @@ class GrowthSettler:
                 gl.glDispatchCompute(*count)
                 gl.glMemoryBarrier(gl.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | gl.GL_TEXTURE_FETCH_BARRIER_BIT
                                    | gl.GL_TEXTURE_UPDATE_BARRIER_BIT)
-        gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, COMPUTE_BLOCK_BINDING, 0)
+        gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, SCENE3D_COMPUTE_BLOCK_BINDING, 0)
         gl.glUseProgram(0)
         self._key = (data, terrain, overlay)
         return sites
@@ -105,7 +105,7 @@ class ShoreTracer:
             return self._images[2]
         gl.glBindBuffer(gl.GL_UNIFORM_BUFFER, self._block)
         gl.glBufferData(gl.GL_UNIFORM_BUFFER, len(data), data, gl.GL_STREAM_DRAW)
-        gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, COMPUTE_BLOCK_BINDING, self._block)
+        gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, SCENE3D_COMPUTE_BLOCK_BINDING, self._block)
         with terrain.bound(NEON_HEIGHT_UNIT), (overlay or terrain).bound(NEON_OVERLAY_UNIT):
             for program, images in zip(self._programs, (self._images[:1], self._images[:2], self._images[1:])):
                 gl.glUseProgram(program)
@@ -115,7 +115,7 @@ class ShoreTracer:
                 gl.glDispatchCompute(*shore_groups())
                 gl.glMemoryBarrier(gl.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | gl.GL_TEXTURE_FETCH_BARRIER_BIT
                                    | gl.GL_TEXTURE_UPDATE_BARRIER_BIT)
-        gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, COMPUTE_BLOCK_BINDING, 0)
+        gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, SCENE3D_COMPUTE_BLOCK_BINDING, 0)
         gl.glUseProgram(0)
         self._key = (data, terrain, overlay)
         return self._images[2]

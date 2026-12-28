@@ -24,10 +24,10 @@ class GroundProbe:
         disable_per_call_gl_error_checking()
         from OpenGL import GL as gl
         from tools.gl_reference.offscreen_target import OffscreenRenderTarget
-        from tools.gl_reference.resources import MeshResources
+        from tests._gl_draw_rig import DrawRig
         from rendering.quick.scene3d.waveform_plan import floor_vertices
         from rendering.gl_programs.waveform_ribbon import FLOOR_WORLD_GLSL
-        self.gl=gl;self.target=OffscreenRenderTarget(width,height);self.resources=MeshResources('infinite ground probe')
+        self.gl=gl;self.target=OffscreenRenderTarget(width,height);self.rig=DrawRig()
         fragment='#version 460 core\n'+FLOOR_WORLD_GLSL+'''
 layout(std430,binding=5) writeonly buffer WorldHits { vec4 hits[]; };
 uniform float uTestWidth;
@@ -36,8 +36,8 @@ void main(){vec3 world;float depth;if(!floorWorldHit(world,depth))discard;
 gl_FragDepth=depth;FragColor=vec4(1,0,0,1);
 hits[int(gl_FragCoord.y)*int(uTestWidth)+int(gl_FragCoord.x)]=vec4(world,depth);}
 '''
-        self.program=self.resources.program('ground',probe_floor_vertex(),fragment)
-        self.vao,self.count=self.resources.mesh('coverage',floor_vertices(),(3,))
+        self.program=self.rig.program('ground',probe_floor_vertex(),fragment)
+        self.vao,self.count=self.rig.mesh('coverage',floor_vertices(),(3,))
         self.buffer=int(np.asarray(gl.glGenBuffers(1)).reshape(-1)[0])
 
     def draw(self,values):
@@ -64,11 +64,11 @@ hits[int(gl_FragCoord.y)*int(uTestWidth)+int(gl_FragCoord.x)]=vec4(world,depth);
         gl=self.gl
         vertex='#version 460 core\nlayout(location=0)in vec3 position;uniform mat4 uMvp;void main(){gl_Position=uMvp*vec4(position,1);}'
         fragment='#version 460 core\nout vec4 FragColor;void main(){FragColor=vec4(0,1,1,1);}'
-        program=self.resources.program('actor',vertex,fragment)
+        program=self.rig.program('actor',vertex,fragment)
         right,up=(np.array((1.,0.,0.)),np.array((0.,1.,0.))) if basis is None else basis
         corners=((-1.,-1.),(1.,-1.),(1.,1.),(-1.,-1.),(1.,1.),(-1.,1.))
         points=np.array([centre+.3*x*right+.3*y*up for x,y in corners],np.float32)
-        vao,count=self.resources.mesh(name,points.tobytes(),(3,))
+        vao,count=self.rig.mesh(name,points.tobytes(),(3,))
         gl.glUseProgram(program);gl.glBindVertexArray(vao)
         gl.glUniformMatrix4fv(gl.glGetUniformLocation(program,'uMvp'),1,gl.GL_FALSE,np.asarray(self.mvp.flatten(order='F'),np.float32))
         gl.glDrawArrays(gl.GL_TRIANGLES,0,count)
@@ -77,7 +77,7 @@ hits[int(gl_FragCoord.y)*int(uTestWidth)+int(gl_FragCoord.x)]=vec4(world,depth);
     def close(self):
         gl=self.gl;gl.glUseProgram(0);gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER,5,0)
         gl.glBindBuffer(gl.GL_SHADER_STORAGE_BUFFER,0);gl.glDeleteBuffers(1,[self.buffer])
-        self.resources.release_resources();self.target.close()
+        self.rig.release();self.target.close()
 
 
 @pytest.mark.parametrize('width,height,turn,scale',((96,64,0.,1.),(160,48,1.,.25),(48,160,-1.,4.)))
@@ -150,9 +150,9 @@ def test_negative_control_larger_plane_and_disabled_depth_test_cannot_remove_act
         gl=probe.gl;probe.target.bind();gl.glDisable(gl.GL_DEPTH_TEST)
         vertex='#version 460 core\nlayout(location=0)in vec3 position;uniform mat4 uMvp;void main(){gl_Position=uMvp*vec4(position,1);}'
         fragment='#version 460 core\nout vec4 FragColor;void main(){FragColor=vec4(1,0,0,1);}'
-        program=probe.resources.program('clipped negative control',vertex,fragment)
+        program=probe.rig.program('clipped negative control',vertex,fragment)
         corners=((-10000.,0.,-10000.),(10000.,0.,-10000.),(10000.,0.,10000.),(-10000.,0.,-10000.),(10000.,0.,10000.),(-10000.,0.,10000.))
-        vao,count=probe.resources.mesh('huge finite plane',np.asarray(corners,np.float32).tobytes(),(3,))
+        vao,count=probe.rig.mesh('huge finite plane',np.asarray(corners,np.float32).tobytes(),(3,))
         gl.glUseProgram(program);gl.glBindVertexArray(vao)
         from core.settings.framed_camera import perspective_matrix
         # A finite clip interval inside the ground's real depth range (taken from the analytic hits,

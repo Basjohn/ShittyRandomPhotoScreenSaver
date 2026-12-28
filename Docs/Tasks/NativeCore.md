@@ -141,8 +141,8 @@ live plan's.
 
 #### N1. Every shader portable: done; what is left of the old stage
 
-Every shader the product draws is the native core's. The Python OpenGL stage, now `tools/gl_reference/`, is drawn by no
-product path: labs, reference tools and tests read it, and its end is box 3 of [Dead code](DeadCode.md#order-of-work).
+Every shader the product draws is the native core's. The Python OpenGL stage is gone (28 Dec, box 3 of [Dead
+code](DeadCode.md#order-of-work)).
 **`rendering/quick/scene3d/` is not that stage:** it holds values and shader texts the product imports, and nothing in
 it is deleted as old.
 

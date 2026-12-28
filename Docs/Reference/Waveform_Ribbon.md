@@ -725,7 +725,6 @@ arithmetic behind every pass's values; the pass values and packs are named in
 `rendering/quick/visualizer/implementations/waveform_ribbon.py`, the record in
 `core/visualizer_engine/waveform_native_schema.py`, the shader texts in `rendering/gl_programs/waveform_*.py`. Plain
 scene inputs are in `core/waveform_ribbon_scene.py`, appearance values in `core/ribbon_style.py`.
-`tools/gl_reference/waveform.py:WaveformScene` is the reference stage of the checks; the product never draws with it.
 
 ## 6. Material baseline
 

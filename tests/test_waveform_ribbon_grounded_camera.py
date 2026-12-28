@@ -123,17 +123,16 @@ def test_near_level_native_ground_coverage_and_approach_grows_real_geometry(qt_a
     from tests.test_waveform_infinite_floor import probe_floor_vertex
     from tools.gl_reference.offscreen_target import OffscreenRenderTarget
     from rendering.quick.scene3d.waveform_plan import floor_vertices
-    from tools.gl_reference.resources import MeshResources
-    from tools.gl_reference.ribbon import RibbonPrimitive
-    target=OffscreenRenderTarget(240,160);floor=MeshResources('near-level floor test');body=RibbonPrimitive()
+    from tests._gl_draw_rig import DrawRig
+    target=OffscreenRenderTarget(240,160);rig=DrawRig()
     fragment='#version 460 core\n'+FLOOR_WORLD_GLSL+'''
 out vec4 FragColor;void main(){vec3 world;float depth;if(!floorWorldHit(world,depth))discard;
 gl_FragDepth=depth;FragColor=vec4(1,0,0,1);}
 '''
     packet=pack_ribbons([([PathSample(0.,(-2.,2.,0.),.4),PathSample(1.,(2.,2.,0.),.4)],[(1.,0.,0.)]*2,None)])
     try:
-        program=floor.program('floor',probe_floor_vertex(),fragment)
-        vao,count=floor.mesh('floor',floor_vertices(),(3,))
+        program=rig.program('floor',probe_floor_vertex(),fragment)
+        vao,count=rig.mesh('floor',floor_vertices(),(3,))
         def draw_floor(values):
             view,projection,eye,lens=physical_view(values,1.5)
             target.bind();gl.glEnable(gl.GL_DEPTH_TEST);gl.glDepthFunc(gl.GL_LESS);gl.glDepthMask(gl.GL_TRUE)
@@ -158,10 +157,10 @@ gl_FragDepth=depth;FragColor=vec4(1,0,0,1);}
         widths=[]
         for pose in (values,approached):
             view,projection=draw_floor(pose)
-            body.draw(packet,tuple((projection@view).flatten(order='F')))
+            rig.ribbon(packet,tuple((projection@view).flatten(order='F')))
             pixels=target.read_rgba();yy,xx=np.where((pixels[:,:,1]>100)&(pixels[:,:,2]>100))
             assert len(xx)>0
             widths.append(xx.max()-xx.min()+1)
         assert widths[1]>widths[0]*1.1
     finally:
-        gl.glUseProgram(0);body.release();floor.release_resources();target.close()
+        gl.glUseProgram(0);rig.release();target.close()

@@ -55,6 +55,9 @@ below.
   - [x] The checks' halves that drew with the old classes: gone from `post_stage_check.py`,
     `shafts_composite_check.py`, `scene_target_check.py`, `float_texture_check.py`, `waveform_primitives` and
     `eb_core_check.py` (28 Dec). Vulkan is held against the core's OpenGL picture and computed values.
+  - [x] The old stage's classes, 23 files of `tools/gl_reference/`, with the tests that held them (28 Dec). What a
+    test says of a shader text the core draws too stays, on two small rigs (`tests/_gl_draw_rig.py`,
+    `tests/_gl_compute_rig.py`).
 - [ ] **5. The largest owners get smaller** ([B5](../Audits/Code_Audit_Python_2026-12-24.md)). The display manager is
   done: 1,049 lines after 7,840. It holds the list of displays, their birth, their end and the pictures handed to
   them. Every other part is a module of `engine/` whose first lines say what it owns, and `display_connections.py` ties

@@ -1,6 +1,5 @@
 """The ribbon primitive's values (moved from the OpenGL stage 8 Dec, step 6): its draw's uniforms,
-colour grade and sweep, GL-free, so Waveform's native record never loads PyOpenGL (that module's
-``RibbonPrimitive`` imports them back)."""
+colour grade and sweep, GL-free, so Waveform's native record never loads PyOpenGL."""
 from __future__ import annotations
 
 from core.ribbon_geometry import MAX_PATH_SAMPLES, MAX_STRIP_STATIONS
@@ -174,7 +173,7 @@ class RibbonValues:
     def ribbon(self, packet, mvp, *, shading, viewport=None, diagnostic=0, view=None, material=None, ends=None,
                mist=None, mist_frame=(0., 0., 0.), sweep_axis=None, grade=None, floor=None, continuation=None,
                floor_give=None, pulse_rim=None):
-        """(values, vertices) of one ribbon draw (``RibbonPrimitive.draw``'s inputs; ``floor_give`` = (``uFloorGive``[,
+        """(values, vertices) of one ribbon draw (``floor_give`` = (``uFloorGive``[,
         side]) and ``pulse_rim`` = (``uPulseRim``, ``uPulseRimShape``) without their GL objects; ``viewport`` the bound
         target's (width, height), needed by a shaded draw), or None when the packet is empty. The body and both
         continuation extensions are one draw of consecutive vertex ranges."""
@@ -265,8 +264,8 @@ class RibbonValues:
 
     def sparks(self, packet, mvp, sparks, now, mist, mist_frame, grade, material, sweep_axis, floor=None,
                strays=None, strand_births=None, strand_origin=0., continuation=None, floor_give=None, viewport=None):
-        """(values, first knot, knots) of a sparks or (with ``strays``) strays draw (``RibbonPrimitive.draw``'s
-        inputs, ``floor_give`` without its texture, ``viewport`` the bound target's for the strays), or None when
+        """(values, first knot, knots) of a sparks or (with ``strays``) strays draw (
+        ``floor_give`` without its texture, ``viewport`` the bound target's for the strays), or None when
         nothing draws (an empty packet, or cohorts with no births)."""
         if packet.instances == 0:
             return None

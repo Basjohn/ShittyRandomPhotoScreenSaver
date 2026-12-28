@@ -505,7 +505,7 @@ Lab gates and plans: [Docs/Historical_Work/Waveform_Ribbon_Lab_Plan.md](../Histo
 | Path | What it does and how to run it | Out | Tests |
 |---|---|---|---|
 | `tools/labs/render_target.py` | The shared context-owned offscreen target. | none | `test_lab_render_target.py` |
-| `tools/gl_reference/` | The old Python OpenGL drawing stage: the scene target, its passes, Waveform's scene, the link helper (`gl_resources`) and the offscreen context. | none | `test_product_imports_no_pyopengl.py` |
+| `tools/gl_reference/` | What tools and tests still need of OpenGL to run one shader text: the link helper (`gl_resources`), a hidden context (`offscreen_target`), a land's heights as a texture (`heightfield`). | none | `test_lab_render_target.py`, `test_scene3d_heightfield.py`, `test_product_imports_no_pyopengl.py` |
 | `tools/labs/extruded_bubble_ice_stage.py` | Extruded Bubble's ice on bubbles put where they show it, in one moment of a recorded song's water, through the product's own route. | layout | |
 | `tools/labs/concrete_rain/motion.py`, `cost.py` | Concrete Rain in motion over recorded songs, through the product's own route. | scratch, layout | |
 | `tools/labs/concrete_rain/songs.py`, `charts.py` | What the mode hears of a recording, tick by tick, and its runtime played over it; line charts. Libraries. | scratch | `test_concrete_rain_mode.py` |

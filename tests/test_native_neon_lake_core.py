@@ -324,37 +324,6 @@ def test_the_shafts_shaders_are_overlay_glow_but_for_the_shafts_lines_in_their_p
     assert kept != alone and _shafts_problems(glow, shafts, kept)
 
 
-def _python_term() -> str:
-    """Python's shafts term (target.py ``_with_shafts``) in the core's names: its uv the glow's, its colour the
-    block's ``u_shaft_colour``, its read at level 0."""
-    from tools.gl_reference import target
-
-    (line,) = [ln.strip() for ln in target._COMPOSITE_OVERLAY_SHAFTS_FRAGMENT.splitlines() if "uShafts," in ln]
-    return (line.replace("texture(uShafts, (vec2(texel) + 0.5) * uBloomScale)", "textureLod(uShafts, glowUv, 0.0)")
-            .replace("uShaftColour", "u_shaft_colour"))
-
-
-def test_the_core_term_is_python_s_shafts_term_and_python_adds_it_where_the_core_does():
-    from tools.gl_reference import target
-
-    assert _python_term() == SHAFT_ADD
-    assert SHAFT_ALONE == SHAFT_ADD.replace("glow += ", "vec3 glow = ")
-    # Python's order: the glow, the shafts, then the discard and the dither key (both read the summed glow).
-    for fragment in (target._COMPOSITE_OVERLAY_SHAFTS_FRAGMENT, target._COMPOSITE_OVERLAY_SHAFTS_SAMPLES_FRAGMENT):
-        at = fragment.index("uShafts, (vec2(texel)")
-        assert fragment.index("uBloomStrength;") < at < fragment.index("discard", at) < fragment.index(
-            "SCENE_DITHER_FLOOR) light +=", at)
-    # Python binds the shafts in the glow's place at strength 0 where Glow is 0 (the shafts alone).
-    end = target.SceneTarget.end.__code__
-    assert "_composite_overlay_bloom" in end.co_names
-    import inspect
-
-    source = inspect.getsource(target.SceneTarget.end)
-    assert "glow or shafts, bloom if emitting else 0.0" in source
-    # Control: Python's term read at the content's uv, or another colour, is no longer the core's.
-    assert _python_term().replace("glowUv", "contentUv") != SHAFT_ADD
-
-
 def _parse_problems(cpp: str) -> list[str]:
     parse = cpp[cpp.index('const bool withShafts = o.contains(QStringLiteral("shafts"));'):]
     parse = parse[:parse.index("const char *blend =")]
