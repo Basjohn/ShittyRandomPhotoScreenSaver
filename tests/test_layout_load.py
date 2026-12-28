@@ -554,6 +554,31 @@ def test_an_edit_save_that_edit_cannot_hand_over_takes_the_same_route(lrig, monk
     _assert_a_fresh_starts_layout(m)
 
 
+@pytest.mark.parametrize("ask", ("save", "reset_to_authored", "a slot"))
+def test_a_layout_that_could_not_be_stored_holds_nothing_back(lrig, monkeypatch, ask):
+    """A full disk: nothing comes that would show the layout, so the displays go on with what is stored."""
+    m = lrig
+    _load(m, "3")
+    m.rig.drain()
+    _deliver()
+    owner, asked = m.manager._quick_custom_layout_owner, list(m.reloads)
+    if ask != "a slot":
+        assert m.manager.layout_edit.start(m.manager.displays[0]) is True
+
+    def full() -> None:
+        assert m.manager.look.held_widgets is not None          # held while it is being written
+        raise OSError("no space left")
+
+    monkeypatch.setattr(m.manager.settings_manager, "save", full)
+    if ask == "a slot":
+        assert m.manager.layout_slots.load("2") is False
+    else:
+        with pytest.raises(OSError):
+            getattr(owner, ask)()
+        assert owner.is_active
+    assert m.manager.look.held_widgets is None and m.reloads == asked
+
+
 # --- the garbage collector ---------------------------------------------------------------------------------------------------
 
 def test_a_load_thaws_collects_once_after_the_retirements_and_freezes_after_its_reveal(lrig):

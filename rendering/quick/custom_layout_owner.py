@@ -938,9 +938,7 @@ class QuickCustomLayoutOwner:
         commit_custom_session(
             widgets, self._session, self._descriptors, self._bindings, held=self._held,
         )
-        self._before_write()
-        self._settings_manager.set_widgets_map(widgets, emit_change=False)
-        self._settings_manager.save()
+        self._store_layout(widgets)
         topology_reason = self._live_commit_topology_reason()
         # A cross-display gesture has already moved the retained pixels.
         # Visualizer ownership moves atomically during the gesture; ordinary
@@ -1025,6 +1023,16 @@ class QuickCustomLayoutOwner:
                 self._reload_request("save_continue")
         logger.info("[CUSTOM_LAYOUT] Saved one Quick session")
         return True
+
+    def _store_layout(self, widgets: Any) -> None:
+        self._before_write()
+        try:
+            self._settings_manager.set_widgets_map(widgets, emit_change=False)
+            self._settings_manager.save()
+        except Exception:
+            if self._live_config_commit is not None:       # nothing comes that would show it: nothing is held back for it
+                self._live_config_commit()
+            raise
 
     def _save_fullscreen(self) -> bool:
         """Fullscreen Edit's Save: exactly the overlays' placement, written into their one canonical value."""
@@ -1228,9 +1236,7 @@ class QuickCustomLayoutOwner:
             changed = restore_widget_family_to_authored_layout(widgets, widget_id) or changed
         if not changed:
             return False
-        self._before_write()
-        self._settings_manager.set_widgets_map(widgets, emit_change=False)
-        self._settings_manager.save()
+        self._store_layout(widgets)
         cleanup_corruption = self._finish()
         if cleanup_corruption:
             logger.error(
