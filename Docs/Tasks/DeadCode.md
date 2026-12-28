@@ -95,7 +95,7 @@ below.
      in columns, the surface material, the stack's note); then Media, the small ones, Gmail and Steam last. Each deletes
      its page file and its lines in `engine/settings_live_apply.py`. With the last one go `ui/tabs/page_values.py` and
      the loader and saver fields of `WidgetSettingsSectionDescriptor`.
-  4. [ ] The transitions' spec has a second set of the same kinds (`core/settings/transition_settings.py`): it takes
+  4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes
      `controls.py`'s.
 
   Stored names never change, nothing migrates, no page looks different, and the card's running look follows an edit as
