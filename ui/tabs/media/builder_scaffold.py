@@ -4,12 +4,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ui.tabs import shared_styles
-from ui.widgets.continuous_border import BucketToggle
-from ui.widgets.bucket_tree import BUCKET_CHILD_INDENT, BucketTreeBody
+from ui.tabs.page_frame import CAST_ROOM
 
 if TYPE_CHECKING:
     from ui.tabs.visualizer_settings_context import VisualizerSettingsContextMixin
@@ -31,65 +29,11 @@ def build_collapsible_bucket(
     title: str,
     helper_text: str,
 ) -> QVBoxLayout:
-    """One persisted Visualizer bucket under the shared accordion contract; the layout of its body is returned.
-
-    Its rows stand in ``target_layout``'s own widget, never in one that is only as high as they are: Qt cuts what a widget
-    draws at its parent's edge, and a closed bucket then lost the shadow below it."""
-
-    rows = QVBoxLayout()
-    rows.setSpacing(8)
-    target_layout.addLayout(rows)
-    expanded = bool(tab.get_visualizer_bucket_state(mode_key, bucket_key))
-
-    toggle_row = QHBoxLayout()
-    toggle_row.setSpacing(8)
-    rows.addLayout(toggle_row)
-
-    toggle = BucketToggle()
-    toggle.setText(title)
-    toggle.setCheckable(True)
-    toggle.setChecked(expanded)
-    toggle.setArrowType(Qt.DownArrow if expanded else Qt.RightArrow)
-    toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-    toggle.setAutoRaise(True)
-    toggle_row.addWidget(toggle)
-    helper = QLabel(helper_text)              # beside its button: below it, it read as the next bucket's
-    helper.setProperty("class", "adv-helper")
-    shared_styles.apply_shared_label_style(helper, "ADV_HELPER_LABEL_STYLE")
-    helper.setWordWrap(True)
-    toggle_row.addWidget(helper, 1)
-    toggle_row.addStretch()
-
-    body = BucketTreeBody()
-    toggle._srpss_bucket_body = body
-    body_layout = QVBoxLayout(body)
-    body_layout.setContentsMargins(BUCKET_CHILD_INDENT, 0, 0, 8)
-    body_layout.setSpacing(shared_styles.BUCKET_ROW_SPACING)
-    rows.addWidget(body)
-
-    def _apply_visual_state(checked: bool) -> None:
-        toggle.setArrowType(Qt.DownArrow if checked else Qt.RightArrow)
-        body.setVisible(checked)
-        helper.setVisible(not checked)
-
-    shared_styles.bind_bucket_accordion(
-        toggle,
-        scope_owner=tab,
-        apply_visual_state=_apply_visual_state,
-        scope_key=("visualizer", mode_key),
-    )
-
-    def _apply_state(checked: bool) -> None:
-        if checked:
-            shared_styles.close_bucket_accordion_peers(toggle)
-            shared_styles.close_unrelated_settings_buckets(toggle)
-        _apply_visual_state(checked)
-        setter = getattr(tab, "set_visualizer_bucket_state", None)
-        if callable(setter):
-            setter(mode_key, bucket_key, checked)
-
-    toggle.toggled.connect(_apply_state)
-    _apply_visual_state(expanded)
+    """One persisted Visualizer bucket under the shared accordion contract; the layout of its body is returned."""
+    _toggle, _body, body_layout = shared_styles.build_bucket_toggle(
+        target_layout, title, bool(tab.get_visualizer_bucket_state(mode_key, bucket_key)),
+        lambda checked: tab.set_visualizer_bucket_state(mode_key, bucket_key, checked),
+        accordion_owner=tab, accordion_scope=("visualizer", mode_key), words=helper_text)
     return body_layout
 
 
@@ -128,7 +72,7 @@ def build_mode_body(
     container = QWidget()
     container.setObjectName(body_object_name)
     layout = QVBoxLayout(container)
-    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setContentsMargins(0, 0, CAST_ROOM, CAST_ROOM)
     layout.setSpacing(12)
     setattr(tab, settings_container_attr, container)
 
@@ -138,9 +82,9 @@ def build_mode_body(
     layout.addWidget(preset_slider)
 
     # The mode's 3D quality card (its Quality and the features its descriptor admits): the one card the 3D Quality
-    # page draws too, a second view of the same keys. The section already names the mode, so the card shows no title.
+    # page draws too, a second view of the same keys. The section already names the mode, so the card says what it is about.
     from ui.tabs.scene3d_quality_card import mode_card
-    quality = mode_card(tab._settings, mode_key, show_title=False)
+    quality = mode_card(tab._settings, mode_key, title="3D Quality")
     if quality is not None:
         quality.setObjectName(f"{mode_key}_quality_controls")
         layout.addWidget(quality)

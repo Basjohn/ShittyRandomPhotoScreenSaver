@@ -45,7 +45,7 @@ from ui.tabs.shared_styles import (
     finalize_bucket_body as _finalize_bucket_body,
     style_group_box,
 )
-from ui.tabs.widget_card_rows import page_around
+from ui.tabs.page_frame import page_around
 from ui.settings_theme_runtime import get_active_settings_theme
 
 if TYPE_CHECKING:
@@ -366,21 +366,21 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         "Appearance",
         expanded=tab.get_widget_bucket_state("defaults", "appearance"),
         on_toggle=lambda checked: tab.set_widget_bucket_state("defaults", "appearance", checked),
-        defer_initial_visibility=True,
+        defer_initial_visibility=True, words="Glyphs, 3D Control Hints and the shadows of cards, headers and text.",
     )
     layout_toggle, layout_body, layout_settings_layout = build_bucket_toggle(
         content_layout,
         "Layout",
         expanded=tab.get_widget_bucket_state("defaults", "layout"),
         on_toggle=lambda checked: tab.set_widget_bucket_state("defaults", "layout", checked),
-        defer_initial_visibility=True,
+        defer_initial_visibility=True, words="Widgets in the same place, collisions and Reset Widget Positions.",
     )
     cache_toggle, cache_body, cache_layout = build_bucket_toggle(
         content_layout,
         "Cache Maintenance",
         expanded=tab.get_widget_bucket_state("defaults", "cache"),
         on_toggle=lambda checked: tab.set_widget_bucket_state("defaults", "cache", checked),
-        defer_initial_visibility=True,
+        defer_initial_visibility=True, words="Clear what the widgets keep on this computer.",
     )
     tab._general_appearance_toggle = appearance_toggle
     tab._general_layout_toggle = layout_toggle

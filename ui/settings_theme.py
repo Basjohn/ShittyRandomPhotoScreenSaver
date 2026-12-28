@@ -27,7 +27,7 @@ logger = get_logger(__name__)
 
 # Bucket header padding (vertical, horizontal): renderer geometry, read by this QSS and by
 # BucketToggle's own label layout (ui/widgets/continuous_border.py).
-BUCKET_PADDING = (3, 8)
+BUCKET_PADDING = (5, 12)
 BUCKET_LARGE_PADDING = (4, 12)
 
 _THEMED_WIDGETS: WeakSet = WeakSet()
@@ -294,8 +294,8 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                     border-radius: %(r_bucket)s;
                     padding: %(bucket_padding)s;
                     font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif';
-                    font-size: 11px;
-                    font-weight: 500;
+                    font-size: 13px;
+                    font-weight: 600;
                 }
                 /* Guided Setup feature buckets: a quarter larger than the norm. */
                 QToolButton[autoRaise="true"][bucketSize="large"] {
@@ -464,7 +464,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
         "r_row": settings_borderless_only_corner_px(6),
         "r_button": settings_corner_px(8, 15),
         "r_group": settings_corner_px(18),
-        "r_bucket": settings_corner_px(3, 10),
+        "r_bucket": settings_corner_px(8, 15),
         "r_bucket_large": settings_corner_px(4, 12),
         "r_tooltip": settings_corner_px(4, 10),
     }

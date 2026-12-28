@@ -71,7 +71,8 @@ from ui.tabs.shared_styles import (
 )
 from ui.widgets import StyledComboBox, StyledFontComboBox
 from ui.widgets.outlined_button import OutlinedButton
-from ui.tabs.widget_card_rows import add_frame_row, page_around
+from ui.tabs.page_frame import page_around
+from ui.tabs.widget_card_rows import add_frame_row
 
 if TYPE_CHECKING:
     from ui.tabs.widgets_tab import WidgetsTab

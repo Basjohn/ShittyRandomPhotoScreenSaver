@@ -74,3 +74,20 @@ def test_a_chosen_segment_is_drawn_with_it(qt_app):
         assert light[0] > light[1]
     finally:
         choice.deleteLater()
+
+
+@pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)
+def test_a_slider_stands_out_from_its_panel_and_more_than_one_that_is_off(theme):
+    from ui.settings_surface_composition import (
+        _SUBSECTION, SLIDER_FILL_FLOOR, SLIDER_HANDLE_EDGES, SLIDER_HANDLE_FLOOR, SWITCHED_OFF_FRAMES, _surface)
+    from ui.theme_semantics import composite_over, contrast_ratio
+
+    surfaces = [_surface(theme.material_tint(), {role: theme.color(role) for role in _SUBSECTION}, _SUBSECTION, desktop)
+                for desktop in (0, 255)]
+
+    def stands(color):
+        return min(contrast_ratio(composite_over(color, surface), surface) for surface in surfaces)
+
+    assert SLIDER_FILL_FLOOR > SWITCHED_OFF_FRAMES[0][1]
+    assert max(stands(stop.color) for stop in theme.gradient("slider.fill.surface").stops) >= SLIDER_FILL_FLOOR - .02
+    assert all(stands(theme.color(role)) >= SLIDER_HANDLE_FLOOR - .02 for role in SLIDER_HANDLE_EDGES)

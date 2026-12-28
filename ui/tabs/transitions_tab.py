@@ -10,9 +10,8 @@ Allows users to configure transition settings:
 from collections.abc import Mapping
 from typing import Optional
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QCheckBox, QGridLayout, QGroupBox, QScrollArea, QButtonGroup,
-    QSpinBox, QDoubleSpinBox,
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QGridLayout, QGroupBox, QButtonGroup, QSpinBox,
+    QDoubleSpinBox,
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
@@ -41,7 +40,9 @@ from rendering.transition_registry import (
     transition_unavailability_reason,
     get_transition_setting_names,
 )
+from core.settings.controls import name_of, names_beside
 from ui.tabs import shared_styles
+from ui.tabs.page_frame import build_page_frame
 from ui.tabs.shared_styles import (
     style_group_box,
     add_aligned_row_widget as shared_add_aligned_row_widget,
@@ -333,15 +334,9 @@ class TransitionsTab(QWidget):
 
     def _setup_ui(self) -> None:
         """Setup tab UI with scroll area."""
-        # Create scroll area
-        scroll = QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scroll.setFrameShape(QScrollArea.NoFrame)
-        shared_styles.apply_scroll_area_style(scroll, "SLIDER_STYLE")
+        scroll, layout = build_page_frame(self, "Transition Settings", roles=("SLIDER_STYLE",))
         self._scroll_area = scroll
-        
+
         # Layout helpers are instance methods (see below) so lazy per-transition
         # page builders can reuse them; local aliases keep the rest of this
         # method unchanged.
@@ -350,17 +345,6 @@ class TransitionsTab(QWidget):
         _add_value_label = self._add_value_label
         _style_group_box = self._style_group_box
 
-        # Create content widget
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(20)
-        
-        # Title
-        title = QLabel("Transition Settings")
-        shared_styles.apply_shared_label_style(title, "PAGE_TITLE_STYLE")
-        layout.addWidget(title)
-        
         # Internal selection model. The old visible dropdown is replaced by the
         # pill nav below (E2.3); this combo is retained (not shown) purely as the
         # "currently edited transition" value model that the existing per-transition
@@ -382,9 +366,6 @@ class TransitionsTab(QWidget):
 
         def _add_nav_pill(key: str, label: str) -> None:
             button = NavPill(label)
-            shared_styles.bind_shared_styles(
-                button, "TRANSITION_NAV_PILL_STYLE", base_style=""
-            )
             self._nav_buttons[key] = button
             self._nav_group.addButton(button)
             button.clicked.connect(lambda _checked=False, k=key: self._on_nav_selected(k))
@@ -447,13 +428,6 @@ class TransitionsTab(QWidget):
         layout.addWidget(self._setup_page)
 
         layout.addStretch()
-
-        # Set scroll area widget and add to main layout
-        scroll.setWidget(content)
-
-        main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.addWidget(scroll)
 
         # Update visibility based on default transition
         self._update_specific_settings()
@@ -762,8 +736,8 @@ class TransitionsTab(QWidget):
             layout, "Advanced",
             expanded=self._settings.get("ui.basic_bucket_path") == bucket_id,
             on_toggle=lambda checked, k=bucket_id: self._set_transition_bucket(k, checked),
+            words=names_beside(map(name_of, spec.advanced)),
         )
-        toggle.setToolTip("Quality and optional effects for this transition.")
         setattr(self, f"{spec.section}_advanced_toggle", toggle)
         setattr(self, f"{spec.section}_advanced_body", body)
         self._build_rows(advanced, spec, spec.advanced)

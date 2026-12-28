@@ -68,7 +68,7 @@ from core.settings.surface_materials import SURFACE_MATERIALS, SURFACE_MATERIAL_
 from rendering.quick.widgets.surface_material import normalize_pulse_child_surface_mode
 from ui.widgets import StyledComboBox, StyledFontComboBox
 from ui.widgets.outlined_button import OutlinedButton
-from ui.tabs.widget_card_rows import page_around
+from ui.tabs.page_frame import page_around
 from ui.tabs.widget_surface_material_row import add_surface_material_row
 from rendering.quick.widgets.achievement_pulse_layout import (
     ACHIEVEMENT_CAPSULE_BORDER_RGBA,
@@ -1696,7 +1696,7 @@ def build_steam_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
         "Connection & Privacy",
         expanded=tab.get_widget_bucket_state("steam", "connection"),
         on_toggle=lambda checked: tab.set_widget_bucket_state("steam", "connection", checked),
-        defer_initial_visibility=True,
+        defer_initial_visibility=True, words="Your Steam account, its key and what the cards may read.",
     )
 
     info = QLabel(

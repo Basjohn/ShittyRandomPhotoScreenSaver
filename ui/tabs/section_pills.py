@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
-from PySide6.QtWidgets import QButtonGroup, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QButtonGroup, QGroupBox, QScrollArea, QVBoxLayout, QWidget
 
 from ui.flow_layout import FlowContainer
-from ui.tabs import shared_styles
+from ui.tabs.page_frame import page_around
 from ui.widgets.nav_pill import NavPill
 
 
@@ -37,11 +37,11 @@ class SectionPills:
         self._section_keys = tuple(key for key, _label, _builder in sections)
         for index, (_key, label, builder) in enumerate(sections):
             button = NavPill(label)
-            shared_styles.bind_shared_styles(button, "WIDGET_NAV_PILL_STYLE", base_style="")
             self._section_group.addButton(button, index)
             self._section_buttons.append(button)
             nav.addWidget(button)
-            self._section_pages.append(builder())
+            built = builder()
+            self._section_pages.append(page_around(built) if isinstance(built, QGroupBox) else built)
 
         layout.addWidget(nav)
         for page in self._section_pages:

@@ -186,7 +186,8 @@ def test_the_page_is_cards_in_a_grid_that_is_two_columns_wide_and_one_narrow(qt_
         assert isinstance(grid, CardGrid)
         assert [card.objectName() for card in grid.cards()] == [f"scene3d_card_{m}" for m in scene3d_card_modes()]
         least = grid._card_least_width()
-        assert grid.columns_for(2 * least + 16) == 2 and grid.columns_for(2 * least + 15) == 1
+        both = 2 * least + CARD_GAP + CAST_ROOM
+        assert grid.columns_for(both) == 2 and grid.columns_for(both - 1) == 1
         assert grid.columns_for(10) == 1 and grid.columns_for(10_000) == 2
         def resized(width):
             grid.resize(width, 10)          # never shown: the resize event is sent by hand
@@ -265,7 +266,7 @@ def test_visualizer_quality_views_share_3d_tab_keys_without_changing_art(qt_app,
         from core.settings.scene3d_quality_features import QUALITY_FEATURES
         shown = [feature for feature, _ in features if QUALITY_FEATURES[feature].shown]  # a hidden one has no control yet
         assert set(controls._feature_controls) == {f"{mode}_{feature}" for feature in shown}
-        assert not controls.title_label.isVisibleTo(controls)          # the section already names the mode
+        assert controls.title() == "3D Quality"                        # the section already names the mode
         general = page._cards[0].tier_choice
         general._choose(general.values().index("KAK"))
         own = controls.tier_choice

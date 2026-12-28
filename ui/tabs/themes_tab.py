@@ -13,8 +13,9 @@ from time import perf_counter_ns
 from typing import Optional
 
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import (QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QScrollArea,
-                               QSizePolicy, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QSizePolicy, QVBoxLayout, QWidget,
+)
 
 from core.logging.logger import get_logger
 from core.settings.notice_keys import notice_touches
@@ -37,6 +38,7 @@ from ui.settings_menu_style import build_settings_menu_stylesheet
 from ui.settings_theme_runtime import apply_settings_border_choice
 from ui.settings_undo import store_step
 from ui.tabs import shared_styles
+from ui.tabs.page_frame import build_page_frame
 from ui.tabs.section_pills import SectionPills
 from ui.tabs.shared_styles import style_group_box
 from ui.tabs.style_overrides import StyleOverrides
@@ -71,29 +73,13 @@ class ThemesTab(SectionPills, QWidget):
     # The page -------------------------------------------------------------------------------------------------------
 
     def _setup_ui(self) -> None:
-        scroll = QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-        shared_styles.apply_scroll_area_style(scroll, "SLIDER_STYLE")
+        scroll, layout = build_page_frame(self, "Themes", roles=("SLIDER_STYLE",))
         self._scroll_area = scroll
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(24, 24, 24, 12)               # both sections fit the smallest window
-        layout.setSpacing(16)
-        title = QLabel("Themes")
-        shared_styles.apply_shared_label_style(title, "PAGE_TITLE_STYLE")
-        layout.addWidget(title)
         self._build_section_pills(layout, scroll, (
             ("themes", "Themes", self._build_group),
             ("overrides", "Style Overrides", self._build_overrides),
         ))
         layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        scroll.setWidget(content)
-        root = QVBoxLayout(self)
-        root.setContentsMargins(0, 0, 0, 0)
-        root.addWidget(scroll)
         shared_styles.bind_shared_styles(self, "COMBOBOX_STYLE", "SPINBOX_STYLE")      # Style Overrides' controls
 
     def _build_group(self) -> QGroupBox:

@@ -7,6 +7,7 @@ Free of Qt; defaults never live here (``core/settings/default_settings.py``).
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from importlib import import_module
 import math
@@ -368,6 +369,22 @@ class Text:
         return (str(value).strip() if written else "") or str(default)
 
 
+#: So many of a closed heading's controls are named beside it; more would be a second line.
+_NAMED_BESIDE = 6
+
+
+def names_beside(names: Iterable[str]) -> str:
+    """What stands beside a closed heading: ``names`` of what is in it, short and each once."""
+    short = (name.partition(" (")[0].rstrip(":").removeprefix("Show ").removeprefix("Enable ") for name in names)
+    named = list(dict.fromkeys(filter(None, short)))
+    return ", ".join(named[:_NAMED_BESIDE]) + (" and more" if len(named) > _NAMED_BESIDE else "")
+
+
+def name_of(control: object) -> str:
+    """The words a control has on its page: its label's, or a switch's own."""
+    return getattr(control, "label", "") or getattr(control, "text", "")
+
+
 def control_condition(control: object, attribute: str = "when") -> tuple:
     """A control's ``when`` (or ``enabled_when``) as terms that must all hold: ((key, (accepted values...)), ...)."""
     when = getattr(control, attribute, None)
@@ -386,5 +403,5 @@ def read_control_value(control: object, read_value, default: object) -> object:
     return read_value(control.key, default)
 
 
-__all__ = ["Bucket", "Choice", "Colour", "EnabledWhen", "FontFamily", "Predicate", "Range", "Slider", "Text", "Toggle", "When",
+__all__ = ["Bucket", "Choice", "Colour", "EnabledWhen", "FontFamily", "Predicate", "Range", "Slider", "Text", "Toggle", "When", "name_of", "names_beside",
            "control_condition", "finite_number", "read_control_value"]

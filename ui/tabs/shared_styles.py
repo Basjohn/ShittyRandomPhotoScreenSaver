@@ -1374,7 +1374,7 @@ NAV_TAB_FONT_STYLE_ACTIVE = (
 )
 
 
-def _build_widget_nav_pill_style() -> str:
+def _build_nav_pill_style() -> str:
     return (
         "QPushButton {"
         f" {NAV_TAB_FONT_STYLE}"
@@ -1391,30 +1391,14 @@ def _build_widget_nav_pill_style() -> str:
         f" background-color: {_theme_raised('navigation.subtab.selected_surface')};"
         f" border: 1px solid {_theme_qss_color('navigation.subtab.border')};"
         " }"
-    )
-
-
-WIDGET_NAV_PILL_STYLE = _build_widget_nav_pill_style()
-
-
-def _build_transition_nav_pill_style() -> str:
-    return (
-        "QPushButton {"
-        f" background-color: {_theme_raised('navigation.subtab.surface')};"
-        f" color: {_theme_qss_color('navigation.subtab.text')};"
-        f" border: 1px solid {_theme_qss_color('navigation.subtab.border')};"
-        f" border-radius: {_corner(8, 14)}; padding: 5px 14px;"
-        " }"
-        "QPushButton:hover {"
-        f" background-color: {_theme_raised('navigation.subtab.hover_surface')};"
-        " }"
-        "QPushButton:checked {"
-        f" background-color: {_theme_raised('navigation.subtab.selected_surface')};"
+        "QPushButton:disabled {"
+        f" color: {_theme_qss_color('control.mode.disabled_text')};"
+        f" border-color: {_theme_qss_color('control.mode.disabled_border')};"
         " }"
     )
 
 
-TRANSITION_NAV_PILL_STYLE = _build_transition_nav_pill_style()
+NAV_PILL_STYLE = _build_nav_pill_style()
 
 
 def _build_transition_setup_action_style() -> str:
@@ -1566,34 +1550,6 @@ def _build_shadow_direction_cell_style() -> str:
 
 
 SHADOW_DIRECTION_CELL_STYLE = _build_shadow_direction_cell_style()
-
-
-def _build_mode_toggle_button_style() -> str:
-    return (
-        "QPushButton {"
-        f" background-color: {_theme_raised('control.mode.surface')};"
-        f" color: {_theme_qss_color('control.mode.text')};"
-        f" border: 2px solid {_theme_qss_color('control.mode.border')};"
-        f" border-radius: {_corner(18, 21)}; padding: 10px 20px;"
-        " font-weight: 600; min-height: 18px;"
-        " }"
-        "QPushButton:hover {"
-        f" background-color: {_theme_raised('control.mode.hover_surface')};"
-        f" color: {render_qss_color(_SETTINGS_THEME.mode_state_ink('hover'))};"
-        " }"
-        "QPushButton:checked {"
-        f" background-color: {_theme_raised('control.mode.checked_surface')};"
-        f" color: {render_qss_color(_SETTINGS_THEME.mode_state_ink('checked'))};"
-        f" border-color: {_theme_qss_color('control.mode.checked_border')};"
-        " }"
-        "QPushButton:disabled {"
-        f" color: {_theme_qss_color('control.mode.disabled_text')};"
-        f" border-color: {_theme_qss_color('control.mode.disabled_border')};"
-        " }"
-    )
-
-
-MODE_TOGGLE_BUTTON_STYLE = _build_mode_toggle_button_style()
 
 
 TWO_LINE_PAD_X = 18
@@ -1978,8 +1934,7 @@ _THEME_STYLE_BUILDERS = {
     "LIST_HEADING_STYLE": _build_list_heading_style,
     "ADV_HELPER_LABEL_STYLE": _build_adv_helper_label_style,
     "INFO_LABEL_STYLE_DISABLED": _build_info_label_style_disabled,
-    "WIDGET_NAV_PILL_STYLE": _build_widget_nav_pill_style,
-    "TRANSITION_NAV_PILL_STYLE": _build_transition_nav_pill_style,
+    "NAV_PILL_STYLE": _build_nav_pill_style,
     "TRANSITION_SETUP_ACTION_STYLE": _build_transition_setup_action_style,
     "WIDGET_SETUP_ACTION_STYLE": _build_widget_setup_action_style,
     "SOURCE_ACTION_BUTTON_STYLE": _build_source_action_button_style,
@@ -1988,7 +1943,6 @@ _THEME_STYLE_BUILDERS = {
     "SOURCE_RATIO_DISABLED_STYLE": _build_source_ratio_disabled_style,
     "RSS_INPUT_STYLE": _build_rss_input_style,
     "SHADOW_DIRECTION_CELL_STYLE": _build_shadow_direction_cell_style,
-    "MODE_TOGGLE_BUTTON_STYLE": _build_mode_toggle_button_style,
     "THEME_TWO_LINE_BUTTON_STYLE": _build_theme_two_line_button_style,
     "THEME_FILTER_INPUT_STYLE": _build_theme_filter_input_style,
     "SETTINGS_LIST_STYLE": _build_settings_list_style,
@@ -2230,8 +2184,11 @@ def build_bucket_toggle(
     accordion_owner: QWidget | None = None,
     accordion_scope: object | Callable[[], object] | None = None,
     large: bool = False,
+    words: str = "",
 ) -> tuple[QToolButton, QWidget, QVBoxLayout]:
     """Create one shared collapsible Settings bucket.
+
+    ``words`` stand beside its heading while it is closed and say what is in it.
 
     ``large`` is the 25%-larger feature bucket used by Guided Setup pages; the
     theme QSS keys its geometry on the ``bucketSize`` property.
@@ -2254,9 +2211,18 @@ def build_bucket_toggle(
         toggle.setIconSize(QSize(11, 11))
 
     toggle_row = QHBoxLayout()
+    toggle_row.setSpacing(16)
     toggle_row.addWidget(toggle)
-    toggle_row.addStretch()
     host_layout.addLayout(toggle_row)
+    if words:
+        said = QLabel(words)
+        said.setWordWrap(True)
+        apply_shared_label_style(said, "ADV_HELPER_LABEL_STYLE")
+        toggle_row.addWidget(said, 1)
+        toggle.set_words(said)
+        toggle.setAccessibleDescription(words)
+    else:
+        toggle_row.addStretch()
 
     from ui.widgets.bucket_tree import BUCKET_CHILD_INDENT, BucketTreeBody
     # Never make an unparented QWidget visible. On Windows that can create a

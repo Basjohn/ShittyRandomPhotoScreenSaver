@@ -42,10 +42,10 @@ class LayoutPage(SectionPills, Page):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 8)               # the last heading's shadow
         layout.setSpacing(self.body.spacing())
-        self.arrange_toggle, _, self.arrange_layout = build_bucket_toggle(layout, "Arrange Widgets", on_toggle=self._open_arrange)
-        self.arrange_toggle.setToolTip("Move and scale widgets on a map of your displays. Nothing is saved until Apply.")
-        self.slots_toggle, _, slots = build_bucket_toggle(layout, "Layout Slots")
-        self.slots_toggle.setToolTip("Save whole widget layouts to numbered slots and load them back.")
+        self.arrange_toggle, _, self.arrange_layout = build_bucket_toggle(layout, "Arrange Widgets", on_toggle=self._open_arrange,
+            words="Move and scale widgets on a map of your displays. Nothing is saved until Apply.")
+        self.slots_toggle, _, slots = build_bucket_toggle(
+            layout, "Layout Slots", words="Save whole widget layouts to numbered slots and load them back.")
         slots.addWidget(text_label("Slots include fonts, positions, monitors, Clock modes and widget visibility. Load into the editor to review before applying."))
         self.slots = StyledComboBox(); slots.addWidget(self.slots)
         self.slots.setAccessibleName("Layout Slot")
@@ -55,8 +55,9 @@ class LayoutPage(SectionPills, Page):
         row.addWidget(self.save_slot_button); row.addStretch(); slots.addLayout(row)
         self.slot_status = text_label(""); slots.addWidget(self.slot_status)
         slots.addWidget(text_label(SLOT_KEYS_HELP))
-        self.reset_toggle, _, reset = build_bucket_toggle(layout, "Reset Widget Layouts")
-        self.reset_toggle.setToolTip("Restore authored positions and monitor routes; content settings and slots are kept.")
+        self.reset_toggle, _, reset = build_bucket_toggle(
+            layout, "Reset Widget Layouts",
+            words="Put every widget back to the place and display it came with. Its other settings and the slots are kept.")
         reset.addWidget(text_label("Restore authored parent positions and monitor routes and clear CUSTOM placements. Widget content settings, accounts and saved layout slots are kept."))
         row = QHBoxLayout()
         row.addWidget(action("Reset Widget Layouts", self.reset_layouts)); row.addStretch(); reset.addLayout(row)

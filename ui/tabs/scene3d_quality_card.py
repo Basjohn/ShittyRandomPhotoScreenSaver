@@ -19,9 +19,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QGroupBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from core.logging.logger import get_logger
 from core.settings.scene3d_quality import (
@@ -40,11 +39,8 @@ from core.settings.scene3d_quality_features import (
     scene3d_feature_key,
 )
 from core.settings.settings_manager import SettingsManager
-from core.settings.surface_borders import settings_corner_radius
 from rendering.gl_programs.scene3d import SCENE3D_DETAIL_NAMES
 from ui.tabs import shared_styles
-from ui.widgets.continuous_border import rounded_border_path, theme_color
-from ui.widgets.material_relief import lay_panel_relief
 from ui.widgets.segmented_choice import SegmentedChoice
 from ui.widgets.toggle_switch import ToggleSwitch
 
@@ -56,14 +52,11 @@ TIERS_TIP = (
     "Performance: no multisampling, shadows or optional effects; lighter geometry.\n"
     "KAK: the bare minimum: no optional effect, every density at its lowest."
 )
-_CARD_BORDER = 1.75
-_CARD_RADIUS = 14.0
-_MARGINS = (16, 14, 16, 16)
 _COLUMN = shared_styles.LABEL_WIDTH + 12          # where a row's control begins, as in every Settings row
 
 
-class Scene3DQualityCard(QFrame):
-    """A card over the ``scene3d`` keys of one level: ``tier_key`` (its Quality; None for a mode with no quality of
+class Scene3DQualityCard(QGroupBox):
+    """A box, as every page has them, over the ``scene3d`` keys of one level: ``tier_key`` (its Quality; None for a mode with no quality of
     its own, which follows its family) and the ``features`` it admits.
 
     ``inherit`` is (stored value, label) of the first Quality entry; ``features`` are (mode id, feature id, recipe);
@@ -73,8 +66,8 @@ class Scene3DQualityCard(QFrame):
 
     def __init__(self, settings: SettingsManager, *, title: str, tier_key: str | None, inherit: tuple[str, str],
                  tier_tip: str, features: Sequence[tuple[str, str, str]] = (), show_reason: bool = False,
-                 show_title: bool = True, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
+                 parent: QWidget | None = None) -> None:
+        super().__init__(title, parent)
         self._settings = settings
         self._tier_key = tier_key
         self._inherit = inherit[0]
@@ -83,19 +76,11 @@ class Scene3DQualityCard(QFrame):
         self._features = tuple(features)
         self._feature_controls: dict[str, QWidget] = {}       # scene3d key -> its switch / segmented row
         self._feature_notes: dict[str, QLabel] = {}
-        self.setFrameShape(QFrame.Shape.NoFrame)
-        self.setProperty("settingsPanel", True)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(*_MARGINS)
-        layout.setSpacing(8)
+        shared_styles.style_group_box(self)
+        layout = shared_styles.fit_group_layout(QVBoxLayout(self), spacing=shared_styles.BUCKET_ROW_SPACING)
 
         # Every label is the card's child from its construction: a widget made visible while it has no parent is a
         # window of its own, which flashed in the taskbar at each Settings open (R-18's family, R-310).
-        self.title_label = QLabel(title, self)
-        shared_styles.apply_shared_label_style(self.title_label, "ACCESSIBILITY_TITLE_STYLE")
-        self.title_label.setVisible(bool(show_title))
-        layout.addWidget(self.title_label)
-
         self.tier_choice: SegmentedChoice | None = None
         self.reason_label = QLabel("", self)
         if tier_key is not None:
@@ -228,20 +213,6 @@ class Scene3DQualityCard(QFrame):
 
     # ---- painting -------------------------------------------------------------------------
 
-    def paintEvent(self, event) -> None:  # type: ignore[override]
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        radius = settings_corner_radius(_CARD_RADIUS)
-        body = QPainterPath()
-        body.addRoundedRect(self.rect(), radius, radius)
-        lay_panel_relief(painter, QRectF(self.rect()), radius)
-        painter.fillPath(body, theme_color("panel.subsection.surface"))
-        painter.setPen(QPen(theme_color("panel.border"), _CARD_BORDER))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawPath(rounded_border_path(QRectF(self.rect()), _CARD_BORDER, radius))
-        painter.end()
-
-
 # ---- the cards the pages and the Visualizers sections draw ---------------------------------
 
 
@@ -261,10 +232,10 @@ def family_card(settings: SettingsManager, family: str, parent: QWidget | None =
         tier_tip=f"Same as General follows the General quality. {follows}")
 
 
-def mode_card(settings: SettingsManager, mode: str, *, show_title: bool = True,
+def mode_card(settings: SettingsManager, mode: str, *, title: str = "",
               parent: QWidget | None = None) -> Scene3DQualityCard | None:
-    """The card of a 3D mode: its Quality when it has one of its own, and the features it admits (None for a mode
-    with neither)."""
+    """The card of a 3D mode, by its name or ``title``: its Quality when it has one of its own, and the features it
+    admits (None for a mode with neither)."""
     from core.settings.scene3d_quality_features import mode_quality_features
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 
@@ -275,8 +246,8 @@ def mode_card(settings: SettingsManager, mode: str, *, show_title: bool = True,
     if tier_key is None and not features:       # without a quality of its own it follows All 3D Visualizers
         return None
     card = Scene3DQualityCard(
-        settings, title=name, tier_key=tier_key, inherit=("Auto", "Same as All"), features=features,
-        show_title=show_title, parent=parent,
+        settings, title=title or name, tier_key=tier_key, inherit=("Auto", "Same as All"), features=features,
+        parent=parent,
         tier_tip=f"The quality {name} draws with. Same as All follows All 3D Visualizers.")
     card.setObjectName(f"scene3d_card_{mode}")
     return card

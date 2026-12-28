@@ -8,17 +8,16 @@ Three sections, each behind its pill (``ui.tabs.section_pills``):
 - Pixel Shift: Subtle periodic movement to prevent burn-in on older displays
 """
 from typing import Optional
-from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QGroupBox, QCheckBox, QScrollArea, QSpinBox,
-)
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QGroupBox, QCheckBox, QSpinBox
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 
 from core.settings.settings_manager import SettingsManager
 from core.settings.default_contract import require_canonical_default
 from core.logging.logger import get_logger
+from core.settings.controls import names_beside
 from ui.tabs import shared_styles
+from ui.tabs.page_frame import build_page_frame
 from ui.tabs.section_pills import SectionPills
 from ui.styled_popup import ColorSwatchButton
 from ui.widgets import StyledFontComboBox
@@ -71,50 +70,15 @@ class AccessibilityTab(SectionPills, QWidget):
 
     def _setup_ui(self) -> None:
         """Setup tab UI with scroll area."""
-        # Create scroll area
-        scroll = QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-        shared_styles.apply_scroll_area_style(scroll, "SLIDER_STYLE")
-        
-        # Create content widget
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(12)
-        
-        # Title
-        title = QLabel("Accessibility")
-        shared_styles.apply_shared_label_style(
-            title, "ACCESSIBILITY_TITLE_STYLE"
-        )
-        layout.addWidget(title)
-        
-        # Description
-        desc = QLabel(
-            "Reduce eye strain, choose when the saver pauses itself, and protect older displays from burn-in."
-        )
-        desc.setWordWrap(True)
-        shared_styles.apply_shared_label_style(
-            desc, "ACCESSIBILITY_DESC_STYLE"
-        )
-        layout.addWidget(desc)
-        
+        scroll, layout = build_page_frame(
+            self, "Accessibility", "Reduce eye strain, choose when the saver pauses itself, and protect older displays from burn-in.",
+            roles=("SLIDER_STYLE",))
         self._build_section_pills(layout, scroll, (
             ("dimming", "Background Dimming", self._create_dimming_group),
             ("pause", "Pause", self._create_pause_group),
             ("pixel_shift", "Pixel Shift", self._create_pixel_shift_group),
         ))
         layout.addStretch()
-        
-        scroll.setWidget(content)
-        
-        # Main layout
-        main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.addWidget(scroll)
 
         # The Paused Font box and the Float spinboxes wear the shared skins.
         shared_styles.bind_shared_styles(self, "CIRCLE_CHECKBOX_STYLE", "COMBOBOX_STYLE", "SPINBOX_STYLE")
@@ -319,12 +283,15 @@ class AccessibilityTab(SectionPills, QWidget):
         self._pause_rows: dict[str, QWidget] = {}
         self._pause_value_labels: dict[str, QLabel] = {}
         auto_toggle, _auto_body, auto_layout = build_bucket_toggle(
-            layout, "Auto-Pause", expanded=False, accordion_owner=self, accordion_scope="accessibility_pause")
+            layout, "Auto-Pause", expanded=False, accordion_owner=self, accordion_scope="accessibility_pause",
+            words=names_beside(row[2] for row in self.AUTO_PAUSE_ROWS))
         look_toggle, _look_body, look_layout = build_bucket_toggle(
-            layout, "Indicator", expanded=False, accordion_owner=self, accordion_scope="accessibility_pause")
+            layout, "Indicator", expanded=False, accordion_owner=self, accordion_scope="accessibility_pause",
+            words=names_beside(row[2] for row in self._INDICATOR_ROWS))
         self._add_pause_rows(auto_layout, self.AUTO_PAUSE_ROWS)
         resume_toggle, _resume_body, resume_layout = build_bucket_toggle(
-            auto_layout, "Auto-Resume", expanded=False, accordion_owner=self, accordion_scope="accessibility_auto_resume")
+            auto_layout, "Auto-Resume", expanded=False, accordion_owner=self, accordion_scope="accessibility_auto_resume",
+            words=names_beside(row[2] for row in self.AUTO_RESUME_ROWS))
         self._add_pause_rows(resume_layout, self.AUTO_RESUME_ROWS)
         self._add_pause_rows(look_layout, self._INDICATOR_ROWS)
         self._pause_buckets = {"auto": auto_toggle, "resume": resume_toggle, "indicator": look_toggle}
