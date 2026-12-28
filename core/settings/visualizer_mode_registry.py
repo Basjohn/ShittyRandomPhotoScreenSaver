@@ -90,7 +90,8 @@ class VisualizerModeDescriptor:
     capture_factory: str = ""
     # What else its steps import when they first need it. ``logical_edges.start_logical_cadence`` loads these and the two
     # modules above before the cadence starts: a step that loads files stands still while the music plays on. None may bring
-    # shader text with it: the numbers steps and shaders share live in modules of their own (``tests/test_steps_load_no_shaders.py``).
+    # a ``*_glsl`` module or ``portable``: the numbers steps and shaders share live in modules of their own
+    # (``tests/test_steps_load_no_shaders.py``).
     first_step_modules: tuple[str, ...] = ()
     technical_controls: bool = True
     # None owns the complete shared technical API; a subset owns only settings

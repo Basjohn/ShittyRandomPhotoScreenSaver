@@ -1,6 +1,6 @@
-"""The engine's process never reads shader text: the numbers its steps share with the shaders live in modules of their own.
+"""No step loads a ``*_glsl`` module or ``portable``: the numbers steps share with the shaders live in modules of their own.
 
-It draws nothing, and turning shader text into its portable form takes longer than several steps: a click on the
+The engine's process draws nothing, and turning shader text into its portable form takes longer than several steps: a click on the
 Visualizer for Extruded Bubble let the fading picture stand still for it (``Docs/Tasks/QoL.md``,
 ``numbers-without-shaders``). A new interpreter for each mode does what the engine's process does for a click, loads
 what the mode steps with, and then ticks real frames of a recording, so an import inside a step is seen too."""
@@ -75,7 +75,7 @@ def _run(mode: str) -> dict:
     return json.loads(out.stdout.strip().splitlines()[-1])
 
 
-def test_no_mode_loads_shader_text_for_its_steps():
+def test_no_modes_steps_load_glsl_modules_or_the_conversion():
     modes = [entry.mode_id for entry in iter_all_visualizer_mode_descriptors()]
     assert set(_SCENES) <= set(modes)
     with ThreadPoolExecutor(3) as pool:
