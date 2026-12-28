@@ -135,7 +135,8 @@ def test_a_page_that_fits_has_no_scroll_bar(manager):
     """The stack took the height of its tallest page (Setup), so a mode's one preset row scrolled into nothing."""
     dialog = _dialog(manager)
     tab = _visit(dialog)
-    dialog.resize(1180, 700)                          # shorter than Setup, far taller than a mode's page
+    dialog.resize(dialog.minimumSize())
+    tab._setup_page.setMinimumHeight(dialog.height())        # taller than the window shows, whatever Setup holds
     dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)        # visible to Qt, never on a display
     dialog.show()
     bar = tab._scroll_area.verticalScrollBar()
