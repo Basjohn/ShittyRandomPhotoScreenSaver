@@ -138,7 +138,7 @@ def _frame_values(transition_id: str, overrides=None, size=(320, 180)) -> dict:
 
     images = tuple(Image.new("RGBA", size, (40 * k, 80, 120, 255)) for k in (1, 2))
     label = f"test_{transition_id}_{json.dumps(overrides or {}, sort_keys=True)}"    # the harness caches by label
-    return check._values(transition_id, overrides or {}, images, size, {}, label)
+    return check._values(transition_id, overrides or {}, images, size, label)
 
 
 def test_the_harness_fills_every_member_once_from_the_renderers_own_values():
