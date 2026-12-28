@@ -147,9 +147,9 @@
       "about": "FFmpeg's own test files of HE-AAC (fate-suite, aac), each with the sound of the format's own decoder in 16 bits. he_reference: in stereo, in six channels, and one whose upper half does not double the rate; the header of each comes only in its middle.",
       "from": "https://fate-suite.ffmpeg.org/aac/",
       "files": {
-        "al_sbr_cm_48_2.mp4": {"judge": "he_reference", "sha256": "7e7c0390c950eda21775d1a193e05ee703257bed85602884e7d30a8b3c65be90", "references": {"al_sbr_hq_cm_48_2.s16": "30e39d88a75e0193d1f3a2cf1c4f15e151f96a86d27dd975ac0508a9871af264"}},
-        "al_sbr_cm_48_5.1.mp4": {"judge": "he_reference", "sha256": "c49bf6c206e015b26f34d109693ac11e2434edebc321462c75b254d27a49ccf5", "references": {"al_sbr_hq_cm_48_5.1_reorder.s16": "f85953ca3126ba96ca5c7b86848bbcf1bc5cfbbf22f11e9d8098937bc0424516"}},
-        "al_sbr_sr_48_2_fsaac48.mp4": {"judge": "he_reference", "sha256": "d0b286c5f9bdb47ee1722ab64775cc507de27744c6a21143ce41fc7410cdbceb", "references": {"al_sbr_hq_sr_48_2_fsaac48.s16": "701c77b384ec8261dea54ef65632e3db7405366f73c70d1bb7827e993240c8a0"}}
+        "al_sbr_cm_48_2.mp4": {"judge": "he_reference", "packet": 2048, "sha256": "7e7c0390c950eda21775d1a193e05ee703257bed85602884e7d30a8b3c65be90", "references": {"al_sbr_hq_cm_48_2.s16": "30e39d88a75e0193d1f3a2cf1c4f15e151f96a86d27dd975ac0508a9871af264"}},
+        "al_sbr_cm_48_5.1.mp4": {"judge": "he_reference", "packet": 2048, "sha256": "c49bf6c206e015b26f34d109693ac11e2434edebc321462c75b254d27a49ccf5", "references": {"al_sbr_hq_cm_48_5.1_reorder.s16": "f85953ca3126ba96ca5c7b86848bbcf1bc5cfbbf22f11e9d8098937bc0424516"}},
+        "al_sbr_sr_48_2_fsaac48.mp4": {"judge": "he_reference", "packet": 1024, "sha256": "d0b286c5f9bdb47ee1722ab64775cc507de27744c6a21143ce41fc7410cdbceb", "references": {"al_sbr_hq_sr_48_2_fsaac48.s16": "701c77b384ec8261dea54ef65632e3db7405366f73c70d1bb7827e993240c8a0"}}
       }
     }
   ]

@@ -29,11 +29,12 @@ def energies(data: np.ndarray, packet: int) -> np.ndarray:
     return np.add.reduceat(bands, np.arange(0, len(blocks), 2), axis=0)
 
 
-def agrees(mine: np.ndarray, other: np.ndarray, rounded: np.ndarray, packet: int) -> dict:
-    """How far the core's sound is from FFmpeg's. ``rounded``: the formulas' own differences, one round behind the other."""
+def agrees(mine: np.ndarray, other: np.ndarray, rounded: np.ndarray | None, packet: int) -> dict:
+    """How far the core's sound is from FFmpeg's. ``rounded``: the formulas' own differences, one round behind the other. An encoder's
+    file has none."""
     bands = energies(other, packet)
     apart = energies(mine - other, packet)
-    made = sum(energies(one, packet) for one in np.split(rounded, ROUNDS)) / ROUNDS
+    made = 0.0 if rounded is None else sum(energies(one, packet) for one in np.split(rounded, ROUNDS)) / ROUNDS
     loudest = bands.max(axis=(1, 2), keepdims=True)
     room = np.maximum(np.maximum(bands * BELOW_BAND, loudest * BELOW_LOUDEST), made * ABOVE_ROUNDING)
     room[~np.isfinite(room)] = np.nan  # above no number: judged, and missed
@@ -43,6 +44,16 @@ def agrees(mine: np.ndarray, other: np.ndarray, rounded: np.ndarray, packet: int
     over = np.nan_to_num(over, nan=NO_NUMBER, posinf=NO_NUMBER)
     return {"places": int(sounding.sum()), "unjudged": int((sounding & ~judged).sum()), "missed": int((over > 0).sum()),
             "over": float(over.max())}
+
+
+def louder(sound: np.ndarray, packet: int, number: int, band: int, channel: int) -> np.ndarray:
+    """One band of one packet and channel one step of a level louder, which is 1.5 dB."""
+    out, window = sound.copy(), np.hanning(2 * packet + 1)[:-1]
+    first = min(max(number * packet - packet // 2, 0), len(sound) - 2 * packet)
+    lines = np.fft.rfft(sound[first:first + 2 * packet, channel] * window)
+    lines[:band * 2 * LINES] = lines[(band + 1) * 2 * LINES:] = 0
+    out[first:first + 2 * packet, channel] += np.fft.irfft(lines) * (10 ** (1.5 / 20) - 1)
+    return out
 
 
 def judged(mine: np.ndarray, other: np.ndarray, rounded: np.ndarray, packet: int, spoiled: dict[str, np.ndarray]) -> dict:

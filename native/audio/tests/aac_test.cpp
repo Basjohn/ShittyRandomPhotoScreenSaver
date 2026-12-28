@@ -339,6 +339,9 @@ TEST(aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged)
     };
     prove(more(0, 12, 0).mp4(), song);    // zeros are nothing
     prove(more(0, 12, 0x5A).mp4(), song); // an encoder that always does it
+    Song often = more(0, 12, 0x5A);       // or nearly always
+    often.packets[2] = song.packets[2];
+    prove(often.mp4(), song);
     for (const size_t one : { size_t(0), size_t(5) }) { // the first packet alone proves no habit
         const Case at("packet " + std::to_string(one));
         Reason reason;

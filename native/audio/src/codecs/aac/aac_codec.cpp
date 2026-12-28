@@ -150,9 +150,11 @@ private:
     // The first packets tell what the description does not: that there is an upper half, or even more than that, who the
     // speakers are, and whether this encoder leaves something behind the sound. One of them may be damaged and look like
     // anything, so a packet that can be read counts for more than one that would be refused, and an upper half has to be in two.
+    // What is refused and what an encoder leaves behind is told by the first two alone: among more of them one that happens to
+    // end where its sound ends would make damage of all the others.
     Reason lookAt(const std::vector<uint8_t> &setup, size_t at)
     {
-        bool ends = false, leaves = false; // some packet ends where its sound ends, or could be read but for what is behind it
+        bool ends = false, leaves = false; // one of the two ends where its sound ends, or could be read but for what is behind it
         uint32_t all = 0, high = 0, spatial = 0;
         Reason refusal;
         high_ = said_ != Said::No;
@@ -162,18 +164,18 @@ private:
             const size_t size = std::min<size_t>(be32(setup.data() + at), setup.size() - at - 4);
             packet.data.assign(setup.begin() + ptrdiff_t(at + 4), setup.begin() + ptrdiff_t(at + 4 + size));
             at += 4 + size;
-            const bool known = !places_.empty();
+            const bool known = !places_.empty(), first = all < 2;
             Reason reason = decode(packet, block);
-            ends = ends || !reason.failed();
+            ends = ends || (first && !reason.failed());
             if (reason.fault == Fault::Damaged) {
                 exact_ = false;
                 reason = decode(packet, block);
-                leaves = leaves || !reason.failed();
+                leaves = leaves || (first && !reason.failed());
                 exact_ = true;
             }
             if (reason.failed() && !known)
                 places_.clear(), byTag_ = false;
-            if (reason.fault == Fault::Unsupported)
+            if (first && reason.fault == Fault::Unsupported)
                 refusal = std::move(reason);
             else if (!reason.failed() && high_)
                 high += hasUpper(), spatial += isSpatial();
@@ -187,6 +189,8 @@ private:
             return secondVersion();
         if (said_ == Said::Nothing && (high == 0 || high < enough))
             high_ = false;
+        if (!high_)
+            uppers_.clear();
         return places_.empty() ? damaged("The beginning of the file is damaged.") : Reason {};
     }
 
@@ -493,13 +497,16 @@ private:
     // Spectra become sound. `number`: which packet of the song it is.
     void play(Block &block, uint32_t part, uint32_t parts, int64_t number)
     {
+        for (size_t place = 0; high_ && place < places_.size(); ++place) {
+            const std::optional<UpperBits> &upper = places_[place].upper;
+            uppers_[place].read(number, upper ? &upper->in : nullptr, upper ? upper->end : 0, upper && upper->checked);
+        }
+        if (!opened_)
+            return; // the first packets are only looked at
         const auto count = uint32_t(channels_.size()), frames = uint32_t(span());
         float *const to = block.room<float>(parts * frames, count) + size_t(part) * frames * count;
         double sound[kAacFrames], whole[2 * kAacFrames];
-        for (size_t place = 0; place < places_.size(); ++place) {
-            const std::optional<UpperBits> &upper = places_[place].upper;
-            if (high_)
-                uppers_[place].read(number, upper ? &upper->in : nullptr, upper ? upper->end : 0, upper && upper->checked);
+        for (size_t place = 0; place < places_.size(); ++place)
             for (uint32_t side = 0; side < (places_[place].kind == Pair ? 2u : 1u); ++side) {
                 const uint32_t c = channelOf(places_[place].speakers[side]);
                 const AacWindows &windows = channels_[c].windows;
@@ -510,7 +517,6 @@ private:
                 for (uint32_t i = 0; i < frames; ++i)
                     to[size_t(i) * count + c] = float(from[i]);
             }
-        }
     }
 
     bool framed_ = false; // the packets have headers

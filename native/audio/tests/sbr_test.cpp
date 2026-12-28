@@ -227,14 +227,14 @@ struct WholeSong {
     bool changed;
 
     WholeSong(uint32_t whole, const Arrangement &shape, uint32_t packets, uint64_t seed, const UpperTools &tools,
-              const std::function<Change(uint32_t)> &change = {})
+              const std::function<Change(uint32_t)> &change = {}, double level = 1e3)
         : rate(whole), arrangement(shape), changed(bool(change))
     {
         std::vector<UpperDrawer> drawers;
         for (const Part &part : shape.parts)
             drawers.emplace_back(rate, part.channels.size(), seed * 16 + drawers.size(), tools);
         elements.resize(drawers.size()), uppers.resize(drawers.size());
-        lower = makeSong(rate / 2, shape, packets, seed, { .level = 1e3, .usual = true }, false, [&](BitWriter &out, uint32_t packet, size_t part) {
+        lower = makeSong(rate / 2, shape, packets, seed, { .level = level, .usual = true }, false, [&](BitWriter &out, uint32_t packet, size_t part) {
             BitWriter element;
             uppers[part].push_back(drawers[part].draw(element));
             if (const Change now = change ? change(packet) : Change::None; now != Change::None) {
@@ -617,10 +617,12 @@ TEST(he_aac_the_delay_and_the_end_in_either_count)
         prove({ .note = noted(2112 * 2 / each, 25001 * 2 / each) }, 4224 + kLate, 50002);
         prove({ .skipped = 100, .note = noted(1600 / each, 25001 * 2 / each) }, 1600 + kLate, 50002);
         prove({ .note = noted(2112 * 2 / each, 1 << 20) }, 4224 + kLate, all - 4224 - kLate); // more than there is
+        prove({ .note = noted(2112 * 2 / each, (all - 4224 - 2048 + 600) / each) }, 4224 + kLate, all - 4224 - 2048 + 600, 300); // the table, too
         // An edit in the lower half's frames is iTunes' way, too; one in whole frames is as its writer meant it.
         const int64_t skipped = 3000 / each, first = 3000 + (each == 2 ? kLate : 0), kept = (all - 3000) / 2;
         prove({ .skipped = skipped, .kept = kept }, first, all - first);
-        prove({ .skipped = skipped, .kept = kept }, first, all - first - 2048 + 600, 300); // the table: of the last packet not all is sound
+        // The table: of the last packet not all is sound. It ends in the count in which the edit begins.
+        prove({ .skipped = skipped, .kept = kept }, first, all - 3000 - 2048 + 600, 300);
         prove({ .skipped = skipped, .kept = 22050, .clock = 22050 }, first, 44100);
     }
 }
@@ -775,6 +777,18 @@ TEST(he_aac_damage_costs_only_itself)
 
     survive(file, 12000);
     survive(adts(song.lower), 12000);
+
+    // One far too loud costs itself, the two that lean on it and one more, until the decoder is believed again: not all that a
+    // jump goes back.
+    const WholeSong loud(44100, kArrangements[1], 60, 42, kPlain, {}, 3e8);
+    song.lower.packets[20] = loud.lower.packets[20];
+    Reason reason;
+    const auto track = openTrack(song.lower.mp4(), reason);
+    CHECK(track != nullptr);
+    readOn(*track);
+    CHECK_SAME(track->gaps().size(), size_t(1));
+    CHECK_SAME(track->gaps()[0].frame, int64_t(20 * 2048));
+    CHECK_SAME(track->gaps()[0].frames, int64_t(4 * 2048));
 }
 
 // Songs for FFmpeg to judge (judge_drawn.py), each packed as a file, and beside it, eight times over, how far the formulas are from

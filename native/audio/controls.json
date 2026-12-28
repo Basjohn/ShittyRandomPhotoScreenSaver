@@ -555,15 +555,29 @@
   {
     "name": "he-aac: iTunes' note leaves out the upper half's delay",
     "file": "src/containers/mp4_file.cpp",
-    "code": "        delay_ += contents.late;\n",
-    "without": "",
+    "code": "if (noted_ || (inLower && skipped_ > 0))",
+    "without": "if (inLower && skipped_ > 0)",
     "test": "he_aac_the_delay_and_the_end_in_either_count"
   },
   {
     "name": "he-aac: so does an edit in the lower half's frames",
     "file": "src/containers/mp4_file.cpp",
-    "code": "            skipped_ += skipped_ ? contents.late : 0;\n",
-    "without": "",
+    "code": "if (noted_ || (inLower && skipped_ > 0))",
+    "without": "if (noted_)",
+    "test": "he_aac_the_delay_and_the_end_in_either_count"
+  },
+  {
+    "name": "he-aac: and the end that the table tells beside them",
+    "file": "src/containers/mp4_file.cpp",
+    "code": ", last_ += last_ > 0 ? contents.late : 0;",
+    "without": ";",
+    "test": "he_aac_the_delay_and_the_end_in_either_count"
+  },
+  {
+    "name": "he-aac: an edit in whole frames is as its writer meant it",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "if (noted_ || (inLower && skipped_ > 0))",
+    "without": "if (noted_ || skipped_ > 0)",
     "test": "he_aac_the_delay_and_the_end_in_either_count"
   },
   {
@@ -677,6 +691,20 @@
     "code": "uint32_t leaning() const { return high_ ? 2 : 1; }",
     "without": "uint32_t leaning() const { return 1; }",
     "test": "he_aac_damage_costs_only_itself"
+  },
+  {
+    "name": "he-aac: what is too loud costs less than a jump goes back",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "    int64_t soft() const override { return span(); }\n",
+    "without": "",
+    "test": "he_aac_damage_costs_only_itself"
+  },
+  {
+    "name": "aac: a habit is told by the first two packets alone",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "!places_.empty(), first = all < 2;",
+    "without": "!places_.empty(), first = all < 9;",
+    "test": "aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged"
   },
   {
     "name": "aac: one packet is not enough to refuse a song",
