@@ -129,11 +129,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
       in all light themes and give them the contrast the other themes have. Owner: the next theme round.
-- [ ] <a id="blind-look"></a>**Small flaws two blind looks at Settings found (28 Dec).** The shadow of a button that
-  stands at the right end of its row is cut off straight (Move To Custom, Reset Widget Layouts); "Show Screensaver On:"
-  stands 5 pixels above the first of its choices; the heading LAYOUT is in capitals and no other page's is; over a white
-  desktop Ghost's chosen page in the sidebar is hardly darker than the others. Owner: the lead, with the focus edge of
-  the push buttons.
+- [ ] <a id="blind-look"></a>**Small flaws two blind looks at Settings found (28 Dec).** Mended: cut shadows (two
+      buttons at the right end of a row, one stretched over its page, the last heading of Layout), the label "Show
+      Screensaver On:", two headings in capitals. Left: over a white desktop Ghost's chosen page in the sidebar is
+      hardly darker than the others. Owner: the lead, with the focus edge of the push buttons.
 - [ ] **The Media bar's surface choice has no default of its own.**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older

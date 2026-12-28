@@ -812,3 +812,49 @@ def test_check_box_words_are_set_like_the_labels_beside_them(qt_app):
         assert _left(check, host) == _left(label, host)
     finally:
         _close(outer)
+
+
+def test_a_button_at_the_right_edge_keeps_its_whole_shadow(qt_app) -> None:
+    """Move To Custom ended exactly where its row does, and its shadow with it, cut off straight."""
+    from dataclasses import replace
+
+    from PySide6.QtCore import QPointF
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
+
+    from ui.tabs.media.preset_slider import VisualizerPresetSlider
+    from ui.widgets import control_shadow
+
+    before = control_shadow.PILL_BUTTON_SHADOW
+    control_shadow.PILL_BUTTON_SHADOW = replace(before, offset=QPointF(5.0, 6.0))
+    page = QWidget()
+    slider = VisualizerPresetSlider("bubble", page)
+    QVBoxLayout(page).addWidget(slider)
+    try:
+        page.resize(900, 120)
+        page.ensurePolished()
+        control_shadow.apply_shadows_to_existing(page)
+        page.layout().activate()
+        slider.layout().activate()
+        button = slider._custom_action_btn
+        assert button.graphicsEffect() is not None
+        assert slider.width() - button.geometry().right() - 1 >= 5
+    finally:
+        control_shadow.PILL_BUTTON_SHADOW = before
+        page.deleteLater()
+
+
+def test_the_label_of_the_monitors_stands_beside_all(qt_app, settings_manager) -> None:
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QLabel
+
+    from ui.tabs.display_tab import DisplayTab
+
+    tab = DisplayTab(settings_manager)
+    try:
+        tab.resize(900, 700)
+        tab.grab()                                           # laid out as it is drawn
+        label = next(label for label in tab.findChildren(QLabel) if label.text() == "Show Screensaver On:")
+        middles = [widget.mapTo(tab, QPoint(0, widget.height() // 2)).y() for widget in (label, tab.show_all_check)]
+        assert abs(middles[0] - middles[1]) <= 1
+    finally:
+        tab.deleteLater()
