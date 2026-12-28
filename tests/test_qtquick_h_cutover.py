@@ -308,17 +308,42 @@ def test_display_manager_constructs_only_authoritative_quick_units(
             (0, "system_volume", -0.05),
             (0, "mute"),
         ]
+        asked = list(actions)
 
         manager.cleanup()
         assert manager.displays == []
         assert len(manager._retiring_quick_units) == len(screens)
+        runtime.next_track_requested.emit()                 # a key on its way when the display ended
+        runtime.global_mute_toggle_requested.emit()
+        assert actions == asked
         qtbot.waitUntil(
             lambda: not manager._retiring_quick_units,
             timeout=3000,
         )
     finally:
+        if manager.displays:                                # a failed test must not leave pytest waiting for them
+            manager.cleanup()
         if not manager._retired:
             manager.retire_runtime()
+        qt_app.processEvents()
+
+
+@pytest.mark.qt
+def test_a_display_built_while_the_screens_are_off_does_not_draw(qt_app, qtbot, monkeypatch) -> None:
+    monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
+    manager = DisplayManager(runtime_generation=702)
+    try:
+        manager.pause.set_display_power(False)
+        assert manager.initialize_displays() == len(qt_app.screens())
+        for unit in manager.displays:
+            assert unit.runtime.set_display_power(False) is False       # it was told: nothing left to change
+            assert unit.runtime.set_display_power(True) is True
+        manager.cleanup()
+        qtbot.waitUntil(lambda: not manager._retiring_quick_units, timeout=3000)
+    finally:
+        if manager.displays:
+            manager.cleanup()
+        manager.retire_runtime()
         qt_app.processEvents()
 
 
@@ -839,6 +864,8 @@ def test_display_manager_populates_and_routes_retained_context_menu(
             timeout=3000,
         )
     finally:
+        if manager.displays:                                # a failed test must not leave pytest waiting for them
+            manager.cleanup()
         if not manager._retired:
             manager.retire_runtime()
         qt_app.processEvents()
