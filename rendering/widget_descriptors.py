@@ -500,7 +500,7 @@ WIDGET_CUSTOM_RESIZE_LOCK_DESCRIPTORS: tuple[WidgetCustomResizeLockDescriptor, .
 
 WIDGET_CUSTOM_POSITION_OPTION_DESCRIPTORS: tuple[WidgetCustomPositionOptionDescriptor, ...] = (
     *(WidgetCustomPositionOptionDescriptor(section.widget_id, section.control_attr("position"))
-      for section in WIDGET_SETTINGS.values() if section.place or section.line),
+      for section in WIDGET_SETTINGS.values() if section.place),
     *(WidgetCustomPositionOptionDescriptor(widget_id, f"{widget_id}_position") for widget_id in ("gmail", *STEAM_WIDGET_IDS)),
 )
 

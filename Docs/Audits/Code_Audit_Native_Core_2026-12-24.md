@@ -29,8 +29,8 @@ Findings 1, 2, 3 (the files), 5 and 9 were checked against the source before dec
 
 **Two folders were not scratch, whatever their path said.** The validation layers the checks name are in
 `D:/SRPSS_Keep/vulkan_validation_layers` since 24 Dec, and the checks say so. The stored pictures of deleted renderers,
-`D:/Temp/Scratch/SRPSS/fast_proof/transition_references` (3.2 GB), stay where they are until 12 is built: no clean-up of
-scratch takes them before.
+`D:/Temp/Scratch/SRPSS/fast_proof/transition_references` (3.2 GB), stayed until 12 was built and are deleted (operator,
+28 Dec).
 
 **In one sentence.** I found no fault that crashes or loses data for a user today; what there is to win lies in resizing
 with DLSS on, in the start of a transition, in shader packs a third of which the product cannot use, and in what the
@@ -275,9 +275,9 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
   Each frame writes and reads JSON and checks passes, samplers, blocks and targets of a program that did not change. It
   also raises the build's generation, the key under which a failed build is remembered, so such a build is tried again
   in each frame. The modes are not affected: what moves in them travels in the record.
-- **What changes:** what finding 2 of the [waste audit](../Historical_Work/Vulkan_Waste_Audit.md) did for the record: for the same
-  program and the same names and shapes, a kept list says where each number goes, and only numbers are copied. Anything
-  else takes today's way.
+- **What changes:** what finding 2 of the [waste audit](../Historical_Work/Vulkan_Waste_Audit.md) did for the record:
+  for the same program and the same names and shapes, a kept list says where each number goes, and only numbers are
+  copied. Anything else takes today's way.
 - **Gain:** GUI time in each frame of a transition, on each display. **Measured by:** `composite_mode_settings` timed
   over a run, scene transitions first (they have the most values). **Risk:** low. **Size:** S to M. **Collides:**
   nothing.
@@ -318,8 +318,8 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
 - **What changes:** plain fields; `state()` makes the JSON. **Gain:** small, in every frame on every display.
   **Measured by:** the phase stamps between sync and rendering. **Risk:** very low. **Size:** S. **Collides:** nothing.
 - **Built, 26 Dec,** [step
-  2](../Historical_Work/NativeCoreOneBuild.md#step-2-facts-are-plain-fields-and-state-makes-the-json-finding-8) of the small
-  changes; proved the same day.
+  2](../Historical_Work/NativeCoreOneBuild.md#step-2-facts-are-plain-fields-and-state-makes-the-json-finding-8) of the
+  small changes; proved the same day.
 
 ### 9. A refused DLSS feature is asked for again in every frame
 
@@ -422,8 +422,8 @@ deleted rather than taught to import `tools/gl_reference`.
   without a card (`MAX_BATCHES`, `MAX_STORAGE_BUFFERS`, `MAX_COMPUTE_BINDINGS`, `MAX_TARGET_COLOUR`,
   `MAX_TARGET_SAMPLES`, `MAX_ENVIRONMENT_SIDE`, `SCENE_BUCKET`). `runtime_info()` could name them and one test compare.
   **Built, 26 Dec,** all 22 of them, [step
-  4](../Historical_Work/NativeCoreOneBuild.md#step-4-the-core-names-the-limits-python-repeats) of the small changes, proved on 26
-  December (ABI 91).
+  4](../Historical_Work/NativeCoreOneBuild.md#step-4-the-core-names-the-limits-python-repeats) of the small changes,
+  proved on 26 December (ABI 91).
 - **Size:** M for the cut, S for the constants. **Risk:** low. **Collides:** any core change under way.
 - **The first cut is made, 26 Dec:** `mode_program.h` and `.cpp` hold the program's description, 5,600 lines moved and
   none rewritten; six small functions both halves read are declared in the header. The helper is
@@ -455,8 +455,8 @@ deleted rather than taught to import `tools/gl_reference`.
   driver's failure stays unseen on Windows until something later misses an extension.
 - **Gain:** a change to the device's life is written once. **Risk:** low, but both cores must be built. **Size:** S.
   **Collides:** nothing. The rest of the core differs only where the systems do.
-- **Built, 26 Dec,** [step 3](../Historical_Work/NativeCoreOneBuild.md#step-3-one-admission-on-both-systems-finding-16) of the
-  small changes; proved the same day.
+- **Built, 26 Dec,** [step 3](../Historical_Work/NativeCoreOneBuild.md#step-3-one-admission-on-both-systems-finding-16)
+  of the small changes; proved the same day.
 
 ### 17. The upscaler probe costs a whole state each time
 
@@ -466,16 +466,19 @@ deleted rather than taught to import `tools/gl_reference`.
 - **What changes:** a small entry with the probe's answer alone. And if every display goes before the answer came, the
   next one should be asked; now a card without DLSS counts as having it for that run. **Gain:** a little GUI time in the
   start's busiest seconds. **Risk:** very low. **Size:** S. **Collides:** nothing.
-- **Built, 26 Dec,** [step 5](../Historical_Work/NativeCoreOneBuild.md#step-5-the-upscaler-probes-own-answer-finding-17) of the
-  small changes, proved on 26 December (ABI 91): the card itself is asked, so no display has to live for the answer.
+- **Built, 26 Dec,** [step 5](../Historical_Work/NativeCoreOneBuild.md#step-5-the-upscaler-probes-own-answer-finding-17)
+  of the small changes, proved on 26 December (ABI 91): the card itself is asked, so no display has to live for the
+  answer.
 - **Built in part, 24 Dec:** the next display is asked. The small entry needs a build of the core: no entry of today's
   gives the answer alone (`vulkan_device_facts` has none, `upscale_state` knows only devices asked to start,
-  `upscaler_facts` runs the whole probe while the caller waits), so it is a step of [order 2](../Historical_Work/NativeCoreOneBuild.md).
+  `upscaler_facts` runs the whole probe while the caller waits), so it is a step of [order
+  2](../Historical_Work/NativeCoreOneBuild.md).
 
 ### 18. Small ones, for when the file is open
 
-**Built, 26 Dec,** but for the barriers, [step 6](../Historical_Work/NativeCoreOneBuild.md#step-6-the-small-ones-finding-18) of
-the small changes, proved on 26 December (ABI 91).
+**Built, 26 Dec,** but for the barriers, [step
+6](../Historical_Work/NativeCoreOneBuild.md#step-6-the-small-ones-finding-18) of the small changes, proved on 26
+December (ABI 91).
 
 - **A view kept under a number.** `SceneUpscale::ensureView` (`:104`) keeps an image view while the image's handle is
   the same number. A target made again while frames are lifted can get an old number back, and the old image's view

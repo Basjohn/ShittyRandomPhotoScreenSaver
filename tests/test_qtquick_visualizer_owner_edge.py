@@ -379,7 +379,6 @@ def test_display_transfer_moves_publication_edge_without_recreating_controller()
     owner._bind_view()
     del source_views[:]
     owner._publication_wake = wake
-    owner._bound = True
     owner._started = True
     # Simulate a logical publication already waiting while CUSTOM moves the
     # retained visualizer item. Transfer must wake the *same* single owner on
@@ -407,7 +406,9 @@ def test_display_transfer_moves_publication_edge_without_recreating_controller()
 
 
 def test_fresh_visualizer_sync_requires_a_retained_item_update_request() -> None:
-    owner = object.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._retired = False
     owner._host = visualizer_host_double(request_visualizer_present=lambda: False)
 

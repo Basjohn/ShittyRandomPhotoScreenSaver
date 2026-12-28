@@ -343,11 +343,13 @@ def _owner(engine):
     controller = VisualizerRuntimeController(runtime_generation=0, engine_factory=lambda _n: engine)
     controller.ensure_engine()
     controller.playing = True
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._retired, owner._started, owner._controller = False, True, controller
-    owner._unparked, owner._engine_released_for_park = True, False
+    owner._unparked = True
     # Unbound (no render admission): a session's end holds and reveals nothing, so only the logical side is exercised.
-    owner._bound, owner._mode_transition_phase = False, "idle"
+    owner._mode_transition_phase = "idle"
     engine.acquire()
     owner._engine_acquired = True
     return owner, controller

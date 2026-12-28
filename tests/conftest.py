@@ -638,8 +638,9 @@ def _what_a_test_lets_go_is_gone_before_the_next():
     retired Qt Quick windows ran a module out of Vulkan devices. Windows that only a cycle still holds are collected
     where many are kept."""
     yield
-    core = sys.modules.get("PySide6.QtCore")
-    if core is None or core.QCoreApplication.instance() is None:
+    core = sys.modules.get("PySide6.QtCore")                    # a test may hold a stand-in there still
+    application = getattr(core, "QCoreApplication", None)
+    if application is None or application.instance() is None:
         return
     core.QCoreApplication.sendPostedEvents(None, core.QEvent.Type.DeferredDelete)
     # A test may hold a stand-in module under the owner's name (``test_runtime_destruction_native_work``).

@@ -286,7 +286,7 @@ bars-stagger successor, so content arrives after the card). `content_fade` is a 
 the same progress as `scene_fade`: no independent animation, timer or second authority.
 
 In the Quick path `QuickDisplayVisualizerOwner` eases `scene_fade` 0 to 1 once per activation (`_activation_scene_fade`,
-smoothstep over `_ACTIVATION_SCENE_FADE_DURATION_S`), sampled through the existing `sync_present` and transition clock:
+smoothstep over `ACTIVATION_SCENE_FADE_DURATION_S`), sampled through the existing `sync_present` and transition clock:
 no new timer, and the QWidget-era fade owners are not resurrected. The scene opacity (`scene_fade` x the generation
 `startupRevealOpacity` gate, the root's `sceneOpacity`) fades the card chrome and its shadow in the display's shadow
 lane; the content host carries none of it (R-242, "scene fade applied twice"). The scene hands it to the item

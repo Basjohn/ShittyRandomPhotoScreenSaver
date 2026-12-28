@@ -676,7 +676,7 @@ tests (4,020). Counted by the script; the ones below were read by hand and are s
 ### Checked, and alive
 
 `transitions_tab.py` and `setup_page.py` (`_build_*`, `_save_*` called by composed names),
-`core/feeds/mc_snapshot_bridge` (a migration still needed), the Visualizer's switch experiment (an opt-in driver),
+the Visualizer's switch experiment (an opt-in driver),
 Minimize (parked on purpose), `core/build_qml_contract.py` and the defaults tools.
 
 ## 4. Tests that cost or lie

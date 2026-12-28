@@ -164,12 +164,14 @@ Row = Union[Place, Margin, Note, Explained, Control, tuple[Control, Control], Ch
 @dataclass(frozen=True)
 class Rows:
     """Rows that another control hides (``when``) or greys (``enabled_when``) as one. A single control that another one
-    greys says so itself (``enabled_when`` of its kind); inside such rows it needs both. ``while_on``: the page's
+    greys says so itself (``enabled_when`` of its kind); inside such rows it needs both. ``or_when``: what shows them all
+    the same, where ``when`` would hide them. ``while_on``: the page's
     sections any one of which keeps them there while it is on, as a heading's (``Folded``); for rows that stand under
     no heading."""
 
     rows: tuple[Row, ...]
     when: When = ()
+    or_when: When = ()
     enabled_when: EnabledWhen = ()
     while_on: tuple[str, ...] = ()
 
@@ -593,7 +595,7 @@ CLOCK = WidgetSettings(
             (Toggle("show_separator", "", "Show Separator Above Day / Date",
                     "Draw the shared horizontal separator between the clock face/time and optional day/date text.",
                     enabled_when=_DAY_OR_DATE),
-             _number("separator_thickness", "Thickness:", 1, 8, accelerated=True,
+             _number("separator_thickness", "Separator Thickness:", 1, 8, accelerated=True,
                      tooltip="Thickness of the shared analogue/digital separator line in logical pixels.",
                      enabled_when=(*_DAY_OR_DATE, ("show_separator", True)))),
         ), while_on=_ANY_CLOCK),
@@ -601,7 +603,7 @@ CLOCK = WidgetSettings(
             Rows((
                 Place(stacks=("font_size", "calendar_font_size", "calendar_layout", "display_mode", "show_date",
                               "show_day_of_week", "show_seconds", "show_timezone")),
-            ), when=_FIRST_ON),
+            ), when=_FIRST_ON, or_when=("position", "Custom")),     # Edit places them all, and here is the way back
             (FontFamily("font_family", "Font"), _number("font_size", "Font Size", 12, 144, reads=(8, 512), accelerated=True)),
             Rows((Margin(_number("margin", "Margin:", 0, 100, accelerated=True)),), when=_FIRST_ON),
         ), while_on=_ANY_CLOCK),

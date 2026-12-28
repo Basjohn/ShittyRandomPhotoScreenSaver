@@ -19,6 +19,7 @@ follow the real surfaces instead of a copied list:
   invents a member.
 * ``visualizer_owner_double``: the read surface of ``QuickDisplayVisualizerOwner`` (started, retired, controller),
   each name checked against the real class.
+* ``bare_visualizer_owner``: a real ``QuickDisplayVisualizerOwner`` that nothing has configured, bound or started.
 * ``display_unit_double`` / ``display_runtime_double``: the read surface of ``QuickDisplayUnit`` (live by default) and
   ``QuickDisplayRuntime`` (its scene and input controllers default to the setter doubles, and it is a Visualizer host as
   below), each name checked against the real class.
@@ -321,6 +322,25 @@ def visualizer_owner_double(controller: Any, *, started: bool = True, retired: b
     if unknown:
         raise AttributeError(f"QuickDisplayVisualizerOwner has no {', '.join(unknown)}")
     return SimpleNamespace(**surface)
+
+
+def bare_visualizer_owner(controller: Any = None, **state: Any) -> Any:
+    """A real ``QuickDisplayVisualizerOwner`` of a host that draws nothing, never configured, bound or started, with
+    ``controller`` in place of its own (which makes no engine) and ``state`` (its own names) as a test needs it."""
+    from tests._visualizer_presentation import neutral_card_shadow_kwargs
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+
+    owner = QuickDisplayVisualizerOwner(visualizer_host_double(), bar_count=32, initial_mode="bubble",
+                                        engine_factory=lambda _count: None,
+                                        card_shadow_kwargs=neutral_card_shadow_kwargs())
+    if controller is not None:
+        owner._controller = controller
+    unknown = sorted(name for name in state if not hasattr(owner, name))
+    if unknown:
+        raise AttributeError(f"QuickDisplayVisualizerOwner has no {', '.join(unknown)}")
+    for name, value in state.items():
+        setattr(owner, name, value)
+    return owner
 
 
 def visualizer_host_double(**members: Any) -> SimpleNamespace:

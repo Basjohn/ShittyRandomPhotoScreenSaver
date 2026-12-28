@@ -302,7 +302,6 @@ keeps `SRPSS_profiles/<name>`. One sign-in serves both builds and provider fetch
 may write the same files at once, data-root writers replace files atomically (`core/utils/atomic_files.py`; guard
 `tests/test_shared_data_root_writers.py`). The Dashboard settings path migrates the entire old `SRPSS_MC` directory when
 the new directory is absent; a conflict preserves both and selects Dashboard, and failures are logged and raised.
-Pre-rule Feeds snapshots from the former Media Center profile are adopted once by `core/feeds/mc_snapshot_bridge.py`.
 Never choose a data path by the running product.
 
 **A settings publication means a change (AC-07, 7 Nov):** `SettingsManager` publishes (`settings_changed`, the per-key

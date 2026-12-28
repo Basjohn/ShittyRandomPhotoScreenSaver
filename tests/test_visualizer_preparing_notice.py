@@ -51,7 +51,9 @@ def card():
     """An owner at rest on one host, and its clock: ``present(seconds)`` is one presentation so much later."""
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     host, clock = _Host(), SimpleNamespace(now=100.0)
     owner._retired, owner._sync = False, SimpleNamespace(sync_latest=lambda: True)
     owner._transition_clock = lambda: clock.now
