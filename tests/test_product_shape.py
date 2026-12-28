@@ -15,6 +15,7 @@ red; the lead raises it, with the reason beside it. When a file has become much 
 from __future__ import annotations
 
 import ast
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -167,6 +168,13 @@ def test_no_product_file_grows_into_a_giant() -> None:
 
 def test_core_asks_no_more_of_what_stands_on_it() -> None:
     assert reach_faults(asked_above_core(ROOT), REACHES_UP) == []
+
+
+def test_no_file_holds_what_an_unfinished_merge_left() -> None:
+    """A page was committed with a merge's marks in it (28 Dec), and every test passed."""
+    left = subprocess.run(["git", "grep", "-nE", "^(<{7}|>{7}) ", "--", "*.md", "*.py", "*.qml", "*.cpp", "*.h", "*.json", "*.yml"],
+                          cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    assert left.returncode == 1 and not left.stdout, left.stdout or left.stderr
 
 
 def test_the_scans_see_what_they_are_for(tmp_path) -> None:

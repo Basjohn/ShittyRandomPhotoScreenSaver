@@ -76,7 +76,9 @@ Item {
     readonly property real topRightTaken: Math.max(takenBy(presetSlot), takenBy(nowPlayingSlot),
                                                    takenBy(systemStatsSlot))
     function takenBy(slot) {
-        return slot.visible && slot.reachesControls && slot.y < controlHintReach ? width - slot.x : 0.0
+        // Beside the corner's column one stands where the hint would step to.
+        return slot.visible && (slot.reachesControls || (slot.rightSide && slot.stackAside > 0.0))
+            && slot.y < controlHintReach ? width - slot.x : 0.0
     }
     // The display's pixels to one of ours.
     property real pixelRatio: 1.0
@@ -154,30 +156,27 @@ Item {
     // An event makes ``slot`` appear: its corner stacks afresh, without the places kept for Show On Hover.
     property int revealCounter: 0
     function nextRevealOrder(slot) {
-        slot.keptPlace = 0.0
-        for (const peer of [presetSlot, nowPlayingSlot, systemStatsSlot]) {
-            if (peer.shown && peer.corner === slot.corner)
-                peer.keptPlace = 0.0
-        }
+        slot.keptPlace = Qt.point(0.0, 0.0)
+        for (const peer of peersOf(slot, true))
+            peer.keptPlace = Qt.point(0.0, 0.0)
         revealCounter += 1
         return revealCounter
     }
     // The pointer brings ``slot`` back: what stands keeps its ground, so it takes its old place or, where that is
     // taken, the next free one beyond.
     function takePlace(slot) {
-        const standing = [presetSlot, nowPlayingSlot, systemStatsSlot].filter(
-            peer => peer !== slot && peer.shown && peer.corner === slot.corner)
-        for (const peer of standing)
-            peer.keptPlace = stackPlace(peer)
-        standing.sort((a, b) => a.keptPlace - b.keptPlace)
-        let place = slot.keptPlace
-        for (const peer of standing) {
-            if (place < peer.keptPlace + peer.height + stackGap && peer.keptPlace < place + slot.height + stackGap)
-                place = peer.keptPlace + peer.height + stackGap
-        }
-        slot.keptPlace = place
-        // The order says the same: the nearer the edge, the newer.
-        const stack = standing.concat(slot).sort((a, b) => a.keptPlace - b.keptPlace)
+        const nearer = (a, b) => a.keptPlace.x - b.keptPlace.x || a.keptPlace.y - b.keptPlace.y
+        const peers = allPlaces().filter(one => one.slot !== slot)
+        const standing = peers.filter(one => one.place.x >= 0.0)
+        for (const one of standing)
+            one.slot.keptPlace = one.place
+        const found = freePlace(slot, slot.keptPlace, standing, true)
+        if (found)
+            slot.keptPlace = found
+        // The order says the same: the nearer the corner, the newer; last what has no room.
+        const here = one => one.slot.corner === slot.corner
+        const stack = standing.filter(here).map(one => one.slot).concat(found ? slot : []).sort(nearer)
+            .concat(found ? [] : slot, peers.filter(one => here(one) && one.place.x < 0.0).map(one => one.slot))
         revealCounter += stack.length
         stack.forEach((peer, index) => { peer.order = revealCounter - index })
     }
@@ -185,22 +184,28 @@ Item {
     function forgetPlaces(all) {
         for (const slot of [presetSlot, nowPlayingSlot, systemStatsSlot]) {
             if (all || !slot.hoverHeld)
-                slot.keptPlace = 0.0
+                slot.keptPlace = Qt.point(0.0, 0.0)
+            slot.forgetRoom()
         }
     }
     onConfigChanged: forgetPlaces(false)
 
-    // A showing older overlay in the same corner stands where ``slot`` comes (it has to make room).
-    function cornerPeerShowing(slot) {
-        const peers = [presetSlot, nowPlayingSlot, systemStatsSlot]
-        for (let i = 0; i < peers.length; ++i) {
-            const peer = peers[i]
-            if (peer !== slot && peer.corner === slot.corner && peer.shown && peer.presence > 0.001
-                    && peer.order < slot.order
-                    && peer.stackShift < stackPlace(slot) + slot.height + stackGap - 0.5)
-                return true
-        }
-        return false
+    // Another that will make room for it still stands where ``slot`` comes.
+    function peerInTheWay(slot) {
+        const place = stackPlace(slot)
+        if (place.x < 0.0)
+            return false
+        const rect = slot.rectAt(place, true)
+        return peersOf(slot, true).some(peer => peer.presence > 0.001 && peer.order < slot.order
+                && peer.stackAside < place.x + slot.width && place.x < peer.stackAside + peer.width
+                && peer.stackShift < place.y + slot.height + stackGap - 0.5)
+            || peersOf(slot, false).some(peer => peer.presence > 0.001
+                && meet(rect, Qt.rect(peer.x, peer.y, peer.width, peer.height), 0.0))
+    }
+    // The other overlays that show, in the corner of ``slot`` or in the others.
+    function peersOf(slot, sameCorner) {
+        return [presetSlot, nowPlayingSlot, systemStatsSlot].filter(
+            peer => peer !== slot && peer.shown && (peer.corner === slot.corner) === sameCorner)
     }
 
     // Whether a showing OSD overlaps ``slot`` (reads the OSD roots' geometry and fade, so it updates on their edges).
@@ -223,16 +228,102 @@ Item {
     }
 
     // Stacking: overlays in one corner stack without overlapping, the newer nearer the corner's edge. One that faded
-    // out keeps the place it had (``keptPlace``); one that shows goes beyond it where a newer one reaches there.
+    // out keeps the place it had (``keptPlace``); one that shows goes beyond it where a newer one reaches there, and
+    // elsewhere where that lies beyond the safe area or on an overlay of another corner. x -1: there is no room for it.
     function stackPlace(slot) {
-        let place = slot.keptPlace
-        if (!slot.shown)
-            return place
-        for (const peer of [presetSlot, nowPlayingSlot, systemStatsSlot]) {
-            if (peer.corner === slot.corner && peer.shown && peer.order > slot.order)
-                place = Math.max(place, stackPlace(peer) + peer.height + stackGap)
+        return slot.shown ? allPlaces().find(one => one.slot === slot).place : slot.keptPlace
+    }
+    // Every overlay that shows with its place ({slot, place}). First the newest of each corner, then those behind
+    // them, newest first: each keeps clear of those before it, so none waits for another.
+    function allPlaces() {
+        const all = [presetSlot, nowPlayingSlot, systemStatsSlot].filter(slot => slot.shown)
+        const behind = slot => all.some(peer => peer.corner === slot.corner && peer.order > slot.order) ? 1 : 0
+        const placed = []
+        for (const slot of all.sort((a, b) => behind(a) - behind(b) || b.order - a.order))
+            placed.push({ slot: slot, place: placeAfter(slot, placed) })
+        return placed
+    }
+    // Who stands where: the same text as long as no overlay comes, goes or changes its corner or its turn.
+    function neighbourhood() {
+        return [presetSlot, nowPlayingSlot, systemStatsSlot].filter(slot => slot.shown)
+            .map(slot => slot.objectName + slot.corner + slot.order).join()
+    }
+    function placeAfter(slot, before) {
+        const others = before.filter(one => one.place.x >= 0.0)
+        // In its corner's column, beyond the newer ones as if it had no end. An overlay moved in Fullscreen Edit stays
+        // where that and its offset put it; any other goes elsewhere if it would lie on one that is not in the column.
+        const inColumn = one => one.slot.corner === slot.corner && one.place.x === 0.0
+        const column = Qt.point(0.0, others.filter(inColumn).reduce((along, one) =>
+            Math.max(along, one.place.y + one.slot.fullHeight + stackGap), columnPlace(slot)))
+        if (slot.keptPlace.x === 0.0 && (before.length === 0 || !slot.overflowsAt(column))) {
+            const moved = slot.offsetX !== 0.0 || slot.offsetY !== 0.0, here = slot.rectAt(column, false)
+            // One moved away from its own place, or onto this one, does not push it off.
+            if (moved || !others.some(one => !inColumn(one) && meet(here, one.slot.rectAt(one.place, true), 0.0)
+                                             && meet(here, one.slot.rectAt(one.place, false), 0.0)))
+                return column
         }
-        return place
+        return freePlace(slot, slot.keptPlace, others, false) || Qt.point(-1.0, column.y)
+    }
+    // Its distance from the edge in a column without an end.
+    function columnPlace(slot) {
+        return peersOf(slot, true).filter(peer => peer.order > slot.order).reduce(
+            (along, peer) => Math.max(along, columnPlace(peer) + peer.fullHeight + stackGap), slot.keptPlace.y)
+    }
+    // Two rectangles lie on each other, or nearer than ``near``.
+    function meet(a, b, near) {
+        const least = near - 0.5
+        return a.x < b.x + b.width + least && b.x < a.x + a.width + least
+            && a.y < b.y + b.height + least && b.y < a.y + a.height + least
+    }
+    // The first place from ``start`` that is free of ``others`` ({slot, place}): beyond them in that column, else beside
+    // what is in the way there, from the corner's edge again, and so on; null only where the display has none.
+    // ``between``: also in a gap its own corner's overlays leave.
+    function freePlace(slot, start, others, between) {
+        const mates = others.filter(one => one.slot.corner === slot.corner).sort((a, b) => a.place.y - b.place.y)
+        const rects = others.map(one => one.slot.rectAt(one.place, true))
+        // Beyond its own corner's overlays in the column at ``aside``.
+        function beyond(aside, along, gap) {
+            for (const one of mates) {
+                const end = gap + (one.place.x > 0.0 ? slot.shiftOf(one.slot.rectAt(one.place, true))
+                                                     : one.place.y + one.slot.fullHeight)
+                if (one.place.x < aside + slot.roomWidth && aside < one.place.x + one.slot.roomWidth && along < end
+                        && !(between && one.place.y >= along + slot.roomHeight + gap))
+                    along = end
+            }
+            return along
+        }
+        // Only in the corner's column its offset counts: elsewhere that leads away from the place looked for here.
+        function inTheWay(place, moved, near) {
+            const here = slot.rectAt(place, moved)
+            return rects.filter(rect => meet(here, rect, near))
+        }
+        for (let aside = start.x, step = 0; step < 6; ++step) {
+            const place = Qt.point(aside, beyond(aside, step === 0 ? start.y : 0.0, stackGap))
+            const ways = inTheWay(place, aside === 0.0, stackGap * 0.5).map(rect => slot.asideOf(rect) + stackGap)
+            if (ways.length === 0)
+                return place
+            const next = Math.min(...ways)
+            if (next <= aside)
+                break
+            aside = next
+        }
+        // Nothing on that way. A free place always has one that rests against an overlay, the edge or the controls on
+        // both axes, so those are all there is to try: with the whole gap, else with half of it, else with none.
+        const rising = (a, b) => a - b
+        for (const gap of [stackGap, stackGap * 0.5, 0.0]) {
+            const asides = [0.0, slot.controlsAside].concat(rects.map(rect => slot.asideOf(rect) + gap))
+            for (const aside of asides.filter(value => value >= 0.0).sort(rising)) {
+                const along = beyond(aside, 0.0, gap)
+                const alongs = [along].concat(rects.map(rect => slot.shiftOf(rect) + gap)
+                    .filter(end => end > along).sort(rising), slot.edgeShift)
+                for (const shift of alongs) {
+                    const place = Qt.point(aside, shift)
+                    if (inTheWay(place, false, Math.min(gap, stackGap * 0.5)).length === 0)
+                        return place
+                }
+            }
+        }
+        return null
     }
 
     // ---- events
@@ -334,12 +425,13 @@ Item {
         stage: overlays
         options: overlays.presetOptions
         defaultCorner: "top_left"
+        hasContent: overlays.presetName.length > 0
+        keepsRoom: true
         fadeInMs: 700
         holdMs: 2600
         fadeOutMs: 1400
         swapOutMs: 420
         swapInMs: 560
-        stackShift: overlays.stackPlace(presetSlot)
         // A set text width replaces the natural one (the name elides in it); a set height is at least one line and
         // gives the name as many lines as fit (it wraps, then elides). Unset, it is one line at its natural width.
         readonly property real lineHeight: Math.max(1.0, Math.ceil(presetMetrics.height))
@@ -401,6 +493,7 @@ Item {
         stage: overlays
         options: overlays.nowPlayingOptions
         defaultCorner: "bottom_left"
+        hasContent: overlays.liveTrackKey.length > 0
         // Correct live-Visualizer translucency: never sample the wallpaper-only
         // material backdrop for Now Playing. Zero bias retains the resolved Normal
         // card alpha. This does not affect the separate Preset Name overlay.
@@ -415,7 +508,6 @@ Item {
         fadeOutMs: 2000
         swapOutMs: 700
         swapInMs: 900
-        stackShift: overlays.stackPlace(nowPlayingSlot)
         // The block is its content box: the artwork beside the text group (plan 1C.3).
         naturalWidth: blockWidth
         naturalHeight: blockHeight
@@ -430,8 +522,9 @@ Item {
         // ``semantic_corner_anchor``, as Media's header) is the explicit override on top (it mirrors the block where it
         // is); the artist line flips its own text alignment on top of that (Media's orientedChildAlignment). The Media
         // card's app-volume rail follows its side of the display the same way.
-        readonly property bool positionRight: !!stage && stage.width > 0.0 ? x + width * 0.5 > stage.width * 0.5
-                                                                         : rightSide
+        // Beside its corner's column (``stackAside``) it is still the corner's: it keeps the side it has there.
+        readonly property bool positionRight: !!stage && stage.width > 0.0
+            ? x + (rightSide ? stackAside : -stackAside) + width * 0.5 > stage.width * 0.5 : rightSide
         function childAlignment(roleId) {
             const record = childGeometry[roleId]
             return record && record.alignment !== undefined ? String(record.alignment) : "left"
@@ -449,9 +542,10 @@ Item {
         // title of 1.12 x that size in points (1.12 x 4/3 px): bar / title = 2.15 / 1.4933 = 1.44. Here the bar keeps
         // that ratio to Now Playing's artist line (0.74 x the title), the line it sits under, so it is the card's bar
         // in proportion but smaller than the text block's headline. Compact: segments twice as wide as the bar is tall
-        // (the card's run the card's width), which keeps the card's glyph box (half the bar's height).
+        // (the card's run the card's width), which keeps the card's glyph box (half the bar's height). At very large
+        // text it is as wide as the text beside the artwork may be, never over the artwork.
         readonly property real controlsHeight: Math.max(16.0, Math.round(fontSize * 0.74 * 1.44))
-        readonly property real controlsWidth: Math.round(controlsHeight * 6.0) + 2.0
+        readonly property real controlsWidth: Math.min(Math.round(controlsHeight * 6.0) + 2.0, textWidthLimit)
         // The bar's size against the Media card's own bar (its outline, radius and shadow scale by this).
         readonly property real controlsFactor: controlsHeight / Math.max(
             38.0, overlays.mediaLook("fontSize", 17.0) * 2.15)
@@ -539,9 +633,10 @@ Item {
             ? 1 + Math.max(0, Math.floor((boxHeight - stackHeight + 0.5)
                                        / (titleLineHeight + artistMetrics.height + (albumShown ? albumMetrics.height : 0)))) : 1
         // A block larger than usual keeps for the title all the height its other rows leave: the title takes the largest
-        // size, on as many lines as that needs, that fits there, but no smaller than the usual one.
-        readonly property real smallestTitle: Math.min(fontSize, overlays.usualFontSize)
-        readonly property bool titleFills: fontSize > smallestTitle
+        // size, on as many lines as that needs, that fits there. It is cut only where four fifths of the usual size
+        // are too large as well.
+        readonly property bool titleFills: fontSize > overlays.usualFontSize
+        readonly property real smallestTitle: titleFills ? overlays.usualFontSize * 0.8 : fontSize
         readonly property real titleRoom: Math.max(titleLineHeight, Math.floor(blockHeight - stackHeight + titleLineHeight))
         readonly property int titleLines: titleFills
             ? Math.max(1, Math.floor(titleRoom / (titleLineHeight * smallestTitle / fontSize))) : metadataLines
@@ -1101,6 +1196,7 @@ Item {
         stage: overlays
         options: overlays.systemStatsOptions
         defaultCorner: "top_right"
+        hasContent: overlays.statsWanted
         // Never the wallpaper's backdrop over a live Visualizer, as Now Playing.
         cardSurfaceMode: "normal"
         cardShadowBlur: edgeWidth > 0.0 ? overlays.cardShadowBlur : 0.0
@@ -1108,9 +1204,6 @@ Item {
         fadeInMs: 1300
         holdMs: 5200
         fadeOutMs: 2000
-        stackShift: overlays.stackPlace(systemStatsSlot)
-        // Always Show turned on or off while it is here: it comes to stand, or goes as after an event.
-        onAlwaysShowChanged: if (overlays.entered && overlays.statsWanted && !overlays.editing) _showAgain()
 
         // The model whose rows are drawn: kept until the fade-out ends, so switched-off rows fade as they stand.
         property var rowsModel: null
