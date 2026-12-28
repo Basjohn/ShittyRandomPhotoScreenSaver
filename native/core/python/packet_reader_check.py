@@ -1,5 +1,6 @@
 """N2.3's proof: the C++ packet reader (``native/core/src/packet_reader.h``) against the Python
-reference reader, through ``rendering.native``. GPU-free: no host, no window, no graphics API.
+reference reader, through ``rendering.native``. GPU-free, but for ``parity`` and ``reference``: the frames they read come
+from the production owner, whose window needs the core's device.
 
 Rounds:
   parity  the shipped Studio clip replayed through the production owner on Spectrum,
@@ -61,7 +62,13 @@ def spectrum_frames(seconds: float, clip: str) -> list:
     import tools.expanded_visualizer_evidence as evidence
     from widgets.spotify_visualizer.render_bridge import VisualizerSnapshotBridge
 
-    QApplication.instance() or QApplication([])
+    if QApplication.instance() is None:             # the replay hosts a window of the product, hidden, on the core's device
+        from rendering.quick.bootstrap import configure_quick_graphics
+        from tools.tool_backend import start_tool_backend
+
+        configure_quick_graphics(reason="packet-reader-check")
+        QApplication([])
+        start_tool_backend()
     frames: list = []
     publish = VisualizerSnapshotBridge.publish
 

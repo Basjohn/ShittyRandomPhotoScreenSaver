@@ -102,7 +102,7 @@ class Swapper:
         self.core = core
         self.host = host
         self.scene = fsc.Scene(core, engine, host, 1.0, card=SIZE)
-        values = fsc._values("crossfade", {}, images[:2], SIZE, {}, "crossfade")
+        values = fsc._values("crossfade", {}, images[:2], SIZE, "crossfade")
         _core, self.settings, self.record = fsc.split_values("crossfade", values[1.0])
         self.scene.pictures(images[:2])
         self.scene.program("crossfade", fsc.transition_pass("crossfade", folder / "swap"), self.settings)
