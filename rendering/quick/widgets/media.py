@@ -15,6 +15,7 @@ from PySide6.QtGui import QColor, QImage
 from core.media.provider_registry import get_media_provider_header_name
 from core.settings.default_contract import require_canonical_default
 from ui.widget_theme_active import get_active_widget_theme
+from core.settings.surface_materials import INHERIT
 from core.settings.widget_settings import MEDIA
 from core.settings.shadow_direction import (
     resolve_directional_extensions,
@@ -160,7 +161,7 @@ class MediaPresentationConfig:
             app_volume_enabled=values["spotify_volume_enabled"],
             app_volume_border_width_px=values["spotify_volume_border_width_px"],
             system_mute_enabled=values["mute_button_enabled"],
-            controls_surface_material=values["controls_surface_material"],
+            controls_surface_material=INHERIT,
             text_color=colour("color"),
             background_color=colour("bg_color"),
             border_color=colour("border_color"),

@@ -388,11 +388,7 @@ MEDIA = WidgetSettings(
                     step=5)),
         )),
     ),
-    offpage=(
-        *(control for control in _CARD_COLOURS if control.key.startswith("header_")),
-        # Of older profiles: the choice stands under Themes > Style Overrides (``media_controls_surface_mode``).
-        Choice("controls_surface_material", "Bar Surface", (INHERIT, "normal")),
-    ),
+    offpage=tuple(control for control in _CARD_COLOURS if control.key.startswith("header_")),
     sizes=("font_size", "artwork_size", "playback_progress_height"),
     foot=12,
 )

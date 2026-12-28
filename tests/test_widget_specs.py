@@ -434,6 +434,25 @@ def test_medias_card_draws_what_its_page_says(tab, store, key, attr, stored):
     assert store.get(f"widgets.media.{key}") == stored
 
 
+def test_each_of_medias_settings_reaches_its_own_place_on_the_card_and_no_other():
+    from rendering.quick.widgets.media import MediaPresentationConfig
+
+    own = {"color": "text_color", "bg_color": "background_color", "bg_opacity": "background_opacity",
+           "mute_button_enabled": "system_mute_enabled"}
+    first, plain = MEDIA.read({}), vars(MediaPresentationConfig.from_mapping({}))
+    moved_by: dict[str, str] = {}
+    for control in (*MEDIA.page_controls, *MEDIA.offpage):
+        if control.key in ("enabled", "surface_material"):      # the family's switch, and the frame every card has
+            continue
+        value = _another(control, first[control.key])
+        now = vars(MediaPresentationConfig.from_mapping({control.key: value}))
+        place = own.get(control.key, control.key.replace("spotify_volume", "app_volume"))
+        assert now[place] == (tuple(value) if isinstance(control, Colour) else value), control.key
+        for field in (field for field in now if now[field] != plain[field]):
+            assert moved_by.setdefault(field, control.key) == control.key, field
+    assert set(plain) - set(moved_by) == {"widget_id", "controls_surface_material"}         # the bar's is a shared choice
+
+
 def test_every_reader_of_medias_player_takes_the_one_reading():
     from core.settings.widget_family_catalog import given_widget_names
     from rendering import widget_runtime_services as services

@@ -47,10 +47,9 @@ def test_single_media_owned_material_override_is_persisted_not_fullscreen_specif
     model = source("rendering/quick/widgets/media.py")
     fullscreen_default = source("core/settings/fullscreen_overlays.py")
     fullscreen_ui = source("ui/tabs/visualizers_fullscreen_page.py")
-    assert require_canonical_default("widgets.media.controls_surface_material") in {
+    assert require_canonical_default("widgets.global.media_controls_surface_mode") in {
         "normal", "inherit", "acrylic", "glass", "frosted", "mica", "smoked"
     }
-    assert '"controls_surface_material"' in model
     assert "controlsSurfaceMaterial" in model
     assert '"materialMode": self.controlsSurfaceMaterial' in model
     assert 'resolve_media_controls_surface_mode(widgets)' in model

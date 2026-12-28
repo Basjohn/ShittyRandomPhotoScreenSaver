@@ -1083,7 +1083,21 @@ def test_a_widgets_page_pays_what_its_contracts_allow(tmp_path, monkeypatch, qt_
         combo.setCurrentText("Top Left" if combo.currentText() != "Top Left" else "Top Right")
         tab.flush_pending_changes()
 
-    edits = ((tick, "widget_tick"), (slider, "widget_tick"), (place, "widget_place"))
+    def spec_tick():                                        # Media's page is made from a declaration, Weather's by hand
+        tab.media_show_album.setChecked(not tab.media_show_album.isChecked())
+        tab.flush_pending_changes()
+
+    def spec_slider():
+        tab.media_bg_opacity.setValue(40 if tab.media_bg_opacity.value() != 40 else 50)
+        tab.flush_pending_changes()
+
+    def spec_place():
+        combo = tab.media_position
+        combo.setCurrentText("Top Left" if combo.currentText() != "Top Left" else "Top Right")
+        tab.flush_pending_changes()
+
+    edits = ((tick, "widget_tick"), (slider, "widget_tick"), (place, "widget_place"),
+             (spec_tick, "widget_tick"), (spec_slider, "widget_tick"), (spec_place, "widget_place"))
     try:
         for edit, _path in edits:
             edit()

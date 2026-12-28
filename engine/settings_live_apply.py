@@ -123,6 +123,7 @@ APPEARANCE_TABLE: dict[str, dict[str, str]] = {
         "header_surface_mode": CHROME,
         "header_surface_opacity_adjust": CHROME,
         "media_controls_opacity_adjust": CHROME,
+        "media_controls_surface_mode": CHROME,
         "widget_opacity_adjust": CHROME,
         "card_border_width_px": CARD_FRAME,
         "borders": CARD_FRAME,
