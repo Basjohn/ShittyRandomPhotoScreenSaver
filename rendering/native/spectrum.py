@@ -11,7 +11,7 @@ compares the two byte for byte).
 composite's geometry (``rendering.native.composite.composite_geometry``): the Python renderer's presentation inputs
 (the item's oriented size, ``logical_content_rect``, the viewport extent, the visual scale, the content fade, the
 expanded record, the device pixel ratio) and the map from the target's pixel to the item's oriented logical coordinate
-(``u_item_from_frag``: the target is the card's drawn rect on whole device pixels, already in the content's
+(``u_item_from_frag_x`` and ``_y``: the target is the card's drawn rect on whole device pixels, already in the content's
 orientation, its texel (0, 0) at the top-left on every backend, N0.3 F1).
 
 The product creates one through the Visualizer's native route (``rendering.quick.visualizer.native_route``).

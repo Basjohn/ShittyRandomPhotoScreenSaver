@@ -20,7 +20,6 @@ from widgets.spotify_visualizer.presentation_orientation import (
     CONTENT_ROTATION_QUARTERS_PAYLOAD_KEY,
     content_rotation_map_from_legacy,
     logical_rect_from_physical_rect,
-    logical_uv_from_physical_uv,
     normalize_content_rotation_by_mode,
     normalize_content_rotation_quarters,
     oriented_size,
@@ -87,11 +86,6 @@ def test_four_clockwise_clicks_are_identity_and_odd_turns_only_swap_axes() -> No
 
 
 def test_shared_physical_to_logical_transform_has_expected_clockwise_basis() -> None:
-    assert logical_uv_from_physical_uv((0.0, 0.0), 0) == (0.0, 0.0)
-    assert logical_uv_from_physical_uv((0.0, 0.0), 1) == (0.0, 1.0)
-    assert logical_uv_from_physical_uv((0.0, 0.0), 2) == (1.0, 1.0)
-    assert logical_uv_from_physical_uv((0.0, 0.0), 3) == (1.0, 0.0)
-
     physical = (10.0, 20.0, 100.0, 50.0)
     assert logical_rect_from_physical_rect(
         physical,

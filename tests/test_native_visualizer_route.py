@@ -362,7 +362,7 @@ def route_world(monkeypatch):
     monkeypatch.setattr(spectrum_native_schema, "encode", lambda logical: b"record %d" % logical.value)
     monkeypatch.setattr(program_values, "mode_fragment_pack", lambda _mode: b"pack")
     monkeypatch.setattr(implementation, "spectrum_settings_values",
-                        lambda logical, presentation, **card: {"u_test": float(card["item_size"][0])})
+                        lambda logical, presentation, **card: {"u_test": float(card["oriented_size"][0])})
     names: list = []
     from core.visualizer_engine import packet_abi
 
@@ -1277,9 +1277,8 @@ def _program_on_another_modes_item(content, mode, monkeypatch):
     stubbed (it needs the core's packs and a native item)."""
     from rendering.quick.visualizer import native_route
 
-    monkeypatch.setitem(native_route.GENERIC_MODE_PROGRAMS, mode,
-                        lambda _pack, _sizes: {"passes": [], "targets": [], "streams": []})
-    monkeypatch.delitem(native_route.GENERIC_MODE_PROGRAM_VARIANTS, mode, raising=False)
+    monkeypatch.setitem(native_route.GENERIC_MODE_PROGRAM_VARIANTS, mode,
+                        (lambda _snapshot: None, lambda _variant: {"passes": [], "targets": [], "streams": []}))
     monkeypatch.delitem(native_route.GENERIC_MODE_TARGET_SIZES, mode, raising=False)
     monkeypatch.delitem(native_route.GENERIC_MODE_RESOURCES, mode, raising=False)
     content.item.program = lambda *_args, **_kwargs: None

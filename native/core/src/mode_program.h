@@ -224,7 +224,6 @@ struct ModeCard
     double orientedSize[2] = {};
     double dpr = 1.0;
     double contentFade = 1.0;
-    double borderWidth = 0.0;
     double windowFromTarget[6] = {};
     double itemFromWindow[6] = {};
     // ABI 28: Python's item_pixel_rect in the target's pixels (left, top, width, height; top-first rows), when given.
@@ -468,7 +467,7 @@ struct ModePass
     // ABI 49 (N5.3): an overlay or overlay_glow composite's "fade": "none": its u_fade is a constant 1 (the program's
     // own passes carry the content fade, so the composite does not apply it again).
     bool compositeFadeNone = false;
-    // ABI 66 (Small_Changes box 2.2): "shading_rate": "2x1" and so on, a coarse per-draw fragment shading rate (VRS),
+    // ABI 66: "shading_rate": "2x1" and so on, a coarse per-draw fragment shading rate (VRS),
     // applied where the device supports it at the pass's sample count; empty: 1x1.
     QSize shadingRate;
     // ABI 86 (N6.7, mesh_shader_pass.h): "mesh_shader": {"groups": [x, y, z], "task": bool}: a mesh stage (and a task

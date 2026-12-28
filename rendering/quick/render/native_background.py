@@ -508,7 +508,7 @@ def background_card(logical_size: tuple[float, float], ratio: float) -> dict:
     width, height = (float(v) for v in logical_size)
     ratio = float(ratio) if ratio > 0.0 else 1.0
     return {"quarters": 0, "item_size": [width, height], "oriented_size": [width, height], "dpr": ratio,
-            "content_fade": 1.0, "border_width": 0.0, "window_from_target": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+            "content_fade": 1.0, "window_from_target": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
             "item_from_window": [1.0 / ratio, 0.0, 0.0, 0.0, 1.0 / ratio, 0.0]}
 
 

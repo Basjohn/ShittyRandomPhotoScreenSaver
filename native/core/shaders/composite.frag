@@ -4,8 +4,7 @@
 // One to one: the fragment's device pixel inside the item is the integer floor(uv x the item's device size), whose
 // thresholds lie on pixel edges, never on a centre (R-197; the vertex stage puts the quad on whole pixels wherever the
 // item is placed, R-NEW). The content is read whole with texelFetch at that pixel,
-// turned by the quarter turn (widgets/spotify_visualizer/presentation_orientation.py logical_uv_from_physical_uv:
-// physical (u, v) reads logical (v, 1 - u) for one clockwise turn).
+// turned by the quarter turn (physical (u, v) reads logical (v, 1 - u) for one clockwise turn).
 //
 // The card's coverage (plan 1C.4): the rounded rectangle's signed distance at the pixel's centre, in device pixels; the
 // pixel is content when it is <= 0 (rendering/quick/visualizer/clip_host.py's rule, the stencil the Python path

@@ -271,7 +271,7 @@ worked example (harness-only); a product mode does the same in the product's pla
    and the pixel from `fragPixel`; `sampler2D`s bound by name to the item's textures, step 4b), each declaring one
    std140 block of its own (any name, any binding but 17). Its members are filled by name: the core's conventions
    (`MODE_CORE_MEMBERS`: `uMatrix`, `uItemSize`, `uContentRotationQuarters`, `u_resolution`, `u_dpr`,
-   `u_viewport_origin_px`, `u_quick_item_coords`, `u_fade`, `u_border_width`, `u_item_from_frag*`,
+   `u_fade`, `u_item_from_frag*`,
    `u_window_from_target*`, `u_target_px`, `u_scene_item`: the item's cover in the target, where the scene starts, read
    by the composite step, `u_scene_from_target*`: the target's pixel to the scene's texel, the window's frame under a
    turned card whose composite declares `"scene_frame": "window"`), every record field named exactly as the field (an
@@ -355,17 +355,16 @@ worked example (harness-only); a product mode does the same in the product's pla
 6. **Its route** (a product mode, N5.1): its settings function in `rendering/quick/visualizer/native_route.py`
    `GENERIC_MODE_SETTINGS` (`(snapshot, card) -> members`) and `"vulkan"` in its descriptor's `renderer_backends`; the
    route encodes its record by its runtime schema and admits its frames by the Python node's rule (`_admission_flags`).
-   A mode with more than its one fragment pass (targets, streams, its own vertex stages: Bubble) also names its program
-   in `GENERIC_MODE_PROGRAMS` (`(fragment pack, target sizes) -> {"passes", "targets", "streams"}`) and its
-   explicit-size targets in `GENERIC_MODE_TARGET_SIZES` (`(snapshot, settings) -> {target: size}`): the route sends the
-   program with the first settings, then each size through `NativeMode.target_size` only when it changes (never per
-   frame), and its stream slot is whole 4096-byte steps of its record (`_slot_bytes`). Its harness is
-   `native/core/python/devcurve_check.py`'s rounds with the mode's own pieces (`use_mode`; `bubble_check.py`).
-   A mode whose stages a Setting turns on or off (the Oscilloscope's Glow: D17 choice E) names its program variants in
+   A mode with more than its one fragment pass (targets, streams, its own vertex stages: Bubble) names its program in
    `GENERIC_MODE_PROGRAM_VARIANTS` (`(the variant of a snapshot, variant -> {"passes", "targets", "streams",
-   "unread"?})`): the route builds the variant's program at the bind and again only at the Settings edge that changes
-   it. One record serves every variant: a variant that leaves a stage out names the record fields only that stage reads
-   in `"unread"` (any other record field no pass reads is refused). Its harness is `oscilloscope_check.py`.
+   "unread"?})`) and its explicit-size targets in `GENERIC_MODE_TARGET_SIZES` (`(snapshot, settings) -> {target:
+   size}`): the route sends the program with the first settings, then each size through `NativeMode.target_size` only
+   when it changes (never per frame), and its stream slot is whole 4096-byte steps of its record (`_slot_bytes`). Its
+   harness is `native/core/python/devcurve_check.py`'s rounds with the mode's own pieces (`use_mode`;
+   `bubble_check.py`). What a Setting turns on or off (the Oscilloscope's Glow: D17 choice E) is the variant: the route
+   builds its program at the bind and again only at the Settings edge that changes it. One record serves every variant:
+   a variant that leaves a stage out names the record fields only that stage reads in `"unread"` (any other record field
+   no pass reads is refused). Its harness is `oscilloscope_check.py`.
 
 ### Samplers and textures (N4.a; decision D13 in `Native_Core_P3_Decisions.md`)
 

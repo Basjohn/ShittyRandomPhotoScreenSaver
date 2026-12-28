@@ -1,4 +1,4 @@
-// The one door every pipeline of the core goes through (ABI 92; Docs/Tasks/Design/Shader_Preparation.md, "What the core
+// The one door every pipeline of the core goes through (ABI 92; Docs/Architecture/Shader_Preparation.md, "What the core
 // gives"): the only file that makes a QRhi pipeline or calls vkCreateGraphicsPipelines, and the only one that creates
 // one (a test over the source holds it). So whatever the core asks a driver for is known here, once: as a recipe with
 // its key (pipeline_recipe.h), how long it took, and who asked.

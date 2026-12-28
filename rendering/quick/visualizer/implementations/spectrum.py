@@ -219,17 +219,17 @@ def compute_quick_spectrum_layout(
 #: The members the native core computes per frame from the record (``kSpectrumFrameMembers`` in
 #: ``native/core/src/spectrum.cpp``); every other member of SpectrumDraw is a setting (``spectrum_settings_values``).
 SPECTRUM_FRAME_MEMBERS = ("u_bars", "u_peaks", "u_bar_count", "u_bars_left", "u_bar_width_px", "u_bar_gap_px",
-                          "u_bar_span_px", "u_rainbow_hue_offset", "u_ghost_hue_offset", "u_time", "u_playing")
+                          "u_bar_span_px", "u_rainbow_hue_offset", "u_ghost_hue_offset", "u_time")
 
 
-def spectrum_settings_values(logical, presentation, *, item_size: Sequence[float], oriented_size: Sequence[float],
-                             content_rotation_quarters: int, content_rect: Sequence[float],
+def spectrum_settings_values(logical, presentation, *, oriented_size: Sequence[float],
+                             content_rect: Sequence[float],
                              item_from_window: Sequence[float], window_from_target: Sequence[float],
                              target_px: Sequence[float]) -> dict[str, object]:
     """Every SpectrumDraw member that comes from Settings or the card, by name: the values the native core packs by
     reflected name (N2.5's standing port rule; ``native/core/src/program_blocks.h``). ``presentation`` is the drawn one (the snapshot's);
-    the placement (``item_from_window`` rows x then y, ``window_from_target``, ``target_px``) and the item's sizes
-    are the card's. uMatrix is the Python quad's (zeros: the core draws its own triangle)."""
+    the placement (``item_from_window`` rows x then y, ``window_from_target``, ``target_px``) and the item's
+    size are the card's."""
     mode_state = logical.mode_state
     style = read_style(logical.common.style)
     inputs = _read_per_frame_parameters(mode_state.parameters)
@@ -238,14 +238,7 @@ def spectrum_settings_values(logical, presentation, *, item_size: Sequence[float
                                            viewport_extent=presentation.logical_viewport_extent,
                                            visual_scale=scale, bar_count=1, bar_gap=style["bar_gap"])
     values: dict[str, object] = {
-        "uMatrix": (0.0,) * 16,
-        "uItemSize": tuple(float(v) for v in item_size),
-        "uContentRotationQuarters": int(content_rotation_quarters),
         "u_resolution": tuple(float(v) for v in oriented_size),
-        "u_dpr": presentation.dpr,
-        "u_viewport_origin_px": (0.0, 0.0),
-        "u_quick_item_coords": 1,
-        "u_item_from_frag": 1,
         "u_item_from_frag_x": tuple(item_from_window[:3]),
         "u_item_from_frag_y": tuple(item_from_window[3:6]),
         "u_window_from_target_x": tuple(window_from_target[:3]),

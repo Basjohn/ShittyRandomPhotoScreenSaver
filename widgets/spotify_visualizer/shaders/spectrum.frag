@@ -3,35 +3,18 @@
 // pixel comes from fragPixel, never raw gl_FragCoord, so both renderers read it in their target's row convention.
 #define SRPSS_CONVENTIONS_FRAGMENT
 //@srpss_conventions
-layout(location = 0) in vec2 v_uv;
 layout(location = 0) out vec4 fragColor;
 
-// Spectrum's pass block (N1.6): every value the renderer sets, one std140 block at the pass-block binding
-// (SCENE3D_PASS_BLOCK_BINDING). The quad's vertex stage declares the same block, taken from this file
-// (rendering.quick.visualizer.implementations.spectrum), and the renderer packs it from this declaration
-// (rendering.gl_programs.portable.block_layout_from_glsl), so the stages and the packing never disagree.
+// Spectrum's pass block (N1.6): every value the core fills, by name, one std140 block at the pass-block binding.
+// rendering.quick.visualizer.implementations.spectrum reads its members from here.
 layout(std140, binding = 18) uniform SpectrumDraw {
-    mat4 uMatrix;                 // the quad: Qt's item matrix
-    vec2 uItemSize;
-    int uContentRotationQuarters;
-    vec2 u_resolution;            // logical size in QWidget coordinates
-    float u_dpr;                  // device pixel ratio of the backing FBO
-    // Framebuffer-pixel origin of this visualizer's viewport. The fragment's pixel is WINDOW space, so when the compositor
-    // draws the visualizer into the whole-display framebuffer at a non-zero viewport origin the raw value is not
-    // card-local. Subtracting this origin restores card-local pixels. A card-sized, origin-zero target passes (0, 0).
-    vec2 u_viewport_origin_px;
-    // Qt Quick uses interpolated item-local coordinates. The old compositor keeps the framebuffer-coordinate branch
-    // until Phase-I deletion.
-    int u_quick_item_coords;
-    // 1: item-local coordinates from the fragment's pixel (fragPixel) through the item's affine map (rows x and y of a
-    // 2 x 3 matrix, resolved by the renderer from its matrix, viewport and rotation, R-197). One continuous coordinate
-    // over the whole full-field quad: the interpolated v_uv is rounded differently in its two triangles, so a bar edge
-    // on a pixel centre stepped by a pixel along their shared diagonal. 0: the interpolated v_uv (a matrix that is not
-    // affine). The rows map the WINDOW's pixel: a target that is not the window (the native core's composite) first
+    vec2 u_resolution;            // the item's logical size in the content's orientation
+    // Item-local coordinates from the fragment's pixel (fragPixel) through the item's affine map (rows x and y of a
+    // 2 x 3 matrix, resolved from its matrix, viewport and rotation, R-197): one continuous coordinate over the whole
+    // target, where one interpolated over triangles rounds differently in each and a bar edge on a pixel centre steps
+    // by a pixel. The rows map the WINDOW's pixel: a target that is not the window (the core's composite) first
     // rebuilds it through u_window_from_target (whole-pixel offsets and a sign: exact), so the bar, cap and peak
-    // arithmetic runs in the Python renderer's own space and precision (N2.5). The Python renderer's target is the
-    // window: identity rows.
-    int u_item_from_frag;
+    // arithmetic runs in one space and precision (N2.5).
     vec3 u_item_from_frag_x;
     vec3 u_item_from_frag_y;
     vec3 u_window_from_target_x;
@@ -46,7 +29,6 @@ layout(std140, binding = 18) uniform SpectrumDraw {
     vec4 u_fill_color;
     vec4 u_border_color;
     float u_fade;
-    int u_playing;
     float u_ghost_alpha;
     float u_bar_height_scale;     // visual boost for taller cards (1.0 = default height)
     int u_single_piece;           // 1 = solid bars (no segment gaps)
@@ -513,8 +495,7 @@ float spectrum_rim_alpha_at(float left_dist_px, float right_dist_px, float top_d
     if (glow_strength <= 0.001) return 0.0;
     // Thresholds sized so bars of 8-15px width get a clearly
     // visible tinted band (roughly the outer 40-60% of the bar).
-    float authored_scale = (u_quick_item_coords == 1)
-        ? max(u_visual_scale, 0.01) : 1.0;
+    float authored_scale = max(u_visual_scale, 0.01);
     // A rim, never a recolour: at most 30% of the bar's width in from each side (37 bars at card size are ~11 px
     // wide, so any intensity above ~0.3 used to tint the whole bar).
     float spread = min((3.0 + glow_strength * 4.0) * authored_scale, max(0.3 * u_bar_width_px, authored_scale));
@@ -605,34 +586,15 @@ void main() {
     // every discarded corner pixel (N2.5 rule (b)). The prologue computes the geometry the derivatives read for every
     // pixel, in the bar field or not (array reads clamped); the discards after it are the original tests, in order.
     // tests/test_shader_derivatives.py refuses a derivative after a discard or a return in main.
-    float width = u_resolution.x;
-    float height = u_resolution.y;
-
-    // Derive logical fragment coordinates from the physical framebuffer
-    // position. QOpenGLWidget renders into a device-pixel-scaled FBO, so we
-    // map the fragment's pixel (physical) back into QWidget logical space using the
-    // current device pixel ratio.
-    vec2 fragCoord;
-    if (u_quick_item_coords == 1 && u_item_from_frag == 1) {
-        vec3 target = vec3(fragPixel(u_target_px), 1.0);
-        vec3 window = vec3(dot(u_window_from_target_x, target), dot(u_window_from_target_y, target), 1.0);
-        fragCoord = vec2(dot(u_item_from_frag_x, window), dot(u_item_from_frag_y, window));
-    } else if (u_quick_item_coords == 1) {
-        fragCoord = v_uv * u_resolution;
-    } else {
-        float dpr = (u_dpr <= 0.0) ? 1.0 : u_dpr;
-        float fb_height = height * dpr;
-        vec2 localFrag = fragPixel(u_target_px) - u_viewport_origin_px;
-        fragCoord = vec2(localFrag.x / dpr, (fb_height - localFrag.y) / dpr);
-    }
+    vec3 target = vec3(fragPixel(u_target_px), 1.0);
+    vec3 window = vec3(dot(u_window_from_target_x, target), dot(u_window_from_target_y, target), 1.0);
+    vec2 fragCoord = vec2(dot(u_item_from_frag_x, window), dot(u_item_from_frag_y, window));
     g_px_x = max(abs(dFdx(fragCoord.x)) + abs(dFdy(fragCoord.x)), 1e-4);
     g_px_y = max(abs(dFdx(fragCoord.y)) + abs(dFdy(fragCoord.y)), 1e-4);
 
     // ========== SPECTRUM MODE ==========
-    float authored_scale = (u_quick_item_coords == 1)
-        ? max(u_visual_scale, 0.01) : 1.0;
-    vec4 content_rect = (u_quick_item_coords == 1)
-        ? u_content_rect : vec4(0.0, 0.0, width, height);
+    float authored_scale = max(u_visual_scale, 0.01);
+    vec4 content_rect = u_content_rect;
     float margin_y = 6.0 * authored_scale;
     float gap = u_bar_gap_px;
     float seg_gap = 1.0 * authored_scale;
@@ -719,7 +681,7 @@ void main() {
     if (u_fade <= 0.0 || u_bar_count <= 0 || u_segments <= 0) {
         discard;
     }
-    if (width <= 0.0 || height <= 0.0) {
+    if (u_resolution.x <= 0.0 || u_resolution.y <= 0.0) {
         discard;
     }
     if (inner_height <= 0.0) {

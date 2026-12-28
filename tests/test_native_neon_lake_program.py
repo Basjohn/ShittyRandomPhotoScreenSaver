@@ -375,7 +375,6 @@ def test_a_mode_change_removes_what_the_previous_mode_sent_and_a_mode_returned_t
     monkeypatch.setattr(route, "GENERIC_MODE_RESOURCES", {"shockwave_grid": resources, "waveform_ribbon": waveform})
     monkeypatch.setattr(route, "GENERIC_MODE_PROGRAM_VARIANTS", {
         mode: (lambda _s: 0, built) for mode in ("shockwave_grid", "waveform_ribbon", "extruded_bubble")})
-    monkeypatch.setattr(route, "GENERIC_MODE_PROGRAMS", {})
     monkeypatch.setattr(route, "GENERIC_MODE_TARGET_SIZES", {})
     monkeypatch.setattr(program_values, "mode_fragment_pack", lambda _mode: b"pack")
     content = route._ModeContent.__new__(route._ModeContent)

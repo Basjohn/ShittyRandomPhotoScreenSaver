@@ -14,7 +14,7 @@
 // - From the card as shown (SpectrumPresentation): resolved by Python on the GUI thread
 //   (rendering/native/spectrum.py) from the ResolvedVisualizerPresentation and the composite's geometry, handed over as
 //   plain values. The maps from the target's pixel to the window's (u_window_from_target) and from the window's pixel
-//   to the item's oriented logical coordinate (u_item_from_frag, the Python renderer's own float32 rows) are two of
+//   to the item's oriented logical coordinate (u_item_from_frag_x and _y, float32 rows) are two of
 //   them: the target is the card's drawn rect on whole device pixels, in the content's orientation.
 //
 // The stream (SpectrumSource) is the shared StreamSource (stream_source.h: bound by name, read at the item's sync on the
@@ -56,7 +56,7 @@ struct SpectrumPresentation
     bool expanded = false;          // expanded_display
     // The pixel arithmetic runs in the Python renderer's own space and precision (N2.5 rule (a), lead 14 Nov): the
     // target's pixel is first rebuilt as the window's (u_window_from_target: exact, whole-pixel offsets and a sign),
-    // then mapped by the Python renderer's own rows (u_item_from_frag, from Qt's float32 item matrix).
+    // then mapped by the Python renderer's own rows (u_item_from_frag_x and _y, from Qt's float32 item matrix).
     double windowFromTarget[6] = {};// rows x, y of the target pixel (fragPixel) to the window's pixel (y up)
     double itemFromWindow[6] = {};  // rows x, y of the window's pixel to the oriented item coordinate
     double targetSize[2] = {};      // the target's pixels (fragPixel's target)

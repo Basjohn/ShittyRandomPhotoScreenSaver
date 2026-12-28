@@ -36,7 +36,7 @@ void upscalerForgetDevices();
 QJsonObject upscalerFacts(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
                           void *getDeviceProcAddr, const QString &moduleDir);
 
-// A harness's GPU bench (19 Dec; Docs/Guides/Upscalers_DLSS_FSR.md stage 2): each built-in upscaler at each quality
+// A harness's GPU bench (19 Dec; Docs/Guides/Upscalers_DLSS_FSR.md): each built-in upscaler at each quality
 // mode, upscaling synthetic inputs (colour RGBA16F, depth R32F, motion RG16F at the method's render size) to an
 // RGBA16F output of outWidth x outHeight; per mode the render size, the creation's CPU time and the evaluate's GPU
 // time over `frames` evaluations, one at a time (median, p90, min after a warm-up). Its own command pool, fence and

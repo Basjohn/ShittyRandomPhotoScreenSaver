@@ -1,4 +1,4 @@
-// The render thread's frame phases stamped in C++ (ABI 81; Small_Changes 2.2): a frame trace's Python slots on Qt
+// The render thread's frame phases stamped in C++ (ABI 81): a frame trace's Python slots on Qt
 // Quick's frame signals need the GIL, so a GPU or driver block and a Python thread holding the GIL looked the same in a
 // trace. While stamping is on (a frame trace asks for it; nothing is connected otherwise), the frame driver's direct
 // connections stamp each phase here, on the render thread, before any Python slot on the same signal runs (they are

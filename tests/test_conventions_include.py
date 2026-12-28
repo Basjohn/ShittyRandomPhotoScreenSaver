@@ -542,13 +542,12 @@ def _converted_sources() -> dict[str, str]:
     return {"fog march": fog_march_source(), "fog composite": FOG_COMPOSITE_FRAGMENT,
             "Extruded Bubble shafts": SHAFT_FRAGMENT,
             "Extruded Spectrum bars": EXTRUDED_FRAGMENT_SOURCE, "Sphere voxels": sphere_voxel._FRAGMENT_SOURCE,
-            **{name: compose_shader_source(shaders / name) for name in ("bubble.frag", "devcurve.frag",
-                                                                         "oscilloscope.frag", "spectrum.frag")}}
+            **{name: compose_shader_source(shaders / name) for name in ("bubble.frag", "spectrum.frag")}}
 
 
 def test_the_per_pixel_seeds_read_the_pixel_through_the_include():
-    """The hash seeds (the fog march's step jitter, the fog edge's filament noise, the shafts' jitter), the mirrored faces' backdrop uv (Extruded Spectrum, Sphere) and the 2D shaders' framebuffer
-    branch read the fragment's pixel through ``fragPixel``, so each is the same texel on every backend: outside the
+    """The hash seeds (the fog march's step jitter, the fog edge's filament noise, the shafts' jitter), the mirrored faces' backdrop uv (Extruded Spectrum, Sphere), Spectrum's
+    coordinate and Bubble's tile read the fragment's pixel through ``fragPixel``, so each is the same texel on every backend: outside the
     include's own text no source reads ``gl_FragCoord``. (Drawn identity on OpenGL: ``tools/conventions_identity.py``
     record/compare and pairs, N1.4's evidence.)"""
     for name, source in _converted_sources().items():
