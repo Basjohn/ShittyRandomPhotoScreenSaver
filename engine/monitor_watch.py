@@ -5,10 +5,12 @@ the same facts in its place. So every signal only asks for one look, ``SETTLE_MS
 decides (``Docs/Contracts.md``, "Runtime replacement and monitor topology"):
 
 * nothing changed: after a resume the windows are put back where they belong;
-* only monitors SRPSS is not shown on changed: the running displays stay (``DisplayManager.displays_kept``);
+* every display it is shown on is still the same, also where another monitor came or went, or the desktop moved it or
+  made it primary: the running displays stay (``DisplayManager.displays_kept``);
 * anything else: the engine rebuilds the generation (``DisplayManager.monitors_changed``).
 
-A display SRPSS is shown on that is gone is told at once and again by the look (``DisplayManager.display_lost``).
+A display SRPSS is shown on that is gone is told at once, and by the look when there are fewer screens than before
+(``DisplayManager.display_lost``).
 
 ``DisplayManager`` holds the owner, a ``QObject`` under it, so its timer belongs to that generation. Nothing polls."""
 from __future__ import annotations
@@ -53,6 +55,16 @@ def _own_facts(screen: QScreen) -> tuple[str, int, int, float]:
     geometry = screen.geometry()
     return (normalize_screen_signature(get_screen_signature(screen)), int(geometry.width()), int(geometry.height()),
             _scale(screen))
+
+
+def _present_keys() -> set[str]:
+    keys = set()
+    for screen in QGuiApplication.screens():
+        try:
+            keys.add(screen_presence_key(get_screen_signature(screen)))
+        except RuntimeError:
+            pass                                    # deleted by Qt under our hands: it is not there
+    return keys
 
 
 def _current_signature() -> tuple[tuple[object, ...], ...]:
@@ -116,8 +128,11 @@ class MonitorWatch(QObject):
     def _follow(self, screen: QScreen) -> None:
         if any(followed is screen for followed in self._screens):
             return
-        for name in _SCREEN_SIGNALS:
-            getattr(screen, name).connect(self._metrics_changed)
+        try:
+            for name in _SCREEN_SIGNALS:
+                getattr(screen, name).connect(self._metrics_changed)
+        except RuntimeError:
+            return                                  # deleted by Qt under our hands; its removal asks for a look
         self._screens.append(screen)
 
     def _let_go(self, screen: QScreen) -> None:
@@ -169,7 +184,8 @@ class MonitorWatch(QObject):
             if threads is None:
                 raise RuntimeError("no ThreadManager")
             self._is_pending = True
-            threads.single_shot(SETTLE_MS, self._look, reason)
+            if not getattr(threads.single_shot(SETTLE_MS, self._look, reason), "active", True):
+                raise RuntimeError("the timer was refused")
         except Exception:
             self._is_pending = self._has_resumed = False
             logger.warning("[DISPLAY_MANAGER][FALLBACK] A monitor change could not be followed reason=%s", reason,
@@ -199,10 +215,9 @@ class MonitorWatch(QObject):
             manager.displays_kept.emit()
             return
         if len(now) < len(before):
-            present = {screen_presence_key(get_screen_signature(screen)) for screen in QGuiApplication.screens()}
-            for key in sorted(self._shown_keys() - present):
+            for key in sorted(self._shown_keys() - _present_keys()):
                 manager.display_lost.emit(key)
-        logger.info("[DISPLAY_MANAGER] Monitors changed reason=%s before=%s now=%s displays_without_their_screen=%s",
+        logger.info("[DISPLAY_MANAGER] Monitors changed reason=%s before=%s now=%s binding_loss_screens=%s",
                     reason, before, now, unbound)
         manager.monitors_changed.emit(len(now))
 

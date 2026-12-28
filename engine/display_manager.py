@@ -3427,7 +3427,7 @@ class DisplayManager(QObject):
         session (6B-1), renewed at the return unless a pause still holds it
         (``QuickDisplayVisualizerOwner.set_display_power``); the widgets' work
         stops as under a pause (``_project_widget_work_held``). Topology stays
-        with the monitor reconciler: this neither hides, rebinds nor rebuilds
+        with ``engine.monitor_watch``: this neither hides, rebinds nor rebuilds
         anything, and a unit or owner built while off inherits the state.
         Returns how many consumers changed.
         """

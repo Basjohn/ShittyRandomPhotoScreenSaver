@@ -1002,8 +1002,8 @@ counts as on). It is event-driven, coalesces each event-loop turn to its latest 
 While off: rotation stops, each display runtime snaps an in-flight transition to its destination and suspends transition
 frames, the Visualizer's session ends as under a pause (no cadence, capture or helper process; its card is hidden, so
 the return has nothing to cut), and the shared clock ticker stops. Windows stay visible and bound (wake input must reach
-them), and topology stays with the monitor reconciler; a generation built while off starts paused. Hidden work stops as
-it does under a pause (`PauseState.work_held`, one rule for both): every widget provider but Media, the RSS wallpaper
+them), and topology stays with `engine/monitor_watch.py`; a generation built while off starts paused. Hidden work stops
+as it does under a pause (`PauseState.work_held`, one rule for both): every widget provider but Media, the RSS wallpaper
 refresh and Media's reconcile; Media's own events still arrive, and a content change still renders one frame. On: the
 Visualizer opens a fresh session and fades in (under a pause it shows one frame, then parks), rotation restarts from a
 full interval, and the hidden work catches up once unless a pause still holds it. Detail:

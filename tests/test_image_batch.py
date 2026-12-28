@@ -104,6 +104,28 @@ def test_a_running_transition_is_never_cut_short_by_a_newer_picture(two):
     assert manager.displays[0].request is running
 
 
+def test_a_batch_that_is_open_waits_for_the_screens_it_is_told_of_later(two):
+    manager, _told = two
+    manager.set_transition_work_pending(True, screen_index=0)
+    manager.set_transition_work_pending(True, screen_index=1)
+    _show(manager, 0, "first")
+    assert manager.has_transition_work_pending()
+    _show(manager, 1, "first")
+    assert not manager.has_transition_work_pending()
+
+
+def test_cleared_displays_take_a_new_picture(two):
+    manager, _told = two
+    for display in manager.displays:
+        display.clear = lambda display=display: setattr(display, "shown", None)
+    manager.set_transition_work_pending(True)
+    _show(manager, 0, "first")
+    manager.clear_all()
+    assert not manager.has_transition_work_pending() and not manager.has_presented_image()
+    manager.set_transition_work_pending(True)
+    assert [_show(manager, screen, "second") for screen in (0, 1)] == ["base_published"] * 2
+
+
 def test_without_a_transition_the_shown_picture_stays(two):
     manager, told = two
     old = manager.displays[0].shown = _image("old")

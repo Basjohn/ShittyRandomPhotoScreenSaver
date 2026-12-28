@@ -3,9 +3,10 @@ done.
 
 The engine opens a batch before it takes a picture from the queue (``mark``), so a second change is refused while one is
 on its way. Every display then gets its picture (``present``): the first one directly, each later one by a transition
-that all displays share in kind, settings and direction (``resolve``) while each draws its own run from its own seeds
-(``spec_for``). A running transition always ends by itself. The batch is over when every display shows its new picture
-(``close_if_complete``), and ``DisplayManager.transition_batch_idle`` tells the engine.
+that all displays share in kind, settings and direction (``resolve``) while each draws its own run from its own seeds; a
+display that is covered or paused runs it as a Crossfade (``spec_for``). A running transition always ends by itself. The
+batch is over when every display shows its new picture (``close_if_complete``), and
+``DisplayManager.transition_batch_idle`` tells the engine.
 
 ``DisplayManager`` holds the owner. GUI thread only, but for ``is_open``: the prefetch asks for it from elsewhere."""
 from __future__ import annotations

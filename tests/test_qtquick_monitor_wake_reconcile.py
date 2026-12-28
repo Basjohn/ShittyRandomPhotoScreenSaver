@@ -336,7 +336,10 @@ def test_monitor_detection_disconnect_fences_screen_and_resume_edges(monkeypatch
     screen = _Screen("DISPLAY1", 0)
     manager, app, scheduler = _manager(monkeypatch, [screen])
 
-    # Prove a queued reconcile cannot run after the manager has been detached.
+    # Prove a queued reconcile cannot run after the manager has been detached, though it would find a change.
+    changes: list[int] = []
+    manager.monitors_changed.connect(changes.append)
+    screen.set_geometry(QRect(0, 0, 800, 600))
     screen.geometryChanged.emit(screen.geometry())
     assert len(scheduler.calls) == 1
     manager.disconnect_monitor_detection()
@@ -348,6 +351,7 @@ def test_monitor_detection_disconnect_fences_screen_and_resume_edges(monkeypatch
     assert manager.monitor_watch._has_resumed is False
 
     scheduler.run_next()
+    assert changes == []
     assert manager.monitor_watch._is_pending is False
     assert manager.monitor_watch._has_resumed is False
 
@@ -355,6 +359,38 @@ def test_monitor_detection_disconnect_fences_screen_and_resume_edges(monkeypatch
     screen.geometryChanged.emit(screen.geometry())
     app.applicationStateChanged.emit(Qt.ApplicationState.ApplicationActive)
     assert scheduler.calls == []
+
+def test_the_look_follows_a_screen_no_signal_told_of(monkeypatch):
+    first, second = _Screen("DISPLAY1", 0), _Screen("DISPLAY2", 1920)
+    manager, app, scheduler = _manager(monkeypatch, [first])
+    app.screens = [first, second]
+    first.geometryChanged.emit(first.geometry())
+    scheduler.run_next()
+    second.geometryChanged.emit(second.geometry())
+    assert len(scheduler.calls) == 1
+    manager.disconnect_monitor_detection()
+
+
+def test_a_screen_qt_deletes_under_the_look_is_a_lost_one_and_a_refused_timer_ends_nothing(monkeypatch):
+    kept, gone = _Screen("DISPLAY1", 0), _Screen("DISPLAY2", 1920)
+    manager, app, scheduler = _manager(monkeypatch, [kept, gone, _Screen("DISPLAY3", 3840)])
+    changes: list[int] = []
+    manager.monitors_changed.connect(changes.append)
+
+    def deleted():
+        raise RuntimeError("Internal C++ object already deleted.")
+
+    gone.geometry = gone.serialNumber = gone.name = deleted
+    app.screens = [kept, gone]
+    refused = SimpleNamespace(single_shot=lambda *_args: SimpleNamespace(active=False))
+    manager._thread_manager, scheduler = refused, manager._thread_manager
+    kept.geometryChanged.emit(kept.geometry())
+    manager._thread_manager = scheduler
+    kept.geometryChanged.emit(kept.geometry())      # the next signal asks again
+    scheduler.run_next()
+    assert changes == [2]
+    manager.disconnect_monitor_detection()
+
 
 def test_distinct_settled_wake_topologies_reconcile_independently(monkeypatch):
     """A later genuinely different screen set must not be hidden by burst coalescing."""
