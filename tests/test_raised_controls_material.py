@@ -1,5 +1,5 @@
 """Buttons, tabs, folding heads and a chosen segment carry the theme's material in their own fill (operator, 28 Dec: "a
-dense readable one"). The words on them stand on the theme's plain colour, in every shipped theme."""
+dense readable one"), and no gloss ("makes them look cheap"). Their words lose nothing by it, in any shipped theme."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -8,7 +8,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
 
-from ui.settings_theme_qss import RAISED, WORDS_FROM, WORDS_TO, raised_stops, render_qss_raised, render_qss_rgba255
+from ui.settings_theme_qss import RAISED, raised_stops, render_qss_raised, render_qss_rgba255
 from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, Rgba
 from ui.theme_semantics import relative_luminance
 
@@ -31,38 +31,38 @@ def _at(stops, place):
 
 
 @pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)
-def test_what_would_cost_the_words_contrast_stays_off_them(theme):
+def test_it_has_no_light_and_costs_the_words_nothing(theme):
     for role in FILLS:
         fill = theme.color(role)
         stops = raised_stops(theme.backdrop.mode, fill)
         if theme.backdrop.mode == "off":
             assert stops == ((0.0, fill),)
             continue
-        solid = Rgba(*fill.as_tuple()[:3])
-        for place in (WORDS_FROM, .5, WORDS_TO):
-            there = Rgba(*_at(stops, place).as_tuple()[:3])
-            if relative_luminance(solid) < .4:                      # light words: never on something lighter
-                assert relative_luminance(there) <= relative_luminance(solid) + .002, (role, place)
-            elif fill.a == 255 and .2126 * fill.r + .7152 * fill.g + .0722 * fill.b > 128:
-                assert there == solid, (role, place)                # dark words: never on something darker
+        assert stops[0][1] == fill and relative_luminance(_solid(stops[-1][1])) <= relative_luminance(_solid(fill)), role
+        if .2126 * fill.r + .7152 * fill.g + .0722 * fill.b > 128:              # dark words: nothing deeper behind them
+            assert all(_at(stops, place) == fill for place in (.3, .5, .7)), role
 
 
-def test_the_light_comes_from_the_upper_left_and_a_flat_theme_stays_flat():
+def _solid(color):
+    return Rgba(*color.as_tuple()[:3])
+
+
+def test_it_grows_deeper_toward_the_foot_and_a_flat_theme_stays_flat():
     grey = Rgba(90, 90, 90, 200)
-    for mode, (sheen, shade) in RAISED.items():
+    for mode, depth in RAISED.items():
         text, stops = render_qss_raised(mode, grey), raised_stops(mode, grey)
-        if not (sheen or shade):
+        if not depth:
             assert text == render_qss_rgba255(grey)
             continue
-        assert text.startswith("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 ")
-        assert stops[0][1].r > grey.r > stops[-1][1].r and stops[0][1].a >= grey.a <= stops[-1][1].a
+        assert text.startswith("qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 ")
+        assert stops[-1][1].r < grey.r and stops[-1][1].a >= grey.a
 
 
 def test_a_chosen_segment_is_drawn_with_it(qt_app):
     from ui.settings_theme_runtime import get_active_settings_theme
     from ui.widgets.segmented_choice import SegmentedChoice
 
-    if not RAISED[get_active_settings_theme().backdrop.mode][0]:
+    if not RAISED[get_active_settings_theme().backdrop.mode]:
         pytest.skip("the active theme has no material")
     choice = SegmentedChoice([("One", "one"), ("Two", "two")])
     try:
@@ -70,7 +70,7 @@ def test_a_chosen_segment_is_drawn_with_it(qt_app):
         image = QImage(choice.size(), QImage.Format.Format_ARGB32_Premultiplied)
         image.fill(Qt.GlobalColor.transparent)
         choice.render(image)
-        light = [image.pixelColor(x, y).lightness() for x, y in ((14, 6), (150, 27))]
+        light = [image.pixelColor(x, y).lightness() for x, y in ((40, 6), (40, 30))]
         assert light[0] > light[1]
     finally:
         choice.deleteLater()

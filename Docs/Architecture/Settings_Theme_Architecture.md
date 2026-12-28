@@ -91,9 +91,10 @@ composition still requires its own evidence; QWidget captures cannot certify Stu
 named-area crops at 3× or greater in both bordered/borderless modes over both dark and bright wallpapers before claiming
 the change accepted. Preserve the existing capture/display holds.
 
-**A raised control carries the material in its own fill:** buttons, tabs, folding headings and the chosen segment have
-light at the upper left and shade at the lower right (`raised_stops`, `ui/settings_theme_qss.py`), by the theme's
-material and at no cost, since nothing more is drawn. What would cost its words contrast stays off them.
+**A raised control carries the material in its own fill:** buttons, tabs, folding headings and the chosen segment grow
+deeper toward their foot, in their own tone and by the theme's material (`raised_stops`, `ui/settings_theme_qss.py`).
+Nothing more is drawn, so it costs nothing. **No light lies on them:** a highlight on something this small reads as
+gloss (operator, 28 Dec: "makes them look cheap").
 
 **A slider can be seen in every theme:** its fill and its handle's edge are moved toward the panel's edge colour by the
 least that brings them to 2.4 and 3 to 1 (`_sliders_in_sight`, `ui/settings_surface_composition.py`); a slider that is

@@ -125,7 +125,7 @@ def raised_brush(fill: QColor) -> QBrush:
     stops = raised_stops(get_active_settings_theme().backdrop.mode, Rgba(*fill.getRgb()))
     if len(stops) == 1:
         return QBrush(fill)
-    across = QLinearGradient(0.0, 0.0, 1.0, 1.0)
+    across = QLinearGradient(0.0, 0.0, 0.0, 1.0)
     across.setCoordinateMode(QLinearGradient.CoordinateMode.ObjectMode)
     for place, color in stops:
         across.setColorAt(place, QColor(*color.as_tuple()))

@@ -25,30 +25,23 @@ def render_qss_color(value: Rgba) -> str:
     return render_qss_rgba255(value)
 
 
-#: How much light a raised control's fill has at its upper left corner and how much shade at its lower right one, by the
-#: theme's material. Its fill is dense and carries words, so this lies in the fill itself: no second thing is drawn. What
-#: would cost the words contrast stays off them, the light under light words and the shade under dark ones: they stand
-#: between these two places on the way across.
-RAISED = {"glass": (.20, .26), "acrylic": (.16, .22), "frosted": (.13, .16), "mica": (.10, .18), "smoked": (.12, .26),
-          "off": (0.0, 0.0)}
-WORDS_FROM, WORDS_TO = .3, .7
+#: How much deeper a raised control's fill is at its foot, by the theme's material. Its fill is dense and carries words, so
+#: this lies in the fill itself: nothing more is drawn. It has no light on it: a highlight on something this small reads as
+#: gloss and looks cheap (operator, 28 Dec).
+RAISED = {"glass": .26, "acrylic": .22, "frosted": .16, "mica": .20, "smoked": .26, "off": 0.0}
 
 
 def raised_stops(mode: str, fill: Rgba) -> tuple[tuple[float, Rgba], ...]:
-    """``fill`` as a control raised in ``mode``'s material has it from its upper left corner (0) to its lower right (1).
-    A pale fill has no light to gain and needs less shade to show it."""
-    sheen, shade = RAISED.get(mode, RAISED["off"])
-    if not (sheen or shade):
+    """``fill`` as a control raised in ``mode``'s material has it from its top (0) to its foot (1): itself as far as its
+    words go, then deeper. A pale fill shows it with less, and its dark words must not lose by it."""
+    depth = RAISED.get(mode, 0.0)
+    if not depth:
         return ((0.0, fill),)
     pale = (.2126 * fill.r + .7152 * fill.g + .0722 * fill.b) / 255
-
-    def laid(tone: int, share: float) -> Rgba:
-        cover = 1 - (1 - fill.a / 255) * (1 - share)
-        return fill if cover == 0.0 else Rgba(*(round((channel * fill.a / 255 * (1 - share) + tone * share) / cover)
-                                                for channel in fill.as_tuple()[:3]), round(255 * cover))
-
-    return ((0.0, laid(255, sheen)), (WORDS_FROM, fill), *(((WORDS_TO, fill),) if pale > .5 else ()),
-            (1.0, laid(0, shade * (1 - .7 * pale))))
+    share = depth * (1 - .8 * pale)
+    cover = 1 - (1 - fill.a / 255) * (1 - share)
+    foot = Rgba(*(round(channel * fill.a / 255 * (1 - share) / cover) for channel in fill.as_tuple()[:3]), round(255 * cover))
+    return ((0.0, fill), (.7 if pale > .5 else .5, fill), (1.0, foot))
 
 
 def render_qss_raised(mode: str, fill: Rgba) -> str:
@@ -56,7 +49,7 @@ def render_qss_raised(mode: str, fill: Rgba) -> str:
     stops = raised_stops(mode, fill)
     if len(stops) == 1:
         return render_qss_rgba255(fill)
-    return ("qlineargradient(x1:0, y1:0, x2:1, y2:1, "
+    return ("qlineargradient(x1:0, y1:0, x2:0, y2:1, "
             + ", ".join(f"stop:{place:g} {render_qss_rgba255(color)}" for place, color in stops) + ")")
 
 
