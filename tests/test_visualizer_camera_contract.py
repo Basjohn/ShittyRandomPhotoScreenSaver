@@ -106,6 +106,21 @@ def test_freeform_modes_offer_reset_camera_on_the_card(manager, mode_id):
     assert runtime.input_controller.calls["set_framed_flight_enabled"] == (False,)   # no physical camera flight
 
 
+def test_the_camera_flies_in_the_modes_that_declare_one_and_only_while_the_view_may_move(manager):
+    from core.settings.framed_camera import spec_for_mode
+
+    flies = set()
+    for descriptor in iter_visualizer_mode_descriptors():
+        manager.own(descriptor.mode_id)
+        for admitted in (True, False):
+            runtime = SimpleNamespace(input_controller=_Recorder(), scene_controller=_Recorder())
+            manager.visualizer_view.admit_input(SimpleNamespace(runtime=runtime), admitted=admitted)
+            (enabled,) = runtime.input_controller.calls["set_framed_flight_enabled"]
+            assert enabled is (admitted and spec_for_mode(descriptor.mode_id) is not None), descriptor.mode_id
+            flies |= {descriptor.mode_id} if enabled else set()
+    assert flies
+
+
 @pytest.mark.parametrize("mode_id", FREEFORM)
 def test_reset_camera_returns_a_freeform_view_to_its_home_and_saves_it(manager, mode_id):
     from core.settings.default_contract import require_canonical_default
