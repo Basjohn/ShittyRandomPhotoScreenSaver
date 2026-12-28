@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import QPoint
-from PySide6.QtWidgets import QApplication, QGroupBox, QLabel, QScrollArea, QWidget
+from PySide6.QtWidgets import QApplication, QGroupBox, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from ui.tabs.page_frame import CAST_ROOM, PAGE_MARGIN, PageBar, build_page_frame, page_around
 from ui.widgets.nav_pill import NavPill
@@ -88,7 +88,6 @@ def test_what_holds_a_box_has_room_for_its_shadow_before_it_is_styled(qt_app):
 
 
 def test_the_words_beside_a_heading_go_where_it_goes(qt_app):
-    from PySide6.QtWidgets import QVBoxLayout
 
     from ui.tabs.shared_styles import build_bucket_toggle
 
