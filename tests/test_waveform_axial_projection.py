@@ -152,13 +152,12 @@ def test_the_culled_span_holds_every_point_drawn_in_the_frame(turn, travel, refl
 
 
 def test_each_program_takes_the_reference_in_its_own_matrixs_frame():
-    """The ribbons, their continuation, sparks and strays draw through a matrix rebased by the packet origin; the
+    """The ribbons, their continuation and strays draw through a matrix rebased by the packet origin; the
     bursts and beads through a world one (``rendering.quick.scene3d.ribbon_values``, ``waveform_plan``). Each text
     carries its frame's reference, so a ribbon and a bead beside it draw at one depth's x."""
     from rendering.gl_programs import ribbon, ribbon_bursts, waveform_beads
     packet, world = ribbon.AXIAL_CLIP_PACKET_GLSL, ribbon.AXIAL_CLIP_WORLD_GLSL
-    for text in (ribbon.RIBBON_VERTEX, ribbon.RIBBON_CONTINUOUS_VERTEX, ribbon.RIBBON_SPARK_VERTEX,
-                 ribbon.RIBBON_STRAY_VERTEX):
+    for text in (ribbon.RIBBON_VERTEX, ribbon.RIBBON_CONTINUOUS_VERTEX, ribbon.RIBBON_STRAY_VERTEX):
         assert packet in text and world not in text
     for text in (ribbon_bursts.VERTEX, waveform_beads.GLASS_VERTEX, waveform_beads.GLASS_FRAGMENT,
                  waveform_beads.HALO_VERTEX):

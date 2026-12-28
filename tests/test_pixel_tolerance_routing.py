@@ -13,7 +13,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS = ROOT / "native" / "core" / "python"
@@ -169,27 +168,6 @@ def test_backdrop_levels_rule_b_each_level_has_its_own_share(tmp_path):
     np.savez_compressed(work / "levels_opengl.npz", **unknown)
     np.savez_compressed(work / "levels_vulkan.npz", **unknown)
     assert not bp.vulkan_levels_against_opengl(work)["pass"]
-
-
-def test_backdrop_levels_rule_a_and_cards_are_judged_pixel_by_pixel():
-    bp = _harness("backdrop_pyramid_check")
-    levels = _levels(bp, lambda name: (100, 200))
-    native: dict = {}
-    for key, rows in levels.items():
-        case, name = key.rsplit("|", 1)
-        native.setdefault(case, {})[name] = rows
-    cases = list(native)
-    assert bp.judge_levels_rule_a(native, native, cases)["pass"]
-    moved = {c: {n: _shift(r) for n, r in lv.items()} for c, lv in native.items()}
-    assert not bp.judge_levels_rule_a(moved, native, cases)["pass"]          # a uniform shift
-    wild = {c: {n: (_wild(r) if n == "light" else r) for n, r in lv.items()} for c, lv in native.items()}
-    assert not bp.judge_levels_rule_a(wild, native, cases)["pass"]
-    # Cards: OpenGL native against today's is exact; the Vulkan cards' one-level pixels are capped per material.
-    regions = {"dark": {m: _card() for m in bp.MATERIALS}}
-    assert bp.judge_cards_rule_a(regions, regions)["pass"]
-    nudged = {"dark": {m: _scatter(_card(), 1) for m in bp.MATERIALS}}
-    assert not bp.judge_cards_rule_a(nudged, regions)["pass"]
-    assert set(bp.CARD_RULE_B) == set(bp.MATERIALS)
 
 
 # ----------------------------------------------------------------------------------------------- generic mode

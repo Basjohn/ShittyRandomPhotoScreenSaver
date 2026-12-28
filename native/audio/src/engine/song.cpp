@@ -55,7 +55,7 @@ bool Song::learn(uint64_t part, const Track &track)
     parts_[i].format = track.format();
     if (i == 0)
         codec_ = track.codec();
-    asOne_ = asOne_ || track.asOne();
+    narrow_ = narrow_ || track.narrow();
     if (parts_[i].gaps != track.gaps()) {
         parts_[i].gaps = track.gaps();
         isNews = true;
@@ -134,10 +134,10 @@ CodecId Song::codec()
     return codec_;
 }
 
-bool Song::asOne()
+bool Song::narrow()
 {
     std::lock_guard lock(mutex_);
-    return asOne_;
+    return narrow_;
 }
 
 Format Song::format()

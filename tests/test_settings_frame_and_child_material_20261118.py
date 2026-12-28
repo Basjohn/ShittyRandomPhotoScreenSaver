@@ -33,7 +33,8 @@ def test_header_and_transport_accept_all_explicit_materials_and_legacy_values() 
         assert bar({"global": {"media_controls_surface_mode": value}}) == value
     assert header({}) == "inherit"
     assert header({"global": {"header_surface_mode": "theme"}}) == "inherit"
-    assert bar({"media": {"controls_surface_material": "flat"}}) == "normal"
+    assert bar({"global": {"media_controls_surface_mode": "flat"}}) == "normal"
+    assert bar({}) == "inherit"
     assert bar({"global": {"media_controls_surface_mode": "theme"}}) == "inherit"
     assert bar({"global": {"media_controls_surface_mode": "unrecognised"}}) == "inherit"
 

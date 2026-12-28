@@ -89,22 +89,23 @@ def test_a_slow_gradient_keeps_its_level_without_contour_bands(qt_app):
 
 
 def test_every_overlay_glow_composite_dithers_its_smooth_light_and_nothing_else():
-    from tools.gl_reference import target
+    from pathlib import Path
 
-    sources = [target._COMPOSITE_OVERLAY_BLOOM_FRAGMENT, target._COMPOSITE_OVERLAY_BLOOM_SAMPLES_FRAGMENT,
-               target._COMPOSITE_OVERLAY_SHAFTS_FRAGMENT, target._COMPOSITE_OVERLAY_SHAFTS_SAMPLES_FRAGMENT]
-    sources += [target._ORIENTED_COMPOSITES[source] for source in list(sources)]
-    for source in sources:
-        body = source.split("vec4 sceneOverlayBloom(", 1)[1]
-        assert "sceneOutputDither(texel)" in body
-        # Gated on light: an HDR scene's own (a pale floor stepped too), else the glow added, so a pixel without
-        # either (a photograph, the empty card) stays exact.
-        gate = body.split("sceneOutputDither(texel)", 1)[0].rsplit("\n", 1)[-1]
-        assert "smoothLight" in gate and "SCENE_DITHER_FLOOR" in gate
-        assert "vec3 smoothLight = uHdrExposure > 0.0 ? light : glow;" in body
-        # The shafts join the glow before the gate, so they are dithered too.
-        if "uShafts" in source:
-            assert body.index("uShaftColour") < body.index("sceneOutputDither(texel)")
+    from rendering.gl_programs import scene3d
+
+    shaders = Path(__file__).resolve().parents[1] / "native" / "core" / "shaders"
+    names = sorted(p.name for p in shaders.glob("composite_overlay_*.frag") if "sceneOutputDither" in p.read_text(encoding="utf-8"))
+    assert {"composite_overlay_glow.frag", "composite_overlay_shafts.frag", "composite_overlay_shafts_alone.frag"} <= set(names)
+    for name in names:
+        source = (shaders / name).read_text(encoding="utf-8")
+        # The product's one step and its floor, and gated on light: a pixel without any (a photograph, the empty card)
+        # stays exact.
+        assert f"const float SCENE_DITHER_FLOOR = {scene3d.SCENE_DITHER_STEP / 4.0:.9f};" in source, name
+        assert f"(a + b - 1.0) * {scene3d.SCENE_DITHER_STEP:.9f};" in source, name
+        gate = source[source.rindex("if (", 0, source.rindex("sceneOutputDither(")):source.rindex("sceneOutputDither(")]
+        assert "smoothLight" in gate and "SCENE_DITHER_FLOOR" in gate, name
+        if "uShafts" in source:                      # the shafts join the glow before the gate
+            assert source.rindex("u_shaft_colour") < source.rindex("sceneOutputDither("), name
 
 
 def test_the_neon_sky_dithers_its_background_gradient():

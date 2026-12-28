@@ -154,6 +154,15 @@ def test_a_file_that_cannot_be_played_says_why(core, tmp_path):
     assert found["fault"] and found["loudness"] is not None and np.frombuffer(found["waveform"], np.int8)[:16].all()
 
 
+def test_every_song_says_by_which_way_it_was_measured_and_the_core_by_which_it_measures_now(core, tmp_path):
+    """So whoever keeps the numbers can tell the ones that are no longer true without measuring anything."""
+    now = core.runtime_info()["measured_by"]
+    assert type(now) is int and now > 1                                 # there was a way before this one
+    (tmp_path / "broken.flac").write_bytes(b"no music")
+    for file in (_wav(tmp_path / "song.wav", _music(1.0, 12)), tmp_path / "broken.flac", tmp_path / "gone.wav"):
+        assert core.Measure(str(file), places=5).run()["measured_by"] == now
+
+
 def test_it_runs_beside_everything_else_and_stops_at_once(core, tmp_path):
     """Other threads of Python run while it does, and one of them stops it."""
     file = _wav(tmp_path / "long.wav", np.tile(_music(20.0, 8), (12, 1)))

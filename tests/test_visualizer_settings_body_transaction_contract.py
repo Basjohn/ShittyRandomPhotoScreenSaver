@@ -11,7 +11,7 @@ def test_lazy_visualizer_body_factory_cleans_failed_qt_body_before_reraise(monke
     """A builder that created its container and then failed hydration has the body retired and the error re-raised."""
     from types import SimpleNamespace
 
-    from ui.tabs import widgets_tab_media as media
+    from ui.tabs import visualizers_page_settings as media
 
     mode_id = "spectrum"
     attr = media._VIS_MODE_CONTAINER_ATTR[mode_id]

@@ -206,15 +206,13 @@ def test_all_normal_creates_nothing_and_the_first_material_creates_one_owner(qt_
 
 # N5.2h: the backdrop is the core's on every backend. Its pixels (Normal exact before the first photo and when
 # parked, the material over what is beneath, following a running transition) are judged on the native route by
-# native/core/python/backdrop_pyramid_check.py (test_the_native_backdrop_rounds_pass_on_opengl below) and against
-# the Python blit on the same frames by its "blit" round; the Python blit's own pixel tests went with the switch.
+# native/core/python/backdrop_pyramid_check.py (test_the_native_backdrop_rounds_pass_on_opengl below).
 
 
 def test_the_native_backdrop_rounds_pass_on_opengl(tmp_path) -> None:
     """The check's OpenGL rounds in their own process (Qt Quick's graphics API is process-wide), hidden hosts only:
     Normal exact before the first photo and when parked, one build per change and none at rest, the cards following a
-    running transition, the owner's route native, and the native backdrop against the blit on the same frames. Needs
-    the built module (only GitHub builds it); skipped where this checkout has none."""
+    running transition, and the owner's route native. Needs the built module (only GitHub builds it); skipped where this checkout has none."""
     import json
     import os
     import subprocess
@@ -226,7 +224,7 @@ def test_the_native_backdrop_rounds_pass_on_opengl(tmp_path) -> None:
     if os.name != "nt" or not (module_dir / f"{loader.MODULE_NAME}.pyd").is_file():
         pytest.skip(f"the native core is not built in this checkout: no release/native_module/{loader.MODULE_NAME}.pyd")
     record_path = tmp_path / "child.json"
-    rounds = ("rest", "transition", "route", "blit")
+    rounds = ("rest", "transition", "route")
     env = os.environ.copy()
     env.pop("QT_QPA_PLATFORM", None)        # hidden hosts need Qt's own platform (offscreen has no GPU device)
     proc = subprocess.run(
@@ -303,14 +301,14 @@ def test_per_family_row_round_trips_and_a_page_save_keeps_unbuilt_values(qt_app,
     })
     tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "weather"})
     try:
-        combo = tab._surface_material_rows["weather"]
+        combo = tab.weather_surface_material
         assert combo.currentData() == "glass"
         combo.setCurrentIndex(combo.findData("frosted"))      # saves through the tab (debounced)
         tab.flush_pending_changes()
         widgets = settings_manager.get("widgets")
         assert widgets["weather"]["surface_material"] == "frosted"
         # The clock page was never built: its value survives the weather page's save.
-        assert "clock" not in tab._surface_material_rows
+        assert not hasattr(tab, "clock_enabled")
         assert widgets["clock"]["surface_material"] == "mica"
         assert widgets["global"]["surface_material"] == "acrylic"
         assert resolve_surface_material(widgets, "weather") == "frosted"

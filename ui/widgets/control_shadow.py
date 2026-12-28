@@ -1186,9 +1186,17 @@ def _style_scope(
     target_types: tuple[Type[QWidget], ...],
 ) -> None:
     _style_widgets(scope, target_types)
-    # Same pass, same reason: columns of boxes (never under their hint, one right edge per stacked column).
-    from ui.settings_control_columns import equalise_columns
-    equalise_columns(scope)
+    _settle_pages(scope)
+
+
+def _settle_pages(*scopes: QWidget) -> None:
+    """What a page owes as a whole, once its widgets have their style: the columns of its boxes, what its fields are called
+    and the way Tab goes."""
+    from ui.settings_control_columns import equalise_columns, outermost
+    from ui.settings_reading_order import follow_the_page
+
+    equalise_columns(*scopes)
+    follow_the_page(outermost(scopes))
 
 
 def _style_widgets(
@@ -1266,13 +1274,11 @@ class _SettingsShadowWatcher(QObject):
         watcher = weakref.ref(self)
 
         def _settle() -> None:
-            from ui.settings_control_columns import equalise_columns
-
             owner = watcher()
             if owner is None:
                 return
             due, owner._columns_due = owner._columns_due, []
-            equalise_columns(*(scope for scope in (held() for held in due) if scope is not None and isValid(scope)))
+            _settle_pages(*(scope for scope in (held() for held in due) if scope is not None and isValid(scope)))
 
         QTimer.singleShot(0, _settle)
 

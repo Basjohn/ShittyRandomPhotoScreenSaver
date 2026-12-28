@@ -69,9 +69,9 @@ def _read(gl, buffer, like):
 def test_ribbon_contact_goes_below_the_plane_only_where_the_floor_yields(qt_app):
     gl = _gl()
     from tools.gl_reference.offscreen_target import OffscreenRenderTarget
-    from tools.gl_reference.resources import MeshResources
+    from tests._gl_draw_rig import DrawRig
     from rendering.gl_programs.ribbon import _RIBBON_SURFACE_GLSL
-    target = OffscreenRenderTarget(8, 8); resources = MeshResources('floor give contact probe')
+    target = OffscreenRenderTarget(8, 8); rig = DrawRig()
     try:
         with target.current():
             source = '#version 460 core\nlayout(local_size_x=64) in;\n' + _RIBBON_SURFACE_GLSL + '''
@@ -79,7 +79,7 @@ layout(std430,binding=5) buffer Probe { vec4 points[]; };
 uniform int uCount;
 void main(){ int i=int(gl_GlobalInvocationID.x); if(i>=uCount) return; vec3 p=points[i].xyz;
 points[i]=vec4(floorContact(p),floorGiveSurface(p)); }'''
-            program = resources.compute_program('contact', source)
+            program = rig.compute_program('contact', source)
             texture, give = synthetic_field(gl)
             xs, ys, zs = np.meshgrid(np.linspace(-15., 15., 31), np.linspace(-1.5, 1.5, 31), np.linspace(-3., 3., 13), indexing='ij')
             points = np.stack((xs.ravel(), ys.ravel(), zs.ravel(), np.zeros(xs.size)), -1).astype(np.float32)
@@ -113,19 +113,19 @@ points[i]=vec4(floorContact(p),floorGiveSurface(p)); }'''
         high = points[:, 1] > 1.2
         np.testing.assert_allclose(giving[high, 1], points[high, 1], atol=1e-4)
     finally:
-        with target.current(): resources.release_resources()
+        with target.current(): rig.release()
         target.close()
 
 
 def test_yielding_floor_hit_keeps_coverage_ray_and_depth(qt_app):
     gl = _gl()
     from tools.gl_reference.offscreen_target import OffscreenRenderTarget
-    from tools.gl_reference.resources import MeshResources
+    from tests._gl_draw_rig import DrawRig
     from rendering.quick.scene3d.waveform_plan import floor_vertices
     from rendering.gl_programs.waveform_ribbon import FLOOR_WORLD_GLSL
     from tests.test_waveform_infinite_floor import probe_floor_vertex
     width, height = 160, 120
-    target = OffscreenRenderTarget(width, height); resources = MeshResources('floor give ground probe')
+    target = OffscreenRenderTarget(width, height); rig = DrawRig()
     fragment = '#version 460 core\n' + FLOOR_WORLD_GLSL + '''
 layout(std430,binding=5) writeonly buffer WorldHits { vec4 hits[]; };
 uniform float uTestWidth;
@@ -136,8 +136,8 @@ hits[int(gl_FragCoord.y)*int(uTestWidth)+int(gl_FragCoord.x)]=vec4(world,depth);
 '''
     try:
         with target.current():
-            program = resources.program('ground', probe_floor_vertex(), fragment)
-            vao, count = resources.mesh('coverage', floor_vertices(), (3,))
+            program = rig.program('ground', probe_floor_vertex(), fragment)
+            vao, count = rig.mesh('coverage', floor_vertices(), (3,))
             texture, give = synthetic_field(gl)
         view, projection, eye, lens = physical_view(camera(tilt=-1.), width/height)
         mvp = projection@view
@@ -184,7 +184,7 @@ hits[int(gl_FragCoord.y)*int(uTestWidth)+int(gl_FragCoord.x)]=vec4(world,depth);
             point = plane[..., :3]+(hits[..., :3]-plane[..., :3])*t
             assert (point[dented, 1] >= -reference_depth(point[dented, 0], point[dented, 2])-.01).all()
     finally:
-        with target.current(): resources.release_resources()
+        with target.current(): rig.release()
         target.close()
 
 

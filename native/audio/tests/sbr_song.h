@@ -7,6 +7,7 @@
 #include <complex>
 #include <optional>
 
+#include "../src/codecs/aac/sbr_places_tables.h"
 #include "../src/codecs/aac/sbr_tables.h"
 #include "aac_song.h"
 
@@ -247,9 +248,17 @@ struct DrawnSide {
     std::vector<std::vector<int>> E, Q; // as whole steps
     std::vector<std::vector<double>> EOrig, QOrig;
 };
+struct DrawnPlaces { // where one channel lies between two sides, the standard's ps_data()
+    int bands = 0, most = 0;           // how many have a level, 0: none, and all is in the middle; and how many steps there are on each side of it
+    std::vector<int> borders;          // up to which slot each envelope goes. Of a packet without levels and envelopes: its end
+    std::vector<std::vector<int>> iid; // the levels of each, as steps
+    std::vector<uint8_t> bytes;        // as it was written
+    size_t bits = 0;
+};
 struct DrawnUpper { // of one element in one packet
     bool there = false, reset = false;
-    bool spatial = false; // it could make two channels of one
+    bool spatial = false; // it can make two channels of one
+    std::optional<DrawnPlaces> places; // and says where they are
     DrawnHeader header;
     Division division;
     std::vector<DrawnSide> sides;
@@ -266,11 +275,77 @@ inline uint32_t checksum(const std::vector<uint8_t> &bytes, uint64_t from, uint6
     return sum;
 }
 
+// The levels that a difference in time is told to. They stay, as steps, under a header with more or fewer bands or finer steps: ten bands are two of
+// twenty each, and one that was not told before lies in the middle.
+struct LastLevels {
+    std::vector<int> steps = std::vector<int>(34);
+
+    std::vector<int> of(int bands) const
+    {
+        std::vector<int> all;
+        for (int b = 0; b < bands; ++b)
+            all.push_back(steps[size_t(bands == 10 ? 2 * b : b)]);
+        return all;
+    }
+    void tell(const std::vector<int> &levels) // none: the middle
+    {
+        const size_t wide = levels.size() == 10 ? 2 : 1;
+        for (size_t b = 0; b < steps.size(); ++b)
+            steps[b] = b / wide < levels.size() ? levels[b / wide] : 0;
+    }
+};
+
+// Which of the file's bands lie in band k of the filterbank, by the standard's tables for 20 and 34 of them.
+inline std::vector<int> placesIn(int k, int bands)
+{
+    if (bands == 10) {
+        std::vector<int> halves;
+        for (const int b : placesIn(k, 20))
+            halves.push_back(b / 2);
+        return halves;
+    }
+    static const std::vector<std::vector<int>> kLow20 { { 0, 1, 2, 3 }, { 4, 5 }, { 6, 7 } },
+        kLow34 { { 0, 1, 2, 3, 4, 5 }, { 6, 7, 8, 9 }, { 10, 11 }, { 12, 13 }, { 14, 15 } };
+    static const std::vector<int> kWide20 { 1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 12, 29 }, kWide34 { 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 23 };
+    const auto &low = bands == 34 ? kLow34 : kLow20;
+    if (size_t(k) < low.size())
+        return low[size_t(k)];
+    int b = low.back().back() + 1, end = int(low.size());
+    for (const int wide : bands == 34 ? kWide34 : kWide20) {
+        if (k < (end += wide))
+            break;
+        ++b;
+    }
+    return { b };
+}
+
+// Which of the file's lowest bands lie together in one of the filterbank: where each such group ends, and the next begins. If there are 34, all of
+// them are one, because the pieces that the format cuts there reach over into the next band.
+inline std::vector<int> groupEnds(int bands)
+{
+    return bands == 34 ? std::vector<int> { 17 } : bands == 20 ? std::vector<int> { 4, 6, 8 } : bands == 10 ? std::vector<int> { 2, 3, 4 } : std::vector<int>();
+}
+
+// Whether one of them has several levels. Then the format cuts that band of the filterbank into pieces, each with a level of its own, where ours has
+// the mean.
+inline bool isCut(const DrawnPlaces &places)
+{
+    for (const std::vector<int> &levels : places.iid) {
+        int first = 0;
+        for (const int end : groupEnds(places.bands)) {
+            if (std::any_of(levels.begin() + first, levels.begin() + end, [&](int level) { return level != levels[size_t(first)]; }))
+                return true;
+            first = end;
+        }
+    }
+    return false;
+}
+
 struct UpperTools {
     bool changing = false; // another header now and then
     int smoothingMode = -1, interpolFreq = -1, coupling = -1; // -1: as it is drawn
     bool flattening = true, tones = true;
-    bool gaps = false;  // some packets say nothing of the upper half
+    bool gaps = false;  // some packets say nothing of the upper half, some nothing of the two sides
     bool early = false; // some begin before the last one's end, which no encoder may write
     // Only what FFmpeg understands as we do: no header whose limits depend on a last patch that fell away, no tone that would
     // have to be known again under a new header, and no coupled pair while its sides remember other modes of the filter for
@@ -278,7 +353,25 @@ struct UpperTools {
     bool usual = false;
     bool rare = false;    // the header comes with the first packet and never again
     int second = INT_MAX; // from this packet on each one can make two channels of one: HE-AAC v2
+    // Two sides as every decoder must play them, or -1: they differ in nothing but how loud they are, a level that changes does so from
+    // one slot to the next, and the file's bands inside one of the filterbank have one level; if there are 34, all inside its lowest six,
+    // because the format cuts the lowest five into pieces that reach over into the next one. The number is that of the bands' division. Now and then
+    // a header says that there are no levels.
+    int sudden = -1;
 };
+
+// The way to a symbol's end in a book.
+inline bool wayTo(const SbrFork *book, int at, int symbol, std::string &way)
+{
+    for (const int bit : { 0, 1 }) {
+        const int next = book[at].next[bit];
+        way += bit ? '1' : '0';
+        if (next > 0 ? wayTo(book, next, symbol, way) : -next == symbol)
+            return true;
+        way.pop_back();
+    }
+    return false;
+}
 
 class UpperDrawer {
 public:
@@ -298,6 +391,7 @@ private:
         DrawnUpper now;
         if (tools_.gaps && !division_.fHigh.empty() && random_.below(6) == 0) { // the next levels cannot be told as differences to these
             before_[0] = before_[1] = {}, late_[0] = late_[1] = 0;
+            iidLost_ = true;
             return now;
         }
         now.there = true;
@@ -317,7 +411,25 @@ private:
             before_[0] = before_[1] = {};
         putSides(inside, now.sides, now.reset);
         const bool second = packet_ >= tools_.second;
-        if (second || random_.below(4) == 0) { // something we do not know
+        if (second && channels_ == 1) {
+            now.spatial = !tools_.gaps || below(6) > 0;
+            inside.put(now.spatial, 1);
+            if (now.spatial) {
+                now.places = drawPlaces();
+                const auto bytes = uint32_t((2 + now.places->bits + 7) / 8 + (tools_.usual ? 0 : random_.below(3)));
+                if (bytes > 270) { // more cannot be told: another one
+                    const test::Random random = random_;
+                    *this = before, random_ = random;
+                    return drawOne(out);
+                }
+                inside.put(std::min(bytes, 15u), 4);
+                if (bytes >= 15)
+                    inside.put(bytes - 15, 8);
+                inside.put(2, 2);
+                for (size_t i = 0; i < bytes * 8 - 2; ++i)
+                    inside.put(i < now.places->bits && ((now.places->bytes[i / 8] >> (7 - i % 8)) & 1u), 1);
+            }
+        } else if (second || random_.below(4) == 0) { // something we do not know
             const auto bytes = uint32_t(1 + random_.below(20));
             inside.put(1, 1), inside.put(std::min(bytes, 15u), 4);
             if (bytes >= 15)
@@ -357,6 +469,113 @@ private:
     };
 
     int below(int limit) { return int(random_.below(limit)); }
+
+    // Every form that it can have, though no encoder uses them all.
+    DrawnPlaces drawPlaces()
+    {
+        static constexpr int kBands[] = { 10, 20, 34 };
+        DrawnPlaces now;
+        BitWriter out;
+        const bool told = !placesTold_ || (!tools_.rare && below(tools_.sudden >= 0 && iidMode_ < 0 ? 2 : 5) == 0);
+        out.put(told, 1);
+        bool other = false; // levels of another kind than before, or the first ones
+        if (told) {
+            const bool none = tools_.sudden >= 0 ? placesTold_ && below(3) == 0 : below(8) == 0;
+            const int iid = none ? -1 : tools_.sudden >= 0 ? tools_.sudden : below(6), icc = tools_.sudden >= 0 ? tools_.sudden : below(4) ? below(6) : -1;
+            other = iid != iidMode_;
+            if (icc != iccMode_)
+                iccBefore_.clear();
+            iidMode_ = iid, iccMode_ = icc, placesMore_ = tools_.sudden < 0 && below(3) == 0, placesTold_ = true;
+            for (const int mode : { iid, icc }) {
+                out.put(mode >= 0, 1);
+                if (mode >= 0)
+                    out.put(uint64_t(mode), 3);
+            }
+            out.put(placesMore_, 1);
+        }
+        bool free = below(2) != 0;
+        int code = below(4);
+        std::vector<std::vector<int>> wanted; // the levels, where they are not drawn one by one
+        if (tools_.sudden >= 0) {
+            const auto drawn = [&] {
+                const int bands = kBands[iidMode_ % 3], most = kPlaceMost[iidMode_ >= 3];
+                std::vector<int> levels;
+                levels.resize(size_t(bands));
+                for (int k = 0; k < 64; ++k) {
+                    const int level = below(2 * most + 1) - most;
+                    for (const int b : placesIn(k, bands))
+                        levels[size_t(b)] = bands == 34 && k > 0 && k < 6 ? levels[0] : level;
+                }
+                return levels;
+            };
+            if (iidMode_ < 0) { // the way to the middle has one slot, and from then on it does not matter
+                free = free || other;
+                if (other)
+                    code = below(4), now.borders = { 1 };
+            } else if (other) {
+                free = true, code = 0, now.borders = { 1 }, wanted = { drawn() };
+            } else if (free) {
+                code = code < 2 ? 1 : 3;
+                const int first = 1 + below(28), second = first + 2 + below(30 - first);
+                const std::vector<int> levels = drawn();
+                now.borders = { first, first + 1 }, wanted = { iidLast_.of(int(levels.size())), levels };
+                if (code == 3)
+                    now.borders.insert(now.borders.end(), { second, second + 1 }), wanted.insert(wanted.end(), { levels, drawn() });
+            } else {
+                wanted.assign(4, iidLast_.of(kBands[iidMode_ % 3]));
+            }
+        }
+        const int envelopes = free ? code + 1 : (1 << code) / 2;
+        out.put(free, 1), out.put(uint64_t(code), 2);
+        while (int(now.borders.size()) < envelopes) {
+            const int border = free ? 1 + below(32) : 32 * (int(now.borders.size()) + 1) / envelopes;
+            if (std::find(now.borders.begin(), now.borders.end(), border) == now.borders.end())
+                now.borders.push_back(border);
+        }
+        std::sort(now.borders.begin(), now.borders.end());
+        for (size_t e = 0; free && e < now.borders.size(); ++e)
+            out.put(uint64_t(now.borders[e] - 1), 5);
+        const auto put = [&](std::vector<int> &before, int bands, int least, int most, const std::vector<int> &is, const SbrFork *const (&books)[2]) {
+            const bool inTime = !before.empty() && below(2);
+            out.put(inTime, 1);
+            std::vector<int> values;
+            for (int b = 0; b < bands; ++b) {
+                const int beside = b ? values.back() : 0;
+                values.push_back(!is.empty() ? is[size_t(b)] : below(3) ? std::clamp(beside + below(5) - 2, least, most) : least + below(most - least + 1));
+                std::string way;
+                wayTo(books[inTime], 0, values.back() - (inTime ? before[size_t(b)] : beside) + (least ? 2 * most : most), way);
+                for (const char bit : way)
+                    out.put(bit == '1', 1);
+            }
+            before = values;
+        };
+        if (iidMode_ >= 0) {
+            now.bands = kBands[iidMode_ % 3], now.most = kPlaceMost[iidMode_ >= 3];
+            for (int e = 0; e < envelopes; ++e) {
+                std::vector<int> levels = iidLost_ ? std::vector<int>() : iidLast_.of(now.bands);
+                if (std::any_of(levels.begin(), levels.end(), [&](int one) { return std::abs(one) > now.most; }))
+                    levels.clear(); // finer steps went further than these, and the book does not reach back from there
+                put(levels, now.bands, -now.most, now.most, wanted.empty() ? std::vector<int>() : wanted[size_t(e)], kPlaceBooks[iidMode_ >= 3]);
+                now.iid.push_back(levels), iidLast_.tell(levels), iidLost_ = false;
+            }
+        } else {
+            if (envelopes == 0)
+                now.borders = { 32 };
+            iidLast_.tell({}), iidLost_ = false;
+        }
+        for (int e = 0; iccMode_ >= 0 && e < envelopes; ++e)
+            put(iccBefore_, kBands[iccMode_ % 3], 0, 7, std::vector<int>(tools_.sudden < 0 ? 0 : 34), kLikenessBooks);
+        if (placesMore_) {
+            const int bytes = below(24);
+            out.put(uint64_t(std::min(bytes, 15)), 4);
+            if (bytes >= 15)
+                out.put(uint64_t(bytes - 15), 8);
+            for (int i = 0; i < bytes; ++i)
+                out.put(uint64_t(below(256)), 8);
+        }
+        now.bytes = out.bytes, now.bits = out.count();
+        return now;
+    }
 
     // True if the upper half is now divided in another way.
     bool drawHeader()
@@ -614,6 +833,10 @@ private:
     int packet_ = 0;
     int modes_[2][5] = {}; // of the filter, the last one of each band of noise, of which there are five at most
     Before before_[2];
+    int iidMode_ = -1, iccMode_ = -1; // of the two sides
+    bool placesTold_ = false, placesMore_ = false, iidLost_ = false;
+    LastLevels iidLast_;
+    std::vector<int> iccBefore_;
 };
 
 // ---- What rounding does ----
@@ -647,10 +870,10 @@ inline std::vector<std::vector<double>> roundedOff(std::vector<std::vector<doubl
 
 // ---- The upper half ----
 
-// One channel's whole sound out of its lower half's and of what the packets said about it. `noiseFrom` is 0; another number is
+// The bands of one channel's whole sound out of its lower half's sound and of what the packets said about it. `noiseFrom` is 0; another number is
 // a fault that a judge must notice. `rounding`: each sum over a band's steps is off as if it had been added up in 32 bit floats.
-inline std::vector<double> raised(const std::vector<double> &core, const std::vector<DrawnUpper> &packets, size_t channel, bool halved,
-                                  int noiseFrom = 0, Random *rounding = nullptr)
+inline Slots raisedBands(const std::vector<double> &core, const std::vector<DrawnUpper> &packets, size_t channel, int noiseFrom = 0,
+                         Random *rounding = nullptr)
 {
     const Slots W = analysed(core);
     const int count = int(packets.size());
@@ -827,7 +1050,88 @@ inline std::vector<double> raised(const std::vector<double> &core, const std::ve
                 X[size_t(base + l)][size_t(k)] = k < border ? XLow(k, l + 2) : Y[size_t(base + l)][size_t(k)];
             }
     }
-    return synthesised(X, halved);
+    return X;
+}
+
+inline std::vector<double> raised(const std::vector<double> &core, const std::vector<DrawnUpper> &packets, size_t channel, bool halved,
+                                  int noiseFrom = 0, Random *rounding = nullptr)
+{
+    return synthesised(raisedBands(core, packets, channel, noiseFrom, rounding), halved);
+}
+
+// ---- Two sides ----
+
+// What a judge must notice: the sides changed for each other, every band's place in the next one, the levels a step further to the left,
+// those of the packet before, and a single level of a single packet a step off.
+enum class Misplaced { No, Swapped, Band, Step, Late, One };
+
+// The left side's share of the power. The file tells a level as c = 10^(steps' dB / 20), and it is c^2 / (1 + c^2).
+inline double shareOf(const DrawnPlaces &places, int step)
+{
+    static constexpr double kDecibels[] = { 0, 2, 4, 7, 10, 14, 18, 25 };
+    static constexpr double kFineDecibels[] = { 0, 2, 4, 6, 8, 10, 13, 16, 19, 22, 25, 30, 35, 40, 45, 50 };
+    const double c = std::pow(10, (step < 0 ? -1 : 1) * (places.most == 15 ? kFineDecibels : kDecibels)[std::abs(step)] / 20);
+    return c * c / (1 + c * c);
+}
+
+// Both sides out of the one channel's bands. With the left one's share as the square of an angle's cosine, the sides are sqrt(2) times its
+// cosine and its sine of the channel, and from the end of one envelope to the end of the next the angle grows by the same amount each
+// slot. `straight`: the format's way instead, for it is the sides that grow by the same amounts, but only in the bands it does not cut into pieces.
+inline std::vector<std::vector<double>> placed(const Slots &X, const std::vector<DrawnUpper> &packets, bool halved, Misplaced fault = Misplaced::No,
+                                               bool straight = false)
+{
+    Slots sides[2] = { X, X };
+    std::vector<double> before; // each band's angle at the end of the last envelope
+    size_t cut = 0, one = packets.size() / 2; // the single packet: from the middle on the first that tells levels
+    while (one < packets.size() && !(packets[one].places && !packets[one].places->iid.empty()))
+        ++one;
+    const bool whole = std::none_of(packets.begin(), packets.end(), [](const DrawnUpper &packet) { return packet.places && isCut(*packet.places); });
+    for (size_t p = 0; p < packets.size(); ++p) {
+        const DrawnUpper &packet = packets[fault == Misplaced::Late && p > 0 ? p - 1 : p];
+        std::vector<int> borders;
+        std::vector<std::vector<double>> angles;
+        const std::vector<double> middle(64, kPi / 4);
+        if (!packet.there) {
+            borders = { 32 }, angles = { middle };
+        } else if (packet.places && packet.places->bands == 0) {
+            borders = packet.places->borders, angles.assign(borders.size(), middle);
+        } else if (packet.places) {
+            const DrawnPlaces &places = *packet.places;
+            borders = places.borders, cut = places.bands == 34 ? 5 : 3;
+            for (const std::vector<int> &iid : places.iid) {
+                angles.emplace_back();
+                for (int k = 0; k < 64; ++k) {
+                    double share = 0;
+                    const std::vector<int> in = placesIn(fault == Misplaced::Band ? std::max(k - 1, 0) : k, places.bands);
+                    for (const int b : in) {
+                        const bool other = fault == Misplaced::Step || (fault == Misplaced::One && p == one && b == places.bands / 2);
+                        const int step = iid[size_t(b)];
+                        share += shareOf(places, !other ? step : step < places.most ? step + 1 : step - (fault == Misplaced::One)) / double(in.size());
+                    }
+                    angles.back().push_back(std::acos(std::sqrt(share)));
+                }
+            }
+        }
+        int from = 0;
+        for (size_t e = 0; e <= borders.size(); ++e) {
+            const int to = e < borders.size() ? borders[e] : 32;
+            const std::vector<double> now = e < borders.size() ? angles[e] : before.empty() ? middle : before;
+            const std::vector<double> old = before.empty() ? now : before;
+            for (int n = from; n < to; ++n)
+                for (size_t k = 0; k < 64; ++k) {
+                    const double part = double(n - from + 1) / (to - from), angle = old[k] + (now[k] - old[k]) * part;
+                    const bool grows = straight && (whole || k >= cut);
+                    sides[0][p * 32 + size_t(n)][k] *= std::sqrt(2) * (grows ? std::lerp(std::cos(old[k]), std::cos(now[k]), part) : std::cos(angle));
+                    sides[1][p * 32 + size_t(n)][k] *= std::sqrt(2) * (grows ? std::lerp(std::sin(old[k]), std::sin(now[k]), part) : std::sin(angle));
+                }
+            if (e < borders.size())
+                before = now;
+            from = to;
+        }
+    }
+    if (fault == Misplaced::Swapped)
+        std::swap(sides[0], sides[1]);
+    return { synthesised(sides[0], halved), synthesised(sides[1], halved) };
 }
 
 } // namespace test

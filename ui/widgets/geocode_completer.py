@@ -82,11 +82,14 @@ class GeocodeCompleter(QCompleter):
     def _on_text_edited(self, text: str) -> None:
         """Called every keystroke. Debounces via single_shot then fires IO task."""
         text = text.strip()
-        if self._closed.is_set() or len(text) < _MIN_QUERY_LEN:
+        if self._closed.is_set():
             return
-
         with self._lock:
+            if text == self._pending_query:             # a blank after the word asks for nothing new
+                return
             self._pending_query = text
+        if len(text) < _MIN_QUERY_LEN:
+            return
 
         # Debounce: schedule a UI-thread callback after delay.
         # If the user types again before it fires, the pending_query

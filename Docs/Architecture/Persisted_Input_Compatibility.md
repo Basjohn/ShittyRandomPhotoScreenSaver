@@ -101,6 +101,13 @@ without the safe path below.
   writes its defaults back, and the next load here drops them again. *Blocked:* dropping them from the cards alone (a
   stored layout would put them back in the middle of a session, and closing Settings would rebuild the displays for a
   setting nobody reads). Tests: `tests/test_retired_widget_leaves.py`.
+- **The Media bar's surface has one key (28 Dec 2026).** `widgets.media.controls_surface_material` counted wherever
+  `widgets.global.media_controls_surface_mode` was absent, so it was migrated at every read. The present key has its
+  default now, and the same step says the older choice in it first (`_bar_surface_moved`), only where the present key is
+  absent and the older one names a surface (`flat` is Normal); then the older leaf goes. "Inherit" is what the default
+  says and is not written, so a file that holds only that leaves the user's choice alone. A layout never carried the
+  leaf: one written into it by hand is dropped, not moved. *Blocked:* the default alone (it would hide the older choice
+  and change what the user sees), and reading the older leaf again beside it. Tests: the same file.
 - **Two themes become one (bridge, 22 Dec 2026, `[~]`).** `ui.settings_theme_selection`, `ui.theme_favourites` and the
   `widget_theme` root (`selected_id`, `keep_synced`, `custom`) are replaced by the `appearance` root. A profile that has
   an older key (`core/settings/older_theme_input_compat.py`) and no `appearance` root is converted once, in the
@@ -318,15 +325,6 @@ without the safe path below.
   exist, the Dashboard directory remains authoritative and both are preserved with a warning. Migration failures are
   logged and raised. Shared caches and credentials remain in `SRPSS`. Tests:
   `tests/test_dashboard_storage_migration.py`.
-
-- **MC Feeds snapshot adoption** (`core/feeds/mc_snapshot_bridge.py`, run once per process by `FeedCacheStore` on the
-  canonical shared root). Before the 2026-10-24 shared data-root rule, MC wrote Feeds snapshots/artwork to
-  `SRPSS_MC/cache/feeds`. The settings move may relocate them to `SRPSS_Dashboard/cache/feeds`; the bridge checks both
-  paths and merge-moves them into `SRPSS/cache/feeds` (missing files move; a collision keeps the newer mtime), then
-  removes the emptied MC cache folders and an empty `SRPSS_MC/steam`. The MC folder is derived from the same base as the
-  shared root, so relocated/isolated roots never reach a real profile. Tests: `tests/test_feeds_mc_snapshot_bridge.py`.
-  *Horizon:* remove one release after 5.0.8, with its tests. *Blocked:* copying instead of moving (two live copies),
-  touching per-profile files, or keeping per-profile Feeds caches to avoid the bridge.
 
 - **Now Playing's retired artwork block factors** (`core/settings/fullscreen_overlays.py`, `_bridge_artwork_factors`,
   inside the one normaliser `normalize_fullscreen_overlays`; plan 1B.7d, 2026-11-11).

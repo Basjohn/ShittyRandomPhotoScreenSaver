@@ -15,7 +15,6 @@ from rendering.gl_programs.shockwave_grid_program import (
 )
 from tests.test_qtquick_shockwave_grid import shockwave_height
 from tools.gl_reference.heightfield import HeightfieldTexture
-from tools.gl_reference.stream import StreamRing
 from tests.test_scene3d_heightfield import _VERTEX
 from tools.labs.render_target import OffscreenRenderTarget
 from tools.gl_reference.gl_resources import delete_program
@@ -36,7 +35,7 @@ class _SurfaceProbe:
         self.settler = GrowthSettler()
         self.tracer = ShoreTracer()
         self.texture = HeightfieldTexture("basin reaction probe", components=2)
-        self.stream = StreamRing("basin reaction events")
+        self.events = int(gl.glGenBuffers(1))
         self.terrain = terrain
         self.texture.ensure(terrain["size"], heightfield_surface_bytes(terrain))
         # Retain every production function verbatim; replace only the vertex entry point.
@@ -118,7 +117,10 @@ class _SurfaceProbe:
         records = [{"age": age, "x": x, "z": z, "strength": strength} for age, x, z, strength in events]
         payload = SHOCKWAVE_EVENTS.pack(records or [{"age": 0.0, "x": 0.0, "z": 0.0, "strength": 0.0}])
         gl.glBindVertexArray(self.vao)
-        with self.texture.bound(0), self.stream.bound(gl.GL_SHADER_STORAGE_BUFFER, 3, payload):
+        gl.glBindBuffer(gl.GL_SHADER_STORAGE_BUFFER, self.events)
+        gl.glBufferData(gl.GL_SHADER_STORAGE_BUFFER, len(payload), payload, gl.GL_STREAM_DRAW)
+        gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER, 3, self.events)
+        with self.texture.bound(0):
             gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
         raw = gl.glReadPixels(0, 0, self.SIZE, self.SIZE, gl.GL_RGBA, gl.GL_FLOAT)
         return np.frombuffer(bytes(raw), dtype=np.float32).reshape(self.SIZE, self.SIZE, 4).copy()
@@ -134,7 +136,7 @@ class _SurfaceProbe:
     def close(self):
         self.settler.close()
         self.tracer.close()
-        self.stream.release()
+        gl.glDeleteBuffers(1, [self.events])
         self.texture.release()
         gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, 0)
         gl.glDeleteFramebuffers(1, [self.fbo])

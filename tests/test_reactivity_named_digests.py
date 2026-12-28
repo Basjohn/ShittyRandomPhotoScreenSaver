@@ -158,27 +158,20 @@ def test_a_conversion_needs_every_judged_column_identical():
     old = _stored({"geometry": zero + "11" * rs.DIGEST_BYTES, "record": zero * 2})
     same = {"inputs": 2, "legacy_columns": {"geometry": zero + "11" * rs.DIGEST_BYTES}}
     moved = {"inputs": 2, "legacy_columns": {"geometry": zero + "22" * rs.DIGEST_BYTES}}
-    assert _conversion_problem("extruded_bubble", "k", old, same, None) is None
-    assert "geometry differs" in _conversion_problem("extruded_bubble", "k", old, moved, None)
-    assert "inputs" in _conversion_problem("extruded_bubble", "k", old, {"inputs": 3, "legacy_columns": {}}, None)
+    assert _conversion_problem("extruded_bubble", "k", old, same) is None
+    assert "geometry differs" in _conversion_problem("extruded_bubble", "k", old, moved)
+    assert "inputs" in _conversion_problem("extruded_bubble", "k", old, {"inputs": 3, "legacy_columns": {}})
     assert "already names" in _conversion_problem("extruded_bubble", "k", _stored({}, names={"settings": []}),
-                                                  same, None)
-    assert "no run" in _conversion_problem("extruded_bubble", "k", None, same, None)
+                                                  same)
+    assert "no run" in _conversion_problem("extruded_bubble", "k", None, same)
     assert "inputs" in _conversion_problem("extruded_bubble", "k", _stored({}, inputs=0),
-                                           {"inputs": 0, "legacy_columns": {}}, None)
+                                           {"inputs": 0, "legacy_columns": {}})
 
 
-def test_a_conversion_judging_nothing_needs_a_passing_p_compare(tmp_path):
+def test_a_conversion_judging_nothing_is_refused():
     old = _stored({"record": rs.ZERO * 2, "settings": rs.ZERO * 2})            # no response view: record not judged
     replay = {"inputs": 2, "legacy_columns": {}}
-    assert "--proof" in _conversion_problem("waveform_ribbon", "k", old, replay, None)
-    proof = tmp_path / "reactivity_baselines.json"
-    proof.write_text(json.dumps({"mode": "waveform_ribbon", "action": "compare", "runs": {"k": {"P": {"pass": True}}}}))
-    assert _conversion_problem("waveform_ribbon", "k", old, replay, proof) is None
-    proof.write_text(json.dumps({"mode": "waveform_ribbon", "action": "compare", "runs": {"k": {"P": {"pass": False}}}}))
-    assert "no passing P compare" in _conversion_problem("waveform_ribbon", "k", old, replay, proof)
-    proof.write_text(json.dumps({"mode": "spectrum", "action": "compare", "runs": {"k": {"P": {"pass": True}}}}))
-    assert "no passing P compare" in _conversion_problem("waveform_ribbon", "k", old, replay, proof)
+    assert "judges no column" in _conversion_problem("waveform_ribbon", "k", old, replay)
 
 
 # ---------------------------------------------------------------- features newer than a capture (11.2, box 4.5)
@@ -273,53 +266,6 @@ def test_the_run_that_moves_every_control_leaves_the_newer_ones_off(monkeypatch)
     _item, later = _frozen_run(run=settings.GENERATED_RUN)
     _item, base = _frozen_run()
     assert later[moved] == base[moved] and values[moved] != base[moved]
-
-
-# ------------------------------------------------------------------ --proof bound to the replay's identity
-
-_MODULE = {"abi": 80, "commit": "c" * 40, "sha256": "a" * 64}
-_RUNTIME = {"backend": "vulkan", "module_abi": 80, "qt_runtime": "6.12.1",
-            "device": {"device_name": "GPU", "vendor_id": 1, "device_id": 2, "driver_version": 3, "api_version": 4,
-                       "pipeline_cache_uuid": "0" * 32}}
-_OS = "Windows-11"
-
-
-def _proof(tmp_path, *, module=_MODULE, runtime=_RUNTIME, os_name=_OS, mode="waveform_ribbon"):
-    proof = tmp_path / "reactivity_baselines.json"
-    proof.write_text(json.dumps({"mode": mode, "action": "compare", "module_context": {"current": module},
-                                 "runtime_context": {"current": {"runtime_identity": runtime, "os": os_name}},
-                                 "runs": {"k": {"P": {"pass": True}}}}))
-    return proof
-
-
-def test_a_proof_from_the_replays_module_and_runtime_passes(tmp_path):
-    from tools.visualizer_replay.native_record_identity import proof_identity_problem
-
-    assert proof_identity_problem(_proof(tmp_path), "waveform_ribbon", _MODULE, _RUNTIME, _OS) is None
-
-
-@pytest.mark.parametrize("named,proof_kwargs", [
-    ("module.sha256", dict(module={**_MODULE, "sha256": "b" * 64})),
-    ("module.abi", dict(module={**_MODULE, "abi": 79})),
-    ("runtime.qt_runtime", dict(runtime={**_RUNTIME, "qt_runtime": "6.12.2"})),
-    ("runtime.device.driver_version", dict(runtime={**_RUNTIME, "device": {**_RUNTIME["device"], "driver_version": 9}})),
-    ("os", dict(os_name="Windows-10")),
-])
-def test_a_proof_from_another_module_or_runtime_is_refused_by_name(tmp_path, named, proof_kwargs):
-    from tools.visualizer_replay.native_record_identity import proof_identity_problem
-
-    problem = proof_identity_problem(_proof(tmp_path, **proof_kwargs), "waveform_ribbon", _MODULE, _RUNTIME, _OS)
-    assert problem is not None and f"{named} " in problem
-
-
-def test_a_proof_recording_no_identity_or_of_another_mode_is_refused(tmp_path):
-    from tools.visualizer_replay.native_record_identity import proof_identity_problem
-
-    bare = tmp_path / "bare.json"
-    bare.write_text(json.dumps({"mode": "waveform_ribbon", "action": "compare", "runs": {}}))
-    assert "no module or runtime identity" in proof_identity_problem(bare, "waveform_ribbon", _MODULE, _RUNTIME, _OS)
-    assert "not a compare" in proof_identity_problem(_proof(tmp_path, mode="spectrum"), "waveform_ribbon", _MODULE,
-                                                     _RUNTIME, _OS)
 
 
 def test_every_neon_pass_with_a_block_of_its_own_is_digested_by_member():

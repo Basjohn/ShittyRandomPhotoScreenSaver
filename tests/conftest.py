@@ -42,7 +42,9 @@ if not sys.platform.startswith("win"):
 TEST_LOGS = ROOT / "tests_tmp_logs"
 TEST_LOGS.mkdir(parents=True, exist_ok=True)
 from core.logging.logger import set_forced_log_dir
+from core.native_threads import configure_native_thread_pools
 
+configure_native_thread_pools()        # as the product before numpy: else each test process claims 740 MB it never uses
 set_forced_log_dir(TEST_LOGS)
 
 # No test process runs where the operator sees its windows, on either system, and it is the process that is kept away,
@@ -630,25 +632,25 @@ _HOSTED_WINDOWS_KEPT = 8
 
 
 @pytest.fixture(autouse=True)
-def _retired_hosted_windows_go_between_tests():
-    """A test's retired Qt Quick windows go before the next test, as the product's event loop deletes them. pytest runs
-    no event loop, so a retired display's window waited for its deferred deletion or the collector, and a module that
-    builds a runtime per case ran the process out of Vulkan devices (``test_qtquick_custom_layout_owner``'s
-    huge-world cases). Free while few windows are hosted (one count)."""
+def _what_a_test_lets_go_is_gone_before_the_next():
+    """What a test and its fixtures hand to ``deleteLater`` goes, as the product's event loop deletes it. pytest runs none,
+    so it stayed until the process ended: Settings' page, built anew for each of 370 cases, held 20 GB (28 Dec), and
+    retired Qt Quick windows ran a module out of Vulkan devices. Windows that only a cycle still holds are collected
+    where many are kept."""
     yield
+    core = sys.modules.get("PySide6.QtCore")                    # a test may hold a stand-in there still
+    application = getattr(core, "QCoreApplication", None)
+    if application is None or application.instance() is None:
+        return
+    core.QCoreApplication.sendPostedEvents(None, core.QEvent.Type.DeferredDelete)
     # A test may hold a stand-in module under the owner's name (``test_runtime_destruction_native_work``).
     owner = getattr(sys.modules.get("rendering.quick.bootstrap"), "_owner", None)
     hosts = getattr(owner, "window_hosts", None)
-    if not isinstance(hosts, dict) or len(hosts) <= _HOSTED_WINDOWS_KEPT:
-        return
-    import gc
+    if isinstance(hosts, dict) and len(hosts) > _HOSTED_WINDOWS_KEPT:
+        import gc
 
-    from PySide6.QtCore import QCoreApplication, QEvent
-
-    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-    if len(hosts) > _HOSTED_WINDOWS_KEPT:
         gc.collect()
-        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        core.QCoreApplication.sendPostedEvents(None, core.QEvent.Type.DeferredDelete)
 
 
 @pytest.fixture(autouse=True)

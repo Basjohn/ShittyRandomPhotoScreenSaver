@@ -56,7 +56,6 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
     frames. Only the stages the recipe draws are present: the yielding floor, the fog (field, media, volumes, skies),
     the strays, the event sparks and the floor's pre-pass."""
     import numpy as np
-    from core.ribbon_style import RibbonSparks
     from core.waveform_ribbon_beads import STRIDE as BEAD_STRIDE
     from core.waveform_ribbon_scene import FLOOR_CONTACT
     from rendering.gl_programs.mist import FOG_OFF
@@ -119,8 +118,8 @@ def waveform_pass_values(state,size,*,camera=None,values=None):
             # are cells of light many strands wide, where a weave could not be seen.
             if name and ribbons_drawn_out(recipe):found[0]['uWeave']=(0.,*found[0]['uWeave'][1:])
         if recipe.strays is not None:
-            stray=values.sparks(packet,mvp,RibbonSparks(),now,draw['mist'],draw['mist_frame'],draw['grade'],
-                                recipe.material,_sweep_axis(draw['sweep_axis']),draw['floor'],recipe.strays,
+            stray=values.strays(packet,mvp,recipe.strays,now,draw['mist'],draw['mist_frame'],draw['grade'],
+                                recipe.material,_sweep_axis(draw['sweep_axis']),draw['floor'],
                                 state.strands,state.strand_origin,draw['continuation'],draw['floor_give'],
                                 draw['viewport'])
             if stray is not None:

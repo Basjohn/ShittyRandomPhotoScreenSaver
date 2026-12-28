@@ -12,12 +12,11 @@ from typing import TYPE_CHECKING, Any
 from PySide6.QtCore import QObject, Property, Signal
 from PySide6.QtGui import QColor, QImage
 
-from core.media.provider_registry import (
-    get_media_provider_header_name,
-    preserve_provider_setting,
-)
+from core.media.provider_registry import get_media_provider_header_name
 from core.settings.default_contract import require_canonical_default
 from ui.widget_theme_active import get_active_widget_theme
+from core.settings.surface_materials import INHERIT
+from core.settings.widget_settings import MEDIA
 from core.settings.shadow_direction import (
     resolve_directional_extensions,
     resolve_signed_offset,
@@ -31,7 +30,7 @@ if TYPE_CHECKING:
     from widgets.system_mute_runtime import SystemMuteRuntimeSnapshot
 
 from .card_scaffold import CustomChildren, InteractiveCard, child_number, custom_child_geometry
-from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
+from .card_values import with_alpha
 from .logos import provider_logo
 from .theme_projection import (
     drawn_card_corners,
@@ -130,98 +129,59 @@ class MediaPresentationConfig:
     system_mute_enabled: bool
 
     @classmethod
-    def from_mapping(
-        cls,
-        values: Mapping[str, object],
-        *,
-        widget_id: str = "media",
-    ) -> "MediaPresentationConfig":
-        """Normalize Media state with canonical defaults as the repair baseline."""
+    def from_mapping(cls, values: Mapping[str, object]) -> "MediaPresentationConfig":
+        """Media's section alone, without what the theme says."""
+        return cls._from_read(MEDIA.read({"media": values}))
 
-        defaults = require_canonical_default("widgets.media")
-        if not isinstance(defaults, Mapping):
-            raise TypeError("Canonical widgets.media default must be a mapping")
-        merged = dict(defaults)
-        if isinstance(values, Mapping):
-            merged.update(values)
-        transport_material = str(merged["controls_surface_material"]).strip().lower()
-        # "flat" shipped briefly in the earlier cumulative handoff. Preserve
-        # those users' choice when the setting is renamed Normal.
-        if transport_material == "flat":
-            transport_material = "normal"
-        if transport_material not in {"inherit", "normal"}:
-            transport_material = "inherit"
+    @classmethod
+    def _from_read(cls, values: Mapping[str, Any]) -> "MediaPresentationConfig":
+        """``values`` as ``MEDIA.read`` gives them: each admitted, none missing."""
+
+        def colour(key: str) -> tuple[int, int, int, int]:
+            return tuple(values[key])
+
         return cls(
-            widget_id=str(widget_id or "media"),
-            provider=preserve_provider_setting(merged["provider"] or defaults["provider"]),
-            font_family=str(merged["font_family"] or defaults["font_family"]),
-            font_size=bounded_int(merged["font_size"], int(defaults["font_size"]), 8, 256),
-            text_color=rgba(merged["color"], tuple(defaults["color"])),
-            show_background=as_bool(merged["show_background"], bool(defaults["show_background"])),
-            background_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            background_opacity=bounded_float(merged["bg_opacity"], float(defaults["bg_opacity"]), 0.0, 1.0),
-            border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
-            border_opacity=bounded_float(merged["border_opacity"], float(defaults["border_opacity"]), 0.0, 1.0),
-            header_fill_color=rgba(merged["header_fill_color"], tuple(defaults["header_fill_color"])),
-            header_border_color=rgba(merged["header_border_color"], tuple(defaults["header_border_color"])),
-            header_text_color=rgba(merged["header_text_color"], tuple(defaults["header_text_color"])),
-            show_header_frame=as_bool(merged["show_header_frame"], bool(defaults["show_header_frame"])),
-            show_album=as_bool(merged["show_album"], bool(defaults["show_album"])),
-            show_playback_state=as_bool(merged["show_playback_state"], bool(defaults["show_playback_state"])),
-            artwork_size=bounded_int(merged["artwork_size"], int(defaults["artwork_size"]), 48, 512),
-            rounded_artwork_border=as_bool(merged["rounded_artwork_border"], bool(defaults["rounded_artwork_border"])),
-            show_controls=as_bool(merged["show_controls"], bool(defaults["show_controls"])),
-            playback_progress_enabled=as_bool(
-                merged["playback_progress_enabled"], bool(defaults["playback_progress_enabled"])
-            ),
-            playback_progress_height=bounded_int(
-                merged["playback_progress_height"], int(defaults["playback_progress_height"]), 3, 18
-            ),
-            playback_progress_fill_color=rgba(
-                merged["playback_progress_fill_color"], tuple(defaults["playback_progress_fill_color"])
-            ),
-            playback_progress_track_color=rgba(
-                merged["playback_progress_track_color"], tuple(defaults["playback_progress_track_color"])
-            ),
-            playback_progress_shadow_color=rgba(
-                merged["playback_progress_shadow_color"], tuple(defaults["playback_progress_shadow_color"])
-            ),
-            playback_progress_shadow_enabled=as_bool(
-                merged["playback_progress_shadow_enabled"], bool(defaults["playback_progress_shadow_enabled"])
-            ),
-            playback_progress_glow_enabled=as_bool(
-                merged["playback_progress_glow_enabled"], bool(defaults["playback_progress_glow_enabled"])
-            ),
-            playback_progress_glow_color=rgba(
-                merged["playback_progress_glow_color"], tuple(defaults["playback_progress_glow_color"])
-            ),
-            app_volume_enabled=as_bool(
-                merged["spotify_volume_enabled"], bool(defaults["spotify_volume_enabled"])
-            ),
-            app_volume_fill_color=rgba(
-                merged["spotify_volume_fill_color"], tuple(defaults["spotify_volume_fill_color"])
-            ),
-            app_volume_border_color=rgba(
-                merged["spotify_volume_border_color"], tuple(defaults["spotify_volume_border_color"])
-            ),
-            app_volume_border_width_px=bounded_float(
-                merged["spotify_volume_border_width_px"],
-                float(defaults["spotify_volume_border_width_px"]), 0.0, 8.0
-            ),
-            app_volume_track_color=rgba(
-                merged["spotify_volume_track_color"], tuple(defaults["spotify_volume_track_color"])
-            ),
-            system_mute_enabled=as_bool(
-                merged["mute_button_enabled"], bool(defaults["mute_button_enabled"])
-            ),
-            controls_surface_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            controls_surface_material=transport_material,
-            controls_border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
-            controls_separator_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
-            controls_icon_color=rgba(merged["color"], tuple(defaults["color"])),
-            system_mute_background_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            system_mute_icon_color=rgba(merged["color"], tuple(defaults["color"])),
-            system_mute_muted_icon_color=rgba(merged["color"], tuple(defaults["color"])),
+            widget_id="media",
+            provider=values["provider"],
+            font_family=values["font_family"],
+            font_size=values["font_size"],
+            show_background=values["show_background"],
+            background_opacity=values["bg_opacity"],
+            border_opacity=values["border_opacity"],
+            show_header_frame=values["show_header_frame"],
+            show_album=values["show_album"],
+            show_playback_state=values["show_playback_state"],
+            artwork_size=values["artwork_size"],
+            rounded_artwork_border=values["rounded_artwork_border"],
+            show_controls=values["show_controls"],
+            playback_progress_enabled=values["playback_progress_enabled"],
+            playback_progress_height=values["playback_progress_height"],
+            playback_progress_shadow_enabled=values["playback_progress_shadow_enabled"],
+            playback_progress_glow_enabled=values["playback_progress_glow_enabled"],
+            app_volume_enabled=values["spotify_volume_enabled"],
+            app_volume_border_width_px=values["spotify_volume_border_width_px"],
+            system_mute_enabled=values["mute_button_enabled"],
+            controls_surface_material=INHERIT,
+            text_color=colour("color"),
+            background_color=colour("bg_color"),
+            border_color=colour("border_color"),
+            header_fill_color=colour("header_fill_color"),
+            header_border_color=colour("header_border_color"),
+            header_text_color=colour("header_text_color"),
+            playback_progress_fill_color=colour("playback_progress_fill_color"),
+            playback_progress_track_color=colour("playback_progress_track_color"),
+            playback_progress_shadow_color=colour("playback_progress_shadow_color"),
+            playback_progress_glow_color=colour("playback_progress_glow_color"),
+            app_volume_fill_color=colour("spotify_volume_fill_color"),
+            app_volume_border_color=colour("spotify_volume_border_color"),
+            app_volume_track_color=colour("spotify_volume_track_color"),
+            controls_surface_color=colour("bg_color"),
+            controls_border_color=colour("border_color"),
+            controls_separator_color=colour("border_color"),
+            controls_icon_color=colour("color"),
+            system_mute_background_color=colour("bg_color"),
+            system_mute_icon_color=colour("color"),
+            system_mute_muted_icon_color=colour("color"),
         )
 
     @classmethod
@@ -229,14 +189,8 @@ class MediaPresentationConfig:
         cls, widgets: Mapping[str, object]
     ) -> "MediaPresentationConfig":
         defaults = require_canonical_default("widgets.media")
-        if not isinstance(defaults, Mapping):
-            raise TypeError("Canonical widgets.media default must be a mapping")
-        values = widgets.get("media", {})
-        merged = dict(defaults)
-        current = values if isinstance(values, Mapping) else {}
-        if isinstance(values, Mapping):
-            merged.update(values)
-        config = cls.from_mapping(merged)
+        values = MEDIA.read(widgets)
+        config = cls._from_read(values)
         from .surface_material import resolve_media_controls_surface_mode
         outline_width = config.app_volume_border_width_px
         if outline_width == float(defaults["spotify_volume_border_width_px"]):    # untouched: the theme's
@@ -246,7 +200,7 @@ class MediaPresentationConfig:
 
         header_fill, header_border, header_text = resolve_header_colors(
             "media",
-            values=current,
+            values=values,
             defaults=defaults,
             fill=config.header_fill_color,
             border=config.header_border_color,
@@ -271,35 +225,35 @@ class MediaPresentationConfig:
             "local.accent": config.playback_progress_fill_color,
         }
         volume_fill_override = configured_rgba_override(
-            current, defaults,
+            values, defaults,
             "spotify_volume_fill_color", config.app_volume_fill_color,
         )
         volume_outline_override = configured_rgba_override(
-            current, defaults,
+            values, defaults,
             "spotify_volume_border_color", config.app_volume_border_color,
         )
         volume_track_override = configured_rgba_override(
-            current, defaults,
+            values, defaults,
             "spotify_volume_track_color", config.app_volume_track_color,
         )
         progress_track_override = configured_rgba_override(
-            current, defaults,
+            values, defaults,
             "playback_progress_track_color", config.playback_progress_track_color,
         )
         progress_fill_override = configured_rgba_override(
-            current, defaults,
+            values, defaults,
             "playback_progress_fill_color", config.playback_progress_fill_color,
         )
         progress_shadow_override = configured_rgba_override(
-            current, defaults,
+            values, defaults,
             "playback_progress_shadow_color", config.playback_progress_shadow_color,
         )
         progress_glow_override = configured_rgba_override(
-            current, defaults,
+            values, defaults,
             "playback_progress_glow_color", config.playback_progress_glow_color,
         )
         card_background, card_border = resolve_card_surface_colors(
-            values=current,
+            values=values,
             defaults=defaults,
             background_color=config.background_color,
             background_opacity=config.background_opacity,
@@ -307,7 +261,7 @@ class MediaPresentationConfig:
             border_opacity=config.border_opacity,
         )
         text_color = resolve_primary_text_color(
-            values=current,
+            values=values,
             defaults=defaults,
             text_color=config.text_color,
         )

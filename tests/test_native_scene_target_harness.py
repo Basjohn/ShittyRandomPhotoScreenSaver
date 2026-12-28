@@ -16,11 +16,9 @@ import scene_target_check as check
 
 
 @pytest.mark.parametrize("exit_code", [3, "timeout"])
-@pytest.mark.parametrize("api", ["opengl", "reference"])
-def test_a_failed_child_cannot_supply_successful_proof(api, exit_code):
-    record = {"module_loaded": True, "rounds": ["rest"], "rest": {"pass": True},
-              "reference": {"pass": True}, "exit_code": exit_code}
-    assert not check.api_verdict(api, record, False)[0]
+def test_a_failed_child_cannot_supply_successful_proof(exit_code):
+    record = {"module_loaded": True, "rounds": ["rest"], "rest": {"pass": True}, "exit_code": exit_code}
+    assert not check.api_verdict("opengl", record, False)[0]
 
 
 @pytest.mark.parametrize("outcome", ["timeout", "nonzero"])
@@ -50,7 +48,7 @@ def test_the_parent_removes_stale_child_proof_before_launch(tmp_path, monkeypatc
     assert not result["pass"]
 
 
-def test_the_placement_control_needs_real_oracle_edge_disagreement(tmp_path):
+def test_the_placement_control_needs_a_real_edge_disagreement(tmp_path):
     import numpy as np
 
     reference = {}
@@ -59,7 +57,7 @@ def test_the_placement_control_needs_real_oracle_edge_disagreement(tmp_path):
         pixels[2:, :6] = 0.75
         reference[name] = {"scene.colour": {"array": pixels, "content": (6, 6), "size": (8, 8),
                                              "samples": 1, "format": "rgba16f"}}
-    check._save(tmp_path, "parity_reference", reference)
+    check._save(tmp_path, "parity_opengl", reference)
     check._save(tmp_path, "placement_control", reference)
     # Merely running the control is insufficient: unchanged pixels must fail its expected rejection verdict.
     assert not check.placement_control_verdict(tmp_path)["pass"]
@@ -68,7 +66,7 @@ def test_the_placement_control_needs_real_oracle_edge_disagreement(tmp_path):
               for name, textures in reference.items()}
     check._save(tmp_path, "placement_control", broken)
     judged = check.placement_control_verdict(tmp_path)
-    assert judged["pass"] and judged["edge_reads_rejected_by_rule_a"]
+    assert judged["pass"] and judged["edge_reads_rejected"]
 
 
 @pytest.mark.parametrize("key", ["scene_targets", "scene_target_textures", "scene_target_bytes",

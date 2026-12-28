@@ -1,11 +1,8 @@
 """N3.4, transparency and post-processing as shared stages on the native core (decision D17),
 GPU-free:
 
-- the core's stage shaders are the Python stages' arithmetic (``native/core/shaders/scene_oit_resolve*.frag`` against
-  ``tools/gl_reference/target.py``'s resolves, ``bloom_*.frag`` against ``post.py``, ``defocus_*`` against
-  ``defocus.py``, the composite's tone map and dither against ``target.py`` and ``scene3d.py``), each with the
-  differences D17 names and nothing else (the coverage stored inverted; the core's rows run top first, so a tap Python
-  takes at +y is the core's at -y), and each comparison with a negative control;
+- the core's stage shaders keep to what their passes rely on: coverage read as stored, the bloom's light neither lost nor
+  made, one block for the defocus passes, tones mapped once;
 - the program's Python face declares the stages and orders the packs as the core reads them (a step's pack empty, a
   transparent pass's sorted pack last);
 - N3.1's check of differing attachment states reads the core's device facts, never QRhi's always-true flag (D17's fix of
@@ -41,32 +38,14 @@ def _main(source: str) -> list[str]:
     return [s for s in statements if s]
 
 
-def _renamed(statements: list[str], names: dict[str, str]) -> list[str]:
-    out = []
-    for s in statements:
-        for old, new in names.items():
-            s = re.sub(rf"\b{re.escape(old)}\b", new, s)
-        out.append(s)
-    return out
-
-
 # --------------------------------------------------------------------------- the transparency resolve (D17 point 2)
 
 
-# Python stores revealage (1 - coverage); the core stores coverage (D17 choice B): the one difference in the read.
-_REVEAL = ("1.0 - texelFetch(uReveal, ", "texelFetch(uCoverage, ")
-
-
-@pytest.mark.parametrize("python_name, core_file", [("_OIT_RESOLVE_FRAGMENT", "scene_oit_resolve.frag"),
-                                                    ("_OIT_RESOLVE_SAMPLES_FRAGMENT", "scene_oit_resolve_samples.frag")])
-def test_the_core_resolve_is_pythons_with_the_coverage_read_as_stored(python_name: str, core_file: str) -> None:
-    from tools.gl_reference import target
-
-    python = [s.replace(*_REVEAL) for s in _main(getattr(target, python_name))]
-    core = _main(_shader(core_file))
-    assert core == python
-    # Negative control: Python's revealage read (no inversion) is caught.
-    assert _main(getattr(target, python_name)) != core
+def test_both_resolves_read_the_coverage_as_stored() -> None:
+    """The target holds coverage, not its complement: a resolve that inverted it would show the sheets inside out."""
+    for name in ("scene_oit_resolve.frag", "scene_oit_resolve_samples.frag"):
+        source = _shader(name)
+        assert "texelFetch(uCoverage, " in source and "1.0 - texelFetch(uCoverage, " not in source, name
 
 
 def test_the_transparent_pass_blends_store_coverage_inverted_and_equal_the_textbook_revealage() -> None:
@@ -97,67 +76,38 @@ def test_the_transparent_pass_blends_store_coverage_inverted_and_equal_the_textb
 # --------------------------------------------------------------------------- bloom (D17 point 4)
 
 
-def _taps(source: str, call: str, uv: str) -> list[tuple[float, float]]:
-    """The (x, y) texel offsets of each `call(uSource, <uv> ± offset)` in order (0, 0 for the centre)."""
-    found = []
-    for match in re.finditer(rf"{call}\(uSource, {re.escape(uv)}(.*?)(?:, 0\.0)?\)\.rgb", source):
-        rest = match.group(1).strip()
-        if not rest:
-            found.append((0.0, 0.0))
-            continue
-        sign = -1.0 if rest.startswith("-") else 1.0
-        term = rest[1:].strip()
-        if term in ("uTexel", "texel"):
-            found.append((sign, sign))
-            continue
-        inner = re.match(r"vec2\(([^,]+), ([^)]+)\)", term)
-        values = []
-        for part in (inner.group(1), inner.group(2)):
-            part = part.strip()
-            negative = part.startswith("-")
-            part = part.lstrip("-")
-            values.append(0.0 if part == "0.0" else (-1.0 if negative else 1.0))
-        found.append((sign * values[0], sign * values[1]))
-    return found
-
-
-def test_the_core_downsamples_are_pythons_13_tap_filter_and_bright_pass() -> None:
-    from tools.gl_reference import post
-
-    python_main = _main(post._DOWNSAMPLE_FRAGMENT)
-    for name in ("bloom_down_first.frag", "bloom_down.frag"):
-        core = _shader(name)
-        assert _main(core) == python_main, name
-        # The taps mirrored to the core's top-first rows: Python's offset (x, y) is read at (x, -y).
-        assert "vec2(vUv.x, 1.0 - vUv.y) + vec2(offset.x, -offset.y) * texel" in core
-    first = _shader("bloom_down_first.frag")
-    for statement in ("float brightness = dot(value.rgb, vec3(0.2126, 0.7152, 0.0722));",
-                      "return value.rgb * clamp(value.a / max(brightness, 1e-3), 0.0, 1.0);"):
-        assert statement in post._DOWNSAMPLE_FRAGMENT and statement in first
+def test_the_bloom_passes_keep_the_light_they_are_given() -> None:
+    """The first halving lifts the emitted light by the colour's alpha, once; the way back up is a tent whose nine weights
+    make one. (What the passes draw is held by the modes' pixel keys.)"""
+    assert "return value.rgb * clamp(value.a / max(brightness, 1e-3), 0.0, 1.0);" in _shader("bloom_down_first.frag")
     assert "brightness" not in _shader("bloom_down.frag")
-    # Negative control: a weight changed is caught.
-    assert _main(_shader("bloom_down.frag").replace("* 0.03125", "* 0.0625")) != python_main
+    up = _shader("bloom_up.frag")
+    centre, sides, corners = (part.count("textureLod(uSource") for part in re.split(r"sum \+= ", up))
+    assert (centre, sides, corners) == (1, 4, 4)
+    assert ".rgb * 4.0;" in up and re.search(r"\)\s*\* 2\.0;", up) and "sum / 16.0" in up     # 1 x 4 + 4 x 2 + 4 = 16
 
 
-def test_the_core_upsample_is_pythons_tent_mirrored_to_top_first_rows() -> None:
-    from tools.gl_reference import post
+def _loose_samplers(source: str) -> list[str]:
+    """The samplers a stage makes that are not linear and clamped on both axes."""
+    made = re.findall(r"newSampler\(([^;]*)\)\);", source)
+    assert made, "the stages make their samplers another way: read this test again"
+    return [one for one in made if not one.startswith("QRhiSampler::Linear, QRhiSampler::Linear,")
+            or one.count("QRhiSampler::ClampToEdge") != 2 or "QRhiSampler::Repeat" in one or "Mirror" in one]
 
-    python = _taps(post._UPSAMPLE_FRAGMENT, "texture", "vUv")
-    core = _taps(_shader("bloom_up.frag"), "textureLod", "uv")
-    assert len(python) == 9
-    assert core == [(x, -y) for x, y in python]
-    for weight in ("* 4.0", "* 2.0", "sum / 16.0"):
-        assert weight in post._UPSAMPLE_FRAGMENT and weight in _shader("bloom_up.frag")
-    # Negative control: Python's taps unmirrored are not the core's.
-    assert core != python
+
+def test_every_stage_samples_linear_and_clamped() -> None:
+    """R-224: a bloom source read NEAREST and REPEAT let light wrap in from the opposite edge of the card. Each of the
+    old faults, put back into the text, is told."""
+    source = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
+    assert _loose_samplers(source) == []
+    assert _loose_samplers(source.replace("QRhiSampler::ClampToEdge", "QRhiSampler::Repeat", 1))
+    assert _loose_samplers(source.replace("newSampler(QRhiSampler::Linear, QRhiSampler::Linear",
+                                          "newSampler(QRhiSampler::Nearest, QRhiSampler::Nearest", 1))
 
 
 def test_the_bloom_chain_is_one_texture_a_level_and_never_generate_mips() -> None:
-    from tools.gl_reference import post
-
     stages = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
     header = (CORE / "src" / "post_stages.h").read_text(encoding="utf-8")
-    assert f"constexpr int kBloomLevels = {post.BLOOM_LEVELS};" in header
     sync = stages[stages.index("bool PostStages::sync("):stages.index("bool PostStages::bloomBindings(")]
     assert "size = QSize(qMax(1, size.width() / 2), qMax(1, size.height() / 2));" in sync
     assert "RhiOwned<QRhiTexture> levels[kBloomLevels];" in header
@@ -166,39 +116,6 @@ def test_the_bloom_chain_is_one_texture_a_level_and_never_generate_mips() -> Non
 
 
 # --------------------------------------------------------------------------- the defocus layer (D17 point 6)
-
-
-_DEFOCUS_NAMES = {"uLevel": "u_defocus_level", "uHighlight": "u_defocus_highlight", "uMaxRadius": "u_defocus_radius"}
-
-
-def test_the_core_clip_is_pythons() -> None:
-    from tools.gl_reference import defocus
-
-    python = _renamed(_main(defocus._CLIP), _DEFOCUS_NAMES)
-    core = _main(_shader("defocus_clip.frag"))
-    assert core == python
-    # The helper reads the mean two levels coarser, as Python's.
-    assert "textureLod(colour, uv, float(level + 2))" in defocus._CLIP
-    assert "textureLod(colour, uv, float(level + 2))" in _shader("defocus_clip.frag")
-    # Negative control: the threshold's mix changed is caught.
-    assert _main(_shader("defocus_clip.frag").replace("mix(1.0, limit / l, share)", "mix(1.0, l / limit, share)")) \
-        != python
-
-
-def _gather_core(source: str) -> list[str]:
-    return [s for s in _main(source) if s != "float uMaxRadius = u_defocus_radius"]
-
-
-def test_the_core_gather_is_pythons_with_its_taps_in_the_core_s_rows() -> None:
-    """Every layer holds the core's top-first rows (ABI 51: one row order), so Python's tap at +sin(a) (physically up)
-    is the core's at -sin(a): the same taps at the same places."""
-    from tools.gl_reference import defocus
-
-    gather = _shader("defocus_gather.frag")
-    python = [s.replace("vec2(cos(a), sin(a))", "vec2(cos(a), -sin(a))") for s in _main(defocus._GATHER)]
-    assert _gather_core(gather) == python
-    # Negative control: Python's unmirrored taps (a layer read in OpenGL's rows) are caught.
-    assert _gather_core(gather.replace("vec2(cos(a), -sin(a))", "vec2(cos(a), sin(a))")) != python
 
 
 def test_the_defocus_shaders_declare_one_block() -> None:
@@ -212,22 +129,6 @@ def test_the_defocus_shaders_declare_one_block() -> None:
     members = ["float u_defocus_radius", "float u_defocus_highlight", "int u_defocus_level"]
     for name in ("defocus_gather.frag", "defocus_clip.frag", "defocus_sprites.vert"):
         assert block(name) == members, name
-
-
-def test_the_core_sprites_are_pythons() -> None:
-    from tools.gl_reference import defocus
-
-    names = {"uHighlight": "u_defocus_highlight", "uMaxRadius": "u_defocus_radius", "gl_InstanceID": "gl_InstanceIndex",
-             "gl_VertexID": "gl_VertexIndex", "srpssVertexIndex": "gl_VertexIndex",
-             "srpssInstanceIndex": "gl_InstanceIndex"}
-    python = _renamed(_main(defocus._SPRITE_VERTEX), names)
-    added = {"int uLevel = u_defocus_level", "vec2 uSize = vec2(textureSize(uColour, 0))", "vOffset = vec2(0.0)",
-             "vCircle = 0.0", "vLight = vec3(0.0)"}
-    core = [s for s in _main(_shader("defocus_sprites.vert")) if s not in added]
-    assert core == python
-    assert _main(_shader("defocus_sprites.frag")) == _main(defocus._SPRITE_FRAGMENT)
-    # Negative control: the disc's rim changed is caught.
-    assert _main(_shader("defocus_sprites.frag").replace("0.88 + 0.3", "0.9 + 0.3")) != _main(defocus._SPRITE_FRAGMENT)
 
 
 def test_the_defocus_layer_alone_takes_generate_mips() -> None:
@@ -272,28 +173,13 @@ def test_the_defocus_layer_alone_takes_generate_mips() -> None:
 # --------------------------------------------------------------------------- the composite and the HDR resolve (point 5)
 
 
-def test_the_core_composite_tone_map_and_dither_are_pythons() -> None:
-    from rendering.gl_programs import scene3d
-    from tools.gl_reference import target
-
-    glow = _shader("composite_overlay_glow.frag")
-    tone = re.search(r"vec3 sceneToneMap\(vec3 x\) \{(.*?)\}", target._OVERLAY_BLOOM_GLSL, re.S).group(1)
-    core_tone = re.search(r"vec3 sceneToneMap\(vec3 x\)\s*\{(.*?)\}", glow, re.S).group(1)
-    norm = lambda s: re.sub(r"\s+", " ", s).strip()  # noqa: E731
-    assert norm(core_tone) == norm(tone.replace("uHdrExposure", "u_hdr_exposure"))
-    for line in ("x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;",
-                 "return float(sceneMix(key * 0x9e3779b9u ^ sceneMix(seed * 0x85ebca6bu + salt))) * (1.0 / 4294967295.0);",
-                 "uint key = uint(pixel.x & 0xffff) | (uint(pixel.y & 0xffff) << 16);"):
-        assert line in scene3d.SCENE_OUTPUT_DITHER_GLSL and line in glow, line
-    assert f"const float SCENE_DITHER_FLOOR = {scene3d.SCENE_DITHER_STEP / 4.0:.9f};" in glow
-    assert f"(a + b - 1.0) * {scene3d.SCENE_DITHER_STEP:.9f};" in glow
-    for statement in ("if (scene.a <= 0.0 && max(glow.r, max(glow.g, glow.b)) < 1.0 / 512.0) discard",
-                      "vec3 light = scene.rgb + glow", "float cover = max(scene.a, 1e-4)",
-                      "light = sceneToneMap(light / cover) * cover",
-                      "if (max(smoothLight.r, max(smoothLight.g, smoothLight.b)) >= SCENE_DITHER_FLOOR)"):
-        assert statement in _main(glow) or any(statement in s for s in _main(glow)), statement
-    # Negative control: another ACES coefficient is caught.
-    assert norm(core_tone.replace("2.43", "2.5")) != norm(tone.replace("uHdrExposure", "u_hdr_exposure"))
+def test_the_glow_composite_maps_its_tones_once_over_what_covers_it() -> None:
+    main = " ; ".join(_main(_shader("composite_overlay_glow.frag")))
+    order = [main.index(statement) for statement in (
+        "vec3 light = scene.rgb + glow", "float cover = max(scene.a, 1e-4)", "light = sceneToneMap(light / cover) * cover")]
+    assert order == sorted(order) and main.count("sceneToneMap(") == 1
+    # Nothing there and no glow: the pixel is left alone.
+    assert "if (scene.a <= 0.0 && max(glow.r, max(glow.g, glow.b)) < 1.0 / 512.0) discard" in main
 
 
 # --------------------------------------------------------------------------- the Python face

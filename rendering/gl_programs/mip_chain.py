@@ -15,8 +15,7 @@ stored and on every backend.
 L - 1 bound as ``u_source`` (read) and level L as ``u_dest`` (write), 8 x 8 invocations a group. The core runs them
 for a self-mipped scene target's attachments a sampler reads with mips (``native/core/src/scene_targets.cpp``
 ``generateSelfMips``), for an item texture uploaded with mips (``mode_content.cpp``, ABI 35) and for the photo
-environment's copy (``post_stages.cpp``, ABI 36, N5.2c), through ``native/core/src/mip_chain.h``. The checks that compare
-the core with OpenGL run the same texts through ``tools/gl_reference/mip_chain.py``.
+environment's copy (``post_stages.cpp``, ABI 36, N5.2c), through ``native/core/src/mip_chain.h``.
 """
 from __future__ import annotations
 

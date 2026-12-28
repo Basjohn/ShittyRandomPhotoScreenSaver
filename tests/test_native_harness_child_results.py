@@ -45,12 +45,9 @@ def test_failed_child_cannot_reuse_success(name, failure, monkeypatch, tmp_path)
     assert "child process failed" in " ".join(summary["verdicts"]["opengl"]["failed"])
 
 
-@pytest.mark.parametrize("name", ("compute_pass_check", "post_stage_check"))
 @pytest.mark.parametrize("exit_code", ("timeout", 9))
-def test_reference_success_cannot_override_failed_process(name, exit_code):
-    tool = importlib.import_module(name)
-    record = {"reference": {"pass": True}, "exit_code": exit_code}
-    args = ("reference", record, False, []) if name == "post_stage_check" else ("reference", record, False)
-    ok, failed = tool.api_verdict(*args)
+def test_reference_success_cannot_override_failed_process(exit_code):
+    tool = importlib.import_module("compute_pass_check")
+    ok, failed = tool.api_verdict("reference", {"reference": {"pass": True}, "exit_code": exit_code}, False)
     assert not ok
     assert "child process failed" in " ".join(failed)

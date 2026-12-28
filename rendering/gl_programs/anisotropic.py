@@ -3,9 +3,7 @@ anisotropy box).
 
 Why it exists: QRhi's sampler carries no anisotropy on any backend (Qt 6.12's ``QRhiSampler`` holds the filters, the
 mip filter, the three address modes and the compare op only, and offers no ``QRhi::Feature`` for it; its Vulkan sampler
-is made at ``maxAnisotropy`` 1), while the Python renderer sets it on its textures with ``GL_TEXTURE_MAX_ANISOTROPY``
-(16x on Waveform's reflection, ``tools/gl_reference/reflection.py``; 8x on its floor maps,
-``tools/gl_reference/waveform.py``). A raw sampler setting would be a native route beside QRhi on each backend (a
+is made at ``maxAnisotropy`` 1), while Waveform's reflection wants 16x and its floor maps 8x. A raw sampler setting would be a native route beside QRhi on each backend (a
 Vulkan sampler QRhi does not make, a GL texture parameter QRhi does not track): the lead's line, not taken here. This is
 the means both renderers can share: the footprint's major axis covered by taps, each filtered at the minor axis's
 level (the model of ``EXT_texture_filter_anisotropic``: the footprint's ratio r = Pmax / Pmin, up to the maximum, the

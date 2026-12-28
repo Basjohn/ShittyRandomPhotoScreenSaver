@@ -39,8 +39,9 @@ def widget_logo(widget_id: str, widgets: Mapping[str, Any], ink: tuple[int, int,
 
     family_id = get_family_id_for_widget(widget_id)
     if family_id == "media":
-        section = widgets.get("media")
-        return provider_logo(section.get("provider") if isinstance(section, Mapping) else "")
+        from core.settings.widget_settings import MEDIA
+
+        return provider_logo(MEDIA.value(widgets, "provider"))
     if family_id == "feeds":
         from .feeds import feed_mark
 
