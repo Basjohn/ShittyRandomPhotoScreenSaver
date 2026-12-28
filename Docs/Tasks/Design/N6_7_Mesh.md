@@ -158,7 +158,7 @@ it.
 ## The ice, its second use
 
 The operator always meant the ice surface to use mesh shaders and to improve our mesh shader work by it (26 Dec). The
-ceiling's plates, blocks and great masses are mesh shader bodies ([as built](N6_8_Frost.md#whole-scene-first)); the
+ceiling's plates, blocks and great masses are mesh shader bodies ([as built](N6_8_Frost.md#the-scene-as-built)); the
 height map stays as the thin ice behind them. What the core learned for them is ABI 95, proved under the validation
 layer with its shader-access checks (`mesh_shader_check.py`,
 `.artifacts/evidence/native_core/mesh_shaders/20261226_abi95_barriers`): [what a mesh pass may ask
