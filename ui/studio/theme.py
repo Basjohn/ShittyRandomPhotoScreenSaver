@@ -241,7 +241,7 @@ def _derive_studio_theme(theme) -> dict[str, str]:
             pass
     for name in ("slider.fill.surface", "slider.handle.active_surface"):
         try:
-            candidates.extend(_rgb(stop.color)[0] for stop in theme.gradient(name).stops)
+            candidates.extend(_rgb(stop.color)[0] for stop in theme.gradients[name].stops)
         except KeyError:
             pass
     candidates.append(tint)

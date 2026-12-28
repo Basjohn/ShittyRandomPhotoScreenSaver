@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import re
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Any, Mapping
 
@@ -47,6 +47,9 @@ class Rgba:
     a: int = 255
 
     def __post_init__(self) -> None:
+        r, g, b, a = self.r, self.g, self.b, self.a
+        if type(r) is type(g) is type(b) is type(a) is int and 0 <= r <= 255 and 0 <= g <= 255 and 0 <= b <= 255 and 0 <= a <= 255:
+            return
         for channel_name, value in (
             ("r", self.r),
             ("g", self.g),
@@ -400,11 +403,15 @@ class SettingsThemeSpec:
         """Return one semantic gradient palette or raise a useful error."""
 
         try:
-            return self.gradients[token]
+            style = self.gradients[token]
         except KeyError as exc:
             raise KeyError(
                 f"Unknown Settings theme gradient token: {token}"
             ) from exc
+        self._ensure_surface_projection_epoch()
+        colors = self._surface_projection_cache.get(f"@{token}")
+        return style if colors is None else GradientStyle(stops=tuple(
+            replace(stop, color=color) for stop, color in zip(style.stops, colors, strict=True)))
 
 
 # ---------------------------------------------------------------------------

@@ -15,12 +15,12 @@ def _ink_columns(toggle: BucketToggle) -> int:
 
 
 def _differs(a: QColor, b: QColor) -> bool:
-    return abs(a.red() - b.red()) + abs(a.green() - b.green()) + abs(a.blue() - b.blue()) > 60
+    return abs(a.red() - b.red()) + abs(a.green() - b.green()) + abs(a.blue() - b.blue()) > 240      # the words, not the material under them
 
 
 def test_an_ampersand_in_a_bucket_title_is_drawn_and_given_room(qtbot):
     plain, ampersand = BucketToggle(), BucketToggle()
-    for toggle, text in ((plain, "Connection  Privacy"), (ampersand, "Connection & Privacy")):
+    for toggle, text in ((plain, "Connection  Privacy and what else belongs"), (ampersand, "Connection & Privacy and what else belongs")):
         qtbot.addWidget(toggle)
         toggle.setText(text)
     assert ampersand.sizeHint().width() > plain.sizeHint().width()

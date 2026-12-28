@@ -11,11 +11,14 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from PySide6.QtCore import QEvent, QRect, QSize, Signal
+from PySide6.QtCore import QEvent, QRect, QRectF, QSize, Signal
 from PySide6.QtGui import QFont, QFontMetrics
 from PySide6.QtWidgets import QPushButton, QStyle, QStyleOptionButton, QStylePainter, QWidget
 
+from core.settings.surface_borders import settings_corner_radius
 from ui.tabs import shared_styles
+from ui.widgets.continuous_border import theme_color
+from ui.widgets.material_relief import lay_raised
 
 QUALIFIER_SCALE = 0.82      # the first line's size relative to the button font
 QUALIFIER_OPACITY = 0.84 # ... and how much lighter it reads
@@ -106,7 +109,13 @@ class ThemeChoiceButton(QPushButton):
         option = QStyleOptionButton()
         self.initStyleOption(option)
         option.text = ""
+        painter.setRenderHint(QStylePainter.RenderHint.Antialiasing)
         painter.drawControl(QStyle.ControlElement.CE_PushButtonBevel, option)
+        state = "checked_surface" if self.isChecked() else "hover_surface" if self.underMouse() else "surface"
+        inset = float(shared_styles.THEME_BUTTON_BORDER_PX)
+        lay_raised(painter, self, QRectF(self.rect()).adjusted(inset, inset, -inset, -inset),
+                   settings_corner_radius(shared_styles.TWO_LINE_RADIUS, shared_styles.TWO_LINE_RADIUS + 2.0) - inset,
+                   theme_color(f"control.mode.{state}"))
         pad_x, pad_y = self._margins()
         h1, h2 = self._line_heights()
         top = (self.height() - (h1 + h2 - LINE_OVERLAP_PX)) // 2

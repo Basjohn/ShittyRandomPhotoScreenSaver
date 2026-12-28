@@ -49,6 +49,8 @@ from ui.widgets.control_shadow import (
 )
 from ui.widgets.keyboard_focus import show_keyboard_focus
 from ui.widgets.window_button import WindowButton
+from ui.settings_theme import TAB_BUTTON_MARGIN
+from ui.widgets.material_relief import lay_raised
 from ui.settings_menu_style import build_settings_menu_stylesheet
 from ui.settings_theme_runtime import (
     get_active_settings_theme,
@@ -574,7 +576,13 @@ class TabButton(QPushButton):
         self.initStyleOption(option)
         option.text = ""
         painter = QStylePainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.drawControl(QStyle.ControlElement.CE_PushButton, option)
+        state = "selected_surface" if self.isChecked() else "hover_surface" if self.underMouse() else "surface"
+        left, top, right, bottom = TAB_BUTTON_MARGIN
+        lay_raised(painter, self, QRectF(self.rect()).adjusted(left + 1.5, top + 1.5, -right - 1.5, -bottom - 1.5),
+                   settings_corner_radius(6.0) - 1.5,
+                   QColor(*get_active_settings_theme().color(f"navigation.tab.{state}").as_tuple()))
 
 
 class CornerSizeGrip(QSizeGrip):

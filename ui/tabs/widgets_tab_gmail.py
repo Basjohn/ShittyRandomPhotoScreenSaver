@@ -46,7 +46,8 @@ from ui.tabs.shared_styles import (
 )
 from ui.widgets import StyledComboBox
 from ui.widgets.outlined_button import OutlinedButton
-from ui.tabs.widget_card_rows import add_card_colour_rows, add_frame_row, page_around
+from ui.tabs.page_frame import page_around
+from ui.tabs.widget_card_rows import add_card_colour_rows, add_frame_row
 
 if TYPE_CHECKING:
     from ui.tabs.widgets_tab import WidgetsTab
@@ -711,7 +712,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         _gc, "Backend",
         expanded=tab.get_gmail_bucket_state("backend"),
         on_toggle=lambda checked: tab.set_gmail_bucket_state("backend", checked),
-        defer_initial_visibility=True,
+        defer_initial_visibility=True, words="How the widget signs in, and to which account.",
     )
     tab._gmail_backend_body = backend_body
     backend_body.setEnabled(False)
@@ -824,7 +825,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         _gc, "Layout",
         expanded=tab.get_gmail_bucket_state("layout"),
         on_toggle=lambda checked: tab.set_gmail_bucket_state("layout", checked),
-        defer_initial_visibility=True,
+        defer_initial_visibility=True, words="Position, Display, Width, Margin, Max Emails, Refresh and more",
     )
 
     # Position, and on which display
@@ -929,7 +930,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         _gc, "Appearance",
         expanded=tab.get_gmail_bucket_state("appearance"),
         on_toggle=lambda checked: tab.set_gmail_bucket_state("appearance", checked),
-        defer_initial_visibility=True,
+        defer_initial_visibility=True, words="What each line shows, Date Style, Text Balance, Text Colour and more",
     )
 
     # Font: which, and how large
@@ -1114,7 +1115,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         _gc, "Separators",
         expanded=tab.get_gmail_bucket_state("separators"),
         on_toggle=lambda checked: tab.set_gmail_bucket_state("separators", checked),
-        defer_initial_visibility=True,
+        defer_initial_visibility=True, words="Separator Lines, their colours and thicknesses",
     )
 
     tab.gmail_show_separators = QCheckBox("Show Separator Lines")
@@ -1168,7 +1169,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         _gc, "Notification Sound",
         expanded=tab.get_gmail_bucket_state("sound"),
         on_toggle=lambda checked: tab.set_gmail_bucket_state("sound", checked),
-        defer_initial_visibility=True,
+        defer_initial_visibility=True, words="Play Sound on New Mail, Sound File, Sound Volume",
     )
 
     tab.gmail_play_sound = QCheckBox("Play Sound on New Mail")

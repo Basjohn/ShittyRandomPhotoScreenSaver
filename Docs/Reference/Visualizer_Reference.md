@@ -1257,6 +1257,9 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
   once and a gentle fall, on a fixed scale; a voice alone carries them a little, so a song without drums still moves
   them (`_light`, `window_hit` and `window_voice` in the runtime). The kept street marks the other windows (`gPane`), so
   nothing is marched anew.
+- **Window Brightness** (30 to 200%) scales all the light of the street's own lit window: pane, wall, air, water and the
+  beat's share. Above 100% it stands as a beat that stays, below it as a share less (`window_light`); the kept street is
+  not made again. The other windows and the lamps stay.
 - **The road is a record of the music.** The runtime keeps the last 64 samples of what was heard, 36 ms apart: how high
   the bass and the beat stood (Beat Waves), how far the voice bent (Voice Bends) and the stir. The water reads it by
   distance (`heardAge` in `concrete_water.py`), so a front runs from the lamps to the eye in some two seconds and keeps

@@ -28,7 +28,7 @@ from core.windows.secure_url_launcher import open_url
 from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
 from ui.settings_outside_effects import with_outside_effect_note
 from ui.tabs.shared_styles import set_style_sheet
-from ui.widgets.material_relief import lay_panel_relief
+from ui.widgets.material_relief import RaisedButton, lay_panel_relief
 from ui.widgets.outlined_button import OutlinedButton
 from ui.resources.assets import resource_path
 
@@ -348,7 +348,7 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     dialog._about_link_buttons = []
 
     def _make_link_button(text: str, url: str) -> QPushButton:
-        btn = QPushButton(text)
+        btn = RaisedButton(text, "about.link", (16.0, 16.0))
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.setFixedHeight(32)
         btn.setStyleSheet(_about_link_button_style())
@@ -411,7 +411,7 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     button_row.addWidget(dialog.export_settings_btn)
 
     # More options button (context menu)
-    dialog.more_options_btn = QPushButton("⋮")
+    dialog.more_options_btn = RaisedButton("⋮", "about.more", (4.0, 8.0))
     # Square, as tall as the row's buttons.
     side = dialog.export_settings_btn.sizeHint().height()
     dialog.more_options_btn.setFixedSize(side, side)

@@ -3,7 +3,6 @@ from __future__ import annotations
 from core.settings.widget_settings import SYSTEM_STATS
 from core.settings.defaults_snapshot_builder import build_defaults_snapshot
 
-import json
 from pathlib import Path
 
 import pytest
@@ -57,12 +56,6 @@ def test_system_stats_uses_shared_content_extent_reflow_contract() -> None:
     assert "component MetricPanel: SystemStatsRow" in qml and "valueLaneWidth" in row
     assert "systemStatsModel.rowOrder" in qml
     assert "border.color: systemStatsModel.headerBorderColor" in row
-
-
-def test_widgets_nav_pills_reserve_full_label_width() -> None:
-    widgets_tab = _text("ui/tabs/widgets_tab.py")
-    assert "horizontalAdvance(descriptor.button_label)" in widgets_tab
-    assert "button.setMinimumWidth(max(70, label_width + 40))" in widgets_tab
 
 
 @pytest.mark.parametrize("metric", ("cpu", "memory", "uptime", "network", "gpu"))

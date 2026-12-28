@@ -19,7 +19,9 @@ from typing import Any, Union
 
 from core.feeds.news import NEWS_CATEGORIES, news_category, news_providers_for
 from core.gpu_load import GPU_LOAD_EXPLAINED
-from core.settings.controls import Choice, Colour, EnabledWhen, FontFamily, Range, Slider, Text, Toggle, When
+from core.settings.controls import (
+    Choice, Colour, EnabledWhen, FontFamily, Range, Slider, Text, Toggle, When, name_of, names_beside,
+)
 from core.settings.default_contract import frozen_canonical_default
 from core.settings.surface_materials import INHERIT, SURFACE_MATERIALS, SURFACE_MATERIAL_LABELS
 from core.settings.widget_capacity_policy import LIST_WIDGET_MAX_CAPACITY, LIST_WIDGET_MIN_CAPACITY
@@ -61,10 +63,11 @@ class ByDisplay:
 @dataclass(frozen=True)
 class Several:
     """Any number of ``choices``, always in their order; a name that is none of them is ignored. None at all is a choice
-    too."""
+    too. ``names``: what each is called on the page."""
 
     key: str
     choices: tuple[str, ...]
+    names: tuple[str, ...] = ()
     label: str = ""
     tooltip: str = ""
 
@@ -196,6 +199,28 @@ class WhileOff:
 
     toggle: Toggle
     reason: str
+
+
+def words_of(folded: Folded) -> str:
+    """What stands beside a closed heading: the names of what is in it, in the order of its page."""
+    own = [row for row in folded.rows if isinstance(row, WidgetSettings) and row.title == folded.title]
+    return names_beside(_names_in(own[0].rows if own else folded.rows))
+
+
+def _names_in(rows: tuple[Row | Rows | Folded, ...]) -> Iterator[str]:
+    for row in rows:
+        if isinstance(row, (Folded, Rows)):
+            yield from _names_in(row.rows)
+        elif isinstance(row, WidgetSettings):
+            yield row.title
+        elif isinstance(row, Place):
+            yield from ("Position", "Display")
+        elif isinstance(row, Margin):
+            yield "Margin"
+        elif isinstance(row, Own) and isinstance(row.control, Several):
+            yield from row.control.names
+        else:
+            yield from map(name_of, _controls_of((row,)))
 
 
 def _controls_of(rows: tuple[Row | Rows | Folded, ...]) -> Iterator[Control]:
@@ -762,9 +787,10 @@ def _own_feed(number: int) -> WidgetSettings:
 
 
 def _news_feed(widget_id: str) -> WidgetSettings:
-    publishers = tuple(provider.provider_id for provider in news_providers_for(widget_id))
+    providers = news_providers_for(widget_id)
+    publishers = Several("providers", tuple(one.provider_id for one in providers), tuple(one.display_name for one in providers))
     return _feed_card(widget_id, news_category(widget_id).label, Folded(f"{_feed_fold(widget_id)}_source", "Sources", (
-        Own(Several("providers", publishers), "ui.tabs.feed_rows:add_publishers"),)), "providers")
+        Own(publishers, "ui.tabs.feed_rows:add_publishers"),)), "providers")
 
 
 OWN_FEEDS = tuple(_own_feed(number) for number in range(1, 5))

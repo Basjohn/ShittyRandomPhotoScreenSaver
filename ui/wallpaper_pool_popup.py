@@ -1,7 +1,8 @@
 """One staged, themed pool selector shared by Settings and Guided Setup."""
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QGridLayout, QHBoxLayout, QLabel,
-                               QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QButtonGroup, QCheckBox, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QStackedWidget, QVBoxLayout, QWidget,
+)
 
 from sources.rss.pools import (
     DISCOVERY_ORDERS, WALLPAPER_POOLS, WallpaperPoolSelection,
@@ -10,6 +11,7 @@ from sources.rss.pools import (
 from ui.styled_popup import StyledPopup
 from ui.tabs import shared_styles
 from ui.widgets import StyledComboBox
+from ui.widgets.nav_pill import NavPill
 from ui.widgets.outlined_button import OutlinedButton
 
 
@@ -54,10 +56,8 @@ class WallpaperPoolPopup(StyledPopup):
         self.checkboxes = {}
         self._group_checks = []
         for index, (title, providers, tooltip) in enumerate(groups):
-            button = QPushButton()
-            button.setCheckable(True)
+            button = NavPill()
             button.setToolTip(tooltip)
-            shared_styles.bind_shared_styles(button, "WIDGET_NAV_PILL_STYLE", base_style="")
             self._navigation.addButton(button, index)
             nav.addWidget(button)
             body = QWidget()

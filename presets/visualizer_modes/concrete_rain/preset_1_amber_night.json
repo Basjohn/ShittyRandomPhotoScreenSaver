@@ -63,6 +63,7 @@
         "concrete_rain_waves": 1.0,
         "concrete_rain_wetness": 1.0,
         "concrete_rain_window_beat": 1.0,
+        "concrete_rain_window_brightness": 1.0,
         "mode": "concrete_rain"
       }
     }

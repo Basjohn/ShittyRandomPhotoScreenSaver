@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from core.settings.surface_borders import settings_corner_radius
 from ui.settings_theme import BUCKET_LARGE_PADDING, BUCKET_PADDING
 from ui.settings_theme_runtime import get_active_settings_theme
-from ui.widgets.material_relief import lay_panel_relief
+from ui.widgets.material_relief import lay_panel_relief, lay_raised
 
 
 def theme_color(token: str) -> QColor:
@@ -72,17 +72,39 @@ class BucketToggle(QToolButton):
     """
 
     BORDER_WIDTH = 1.5
+    #: Headings under each other end at one place, whatever they are called; the large ones stand alone.
+    LEAST_WIDTH = 240
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self._words: QWidget | None = None
+
+    def set_words(self, words: QWidget) -> None:
+        """What stands beside it while it is closed, and goes where it goes."""
+        self._words = words
+        self.toggled.connect(lambda _open: self._place_words())
+        self._place_words()
+
+    def _place_words(self) -> None:
+        if self._words is not None and self._words.parentWidget() is not None:
+            self._words.setVisible(not self.isHidden() and not self.isChecked())
+
+    def setVisible(self, visible: bool) -> None:  # noqa: N802
+        super().setVisible(visible)
+        self._place_words()
+
+    def checkStateSet(self) -> None:  # noqa: N802
+        # Another heading closes this one, or a page opens it again, without the signal a click has.
+        super().checkStateSet()
+        self._place_words()
 
     def _large(self) -> bool:
         return self.property("bucketSize") == "large"
 
     def _radius(self) -> float:
         # Same numbers as the root sheet's bucket rules (the fill) so the outline and the fill agree.
-        return settings_corner_radius(4.0, 12.0) if self._large() else settings_corner_radius(3.0, 10.0)
+        return settings_corner_radius(4.0, 12.0) if self._large() else settings_corner_radius(8.0, 15.0)
 
     def body_radius(self) -> float:
         """The radius of the header's fill (its shadow is cast from it)."""
@@ -96,7 +118,8 @@ class BucketToggle(QToolButton):
         metrics = self.fontMetrics()
         literal = metrics.size(0, self.text()).width()
         stripped = metrics.size(int(Qt.TextFlag.TextShowMnemonic), self.text()).width()
-        return super().sizeHint() + QSize(self._title_shift() + max(0, literal - stripped), 0)
+        needs = super().sizeHint() + QSize(self._title_shift() + max(0, literal - stripped), 0)
+        return needs if self._large() else needs.expandedTo(QSize(self.LEAST_WIDTH, 0))
 
     def minimumSizeHint(self) -> QSize:  # type: ignore[override]
         return self.sizeHint()  # never elide or clip the title
@@ -118,6 +141,9 @@ class BucketToggle(QToolButton):
         option.icon = QIcon()
         painter = QStylePainter(self)
         painter.drawComplexControl(QStyle.ComplexControl.CC_ToolButton, option)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        lay_raised(painter, self, QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0), self._radius() - 1.0,
+                   theme_color("bucket.open.surface" if self.isChecked() else "bucket.closed.surface"))
 
         # The stylesheet's content rect: integer border (Qt rounds 1.5 to 2) and padding.
         vertical, horizontal = BUCKET_LARGE_PADDING if self._large() else BUCKET_PADDING

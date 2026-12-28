@@ -10,9 +10,8 @@ Allows users to configure transition settings:
 from collections.abc import Mapping
 from typing import Optional
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QCheckBox, QGridLayout, QGroupBox, QScrollArea, QButtonGroup,
-    QSpinBox, QDoubleSpinBox,
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QGridLayout, QGroupBox, QButtonGroup, QSpinBox,
+    QDoubleSpinBox,
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
@@ -41,7 +40,9 @@ from rendering.transition_registry import (
     transition_unavailability_reason,
     get_transition_setting_names,
 )
+from core.settings.controls import name_of, names_beside
 from ui.tabs import shared_styles
+from ui.tabs.page_frame import build_page_frame, pill_row
 from ui.tabs.shared_styles import (
     style_group_box,
     add_aligned_row_widget as shared_add_aligned_row_widget,
@@ -50,7 +51,6 @@ from ui.tabs.shared_styles import (
 )
 from ui.styled_popup import ColorSwatchButton, StyledColorPicker
 from ui.widgets import StyledComboBox
-from ui.flow_layout import FlowContainer
 from ui.widgets.bucket_tree import RailLine
 from ui.widgets.nav_pill import NavPill
 from ui.widgets.outlined_button import OutlinedButton
@@ -101,6 +101,8 @@ class _TransitionDirectionMapper(DirectionChoiceMapper):
 
 _TRANSITION_SETTING_NAMES = get_transition_setting_names()
 
+#: The widest a half of the setup page's list gets: in a very wide window a dot stays near its name.
+_SETUP_BLOCK_MOST = 560
 _SETUP_NAV_KEY = "__setup__"
 def _transition_default(path: str):
     """Return one persisted Transition product default from canonical authority."""
@@ -333,15 +335,9 @@ class TransitionsTab(QWidget):
 
     def _setup_ui(self) -> None:
         """Setup tab UI with scroll area."""
-        # Create scroll area
-        scroll = QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scroll.setFrameShape(QScrollArea.NoFrame)
-        shared_styles.apply_scroll_area_style(scroll, "SLIDER_STYLE")
+        scroll, layout = build_page_frame(self, "Transition Settings")
         self._scroll_area = scroll
-        
+
         # Layout helpers are instance methods (see below) so lazy per-transition
         # page builders can reuse them; local aliases keep the rest of this
         # method unchanged.
@@ -350,17 +346,6 @@ class TransitionsTab(QWidget):
         _add_value_label = self._add_value_label
         _style_group_box = self._style_group_box
 
-        # Create content widget
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(20)
-        
-        # Title
-        title = QLabel("Transition Settings")
-        shared_styles.apply_shared_label_style(title, "PAGE_TITLE_STYLE")
-        layout.addWidget(title)
-        
         # Internal selection model. The old visible dropdown is replaced by the
         # pill nav below (E2.3); this combo is retained (not shown) purely as the
         # "currently edited transition" value model that the existing per-transition
@@ -375,16 +360,13 @@ class TransitionsTab(QWidget):
 
         # Pill/subtab navigation: SETUP first, then one pill per transition.
         # A responsive FlowLayout wraps pills onto extra rows instead of clipping.
-        nav_container = FlowContainer(h_spacing=8, v_spacing=8)
+        nav_container = pill_row()
         self._nav_group = QButtonGroup(self)
         self._nav_group.setExclusive(True)
         self._nav_buttons = {}
 
         def _add_nav_pill(key: str, label: str) -> None:
             button = NavPill(label)
-            shared_styles.bind_shared_styles(
-                button, "TRANSITION_NAV_PILL_STYLE", base_style=""
-            )
             self._nav_buttons[key] = button
             self._nav_group.addButton(button)
             button.clicked.connect(lambda _checked=False, k=key: self._on_nav_selected(k))
@@ -448,13 +430,6 @@ class TransitionsTab(QWidget):
 
         layout.addStretch()
 
-        # Set scroll area widget and add to main layout
-        scroll.setWidget(content)
-
-        main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.addWidget(scroll)
-
         # Update visibility based on default transition
         self._update_specific_settings()
         # Enforce GL-only availability on initial build
@@ -464,13 +439,6 @@ class TransitionsTab(QWidget):
         if setup_button is not None:
             setup_button.setChecked(True)
         self._on_nav_selected(_SETUP_NAV_KEY)
-
-        shared_styles.bind_shared_styles(
-            self,
-            "SPINBOX_STYLE",
-            "COMBOBOX_STYLE",
-            "CIRCLE_CHECKBOX_STYLE",
-        )
 
     # ---- E2 capability SETUP subtab ---------------------------------------
 
@@ -493,29 +461,43 @@ class TransitionsTab(QWidget):
         # One list for both questions, under what sets a whole column of it: which transitions there are, and which of
         # those Random picks from.
         columns = (("Available", self._set_all_transition_activation), ("In Random", self._set_all_pool_membership))
+        listed = QWidget()
+        listed.setMaximumWidth(2 * _SETUP_BLOCK_MOST)
+        list_rows = QVBoxLayout(listed)
+        list_rows.setContentsMargins(0, 0, 0, 0)
+        list_rows.setSpacing(rows.spacing())
+        beside = QHBoxLayout()                    # the list takes the box, and stays at its left in a very wide one
+        beside.addWidget(listed, 1)
+        beside.addStretch()
+        rows.addLayout(beside)
         whole_list = QHBoxLayout()
         whole_list.setContentsMargins(0, 8, 0, 8)
         whole_list.setSpacing(12)
-        for words, setter in columns:
+        for words, setter in columns:             # each over its own end of the list
+            if whole_list.count():
+                whole_list.addStretch()
             whole_list.addWidget(shared_styles.create_inline_label(f"{words}:"))
             for label, wanted in (("All", True), ("None", False)):
                 button = OutlinedButton(label, role="secondary")
                 button.setAccessibleName(f"{words}: {label}")
                 button.clicked.connect(lambda _checked=False, apply=setter, value=wanted: apply(value))
                 whole_list.addWidget(button)
-            whole_list.addSpacing(2 * shared_styles.PAIR_SPACING)
-        whole_list.addStretch()
-        rows.addLayout(whole_list)
+        list_rows.addLayout(whole_list)
 
-        # Two blocks side by side, each read downwards; the second starts where a pair's second half starts. A name's
-        # second dot stands right behind the longest name of its block, with a thin line from a shorter name to it, then
-        # comes a gap with an upright line in it: no dot can be taken for one of the other block, or of the next name.
+        # Two blocks side by side, alike and each read downwards, that share the box to its right edge. A name's second
+        # dot stands in one column at its block's end, with a thin line from the name to it; between the blocks stands
+        # an upright line: no dot can be taken for one of the other block, or of the next name.
         self._activation_checkboxes = {}
         self._pool_checkboxes = {}
         per_block = (len(_TRANSITION_SETTING_NAMES) + 1) // 2
         blocks = (_TRANSITION_SETTING_NAMES[:per_block], _TRANSITION_SETTING_NAMES[per_block:])
-        for half, names in zip(shared_styles.add_pair_row(rows), blocks):
-            table = QGridLayout()
+        side_by_side = QHBoxLayout()
+        side_by_side.setSpacing(2 * shared_styles.PAIR_SPACING)
+        list_rows.addLayout(side_by_side)
+        for names in blocks:
+            half = QWidget()
+            table = QGridLayout(half)
+            table.setColumnStretch(0, 1)
             table.setContentsMargins(0, 0, 0, 0)
             table.setHorizontalSpacing(shared_styles.PAIR_SPACING)
             table.setVerticalSpacing(0)
@@ -544,13 +526,10 @@ class TransitionsTab(QWidget):
                 )
                 self._pool_checkboxes[name] = pooled
                 table.addWidget(pooled, line, 1)
-            block = QHBoxLayout()
-            block.addLayout(table)
-            block.addStretch(1)                  # all spare width goes here: a wide window moves no dot off its name
+            table.setRowStretch(len(names) + 1, 1)          # the shorter block's names stand beside the other's
+            side_by_side.addWidget(half, 1)
             if names is not blocks[-1]:
-                block.addWidget(RailLine(Qt.Orientation.Vertical))
-                block.addStretch(1)
-            half.addLayout(block)
+                side_by_side.addWidget(RailLine(Qt.Orientation.Vertical))
         page_layout.addWidget(group)
         return page
 
@@ -762,8 +741,8 @@ class TransitionsTab(QWidget):
             layout, "Advanced",
             expanded=self._settings.get("ui.basic_bucket_path") == bucket_id,
             on_toggle=lambda checked, k=bucket_id: self._set_transition_bucket(k, checked),
+            words=names_beside(map(name_of, spec.advanced)),
         )
-        toggle.setToolTip("Quality and optional effects for this transition.")
         setattr(self, f"{spec.section}_advanced_toggle", toggle)
         setattr(self, f"{spec.section}_advanced_body", body)
         self._build_rows(advanced, spec, spec.advanced)

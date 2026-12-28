@@ -21,17 +21,7 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (
-    QButtonGroup,
-    QCheckBox,
-    QGroupBox,
-    QHBoxLayout,
-    QLabel,
-    QPushButton,
-    QScrollArea,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtWidgets import QButtonGroup, QCheckBox, QGroupBox, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from core.logging.logger import get_logger
 from core.settings.defaults import get_default_settings
@@ -41,22 +31,17 @@ from core.settings.prepare_ahead import PREPARE_AHEAD_KEY, read_prepare_ahead
 from core.settings.scene3d_quality import is_scene3d_key, read_scene3d_section
 from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_mode_registry import (
-    apply_visualizer_mode_disable,
-    build_visualizer_mode_activation,
-    can_disable_visualizer_mode,
-    iter_visualizer_mode_descriptors,
-    iter_all_visualizer_mode_descriptors,
-    is_mode_active,
-    mode_unmet_reason,
-    resolve_effective_enabled_modes,
+    apply_visualizer_mode_disable, build_visualizer_mode_activation, can_disable_visualizer_mode,
+    iter_all_visualizer_mode_descriptors, is_mode_active, mode_unmet_reason, resolve_effective_enabled_modes,
     resolve_effective_mode,
 )
 from core.threading.manager import ThreadManager
 from rendering.widget_descriptors import (
     get_widget_settings_section_descriptor,
 )
-from ui.flow_layout import FlowContainer
+from ui.layout_reading import LayoutReading
 from ui.tabs import shared_styles
+from ui.tabs.page_frame import PAGE_SPACING, build_page_frame, pill_row
 from ui.tabs.media.visualizer_mode_binding import load_visualizer_family_values
 from ui.tabs.visualizer_settings_context import (
     DEFAULT_VISUALIZER_MODE,
@@ -74,7 +59,7 @@ from ui.tabs.shared_styles import style_group_box
 from ui.widget_display_routes import DisplayRouteLeaveGuard
 from ui.widgets.current_page_stack import CurrentPageStack
 from ui.widgets.load_pill import LOAD_LEGEND, LoadPill, load_words
-from ui.widgets.nav_pill import ModePill
+from ui.widgets.nav_pill import NavPill
 from ui.widgets.nothing_plays_choice import LABEL as NOTHING_PLAYS_LABEL, PAUSE_NOTE, nothing_plays_choice
 
 logger = get_logger(__name__)
@@ -116,7 +101,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._scroll_area: Optional[QScrollArea] = None
         self._active_visualizer_mode_id = DEFAULT_VISUALIZER_MODE
         self._last_vis_mode_section = None
-        self._mode_pills: dict[str, ModePill] = {}
+        self._mode_pills: dict[str, NavPill] = {}
         self._mode_admission_checkboxes: dict[str, QCheckBox] = {}
         # A mode this run cannot draw is greyed with its reason (``Docs/Contracts.md``, "What this run can draw").
         # Read once: the backend never changes.
@@ -156,45 +141,11 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         return widgets_defaults
 
     def _setup_ui(self) -> None:
-        # V7 acceptance: the old Widgets-hosted builders inherited this complete
-        # control skin from WidgetsTab. Rebind the same canonical Settings-theme
-        # vocabulary at the new top-level owner so sliders/spinboxes/combos do not
-        # fall through to platform/Qt presentation. Bound before any child exists:
-        # a stylesheet set on a built tree repolishes every descendant (the whole
-        # tab's styling a second time, the largest step of this build; plan 13.2t).
-        shared_styles.bind_shared_styles(
-            self,
-            "SPINBOX_STYLE",
-            "TOOLTIP_STYLE",
-            "CIRCLE_CHECKBOX_STYLE",
-            "COMBOBOX_STYLE",
-            "SLIDER_STYLE",
-        )
-        scroll = QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-        shared_styles.apply_scroll_area_style(scroll)
+        scroll, root = build_page_frame(
+            self, "Visualizers", "Open a mode to edit its presets and controls. The dot marks the mode the saver shows. "
+                                 "To switch, close Settings on another mode's page. "
+                                 f"{PAUSE_NOTE} {PREPARE_AHEAD_NOTE}")
         self._scroll_area = scroll
-
-        content = QWidget()
-        root = QVBoxLayout(content)
-        root.setContentsMargins(24, 24, 24, 24)
-        root.setSpacing(14)
-
-        title = QLabel("Visualizers")
-        shared_styles.apply_shared_label_style(title, "PAGE_TITLE_STYLE")
-        root.addWidget(title)
-
-        intro = QLabel(
-            "Open a mode to edit its presets and controls. The dot marks the mode the saver shows. "
-            "To switch, close Settings on another mode's page. "
-            f"{PAUSE_NOTE} {PREPARE_AHEAD_NOTE}"
-        )
-        intro.setWordWrap(True)
-        shared_styles.apply_shared_label_style(intro, "INFO_LABEL_STYLE")
-        root.addWidget(intro)
 
         self.vis_enabled_checkbox = QCheckBox("Enable Visualizer")
         self.vis_enabled_checkbox.setProperty("circleIndicator", True)
@@ -240,21 +191,21 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._visualizers_controls_container = QWidget()
         detail_layout = QVBoxLayout(self._visualizers_controls_container)
         detail_layout.setContentsMargins(0, 0, 0, 0)
-        detail_layout.setSpacing(14)
+        detail_layout.setSpacing(PAGE_SPACING)
         root.addWidget(self._visualizers_controls_container, 1)
         root.addStretch()       # with the controls hidden it takes the free room: the tick stays where it was clicked
 
-        self._nav_flow = FlowContainer(h_spacing=8, v_spacing=8)
+        self._nav_flow = pill_row()
         self._nav_group = QButtonGroup(self)
         self._nav_group.setExclusive(True)
 
-        self._setup_pill = self._make_mode_pill("Setup")
+        self._setup_pill = NavPill("Setup")
         self._nav_group.addButton(self._setup_pill)
         self._setup_pill.clicked.connect(self._select_setup_page)
         self._nav_flow.addWidget(self._setup_pill)
 
         # The Expanded Visualizer's full-display overlays: first after Setup, before the mode pills (operator, 8 Nov).
-        self._fullscreen_pill = self._make_mode_pill("Fullscreen Mode")
+        self._fullscreen_pill = NavPill("Fullscreen Mode")
         self._nav_group.addButton(self._fullscreen_pill)
         self._fullscreen_pill.clicked.connect(self._select_fullscreen_page)
         self._nav_flow.addWidget(self._fullscreen_pill)
@@ -262,7 +213,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         for descriptor in iter_all_visualizer_mode_descriptors():
             if not is_mode_active(descriptor.mode_id):
                 continue
-            pill = self._make_mode_pill(descriptor.display_name)
+            pill = NavPill(descriptor.display_name)
             if descriptor.mode_id in self._modes_without_renderer:
                 pill.setToolTip(self._modes_without_renderer[descriptor.mode_id])
             self._mode_pills[descriptor.mode_id] = pill
@@ -283,21 +234,6 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         detail_layout.addWidget(self._page_stack, 1)
 
         _update_visualizers_enabled_visibility(self)
-        scroll.setWidget(content)
-
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(scroll)
-
-    def _make_mode_pill(self, text: str) -> ModePill:
-        button = ModePill(text)
-        button.setCursor(Qt.CursorShape.PointingHandCursor)
-        shared_styles.bind_shared_styles(
-            button,
-            "MODE_TOGGLE_BUTTON_STYLE",
-            base_style="",
-        )
-        return button
 
     def _build_setup_page(self) -> QWidget:
         page = QWidget()
@@ -558,12 +494,9 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             # QWidget now rather than leaving it to overlap the old page.
             # The error still propagates; this only restores the last valid UI.
             if not host.is_constructed(target):
-                for index in reversed(range(self._mode_body_layout.count())):
-                    item = self._mode_body_layout.itemAt(index)
-                    candidate = item.widget() if item is not None else None
-                    if (candidate is not None and candidate.objectName()
-                            == f"visualizer_mode_body_{target}"):
-                        self._retire_visualizer_mode_body(target, candidate)
+                for body in LayoutReading().members(self._mode_body_layout):
+                    if isinstance(body, QWidget) and body.objectName() == f"visualizer_mode_body_{target}":
+                        self._retire_visualizer_mode_body(target, body)
             self._active_visualizer_mode_id = previous
             self._vis_loaded_config = previous_config
             if (previous_page_is_mode and previous_host_mode

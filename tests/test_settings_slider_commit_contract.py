@@ -54,7 +54,6 @@ def test_a_dragged_slider_is_saved_once_when_let_go_and_with_its_last_value(page
         start, grip = slider.value(), _handle(slider)
         way = 1 if start < (slider.minimum() + slider.maximum()) / 2 else -1
         QTest.mousePress(slider, LEFT, pos=grip)
-        saves.clear()                                            # a press that itself moves the handle saves there too
         for step in (40, 90, 140):
             QTest.mouseMove(slider, grip + QPoint(way * step, 0))
         assert slider.value() != start and saves == [], f"{name} is not saved while it is dragged"
@@ -64,3 +63,23 @@ def test_a_dragged_slider_is_saved_once_when_let_go_and_with_its_last_value(page
         last[name] = slider.value()
     assert last
     assert {name: slider.value() for name, slider in _sliders(page(module)).items()} == last
+
+
+def test_a_click_beside_the_handle_and_a_press_that_moves_it_are_saved_once_when_let_go(qapp):
+    slider, committed = NoWheelSlider(Qt.Orientation.Horizontal), []
+    slider.setRange(0, 1000)
+    slider.setSingleStep(1)
+    slider.setPageStep(100)
+    slider.resize(400, 30)
+    slider.setValue(503)
+    slider.valueCommitted.connect(committed.append)
+    for beside in (QPoint(0, 0), QPoint(3, 0), QPoint(120, 0), QPoint(-120, 0)):
+        at, before = _handle(slider) + beside, slider.value()
+        QTest.mousePress(slider, LEFT, pos=at)
+        assert committed == [], "nothing is saved while the button is down"
+        QTest.mouseRelease(slider, LEFT, pos=at)
+        assert committed == ([slider.value()] if slider.value() != before else [])
+        committed.clear()
+    before = slider.value()
+    QTest.keyClick(slider, Qt.Key.Key_Right)
+    assert committed == [slider.value()] and slider.value() != before, "a key step is saved at once"
