@@ -114,7 +114,7 @@ class VisualizerSettingsStore:
     def snapshot(self) -> dict[str, Any]:
         """The resolved section exactly as the mode body hydrates from it, controls admitted (a held draft: as
         saving it would store it, without saving)."""
-        from core.settings.visualizer_mode_settings import read_control_value
+        from core.settings.controls import read_control_value
         tab = self._tab
         tab.flush_pending_changes()
         config = self._draft_config() if self._draft else dict(tab._prepare_mode_hydration_config(self._mode))

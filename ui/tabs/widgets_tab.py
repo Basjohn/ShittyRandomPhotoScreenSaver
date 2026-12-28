@@ -202,6 +202,11 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             pages[f"widgets.{WIDGET_FAMILY_ACTIVATION_KEY}"] = self._family_activation()
         return pages
 
+    def _spec_pages(self) -> list:
+        """The standing pages of widgets that have a spec: each knows what the user changed on it."""
+        return [getattr(self, descriptor.spec.page_attr) for descriptor in self._widget_section_descriptors
+                if descriptor.spec is not None and hasattr(self, descriptor.spec.page_attr)]
+
     def load_from_settings(self) -> None:
         """Reload controls and retire stale accordion caches after reset/import."""
         latest_widgets = self._load_widget_bucket_states()
@@ -1395,6 +1400,9 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             return
         pages = self._collect_page_values()
         changed = self._page_values.changed(pages, self._settings.get)
+        said = [(page, dict(page.changed)) for page in self._spec_pages()]
+        for page, values in said:
+            changed.update({f"widgets.{page.spec.widget_id}.{key}": value for key, value in values.items()})
         if changed:
             logger.debug("[WIDGETS_TAB] Saving %s", ", ".join(changed))
             with self._page_values.remembering(pages), self._settings.change_set():
@@ -1404,6 +1412,8 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
                     # What Reset gives back to a card that Edit has placed: its last place on this page.
                     routes = sync_custom_layout_restore_routes(self._settings.get_widgets_map_to_write())
                     self._settings.set(f"widgets.{CUSTOM_LAYOUT_RESTORE_SETTINGS_KEY}", routes[CUSTOM_LAYOUT_RESTORE_SETTINGS_KEY])
+            for page, values in said:
+                page.stored(values)
             self._settings.save()
         self._refresh_custom_resize_lock_state()
 

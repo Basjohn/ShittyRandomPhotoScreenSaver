@@ -10,6 +10,7 @@ not values: nothing here counts keys or reads a value.
   its canonical default's type.
 - A Custom row (a record the Studio edits as one) names keys its mode's model declares as own rules: the row is UI
   membership and never declares a key itself.
+- ``widgets.<widget>`` of a widget with a spec: each key is one control of the spec, or its place.
 - ``scene3d``: each key is one tier key (General, a family, a mode's own entry) or one admitted quality feature's
   ``<mode>_<feature>``, never both.
 
@@ -30,6 +31,7 @@ from core.settings.visualizer_mode_registry import (
     visualizer_setting_slice,
 )
 from core.settings.visualizer_mode_settings import Custom, require_mode_settings
+from core.settings.widget_settings import WIDGET_SETTINGS
 
 
 def _visualizer_declarations() -> dict[str, list[tuple[str | None, str]]]:
@@ -89,3 +91,11 @@ def test_every_scene3d_key_is_exactly_one_tier_or_feature_key():
                 for mode in VISUALIZER_MODE_IDS for feature, _recipe in mode_quality_features(mode)}
     assert not tiers & features, "a key would be both a tier and a feature"
     assert not [key for key in canonical if (key in tiers) + (key in features) != 1], "neither a tier nor a feature"
+
+
+def test_every_key_of_a_widget_with_a_spec_is_declared_once_by_it():
+    assert WIDGET_SETTINGS
+    for widget_id, spec in WIDGET_SETTINGS.items():
+        assert len(spec.keys) == len(set(spec.keys)), f"{widget_id}: declared more than once"
+        assert set(spec.keys) == set(require_canonical_default(f"widgets.{widget_id}")), widget_id
+        assert set(spec.sizes) <= {control.key for control in spec.page_controls}, widget_id

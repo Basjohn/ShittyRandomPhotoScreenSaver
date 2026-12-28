@@ -22,7 +22,8 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel
 from core.settings.framed_camera import spec_for_mode
 from core.settings.scene3d_quality import read_scene3d_section
 from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-from core.settings.visualizer_mode_settings import Colour, Custom, read_control_value, require_mode_settings
+from core.settings.controls import Colour, read_control_value
+from core.settings.visualizer_mode_settings import Custom, require_mode_settings
 from ui.tabs.media import framed_camera_editor as fce
 from ui.tabs.media.builder_scaffold import build_mode_body
 from ui.widgets.load_pill import LoadPill, load_words

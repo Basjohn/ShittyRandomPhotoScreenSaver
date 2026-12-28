@@ -39,7 +39,7 @@ The number is the one code comments cite ("settings proposal 3"). 7 was withdraw
 | 3 | A stored value is frozen and handed out without a copy. A caller that edits takes `thaw()` of it, or a shallow `dict()` when it only assigns top-level entries. A settings function returns its result and never changes its argument (the guard walks module-level functions; a class method that breaks this raises on the frozen value). | `core/settings/stored_values.py` | `test_settings_stored_values_frozen.py`, `test_settings_edits_never_change_their_argument.py`, `test_settings_store_structural_sharing.py` |
 | 4 | One model for each mode, one shared. An activation builds only the shared model, its own mode's and its lenders'. | `core/settings/models/visualizer/` | `test_visualizer_slice_models.py` |
 | 5 | Old input is migrated only where it is loaded, before the defaults merge. For the Visualizer, every other path refuses it (`LegacyVisualizerInput`), and what cannot be migrated is set aside and the user told once, never dropped. | `core/settings/visualizer_migrations.py` | `test_visualizer_migrations_at_load.py` |
-| 6 | A stored key has exactly one declaration (the guard covers the Visualizer section and 3D Quality) and one canonical default. Rows, models, admission, appliers and Custom and preset membership come from it. | `visualizer_mode_settings.py`, `default_settings.py`, `scene3d_quality_features.py` | `test_settings_one_declaration.py`, `test_settings_defaults_completeness.py`, `test_defaults_schema_authority.py` |
+| 6 | A stored key has exactly one declaration (the guard covers the Visualizer section, 3D Quality and the widgets that have a spec) and one canonical default. Rows, models, admission, appliers and Custom and preset membership come from it. | the kinds: `controls.py`; the specs: `visualizer_mode_settings.py`, `widget_settings.py`; `default_settings.py`, `scene3d_quality_features.py` | `test_settings_one_declaration.py`, `test_settings_defaults_completeness.py`, `test_defaults_schema_authority.py` |
 | 8 | Once a window shows, the settings package reads and writes no file on the GUI thread. A dialog's file action runs through `run_file_action` / `@file_action`, never from a timer or an animation callback. | `core/settings/disk_owner.py`; writes: `persistence.py` | `test_settings_no_disk_on_gui_thread.py` |
 | 10 | Every hot path has a counted cost contract. | `CONTRACTS` in `test_settings_visualizer_route_write_cost.py` | the same file, with its controls |
 
@@ -73,6 +73,9 @@ The number is the one code comments cite ("settings proposal 3"). 7 was withdraw
 - **A control on an existing mode:** its canonical default, plus one control in the mode's spec. Nothing else is
   hand-wired; if something else seems to need it, the generator is what to extend. Then every curated preset takes the
   key (`tools/visualizer_preset_repair.py --repair-all`).
+- **A setting of a widget with a spec** (`core/settings/widget_settings.py`): its canonical default, plus one control in
+  the spec. The page, what the card reads and what the close of Settings renews come from it. A widget without one gets
+  its spec first ([the order](../Tasks/DeadCode.md#widget-specs)).
 - **A new mode:** its registry descriptor and key prefixes, its defaults and spec, and its model module listed in
   `VISUALIZER_MODE_MODELS`. The slice, the memo and the store need no edit.
 - **A key the spec cannot describe:** a `KeyRule` on that mode's model, a repair a `HandRule` naming its keys. Never a

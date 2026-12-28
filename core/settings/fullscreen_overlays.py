@@ -73,7 +73,7 @@ import math
 from typing import Any
 
 from core.settings.default_contract import require_canonical_default
-from core.settings.visualizer_mode_settings import Choice
+from core.settings.controls import Choice
 from rendering.custom_child_geometry import (
     CUSTOM_CHILD_GEOMETRY_PAYLOAD_KEY,
     CustomChildRoleDescriptor,
