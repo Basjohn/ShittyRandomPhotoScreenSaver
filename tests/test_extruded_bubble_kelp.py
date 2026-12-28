@@ -13,7 +13,7 @@ import pytest
 from OpenGL import GL as gl
 
 from core.settings.default_contract import require_canonical_default
-from rendering.gl_programs.steady_clock import steady
+from core.steady_clock import steady
 from rendering.gl_programs import extruded_bubble_habitat as kelp
 from rendering.native import extruded_bubble_values as values
 from tools.gl_reference.gl_resources import delete_program

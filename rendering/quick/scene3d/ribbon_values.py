@@ -10,10 +10,10 @@ from core.ribbon_strand_cohorts import COHORT_BYTES
 from core.ribbon_strand_cohorts import COHORT_ROWS
 from core.ribbon_style import RibbonMaterial
 from rendering.gl_programs.mist import FOG_OFF
-from rendering.gl_programs.ribbon import BOW_STATIONS
-from rendering.gl_programs.ribbon import BOW_STRIPS
-from rendering.gl_programs.ribbon import CLOTH_STATIONS
-from rendering.gl_programs.ribbon import CLOTH_STRIPS
+from core.ribbon_geometry import BOW_STATIONS
+from core.ribbon_geometry import BOW_STRIPS
+from core.ribbon_geometry import CLOTH_STATIONS
+from core.ribbon_geometry import CLOTH_STRIPS
 from rendering.gl_programs.ribbon import RIBBON_BODY_FRAGMENT
 from rendering.gl_programs.ribbon import RIBBON_FRAGMENT
 from rendering.gl_programs.ribbon import RIBBON_LIGHT_FRAGMENT

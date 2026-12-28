@@ -12,7 +12,8 @@ from dataclasses import replace
 from operator import is_, itemgetter
 
 from core.abyssal_lanterns import LanternClock, LanternControls
-from core.extruded_ice import IceClock, IceControls
+from core.extruded_ice import IceClock, IceControls, ice_leads
+from core.extruded_shelf import ledge, open_water
 from core.constants.extruded_bubble_world import WATER_SURFACE_Y, WORLD_CENTER, WORLD_HALF
 from core.settings.visualizer_paths import admit_path, direction_of
 from widgets.spotify_visualizer.extruded_bubble_geometry import scene_track_length
@@ -59,9 +60,6 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
     def pair(key, scale=1.0):
         low, high = parameters[key]
         return float(low) * scale, float(high) * scale
-
-    from rendering.native.extruded_bubble_shelf import ledge, open_water
-    from rendering.native.extruded_bubble_values import ice_leads
 
     stream_path = admit_path(parameters["extruded_bubble_stream_direction"], [0., 0.], "stream")
     vector = direction_of(stream_path)
@@ -179,9 +177,9 @@ class ExtrudedBubbleFrameRuntime(RetirableFrameRuntime):
         return self._kept("controls", controls_from_parameters, parameters)
 
     def eye_for(self, parameters, view) -> Eye:
-        """The camera the card is drawn with (``extruded_bubble_values.eye_of``), kept as the controls are. ``view``: the drawn
+        """The camera the card is drawn with (``extruded_bubble_scene.eye_of``), kept as the controls are. ``view``: the drawn
         card's ``FramedView``; None before one is drawn, which is then taken to be a wide one."""
-        from rendering.native.extruded_bubble_values import eye_of
+        from rendering.gl_programs.extruded_bubble_scene import eye_of
 
         aspect, aperture = (16.0 / 9.0, 1.0) if view is None else (view.pixel_aspect, view.extent_aperture_scale)
         return self._kept("eye", eye_of, parameters, aspect, aperture)

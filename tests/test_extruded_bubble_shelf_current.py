@@ -10,7 +10,8 @@ import pytest
 
 from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_paths import direction_of
-from rendering.gl_programs.steady_clock import steady
+from core.extruded_shelf import ledge, open_water
+from core.steady_clock import steady
 from rendering.native import extruded_bubble_shelf as shelf
 from rendering.native import extruded_bubble_values as values
 from rendering.native.extruded_bubble_shaders import HABITAT, member_name
@@ -118,10 +119,10 @@ def test_off_the_shelf_a_frame_has_no_surface_of_its_own():
 def test_bubbles_rise_from_all_of_the_ledge_s_water():
     """Near and far, left, middle and right of the home view; about as many far as near and more; in loose groups, and few
     before the stand."""
-    water = shelf.open_water(_parameters())
+    water = open_water(_parameters())
     seen: dict[int, tuple[float, float]] = {}
     small = []
-    for bubbles in _swum(shelf.ledge(_parameters()), seconds=80.0, water=water):
+    for bubbles in _swum(ledge(_parameters()), seconds=80.0, water=water):
         for b in bubbles:
             if b.ident not in seen:
                 seen[b.ident] = (b.at[0], water.eye - b.at[2])
@@ -154,9 +155,9 @@ def _seen(bubbles, eye):
 
 
 def test_bubbles_at_one_depth_never_cross_like_linked_rings():
-    water = shelf.open_water(_parameters())
+    water = open_water(_parameters())
     crossed = frames = pairs = 0
-    for step, bubbles in enumerate(_swum(shelf.ledge(_parameters()), seconds=40.0, water=water)):
+    for step, bubbles in enumerate(_swum(ledge(_parameters()), seconds=40.0, water=water)):
         if step % 20:
             continue
         frames += 1
@@ -172,8 +173,8 @@ def test_bubbles_at_one_depth_never_cross_like_linked_rings():
 
 def test_no_one_bubble_takes_the_ledge_s_view():
     """However loud it is, none covers more than a seventh of the picture's height (a view 60 degrees high)."""
-    water = shelf.open_water(_parameters())
-    widest = max(radius for bubbles in _swum(shelf.ledge(_parameters()), seconds=40.0, water=water)
+    water = open_water(_parameters())
+    widest = max(radius for bubbles in _swum(ledge(_parameters()), seconds=40.0, water=water)
                  for _way, _away, radius in _seen(bubbles, water.eye))
     assert 0.05 < widest / math.tan(math.radians(30.0)) < 1 / 7
 
@@ -221,10 +222,10 @@ def _swum(floor, *, seed=5, seconds=14.0, doublets=0.0, water=None):
 @pytest.mark.parametrize("doublets", [0.0, 1.0])
 @pytest.mark.parametrize("everywhere", [False, True])
 def test_a_bubble_fades_in_over_the_ledge_and_never_through_it(doublets, everywhere):
-    floor = shelf.ledge(_parameters())
+    floor = ledge(_parameters())
     first: dict[int, float] = {}
     whole = set()
-    steps = _swum(floor, doublets=doublets, water=shelf.open_water(_parameters()) if everywhere else None)
+    steps = _swum(floor, doublets=doublets, water=open_water(_parameters()) if everywhere else None)
     if everywhere:
         grown = {b.ident for b in next(steps)}                                  # those the water is full of at the start
     for bubbles in steps:
@@ -241,7 +242,7 @@ def test_a_bubble_fades_in_over_the_ledge_and_never_through_it(doublets, everywh
 
 def test_births_on_the_ledge_keep_apart_where_they_stand():
     """The room a birth takes is judged where it comes in, over the ledge, never down where the stream starts."""
-    floor = shelf.ledge(_parameters())
+    floor = ledge(_parameters())
     simulation = ExtrudedBubbleSimulation(96)
     controls = ExtrudedBubbleControls(large_count=(12.0, 12.0), mid_count=(0.0, 0.0), stream_path=tuple(RIGHT), bubble_spread=2.0,
                                       floor=floor, collision_scope="off")
@@ -256,7 +257,7 @@ def test_births_on_the_ledge_keep_apart_where_they_stand():
 
 
 def test_a_sinking_bubble_leaves_as_it_touches_the_ledge():
-    floor = shelf.ledge(_parameters())
+    floor = ledge(_parameters())
     controls = ExtrudedBubbleControls(
         large_count=(0.0, 0.0), mid_count=(6.0, 6.0), stream_path=(0.0, 1.0, 0.0, 0.0, -1.0, 0.0), stream_speed=(0.2, 0.2),
         drift=(0.0, 0.0), sway=0.0, surface_scene=True, floor=floor, collision_scope="off")
@@ -272,8 +273,8 @@ def test_a_sinking_bubble_leaves_as_it_touches_the_ledge():
 
 
 def test_without_the_ledge_the_bubbles_rise_out_of_the_deep():
-    floor = shelf.ledge(_parameters())
-    assert shelf.ledge(_parameters(kelp_ground="Valley")) is None
+    floor = ledge(_parameters())
+    assert ledge(_parameters(kelp_ground="Valley")) is None
     assert any(b.alpha > 0.5 and under_floor(b.at, b.radius, floor) > 0.0 for bubbles in _swum(None) for b in bubbles)
 
 

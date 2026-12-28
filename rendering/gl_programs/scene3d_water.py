@@ -45,7 +45,6 @@ import math
 from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL, scene3d_random
 
 _GOLDEN = 2.39996322972865332
-WATER_IOR = 1.33
 
 from rendering.gl_programs.scene3d_sky import SCENE3D_SKY_GLSL, sky_fbm2, sky_noise2  # noqa: E402  (lattice noise)
 from rendering.gl_programs.steady_clock import STEADY_ROUNDS_GLSL  # noqa: E402
@@ -344,18 +343,5 @@ def water_wisps(x: float, y: float, t: float) -> float:
     return ridge ** 10.0 * broken
 
 
-def water_sun_below(sun: tuple[float, float, float]) -> tuple[float, float, float]:
-    """CPU mirror of ``waterSunBelow``."""
-    length = math.sqrt(sum(c * c for c in sun))
-    ix, iy, iz = (-c / length for c in sun)
-    eta = 1.0 / WATER_IOR
-    cos_i = -iy
-    k = 1.0 - eta * eta * (1.0 - cos_i * cos_i)
-    bx, by, bz = eta * ix, eta * iy + (eta * cos_i - math.sqrt(k)), eta * iz
-    norm = math.sqrt(bx * bx + by * by + bz * bz)
-    return -bx / norm, -by / norm, -bz / norm
-
-
-__all__ = ["SCENE3D_WATER_GLSL", "WATER_IOR", "water_caustics", "water_ripples", "water_seabed", "water_shaft_pattern",
-           "water_wisps", "water_sun_below",
-           "water_waves"]
+__all__ = ["SCENE3D_WATER_GLSL", "water_caustics", "water_ripples", "water_seabed", "water_shaft_pattern",
+           "water_waves", "water_wisps"]

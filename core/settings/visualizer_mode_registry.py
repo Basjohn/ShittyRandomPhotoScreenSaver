@@ -89,7 +89,8 @@ class VisualizerModeDescriptor:
     capture_module: str = ""
     capture_factory: str = ""
     # What else its steps import when they first need it. ``logical_edges.start_logical_cadence`` loads these and the two
-    # modules above before the cadence starts: a step that loads files stands still while the music plays on.
+    # modules above before the cadence starts: a step that loads files stands still while the music plays on. None may bring
+    # shader text with it: the numbers steps and shaders share live in modules of their own (``tests/test_steps_load_no_shaders.py``).
     first_step_modules: tuple[str, ...] = ()
     technical_controls: bool = True
     # None owns the complete shared technical API; a subset owns only settings
@@ -484,9 +485,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
             content_rotation_capable=True,
         ),
         frame_runtime_module="widgets.spotify_visualizer.extruded_bubble_frame_runtime",
-        first_step_modules=("rendering.native.extruded_bubble_values", "rendering.gl_programs.extruded_bubble_scene",
-                            "rendering.native.extruded_bubble_shelf", "rendering.gl_programs.extruded_bubble_shelf",
-                            "rendering.gl_programs.extruded_bubble_ice_lumps", "rendering.quick.visualizer.implementation_values"),
+        first_step_modules=("rendering.gl_programs.extruded_bubble_scene", "widgets.spotify_visualizer.extruded_bubble_ice_lumps"),
         frame_runtime_class="ExtrudedBubbleFrameRuntime",
         system_load=5,
         animates_while_paused=True,

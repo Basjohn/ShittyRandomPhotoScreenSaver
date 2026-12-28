@@ -21,11 +21,10 @@ from __future__ import annotations
 
 import math
 
+from core.sky_lattice import MASK32, X, Y, Z
+from core.steady_clock import ROUND
 from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL, scene3d_random
-from rendering.gl_programs.steady_clock import ROUND, STEADY_CELLS_GLSL
-
-_MASK32 = 0xFFFFFFFF
-_X, _Y, _Z = 0x8DA6B343, 0xD8163841, 0xCB1AB31F
+from rendering.gl_programs.steady_clock import STEADY_CELLS_GLSL
 
 SCENE3D_SKY_GLSL = SCENE3D_HASH_GLSL + STEADY_CELLS_GLSL + f"""
 #ifndef SCENE3D_SKY_GLSL
@@ -247,30 +246,15 @@ vec4 skyNebula(vec3 ray, vec3 rim, vec3 core, vec4 nebula, vec3 focus, float dri
 
 
 def _u32(value: int) -> int:
-    return value & _MASK32
+    return value & MASK32
 
 
 def _lattice2(cx: int, cy: int, seed: int) -> float:
-    return scene3d_random(_u32(cx * _X) ^ _u32(cy * _Y), 0, seed)
-
-
-def sky_lattice2(cx, cy, seed):
-    """``skyLattice2`` of many whole cells and seeds at once (arrays), to the bit."""
-    import numpy as np
-
-    def mixed(x):
-        for shift, times in ((16, 0x7FEB352D), (15, 0x846CA68B)):
-            x = ((x ^ (x >> np.uint64(shift))) * np.uint64(times)) & np.uint64(_MASK32)
-        return x ^ (x >> np.uint64(16))
-
-    whole = lambda v, times: (np.asarray(v, np.int64).astype(np.uint64) & np.uint64(_MASK32)) * np.uint64(times) & np.uint64(_MASK32)
-    key = whole(cx, _X) ^ whole(cy, _Y)
-    inner = mixed(whole(seed, 0x85EBCA6B))
-    return mixed((key * np.uint64(0x9E3779B9) & np.uint64(_MASK32)) ^ inner) / 4294967295.0
+    return scene3d_random(_u32(cx * X) ^ _u32(cy * Y), 0, seed)
 
 
 def _lattice3(cx: int, cy: int, cz: int, seed: int) -> float:
-    return scene3d_random(_u32(cx * _X) ^ _u32(cy * _Y) ^ _u32(cz * _Z), 1, seed)
+    return scene3d_random(_u32(cx * X) ^ _u32(cy * Y) ^ _u32(cz * Z), 1, seed)
 
 
 def _smooth(f: float) -> float:
@@ -328,4 +312,4 @@ def sky_fbm3(x: float, y: float, z: float, octaves: int, seed: int) -> float:
     return total / amplitude_sum
 
 
-__all__ = ["SCENE3D_SKY_GLSL", "sky_fbm2", "sky_fbm3", "sky_lattice2", "sky_noise2", "sky_noise3"]
+__all__ = ["SCENE3D_SKY_GLSL", "sky_fbm2", "sky_fbm3", "sky_noise2", "sky_noise3"]
