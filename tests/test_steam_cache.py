@@ -10,19 +10,11 @@ import pytest
 from core.steam.cache import (
     STEAM_CACHE_SCHEMA_VERSION,
     SteamCacheRecord,
-    cache_path_for,
     read_cache_record,
     write_cache_record,
     write_success_result,
 )
 from core.steam.models import SteamResult, SteamResultStatus, SteamSourceId
-
-
-def test_cache_path_uses_opaque_profile_key(tmp_path: Path) -> None:
-    path = cache_path_for("76561197960265728", "Achievement Pulse/Recent", root=tmp_path)
-
-    assert "76561197960265728" not in str(path)
-    assert path.name == "achievement_pulse_recent.json"
 
 
 def test_cache_record_roundtrip_is_versioned_and_source_provenanced(tmp_path: Path) -> None:

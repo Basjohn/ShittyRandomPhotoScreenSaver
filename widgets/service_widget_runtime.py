@@ -22,19 +22,6 @@ class StartupRefreshDecision(NamedTuple):
     age: timedelta | None
 
 
-def should_run_automatic_startup_refresh(
-    *,
-    cache_timestamp: datetime | None = None,
-    fresh_window: timedelta = SERVICE_STARTUP_CACHE_FRESH_WINDOW,
-) -> bool:
-    """Return True when automatic startup retrieval should run."""
-
-    return get_automatic_startup_refresh_decision(
-        cache_timestamp=cache_timestamp,
-        fresh_window=fresh_window,
-    ).run
-
-
 def get_automatic_startup_refresh_decision(
     *,
     cache_timestamp: datetime | None = None,

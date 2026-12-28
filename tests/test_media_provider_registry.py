@@ -19,7 +19,7 @@ from core.media.media_controller import (
     WindowsGlobalMediaController,
 )
 from core.media.provider_registry import (
-    get_media_provider_display_name,
+    get_media_provider,
     get_provider_failover_candidates,
     get_provider_process_exe_name_for_source,
     get_provider_process_exe_names,
@@ -33,7 +33,7 @@ from core.settings.models import MediaWidgetSettings
 
 def test_spotify_browser_provider_uses_explicit_browser_host_identities() -> None:
     assert normalize_provider_id(" Spotify_Browser ") == "spotify_browser"
-    assert get_media_provider_display_name("spotify_browser") == "Browser Media (GSMTC)"
+    assert get_media_provider("spotify_browser").display_name == "Browser Media (GSMTC)"
     assert provider_matches_source_app_user_model_id("spotify_browser", "Chrome.exe")
     assert provider_matches_source_app_user_model_id("spotify_browser", "MSEdge")
     assert provider_matches_source_app_user_model_id(

@@ -7,7 +7,8 @@ from typing import Any, Mapping
 
 import pytest
 
-from core.settings.defaults import DASHBOARD_PROFILE, NORMAL_PROFILE, get_profile_default_overrides
+from core.settings.defaults import DASHBOARD_PROFILE, NORMAL_PROFILE
+from core.settings.default_profile_overrides import PROFILE_DEFAULT_OVERRIDES
 from core.settings.defaults_snapshot_builder import (
     build_sst_defaults_document,
     build_sst_defaults_snapshot,
@@ -79,7 +80,7 @@ def test_dashboard_sst_delta_is_exactly_the_canonical_profile_override() -> None
         key for key in normal.keys() | mc.keys() if normal.get(key) != mc.get(key)
     }
     override_delta = set(
-        _flatten_leaves(get_profile_default_overrides()[DASHBOARD_PROFILE])
+        _flatten_leaves(PROFILE_DEFAULT_OVERRIDES[DASHBOARD_PROFILE])
     )
 
     assert actual_delta == override_delta

@@ -898,11 +898,6 @@ class ProcessSupervisor:
                 state=WorkerState.STOPPED,
             ))
     
-    def get_all_health(self) -> dict[WorkerType, HealthStatus]:
-        """Get health status for all workers."""
-        with self._lock:
-            return {wt: self._health[wt] for wt in WorkerType}
-    
     def get_detailed_health(self, worker_type: WorkerType) -> dict[str, Any]:
         """Get detailed health diagnostics for a worker.
         

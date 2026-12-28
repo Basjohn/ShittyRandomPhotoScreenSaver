@@ -786,10 +786,6 @@ class AbandonmentIssuesPresentationModel(CustomChildren, QObject):
     def artworkSource(self) -> str:
         return self._snapshot.artwork_source
 
-    @Property(str, notify=stateChanged)
-    def artworkIdentity(self) -> str:
-        return self._snapshot.artwork_identity
-
     @Property(int, notify=stateChanged)
     def desaturationBucket(self) -> int:
         return self._snapshot.desaturation_bucket

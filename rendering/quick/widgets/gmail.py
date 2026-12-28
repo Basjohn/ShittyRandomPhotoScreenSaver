@@ -791,10 +791,6 @@ class GmailPresentationModel(ReadsThemeColours, CustomChildren, QObject):
     def errorText(self) -> str:
         return self._snapshot.error_text
 
-    @Property(int, notify=stateChanged)
-    def unreadCount(self) -> int:
-        return self._snapshot.unread_count
-
     @Property(bool, notify=stateChanged)
     def refreshing(self) -> bool:
         return self._snapshot.refreshing
@@ -978,10 +974,6 @@ class GmailPresentationModel(ReadsThemeColours, CustomChildren, QObject):
         # SSOT default visible count (non-CUSTOM). CUSTOM content-extent overrides
         # the *effective* count in QML but never rewrites this setting.
         return int(self.config.limit)
-
-    @Property(int, constant=True)
-    def maxHeldEmails(self) -> int:
-        return int(_MAX_HELD_EMAILS)
 
     @Property(float, notify=stateChanged)
     def contentExtentWidth(self) -> float:

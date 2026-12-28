@@ -57,22 +57,3 @@ def direction_of(path, half=WORLD_HALF):
         raise ValueError('Coincident path endpoints')
     return tuple(v / length for v in delta)
 
-
-def square_to_disc(x: float, y: float) -> tuple[float, float]:
-    """Map the whole [-1,1]² world XY square to the control's circular face.
-
-    Corners/ceiling must remain reachable; naive circular clipping would silently
-    change legacy paths whenever one of their two XY coordinates is near an edge.
-    """
-    radius = math.hypot(x, y)
-    outer = max(abs(x), abs(y))
-    return ((x / radius * outer, y / radius * outer) if radius > 1e-12 else (0., 0.))
-
-
-def disc_to_square(x: float, y: float) -> tuple[float, float]:
-    radius = math.hypot(x, y)
-    if radius < 1e-12:
-        return 0., 0.
-    ux, uy = x / radius, y / radius
-    side = min(1., radius) / max(abs(ux), abs(uy))
-    return ux * side, uy * side

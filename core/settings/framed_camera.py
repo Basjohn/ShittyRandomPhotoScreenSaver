@@ -210,13 +210,6 @@ def grounded_focus_height(spec: FramedCameraSpec, tilt: float, eye) -> float:
     return bottom+(top-bottom)*fraction
 
 
-def grounded_tilt_from_focus_height(spec: FramedCameraSpec, focus_height: float, eye) -> float:
-    """Inverse of the very same body-focus mapping for the existing Settings aim editor."""
-    low,high=spec.tilt_range
-    bottom,top=_grounded_focus_bounds(spec,eye)
-    return max(low,min(high,low+(float(focus_height)-bottom)/(top-bottom)*(high-low)))
-
-
 def tan_half_fov(fov_y_degrees: float, fov_range: tuple[float, float] = FOV_RANGE) -> float:
     return math.tan(math.radians(max(fov_range[0], min(fov_range[1], float(fov_y_degrees)))) / 2.0)
 

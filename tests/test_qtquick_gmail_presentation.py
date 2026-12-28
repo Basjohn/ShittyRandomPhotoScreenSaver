@@ -393,7 +393,6 @@ def test_gmail_model_groups_rows_and_keeps_stable_thread_identity() -> None:
     assert row_model.rows[0].count == 2
     assert row_model.rows[0].sender == "Example Sender"
     assert row_model.rows[0].subject == "A Retained Gmail Subject..."
-    assert model.unreadCount == 2
     assert model.viewState == "ready"
 
 
@@ -1060,7 +1059,6 @@ def test_gmail_content_extent_override_is_ssot_safe() -> None:
     config = _config(limit=10)
     model = GmailPresentationModel(config, _style(config))
     assert model.emailLimit == 10
-    assert model.maxHeldEmails >= 10
     assert model.contentExtentWidth == 0.0
     assert model.contentExtentHeight == 0.0
 

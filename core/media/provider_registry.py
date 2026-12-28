@@ -155,13 +155,6 @@ def get_media_provider(value: object) -> Optional[MediaProviderDescriptor]:
     return MEDIA_PROVIDER_REGISTRY.get(provider_id) if provider_id is not None else None
 
 
-def get_media_provider_display_name(value: object) -> Optional[str]:
-    """Return the registered user-facing provider label, if any."""
-
-    provider = get_media_provider(value)
-    return provider.display_name if provider is not None else None
-
-
 def get_media_provider_header_name(value: object) -> Optional[str]:
     """Return the concise provider name painted in the media card header."""
 

@@ -776,10 +776,6 @@ class RedditPresentationModel(ReadsThemeColours, CustomChildren, QObject):
         # the *effective* count in QML but never rewrites this setting.
         return int(self.config.limit)
 
-    @Property(int, constant=True)
-    def maxHeldPosts(self) -> int:
-        return _MAX_HELD_POSTS
-
     @Property(float, notify=stateChanged)
     def contentExtentWidth(self) -> float:
         return float(self._content_extent[0]) if self._content_extent else 0.0
@@ -840,10 +836,6 @@ class RedditPresentationModel(ReadsThemeColours, CustomChildren, QObject):
         return self.config.show_separators
 
     @Property(bool, notify=stateChanged)
-    def showBackground(self) -> bool:
-        return self.config.show_background
-
-    @Property(bool, notify=stateChanged)
     def showRefreshSpiral(self) -> bool:
         return self.config.show_refresh_spiral
 
@@ -854,10 +846,6 @@ class RedditPresentationModel(ReadsThemeColours, CustomChildren, QObject):
     @Property(bool, notify=stateChanged)
     def interactionEnabled(self) -> bool:
         return self._snapshot.interaction_enabled
-
-    @Property(bool, notify=stateChanged)
-    def fromCache(self) -> bool:
-        return self._snapshot.from_cache
 
     @Property(bool, notify=stateChanged)
     def textShadowEnabled(self) -> bool:

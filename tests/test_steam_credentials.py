@@ -14,7 +14,6 @@ from core.steam.credentials import (
     SteamCredentialPayload,
     disconnect_account,
     derive_profile_cache_key,
-    get_profile_cache_dir_for_credentials,
     get_storage_status,
     load_credentials,
     normalize_api_key,
@@ -130,7 +129,7 @@ def test_steam_profile_cache_key_is_opaque_and_stable(tmp_path: Path, monkeypatc
     )
 
     cache_key = derive_profile_cache_key(SENTINEL_PROFILE)
-    cache_dir = get_profile_cache_dir_for_credentials(credential)
+    cache_dir = storage_paths.get_steam_cache_dir(profile_key=cache_key)
 
     assert cache_key.startswith("profile_")
     assert SENTINEL_PROFILE not in cache_key
@@ -225,7 +224,8 @@ def test_disconnect_account_clears_credentials_and_account_private_cache(
         profile_identifier=SENTINEL_PROFILE,
     )
     save_credentials(credential, encrypt_func=lambda payload: PROTECTED_PREFIX + b"opaque")
-    cache_dir = get_profile_cache_dir_for_credentials(credential)
+    cache_dir = storage_paths.get_steam_cache_dir(
+        profile_key=derive_profile_cache_key(credential.profile_identifier))
     (cache_dir / "catalog-v1.json").write_text("{}", encoding="utf-8")
 
     assert cache_dir.exists()

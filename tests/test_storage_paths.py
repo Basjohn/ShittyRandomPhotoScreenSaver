@@ -93,12 +93,6 @@ class TestPathResolution:
         assert d.exists()
         assert d.name == "state"
 
-    def test_get_feed_health_file(self, tmp_base: Path, monkeypatch):
-        monkeypatch.setattr(storage_paths, "_appdata_root", lambda: tmp_base)
-        f = storage_paths.get_feed_health_file("Screensaver")
-        assert f.name == "feed_health.json"
-        assert f.parent.name == "state"
-
     def test_module_cache_reused(self, tmp_base: Path, monkeypatch):
         monkeypatch.setattr(storage_paths, "_appdata_root", lambda: tmp_base)
         d1 = storage_paths.get_app_data_dir("Screensaver")

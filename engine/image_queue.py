@@ -772,20 +772,6 @@ class ImageQueue:
             history_list = history_list[-count:]
         return [str(img.local_path) for img in history_list]
     
-    def is_in_recent_history(self, image_path: str, lookback: int = 10) -> bool:
-        """
-        Check if image was recently shown.
-        
-        Args:
-            image_path: Path to check
-            lookback: Number of recent images to check
-        
-        Returns:
-            True if image was shown recently
-        """
-        recent = self.get_history(lookback)
-        return str(image_path) in recent
-    
     def get_stats(self) -> dict:
         """
         Get queue statistics.
