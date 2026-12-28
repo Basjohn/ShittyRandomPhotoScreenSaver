@@ -1198,6 +1198,10 @@ def test_the_line_waits_for_the_gpus_first_reading_and_comes_only_when_there_is_
     heights = [entry[0] for entry in seen]
     assert heights == sorted(heights, reverse=True) and any(stats.height + 20 < h < height - 20 for h in heights)
     assert _line(stats).opacity() == 1.0
+    stats.item.setVisible(False)                                    # so that nothing glides: a moment shortly before the end
+    stats.item.setProperty("gpuPresence", 0.18)
+    stats.item.setProperty("gpuPlace", 0.18)
+    assert stats.panel("Gpu").opacity() == 0.0 < _line(stats).opacity()
     assert _line(stats).property("text") != _line(card(**NO_ROW)).property("text")
 
 

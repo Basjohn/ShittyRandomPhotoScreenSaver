@@ -88,8 +88,11 @@ def test_keyboard_focus_is_seen_on_the_windows_buttons_and_nothing_moves(qt_app,
             wide, high = resting.width(), resting.height()
             for depth in ([(wide // 2, d) for d in range(3)], [(wide // 2, high - 1 - d) for d in range(3)],
                           [(d, high // 2) for d in range(3)], [(wide - 1 - d, high // 2) for d in range(3)]):
-                # Two pixels deep at least, where the plate has an edge of that colour already too.
-                assert sum(focused.pixel(*at) != resting.pixel(*at) for at in depth) >= 2
+                # Two pixels deep at least, also where the plate rests in an edge of nearly that colour.
+                seen = [contrast_ratio(*(Rgba(*image.pixelColor(*at).getRgb()[:3]) for image in (focused, resting)))
+                        for at in depth]
+                bare = [image.pixelColor(*at).alpha() != focused.pixelColor(*at).alpha() for at in depth for image in (resting,)]
+                assert sum(ratio >= PLATE_STATE_STEP or fresh for ratio, fresh in zip(seen, bare)) >= 2
             inside = range(8, wide - 8), range(5, high - 5)
             assert all(focused.pixel(x, y) == resting.pixel(x, y) for x in inside[0] for y in inside[1])
             assert len({resting.pixel(x, y) for x in inside[0] for y in inside[1]}) > 1        # the strokes are in there
