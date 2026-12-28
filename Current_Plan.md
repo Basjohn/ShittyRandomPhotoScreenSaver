@@ -105,9 +105,9 @@ builders' next tasks always comes from the second line. If the week's usage runs
   4. [ ] [The slowest tests](Docs/Tasks/Hygiene.md).
 - **The cores** ([what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes)); the picture stays
   the same, the lead times each before and after, and what counts is 4K:
-  1. [ ] [HE-AAC](Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md#the-order-of-commits), last of the formats: v1 and v2
-     in mono (steps 1 to 7) are on `main` and audited (28 Dec). Left is step 8: its stereo by a way of our own
-     (operator, 28 Dec). The patents are settled and read no further.
+  1. [~] [HE-AAC](Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md#the-order-of-commits), last of the formats: v1 and v2,
+     its stereo too (28 Dec, audited, on `main` with its builds). Left: the lead hears it beside the mono. The patents
+     are settled and read no further.
   2. [ ] Concrete Rain's [street kept on the disk](Docs/Tasks/Design/Concrete_Rain_Handover.md#left-open). Nothing may
          get worse than today.
   3. [ ] Extruded Bubble's shafts where no light falls (Ice Passage's dearest step, 1.9 of 4.4 ms) and kelp behind rock
@@ -155,11 +155,10 @@ The steps keep their numbers, because other pages name them.
     lead's, softly and shared; the speakers, right by measure and heard by nobody; one level of every song for the
     Visualizers, whatever the ear is given.
   - [x] **The core is examined properly** (operator, 28 Dec): run part by part, in memory and on the operator's device,
-    and held against what chapter 03 and the design promise. [23 of its 30 parts are
+    and held against what chapter 03 and the design promise. [24 of its 30 parts are
     built](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-count); what is missing is named there. The
     readers of the files' formats were run and not read again.
-  - [ ] What is missing of the core, one at a time: the stereo of HE-AAC v2 ([step
-    8](Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md#the-order-of-commits)); the limiter between two samples, with the
+  - [ ] What is missing of the core, one at a time: the limiter between two samples, with the
     [four small things](Docs/Tasks/SideDefects.md#aac-small-things); a file's title, artist and picture, before the
     library. Vocal Boost waits for the operator's ear, the beat map for the player, the network for radio.
   - [ ] The player starts at -10 dB the first time, later where it was left (lead, 27 Dec, from the operator's own run).
