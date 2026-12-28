@@ -101,6 +101,8 @@ class _TransitionDirectionMapper(DirectionChoiceMapper):
 
 _TRANSITION_SETTING_NAMES = get_transition_setting_names()
 
+#: The widest a half of the setup page's list gets: in a very wide window a dot stays near its name.
+_SETUP_BLOCK_MOST = 560
 _SETUP_NAV_KEY = "__setup__"
 def _transition_default(path: str):
     """Return one persisted Transition product default from canonical authority."""
@@ -459,29 +461,43 @@ class TransitionsTab(QWidget):
         # One list for both questions, under what sets a whole column of it: which transitions there are, and which of
         # those Random picks from.
         columns = (("Available", self._set_all_transition_activation), ("In Random", self._set_all_pool_membership))
+        listed = QWidget()
+        listed.setMaximumWidth(2 * _SETUP_BLOCK_MOST)
+        list_rows = QVBoxLayout(listed)
+        list_rows.setContentsMargins(0, 0, 0, 0)
+        list_rows.setSpacing(rows.spacing())
+        beside = QHBoxLayout()                    # the list takes the box, and stays at its left in a very wide one
+        beside.addWidget(listed, 1)
+        beside.addStretch()
+        rows.addLayout(beside)
         whole_list = QHBoxLayout()
         whole_list.setContentsMargins(0, 8, 0, 8)
         whole_list.setSpacing(12)
-        for words, setter in columns:
+        for words, setter in columns:             # each over its own end of the list
+            if whole_list.count():
+                whole_list.addStretch()
             whole_list.addWidget(shared_styles.create_inline_label(f"{words}:"))
             for label, wanted in (("All", True), ("None", False)):
                 button = OutlinedButton(label, role="secondary")
                 button.setAccessibleName(f"{words}: {label}")
                 button.clicked.connect(lambda _checked=False, apply=setter, value=wanted: apply(value))
                 whole_list.addWidget(button)
-            whole_list.addSpacing(2 * shared_styles.PAIR_SPACING)
-        whole_list.addStretch()
-        rows.addLayout(whole_list)
+        list_rows.addLayout(whole_list)
 
-        # Two blocks side by side, each read downwards; the second starts where a pair's second half starts. A name's
-        # second dot stands right behind the longest name of its block, with a thin line from a shorter name to it, then
-        # comes a gap with an upright line in it: no dot can be taken for one of the other block, or of the next name.
+        # Two blocks side by side, alike and each read downwards, that share the box to its right edge. A name's second
+        # dot stands in one column at its block's end, with a thin line from the name to it; between the blocks stands
+        # an upright line: no dot can be taken for one of the other block, or of the next name.
         self._activation_checkboxes = {}
         self._pool_checkboxes = {}
         per_block = (len(_TRANSITION_SETTING_NAMES) + 1) // 2
         blocks = (_TRANSITION_SETTING_NAMES[:per_block], _TRANSITION_SETTING_NAMES[per_block:])
-        for half, names in zip(shared_styles.add_pair_row(rows), blocks):
-            table = QGridLayout()
+        side_by_side = QHBoxLayout()
+        side_by_side.setSpacing(2 * shared_styles.PAIR_SPACING)
+        list_rows.addLayout(side_by_side)
+        for names in blocks:
+            half = QWidget()
+            table = QGridLayout(half)
+            table.setColumnStretch(0, 1)
             table.setContentsMargins(0, 0, 0, 0)
             table.setHorizontalSpacing(shared_styles.PAIR_SPACING)
             table.setVerticalSpacing(0)
@@ -510,13 +526,10 @@ class TransitionsTab(QWidget):
                 )
                 self._pool_checkboxes[name] = pooled
                 table.addWidget(pooled, line, 1)
-            block = QHBoxLayout()
-            block.addLayout(table)
-            block.addStretch(1)                  # all spare width goes here: a wide window moves no dot off its name
+            table.setRowStretch(len(names) + 1, 1)          # the shorter block's names stand beside the other's
+            side_by_side.addWidget(half, 1)
             if names is not blocks[-1]:
-                block.addWidget(RailLine(Qt.Orientation.Vertical))
-                block.addStretch(1)
-            half.addLayout(block)
+                side_by_side.addWidget(RailLine(Qt.Orientation.Vertical))
         page_layout.addWidget(group)
         return page
 
