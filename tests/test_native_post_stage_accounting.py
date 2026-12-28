@@ -13,6 +13,8 @@ sys.path.insert(0, str(ROOT / "native" / "core" / "python"))
 import post_stage_check as check
 from rendering.native import loader
 
+from tests.native_core_sources import core_source
+
 
 def test_exact_stage_accounting_includes_every_sampler_binding_and_pipeline():
     baseline = dict.fromkeys(check.ACCOUNTING_KEYS, 0)
@@ -108,7 +110,7 @@ def test_an_environment_holds_its_mipped_texture_and_four_build_objects():
 def test_the_environments_creates_and_bind_take_the_stages_fault_count():
     """N5.2c audit: the environment's texture, chain bindings and target go through the sync's counted create (one count
     continued from the record's sync), and a held texture is never resized in place (a size is part of its spec)."""
-    source = (ROOT / "native" / "core" / "src" / "post_stages.cpp").read_text(encoding="utf-8")
+    source = core_source("post_stages.cpp")
     environments = source[source.index("bool PostStages::syncEnvironments("):
                           source.index("bool PostStages::environmentBindings(")]
     assert environments.count("createAllocation(e.texture.get())") == 1

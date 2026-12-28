@@ -20,6 +20,8 @@ from rendering.native import packet_reader as face
 from tools import native_frame_abi_header as header_tool
 from tools import packet_reader_adversary as adversary
 
+from tests.native_core_sources import core_source
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
 
@@ -177,7 +179,7 @@ def _called_entries() -> set[str]:
 
 
 def test_every_entry_the_python_face_calls_is_registered_by_the_module():
-    module = (SRC / "module.cpp").read_text(encoding="utf-8")
+    module = core_source("module.cpp")
     called = _called_entries()
     assert {"packet_reader_open", "packet_reader_read", "packet_reader_head", "packet_reader_frame",
             "packet_reader_close", "frame_schemas"} <= called

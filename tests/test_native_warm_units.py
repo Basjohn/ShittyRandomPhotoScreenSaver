@@ -11,14 +11,10 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
-from tests.native_core_sources import mode_header, mode_source
+from tests.native_core_sources import core_source, mode_header, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
-
-
-def _source(name: str) -> str:
-    return (SRC / name).read_text(encoding="utf-8")
 
 
 def _function(source: str, signature: str) -> str:
@@ -64,7 +60,7 @@ def _builds_queue_their_pipelines(mode_content: str, post_stages: str) -> bool:
 
 
 def test_a_builds_pipelines_are_queued_as_warm_units_not_created_in_the_build():
-    mode_content, post_stages = mode_source(), _source("post_stages.cpp")
+    mode_content, post_stages = mode_source(), core_source("post_stages.cpp")
     assert _builds_queue_their_pipelines(mode_content, post_stages)
     # Negative controls: a pass pipeline created in the build again (the all-or-nothing build), and a stage's.
     eager = mode_content.replace("created(queued(p.pipeline.get(), QStringLiteral(\"pass '%1'",
@@ -204,7 +200,7 @@ def test_a_warming_records_ask_is_a_coalesced_update_that_its_sync_records():
     # The ask is ItemNotifier::requestFrame (the item's coalesced update(), the wake a publication makes) plus a flag
     # the next sync takes: without it the surface's dirty gate drops the update (nothing else changed) and the
     # warm-up's next record never comes (the pre-H1 still request's latent fault).
-    cpp, header, stream = mode_source(), mode_header(), _source("stream_source.cpp")
+    cpp, header, stream = mode_source(), mode_header(), core_source("stream_source.cpp")
     record, sync = _function(cpp, _RECORD), _function(cpp, "bool ModeSource::sync()")
     assert "    void askWarmRecord();" in header  # declared only: the body needs item_notifier.h
     header = cpp  # the ask's body
@@ -259,7 +255,7 @@ def _queue_goes_with_its_pipelines(cpp: str, post: str) -> bool:
 def test_an_inactive_or_released_content_holds_no_queued_create():
     # The inactive-holds-nothing contract: a released build (an unbind's, a device's, a failure's) leaves no unit that
     # names its pipelines, and a stage made again under a warming build makes the build go (never a freed pipeline).
-    cpp, post = mode_source(), _source("post_stages.cpp")
+    cpp, post = mode_source(), core_source("post_stages.cpp")
     assert _queue_goes_with_its_pipelines(cpp, post)
     # Negative controls: a release that keeps the queue, and a stage release the warm step cannot see.
     assert not _queue_goes_with_its_pipelines(cpp.replace("    m_warmUnits.clear();\n    m_warmNext = 0;\n    if (warming)",
@@ -278,7 +274,7 @@ def _drawn_edge_follows_the_drawn_frame(stream: str) -> bool:
 
 
 def test_the_drawn_edge_is_the_bind_of_the_frame_a_drawn_record_drew():
-    stream = _source("stream_source.cpp")
+    stream = core_source("stream_source.cpp")
     assert _drawn_edge_follows_the_drawn_frame(stream)
     # Negative control: an edge set at every record (a warming record that drew nothing would start the fade).
     moved = stream.replace("    m_failing = false;      // the content built and recorded (M4)",
@@ -328,7 +324,7 @@ _STATUS_ORDER = ("binds", "drawnBind", "warmDone", "warmPending", "pipelinesCrea
 def test_content_status_reads_the_cores_values_in_order():
     from rendering.native.composite import CompositeItem, ContentStatus
 
-    module = _source("module.cpp")
+    module = core_source("module.cpp")
     assert 'Py_BuildValue("(LLLOLLLLLLLLLLLLLLLLLLLLO)"' in module         # ABI 98: twenty-five values
     values = (5, 1, 0, False, 3, 2, 14, 6, 13, 90_000_000, 40_000_000, 9, 4, 13, 7, 30, 250_000_000,
               11, 3_000_000_000, 2, 1, 1, 23, 1, True)
@@ -397,7 +393,7 @@ def test_a_builds_primes_go_with_it_and_a_waited_unit_is_never_lost():
     # then in-frame if it was still pending: a slow compile is never begun again). The wake is never lost:
     # the render thread names the unit before its last look at the state, the job thread sets the state before it
     # takes the name (every one an ordered read-modify-write: QAtomicInteger has no ordered plain load or store).
-    cpp, prime = mode_source(), _source("pipeline_prime.cpp")
+    cpp, prime = mode_source(), core_source("pipeline_prime.cpp")
     assert _primes_go_with_their_build(cpp, prime)
     # Negative controls: a release that keeps the batch, and a name read before the state is set.
     release = _function(cpp, "void ModeContent::releasePipelines()")

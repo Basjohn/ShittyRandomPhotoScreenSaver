@@ -24,14 +24,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.native_core_sources import body, mode_source
+from tests.native_core_sources import body, core_source, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
-
-
-def _source(name: str) -> str:
-    return (SRC / name).read_text(encoding="utf-8")
 
 
 def _function(text: str, start: str, end: str) -> str:
@@ -58,9 +54,9 @@ def draw_trigger_wired(compute_cpp: str, mode_cpp: str) -> bool:
 
 
 def test_a_draw_trigger_dispatches_at_every_drawn_record_and_is_a_stills_compute():
-    compute_cpp, mode_cpp = _source("compute_passes.cpp"), mode_source()
+    compute_cpp, mode_cpp = core_source("compute_passes.cpp"), mode_source()
     assert draw_trigger_wired(compute_cpp, mode_cpp)
-    assert "enum class Kind { Frame = 0, Field = 1, Draw = 2" in _source("compute_passes.h")   # ABI 42 adds Once = 3
+    assert "enum class Kind { Frame = 0, Field = 1, Draw = 2" in core_source("compute_passes.h")   # ABI 42 adds Once = 3
     # Negative controls: the ABI 36 forms (no "draw" in the parse; a draw entry due only on new work; a still refusing
     # every compute entry) each fail.
     assert not draw_trigger_wired(compute_cpp.replace('value.toString() == QLatin1String("draw")',
@@ -94,7 +90,7 @@ def _enum_order(header: str) -> list[str]:
 def test_r8_is_a_target_format_of_the_core_and_the_face_in_one_order():
     from rendering.native.mode import TARGET_FORMATS, TargetAttachment
 
-    scene_cpp, header = _source("scene_targets.cpp"), _source("scene_targets.h")
+    scene_cpp, header = core_source("scene_targets.cpp"), core_source("scene_targets.h")
     assert _core_target_formats(scene_cpp) == list(TARGET_FORMATS) == _enum_order(header)
     assert "case TargetFormat::R8:\n        return QRhiTexture::R8;" in scene_cpp
     assert "case QRhiTexture::R8:\n        return 1;" in scene_cpp
@@ -139,7 +135,7 @@ def test_a_setting_scoped_to_one_pass_fills_that_pass_over_the_unscoped_one():
     mode_cpp = mode_source()
     assert scoped_settings_wired(mode_cpp)
     # A pass name and a member name are identifiers, so the scope's '@' is never part of either (passName).
-    assert "c == '_'" in _function(_source("scene_targets.cpp"), "bool identifier(", "int textureBytesPerSample(")
+    assert "c == '_'" in _function(core_source("scene_targets.cpp"), "bool identifier(", "int textureBytesPerSample(")
     # Negative controls: the ABI 36 packing (every key fills every pass declaring it) and check (no scope) fail.
     flat = mode_cpp.replace("at < 0 && scoped.contains(name + '@' + pass.name)", "false")
     assert not scoped_settings_wired(flat)
@@ -187,7 +183,7 @@ def test_an_rgba32f_item_texture_is_sixteen_bytes_a_texel_without_mips():
     assert "case ModeTextureFormat::RGBA32F:\n        return 16;" in texel
     assert "case ModeTextureFormat::RGBA32F:\n        return QRhiTexture::RGBA32F;" in mode_cpp
     assert "if (mips && format == ModeTextureFormat::RGBA32F) {" in mode_cpp
-    assert '"Ls(ii)O|ppppp"' in _source("module.cpp")            # ABI 48 (N5.5): red_float after full_float
+    assert '"Ls(ii)O|ppppp"' in core_source("module.cpp")            # ABI 48 (N5.5): red_float after full_float
     # The face hands the core half_float False and full_float True; mips are refused before the core.
     calls = []
     module = SimpleNamespace(composite_mode_texture=lambda *args: calls.append(args))
@@ -283,6 +279,6 @@ def test_the_post_passes_read_in_pythons_frame_under_the_native_define():
 def test_the_abi_is_37_or_later():
     from rendering.native import loader
 
-    defined = int(re.search(r"#define SRPSS_NATIVE_CORE_ABI (\d+)", _source("abi.h")).group(1))
+    defined = int(re.search(r"#define SRPSS_NATIVE_CORE_ABI (\d+)", core_source("abi.h")).group(1))
     # 37 brought these additions; a later ABI keeps them. The module and its importer agree.
     assert defined >= 37 and loader.EXPECTED_ABI == defined

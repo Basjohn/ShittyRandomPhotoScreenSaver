@@ -29,6 +29,8 @@ sys.path.insert(0, str(CORE / "python"))
 import probe_analysis as pa  # noqa: E402
 import host_check  # noqa: E402
 
+from tests.native_core_sources import core_source
+
 CORE_TARGETS = ("--glsl", "430", "--hlsl", "50", "--msl", "12")   # CMakeLists.txt's bake
 
 
@@ -215,7 +217,7 @@ def quick_target_prime_problems(host: str, targets: str) -> list[str]:
 
 
 def test_the_hidden_hosts_quick_pass_is_primed_against_defect_b():
-    host = (CORE / "src" / "host_adapter.cpp").read_text(encoding="utf-8")
+    host = core_source("host_adapter.cpp")
     targets = (CORE / "src" / "targets.cpp").read_text(encoding="utf-8")
     assert quick_target_prime_problems(host, targets) == []
     # Controls: the barrier only when the layout differs (rule C's), its second scope the colour output alone, another

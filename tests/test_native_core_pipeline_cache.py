@@ -25,6 +25,7 @@ from rendering.native import loader
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core"
 from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR, NOT_BUILT  # noqa: E402
+from tests.native_core_sources import core_source
 BUILT = MODULE_BUILT
 
 needs_module = pytest.mark.skipif(
@@ -139,7 +140,7 @@ def job_qrhi_cache_problems(source: str) -> list[str]:
 
 
 def test_the_job_qrhi_loads_at_creation_and_saves_at_its_orderly_teardown():
-    source = (CORE / "src" / "job_service.cpp").read_text(encoding="utf-8")
+    source = core_source("job_service.cpp")
     assert job_qrhi_cache_problems(source) == []
     # Negative controls: the save after the QRhi went, no loss guard, and a write at every close.
     backend = source[source.index("class RhiUploadBackend final"):]
@@ -209,7 +210,7 @@ def test_every_hosted_vulkan_window_names_qt_quicks_own_file():
 
 
 def test_the_file_sits_beside_qt_quicks_own():
-    source = (CORE / "src" / "pipeline_cache.cpp").read_text(encoding="utf-8")
+    source = core_source("pipeline_cache.cpp")
     body = _body(source, "QString pipelineCacheDirectory()")
     assert "QStandardPaths::CacheLocation" in body and re.search(
         r'QStringLiteral\("qtpipelinecache-"\) \+ QSysInfo::buildAbi\(\)', body)
@@ -257,6 +258,6 @@ def test_the_face_passes_the_directory_and_the_self_test_through():
     assert core.pipeline_cache_directory() == "D:/cache" and core.pipeline_cache_directory("") == "D:/cache"
     assert calls == [("pipeline_cache_self_test", (str(Path("D:/t")),)), ("pipeline_cache_directory", ()),
                      ("pipeline_cache_directory", ("",))]
-    text = (CORE / "src" / "module.cpp").read_text(encoding="utf-8")
+    text = core_source("module.cpp")
     for name in ("pipeline_cache_self_test", "pipeline_cache_directory"):
         assert f'{{ "{name}", {name}, ' in text, name

@@ -27,7 +27,7 @@ from pathlib import Path
 import pytest
 
 from tests import native_core_sources
-from tests.native_core_sources import mode_source
+from tests.native_core_sources import core_source, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core"
@@ -140,7 +140,7 @@ def test_every_entry_the_mode_face_calls_is_registered_and_the_sources_are_built
     mode_calls = {name for name in called if name.startswith(("composite_mode", "mode_", "program_block"))}
     assert {"composite_mode_bind", "composite_mode_program", "composite_mode_settings", "composite_mode_numbers",
             "mode_blocks", "mode_program_layout", "program_block_pack"} <= mode_calls
-    module = (SRC / "module.cpp").read_text(encoding="utf-8")
+    module = core_source("module.cpp")
     assert mode_calls <= _module_entries(module)
     trimmed = module.replace('{ "mode_blocks", mode_blocks, METH_', "")
     assert not mode_calls <= _module_entries(trimmed)                      # negative control

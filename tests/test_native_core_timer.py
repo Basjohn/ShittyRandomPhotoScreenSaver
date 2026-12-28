@@ -31,6 +31,8 @@ import timer_check  # noqa: E402
 
 from rendering.native import gpu_timing  # noqa: E402
 
+from tests.native_core_sources import core_source
+
 
 # ------------------------------------------------------------------------------------------------- the judgements
 
@@ -194,7 +196,7 @@ def unbracketed_passes(edge: str) -> list[str]:
 
 
 def test_the_frame_driver_brackets_every_pass_it_records():
-    source = (CORE / "src" / "frame_driver.cpp").read_text(encoding="utf-8")
+    source = core_source("frame_driver.cpp")
     edge = _function(source, "onBeforeRendering")
     assert len(re.findall(r"->record\(rhi, cb", edge)) == 3          # the probe, the known-cost pass, each surface
     assert unbracketed_passes(edge) == []
@@ -212,7 +214,7 @@ def test_the_frame_driver_brackets_every_pass_it_records():
 
 
 def test_the_unit_parts_are_one_list_in_cpp_and_python_and_a_row_carries_its_pass_and_part():
-    header = (CORE / "src" / "gpu_timer.h").read_text(encoding="utf-8")
+    header = core_source("gpu_timer.h")
     enum = re.search(r"enum class GpuUnitPart : int \{(.*?)\};", header, re.S).group(1)
     parts = {int(v): re.sub(r"(?<!^)([A-Z])", r"_\1", name).lower() for name, v in re.findall(r"(\w+) = (\d+)", enum)}
     assert parts == gpu_timing.GPU_UNIT_PARTS
@@ -230,19 +232,19 @@ def test_the_unit_parts_are_one_list_in_cpp_and_python_and_a_row_carries_its_pas
 
 
 def test_off_holds_no_timer_and_the_edge_tests_one_pointer_for_it():
-    edge = _function((CORE / "src" / "frame_driver.cpp").read_text(encoding="utf-8"), "onBeforeRendering")
+    edge = _function(core_source("frame_driver.cpp"), "onBeforeRendering")
     # Every touch of the timer on the edge is inside `if (m_timer)` or in a helper that returns at once without one.
     block = re.search(r"if \(m_timer\) \{(.*?)\n    \}", edge, re.S)
     assert block and "beginFrame" in block.group(1)
     assert edge.count("m_timer->") == edge.count("m_timer->", block.start(), block.end())
-    helpers = (CORE / "src" / "frame_driver.cpp").read_text(encoding="utf-8")
+    helpers = core_source("frame_driver.cpp")
     for name in ("timerBegin", "timerEnd"):
         body = helpers[helpers.index(f"FrameDriver::{name}("):]
         assert re.match(r"FrameDriver::\w+\([^)]*\)\s*\{\s*if \(!m_timer", body), name
 
 
 def test_the_timers_read_never_waits_outside_its_negative_control():
-    source = (CORE / "src" / "gpu_timer.cpp").read_text(encoding="utf-8")
+    source = core_source("gpu_timer.cpp")
     code = re.sub(r"//[^\n]*", "", source)
     # The Vulkan wait flag and the OpenGL result read without availability appear only on the control's branch.
     wait_bits = [m.start() for m in re.finditer(r"VK_QUERY_RESULT_WAIT_BIT", code)]
@@ -267,7 +269,7 @@ def gl_reads_outside_the_control(code: str) -> list[str]:
 def test_the_pass_kinds_are_one_list_in_cpp_python_and_the_trace_report():
     from tools import frame_trace_report
 
-    header = (CORE / "src" / "gpu_timer.h").read_text(encoding="utf-8")
+    header = core_source("gpu_timer.h")
     enum = re.search(r"enum class GpuPassKind : int \{(.*?)\};", header, re.S).group(1)
     cpp = {int(v): name.lower() for name, v in re.findall(r"^\s*(\w+) = (\d+),", enum, re.M)}
     assert cpp == gpu_timing.GPU_PASS_KINDS == frame_trace_report.GPU_PASS_KIND_NAMES
@@ -501,7 +503,7 @@ def test_the_opengl_hidden_host_finishes_every_frame():
     """R-223's cause: QRhi's OpenGL offscreen frame only flushes and QRhi::finish() outside a frame does not wait, so
     the hidden host waits for each OpenGL frame itself (glFinish on its context, as Vulkan's offscreen frame waits);
     the controls are the same source without the wait, and with QRhi::finish() in its place (the fe718e59 attempt)."""
-    source = (CORE / "src" / "host_adapter.cpp").read_text(encoding="utf-8")
+    source = core_source("host_adapter.cpp")
     start = source.index("bool HiddenHost::renderFrames(")
     body = source[start:source.index("\n}\n", start)]
 
@@ -514,10 +516,10 @@ def test_the_opengl_hidden_host_finishes_every_frame():
 
 
 def test_the_module_lists_what_the_face_calls():
-    module = (CORE / "src" / "module.cpp").read_text(encoding="utf-8")
+    module = core_source("module.cpp")
     for name in ("host_load", "host_gpu_timer", "host_gpu_samples", "gpu_timer_live"):
         assert f'{{ "{name}", {name}, ' in module, name
-    timer = (CORE / "src" / "gpu_timer.cpp").read_text(encoding="utf-8")
+    timer = core_source("gpu_timer.cpp")
     for option in gpu_timing.TIMER_OPTIONS:
         assert f'QStringLiteral("{option}")' in timer, option
     load = (CORE / "src" / "load_pass_harness.cpp").read_text(encoding="utf-8")

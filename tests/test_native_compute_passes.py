@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.native_core_sources import mode_source
+from tests.native_core_sources import core_source, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core" / "src"
@@ -121,13 +121,13 @@ def test_the_core_member_and_the_abi():
     source = mode_source()
     rows = dict(re.findall(r'\{ "(\w+)", (\d+), (?:true|false), \w+ \},', source))
     assert MODE_CORE_MEMBERS["u_srpss_compute"][0] == int(rows["u_srpss_compute"]) == 4
-    assert (CORE / "compute_passes.cpp").read_text(encoding="utf-8").count('kComputeMember[] = "u_srpss_compute"') == 1
+    assert core_source("compute_passes.cpp").count('kComputeMember[] = "u_srpss_compute"') == 1
     # N3.3's entries came with ABI 19; a later ABI (N3.4's 20) keeps them (the history line stays in abi.h).
     abi = (CORE / "abi.h").read_text(encoding="utf-8")
     assert "// 19 (N3.3, compute passes;" in abi
     assert EXPECTED_ABI >= 19
     assert f"#define SRPSS_NATIVE_CORE_ABI {EXPECTED_ABI}" in abi
-    module = (CORE / "module.cpp").read_text(encoding="utf-8")
+    module = core_source("module.cpp")
     for entry in ("composite_mode_image_size", "composite_mode_storage_read", "composite_mode_storage_data",
                   "compute_control", "composite_mode_storage_capture", "composite_mode_storage_capture_state",
                   "composite_mode_storage_carry"):         # N3.9 (ABI 58): a display move's carry
@@ -153,7 +153,7 @@ def _body(text: str, start: str, end: str) -> str:
 def test_a_program_without_storage_releases_the_last_programs_buffers():
     """Checkpoint audit 5 M1: the content's early return ("nothing declared, nothing held") counts the buffers a program
     without storage replaced and the kernels, so the next record's sync releases them (a resize's delayed release)."""
-    header = (CORE / "compute_passes.h").read_text(encoding="utf-8")
+    header = core_source("compute_passes.h")
     empty = re.search(r"bool empty\(\) const \{([^}]*)\}", header).group(1)
     assert "m_retiring" in empty and "m_clear" in empty and "holds()" in empty
     content = mode_source()
@@ -172,7 +172,7 @@ def test_fresh_is_per_entry_and_a_new_program_keeps_each_entrys_history():
     assert "retrackCompute(program)" in sync and "t = ComputeTrack()" not in sync
     retrack = _body(content, "void ModeContent::retrackCompute(", "void ModeContent::recordCompute(")
     assert "old.name != pass.name" in retrack and "t = old;" in retrack
-    storage = (CORE / "compute_passes.cpp").read_text(encoding="utf-8")
+    storage = core_source("compute_passes.cpp")
     sync = _body(storage, "bool ModeStorage::sync(", "bool ModeStorage::ensureKernels(")
     assert "b->fresh = m->existing->fresh;" in sync and sync.count("++m_freshSerial") == 2
 
@@ -201,7 +201,7 @@ def test_one_resource_bound_twice_with_two_accesses_is_refused_with_its_reason()
 def test_the_storage_sync_allocates_nothing_when_everything_is_kept():
     """Checkpoint audit 5 L1: the record's sync returns before any list is built when every declaration is kept, and
     the left-behind control's mutex is taken only while it left anything."""
-    storage = (CORE / "compute_passes.cpp").read_text(encoding="utf-8")
+    storage = core_source("compute_passes.cpp")
     sync = _body(storage, "bool ModeStorage::sync(", "bool ModeStorage::ensureKernels(")
     assert sync.index("if (unchanged(buffers, images, settings))") < sync.index("QList<quint32> sizes;")
     unchanged = _body(storage, "bool ModeStorage::unchanged(", "void ModeStorage::releaseBuffer(")
@@ -213,9 +213,9 @@ def test_the_storage_sync_allocates_nothing_when_everything_is_kept():
 def test_storage_images_have_a_byte_bound_and_their_format_is_checked_when_made():
     """Checkpoint audit 5 L3 and L4: an image's bytes are bounded as a buffer's; its format is asked only of an image
     to be made, from the Vulkan facts the core read at device creation; the local size meets the device's limits."""
-    header = (CORE / "compute_passes.h").read_text(encoding="utf-8")
+    header = core_source("compute_passes.h")
     assert re.search(r"kMaxStorageImageBytes = qint64\(\d+\) << 20;", header)
-    storage = (CORE / "compute_passes.cpp").read_text(encoding="utf-8")
+    storage = core_source("compute_passes.cpp")
     fits = _body(storage, "bool storageImageSizeFits(", "bool parseStorageImage(")
     assert "kMaxStorageImageBytes" in fits
     sync = _body(storage, "bool ModeStorage::sync(", "bool ModeStorage::ensureKernels(")
@@ -260,7 +260,7 @@ def test_the_kernels_are_shaders_the_cmake_bake_finds():
     for name in ("storage_clear.comp", "storage_copy.comp"):
         text = (SHADERS / name).read_text(encoding="utf-8")
         assert text.startswith("#version 440") and "local_size_x = 256" in text, name
-    assert "kStorageKernelGroup = 256" in (CORE / "compute_passes.h").read_text(encoding="utf-8")
+    assert "kStorageKernelGroup = 256" in core_source("compute_passes.h")
 
 
 def test_the_kernels_bake_with_qsb_for_every_shipped_target(tmp_path):

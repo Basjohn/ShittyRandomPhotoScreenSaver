@@ -19,15 +19,11 @@ import pytest
 
 from pathlib import Path
 
-from tests.native_core_sources import mode_header, mode_source
+from tests.native_core_sources import core_source, mode_header, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
 SHADERS = ROOT / "native" / "core" / "shaders"
-
-
-def _source(name: str) -> str:
-    return (SRC / name).read_text(encoding="utf-8")
 
 
 def _function(text: str, start: str, end: str) -> str:
@@ -56,14 +52,14 @@ def item_chains_are_wired(mode_cpp: str, jobs_cpp: str) -> bool:
 
 
 def test_an_item_textures_chain_is_the_box_kernels_on_both_routes():
-    mode_cpp, jobs_cpp = mode_source(), _source("job_service.cpp")
+    mode_cpp, jobs_cpp = mode_source(), core_source("job_service.cpp")
     assert item_chains_are_wired(mode_cpp, jobs_cpp)
     # A device without compute refuses the texture with its reason; a chain that cannot be made releases the front.
     assert "which need QRhi::Compute (the core's box kernel)" in mode_cpp
     chains = _function(mode_cpp, "void ModeContent::recordTextureChains(", "RhiOwned<QRhiTexture> ModeContent::importTexture(")
     assert "releaseFront(gpu);" in chains
     # Counted for the harness (composite_live's mode_texture_chains), released with the content.
-    assert '"mode_texture_chains"' in _source("module.cpp") and "m_textureChains.release();" in mode_cpp
+    assert '"mode_texture_chains"' in core_source("module.cpp") and "m_textureChains.release();" in mode_cpp
     # Negative controls: the ABI 33 forms (QRhi's generateMips on the in-frame route, or on the job's) are caught.
     assert not item_chains_are_wired(mode_cpp.replace(
         "    gpu.chainPending = image->mips;\n", "    if (image->mips)\n        generateMipsCounted(updates, gpu.texture.get());\n"),
@@ -110,9 +106,9 @@ def test_the_kernel_files_are_the_python_renderers_texts():
 def test_the_kernel_owner_is_one_and_its_levels_are_the_full_chain():
     from rendering.gl_programs.mip_chain import mip_levels
 
-    owner = _source("mip_chain.cpp")
+    owner = core_source("mip_chain.cpp")
     assert "QRhiTexture::RGBA8" in owner and "QRhiTexture::RGBA16F" in owner
-    assert "m_chainKernel" in _source("scene_targets.h") and "MipChainKernel m_textureChains;" in mode_header()
+    assert "m_chainKernel" in core_source("scene_targets.h") and "MipChainKernel m_textureChains;" in mode_header()
     assert "src/mip_chain.cpp" in (ROOT / "native" / "core" / "CMakeLists.txt").read_text(encoding="utf-8")
 
     def core_levels(width: int, height: int) -> int:                   # mipChainLevels, line for line
@@ -418,7 +414,7 @@ def test_the_abi_is_35_or_later_with_34_retired():
 
     from rendering.native import loader
 
-    abi = _source("abi.h")
+    abi = core_source("abi.h")
     # 35 brought these gaps; a later ABI (36: N5.2c) keeps them. The module and its importer agree.
     defined = int(re.search(r"#define SRPSS_NATIVE_CORE_ABI (\d+)", abi).group(1))
     assert defined >= 35 and loader.EXPECTED_ABI == defined
