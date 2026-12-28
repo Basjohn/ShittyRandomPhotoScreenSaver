@@ -579,8 +579,8 @@ largest, so the processor decides.
     than its neighbours that one time. The other way would delay every first click by up to 0.7 s.
 - **One measurement at a time,** on one thread of its own at normal priority, below the sound's. When the listener goes
   on to another song before it is done, it is stopped, so clicking through twenty songs does not read twenty files.
-- **Never a pass over the whole library.** What nobody plays is not read
-  ([drives](Verification.md#0a5a-the-operators-sound-and-drives)).
+- **Never a pass over the whole library unasked.** What nobody plays is not read, unless the listener starts such a pass
+  themself ([drives](Verification.md#0a5a-the-operators-sound-and-drives)).
 - **Playing beside it** stays whole: songs measured one behind the other as fast as they go, 15 to 25 of 20 s each
   second on one core, and no late frame, no wait and no breach on the render thread while another one plays by the
   clock.

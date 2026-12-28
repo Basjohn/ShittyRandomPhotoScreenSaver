@@ -75,14 +75,17 @@ United States patents, without saying which part of the family each covers; most
   Dolby's 8983834 and Philips' 9992599 do and run until 2032 and 2031; both ask for more than one packed channel. The
   office's files, where an owner may have given up a part of the time, were not read, nor what was declared to ISO and
   ETSI, nor who is in no pool, but for 28 patents that were looked up by name.
-- **Owed before step 6:** the dates of the rest, a hundred a day as the site allows, and the claims of any that goes
-  back to 2005 or earlier.
+- **Owed before the first release that carries this code:** the dates of the rest, a hundred a day as the site allows,
+  and the claims of any that goes back to 2005 or earlier. It was owed before step 6 was merged; but a merge gives
+  nobody a decoder, and the release waits for step 7 all the same (lead, 28 Dec).
 - **What follows for the code.** Only what the text of 2003 itself says: the full filterbank, and not the later ways to
-  save work in it (7711552, 7917561 and their family run until 2027 to 2030). An audit holds the built code against this
-  table before step 6 is merged (audit, 2). What a newer encoder puts into the same
-  place for xHE-AAC's tools is skipped. **A way of our own has less cover than the format's:** what was published in
-  2004 cannot be patented later, but a new idea can meet a new patent. 9591425 and its family (Philips, filed 2009) hold
-  one that is near: to foretell the difference of the two sides from the one channel.
+  save work in it (7711552, 7917561 and their family run until 2027 to 2030). **The built code was held against this
+  table** (lead, 28 Dec, `sbr_filterbank.cpp`, `sbr_upper.cpp`): both filterbanks work out all of their bands as complex
+  numbers, so there is neither the simpler one nor one that is complex in part; the filter that takes tones out finds
+  its weights in the very band it is used on, and no setting for one is read from the file; v2 is refused. What a newer
+  encoder puts into the same place for xHE-AAC's tools is skipped. **A way of our own has less cover than the
+  format's:** what was published in 2004 cannot be patented later, but a new idea can meet a new patent. 9591425 and its
+  family (Philips, filed 2009) hold one that is near: to foretell the difference of the two sides from the one channel.
 
 ## What could be worked from
 
@@ -211,12 +214,12 @@ behind it, which today only tells us to refuse. New are, for each channel:
 
 ## The order of commits
 
-Each touches the AAC decoder, its readers and its tests only. **Steps 1 to 4 are built, audited and judged on both
-systems** (28 Dec, `ba4d8de3b`: runs 52191085027 for Windows and 52191089258 for Linux, with the memory checker and all
-672 controls). Steps 5 and 6 are built and judged on both systems (28 Dec, `1e7dab641`, after the audit: runs
-52232180278 for Windows, 354 files, and 52232186226 for Linux, 475 files, with the memory checker and all 702 controls).
-Five files of Linux' encoders had broken a limit of the judge's; it was [FFmpeg's
-rounding](#the-five-files-in-which-loud-music-stops), and no fault of ours.
+Each touches the AAC decoder, its readers and its tests only. **Steps 1 to 6 are built, audited and judged on both
+systems.** Steps 1 to 4 (28 Dec, `ba4d8de3b`: runs 52191085027 for Windows and 52191089258 for Linux, with the memory
+checker and all 672 controls), steps 5 and 6 (28 Dec, `1e7dab641`, after the audit: runs 52232180278 for Windows, 354
+files, and 52232186226 for Linux, 475 files, with the memory checker and all 702 controls). Five files of Linux'
+encoders had broken a limit of the judge's; it was [FFmpeg's rounding](#the-five-files-in-which-loud-music-stops), and
+no fault of ours.
 
 - [x] **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
       FFmpeg may give two equal sides, and `he_aac_v2` (audit, 1 and 8). Beside Apple's and Fraunhofer's encoders comes
@@ -237,15 +240,17 @@ rounding](#the-five-files-in-which-loud-music-stops), and no fault of ours.
       with us (audit, 9). The limit is computed and written down before our decoder is measured. Still nothing reaches
       the player. *Found:* 1.4 × 10⁻¹² of the loudest from the formulas, and all 54 songs [agree with
       FFmpeg](#how-far-two-decoders-may-be-apart).
-- [~] **5 and 6: v1 plays** (audit, 1). The two counts of time in both readers, with the length, the join, the jump and
+- [x] **5 and 6: v1 plays** (audit, 1). The two counts of time in both readers, with the length, the join, the jump and
       the first five packets, and the refusal goes. The judge compares samples, in stereo, mono and six channels. **v2
       stays refused** with a sentence of its own where the description announces it or at least two of the first five
-      packets do. Later ones are played in mono, and the song's end says that it became HE-AAC v2 on its way. Before it
-      is merged, the code is held against the patents' table, and the dates that were not read are there.
+      packets do. Later ones are played in mono, and the song's end says that it became HE-AAC v2 on its way.
 - [ ] **7. v2 in mono.** The state and the measurement get the field `not_played`, `"stereo"` here and empty elsewhere
       (audit, 11). It is known from the opening on and is never a fault nor how a song ends; Settings' check of a mail
       sound can say it, too. The ABI rises. The mail sound and every speaker get such a song like any mono one. **The
-      next release waits for this step,** not for 6, because a mail sound in v2 is heard today.
+      next release waits for this step** and for [the patents' dates](#the-patents), not for 6, because a mail sound in
+      v2 is heard today. With it goes a side defect of every AAC file: while it plays, `next()`
+      (`containers/mp4_file.cpp`) loads a packet as large as the file's table claims, up to the file's size; the look at
+      the first packets stops at 6,144 bytes already.
 - [ ] **8. For the lead and the operator, after hearing 7:** the places, or mono until 10 December 2028.
 
 ### What steps 1 to 4 found
