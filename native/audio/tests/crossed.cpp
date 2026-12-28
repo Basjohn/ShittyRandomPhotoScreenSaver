@@ -20,7 +20,8 @@ namespace {
 
 void turn(Bytes &bytes, uint64_t bit) { bytes[size_t(bit / 8)] ^= uint8_t(0x80 >> (bit % 8)); }
 
-// Reads the packet's upper half, which begins at the bit `from`, and crosses out the mark in it. False: it has none.
+// Reads the packet's upper half, which begins at the bit `from`, and crosses out the mark in it. False: it has none, or no header came
+// yet, and then nobody finds it.
 bool crossOut(Bytes &packet, uint64_t from, uint64_t end, bool checked, SbrReader &reader)
 {
     const auto read = [&](SbrReader &by, const Bytes &bytes) {
@@ -29,8 +30,9 @@ bool crossOut(Bytes &packet, uint64_t from, uint64_t end, bool checked, SbrReade
         return by.read(in, end, checked);
     };
     const SbrReader before = reader;
-    CHECK(read(reader, packet));
-    if (!reader.spatial())
+    const bool there = read(reader, packet);
+    CHECK(there || !reader.divided());
+    if (!there || !reader.spatial())
         return false;
     // The part is the last thing in it. Seen from the end, the mark is the first 2 without which the reader finds no such part.
     for (uint64_t at = end - 2; at > from; --at) {
@@ -45,7 +47,7 @@ bool crossOut(Bytes &packet, uint64_t from, uint64_t end, bool checked, SbrReade
                 turn(other, from + i);
         SbrReader again = before;
         if (read(again, other) && !again.spatial()) {
-            packet = std::move(other);
+            std::copy(other.begin(), other.end(), packet.begin()); // whoever reads it goes on in the same place
             return true;
         }
     }
@@ -64,7 +66,7 @@ Bytes crossedOut(Bytes file, int &marks)
     CHECK(contents.codec == CodecId::Aac);
     const auto codec = makeCodec(contents.codec);
     CHECK(!codec->open(contents).failed() && !container->measure(*codec, contents).failed());
-    CHECK(contents.asOne);
+    CHECK(contents.format.channels == 1);
     const uint32_t rate = contents.format.rate * (contents.doubled ? 1 : 2);
     const AacBands bands { rate / 2 };
     const bool framed = contents.setup[0] == 1; // each packet has a header in front, with a checksum or without

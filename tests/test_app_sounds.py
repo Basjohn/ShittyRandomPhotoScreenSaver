@@ -231,6 +231,24 @@ def test_a_file_is_checked_without_a_sound(sounds, no_music):
     assert len(said) == 1 and engine.level is None and not _plays(engine)
 
 
+def test_a_file_whose_two_sides_are_played_as_one_is_taken_and_that_is_said_once(sounds):
+    """Apple's encoder has made it: HE-AAC v2. Beside it one of version 1, of which everything is played."""
+    said: list[str] = []
+    kept = ROOT / "native/audio/tests/apple"
+    sounds.check(str(kept / "he_aac_v2.m4a"), said.append)
+    _until(lambda: sounds.engines[-1].closed)
+    assert said == [module.BOTH_AS_ONE]
+    sounds.check(str(kept / "he_aac.m4a"), said.append)
+    _until(lambda: sounds.engines[-1].closed)
+    assert len(said) == 1 and not any(_plays(engine) for engine in sounds.engines)
+    sounds.mail(str(kept / "he_aac_v2.m4a"), 80, said.append)
+    engine = sounds.engines[-1]
+    _until(lambda: _plays(engine))
+    heard = engine.heard(3)
+    assert np.abs(heard).max() > 0.05 and (heard[:, 0] == heard[:, 1]).all(), "it is heard, and in both ears"
+    assert len(said) == 1 and len(sounds.engines) == 3, "a mail says nothing of it and plays no other sound"
+
+
 def test_a_sound_that_is_not_heard_in_time_is_given_up_and_never_comes(sounds, monkeypatch):
     monkeypatch.setattr(module, "JEDI_WITHIN", 60)
     sounds.next = {"deaf": True}

@@ -667,23 +667,58 @@
   {
     "name": "he-aac: the second version that only the packets tell of",
     "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "if (high_ && spatial > 0 && spatial >= enough)",
-    "without": "if (high_ && spatial > 9 && spatial >= enough)",
-    "test": "he_aac_its_second_version_is_refused_in_words"
+    "code": "(second_ || (spatial > 0 && spatial >= enough))",
+    "without": "second_",
+    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
   },
   {
     "name": "he-aac: the second version told behind what older players read",
     "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "if (in.read(11) == 0x548 && in.read(1))",
-    "without": "if (in.read(11) == 0x548 && in.read(1) && false)",
-    "test": "he_aac_its_second_version_is_refused_in_words"
+    "code": "second_ = in.read(11) == 0x548 && in.read(1);",
+    "without": "second_ = in.read(11) == 0x548 && in.read(1) && false;",
+    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
   },
   {
     "name": "he-aac: the second version that comes later is told",
     "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "second_.note(high_ && isSpatial());",
-    "without": "second_.note(false);",
-    "test": "he_aac_its_second_version_is_refused_in_words"
+    "code": "later_.note(!second_ && isSpatial());",
+    "without": "later_.note(false);",
+    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+  },
+  {
+    "name": "he-aac: one packet of the second version proves nothing",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "spatial >= enough",
+    "without": "spatial >= 1",
+    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+  },
+  {
+    "name": "he-aac: a file that already has two sides has them",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "second_ = channels_.size() == 1 && (second_",
+    "without": "second_ = (second_",
+    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+  },
+  {
+    "name": "he-aac: that two sides are played as one is no fault",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "later_.note(!second_ && isSpatial());",
+    "without": "later_.note(isSpatial());",
+    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+  },
+  {
+    "name": "he-aac: the state says that two sides are played as one",
+    "file": "src/engine/engine.cpp",
+    "code": "    state_.asOne = asOne;\n",
+    "without": "",
+    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+  },
+  {
+    "name": "he-aac: the measurement says that two sides are played as one",
+    "file": "src/measure.cpp",
+    "code": "song.asOne()",
+    "without": "false",
+    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
   },
   {
     "name": "he-aac: a packet leans on two before it",
@@ -1248,9 +1283,9 @@
   {
     "name": "he-aac: the second version told in front",
     "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "        if (kind == 29)\n            return secondVersion();\n        if (kind == 5) {",
-    "without": "        if (kind == 5 || kind == 29) {",
-    "test": "he_aac_its_second_version_is_refused_in_words"
+    "code": "second_ = kind == 29;",
+    "without": "second_ = false;",
+    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
   },
   {
     "name": "aac: damage that looks like another kind",
@@ -1666,11 +1701,18 @@
     "test": "he_aac_the_delay_and_the_end_in_either_count"
   },
   {
-    "name": "mp4: a packet too large for AAC is not loaded for a look",
+    "name": "mp4: a packet too large for AAC is not loaded",
     "file": "src/containers/mp4_file.cpp",
-    "code": "if (packets_[i].size <= kMostAacPacket && load(packets_[i], packet))",
-    "without": "if (load(packets_[i], packet))",
-    "test": "aac_no_more_is_loaded_for_a_look_than_a_packet_can_have"
+    "code": "if (entry.size > most_ || !isThere(entry))",
+    "without": "if (!isThere(entry))",
+    "test": "aac_no_more_is_loaded_than_a_packet_can_have"
+  },
+  {
+    "name": "mp4: nor is it while the song plays",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "if (entry.size > most_ || !isThere(entry))",
+    "without": "if ((entry.size > most_ && next_ == 0) || !isThere(entry))",
+    "test": "aac_no_more_is_loaded_than_a_packet_can_have"
   },
   {
     "name": "he-aac: a damaged packet tells no upper half",
