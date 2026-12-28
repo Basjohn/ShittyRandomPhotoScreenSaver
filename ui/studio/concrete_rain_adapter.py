@@ -39,8 +39,8 @@ LAYOUT = Layout(PREFIX, (
               ("lamp_brightness", "street_lamp_color", "side_lamp_color", "far_lamp_color", "signal_light_color")),
         Panel("Pulse", "sun", "What the highest notes add to them", ("flares",)),
         Panel("Street", "floor", "Which street, its ground and its air", ("street", "wetness", "haze", "leaves", "leaf_drift", "grass")),
-        Panel("Window", "view", "How the beat turns up the lit windows, and whose shadow stands in one",
-              ("window_beat", "silhouette", "silhouette_rock")))),
+        Panel("Window", "view", "How bright the lit window is, how the beat turns the windows up, and whose shadow stands in one",
+              ("window_brightness", "window_beat", "silhouette", "silhouette_rock")))),
     Page("camera", "Camera", "camera",
          "The camera's lens and place, and the view that dragging the preview sets.", (
         Panel("Camera", "camera", "Lens and position", ("camera_fov", "camera_position")),
@@ -48,7 +48,7 @@ LAYOUT = Layout(PREFIX, (
 ), fallback="street")
 _ROW_ICONS = {"rain": "flow", "rain_reactivity": "bolt", "stir": "wave", "kick_size": "bolt", "snare_size": "bolt",
               "waves": "wave", "voice_ripples": "wave", "glitter": "bolt", "surge": "flow", "flares": "sun", "lamp_brightness": "sun", "splashes": "flow", "street": "view", "wetness": "floor", "haze": "gradient", "leaves": "flow", "leaf_drift": "flow", "grass": "floor",
-              "window_beat": "sun", "silhouette": "view", "silhouette_rock": "wave", "camera_fov": "camera"}
+              "window_brightness": "sun", "window_beat": "sun", "silhouette": "view", "silhouette_rock": "wave", "camera_fov": "camera"}
 
 
 @cache

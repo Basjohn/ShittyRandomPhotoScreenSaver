@@ -54,15 +54,17 @@ it.
   and the Settings. The members are declared once, in `core/visualizer_engine/concrete_rain_native_schema.py`: `u_heard`
   (`past` times Beat Waves, Voice Bends and Stir, `waves` fourth), `u_waves` (lines a front may take, `WAVE_LINES`),
   `u_water` (weather clock, rain, stir at rest, haze), `u_clock` (real clock, drops' clock, `past_age`, how hard it
-  rains), `u_pour` (pipe, steam, glitter), `u_flare` (sparks), `u_windows` (what the beat adds to the street's own lit
-  window, `Street.window`, and to every other one). `u_lamp_light[n]` is lamp n's colour times `Lamp.gives`, a constant:
-  **nothing heard may reach it**. Its spare fourth numbers carry the kick's and snare's size settings and `heard`
-  (`PLAYS` in the shaders).
+  rains), `u_pour` (pipe, steam, glitter), `u_flare` (sparks), `u_windows` (`window_light`: what the beat and Window
+  Brightness above 100% add to the street's own lit window, `Street.window`; what the beat adds to every other one; how
+  much less than its own the first gives below 100%, which also dims its lamp, `Street.window_lamp`). `u_lamp_light[n]`
+  is lamp n's colour times `Lamp.gives`, a constant: **nothing heard may reach it**. Its spare fourth numbers carry the
+  kick's and snare's size settings and `heard` (`PLAYS` in the shaders).
   - The windows: the kept street marks them by a number below 0 where the ground has its film (`gPane`); the water's
-    text with `concrete_window.py` does the rest. `windowShare` says how much of a place is glass, `sung` adds the
-    beat's light to it and stops at `PANE_MOST`, before the tone curve turns it white, `windowGlow` is the light in the
-    wet air round it, and the column takes more than the glass can show (`COLUMN`, `COLUMN_GLOW`, `THROWS`). In the
-    picture under the road a far place counts as far off as the window, or the column ends in a hard line.
+    text with `concrete_window.py` does the rest. `windowShare` says how much of a place is glass, `sung` dims it or
+    adds the beat's light to it and stops at `PANE_MOST`, before the tone curve turns it white, `windowGlow` is the
+    light in the wet air round it, and the column takes more than the glass can show (`COLUMN`, `COLUMN_GLOW`,
+    `THROWS`). In the picture under the road a far place counts as far off as the window, or the column ends in a hard
+    line.
 - **Streets**, `core/settings/concrete_rain_streets.py`: all that differs between them outside their drawing. Constants
   of their drawing stand at the top of `CORNER_GLSL` in `concrete_street.py` and in `concrete_alley.py`. `STANDING` (0
   corner, 1 alley) is the one the water's text asks most: the alley's ground is one deep water without a kerb.

@@ -111,9 +111,10 @@ def lamp_light(state: Any) -> tuple[float, ...]:
     read, street = state.parameters, street_of(state.parameters)
     rests = float(read["concrete_rain_lamp_brightness"][0])
     out: list[float] = []
-    for lamp in street.lamps:
+    for n, lamp in enumerate(street.lamps):
+        own = min(1.0, float(read["concrete_rain_window_brightness"])) if n == street.window_lamp else 1.0      # what the lit window throws goes down with it
         colour = lamp_colour(street.marched[lamp.colour], tuple(read[f"concrete_rain_{lamp.colour}_color"]))
-        out += [rests * (lamp.gives * v) for v in colour] + [0.0]
+        out += [rests * own * (lamp.gives * v) for v in colour] + [0.0]
     # What a kick's and a snare's size were multiplied by: how a strike breaks and how long it is seen stay the hit's own.
     out[3], out[7] = float(read["concrete_rain_kick_size"]), float(read["concrete_rain_snare_size"])
     out[11] = state.heard      # whether anything plays
@@ -132,6 +133,16 @@ def lamp_pulses(state: Any) -> tuple[float, ...]:
 def rain_hard(rests: float, reactivity: float, heard: float, loud: float) -> float:
     """How hard it rains, 0..1: ``rests`` while nothing plays, and what music as ``loud`` as this adds."""
     return min(1.0, rests + (1.0 - rests) * RAIN_MOST * reactivity * heard * (RAIN_PLAYS + (1.0 - RAIN_PLAYS) * loud))
+
+
+def window_light(state: Any) -> tuple[float, float, float, float]:
+    """``u_windows``: what is added to the light of the street's own lit window, as a share of it; the same of every other one, which only
+    the beat moves; and how much less than its own the first gives. Window Brightness above 100% is a beat's light that stays, below it a
+    share less of all the window gives, the beat's part included."""
+    read = state.parameters
+    level, beat = float(read["concrete_rain_window_brightness"]), float(read["concrete_rain_window_beat"]) * state.window
+    above = max(1.0, level)
+    return above * (street_of(read).window * beat) + (above - 1.0), OTHER_WINDOWS * beat, min(1.0, level) - 1.0, 0.0
 
 
 def window_values(state: Any) -> tuple[float, float]:
@@ -157,7 +168,6 @@ def water_values(state: Any) -> dict[str, Any]:
     past, waves, bends, stirs = state.past, float(read["concrete_rain_waves"]), float(read["concrete_rain_voice_ripples"]), stir * STIR_PLAYS
     strong = (*state.waves, *(0.0,) * (len(past) // 3 - len(state.waves)))
     heard = [v for n in range(0, len(past), 3) for v in (waves * past[n], bends * past[n + 1], stirs * past[n + 2], strong[n // 3])]
-    lit = float(read["concrete_rain_window_beat"]) * state.window
     return {"u_water": (hard, rain, stir * STIR_RESTS, haze * (HAZE_RESTS + HAZE_RAINS * slow)),
             # the pipe and the air follow the rain's own slow tail, and the grate steams most as the rain falls off
             "u_pour": (*((pour, STEAM * (1.0 - STEAM_LOSES * rain)) if street_of(read).pours else (0.0, 0.0)),
@@ -166,7 +176,7 @@ def water_values(state: Any) -> dict[str, Any]:
             "u_lamp_light": lamp_light(state), "u_flare": lamp_pulses(state),
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
             "u_heard": (*heard, *(0.0,) * (4 * HEARD_SAMPLES - len(heard))), "u_waves": (math.fmod(state.time * WAVE_LINES, WAVE_ROUND), state.past_age, *steady(state.weather)),
-            "u_windows": (street_of(read).window * lit, OTHER_WINDOWS * lit, 0.0, 0.0),
+            "u_windows": window_light(state),
             "u_leaves": (float(read["concrete_rain_leaves"]), float(read["concrete_rain_leaf_drift"]), *window_values(state)),
             "u_show": (*SHOW, 0.0, 0.0)}
 

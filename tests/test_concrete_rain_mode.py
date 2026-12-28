@@ -761,6 +761,34 @@ def test_each_setting_moves_its_own_part_of_the_water(street):
         assert wet[:2] == dry[:2] == (0.0, 0.0)                                           # nothing pours, nothing steams
 
 
+@pytest.mark.parametrize("street", NAMES)
+def test_window_brightness_scales_the_lit_windows_whole_light_and_nothing_else(street):
+    """All the window gives, its own light and the beat's, is that much of what it is at 100%, and so is what it throws on the wall."""
+    from rendering.native.concrete_rain_values import water_values
+
+    def sent(level, window, beat=1.0):
+        return water_values(_state(_parameters(concrete_rain_street=street, concrete_rain_window_brightness=level, concrete_rain_window_beat=beat), window=window))
+
+    def gives(values):                                                                        # of the window's own light at 100%
+        more, _others, less, _ = values["u_windows"]
+        return (1.0 + less) * (1.0 + more)
+
+    whole, thrown = STREETS[street].window, STREETS[street].window_lamp
+    for window in (0.0, 0.4, 1.0):
+        neutral = sent(1.0, window)
+        assert neutral["u_windows"][0] == whole * window and neutral["u_windows"][2:] == (0.0, 0.0)      # the beat alone, as ever
+        for level in (0.3, 0.6, 1.5, 2.0):
+            other = sent(level, window)
+            assert gives(other) == pytest.approx(level * gives(neutral))
+            assert gives(other) - gives(sent(level, 0.0)) == pytest.approx(level * (gives(neutral) - 1.0))      # half as bright, half the beat
+            assert other["u_windows"][1] == neutral["u_windows"][1]                           # the windows far off
+            lamps = [(other["u_lamp_light"][4 * n:4 * n + 3], neutral["u_lamp_light"][4 * n:4 * n + 3]) for n in range(LAMPS)]
+            assert all(now == before for n, (now, before) in enumerate(lamps) if n != thrown)
+            if thrown is not None:
+                assert lamps[thrown][0] == pytest.approx([min(1.0, level) * v for v in lamps[thrown][1]])
+            assert {k: v for k, v in other.items() if k not in ("u_windows", "u_lamp_light")} == {k: v for k, v in neutral.items() if k not in ("u_windows", "u_lamp_light")}
+
+
 def _window(silhouette, rock, seconds):
     from rendering.native.concrete_rain_values import window_values
 
@@ -1495,6 +1523,32 @@ def test_a_voice_lights_the_windows_and_not_the_street_and_who_stands_in_one_sta
     assert person.sum() > 30 and stands_lit[person].mean() < 0.4 * sings[person].mean()     # a shadow still
     assert 1.25 < pictures[1][person].mean() / pictures[0][person].mean() < 1.60            # the glass by two fifths, as the eye has it: in the picture's own values
     assert (pictures[1].min(2) > 0.9).sum() <= (pictures[0].min(2) > 0.9).sum() + 10        # and no pane turns white
+
+
+@pytest.mark.parametrize("street", NAMES)
+def test_window_brightness_turns_one_window_up_and_down_and_leaves_the_street(native_core, street):
+    import numpy as np
+
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+
+    size, capture = (960, 540), NativeFrameCapture()
+
+    def shown(level, who="None"):
+        parameters = _parameters(scene3d_detail="Performance", concrete_rain_street=street, concrete_rain_window_brightness=level, concrete_rain_silhouette=who,
+                                 concrete_rain_silhouette_rock=0.0, concrete_rain_camera_fov=55.0)
+        snapshot = _snapshot(parameters, tuple(map(float, size)), time=5.0, weather=5.0, fall=5.0)
+        return np.asarray(capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[..., :3], np.float32).mean(2)
+
+    try:
+        dim, own, bright, stands, stands_dim = shown(0.3), shown(1.0), shown(2.0), shown(1.0, "Human"), shown(0.3, "Human")
+    finally:
+        capture.close()
+    person = (own > 40.0) & (stands < 0.5 * own)
+    assert person.sum() > 30 and dim[person].mean() < 0.8 * own[person].mean() < 0.95 * bright[person].mean()
+    assert dim[person].mean() > 12.0 and stands_dim[person].mean() < 0.5 * dim[person].mean()      # still a lit room, and a shadow in it
+    dim, own, bright = (one.reshape(size[1] // 6, 6, size[0] // 6, 6).mean(axis=(1, 3)) for one in (dim, own, bright))      # in pieces: a cold drop on the pane takes its colour
+    moved = np.maximum(own - dim, bright - own) > 3.0
+    assert 0.0 < moved.mean() < 0.15 and (dim - own).max() < 1.0 and (own - bright).max() < 1.0      # one window with what it throws, one way
 
 
 def test_each_upscaler_draws_the_same_street(native_core):
