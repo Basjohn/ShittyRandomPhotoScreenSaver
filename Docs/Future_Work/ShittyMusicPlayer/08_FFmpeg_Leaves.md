@@ -8,8 +8,8 @@ Jedi Mode of the widget glow. Both now play through our own audio core, and Qt M
 
 **In main since 27 December** `[~]`, its audit's findings mended. **Left:**
 
-- [x] **HE-AAC is in** ([07](07_HE_AAC.md)), so a mail sound in that format goes on playing: v1 as today, v2 in mono,
-      which Settings says when it is picked.
+- [x] **HE-AAC is in** ([07](07_HE_AAC.md)), so a mail sound in that format goes on playing: v1 as today, v2 in
+      stereo, only narrower.
 - [ ] **The first ordered product build shows the rest:** that each product compiles with the module, carries it and
       plays both sounds into memory. It refuses by itself if not. Then this page goes to `Docs/Historical_Work/`.
 - **From source the two sounds are silent** unless the app is started with `--app-sounds=on`; Test in Settings says so.
@@ -124,7 +124,7 @@ Not in this step: D2, D3, D4 and D6 belong to the music's own process, which thi
 | --- | --- | --- |
 | Picked mail sound: Ogg Vorbis, Opus, MP3, WAV, FLAC, AAC, ALAC, AIFF, WavPack, Monkey's Audio | plays | plays |
 | WMA | plays | refused by its name; the default sound plays (decided 23 December) |
-| HE-AAC | plays | plays; v2 in mono, and [Settings says so](07_HE_AAC.md#what-step-7-found) |
+| HE-AAC | plays | plays; v2 [narrower than it was](07_HE_AAC.md#what-step-8-found) |
 | Rare ones: MPEG layer I and II, AC-3, DTS, AMR, Speex, CAF, AU, MKV and WebM | play | the same |
 | A file that cannot be played | silence until the next start, one line in the log | the default sound, the reason in the log, and a plain sentence in Settings at Browse and Test |
 | Begin of a sound | after loading some 30 ms, then Qt fills up to 64 ms ahead | not later: some 6 ms for the file, then one period of the device |
