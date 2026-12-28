@@ -246,7 +246,7 @@ anything else.
 - The body needs a spatial carrier before axial roll: turning a planar Y wave into depth collapsed its visible height.
   A quadrature depth carrier supplies it and local recorded amplitude/twist variation is stored at admission,
   while C springs still punch the existing body immediately. Spring/body bounds leave more peak headroom; roll remains
-  physical, with no angle-dependent or viewport-dependent audio gain. 
+  physical, with no angle-dependent or viewport-dependent audio gain.
 - Vertical Lift positions the world-space skewer axis after axial rotation, so rotation cannot move that axis around
   the floor. The resting axis is raised to avoid a continuous flattened contact strip; troughs still deform
   smoothly onto the floor. The night medium uses broader height diffusion and thinner camera-side foreground air
@@ -255,7 +255,7 @@ anything else.
   physical eye and narrow field of view calibrated together. The shared edge-resize aperture contract is unchanged; the
   camera cannot excuse colour, material, fog or reaction defects. Defaults and native camera receipts own the concrete
   calibration. Production uses the scene's canonical fixed history head, not a second narrower head that exposes regular
-  endpoint continuation inside the baseline view. 
+  endpoint continuation inside the baseline view.
 - Grounded camera calibration must show floor material and depth: use a stable above-floor eye, allow a near-flat
   endpoint, and tune the default downward view against the new reference. A visually rejected low, near-level default
   is not accepted merely because floor intersections and eye admission are mathematically valid.
@@ -650,6 +650,11 @@ too, so a soft edge of the usual kind still comes out as a hard step. The text i
   the floor they ease onto is the yielding surface.
 - **Mist clearance:** a minimum the slider cannot go below; distant haze never pure black.
 - **Fade, never vanish:** anything that appears or disappears fades (count changes included).
+- **A thin glowing sheet** (Light, not Cloth) scales light and opacity by the way through it, 1/|N.V|, so that its light
+  per length stays as it turns edge-on; a stretch under 2 px is widened to that, with the gain of face-on width over
+  drawn width. A fixed grazing boost made flat neon bands, and edge-on stretches left narrow broke into dashes. Widen by
+  a smooth world quantity (the sign of N.V), never by the sign of a projected length near zero: that is noise and tears
+  bow-tie gaps into the folds.
 - **The stream follows the level only through Stream Speed** (Stream bucket, above); Wave Rate and roll speed have
   their own rules.
 
@@ -677,8 +682,9 @@ bands, passage and typed accents move the body already in view. Head travel neve
 - **Written at the head, never rewritten.** Normalized musical detail, tint and light are sampled when a knot is
   admitted. Current body geometry is a model-specific logical projection over that immutable history, shared by
   ribbons/accents/reflection/mist. A history-carried control changing over d seconds draws a feature flow speed × d
-  long; band-limit it appropriately (lab plan §4A, history). Projection remains pure; rendering never integrates elastic
-  state or advances history.
+  long, so its smoothing is chosen from the feature it may draw (Rules, never controls). Values between knots go through
+  a monotone cubic, never a line: a line leaves a corner at every knot. Projection remains pure; rendering never
+  integrates elastic state or advances history.
 - **Immediate channels** (whole-ribbon light, sparks, strands, glow) may follow the beat directly; they need no
   history.
 - **Stream speed follows a slow follower, never the beat:** a ±10 % beat nudge on travel read as fast/slow/fast/slow.

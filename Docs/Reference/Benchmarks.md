@@ -20,8 +20,7 @@ reports `core_work` (the usual frame and the total), a `--frame-trace` holds the
 |---|---|---|
 | `tools/overhead_baseline.py` | What every showcase transition costs, before and after a change | minutes (all), seconds (`--match`) |
 | `tools/visualizer_replay/native_stream_cost.py` | What one Visualizer mode's take costs on the GPU, by pass, at card size, 1440p or 4K | seconds to minutes a take |
-| `tools/preflip_pack.py` | The live-saver matrix (every mode and transition, two sizes, idle or `--load game60`) stored as a named baseline and compared per row, the core's work a frame among the figures; a thin driver over `visualizer_live_check.py` | `--list` prints rows and minutes; about 64 min a size idle, 79 loaded (lead, real displays) |
-| `tools/gl_object_ledger.py` | Which GL objects are alive (usable in any harness) | n/a |
+| `tools/preflip_pack.py` | The live-saver matrix (every Visualizer mode and the five transitions of `SESSION_TRANSITIONS` at 4K, idle or `--load game60`; another transition with `--rows`) stored as a named baseline and compared per row, the core's work a frame among the figures; a thin driver over `visualizer_live_check.py` | `--list` prints rows and minutes (lead, real displays) |
 
 ## Running
 
@@ -58,8 +57,9 @@ files hold, how they were measured and what was expected of them is in this file
 
 ## Lifecycle contract (no timing)
 
-The warm-up, park and release counts of the old Python renderers' lifecycle test went with them; the native core's
-checks (`native/core/python/`) and `tools/gl_object_ledger.py` remain.
+That what a renderer made goes away with it is held by the native core's checks: `device_loss_check.py` (its `release`
+round) and the `lifetime` and retirement rounds of the others in `native/core/python/`
+([Harness Index](Harness_Index.md#13-native-core-checks)).
 
 ## Limits
 
@@ -76,9 +76,9 @@ Measured 25 and 26 Dec 2026 on the RTX 4090 with nothing beside it (`python -m t
 Preset 1, 2560x1440, no upscaler, a recorded song. The card's time is brought to one clock (2.5 GHz), because a light
 load leaves a card at its idle clocks where milliseconds say nothing. The step is one thread's work a frame. Two runs of
 the same mode lie up to 17 % apart. **Load** is where the pill in Guided Setup and Settings starts from (`system_load`
-in the mode registry; a new mode is measured here first; it shows one less for each of VRS and FSR that is on, and none
-for DLSS): 1 to 5, whichever of card and step asks for more. For the card it is the share of a 90 Hz frame on one a
-fifth as fast (below .11 ms, .33, .78, 1.55, above); for the step below 2 ms, 3, 4.5, 6.5, above.
+in the mode registry; a new mode is measured here first; it shows one less with Variable Rate Shading on, and one less
+with DLSS or FSR): 1 to 5, whichever of card and step asks for more. For the card it is the share of a 90 Hz frame on
+one a fifth as fast (below .11 ms, .33, .78, 1.55, above); for the step below 2 ms, 3, 4.5, 6.5, above.
 
 | Visualizer | Card, High | Balanced | Performance | Step | Load |
 | --- | --- | --- | --- | --- | --- |
@@ -88,7 +88,7 @@ fifth as fast (below .11 ms, .33, .78, 1.55, above); for the step below 2 ms, 3,
 | Spline Curve | .13 ms | | | 2.3 ms | 2 |
 | Oscilloscope | .15 ms | | | 1.3 ms | 2 |
 | Bubble | .19 ms | | | 3.8 ms | 3 |
-| Neon Lake | 1.20 ms | 1.05 ms | not drawn then ([R-316](../Historical_Bugs/R-316_Two_Modes_Drew_Nothing_On_Performance_And_KAK.md)) | 1.6 ms | 4 |
+| Neon Lake | 1.20 ms | 1.05 ms | not measured | 1.6 ms | 4 |
 | Concrete Rain | 2.66 ms | 2.04 ms | 2.76 ms | .9 ms | 5 |
 | Waveform Ribbon | 2.68 ms | 2.75 ms | 2.73 ms | 2.7 ms | 5 |
 | Extruded Bubble | 3.03 ms | 2.74 ms | 2.44 ms | 2.9 ms | 5 |
@@ -129,39 +129,36 @@ ninth of a second that costs most. Another song has other moments. Evidence:
 
 | Preset | Mode | Average | Heaviest moment |
 | --- | --- | --- | --- |
-| Night Water | Extruded Bubble | 36 (46 before its glass's two cuts) | 54 (71) |
+| Night Water | Extruded Bubble | 36 | 54 |
 | Deep Red Ocean | Extruded Bubble | 39 | 53 |
 | Canopy Cut | Extruded Bubble | 42 | 47 |
-| Ice Passage | Extruded Bubble | 40 (45 before its floes' cut) | 45 (46) |
+| Ice Passage | Extruded Bubble | 40 | 45 |
 | Ember Drift | Extruded Bubble | 34 | 43 |
 | Kelp Cathedral Soft Focus | Extruded Bubble | 36 | 41 |
 | Kelp Cathedral | Extruded Bubble | 34 | 40 |
 | Indie Gogo | Extruded Bubble | 30 | 36 |
-| Rain Slick | Waveform | 34 (38 before its mode's cuts) | 35 (39) |
+| Rain Slick | Waveform | 34 | 35 |
 | Abyssal Lanterns | Extruded Bubble | 24 | 34 |
 | Abyss | Extruded Bubble | 29 | 33 |
 | Looking Down | Extruded Bubble | 23 | 29 |
 | Soft Rays | Extruded Bubble | 21 | 28 |
-| Night Drive | Waveform | 27 (30) | 28 (32) |
+| Night Drive | Waveform | 27 | 28 |
 | Spire Garden | Neon Lake | 26 | 26 |
-| Amber Night | Concrete Rain | 22 (26 before its water's cuts) | 25 (30) |
+| Amber Night | Concrete Rain | 22 | 25 |
 | Deep Water | Extruded Bubble | 19 | 25 |
-| Silk Bands | Waveform | 23 (30) | 24 (31) |
-| Bead Me Up | Waveform | 20 (25) | 21 (26) |
-| Back Alley | Concrete Rain | 17 (22) | 20 (25) |
+| Silk Bands | Waveform | 23 | 24 |
+| Bead Me Up | Waveform | 20 | 21 |
+| Back Alley | Concrete Rain | 17 | 20 |
 
 Read for .9 s before the bass only: Neon Lake: Crescent Gap 26, Synthwave Dawn 24, Signal Shore 20, Synthwave Smooth 20,
-Synthwave 19, Cloud Haven 19, Rainfall Echo 15; Waveform, after [its
-cuts](../Tasks/Performance.md#8w-waveform-reference): Aurora Lake 19, Teal and Ember 16, Sunset Swell 14, Complete Scene
-13, Deep Sea Gold 13, Neon Tide 12, Violet Ice 12, Shadow Theatre 12. The light modes, their first preset: Spline Curve,
-Bubble and Oscilloscope 2, Sphere, Extruded Spectrum and Spectrum 1.
+Synthwave 19, Cloud Haven 19, Rainfall Echo 15; Waveform: Aurora Lake 19, Teal and Ember 16, Sunset Swell 14, Complete
+Scene 13, Deep Sea Gold 13, Neon Tide 12, Violet Ice 12, Shadow Theatre 12. The light modes, their first preset: Spline
+Curve, Bubble and Oscilloscope 2, Sphere, Extruded Spectrum and Spectrum 1.
 
-- **Extruded Bubble is the mode that swells with the music, by its glass:** Night Water's heaviest moment is 54 % of the
-  card as its bass bubble grows (71 before its glass's two cuts, 27 Dec; 65 after the first). Its step `shells` was
-  nearly half of the card's work there before the second cut ([the item](../Tasks/Performance.md)).
-- **An upscaler does not help there:** the glass is drawn after it, at the card's full size. Before those cuts, Night
-  Water's heaviest moment was 68 % with DLSS as with FSR, its average 44. Deep Red Ocean's is 48 with DLSS, its average
-  35.
+- **Extruded Bubble is the mode that swells with the music, by its glass:** Night Water's heaviest moment is half as
+  much again as its average, as its bass bubble grows ([the item](../Tasks/Performance.md)).
+- **An upscaler does not help there:** the glass is drawn after it, at the card's full size. Deep Red Ocean's heaviest
+  moment is 48 with DLSS for 53.
 
 The rest was read before the bass, .9 s each:
 
@@ -172,20 +169,13 @@ The rest was read before the bass, .9 s each:
 | Canopy Cut | 37 | 23 | 24 | 15 | 8 |
 | Kelp Cathedral Soft Focus | 30 | 23 | 23 | | |
 | Night Drive | 27 | none | none | 12 | |
-| Amber Night, street finished, before its water's cuts | 25 | 21 | 22 | | |
 
 - **Ice Passage does not shrink as it should:** at a sixteenth of the pixels it still takes a quarter. About 1 ms of its
   5 does not hang on the size ([its cure](../Tasks/Performance.md)).
 
-27 Dec 2026, the same scenes from a clip and in the app. These clips and the app's share were read before the card was
-held at its clocks; the processor and the pictures a second stand:
-
-| Scene | Card, clip | Card, app | Processor, app | Pictures a second |
-| --- | --- | --- | --- | --- |
-| Ice Passage | 42 % | 40 % | 2.8 % | 89 |
-| Canopy Cut | 40 % | 36 % | 3.0 % | 87 |
-| Rain Slick | 36 % | 35 % | 3.0 % (5.3 before R-320) | 89 (49 before) |
-| Amber Night, before its water's cuts | 26 %, street finished | 35 %, street being built | 1.7 % | 89 |
+In the app (`--app`, the same day) Ice Passage, Canopy Cut, Rain Slick and Amber Night kept 87 to 89 pictures a second,
+the whole app on 1.7 to 3 % of the processor. Amber Night costs more while its street is still being built: read it
+finished.
 
 ## Recorded sessions
 

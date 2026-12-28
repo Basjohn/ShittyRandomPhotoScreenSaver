@@ -457,6 +457,16 @@ before the body thins them where it is seen to.
 into long level banks of fine threads, low over the land with a clear sky above. In the lake's mirror a bank is only
 its soft body: mirrored threads read as scratches on the waves.
 
+**Changing a sky effect:**
+- Judge it on the card, not in a view of the whole sky: what filled the lab's frame showed only a ragged edge in the
+  card's narrow sky. Gather it toward the sky the mode frames and give the author a position.
+- Never clip an emission field flat: highlights that end in plateaus show the noise's lattice as blocks.
+- A burst needs a tiny intense core, long thin spikes and a broad faint halo; a fat core in a wide sheath turns into a
+  white blob under bloom.
+- Light Rays need a source of their own: rays gathered from all the light in the picture smear every bright line. What
+  breaks the source makes the rays (peaks, clouds), so it stays a disc with a modest corona, and Ray Spread widens it; a
+  broad bright glow reads as one haze.
+
 **The shoreline** (`rendering/gl_programs/neon_shore.py`, R-298). The land is painted in square cells; moving water that
 followed them beside a lit shore showed sharp blocks. Three compute entries of the native core turn the painted land
 into one image (512 x 512 over the grid): the signed distance, in cells, to a smooth shoreline, above 0 over water. The
@@ -643,7 +653,12 @@ whole `GROW_STEP` = 16 cells, square, toward the brush, the axis that needs less
   everything between two far corners): a finer mesh draws the generated land's creases more exactly, which is a visible
   change, so an unpainted growth keeps the very same mesh. The split is crack-free (a lattice cell's steps along an axis
   depend only on its column or row, so a split and an unsplit neighbour's counts nest and shared edges take the finer
-  side's; `neon_lake_basin_mesh._grown_mesh_vertices`) and the marks never move.
+  side's; `neon_lake_basin_mesh._grown_mesh_vertices`) and the marks never move. Both sides must place a shared point by
+  the same share, `a + (b - a) * (k / n)`, never `(b - a) * k / n`: 2/8 and 1/4 are the same float, the products are
+  not.
+- Whether a point is exactly zero (water) is decided on an exact read (`texelFetch`), its height on the filtered one: a
+  filtered read beside a cell that is not zero is not exactly zero.
+- The built mesh lives on the graphics card alone; the program keeps its handle, never the vertices.
 - The camera floor is the generated bound exactly as before; only painted cells can raise it. The authored summit
   (`maximum`, the Reaction shaper's right edge) ignores unpainted cells.
 

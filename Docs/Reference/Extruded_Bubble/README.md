@@ -83,6 +83,19 @@ the snapshot's numbers: no per-bead CPU work. No renderer-owned clock or simulat
 - Change one thing at a time; follow the same bubble ids from band to logical value, snapshot, uniform and pixel, and
   say where the first mismatch appears.
 - Judge fades, bounces, judder and speed in motion, never from stills.
+- Draw every scene again after a change to a shared part: a fill lowered for the giants of the deep scenes dimmed every
+  bead stream, and only the sheet of all scenes showed it.
+- Match a mock layer by layer, its own subjects at their places and sizes in pixels, at full zoom. Terms patched one by
+  one into a scaled picture pile up against each other. Where the eye is unsure, measure: a zone's brightness against
+  the water beside it, open water's colour by region, over several moments of a song and never one.
+- Find a haze by taking parts away before retuning the suspect: what looked like the shafts' was flecks of the surface,
+  the grey corners were giants out of focus.
+- An option added to an expression of a shader leaves that expression as it stands and adds only the difference in a
+  branch of its own (`colour += (new - old) * amount`). Rewritten, the compiler rounds it otherwise and the pictures
+  with the option at 0 move.
+- A scene from the lab becomes a preset value by value, each in the space it was authored in and through its control's
+  `admit`, and is proved over the real activation. A look that cannot be reached is a missing control or a wrong
+  mapping, never a hidden value.
 - Harnesses: `tools/waveform_studio_capture.py --mode extruded_bubble`, `tools/visualizer_replay/`
   (`eb_control_audit.py`, `extruded_bubble_traces.py`, `eb_collision_probe.py`),
   `tools/labs/extruded_bubble_ice_stage.py`. Tests are `tests/test_extruded_*.py`; run only the named ones.
@@ -92,6 +105,10 @@ the snapshot's numbers: no per-bead CPU work. No renderer-owned clock or simulat
 The builder proves a saving with the keyed pictures (same pictures) and measured cost
 ([Visualizer Proofs](../../Guides/Visualizer_Proofs.md)); the auditor checks them; the lead merges.
 
+- Time each draw by its program first: the suspected pass is rarely the whole story. An early exit that looks free can
+  be small and inexact at once.
+- Drop an instance of size 0 before any smallest size is applied, or every one left out becomes a shaded dot; and never
+  work out a fragment whose result a later blend replaces whole.
 - Preserve existing EB appearance, underwater scattering, glass, highlights, blur, reflections, motion history,
   composition, musical response, breathing, identity, continuity, fade, and frame pacing. No reduced simulation
   precision/rate, particle counts, sample counts, resolution or quality as a *claimed* optimization. Such reductions may
