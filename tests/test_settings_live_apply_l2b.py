@@ -613,9 +613,8 @@ def test_a_live_applied_family_equals_a_fresh_bind_of_the_same_store(qt_app, wid
 def test_a_clock_whose_display_mode_moved_since_bind_is_refused_before_anything_is_touched(qt_app):
     """The Clock's mode is owned by its mode switch: a projection of another mode is not applied half way."""
     from rendering.quick.widgets.family_binder import LiveApplyUnavailable
-    from core.widget_product_actions import _CLOCK_DISPLAY_MODES
 
-    other_mode = min(_CLOCK_DISPLAY_MODES - {require_canonical_default("widgets.clock.display_mode")})
+    other_mode = min({"analog", "digital"} - {require_canonical_default("widgets.clock.display_mode")})
     before = {"clock": {"enabled": True}, "global": _global()}
     runtime, factory, binder, built = _bound(qt_app, 903, "clock", before, _shadows())
     try:

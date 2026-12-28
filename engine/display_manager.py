@@ -21,6 +21,7 @@ from core.settings.capability_activation import (
     is_widget_family_effective,
 )
 from core.settings.default_contract import require_canonical_default
+from engine.clock_mode import store_clock_mode
 from engine.edit_state import (
     edit_holds_visualizer,
     edit_open_on,
@@ -2758,7 +2759,7 @@ class DisplayManager(QObject):
 
         return default_ordinary_family_adapters(
             clock_mode_toggle=while_current(
-                self, lambda manager, *mode: manager._persist_quick_clock_mode_override(*mode)),
+                self, lambda manager, *mode: store_clock_mode(manager, *mode)),
             reddit_open_requested=while_current(
                 self, lambda manager, name, url: open_page("reddit", name, url, manager._on_exit_requested)),
             feed_open_requested=while_current(
@@ -2782,167 +2783,6 @@ class DisplayManager(QObject):
             return False
         self.settings_target_requested.emit(target)
         return True
-
-    def _persist_quick_clock_mode_override(
-        self,
-        widget_id: str,
-        display_identity: str,
-        mode: str,
-        geometry: object | None = None,
-        size_payload: Mapping[str, object] | None = None,
-    ) -> None:
-        """Persist one retained Clock's per-display mode and CUSTOM variant.
-
-        The shared ``display_mode`` setting remains the authored baseline. Runtime
-        double-click writes only the matching screen override. If this Clock is
-        CUSTOM-positioned, the exact target mode rect + resize-derived font scale
-        are committed under that mode's independent geometry variant as well.
-        Behavior never leaks into the geometry payload.
-        """
-
-        if self._retired:
-            return
-        settings = self.settings_manager
-        normalized_widget_id = str(widget_id or "")
-        identity = str(display_identity or "").strip()
-        if (
-            settings is None
-            or normalized_widget_id not in {"clock", "clock2", "clock3"}
-            or not identity
-        ):
-            return
-
-        from PySide6.QtCore import QRect
-
-        from core.widget_product_actions import update_clock_display_mode_override
-        from rendering.custom_layout_contract import (
-            CustomLayoutEntry,
-            canonicalize_screen_layout_bucket,
-            clamp_local_rect_to_bounds,
-            get_screen_signature,
-            load_custom_layout_map,
-            normalize_local_rect,
-            set_screen_layout_entry,
-            write_custom_layout_map,
-        )
-        from rendering.quick.widgets.clock import normalize_clock_display_mode
-        from rendering.widget_descriptors import is_custom_position_selected_for_widget
-
-        normalized_mode = normalize_clock_display_mode(mode)
-        widgets, mode_changed = update_clock_display_mode_override(
-            settings.get_widgets_map(),
-            widget_id=normalized_widget_id,
-            display_identity=identity,
-            normalized_mode=normalized_mode,
-        )
-
-        geometry_changed = False
-        if (
-            geometry is not None
-            and is_custom_position_selected_for_widget(normalized_widget_id, widgets)
-        ):
-            # CUSTOM's edit transaction owns working geometry. The edit overlay
-            # normally consumes Clock double-clicks; if one leaks through, do not
-            # bypass Save/Cancel by mutating committed geometry behind the session.
-            if self._quick_custom_layout_owner.is_active:
-                logger.debug(
-                    "[CLOCK] Deferred CUSTOM variant persistence during active edit "
-                    "widget=%s display=%s mode=%s",
-                    normalized_widget_id,
-                    identity,
-                    normalized_mode,
-                )
-            else:
-                live_screen = next(
-                    (
-                        screen
-                        for screen in QGuiApplication.screens()
-                        if get_screen_signature(screen) == identity
-                    ),
-                    None,
-                )
-                if live_screen is None:
-                    logger.warning(
-                        "[CLOCK] Could not resolve display for CUSTOM variant "
-                        "widget=%s display=%s mode=%s",
-                        normalized_widget_id,
-                        identity,
-                        normalized_mode,
-                    )
-                else:
-                    try:
-                        local = clamp_local_rect_to_bounds(
-                            QRect(
-                                int(round(float(getattr(geometry, "x")))),
-                                int(round(float(getattr(geometry, "y")))),
-                                max(1, int(round(float(getattr(geometry, "width"))))),
-                                max(1, int(round(float(getattr(geometry, "height"))))),
-                            ),
-                            live_screen.geometry().size(),
-                        )
-                    except (TypeError, ValueError, AttributeError):
-                        logger.warning(
-                            "[CLOCK] Invalid CUSTOM target geometry "
-                            "widget=%s display=%s mode=%s geometry=%r",
-                            normalized_widget_id,
-                            identity,
-                            normalized_mode,
-                            geometry,
-                        )
-                    else:
-                        custom_map = load_custom_layout_map(widgets)
-                        signature = canonicalize_screen_layout_bucket(
-                            custom_map, live_screen
-                        ) or identity
-                        payload = (
-                            dict(size_payload)
-                            if isinstance(size_payload, Mapping)
-                            else {}
-                        )
-                        payload.pop("display_mode", None)
-                        payload.pop("geometry_variant", None)
-                        if "font_size" in payload:
-                            try:
-                                payload["font_size"] = max(
-                                    8, int(payload["font_size"])
-                                )
-                            except (TypeError, ValueError):
-                                payload.pop("font_size", None)
-                        set_screen_layout_entry(
-                            custom_map,
-                            signature,
-                            normalized_widget_id,
-                            CustomLayoutEntry(
-                                widget_id=normalized_widget_id,
-                                geometry_variant=normalized_mode,
-                                rect=normalize_local_rect(
-                                    local, live_screen.geometry().size()
-                                ),
-                                size_payload=payload,
-                                resize_mode="clock_font",
-                            ),
-                        )
-                        write_custom_layout_map(widgets, custom_map)
-                        geometry_changed = True
-
-        if not mode_changed and not geometry_changed:
-            return
-
-        settings.set_widgets_map(widgets, emit_change=False)
-        settings.save()
-
-        # Keep this generation's detached routing/config snapshot coherent so a
-        # later owner-local operation cannot re-publish stale Clock state before
-        # the next full Settings snapshot is taken.
-        self._widgets_config_snapshot = dict(widgets)
-        logger.info(
-            "[CLOCK] Persisted Quick per-display mode%s "
-            "widget=%s display=%s mode=%s",
-            " + CUSTOM variant" if geometry_changed else "",
-            normalized_widget_id,
-            identity,
-            normalized_mode,
-        )
 
     def _create_display_for_screen(
         self,

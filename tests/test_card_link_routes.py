@@ -10,6 +10,7 @@ from PySide6.QtGui import QGuiApplication
 
 from core import build_profile, platform_paths
 from core.windows import secure_url_launcher
+from engine import display_manager
 from rendering import runtime_input
 from rendering.quick.widgets import family_binder
 from tests import _products
@@ -133,8 +134,7 @@ def test_a_link_clicked_while_the_app_exits_opens_nothing_more(product, cards, l
 def test_cards_of_a_generation_that_is_gone_reach_nothing(product, cards, gone, monkeypatch) -> None:
     targets, modes = [], []
     cards.manager.settings_target_requested.connect(targets.append)
-    monkeypatch.setattr(type(cards.manager), "_persist_quick_clock_mode_override",
-                        lambda *args, **kwargs: modes.append(args[1:]))
+    monkeypatch.setattr(display_manager, "store_clock_mode", lambda _manager, *mode: modes.append(mode))
     cards.call("settings_target_requested", "weather_location")
     cards.call("clock_mode_toggle", "clock", "screen", "analog", None, {})
     assert (targets, len(modes)) == (["weather_location"], 1)          # control: it reaches both while it lives
