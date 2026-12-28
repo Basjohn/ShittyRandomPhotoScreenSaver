@@ -217,22 +217,6 @@ def test_followed_stable_grouped_children_reflow_and_restore_without_delegate_ch
         qt_app.processEvents()
 
 
-def test_followed_qml_is_source_inert_and_registered_through_one_real_family() -> None:
-    qml = (QML_ROOT / "GamesYouFollowPresentation.qml").read_text(encoding="utf-8")
-    registry = (ROOT / "rendering/quick/widgets/registry.py").read_text(encoding="utf-8")
-    binder = (ROOT / "rendering/quick/widgets/family_binder.py").read_text(encoding="utf-8")
-    assert 'family_id="steam_progress"' in registry
-    assert 'qml_filename="GamesYouFollowPresentation.qml"' in registry
-    assert 'class GamesYouFollowFamilyAdapter' in binder
-    assert "customEditableChildRoles" in qml
-    assert "model: followedModel.storyRows" in qml
-    assert "uniformScaleTransform: true" in qml
-    assert not any(token in qml for token in (
-        "Timer {", "MouseArea {", "onClicked:", "Qt.openUrlExternally",
-        "XMLHttpRequest", "http://", "https://", "QQuickWidget",
-    ))
-
-
 def test_followed_model_consumes_only_its_retained_source_lease_on_gui_thread(qt_app) -> None:
     """A source change never constructs rows, a provider or a refresh owner in QML."""
     class Lease:

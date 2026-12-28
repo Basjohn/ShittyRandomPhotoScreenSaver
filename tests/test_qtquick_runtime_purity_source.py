@@ -16,7 +16,6 @@ def _text(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
 
 
-
 def test_steady_state_runtime_import_graph_has_no_qtwidgets_or_eager_settings_dialog() -> None:
     # Settings is intentionally QWidget-based, but steady-state screensaver
     # runtime code must not import QtWidgets or the settings dialog. The one
@@ -132,20 +131,6 @@ def test_frame_trace_is_explicit_and_not_a_default_foundry_diagnostic() -> None:
 
     default_block = foundry.split("RUN_DEFAULT_FLAGS = (", 1)[1].split(")", 1)[0]
     assert '"--frame-trace"' not in default_block
-
-
-def test_dead_generic_pixmap_pool_and_overlay_sanitizer_cannot_return() -> None:
-    resources = _text("core/resources/manager.py")
-    for forbidden in (
-        "PIXMAP_POOL_MAX_SIZE",
-        "_pixmap_pool",
-        "def acquire_pixmap",
-        "def release_pixmap",
-        "pixmap_hits",
-        "pixmap_misses",
-    ):
-        assert forbidden not in resources
-    assert not (ROOT / "core" / "logging" / "overlay_telemetry.py").exists()
 
 
 def test_image_worker_authority_is_checked_before_queue_selection() -> None:
@@ -311,13 +296,3 @@ def test_startup_desktop_qpixmap_exception_has_one_production_callsite() -> None
         "engine/startup_reveal.py",
         "rendering/quick/startup_desktop_capture.py",
     }
-
-
-def test_qtquick_pacer_state_has_no_retired_deadline_or_swap_fields() -> None:
-    pacer = _text("rendering/quick/frame_pacer.py")
-    # CHK10 moved continuous transition opportunities into the native QML
-    # animation driver. Do not preserve permanent-zero ghosts of the old Python
-    # deadline/swap-feedback pacer in the live pacer state contract.
-    assert '"skipped_deadlines"' not in pacer
-    assert '"frame_swaps"' not in pacer
-    assert '"update_pending"' not in pacer

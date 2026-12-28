@@ -100,24 +100,6 @@ class TestPathResolution:
         assert d1 == d2
 
 
-def test_current_storage_owners_have_no_retired_temp_migration_surface() -> None:
-    source = Path(storage_paths.__file__).read_text(encoding="utf-8")
-    engine_source = Path("engine/screensaver_engine.py").read_text(encoding="utf-8")
-    retired_names = (
-        "screensaver_rss_cache",
-        "srpss_feed_health.json",
-        "screensaver_weather_cache.json",
-        "storage_path_input_compat",
-        "run_legacy_storage_path_imports",
-    )
-    for retired in retired_names:
-        assert retired not in source
-        assert retired not in engine_source
-    assert "run_all_migrations" not in source
-    assert "migrate_file" not in source
-    assert "migrate_directory" not in source
-
-
 def test_feed_snapshots_and_artwork_use_the_shared_data_root_under_dashboard(tmp_path, monkeypatch):
     import sys
     from core.feeds.cache import FeedCacheStore

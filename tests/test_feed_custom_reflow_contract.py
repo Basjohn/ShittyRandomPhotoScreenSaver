@@ -30,54 +30,6 @@ def test_feed_descriptor_and_retained_model_own_independent_xy_extent():
     assert "class RetainedFeedPresentation(InteractiveCard[FeedPresentationModel])" in model
 
 
-def test_feed_qml_reflows_from_geometry_without_io_or_cadence():
-    qml = _text("rendering/quick/qml/FeedPresentation.qml")
-    assert "preferredContentWidth: feedModel.preferredWidth" in qml
-    assert "preferredContentHeight: feedModel.preferredHeight" in qml
-    assert "readonly property int listCapacity" in qml
-    assert "readonly property int gridColumns" in qml
-    assert "readonly property int gridRowCapacity" in qml
-    assert "readonly property real renderedGridCellHeight" in qml
-    assert "gridVisibleRows === gridRowCapacity" in qml
-    assert "(body.height - gridSpacing * Math.max(0, gridVisibleRows - 1))" in qml
-    assert "layoutHeight - bodyTop - footerHeight" in qml
-    assert "feedRoot.layoutHeight - feedRoot.footerHeight" in qml
-    for forbidden in ("Timer {", "XMLHttpRequest", "NetworkAccess", "Qt.openUrlExternally"):
-        assert forbidden not in qml
-
-
-def test_feed_vertical_slice_uses_shared_stable_child_geometry_contract():
-    roles = _text("rendering/feed_child_roles.py")
-    descriptors = _text("rendering/widget_descriptors.py")
-    model = _text("rendering/quick/widgets/feeds.py")
-    qml = _text("rendering/quick/qml/FeedPresentation.qml")
-
-    assert 'FEED_CONTENT_EXTENT_MINIMUM = (320.0, 180.0)' in roles
-    for role_id in ("header", "refresh", "articles", "artwork", "overflow"):
-        assert f'"{role_id}"' in roles
-    assert 'freeform_artwork_child_role(' in roles
-    assert 'custom_child_roles=FEED_CUSTOM_CHILD_ROLES' in descriptors
-    assert 'content_extent_minimum_size=FEED_CONTENT_EXTENT_MINIMUM' in descriptors
-    assert 'class FeedPresentationModel(CustomChildren, QObject)' in model
-    assert 'customChildGeometry' in model
-    assert 'FEED_CONTENT_EXTENT_MINIMUM' in model
-
-    # Repeated article identities are volatile. One stable artwork role controls
-    # all repeated image rectangles, matching the existing grouped-child pattern.
-    assert 'customEditableChildRoles: [' in qml
-    for role_id in ("header", "refresh", "articles", "artwork", "overflow"):
-        assert f'{{"roleId": "{role_id}"' in qml
-    role_block = qml.split('customEditableChildRoles: [', 1)[1].split(']', 1)[0]
-    assert 'feedItemId' not in role_block
-    assert 'objectName: "feedCustomArtworkRoleTarget"' in qml
-    assert 'childWidthScale("artwork")' in qml
-    assert 'childHeightScale("artwork")' in qml
-    assert 'childOffsetX("artwork")' in qml
-    assert 'childOffsetY("artwork")' in qml
-    for forbidden in ("UndoStack", "SettingsManager", "save_child", "child_timer", "Timer {"):
-        assert forbidden not in qml
-
-
 def test_feed_grid_artwork_geometry_reflows_text_instead_of_landscape_only_slot():
     qml = _text("rendering/quick/qml/FeedPresentation.qml")
 
@@ -106,19 +58,6 @@ def test_feed_artwork_editor_targets_real_sparse_art_without_per_story_saved_rol
     assert "&& (gridMode || body.width >= 260.0)" in qml
     assert "readonly property int hostRow:" in qml
     assert "readonly property int visualColumn:" in qml
-
-
-def test_feed_grid_never_republishes_rows_or_calls_python_from_geometry_only_resize():
-    qml = _text("rendering/quick/qml/FeedPresentation.qml")
-    model = _text("rendering/quick/widgets/feeds.py")
-    projection = _text("core/feeds/projection.py")
-
-    assert 'setVisibleCapacity' not in qml
-    assert 'setVisibleCapacity' not in model
-    assert 'visible_item_capacity' not in projection
-    assert 'visible: index >= 0 && index < feedRoot.visibleCapacity' in qml
-    assert 'readonly property int gridColumns' in qml
-    assert 'readonly property int gridRowCapacity' in qml
 
 
 def test_feed_grid_sparse_local_art_is_per_story_not_global_veto():

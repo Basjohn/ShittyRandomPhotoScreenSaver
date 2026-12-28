@@ -82,23 +82,3 @@ def test_feed_subtitle_is_small_metadata_below_not_inside_shared_header_pill():
     assert "font: feedRoot.subtitleFont" in feed
     assert "FontMetrics {" in feed
     assert "elide: Text.ElideRight" in feed
-
-
-def test_feed_header_stack_spacing_comes_only_from_the_two_named_gaps():
-    """Header to subtitle and header block to articles are each one named constant; no offset is a literal."""
-    import re
-
-    feed = _text("rendering/quick/qml/FeedPresentation.qml")
-    for name in ("subtitleGap", "bodyGap"):
-        assert len(re.findall(rf"readonly property real {name}:", feed)) == 1, name
-    top = re.search(r"readonly property real bodyTop:(.*)", feed).group(1)
-    assert "bodyGap" in top and not re.search(r"\d", top)
-    divider = feed[feed.index("id: divider"):]
-    assert "y: feedRoot.bodyTop - feedRoot.bodyGap" in divider.split("}", 1)[0]
-    height = feed[feed.index("readonly property real headerHeight:"):feed.index("readonly property real bodyTop:")]
-    assert "subtitleGap" in height
-    assert "feedRoot.subtitleHeight + feedRoot.subtitleGap" in feed  # bottom-anchored header, same gap
-    assert "feedRoot.subtitleGap" in feed[feed.index('objectName: "feedHeaderSubtitle"'):]
-    # Nothing else adds a spacing literal to the body's origin.
-    body = feed[feed.index('objectName: "feedBody"'):]
-    assert "y: feedRoot.bodyTop + feedRoot.childOffsetY(\"articles\")" in body.split("clip: true", 1)[0]

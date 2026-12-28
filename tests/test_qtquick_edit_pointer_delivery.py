@@ -167,3 +167,17 @@ def test_a_double_click_beside_the_cards_saves_the_edit_and_only_afterwards_is_t
     QTest.mouseDClick(edit.window, Qt.MouseButton.LeftButton, pos=beside)
     assert asked == ["save", "next picture"]
     assert card.item.property("customLayoutInputBlocked") is False
+
+
+@pytest.mark.qt
+def test_a_click_under_edit_never_ends_the_saver(edit) -> None:  # noqa: F811
+    """Without Interaction Mode a click ends it: the display knows that Edit has the pointer."""
+    exits = []
+    edit.runtime.exit_requested.connect(lambda: exits.append(1))
+    edit.runtime.input_controller.set_interaction_mode_enabled(False)
+    beside = QPoint(*(int(at) for at in edit.empty))
+    QTest.mouseClick(edit.window, Qt.MouseButton.LeftButton, pos=beside)
+    assert exits == []
+    edit.scene.clear_custom_layout_session()
+    QTest.mouseClick(edit.window, Qt.MouseButton.LeftButton, pos=beside)
+    assert exits

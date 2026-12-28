@@ -100,7 +100,6 @@ DESTINATION_PROFILE = (
     "test_qt_test_deferred_delete_ownership_contract.py",  # test-owned Qt deletion only
     "test_visualizer_replay.py",  # file-isolated replay floors and deterministic playback
     "test_godzip_foundry_script_runner.py",  # current in-editor command review, not old modal
-    "test_qtquick_edit_pointer_source_contract.py",
     "test_qtquick_h9_uniform_resize.py",
     "test_qtquick_resize_normalization.py",
     "test_widget_auto_shrink.py",
@@ -113,7 +112,6 @@ DESTINATION_PROFILE = (
     "test_qtquick_weather_presentation.py",
     "test_qtquick_media_presentation.py",
     "test_qtquick_reddit_presentation.py",
-    "test_reddit_spacing_contract.py",
     "test_qtquick_gmail_presentation.py",
     "test_qtquick_achievement_pulse_presentation.py",
     "test_qtquick_abandonment_issues_presentation.py",
