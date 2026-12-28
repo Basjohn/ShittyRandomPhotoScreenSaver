@@ -1,8 +1,8 @@
 """The second judge of the upper half of HE-AAC's sound, by songs whose packets were drawn at random (``judge.py``).
 
 Such packets use what no encoder does, and FFmpeg is the one judge of them that shares nothing with the core. The core's test
-program draws them (``--draw``, tests/sbr_test.cpp). Beside each song lie its sound as the core makes it and, eight times over, how far
-the format's plain formulas are from themselves when they are rounded as FFmpeg rounds.
+program draws them (``--draw``, tests/sbr_test.cpp). Beside each song lies, eight times over, how far the format's plain formulas are
+from themselves when they are rounded as FFmpeg rounds.
 
 A wrong level in a quiet band drowns in the whole. So each of the filterbank's bands is judged by itself, packet by packet. What may
 differ there, and why: Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md, "How far two decoders may be apart".

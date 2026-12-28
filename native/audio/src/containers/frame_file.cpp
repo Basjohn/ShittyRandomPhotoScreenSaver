@@ -70,6 +70,19 @@ public:
         return {};
     }
 
+    // Only the codec knows of AAC what one frame gives, and how far back it has to begin.
+    Reason measure(const Codec &codec, Contents &contents) override
+    {
+        if (!shape_.aac)
+            return {};
+        runUp_ = codec.runUp();
+        if (contents.doubled) {
+            shape_.samples *= 2;
+            contents.frames = std::max<int64_t>(int64_t(frames_.size()) * shape_.samples - contents.delay, 0);
+        }
+        return {};
+    }
+
     Step next(Packet &packet, Reason &reason) override
     {
         const size_t wanted = index_;
@@ -101,14 +114,15 @@ public:
         contents.frames = std::max<int64_t>(int64_t(frames_.size()) * shape_.samples - contents.delay, 0);
     }
 
-    // Two frames before the wanted one bring the decoder's filters into their state. Those, too, may lean on packed sound
-    // in frames before them, so it starts where all of that is there.
+    // Some frames before the wanted one bring the decoder into its state: in MP3 two. Those, too, may lean on packed sound in
+    // frames before them, so it starts where all of that is there.
     Reason seek(int64_t frame) override
     {
         size_t target = size_t(frame / shape_.samples);
         reaches(target);
         index_ = target = std::min(target, frames_.size());
-        for (size_t i = target > 2 ? target - 2 : 0; i <= target && i < frames_.size(); ++i) {
+        const size_t back = shape_.aac ? size_t((runUp_ + shape_.samples - 1) / shape_.samples) : 2;
+        for (size_t i = target - std::min(target, back); i <= target && i < frames_.size(); ++i) {
             size_t from = i;
             MpegFrame shape;
             const uint8_t *head = headAt(frames_[i], shape);
@@ -142,7 +156,7 @@ private:
     uint64_t least() const { return shape_.aac ? 9 : 24; }
 
     // What the codec needs: the packets have ADTS headers, then the description a file with a list of its packets would
-    // have, then the first two packets, because the description does not say everything.
+    // have, then the first five packets, because the description does not say everything.
     void describeAac(Contents &contents)
     {
         const uint32_t profile = like_[2] >> 6, rateCode = (like_[2] >> 2) & 15, channels = ((like_[2] & 1u) << 2) | (like_[3] >> 6);
@@ -152,7 +166,7 @@ private:
         MpegFrame frame;
         Packet packet;
         uint64_t at = first_;
-        for (int i = 0; i < 2 && headAt(at, frame) && take(at, frame.bytes, packet); ++i, at += frame.bytes)
+        for (int i = 0; i < 5 && headAt(at, frame) && take(at, frame.bytes, packet); ++i, at += frame.bytes)
             addPacket(contents.setup, packet.data);
     }
 
@@ -486,6 +500,7 @@ private:
     uint64_t doubles_ = 0;         // those of them with two channels
     uint64_t others_ = 0;          // where frames of another kind begin. 0: nowhere, as far as the chain has been followed
     size_t index_ = 0;
+    int64_t runUp_ = 0;            // that the codec asks for, in AAC
 };
 
 } // namespace

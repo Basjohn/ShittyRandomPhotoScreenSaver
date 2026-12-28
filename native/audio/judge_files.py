@@ -50,9 +50,10 @@ class File:
     md5: str = ""     # published: of the samples as 32 bit numbers
     says: str = ""    # what the core must say of it, word by word
     gaps: list[list[int]] = field(default_factory=list)   # vectors: where the core must be silent because a frame is broken
-    references: list[Path] = field(default_factory=list)  # vectors: the reference's own sound of each part; drawn: the core's sound,
-                                                          # how far roundings move it, and spoiled ones that must be refused
+    references: list[Path] = field(default_factory=list)  # vectors, he_reference: the reference's own sound of each part; drawn: how
+                                                          # far roundings move the song, and spoiled ones that must be refused
     packet: int = 0   # drawn: frames in a packet
+    original: np.ndarray | None = None  # HE-AAC: frames by channels, full scale being 1
 
 
 @dataclass
@@ -69,6 +70,10 @@ class Music:
     @property
     def is_float(self) -> bool:
         return self.data.dtype.kind == "f"
+
+    def whole(self) -> np.ndarray:
+        """With full scale at 1."""
+        return self.data / (1 if self.is_float else 2 ** (self.bits - 1))
 
     def stored(self) -> np.ndarray:
         """As the core holds it: 16 or 32 bits with full scale at the type's full scale."""
@@ -196,7 +201,8 @@ class Maker:
         original = hashlib.sha256(sound.stored().tobytes()).hexdigest() if judge == "same" else ""
         told = (path.suffix == ".m4a" and judge == "aac" and name.startswith(("ffmpeg", "fdk"))
                 and len(sound.data) * 1000 % sound.rate == 0)  # an edit list counts in milliseconds
-        self.files.append(File(name, path, encoder, judge, original, len(sound.data) if told else -1))
+        self.files.append(File(name, path, encoder, judge, original, len(sound.data) if told else -1,
+                               original=sound.whole() if judge.startswith("he_aac") else None))
 
     def ffmpeg(self, name: str, codec: str, judge: str, sound: Music, **settings) -> None:
         self.add(name, f"FFmpeg, {codec}", judge, sound, lambda path: with_ffmpeg(path, codec, sound, **settings))
@@ -448,7 +454,7 @@ def make_drawn(maker: Maker, program: Path) -> None:
         maker.problems.append(f"the drawn songs: {exc} {str(getattr(exc, 'stdout', ''))[-300:]}")
         return
     for name, about in songs.items():
-        sounds = [name.split(".")[0], name.split(".")[0] + "_rounded", *about.get("spoiled", [])]
+        sounds = [name.split(".")[0] + "_rounded", *about.get("spoiled", [])]
         if maker.only in name:
             maker.files.append(File(name, maker.folder / name, "drawn at random", "drawn", rate=about["rate"], packet=about["packet"],
                                     references=[maker.folder / f"{one}.raw" for one in sounds]))
