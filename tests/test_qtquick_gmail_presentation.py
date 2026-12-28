@@ -944,7 +944,6 @@ def test_gmail_qml_is_presentation_only_and_keeps_popup_height_independent() -> 
     assert "menuOpen ?" not in qml
     descriptor = ordinary_widget_family_component("gmail")
     assert descriptor.qml_filename == "GmailPresentation.qml"
-    assert descriptor.presentation_model_kind == "GmailPresentationModel"
     assert descriptor in ORDINARY_WIDGET_FAMILY_COMPONENTS
     assert "GmailPresentation 1.0 GmailPresentation.qml" in (
         QML_ROOT / "qmldir"

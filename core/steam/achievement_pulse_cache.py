@@ -64,7 +64,6 @@ class AchievementPulseCacheSnapshot:
     library_result: SteamResult
     achievement_result: SteamResult | None
     achievement_results: tuple[tuple[int, SteamResult], ...]
-    schema_result: SteamResult | None
     cache_age_seconds: float | None
     candidate_cache_complete: bool
 
@@ -289,7 +288,6 @@ def load_achievement_pulse_cache_snapshot(
         library_result=library_result,
         achievement_result=achievement_result,
         achievement_results=tuple(achievement_results.items()),
-        schema_result=schema_result,
         cache_age_seconds=cache_age_seconds,
         candidate_cache_complete=(
             (selection.mode == "custom" or recent_result.ok)

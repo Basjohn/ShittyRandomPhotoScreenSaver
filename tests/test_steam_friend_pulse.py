@@ -11,6 +11,7 @@ from core.steam.credentials import (
     safe_fingerprint,
 )
 from core.steam.friend_pulse import (
+    _is_playing,
     FriendPulseEntry,
     FriendPulseSnapshot,
     build_friend_pulse_snapshot,
@@ -41,6 +42,10 @@ class _Response:
 
     def read(self, size: int = -1) -> bytes:
         return self._stream.read(size)
+
+
+def _playing(snapshot) -> int:
+    return sum(map(_is_playing, snapshot.entries))
 
 
 def _fixture(name: str) -> dict:
@@ -103,7 +108,6 @@ def test_snapshot_projects_private_empty_and_privacy_modes_honestly() -> None:
         status=SteamResultStatus.SUCCESS,
         from_cache=True,
         stale=True,
-        playing_count=0,
         online_count=0,
     )
     stale_projection = project_friend_pulse(
@@ -191,7 +195,7 @@ def test_snapshot_retains_online_idle_and_offline_friends_and_ranks_them() -> No
         "idle",
         "offline",
     ]
-    assert snapshot.playing_count == 1
+    assert _playing(snapshot) == 1
     assert snapshot.online_count == 2
 
 
@@ -234,7 +238,7 @@ def test_zero_appid_is_not_normalized_or_projected_as_playing_evidence() -> None
         ),
     )
 
-    assert snapshot.playing_count == 0
+    assert _playing(snapshot) == 0
     assert snapshot.online_count == 0
     projection = project_friend_pulse(
         snapshot,
@@ -253,7 +257,6 @@ def test_projection_keeps_the_full_roster_when_capacity_is_small() -> None:
             FriendPulseEntry("idle", "Zoë", persona_state=1),
             FriendPulseEntry("offline", "Ada", persona_state=0),
         ),
-        playing_count=1,
         online_count=2,
     )
 
@@ -480,7 +483,7 @@ def test_refresh_batches_summaries_and_persists_private_action_ids(
     snapshot = refresh_friend_pulse_cache(
         credential=credential, root=tmp_path, opener=opener, now=100.0
     )
-    assert snapshot.playing_count == len(ids)
+    assert _playing(snapshot) == len(ids)
     assert len([url for url in calls if "GetPlayerSummaries" in url]) == 2
     profile_key = derive_profile_cache_key("profile-id")
     raw_cache = "".join(
@@ -532,7 +535,7 @@ def test_cache_first_rate_limit_and_malformed_payload_are_honest(
             {"players": [{"identity_fingerprint": "safe", "game_appid": "bad"}]},
         ),
     )
-    assert malformed.playing_count == 0
+    assert _playing(malformed) == 0
 
 
 def test_rate_limited_without_cache_is_unavailable(tmp_path: Path) -> None:
@@ -569,7 +572,7 @@ def test_fresh_empty_friend_list_clears_previous_summary_cache(tmp_path: Path) -
         opener=populated,
         now=100.0,
     )
-    assert first.playing_count == 1
+    assert _playing(first) == 1
 
     def empty_friends(request, timeout):
         assert "GetFriendList" in request.full_url
@@ -585,7 +588,7 @@ def test_fresh_empty_friend_list_clears_previous_summary_cache(tmp_path: Path) -
     )
     assert empty.status == SteamResultStatus.SUCCESS
     assert empty.authoritative is True
-    assert empty.playing_count == 0
+    assert _playing(empty) == 0
     summary_cache = (tmp_path / f"{PLAYER_SUMMARIES_CACHE_KEY}.json").read_text(
         encoding="utf-8"
     )

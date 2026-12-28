@@ -809,10 +809,6 @@ def test_static_registry_and_qml_surface_are_provider_inert() -> None:
     assert "AchievementCapsule" not in qml
     descriptor = ordinary_widget_family_component("abandonment_issues")
     assert descriptor.qml_filename == "AbandonmentIssuesPresentation.qml"
-    assert (
-        descriptor.presentation_model_kind
-        == "AbandonmentIssuesPresentationModel"
-    )
     assert descriptor in ORDINARY_WIDGET_FAMILY_COMPONENTS
     qmldir = (QML_ROOT / "qmldir").read_text(encoding="utf-8")
     assert (

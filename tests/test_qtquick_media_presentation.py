@@ -27,7 +27,6 @@ from rendering.quick.widgets.media import (
 )
 from rendering.quick.widgets.registry import (
     ORDINARY_WIDGET_FAMILY_COMPONENTS,
-    ordinary_widget_family_component,
 )
 from rendering.quick.window import QuickDisplayWindow
 from rendering.widget_runtime_manager import WidgetRuntimeManager
@@ -1307,9 +1306,6 @@ def test_media_qml_and_registry_keep_actions_static_and_python_owned() -> None:
         item for item in ORDINARY_WIDGET_FAMILY_COMPONENTS if item.family_id == "media"
     ]
     assert len(descriptors) == 1
-    assert ordinary_widget_family_component("media").presentation_model_kind == (
-        "MediaPresentationModel"
-    )
 
 
 def test_retired_qwidget_media_core_pixels_have_no_surviving_presenter() -> None:

@@ -555,7 +555,6 @@ class TaskResult:
     success: bool
     result: Any = None
     error: Optional[Exception] = None
-    execution_time: float = 0.0
     task_id: Optional[str] = None
 
 
@@ -845,7 +844,6 @@ class ThreadManager:
                 task_result = TaskResult(
                     success=True,
                     result=result,
-                    execution_time=execution_time,
                     task_id=task.task_id
                 )
                 outcome = "completed"
@@ -854,7 +852,6 @@ class ThreadManager:
                 task_result = TaskResult(
                     success=False,
                     error=e,
-                    execution_time=execution_time,
                     task_id=task.task_id
                 )
                 logger.warning(
@@ -872,7 +869,6 @@ class ThreadManager:
                 task_result = TaskResult(
                     success=False,
                     error=e,
-                    execution_time=execution_time,
                     task_id=task.task_id
                 )
                 logger.error(

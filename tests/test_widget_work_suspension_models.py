@@ -342,7 +342,7 @@ def _friends():
 
     service = _Service()
     model = _model(service)
-    snapshot = FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True, playing_count=0,
+    snapshot = FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True,
                                    online_count=0, entries=())
     return (model, service, lambda: model.stateChanged.emit(),
             lambda: model.on_friend_pulse_runtime_snapshot(snapshot, FriendPulseProjection("empty", "No friends", ())))

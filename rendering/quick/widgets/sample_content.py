@@ -229,7 +229,7 @@ def friend_pulse_content(art_dir: Path, capacity: int) -> tuple[Any, Any]:
 
     avatars = {identity: avatar_art(art_dir / f"avatar_{identity}.png", stops).resolve().as_uri()
                for identity, _name, _app, _game, _state, stops in FRIENDS}
-    snapshot = FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True, playing_count=4,
+    snapshot = FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True,
         online_count=7, entries=tuple(FriendPulseEntry(identity, name, app, game, persona_state=state)
                                       for identity, name, app, game, state, _stops in FRIENDS))
     return snapshot, project_friend_pulse(

@@ -525,7 +525,6 @@ def test_reddit_qml_and_registry_are_static_presentation_only() -> None:
     assert len(descriptors) == 1
     descriptor = ordinary_widget_family_component("reddit")
     assert descriptor.qml_filename == "RedditPresentation.qml"
-    assert descriptor.presentation_model_kind == "RedditPresentationModel"
 
 
 def test_reddit_content_extent_override_is_ssot_safe() -> None:

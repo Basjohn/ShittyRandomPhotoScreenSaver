@@ -54,7 +54,6 @@ def _snapshot(
     return FriendPulseSnapshot(
         status=SteamResultStatus.SUCCESS,
         authoritative=True,
-        playing_count=1,
         entries=(
             FriendPulseEntry(
                 "safe-id",
@@ -334,7 +333,6 @@ def test_full_roster_projects_but_avatar_work_tracks_only_visible_viewport(
     roster = FriendPulseSnapshot(
         status=SteamResultStatus.SUCCESS,
         authoritative=True,
-        playing_count=1,
         online_count=3,
         entries=tuple(
             FriendPulseEntry(
