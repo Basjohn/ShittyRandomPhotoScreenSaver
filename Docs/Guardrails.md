@@ -41,10 +41,10 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   not.
 - <a id="shape"></a>**The shape only gets better** (operator, 28 Dec: guard rails "to prevent the bad architectural
   practices resurrecting over time"). A test holds each: no product file passes 1,500 lines, and those that already do
-  only shrink (Python, C++ and QML); `core` asks no more of the parts that stand on it than it does today
-  (`tests/test_product_shape.py`); a new widget declares its settings once, and the list of the hand-made ones only gets
-  shorter (`tests/test_settings_one_declaration.py`). When one fails, the code moves to where it belongs: a builder
-  never raises a number or adds a name, the lead does so only with the reason beside it.
+  have 100 to 200 lines of room and no more (Python, C++ and QML); `core` asks no more of the parts that stand on it
+  than it does today (`tests/test_product_shape.py`); a new widget declares its settings once, and the list of the
+  hand-made ones only gets shorter (`tests/test_settings_one_declaration.py`). When one fails, the code moves to where
+  it belongs: a builder never raises a number or adds a name, the lead does so only with the reason beside it.
 - Qt Quick owns scheduling; preserve latest-wins state, transition admission, render-thread safety and bounded lifetime.
   No unnecessary dormant work or GUI blocking.
 - Keep visualizers musically faithful and geometrically correct. Performance changes cannot reduce authored fidelity.

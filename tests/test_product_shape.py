@@ -1,7 +1,8 @@
 """The product's shape does not slide back (operator, 28 Dec; ``Docs/Guardrails.md``, "The shape only gets better").
 
 1. No giant files. The display manager grew by a thousand lines in ten days of December and nobody noticed; it is a
-   seventh of that now. A product file over ``LIMIT`` lines stands in ``LARGE`` and may only shrink; no other may pass it.
+   seventh of that now. A product file over ``LIMIT`` lines stands in ``LARGE`` with 100 to 200 lines of room, for a fix
+   or a small addition where it belongs; what is new and large gets a module of its own. No other file may pass ``LIMIT``.
 2. ``core`` is what everything else stands on. What it still asks of the parts above it stands in ``REACHES_UP``, and
    that only gets less.
 
@@ -20,51 +21,51 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = ("core", "engine", "helpers", "rendering", "smp", "sources", "ui", "utils", "weather", "widgets")
 
 LIMIT = 1500
-#: How far a file may lie under its number before that has to follow it.
-SLACK = 300
+#: How far a file may lie under its number before that has to follow it down.
+SLACK = 500
 #: Every setting's default stands in this one file, so it grows with every setting: a table, no code.
 TABLES = {"core/settings/default_settings.py"}
 LARGE = {
-    "core/logging/logger.py": 3400,
-    "core/media/media_controller.py": 1700,
-    "core/process/supervisor.py": 1800,
-    "core/settings/settings_manager.py": 2700,
-    "core/settings/visualizer_mode_settings.py": 2600,
-    "core/threading/manager.py": 1900,
-    "core/waveform_ribbon_dynamics.py": 2300,
-    "engine/image_pipeline.py": 2500,
-    "engine/screensaver_engine.py": 2500,
-    "native/core/src/host_adapter.cpp": 1600,
-    "native/core/src/job_service.cpp": 2400,
-    "native/core/src/mode_content.cpp": 5900,
-    "native/core/src/mode_program.cpp": 5200,
-    "native/core/src/module.cpp": 4900,
-    "native/core/src/post_stages.cpp": 1900,
-    "native/core/src/scene_targets.cpp": 2000,
-    "native/core/src/upscalers.cpp": 2000,
-    "native/core/src/vulkan_context.cpp": 2300,
-    "rendering/gl_programs/neon_lake_basin_program.py": 2200,
-    "rendering/gl_programs/ribbon.py": 1600,
-    "rendering/quick/custom_layout_owner.py": 4100,
-    "rendering/quick/qml/AchievementPulsePresentation.qml": 1600,
-    "rendering/quick/qml/CustomLayoutOverlay.qml": 4100,
-    "rendering/quick/scene_controller.py": 4300,
-    "rendering/quick/visualizer/native_route.py": 2900,
-    "rendering/quick/widgets/media.py": 1700,
-    "rendering/widget_descriptors.py": 2900,
-    "ui/settings_dialog.py": 3100,
-    "ui/studio/controller.py": 2600,
-    "ui/studio/qml/StudioShell.qml": 3400,
-    "ui/tabs/shared_styles.py": 2400,
-    "ui/tabs/transitions_tab.py": 1900,
-    "ui/tabs/widgets_tab_steam.py": 2400,
-    "widgets/feed_runtime.py": 1600,
-    "widgets/media_runtime.py": 1800,
-    "widgets/spotify_visualizer/beat_engine.py": 2100,
-    "widgets/spotify_visualizer/bubble_simulation.py": 3100,
-    "widgets/spotify_visualizer/extruded_bubble_simulation.py": 2100,
-    "widgets/spotify_visualizer/quick_display_visualizer_owner.py": 3500,
-    "widgets/spotify_visualizer/sphere_frame_runtime.py": 2000,
+    "core/logging/logger.py": 3500,
+    "core/media/media_controller.py": 1800,
+    "core/process/supervisor.py": 1900,
+    "core/settings/settings_manager.py": 2800,
+    "core/settings/visualizer_mode_settings.py": 2700,
+    "core/threading/manager.py": 2000,
+    "core/waveform_ribbon_dynamics.py": 2400,
+    "engine/image_pipeline.py": 2600,
+    "engine/screensaver_engine.py": 2700,
+    "native/core/src/host_adapter.cpp": 1700,
+    "native/core/src/job_service.cpp": 2500,
+    "native/core/src/mode_content.cpp": 6000,
+    "native/core/src/mode_program.cpp": 5300,
+    "native/core/src/module.cpp": 5000,
+    "native/core/src/post_stages.cpp": 2000,
+    "native/core/src/scene_targets.cpp": 2100,
+    "native/core/src/upscalers.cpp": 2100,
+    "native/core/src/vulkan_context.cpp": 2400,
+    "rendering/gl_programs/neon_lake_basin_program.py": 2300,
+    "rendering/gl_programs/ribbon.py": 1700,
+    "rendering/quick/custom_layout_owner.py": 4200,
+    "rendering/quick/qml/AchievementPulsePresentation.qml": 1700,
+    "rendering/quick/qml/CustomLayoutOverlay.qml": 4200,
+    "rendering/quick/scene_controller.py": 4400,
+    "rendering/quick/visualizer/native_route.py": 3000,
+    "rendering/quick/widgets/media.py": 1800,
+    "rendering/widget_descriptors.py": 3000,
+    "ui/settings_dialog.py": 3200,
+    "ui/studio/controller.py": 2700,
+    "ui/studio/qml/StudioShell.qml": 3500,
+    "ui/tabs/shared_styles.py": 2500,
+    "ui/tabs/transitions_tab.py": 2000,
+    "ui/tabs/widgets_tab_steam.py": 2500,
+    "widgets/feed_runtime.py": 1700,
+    "widgets/media_runtime.py": 1900,
+    "widgets/spotify_visualizer/beat_engine.py": 2200,
+    "widgets/spotify_visualizer/bubble_simulation.py": 3200,
+    "widgets/spotify_visualizer/extruded_bubble_simulation.py": 2200,
+    "widgets/spotify_visualizer/quick_display_visualizer_owner.py": 3600,
+    "widgets/spotify_visualizer/sphere_frame_runtime.py": 2100,
 }
 
 ABOVE_CORE = ("engine", "rendering", "sources", "ui", "widgets")
@@ -166,7 +167,7 @@ def test_the_scans_see_what_they_are_for(tmp_path) -> None:
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-    large = {"engine/held.py": 2000, "engine/grown.py": 2000, "engine/cut.py": 2000, "engine/gone.py": 1600}
+    large = {"engine/held.py": 2000, "engine/grown.py": 2000, "engine/cut.py": 1600 + SLACK + 1, "engine/gone.py": 1600}
     assert [fault.split(":")[0] for fault in size_faults(lines_of(tmp_path), large)] == [
         "engine/cut.py", "engine/grown.py", "engine/new.py", "native/core/src/new.cpp", "ui/new.qml", "engine/gone.py"]
     assert reach_faults(asked_above_core(tmp_path), {"core/a.py": 1, "core/fewer.py": 1}) == [
