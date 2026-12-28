@@ -6,11 +6,8 @@ import math
 from collections.abc import Mapping
 
 
-from rendering.gl_programs.chromatic_shear_program import (
-    CHROMATIC_SHEAR_FRAGMENT_SOURCE,
-    SHEAR_AXES,
-    SHEAR_SLICES_RANGE,
-)
+from rendering.gl_programs.chromatic_shear_options import SHEAR_SLICES_RANGE
+from rendering.gl_programs.chromatic_shear_program import CHROMATIC_SHEAR_FRAGMENT_SOURCE, SHEAR_AXES
 from ..fullscreen_pass import SHOW_EFFECT, SHOW_NEW, SHOW_OLD, NativeFragmentPass
 from ..render_contract import QuickTransitionRenderFrame
 

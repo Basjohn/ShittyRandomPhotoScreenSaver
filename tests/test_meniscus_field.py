@@ -4,18 +4,45 @@ signed distance is positive inside and about right near the boundary, the groove
 contact line on both sides, and the GPU equals the CPU mirrors."""
 from __future__ import annotations
 
+import math
 import random
 
 import pytest
 
-from rendering.gl_programs.meniscus_field import (
-    MENISCUS_FIELD_GLSL,
-    meniscus_distance,
-    meniscus_profile,
-    meniscus_slope,
-    pool_kernel,
-    pool_kernel_radius_at,
-)
+from rendering.gl_programs.meniscus_field import MENISCUS_FIELD_GLSL
+
+
+def pool_kernel(p: tuple[float, float], centre: tuple[float, float], radius: float) -> float:
+    """CPU mirror of ``poolKernel``."""
+    if radius <= 0.0:
+        return 0.0
+    q = ((p[0] - centre[0]) ** 2 + (p[1] - centre[1]) ** 2) / (radius * radius)
+    return 0.0 if q >= 1.0 else (1.0 - q) ** 3
+
+
+def meniscus_distance(field: float, gradient: tuple[float, float], threshold: float) -> float:
+    """CPU mirror of ``meniscusDistance``."""
+    return (field - threshold) / max(math.hypot(*gradient), 1e-4)
+
+
+def meniscus_profile(x: float) -> float:
+    """CPU mirror of ``meniscusProfile``."""
+    x = max(0.0, min(1.0, x))
+    return math.sqrt(max(0.0, 1.0 - (1.0 - x) ** 2))
+
+
+def meniscus_slope(d: float, width: float) -> float:
+    """CPU mirror of ``meniscusSlope``."""
+    x = max(0.0, min(1.0, abs(d) / width))
+    if x >= 1.0:
+        return 0.0
+    return math.copysign(1.0, d) * (1.0 - x) / max(meniscus_profile(x), 0.05) / width if d else 0.0
+
+
+def pool_kernel_radius_at(value: float) -> float:
+    """Where a pool's kernel falls to ``value``, as a share of its radius."""
+    return math.sqrt(1.0 - value ** (1.0 / 3.0))
+
 
 T = 0.3
 

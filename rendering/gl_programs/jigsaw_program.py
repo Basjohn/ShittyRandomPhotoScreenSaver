@@ -1,4 +1,4 @@
-"""Jigsaw Piece Flip: shaders and CPU mirrors (loaded only when Jigsaw Piece Flip renders).
+"""Jigsaw Piece Flip: shaders and the run's numbers (loaded only when Jigsaw Piece Flip renders).
 
 The cut lines of a jigsaw fade in over the old picture, each piece's whole outline at once, in
 the run's order: a quick wave from where the flips start that always stays ahead of them. Then
@@ -21,7 +21,6 @@ fall from the pieces in the air.
 
 from __future__ import annotations
 
-import math
 
 from rendering.gl_programs.portable import portable_program
 from rendering.gl_programs.scene3d import SCENE3D_GLSL
@@ -44,47 +43,6 @@ JIGSAW_CUT_LINE = 0.0016
 JIGSAW_CUT_LIP = 0.0012
 _BOARD = (0.88, 0.87, 0.84)
 _CARD = (0.80, 0.72, 0.58)
-
-
-def jigsaw_flip_window(count: int) -> float:
-    """Each piece's flip as a share of the run: longer flips for fewer pieces."""
-    span = JIGSAW_FLIP_END - JIGSAW_FLIP_START
-    return span * max(0.07, min(0.30, 3.5 / max(1, int(count))))
-
-
-def jigsaw_piece_start(rank: int, count: int) -> float:
-    span = JIGSAW_FLIP_END - JIGSAW_FLIP_START
-    order = rank / (count - 1) if count > 1 else 0.0
-    return JIGSAW_FLIP_START + order * (span - jigsaw_flip_window(count))
-
-
-def jigsaw_piece_phase(progress: float, rank: int, count: int) -> float:
-    """The piece's flip, 0 (resting, old picture up) to 1 (landed): CPU mirror of ``jigsawPhase``."""
-    return max(0.0, min(1.0, (float(progress) - jigsaw_piece_start(rank, count)) / jigsaw_flip_window(count)))
-
-
-def jigsaw_outline_start(rank: int, count: int) -> float:
-    """When the piece's cut line starts to fade in: CPU mirror of ``jigsawOutlineStart``."""
-    order = rank / (count - 1) if count > 1 else 0.0
-    return JIGSAW_OUTLINE_SWEEP * order
-
-
-def jigsaw_outline_alpha(progress: float, rank: int, count: int) -> float:
-    """How strongly the piece's cut line shows: CPU mirror of ``jigsawOutline``."""
-    t = float(progress)
-    u = max(0.0, min(1.0, (t - jigsaw_outline_start(rank, count)) / JIGSAW_OUTLINE_FADE))
-    alpha = u * u * (3.0 - 2.0 * u)
-    end = jigsaw_piece_start(rank, count) + jigsaw_flip_window(count)
-    v = max(0.0, min(1.0, (t - end) / JIGSAW_LAND_FADE))
-    return alpha * (1.0 - v * v * (3.0 - 2.0 * v))
-
-
-def jigsaw_flip_pose(phase: float) -> tuple[float, float, float]:
-    """(turn angle, outline morph toward the mirror image, light blend) of a flip at ``phase``."""
-    e = max(0.0, min(1.0, float(phase)))
-    s = e * e * (3.0 - 2.0 * e)
-    m = max(0.0, min(1.0, (s - 0.38) / 0.24))
-    return math.pi * s, m * m * (3.0 - 2.0 * m), math.sin(math.pi * e)
 
 
 _SCHEDULE_GLSL = f"""

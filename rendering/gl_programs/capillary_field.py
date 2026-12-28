@@ -1,4 +1,4 @@
-"""Capillary fields: a shared organic-propagation helper (GLSL plus CPU mirrors, no GL) for effects
+"""Capillary fields: a shared organic-propagation helper (GLSL, no GL calls) for effects
 where something spreads through a material faster along its fibres (Capillary Bloom first; it pairs
 with the meniscus field, rendering/gl_programs/meniscus_field.py, for the wet edge).
 
@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import math
 
-from rendering.gl_programs.scene3d import scene3d_random
 
 CAPILLARY_COST = 2.0             # cost per picture height through bare paper
 CAPILLARY_COST_MIN = 0.25        # along a full channel at fibres 1
@@ -67,38 +66,6 @@ float capillaryArrival(vec2 p, vec2 source, float channels, float fibres) {{
     return distance(p, source) * capillaryCost(channels, fibres);
 }}
 """
-
-
-def _lattice(cx: int, cy: int, salt: int, seed: int) -> float:
-    key = ((cx * 73856093) & 0xFFFFFFFF) ^ ((cy * 19349663) & 0xFFFFFFFF)
-    return scene3d_random(key, salt, seed)
-
-
-def fibre_noise(p: tuple[float, float], salt: int, seed: int) -> float:
-    """CPU mirror of ``fibreNoise``."""
-    ix, iy = math.floor(p[0]), math.floor(p[1])
-    fx, fy = p[0] - ix, p[1] - iy
-    wx, wy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
-    a, b = _lattice(ix, iy, salt, seed), _lattice(ix + 1, iy, salt, seed)
-    d, e = _lattice(ix, iy + 1, salt, seed), _lattice(ix + 1, iy + 1, salt, seed)
-    return (a + (b - a) * wx) + ((d + (e - d) * wx) - (a + (b - a) * wx)) * wy
-
-
-def fibre_channels(p: tuple[float, float], grain: tuple[float, float], seed: int, octaves: int = 3) -> float:
-    """CPU mirror of ``fibreChannels`` (``fibreChannelsOctaves`` for other octave counts)."""
-    across = (-grain[1], grain[0])
-    q = ((p[0] * grain[0] + p[1] * grain[1]) / CAPILLARY_STRETCH * CAPILLARY_SCALE,
-         (p[0] * across[0] + p[1] * across[1]) * CAPILLARY_SCALE)
-    total = weight = 0.0
-    amplitude = 1.0
-    for octave in range(octaves):
-        n = fibre_noise(q, octave + 11, seed)
-        total += amplitude * (1.0 - abs(2.0 * n - 1.0))
-        weight += amplitude
-        amplitude *= 0.5
-        q = (q[0] * 2.03 + 17.1, q[1] * 2.03 + 5.3)
-    ridge = total / weight
-    return ridge * ridge
 
 
 def capillary_cost(channels: float, fibres: float) -> float:

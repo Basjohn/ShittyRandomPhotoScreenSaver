@@ -1,13 +1,57 @@
 """Neon Lake terrain reaching past its basin: edge water flows to the horizon; extension keeps the basin exactly."""
+import math
 import numpy as np
 import pytest
 from OpenGL import GL as gl
 
-from rendering.gl_programs.heightfield import heightfield_basin, heightfield_grid_transform, normalize_heightfield
+from rendering.gl_programs.heightfield import (
+    heightfield_basin, heightfield_grid_transform, heightfield_origin, normalize_heightfield,
+)
 from rendering.gl_programs.neon_terrain_extent import (
-    MAX_GRID_SIZE, basin_continuation, extend_heightfield, horizon_extension_cells,
+    MAX_GRID_SIZE, _clamp01, _smoothstep, _whole_origin, extend_heightfield, far_hills,
+    horizon_extension_cells,
 )
 from tests.test_neon_lake_reaction import _SurfaceProbe
+from core.constants.neon_lake_world import CONTINUATION_DESCENT
+from collections.abc import Mapping
+
+
+def _sign(x: float) -> float:
+    return (x > 0.0) - (x < 0.0)
+
+
+def basin_continuation(data: Mapping, u: float, v: float) -> float:
+    """Mirror of ``basinBase`` (neon_lake_basin_program) at basin uv: the stored height inside the grid, the generated
+    landscape past it."""
+    left, front, scale = heightfield_grid_transform(data)
+    gu, gv = (u + left) * scale, (v + front) * scale
+    if not _whole_origin(data):
+        import numpy as np
+        from rendering.gl_programs.neon_terrain_surface import scene_heights
+        n = int(data["size"])
+        grid = np.asarray(data["heights"], dtype=np.float64).reshape(n, n)
+        base, _curve, _outside = scene_heights(grid, heightfield_basin(data), np.array(gu), np.array(gv),
+                                               heightfield_origin(data))
+        return float(base)
+    eu, ev = _clamp01(gu), _clamp01(gv)
+    du, dv = gu - eu, gv - ev
+    distance = math.hypot(du, dv) / scale
+    boundary = sample_heightfield(data, eu, ev)
+    if distance < 1e-6:
+        return boundary
+    if boundary == 0.0:
+        return 0.0
+    n = int(data["size"])
+    interior = sample_heightfield(data, _clamp01(eu - _sign(du) / (n - 1)), _clamp01(ev - _sign(dv) / (n - 1)))
+    slope = max(-0.8, min(0.8, (boundary - interior) * (n - 1) * scale))
+    near_slope = 0.20 * slope * min(distance, 0.16)
+    descent = _smoothstep(*CONTINUATION_DESCENT, distance)
+    background = (0.12 + 0.065 * math.sin(2.7 * u + 1.7 * v) * math.cos(2.4 * v - 0.8 * u)
+                  + 0.040 * math.sin(1.1 * v - 2.3 * u))
+    rolling = max(0.025, (boundary + near_slope) * (1.0 - descent) + background * descent)
+    far = _smoothstep(1.1, 2.2, distance)
+    return rolling * (1.0 - far) + far_hills(u, v) * far
+
 
 pytestmark = pytest.mark.qt
 
@@ -168,8 +212,8 @@ def test_extension_is_bounded_and_keeps_cells_square():
 def test_the_cpu_surface_is_the_scenes_own_and_its_continuation():
     """The CPU surface the Studio's brush picks on is the scene's: the smooth cubic land (not raw cells), water where
     the scene has it, and past the grid the scene's continuation (a stream at the edge flows on as water)."""
-    from rendering.gl_programs.heightfield import sample_heightfield, sample_heightfield_curve
-    from rendering.gl_programs.neon_terrain_extent import basin_continuation
+    from rendering.gl_programs.heightfield import sample_heightfield
+    from tests.test_heightfield import sample_heightfield_curve
     from rendering.gl_programs import neon_terrain_surface as surface
     record = _stream_terrain()
     grid = np.asarray(record["heights"]).reshape(record["size"], record["size"])

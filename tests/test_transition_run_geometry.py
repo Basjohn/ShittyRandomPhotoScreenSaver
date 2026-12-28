@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from rendering.quick.transitions.fracture_geometry import crumble_cells, fracture_cells, fracture_vertices
+from rendering.quick.transitions.fracture_geometry import crumble_cells, fracture_cells, fracture_vertex_array
 from rendering.quick.scene3d.resources import pack_floats
 from rendering.quick.transitions.run_geometry import (
     PREPARED_GEOMETRY,
@@ -50,7 +50,7 @@ def _clean_prepared_store():
 
 
 def test_pack_floats_is_byte_identical_to_ctypes_constructor() -> None:
-    values = fracture_vertices(fracture_cells(9, 40, _ASPECT), _ASPECT)
+    values = fracture_vertex_array(fracture_cells(9, 40, _ASPECT), _ASPECT).ravel().tolist()
     assert pack_floats(values) == _ctypes_reference(values)
 
 
@@ -61,7 +61,7 @@ def test_glass_geometry_matches_the_previous_render_thread_build() -> None:
     from rendering.quick.transitions.glass_dynamics import LAYER_RANGE
 
     key = glass_geometry_key(_GLASS, _ASPECT, _DIRECTION)
-    reference = fracture_vertices(fracture_cells(417, 95, _ASPECT), _ASPECT)
+    reference = fracture_vertex_array(fracture_cells(417, 95, _ASPECT), _ASPECT).ravel().tolist()
     rows = np.frombuffer(build_glass_geometry(key).vertices, dtype=np.float32).reshape(-1, 35)
     assert rows[:, :12].tobytes() == _ctypes_reference(reference)
     stage = np.array((0.0, 0.0, 0.0, 9.0, 1.0, 0.0, 0.0, 0.0), dtype=np.float32)

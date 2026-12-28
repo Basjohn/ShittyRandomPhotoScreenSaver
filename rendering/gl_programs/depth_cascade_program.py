@@ -1,4 +1,4 @@
-"""Depth Card Cascade: shaders and CPU mirrors (loaded only when Depth Card Cascade renders).
+"""Depth Card Cascade: shaders and the run's numbers (loaded only when Depth Card Cascade renders).
 
 The old picture separates into a few large cards (``card_partition``,
 rendering/gl_programs/depth_cards.py) that lift off one after another in a wave across the
@@ -14,10 +14,9 @@ from __future__ import annotations
 import math
 import random
 
-from rendering.gl_programs.depth_cascade_options import CASCADE_CARDS_RANGE  # noqa: F401 (re-exported)
-from rendering.gl_programs.depth_cards import CARD_GLSL, card_partition, card_pose
+from rendering.gl_programs.depth_cards import CARD_GLSL, card_partition
 from rendering.gl_programs.portable import portable_program
-from rendering.gl_programs.scene3d import SCENE3D_CAMERA, SCENE3D_GLSL
+from rendering.gl_programs.scene3d import SCENE3D_GLSL
 
 CASCADE_STAGGER = 0.5       # the run's share over which cards start, first to last along the sweep
 CASCADE_JITTER = 0.05
@@ -65,30 +64,6 @@ def cascade_exit(rect, angle: float, aspect: float) -> float:
 def _smooth(edge0: float, edge1: float, x: float) -> float:
     t = max(0.0, min(1.0, (x - edge0) / (edge1 - edge0)))
     return t * t * (3.0 - 2.0 * t)
-
-
-def cascade_flight(progress: float, start: float) -> float:
-    return max(0.0, min(1.0, (progress - start) / CASCADE_FLIGHT))
-
-
-def cascade_corner(card, local: tuple[float, float], progress: float) -> tuple[float, float, float]:
-    """CPU mirror of a card corner's world position (``cascadePose``)."""
-    x0, y0, x1, y1, start, angle, sign, distance = card
-    tau = cascade_flight(progress, start)
-    corner = (x0 + (x1 - x0) * local[0], y0 + (y1 - y0) * local[1])
-    centre = (0.5 * (x0 + x1), 0.5 * (y0 + y1))
-    direction = (math.cos(angle), math.sin(angle))
-    lift = CASCADE_LIFT * _smooth(0.0, 0.6, tau) + 0.3 * tau
-    slide = (direction[0] * distance * tau ** 2.2, direction[1] * distance * tau ** 2.2)
-    turn = sign * CASCADE_TURN * _smooth(0.0, 1.0, tau)
-    return card_pose((corner[0] - centre[0], corner[1] - centre[1]), centre, (-direction[1], direction[0]), turn,
-                     lift, slide)
-
-
-def screen_point(world) -> tuple[float, float]:
-    """The pinhole projection of a world point onto the picture plane (picture heights)."""
-    scale = SCENE3D_CAMERA / (SCENE3D_CAMERA - world[2])
-    return world[0] * scale, world[1] * scale
 
 
 _POSE = f"""

@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import math
 
+import pytest
+
 from rendering.gl_programs.neon_lake_basin_mesh import (
     BASIN_OVERSCAN, basin_lattice, basin_mesh_points, basin_mesh_vertices,
 )
@@ -101,13 +103,21 @@ def test_overscan_camera_crossings_clip_homogeneously_without_projective_poles()
     assert crossing > 0, 'the original failure requires triangles straddling the eye'
 
 
-def test_camera_body_disc_fades_only_when_the_eye_gets_too_close():
-    from rendering.gl_programs.neon_celestial import basin_body_camera_coverage
-    assert basin_body_camera_coverage(10.0, 0.4) == 1.0
-    assert basin_body_camera_coverage(0.4, 0.4) == 0.0
-    assert basin_body_camera_coverage(0.8, 0.4) == 0.0
-    assert 0.0 < basin_body_camera_coverage(2.0, 0.4) < 1.0
-    assert basin_body_camera_coverage(3.5, 0.4) == 1.0
+@pytest.mark.qt
+def test_camera_body_disc_fades_only_when_the_eye_gets_too_close(qt_app):
+    from rendering.gl_programs.neon_celestial import NEON_CELESTIAL_GLSL
+    from tests.test_scene3d_glsl_mirrors import _GlslProbe
+
+    start = NEON_CELESTIAL_GLSL.index("float basinCameraBodyCoverage(")
+    shader = NEON_CELESTIAL_GLSL[start:NEON_CELESTIAL_GLSL.index("}", start) + 1]
+    probe = _GlslProbe()
+    try:
+        far, touching, near, between, clear = probe.run(
+            "FragColor = vec4(basinCameraBodyCoverage(arg(0).x, 0.4));",
+            [[(distance,)] for distance in (10.0, 0.4, 0.8, 2.0, 3.5)], declarations=shader)[:, 0]
+    finally:
+        probe.close()
+    assert far == clear == 1.0 and touching == near == 0.0 and 0.0 < between < 1.0
 
 
 def test_near_band_subdivision_keeps_every_mark_and_leaves_no_crack():

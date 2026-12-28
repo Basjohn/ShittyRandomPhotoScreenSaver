@@ -1,4 +1,4 @@
-"""Spectral layers: a shared, import-safe helper (GLSL plus CPU mirrors, no GL) for splitting a
+"""Spectral layers: a shared, import-safe helper (GLSL, no GL calls) for splitting a
 picture into a few coloured layers that add back up to it exactly (Chromatic Shear first; any
 prism, dispersion or rainbow effect can reuse it rather than an ad-hoc red/green/blue split).
 
@@ -36,11 +36,6 @@ def _weights() -> tuple[tuple[float, float, float], ...]:
 
 
 SPECTRAL_WEIGHTS = _weights()
-
-
-def spectral_weight(i: int) -> tuple[float, float, float]:
-    """CPU mirror of ``spectralWeight``."""
-    return SPECTRAL_WEIGHTS[i]
 
 
 SPECTRAL_GLSL = (

@@ -5,7 +5,12 @@ from __future__ import annotations
 
 import pytest
 
-from rendering.gl_programs.spectral import SPECTRAL_GLSL, SPECTRAL_LAYERS, spectral_position, spectral_weight
+from rendering.gl_programs.spectral import SPECTRAL_GLSL, SPECTRAL_LAYERS, SPECTRAL_WEIGHTS, spectral_position
+
+
+def spectral_weight(i: int) -> tuple[float, float, float]:
+    """CPU mirror of ``spectralWeight``."""
+    return SPECTRAL_WEIGHTS[i]
 
 
 def test_weights_add_up_to_one_and_run_red_to_violet():

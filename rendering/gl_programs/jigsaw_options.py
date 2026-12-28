@@ -17,5 +17,4 @@ JIGSAW_ORDERS = {
     "Random Start": "random_start",
     "Unordered": "unordered",
 }
-JIGSAW_ORDER_CHOICES = (*JIGSAW_ORDERS, "Random")
 JIGSAW_PIECES_RANGE = (12, 150)

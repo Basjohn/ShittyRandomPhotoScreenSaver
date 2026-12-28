@@ -233,7 +233,3 @@ def fracture_vertex_array(shards: tuple[GlassShard, ...], aspect: float, *,
     return rows.reshape(-1, 12)
 
 
-def fracture_vertices(shards: tuple[GlassShard, ...], aspect: float, *,
-                      pivots=None, radii=None) -> tuple[float, ...]:
-    """``fracture_vertex_array`` as a flat tuple (Crumble's per-triangle builder)."""
-    return tuple(fracture_vertex_array(shards, aspect, pivots=pivots, radii=radii).ravel().tolist())

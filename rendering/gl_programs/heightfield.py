@@ -307,29 +307,6 @@ def _surface_bytes_reference(data: Mapping) -> bytes:
     return struct.pack(f"<{len(interleaved)}f", *interleaved)
 
 
-def sample_heightfield_curve(data: Mapping, u: float, v: float) -> float:
-    """Positive cubic B-spline surface; authored bilinear zero still owns water.
-
-    Positive weights preserve the local height range without Catmull-Rom's
-    overshoot/dents. This is opt-in geometric smoothing, not input migration.
-    """
-    u,v=float(u),float(v)
-    if not math.isfinite(u) or not math.isfinite(v):
-        raise ValueError("heightfield sample coordinates must be finite")
-    n=data["size"]
-    x,y=max(0.0,min(1.0,u))*(n-1),max(0.0,min(1.0,v))*(n-1)
-    ix,iy=int(x),int(y)
-
-    def weights(t):
-        return ((1-t)**3/6, (3*t**3-6*t*t+4)/6,
-                (-3*t**3+3*t*t+3*t+1)/6, t**3/6)
-
-    wx,wy=weights(x-ix),weights(y-iy)
-    heights=data["heights"]
-    return sum(wx[a]*wy[b]*heights[max(0,min(n-1,iy+b-1))*n+max(0,min(n-1,ix+a-1))]
-               for b in range(4) for a in range(4))
-
-
 def basin_profile(size: int = 65) -> dict:
     """Editable synthwave basin: broad zero lake, pointed banks and small islands."""
     n = _size(size)

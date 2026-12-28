@@ -8,4 +8,3 @@ from __future__ import annotations
 
 # The way the box turns: its front moves toward this side. Random picks one per run.
 CUBE_TURN_DIRECTIONS = {"Left": "left", "Right": "right", "Up": "up", "Down": "down"}
-CUBE_TURN_DIRECTION_CHOICES = (*CUBE_TURN_DIRECTIONS, "Random")

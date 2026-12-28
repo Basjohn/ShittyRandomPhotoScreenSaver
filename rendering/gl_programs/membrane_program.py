@@ -1,4 +1,4 @@
-"""Membrane Turnover: shaders and CPU mirrors (loaded only when Membrane Turnover renders).
+"""Membrane Turnover: shaders and the run's numbers (loaded only when Membrane Turnover renders).
 
 The old picture is printed on a taut, glossy membrane lying over the new one. A broad twist
 travels across it: each cross-section across the sweep turns over about the sweep's axis
@@ -14,7 +14,6 @@ and vanished by ``MEMBRANE_DONE``.
 
 from __future__ import annotations
 
-import math
 
 from rendering.gl_programs.portable import portable_program
 from rendering.gl_programs.refraction import REFRACTION_GLSL
@@ -26,25 +25,6 @@ MEMBRANE_DONE = 0.92         # the run's share by which every cross-section has 
 MEMBRANE_BILLOW = 0.05
 MEMBRANE_WANDER = 0.08
 MEMBRANE_BACK = 0.72         # opacity of the turned membrane's back before it fades
-
-
-def membrane_rank(point: tuple[float, float], sweep: tuple[float, float], aspect: float) -> float:
-    """Where a picture point (picture heights, centred, y up) lies along the sweep, 0 first to 1 last."""
-    reach = 0.5 * aspect * abs(sweep[0]) + 0.5 * abs(sweep[1])
-    return 0.5 + (point[0] * sweep[0] + point[1] * sweep[1]) / (2.0 * reach)
-
-
-def membrane_phase(progress: float, rank: float) -> float:
-    """CPU mirror of ``membranePhase``: 0 untouched, 1 turned over and landed."""
-    t = max(0.0, min(1.0, float(progress) / MEMBRANE_DONE))
-    s = max(0.0, min(1.0, (t * (1.0 + MEMBRANE_FRONT) - rank) / MEMBRANE_FRONT))
-    return s * s * (3.0 - 2.0 * s)
-
-
-def membrane_back_opacity(phase: float) -> float:
-    """How opaque the turned membrane's back is: fading to nothing as it lands."""
-    x = max(0.0, min(1.0, (phase - 0.6) / 0.4))
-    return MEMBRANE_BACK * (1.0 - x * x * (3.0 - 2.0 * x))
 
 
 _COMMON = f"""

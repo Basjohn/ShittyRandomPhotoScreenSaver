@@ -46,11 +46,6 @@ def test_exploding_tiles_grid_is_aspect_aware_and_bounded() -> None:
     assert effect.exploding_tiles_grid(48, 400, 4000) == (48, 48)
 
 
-def test_exploding_tiles_hold_still_until_released_then_depart() -> None:
-    effect = _load("exploding_tiles_program")
-    assert effect.exploding_tile_travel(0.0) == 0.0
-    assert effect.exploding_tile_travel(-0.1) == 0.0
-    assert effect.exploding_tile_travel(0.5) > effect.exploding_tile_travel(0.1) > 0.0
     # Actual departure/retirement is checked against driver pixels across
     # directions/aspects in test_qtquick_future_transition_gl.
 
@@ -61,17 +56,6 @@ def test_pixel_accretion_adapts_high_resolution_grid_to_hard_instance_cap() -> N
     assert cols * rows <= effect.PIXEL_ACCRETION_MAX_INSTANCES
     assert actual > 4
     assert effect.pixel_accretion_grid(2560, 1440, 8) == (320, 180, 8)
-
-
-def test_pixel_accretion_tiles_are_absent_before_their_wave_and_settle_exactly() -> None:
-    effect = _load("pixel_accretion_program")
-    assert effect.pixel_accretion_tile_state(.1, .2) == (0.0, 0.0)
-    local, appearance = effect.pixel_accretion_tile_state(.96, .2)
-    assert local == 1.0
-    assert appearance == 1.0
-    # A coherent moving front contains both already-landed and unstarted tiles.
-    assert effect.pixel_accretion_tile_state(.40, .025)[0] == 1.0
-    assert effect.pixel_accretion_tile_state(.40, .60) == (0.0, 0.0)
 
 
 @pytest.mark.parametrize("parameters", (

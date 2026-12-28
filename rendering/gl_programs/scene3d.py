@@ -1,4 +1,4 @@
-"""Shared 3D scene library for mesh transitions: GLSL functions plus exact CPU mirrors.
+"""Shared 3D scene library for mesh transitions: GLSL functions, and on the CPU what the product asks of them.
 
 World space: x right across ``[-aspect/2, aspect/2]``, y up across ``[-1/2, 1/2]``,
 z toward the viewer. The photograph lies on z = 0 and fills the view exactly
@@ -691,11 +691,6 @@ void main() {
 """)
 
 
-def scene3d_reflection_uv(ray: Vec3) -> tuple[float, float]:
-    """CPU mirror of ``sceneReflectionUv``."""
-    return 0.5 + ray[0] * 0.5, 0.5 - ray[1] * 0.5
-
-
 def scene3d_ghost_fragment(source: str) -> str:
     """A piece's ghost for the motion trails: its motion-writing fragment shader writing only
     ``uGhostFade``, a flat silhouette of the piece's exact shape (its discards still apply).
@@ -757,53 +752,7 @@ def scene3d_trail_ghosts(progress: float, duration_ms: float) -> tuple[tuple[flo
                  for age in range(count, 0, -1))
 
 
-def scene3d_velocity(clip_now: tuple[float, float, float, float], clip_previous: tuple[float, float, float, float],
-                     viewport_pixels: tuple[float, float]) -> tuple[float, float]:
-    if clip_now[3] <= 0.0 or clip_previous[3] <= 0.0:
-        return 0.0, 0.0
-    return tuple((clip_now[i] / clip_now[3] - clip_previous[i] / clip_previous[3]) * 0.5 * viewport_pixels[i]
-                 for i in range(2))
-
-
-def scene3d_screen_uv(world: tuple[float, float, float], aspect: float) -> tuple[float, float]:
-    """CPU mirror of ``sceneProject`` after the perspective divide, as item UV."""
-    x, y, z = world
-    scale = SCENE3D_CAMERA / (SCENE3D_CAMERA - z)
-    return x / aspect * scale + 0.5, -y * scale + 0.5
-
-
-def scene3d_impulse(t: float, drag: float, drift: float) -> float:
-    """CPU mirror of ``sceneImpulse``."""
-    return 1.0 - math.exp(-drag * t) + drift * drag * t
-
-
-def scene3d_departure_travel(
-    start: tuple[float, float],
-    heading: tuple[float, float],
-    half_box: tuple[float, float],
-) -> float:
-    """CPU mirror of ``sceneDepartureTravel``."""
-    enter, leave = -1e20, 1e20
-    for axis in range(2):
-        if abs(heading[axis]) < 1e-6:
-            if abs(start[axis]) >= half_box[axis]:
-                return 0.0
-            continue
-        a = (-half_box[axis] - start[axis]) / heading[axis]
-        b = (half_box[axis] - start[axis]) / heading[axis]
-        enter = max(enter, min(a, b))
-        leave = min(leave, max(a, b))
-    return max(leave, 0.0) if enter < leave else 0.0
-
-
-def scene3d_cast_on_plane(world: tuple[float, float, float], plane_z: float) -> tuple[float, float]:
-    """CPU mirror of ``sceneCastOnPlane``."""
-    lift = max(world[2] - plane_z, 0.0)
-    return (world[0] - SCENE3D_KEY_LIGHT[0] / SCENE3D_KEY_LIGHT[2] * lift,
-            world[1] - SCENE3D_KEY_LIGHT[1] / SCENE3D_KEY_LIGHT[2] * lift)
-
-
-# ---- Remaining CPU mirrors (tests compare them with the GPU; see test_scene3d_glsl_mirrors) ----
+# ---- The CPU's side of the hash and the vectors (the other functions' copies: tests/test_scene3d_glsl_mirrors.py) ----
 
 _MASK32 = 0xFFFFFFFF
 Vec3 = tuple[float, float, float]
@@ -847,235 +796,9 @@ def _mix(a: Vec3, b: Vec3, t: float) -> Vec3:
     return tuple(x + (y - x) * t for x, y in zip(a, b))
 
 
-def scene3d_rotate(point: Vec3, axis: Vec3, angle: float) -> Vec3:
-    """CPU mirror of ``sceneRotate`` (axis must be unit length)."""
-    c, s = math.cos(angle), math.sin(angle)
-    across, along = _cross(axis, point), _dot(axis, point) * (1.0 - c)
-    return tuple(p * c + x * s + a * along for p, x, a in zip(point, across, axis))
-
-
-def scene3d_clip_depth(w: float) -> float:
-    """CPU mirror of ``sceneClipDepth``: clip z for a point w in front of the camera."""
-    return ((SCENE3D_FAR + SCENE3D_NEAR) * w - 2.0 * SCENE3D_FAR * SCENE3D_NEAR) / (SCENE3D_FAR - SCENE3D_NEAR)
-
-
-def scene3d_shade(albedo: Vec3, normal: Vec3, world: Vec3, ambient: float, specular: float,
-                  shininess: float, rim: float) -> Vec3:
-    """CPU mirror of ``sceneShade``."""
-    view = _normalize((-world[0], -world[1], SCENE3D_CAMERA - world[2]))
-    diffuse = max(_dot(normal, SCENE3D_KEY_LIGHT), 0.0)
-    halfway = _normalize(tuple(k + v for k, v in zip(SCENE3D_KEY_LIGHT, view)))
-    highlight = max(_dot(normal, halfway), 0.0) ** shininess
-    fresnel = (1.0 - max(_dot(normal, view), 0.0)) ** 5.0
-    extra = specular * highlight + rim * fresnel
-    return tuple(a * (ambient + (1.0 - ambient) * diffuse) + extra for a in albedo)
-
-
-@dataclass(frozen=True, slots=True)
-class Scene3DMaterial:
-    """CPU mirror of ``SceneMaterial``."""
-
-    albedo: Vec3
-    roughness: float
-    metalness: float
-    specular: float = 0.5
-    emissive: Vec3 = (0.0, 0.0, 0.0)
-
-
-@dataclass(frozen=True, slots=True)
-class Scene3DLight:
-    """CPU mirror of ``SceneLight`` (kind 0 directional, 1 point, 2 spot)."""
-
-    kind: int
-    vector: Vec3
-    colour: Vec3
-    range: float = 1.0
-    axis: Vec3 = (0.0, 0.0, -1.0)
-    cos_inner: float = 1.0
-    cos_outer: float = 0.0
-
-
-def scene3d_material_f0(material: Scene3DMaterial) -> Vec3:
-    """CPU mirror of ``sceneMaterialF0``."""
-    return _mix((0.08 * material.specular,) * 3, material.albedo, material.metalness)
-
-
-def _material_roughness(material: Scene3DMaterial) -> float:
-    return max(0.045, min(1.0, material.roughness))
-
-
-def scene3d_ggx(nh: float, roughness: float) -> float:
-    """CPU mirror of ``sceneGgx``."""
-    a2 = roughness ** 4
-    d = nh * nh * (a2 - 1.0) + 1.0
-    return a2 / (math.pi * d * d)
-
-
-def scene3d_smith(nv: float, nl: float, roughness: float) -> float:
-    """CPU mirror of ``sceneSmith``."""
-    k = (roughness + 1.0) ** 2 / 8.0
-    return nv / (nv * (1.0 - k) + k) * nl / (nl * (1.0 - k) + k)
-
-
-def scene3d_schlick(f0: Vec3, cosine: float) -> Vec3:
-    """CPU mirror of ``sceneSchlick``."""
-    weight = (1.0 - max(0.0, min(1.0, cosine))) ** 5
-    return tuple(f + (1.0 - f) * weight for f in f0)
-
-
-def scene3d_brdf_light(material: Scene3DMaterial, n: Vec3, v: Vec3, l: Vec3, radiance: Vec3) -> Vec3:
-    """CPU mirror of ``sceneBrdfLight``."""
-    nl = _dot(n, l)
-    if nl <= 0.0:
-        return (0.0, 0.0, 0.0)
-    nv = max(_dot(n, v), 1e-4)
-    h = _normalize(tuple(a + b for a, b in zip(l, v)))
-    roughness = _material_roughness(material)
-    fresnel = scene3d_schlick(scene3d_material_f0(material), _dot(v, h))
-    lobe = scene3d_ggx(max(_dot(n, h), 0.0), roughness) * scene3d_smith(nv, nl, roughness) / (4.0 * nv * nl)
-    return tuple((((1.0 - f) * (1.0 - material.metalness) * a / math.pi) + f * lobe) * r * nl
-                 for f, a, r in zip(fresnel, material.albedo, radiance))
-
-
-def scene3d_light_at(light: Scene3DLight, world: Vec3) -> tuple[Vec3, Vec3]:
-    """CPU mirror of ``sceneLightAt``: (direction toward the light, radiance)."""
-    if light.kind == 0:
-        return _normalize(light.vector), light.colour
-    to_light = tuple(a - b for a, b in zip(light.vector, world))
-    distance2 = max(_dot(to_light, to_light), 1e-8)
-    direction = tuple(value / math.sqrt(distance2) for value in to_light)
-    ratio = distance2 / (light.range * light.range)
-    window = max(0.0, min(1.0, 1.0 - ratio * ratio))
-    strength = window * window / max(distance2, 1e-4)
-    if light.kind == 2:
-        strength *= _smoothstep(light.cos_outer, light.cos_inner,
-                                _dot(tuple(-value for value in direction), _normalize(light.axis)))
-    return direction, tuple(c * strength for c in light.colour)
-
-
-def _camera_view(world: Vec3) -> Vec3:
-    return _normalize((-world[0], -world[1], SCENE3D_CAMERA - world[2]))
-
-
-def scene3d_material_lit(material: Scene3DMaterial, n: Vec3, world: Vec3, key: Vec3, ambient: Vec3) -> Vec3:
-    """CPU mirror of ``sceneMaterialLit``."""
-    lit = scene3d_brdf_light(material, n, _camera_view(world), SCENE3D_KEY_LIGHT, key)
-    return tuple(value + am * a * (1.0 - material.metalness) + e
-                 for value, am, a, e in zip(lit, ambient, material.albedo, material.emissive))
-
-
-def scene3d_environment_brdf(f0: Vec3, roughness: float, nv: float) -> Vec3:
-    """CPU mirror of ``sceneEnvironmentBrdf``."""
-    r = [roughness * c0 + c1 for c0, c1 in zip((-1.0, -0.0275, -0.572, 0.022), (1.0, 0.0425, 1.04, -0.04))]
-    a004 = min(r[0] * r[0], 2.0 ** (-9.28 * nv)) * r[0] + r[1]
-    scale, bias = -1.04 * a004 + r[2], 1.04 * a004 + r[3]
-    return tuple(f * scale + bias for f in f0)
-
-
-def scene3d_point_light(normal: Vec3, world: Vec3, light: Vec3, colour: Vec3, falloff: float) -> Vec3:
-    """CPU mirror of ``scenePointLight``."""
-    to_light = tuple(l - w for l, w in zip(light, world))
-    distance2 = _dot(to_light, to_light)
-    inverse = 1.0 / math.sqrt(max(distance2, 1e-6))
-    facing = max(_dot(normal, tuple(v * inverse for v in to_light)), 0.0)
-    return tuple(c * facing / (1.0 + distance2 * falloff) for c in colour)
-
-
-def scene3d_ember(t: float) -> Vec3:
-    """CPU mirror of ``sceneEmber``."""
-    t = max(0.0, min(1.0, t))
-    warm = _mix((0.50, 0.05, 0.01), (1.0, 0.42, 0.08), _smoothstep(0.0, 0.55, t))
-    return _mix(warm, (1.0, 0.90, 0.62), _smoothstep(0.55, 1.0, t))
-
-
-def scene3d_soft_rect(local: tuple[float, float], feather: float) -> float:
-    """CPU mirror of ``sceneSoftRect``."""
-    return ((1.0 - _smoothstep(0.5 - feather, 0.5 + feather, abs(local[0])))
-            * (1.0 - _smoothstep(0.5 - feather, 0.5 + feather, abs(local[1]))))
-
-
 def _apply(matrix: tuple[float, ...], vector: tuple[float, float, float, float]) -> list[float]:
     # Column-major 4x4, as Qt/OpenGL uniforms.
     return [sum(matrix[column * 4 + row] * vector[column] for column in range(4)) for row in range(4)]
-
-
-@dataclass(frozen=True)
-class Scene3DPiece:
-    """CPU mirror of ``ScenePiece``."""
-
-    centre: Vec3
-    extent: Vec3
-    tilt_axis: Vec3
-    tilt: float
-    spin_axis: Vec3
-    spin: float
-
-
-def scene3d_piece_point(piece: Scene3DPiece, unit: Vec3) -> Vec3:
-    """CPU mirror of ``scenePiecePoint``."""
-    local = tuple(u * e for u, e in zip(unit, piece.extent))
-    turned = scene3d_rotate(scene3d_rotate(local, piece.tilt_axis, piece.tilt), piece.spin_axis, piece.spin)
-    return tuple(c + t for c, t in zip(piece.centre, turned))
-
-
-def scene3d_piece_shadow(matrix: tuple[float, ...], item_size: tuple[float, float], piece: Scene3DPiece,
-                         plane: float, corner: tuple[float, float]) -> dict[str, object]:
-    """CPU mirror of ``scenePieceShadow``: clip, screen, local, feather, on_screen, low."""
-    aspect = item_size[0] / item_size[1]
-    extent = min(abs(piece.extent[0]), abs(piece.extent[1]))
-    height = max(piece.centre[2] - plane, 0.0)
-    thick = 1.0 + abs(piece.extent[2]) / extent
-    feather = 0.04 + 0.15 * height / extent
-    grown = tuple((c - 0.5) * (thick + 2.0 * feather) for c in corner)
-    cast = scene3d_cast_on_plane(scene3d_piece_point(piece, (grown[0], grown[1], 0.5)), plane)
-    screen = (cast[0] / aspect + 0.5, -cast[1] + 0.5)
-    depth = max(SCENE3D_CAMERA - piece.centre[2], SCENE3D_NEAR)
-    seen = (piece.centre[0] * SCENE3D_CAMERA / depth / aspect + 0.5, -piece.centre[1] * SCENE3D_CAMERA / depth + 0.5)
-    outside = (max(-seen[0], seen[0] - 1.0, 0.0) * aspect, max(-seen[1], seen[1] - 1.0, 0.0))
-    return {
-        "clip": tuple(_apply(matrix, (screen[0] * item_size[0], screen[1] * item_size[1], 0.0, 1.0))),
-        "screen": screen, "local": (grown[0] / thick, grown[1] / thick), "feather": feather / thick,
-        "on_screen": 1.0 - _smoothstep(0.0, 0.12, max(outside)), "low": 1.0 - _smoothstep(0.04, 0.5, height),
-    }
-
-
-def scene3d_streak(matrix: tuple[float, ...], item_size: tuple[float, float], tail: Vec3, head: Vec3,
-                   width: float, corner: tuple[float, float]) -> tuple[float, float, float, float]:
-    """CPU mirror of ``sceneStreak``: clip position of one streak corner."""
-    aspect = item_size[0] / item_size[1]
-    wt, wh = SCENE3D_CAMERA - tail[2], SCENE3D_CAMERA - head[2]
-    if min(wt, wh) <= SCENE3D_NEAR:
-        return (2.0, 2.0, 2.0, 1.0)
-    a = ((tail[0] / aspect * SCENE3D_CAMERA / wt + 0.5) * item_size[0], (-tail[1] * SCENE3D_CAMERA / wt + 0.5) * item_size[1])
-    b = ((head[0] / aspect * SCENE3D_CAMERA / wh + 0.5) * item_size[0], (-head[1] * SCENE3D_CAMERA / wh + 0.5) * item_size[1])
-    axis = (b[0] - a[0], b[1] - a[1])
-    span = math.hypot(*axis)
-    along = (axis[0] / span, axis[1] / span) if span > 1e-3 else (1.0, 0.0)
-    size = width * SCENE3D_CAMERA / wh
-    start = (a[0] - along[0] * size * 0.5, a[1] - along[1] * size * 0.5)
-    end = (b[0] + along[0] * size * 0.5, b[1] + along[1] * size * 0.5)
-    point = (start[0] + (end[0] - start[0]) * corner[0] - along[1] * (corner[1] - 0.5) * size,
-             start[1] + (end[1] - start[1]) * corner[0] + along[0] * (corner[1] - 0.5) * size)
-    clip = _apply(matrix, (point[0], point[1], 0.0, 1.0))
-    w = wt + (wh - wt) * corner[0]
-    clip[2] = scene3d_clip_depth(w) / w * clip[3]
-    return tuple(clip)
-
-
-def scene3d_particle_at(origin: Vec3, velocity: Vec3, drag: float, fall: float, t: float) -> Vec3:
-    """CPU mirror of ``sceneParticleAt``."""
-    reach = (1.0 - math.exp(-drag * t)) / drag
-    return (origin[0] + velocity[0] * reach, origin[1] + velocity[1] * reach - fall * t * t,
-            origin[2] + velocity[2] * reach)
-
-
-def scene3d_particle_streak(matrix: tuple[float, ...], item_size: tuple[float, float], origin: Vec3, velocity: Vec3,
-                            drag: float, fall: float, t: float, trail: float, width: float,
-                            corner: tuple[float, float]) -> tuple[float, float, float, float]:
-    """CPU mirror of ``sceneParticleStreak``."""
-    head = scene3d_particle_at(origin, velocity, drag, fall, t)
-    tail = scene3d_particle_at(origin, velocity, drag, fall, max(t - trail, 0.0))
-    return scene3d_streak(matrix, item_size, tail, head, width, corner)
 
 
 # ---- std140 uniform blocks (pure layout) ----
@@ -1325,12 +1048,6 @@ def scene3d_sphere_item_position(point: Vec3, geometry: tuple[float, float, floa
         raise ValueError("Sphere point passes the Scene3D camera")
     return (geometry[0] + offset[0] + x * geometry[2] * scale / w,
             geometry[1] + offset[1] - y * geometry[2] * scale / w)
-
-
-def scene3d_screen_uv_at(world: Vec3, aspect: float, distance: float) -> tuple[float, float]:
-    """CPU mirror of ``sceneProjectAt`` after the divide, as item UV."""
-    scale = distance / (distance - world[2])
-    return world[0] / aspect * scale + 0.5, -world[1] * scale + 0.5
 
 
 def scene3d_camera_space(world: Vec3, a: tuple[float, float, float, float],

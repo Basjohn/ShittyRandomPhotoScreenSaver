@@ -15,13 +15,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 from rendering.gl_programs.edge_bloom_program import (
-    EDGE_BLOOM_FADE,
-    EDGE_BLOOM_LATEST,
-    EDGE_BLOOM_SETTLED,
-    EDGE_BLOOM_SOFT,
-    edge_bloom_appear,
-    edge_bloom_fill_time,
-    edge_bloom_thresholds,
+    EDGE_BLOOM_FADE, EDGE_BLOOM_LATEST, EDGE_BLOOM_SETTLED, EDGE_BLOOM_SOFT, edge_bloom_thresholds,
 )
 from rendering.quick.scene3d.edge_field import edge_field_jumps
 from core.settings.default_settings import DEFAULT_SETTINGS
@@ -33,14 +27,7 @@ W, H = 320, 180
 
 
 def test_everything_fills_and_the_light_fades_before_the_end():
-    for distance in (0.0, 0.1, 0.5, 4.0):
-        for order in (0.0, 1.0):
-            for jitter in (-0.5, 0.5):
-                assert edge_bloom_fill_time(distance, order, jitter) + EDGE_BLOOM_SOFT[1] < EDGE_BLOOM_SETTLED
-                # A contour lights up before the fill leaves it.
-                assert edge_bloom_appear(1.0, order) < edge_bloom_fill_time(0.0, order, -0.5)
     assert EDGE_BLOOM_LATEST + EDGE_BLOOM_SOFT[1] <= EDGE_BLOOM_FADE[1] < EDGE_BLOOM_SETTLED
-    assert edge_bloom_appear(1.0) < edge_bloom_appear(0.2)     # strongest first
 
 
 def test_detail_widens_the_contour_window():

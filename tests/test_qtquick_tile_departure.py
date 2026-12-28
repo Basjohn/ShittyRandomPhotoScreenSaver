@@ -66,19 +66,6 @@ def test_beveled_slab_is_closed_and_encloses_positive_volume():
     assert {position[2] for position in positions} == {-0.5, -0.38, 0.38, 0.5}
 
 
-def test_tiles_launch_with_an_impulse_not_an_ease_in():
-    # The rejected "falling tiles" started from rest and accelerated. A blast is
-    # the opposite: fastest at release, then drag settles it into a drift.
-    effect = _effect()
-    travel = effect.exploding_tile_travel
-    samples = [travel(t / 100.0) for t in range(0, 99)]
-    assert samples[0] == 0.0
-    assert all(later > earlier for earlier, later in zip(samples, samples[1:]))
-    early_speed = travel(0.02) / 0.02
-    late_speed = (travel(0.9) - travel(0.45)) / 0.45
-    assert early_speed > 3.0 * late_speed
-
-
 def test_the_shock_front_releases_tiles_outward_from_the_blast():
     effect = _effect()
     release = effect.exploding_tile_release

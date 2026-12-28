@@ -18,11 +18,7 @@ from collections.abc import Mapping
 from rendering.gl_programs.item_quad import item_quad_program
 from rendering.gl_programs.portable import cached_call, portable_program, program_names
 from rendering.gl_programs.scene3d import (
-    SCENE3D_DETAIL_NAMES,
-    SCENE3D_FRAME_BLOCK_BINDING,
-    SCENE3D_GLSL,
-    Scene3DBlockLayout,
-    scene3d_impulse,
+    SCENE3D_DETAIL_NAMES, SCENE3D_FRAME_BLOCK_BINDING, SCENE3D_GLSL, Scene3DBlockLayout,
     scene3d_cached_ghost_fragment,
 )
 
@@ -291,11 +287,6 @@ def exploding_tile_release(reach: float, force: float, center_out: bool, jitter:
     """CPU mirror of ``tileRelease``: when the shock front frees a tile."""
     span = _FRONT_SPAN[bool(center_out)] / math.sqrt(force)
     return EXPLODING_TILES_DETONATION + span * max(0.0, min(1.0, reach)) ** 0.85 + jitter * 0.012
-
-
-def exploding_tile_travel(tau: float) -> float:
-    """CPU mirror of a tile's flight curve: an impulse, not an ease-in."""
-    return scene3d_impulse(max(0.0, tau), EXPLODING_TILES_DRAG, EXPLODING_TILES_DRIFT)
 
 
 def exploding_tiles_sparks_live(progress: float, force: float, center_out: bool) -> bool:

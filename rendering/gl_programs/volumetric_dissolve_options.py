@@ -19,5 +19,4 @@ VOLUMETRIC_DIRECTIONS = {
     "Diagonal BR-TL": "diag_br_tl",
     "Center Out": "center_out",
 }
-VOLUMETRIC_DIRECTION_CHOICES = (*VOLUMETRIC_DIRECTIONS, "Random")
 VOLUMETRIC_PARTICLE_SIZE_RANGE = (2, 8)

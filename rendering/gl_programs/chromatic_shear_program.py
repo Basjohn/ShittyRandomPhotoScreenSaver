@@ -1,4 +1,4 @@
-"""Chromatic Shear: shaders and CPU mirrors (loaded only when Chromatic Shear renders).
+"""Chromatic Shear: shaders and the run's numbers (loaded only when Chromatic Shear renders).
 
 The picture splits into broad slices that shear apart along one axis, and every slice fans into
 spectral layers (``rendering/gl_programs/spectral.py``) offset by different amounts, a clean
@@ -14,29 +14,15 @@ up to each photograph exactly.
 
 from __future__ import annotations
 
-import math
 
-from rendering.gl_programs.chromatic_shear_options import SHEAR_SLICES_RANGE  # noqa: F401 (re-exported)
 from rendering.gl_programs.item_quad import item_quad_program
-from rendering.gl_programs.spectral import SPECTRAL_GLSL, SPECTRAL_LAYERS, spectral_position
+from rendering.gl_programs.spectral import SPECTRAL_GLSL
 
 SHEAR_AMOUNT = 0.16          # largest slice offset at full spread, picture heights
 SHEAR_FAN = 0.045            # spectral fan across the layers at full spread
 SHEAR_SWITCH = (0.44, 0.56)  # when the first (red) and last (violet) layer turn to the new picture
 SHEAR_SWITCH_WIDTH = 0.06
 SHEAR_AXES = {"horizontal": (1.0, 0.0), "vertical": (0.0, 1.0), "diagonal": (0.94, 0.34)}
-
-
-def shear_envelope(progress: float) -> float:
-    t = max(0.0, min(1.0, float(progress)))
-    return math.sin(math.pi * t) ** 1.4
-
-
-def shear_switch(progress: float, layer: int) -> float:
-    """How far layer ``layer`` has turned to the new picture."""
-    centre = SHEAR_SWITCH[0] + (SHEAR_SWITCH[1] - SHEAR_SWITCH[0]) * spectral_position(layer)
-    x = max(0.0, min(1.0, (progress - centre + SHEAR_SWITCH_WIDTH) / (2.0 * SHEAR_SWITCH_WIDTH)))
-    return x * x * (3.0 - 2.0 * x)
 
 
 CHROMATIC_SHEAR_FRAGMENT_SOURCE = (

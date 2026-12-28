@@ -11,13 +11,7 @@ import numpy as np
 import pytest
 
 from rendering.gl_programs.depth_cascade_options import CASCADE_SWEEPS, CASCADE_SWEEP_VECTORS
-from rendering.gl_programs.depth_cascade_program import (
-    CASCADE_DONE,
-    CASCADE_FLIGHT,
-    cascade_cards,
-    cascade_corner,
-    screen_point,
-)
+from rendering.gl_programs.depth_cascade_program import CASCADE_DONE, CASCADE_FLIGHT, cascade_cards
 from rendering.quick.transitions.parameter_resolution import resolve_parameterized_phase_c_inputs
 from tools.native_transition_capture import NativeTransitionCapture
 
@@ -25,7 +19,7 @@ W, H = 320, 180
 ASPECT = W / H
 
 
-def test_cards_start_along_the_sweep_and_clear_the_frame_before_done():
+def test_cards_start_along_the_sweep_and_land_before_done():
     assert CASCADE_DONE < 1.0
     for sweep in CASCADE_SWEEP_VECTORS.values():
         for seed in range(12):
@@ -35,12 +29,7 @@ def test_cards_start_along_the_sweep_and_clear_the_frame_before_done():
                 last = max(cards, key=lambda c: c[4])
                 lead = lambda c: 0.5 * (c[0] + c[2]) * sweep[0] + 0.5 * (c[1] + c[3]) * sweep[1]
                 assert lead(first) < lead(last)
-                for card in cards:
-                    assert card[4] + CASCADE_FLIGHT <= CASCADE_DONE + 1e-9
-                    points = [screen_point(cascade_corner(card, (u, v), card[4] + CASCADE_FLIGHT))
-                              for u in (0.0, 1.0) for v in (0.0, 1.0)]
-                    xs, ys = [p[0] for p in points], [p[1] for p in points]
-                    assert (min(xs) > ASPECT / 2 or max(xs) < -ASPECT / 2 or min(ys) > 0.5 or max(ys) < -0.5)
+                assert last[4] + CASCADE_FLIGHT <= CASCADE_DONE + 1e-9
 
 
 @pytest.fixture

@@ -9,12 +9,9 @@ import pytest
 from OpenGL import GL as gl
 
 from rendering.gl_programs.heightfield import (
-    heightfield_bytes,
-    heightfield_surface_bytes,
-    normalize_heightfield,
-    sample_heightfield,
-    sample_heightfield_curve,
+    heightfield_bytes, heightfield_surface_bytes, normalize_heightfield, sample_heightfield,
 )
+from tests.test_heightfield import sample_heightfield_curve
 from rendering.gl_programs.heightfield_glsl import HEIGHTFIELD_GLSL, HEIGHTFIELD_WIRE_GLSL
 from tools.gl_reference import heightfield as texture_module
 from tools.gl_reference.heightfield import HeightfieldTexture

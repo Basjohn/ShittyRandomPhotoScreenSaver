@@ -12,31 +12,12 @@ import numpy as np
 import pytest
 
 from rendering.gl_programs.membrane_options import MEMBRANE_SWEEPS, MEMBRANE_SWEEP_VECTORS
-from rendering.gl_programs.membrane_program import (
-    MEMBRANE_DONE,
-    membrane_back_opacity,
-    membrane_phase,
-    membrane_rank,
-)
+from rendering.gl_programs.membrane_program import MEMBRANE_DONE
 from rendering.quick.transitions.parameter_resolution import resolve_parameterized_phase_c_inputs
 from tools.native_transition_capture import NativeTransitionCapture
 
 W, H = 320, 180
 ASPECT = W / H
-
-
-def test_the_whole_membrane_turns_and_fades_by_done_following_the_sweep():
-    for sweep in MEMBRANE_SWEEP_VECTORS.values():
-        first = membrane_rank((-sweep[0] * ASPECT / 2, -sweep[1] / 2), sweep, ASPECT)
-        last = membrane_rank((sweep[0] * ASPECT / 2, sweep[1] / 2), sweep, ASPECT)
-        assert first == pytest.approx(0.0) and last == pytest.approx(1.0)
-    for rank in np.linspace(0.0, 1.0, 11):
-        assert membrane_phase(0.0, rank) == 0.0
-        assert membrane_phase(MEMBRANE_DONE, rank) == pytest.approx(1.0)
-        assert membrane_back_opacity(membrane_phase(MEMBRANE_DONE, rank)) == pytest.approx(0.0)
-        phases = [membrane_phase(p, rank) for p in np.linspace(0.0, 1.0, 50)]
-        assert all(b >= a for a, b in zip(phases, phases[1:]))
-    assert membrane_phase(0.4, 0.1) > membrane_phase(0.4, 0.9)
 
 
 @pytest.fixture

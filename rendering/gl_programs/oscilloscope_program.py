@@ -328,8 +328,3 @@ def ghost_lifetime(afterglow: float) -> float:
 
 
 # ---- Shaders --------------------------------------------------------------------------------------
-
-#: The traces' points' storage binding. The beam and graticule shaders are files beside the 2D modes' fragments
-#: (``widgets/spotify_visualizer/shaders/oscilloscope_*``), and the native core
-#: draws their packs (N5.1).
-POINT_BINDING = 3

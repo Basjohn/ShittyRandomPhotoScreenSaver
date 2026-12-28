@@ -5,33 +5,62 @@ Fibres reshape the fronts, warm-up builds the whole arrival field in bounded ste
 compiles and builds nothing, park drops the field, and the resolver."""
 from __future__ import annotations
 
+import math
 import random
 
 import numpy as np
 import pytest
 
-from rendering.gl_programs.capillary_bloom_program import CAPILLARY_FILL, CAPILLARY_SETTLE, capillary_reach
+from rendering.gl_programs.capillary_bloom_program import CAPILLARY_FILL, CAPILLARY_SETTLE
 from rendering.gl_programs.capillary_field import (
-    CAPILLARY_COST,
-    CAPILLARY_COST_MIN,
-    CAPILLARY_FIELD_GLSL,
+    CAPILLARY_COST, CAPILLARY_COST_MIN, CAPILLARY_FIELD_GLSL, CAPILLARY_SCALE, CAPILLARY_STRETCH,
     capillary_cost,
-    fibre_channels,
-    fibre_noise,
 )
-from rendering.gl_programs.scene3d import SCENE3D_GLSL
+from rendering.gl_programs.scene3d import SCENE3D_GLSL, scene3d_random
 from rendering.quick.transitions.parameter_resolution import resolve_parameterized_phase_c_inputs
 from tools.native_transition_capture import NativeTransitionCapture
+
+
+def _lattice(cx: int, cy: int, salt: int, seed: int) -> float:
+    key = ((cx * 73856093) & 0xFFFFFFFF) ^ ((cy * 19349663) & 0xFFFFFFFF)
+    return scene3d_random(key, salt, seed)
+
+
+def fibre_noise(p: tuple[float, float], salt: int, seed: int) -> float:
+    """CPU mirror of ``fibreNoise``."""
+    ix, iy = math.floor(p[0]), math.floor(p[1])
+    fx, fy = p[0] - ix, p[1] - iy
+    wx, wy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    a, b = _lattice(ix, iy, salt, seed), _lattice(ix + 1, iy, salt, seed)
+    d, e = _lattice(ix, iy + 1, salt, seed), _lattice(ix + 1, iy + 1, salt, seed)
+    return (a + (b - a) * wx) + ((d + (e - d) * wx) - (a + (b - a) * wx)) * wy
+
+
+def fibre_channels(p: tuple[float, float], grain: tuple[float, float], seed: int, octaves: int = 3) -> float:
+    """CPU mirror of ``fibreChannels`` (``fibreChannelsOctaves`` for other octave counts)."""
+    across = (-grain[1], grain[0])
+    q = ((p[0] * grain[0] + p[1] * grain[1]) / CAPILLARY_STRETCH * CAPILLARY_SCALE,
+         (p[0] * across[0] + p[1] * across[1]) * CAPILLARY_SCALE)
+    total = weight = 0.0
+    amplitude = 1.0
+    for octave in range(octaves):
+        n = fibre_noise(q, octave + 11, seed)
+        total += amplitude * (1.0 - abs(2.0 * n - 1.0))
+        weight += amplitude
+        amplitude *= 0.5
+        q = (q[0] * 2.03 + 17.1, q[1] * 2.03 + 5.3)
+    ridge = total / weight
+    return ridge * ridge
+
 
 W, H = 320, 180
 
 
-def test_the_cost_falls_along_channels_and_the_reach_lands_on_the_fill():
+def test_the_cost_falls_along_channels_and_the_picture_settles_after_the_fill():
     assert capillary_cost(0.0, 1.0) == pytest.approx(CAPILLARY_COST)
     assert capillary_cost(1.0, 1.0) == pytest.approx(CAPILLARY_COST_MIN)
     assert capillary_cost(1.0, 0.0) == pytest.approx(CAPILLARY_COST)          # Fibres 0: no channels
     assert capillary_cost(0.0, 1.0) / capillary_cost(0.8, 0.8) > 3.0
-    assert capillary_reach(2.0, CAPILLARY_FILL) == pytest.approx(2.0) and capillary_reach(2.0, 0.0) == 0.0
     assert CAPILLARY_FILL < CAPILLARY_SETTLE[0] < CAPILLARY_SETTLE[1] < 1.0
 
 

@@ -16,7 +16,6 @@ indirect draw in id order). The mist and the resolving picture are analytic in o
 pass: no volume texture, simulation or extra target. Every release falls in [0.04, 0.55] and
 every particle, mist band and blur has finished by 0.93, so both ends of the run are the
 photographs exactly; at release a particle covers its own cell exactly, so the front has no seam.
-The CPU mirrors below define the same schedule and flight for tests.
 """
 
 from __future__ import annotations
@@ -26,13 +25,7 @@ import math
 
 from rendering.gl_programs.item_quad import item_quad_program
 from rendering.gl_programs.portable import portable_program
-from rendering.gl_programs.scene3d import (
-    SCENE3D_CAMERA,
-    SCENE3D_FRAME_BLOCK_BINDING,
-    SCENE3D_GLSL,
-    Scene3DBlockLayout,
-    scene3d_random,
-)
+from rendering.gl_programs.scene3d import SCENE3D_FRAME_BLOCK_BINDING, SCENE3D_GLSL, Scene3DBlockLayout
 
 VOLUMETRIC_MAX_PARTICLES = 400_000
 VOLUMETRIC_NOISE_SCALE = 4.0
@@ -60,49 +53,6 @@ def volumetric_grid(width: int, height: int, particle_size: int,
     while math.ceil(width / size) * math.ceil(height / size) > maximum:
         size += 1
     return math.ceil(width / size), math.ceil(height / size), size
-
-
-def _lattice(ix: int, iy: int, seed: int) -> float:
-    return scene3d_random((ix * 0x8DA6B343 ^ iy * 0xD8163841) & 0xFFFFFFFF, 7, seed)
-
-
-def volumetric_noise(x: float, y: float, seed: int) -> float:
-    """CPU mirror of ``volumeNoise``: smooth value noise in [0, 1] on the exact integer lattice."""
-    ix, iy = math.floor(x), math.floor(y)
-    fx, fy = x - ix, y - iy
-    sx, sy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
-    a, b = _lattice(ix, iy, seed), _lattice(ix + 1, iy, seed)
-    c, d = _lattice(ix, iy + 1, seed), _lattice(ix + 1, iy + 1, seed)
-    return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy
-
-
-def volumetric_rank(cx: float, cy: float, direction: tuple[float, float], radial: bool, aspect: float) -> float:
-    """Where the front reaches a point (0 first, 1 last), before noise: CPU mirror of ``volumeRank``."""
-    if radial:
-        far = math.hypot(0.5 * aspect, 0.5)
-        return math.hypot((cx - 0.5) * aspect, cy - 0.5) / far
-    return 0.5 + ((cx - 0.5) * direction[0] + (cy - 0.5) * direction[1]) / (abs(direction[0]) + abs(direction[1]))
-
-
-def volumetric_release(particle: int, columns: int, rows: int, direction: tuple[float, float], radial: bool,
-                       aspect: float, seed: int) -> float:
-    """CPU mirror of ``volumeRelease``: when the particle leaves the picture (run progress)."""
-    cx, cy = (particle % columns + 0.5) / columns, (particle // columns + 0.5) / rows
-    noise = volumetric_noise(cx * VOLUMETRIC_NOISE_SCALE * aspect, cy * VOLUMETRIC_NOISE_SCALE, seed)
-    front = max(0.0, min(1.0, volumetric_rank(cx, cy, direction, radial, aspect) + 0.24 * (noise - 0.5)))
-    return (VOLUMETRIC_RELEASE_START + VOLUMETRIC_RELEASE_SPAN * front
-            + VOLUMETRIC_RELEASE_JITTER * scene3d_random(particle, 1, seed))
-
-
-def volumetric_life(particle: int, seed: int) -> float:
-    """CPU mirror of ``volumeLife``: how long the particle flies (run progress)."""
-    return VOLUMETRIC_LIFE[0] + VOLUMETRIC_LIFE[1] * scene3d_random(particle, 2, seed)
-
-
-def volumetric_last_moment() -> float:
-    """The latest progress at which anything still moves: every end is exact after it."""
-    release = VOLUMETRIC_RELEASE_START + VOLUMETRIC_RELEASE_SPAN + VOLUMETRIC_RELEASE_JITTER
-    return release + max(sum(VOLUMETRIC_LIFE), VOLUMETRIC_MIST_LIFE, VOLUMETRIC_RESOLVE)
 
 
 # One frame's values for every pass, streamed once per frame. uDirection is the sweep in item space

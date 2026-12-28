@@ -1,4 +1,4 @@
-"""Neon Lake terrain beyond its basin: the CPU mirror of the shader's continuation, and the grid's growth.
+"""Neon Lake terrain beyond its basin: how its grid grows toward the horizon.
 
 The authored grid may reach past the scene's basin toward the horizon (``heightfield_basin``). It grows two ways,
 both keeping every existing cell exactly:
@@ -18,10 +18,10 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 
-from core.constants.neon_lake_world import CONTINUATION_DESCENT, FAR_HILLS
+from core.constants.neon_lake_world import FAR_HILLS
 from rendering.gl_programs.heightfield import (
-    HEIGHTFIELD_MAX_SIZE, heightfield_basin, heightfield_grid_transform, heightfield_origin, heightfield_origin_rect,
-    normalize_heightfield, sample_heightfield,
+    HEIGHTFIELD_MAX_SIZE, heightfield_basin, heightfield_origin, heightfield_origin_rect,
+    normalize_heightfield,
 )
 
 # One Extend step: half the basin's depth further back, a quarter of its width on each side (square cells).
@@ -41,45 +41,8 @@ def _clamp01(x: float) -> float:
     return max(0.0, min(1.0, x))
 
 
-def _sign(x: float) -> float:
-    return (x > 0.0) - (x < 0.0)
-
-
 def _whole_origin(data: Mapping) -> bool:
     return heightfield_origin(data) == (0, 0, int(data["size"]) - 1)
-
-
-def basin_continuation(data: Mapping, u: float, v: float) -> float:
-    """Mirror of ``basinBase`` (neon_lake_basin_program) at basin uv: the stored height inside the grid, the generated
-    landscape past it."""
-    left, front, scale = heightfield_grid_transform(data)
-    gu, gv = (u + left) * scale, (v + front) * scale
-    if not _whole_origin(data):
-        import numpy as np
-        from rendering.gl_programs.neon_terrain_surface import scene_heights
-        n = int(data["size"])
-        grid = np.asarray(data["heights"], dtype=np.float64).reshape(n, n)
-        base, _curve, _outside = scene_heights(grid, heightfield_basin(data), np.array(gu), np.array(gv),
-                                               heightfield_origin(data))
-        return float(base)
-    eu, ev = _clamp01(gu), _clamp01(gv)
-    du, dv = gu - eu, gv - ev
-    distance = math.hypot(du, dv) / scale
-    boundary = sample_heightfield(data, eu, ev)
-    if distance < 1e-6:
-        return boundary
-    if boundary == 0.0:
-        return 0.0
-    n = int(data["size"])
-    interior = sample_heightfield(data, _clamp01(eu - _sign(du) / (n - 1)), _clamp01(ev - _sign(dv) / (n - 1)))
-    slope = max(-0.8, min(0.8, (boundary - interior) * (n - 1) * scale))
-    near_slope = 0.20 * slope * min(distance, 0.16)
-    descent = _smoothstep(*CONTINUATION_DESCENT, distance)
-    background = (0.12 + 0.065 * math.sin(2.7 * u + 1.7 * v) * math.cos(2.4 * v - 0.8 * u)
-                  + 0.040 * math.sin(1.1 * v - 2.3 * u))
-    rolling = max(0.025, (boundary + near_slope) * (1.0 - descent) + background * descent)
-    far = _smoothstep(1.1, 2.2, distance)
-    return rolling * (1.0 - far) + far_hills(u, v) * far
 
 
 def far_hills(u: float, v: float) -> float:

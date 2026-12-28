@@ -12,8 +12,8 @@ import pytest
 from core.constants.neon_lake_world import DEPTH, NOMINAL_HALF_WIDTH, TILT_RANGE, TURN_RANGE, WATER_PEAK
 from core.settings import framed_camera as fc
 from core.settings.neon_lake_camera import SPEC, floor_reaction
-from rendering.gl_programs.heightfield import normalize_heightfield, sample_heightfield
-from rendering.gl_programs.neon_terrain_extent import basin_continuation
+from rendering.gl_programs.heightfield import normalize_heightfield
+from tests.test_neon_terrain_extent import basin_continuation
 
 NEAR_PLANE = 0.04
 

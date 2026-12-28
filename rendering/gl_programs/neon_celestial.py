@@ -84,23 +84,6 @@ def celestial_placement(position, size: float, eye) -> tuple[tuple[float, float,
     return centre, float(size) * CELESTIAL_DISTANCE / distance
 
 
-def basin_body_camera_coverage(camera_distance: float, body_radius: float) -> float:
-    """Visible-disc attenuation only, leaving the orbit and scene radiance intact.
-
-    Near-camera spheres create an enormous angular disc even though their
-    centre and radius are valid. Blend the visible body out before the eye can
-    intersect it; glass/reflection and light continue to use the real sphere.
-    """
-    camera_distance, body_radius = float(camera_distance), float(body_radius)
-    if not math.isfinite(camera_distance) or not math.isfinite(body_radius):
-        raise ValueError("celestial camera distance and radius must be finite")
-    if body_radius <= 0.0:
-        return 0.0
-    ratio = body_radius / max(camera_distance, 1e-6)
-    t = max(0.0, min(1.0, (ratio - 0.16) / (0.28 - 0.16)))
-    return 1.0 - t*t*(3.0 - 2.0*t)
-
-
 #: The mirrored sky's map (``neon_sky_map``): its width and height in texels. A texel is about a degree
 #: of sky: what it holds (dusk, broad gas, clouds) is softer than that.
 NEON_SKY_MAP_SIZE = 256
