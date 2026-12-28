@@ -52,8 +52,10 @@ below.
     `fog_march_source`, `fog_detail_noise` and `FOG_MARCH_*` (`fog_volume.py`, about 150 lines) and `FLAT`
     (`waveform_ribbon.py`): they go with it.
   - After it: `pixel_keys.py check`, one L compare, and `visualizer_live_check.py --load game60` starts.
-  - `tools/labs/extruded_bubble_lab.py` goes too: the core draws its scenes now, and it feeds the bubbles' programs
-    neither opacity nor lens radii, so it no longer shows what the product draws.
+  - [x] The two labs (Extruded Bubble's and Waveform's), with what only they held: gone (28 Dec).
+  - [x] The checks' halves that drew with the old classes: gone from `post_stage_check.py`,
+    `shafts_composite_check.py`, `scene_target_check.py`, `float_texture_check.py`, `waveform_primitives` and
+    `eb_core_check.py` (28 Dec). Vulkan is held against the core's OpenGL picture and computed values.
 - [ ] **5. The largest owners get smaller** ([B5](../Audits/Code_Audit_Python_2026-12-24.md)). The display manager is
   done: 1,049 lines after 7,840. It holds the list of displays, their birth, their end and the pictures handed to
   them. Every other part is a module of `engine/` whose first lines say what it owns, and `display_connections.py` ties
