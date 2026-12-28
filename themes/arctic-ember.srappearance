@@ -113,7 +113,7 @@
       "panel.group.title_text": [243, 245, 249, 255],
       "sources.ratio.surface": [29, 51, 60, 255],
       "sources.ratio.border": [88, 70, 70, 255],
-      "sources.ratio.disabled_surface": [64, 69, 77, 255],
+      "sources.ratio.disabled_surface": [29, 51, 60, 255],
       "sources.ratio.disabled_border": [88, 70, 70, 255],
       "sources.rss_input.surface": [29, 51, 60, 154],
       "sources.rss_input.border": [88, 70, 70, 170],

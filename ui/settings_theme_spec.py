@@ -493,7 +493,7 @@ _DEFAULT_DARK_COLORS: dict[str, Rgba] = {
     "control.input.disabled_border": Rgba(106, 106, 106, 255),
     "control.stepper.surface": WHITE,
     "control.stepper.hover_surface": Rgba(134, 134, 134, 255),
-    "control.stepper.pressed_surface": WHITE,
+    "control.stepper.pressed_surface": Rgba(174, 174, 174, 255),
     "control.stepper.disabled_surface": Rgba(106, 106, 106, 255),
 
     # Shared custom-combo popup palette.
