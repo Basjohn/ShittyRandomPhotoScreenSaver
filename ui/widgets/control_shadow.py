@@ -453,9 +453,12 @@ class _ControlShadowHelper(QObject):
         blur = max(0.0, float(config.blur_radius))
         if self._silhouette:
             tight = config.halo is not None
+            if tight:           # as strong beside the sidebar's words as their own ring
+                color = QColor(config.halo)
+                color.setAlphaF(color.alphaF() * _SILHOUETTE_HALO * (1.0 if widget.isEnabled() else config.disabled_alpha_scale))
             self._effect.setBlurRadius(5.0 if tight else blur)
             self._effect.setOffset(QPointF(0.0, .5) if tight else config.offset)
-            self._effect.setColor(QColor(config.halo.red(), config.halo.green(), config.halo.blue(), 200) if tight else color)
+            self._effect.setColor(color)
         else:
             self._effect.configure(blur, config.offset, color)
         if widget.graphicsEffect() is not self._effect:
@@ -527,10 +530,6 @@ class _HardShadowHelper(QObject):
             etype = event.type()
             if etype in self._FOLLOWED:
                 self._sync()
-            elif etype == QEvent.Type.Destroy:
-                if self.overlay is not None:
-                    self.overlay.deleteLater()
-                    self.overlay = None
         return super().eventFilter(watched, event)
 
     def before(self) -> int:
@@ -545,6 +544,9 @@ class _HardShadowHelper(QObject):
             return
         if self.overlay is None:
             self.overlay = self._OVERLAY(self, parent)
+            # It is the parent's child, not the widget's: without this it stayed behind, with its picture.
+            owner.destroyed.connect(self.overlay.hide)
+            owner.destroyed.connect(self.overlay.deleteLater)
         elif self.overlay.parentWidget() is not parent:
             self.overlay.setParent(parent)
 
@@ -664,6 +666,8 @@ _TICK_HALO = ((2.4, .12), (1.7, .20), (1.0, .30))
 _TICK_ROOM = (0.0, 6.0, 12.0, 6.0)      # what the style sheet keeps free around it (``_build_circle_checkbox_style``)
 #: Smaller words than this (pixels) get a strip of the panels' own glass: a ring would smudge every letter.
 _SMALL_WORDS = 13
+#: An icon's, which is one blur and not two rings.
+_SILHOUETTE_HALO = 200 / 255
 _STRIP_X, _STRIP_Y = 8.0, 4.0
 _ALL_AROUND = ((1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7))
 
@@ -999,8 +1003,8 @@ def _label_font_size_px(label: QLabel) -> float:
 
 def _heading_shadow_config(label: QLabel) -> ShadowConfig | None:
     text = (label.text() or "").strip()
-    if not text:
-        return None
+    if not text and not (label.pixmap().isNull() and SECTION_TEXT_SHADOW.halo is not None and _stands_on_glass(label)):
+        return None             # but on clear glass a line that is filled in later needs its strip then
     # This helper paints plain text. Leave rich/HTML labels to their existing
     # presentation rather than risking literal markup in the shadow backing.
     if "<" in text and ">" in text:

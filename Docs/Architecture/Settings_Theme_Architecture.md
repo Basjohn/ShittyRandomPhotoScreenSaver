@@ -655,11 +655,14 @@ place they stand in, computed when first asked for; `shared_styles.show_status` 
 **Words over clear glass** (operator, 28 Dec: "keep it with material"). Glass and Acrylic themes that let a bright
 desktop through lost their small words. The page stays clear; only what carries small words changes, and only in a theme
 where they fall under 3:1 (`PANEL_WORDS_FLOOR`) over a white or a black desktop:
-- *Panels* (`PANEL_ROLES`: group boxes, the pages' cards, About's card, the fold-out headings; `_cover_panels`). First
+- *Panels* (`PANEL_ROLES`: group boxes, the pages' cards, About's card, the fold-out headings; `_covered`). First
   the quiet ink gets brighter (`QUIET_WORDS_LIFT`), so that less cover does; then the panel's own colour takes the least
   alpha that holds the floor. Past `PANEL_MOST_DENSITY` it gets darker instead of denser. Every small word
-  (`PANEL_WORDS`) is raised to the floor on it. An Opacity below zero takes the cover back in step. Guided Setup lies on
-  the same cover (`@content.veil`).
+  (`PANEL_WORDS`) is raised to the floor on it, and so are status words (`status_ink`): as bright as their colour goes
+  first, then paler. Guided Setup lies on the same cover (`@content.veil`).
+- *How much of it* (`_cover`). The whole cover is worked out once, at the theme's own Opacity, and as much of it is
+  taken as the theme says (`panel.backing`). An Opacity below zero takes it away in step; a theme that has none at zero
+  gets none there.
 - *Which side a panel covers for.* One panel cannot serve light and dark words at once, so its main words lead
   (`text.primary`; a fold-out heading's own on it): it covers for their side, and small words of the other side go over
   to it. A theme whose main and small words are of opposite tone is backed like any other.
@@ -672,7 +675,9 @@ where they fall under 3:1 (`PANEL_WORDS_FLOOR`) over a white or a black desktop:
 - *The theme decides.* `panel.backing` ("Text Backing" in the Studio) is how much of the cover, its brighter ink and its
   material the panels take; `text.ring` ("Ring on Clear Glass") is the tight shadow's strength. At 0 each is as the
   theme was drawn before: without a ring the theme's own title and heading shadows are cast.
-- Drawn once and kept until words, place or theme change. Drawing the whole window costs what it did.
+- The ring is drawn once and kept until words, place, state or theme change; the material is painted anew each time (up
+  to 1.6 ms for a page's largest panel). A line with markup in it gets neither ring nor strip; no page has one on the
+  glass.
 
 No extra panel density is invented
 when a very transparent stack cannot meet a conservative desktop bound. Native pixel evidence remains necessary for

@@ -73,11 +73,66 @@ def test_a_covering_panel_still_lets_the_desktop_through(clear):
         assert whole <= max(PANEL_MOST_DENSITY, own) + .01, theme.name
 
 
-def test_who_asks_for_clearer_glass_gets_it(clear):
+def test_a_panel_that_would_have_to_be_solid_gets_darker_instead(clear):
+    """A fill as bright as the words it covers for: no share of it under the most a panel may have would do."""
     for theme in clear:
-        usual = composition._project_composition(theme, 0.0)[0]["panel.group.surface"]
-        clearer = composition._project_composition(theme, -.8)[0]["panel.group.surface"]
-        assert clearer.a < usual.a, theme.name
+        light = composition._is_light_ink(theme.colors["text.primary"])
+        grey = _with(theme, panel__group__surface=Rgba(*((150,) * 3 if light else (105,) * 3), 60))
+        assert _worst(grey, composition._GROUP, grey.color("text.secondary")) >= PANEL_WORDS_FLOOR - ROUNDING, theme.name
+        assert composition._density(grey.material_tint(), _colors(grey, composition._GROUP),
+                                    composition._GROUP) <= PANEL_MOST_DENSITY + .01, theme.name
+
+
+def _at(theme, opacity):
+    return composition._project_composition(theme, opacity)[0]
+
+
+def test_clearer_glass_takes_the_cover_away_in_step(clear):
+    """Opacity below zero: all that the cover does fades with it, to nothing at the end, and never grows on the way."""
+    for theme in clear:
+        steps, plain = [_at(theme, opacity) for opacity in (0.0, -.25, -.5, -.75, -1.0)], _with(theme, {composition.PANEL_BACKING: 0.0})
+        for name in ("panel.group.surface", "panel.subsection.surface", "@panel.relief", "@content.veil"):
+            dense = [step[name].a for step in steps]
+            assert dense == sorted(dense, reverse=True), (theme.name, name)
+        assert steps[2]["@panel.relief"].a == pytest.approx(steps[0]["@panel.relief"].a / 2, abs=1)
+        assert steps[-1] == _at(plain, -1.0), theme.name
+        assert steps[2] != _at(plain, -.5), theme.name              # half of it is still there half way
+
+
+def test_a_theme_without_a_cover_gets_none_at_any_opacity():
+    for theme in _themes():
+        if not _covers(theme):
+            plain = _with(theme, {composition.PANEL_BACKING: 0.0})
+            assert _at(theme, -.5) == _at(plain, -.5), theme.name
+
+
+def test_status_words_are_read_on_a_covering_panel_and_keep_their_colour(clear):
+    """The panel is as dark or bright as they were: "Connected" was gone over a bright desktop."""
+    for theme in clear:
+        said = {kind: theme.status_text(kind) for kind in composition.STATUS_TEXT_ROLES}
+        for kind, ink in said.items():
+            assert min(_worst(theme, stack, ink) for stack in (composition._GROUP, composition._SUBSECTION)) >= (
+                PANEL_WORDS_FLOOR - ROUNDING), (theme.name, kind)
+        own = {theme.colors[role] for role in composition.STATUS_TEXT_ROLES.values()}
+        assert len(set(said.values())) == len(own), theme.name
+
+
+def test_the_quiet_words_get_brighter_before_the_panels_get_denser(clear):
+    for theme in clear:
+        said, own = (relative_luminance(colors["text.secondary"]) for colors in (_at(theme, 0.0), theme.colors))
+        assert said > own if composition._is_light_ink(theme.colors["text.primary"]) else said < own, theme.name
+
+
+def test_guided_setup_lays_as_much_under_its_words_as_they_need(clear):
+    stack = (*composition._CONTENT, "@content.veil")
+    veiled = [theme for theme in clear if theme.derived_color("content.veil").a > 51]
+    assert veiled
+    for theme in clear:
+        colors = {**_colors(theme, composition._CONTENT), "@content.veil": theme.derived_color("content.veil")}
+        ink = theme.color("text.secondary")
+        for desktop in (0, 255):
+            surface = composition._surface(theme.material_tint(), colors, stack, desktop)
+            assert contrast_ratio(composite_over(ink, surface), surface) >= PANEL_WORDS_FLOOR - ROUNDING, theme.name
 
 
 def _with(theme, values=None, **colors):
@@ -130,6 +185,9 @@ def test_a_theme_says_how_much_backing_it_takes(clear):
         read = [min(_worst(step, stack, step.color("text.secondary")) for _role, stack, _lead in PANEL_ROLES)
                 for step in steps]
         assert read[0] < min(read[1:]) and read[0] < PANEL_WORDS_FLOOR <= read[2] + ROUNDING, theme.name
+        for role, _stack, _lead in PANEL_ROLES:
+            none, half, whole = (step.color(role).a for step in steps)
+            assert half == pytest.approx((none + whole) / 2, abs=1), (theme.name, role)
         relief = [step.derived_color("panel.relief").a for step in steps]
         assert relief[0] == 0 < relief[1] < relief[2], theme.name
 
@@ -330,3 +388,125 @@ def test_a_covering_panel_wears_its_material_and_no_other_does(qt_app, in_theme,
     in_theme(solid)
     white = panel(QColor(255, 255, 255))
     assert all(white.pixelColor(x, y) == QColor(255, 255, 255) for x in range(0, 300, 7) for y in range(0, 200, 7))
+
+
+def test_on_a_fill_that_is_there_already_the_material_is_as_faint_as_it_would_show_through(qt_app, in_theme, clear):
+    from ui.widgets.material_relief import lay_panel_relief
+
+    in_theme(clear[0])
+    left = []
+    for over in (False, True):
+        image = QImage(300, 200, QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(QColor(255, 255, 255))
+        painter = QPainter(image)
+        lay_panel_relief(painter, QRectF(0, 0, 300, 200), 10.0, over=over)
+        painter.end()
+        left.append(255 - image.pixelColor(260, 170).lightness())
+    assert 0 < left[1] < .6 * left[0]
+
+
+def test_panels_say_that_they_are_panels_and_wear_the_material(qt_app, in_theme, clear, monkeypatch):
+    """A group box is one by its kind; what else carries words says so itself, or they get a strip of their own."""
+    from PySide6.QtWidgets import QPushButton
+
+    from ui import settings_about_tab
+    from ui.widgets import continuous_border, control_shadow
+
+    in_theme(clear[0])
+    laid = []
+    for module in (settings_about_tab, continuous_border, control_shadow):
+        monkeypatch.setattr(module, "lay_panel_relief", lambda *_a, _on=module.__name__, **_k: laid.append(_on))
+    holder = QWidget()
+    card, box, button = settings_about_tab._ContentCard(holder), QGroupBox("Its Title", holder), QPushButton(holder)
+    for panel in (card, box, button):
+        panel.setGeometry(20, 20, 200, 120)
+        assert not control_shadow._stands_on_glass(QLabel("A small line", panel)), type(panel)
+    assert control_shadow._stands_on_glass(QLabel("A small line", holder))
+    holder.resize(300, 200)
+    holder.show()
+    control_shadow.apply_shadows_to_existing(holder)
+    qt_app.processEvents()
+    holder.grab()
+    assert {settings_about_tab.__name__, control_shadow.__name__} <= set(laid)
+    holder.close()
+    holder.deleteLater()
+
+
+def test_the_ring_follows_its_words_their_state_and_the_theme(qt_app, in_theme, clear):
+    light = next(theme for theme in clear if composition._is_light_ink(theme.colors["text.primary"]))
+    in_theme(light)
+    page, _line, tick, *_rest = _page(qt_app)
+    try:
+        def strongest(image):
+            return max(image.pixelColor(x, y).alpha() for y in range(image.height()) for x in range(image.width()))
+
+        first = _drawn(tick)
+        tick.setText("A TICK")                          # as wide a widget, other words
+        other = _drawn(tick)
+        assert other != first
+        tick.setEnabled(False)
+        assert 0 < strongest(_drawn(tick)) < strongest(other)
+        tick.setEnabled(True)
+        in_theme(_with(light, {"text.ring": .5}))
+        qt_app.processEvents()
+        assert 0 < strongest(_drawn(tick)) < strongest(other)
+    finally:
+        page.close()
+        page.deleteLater()
+
+
+def test_the_sidebars_icons_are_ringed_as_strongly_as_its_words(qt_app, in_theme, clear):
+    from ui.widgets import control_shadow
+
+    seen = []
+    for share in (0.0, .1, 1.0):
+        in_theme(_with(clear[0], {"text.ring": share}))
+        holder = QWidget()
+        icon = QLabel("i", holder)
+        icon.setProperty("settingsNavIcon", True)
+        control_shadow.apply_shadows_to_existing(holder)
+        seen.append(icon.graphicsEffect().color())
+        holder.deleteLater()
+    halo = clear[0].derived_color("text.halo")
+    assert seen[0] != seen[1]                                                       # without a ring: the cast shadow
+    assert (seen[2].red(), seen[2].green(), seen[2].blue()) == (halo.r, halo.g, halo.b)
+    assert seen[1].alpha() == pytest.approx(seen[2].alpha() * .1, abs=2)
+
+
+def test_a_line_filled_in_later_has_its_strip_and_a_widget_takes_its_shadow_with_it(qt_app, in_theme, clear):
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    from ui.widgets import control_shadow
+
+    in_theme(clear[0])
+    page = _page(qt_app)[0]
+    try:
+        late = QLabel("", page)
+        late.setStyleSheet("font-size: 11px;")
+        page.layout().addWidget(late)
+        control_shadow.apply_shadows_to_existing(late)
+        qt_app.processEvents()
+        assert _is_empty(_drawn(late))
+        late.setText("Signed in")
+        qt_app.processEvents()
+        assert not _is_empty(_drawn(late))
+
+        def shadows():
+            return len(page.findChildren(control_shadow._TextShadowOverlay))
+
+        there = shadows()
+        late.deleteLater()                              # while Python still knows it
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        page.grab()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        assert shadows() == there - 1
+    finally:
+        page.close()
+        page.deleteLater()
+
+
+def test_the_theme_studio_says_where_backing_and_ring_show():
+    from ui.studio.appearance.parts import ONLY_WHEN
+
+    for value in (composition.PANEL_BACKING, "text.ring"):
+        assert any(f"settings.{value}".endswith(end) and when for end, when in ONLY_WHEN.items()), value

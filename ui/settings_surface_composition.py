@@ -272,7 +272,14 @@ def status_ink(raw, colors, native, kind):
     for desktops in ((255 - pole,), (0, 255)):
         ink = _correct_ink(ink, [(_surface(native, colors, stack, desktop), STATUS_TEXT_FLOOR)
                                  for stack in STATUS_TEXT_STACKS for desktop in desktops])
-    return ink
+    covered = colors[PANEL_RELIEF_ROLE].a / 255         # as far as the panels under them cover for their own words
+    if not covered:
+        return ink
+    most = max(ink.r, ink.g, ink.b, 1)                  # as bright as its colour goes, before it turns pale
+    vivid = Rgba(*(round(channel * 255 / most) for channel in (ink.r, ink.g, ink.b)))
+    raised = _raised(ink, (vivid, _pole(True)) if pole else (_pole(False),),
+                     [_surface(native, colors, stack, desktop) for stack in (_GROUP, _SUBSECTION) for desktop in (0, 255)])
+    return _mixed(ink, raised, covered)
 
 
 BUCKET_RAIL_ROLE = "@bucket.rail"
@@ -505,7 +512,7 @@ PANEL_ROLES = (("panel.group.surface", _GROUP, "text.primary"), ("panel.subsecti
                ("bucket.open.surface", (*_CONTENT, "bucket.open.surface"), "bucket.open.text"))
 #: Every small word on them. Each gets at least as bright as the floor asks on the panel as it is then.
 PANEL_WORDS = ("text.primary", "text.secondary", "text.tertiary", "text.helper", "panel.group.text", "about.blurb.text",
-               "about.hotkeys.text", "bucket.closed.text", "bucket.open.text")
+               "about.hotkeys.text", "bucket.closed.text", "bucket.open.text", "control.checkbox.text")
 #: How much of the material's relief a panel wears (alpha), and what Guided Setup lays under the words on its page.
 PANEL_RELIEF_ROLE, CONTENT_VEIL_ROLE = "@panel.relief", "@content.veil"
 
@@ -513,12 +520,6 @@ PANEL_RELIEF_ROLE, CONTENT_VEIL_ROLE = "@panel.relief", "@content.veil"
 def _leading_side(colors, word):
     """Whether ``word`` is a light one on its panel: as its panel's main words are."""
     return _is_light_ink(colors[word if word.startswith("bucket.") else "text.primary"])
-
-
-def _lifted(ink, light, backing):
-    """The quiet words' ink where a panel covers for them: brighter, or darker in a theme of dark words."""
-    away = 255 if light else 0
-    return Rgba(*(round(channel + (away - channel) * QUIET_WORDS_LIFT * backing) for channel in ink.as_tuple()[:3]), ink.a)
 
 
 def _least_cover(native, colors, stack, fill, ink, light):
@@ -551,35 +552,44 @@ def _uncovered(colors) -> dict[str, Rgba]:
     return {PANEL_RELIEF_ROLE: Rgba(255, 255, 255, 0), CONTENT_VEIL_ROLE: Rgba(pole, pole, pole, 51)}
 
 
+def _mixed(ink, other, share):
+    return Rgba(*(round(a + (b - a) * share) for a, b in zip(ink.as_tuple(), other.as_tuple())))
+
+
+def _raised(ink, targets, surfaces):
+    """``ink`` with the least of each colour in turn at which it holds the floor on every surface."""
+    for target in targets:
+        for step in range(0, 101, 5):
+            raised = Rgba(*_mixed(ink, target, step / 100).as_tuple()[:3], ink.a if step == 0 else 255)
+            if min((contrast_ratio(composite_over(raised, surface), surface) for surface in surfaces),
+                   default=PANEL_WORDS_FLOOR) >= PANEL_WORDS_FLOOR:
+                return raised
+        ink = raised
+    return ink
+
+
+def _pole(light):
+    """What light words are raised to, or dark ones."""
+    return Rgba(255, 255, 255) if light else Rgba(0, 0, 0)
+
+
 def _raise_words(colors, native):
     surfaces = {True: [], False: []}
     for role, stack, lead in PANEL_ROLES:
         if role in colors:
             surfaces[_is_light_ink(colors[lead])] += [_surface(native, colors, stack, desktop) for desktop in (0, 255)]
     for role in PANEL_WORDS:
-        if role not in colors:
-            continue
-        ink, light = colors[role], _leading_side(colors, role)
-        away = 255 if light else 0
-        for step in range(0, 101, 5):
-            brighter = Rgba(*(round(channel + (away - channel) * step / 100) for channel in ink.as_tuple()[:3]),
-                            ink.a if step == 0 else 255)
-            if min((contrast_ratio(composite_over(brighter, surface), surface) for surface in surfaces[light]),
-                   default=PANEL_WORDS_FLOOR) >= PANEL_WORDS_FLOOR:
-                break
-        colors[role] = brighter
+        if role in colors:
+            light = _leading_side(colors, role)
+            colors[role] = _raised(colors[role], (_pole(light),), surfaces[light])
 
 
-def _cover_panels(raw, colors, native, adjustment, backing) -> Rgba | None:
-    """The quiet words' brighter ink where the panels cover for them, else None."""
+def _covered(raw, bare, native) -> dict[str, Rgba]:
+    """``bare`` with panels that cover for their words, and the words that lie on them, as far as they can need it."""
+    colors, covers = dict(bare), False
     main = _leading_side(colors, "text.secondary")
     quiet = colors["text.secondary"]
-    ink = _lifted(quiet, main, backing)
-    colors.update(_uncovered(colors))
-    # Somebody who asks for clearer glass (Opacity below zero) gets it: the cover gives way in step.
-    share, covered = min(1.0, 1.0 + adjustment) * backing, False
-    if backing <= 0.0:
-        return None
+    ink = _mixed(quiet, Rgba(*_pole(main).as_tuple()[:3], quiet.a), QUIET_WORDS_LIFT)
     for role, stack, lead in PANEL_ROLES:
         if role not in raw or colors[role].a == 0:
             continue
@@ -587,24 +597,53 @@ def _cover_panels(raw, colors, native, adjustment, backing) -> Rgba | None:
         # A bucket whose title is of the other side than the page's words covers for its title alone.
         now, then = (quiet, ink) if light == main else (colors[lead], colors[lead])
         if _least_cover(native, colors, stack, before, now, light) != before:
-            after = _least_cover(native, colors, stack, before, then, light)
-            covered = True
-            colors[role] = Rgba(*(round(b + (a - b) * share) for a, b in zip(after.as_tuple(), before.as_tuple())))
-    if covered:
-        colors[PANEL_RELIEF_ROLE] = Rgba(255, 255, 255, round(255 * backing))
-        panel = colors["panel.group.surface"]
-        page = {**colors, CONTENT_VEIL_ROLE: panel}
-        veil = _least_cover(native, page, (*_CONTENT, CONTENT_VEIL_ROLE), Rgba(panel.r, panel.g, panel.b, 51), ink, main)
-        colors[CONTENT_VEIL_ROLE] = Rgba(veil.r, veil.g, veil.b, round(51 + (veil.a - 51) * share))
-    return ink if covered else None
+            covers = True
+            colors[role] = _least_cover(native, colors, stack, before, then, light)
+    if not covers:
+        return bare
+    colors[PANEL_RELIEF_ROLE] = Rgba(255, 255, 255, 255)
+    panel = colors["panel.group.surface"]
+    colors[CONTENT_VEIL_ROLE] = _least_cover(native, {**colors, CONTENT_VEIL_ROLE: panel}, (*_CONTENT, CONTENT_VEIL_ROLE),
+                                             Rgba(panel.r, panel.g, panel.b, 51), ink, main)
+    _semantic_inks({**raw, "text.secondary": ink}, colors, native)
+    _raise_words(colors, native)
+    return colors
 
 
-def _project_composition(theme, adjustment):
+_last_cover: list = [None, {}]           # a theme and what its cover changes: the Opacity slider asks at every step
+
+
+def _what_the_cover_changes(theme) -> dict[str, tuple[int, ...]]:
+    """Of each colour, how far the whole cover moves it at the theme's own Opacity."""
+    if _last_cover[0] is not theme:
+        bare, native = _project_glass(theme, 0.0)
+        bare.update(_uncovered(bare))
+        _last_cover[:] = theme, {role: tuple(b - a for a, b in zip(bare[role].as_tuple(), color.as_tuple()))
+                                 for role, color in _covered(theme.colors, bare, native).items() if color != bare[role]}
+    return _last_cover[1]
+
+
+def _cover(theme, colors, native, adjustment) -> None:
+    """As much of the cover as the theme takes. Somebody who asks for clearer glass (Opacity below zero) gets it: what the
+    cover does at zero gives way in step, and a theme that has none there gets none."""
+    colors.update(_uncovered(colors))
+    share = theme.values[PANEL_BACKING] * (1.0 + min(0.0, adjustment))
+    if share <= 0.0:
+        return
+    if adjustment >= 0:
+        for role, color in _covered(theme.colors, colors, native).items():
+            colors[role] = _mixed(colors[role], color, share)
+        return
+    for role, moved in _what_the_cover_changes(theme).items():
+        colors[role] = Rgba(*(max(0, min(255, round(channel + by * share)))
+                              for channel, by in zip(colors[role].as_tuple(), moved)))
+
+
+def _project_glass(theme, adjustment):
+    """Every fill as dense as the material and Opacity have it, and the words' inks on them; no panel covers yet."""
     raw = theme.colors
     native_raw = theme.backdrop.native_tint()
     mode = theme.backdrop.mode
-    if mode == "off" and adjustment == 0:
-        return _state_inks(raw, {**raw, **_uncovered(raw)}, native_raw)
     native = native_raw
     light = native_raw is not None and (.2126 * native_raw.r + .7152 * native_raw.g + .0722 * native_raw.b) >= 128
     if native_raw is not None:
@@ -639,10 +678,15 @@ def _project_composition(theme, adjustment):
         alpha = 0.0 if parent_density >= 1.0 else (target - parent_density) / (1.0 - parent_density)
         colors[role] = Rgba(color.r, color.g, color.b, round(255 * max(0.0, min(1.0, alpha))))
     _semantic_inks(raw, colors, native)
-    brighter = _cover_panels(raw, colors, native, adjustment, theme.values[PANEL_BACKING])
-    if brighter is not None:
-        _semantic_inks({**raw, "text.secondary": brighter}, colors, native)
-        _raise_words(colors, native)
+    return colors, native
+
+
+def _project_composition(theme, adjustment):
+    raw = theme.colors
+    if theme.backdrop.mode == "off" and adjustment == 0:
+        return _state_inks(raw, {**raw, **_uncovered(raw)}, theme.backdrop.native_tint())
+    colors, native = _project_glass(theme, adjustment)
+    _cover(theme, colors, native, adjustment)
     if DISABLED_ACTION_TEXT_ROLE in raw and all(layer in raw for stack in DISABLED_ACTION_TEXT_STACKS
                                                  for layer in stack):
         colors[DISABLED_ACTION_TEXT_ROLE] = _correct_ink(
