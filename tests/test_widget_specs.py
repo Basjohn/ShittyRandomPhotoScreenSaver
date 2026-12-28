@@ -165,3 +165,24 @@ def test_the_close_of_settings_renews_the_card_for_what_it_reads(spec):
     table = APPEARANCE_TABLE[f"widgets.{spec.widget_id}"]
     groups = {key: RENEWED_FAMILY_READ for key in spec.read({})} | dict.fromkeys(PLACE_KEYS, GEOMETRY)
     assert {key: table[key] for key in spec.keys} == groups | {spec.switch.key: FAMILY_PRESENCE}
+
+
+def test_the_line_under_the_place_counts_what_the_page_says_before_it_is_stored(tab, store, monkeypatch):
+    """System Stats' card is higher with all five rows than with four, where the GPU can be read."""
+    from rendering.quick.widgets.system_stats import AUTHORED_HEIGHT, EXTRA_ROW_HEIGHT
+    from rendering.widget_descriptors import build_widget_stack_preview_config
+    from ui.widget_stack_predictor import WidgetType, build_widget_estimates
+
+    monkeypatch.setattr("core.gpu_load.driver_present", lambda: True)
+
+    def height():
+        estimates = build_widget_estimates(build_widget_stack_preview_config(tab), defaults=tab._widget_defaults)
+        return next(card.estimated_height for card in estimates if card.widget_type is WidgetType.SYSTEM_STATS)
+
+    page = tab.system_stats_page
+    for control in page.spec.page_controls:
+        if control.key.startswith("show_") or control.key == "enabled":
+            page._fields[control.key].show(True)
+    assert height() == AUTHORED_HEIGHT + EXTRA_ROW_HEIGHT
+    page._fields["show_uptime"].show(False)
+    assert store.get("widgets.system_stats.show_uptime") is True and height() == AUTHORED_HEIGHT

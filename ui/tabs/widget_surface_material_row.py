@@ -15,11 +15,8 @@ from typing import Any
 from PySide6.QtCore import QSignalBlocker
 from PySide6.QtWidgets import QHBoxLayout
 
-from rendering.quick.widgets.surface_material import (
-    INHERIT,
-    SURFACE_MATERIALS,
-    SURFACE_MATERIAL_LABELS,
-    normalize_surface_material,
+from core.settings.surface_materials import (
+    INHERIT, SURFACE_MATERIALS, SURFACE_MATERIAL_LABELS, card_surface_material,
 )
 from ui.widgets import StyledComboBox
 
@@ -49,7 +46,7 @@ def add_surface_material_row(tab: Any, row: QHBoxLayout, section: str) -> Styled
 
 
 def _select(combo: StyledComboBox, value: object) -> None:
-    index = combo.findData(normalize_surface_material(value, allow_inherit=True) or INHERIT)
+    index = combo.findData(card_surface_material(value))
     blocker = QSignalBlocker(combo)
     combo.setCurrentIndex(max(0, index))
     del blocker
@@ -86,8 +83,7 @@ def apply_surface_material_rows(tab: Any, section_results: MutableMapping[str, A
         result = section_results.get(section)
         if section not in loaded or not isinstance(result, MutableMapping):
             continue
-        result["surface_material"] = normalize_surface_material(
-            combo.currentData(), allow_inherit=True) or INHERIT
+        result["surface_material"] = card_surface_material(combo.currentData())
 
 
 __all__ = ["add_surface_material_row", "apply_surface_material_rows", "drop_surface_material_rows",

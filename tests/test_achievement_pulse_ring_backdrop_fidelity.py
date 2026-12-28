@@ -15,7 +15,7 @@ import pytest
 from PySide6.QtCore import QRectF
 from PySide6.QtQuick import QQuickItem
 
-from rendering.quick.widgets.surface_material import SURFACE_MATERIALS
+from core.settings.surface_materials import SURFACE_MATERIALS
 
 pytestmark = pytest.mark.usefixtures("qt_app")
 

@@ -128,7 +128,7 @@ class WidgetThemeSpec:
 
         material = self.surface_material
         if material is not None:
-            from rendering.quick.widgets.surface_material import normalize_surface_material
+            from core.settings.surface_materials import normalize_surface_material
 
             canonical = normalize_surface_material(material)
             if canonical is None:

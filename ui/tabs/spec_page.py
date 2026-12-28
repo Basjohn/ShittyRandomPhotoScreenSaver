@@ -12,13 +12,14 @@ from typing import Any, TYPE_CHECKING
 
 from PySide6.QtCore import SignalInstance
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QCheckBox, QGroupBox, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QGroupBox, QLabel, QSpinBox, QVBoxLayout, QWidget
 
 from core.settings.controls import Choice, FontFamily, Slider, Toggle
-from core.settings.widget_settings import Control, Place, WidgetSettings
+from core.settings.widget_settings import Checks, Control, Folded, Place, WhileOff, WidgetSettings
 from rendering.widget_descriptors import get_widget_position_option_labels
 from ui.tabs.shared_styles import (
-    add_aligned_row, add_font_row, add_pair_row, fit_group_layout, fit_nested_rows, style_group_box,
+    STATUS_LABEL_STYLE, add_aligned_row, add_check_columns, add_font_row, add_pair_row, add_row_note, apply_shared_label_style,
+    build_bucket_toggle, finalize_bucket_body, fit_group_layout, fit_nested_rows, style_group_box,
 )
 from ui.tabs.widget_card_rows import page_around
 from ui.widgets import StyledComboBox, StyledFontComboBox
@@ -77,13 +78,20 @@ class SpecPage:
         self.widget = page_around(group)
         root = fit_group_layout(QVBoxLayout(group))
         root.addWidget(self._add(spec.switch.key, _field(spec.switch)))
+        self._reasons = [self._add_while_off(root, row) for row in spec.while_off]
         self._rows = QWidget()
         rows = fit_nested_rows(QVBoxLayout(self._rows))
+        if any(isinstance(row, Folded) for row in spec.rows):   # headings stand further apart than rows
+            rows.setContentsMargins(0, 0, 0, 8)
+            rows.setSpacing(12)
         for row in spec.rows:
-            self._add_row(rows, row)
+            if isinstance(row, Folded):
+                self._add_folded(rows, row)
+            else:
+                self._add_row(rows, row)
         root.addWidget(self._rows)
         self.load({})
-        self._fields[spec.switch.key].widget.toggled.connect(self._rows.setVisible)
+        self._fields[spec.switch.key].widget.toggled.connect(self._switched)
         for key, field in self._fields.items():
             field.changed.connect(lambda *_said, key=key: self._changed(key))
 
@@ -97,11 +105,41 @@ class SpecPage:
         line.addWidget(self._add(key, field))
         line.addStretch()
 
+    def _add_while_off(self, root: QVBoxLayout, row: WhileOff) -> tuple[QWidget, QLabel]:
+        switch = self._add(row.toggle.key, _field(row.toggle))
+        reason = QLabel(row.reason)
+        apply_shared_label_style(reason, "INFO_LABEL_STYLE")
+        root.addWidget(switch)
+        root.addWidget(reason)
+        return switch, reason
+
+    def _add_folded(self, rows: QVBoxLayout, folded: Folded) -> None:
+        widget_id, tab = self.spec.widget_id, self._tab
+        toggle, body, inner = build_bucket_toggle(
+            rows, folded.title, expanded=tab.get_widget_bucket_state(widget_id, folded.key),
+            on_toggle=lambda is_open: tab.set_widget_bucket_state(widget_id, folded.key, is_open),
+            defer_initial_visibility=True)
+        for row in folded.rows:
+            self._add_row(inner, row)
+        finalize_bucket_body(toggle, body)
+
     def _add_row(self, rows: QVBoxLayout, row) -> None:
         if isinstance(row, Place):
             position_half, display_half = add_pair_row(rows)
             self._add_labelled(position_half, "Position:", "position", self._position())
             self._add_labelled(display_half, "Display:", "monitor", self._monitor())
+            if row.stacks:
+                status = QLabel("")
+                status.setStyleSheet(STATUS_LABEL_STYLE)
+                add_row_note(rows, status)
+                setattr(self._tab, self.spec.stack_status_attr, status)
+        elif isinstance(row, Checks):
+            says = QLabel(row.says)
+            apply_shared_label_style(says, "INFO_LABEL_STYLE")
+            rows.addWidget(says)
+            columns = add_check_columns(rows)
+            for toggle in row.toggles:
+                columns.addWidget(self._add(toggle.key, _field(toggle)))
         elif not isinstance(row, tuple):
             self._add_labelled(rows, row.label, row.key, _field(row))
         elif isinstance(row[0], FontFamily):
@@ -130,14 +168,26 @@ class SpecPage:
         values = self.spec.read(widgets)
         for key, field in self._fields.items():
             field.show(values[key] if key in values else stored.get(key, self._tab._widget_default(widget_id, key)))
-        self._rows.setVisible(values[self.spec.switch.key])
+        self._switched(values[self.spec.switch.key])
         self.changed.clear()
+
+    def _switched(self, on: bool) -> None:
+        self._rows.setVisible(on)
+        for switch, reason in self._reasons:
+            switch.setEnabled(on)
+            reason.setVisible(not on)
+
+    def said(self) -> dict[str, Any]:
+        """What every control says now, stored or not."""
+        return {key: field.said() for key, field in self._fields.items()}
 
     def _changed(self, key: str) -> None:
         if self._tab._loading:
             return
         self.changed[key] = self._fields[key].said()
         self._tab._save_settings()
+        if self.spec.place is not None and self.spec.place.stacks:
+            self._tab._update_stack_status()
 
     def stored(self, values: Mapping[str, Any]) -> None:
         """``values`` are in the store now; what was changed again meanwhile still is not."""

@@ -85,7 +85,7 @@ def test_a_theme_whose_window_and_cards_differ_keeps_a_material_for_each(cards) 
     filter finds it by either material."""
     from dataclasses import replace
 
-    from rendering.quick.widgets.surface_material import SURFACE_MATERIAL_LABELS
+    from core.settings.surface_materials import SURFACE_MATERIAL_LABELS
     from ui.appearance_projection import appearance_from_projections, project_appearance
     from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, NativeBackdropStyle, Rgba
     from ui.theme_semantics import theme_filter_terms

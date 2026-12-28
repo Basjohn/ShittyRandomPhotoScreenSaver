@@ -89,8 +89,9 @@ def _widget_styles(section: str, stored: Mapping[str, Any], defaults: Mapping[st
 
 def _general_styles(widgets: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:
     """(part, value) for what Style Overrides says about every card."""
+    from core.settings.surface_materials import INHERIT, THEME
     from rendering.quick.widgets.surface_material import (
-        INHERIT, THEME, resolve_border_surface_mode, resolve_global_surface_material, resolve_header_surface_mode,
+        resolve_border_surface_mode, resolve_global_surface_material, resolve_header_surface_mode,
         resolve_media_controls_surface_mode,
     )
 
@@ -114,7 +115,7 @@ def _general_styles(widgets: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:
 
 def own_styles(widgets: Mapping[str, Any] | None, ui: Mapping[str, Any] | None) -> dict[str, tuple[OwnStyle, ...]]:
     """Every theme part something of the user's stands over, from the stored ``widgets`` and ``ui`` sections."""
-    from rendering.quick.widgets.surface_material import INHERIT, normalize_surface_material
+    from core.settings.surface_materials import INHERIT, normalize_surface_material
 
     widgets = widgets if isinstance(widgets, Mapping) else {}
     found: dict[str, dict[tuple[str, tuple[str, ...]], list[str] | None]] = {}

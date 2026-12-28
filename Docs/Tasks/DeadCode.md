@@ -91,8 +91,12 @@ below.
      the spec come the page (`ui/tabs/spec_page.py`; the widget's own page file is gone), the values its card reads, the
      note while Edit owns its size, and what the close of Settings renews. A control stores its own key. The page is the
      old one to the pixel.
-  3. [ ] The other pages, one at a time: System Stats next, for it brings the kinds that every page has (buckets, ticks
-     in columns, the surface material, the stack's note); then Media, the small ones, Gmail and Steam last. Each deletes
+  3. [ ] The other pages, one at a time.
+     - [~] System Stats (28 Dec), the old page to the pixel. It brought what most pages have: headings that fold
+       (`Folded`), ticks in columns (`Checks`), the surface material, the line that says what the card runs into
+       (`Place(stacks=True)`), a switch that stays greyed while the widget is off (`WhileOff`).
+     - [ ] Then Media (its bar's surface gets its missing default with it), the small ones, Gmail and Steam last. Each
+           deletes
      its page file and its lines in `engine/settings_live_apply.py`. With the last one go `ui/tabs/page_values.py` and
      the loader and saver fields of `WidgetSettingsSectionDescriptor`.
   4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes

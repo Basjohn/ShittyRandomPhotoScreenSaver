@@ -497,9 +497,6 @@ _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
         "separator_thickness", "show_envelope_icon", "show_header_border", "show_refresh_spiral", "show_sender",
         "show_separators", "show_subject", "show_three_dot_menu", "show_timestamp", "show_unread_count_in_header",
         "sound_file_path", "sound_volume_percent", "width"}),
-    "system_stats": _CARD_SURFACE_LEAVES | _HEADER_LEAVES | {
-        "cpu_accent_color", "preferred_width", "ram_accent_color", "sample_interval_seconds",
-        "show_cpu", "show_gpu", "show_memory", "show_network", "show_uptime"},
     "steam_progress": _CARD_SURFACE_LEAVES | {
         "artwork_shape", "headline_alignment", "headline_truncation_chars", "preferred_height", "preferred_width",
         "show_artwork", "show_refresh_frame", "story_cap"},

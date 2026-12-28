@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from core.settings.widget_settings import SYSTEM_STATS
 from core.settings.defaults_snapshot_builder import build_defaults_snapshot, build_sst_defaults_document  # canonical defaults, in memory
 
 import json
@@ -21,15 +22,8 @@ def test_system_stats_defaults_and_settings_expose_metric_selection() -> None:
         "show_network": True,
         "show_gpu": True,
     }.items() <= defaults.items()
-    settings = _text("ui/tabs/widgets_tab_system_stats.py")
-    for attr in (
-        "system_stats_show_cpu",
-        "system_stats_show_memory",
-        "system_stats_show_uptime",
-        "system_stats_show_network",
-        "system_stats_show_gpu",
-    ):
-        assert attr in settings
+    metrics = {"show_cpu", "show_memory", "show_uptime", "show_network", "show_gpu"}
+    assert metrics <= {control.key for control in SYSTEM_STATS.page_controls}
 
 
 def test_system_stats_uses_shared_content_extent_reflow_contract() -> None:
@@ -69,13 +63,20 @@ def test_widgets_nav_pills_reserve_full_label_width() -> None:
     assert "button.setMinimumWidth(max(70, label_width + 40))" in widgets_tab
 
 
-def test_system_stats_metric_selection_skips_disabled_source_reads() -> None:
-    source = _text("core/system_stats/source.py")
-    services = _text("rendering/widget_runtime_services.py")
-    assert "sample_cpu: bool = True" in source
-    assert 'else ("disabled", None)' in source
-    assert '"sample_network": selected("show_network")' in services
-    assert "WholeSystemCpuRamSource(**metric_selection)" in services
+def test_a_metric_that_is_off_is_not_read() -> None:
+    from rendering.widget_runtime_services import get_runtime_service_spec
+
+    off = {"show_cpu": False, "show_memory": False, "show_uptime": False, "show_network": False, "show_gpu": False}
+    service = get_runtime_service_spec("system_stats").build("system_stats", {"system_stats": {
+        **off, "show_uptime": True, "sample_interval_seconds": 25}})
+    assert service._sample_interval_ms == 25_000
+    source = service._source_factory()
+    try:
+        sample = source.sample()
+        assert (sample.cpu_status, sample.ram_status, sample.network_status) == ("disabled",) * 3
+        assert sample.uptime_status == "ok" and not source._sample_gpu
+    finally:
+        source.close()
 
 
 def test_system_stats_metrics_are_one_editable_stack_with_authored_flipped_children() -> None:

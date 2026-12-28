@@ -21,7 +21,7 @@ from core.settings.widget_family_catalog import (
     get_widget_family_descriptor,
     get_widget_family_descriptors,  # noqa: F401 - compatibility re-export
 )
-from core.settings.widget_settings import SYSTEM_AUDIO_OSD, WidgetSettings
+from core.settings.widget_settings import SYSTEM_AUDIO_OSD, SYSTEM_STATS, WidgetSettings
 from rendering.games_followed_child_roles import FOLLOWED_CHILD_ROLES
 from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM, FEED_CUSTOM_CHILD_ROLES
 from core.feeds.config import CUSTOM_FEED_WIDGET_IDS, FEED_WIDGET_IDS, FEEDS_FAMILY_KEY
@@ -495,34 +495,7 @@ WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...]
             "friend_pulse_name_font_size",
         ),
     ),
-    WidgetSettingsSectionDescriptor(
-        section_id="system_stats",
-        button_label="System Stats",
-        button_attr_name="_btn_system_stats",
-        container_attr_name="_system_stats_container",
-        builder_module="ui.tabs.widgets_tab_system_stats",
-        builder_name="build_system_stats_ui",
-        loader_module="ui.tabs.widgets_tab_system_stats",
-        loader_name="load_system_stats_settings",
-        loader_guard_attrs=("system_stats_enabled",),
-        saver_module="ui.tabs.widgets_tab_system_stats",
-        saver_name="save_system_stats_settings",
-        saver_guard_attrs=("system_stats_enabled",),
-        persisted_widget_keys=("system_stats",),
-        signal_block_attrs=(
-            "system_stats_enabled",
-            "system_stats_position",
-            "system_stats_monitor_combo",
-            "system_stats_font_family",
-            "system_stats_font_size",
-            "system_stats_sample_interval_seconds",
-            "system_stats_show_cpu",
-            "system_stats_show_memory",
-            "system_stats_show_uptime",
-            "system_stats_show_network",
-            "system_stats_show_gpu",
-        ),
-    ),
+    _spec_section(SYSTEM_STATS, button_label="System Stats"),
     _spec_section(SYSTEM_AUDIO_OSD, button_label="Volume OSD"),
     WidgetSettingsSectionDescriptor(
         section_id="defaults",
@@ -703,14 +676,7 @@ WIDGET_CUSTOM_RESIZE_LOCK_DESCRIPTORS: tuple[WidgetCustomResizeLockDescriptor, .
         anchor_attr="friend_pulse_font_size",
     ),
     _spec_resize_lock(SYSTEM_AUDIO_OSD),
-    WidgetCustomResizeLockDescriptor(
-        section_id="system_stats",
-        settings_section_id="system_stats",
-        widget_ids=("system_stats",),
-        position_combo_attrs=("system_stats_position",),
-        control_attrs=("system_stats_font_size",),
-        anchor_attr="system_stats_font_size",
-    ),
+    _spec_resize_lock(SYSTEM_STATS),
 )
 
 
@@ -2588,11 +2554,16 @@ class WidgetStackPreviewDescriptor:
     status_attr_name: str
     position_attr_name: str
     monitor_attr_name: str
-    fields: tuple[WidgetPreviewFieldDescriptor, ...]
+    fields: tuple[WidgetPreviewFieldDescriptor, ...] = ()
     family_enabled_attr_name: str | None = None
+    #: The page of a widget that has a spec says all of its keys itself.
+    page_attr_name: str = ""
 
     def said_by(self, owner: Any) -> Dict[str, Any]:
         """What this widget's page says, where it stands."""
+        if self.page_attr_name:
+            page = getattr(owner, self.page_attr_name, None)
+            return page.said() if page is not None else {}
         said = {field.key: _read_preview_attr(owner, field) for field in self.fields}
         return {key: value for key, value in said.items() if value is not _NOTHING_SAID}
 
@@ -2652,6 +2623,18 @@ WIDGET_DEFAULT_INIT_DESCRIPTORS: tuple[WidgetDefaultInitDescriptor, ...] = (
     WidgetDefaultInitDescriptor("_gmail_boundary_separator_color", "gmail", "boundary_separator_color", "color"),
     WidgetDefaultInitDescriptor("_media_artwork_size", "media", "artwork_size", "int"),
 )
+
+
+def _spec_stack_preview(spec: WidgetSettings) -> WidgetStackPreviewDescriptor:
+    """What the prediction needs of a widget that has a spec and stands in line (``Place.stacks``)."""
+    return WidgetStackPreviewDescriptor(
+        widget_id=spec.widget_id,
+        widget_type_key=spec.widget_id,
+        status_attr_name=spec.stack_status_attr,
+        position_attr_name=spec.control_attr("position"),
+        monitor_attr_name=spec.control_attr("monitor"),
+        page_attr_name=spec.page_attr,
+    )
 
 
 WIDGET_STACK_PREVIEW_DESCRIPTORS: tuple[WidgetStackPreviewDescriptor, ...] = (
@@ -2831,27 +2814,7 @@ WIDGET_STACK_PREVIEW_DESCRIPTORS: tuple[WidgetStackPreviewDescriptor, ...] = (
         ),
         family_enabled_attr_name="steam_enabled",
     ),
-    WidgetStackPreviewDescriptor(
-        widget_id="system_stats",
-        widget_type_key="system_stats",
-        status_attr_name="system_stats_stack_status",
-        position_attr_name="system_stats_position",
-        monitor_attr_name="system_stats_monitor_combo",
-        fields=(
-            WidgetPreviewFieldDescriptor(
-                "enabled", "system_stats_enabled", "checked"
-            ),
-            WidgetPreviewFieldDescriptor(
-                "position", "system_stats_position", "current_text"
-            ),
-            WidgetPreviewFieldDescriptor(
-                "monitor", "system_stats_monitor_combo", "current_text"
-            ),
-            WidgetPreviewFieldDescriptor(
-                "font_size", "system_stats_font_size", "value"
-            ),
-        ),
-    ),
+    _spec_stack_preview(SYSTEM_STATS),
     *(
         WidgetStackPreviewDescriptor(
             widget_id=w,

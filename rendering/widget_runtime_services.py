@@ -109,23 +109,16 @@ def _build_friend_pulse_service(widget_id: str, widgets_config: Mapping[str, Any
 
 
 def _build_system_stats_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
-    from core.settings.default_contract import require_canonical_default
+    from core.settings.widget_settings import SYSTEM_STATS
     from widgets.system_stats_runtime import SystemStatsRuntimeService
 
-    values = _section(widgets_config, "system_stats")
-
-    def stored(name: str) -> Any:
-        return values[name] if name in values else require_canonical_default(f"widgets.system_stats.{name}")
-
-    def selected(name: str) -> bool:
-        return bool(stored(name))
-
+    values = SYSTEM_STATS.read(widgets_config)
     metric_selection = {
-        "sample_cpu": selected("show_cpu"),
-        "sample_memory": selected("show_memory"),
-        "sample_uptime": selected("show_uptime"),
-        "sample_network": selected("show_network"),
-        "sample_gpu": selected("show_gpu"),
+        "sample_cpu": values["show_cpu"],
+        "sample_memory": values["show_memory"],
+        "sample_uptime": values["show_uptime"],
+        "sample_network": values["show_network"],
+        "sample_gpu": values["show_gpu"],
     }
 
     def source_factory():
@@ -135,7 +128,7 @@ def _build_system_stats_service(widget_id: str, widgets_config: Mapping[str, Any
 
     return SystemStatsRuntimeService(
         source_factory=source_factory,
-        sample_interval_seconds=stored("sample_interval_seconds"),
+        sample_interval_seconds=values["sample_interval_seconds"],
     )
 
 

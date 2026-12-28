@@ -187,7 +187,7 @@ class ThemeListWidget(OutlinedListWidget):
 
     def filter_vocabulary(self) -> tuple[str, ...]:
         """Completions for the filter: the tones, materials and colours this list's themes have, then names."""
-        from rendering.quick.widgets.surface_material import SURFACE_MATERIAL_LABELS, SURFACE_MATERIALS
+        from core.settings.surface_materials import SURFACE_MATERIAL_LABELS, SURFACE_MATERIALS
 
         items = sorted((self.item(row) for row in range(self.count())), key=lambda item: item.data(_ORDER_ROLE))
         present = {term for item in items for term in (item.data(FILTER_TERMS_ROLE) or ())}

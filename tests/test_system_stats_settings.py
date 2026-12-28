@@ -8,7 +8,6 @@ from PySide6.QtWidgets import QToolButton
 
 from core.settings.defaults import get_default_settings
 from rendering.quick.widgets.system_stats import AUTHORED_HEIGHT, EXTRA_ROW_HEIGHT
-from rendering.widget_descriptors import collect_widget_section_save_result
 from ui.tabs.widgets_tab import WidgetsTab
 from ui.widget_stack_predictor import WidgetType, build_widget_estimates
 
@@ -18,7 +17,6 @@ def test_system_stats_settings_are_lazy_and_do_not_start_the_sampler(
     settings_manager,
     monkeypatch,
 ) -> None:
-    monkeypatch.delitem(sys.modules, "ui.tabs.widgets_tab_system_stats", raising=False)
     monkeypatch.delitem(sys.modules, "widgets.system_stats_runtime", raising=False)
     tab = WidgetsTab(
         settings_manager,
@@ -27,7 +25,6 @@ def test_system_stats_settings_are_lazy_and_do_not_start_the_sampler(
     )
     try:
         assert not hasattr(tab, "system_stats_enabled")
-        assert "ui.tabs.widgets_tab_system_stats" not in sys.modules
         assert "widgets.system_stats_runtime" not in sys.modules
     finally:
         tab.deleteLater()
@@ -48,7 +45,7 @@ def test_system_stats_settings_roundtrip_preserves_canonical_product_scope(
     try:
         defaults = get_default_settings()["widgets"]["system_stats"]
         assert tab.system_stats_enabled.isChecked() is defaults["enabled"]
-        assert tab._system_stats_controls_container.isHidden() is True
+        assert tab.system_stats_page._rows.isHidden() is True
         # EXACT-VALUE INVARIANT: 10 seconds is the admitted minimum sampler
         # workload/safety bound, not merely today's mutable default.
         assert tab.system_stats_sample_interval_seconds.minimum() == 10
@@ -58,7 +55,7 @@ def test_system_stats_settings_roundtrip_preserves_canonical_product_scope(
         tab.system_stats_enabled.setChecked(True)
         layout_toggle = next(
             toggle
-            for toggle in tab._system_stats_controls_container.findChildren(
+            for toggle in tab.system_stats_page._rows.findChildren(
                 QToolButton
             )
             if toggle.text() == "Layout"
@@ -77,7 +74,7 @@ def test_system_stats_settings_roundtrip_preserves_canonical_product_scope(
         tab.system_stats_show_gpu.setChecked(not defaults["show_gpu"])
         tab.system_stats_show_over_fullscreen.setChecked(True)
 
-        payload = collect_widget_section_save_result(tab, "system_stats")
+        payload = tab.system_stats_page.said()
         assert payload["enabled"] is True
         assert payload["position"] == "Bottom Right"
         assert payload["monitor"] == 2
@@ -103,7 +100,8 @@ def test_the_rows_over_the_fullscreen_visualizer_are_offered_only_with_the_widge
     """Without the widget the switch is there, greyed, and its reason beside it; the choice itself is kept."""
     tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "system_stats"})
     try:
-        switch, reason = tab.system_stats_show_over_fullscreen, tab.system_stats_over_fullscreen_reason
+        ((switch, reason),) = tab.system_stats_page._reasons
+        assert switch is tab.system_stats_show_over_fullscreen
         assert not switch.isChecked() and not switch.isHidden()
         for enabled in (False, True, False):
             tab.system_stats_enabled.setChecked(enabled)
@@ -111,7 +109,7 @@ def test_the_rows_over_the_fullscreen_visualizer_are_offered_only_with_the_widge
             if enabled:
                 switch.setChecked(True)
         assert switch.isChecked()
-        assert collect_widget_section_save_result(tab, "system_stats")["show_over_fullscreen"] is True
+        assert tab.system_stats_page.said()["show_over_fullscreen"] is True
     finally:
         tab.deleteLater()
         qt_app.processEvents()
