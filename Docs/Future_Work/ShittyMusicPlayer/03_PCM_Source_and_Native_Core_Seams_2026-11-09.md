@@ -290,15 +290,15 @@ measured, not promised. One native C++ engine, [built headless first](#mc-native
 our own interface, our own buffering, clock, queue, DSP and event-driven WASAPI shared and exclusive output. Python, in
 the media host, owns library and queue policy, settings and commands; it never feeds audio buffers. No second DSP engine
 for the Visualizer, and the analysis tap never holds playback back.
-- [~] **Output modes** (built [in the core](06_Audio_Core_Design.md#11-both-systems); open: the evidence on a real
-  device and the readout per device): WASAPI shared and **exclusive** (bit-perfect target in compatible bypass,
-  event-driven), selectable output device with hot-unplug recovery, sample rate follows the source in exclusive mode
-  (44.1 / 48 / 88.2 / 96 / 176.4 / 192 kHz) and the device's mix format in shared mode; 16/24/32-bit and float; a
-  measured latency readout per device. **Evidence:** compare native decoder PCM with the exact samples submitted to
-  WASAPI in format-compatible, DSP-bypassed exclusive mode; require bit-exact internal PCM-path equality. Where
-  hardware/driver permits, use a suitable digital-output capture to verify the external path. Ordinary WASAPI loopback
-  captures shared-mode audio and cannot validate exclusive-mode output. Record supported and refused device formats.
-  Linux output is shared only; exclusive is shown as unavailable there, never silently substituted.
+- [~] **Output modes** (built [in the core](06_Audio_Core_Design.md#11-both-systems); shared mode seen on a real device;
+  open: exclusive mode there and the readout per device): WASAPI shared and **exclusive** (bit-perfect target in
+  compatible bypass, event-driven), selectable output device with hot-unplug recovery, sample rate follows the source in
+  exclusive mode (44.1 / 48 / 88.2 / 96 / 176.4 / 192 kHz) and the device's mix format in shared mode; 16/24/32-bit and
+  float; a measured latency readout per device. **Evidence:** compare native decoder PCM with the exact samples
+  submitted to WASAPI in format-compatible, DSP-bypassed exclusive mode; require bit-exact internal PCM-path equality.
+  Where hardware/driver permits, use a suitable digital-output capture to verify the external path. Ordinary WASAPI
+  loopback captures shared-mode audio and cannot validate exclusive-mode output. Record supported and refused device
+  formats. Linux output is shared only; exclusive is shown as unavailable there, never silently substituted.
 - [~] **Gapless playback** (built [in the core](06_Audio_Core_Design.md#from-one-track-to-the-next)): one song goes over
   into the next to the sample, at different rates too, with the encoders' delay and padding honoured; **fade** and
   **crossfade** (0-12 s, equal power) as alternatives; the next track is unpacked ahead. *Open, the host's:* a crossfade

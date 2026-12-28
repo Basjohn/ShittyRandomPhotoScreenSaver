@@ -81,10 +81,9 @@ This page owns the core's shape. Chapter 03 owns what it must be able to do, `Ve
 for sound and drives. Nothing here is a setting or a screen. Accepted by the lead on 23 December 2026, with seven points
 that are worked in; `[~]` until it is built.
 
-**What is built, and what it was seen to do** (28 December, everything played into memory; the judges are formulas and
-decoders that are not ours; scripts and figures in `.artifacts/evidence/media/core_examination/20261228/`). `[~]` until
-the operator accepts it. The [examination](../../../Current_Plan.md#1-order-of-work-strict) goes on: real devices and
-the reading of every part are still to come.
+**What is built, and what it was seen to do** (28 December, played into memory but for the devices; the judges are
+formulas and decoders that are not ours; scripts and figures in `.artifacts/evidence/media/core_examination/20261228/`).
+`[~]` until the operator accepts it. **[23 of its 30 parts](#the-count) are built.**
 
 | What | Built | Seen |
 | --- | --- | --- |
@@ -100,14 +99,26 @@ the reading of every part are still to come.
 | Limiter | [the last stage](#the-limiter) | no sample above full scale. *Between* two samples up to 3 dB more, for sound that is far too loud |
 | Play, pause, seek, volume | as named | a seek is right to the frame; pause and play without a click in 30 ms; the volume rises by 20 dB a second |
 | Visualizers | the [ring](#5-the-ring-for-the-visualizers), half a second ahead, and [what they hear](#what-the-visualizers-hear) | every song at one level, with the equalizer, without the speakers and the volume; one look costs 8 microseconds |
-| Devices | Windows shared and alone, Linux shared, another device, unplugged and lost, [past the PC's effects](#past-the-pcs-sound-effects) | pretended devices, and one [first reading on a real one](#the-operators-listening), shared; [still owed](#owed-on-a-real-device) |
+| Devices | Windows shared and alone, Linux shared, another device, unplugged and lost, [past the PC's effects](#past-the-pcs-sound-effects) | on the operator's PC, shared: past the effects Windows' mixer gets the numbers of the memory, times 1.000000; with them it is 20 dB more for soft sound; no gap in play, pause, seek, mute, the way past the effects and from one device to the other; 30 minutes and 20 songs in a row under load without a gap, the clock true to 0.004 ms. Alone, unplugged and Linux on pretended devices only: [still owed](#owed-on-a-real-device) |
 | Processor and memory | | 0.7 % of one core for a FLAC at 44.1 kHz, 1.2 % for AAC, 3 % for Monkey's Audio at its strongest; 1.7 % with conversion and ten sliders; 6.5 % with 31 sliders, surround on 7.1, bass and Night Mode at once, 8.9 % at 192 kHz. 45 MB with all of that. A song of four minutes is measured in half a second |
 | Host | the [event that wakes Python](#how-python-is-woken), a [small test player](#11-both-systems), `tools/smp_player.py` | |
 
-**What is not built:** the stereo of HE-AAC v2 ([page 07](07_HE_AAC.md#the-order-of-commits), step 8); [Vocal
-Boost](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), of which there is a trial
-only (the test player's curve "Voices" is a setting of the equalizer and lifts everything in the voice's range); the
-[beat map](#a-beat-map-per-song); a file's title, artist and picture (it reads the tags for the loudness only); a
+#### The count
+
+Every part that [chapter 03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) and this page ask of the core, one line
+each, whatever its size (28 December, on the operator's word: "examine it properly"). What belongs to the player around
+it, the queue, the settings, the library, is not in it.
+
+| | Parts |
+| --- | --- |
+| Built and seen to work: 20 | rates, widths and channels; the formats; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; limiter; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; the way past the PC's effects; what the host is told |
+| Built, and not yet seen on a real device: 3 | Windows alone; a device that is unplugged; Linux |
+| Not built: 7 | the stereo of HE-AAC v2; Vocal Boost (a trial); what lies between two samples in the limiter; the beat map; a file's title, artist and picture; reading from the network; a place for effects of the user's own |
+
+**What is not built,** in more words: the stereo of HE-AAC v2 ([page 07](07_HE_AAC.md#the-order-of-commits), step 8);
+[Vocal Boost](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), of which there is a
+trial only (the test player's curve "Voices" is a setting of the equalizer and lifts everything in the voice's range);
+the [beat map](#a-beat-map-per-song); a file's title, artist and picture (it reads the tags for the loudness only); a
 limiter that sees what lies between two samples; reading from the network, which radio needs last of all; DSD, ASIO and
 PipeWire without its Pulse side, which nothing here promises. The player that uses all this, with its queue, settings
 and saved state, is not begun (`smp/` holds the ring's reader). Whoever builds something more begins at [For the next
@@ -1984,15 +1995,14 @@ parts of one song may have unlike channels. A stage that must know what a song h
 Each is one run of its own by the lead, soft and short, with a consent that names it ([the
 rules](Verification.md#0a5a-the-operators-sound-and-drives)); only the one that uses the device alone needs the
 operator's yes to that run. What the operator hears in the [test player](#11-both-systems) is their own use, not one of
-these runs. It was the first real stream all the same (23 December, Windows, shared: "Working well so far"); a first
-loudness was read on [27 December](#the-operators-listening).
+these runs. Done on 28 December, shared: the list of devices, the first minute, the devices' change by command and 30
+minutes under load; what they showed stands [above](#scope-and-status), how in
+`.artifacts/evidence/media/core_examination/20261228/real_device/`.
 
 | Run | About | What it shows |
 | --- | --- | --- |
-| Windows, the list of devices | a second, opens nothing | names, default, headphones or not. The same code runs on GitHub's Windows machine, which has no device to name |
-| Windows, shared | a minute | the first stream; delay and drift that are measured against those that are told |
-| Windows, what happens to a device | three minutes, with the operator's hands | another default, unplugged, pulled out, plugged in again, another format in Windows' settings |
-| Windows, shared, long | 30 minutes | no gap while the machine works, and the clock still at the ear |
+| Windows, what happens to a device | three minutes, with the operator's hands | another default, unplugged (from one device to another and to one that is not there: seen 28 Dec), pulled out, plugged in again, another format in Windows' settings |
+| Windows, shared: when the ear hears it | a cable or a microphone | the delay that is told (49 ms, 59 with the PC's effects, up to 110 when Windows is under load). A recording inside the PC cannot say it: its own time differs by 20 ms from run to run |
 | Windows, alone | a minute, everything else is silent | which formats are taken, the exact numbers, the device given back |
 
 Linux has no row, because [no such machine will ever be here](../../Guardrails.md#hardware-we-never-have). Everything
