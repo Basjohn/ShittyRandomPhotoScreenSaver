@@ -41,6 +41,11 @@ using namespace srpss_module;
 
 namespace {
 
+int backdropHandleCount()
+{
+    return int(backdrops().live.size());
+}
+
 PyObject *process_counters(PyObject *, PyObject *)
 {
     return pyJson(srpss_core::processCountersJson());
@@ -1249,11 +1254,6 @@ PyObject *program_block_pack(PyObject *, PyObject *args)
     facts.insert(QStringLiteral("layout"), layout.toJson());
     facts.insert(QStringLiteral("unfilled"), QJsonArray::fromStringList(block.unfilled()));
     return Py_BuildValue("(y#N)", block.bytes().constData(), Py_ssize_t(block.bytes().size()), pyJson(facts));
-}
-
-int backdropHandleCount()
-{
-    return int(backdrops().live.size());
 }
 
 PyObject *backdrop_levels(PyObject *, PyObject *args)
