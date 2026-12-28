@@ -135,12 +135,17 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   themes and 23 of the 28 Acrylic ones the page's own panel has no cover at all. Decided by the lead on the pictures
   (`.artifacts/evidence/settings/readable/20261228_second/`, "clear_glass"):
   - the tighter, lighter shadow (variant 1) for the window's title, the headings, the titles of groups and the sidebar's
-    words: read over white, not a pixel's difference that one sees over a dark wallpaper. The small words get a softer
-    one than in the picture, where they clot;
-  - no more cover (variant 2) by itself. It reads best, but over a bright wallpaper it turns the page of 55 themes grey,
-    and Opacity under Style Overrides gives it to whoever wants it. It is built if the operator asks for it.
+    words; the window's buttons have it since 28 Dec;
+  - for the small words neither a shadow (they clot, and tick boxes paint their own words) nor more cover behind the
+    whole page (it turns 55 themes grey), but more cover in the *panels* they stand on, until the quiet words hold 3 to
+    1 over any desktop: the page around them stays clear, over a dark wallpaper hardly anything changes. Drawn and shown
+    to the operator on 28 Dec; it is built on their yes.
   Windows' own blur is only imitated in the pictures: look at the real window over a white one before this closes.
   Owner: the lead.
+- [ ] **Going from page to page in Settings writes the settings file every time.** Only to remember the page
+      (`ui.tab_state`, `_save_tab_state_cache` in `ui/settings_dialog.py`): 42 KB by the writer thread, never the GUI
+      thread, so nothing is felt; but it wakes the disk for each click. Cure: it is set in memory as now and saved when
+      Settings closes or hides. Owner: the lead, with [the widgets' save](DeadCode.md#widget-specs).
 - [ ] **The Media bar's surface choice has no default of its own.**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
