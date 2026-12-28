@@ -5,6 +5,11 @@ obsolete 2 November failures for the current acceptance state or spending days u
 work is in [Tasks/Waveform](../Tasks/Waveform.md). This is a record of the operator's latest aesthetic priorities **as
 of 3 November 2026**, subject to later explicit decisions and authorized major redesign.
 
+**What the operator has ordered since overtakes it.** Puddles, stones, the reflection styles (a crisp mirror among
+them), Floor Give and the opt-in Auto-Zoom are asked-for work: never undo or refuse them by this page. What they are:
+[Waveform Ribbon](Waveform_Ribbon.md#folds-cloth-key-light-floor-water-stones-smoke-and-camera). The reference pictures
+and every refusal below still hold.
+
 ## 1. Reference priority (highest first)
 
 1. **Latest operator words**, especially the current 3 November recovery brief and updated allowances. They supersede
@@ -52,7 +57,7 @@ docs/images; don't automatically reintroduce them.
   twitch/horizontal elongation, not the dramatic smooth *vertical* and rotational gestures in the references.
 - The dark wet floor supports the scene sufficiently to be a provisional baseline; its chief immediate objection is
   **repetitive vertical reflection streaks/columns**. Foreground and distance should maintain similar neutral wet
-  concrete character, not bloom into patterned blue patches, glossy mirrored stripes, puddles or new textures.
+  concrete character, not bloom into patterned blue patches or glossy mirrored stripes.
 - The mist/atmosphere direction is now **liked** with local waveform-tinted scattering; not an invitation to re-create
   an older dense-bank mock, blanket black scene, fog cuboid, floating cloud or washed-out glow. Improvements must be
   restrained and actually needed.
@@ -71,26 +76,20 @@ docs/images; don't automatically reintroduce them.
 | Particles | Broad distribution including horizontal spread, higher intense ceiling, independent visible size/light, configurable ~3s soft EoL replacement | Pinned births in one spot, invisible sparse dots, abrupt ID teleport/recreation, no quiet vs peak distinction |
 | Free strands | Existing pretty look, rare birth, 3–5s total life and gentle directional fade, seamless repeat extension | Strobing shimmer, giant forever-strands, pop/abrupt respawn, turning strands into full sheet population |
 | Mist | Dark coherent full-scene night atmosphere, soft local colour tint, sheet displacement, no horizon/box | Obsolete shaped-bank cutout, hard skyward cloud, stripe, heavy haze suppressing ribbon, featureless black void |
-| Floor | Keep neutral consistent wet surface and overall brightness. **One surgical softening of vertical reflected stripes into continuous Gaussian-ish colour mass.** | Days of new flooring, blotchy/patterned texture, hard mirror image, bright wet columns, tone suddenly different near camera |
+| Floor | Keep neutral consistent wet surface and overall brightness. Vertical reflected stripes soften into a continuous Gaussian-ish colour mass. | Blotchy/patterned texture, bright wet columns, tone suddenly different near camera |
 | Contact | Smooth real collision, cautious raised resting height only if necessary | Cropping through floor, hiding damage with camera or an excessive scene raise |
-| Camera | **Perspective-only** real framed 3D, stable camera while audio changes, natural viewing, unlimited continuous edges without visible cut ends | Any authored Orthographic option/parity work, fake screen-space composition, reacting camera pose |
+| Camera | **Perspective-only** real framed 3D, stable camera while audio changes, natural viewing, unlimited continuous edges without visible cut ends | Any authored Orthographic option/parity work, fake screen-space composition, a camera pose that reacts unasked |
 | Presets | Three existing candidates and four supported ribbons, distinctive scenes and strong quiet→hot difference | Silent overwrite of operator content, forcing four ribbons into existing three-card scenes, same washed-out preset recoloured |
 | Studio | Polished in-process Qt Quick, persistent honest preview, contextual visual authoring, canonical save | Old megagrid reskinned, static three-frame preview called live, blanket dual-range sliders, Settings destroyed and rebuilt |
 
-## 4. Floor and mist budget: explicit stop-loss
+## 4. Floor and mist
 
-- **Floor is provisionally accepted once the streak/column artefact is softened.** Preserve the current surface and its
-  overall light level. Only return for definite contact/viewport correctness, a new operator request, or after Waveform
-  and Studio are genuinely accepted and there is spare time/benefit.
-- A possible implementation is reduced anisotropic streak emphasis plus spatially broader/fuzzier aggregated reflection
-  **without losing hue and broad luminance**, but this is *not* a mandate for a new reflection renderer, gaussian shader
-  or expensive blur. Inspect actual current implementation first. One controlled A/B is preferable to a week of
-  speculative material tweaks.
+- Preserve the floor's overall light level. Change the accepted surface only for definite contact/viewport correctness
+  or on the operator's word, and compare with one controlled A/B.
 - Mist is **a good direction**, not a promise of perfection: protect existing light tint, night density, softness and no
   obvious geometric mass while evaluating local clearance and actual reflection/volume performance. Reject improvements
   if they destroy the current positive mood.
-- Colour and reactivity are much higher value than floor polish. Studio is strategically important but should bind after
-  motion semantics stabilize, while shell/visual design can be prototyped independently.
+- Colour and reactivity are much higher value than floor polish.
 
 ## 5. Compare the *music*, not the picture alone
 

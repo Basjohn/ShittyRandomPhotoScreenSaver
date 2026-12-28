@@ -1,7 +1,6 @@
 # Visualizer Studio
 
-The owner reference of the in-process authoring Studio (`ui/studio/`): what is true in the source now. Open work (mock
-parity, hardware window checks, further adapters) is in [Waveform](../Tasks/Waveform.md) 7.1.
+The owner reference of the in-process authoring Studio (`ui/studio/`): what is true in the source now.
 
 - **The viewport draws through the native route** (`ui/studio/native_viewport.py`). Rejected: the production
   `VisualizerRenderItem` (it needs forged runtime identities and card presentation for a surface that is no runtime) and
@@ -35,7 +34,7 @@ No test opens or depends on any real preset, also not a new demonstration one (o
 | `ui/studio/registry.py` | `mode_id -> "module:Factory"` registrations; `has_studio`, `studio_modes`, `create_adapter`. Adapters import lazily, so an unopened Studio loads no mode code. The registry is the membership authority: docs and tests say "every registered Studio adapter", never a count. |
 | `ui/studio/adapter.py` | The adapter contract: `StudioModeAdapter`, `StudioEvaluator` protocol, `StudioCapabilities`, `StudioFixture` (kinds `REFERENCE`, `SYNTHETIC`, `RECORDED`), `StudioFraming` + `fill_extent`, `StudioNavigation` / `NavAxis`, `StudioPreview`. |
 | `ui/studio/technical.py` | A mode's technical (audio-analysis) controls as Studio properties with Settings' own keys, ranges, choices, labels and coercion; adapters call it instead of copying them. |
-| `ui/studio/schema.py` | Typed, mode-supplied property schema: instruments (`SCALAR`, `COUNT`, `SWITCH`, `CHOICE`, `RANGE`, `COLOUR`, `GRADIENT`, `SHAPE` with its `ShapeSpec`), workspaces/columns, scene objects, response tuner, starting-point presets, lifecycle timelines and rendered cards. `admit` is the mode's canonical validator; the framework stores no defaults. Also the one spec-to-Studio translator, `spec_properties` (§3 "Spec controls"), with its rule helpers (`control_condition`: a registry control's `when` as Studio terms; `control_available`, `control_label`, `control_tooltip`, `slider_decimals`, `choice_entries`, `control_bucket`) and `place_groups`. |
+| `ui/studio/schema.py` | Typed, mode-supplied property schema: instruments (`SCALAR`, `COUNT`, `SWITCH`, `CHOICE`, `RANGE`, `COLOUR`, `GRADIENT`, `SHAPE` with its `ShapeSpec`), workspaces/columns, scene objects, response tuner, starting-point presets, lifecycle timelines and rendered cards. `admit` is the mode's canonical validator; the framework stores no defaults. Also the one spec-to-Studio translator, `spec_properties` (§3 "Spec controls"), with its rule helpers (`control_condition`: a registry control's `when` as Studio terms; `control_available`, `control_label`, `control_tooltip`, `slider_display`, `choice_entries`, `control_bucket`) and `place_groups`. |
 | `ui/studio/pages.py` | The one table a mode writes for its tabs, panels, groups and row order (`Page`, `Panel`, `Group`, read by `Layout`). |
 | `ui/studio/session.py` | `StudioEditSession`: hydrate from the canonical store, preview vs committed values, one commit per gesture, undo/redo/dirty. The store answers each commit with its canonical post-save snapshot. No Qt, no mode knowledge. |
 | `ui/studio/editor_controller.py` | `EditorController`: the life of one Studio window whatever it edits (single active instance, open → present → reveal → retire). Shared with the Theme Studio; a subclass builds the session and bridge and stops its own work. |
@@ -229,21 +228,13 @@ never takes the live preview's arena or history, and a replay starts the stream 
     moves from the low handle to the high one; each end has its exact entry, which `revealProperty(id, endpoint)`
     focuses. The row is one line like a slider row (16 Dec); only in a column too narrow for that (the Response
     Editor's) has the label its own line, and the track the whole row. The tooltip ends with "Left handle: quiet music ·
-    right handle: loud music." It replaced the Quiet | Peak selector, one slider with the other end as a ghost marker
-    (now both handles show), whose per-row endpoint meanings no spec or adapter ever set (the fields are deleted);
-    retired 12 Dec, operator: the two-handle slider is its successor. A range row edits only a spec `Range`, a genuine
-    quiet-to-loud pair; no scalar, Choice or colour ever becomes a range (operator, 12 Dec: "Yeah Blanket is a dumb
-    idea, it is where it matters and in studio that is generally quiet->loud").
+    right handle: loud music." A range row edits only a spec `Range`, a genuine quiet-to-loud pair; no scalar, Choice or
+    colour ever becomes a range (operator, 12 Dec: "Yeah Blanket is a dumb idea, it is where it matters and in studio
+    that is generally quiet->loud").
   - *Choice*: shows Settings' labels (else the choices) and always names the stored values (an indexed choice's
     position), so the bridge refuses a value that is no choice.
 
-  Before 12 Dec each adapter carried its own copy of the loop and they had drifted (Oscilloscope raised on an unplaced
-  control, the others skipped it or defaulted its workspace; three label fallbacks, two tooltip rules, four decimals
-  rules, three choice encodings). The translation kept every row; it changed exactly: Bubble's Collision Filter gains
-  its checkbox words as tooltip; Neon Lake's Horizon Thickness shows one decimal (Settings' own, its stored step)
-  instead of two; thirteen plain choice rows (Extruded Bubble 5, Sphere 3, Waveform 5) name stored values equal to
-  their labels. Evidence: `.artifacts/evidence/studio/translator/` (`before/`, `after/`, `diff_report.md`, the
-  dump and diff scripts); `tests/test_studio_spec_translator.py`.
+  Tests: `tests/test_studio_spec_translator.py`.
 - **Truthful evaluator.** `evaluate(time, values, exact=...)` returns an immutable frame from the mode's production
   logical owner (its own instance; never the desktop visualizer's runtime, history, engine or GL objects). Identical
   fixture, values and time give an identical frame; `exact=False` may approximate during a live gesture, and the gesture
@@ -271,56 +262,37 @@ never takes the live preview's arena or history, and a replay starts the stream 
   `ANALYSED_LIMIT` kept, keyed by the clip and its analysis values); no adapter keeps its own cache. Each Audio Analysis
   edit is a new key (about 0.66 MB per Extruded Bubble entry), so an unbounded cache grew for the process.
   `tests/test_studio_clip_cache_and_parse.py`.
-- **Studio clips are seamless loops (6 Nov).** The three shipped clips are not 12 s windows that restart: each is a loop
-  (12.6-13.2 s, 0.86-1.01 MB, 2.74 MB in all) whose first frame follows its last as the recording's own next moment, and
-  the Studio plays on through the wrap instead of restarting. There is no audio playback in the Studio: a clip is the
-  capture stream and lanes the analysis and every mode's logic are fed, so "the sound jumps" was the analysis input and
-  the preview's simulation state jumping at `t = 0`. Three parts, each owned once. *Loop points*
-  (`tools/studio_clip_loop.py`, run by `tools/build_studio_clips.py`): the start and the period are searched inside a
-  span the clip is for (period 12-16 s) for the pair whose lead-ins match best (onset-envelope correlation, level,
-  log-spectrum, and, where the recording has a reliable groove, the beat grid's phase, 15 ms at most); a steady groove
-  gives a whole number of beats (Human 12.80 s = 32 beats of 0.400 s, Growing Pains 12.63 s = 20 of 0.631 s). *Baked
-  seam*: the last second is an equal-power crossfade (`cos`/`sin`, level-matched to the equal-power target so alike
-  sources do not bump 3 dB) of the source just before the end into the source just before the start, so the loop's next
-  sample is the source's own next sample; the capture stream is periodic and every frame's history (the first frames'
-  too) is read from it; the lanes are mixed with the same weights and the discrete onsets follow the louder source. The
-  loop (frames, period, crossfade, source times, what the bake measured) is in the clip's header and `clips.json`
-  (`loop`). *Played on through the wrap* (`ui/studio/clip_loop.py`): the transport counts passes (`cycles`, `unrolled`);
-  the controller hands a loop fixture (`StudioFixture.loop`) the unrolled time (`StudioTransport.evaluation_time`);
-  every evaluator (Bubble, Sphere, Extruded Bubble, Waveform, the engine-answer modes) steps its production logic on
-  over the clip's ticks again, shifted whole periods (`shifted` on each `RecordedInputs`: times, onset serials and, for
-  recorded engine answers, the onset query's `after_serial` argument), so no state resets. A later pass's tick is built
-  when it is first read: building the whole next pass at the wrap took 11 ms, over the frame budget, and every loop
-  stood still for two frames (16 Dec; only the pictures across the wrap showed it, the state did not). A rewind to the
-  start (an edit, a seek, new answers) re-anchors to the start of the pass the instant is in, so it replays what it
-  always replayed, never every pass played; `ExactReplay` drops checkpoints older than two passes and returns the
-  re-anchored time, so a budgeted replay converges across a wrap exactly as before. *Primed workers*: a worker replays
-  the loop's last 2 s (`PREROLL_S`) before the clip and the record keeps those ticks before the clip's origin (`Cycles`
-  plays them once, as the first pass's head), so the Studio's history at the clip's start is the production replay's and
-  a running loop's, and the engine's lanes at the start are a running loop's, not a cold start (measured: without it the
-  first second of Bubble's overall lane sat at 0.008-0.014 against 0.33-0.45 steady; with 1 s of lead-in the lanes equal
-  the converged third pass of an unbroken run, 2 s is the margin, +0.4 s of worker time on ~3.3 s, about +12%). A native
-  recording, or a clip cut short by `seconds`, is not a loop and behaves as before. Why not 30 s clips: the best seam a
-  22-30 s loop offers gains at most 0.05 of onset correlation over a 12-16 s one on the same recordings (Human .87 ->
-  .92, Growing Pains .66 -> .68; Rag Doll gets worse, .47 -> .34), while size and a re-analysis grow with the length.
-  Measured (`tools/studio_clip_length_cost.py`, 6 Nov, other agents' load on the machine, one run each): a 30 s window
-  is 1.99-2.42 MB against the loops' 0.86-1.01 MB, and a worker takes 1.9-2.2x as long (the loops' time includes the 2 s
-  lead-in): Bubble 6.5-9.1 s -> 12.9-13.8 s, Extruded Bubble 3.7-4.2 -> 8.0-8.8 s, Waveform 6.0-6.4 -> 11.8-12.7 s,
-  Sphere 2.6-2.8 -> 5.3-5.7 s, Spectrum 2.9-3.1 -> 5.9-6.1 s. Seam, measured
-  (`.artifacts/evidence/studio/clip_loop/20261106_clip_loop/`): the loop's last 5 ms are the source's own to -37 / -46 /
-  -57 dB (Human / Growing Pains / Rag Doll), the sample step across the join equals the source's own step, the crossfade
-  holds the equal-power level within 0.23 dB, the 20 ms RMS changes 0.1-0.23 dB across the seam (the music's own 95th
-  percentile is 4-8 dB), no spectral-flux burst follows it, and the beat grid steps -25 / -47 / -85 ms against the
-  loops' own 95th percentile of 65 / 302 / 94 ms (Rag Doll has no steady beat; Growing Pains' triple hit wanders). The
-  two sources the crossfade blends sit 0.6 ms (Growing Pains), 12 ms (Rag Doll) and 33 ms (Human, a weak groove) apart
-  on the beat grid. The picture: at the wrap the frame-to-frame step of each mode's state (Growing Pains) is 0.06-1.8
-  against ordinary 95th percentiles of 0.09-71, and the old restart at zero is 21-299 times larger for eight of the nine
-  recorded-input modes (Bubble 29x, Sphere 73x, Extruded Bubble 299x, Waveform 48x, Spectrum 225x, Extruded Spectrum
-  229x, DevCurve 21x, Neon Lake 167x). Oscilloscope's carried beam state (afterglow, ghosts, flare, drive, tone) settles
-  inside the lead-in, so a restart no longer moves it (its jump was the trace, which the baked audio now keeps
-  continuous); DevCurve's travelling highlights respawn when their own travel ends and are left out of the step.
-  Evidence: `tools/studio_clip_loop_report.py` (audio seam), `tools/studio_clip_loop_wrap.py` (the picture at the wrap
-  for all nine Studios with recorded inputs), `tests/test_studio_clip_loop.py`.
+- **Studio clips are seamless loops.** Each shipped clip is a loop whose first frame follows its last as the recording's
+  own next moment, and the Studio plays on through the wrap instead of restarting. There is no audio playback in the
+  Studio: a clip is the capture stream and lanes the analysis and every mode's logic are fed. A clip that restarts makes
+  the analysis input and the preview's simulation state jump at `t = 0`. Three parts, each owned once:
+  - *Loop points* (`tools/studio_clip_loop.py`, run by `tools/build_studio_clips.py`): the start and the period are
+    searched inside a span the clip is for (period 12-16 s) for the pair whose lead-ins match best (onset-envelope
+    correlation, level, log-spectrum, and, where the recording has a reliable groove, the beat grid's phase, 15 ms at
+    most); a steady groove gives a whole number of beats. Longer clips are not worth it: a 22-30 s loop has no clearly
+    better seam, while its size and a re-analysis about double.
+  - *Baked seam:* the last second is an equal-power crossfade (`cos`/`sin`, level-matched to the equal-power target so
+    alike sources do not bump 3 dB) of the source just before the end into the source just before the start, so the
+    loop's next sample is the source's own next sample; the capture stream is periodic and every frame's history (the
+    first frames' too) is read from it; the lanes are mixed with the same weights and the discrete onsets follow the
+    louder source. The loop (frames, period, crossfade, source times, what the bake measured) is in the clip's header
+    and `clips.json` (`loop`).
+  - *Played on through the wrap* (`ui/studio/clip_loop.py`): the transport counts passes (`cycles`, `unrolled`); the
+    controller hands a loop fixture (`StudioFixture.loop`) the unrolled time (`StudioTransport.evaluation_time`); every
+    evaluator (Bubble, Sphere, Extruded Bubble, Waveform, the engine-answer modes) steps its production logic on over
+    the clip's ticks again, shifted whole periods (`shifted` on each `RecordedInputs`: times, onset serials and, for
+    recorded engine answers, the onset query's `after_serial` argument), so no state resets. A later pass's tick is
+    built when it is first read: building the whole next pass at the wrap goes over the frame budget and the loop stands
+    still. A rewind to the start (an edit, a seek, new answers) re-anchors to the start of the pass the instant is in,
+    never replaying every pass played; `ExactReplay` drops checkpoints older than two passes and returns the re-anchored
+    time, so a budgeted replay converges across a wrap too.
+
+  *Primed workers:* a worker replays the loop's last 2 s (`PREROLL_S`) before the clip and the record keeps those ticks
+  before the clip's origin (`Cycles` plays them once, as the first pass's head), so the Studio's history at the clip's
+  start is the production replay's and a running loop's, never a cold start (1 s already converges the lanes; 2 s is the
+  margin). A native recording, or a clip cut short by `seconds`, is not a loop and restarts. Checks:
+  `tools/studio_clip_loop_report.py` (the audio seam), `tools/studio_clip_loop_wrap.py` (the picture at the wrap),
+  `tools/studio_clip_length_cost.py`, `tests/test_studio_clip_loop.py`.
 - **Recorded engine answers (engine-processed modes).** A mode whose step consumes the engine's *own processing* (the
   Spectrum family, Spectrum, Extruded Spectrum and Neon Lake: `consume_engine_bars` ticks the engine and reads its
   smoothed, shape-processed bars, all on the process clock; Neon Lake's capture also reads the transient bus's onsets,
@@ -348,17 +320,13 @@ never takes the live preview's arena or history, and a replay starts the stream 
   DevCurve's accents). Its frames equal the production replay on re-analysed lanes tick for tick
   (`tests/test_studio_audio_analysis_response.py`, with the old recorded-lanes path as the negative control). Scale
   caveat: one analysis block per 11 ms tick, where live analyses every capture callback, so absolute levels approximate.
-  Worker cost (6 Nov, the three shipped 12 s clips, frozen settings, best of two, Ryzen 9 5900X at ~12% load; recorded
-  lanes -> production lanes): DevCurve 9.9 -> 11.0 s (+11%), Oscilloscope 3.8 -> 5.1 s (+35%), Neon Lake 5.8 -> 8.2 s
-  (+41%), Bubble 10.1 -> 12.3 s (+22%), Extruded Bubble 4.2 -> 5.2 s (+25%), Sphere 2.0 -> 3.9 s (+100%, about 1.3 s a
-  clip). A re-analysis runs once per release. DevCurve normalises its body to the song, so Sensitivity / floor / Gain
-  move its picture only subtly, as live (evidence
-  `.artifacts/evidence/studio/completion/20261106_completion/audio_analysis/`). Synthetic fixtures of such a mode are
-  generated *audio* through the same worker, so engine-owned edits stay truthful for them too; each synthetic frame
-  carries what a recording carries: its audio's analysis spectrum (the live engine's band math), the score's hits as the
-  transient bus's onsets, and the loudness on the real-music scale (`PassageIntensity`), with presence against its own 6
-  s running level. The store's 3D Detail tier (`scene3d_detail`) and, for a reflecting mode, the environment photograph
-  reach the presentation as production hands them (both the worker's in-process replay and the Studio).
+  A re-analysis runs once per release. DevCurve normalises its body to the song, so Sensitivity / floor / Gain move its
+  picture only subtly, as live. Synthetic fixtures of such a mode are generated *audio* through the same worker, so
+  engine-owned edits stay truthful for them too; each synthetic frame carries what a recording carries: its audio's
+  analysis spectrum (the live engine's band math), the score's hits as the transient bus's onsets, and the loudness on
+  the real-music scale (`PassageIntensity`), with presence against its own 6 s running level. The store's 3D Detail tier
+  (`scene3d_detail`) and, for a reflecting mode, the environment photograph reach the presentation as production hands
+  them (both the worker's in-process replay and the Studio).
 - **A mode with its own logical step (DevCurve).** DevCurve's tick runs its descriptor hook
   (`tick_pipeline.dispatch_devcurve_field`) on the engine's live answers (pre-AGC control lanes, transient lanes,
   musical level and intensity, the source frame), so it uses the same recorded engine answers: the worker records
@@ -426,42 +394,32 @@ never takes the live preview's arena or history, and a replay starts the stream 
   logical state, then applies the current configuration, so seeking or undoing cannot restore an older material.
   A presentation edit during convergence re-presents the held ready snapshot without replacing the advancing
   logical state; the exact replay continues under the same production controls.
-- **Bubble, Sphere and Extruded Bubble replay a paused edit under the frame budget (19 Dec).** Their evaluators are
-  `ExactReplay`s (no longer bare `PassRestart`s): an edit made while paused replays from the fixture start over several
-  evaluations within `EVALUATION_BUDGET_S` (`converging`), and the replay it lands is the same exact replay the old
-  one-evaluation route gave (equal digest). What shows meanwhile: Extruded Bubble shows the edit on the first frame (the
-  step re-published with dt = 0), then that frame stays until the replay lands; Bubble and Sphere keep the frame shown
-  (their change shows from the next tick, so there is nothing to show before the replay) and the edit appears when it
-  lands. They set `CHECKPOINTS = False` (their runtimes hold no capturable step state, so every replay starts at the
-  fixture start) and Bubble and Sphere `RESTEPS = False`. A first-ever history (a fixture just selected, nothing shown)
-  still replays in one evaluation. A gesture during a converging replay, a second edit during one (the frame shown
-  stays; the new replay starts at once) and a seek with an edit stay within the budget and never show an earlier
-  instant. While playing, the transport still waits for a converging replay (`controller.on_frame`): that wait is what
-  lets a history slower than real time catch up (letting the transport run on left the preview frozen). Bubble's
-  `restyle` re-presents the held frame with the new render parameters and its `measurements` read the frame shown, while
-  converging. Measured 6 s into Human, paused edit, hidden, one logical control (`tools/studio_paused_edit_replay.py`,
-  evidence `.artifacts/evidence/studio/paused_edit/20261219_budget/`; the "before" is the same code without a budget,
-  one evaluation replaying everything, not a build of the old code):
-
-  | Mode | Without a budget: longest GUI block = total | 8 ms budget: longest block / total / evaluations |
-  | --- | --- | --- |
-  | Bubble | 934 ms | 17.3 ms / 968 ms / 111 |
-  | Sphere | 179 ms | 16.7 ms / 178 ms / 20 |
-  | Extruded Bubble | 144 ms | 8.6 ms / 142 ms / 19 |
-
-  The longest block of Bubble and Sphere is the first evaluation, which builds the new controller. Proof:
-  `tests/test_studio_paused_edit_budget.py` (with its mutation controls), `tests/test_waveform_studio_replay_budget.py`.
-- **An edit while playing plays on (16 Dec, `exact_replay.PassRestart`).** The exact history at a moving instant exists
-  only by replaying from the pass start. Chasing it froze the preview until the loop wrapped (7 Nov), and restarting the
-  pass instead still froze it for the clip's lead-in and threw the music back to the start (Waveform's Pulse Speed, 12
-  Dec: about 2 s). So while playing (`set_playing`, no live gesture), a click, a typed value, undo or a drag's release
-  is applied to the running history, as the saver applies a changed setting, and the history runs on (`_plays_on`): the
-  next frame shows it, the music never jumps (Pulse Speed at 4K on Display 1, playing: 94 ms over 2 frames, no gap;
-  `.artifacts/evidence/studio/harness/20261216_pulse_playing/`). Such a history is *carried*: it ran under other values
-  before the edit, so it records no checkpoints. Pausing keeps it on screen. A paused edit, a jump of more than
-  `RESTART_BACKLOG_S` (a seek, playing or paused) or a step back replaces it with the exact one. An undo many passes
-  later replays the pass on screen, never every pass since the edit. Every Studio evaluator follows the rule, for the
-  audio analysis controls too (Bubble's reached the preview only through an exact replay).
+- **Bubble, Sphere and Extruded Bubble replay a paused edit under the frame budget.** Their evaluators are
+  `ExactReplay`s: an edit made while paused replays from the fixture start over several evaluations within
+  `EVALUATION_BUDGET_S` (`converging`), and the replay it lands is the one a single evaluation would give (equal
+  digest). What shows meanwhile: Extruded Bubble shows the edit on the first frame (the step re-published with dt = 0),
+  then that frame stays until the replay lands; Bubble and Sphere keep the frame shown (their change shows from the next
+  tick, so there is nothing to show before the replay) and the edit appears when it lands. They set
+  `CHECKPOINTS = False` (their runtimes hold no capturable step state, so every replay starts at the fixture start) and
+  Bubble and Sphere `RESTEPS = False`. A first-ever history (a fixture just selected, nothing shown) still replays in
+  one evaluation. A gesture during a converging replay, a second edit during one (the frame shown stays; the new replay
+  starts at once) and a seek with an edit stay within the budget and never show an earlier instant. While playing, the
+  transport still waits for a converging replay (`controller.on_frame`): that wait is what lets a history slower than
+  real time catch up (letting the transport run on left the preview frozen). Bubble's `restyle` re-presents the held
+  frame with the new render parameters and its `measurements` read the frame shown, while converging. The longest block
+  of Bubble and Sphere is the first evaluation, which builds the new controller. Measure with
+  `tools/studio_paused_edit_replay.py`. Proof: `tests/test_studio_paused_edit_budget.py` (with its mutation controls),
+  `tests/test_waveform_studio_replay_budget.py`.
+- **An edit while playing plays on (`exact_replay.PassRestart`).** The exact history at a moving instant exists only by
+  replaying from the pass start. Chasing it freezes the preview until the loop wraps, and restarting the pass freezes it
+  for the clip's lead-in and throws the music back to the start. So while playing (`set_playing`, no live gesture), a
+  click, a typed value, undo or a drag's release is applied to the running history, as the saver applies a changed
+  setting, and the history runs on (`_plays_on`): the next frame shows it, the music never jumps. Such a history is
+  *carried*: it ran under other values before the edit, so it records no checkpoints. Pausing keeps it on screen. A
+  paused edit, a jump of more than `RESTART_BACKLOG_S` (a seek, playing or paused) or a step back replaces it with the
+  exact one. An undo many passes later replays the pass on screen, never every pass since the edit. Every Studio
+  evaluator follows the rule, for the audio analysis controls too (Bubble's reached the preview only through an exact
+  replay).
 - **New inputs while playing restart the pass.** New answers, a re-analysed clip or a new extent have no history to run
   on from. A replay of more than `RESTART_BACKLOG_S` goes to the start of the pass; the controller takes the restart
   (`take_restart`) and puts the transport there (`StudioTransport.restart_pass`). While any exact replay converges, the
@@ -514,14 +472,9 @@ never takes the live preview's arena or history, and a replay starts the stream 
   preview per frame; release commits once (one save, one undo entry, "Paint Terrain (<mode>)"); Esc drops the stroke.
   During a stroke points are picked on the ground as it was when it began. `tests/test_visualizer_studio_parity.py`
   proves the pick against the production camera, the coalesced stroke, its save through Settings' owners, reload and
-  Undo; `tools/waveform_studio_capture.py --brush` renders a stroke (evidence
-  `.artifacts/evidence/studio/completion/20261106_completion/brush/`). **Radius** is a size on the ground, a share of
+  Undo; `tools/waveform_studio_capture.py --brush` renders a stroke. **Radius** is a size on the ground, a share of
   the basin's side (`heightfield_brush.RADIUS_RANGE`), the same wherever the brush paints and however far the grid
-  reaches (until 11 Nov it was a share of the grid, so an extended grid had a larger brush). Rescaled 12 Nov: the old
-  default covered 0.21 of the basin on Presets 1 and 2 (their grid is 1.75 basins a side) and 0.12 on Preset 3; one
-  ground size now serves all three, so the default (`RADIUS_DEFAULT` 0.16) sits between them (0.76x and 1.33x) and the
-  range (0.03..0.6) keeps the old finest brush and Presets 1 and 2's old largest. The panel's Radius row reads that
-  range from `brushState.radius_range` (it kept its own copy before). **Land past the stored grid (11 Nov, 1B.5).** A
+  reaches. The panel's Radius row reads that range from `brushState.radius_range`. **Land past the stored grid.** A
   target may give `BrushTarget.grow` / `reachable` / `refusal` (Neon Lake: all the land the scene draws). `pick` then
   returns the ground point anywhere (outside 0..1 past the grid); when the brush would reach past the record's edge
   `StudioBrush._placed` asks the target for the record grown under it (`neon_terrain_extent.grow_heightfield`, whole
@@ -539,8 +492,7 @@ never takes the live preview's arena or history, and a replay starts the stream 
   A property whose `enabled_when` terms (the registry's, the same shape) do not all hold stays shown with its value
   but is greyed out and takes no input; hovering it says what it waits for ("Works while Auto-Zoom is Follow Loudness
   or Follow Pulse."). `condition_waiting` is the one evaluation behind the bridge's `conditionWaiting`, for every
-  Studio: an adapter that builds its own row from `common` passes `enabled_when` on. From the Settings bodies' move
-  into the Studios until 17 Dec 2026 nothing read these terms, so no dependent row was greyed anywhere.
+  Studio: an adapter that builds its own row from `common` passes `enabled_when` on.
 - **Shape instrument (`SHAPE`, 11 Nov; operator: "converted music visual shape editing controls into sliders.
   That is a design regression").** A node curve with frequency lanes is edited on one canvas, never as rows of
   sliders. One instrument serves every such shape: Spectrum's and Extruded Spectrum's silhouette, Neon Lake's
@@ -621,23 +573,20 @@ never takes the live preview's arena or history, and a replay starts the stream 
   world. An empty tuple fills the viewport with no letterbox.
 - **Navigation and camera saving.** `navigation()` maps orbit/zoom/dolly/pan onto the mode's own camera values. Preview
   navigation passes through the existing schema admission, so the displayed lens is a value the camera can save exactly.
-  Save Camera is the one button that saves a view, and it saves every axis the mode navigates (the toolbar's second
-  button, Keep View, saved only the lens and went on 16 Dec). `saved_with_camera_policy` keys are also saved as a
-  gesture ends when the store's camera policy allows; anything else is a preview until Save Camera. One rule for every
-  mode's live view pose (the descriptor's `view_orbit_settings`, turn and tilt): its rows are view-pose rows and the
-  mode navigates it (framed modes through `framed.camera_navigation`, free-orbit modes, Sphere and Extruded Spectrum,
-  through `framed.orbit_navigation`). A view the gesture did not save holds for the session; the Studio's notice and
-  help say that Save Camera keeps it (`StudioController.view_save_hint`; `tests/test_studio_view_save_notice.py`, with
-  the whole view's round trip in every mode). Until 11 Nov Sphere's turn and tilt were plain committed rows: the
-  canonical save, which leaves view keys to the camera owner, read the old view back and the slider snapped back
-  (`tests/test_studio_view_pose_sliders.py`).
+  Save Camera is the one button that saves a view, and it saves every axis the mode navigates.
+  `saved_with_camera_policy` keys are also saved as a gesture ends when the store's camera policy allows; anything else
+  is a preview until Save Camera. One rule for every mode's live view pose (the descriptor's `view_orbit_settings`, turn
+  and tilt): its rows are view-pose rows and the mode navigates it (framed modes through `framed.camera_navigation`,
+  free-orbit modes, Sphere and Extruded Spectrum, through `framed.orbit_navigation`). A view the gesture did not save
+  holds for the session; the Studio's notice and help say that Save Camera keeps it (`StudioController.view_save_hint`;
+  `tests/test_studio_view_save_notice.py`, with the whole view's round trip in every mode;
+  `tests/test_studio_view_pose_sliders.py`).
 - **Previews.** `preset_preview` (starting-point tiles) and `card_preview` (rendered cards at the Quiet or Peak
   endpoint) render once per commit while visible, never per frame. A preview whose first render needs a history
   replay prepares it within the Studio's frame budget (`StudioModeAdapter.preview_budget_s`, set by the controller to
   `EVALUATION_BUDGET_S`): the adapter returns `PREVIEW_PENDING`, the controller serves the same job first on the next
   frame, and the tile keeps its swatch meanwhile. The frame it lands is the one-shot replay's, byte for byte.
-  Waveform's private tile evaluator is the one such preview: its 3 s replay of the Mid reference held the GUI thread
-  for 0.85 s on the Appearance workspace (13.2t, 12 Dec).
+  Waveform's private tile evaluator is the one such preview: it replays 3 s of the Mid reference.
 - **Handles.** `scene_handles(...)` projects direct-manipulation handles through the mode's real camera (or item
   mapping for 2D); an `"xy"` handle is one undoable two-axis move.
 
@@ -659,17 +608,13 @@ Release applies the last held value and commits once (one save, one undo entry);
 restores; keyboard steps and typed values commit per step. An evaluator can name keys whose preview follows only on
 release (`release_only_keys`): the engine-answer modes' engine-owned keys, whose analysis runs once on release (a live
 gesture evaluates with `exact=False`, which never starts one). Their sliders say "Updates On Release" while dragged.
-`tools/studio_drag_profile.py` measures a drag (`Docs/Reference/Harness_Index.md`): Spectrum's mode-owned drag frames no
-longer build the settings model (evaluation per frame 29.7 -> 7.3 ms median on a loaded machine), and Waveform's release
-replay spreads over frames within the budget (one 222 ms evaluation -> about 8.4 ms per frame); evidence
-`.artifacts/evidence/studio/followups/20261107_followups/drag_profile/`.
+`tools/studio_drag_profile.py` measures a drag (`Docs/Reference/Harness_Index.md`).
 
-**No I/O while a drag moves (1B.3, 11 Nov).** A pointer move only holds a value (sliders, lanes, grips, the response
+**No I/O while a drag moves.** A pointer move only holds a value (sliders, lanes, grips, the response
 curve, XY handles, pickers, gradient nodes, brush points) or a preview pose (orbit / pan / wheel): nothing reaches the
 canonical store, the tab's save, a file, a log line or an engine analysis until the release, which commits once
 (one session commit, one tab save). Navigation is coalesced the same way: a pose step marks the values map stale
-(`StudioBridge.note_pose`) and it is rebuilt once at the next frame start; before, every orbit / pan move rebuilt the
-whole map and re-bound the inspector (1-4 ms a move, Neon Lake the most). `tests/test_studio_drag_io_churn.py` drives
+(`StudioBridge.note_pose`) and it is rebuilt once at the next frame start. `tests/test_studio_drag_io_churn.py` drives
 every drag-capable schema property of every registered Studio, the camera, the transport scrub and the brush through
 a real Settings store on a temporary profile and counts store revisions, `SettingsManager` writes, saves, flushes,
 files opened for writing or replaced, INFO+ log lines that keep pace with the moves and engine analyses, with negative
@@ -685,31 +630,25 @@ out of being dragged in mid motion"; it reproduced on every mode at the first wo
 
 ## 4. Settings link and the restore guarantee
 
-- **Entry.** Every visualizer mode's Settings body is `build_studio_owned_mode_ui`
-  (`ui/tabs/media/spec_mode_builder.py`, operator 6 Nov: migrate fully once each Studio has parity+): the preset row
-  with its **OPEN STUDIO** button (`VisualizerPresetSlider.set_studio_launcher`, where Edit Preset was; offered on every
-  curated preset and on Custom alike) and one sentence; no Settings control is kept beside them. Opened on a curated
-  preset, the Studio shows that preset. The body's values (`body_keys`: the bucketed controls, each Custom row's keys
-  and the bucketless controls a Custom row edits) live in the section-lazy cache `_<prefix>_lazy_values`, admitted as
-  the model admits them, with nothing built; the technical (audio-analysis) controls and the page's shared Bar
-  Appearance / Rainbow rows keep their canonical widgets as value owners in the body's never-shown holder, so
-  load/collect/save, preset switching and Custom snapshots run through unchanged owners. Neon Lake's terrain, the last
-  Settings-only control, is painted with the Studio's brush since 6 Nov; its Settings section and editor are retired.
+- **Entry.** The mode's Settings body has an **OPEN STUDIO** button in its preset row
+  (`VisualizerPresetSlider.set_studio_launcher`), on every curated preset and on Custom alike. Opened on a curated
+  preset, the Studio shows that preset. What else Settings holds of a mode is told once, in the [Visualizer
+  Reference](Visualizer_Reference.md#settings-declarations): value caches, never a second editor or a hidden widget. The
+  Studio loads, collects and saves through those caches.
 - **Parity+ proof.** `tests/test_visualizer_studio_parity.py` derives every mode (each descriptor with a registered
   adapter) and every control from the registries: spec bucket entries and Custom-row keys, the offered technical
   controls, and the shared families (Rainbow wherever owned; Bar Appearance where the mode `draws_bars`), each a Studio
   property with the registry's range, choices and condition; every preset-row control has a Studio action; plain and
   Custom-row edits through the bridge save and reload through a never-shown `VisualizersTab`; conditional rows hide
   live; negative controls drop a property per category; every authored heightfield is the brush's target, and a brush
-  stroke saves once, reloads and undoes exactly. Before the flip it also proved each Studio against the body
-  users had (every row the body collected and every row its spec and hand-written conditions hid; commit `2f44e510`).
-- **Canonical save.** `VisualizerSettingsStore.commit` loads the values into the mode body with signals blocked. On
+  stroke saves once, reloads and undoes exactly.
+- **Canonical save.** `VisualizerSettingsStore.commit` loads the values into the mode body's value cache. On
   Custom it then runs the tab's own `_force_visualizer_preset_to_custom` and `_save_settings_now`.
   `SettingsManager.prepare_visualizer_section_for_write` normalizes the merged section for the Custom snapshot.
   Its per-store memo keeps a private copy only under a stable preset catalogue. The widgets write still checks
   the catalogue, keys, types and values before reuse. Preparation alone publishes no revision or notice.
   On a curated preset there is **no automatic switch to Custom** (operator, 6 Nov). The edit is held as a *draft*:
-  - It lives in Settings' widgets only, with nothing saved and the preset still selected.
+  - It lives in Settings' value caches only, with nothing saved and the preset still selected.
   - The session reads it back as the canonical save would store it (`_draft_config`: the tab's own collect and
     merge, read as Custom, never written).
   - It is settled when the user saves explicitly (Save To <Preset>) or when the session would leave that preset.
@@ -726,16 +665,14 @@ out of being dragged in mid motion"; it reproduced on every mode at the first wo
   - Exits nobody can answer (application quit, Settings destroyed, a lost window, a failure, a programmatic
     `close()`) place the draft in Custom, so nothing is lost.
 
-  The mode's shared families that
-  Settings keeps outside the mode body (bar Fill / Border / Border Opacity, the per-mode rainbow toggle and speed)
-  are loaded into their owning Settings widgets first, so the tab's own save collects them. The Studio never writes
-  the settings map directly. Camera turn/tilt go through the framed camera editor's pose authority
-  (`framed_camera_editor.hold_aim`): every commit loads the whole value map, which re-hydrates that pose as if it were
-  saved, so the store keeps the values' orbit aimed whenever the edit moved it or it differs from the saved view. An
-  orbit committed into a held draft therefore survives every later edit; before 8 Nov each edit read the preset's view
-  back and the preview camera snapped to it ("studios reset the camera every slider change";
-  `tests/test_studio_camera_survives_edits.py`). The preview view (`_pose`: dolly, pan, and the orbit while it is not
-  committed) is the controller's and changes only by navigation, a camera row, Reset, or a preset or mode switch.
+  The mode's shared families (bar Fill / Border / Border Opacity, the per-mode rainbow toggle and speed) are written
+  into the page's family cache first, so the tab's own save collects them. The Studio never writes the settings map
+  directly. Camera turn/tilt go through the framed camera editor's pose authority (`framed_camera_editor.hold_aim`):
+  every commit loads the whole value map, which re-hydrates that pose as if it were saved, so the store keeps the
+  values' orbit aimed whenever the edit moved it or it differs from the saved view. An orbit committed into a held draft
+  therefore survives every later edit (`tests/test_studio_camera_survives_edits.py`). The preview view (`_pose`: dolly,
+  pan, and the orbit while it is not committed) is the controller's and changes only by navigation, a camera row, Reset,
+  or a preset or mode switch.
 - **Header access.** At the native minimum (960 × 600), the existing mode/title and action rows move onto
   two lines when their natural widths would collide. Preset names elide within the action row's remaining
   space; every save and close action retains its full hit area. A store without the corresponding save action
@@ -762,20 +699,17 @@ out of being dragged in mid motion"; it reproduced on every mode at the first wo
   shared framed/orbit camera policy; held-key rates stop on window/preset retirement. The accepted live
   Fullscreen Edit artwork sizing/alignment/fade contract remains with the Expanded Visualizer/overlay owners,
   not a second Studio layout system.
-- **Live camera round-trip.** Framed Camera Position, like turn and tilt, is a live presentation value.
-  Ordinary preset resolution, opening Settings and runtime reconstruction preserve its last saved value.
-  Explicit curated-preset selection initializes Camera Position from that preset; its optional starting-view
-  record initializes the remaining live pose. Free-orbit modes use that same metadata with their own two-key
-  orbit schema; modes without a camera reject it. Neither navigation nor an ordinary Settings save edits a
-  curated preset file. Its Studio rows are `framed.camera_position_axes(mode)`, derived from the mode's
-  `FramedCameraSpec`: each axis spans the eye box in offset units (`2 * eye_half / offset_scale` either way), and an
-  axis the spec fixes is not offered (a grounded orbit keeps its authored eye height: Waveform has no Camera Y; until
-  11 Nov it offered one at a hard-coded -1..1 whose every drag saved and read back 0.0;
-  `tests/test_studio_camera_position_rows.py`).
+- **Live camera round-trip.** Framed Camera Position, like turn and tilt, is a live presentation value. Ordinary preset
+  resolution, opening Settings and runtime reconstruction preserve its last saved value. Explicit curated-preset
+  selection initializes Camera Position from that preset; its optional starting-view record initializes the remaining
+  live pose. Free-orbit modes use that same metadata with their own two-key orbit schema; modes without a camera reject
+  it. Neither navigation nor an ordinary Settings save edits a curated preset file. Its Studio rows are
+  `framed.camera_position_axes(mode)`, derived from the mode's `FramedCameraSpec`: each axis spans the eye box in offset
+  units (`2 * eye_half / offset_scale` either way), and an axis the spec fixes is not offered (a grounded orbit keeps
+  its authored eye height: Waveform has no Camera Y; `tests/test_studio_camera_position_rows.py`).
 - **Preset menu.** The header's preset picker offers Settings' own preset-row actions: Move To Custom (on a curated
   preset), Save Preset As… (on Custom, Settings' own file dialog) and, for authoring the curated presets themselves,
-  **Save To <Preset>**. This replaced Settings' Edit Preset (the preset file opened in the OS editor), deleted on
-  6 Nov 2026 once every visualizer mode had a Studio.
+  **Save To <Preset>**.
 - **Save To <Preset>.** The store remembers the curated preset this session's edits came from: the preset the Studio
   opened on, the preset a held draft edits, or the preset Move To Custom was used from. Choosing another curated preset
   starts afresh; returning to Custom keeps it. The store also remembers the keys edited since. While a draft is held, or
@@ -932,20 +866,20 @@ out of being dragged in mid motion"; it reproduced on every mode at the first wo
 
 `tools/spectrum_studio_replay_budget.py` measures the Spectrum Studio's GUI-thread evaluation cost frame by frame after
 mode-owned commits, undo, seeks and an engine-owned landing at the end of the longest shipped clip, checking every
-landed frame against the production replay (`--budget 0` measures the former one-evaluation replay).
-`tools/studio_clip_loop.py` searches, bakes and measures a clip's loop (`tools/build_studio_clips.py` builds the shipped
-clips with it; `--check` verifies them); `tools/studio_clip_loop_report.py` measures the seam of the shipped clips
-(sample step, RMS, spectral flux, beat grid, against a hard cut of the same loop and the former clips);
-`tools/studio_clip_loop_wrap.py` drives every Studio's evaluator through a clip's wrap on a fake transport clock and
-measures the frame-to-frame step of the mode's state across it against the steps around it and against the former
-restart at zero (no window, no renderer); `tools/studio_clip_length_cost.py` measures what a longer clip costs (size and
-each worker's time). `tools/waveform_studio_capture.py` renders any registered Studio (`--mode`, Waveform by default)
-through the hidden `HiddenStudioSurface` against an in-memory store (nothing is saved), writing one PNG per workspace
-plus frame and evaluation timings. It never shows a window. Command examples live in `Docs/Reference/Harness_Index.md`.
-`tools/studio_shape_capture.py` renders a mode's shape instruments the same hidden way, driven by real mouse events: the
-instrument alone and at twice its pixels, at rest, hovered, held mid-drag (before release), selected, a lane's strength
-held and the add hint, and the whole Studio at rest and mid-drag, under any theme and device pixel ratio (a
-material theme is laid over Settings' own material stand-in, since a hidden surface has no desktop behind it).
+landed frame against the production replay (`--budget 0`: the replay in one evaluation). `tools/studio_clip_loop.py`
+searches, bakes and measures a clip's loop (`tools/build_studio_clips.py` builds the shipped clips with it; `--check`
+verifies them); `tools/studio_clip_loop_report.py` measures the seam of the shipped clips (sample step, RMS, spectral
+flux, beat grid, against a hard cut of the same loop); `tools/studio_clip_loop_wrap.py` drives every Studio's evaluator
+through a clip's wrap on a fake transport clock and measures the frame-to-frame step of the mode's state across it
+against the steps around it and against a restart at zero (no window, no renderer); `tools/studio_clip_length_cost.py`
+measures what a longer clip costs (size and each worker's time). `tools/waveform_studio_capture.py` renders any
+registered Studio (`--mode`, Waveform by default) through the hidden `HiddenStudioSurface` against an in-memory store
+(nothing is saved), writing one PNG per workspace plus frame and evaluation timings. It never shows a window. Command
+examples live in `Docs/Reference/Harness_Index.md`. `tools/studio_shape_capture.py` renders a mode's shape instruments
+the same hidden way, driven by real mouse events: the instrument alone and at twice its pixels, at rest, hovered, held
+mid-drag (before release), selected, a lane's strength held and the add hint, and the whole Studio at rest and mid-drag,
+under any theme and device pixel ratio (a material theme is laid over Settings' own material stand-in, since a hidden
+surface has no desktop behind it).
 
 ## 6. Adding an adapter
 
