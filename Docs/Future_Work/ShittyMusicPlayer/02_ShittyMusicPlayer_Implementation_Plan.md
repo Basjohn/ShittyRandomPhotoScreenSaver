@@ -79,9 +79,9 @@ our visualizers make us especially unique."
 **The audio core is ours, and FFmpeg is its judge.** The operator will not hear at 90 % that FFmpeg is the wall, and
 asked: "could we not use FFMpeg as a matching bar for known formats and cover parity that way if it should be byte
 identical? Would this still not let us work around AAC?" So FFmpeg compares in the tests, AAC gets a decoder of our own,
-and no FFmpeg is built into the player. HE-AAC (v1 and v2) is wanted, but last; until then such a file is refused with a
-plain reason. WMA is dropped. For the test files: "we should have each format". What is ours and how each format is
-unpacked: [03, who does what](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest).
+and no FFmpeg is built into the player. HE-AAC came last `[~]`: v1 plays whole, v2 [in mono and says so](07_HE_AAC.md).
+WMA is dropped. For the test files: "we should have each format". What is ours and how each format is unpacked: [03, who
+does what](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest).
 
 ## 0A. Prerequisites, the `--smp` gate, phase ladder, owners and budgets (7 Nov review)
 
@@ -98,7 +98,7 @@ The third column has the older names, for older notes.
 | --- | --- | --- |
 | 0. Settle `[~]` | One [design page](06_Audio_Core_Design.md) for the audio core without an open point: process, decoders, formats, clocks, tap, threads, messages, devices, failures. No code | M0, [re-entry](Reentry.md) |
 | 1. The road `[~]` | `_srpss_audio_core`, empty but real, [built on GitHub](../../Guides/GitHub_Remote_Build.md#the-audio-core) for Windows and Linux; proof that no Screensaver or Dashboard build contains it | MC, [audio core](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core) |
-| 2. Sound `[~]` | Decoders, buffers, clocks, shared output, device changes, failures, proven into memory: [built](06_Audio_Core_Design.md#scope-and-status). Left: [HE-AAC v2](07_HE_AAC.md), being built, and the runs on [a real device](06_Audio_Core_Design.md#owed-on-a-real-device) | MC |
+| 2. Sound `[~]` | Decoders, buffers, clocks, shared output, device changes, failures, proven into memory: [built](06_Audio_Core_Design.md#scope-and-status). Left: the stereo of [HE-AAC v2](07_HE_AAC.md), which plays in mono, and the runs on [a real device](06_Audio_Core_Design.md#owed-on-a-real-device) | MC |
 | 2b. FFmpeg leaves SRPSS `[~]` | The app's own sounds play through the audio core, and Qt Multimedia and FFmpeg have left all products. [Left](08_FFmpeg_Leaves.md): the first product built with it | new, 23 Dec |
 | 3. The whole engine `[~]` | [Built](06_Audio_Core_Design.md#scope-and-status), but for Vocal Boost, which waits for the operator's ear: gapless, ReplayGain, equalizer, fades, crossfade, [speakers, upmixing and headphones](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), and loudness for songs without tags | M3, [playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) |
 | 4. Visualizers hear it | The ring with its lead over the sound, and the switch between it and the system's sound: [built](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`. Who tells the Visualizers that the player plays comes with the music's process, step 5 | M3 |

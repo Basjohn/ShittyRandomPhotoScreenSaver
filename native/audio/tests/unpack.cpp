@@ -2,7 +2,7 @@
 // The finished sound goes into the second file as the track gives it, and one line of JSON tells what the track says about
 // it. Into the third goes the same sound with other noise, where the file has its decoder make some. A song of several parts
 // is unpacked part by part: "next" is the place of the one that follows. With the first part comes what measure() finds out
-// of the whole song. "needs": before how many packets the hungriest one of an HE-AAC song must be unpacked, to sound as it does without a jump.
+// of the whole song. "not_played": what is there and is not played, as Python gets it. "needs": before how many packets the hungriest one of an HE-AAC song must be unpacked, to sound as it does without a jump.
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -89,9 +89,9 @@ std::string measured(const Bytes &file)
     const auto found = measure(reader, 100, goOn);
     const std::chrono::duration<double> took = std::chrono::steady_clock::now() - began;
     char text[200];
-    std::snprintf(text, sizeof text, "{\"loudness\": %s, \"peak\": %.9f, \"mixture\": %.9f, \"frames\": %lld, \"seconds\": %.4f}",
+    std::snprintf(text, sizeof text, "{\"loudness\": %s, \"peak\": %.9f, \"mixture\": %.9f, \"frames\": %lld, \"not_played\": \"%s\", \"seconds\": %.4f}",
                   found->loudness ? std::to_string(*found->loudness).c_str() : "null", found->peak, found->mixture,
-                  static_cast<long long>(found->frames), took.count());
+                  static_cast<long long>(found->frames), found->asOne ? "stereo" : "", took.count());
     return text;
 }
 
@@ -121,10 +121,10 @@ int unpack(const std::string &from, const std::string &to, const std::string &ag
     for (const Gap &gap : track->gaps())
         gaps += (gaps.empty() ? "[" : ", [") + std::to_string(gap.frame) + ", " + std::to_string(gap.frames) + "]";
     std::printf("{\"rate\": %u, \"channels\": %u, \"layout\": %u, \"type\": \"%s\", \"bits\": %u, \"told\": %lld, \"frames\": %lld, "
-                "\"gaps\": [%s], \"next\": %llu, \"fault\": \"%s\", \"reason\": \"%s\", \"needs\": %d, \"measured\": %s}\n",
+                "\"gaps\": [%s], \"next\": %llu, \"not_played\": \"%s\", \"fault\": \"%s\", \"reason\": \"%s\", \"needs\": %d, \"measured\": %s}\n",
                 format.rate, format.channels, format.layout, kTypes[size_t(format.type)], format.bits, static_cast<long long>(told),
                 static_cast<long long>(sound.size() / format.frameBytes()), gaps.c_str(),
-                static_cast<unsigned long long>(track->next()), faultName(track->ending().fault), track->ending().text.c_str(), need,
+                static_cast<unsigned long long>(track->next()), track->asOne() ? "stereo" : "", faultName(track->ending().fault), track->ending().text.c_str(), need,
                 part ? "null" : measured(file).c_str());
     return 0;
 }

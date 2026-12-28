@@ -37,6 +37,7 @@ public:
     // Where in the file the song goes on as a track of its own, because its rate or its channels change there or another
     // recording begins. 0: nowhere. Most files say it at once, some only when that place is reached.
     uint64_t next() const { return contents_.next; }
+    bool asOne() const { return contents_.asOne; } // it has two sides, and both are played as one channel
     const Loudness &loudness() const { return contents_.loudness; }
     int64_t position() const { return position_; }
 

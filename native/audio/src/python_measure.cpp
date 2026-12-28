@@ -67,12 +67,12 @@ PyObject *run(PyObject *self, PyObject *)
         Py_RETURN_NONE;
     const Measurement &is = *found;
     static_assert(sizeof(LoudnessCounts) == 4000);
-    return Py_BuildValue("{s:N,s:d,s:d,s:N,s:N,s:N,s:N,s:L,s:N,s:s,s:N,s:s,s:s}", "loudness", numberOrNone(is.loudness), "peak", is.peak,
+    return Py_BuildValue("{s:N,s:d,s:d,s:N,s:N,s:N,s:N,s:L,s:N,s:s,s:s,s:N,s:s,s:s}", "loudness", numberOrNone(is.loudness), "peak", is.peak,
                          "mixture", is.mixture, "blocks", bytesOf(is.counts.data(), sizeof(is.counts)), "waveform",
                          bytesOf(is.waveform.data(), is.waveform.size()), "line",
                          bytesOf(is.line.data(), is.line.size()), "hash", hexOf(is.packets), "frames",
                          static_cast<long long>(is.frames), "format", formatOf(is.format), "codec",
-                         is.format.rate ? codecName(is.codec) : "", "gaps", listOf(is.gaps, gapOf), "fault",
+                         is.format.rate ? codecName(is.codec) : "", "not_played", notPlayed(is.asOne), "gaps", listOf(is.gaps, gapOf), "fault",
                          faultName(is.trouble.fault), "reason", is.trouble.text.c_str());
 }
 
@@ -132,7 +132,7 @@ PyMethodDef methods[] = {
       "- line: two bytes for every half second, how loud it is and how high it goes: -70 LUFS, or dB of full scale, and 0.3\n"
       "  for each step. 0 is silence. Night Mode is planned from it;\n"
       "- hash: of its packets, 32 letters. Another name or other tags change nothing of it;\n"
-      "- frames, format, codec, gaps: as state() of an engine has them;\n"
+      "- frames, format, codec, not_played, gaps: as state() of an engine has them;\n"
       "- fault and reason: why this is not all of the song, or, with a rate of 0, nothing of it. Else both are ''." },
     { "stop", stop, METH_NOARGS, "stop(): run() ends with None at once, or as soon as it begins. For any thread." },
     { nullptr, nullptr, 0, nullptr }

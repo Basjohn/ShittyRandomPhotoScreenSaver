@@ -61,9 +61,10 @@ int program(int argc, char **argv); // everything main() does
 
 // For the second judge (unpack.cpp).
 int unpack(const std::string &from, const std::string &to, const std::string &again, int jumps, uint64_t part);
-// These two main.cpp asks for: sbr_test.cpp and rounded.cpp.
+// These three main.cpp asks for: sbr_test.cpp, rounded.cpp and crossed.cpp.
 int draw(const std::string &folder, int count);
 int rounded(const std::string &from, const std::string &to);
+int crossOut(const std::string &from, const std::string &to);
 
 // What 32 bit roundings make of an HE-AAC file, by the format's plain formulas (rounded.cpp).
 struct Rounding {
@@ -72,6 +73,8 @@ struct Rounding {
     double apart, loudest;  // how far the core's sound is from the exact one, at most, and the loudest sample
 };
 Rounding rounding(const std::vector<uint8_t> &file, int rounds);
+// A file of HE-AAC v2 whose packets no longer say that there are two sides (crossed.cpp). `marks`: in how many of them that stood.
+std::vector<uint8_t> crossedOut(std::vector<uint8_t> file, int &marks);
 
 // The larger one, or the one that is no number, which std::max(most, value) would leave out: a sound that is none would pass.
 template <typename T>
