@@ -3,7 +3,7 @@ path, every stage as an animated WebP, with the ``[STUDIO] live`` times and the 
 
 One ``tools/d1_run.py`` run of the real saver on ONE named display (``--studio-session``). Inside the saver this
 module's ``StudioSessionDriver`` takes the saver's own Settings entry ``--settings-at`` seconds after its first reveal
-(the context menu's Settings action on that display's window, ``DisplayManager._handle_quick_context_action``: the
+(the context menu's Settings action on that display's window, ``ContextMenus.act``: the
 saver has no Settings key), then drives the rest the way a person would, through the product's own objects:
 
 1. ``settings_open``: from the Settings request until the dialog is fully visible, plus a dwell;
@@ -273,7 +273,7 @@ class StudioSessionDriver:
                 unit = next(unit for unit in tuple(manager.displays)
                             if unit.screen_index == self.display and not unit.is_retired)
                 self.event("context_menu_settings")
-                manager._handle_quick_context_action(unit, "settings", "")
+                manager.context_menus.act(unit, "settings", "")
             except Exception as exc:
                 self.fail(f"settings_open: the Settings entry could not be taken: {exc!r}")
 

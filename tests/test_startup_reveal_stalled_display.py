@@ -90,7 +90,6 @@ def _make_manager(monkeypatch, *, reveal_ms: int | None):
             reveal_ms,
         )
     manager = DisplayManager(
-        resource_manager=object(),
         thread_manager=None,
         runtime_generation=GENERATION,
     )

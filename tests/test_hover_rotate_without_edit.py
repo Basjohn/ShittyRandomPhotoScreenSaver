@@ -75,7 +75,9 @@ class _Stack:
         self.manager = bare_display_manager(
             _retired=False, displays=[self.unit], settings_manager=self.settings,
             _quick_visualizer_unit=self.unit, _quick_visualizer_owner=self.owner, _widgets_config_snapshot={},
-            _set_quick_authored_layout_enabled=lambda enabled, **_kw: self.authored.append(bool(enabled)))
+            layout_edit=dict(rest_authored_layout=lambda: self.authored.append(False),
+                             resume_authored_layout=lambda: (self.manager.layout_edit._authored_layout_stored()
+                                                             and self.authored.append(True))))
         self.edit = QuickCustomLayoutOwner(
             settings_manager=self.settings, participants_provider=lambda: (self.unit,),
             visualizer_provider=lambda: (self.owner, self.unit), reload_request=self.reloads.append,
@@ -213,14 +215,14 @@ def test_rotate_outside_edit_commits_once_with_no_edit_session_or_chrome(stack):
 def test_rotate_inside_edit_stays_an_undoable_draft_step(stack):
     """Inside an open Edit the same click is Edit's draft step: the session stays, nothing is written, and Undo takes
     the turn back exactly."""
-    assert stack.manager._start_quick_custom_layout_session(stack.unit)
+    assert stack.manager.layout_edit.start(stack.unit)
     assert stack.edit.is_editing
     assert stack.rotate()
     assert stack.edit.is_editing and stack.saves == 0 and stack.committed_rotation() == {}
     assert stack.edit.unsaved_changes
     assert stack.edit.undo_last_change()
     assert not stack.edit.unsaved_changes
-    assert stack.manager.cancel_custom_layout_session() and not stack.edit.is_active
+    assert stack.manager.layout_edit.cancel() and not stack.edit.is_active
     assert stack.saves == 0 and stack.committed_rotation() == {}
 
 
@@ -253,9 +255,9 @@ def _manager_for_edit_entry(widget_id: str):
                             _bindings={"source": SimpleNamespace(identity="source", unit=source)})
     manager = bare_display_manager(_retired=False, displays=[source], _quick_visualizer_unit=source,
                                    _quick_custom_layout_owner=owner,
-                                   _start_quick_custom_layout_session=lambda _entry: calls.append("start") or True,
-                                   cancel_custom_layout_session=lambda: calls.append("cancel") or True,
-                                   _save_quick_custom_layout=lambda: calls.append("save") or True)
+                                   layout_edit=dict(start=lambda _entry: calls.append("start") or True,
+                                                    cancel=lambda: calls.append("cancel") or True,
+                                                    save=lambda: calls.append("save") or True))
     return manager, source, calls
 
 

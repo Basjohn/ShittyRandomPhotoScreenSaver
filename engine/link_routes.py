@@ -34,6 +34,31 @@ def while_current(manager: Any, route: Callable[..., Any]) -> Callable[..., Any]
     return call
 
 
+def family_adapters(manager: Any) -> Any:
+    """What *manager*'s cards ask for, each tied to who does it."""
+    from core.gmail.gmail_deeplinks import gmail_inbox_url
+    from engine.clock_mode import store_clock_mode
+    from rendering.quick.widgets.family_binder import default_ordinary_family_adapters
+
+    return default_ordinary_family_adapters(**{name: while_current(manager, route) for name, route in {
+        "clock_mode_toggle": store_clock_mode,
+        "reddit_open_requested": lambda live, name, url: open_page("reddit", name, url, live._on_exit_requested),
+        "feed_open_requested": lambda live, name, url: open_page("feed", name, url, live._on_exit_requested),
+        "steam_open_requested": lambda live, name, kind, value: open_steam(name, kind, value, live._on_exit_requested),
+        "gmail_open_inbox_requested": lambda live: open_page("gmail", "inbox", gmail_inbox_url(), live._on_exit_requested),
+        "gmail_browser_opened": lambda live: leave_after_link(live._on_exit_requested),
+        "settings_target_requested": open_settings_at,
+    }.items()})
+
+
+def open_settings_at(manager: Any, target: str) -> bool:
+    """Settings, open where a card points."""
+    if not target.strip() or not manager.layout_edit.ends_for_settings():
+        return False
+    manager.settings_target_requested.emit(target.strip())
+    return True
+
+
 def admitted_link(url: object) -> str:
     """*url* as a card may open it, or "" when it may not.
 

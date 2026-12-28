@@ -182,19 +182,12 @@ def test_neither_page_scrolls_for_it_and_it_stands_in_line_with_its_neighbours(m
 
 
 def test_the_owner_a_settings_close_renews_is_told_before_it_follows_playback(vrig):  # noqa: F811
-    from engine import display_manager as dm
     import widgets.spotify_visualizer.quick_display_visualizer_owner as owner_module
 
     m, told = vrig, []
     stand_in = owner_module.QuickDisplayVisualizerOwner
-    real_binding = dm._visualizer_host_binding
-
-    def with_media(manager_):
-        binding = real_binding(manager_)
-        binding._services = replace(binding._services, playback_lease=lambda: object())
-        return binding
-
-    m.monkeypatch.setattr(dm, "_visualizer_host_binding", with_media)
+    binding = m.manager.visualizer_admission.binding
+    m.monkeypatch.setattr(binding, "_services", replace(binding._services, playback_lease=lambda: object()))
     m.monkeypatch.setattr(stand_in, "pause_when_nothing_plays",
                           lambda self, on: told.append((self, "pause" if on else "idle")), raising=False)
     m.monkeypatch.setattr(stand_in, "follow_playback", lambda self, lease: told.append((self, "follows")), raising=False)

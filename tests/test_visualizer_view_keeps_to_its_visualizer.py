@@ -46,7 +46,7 @@ def at(qt_app, tmp_path, monkeypatch):
     settings = SettingsManager(application=f"View_{uuid.uuid4().hex}", storage_base_dir=tmp_path)
     manager = bare_display_manager(settings_manager=settings, _widgets_config_snapshot={})
     manager.visualizer_edit_frame.refresh = lambda *_args: None
-    manager._finish_direct_visualizer_session = lambda: None
+    manager.layout_edit.finish_gesture = lambda: None
     view, stored = manager.visualizer_view, []
     store = view.store
     view.store = lambda mode_id, values: stored.append((mode_id, dict(values))) or store(mode_id, values)

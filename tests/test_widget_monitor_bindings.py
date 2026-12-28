@@ -5,7 +5,7 @@ import pytest
 
 from core.settings import monitor_routes as routes
 from core.settings.settings_manager import SettingsManager
-from engine.display_manager import DisplayManager
+from engine.visualizer_admission import visualizer_screen_index
 from rendering.widget_descriptors import widget_route_admits_screen
 
 
@@ -42,7 +42,7 @@ def test_visualizer_effective_route_follows_physical_identity(monkeypatch, posit
     widgets["spotify_visualizer"]["position"] = position
     widgets[routes.BINDINGS_KEY] = routes.reconcile_monitor_bindings(widgets, {}, (MSI, LG))
     monkeypatch.setattr(routes, "current_screen_identities", lambda: (LG,))
-    index = DisplayManager._resolve_visualizer_requested_screen_index(widgets)
+    index = visualizer_screen_index(widgets)
     assert index == (0 if expected == LG else 1)  # absent is out of range, never ALL
 
 

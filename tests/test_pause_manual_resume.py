@@ -6,11 +6,11 @@ resumes (consumed) while a user or auto reason holds, never starts a pause, neve
 """
 from __future__ import annotations
 
-from types import SimpleNamespace
 
 import pytest
 
-from engine.display_manager import DisplayManager
+from tests._display_manager_doubles import bare_display_manager
+
 from engine.pause_owner import (
     MANUAL_RESUME_REASONS,
     PAUSE_AUTO_DISPLAY,
@@ -108,9 +108,9 @@ def test_the_owner_hands_itself_to_a_sink_that_asks_for_it():
 
 def _space(owner):
     media: list[str] = []
-    stand_in = SimpleNamespace(_pause_owner=owner,
-                               _route_quick_media_transport=lambda display, key: media.append(key) or True)
-    DisplayManager._route_space(stand_in, object())
+    manager = bare_display_manager(media_routes=dict(press=lambda display, key: media.append(key) or True))
+    manager.pause.owner = owner
+    manager.pause.press_space(object())
     return media
 
 
@@ -137,8 +137,8 @@ def test_space_while_settings_holds_is_not_a_resume_and_leaves_the_pause():
 
 def test_space_without_a_bound_owner_is_media():
     media: list[str] = []
-    stand_in = SimpleNamespace(_pause_owner=None, _route_quick_media_transport=lambda d, key: media.append(key))
-    DisplayManager._route_space(stand_in, object())
+    manager = bare_display_manager(media_routes=dict(press=lambda d, key: media.append(key)))
+    manager.pause.press_space(object())
     assert media == ["play"]
 
 
@@ -154,8 +154,7 @@ def test_p_under_the_screensaver_leaves_no_pause_behind(held, after):
     owner, _sink = _owner()
     for reason in held:
         owner.set_reason(reason, True)
-    manager = SimpleNamespace(_retired=False, _pause_owner=owner, _pause_state=owner.state)
-    manager._paused_click_resumes = lambda: DisplayManager._paused_click_resumes(manager)
-    manager._toggle_user_pause = lambda source: DisplayManager._toggle_user_pause(manager, source)
-    DisplayManager._route_pause_key(manager, object())
+    manager = bare_display_manager()
+    manager.pause.owner, manager.pause.state = owner, owner.state
+    manager.pause.press_key()
     assert owner.reasons == after

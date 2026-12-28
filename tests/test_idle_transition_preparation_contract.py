@@ -7,7 +7,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from engine.pause_owner import PauseState
 from engine.transition_warmup import STEP_SPACING_MS
 from rendering.quick.transitions.request_resolution import ResolvedQuickTransitionSpec
 from tests._display_manager_doubles import bare_display_manager
@@ -34,7 +33,7 @@ def _harness():
 
     threads = SimpleNamespace(single_shot=lambda ms, fn, *args: (
         deferred.append((ms, lambda: fn(*args))) or SimpleNamespace(active=True, cancel=lambda: None)))
-    manager = bare_display_manager(displays=[unit(0), unit(1)], _thread_manager=threads, _pause_state=PauseState())
+    manager = bare_display_manager(displays=[unit(0), unit(1)], _thread_manager=threads)
     manager.startup_reveal.first_frames_shown = True
     manager.image_batch.resolve_spec = lambda selection, seed: SPEC
     manager.transition_warmup.prepare(None)

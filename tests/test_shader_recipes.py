@@ -189,7 +189,7 @@ class Saver:
         self.settings: dict = {"transitions": {"activation": {}, "durations": {}}}
         self.settings_manager = SimpleNamespace(set=self.settings.__setitem__, get=self.settings.__getitem__)
         self.display_manager = SimpleNamespace(
-            _request_quick_visualizer_preset_change=self._choose, has_running_transition=lambda: self.left > 0,
+            visualizer_change=SimpleNamespace(request_preset=self._choose), has_running_transition=lambda: self.left > 0,
             _quick_visualizer_owner=SimpleNamespace(_mode_transition_phase="idle"))
         self.stopped = 0
 

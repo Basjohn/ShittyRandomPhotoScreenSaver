@@ -190,8 +190,7 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   480 ms at the transition's end lies on a still picture and is seen by nobody. Evidence:
   `.artifacts/evidence/native_core/transition_start/20261227_n_ahead1` to `3` (1 and 3 without the step).
 - [ ] **With only online sources and nothing to fetch, the saver shows no picture and never says why** (27 Dec, read in
-  the code, not yet seen). `DisplayManager.show_error("No images available")` writes a line into the log and draws
-  nothing, so a first start without a network is a dark screen with cards on it. Local folders without a picture are
+  the code, not yet seen). The engine writes "No image from queue" into the log and nothing draws a word, so a first start without a network is a dark screen with cards on it. Local folders without a picture are
   told by a message since 27 Dec, and Settings opens on Sources. Cure: one quiet line on the display while no picture
   is there ("Waiting for the first picture", and after a failed fetch "No connection to the picture sources"), in the
   cards' own style, gone with the first picture; no timer. First step: start with one online source and the network

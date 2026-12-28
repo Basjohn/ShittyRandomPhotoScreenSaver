@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from engine.display_manager import DisplayManager
 from tests._display_manager_doubles import bare_display_manager
 
 
@@ -64,7 +63,7 @@ def _Manager(display: _Display, owner: _Owner):
     manager = bare_display_manager(
         _retired=False, _quick_visualizer_unit=display, _quick_visualizer_owner=owner,
         disconnect_calls=0, release_calls=0,
-        _refresh_all_quick_context_menus=lambda: None,
+        context_menus=dict(refresh_all=lambda: None),
     )
 
     def _release_now_playing_media() -> None:
@@ -75,7 +74,7 @@ def _Manager(display: _Display, owner: _Owner):
         assert manager._quick_visualizer_owner is not None
         manager.release_calls += 1
 
-    manager._release_now_playing_media = _release_now_playing_media
+    manager.expanded_overlays.release_media = _release_now_playing_media
     manager.visualizer_view.save = _save_view
     manager.visualizer_view.publish_admission = lambda: None
     return manager
@@ -85,7 +84,7 @@ def test_edit_disable_retires_and_detaches_both_owner_authorities():
     owner = _Owner()
     display = _Display(owner)
     manager = _Manager(display, owner)
-    assert DisplayManager._commit_quick_visualizer_presence(manager, False) is True
+    assert manager.visualizer_admission.leave() is True
     assert owner.retire_calls == 1
     assert display.visualizer_owner is None
     assert display.detach_calls == 1
@@ -99,7 +98,7 @@ def test_edit_disable_keeps_owner_attached_when_logical_retirement_does_not_join
     owner = _Owner(joins=False)
     display = _Display(owner)
     manager = _Manager(display, owner)
-    assert DisplayManager._commit_quick_visualizer_presence(manager, False) is False
+    assert manager.visualizer_admission.leave() is False
     assert owner.retire_calls == 1
     assert manager._quick_visualizer_owner is owner
     assert manager._quick_visualizer_unit is display
@@ -115,10 +114,10 @@ def test_edit_disable_retirement_exception_preserves_owner_for_retry():
     def raises():
         raise RuntimeError('failed join')
     owner.retire = raises
-    assert DisplayManager._commit_quick_visualizer_presence(manager, False) is False
+    assert manager.visualizer_admission.leave() is False
     assert manager._quick_visualizer_owner is owner
     assert display.visualizer_owner is owner
     owner.retire = lambda: setattr(owner, 'is_retired', True)
-    assert DisplayManager._commit_quick_visualizer_presence(manager, False) is True
+    assert manager.visualizer_admission.leave() is True
     assert manager._quick_visualizer_owner is None
     assert display.visualizer_owner is None

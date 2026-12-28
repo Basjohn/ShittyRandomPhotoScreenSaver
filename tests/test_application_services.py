@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, QTimer, Signal
+from tests._display_manager_doubles import engine_parts
 
 from core.settings import SettingsManager
 from engine.screensaver_engine import EngineState, ScreensaverEngine
@@ -70,6 +71,7 @@ def _fake_display_manager_class(engine: ScreensaverEngine, events: list, leases:
         def __init__(self, *, runtime_generation, **_kwargs):
             super().__init__()
             self._runtime_generation = runtime_generation
+            vars(self).update(engine_parts())
             lease = engine.application_services.lease(STUB, generation=runtime_generation)
             leases.append(lease)   # the test keeps it, as a late callback closure would
             consumer = _GenerationConsumer(lease)
@@ -81,12 +83,6 @@ def _fake_display_manager_class(engine: ScreensaverEngine, events: list, leases:
 
         def set_control_hint_memory(self, _shown_modes) -> None:
             return None
-
-        def set_layout_slot_pictures(self, _pictures) -> None:
-            return None
-
-        def apply_pause_state(self, _state, _previous) -> bool:
-            return False       # the pause owner's sink: the Settings session pauses; no fade here, so the dialog builds at once
 
         def initialize_displays(self) -> int:
             return 1

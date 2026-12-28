@@ -39,13 +39,13 @@ def test_the_displays_runtime_is_a_host():
             assert shape(given) == shape(asked), name
 
 
-#: Who asks a host for something, and what each calls one. The display manager's ``runtime`` is its display, with all it
-#: has; the hosts it reaches are the owner's.
+#: Who asks a host for something, and what each calls one. The admission's ``runtime`` is a display's, with all it has;
+#: the hosts it reaches are the owner's.
 _HOLDS_A_HOST = {"_host", "host", "ordinary_host", "target_host", "previous", "prewarm_host", "capture_host", "runtime"}
 _ASK_A_HOST = {
     "widgets/spotify_visualizer/quick_display_visualizer_owner.py": _HOLDS_A_HOST,
     "widgets/spotify_visualizer/visualizer_host_binding.py": _HOLDS_A_HOST,
-    "engine/display_manager.py": {"host", "ordinary_host"},
+    "engine/visualizer_admission.py": {"host", "ordinary_host"},
 }
 
 
@@ -71,7 +71,7 @@ def test_a_host_is_asked_for_the_interface_and_nothing_else():
     assert {name: names - NAMES for name, names in asked.items()} == dict.fromkeys(asked, set())
     assert all(asked.values()), asked
     assert NAMES - set().union(*asked.values()) == set()
-    owner, binding, _display_manager = sources.values()
+    owner, binding, _admission = sources.values()
     for source in (owner, binding):
         for inside in ("scene_controller", "display_identity"):
             assert inside not in source, f"{inside} is the display's own"

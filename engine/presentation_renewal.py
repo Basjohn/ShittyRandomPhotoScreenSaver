@@ -1,7 +1,7 @@
 """The gentle partial rebuild, as both of its users run it: the Settings exit and a layout load.
 
 The widgets and the Visualizer of the kept display generation are retired and admitted again from the store
-(``engine.settings_live_apply.apply_live_appearance`` with ``renew``, ``DisplayManager.renew_live_presentation``) behind
+(``engine.settings_live_apply.apply_live_appearance`` with ``renew``, ``engine.displays_renewal``) behind
 the closed reveal gates (``engine.renewal_fades``); the windows, the wallpaper and the data services stay. Around that one
 call the garbage collector takes three steps, in this order:
 

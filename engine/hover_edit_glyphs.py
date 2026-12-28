@@ -78,7 +78,7 @@ class HoverEditGlyphs:
     def refresh_held(self) -> None:
         """Paused, or with the displays off, Edit is refused: the glyphs fade out, for a press would do nothing."""
         manager = self._manager_ref()
-        held = manager._layout_edit_refused()
+        held = manager.layout_edit.refused
         for unit in manager._live_quick_units():
             try:
                 unit.runtime.scene_controller.set_hover_edit_held(held)
@@ -167,8 +167,8 @@ class HoverEditGlyphs:
         if not layout.visualizer_activation_idle:
             return False
         if layout.is_direct:
-            manager._finish_direct_visualizer_session()
-        if not manager._begin_quick_visualizer_gesture():
+            manager.layout_edit.finish_gesture()
+        if not manager.layout_edit.begin_gesture():
             return False
         turned = False
         try:
@@ -176,7 +176,7 @@ class HoverEditGlyphs:
             item = next(iter(session.items()), None) if session is not None else None
             turned = item is not None and bool(layout.rotate_visualizer_content(item))
         finally:
-            manager._finish_direct_visualizer_session()
+            manager.layout_edit.finish_gesture()
         return turned and not layout.is_active
 
     def _turn_expanded(self, manager: Any, source: Any) -> bool:
@@ -194,7 +194,7 @@ class HoverEditGlyphs:
         was_editing = layout.is_editing
         if not was_editing and not layout.visualizer_activation_idle:
             return False                            # its Save would be refused, and the press must not strand Edit
-        if not manager._start_quick_custom_layout_session(source):
+        if not manager.layout_edit.start(source):
             return False
         turned = False
         if layout.is_fullscreen:
@@ -205,10 +205,10 @@ class HoverEditGlyphs:
             turned = row >= 0 and bool(model.rotateContent(row))
         if was_editing:
             return turned
-        if turned and manager._save_quick_custom_layout():
+        if turned and manager.layout_edit.save():
             return True
         if layout.is_editing:
-            manager.cancel_custom_layout_session()
+            manager.layout_edit.cancel()
         return False
 
     # Edit's own actions -----------------------------------------------------------------------------------------------
@@ -236,12 +236,12 @@ class HoverEditGlyphs:
         Edit this press opened is cancelled where the card is gone or cannot do it."""
         layout, scene = manager._quick_custom_layout_owner, source.runtime.scene_controller
         was_editing = edit_open_on(manager, source)
-        if not manager._start_quick_custom_layout_session(source):
+        if not manager.layout_edit.start(source):
             return False
 
         def nothing_done() -> bool:
             if not was_editing:
-                manager.cancel_custom_layout_session()
+                manager.layout_edit.cancel()
             return False
 
         session = layout.session

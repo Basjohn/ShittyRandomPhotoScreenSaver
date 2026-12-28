@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Signal
+from tests._display_manager_doubles import engine_parts
 
 from tools import live_check_settings_roundtrip as roundtrip
 from tools import visualizer_live_check as live_check
@@ -82,18 +83,13 @@ def _fake_display_manager_class():
         def __init__(self, *, runtime_generation, **_kwargs):
             super().__init__()
             self._runtime_generation = runtime_generation
+            vars(self).update(engine_parts())
 
         def set_random_transition_selection(self, _selection) -> None:
             return None
 
         def set_control_hint_memory(self, _shown_modes) -> None:
             return None
-
-        def set_layout_slot_pictures(self, _pictures) -> None:
-            return None
-
-        def apply_pause_state(self, _state, _previous) -> bool:
-            return False                               # the pause owner's sink (engine.pause_owner.bind): nothing to pause
 
         def initialize_displays(self) -> int:
             return 1

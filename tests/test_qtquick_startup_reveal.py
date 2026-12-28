@@ -298,7 +298,7 @@ def test_only_a_runs_first_displays_start_on_the_desktop_and_that_before_the_gat
     monkeypatch.setattr(module, "QuickSceneFactory", lambda **_kwargs: SimpleNamespace())
     monkeypatch.setattr(module.DisplayManager, "_get_allowed_screen_indices", lambda self, _count: {0})
     monkeypatch.setattr(module.DisplayManager, "_create_display_for_screen", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(module.DisplayManager, "_admit_quick_visualizer", lambda *_args: None)
+    monkeypatch.setattr("engine.visualizer_admission.VisualizerAdmission.admit", lambda *_args, **_how: False)
     monkeypatch.setattr(StartupReveal, "seed_from_desktop", lambda self, displays: calls.append("desktop"))
     monkeypatch.setattr(StartupReveal, "prime", lambda self: calls.append("gates"))
     manager = module.DisplayManager(runtime_generation=0 if first_generation else 4,

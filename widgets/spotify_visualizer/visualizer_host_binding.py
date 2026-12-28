@@ -709,7 +709,7 @@ class VisualizerHostBinding:
     # ----------------------------------------------------- pause
 
     def apply_paused(self, paused: bool, *, settings_session: bool = False) -> bool:
-        """The pause owner's state (``DisplayManager.apply_pause_state``): the admitted owner parks or unparks for its
+        """The pause owner's state (``DisplaysPause.apply_pause_state``): the admitted owner parks or unparks for its
         ``settings_session`` reason (the Settings session's pause: a warm park) and its ``paused`` reason (any other
         pause reason: the park also ends its session, and the pause's end renews it gently, 6B-1). The Settings reason
         moves first, so a pause the session leaves behind ends nothing twice. An owner admitted later reads

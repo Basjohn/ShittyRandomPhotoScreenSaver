@@ -1,6 +1,6 @@
 """What the saver's right-click menu is composed from, as far as the settings say it.
 
-The running displays (``DisplayManager._refresh_quick_context_menu``) and the preview in Settings (Layout, Context Menu)
+The running displays (``engine.context_menus``) and the preview in Settings (Layout, Context Menu)
 ask the same functions here and hand the answers to the one composition function
 (``context_menu.build_quick_context_menu_entries``). The display manager adds what only a running saver knows (the
 running mode, an open Edit, a pause); the preview takes the store's own answer for those. Each call reads the settings'

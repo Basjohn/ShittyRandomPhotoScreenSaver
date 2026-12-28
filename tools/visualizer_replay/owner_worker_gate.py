@@ -142,7 +142,7 @@ def identity_script_view(clip_frames, mode: str) -> list[tuple[str, Any]]:
 
 
 def activation_inputs(widgets: dict, mode: str, *, acceptance_presentation: Any = None, scene3d: Any = None) -> dict:
-    """``DisplayManager._request_quick_visualizer_mode``'s resolution of a target activation (no Settings manager)."""
+    """``VisualizerChange.request_mode``'s resolution of a target activation (no Settings manager)."""
     from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
     from tools.visualizer_replay.owner_production_replay import _presentation_kwargs
     from widgets.spotify_visualizer.technical_config import build_technical_cache

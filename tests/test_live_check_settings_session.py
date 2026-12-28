@@ -375,7 +375,7 @@ def test_runtime_edit_recipe_starts_the_display_managers_real_owner_and_records_
         owner.is_active = True
         return True
     manager = SimpleNamespace(displays=[display], _quick_custom_layout_owner=owner,
-                              _start_quick_custom_layout_session=start)
+                              layout_edit=SimpleNamespace(start=start))
     record = {}
     SettingsSessionDriver._start_runtime_edit(SimpleNamespace(display_manager=manager), record)
     assert seen == [display] and record["runtime_edit"]["active_before_request"] is True

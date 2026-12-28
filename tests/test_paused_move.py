@@ -103,7 +103,7 @@ def _move(m):
 
 def _set(m, leaf, on):
     m.rig.manager.set(f"accessibility.pause.{leaf}", on)
-    m.manager.apply_live_hud_presentation(refresh_menus=False)
+    m.manager.look.apply_hud()
 
 
 def _float(m, on):

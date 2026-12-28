@@ -834,7 +834,7 @@ Item {
                         border.width: cameraResetGlyph.border.width
                         border.color: cameraResetGlyph.border.color
                         // Rotate commits through a direct gesture, which is refused with Edit (paused, or the
-                        // displays off: DisplayManager._begin_quick_visualizer_gesture): it takes no click there and
+                        // displays off: LayoutEdit.begin_gesture): it takes no click there and
                         // fades out over the glyphs' own fade-out. Studio is neither and stays.
                         readonly property bool held: actionKind === "rotate" && visualizerPresentationRoot.hoverEditHeld
                         opacity: (visualizerPresentationRoot.alwaysShowGlyphs && cameraResetHover.hovered && !held)

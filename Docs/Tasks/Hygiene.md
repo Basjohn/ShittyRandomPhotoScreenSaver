@@ -70,9 +70,9 @@ status.
   with the full probe retained on failure. Keep the render and settings admission checks.
 - [ ] Make live-check monitor rejection actionable. In the 23 Nov Spectrum smoke
   `20261123_native_draw_swap_smoke_custom`, `[VIS_ROUTING]` prints `requested_screen=0` with participating screen 0 but
-  rejects the physical binding as unavailable; the report then stops at missing worker publications. Include the
-  resolved binding and its rejection reason in the receipt so a routing failure can be distinguished from an admitted
-  Visualizer that stopped drawing.
+  rejects the physical binding as unavailable; the report then stops at missing worker publications. The line names the
+  display the route is bound to since 28 Dec. Left: that and its rejection reason in the receipt, so a routing failure
+  can be distinguished from an admitted Visualizer that stopped drawing.
 - [ ] Re-baseline after Qt 6.12.1 (admitted: doc sweep decision 9, 12 Nov): `tools/overhead_baseline.py`'s stored
   baselines and the figures in `Docs/Historical_Work/Benchmarks_Sessions_2026-11.md` predate the bump (its `surfaces`
   and `node_path` cases went with the Python draw at N5.2h, and so did its Visualizer modes, GPU queries and call
