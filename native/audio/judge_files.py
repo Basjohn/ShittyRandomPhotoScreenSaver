@@ -42,7 +42,7 @@ class File:
     encoder: str
     judge: str        # "same": as FFmpeg and as the original; "like": as FFmpeg; "cut": as FFmpeg up to where the file breaks
                       # off, which is told; "published": as FFmpeg's project says of its newest version; "frames" and
-                      # "vectors": see judge_outside.py; "drawn": see judge_drawn.py; "long": only how long the pass takes that
+                      # "vectors": see judge_outside.py; "drawn", "lowest": see judge_drawn.py; "long": only how long the pass takes that
                       # measures it; or the lossy format, see TOLERANCES there; or what is refused, see REFUSED there
     sha256: str = ""  # of what a lossless file must give, as the core holds it
     frames: int = -1  # the original's length, where a lossy file tells it
@@ -51,9 +51,10 @@ class File:
     says: str = ""    # what the core must say of it, word by word
     gaps: list[list[int]] = field(default_factory=list)   # vectors: where the core must be silent because a frame is broken
     references: list[Path] = field(default_factory=list)  # vectors, he_reference(_v2): the reference's own sound of each part; drawn: how
-                                                          # far roundings move the song, and spoiled ones that must be refused
-    packet: int = 0   # drawn, he_reference: frames in a packet
-    not_played: str = ""  # drawn: what the core must say of it from the beginning on
+                                                          # far roundings move the song, and spoiled ones that must be refused;
+                                                          # lowest: only these
+    packet: int = 0   # drawn, lowest, he_reference: frames in a packet
+    not_played: str = ""  # drawn, lowest: what the core must say of it from the beginning on
     original: np.ndarray | None = None  # HE-AAC: frames by channels, full scale being 1
 
 
@@ -493,9 +494,10 @@ def make_drawn(maker: Maker, program: Path) -> None:
         maker.problems.append(f"the drawn songs: {exc} {str(getattr(exc, 'stdout', ''))[-300:]}")
         return
     for name, about in songs.items():
-        sounds = [name.split(".")[0] + "_rounded", *about.get("spoiled", [])]
+        kind = about.get("judge", "drawn")
+        sounds = [*([name.split(".")[0] + "_rounded"] if kind == "drawn" else []), *about.get("spoiled", [])]
         if maker.only in name:
-            maker.files.append(File(name, maker.folder / name, "drawn at random", "drawn", rate=about["rate"], packet=about["packet"],
+            maker.files.append(File(name, maker.folder / name, "drawn at random", kind, rate=about["rate"], packet=about["packet"],
                                     not_played=about.get("not_played", ""),
                                     references=[maker.folder / f"{one}.raw" for one in sounds]))
 

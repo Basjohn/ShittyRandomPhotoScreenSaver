@@ -237,6 +237,22 @@ def drawn(program: Path, file: judge_files.File, scratch: Path, spoiled: dict[st
             **figures, "wrong": wrong + figures["wrong"]}
 
 
+def lowest(program: Path, file: judge_files.File, scratch: Path, spoiled: dict[str, list[str]]) -> dict:
+    """A drawn song of HE-AAC v2 in which each of the lowest bands has a level of its own: whether the core puts them where FFmpeg does."""
+    mine = ours(program, file.path, scratch, 0, False, not_played=file.not_played).data.astype(np.float64)
+    other = theirs(file.path).data.astype(np.float64)
+    if mine.shape != other.shape or mine.shape[1] != 2:
+        return {"encoder": file.encoder, "wrong": [f"{mine.shape} frames and channels, FFmpeg {other.shape}"]}
+    figures = judge_drawn.by_lowest(mine, other, file.packet)
+    bad = {"grouped otherwise": np.fromfile(file.references[0], "<f4").reshape(-1, 2).astype(np.float64)[:len(mine)], **no_numbers(mine)}
+    figures["refused"] = {name: judge_drawn.by_lowest(sound, other, file.packet) for name, sound in bad.items()}
+    missed = [name for name, one in figures["refused"].items() if not one["wrong"]]
+    spoiled.setdefault("lowest", []).extend(missed)
+    file.references[0].unlink()
+    return {"encoder": file.encoder, "rate": file.rate, "channels": 2, "frames": len(mine), **figures,
+            "wrong": figures["wrong"] + [f"the judge would not notice: {name}" for name in missed]}
+
+
 def referenced(program: Path, file: judge_files.File, scratch: Path, spoiled: dict[str, list[str]]) -> dict:
     """HE-AAC with the sound of the format's own decoder beside it, in 16 bits. What is too soft for those is held against FFmpeg's, band
     by band."""
@@ -761,6 +777,13 @@ def main() -> int:
                 print(f"{'WRONG ' if figures['wrong'] else 'agrees'}  {file.name}  [{file.encoder}]{told}", flush=True)
                 for name, one in figures.get("refused", {}).items() if len(file.references) > 2 else ():
                     print(f"        with {name}: wrong at {one['missed']} places, by up to {one['over']:.1f} dB", flush=True)
+                for problem in figures["wrong"]:
+                    print(f"        {problem}", flush=True)
+                continue
+            if file.judge == "lowest":
+                results[file.name] = figures = lowest(program, file, scratch, spoiled)
+                told = f"  {figures['lowest']:.2f} dB, grouped otherwise {figures['refused']['grouped otherwise']['lowest']:.2f}" if "lowest" in figures else ""
+                print(f"{'WRONG ' if figures['wrong'] else 'agrees'}  {file.name}  [{file.encoder}]{told}", flush=True)
                 for problem in figures["wrong"]:
                     print(f"        {problem}", flush=True)
                 continue

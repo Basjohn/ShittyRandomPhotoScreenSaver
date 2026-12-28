@@ -151,6 +151,21 @@ def by_levels(mine: np.ndarray, even: np.ndarray, straight: np.ndarray, packet: 
     return figures
 
 
+def by_lowest(mine: np.ndarray, other: np.ndarray, packet: int) -> dict:
+    """HE-AAC v2 with 34 levels, of which each of the file's lowest bands has its own: how far a side's second band is from another decoder's, in
+    decibels, in the mean of the song. That band has four of the levels and the one below it six, and nowhere else does it show whether they
+    are grouped so. FFmpeg cuts these bands into pieces and we do not: so the two are never the same, but nearer than half a step of a level."""
+    begin = SETTLED * packet
+    with np.errstate(all="ignore"):
+        ours, its = (np.maximum(energies(one[begin:], packet), 1e-300) for one in (mine, other))
+        live = its[:, 1].max(axis=1) > its.max() * 1e-8
+        off = float(np.abs(10 * np.log10(ours[live, 1] / its[live, 1])).mean())
+    wrong = [] if np.isfinite(mine).all() else ["some of it is no number"]  # it may lie behind the last whole packet
+    if not off <= SONG:
+        wrong.append(f"its second band is {off:.2f} dB from FFmpeg's")
+    return {"lowest": off, "wrong": wrong}
+
+
 def side_by_side(mine: np.ndarray, two: np.ndarray, packet: int) -> dict:
     """How far the loudness of each side is from another sound's, in decibels, where there is something to hear: in the mean of all bands and
     moments, at the furthest of them, and in a band of the whole song."""
