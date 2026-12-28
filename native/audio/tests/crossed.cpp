@@ -66,7 +66,7 @@ Bytes crossedOut(Bytes file, int &marks)
     CHECK(contents.codec == CodecId::Aac);
     const auto codec = makeCodec(contents.codec);
     CHECK(!codec->open(contents).failed() && !container->measure(*codec, contents).failed());
-    CHECK(contents.format.channels == 1);
+    CHECK(contents.narrow || contents.format.channels == 1);
     const uint32_t rate = contents.format.rate * (contents.doubled ? 1 : 2);
     const AacBands bands { rate / 2 };
     const bool framed = contents.setup[0] == 1; // each packet has a header in front, with a checksum or without

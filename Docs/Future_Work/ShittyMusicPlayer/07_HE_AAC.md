@@ -111,6 +111,17 @@ apart by name:
 | `ixheaacd_lpp_tran.c`, `ixheaacd_env_calc.c`: the upper half | `ixheaacd_mps_*`, `ixheaacd_ld_mps_*`, `ixheaacd_ps_*`: more channels out of fewer |
 | `ixheaacd_sbr_rom.c`: tables | everything under `armv7`, `armv8`, `x86`, `x86_64`, `generic` |
 
+**Opened for step 8 (lead, 28 Dec),** for the levels of v2's two sides and nothing else, at commit `2fbadd57b`:
+
+| File | What of it | What was taken |
+| --- | --- | --- |
+| `ixheaacd_sbrdec_lpfuncs.c` | the one function `ixheaacd_read_ps_data`, lines 587 to 733. It was found by its name alone; the rest of the file stays closed | the order of the bits |
+| `ixheaacd_sbr_rom.c` | in `ixheaacd_aac_dec_ps_tables` the six code books, the steps of the levels (`quantized_iids`, `quantized_iids_fine`) and the borders of the bands (`group_borders_*`, `bin_group_map_*`). Of its other lists the names and the first twelve numbers were seen | those numbers |
+| `ixheaacd_env_extr.c`, open before | `ixheaacd_ssc_huff_dec` | how a code book is packed |
+| `ixheaacd_ps_bitdec.c` | all of it | nothing that the above does not say: it holds no order of the bits, but how differences are added up and where the steps lie in time |
+
+How that library makes its two sides was not read, and no other `ixheaacd_ps_*` file was opened.
+
 - **The read files hold later ways, too:** `lpp_tran` and `env_calc` each have a low-power one beside the full one, and
   `env_extr` and `env_dec` branches for xHE-AAC. Those branches are not followed: ours has complex bands only and one
   kind of file.

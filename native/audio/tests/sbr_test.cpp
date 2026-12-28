@@ -161,6 +161,125 @@ TEST(sbr_a_header_divides_the_upper_half_as_the_formulas_do)
     note(std::to_string(possible) + " headers are possible");
 }
 
+// Every form of the part that tells where two sides lie: bands, steps, moments, differences, the parts that are read past, and headers that
+// come rarely. It must end exactly where it was written to: with one bit less it would make no sense.
+TEST(sbr_where_two_sides_lie_is_read_as_it_was_written)
+{
+    static constexpr double kDecibels[2][16] = { { 0, 2, 4, 7, 10, 14, 18, 25 }, { 0, 2, 4, 6, 8, 10, 13, 16, 19, 22, 25, 30, 35, 40, 45, 50 } };
+    int forms[3][2] = {}, still = 0, without = 0;
+    for (int song = 0; song < 24; ++song) {
+        const int rate = kRates[song % 9];
+        UpperDrawer drawer { uint32_t(rate), 1, uint64_t(song), { .changing = true, .rare = song % 3 == 2, .second = 0 } };
+        SbrReader reader { uint32_t(rate), 1 };
+        SbrPlacesReader alone;
+        for (int packet = 0; packet < 60; ++packet) {
+            const Case what("song " + std::to_string(song) + ", packet " + std::to_string(packet));
+            BitWriter element;
+            const DrawnPlaces must = *drawer.draw(element).places;
+            const Told told(element.bytes);
+            CHECK(reader.read(told.in, told.end, told.checked));
+            CHECK(reader.spatial());
+            const Bits part(must.bytes.data(), must.bytes.size());
+            SbrPlacesReader shorter = alone;
+            SbrPlaces is;
+            CHECK(!shorter.read(part, must.bits - 1, is));
+            CHECK(is.moments == 1 && is.steps[0] == 32 && std::all_of(is.left[0], is.left[0] + 64, [](double left) { return left == 0.5; }));
+            CHECK(alone.read(part, must.bits, is));
+            CHECK_SAME(reader.places().moments, is.moments);
+            if (must.bands == 0) {
+                ++without;
+                CHECK(is.moments == 1 && is.steps[0] == 32 && is.left[0][0] == 0.5 && is.left[0][63] == 0.5);
+                continue;
+            }
+            ++forms[must.bands == 10 ? 0 : must.bands == 20 ? 1 : 2][must.most == 15], still += is.moments == 0;
+            CHECK_SAME(size_t(is.moments), must.borders.size());
+            for (size_t e = 0; e < must.borders.size(); ++e) {
+                CHECK_SAME(int(is.steps[e]), must.borders[e]);
+                for (int k = 0; k < 64; ++k) {
+                    double share = 0;
+                    const std::vector<int> in = placesIn(k, must.bands);
+                    for (const int b : in) {
+                        const int step = must.iid[e][size_t(b)];
+                        const double louder = std::pow(10, (step < 0 ? -1 : 1) * kDecibels[must.most == 15][std::abs(step)] / 10); // left beside right
+                        share += louder / (1 + louder) / double(in.size());
+                    }
+                    CHECK(near(is.left[e][k], share));
+                    CHECK(reader.places().left[e][k] == is.left[e][k]);
+                }
+            }
+        }
+    }
+    for (const auto &form : forms)
+        CHECK(form[0] > 50 && form[1] > 50);
+    CHECK(still > 50 && without > 50);
+}
+
+// Damage may say anything. Places stay places, moments stay in order, and the two sides have the one channel's power together at every
+// step. Levels told as differences to lost ones are nobody's: all lies in the middle until some stand alone.
+TEST(sbr_places_that_make_no_sense_are_the_middle)
+{
+    Random random(77);
+    const auto isMiddle = [](const SbrPlaces &places) {
+        return places.moments == 1 && places.steps[0] == 32 && std::all_of(places.left[0], places.left[0] + 64, [](double left) { return left == 0.5; });
+    };
+    const auto prove = [&](const SbrPlaces &places, SbrPlacer &placer) {
+        CHECK(places.moments <= 4);
+        for (uint32_t i = 0; i < places.moments; ++i) {
+            CHECK(places.steps[i] >= (i ? places.steps[i - 1] : 1) && places.steps[i] <= 32);
+            for (const double left : places.left[i])
+                CHECK(left > 0 && left < 1);
+        }
+        Complex left[32][64], right[32][64];
+        std::fill_n(left[0], 32 * 64, Complex { 0.6, -0.8 });
+        placer.run(places, left, right);
+        for (int step = 0; step < 32; ++step)
+            for (int k = 0; k < 64; ++k)
+                CHECK(near(power(left[step][k]) + power(right[step][k]), 2, 1e-12));
+    };
+    int refused = 0, taken = 0;
+    for (int song = 0; song < 300; ++song) {
+        UpperDrawer drawer { 44100, 1, uint64_t(900 + song), { .second = 0 } };
+        SbrPlacesReader reader;
+        SbrPlacer placer;
+        for (int packet = 0; packet < 12; ++packet) {
+            const Case what("song " + std::to_string(song) + ", packet " + std::to_string(packet));
+            BitWriter element;
+            DrawnPlaces told = *drawer.draw(element).places;
+            for (int i = 0; packet % 3 == 2 && i < 1 + int(random.below(3)); ++i)
+                told.bytes[size_t(random.below(int(told.bytes.size())))] ^= uint8_t(1u << random.below(8));
+            const uint64_t end = packet % 4 == 3 ? uint64_t(random.below(int(told.bits))) : told.bits;
+            SbrPlaces places;
+            const bool sense = reader.read({ told.bytes.data(), size_t(packet % 4 == 3 ? end / 8 : told.bytes.size()) }, end, places);
+            CHECK(sense || isMiddle(places));
+            (sense ? taken : refused) += 1;
+            prove(places, placer);
+        }
+    }
+    CHECK(refused > 500 && taken > 1500);
+
+    UpperDrawer drawer { 44100, 1, 5, { .rare = true, .second = 0 } };
+    SbrPlacesReader reader;
+    bool lost = false;
+    int waited = 0;
+    for (int packet = 0; packet < 400; ++packet) {
+        BitWriter element;
+        const DrawnPlaces told = *drawer.draw(element).places;
+        if (packet % 20 == 19)
+            reader.miss(), lost = true;
+        SbrPlaces places;
+        CHECK(reader.read({ told.bytes.data(), told.bytes.size() }, told.bits, places));
+        for (uint32_t i = 0; lost && i < places.moments; ++i) {
+            bool middle = std::all_of(places.left[i], places.left[i] + 64, [](double left) { return left == 0.5; });
+            waited += middle, lost = middle;
+        }
+    }
+    CHECK(waited > 5);
+    // Before the first header nobody knows what is told.
+    SbrPlaces places;
+    const uint8_t none[8] = {};
+    CHECK(!SbrPlacesReader().read({ none, 8 }, 64, places) && isMiddle(places));
+}
+
 TEST(sbr_what_a_packet_says_is_read_as_it_was_written)
 {
     for (int song = 0; song < 24; ++song) {
@@ -273,6 +392,21 @@ struct WholeSong {
         }
         return all;
     }
+
+    // The two sides of its only channel.
+    std::vector<std::vector<double>> sides(bool halved) const
+    {
+        std::vector<std::vector<double>> both(2);
+        SbrElement element { rate, 1, halved };
+        for (size_t packet = 0; packet < elements[0].size(); ++packet) {
+            read(element, elements[0][packet], int64_t(packet));
+            double sound[2][2048];
+            element.runPlaced(cores[0].data() + packet * 1024, sound[0], sound[1]);
+            for (size_t side = 0; side < 2; ++side)
+                both[side].insert(both[side].end(), sound[side], sound[side] + (halved ? 1024 : 2048));
+        }
+        return both;
+    }
 };
 
 // How a file says that it is HE-AAC: not at all, behind what older players read, or in front of it.
@@ -308,7 +442,7 @@ Bytes proveFile(const Bytes &file, const WholeSong &song, const std::vector<std:
     if (!track)
         fail("open", 0, reason.text);
     CHECK_SAME(track->format().rate, rate);
-    CHECK_SAME(track->format().layout, song.lower.layout);
+    CHECK_SAME(track->format().layout, must.size() > song.lower.channels ? FrontLeft | FrontRight : song.lower.layout);
     if (frames < 0)
         frames = int64_t(must[0].size()) - first;
     CHECK_SAME(track->frames(), frames);
@@ -356,6 +490,28 @@ TEST(sbr_the_upper_half_is_what_the_formulas_give)
     }
     note("furthest from the formulas: " + std::to_string(furthest * 1e12) + "e-12 of the loudest");
     CHECK(furthest < 1e-9);
+}
+
+// The two sides out of one channel, against the formula. What a judge must notice is far from it.
+TEST(sbr_two_sides_lie_where_the_formula_puts_them)
+{
+    double furthest = 0, nearest = 1;
+    for (int number = 0; number < 18; ++number) {
+        const Case what("song " + std::to_string(number));
+        const bool halved = number % 5 == 4;
+        const WholeSong song(uint32_t(kRates[number % 9]), kArrangements[0], 30, uint64_t(number), { .gaps = number % 3 == 1, .second = 0 });
+        const std::vector<std::vector<double>> is = song.sides(halved);
+        const Slots X = raisedBands(song.cores[0], song.uppers[0], 0);
+        const auto away = [&](Misplaced fault) {
+            const std::vector<std::vector<double>> must = placed(X, song.uppers[0], halved, fault);
+            return larger(apart(is[0], must[0]), apart(is[1], must[1])) / larger(loudest(must[0]), loudest(must[1]));
+        };
+        furthest = larger(furthest, away(Misplaced::No));
+        for (const Misplaced fault : { Misplaced::Swapped, Misplaced::Band, Misplaced::Step, Misplaced::Late })
+            nearest = std::min(nearest, away(fault));
+    }
+    note("furthest from the formula: " + std::to_string(furthest * 1e12) + "e-12 of the loudest; misplaced, the nearest: " + std::to_string(nearest * 1e3) + "e-3");
+    CHECK(furthest < 1e-9 && nearest > 1e-3);
 }
 
 // How far the core's sound is from the formulas', beside the loudest of it, in any channel of the song's first element.
@@ -665,6 +821,10 @@ TEST(he_aac_a_jump_begins_as_far_back_as_the_codec_asks)
             for (const Bytes &file : { song.lower.mp4(), adts(song.lower), adts(song.lower, false, 2) })
                 proveJumps(file, proveFile(file, song, must, 44100));
         }
+    WholeSong second(44100, kArrangements[0], 90, 8, { .usual = true, .rare = true, .second = 0 });
+    described(second, Tells::Behind);
+    for (const Bytes &file : { second.lower.mp4(), adts(second.lower) })
+        proveJumps(file, proveFile(file, second, second.sides(false), 44100));
     // Where the header changes, a song that was played before is the same behind a jump. (But for the filter's strength in bands
     // that not every header has.)
     WholeSong song(48000, kArrangements[1], 90, 9, { .changing = true, .flattening = false, .usual = true });
@@ -759,48 +919,47 @@ TEST(he_aac_who_doubles_the_rate)
     }
 }
 
-// Its two sides are played as one channel, which is all of the sound but for where it comes from. That is known from the opening on
-// and is no fault.
-TEST(he_aac_its_second_version_plays_as_one_channel_and_says_so)
+// It has two channels wherever anybody asks, and says from the opening on that the width of its stereo is not played. That is no fault.
+TEST(he_aac_its_second_version_has_two_sides_and_says_what_is_missing)
 {
     struct Heard {
-        bool asOne;
+        bool narrow;
         Reason ending;
     };
     const auto heard = [](const Bytes &file) {
         Reason reason;
         const auto track = openTrack(file, reason);
         CHECK(track != nullptr);
-        const bool atOnce = track->asOne();
+        const bool atOnce = track->narrow();
         const Bytes got = readOn(*track);
-        CHECK_SAME(track->asOne(), atOnce);
+        CHECK_SAME(track->narrow(), atOnce);
         MemoryReader reader(file);
         const std::atomic<bool> goOn { false };
         const auto found = measure(reader, 10, goOn);
-        CHECK_SAME(found->asOne, atOnce);
+        CHECK_SAME(found->narrow, atOnce);
         CHECK_SAME(found->trouble.text, track->ending().text);
         Player player;
         player.track(file, 3);
         player.settle();
-        CHECK_SAME(player.state().asOne, atOnce);
+        CHECK_SAME(player.state().narrow, atOnce);
         player.send(Kind::Play);
         CHECK(player.run(track->frames()) == got);
-        CHECK_SAME(player.state().asOne, atOnce);
+        CHECK_SAME(player.state().narrow, atOnce);
         return Heard { atOnce, track->ending() };
     };
-    const auto isOne = [&](const WholeSong &song, const Bytes &file) {
-        proveFile(file, song, song.unpacked(false), 44100);
+    const auto isSecond = [&](const WholeSong &song, const Bytes &file) {
+        proveFile(file, song, song.sides(false), 44100);
         const Heard is = heard(file);
-        CHECK(is.asOne && !is.ending.failed());
+        CHECK(is.narrow && !is.ending.failed());
     };
     const auto isPlain = [&](const Bytes &file) {
         const Heard is = heard(file);
-        CHECK(!is.asOne && !is.ending.failed());
+        CHECK(!is.narrow && !is.ending.failed());
     };
     WholeSong second(44100, kArrangements[0], 20, 31, { .usual = true, .second = 0 }), plain(44100, kArrangements[0], 20, 31, kPlain);
     for (const Tells tells : { Tells::No, Tells::Behind, Tells::InFront }) // only the packets tell which version it is
-        isOne(second, described(second, tells).lower.mp4());
-    isOne(second, adts(second.lower));
+        isSecond(second, described(second, tells).lower.mp4());
+    isSecond(second, adts(second.lower));
     isPlain(described(plain, Tells::Behind).lower.mp4());
     // The description says it, and is believed: in the packets it may begin later.
     WholeSong pair(44100, kArrangements[1], 20, 31, kPlain);
@@ -812,8 +971,10 @@ TEST(he_aac_its_second_version_plays_as_one_channel_and_says_so)
         for (const BitWriter &description : { behind, front }) {
             WholeSong &song = speakers == 1 ? plain : pair;
             song.lower.description = description.bytes;
-            if (speakers == 1)
-                isOne(song, song.lower.mp4());
+            if (speakers == 1) {
+                isSecond(song, song.lower.mp4());
+                CHECK(song.sides(false) == std::vector<std::vector<double>>(2, song.unpacked(false)[0])); // no places: the middle
+            }
             else // there are two sides already, and both are played
                 isPlain(song.lower.mp4());
         }
@@ -826,7 +987,7 @@ TEST(he_aac_its_second_version_plays_as_one_channel_and_says_so)
     described(later, Tells::No);
     proveFile(later.lower.mp4(), later, later.unpacked(false), 44100);
     const Heard is = heard(later.lower.mp4());
-    CHECK(!is.asOne && is.ending.fault == Fault::Unsupported);
+    CHECK(!is.narrow && is.ending.fault == Fault::Unsupported);
 }
 
 // The judge compares its samples with those of FFmpeg, which would make two sides of it.
@@ -839,14 +1000,8 @@ TEST(he_aac_the_mark_of_two_sides_can_be_crossed_out)
         const Bytes other = crossedOut(file, marks);
         CHECK_SAME(marks, 30);
         CHECK_SAME(other.size(), file.size());
-        const auto sound = [](const Bytes &of, bool asOne) {
-            Reason reason;
-            const auto track = openTrack(of, reason);
-            CHECK(track != nullptr);
-            CHECK_SAME(track->asOne(), asOne);
-            return readOn(*track);
-        };
-        CHECK(sound(file, true) == sound(other, false));
+        proveFile(file, song, song.sides(false), 44100);
+        proveFile(other, song, song.unpacked(false), 44100);
     }
 }
 
@@ -869,9 +1024,11 @@ TEST(he_aac_damage_costs_only_itself)
     proveGaps(file, whole, marks, { .gone = false, .first = false, .other = 8 }, 0, { .settle = 14 * 2048, .spare = 1e-6 }); // the header is in the first
 
     // Small ones, for the search that learns begins with them and tries each thousands of times.
-    WholeSong pair(44100, kArrangements[1], 12, 43, { .changing = true, .usual = true }), one(48000, kArrangements[0], 16, 44, kPlain);
+    WholeSong pair(44100, kArrangements[1], 12, 43, { .changing = true, .usual = true }), one(48000, kArrangements[0], 16, 44, kPlain),
+        two(44100, kArrangements[0], 12, 45, { .usual = true, .second = 0 });
     survive(described(pair, Tells::Behind).lower.mp4(), 12000);
     survive(adts(one.lower), 12000);
+    survive(described(two, Tells::Behind).lower.mp4(), 12000);
 
     // One far too loud costs itself, the two that lean on it and one more, until the decoder is believed again: not all that a
     // jump goes back.

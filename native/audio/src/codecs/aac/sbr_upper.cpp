@@ -43,7 +43,7 @@ struct Foretelling {
 
 } // namespace
 
-void SbrUpper::run(const double *low, const SbrReader &reader, const SbrSide *side, uint32_t since, uint32_t tone, bool halved, double *sound)
+void SbrUpper::run(const double *low, const SbrReader &reader, const SbrSide *side, uint32_t since, uint32_t tone, Complex (*all)[kSbrBands])
 {
     const SbrBands &bands = reader.bands();
     const uint32_t from = side ? bands.from : kSbrLowBands, count = side ? bands.to - from : 0;
@@ -52,7 +52,7 @@ void SbrUpper::run(const double *low, const SbrReader &reader, const SbrSide *si
     for (uint32_t step = kEarly; step < kEarly + kSbrSteps; ++step)
         std::fill(low_[step] + from, low_[step] + kSbrLowBands, Complex {});
 
-    Complex all[kSbrSteps][kSbrBands] = {};
+    std::fill_n(all[0], kSbrSteps * kSbrBands, Complex {});
     for (uint32_t step = 0; step < kSbrSteps; ++step) {
         std::copy_n(low_[step + kBack], step < lateSteps_ ? from_ : from, all[step]);
         if (step < lateSteps_)
@@ -124,7 +124,6 @@ void SbrUpper::run(const double *low, const SbrReader &reader, const SbrSide *si
         std::fill_n(tones_, kSbrBands, false);
     }
     from_ = from;
-    synthesis_.run(all, halved, sound);
 }
 
 // How much of the lower half's own tones goes. It changes slowly: faster when it grows.
@@ -239,14 +238,16 @@ void SbrUpper::weigh(const SbrReader &reader, const SbrSide &side, uint32_t part
 void SbrElement::read(int64_t packet, const Bits *in, uint64_t end, bool checked)
 {
     if (jumped_) {
-        const auto known = after(packet - 1); // not its own, which would not divide anything anew
-        reader_.begin(known != headers_.begin() ? &known[-1].header : nullptr);
+        const auto known = after(headers_, packet - 1); // not its own, which would not divide anything anew
+        const auto places = after(placesHeaders_, packet - 1);
+        reader_.begin(known != headers_.begin() ? &known[-1].header : nullptr,
+                      places != placesHeaders_.begin() ? &places[-1].header : nullptr);
         jumped_ = false;
     }
     there_ = in && reader_.read(*in, end, checked);
     if (!there_)
         return reader_.miss();
-    auto here = after(packet);
+    auto here = after(headers_, packet);
     const bool kept = here != headers_.begin() && here[-1].packet == packet;
     if (reader_.anew()) {
         Header now { packet, reader_.header() };
@@ -264,19 +265,37 @@ void SbrElement::read(int64_t packet, const Bits *in, uint64_t end, bool checked
         headers_.erase(here - 1); // it was kept when the packets before it were not known
     }
     for (uint32_t c = 0; c < uppers_.size(); ++c) {
-        since_[c] = since(after(packet)[-1], packet, c);
-        tone_[c] = after(packet)[-1].tone[c] + since_[c];
+        const Header &header = after(headers_, packet)[-1];
+        since_[c] = since(header, packet, c);
+        tone_[c] = header.tone[c] + since_[c];
+    }
+    if (const SbrPlacesHeader *const header = reader_.placesHeader()) {
+        const auto next = after(placesHeaders_, packet);
+        if (next == placesHeaders_.begin() || next[-1].header != *header)
+            placesHeaders_.insert(next, { packet, *header });
     }
 }
 
-std::vector<SbrElement::Header>::iterator SbrElement::after(int64_t packet)
+template <typename T>
+typename std::vector<T>::iterator SbrElement::after(std::vector<T> &headers, int64_t packet)
 {
-    return std::upper_bound(headers_.begin(), headers_.end(), packet, [](int64_t at, const Header &one) { return at < one.packet; });
+    return std::upper_bound(headers.begin(), headers.end(), packet, [](int64_t at, const T &one) { return at < one.packet; });
 }
 
 void SbrElement::run(uint32_t channel, const double *low, double *sound)
 {
-    uppers_[channel].run(low, reader_, there_ ? &reader_.side(channel) : nullptr, since_[channel], tone_[channel], halved_, sound);
+    Complex all[kSbrSteps][kSbrBands];
+    uppers_[channel].run(low, reader_, there_ ? &reader_.side(channel) : nullptr, since_[channel], tone_[channel], all);
+    syntheses_[channel].run(all, halved_, sound);
+}
+
+void SbrElement::runPlaced(const double *low, double *left, double *right)
+{
+    Complex sides[2][kSbrSteps][kSbrBands];
+    uppers_[0].run(low, reader_, there_ ? &reader_.side(0) : nullptr, since_[0], tone_[0], sides[0]);
+    placer_.run(there_ ? reader_.places() : SbrPlaces::middle(), sides[0], sides[1]);
+    syntheses_[0].run(sides[0], halved_, left);
+    syntheses_[1].run(sides[1], halved_, right);
 }
 
 void SbrElement::reset()
@@ -284,6 +303,9 @@ void SbrElement::reset()
     jumped_ = true;
     for (SbrUpper &upper : uppers_)
         upper.reset();
+    placer_.reset();
+    for (SbrSynthesis &synthesis : syntheses_)
+        synthesis.reset();
 }
 
 } // namespace srpss_audio

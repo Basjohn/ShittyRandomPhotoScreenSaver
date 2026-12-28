@@ -72,7 +72,7 @@ PyObject *run(PyObject *self, PyObject *)
                          bytesOf(is.waveform.data(), is.waveform.size()), "line",
                          bytesOf(is.line.data(), is.line.size()), "hash", hexOf(is.packets), "frames",
                          static_cast<long long>(is.frames), "format", formatOf(is.format), "codec",
-                         is.format.rate ? codecName(is.codec) : "", "not_played", notPlayed(is.asOne), "gaps", listOf(is.gaps, gapOf), "fault",
+                         is.format.rate ? codecName(is.codec) : "", "not_played", notPlayed(is.narrow), "gaps", listOf(is.gaps, gapOf), "fault",
                          faultName(is.trouble.fault), "reason", is.trouble.text.c_str());
 }
 
