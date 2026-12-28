@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from engine import display_manager as dm
+from engine import paused_overlay
 from engine.pause_owner import PAUSE_USER
 from core.settings.default_contract import require_canonical_default
 from tests._display_manager_doubles import step_fade
@@ -19,7 +19,7 @@ from tests.test_settings_live_family_presence_l3a import frig, two_displays  # n
 from tests.test_settings_paused_overlay import PAUSED_FADE_MS, _overlay, _roots
 from tests.test_settings_session_l2_journal import rig  # noqa: F401  (fixture)
 
-MOVE_MS = dm.PAUSED_MOVE_MS
+MOVE_MS = paused_overlay.PAUSED_MOVE_MS
 
 
 class _Deadline:
@@ -84,20 +84,20 @@ def _scene(m):
 def _paused(m):
     """Paused, the overlay fully in and the glow settled: the deadline is armed."""
     _step(_pause_in(m), PULSE_MS)
-    deadline = m.manager._paused_move_deadline
+    deadline = m.manager.paused_overlay._move_deadline
     assert deadline is not None and deadline.active
     return deadline
 
 
 def _move(m):
     """The deadline falls due and the move runs to its end."""
-    deadline = m.manager._paused_move_deadline
-    assert deadline.delay_ms == dm.PAUSED_MOVE_INTERVAL_MS
+    deadline = m.manager.paused_overlay._move_deadline
+    assert deadline.delay_ms == paused_overlay.PAUSED_MOVE_INTERVAL_MS
     deadline.fire()
-    move = m.manager._paused_move
+    move = m.manager.paused_overlay._move
     assert move is not None
     _step(move, MOVE_MS)
-    assert m.manager._paused_move is None
+    assert m.manager.paused_overlay._move is None
     return move
 
 
@@ -139,9 +139,9 @@ def test_switched_off_a_pause_arms_nothing(srig):
     m = srig
     _set(m, "move_enabled", False)
     _step(_pause_in(m), PULSE_MS)
-    assert m.manager._paused_move_deadline is None and m.scheduler.deadlines == []
+    assert m.manager.paused_overlay._move_deadline is None and m.scheduler.deadlines == []
     _set(m, "move_enabled", True)                                  # switched on live while paused: armed
-    assert m.manager._paused_move_deadline.active
+    assert m.manager.paused_overlay._move_deadline.active
 
 
 def test_switched_off_away_from_the_centre_paused_moves_home_once_and_nothing_stays_armed(mrig):
@@ -151,12 +151,12 @@ def test_switched_off_away_from_the_centre_paused_moves_home_once_and_nothing_st
     _move(m)
     assert _scene(m) == {(2, 1.0)}
     _set(m, "move_enabled", False)
-    assert m.manager._paused_move_deadline is None
-    move = m.manager._paused_move
+    assert m.manager.paused_overlay._move_deadline is None
+    move = m.manager.paused_overlay._move
     assert move is not None                                         # faded home, never a jump
     _step(move, MOVE_MS)
     assert _scene(m) == {(0, 1.0)}
-    assert m.manager._paused_move is None and m.manager._paused_move_deadline is None
+    assert m.manager.paused_overlay._move is None and m.manager.paused_overlay._move_deadline is None
 
 
 def test_the_moves_read_move_and_float_through_the_look_alone():
@@ -169,7 +169,7 @@ def test_the_moves_read_move_and_float_through_the_look_alone():
     stored = {"accessibility.pause.move_enabled": True}
     assert resolve_paused_look(stored.get).move_enabled is True
     assert resolve_paused_look({}.get).move_enabled is require_canonical_default("accessibility.pause.move_enabled")
-    source = Path(dm.__file__).read_text(encoding="utf-8")
+    source = Path(paused_overlay.__file__).read_text(encoding="utf-8")
     assert "pause.float_enabled" not in source and "pause.move_enabled\")" not in source
 
 
@@ -197,23 +197,23 @@ def test_the_deadline_arms_only_once_paused_is_fully_in_and_the_resume_disarms_i
     m = mrig
     _real_timings(m)
     m.rig.engine.pause_owner.set_reason(PAUSE_USER, True)
-    assert m.manager._paused_move_deadline is None                # still fading in: nothing armed
-    step_fade(m.manager._settings_paused_fade, PAUSED_FADE_MS)
-    deadline = m.manager._paused_move_deadline
+    assert m.manager.paused_overlay._move_deadline is None                # still fading in: nothing armed
+    step_fade(m.manager.paused_overlay._fade, PAUSED_FADE_MS)
+    deadline = m.manager.paused_overlay._move_deadline
     assert deadline is not None and deadline.active
     m.rig.engine.pause_owner.set_reason(PAUSE_USER, False)
-    assert m.manager._paused_move_deadline is None and not deadline.active
+    assert m.manager.paused_overlay._move_deadline is None and not deadline.active
 
 
 def test_a_move_dips_paused_out_and_back_in_changing_its_spot_at_the_bottom_while_the_dim_stays(mrig):
     m = mrig
     _paused(m)
-    m.manager._paused_move_deadline.fire()
-    move = m.manager._paused_move
+    m.manager.paused_overlay._move_deadline.fire()
+    move = m.manager.paused_overlay._move
     seen = []
     for ms in range(0, MOVE_MS + 1, MOVE_MS // 24):
         _step(move, ms)
-        if m.manager._paused_move is not None:
+        if m.manager.paused_overlay._move is not None:
             seen.append(sorted(_scene(m))[0])
             assert _overlay(m) == {1.0}                             # the dim stays
     spots_by_opacity = [(spot, opacity) for spot, opacity in seen]
@@ -224,7 +224,7 @@ def test_a_move_dips_paused_out_and_back_in_changing_its_spot_at_the_bottom_whil
     steps = [abs(b[1] - a[1]) for a, b in zip(seen, seen[1:])]
     assert max(steps) < 0.3                                         # a dip, never a cut
     assert _scene(m) == {(1, 1.0)}
-    assert m.manager._paused_move_deadline.active                   # the next one is armed
+    assert m.manager.paused_overlay._move_deadline.active                   # the next one is armed
 
 
 def test_dark_displays_disarm_the_deadline_and_end_a_running_move_whole(mrig):
@@ -233,26 +233,26 @@ def test_dark_displays_disarm_the_deadline_and_end_a_running_move_whole(mrig):
     _paused(m)
     owner = m.rig.engine.pause_owner
     owner.set_display_power(False, generation=1)
-    assert m.manager._paused_move_deadline is None
+    assert m.manager.paused_overlay._move_deadline is None
     owner.set_display_power(True, generation=2)
-    deadline = m.manager._paused_move_deadline
+    deadline = m.manager.paused_overlay._move_deadline
     assert deadline is not None and deadline.active                 # lit again: a fresh deadline
     deadline.fire()
-    move = m.manager._paused_move
+    move = m.manager.paused_overlay._move
     _step(move, MOVE_MS * 3 // 5)                                    # past the bottom: at spot 1, coming back in
     assert all(opacity < 1.0 for _, opacity in _scene(m))
     owner.set_display_power(False, generation=3)
-    assert m.manager._paused_move is None and m.manager._paused_move_deadline is None
+    assert m.manager.paused_overlay._move is None and m.manager.paused_overlay._move_deadline is None
     assert _scene(m) == {(1, 1.0)}                                  # whole, at the spot it reached
     owner.set_display_power(True, generation=4)
-    assert m.manager._paused_move is None and m.manager._paused_move_deadline.active
+    assert m.manager.paused_overlay._move is None and m.manager.paused_overlay._move_deadline.active
 
 
 def test_a_look_edit_during_a_move_keeps_the_dip(mrig):
     m = mrig
     _paused(m)
-    m.manager._paused_move_deadline.fire()
-    move = m.manager._paused_move
+    m.manager.paused_overlay._move_deadline.fire()
+    move = m.manager.paused_overlay._move
     _step(move, MOVE_MS * 2 // 5)                                    # eased: about half out
     dipped = _scene(m)
     assert all(opacity < 0.9 for _, opacity in dipped)
@@ -280,10 +280,10 @@ def test_the_next_pause_starts_at_the_centre(mrig):
     assert _scene(m) == {(2, 1.0)}
     m.rig.engine.pause_owner.set_reason(PAUSE_USER, False)
     assert _scene(m) == {(2, 1.0)}                                  # still showing while it fades out
-    fade = m.manager._settings_paused_fade
+    fade = m.manager.paused_overlay._fade
     _step(fade, PULSE_MS + PAUSED_FADE_MS)
     assert _overlay(m) == {0.0} and _scene(m) == {(0, 1.0)}         # reset only once it is out of sight
-    assert m.manager._paused_move_deadline is None
+    assert m.manager.paused_overlay._move_deadline is None
 
 
 # ---------------------------------------------------------------------------------------------------- Float
@@ -293,11 +293,11 @@ def test_with_float_on_nothing_is_armed_and_a_due_deadline_moves_nothing(mrig):
     m = mrig
     _paused(m)
     _float(m, True)
-    assert m.manager._paused_move_deadline is None
-    m.manager._on_paused_move_due()                                  # a stray due while Float is on (unarmed)
-    assert m.manager._paused_move is None and _scene(m) == {(0, 1.0)}
+    assert m.manager.paused_overlay._move_deadline is None
+    m.manager.paused_overlay._move_due()                                  # a stray due while Float is on (unarmed)
+    assert m.manager.paused_overlay._move is None and _scene(m) == {(0, 1.0)}
     _float(m, False)
-    assert m.manager._paused_move_deadline.active                    # Float off: the moves resume
+    assert m.manager.paused_overlay._move_deadline.active                    # Float off: the moves resume
 
 
 def test_float_switched_on_away_from_the_centre_brings_paused_home_first_then_floats(mrig):
@@ -307,8 +307,8 @@ def test_float_switched_on_away_from_the_centre_brings_paused_home_first_then_fl
     _move(m)
     assert _scene(m) == {(2, 1.0)}
     _float(m, True)
-    assert m.manager._paused_move_deadline is None
-    move = m.manager._paused_move
+    assert m.manager.paused_overlay._move_deadline is None
+    move = m.manager.paused_overlay._move
     assert move is not None                                         # one move home, faded
     floating = [root.findChild(__import__("PySide6.QtCore").QtCore.QObject, "pausedFloatAnimation")
                 for root in _roots(m)]
@@ -316,7 +316,7 @@ def test_float_switched_on_away_from_the_centre_brings_paused_home_first_then_fl
     _step(move, MOVE_MS)
     assert _scene(m) == {(0, 1.0)}
     assert {anim.property("running") for anim in floating} == {True}
-    assert m.manager._paused_move is None and m.manager._paused_move_deadline is None
+    assert m.manager.paused_overlay._move is None and m.manager.paused_overlay._move_deadline is None
 
 
 def test_float_waits_for_the_centre_in_the_scene():
@@ -328,4 +328,4 @@ def test_float_waits_for_the_centre_in_the_scene():
 
 @pytest.mark.parametrize("name", ["PAUSED_MOVE_INTERVAL_MS", "PAUSED_MOVE_MS"])
 def test_the_timings_are_the_designed_ones(name):
-    assert {"PAUSED_MOVE_INTERVAL_MS": 600_000, "PAUSED_MOVE_MS": 2400}[name] == getattr(dm, name)
+    assert {"PAUSED_MOVE_INTERVAL_MS": 600_000, "PAUSED_MOVE_MS": 2400}[name] == getattr(paused_overlay, name)

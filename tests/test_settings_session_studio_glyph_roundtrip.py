@@ -14,7 +14,7 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 
-from engine import display_manager as dm
+from engine import paused_overlay
 from engine import settings_session as s
 from tests.test_settings_exit_renewal import _gates
 from tests.test_settings_live_apply_l2b_manager import two_displays  # noqa: F401  (fixture)
@@ -29,7 +29,7 @@ from tests.test_studio_exit_single_transition import (  # noqa: F401  (fixtures)
 )
 
 #: The product's value, read before any fixture replaces it (``real_rig`` makes the fades immediate).
-PAUSED_FADE_MS = dm.SETTINGS_PAUSED_FADE_MS
+PAUSED_FADE_MS = paused_overlay.SETTINGS_PAUSED_FADE_MS
 
 
 def _overlay(manager):
@@ -65,7 +65,7 @@ def studio_rig(vrig, recorded, no_gl_checks, popups, tmp_path):  # noqa: F811
     from ui.studio import settings_link
 
     m = vrig
-    m.monkeypatch.setattr(dm, "SETTINGS_PAUSED_FADE_MS", PAUSED_FADE_MS)
+    m.monkeypatch.setattr(paused_overlay, "SETTINGS_PAUSED_FADE_MS", PAUSED_FADE_MS)
     m.rig.dialog_cls = _never_shown_dialog_class()
     m.rig.manager.set("sources.folders", [str(tmp_path)])
     m.rig.manager.set("widgets.spotify_visualizer.mode", MODE)
@@ -116,7 +116,7 @@ def test_live_to_studio_by_the_glyph_and_back_to_live_by_closing_the_studio_and_
 
     m.rig.open(target=make_studio_launch_target(MODE, {}))              # the glyph's request
     session = m.rig.engine._settings_session
-    fade = m.manager._settings_paused_fade
+    fade = m.manager.paused_overlay._fade
     assert fade is not None and fade.is_started
     fade._timeline.pause()
     assert session.state == s.OPENING and session.dialog is None and m.made == []

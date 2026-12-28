@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from core.settings.default_contract import require_canonical_default
 from engine.application_kernel import ApplicationKernel, screen_key_present
 from engine.auto_pause import DISPLAY_LOSS_GRACE_S, AutoPause
-from engine.display_manager import WAKE_SETTLE_MS
+from engine.paused_overlay import WAKE_SETTLE_MS
 from engine.pause_owner import PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PauseOwner
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import frig, two_displays  # noqa: F401  (fixtures)
@@ -797,11 +797,11 @@ def test_a_historical_string_false_reads_as_off():
 def test_the_paused_look_apply_answers_true_when_applied_and_false_for_a_closed_admission(frig):
     manager = frig.manager
     unit = manager.displays[0]
-    assert manager._apply_quick_paused_look(unit) == [True]
-    assert manager._apply_quick_paused_look(unit) == [True]                 # re-callable, unchanged: still applied
+    assert manager.paused_overlay.apply_look(unit) == [True]
+    assert manager.paused_overlay.apply_look(unit) == [True]                 # re-callable, unchanged: still applied
     controller = unit.runtime.scene_controller
     controller._scene_root = None                                           # a closed admission
-    assert manager._apply_quick_paused_look(unit) == [False]
+    assert manager.paused_overlay.apply_look(unit) == [False]
 
 
 # ------------------------------------------------------------------------------ the single-shot deadline (decision 9)

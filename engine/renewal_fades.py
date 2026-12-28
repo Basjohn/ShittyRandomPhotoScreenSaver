@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from core.logging.logger import get_logger
+from engine.generation_fade import generation_fade
 from rendering.quick.startup_reveal import (
     QUICK_STARTUP_REVEAL_DELAY_MS,
     QUICK_STARTUP_REVEAL_DURATION_MS,
@@ -88,24 +89,6 @@ class RenewalFades:
         manager = self._manager_ref()
         return None if manager is None or manager._retired else manager
 
-    def _coordinator(self, manager: Any, sink: Callable[[Any, float], int], duration_ms: int, delay_ms: int,
-                     completed: Callable[[int], None]) -> QuickStartupRevealCoordinator:
-        """The start-up's coordinator over ``sink(manager, value)``, which runs only for this live generation."""
-        generation = int(manager._runtime_generation or 0)
-        manager_ref = self._manager_ref
-
-        def _opacity_sink(value: float) -> int:
-            owner = manager_ref()
-            if owner is None or owner._retired or int(owner._runtime_generation or 0) != generation:
-                return 0
-            return sink(owner, value)
-
-        coordinator = QuickStartupRevealCoordinator(runtime_generation=generation, opacity_sink=_opacity_sink,
-                                                    duration_ms=duration_ms, delay_ms=max(0, int(delay_ms)),
-                                                    parent=manager)
-        coordinator.completed.connect(completed)
-        return coordinator
-
     # The old layer goes ---------------------------------------------------------------------------------------------------
     def start_fade_out(self, fade: RenewalFade, on_faded: Callable[[], None]) -> bool:
         """Fade the widgets and the Visualizer out on every display and run ``on_faded`` once they are gone: the caller
@@ -133,7 +116,7 @@ class RenewalFades:
 
         duration_ms = round(fade.fade_out_ms * start)
         self._fade, self._on_faded = fade, on_faded
-        self._fade_out = self._coordinator(manager, sink, duration_ms, 0, self._fade_out_finished)
+        self._fade_out = generation_fade(manager, sink, duration_ms, 0, self._fade_out_finished)
         if fade.holds_input:
             manager._hold_settings_input()
         logger.info("[RENEWAL] %s: fade-out started generation=%s from=%.2f fade_ms=%d", fade.name,
@@ -202,7 +185,7 @@ class RenewalFades:
         lift_is_left = self.lifts_paused and fade.paused_lift_ms is None
         self._stop_reveal()
         if lift_is_left:
-            manager.settle_paused_overlay()
+            manager.paused_overlay.settle()
 
     def close_gates(self, fade: RenewalFade) -> None:
         """Close the reveal gate on every display before the renewal's retirements: each display's host and Visualizer
@@ -227,7 +210,7 @@ class RenewalFades:
         self._pending = False
         fade, generation = self._fade, int(manager._runtime_generation or 0)
         if fade.paused_lift_ms is not None:
-            manager._cancel_settings_paused_fade()
+            manager.paused_overlay.cancel_fade()
         if not self._opens_gates:
             logger.info("[RENEWAL] %s: reveal started generation=%s hold_ms=%d gates=start-up's", fade.name, generation,
                         fade.hold_ms)
@@ -236,7 +219,7 @@ class RenewalFades:
             else:
                 self._run_after_reveal()
             return
-        self._reveal = self._coordinator(
+        self._reveal = generation_fade(
             manager, lambda owner, value: owner._apply_quick_startup_reveal_opacity(value), fade.fade_in_ms,
             fade.hold_ms, self._gates_opened)
         logger.info("[RENEWAL] %s: reveal started generation=%s hold_ms=%d fade_ms=%d lift_ms=%s", fade.name, generation,
@@ -263,26 +246,27 @@ class RenewalFades:
         # The lift lifts PAUSED only while nothing else pauses the saver (plan 13.6, the pause audit of 12 Dec): another
         # reason holding at Settings close (a user or AUTO-PAUSE pause) keeps it at full, and the end follows the state
         # as it changes during the lift (rebased from where the overlay stands, never a jump).
-        base = {"opacity": manager._settings_paused_opacity, "value": 0.0, "end": None}
+        overlay = manager.paused_overlay
+        base = {"opacity": overlay.opacity, "value": 0.0, "end": None}
         previous_value = [0.0]
 
         def sink(owner: Any, value: float) -> int:
             end = 1.0 if owner._pause_state.paused else 0.0
             if base["end"] is not None and end != base["end"]:
-                base["opacity"], base["value"] = owner._settings_paused_opacity, previous_value[0]
+                base["opacity"], base["value"] = overlay.opacity, previous_value[0]
             base["end"] = end
             previous_value[0] = value
             span = max(1e-6, 1.0 - base["value"])
             progress = min(1.0, max(0.0, (value - base["value"]) / span))
-            owner._project_settings_paused_opacity(base["opacity"] + (end - base["opacity"]) * progress)
+            overlay.set_opacity(base["opacity"] + (end - base["opacity"]) * progress)
             return 1
 
         # Resuming from a full PAUSED: the glow's pulse plays where the lift would start and the lift holds for it
         # (decision 13). A reason still holding keeps PAUSED at full: no resume, no pulse.
-        if not manager._pause_state.paused and manager._settings_paused_opacity >= 1.0:
-            delay_ms = max(int(delay_ms), manager._start_paused_glow_pulse(delay_ms=delay_ms))
-        self._reveal = self._coordinator(manager, sink, int(self._fade.paused_lift_ms or 0), delay_ms,
-                                         self._reveal_finished)
+        if not manager._pause_state.paused and overlay.opacity >= 1.0:
+            delay_ms = max(int(delay_ms), overlay.start_glow_pulse(delay_ms=delay_ms))
+        self._reveal = generation_fade(manager, sink, int(self._fade.paused_lift_ms or 0), delay_ms,
+                                       self._reveal_finished)
         self._reveal.start()
 
     def _reveal_finished(self, generation: int) -> None:

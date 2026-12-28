@@ -488,8 +488,8 @@ def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
         # "The pause fade can be first"): the dialog is built and shown once it is up, so its construction never
         # shares the GUI thread with the fade. A manager without the fade (or nothing to fade) builds at once.
         _set_session_pause(engine, True)
-        fade_in = getattr(manager, "fade_in_settings_paused", None)
-        if not (callable(fade_in) and fade_in(partial(_build_after_the_pause_fade, engine, session))):
+        overlay = getattr(manager, "paused_overlay", None)
+        if overlay is None or not overlay.fade_in(partial(_build_after_the_pause_fade, engine, session)):
             _build_and_show(engine, session)
     except Exception:
         logger.exception("[SETTINGS_SESSION] Settings could not open; the display runtime keeps running")

@@ -209,10 +209,10 @@ def scene(composed_scene, monkeypatch):
     """``composed_scene`` without the open session's PAUSED overlay and with the exit's reveal at once: these gates read
     the edits' own pixels against the frame before the session. The overlay, the reveal's timing and an edit seen
     through the overlay are proven in ``tests/test_settings_paused_overlay.py``."""
-    from engine import display_manager as dm
+    from engine import paused_overlay
 
-    monkeypatch.setattr(dm.DisplayManager, "_fade_settings_paused", lambda self, target, *, start: None)
-    monkeypatch.setattr(dm.DisplayManager, "_project_settings_paused_opacity", lambda self, opacity: None)
+    monkeypatch.setattr(paused_overlay.PausedOverlay, "fade_to", lambda self, target, *, start: None)
+    monkeypatch.setattr(paused_overlay.PausedOverlay, "set_opacity", lambda self, opacity: None)
     settings_exit_at_once(monkeypatch)
     return composed_scene
 

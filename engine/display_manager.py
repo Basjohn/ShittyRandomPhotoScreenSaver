@@ -5,12 +5,11 @@ Owns one authoritative Quick display unit for each selected screen.
 """
 import logging
 import random
-import math
 import weakref
 from copy import deepcopy
 from dataclasses import asdict, replace
 from typing import Any, Callable, Iterable, Dict, Optional, Set, Mapping
-from PySide6.QtCore import QEvent, QObject, QPoint, Signal, Slot, Qt
+from PySide6.QtCore import QObject, QPoint, Signal, Slot, Qt
 from PySide6.QtGui import QGuiApplication, QScreen
 
 from core.logging.logger import (
@@ -30,7 +29,9 @@ from core.constants.timing import TRANSITION_STAGGER_MS
 from engine.layout_slot_previews import LayoutSlotPictures, LayoutSlotPreviews
 from engine.link_routes import leave_after_link, open_page, open_steam, while_current
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SAVER, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseState
+from engine.paused_overlay import PausedOverlay
 from engine.renewal_fades import RenewalFade, RenewalFades
+from engine.settings_input_hold import SettingsInputHold
 from rendering.display_modes import DisplayMode
 from rendering.quick.context_menu import (
     CARD_SETTINGS_ACTION,
@@ -323,29 +324,6 @@ def _cover_ordinary_widgets(unit: Any, covered: bool, fade_s: float) -> None:
         setter(covered, fade_s=fade_s)
 
 
-#: The open Settings session's PAUSED overlay fades in first (operator, 6 Dec: "The pause fade can be first"): the
-#: start-up reveal's coordinator, one eased scalar with nothing else running, and the session builds and shows its
-#: dialog once it is fully up (``fade_in_settings_paused``). An unpark without a renewal (an abandoned open) lifts it
-#: the same way.
-SETTINGS_PAUSED_FADE_MS = 600
-#: The PAUSED glow's one gentle pulse (design decision 13): after the dim's fade in when pausing, before its fade out
-#: when resuming (the resume's fade holds for it). The start-up reveal's coordinator and easing, sin-shaped.
-PAUSED_GLOW_PULSE_MS = 1100        # operator, 12 Dec: 300 ms gentler and slower than the first 800
-#: The longest a resume holds PAUSED for the Visualizer's renewed session (decision 13): its helper takes about 1 s, and
-#: the pulse covers that; past this the rest of the display is worth more than the wait.
-RESUME_LIFT_DEADLINE_MS = 3000
-#: How long PAUSED stays on displays that just came back, by a wake or a lost one's return, before the pause that ends
-#: with it lifts (decision 20; operator, 17 Dec: "a ~5 second buffer ... wakes take time to settle in windows").
-WAKE_SETTLE_MS = 5000
-#: PAUSED moves (burn-in; decision 16 of Docs/Future_Work/Pause_Controls_and_Hidden_Work.md; opt-in,
-#: ``accessibility.pause.move_enabled``): every 10 minutes while the overlay is fully in and Float is off, one move
-#: dips PAUSED's own opacity out and back in, changing its spot at the bottom (the dim stays). The spots (the centre,
-#: then the four quadrant centres) are the scene's (``DisplayScene.qml``, ``pausedSpotOffset``).
-PAUSED_MOVE_INTERVAL_MS = 600_000
-PAUSED_MOVE_MS = 2400
-PAUSED_SPOT_COUNT = 5
-
-#: The input an application-modal dialog keeps from every other window (``settings_session``: ``dialog.setModal(True)``).
 # Presented frames after a Visualizer activation before the next click's settings are prepared: the preparation is
 # pure Python on a worker, and started at the completion it held the GIL against the GUI thread's own apply work in
 # every click of the 19 Dec hidden run. Counting swaps waits out slow frames by itself (~0.5 s at 90 Hz).
@@ -445,43 +423,6 @@ class _PresentedFrameCountdown(QObject):
             fired()
 
 
-_SETTINGS_HELD_INPUT = frozenset({
-    QEvent.Type.KeyPress, QEvent.Type.KeyRelease, QEvent.Type.ShortcutOverride,
-    QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease, QEvent.Type.MouseButtonDblClick,
-    QEvent.Type.MouseMove, QEvent.Type.Wheel, QEvent.Type.ContextMenu, QEvent.Type.NativeGesture,
-    QEvent.Type.TouchBegin, QEvent.Type.TouchUpdate, QEvent.Type.TouchEnd, QEvent.Type.TouchCancel,
-    QEvent.Type.TabletPress, QEvent.Type.TabletMove, QEvent.Type.TabletRelease,
-})
-
-
-class _SettingsInputHold(QObject):
-    """Holds every display window's input while an opening Settings session's PAUSED fade runs. The dialog is built
-    once the fade is up, so until then nothing holds the displays as its application modality will: an Escape or a
-    click (and, in the saver, any mouse move) would otherwise exit the runtime or act under the opening session.
-    Installed only for the fade, on the windows alive at its start; removed before the manager forgets it."""
-
-    def __init__(self, windows) -> None:
-        super().__init__()
-        self.held = 0
-        self._windows = list(windows)
-        for window in self._windows:
-            window.installEventFilter(self)
-
-    def eventFilter(self, _watched, event) -> bool:  # noqa: N802 (Qt override)
-        if event.type() in _SETTINGS_HELD_INPUT:
-            self.held += 1
-            return True
-        return False
-
-    def release(self) -> None:
-        import shiboken6
-
-        windows, self._windows = self._windows, []
-        for window in windows:
-            if shiboken6.isValid(window):
-                window.removeEventFilter(self)
-
-
 def _prepare_upscalers(section: Any) -> None:
     """Each upscaler any mode's Render Method draws with starts on the core's devices (the Upscalers guide's P3, P4):
     at the first activation, or the first after an edit picks it, so a later switch to that mode finds it ready."""
@@ -554,22 +495,9 @@ class DisplayManager(QObject):
     # The stored widgets (frozen) the displays still show while a layout load's write waits to reach them; None: they
     # show the store (``engine.layout_load``).
     layout_shown: Mapping[str, Any] | None = None
-    # The PAUSED overlay: the value last projected on every display, and the open's (or a plain unpark's) fade.
-    _settings_paused_opacity = 0.0
-    _settings_paused_fade = None
-    _paused_glow_pulse = None
-    _wake_settle = None             # the settle after a wake (the coordinator holding its gate) while it runs
-    _paused_move = None             # PAUSED's burn-in move (QuickStartupRevealCoordinator) while it runs
-    _paused_move_deadline = None    # the next move's single-shot deadline (SingleShotHandle) while armed
-    _paused_spot = 0                # PAUSED's spot: 0 the centre, 1-4 the quadrant centres
-    _paused_indicator_opacity = 1.0  # PAUSED's own opacity: below 1 only inside a move's dip
-    _paused_resumable = False       # what the live displays were last told about a click on PAUSED
+    _paused_overlay: PausedOverlay | None = None    # what a pause looks like (``paused_overlay``)
     _overlay_controls_held = False  # what they were last told about the overlay glyphs (``_overlay_controls_refused``)
-    _settings_paused_faded = None
-    # The resume's wait for the Visualizer's renewed session: its serial (moved on when it ends or is dropped), its bound.
-    _paused_lift_wait = 0
-    _paused_lift_deadline = None
-    _settings_input_hold = None     # _SettingsInputHold while a PAUSED fade or the exit's fade-out runs (no modal dialog)
+    _settings_input_hold = None     # SettingsInputHold while a PAUSED fade or the exit's fade-out runs (no modal dialog)
 
     settings_target_requested = Signal(str)  # runtime widget -> semantic Settings target
     # The exact DisplayManager identity is a pointer-width Python integer.
@@ -1922,23 +1850,8 @@ class DisplayManager(QObject):
         admission, not applied)."""
 
         return (self._apply_quick_dimming(unit) + self._apply_quick_pixel_shift(unit)
-                + self._apply_quick_halo_and_glow(unit) + self._apply_quick_paused_look(unit)
+                + self._apply_quick_halo_and_glow(unit) + self.paused_overlay.apply_look(unit)
                 + self._apply_quick_overlay_controls(unit))
-
-    def _apply_quick_paused_look(self, unit: QuickDisplayUnit) -> list[bool]:
-        """The PAUSED indicator's look (Accessibility, PAUSE; the active Widget Theme's ``overlay.paused.*`` roles) on one
-        display, from the store. Re-callable; a value no setter refuses changes nothing."""
-        settings = self.settings_manager
-        if settings is None:
-            return []
-        from rendering.quick.display_look import apply_paused_look
-
-        applied = [apply_paused_look(unit.runtime.scene_controller, settings)]
-        # A display built mid-pause joins the spot; one mid-move keeps the dip (a look edit never pops PAUSED in).
-        unit.runtime.scene_controller.set_paused_spot(self._paused_spot, self._paused_indicator_opacity)
-        unit.runtime.scene_controller.set_paused_resumable(self._paused_click_resumes())
-        self._sync_paused_move()                                                 # Float on or off decides the moves
-        return applied
 
     def _apply_quick_overlay_controls(self, unit: QuickDisplayUnit) -> list[bool]:
         """The overlay control glyphs on one display (Pause_Controls_and_Hidden_Work decisions 6 and 7): the product's
@@ -2180,6 +2093,14 @@ class DisplayManager(QObject):
         if VISUALIZER_PRESENCE in admitted:
             self._expanded_display_ready()
         self.renewal_fades.start_reveal()
+
+    @property
+    def paused_overlay(self) -> PausedOverlay:
+        """What a pause looks like on this generation's displays (``engine.paused_overlay``)."""
+
+        if self._paused_overlay is None:
+            self._paused_overlay = PausedOverlay(self)
+        return self._paused_overlay
 
     @property
     def renewal_fades(self) -> RenewalFades:
@@ -3847,7 +3768,7 @@ class DisplayManager(QObject):
         PAUSED over it, and not covered by the display-wide Visualizer."""
         fades = self.renewal_fades
         return bool(self._startup_reveal_emitted and not fades.is_fading_out and not fades.is_revealing
-                    and not self._widget_work_held() and self._settings_paused_opacity <= 0.0
+                    and not self._widget_work_held() and self.paused_overlay.opacity <= 0.0
                     and not self._quick_custom_layout_owner.is_active and not _takeover_blocks_layout(self)
                     and not unit.runtime.scene_controller.ordinary_widgets_covered
                     and not unit.runtime.context_menu_model.menuVisible)
@@ -4060,7 +3981,7 @@ class DisplayManager(QObject):
             except Exception:
                 logger.exception("[DISPLAY_POWER] Visualizer power edge failed")
         self._project_widget_work_held()    # after the runtimes: a provider's catch-up may start a fade
-        self._sync_paused_move()        # dark displays get no burn-in moves (decision 16)
+        self.paused_overlay.sync_move()     # dark displays get no burn-in moves (decision 16)
         try:
             self._refresh_all_quick_context_menus()     # no Edit while dark: the menus' Edit row
         except Exception:
@@ -4120,33 +4041,6 @@ class DisplayManager(QObject):
         reasons = self._pause_state.reasons
         return (not self._retired and PAUSE_SETTINGS_SESSION not in reasons
                 and any(reason in reasons for reason in MANUAL_RESUME_REASONS))
-
-    def _project_paused_resumable(self) -> None:
-        """Tells the live displays when whether a click resumes changes (a display built later reads it in its PAUSED
-        look's apply); a display power edge or an unchanged answer writes nothing."""
-        resumable = self._paused_click_resumes()
-        if resumable == self._paused_resumable:
-            return
-        self._paused_resumable = resumable
-        for unit in self._live_quick_units():
-            setter = getattr(unit.runtime.scene_controller, "set_paused_resumable", None)
-            if callable(setter):
-                try:
-                    setter(resumable)
-                except Exception:
-                    logger.debug("[PAUSE] Resumable projection failed screen=%s", unit.screen_index, exc_info=True)
-
-    def _project_paused_shield(self) -> None:
-        """No click or wheel passes through PAUSED while any pause reason holds (decision 17); it ends with the pause,
-        not with the overlay's fade."""
-        paused = bool(self._pause_state.paused)
-        for unit in self._live_quick_units():
-            setter = getattr(unit.runtime.scene_controller, "set_paused_shield", None)
-            if callable(setter):
-                try:
-                    setter(paused)
-                except Exception:
-                    logger.exception("[PAUSE] Shield projection failed screen=%s", unit.screen_index)
 
     def _route_paused_click(self, display: object) -> None:
         """A click on PAUSED: the one manual resume, like Space, only while a click resumes (a late click after the
@@ -4259,13 +4153,14 @@ class DisplayManager(QObject):
           apply and render;
         * image batches opened from now on run as the Crossfade on every display (``crossfade_screens``);
         * the PAUSED overlay fades in. When the edge is the Settings session's open the fade is readied and the session
-          starts it (``fade_in_settings_paused``: its dialog is built once the overlay is up); every other edge starts
+          starts it (``PausedOverlay.fade_in``: its dialog is built once the overlay is up); every other edge starts
           it at once. Unpaused, it lifts, unless the Settings exit's renewal reveal lifts it later.
 
         Returns whether the Visualizer's park changed (False: no owner, a retired manager, or no change)."""
         menu_row = _pause_menu_row(self)
         self._pause_state = state       # recorded like _display_power_on: units and owners built later inherit it
-        self._project_paused_resumable()    # every reason change, edge or not (Settings opened during a user pause)
+        overlay = self.paused_overlay
+        overlay.project_click(self._paused_click_resumes())     # every reason change, edge or not (Settings opened during a user pause)
         self._project_overlay_controls_held()
         self._project_hover_edit_held()
         power = (state.display_power_on, state.display_power_generation)
@@ -4283,15 +4178,15 @@ class DisplayManager(QObject):
                 except Exception:
                     logger.exception("[PAUSE] Context menu refresh failed")
             return self._apply_visualizer_pause(state)
-        self._sync_paused_move()        # the burn-in moves' deadline: none until the overlay is fully in again
+        overlay.sync_move()             # the burn-in moves' deadline: none until the overlay is fully in again
         lift = False
         if not self._retired:
-            self._project_paused_shield()
+            overlay.project_shield(bool(paused))
             if paused:
                 self._close_edit_for_pause("paused")             # before the park
                 self.renewal_fades.displays_paused()            # reopened during the exit's fade-out or reveal
                 opening = previous is not None and PAUSE_SETTINGS_SESSION in state.reasons - previous.reasons
-                self._fade_settings_paused(1.0, start=not opening)
+                overlay.fade_to(1.0, start=not opening)
             else:       # not the Settings exit's, whose reveal lifts the overlay later
                 lift = not self.renewal_fades.lifts_paused
             self._project_widget_work_held()
@@ -4303,7 +4198,7 @@ class DisplayManager(QObject):
                     ",".join(sorted(state.reasons)) or "-")
         changed = self._apply_visualizer_pause(state)
         if lift:
-            self._fade_settings_paused(0.0, start=True)     # once the Visualizer renews: PAUSED lifts on its first frame
+            overlay.fade_to(0.0, start=True)     # once the Visualizer renews: PAUSED lifts on its first frame
         return changed
 
     def _apply_visualizer_pause(self, state: PauseState) -> bool:
@@ -4323,355 +4218,6 @@ class DisplayManager(QObject):
                              settings_session)
             return False
 
-    def settle_paused_overlay(self) -> None:
-        """Bring PAUSED to where the pause state says, from where it stands: a further renewal took over the reveal that
-        was to lift it (``RenewalFades.start_fade_out``)."""
-
-        self._fade_settings_paused(1.0 if self._pause_state.paused else 0.0, start=True)
-
-    def _fade_settings_paused(self, target: float, *, start: bool) -> None:
-        """Bring the session's PAUSED overlay (operator, 6 Dec) to ``target`` on every live display, from where it stands,
-        with the start-up reveal's coordinator (``SETTINGS_PAUSED_FADE_MS`` eased). At the open it waits for the
-        session (``fade_in_settings_paused``), which builds its dialog once the fade is up. A renewed exit lifts it with
-        its reveal."""
-
-        self._cancel_settings_paused_fade()
-        origin = self._settings_paused_opacity      # not `start`: that names whether the fade runs now
-        target = max(0.0, min(1.0, float(target)))
-        if origin == target:
-            return
-        # Resuming from a full PAUSED: the glow's pulse plays first and the dim's fade out holds for it (decision 13).
-        hold_ms = self._start_paused_glow_pulse() if (target < origin and origin >= 1.0 and start) else 0
-        if target < origin and start and self._lift_waits_for_the_visualizer():
-            return
-        self._run_settings_paused_fade(origin, target, delay_ms=hold_ms, start=start)
-
-    def _lift_waits_for_the_visualizer(self) -> bool:
-        """The resume's one sequence (decision 13): PAUSED lifts once the pulse has settled and the Visualizer's renewed
-        session has brought a frame, so it never leaves an old, frozen picture behind; after ``RESUME_LIFT_DEADLINE_MS``
-        it lifts all the same. False when no renewal is waiting (no Visualizer, the Settings session's warm park, dark
-        displays): the fade runs at once."""
-
-        owner = self._quick_visualizer_owner
-        wait = getattr(owner, "call_when_renewed", None)
-        if not callable(wait):
-            return False
-        serial, manager_ref = self._paused_lift_wait, weakref.ref(self)
-
-        def lift(cause: str) -> None:
-            manager = manager_ref()
-            if manager is not None:
-                manager._lift_after_the_visualizer(serial, cause)
-
-        if not wait(lambda: lift("the Visualizer's first frame")):
-            return False
-
-        def _due() -> None:
-            lift("the deadline")
-
-        _due._srpss_runtime_generation = self._runtime_generation
-        from core.threading.manager import ThreadManager
-
-        scheduler = self._thread_manager or ThreadManager
-        self._paused_lift_deadline = scheduler.single_shot(RESUME_LIFT_DEADLINE_MS, _due)
-        return True
-
-    def _drop_paused_lift_wait(self) -> None:
-        self._paused_lift_wait += 1
-        deadline, self._paused_lift_deadline = self._paused_lift_deadline, None
-        if deadline is not None:
-            deadline.cancel()
-
-    def _lift_after_the_visualizer(self, serial: int, cause: str) -> None:
-        if serial != self._paused_lift_wait or self._retired or self._pause_state.paused:
-            return                  # already lifted, or paused again: that edge owns the overlay
-        self._drop_paused_lift_wait()
-        pulse = self._paused_glow_pulse
-        delay_ms = int(pulse.remaining_ms) if pulse is not None else 0
-        logger.info("[PAUSE] PAUSED lifts: %s, in %d ms", cause, delay_ms)
-        self._run_settings_paused_fade(self._settings_paused_opacity, 0.0, delay_ms=delay_ms, start=True)
-
-    def _run_settings_paused_fade(self, origin: float, target: float, *, delay_ms: int, start: bool) -> None:
-        generation = int(self._runtime_generation or 0)
-        manager_ref = weakref.ref(self)
-
-        def _opacity_sink(value: float) -> int:
-            manager = manager_ref()
-            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
-                return 0
-            manager._project_settings_paused_opacity(origin + (target - origin) * value)
-            return 1
-
-        coordinator = QuickStartupRevealCoordinator(
-            runtime_generation=generation,
-            opacity_sink=_opacity_sink,
-            duration_ms=SETTINGS_PAUSED_FADE_MS,
-            delay_ms=delay_ms,
-            parent=self,
-        )
-        coordinator.completed.connect(self._on_settings_paused_fade_finished)
-        self._settings_paused_fade = coordinator
-        if start:
-            coordinator.start()
-
-    def fade_in_settings_paused(self, on_faded) -> bool:
-        """The open session's PAUSED fade, readied by the park, runs now and ``on_faded`` runs once the overlay is fully
-        up (the session builds and shows its dialog then, so nothing else shares the GUI thread with the fade). False
-        when there is nothing to fade (no live display, the overlay already up, a retired manager): the caller goes on at
-        once. A cancelled fade (an abandoned or aborted open) never calls ``on_faded``."""
-
-        fade = self._settings_paused_fade
-        if fade is None or fade.is_started or self._retired or not self._live_quick_units():
-            return False
-        self._settings_paused_faded = on_faded
-        self._hold_settings_input()
-        fade.start()
-        return True
-
-    def _on_settings_paused_fade_finished(self, _generation: int) -> None:
-        fade, self._settings_paused_fade = self._settings_paused_fade, None
-        on_faded, self._settings_paused_faded = self._settings_paused_faded, None
-        if fade is not None:
-            fade.deleteLater()
-        # Pausing: the dim and PAUSED are fully in, so the glow's pulse plays now (decision 13), before the session's
-        # dialog is built (its modal loop keeps the pulse's animation running).
-        if self._pause_state.paused and self._settings_paused_opacity >= 1.0 and not self._retired:
-            self._start_paused_glow_pulse()
-        self._sync_paused_move()
-        try:
-            if on_faded is not None:
-                on_faded()          # the session builds and shows its modal dialog: it holds the displays from here
-        finally:
-            self._release_settings_input_hold()
-
-    def _cancel_settings_paused_fade(self) -> None:
-        self._drop_paused_lift_wait()           # a lift still waiting for the Visualizer goes with it
-        fade, self._settings_paused_fade = self._settings_paused_fade, None
-        self._settings_paused_faded = None
-        self._release_settings_input_hold()
-        if fade is not None:
-            fade.cancel()
-            fade.deleteLater()
-
-    def _paused_glow_strength(self) -> float:
-        """The PAUSED glow's strength 0-1 from the store (0 when the toggle is off or there is no store)."""
-        settings = self.settings_manager
-        if settings is None:
-            return 0.0
-        from rendering.quick.paused_look import resolve_paused_look
-        try:
-            return float(resolve_paused_look(settings.get).resume_glow)
-        except Exception:
-            logger.debug("[PAUSE] Glow strength unreadable; no pulse", exc_info=True)
-            return 0.0
-
-    def _start_paused_glow_pulse(self, *, delay_ms: int = 0) -> int:
-        """One gentle pulse of PAUSED's glow on every live display (design decision 13), after ``delay_ms``: the start-up
-        reveal's coordinator, ``PAUSED_GLOW_PULSE_MS`` eased, its value shaped sin(pi * v) so it swells and settles to 0;
-        nothing runs once it ends. Returns the milliseconds until the glow has settled, which a resume's fade holds for.
-        A pulse already running is never cut or restarted (that would snap the glow): its remaining time is returned.
-        0 (nothing started) when the glow is off, the manager is retired or no display shows."""
-
-        running = self._paused_glow_pulse
-        if running is not None and running.remaining_ms > 0:
-            return int(running.remaining_ms)
-        self._cancel_paused_glow_pulse()
-        if self._retired or not self._live_quick_units() or self._paused_glow_strength() <= 0.0:
-            return 0
-        generation = int(self._runtime_generation or 0)
-        manager_ref = weakref.ref(self)
-
-        def _glow_sink(value: float) -> int:
-            manager = manager_ref()
-            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
-                return 0
-            return manager._project_paused_glow(math.sin(math.pi * value))
-
-        coordinator = QuickStartupRevealCoordinator(
-            runtime_generation=generation,
-            opacity_sink=_glow_sink,
-            duration_ms=PAUSED_GLOW_PULSE_MS,
-            delay_ms=max(0, int(delay_ms)),
-            parent=self,
-        )
-        coordinator.completed.connect(self._on_paused_glow_pulse_finished)
-        self._paused_glow_pulse = coordinator
-        coordinator.start()
-        return max(0, int(delay_ms)) + PAUSED_GLOW_PULSE_MS
-
-    def begin_wake_settle(self) -> bool:
-        """The displays just came back to an automatic pause: ``wake_settled`` follows once PAUSED has stayed
-        ``WAKE_SETTLE_MS`` on them (decision 20). The resume's own animation owner holding its gate and nothing more: one
-        finite pause, so no timer, poll or tick. Begun again it starts over; it ends with this generation, and False
-        (no live display yet) leaves it to the next one's ready edge."""
-        self._cancel_wake_settle()
-        if self._retired or not self._live_quick_units():
-            return False
-        self._wake_settle = settle = QuickStartupRevealCoordinator(
-            runtime_generation=int(self._runtime_generation or 0), opacity_sink=lambda _value: 0, duration_ms=0,
-            delay_ms=WAKE_SETTLE_MS, parent=self)
-        settle.completed.connect(self._on_wake_settle_finished)
-        settle.start()
-        logger.info("[PAUSE] The displays are back: PAUSED stays %d ms while they settle", WAKE_SETTLE_MS)
-        return True
-
-    def _on_wake_settle_finished(self, _generation: int) -> None:
-        self._cancel_wake_settle()
-        self.wake_settled.emit()
-
-    def _cancel_wake_settle(self) -> None:
-        settle, self._wake_settle = self._wake_settle, None
-        if settle is not None:
-            settle.cancel()
-            settle.deleteLater()
-
-    def _on_paused_glow_pulse_finished(self, _generation: int) -> None:
-        pulse, self._paused_glow_pulse = self._paused_glow_pulse, None
-        if pulse is not None:
-            pulse.deleteLater()
-        self._project_paused_glow(0.0)
-
-    def _cancel_paused_glow_pulse(self) -> None:
-        pulse, self._paused_glow_pulse = self._paused_glow_pulse, None
-        if pulse is None:
-            return
-        pulse.cancel()
-        pulse.deleteLater()
-        self._project_paused_glow(0.0)
-
-    def _paused_moves_wanted(self) -> bool:
-        """Move Every 10 Minutes is on (opt-in) and Float, which moves PAUSED already, is off, both as the look reads
-        them (``resolve_paused_look``), so the moves and the scene's Float never disagree."""
-        settings = self.settings_manager
-        if settings is None:
-            return False
-        from rendering.quick.paused_look import resolve_paused_look
-
-        try:
-            look = resolve_paused_look(settings.get)
-            return look.move_enabled and not look.float_enabled
-        except Exception:
-            return False
-
-    def _paused_fully_shown(self) -> bool:
-        """PAUSED is fully in on lit displays: the only time its burn-in moves run (decision 16)."""
-        return (not self._retired and self._pause_state.paused and self._settings_paused_opacity >= 1.0
-                and self._display_power_on and bool(self._live_quick_units()))
-
-    def _sync_paused_move(self) -> None:
-        """PAUSED's burn-in moves (decision 16) follow the overlay, the display power, their setting and Float. Fully
-        in on lit displays, the move on and Float off: the next move's deadline is armed (a running move arms it when it
-        ends). The move off or Float on: no deadline, and PAUSED away from the centre makes one move home (Float's tick
-        waits for the centre). Not fully in: no deadline; the spot returns to the centre once the overlay has faded out
-        (``_project_settings_paused_opacity``). Dark: no deadline, and a running move ends with PAUSED whole at the spot
-        it reached; the power-on edge arms a fresh deadline."""
-
-        if not self._paused_fully_shown():
-            self._disarm_paused_move()
-            if not self._display_power_on and self._paused_move is not None:
-                self._cancel_paused_move()
-                self._project_paused_spot(self._paused_spot, 1.0)
-            return
-        if self._paused_move is not None:
-            return
-        if not self._paused_moves_wanted():
-            self._disarm_paused_move()
-            if self._paused_spot != 0:
-                self._start_paused_move(0)
-            return
-        deadline = self._paused_move_deadline
-        if deadline is not None and deadline.active:
-            return
-        generation = int(self._runtime_generation or 0)
-        manager_ref = weakref.ref(self)
-
-        def _due() -> None:
-            manager = manager_ref()
-            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
-                return
-            manager._paused_move_deadline = None
-            manager._on_paused_move_due()
-
-        _due._srpss_runtime_generation = self._runtime_generation
-        from core.threading.manager import ThreadManager
-
-        scheduler = self._thread_manager or ThreadManager
-        self._paused_move_deadline = scheduler.single_shot(PAUSED_MOVE_INTERVAL_MS, _due)
-
-    def _disarm_paused_move(self) -> None:
-        deadline, self._paused_move_deadline = self._paused_move_deadline, None
-        if deadline is not None:
-            deadline.cancel()
-
-    def _on_paused_move_due(self) -> None:
-        if not self._paused_fully_shown() or self._paused_move is not None or not self._paused_moves_wanted():
-            self._sync_paused_move()
-            return
-        self._start_paused_move((self._paused_spot + 1) % PAUSED_SPOT_COUNT)
-
-    def _start_paused_move(self, spot: int) -> None:
-        """One move to ``spot``: the start-up reveal's coordinator over ``PAUSED_MOVE_MS``, PAUSED's own opacity
-        ``(1 + cos 2 pi v) / 2`` (out and back in), the spot changed at the bottom of the dip."""
-
-        generation = int(self._runtime_generation or 0)
-        manager_ref = weakref.ref(self)
-
-        def _move_sink(value: float) -> int:
-            manager = manager_ref()
-            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
-                return 0
-            shown_spot = spot if value >= 0.5 else manager._paused_spot
-            return manager._project_paused_spot(shown_spot, 0.5 * (1.0 + math.cos(2.0 * math.pi * value)))
-
-        coordinator = QuickStartupRevealCoordinator(
-            runtime_generation=generation,
-            opacity_sink=_move_sink,
-            duration_ms=PAUSED_MOVE_MS,
-            delay_ms=0,
-            parent=self,
-        )
-        coordinator.completed.connect(self._on_paused_move_finished)
-        self._paused_move = coordinator
-        coordinator.start()
-        logger.info("[PAUSE] PAUSED moves spot=%d->%d", self._paused_spot, spot)
-
-    def _on_paused_move_finished(self, _generation: int) -> None:
-        move, self._paused_move = self._paused_move, None
-        if move is not None:
-            move.deleteLater()
-        self._project_paused_spot(self._paused_spot, 1.0)
-        self._sync_paused_move()
-
-    def _cancel_paused_move(self) -> None:
-        move, self._paused_move = self._paused_move, None
-        if move is not None:
-            move.cancel()
-            move.deleteLater()
-
-    def _project_paused_spot(self, spot: int, opacity: float) -> int:
-        self._paused_spot = int(spot)
-        self._paused_indicator_opacity = max(0.0, min(1.0, float(opacity)))
-        changed = 0
-        for unit in self._live_quick_units():
-            setter = getattr(unit.runtime.scene_controller, "set_paused_spot", None)
-            if callable(setter):
-                try:
-                    changed += int(bool(setter(self._paused_spot, self._paused_indicator_opacity)))
-                except Exception:
-                    logger.debug("[PAUSE] Spot projection failed screen=%s", unit.screen_index, exc_info=True)
-        return max(changed, 1)
-
-    def _project_paused_glow(self, factor: float) -> int:
-        changed = 0
-        for unit in self._live_quick_units():
-            setter = getattr(unit.runtime.scene_controller, "set_paused_glow_factor", None)
-            if callable(setter):
-                try:
-                    changed += int(bool(setter(factor)))
-                except Exception:
-                    logger.debug("[PAUSE] Glow projection failed screen=%s", unit.screen_index, exc_info=True)
-        return max(changed, 1)
-
     def _hold_settings_input(self) -> None:
         self._release_settings_input_hold()
         windows = []
@@ -4680,7 +4226,7 @@ class DisplayManager(QObject):
                 windows.append(unit.runtime.window)
             except RuntimeError:
                 continue                                    # a retired window takes no input
-        self._settings_input_hold = _SettingsInputHold(windows)
+        self._settings_input_hold = SettingsInputHold(windows)
         logger.info("[SETTINGS_SESSION] Display input held while PAUSED fades in windows=%d", len(windows))
 
     def _release_settings_input_hold(self) -> None:
@@ -4689,21 +4235,6 @@ class DisplayManager(QObject):
             return
         hold.release()
         logger.info("[SETTINGS_SESSION] Display input released held_events=%d", hold.held)
-
-    def _project_settings_paused_opacity(self, opacity: float) -> None:
-        self._settings_paused_opacity = max(0.0, min(1.0, float(opacity)))
-        if self._settings_paused_opacity <= 0.0 and (self._paused_spot != 0 or self._paused_move is not None):
-            self._disarm_paused_move()          # faded out: the next pause starts at the centre
-            self._cancel_paused_move()
-            self._project_paused_spot(0, 1.0)
-        for unit in self._live_quick_units():
-            setter = getattr(unit.runtime.scene_controller, "set_settings_paused_opacity", None)
-            if not callable(setter):
-                continue
-            try:
-                setter(self._settings_paused_opacity)
-            except Exception:
-                logger.debug("[SETTINGS_SESSION] PAUSED overlay failed screen=%s", unit.screen_index, exc_info=True)
 
     def is_selection_suspended(self) -> bool:
         """No selected physical screen is present in this generation."""
@@ -7299,15 +6830,9 @@ class DisplayManager(QObject):
         """Retire every display generation through its authoritative owner."""
         self._cancel_idle_transition_warmup()
         self._cancel_quick_startup_reveal()
-        # A session's PAUSED fade (and its input hold), the exit's fade-out and its reveal end with the generation they
-        # belong to, and so does the pause glow's pulse.
-        self._cancel_settings_paused_fade()
-        self._cancel_paused_glow_pulse()
-        self._cancel_wake_settle()
-        self._disarm_paused_move()
-        self._cancel_paused_move()
-        self._paused_spot = 0
-        self._paused_resumable = False
+        # What PAUSED has running (a session's fade and its input hold too), the exit's fade-out and its reveal end with
+        # the generation they belong to.
+        self.paused_overlay.end()
         self._overlay_controls_held = False
         if self._renewal_fades is not None:
             self._renewal_fades.end()

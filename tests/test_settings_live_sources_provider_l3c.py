@@ -566,13 +566,13 @@ def test_persistent_prefetch_failure_cannot_be_hidden_by_bootstrap(sources_store
 @pytest.fixture
 def media_displays(rig, qt_app, settings_manager, monkeypatch, qtbot):  # noqa: F811
     """The journal rig over the REAL display manager (two offscreen displays) with the Media widget bound."""
-    from engine import display_manager as dm
+    from engine import paused_overlay
 
     # PAUSED, the exit's fade-out and its reveal complete at once (as in the l2c real_rig); their timings are proven,
     # stepped, in tests/test_settings_exit_renewal.py and tests/test_settings_paused_overlay.py.
     settings_exit_at_once(monkeypatch)
     for name in ("SETTINGS_PAUSED_FADE_MS", "PAUSED_GLOW_PULSE_MS"):
-        monkeypatch.setattr(dm, name, 0)
+        monkeypatch.setattr(paused_overlay, name, 0)
     settings_manager.set("widgets.media.enabled", True)
     generator = _two_displays(qt_app, settings_manager, monkeypatch, qtbot, unentried=False)
     manager = next(generator)

@@ -2,7 +2,7 @@
 
 The overlay is a scene layer (``DisplayScene.qml`` ``settingsPausedOverlay``) written frame by frame, never animated in
 QML. The open fades it in FIRST with the start-up reveal's coordinator (operator, 6 Dec: "The pause fade can be first":
-``DisplayManager.fade_in_settings_paused``), and the session builds and shows its dialog once it is up; a renewed exit
+``PausedOverlay.fade_in``), and the session builds and shows its dialog once it is up; a renewed exit
 holds it while the renewed widgets' gates open behind it and then lifts it (operator, 7 Dec; that reveal's order and
 timing are stepped in ``tests/test_settings_exit_renewal.py``). Pixels are read from a real composed display drawn by the process's
 hidden native host (no window is shown, mapped or grabbed: ``tests.test_settings_live_pixels_l2``'s harness). Gates are
@@ -18,7 +18,7 @@ import pytest
 from engine import renewal_fades
 from engine.renewal_fades import RenewalFades
 from tests._display_manager_doubles import settings_exit_lengths, start_exit_lift
-from engine import display_manager as dm
+from engine import display_manager as dm, paused_overlay, settings_input_hold
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_MINIMIZED, PAUSE_SAVER, PAUSE_SETTINGS_SESSION, PAUSE_USER
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import REBUILD, frig, two_displays  # noqa: F401  (fixtures)
@@ -58,14 +58,14 @@ def _luma(frame):
 
 
 #: The product's value, read before any fixture replaces it (the rigs make both fades immediate).
-PAUSED_FADE_MS = dm.SETTINGS_PAUSED_FADE_MS
+PAUSED_FADE_MS = paused_overlay.SETTINGS_PAUSED_FADE_MS
 
 
 def _paused_in(sc):
     """Open the session and let the PAUSED fade and the glow's pulse after it (decision 13) run to their end."""
     sc.rig.open()
     sc.rig.drain()
-    _wait(sc.app, (PAUSED_FADE_MS + dm.PAUSED_GLOW_PULSE_MS) / 1000.0 + 0.3)
+    _wait(sc.app, (PAUSED_FADE_MS + paused_overlay.PAUSED_GLOW_PULSE_MS) / 1000.0 + 0.3)
 
 
 # --- the edges on the real manager -----------------------------------------------------------------------------------------
@@ -79,7 +79,7 @@ def _overlay(m):
 
 
 def _real_paused_fade(m):
-    m.monkeypatch.setattr(dm, "SETTINGS_PAUSED_FADE_MS", PAUSED_FADE_MS)
+    m.monkeypatch.setattr(paused_overlay, "SETTINGS_PAUSED_FADE_MS", PAUSED_FADE_MS)
 
 
 def test_settings_open_brings_paused_in_on_every_display_and_the_exit_reveal_lifts_it(frig):
@@ -94,7 +94,7 @@ def test_settings_open_brings_paused_in_on_every_display_and_the_exit_reveal_lif
 def _opened_fade(m):
     _real_paused_fade(m)
     m.rig.open()
-    fade = m.manager._settings_paused_fade
+    fade = m.manager.paused_overlay._fade
     assert fade is not None and fade.is_started
     fade._timeline.pause()
     return fade
@@ -112,7 +112,7 @@ def test_the_pause_fade_runs_first_and_the_dialog_is_built_once_it_is_up(frig):
     assert half == pytest.approx(0.5, abs=0.01)     # InOutCubic's midpoint: eased, one value on every display
     assert session.dialog is None
     fade._timeline.setCurrentTime(PAUSED_FADE_MS)
-    assert _overlay(m) == {1.0} and m.manager._settings_paused_fade is None
+    assert _overlay(m) == {1.0} and m.manager.paused_overlay._fade is None
     assert session.state == s.OPEN and session.dialog is not None         # built and shown once PAUSED is up
     _close(m.rig)
     assert m.rig.stops == []
@@ -207,7 +207,7 @@ def test_the_managers_cleanup_ends_a_running_pause_fade_and_its_hold(frig):
     finished: list = []
     fade.completed.connect(lambda *_: finished.append(True))
     _retire_manager(m.app, m.manager)                                    # the teardown's cleanup()
-    assert m.manager._settings_input_hold is None and m.manager._settings_paused_fade is None
+    assert m.manager._settings_input_hold is None and m.manager.paused_overlay._fade is None
     import shiboken6
     if shiboken6.isValid(fade) and shiboken6.isValid(fade._timeline):    # deleteLater may already have run
         fade._timeline.setCurrentTime(PAUSED_FADE_MS)                    # a cancelled coordinator completes nothing
@@ -216,7 +216,7 @@ def test_the_managers_cleanup_ends_a_running_pause_fade_and_its_hold(frig):
 
 def test_negative_control_without_the_hold_an_escape_during_the_pause_fade_exits(frig):
     m = frig
-    m.monkeypatch.setattr(dm._SettingsInputHold, "eventFilter", lambda self, watched, event: False)
+    m.monkeypatch.setattr(settings_input_hold.SettingsInputHold, "eventFilter", lambda self, watched, event: False)
     exits = _exits(m)
     fade = _opened_fade(m)
     _exit_gestures(m.manager.displays[0].runtime.window)
@@ -231,8 +231,8 @@ def test_an_unpark_without_a_renewal_lifts_paused_with_its_own_fade(frig):
     faded: list = []
     pause = m.rig.engine.pause_owner
     pause.set_reason(PAUSE_SETTINGS_SESSION, True)
-    assert _overlay(m) == {0.0} and not m.manager._settings_paused_fade.is_started   # waits for the session
-    assert m.manager.fade_in_settings_paused(lambda: faded.append(True)) is True
+    assert _overlay(m) == {0.0} and not m.manager.paused_overlay._fade.is_started   # waits for the session
+    assert m.manager.paused_overlay.fade_in(lambda: faded.append(True)) is True
     assert _overlay(m) == {1.0} and faded == [True]
     pause.set_reason(PAUSE_SETTINGS_SESSION, False)
     assert _overlay(m) == {0.0}
@@ -246,7 +246,7 @@ def test_a_pause_other_than_the_session_shows_paused_at_once(frig):
     pause.set_reason(PAUSE_USER, True)
     assert _overlay(m) == {1.0}                                         # no session to start it: it ran at once
     pause.set_reason(PAUSE_SETTINGS_SESSION, True)                     # Settings opened during the user pause
-    assert m.manager.fade_in_settings_paused(lambda: None) is False     # already up: the session builds at once
+    assert m.manager.paused_overlay.fade_in(lambda: None) is False     # already up: the session builds at once
     assert _overlay(m) == {1.0}                                         # still paused, by the session now
     pause.set_reason(PAUSE_SETTINGS_SESSION, False)
     assert _overlay(m) == {0.0}
@@ -422,7 +422,7 @@ def _overlay_of(sc):
 
 
 def test_negative_control_without_the_paused_edge_the_open_frame_is_not_dimmed(composed_scene, monkeypatch):
-    monkeypatch.setattr(dm.DisplayManager, "_fade_settings_paused", lambda self, target, *, start: None)
+    monkeypatch.setattr(paused_overlay.PausedOverlay, "fade_to", lambda self, target, *, start: None)
     sc = composed_scene
     before = sc.display.grab()
     _paused_in(sc)
@@ -501,7 +501,7 @@ def test_a_reason_clearing_during_the_exit_lift_lets_the_lift_carry_it_down_with
 
 def test_negative_control_a_reason_arriving_during_the_lift_holds_it_at_full(frig):
     m = frig
-    m.manager._project_settings_paused_opacity(1.0)
+    m.manager.paused_overlay.set_opacity(1.0)
     settings_exit_lengths(m.monkeypatch, paused_lift_ms=1000)
     start_exit_lift(m.manager)
     lift = m.manager.renewal_fades._reveal

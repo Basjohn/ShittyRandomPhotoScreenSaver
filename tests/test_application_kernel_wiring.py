@@ -97,7 +97,8 @@ def test_a_kernels_auto_pause_has_the_pcs_senses(monkeypatch):
     assert kernel.auto_pause._activity is system_idle_seconds and kernel.auto_pause._present is screen_key_present
     assert kernel.auto_pause._settle() is False     # nothing shows
     kernel.pause_owner.bind(SimpleNamespace(apply_pause_state=lambda _state, _previous: False,
-                                            begin_wake_settle=lambda: begun.append(True) or True))
+                                            paused_overlay=SimpleNamespace(
+                                                begin_wake_settle=lambda: begun.append(True) or True)))
     assert kernel.auto_pause._settle() is True and begun == [True]
 
 
