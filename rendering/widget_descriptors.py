@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import lru_cache, partial
 from importlib import import_module
 from typing import Any, Callable, Dict, Iterable, Mapping
 
@@ -21,6 +21,7 @@ from core.settings.widget_family_catalog import (
     get_widget_family_descriptor,
     get_widget_family_descriptors,  # noqa: F401 - compatibility re-export
 )
+from core.settings.widget_settings import SYSTEM_AUDIO_OSD, WidgetSettings
 from rendering.games_followed_child_roles import FOLLOWED_CHILD_ROLES
 from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM, FEED_CUSTOM_CHILD_ROLES
 from core.feeds.config import CUSTOM_FEED_WIDGET_IDS, FEED_WIDGET_IDS, FEEDS_FAMILY_KEY
@@ -95,11 +96,15 @@ class WidgetSettingsSectionDescriptor:
     programmatic_dependency_section_ids: tuple[str, ...] = ()
     default_selected: bool = False
     method_name: str | None = None
+    #: The widget's spec: the page is built from it and stores what was changed itself (no saver).
+    spec: WidgetSettings | None = None
 
     def resolve_builder(self, owner: Any) -> Callable[..., Any]:
         """Return the concrete builder callable for this section."""
         if self.method_name:
             return getattr(owner, self.method_name)
+        if self.spec is not None:
+            return partial(import_module("ui.tabs.spec_page").build_spec_page, self.spec, owner)
         if self.builder_module and self.builder_name:
             module = import_module(self.builder_module)
             return getattr(module, self.builder_name)
@@ -107,6 +112,8 @@ class WidgetSettingsSectionDescriptor:
 
     def resolve_loader(self) -> Callable[..., Any] | None:
         """Return the concrete settings-loader callable for this section, if any."""
+        if self.spec is not None:
+            return partial(import_module("ui.tabs.spec_page").load_spec_page, self.spec)
         if self.loader_module and self.loader_name:
             module = import_module(self.loader_module)
             return getattr(module, self.loader_name)
@@ -208,6 +215,20 @@ class WidgetCustomPositionOptionDescriptor:
 
     widget_id: str
     combo_attr: str
+
+
+def _spec_section(spec: WidgetSettings, *, button_label: str) -> WidgetSettingsSectionDescriptor:
+    """The page of a widget that has a spec."""
+    return WidgetSettingsSectionDescriptor(
+        section_id=spec.widget_id,
+        button_label=button_label,
+        button_attr_name=f"_btn_{spec.widget_id}",
+        container_attr_name=f"_{spec.widget_id}_container",
+        loader_guard_attrs=(spec.page_attr,),
+        persisted_widget_keys=(spec.widget_id,),
+        signal_block_attrs=spec.control_attrs,
+        spec=spec,
+    )
 
 
 WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...] = (
@@ -502,26 +523,7 @@ WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...]
             "system_stats_show_gpu",
         ),
     ),
-    WidgetSettingsSectionDescriptor(
-        section_id="system_audio_osd",
-        button_label="Volume OSD",
-        button_attr_name="_btn_system_audio_osd",
-        container_attr_name="_system_audio_osd_container",
-        builder_module="ui.tabs.widgets_tab_system_audio_osd",
-        builder_name="build_system_audio_osd_ui",
-        loader_module="ui.tabs.widgets_tab_system_audio_osd",
-        loader_name="load_system_audio_osd_settings",
-        loader_guard_attrs=("system_audio_osd_enabled",),
-        saver_module="ui.tabs.widgets_tab_system_audio_osd",
-        saver_name="save_system_audio_osd_settings",
-        saver_guard_attrs=("system_audio_osd_enabled",),
-        persisted_widget_keys=("system_audio_osd",),
-        signal_block_attrs=("system_audio_osd_enabled", "system_audio_osd_position",
-                            "system_audio_osd_monitor_combo", "system_audio_osd_inactivity_ms",
-                            "system_audio_osd_text_position", "system_audio_osd_font_family",
-                            "system_audio_osd_font_size", "system_audio_osd_bar_thickness",
-                            "system_audio_osd_preferred_width", "system_audio_osd_preferred_height"),
-    ),
+    _spec_section(SYSTEM_AUDIO_OSD, button_label="Volume OSD"),
     WidgetSettingsSectionDescriptor(
         section_id="defaults",
         button_label="General",
@@ -583,6 +585,17 @@ def get_widgets_tab_settings_section_descriptors() -> tuple[WidgetSettingsSectio
         descriptor
         for descriptor in get_widget_settings_section_descriptors()
         if descriptor.section_id != "visualizers"
+    )
+
+
+def _spec_resize_lock(spec: WidgetSettings) -> WidgetCustomResizeLockDescriptor:
+    return WidgetCustomResizeLockDescriptor(
+        section_id=spec.widget_id,
+        settings_section_id=spec.widget_id,
+        widget_ids=(spec.widget_id,),
+        position_combo_attrs=(spec.control_attr("position"),),
+        control_attrs=tuple(spec.control_attr(key) for key in spec.sizes),
+        anchor_attr=spec.control_attr(spec.sizes[0]),
     )
 
 
@@ -689,15 +702,7 @@ WIDGET_CUSTOM_RESIZE_LOCK_DESCRIPTORS: tuple[WidgetCustomResizeLockDescriptor, .
         ),
         anchor_attr="friend_pulse_font_size",
     ),
-    WidgetCustomResizeLockDescriptor(
-        section_id="system_audio_osd",
-        settings_section_id="system_audio_osd",
-        widget_ids=("system_audio_osd",),
-        position_combo_attrs=("system_audio_osd_position",),
-        control_attrs=("system_audio_osd_font_size", "system_audio_osd_preferred_width",
-                       "system_audio_osd_preferred_height", "system_audio_osd_bar_thickness"),
-        anchor_attr="system_audio_osd_preferred_width",
-    ),
+    _spec_resize_lock(SYSTEM_AUDIO_OSD),
     WidgetCustomResizeLockDescriptor(
         section_id="system_stats",
         settings_section_id="system_stats",

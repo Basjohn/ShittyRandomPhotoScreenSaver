@@ -13,7 +13,8 @@ from typing import Any, Mapping
 
 from core.settings.default_contract import require_canonical_default
 from core.settings.graphics_abilities import ability_unmet_reason
-from core.settings.visualizer_mode_settings import control_condition, mode_settings, read_control_value
+from core.settings.controls import control_condition, read_control_value
+from core.settings.visualizer_mode_settings import mode_settings
 
 
 def _needing(mode: str) -> tuple:

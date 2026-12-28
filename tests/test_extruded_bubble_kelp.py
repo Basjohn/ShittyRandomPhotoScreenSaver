@@ -393,7 +393,8 @@ def test_the_shadows_under_a_fixed_light_start_where_its_rays_meet():
 def test_each_gain_is_a_control_of_its_own_and_undrawn_by_default():
     """A preset takes one without the others: none of them switches another on, and each rests where nothing changes."""
     from core.settings.default_contract import require_canonical_default
-    from core.settings.visualizer_mode_settings import control_condition, spec_control
+    from core.settings.controls import control_condition
+    from core.settings.visualizer_mode_settings import spec_control
 
     gains = ("surface_style", "murk", "light_fixed", "atmosphere", "lane_count", "stream_wander", "kelp")
     defaults = require_canonical_default("widgets.spotify_visualizer")

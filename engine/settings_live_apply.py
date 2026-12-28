@@ -48,6 +48,7 @@ from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, visualiz
 from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY
 from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
 from core.settings.visualizer_settings_snapshot import ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS
+from core.settings.widget_settings import WIDGET_SETTINGS
 from engine.renewal_fades import RenewalFade
 from rendering.transition_registry import iter_transition_descriptors
 
@@ -449,9 +450,8 @@ del _instance
 
 #: Instance leaves only that instance's own owner reads, from the store at its admission, with nothing else presenting
 #: them: the exit's renewal re-admits the instance, so the close carries them and the per-edit drain holds them
-#: (``RENEWED_FAMILY_READ``). Exact leaves, each traced to its one reader. The OSD's ``inactivity_ms``:
-#: ``SystemAudioOSDConfig.from_widgets_mapping`` at admission, read by its model's hide deadline at each reveal; a
-#: deadline running at the close dies with the retired model, and the renewed one starts hidden as a fresh start's.
+#: (``RENEWED_FAMILY_READ``). A widget with a spec says them itself (``WidgetSettings.renewed_keys``); the others are
+#: exact leaves here, each traced to its one reader.
 #:
 #: Typography (``font_size``, ``font_family``) of every instance with its own: read by the family's config at admission
 #: (``*Config.from_widgets_mapping``) and by the CUSTOM size payload's hydration in the same admission
@@ -460,7 +460,7 @@ del _instance
 TYPOGRAPHY_LEAVES = frozenset({"font_size", "font_family"})
 TYPOGRAPHY_INSTANCE_IDS = tuple(instance for instance in PRESENCE_INSTANCE_IDS if instance != "reddit2")
 RENEWED_FAMILY_LEAVES: dict[str, frozenset[str]] = {instance: TYPOGRAPHY_LEAVES for instance in TYPOGRAPHY_INSTANCE_IDS}
-RENEWED_FAMILY_LEAVES["system_audio_osd"] = RENEWED_FAMILY_LEAVES["system_audio_osd"] | {"inactivity_ms"}
+RENEWED_FAMILY_LEAVES.update({widget_id: spec.renewed_keys for widget_id, spec in WIDGET_SETTINGS.items()})
 #: L7-a: every other leaf of an instance's section that its config, model, card or runtime service reads at admission
 #: (audit 7 Dec): the renewal retires each instance with its services and admits it from the snapshot. A family on two
 #: or more displays shares one runtime owner per generation (Gmail's sound and query leaves, System Stats' interval and
@@ -500,9 +500,6 @@ _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
     "system_stats": _CARD_SURFACE_LEAVES | _HEADER_LEAVES | {
         "cpu_accent_color", "metric_capacity", "preferred_width", "ram_accent_color", "sample_interval_seconds",
         "show_cpu", "show_gpu", "show_memory", "show_network", "show_uptime"},
-    "system_audio_osd": frozenset({"accent_color", "bar_thickness", "bg_color", "border_color", "color",
-                                   "preferred_height", "preferred_width", "show_background", "text_position",
-                                   "track_color"}),
     "steam_progress": _CARD_SURFACE_LEAVES | {
         "artwork_shape", "headline_alignment", "headline_truncation_chars", "preferred_height", "preferred_width",
         "show_artwork", "show_refresh_frame", "story_cap"},

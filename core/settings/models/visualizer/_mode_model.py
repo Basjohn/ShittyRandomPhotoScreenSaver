@@ -28,7 +28,8 @@ from core.settings.visualizer_mode_registry import (
     mode_has_shared_bar_appearance,
     visualizer_setting_slice,
 )
-from core.settings.visualizer_mode_settings import read_control_value, require_mode_settings
+from core.settings.controls import read_control_value
+from core.settings.visualizer_mode_settings import require_mode_settings
 from core.settings.visualizer_settings_contract import PER_MODE_BASELINE_KEYS, SPECIAL_PER_MODE_KEYS
 
 VISUALIZER_PREFIX = "widgets.spotify_visualizer"

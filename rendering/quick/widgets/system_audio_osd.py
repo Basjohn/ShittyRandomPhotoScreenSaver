@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from math import isfinite
 from typing import Any
 
 from PySide6.QtCore import QObject, Property, QTimer, Signal
@@ -16,6 +15,7 @@ from PySide6.QtGui import QColor
 
 from core.media.system_audio_osd_policy import SystemAudioOSDPolicy
 from core.settings.default_contract import require_canonical_default
+from core.settings.widget_settings import SYSTEM_AUDIO_OSD
 from ui.widget_theme_active import get_active_widget_theme
 from .card_scaffold import RetainedCard
 from .theme_projection import (
@@ -44,30 +44,11 @@ class SystemAudioOSDConfig:
 
     @classmethod
     def from_widgets_mapping(cls, widgets: Mapping[str, object]) -> "SystemAudioOSDConfig":
-        values = widgets.get("system_audio_osd", {})
-        if not isinstance(values, Mapping):
-            values = {}
-        def get_number(name: str, minimum: float, maximum: float) -> float:
-            try:
-                value = float(values.get(name, _DEFAULTS[name]))
-            except (TypeError, ValueError):
-                value = float(_DEFAULTS[name])
-            if not isfinite(value):
-                value = float(_DEFAULTS[name])
-            return max(minimum, min(maximum, value))
-
-        def color(name: str) -> tuple[int, int, int, int]:
-            value = values.get(name, _DEFAULTS[name])
-            if not isinstance(value, (tuple, list)) or len(value) != 4:
-                value = _DEFAULTS[name]
-            return tuple(max(0, min(255, int(part))) for part in value)
-
-        mode = str(values.get("text_position", _DEFAULTS["text_position"]))
-        if mode not in ("left_of_bar", "inside_bar", "right_of_bar", "none", "numbers_only"):
-            mode = str(_DEFAULTS["text_position"])
-        bg = color("bg_color")
-        border = color("border_color")
-        current = values if isinstance(values, Mapping) else {}
+        current = widgets.get("system_audio_osd")
+        current = current if isinstance(current, Mapping) else {}
+        values = SYSTEM_AUDIO_OSD.read(widgets)
+        bg, border, colour, accent_colour, track_colour = (
+            tuple(values[key]) for key in ("bg_color", "border_color", "color", "accent_color", "track_color"))
         theme = get_active_widget_theme()
         # Canonical/default-valued swatches are implicit Inherit. Explicit
         # family colours remain authoritative, as with Media/System Stats.
@@ -77,38 +58,34 @@ class SystemAudioOSDConfig:
             border_color=border, border_opacity=1.0,
         )
         text = resolve_primary_text_color(
-            values=current, defaults=_DEFAULTS, text_color=color("color"),
+            values=current, defaults=_DEFAULTS, text_color=colour,
         )
         accent = resolve_rgba_role(
             "system_audio_osd.accent",
             local_roles={"local.accent": theme.color("card.border")},
-            fallback=color("accent_color"),
-            explicit=configured_rgba_override(
-                current, _DEFAULTS, "accent_color", color("accent_color")
-            ),
+            fallback=accent_colour,
+            explicit=configured_rgba_override(current, _DEFAULTS, "accent_color", accent_colour),
         )
         track = resolve_rgba_role(
             "system_audio_osd.track",
             local_roles={"local.surface": theme.color("card.background")},
-            fallback=color("track_color"),
-            explicit=configured_rgba_override(
-                current, _DEFAULTS, "track_color", color("track_color")
-            ),
+            fallback=track_colour,
+            explicit=configured_rgba_override(current, _DEFAULTS, "track_color", track_colour),
         )
         card_border_width = drawn_card_border_width_px(widgets, "system_audio_osd")
         return cls(
-            preferred_width=get_number("preferred_width", 180.0, 900.0),
-            preferred_height=get_number("preferred_height", 48.0, 220.0),
-            inactivity_ms=int(get_number("inactivity_ms", 500.0, 12000.0)),
-            font_family=str(values.get("font_family", _DEFAULTS["font_family"])),
-            font_size=int(get_number("font_size", 11.0, 56.0)),
-            text_position=mode,
+            preferred_width=float(values["preferred_width"]),
+            preferred_height=float(values["preferred_height"]),
+            inactivity_ms=values["inactivity_ms"],
+            font_family=values["font_family"],
+            font_size=values["font_size"],
+            text_position=values["text_position"],
             text_color=text,
             accent_color=accent,
             track_color=track,
-            bar_thickness=get_number("bar_thickness", 3.0, 32.0),
+            bar_thickness=float(values["bar_thickness"]),
             card_style=OverlayCardStyle(
-                shell_enabled=bool(values.get("show_background", _DEFAULTS["show_background"])),
+                shell_enabled=values["show_background"],
                 background_color=QColor(*shell_bg), border_color=QColor(*shell_border),
                 border_width=card_border_width, padding=10.0, **drawn_card_corners("system_audio_osd"),
             ),

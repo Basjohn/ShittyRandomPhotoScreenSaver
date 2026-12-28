@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Mapping
 
-from core.settings.visualizer_mode_settings import control_condition
+from core.settings.controls import control_condition
 
 # Instruments the shell knows how to draw. A mode picks one per property; the
 # framework never infers an instrument from the storage shape alone (brief §9).
