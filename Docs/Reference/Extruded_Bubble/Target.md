@@ -6,7 +6,7 @@ failed on the way is history ([attempts](../../Historical_Work/Extruded_Bubble_T
 [investigation](../../Historical_Work/Investigation.md)). Section numbers 1, 2 and 8 are cited by code and tools. Preset
 values are the operator's and never test values.
 
-## 1. Visual target (operator mocks, `Docs/Reference/Extruded_Bubble/Targets/Originals`, 2026-10-17; informational mocks 2026-10-18)
+## 1. Visual target (the operator's mocks, 17 and 18 Oct)
 
 Seven frames in `Docs/Reference/Extruded_Bubble/Targets/Originals` (three looking up toward a sunlit surface, one with
 wake tendrils, the abyss, camera down, the diagonal orange stream) plus two annotated **informational mocks**
@@ -25,75 +25,66 @@ later rulings below win.
 | T4 | Depth and focus | Near bubbles large, soft and bokeh-like; far ones small and crisp; a few hundred micro-bubbles in columns | Per-bubble defocus by depth; thousands of micro-bubbles within the tier budget |
 | T5 | Water above | Bright Snell's-window surface with moving ripples and refracted sunlight at the top of frame | Animated surface normals, total internal reflection outside the window, brightness falling off with depth |
 | T6 | Light shafts | God rays from the surface fanning down, broken by the surface ripples | Reuse the shared `LightShafts` (landed 2026-10-17) with a surface-pattern source |
-| T7 | Below | **A palette-coherent murky abyss, not a seabed** (operator 2026-10-17, supersedes caustic seabed) | Darker with depth; the seabed primitive stays unused by Extruded Bubble |
+| T7 | Below | **A palette-coherent murky abyss, not a seabed** (operator 2026-10-17, supersedes caustic seabed) | Darker with depth; the seabed primitive stays unused by Extruded Bubble (the [Kelp Habitat](Kelp_Habitat.md) is the operator's later, separate choice) |
 | T8 | Trails | **Discrete tiny-bead trails and rising chains** (operator: "no ribbon/sperm lines", supersedes wake ribbons) | Individual micro-bubbles; G4 ribbons are not demanded |
 | T9 | Water volume | Blue absorption and in-scattering with distance; darker abyss | Distance fog in the medium's colour, deeper = darker |
 | T10 | Camera | Framed internal camera that can look up, level or down | Shared FC capability with Bubble-specific bounds |
 
-**Renamed goal reading (23 October).** The supplied `*Goal.png` images refine composition and material targets;
-they do not transfer P1's scoped idle acceptance to other presets. The image itself remains authoritative for
-appearance, while the existing no-seabed/no-ribbon rulings below retain their explicit scope.
+**The goal pictures** (`*Goal.png`) refine composition and material and are the authority for appearance; the rulings
+against a seabed and ribbons hold beside them. Stills say nothing about the musical response or how things appear and
+leave.
 
-| Current goal | Distinct requirement | Authoring versus shared architecture |
+| Goal | Distinct requirement | Authoring versus shared architecture |
 | --- | --- | --- |
-| P1 achieved goal | Preserve readable quiet rings/dust and the generally good current scene | Shown idle accepted; remaining specific motion, lifetime, optical and cost defects stay open |
+| P1 | Readable quiet rings and dust in the scene as it is | Its idle picture is accepted |
 | P2 | Neutral silver glass, dark water, bright overhead opening | Existing light/water/surface controls; clear front/back shell optics must remain legible |
 | P4 | Brighter blue water, broad descending shafts, varied shell depth | Physical ray geometry and coherent medium first; authored reach/softness and lens composition afterwards |
 | P5 | Deep blue contrast, violet film, diagonal streams, restrained particles | Existing film/stream/spread/band controls over correct material and world population |
 | P6 | Cyan/violet glass and caustic-looking background | Existing colours/glass/veils do not provide rocky geometry. Its pictured floor is outside the current explicit no-seabed contract; do not claim that haze substitutes for it |
 | P7 | Copper-lit clear shells, diagonal microbubble streams, broad warm upper-right illumination over dark teal water | Shared light/optics first; substantial particle, stream, camera and glass-emphasis authoring remains |
-| P9 Deep Red Ocean (`Preset7Goal.png`, 6 Nov) | The same goal read literally: near-black teal water, burning ember grit and strands on the diagonal streams, copper-lit shells, warm beams from the upper-right corner, defocused foreground | Shared, each dormant at 0: **Ember Grain** (Water) turns the dust clouds into grit, strands and sparks; **Ember Band** (Water) keeps them along the stream's axis; **Lit Glass** (Glass) lights shells and beads in the light's colour; **Stream Lanes** (Bubbles) gathers chains and SCENE births toward that axis; **Wake Tint** (Bubbles) colours wake strands with the light (a Hero Shell, one defocused shell near the lens, was part of this pass and was removed on 14 Nov 2026 at the operator's request). The rest is authoring (Sunlit Surface with Surface Brightness 0, sun placed off the upper-right corner by the camera, stream path moved so its axis crosses the frame where the goal's band does). Preset 7 is untouched (operator: "its own thing"). Status and shortfalls: Investigation §72-73 |
+| P9 Deep Red Ocean (`Preset7Goal.png`, 6 Nov) | The same goal read literally: near-black teal water, burning ember grit and strands on the diagonal streams, copper-lit shells, warm beams from the upper-right corner, defocused foreground, but no shell close to the lens (operator, 14 Nov) | Shared, each dormant at 0: **Ember Grain** (Water) turns the dust clouds into grit, strands and sparks; **Ember Band** (Water) keeps them along the stream's axis; **Lit Glass** (Glass) lights shells and beads in the light's colour; **Stream Lanes** (Bubbles) gathers chains and SCENE births toward that axis; **Wake Tint** (Bubbles) colours wake strands with the light. The rest is authoring (Sunlit Surface with Surface Brightness 0, sun placed off the upper-right corner by the camera, stream path moved so its axis crosses the frame where the goal's band does) |
 
-P7's current strength-corrected capture is still dominated by orange point/bokeh populations. The goal instead
-uses clear spherical shells, separated highlights, readable interiors and dark space between streams. Reducing
-washout does not establish this structure. Existing authoring strongly favours dust (Particles0.85–1, Size1.6,
-Glow0.6, Warm Share0.9, Band Contrast1, Light Strength0.12); do not infer a need for more global population or
-brightness from the mismatch. Compare isolated glass and particulate layers before changing controls. Goals2/4/5/6/7
-also need blurred foreground, crisp focal glass and finer distance populations; match camera/focus composition
-before attributing every still-image difference to DoF. Stills establish no musical or lifecycle acceptance.
+P7's goal is clear spherical shells, separated highlights, readable interiors and dark space between streams, never a
+field of orange points and bokeh. A mismatch there does not call for more global population or brightness: compare
+isolated glass and particle layers before changing controls, and match camera and focus before laying a difference to
+depth of field.
 
 Not in the target: hard cast shadows without a demonstrated receiver, GTAO or screen-space reflections without
-an actual target need. **Operator clarification 2026-10-20:** the fiery example's debris/gas/smoky appearance,
-proper stream source points and useful EB camera control/centring are in scope. Add whatever bounded runtime/shared
-architecture reproducing the examples requires; the older blanket exclusion of volumetric smoke/fire must not
-exclude needed gas/wisp/volume behavior. EB's open volume need not inherit Neon Lake's camera restrictions.
-`tools/labs/extruded_bubble_lab.py` and its `ExBubble1`–`ExBubble6Diagonal` variants are comparison assets;
-matching a lab still does not establish production emitter/lifetime/reactivity or physical camera correctness.
-Healthy reactivity is the immediate priority; required scene architecture remains subsequent active EB recovery.
+an actual target need. **Operator, 20 Oct:** the fiery example's debris/gas/smoky appearance,
+proper stream source points and useful EB camera control/centring are in scope, with whatever bounded runtime or shared
+architecture the examples require; no blanket exclusion of volumetric smoke or fire may exclude needed gas, wisps or
+volume. EB's open volume need not inherit Neon Lake's camera restrictions. `tools/labs/extruded_bubble_lab.py` and its
+`ExBubble1`–`ExBubble6Diagonal` variants are comparison assets; matching a lab still does not establish the product's
+emitters, lifetimes, reactivity or physical camera.
 
-**Current physical-world boundary (2026-10-20):** simulation positions/radii are world units in the fixed domain owned
-by `extruded_bubble_geometry`; all ordinary/union/wake packing preserves them directly. The camera does not spawn or
-place populations. GPU procedural populations use the same world stream/basis; zoom/aspect/pose affect projection only.
-Authored counts are global, with no per-view copies. The fixed length conversion calibrates nominal size at one
-reference distance, allowing genuine near/far perspective elsewhere. **Later R30–R34 camera candidates supersede this
-early snapshot:** authored physical XYZ camera translation, camera-relative flight, independent lens FOV, and a volume
-Aim marker now exist in source, all still unaccepted. The old off-axis lens-shift pan diagnosis applies to an earlier
-implementation, **not** the current rendered camera. Camera placement/pivot/source-region fidelity remains live work.
+**The physical world.** Simulation positions and radii are world units in the fixed domain owned by
+`extruded_bubble_geometry`; all ordinary, union and wake packing preserves them directly. The camera neither spawns nor
+places populations. GPU procedural populations use the same world stream and basis; zoom, aspect and pose affect the
+projection only. Authored counts are global, with no per-view copies. The fixed length conversion calibrates nominal
+size at one reference distance, so near and far have true perspective elsewhere. The camera has an authored place in the
+world, flight relative to itself, a lens FOV of its own and an Aim marker in the volume; panning moves the physical eye,
+never the lens off its axis.
 
-**22 October finite-world navigation refinement:** the operator prefers populated open water without building
-populations around the camera, and authorizes a finite world with camera movement bounds when that cannot be
-met. Every special 3D control must respect the same legal area. The current candidate keeps physical populations
-and global amounts fixed, admitting the eye with three world units of tank clearance through one shared pure
-resolver. It does not add visible walls or populate the camera's surroundings. Native same-world active coverage
-improves; all-angle density, moving controls and idle readability remain acceptance work (Investigation §51).
+**A finite world** (operator, 22 Oct): open water that is populated is preferred, without building populations around
+the camera; where that cannot be, the world is finite and the camera's movement is bounded. Every special 3D control
+respects the same legal area through one shared pure resolver. It adds no visible walls.
 
-The candidate uses common pinhole rays/bounds for ordinary and fused geometry. This supersedes T2's literal
-all-screen circularity as a numeric oracle: rectilinear off-axis spheres can elongate, but both paths must agree
-and the material must read as a sphere. Near-plane/eye-inside guards cannot collapse a valid bound or shade a
-negative-distance surface behind the eye. Surface clearance, visual distortion and glass volume remain unaccepted.
-Lifetime alpha reaches the material without scaling physical radius. Union opacity follows smooth-min surface
-weights; reacted radii preserve connected admitted contact edges without snapping the initial layout. Pops
-retire smoothly over seconds without a separate radius expansion. Both ordinary/union near surfaces use the
-existing shared defocus pass, with focus/aperture consumers and resolution-scaled lens budget. These source
-mechanisms and native guards do not approve foreground softness, depth hierarchy or mock parity; see ledger §15.
+**Spheres on the screen.** Ordinary and fused geometry use common pinhole rays and bounds. Off the axis a sphere may
+elongate as a rectilinear lens makes it, so T2's circles are no numeric test there; but both paths agree and the
+material reads as a sphere. Near-plane and eye-inside guards never collapse a valid bound nor shade a surface behind the
+eye. Lifetime alpha reaches the material without scaling the physical radius. Union opacity follows smooth-min surface
+weights; reacted radii preserve connected contact edges without snapping the first layout. Pops retire smoothly over
+seconds without a separate growth of the radius. The near surfaces of both use the shared defocus pass, with Focus and
+Aperture and a lens budget that scales with resolution.
 
 ## 2. Reactivity: its own simulation (operator 2026-10-18, supersedes "reads original Bubble")
 
-**Operator clarification, 2026-10-20:** accepted 2D Bubble sets the minimum *response scale*, especially the
+**Operator, 20 Oct:** accepted 2D Bubble sets the minimum *response scale*, especially the
 immediate strong changes in `anything_mixed2.jsonl`. In idle EB must slowly settle into a collapsed resting state
 across size, drift/sway, stream, beads/wakes, rays, emission and ambient/surface motion. Nothing remotely fast;
-no autonomous idle size oscillator. Earlier "light idle energy/breathing" notes are subordinate to this requirement.
-**22 October idle-population refinement:** enabled particles remain visible but lose glow and most of their
+no autonomous idle size oscillator; section 8's light idle energy is subordinate to this.
+
+**At idle** (operator, 22 Oct) enabled particles remain visible but lose glow and most of their
 active size. Ordinary/fused bubbles remain visible at their smallest resting size, with no breathing, and
 continue slow physical source births, travel, Surface breach where applicable and real scene exit. Idle is
 not a simulation freeze or a global population fade. Free bead chains instead fade out smoothly during idle
@@ -102,7 +93,7 @@ authored amounts, physical identities and ordinary lifetime/near-lens visibility
 Measurements and the failed ways are in the
 [investigation](../../Historical_Work/Investigation.md).
 
-**22 October breathing-fidelity refinement (operator):** use *visually confirmed* 2D Bubble with **Dynamic Floor ON** as
+**Breathing** (operator, 22 Oct): use *visually confirmed* 2D Bubble with **Dynamic Floor ON** as
 the minimum music-correlated breathing benchmark. The ideal EB result matches or exceeds it while EB has **Dynamic Floor
 OFF**, without extreme Sensitivity, periodic fake idle breathing or a tiny fast pulse unrelated to musical phrases. This
 applies separately to large and small stable identities: compare relative resting-to-crest size, musical onset/release
@@ -131,29 +122,25 @@ maximum passage level. Sustained Response strengthens large loud support and res
 inflated ordinary-small plateau. Range and preset endpoints are part of any proof.
 
 Ray Softness must reach both the angular sun fan and the marched Deep Light shaft pattern. The Light Rays Range is
-resolved once at the simulation's continuous ray driver, with resting light activity reduced to 3% at zero drive and
-full authored strength at drive 1. This lets strong quiet-music authoring coexist with dim silence. Shimmer/phase still
-comes from the logical simulation, with gentle release rather than a pause reset. A shader that links proves nothing
-about the look of the shafts.
+resolved once (`ray_strength`): its ends are the real quiet and loud strengths, with no hidden multiplier at rest
+([Light rays](Motion_Reactivity_Viewport_Plan.md#15-light-rays)). Shimmer/phase comes from the logical simulation, with
+gentle release rather than a pause reset. A shader that links proves nothing about the look of the shafts.
 
 Free and attached bead bubbles have at most roughly −10%/+10% musical size variation. A changing parent's radius moves
 the wake attachment, while nominal parent size seeds bead dimensions and trail extent. Every visible attached bead
 remains strictly smaller than its current parent, including the half-pixel raster limit; fade/hide a bead if a
 tiny/fading parent cannot support that bound. Keep nominal size through retirement rather than rebinding to a compacted
-slot. Slow idle must remain visibly alive: particle amount retains its authored quiet endpoint instead of inheriting the
-stream's resting-motion attenuation (density squares emission). Amount now changes density alone at fixed 2.4 per-point
-radiance, an explicit semantic change from the previous density-plus-radiance mapping. Sub-full amounts are therefore
-brighter. Displayed particle size and glow release separately on the existing logical activity follower. Authored radius
-owns subpixel energy at the raster floor, so display contraction does not also erase quiet light sixteenfold; SCENE
+slot. Slow idle must remain visibly alive: particle amount keeps its authored quiet endpoint instead of inheriting the
+stream's resting-motion attenuation (density squares emission). Amount changes density alone, at one fixed radiance per
+point (`speck_amount`). Displayed particle size and glow release separately on the logical activity follower. Authored
+radius owns subpixel energy at the raster floor, so display contraction does not also erase quiet light; SCENE
 entry/wall/exit fades still use the contracted display radius. This visible resting population applies to particles and
-ordinary/fused bubbles, not free bead chains, which fade out at idle. Zero authored amounts remain zero. The existing
-ray-strength and particle-amount followers have the operator-requested modest extra release: min(150ms, 20% of their
-previous release); attacks, bubble motion and other modes retain their existing timing.
+ordinary/fused bubbles, not free bead chains, which fade out at idle. Zero authored amounts remain zero. The
+ray-strength and particle-amount followers have a modest extra release (operator): min(150ms, 20% of their own release).
 
 Each population resolves its authored Range once. Bead Chains follows the slow passage, swung a little by the beat,
 independently of Particles; snow and attached fizz use already-resolved emission. Continuous budgets fade the fractional
-final mote, including the snow fragment; quality thins each stable wake instead of dropping entire owners. The existing
-12-chains-per-displayed-step scale remains authored behavior pending the preset/density audit.
+final mote, including the snow fragment; quality thins each stable wake instead of dropping entire owners.
 
 Large/Small count Ranges bound new admission including identities still retiring. A lower newly selected ceiling
 allows previously admitted records to fade, then waits for their slots rather than deleting them. Musical
@@ -168,13 +155,13 @@ must track stable pairs, depth and relative motion, never redefine the world aro
 surfaces into a fusion. Use continuous steering/approach or extremely gentle opacity retirement as the authored response
 permits. Prove crossings with a fixed camera before an orbiting one. Pops must fade opacity, not implode geometry.
 
-Extruded Bubble is a real mode with its **own** logical simulation: a 3D population (large/mid bubbles, small bubbles,
+Extruded Bubble has its **own** logical simulation: a 3D population (large/mid bubbles, small bubbles,
 bead chains, fizz, particulate) with its own spawn, streams, drift and sway, collisions (Fuse / Pop / Bounce), breathing
 and reactivity, advanced by its own frame runtime from a logical tick hook on the **sole Visualizer clock**. It reads
 the existing audio feeds (fixed loudness, energy bands, transients, the event scheduler) and adds no clock, capture,
 DSP, floor or renderer-owned simulation. Original Bubble is only a guideline, for gradients, drift, breathing motion and
 visual smoothing, nothing more: never shared code, settings or a projection, and Extruded Bubble is free to be better
-and unique (operator 2026-10-18). Original Bubble stays untouched and its replay unchanged. The renderer draws the
+and unique (operator 2026-10-18). Original Bubble stays untouched and its replay unchanged. The native core draws the
 simulation's immutable frame snapshot.
 
 ## 8. Product requirements recorded from the operator (2026-10-17)
@@ -212,7 +199,7 @@ simulation's immutable frame snapshot.
   world: water, light, shafts, bubbles and particles fill the view with no empty side, no lighting or band that exists
   only for the default view, and no edge where the world visibly stops. Judged from stills at the default view and from
   at least the four sides, above, below and a travelled position. New presets meet it; the existing ones get their gaps
-  filled in the QoL round (operator, 8 Dec), and only where their default view keeps its fidelity, activity and
+  filled in the [QoL round](../../Tasks/QoL.md), and only where their default view keeps its fidelity, activity and
   busyness ("their default positions must not lose fidelity/activity/busyness").
 
 ## 9. Light, glass and the tank
@@ -221,7 +208,7 @@ simulation's immutable frame snapshot.
   light, core glow, glints, scattering and attenuation. Source and End may shape the lit region, never a second,
   contradicting emitter. Deep reads the direction from Source at each particle and each traced interface; Light End
   never redirects a highlight. Moving both ends of a directional light together moves nothing.
-- **Lighting Coverage** defaults to BEAM. No preset or CUSTOM value is ever migrated to SCENE. BEAM's fixed-depth masks
+- **Lighting Coverage:** no preset or CUSTOM value is ever migrated to SCENE. BEAM's fixed-depth masks
   and attenuation are an accepted artistic baseline: experiments with physical light stay in SCENE.
 - **Light Strength** owns glints (analytic and probe), tiny-shell, bead and snow glints, water glow and caustics, the
   shafts' share and the particles' direct scattering, each exactly once. The fill from the surroundings and the

@@ -21,7 +21,7 @@ its own logical simulation. Optional scenery has its own pages: [Kelp Habitat](K
 
 | Part | Where |
 | --- | --- |
-| Settings and controls | `core/settings/visualizer_mode_settings.py` (nested buckets, its own control set) |
+| Controls | declared in `core/settings/visualizer_mode_settings.py` (its own set), edited in the Studio (`ui/studio/extruded_bubble_adapter.py`) |
 | Simulation (CPU, the sole logical clock) | `widgets/spotify_visualizer/extruded_bubble_simulation.py`, `..._geometry.py`, `..._drift.py`, `..._wake.py` |
 | Capture and fences | `widgets/spotify_visualizer/extruded_bubble_frame_runtime.py` |
 | Scene values from the snapshot (no GL) | `rendering/gl_programs/extruded_bubble_scene.py` |
@@ -55,16 +55,16 @@ the snapshot's numbers: no per-bead CPU work. No renderer-owned clock or simulat
 - **A swell carries a big bubble on** (`_carried`; 0 leaves the stream's pace): grown to all sides alike its rear edge
   came back on every beat, and held large it went slowly for its size, so it seemed to stand. Swell Push moves its
   middle on by what its edge goes either way, growing and shrinking, eased over .6 s, about as long as a big one takes
-  to shrink (27 Dec: given out in a tenth of a second and for the growing alone it was over at once, and the front edge
-  ran backwards in every fall); Swell Pace quickens stream and drift by as much as it is larger than its nominal size. A
+  to shrink: given out faster, or for the growing alone, it is over at once and the front edge runs backwards in every
+  fall. Swell Pace quickens stream and drift by as much as it is larger than its nominal size. A
   formation goes by its largest; births and the farewell at the lens reckon with the pace.
-- **Soft Fall** (`display_radius_filter.soft_fall`, large bubbles, 0 = off; .3 in Ice Passage): Decay lets a held size
+- **Soft Fall** (`display_radius_filter.soft_fall`, large bubbles, 0 = off): Decay lets a held size
   go at its full speed at once; with this the fall gathers it, five times as gently, and a swell arrives as early and as
-  large as ever. The filter before it stays whole: trying it without the band (27 Dec) let every tremor of the music
-  through and gave each swell a corner at its top. A preset with it at 0 draws the same to the bit.
+  large as ever. The filter before it stays whole: without its band every tremor of the music comes through and each
+  swell has a corner at its top. A preset with it at 0 draws the same to the bit.
 - **Motion, framing, rays.** The Motion section and per-layer speed (1.2a), the framed viewport (1.3) and the ray
   control model (1.5) of the [motion plan](Motion_Reactivity_Viewport_Plan.md).
-- **BEAM and SCENE** (Emission Geometry and Lighting Coverage, independent choices). BEAM is the default and keeps the
+- **BEAM and SCENE** (Emission Geometry and Lighting Coverage, independent choices). BEAM keeps the
   Source to End patch and the accepted broad fan at width 1x; no lateral cone or world-field march on it. SCENE emits
   from the faces the Source selects and keeps the same identities, followers and counts; switching never deletes or
   moves a living bubble.
@@ -91,7 +91,6 @@ the snapshot's numbers: no per-bead CPU work. No renderer-owned clock or simulat
 
 The builder proves a saving with the keyed pictures (same pictures) and measured cost
 ([Visualizer Proofs](../../Guides/Visualizer_Proofs.md)); the auditor checks them; the lead merges.
-
 
 - Preserve existing EB appearance, underwater scattering, glass, highlights, blur, reflections, motion history,
   composition, musical response, breathing, identity, continuity, fade, and frame pacing. No reduced simulation
@@ -139,6 +138,5 @@ Archived recipe payloads may be absent from slim handoffs and are not required b
 [lighting repair](../../Historical_Work/Lighting_Authority_Repair.md),
 [SCENE emission](../../Historical_Work/Scene_Emission_Candidate.md),
 [visual audit](../../Historical_Work/Visual_Audit_2026-10-20.md) and
-[source audit](../../Historical_Work/Additional_Source_Audit_2026-10-22.md). Lab files and native evidence of 18 to
-20 October stay local (`Lab/2026-10-18/`, `.artifacts/evidence/visualizers/extruded_bubble/20261020/`).
+[source audit](../../Historical_Work/Additional_Source_Audit_2026-10-22.md).
 `asset_manifest.json` holds original paths and hashes of the target and lab files.
