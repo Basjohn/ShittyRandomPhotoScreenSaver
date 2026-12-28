@@ -3136,6 +3136,17 @@ class QuickSceneController(QObject):
         root.setProperty("overlayControlsHeld", value)
         return True
 
+    def set_picture_notice(self, text: str) -> bool:
+        """The line this display shows while it has no wallpaper, "" for none (``engine.picture_notice``)."""
+
+        root = self._scene_root
+        if root is None or not self._readiness.admission_open or not _qobject_is_alive(root):
+            return False
+        if root.property("pictureNotice") == text:
+            return False
+        root.setProperty("pictureNotice", text)
+        return True
+
     def set_paused_resumable(self, resumable: bool) -> bool:
         """Whether clicking PAUSED would resume (a user or AUTO-PAUSE reason holds and Settings' does not); written by
         the display manager on every pause edge and reason change. Returns whether it changed."""

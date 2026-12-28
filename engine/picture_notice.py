@@ -1,0 +1,43 @@
+"""What a ``DisplayManager``'s displays say while there is no wallpaper to show: one quiet line on each, gone with the first
+picture. The engine tells it at the two edges it has, a start that waits for the online sources and a request that found
+nothing (``ScreensaverEngine._say_why_no_picture``); no timer asks. Local folders without a picture end a start with a
+message of their own (``core.sources.readiness.no_pictures_text``). GUI thread only."""
+from __future__ import annotations
+
+import weakref
+from typing import Any
+
+from core.logging.logger import get_logger
+
+logger = get_logger(__name__)
+
+WAITING = "Waiting for the first picture"
+NONE_FETCHED = "No pictures from your online sources yet. Trying again by itself."
+NONE_LEFT = "There is no picture left to show"
+
+
+class PictureNotice:
+    def __init__(self, manager: Any) -> None:
+        self._manager_ref = weakref.ref(manager)
+        self.text = ""
+
+    def say(self, text: str) -> None:
+        """``text`` on every display, or nothing; a run that has shown a picture keeps it and says nothing."""
+        manager = self._manager_ref()
+        if manager is None or manager._retired or (text and manager.has_presented_image()) or text == self.text:
+            return
+        self.text = text
+        if text:
+            logger.info("[IMAGE] The displays say: %s", text)
+        for unit in manager._live_quick_units():
+            self.apply(unit)
+
+    def apply(self, unit: Any) -> None:
+        """One display's scene, which writes only a change; a display that comes while the others wait says it too."""
+        try:
+            unit.runtime.scene_controller.set_picture_notice(self.text)
+        except Exception:
+            logger.debug("[IMAGE] The picture notice failed screen=%s", unit.screen_index, exc_info=True)
+
+
+__all__ = ["NONE_FETCHED", "NONE_LEFT", "PictureNotice", "WAITING"]

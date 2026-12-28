@@ -1574,6 +1574,7 @@ class ScreensaverEngine(QObject):
             if show_first_image and not suspended:
                 if self._rss_startup_image_pending():
                     logger.info("[RSS] First wallpaper awaits startup IO completion")
+                    self._say_why_no_picture()
                     if self._replacement_watchdog_label is not None:
                         from core.diagnostics.hang_watchdog import disarm
                         disarm(self._replacement_watchdog_label)
@@ -1635,6 +1636,15 @@ class ScreensaverEngine(QObject):
                 ("monitors_changed", lambda _count: auto.on_displays_changed()),
                 ("displays_kept", auto.on_displays_changed),
                 ("wake_settled", auto.on_wake_settled))
+
+    def _say_why_no_picture(self) -> None:
+        """On the displays, while they have none (``engine.picture_notice``)."""
+        from engine.picture_notice import NONE_FETCHED, NONE_LEFT, WAITING
+
+        if self.display_manager is not None and self.image_queue is not None:
+            self.display_manager.picture_notice.say(
+                WAITING if self._rss_startup_image_pending()
+                else NONE_LEFT if self.image_queue.total_images() else NONE_FETCHED)
 
     def _show_next_image(self, *, origin: str = "unspecified", _gate_reserved: bool = False) -> bool:
         """Load and display next image from queue with passive admission tracing."""
@@ -1762,6 +1772,7 @@ class ScreensaverEngine(QObject):
 
             if not image_meta:
                 logger.warning("[FALLBACK] No image from queue")
+                self._say_why_no_picture()
                 # No first frame can follow; this is not a wedged generation.
                 self._end_replacement_watchdog("no_image")
                 with self._loading_lock:

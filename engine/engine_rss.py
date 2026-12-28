@@ -187,6 +187,27 @@ def drop_retired_rss_images(engine: ScreensaverEngine, coordinator: Any = None, 
     return removed
 
 
+def _show_first_picture(engine: ScreensaverEngine, coordinator: Any, queue: Any) -> None:
+    """A queue that was empty has been filled, or the fetch that should have filled it is over: on the GUI thread the
+    displays get their first picture, or say that there is none yet."""
+    generation, display_manager = engine._capture_runtime_identity()
+
+    def _resume_on_ui() -> None:
+        if (engine._shutting_down or coordinator.is_stopped or engine.rss_coordinator is not coordinator
+                or engine.image_queue is not queue
+                or not engine._is_runtime_identity_current(generation, display_manager)
+                or not engine.is_running() or engine._display_selection_suspended()
+                or display_manager is None or display_manager.has_presented_image()
+                or engine._loading_in_progress):
+            return
+        if engine._replacement_watchdog_label is not None and queue.total_images() > 0:
+            engine._arm_replacement_watchdog()
+        if not engine._show_next_image(origin="rss_startup_completion"):
+            engine._schedule_startup_first_image_retry()
+    _resume_on_ui._srpss_runtime_generation = generation
+    engine.thread_manager.single_shot(0, _resume_on_ui)
+
+
 def load_rss_images_async(engine: ScreensaverEngine) -> None:
     """Load RSS images asynchronously via RSSCoordinator.
 
@@ -203,23 +224,6 @@ def load_rss_images_async(engine: ScreensaverEngine) -> None:
     coordinator = engine.rss_coordinator
     queue = engine.image_queue
     _preloaded = False  # closure flag
-
-    def _publish_startup_completion() -> None:
-        generation, display_manager = engine._capture_runtime_identity()
-        def _resume_on_ui() -> None:
-            if (engine._shutting_down or coordinator.is_stopped or engine.rss_coordinator is not coordinator
-                    or engine.image_queue is not queue
-                    or not engine._is_runtime_identity_current(generation, display_manager)
-                    or not engine.is_running() or engine._display_selection_suspended()
-                    or display_manager is None or display_manager.has_presented_image()
-                    or engine._loading_in_progress):
-                return
-            if engine._replacement_watchdog_label is not None and queue.total_images() > 0:
-                engine._arm_replacement_watchdog()
-            if not engine._show_next_image(origin="rss_startup_completion"):
-                engine._schedule_startup_first_image_retry()
-        _resume_on_ui._srpss_runtime_generation = generation
-        engine.thread_manager.single_shot(0, _resume_on_ui)
 
     def _on_new_images(new_images: List[ImageMetadata]):
         """Callback from coordinator with freshly downloaded images."""
@@ -247,7 +251,7 @@ def load_rss_images_async(engine: ScreensaverEngine) -> None:
         merge_rss_images_from_refresh(engine, to_merge, shuffle=False, retire_stale=False,
                                       coordinator=coordinator, queue=queue)
         if was_empty:
-            _publish_startup_completion()
+            _show_first_picture(engine, coordinator, queue)
 
     coordinator.load_async(on_images=_on_new_images, runtime_generation=engine._runtime_generation)
 
@@ -369,7 +373,10 @@ def background_refresh_rss(engine: ScreensaverEngine) -> None:
                 # in-place source rebuild has no drain barrier: L3-c audit M1).
                 # The replaced ones leave first: a full queue takes nothing.
                 drop_retired_rss_images(engine, coordinator, queue)
+                was_empty = queue.total_images() == 0
                 merge_rss_images_from_refresh(engine, images, coordinator=coordinator, queue=queue)
+                if was_empty and queue.total_images() > 0:
+                    _show_first_picture(engine, coordinator, queue)     # not only at the next change of the wallpaper
             except Exception as e:
                 logger.warning(f"[FALLBACK] Background RSS refresh failed: {e}")
 

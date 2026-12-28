@@ -381,7 +381,7 @@ into the manager.
 | Subject | Module of `engine/` |
 | --- | --- |
 | One change of the wallpaper over all displays; the next transition made ready | `image_batch`, `transition_warmup` |
-| How the displays come up; a monitor that comes, goes or changes | `startup_reveal`, `monitor_watch` |
+| How the displays come up, and what they say while there is no picture; a monitor that comes, goes or changes | `startup_reveal`, `picture_notice`, `monitor_watch` |
 | Paused and switched off: what stops, and what it looks like | `displays_pause`, `paused_overlay` (why: `pause_owner`) |
 | What the displays take from the settings; the gentle rebuild | `displays_look`, `displays_renewal` |
 | Edit: its session, the frame around a 3D Visualizer, the glyphs under the pointer | `layout_edit`, `visualizer_edit_frame`, `hover_edit_glyphs` |
