@@ -7,6 +7,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+#: The flat modes' own fragment shaders.
+_ALL_SHADER_FILES: dict[str, str] = {
+    "spectrum": "spectrum.frag",
+    "oscilloscope": "oscilloscope.frag",
+    "bubble": "bubble.frag",
+    "devcurve": "devcurve.frag",
+}
+
 #: The line a shader file writes where the conventions include goes (N1.4; ``rendering.gl_programs.conventions``). The
 #: native core's bake splices the same text at the same line (``native/core/cmake/compose_shader.cmake``), so a file
 #: both renderers draw is one source.

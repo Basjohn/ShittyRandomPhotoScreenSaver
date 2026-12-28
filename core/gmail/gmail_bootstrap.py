@@ -10,15 +10,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 import json
-import os
 from pathlib import Path
 import pickle
-import tempfile
 from typing import Any, Mapping, Optional
 
 from core.logging.logger import get_logger
 from core.gmail.imap_credentials import load_imap_credentials
 from core.settings.storage_paths import get_app_data_dir
+from core.utils.atomic_files import atomic_write_bytes
 from core.windows.dpapi import is_protected, encrypt_user_data, load_encrypted
 
 
@@ -192,30 +191,13 @@ def _load_oauth_credentials(path: Path) -> Optional[PreparedOAuthCredentials]:
 
 
 def _write_encrypted_atomic(path: Path, payload: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
     ciphertext = encrypt_user_data(payload, purpose="gmail-oauth")
     # Refuse plaintext and foreign-platform formats before touching the token.
     if not is_protected(ciphertext):
         raise RuntimeError(
             "Gmail token storage requires DPAPI protection; refusing plaintext write"
         )
-    fd, tmp_name = tempfile.mkstemp(
-        prefix=f".{path.name}.",
-        suffix=".tmp",
-        dir=str(path.parent),
-    )
-    tmp_path = Path(tmp_name)
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(ciphertext)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp_path, path)
-    finally:
-        try:
-            tmp_path.unlink(missing_ok=True)
-        except OSError:
-            pass
+    atomic_write_bytes(path, ciphertext, durable=True)
 
 
 def _migrate_legacy_oauth_credentials(

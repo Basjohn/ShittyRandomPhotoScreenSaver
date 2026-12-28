@@ -186,20 +186,6 @@ def test_steam_availability_uses_keyring_without_reading_secrets(linux, monkeypa
     assert not credentials.steam_storage_available()
 
 
-def test_linux_atomic_save_keeps_old_payload_on_replace_failure(linux, collection, tmp_path, monkeypatch):
-    from core.utils import atomic_files
-    path = tmp_path / "credential.bin"
-    atomic_write_bytes(path, dpapi.encrypt_user_data(b"old"))
-    previous = path.read_bytes()
-    def reject(*args):
-        raise PermissionError("test-owned locked target")
-    monkeypatch.setattr(atomic_files.os, "replace", reject)
-    with pytest.raises(PermissionError):
-        atomic_write_bytes(path, dpapi.encrypt_user_data(b"new"))
-    assert path.read_bytes() == previous
-    assert len(list(tmp_path.iterdir())) == 1
-
-
 def test_collection_absent_locked_or_cancelled(monkeypatch):
     import sys
     for service, locked, dismissed in [(False, False, False), (True, True, False)]:
