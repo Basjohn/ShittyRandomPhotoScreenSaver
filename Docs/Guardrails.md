@@ -60,7 +60,7 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   driver is the second opinion on anything a driver may decide for itself; and a gentle end with one plain log line, so
   a user's report says where to start. A page names such a limit once, as a limit.
 - **The Visualizer runs in the engine worker by default (every platform; Linux runtime proof in
-  `Linux_Plan.md` §2 C / Phase 4, not inferred from selection):** capture, DSP and the tick live in
+  `Linux_Plan.md` §1 and Phase 4, not inferred from selection):** capture, DSP and the tick live in
   `WorkerType.VISUALIZER`; in process is the bounded automatic fallback and the `--viz-in-process` diagnostic
   control. Automatic fallbacks warn/error with their reason; capacity violations never fall back.
   One owner of logical state: never keep a main-side engine or tick copy beside the worker, never block the

@@ -6,8 +6,8 @@ from types import SimpleNamespace
 from PySide6.QtGui import QImage, QColor
 
 from core.constants.timing import FIRST_IMAGE_STAGGER_MS, TRANSITION_STAGGER_MS
-from engine.display_manager import DisplayManager
 from engine.image_pipeline import _image_batch_display_stagger_ms
+from engine.pause_owner import PauseState
 from rendering.quick.display_image_route import presentation_image_from_processed_qimage
 from rendering.quick.transitions.request_resolution import ResolvedQuickTransitionSpec
 from tests._display_manager_doubles import bare_display_manager, display_unit_double
@@ -32,15 +32,9 @@ def test_secondary_transition_extends_duration_without_mutating_batch_spec():
         duration_ms=2400, direction=None, parameters={},
     )
     outputs = []
-    manager = bare_display_manager(
-        _transition_work_pending=True,
-        _quick_batch_expected_screens={0, 1},
-        _quick_batch_published_screens=set(),
-        _quick_transition_paths={},
-        _startup_desktop_seed_screens=set(),
-        _runtime_generation=9,
-        _resolve_quick_transition_batch_spec=lambda: spec,
-    )
+    manager = bare_display_manager(_runtime_generation=9, _pause_state=PauseState())
+    manager.image_batch.resolve = lambda: spec
+    manager.image_batch.open({0, 1})
     source = _image("source")
     for screen in (0, 1):
         target = display_unit_double(
@@ -50,9 +44,7 @@ def test_secondary_transition_extends_duration_without_mutating_batch_spec():
             start_transition=lambda req: outputs.append((screen, req)),
             has_running_transition=lambda: False,
         )
-        assert DisplayManager._present_quick_captured_image(
-            manager, target, _image(f"new-{screen}"), f"new-{screen}",
-        ) == "transition_started"
+        assert manager.image_batch.present(target, _image(f"new-{screen}"), f"new-{screen}") == "transition_started"
     assert [request.duration_ms for _, request in outputs] == [2400, 2400 + TRANSITION_STAGGER_MS]
     assert spec.duration_ms == 2400
     assert outputs[0][1].transition_id == outputs[1][1].transition_id
@@ -65,16 +57,12 @@ def test_single_display_retains_exact_authored_duration():
         duration_ms=1500, direction=None, parameters={},
     )
     started = []
-    manager = bare_display_manager(
-        _transition_work_pending=True, _quick_batch_expected_screens={0},
-        _quick_batch_published_screens=set(), _quick_transition_paths={},
-        _startup_desktop_seed_screens=set(), _runtime_generation=4,
-        _resolve_quick_transition_batch_spec=lambda: spec,
-    )
+    manager = bare_display_manager(_runtime_generation=4, _pause_state=PauseState())
+    manager.image_batch.resolve = lambda: spec
     target = display_unit_double(
         screen_index=0, current_image=lambda: _image("before"),
         present_captured_image=lambda img: None,
         start_transition=started.append, has_running_transition=lambda: False,
     )
-    DisplayManager._present_quick_captured_image(manager, target, _image("after"), "after")
+    manager.image_batch.present(target, _image("after"), "after")
     assert len(started) == 1 and started[0].duration_ms == 1500

@@ -25,11 +25,11 @@ Operator, 30 Nov: the backdrop under a translucent card should still change, gen
 
 - The covered display is an ordinary destination of every batch: the same edge, queue, decode, stagger, accounting,
   history and prefetch. On collapse the next batch runs the authored effect there.
-- Only its effect differs: `DisplayManager._display_transition_spec` returns the batch's spec `as_crossfade()` for a
-  screen in `_crossfade_only_screens()`, keeping the batch's duration, requested name and Random record.
-- `crossfade_screens()` reads `ExpandedDisplayCoordinator.covered_unit` (one owner) and the pause owner (every selected
-  screen while paused). It is frozen when a batch opens, so a cover edge never changes a running batch: a run started
-  before the cover finishes under the card.
+- Only its effect differs: `ImageBatch.spec_for` (`engine/image_batch.py`) returns the batch's spec `as_crossfade()` for
+  such a screen, keeping the batch's duration, requested name and Random record.
+- `ImageBatch.crossfade_rule` reads `ExpandedDisplayCoordinator.covered_unit` (one owner) and the pause owner (every
+  selected screen while paused). It is frozen when a batch opens, so a cover edge never changes a running batch: a run
+  started before the cover finishes under the card.
 - Idle preparation warms Crossfade on the covered display and builds no authored run geometry for it.
 - Each crossfaded screen logs `[TRANSITION][BATCH] covered screen=N runs Crossfade duration_ms=D (batch effect X)`
   (`paused` for `covered` while the saver is paused). It is a stated policy, not a silent fallback.

@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from tests._display_manager_doubles import settings_exit_lengths, start_exit_lift
-from engine import display_manager as dm
+from engine import paused_overlay
 from engine.pause_owner import PAUSE_AUTO_TIME, PAUSE_USER
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import frig, two_displays  # noqa: F401  (fixtures)
@@ -16,7 +16,7 @@ from tests.test_settings_live_pixels_l2 import composed_scene  # noqa: F401  (fi
 from tests.test_settings_paused_overlay import PAUSED_FADE_MS, _overlay, _real_paused_fade, _roots, _label_rect
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (fixture)
 
-PULSE_MS = dm.PAUSED_GLOW_PULSE_MS        # read before any rig zeroes it
+PULSE_MS = paused_overlay.PAUSED_GLOW_PULSE_MS        # read before any rig zeroes it
 
 
 def _glow(m):
@@ -25,7 +25,7 @@ def _glow(m):
 
 def _real_timings(m):
     _real_paused_fade(m)
-    m.monkeypatch.setattr(dm, "PAUSED_GLOW_PULSE_MS", PULSE_MS)
+    m.monkeypatch.setattr(paused_overlay, "PAUSED_GLOW_PULSE_MS", PULSE_MS)
 
 
 def _step(coordinator, ms):
@@ -37,18 +37,18 @@ def _pause_in(m, reason=PAUSE_USER):
     """Pause, check the dim's fade in carries no glow, and finish it: the pulse (if any) is what starts there."""
     _real_timings(m)
     m.rig.engine.pause_owner.set_reason(reason, True)
-    fade = m.manager._settings_paused_fade
+    fade = m.manager.paused_overlay._fade
     _step(fade, PAUSED_FADE_MS // 2)
     assert 0.0 < min(_overlay(m)) < 1.0 and _glow(m) == {0.0}       # the dim is still fading in: no glow yet
-    assert m.manager._paused_glow_pulse is None
+    assert m.manager.paused_overlay._pulse is None
     fade._timeline.setCurrentTime(PAUSED_FADE_MS)
     assert _overlay(m) == {1.0}
-    return m.manager._paused_glow_pulse
+    return m.manager.paused_overlay._pulse
 
 
 def _paused_and_settled(m, reason=PAUSE_USER):
     _step(_pause_in(m, reason), PULSE_MS)
-    assert _glow(m) == {0.0} and m.manager._paused_glow_pulse is None
+    assert _glow(m) == {0.0} and m.manager.paused_overlay._pulse is None
 
 
 def test_pausing_pulses_once_after_the_dim_is_fully_in_and_settles(frig):
@@ -59,14 +59,14 @@ def test_pausing_pulses_once_after_the_dim_is_fully_in_and_settles(frig):
     assert min(_glow(m)) > 0.9 and _overlay(m) == {1.0}              # the swell's peak, at full
     _step(pulse, PULSE_MS)
     assert _glow(m) == {0.0} and _overlay(m) == {1.0}
-    assert m.manager._paused_glow_pulse is None                       # held paused: nothing runs
+    assert m.manager.paused_overlay._pulse is None                       # held paused: nothing runs
 
 
 def test_resuming_pulses_at_full_and_the_dim_fades_out_after_it(frig):
     m = frig
     _paused_and_settled(m)
     m.rig.engine.pause_owner.set_reason(PAUSE_USER, False)
-    pulse, fade = m.manager._paused_glow_pulse, m.manager._settings_paused_fade
+    pulse, fade = m.manager.paused_overlay._pulse, m.manager.paused_overlay._fade
     assert pulse is not None and fade is not None
     _step(pulse, PULSE_MS // 2)
     _step(fade, PULSE_MS // 2)                                        # inside the fade's hold
@@ -75,7 +75,7 @@ def test_resuming_pulses_at_full_and_the_dim_fades_out_after_it(frig):
     fade._timeline.setCurrentTime(PULSE_MS + PAUSED_FADE_MS // 2)
     assert 0.0 < min(_overlay(m)) < 1.0 and _glow(m) == {0.0}         # the fade follows the settled pulse
     fade._timeline.setCurrentTime(PULSE_MS + PAUSED_FADE_MS)
-    assert _overlay(m) == {0.0} and m.manager._paused_glow_pulse is None
+    assert _overlay(m) == {0.0} and m.manager.paused_overlay._pulse is None
 
 
 @pytest.mark.parametrize("route", ["auto_reason", "space"])
@@ -87,9 +87,9 @@ def test_every_resume_route_pulses_before_its_fade(frig, route):
         m.rig.engine.pause_owner.set_reason(PAUSE_AUTO_TIME, False)
     else:
         m.manager._route_space(m.manager.displays[0])                  # the Space route: manual resume
-    fade = m.manager._settings_paused_fade
+    fade = m.manager.paused_overlay._fade
     fade._timeline.pause()
-    assert m.manager._paused_glow_pulse is not None
+    assert m.manager.paused_overlay._pulse is not None
     assert fade.remaining_ms >= PULSE_MS + PAUSED_FADE_MS - 20         # the fade holds for the pulse
 
 
@@ -129,7 +129,7 @@ def _resumed_over_a_renewal(m, monkeypatch, *, waits=True):
     monkeypatch.setattr(m.manager, "_thread_manager", SimpleNamespace(single_shot=single_shot))
     monkeypatch.setattr(ThreadManager, "single_shot", staticmethod(single_shot))
     m.rig.engine.pause_owner.set_reason(PAUSE_USER, False)
-    return owner, [handle for handle in armed if handle.delay_ms == dm.RESUME_LIFT_DEADLINE_MS]
+    return owner, [handle for handle in armed if handle.delay_ms == paused_overlay.RESUME_LIFT_DEADLINE_MS]
 
 
 @pytest.mark.parametrize("ended_by", ["first frame", "deadline"])       # a slow helper, and one that failed
@@ -138,14 +138,14 @@ def test_a_resume_holds_paused_until_the_visualizers_renewed_session_has_a_frame
     """C6: PAUSED left a frozen picture behind when the helper took longer than the pulse."""
     m = frig
     owner, (deadline,) = _resumed_over_a_renewal(m, monkeypatch)
-    _step(m.manager._paused_glow_pulse, PULSE_MS)                      # the pulse has settled; still no frame
-    assert m.manager._settings_paused_fade is None and _overlay(m) == {1.0}
+    _step(m.manager.paused_overlay._pulse, PULSE_MS)                      # the pulse has settled; still no frame
+    assert m.manager.paused_overlay._fade is None and _overlay(m) == {1.0}
     owner.callback() if ended_by == "first frame" else deadline.fire()
-    fade = m.manager._settings_paused_fade
+    fade = m.manager.paused_overlay._fade
     assert fade is not None and fade.remaining_ms <= PAUSED_FADE_MS    # nothing left to hold for
     assert deadline.cancelled
     owner.callback(), deadline.fire()                                   # the late one changes nothing
-    assert m.manager._settings_paused_fade is fade
+    assert m.manager.paused_overlay._fade is fade
     _step(fade, PAUSED_FADE_MS)
     assert _overlay(m) == {0.0}
 
@@ -153,9 +153,9 @@ def test_a_resume_holds_paused_until_the_visualizers_renewed_session_has_a_frame
 def test_a_frame_during_the_pulse_leaves_the_lift_to_the_pulses_rest(frig, monkeypatch):
     m = frig
     owner, _deadlines = _resumed_over_a_renewal(m, monkeypatch)
-    _step(m.manager._paused_glow_pulse, PULSE_MS // 2)
+    _step(m.manager.paused_overlay._pulse, PULSE_MS // 2)
     owner.callback()
-    fade = m.manager._settings_paused_fade
+    fade = m.manager.paused_overlay._fade
     fade._timeline.pause()
     assert fade.remaining_ms == pytest.approx(PULSE_MS - PULSE_MS // 2 + PAUSED_FADE_MS, abs=20)
 
@@ -166,22 +166,22 @@ def test_a_pause_during_the_wait_drops_it(frig, monkeypatch):
     m.rig.engine.pause_owner.set_reason(PAUSE_USER, True)
     assert deadline.cancelled
     owner.callback(), deadline.fire()
-    assert m.manager._settings_paused_fade is None and _overlay(m) == {1.0}
+    assert m.manager.paused_overlay._fade is None and _overlay(m) == {1.0}
 
 
 def test_negative_control_with_no_renewal_waiting_the_lift_runs_at_once(frig, monkeypatch):
     m = frig
     _owner, deadlines = _resumed_over_a_renewal(m, monkeypatch, waits=False)
-    assert deadlines == [] and m.manager._settings_paused_fade is not None
+    assert deadlines == [] and m.manager.paused_overlay._fade is not None
 
 
 def test_the_settings_exit_lift_pulses_first_then_lifts(frig):
     m = frig
     _real_timings(m)
-    m.manager._project_settings_paused_opacity(1.0)                  # the session's PAUSED is up
+    m.manager.paused_overlay.set_opacity(1.0)                  # the session's PAUSED is up
     settings_exit_lengths(m.monkeypatch, paused_lift_ms=1000)
     start_exit_lift(m.manager)
-    lift, pulse = m.manager.renewal_fades._reveal, m.manager._paused_glow_pulse
+    lift, pulse = m.manager.renewal_fades._reveal, m.manager.paused_overlay._pulse
     assert pulse is not None
     _step(pulse, PULSE_MS // 2)
     _step(lift, PULSE_MS // 2)
@@ -197,11 +197,11 @@ def test_a_pause_during_the_resume_pulse_keeps_paused_and_the_pulse_settles_uncu
     m = frig
     _paused_and_settled(m)
     m.rig.engine.pause_owner.set_reason(PAUSE_USER, False)
-    pulse = m.manager._paused_glow_pulse
+    pulse = m.manager.paused_overlay._pulse
     _step(pulse, PULSE_MS // 2)
     m.rig.engine.pause_owner.set_reason(PAUSE_USER, True)
-    assert m.manager._settings_paused_fade is None and _overlay(m) == {1.0}
-    assert m.manager._paused_glow_pulse is pulse and min(_glow(m)) > 0.9    # never cut to 0
+    assert m.manager.paused_overlay._fade is None and _overlay(m) == {1.0}
+    assert m.manager.paused_overlay._pulse is pulse and min(_glow(m)) > 0.9    # never cut to 0
     _step(pulse, PULSE_MS)
     assert _glow(m) == {0.0} and _overlay(m) == {1.0}
 
@@ -211,8 +211,8 @@ def test_a_resume_during_the_arrival_pulse_holds_for_its_rest_without_restarting
     pulse = _pause_in(m)
     _step(pulse, PULSE_MS // 4)
     m.rig.engine.pause_owner.set_reason(PAUSE_USER, False)
-    assert m.manager._paused_glow_pulse is pulse                       # the same pulse, not a new one
-    fade = m.manager._settings_paused_fade
+    assert m.manager.paused_overlay._pulse is pulse                       # the same pulse, not a new one
+    fade = m.manager.paused_overlay._fade
     fade._timeline.pause()
     assert fade.remaining_ms == pytest.approx(PULSE_MS - PULSE_MS // 4 + PAUSED_FADE_MS, abs=20)
 
@@ -222,9 +222,9 @@ def test_negative_control_with_the_glow_off_nothing_pulses_and_a_resume_fades_at
     m.rig.manager.set("accessibility.pause.resume_glow_enabled", False)
     assert _pause_in(m) is None
     m.rig.engine.pause_owner.set_reason(PAUSE_USER, False)
-    fade = m.manager._settings_paused_fade
+    fade = m.manager.paused_overlay._fade
     fade._timeline.pause()
-    assert m.manager._paused_glow_pulse is None
+    assert m.manager.paused_overlay._pulse is None
     assert fade.remaining_ms <= PAUSED_FADE_MS                         # no hold
 
 

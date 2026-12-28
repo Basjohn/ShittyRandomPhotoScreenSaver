@@ -1098,12 +1098,12 @@ def build_image_prefetcher(engine: ScreensaverEngine, *, max_concurrent: int | N
         # The GUI owns both fields; they are scalar, GIL-atomic admission
         # snapshots. This callback may run on the supervisor response listener:
         # never call QQuickWindow, inspect a scene node, or acquire a GUI lock.
-        # A foreground batch opens _transition_work_pending *before* selection.
+        # A foreground batch is open *before* selection.
         manager = getattr(live_engine, "display_manager", None)
         if not (
             manager is not None
             and not getattr(live_engine, "_loading_in_progress", False)
-            and not getattr(manager, "_transition_work_pending", False)
+            and not manager.image_batch.is_open
             and not getattr(manager, "_retired", False)
         ):
             return False

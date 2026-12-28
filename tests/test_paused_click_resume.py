@@ -30,7 +30,7 @@ def _shown(m, *reasons):
     _real_timings(m)
     for reason in reasons:
         _owner(m).set_reason(reason, True)
-    fade = m.manager._settings_paused_fade
+    fade = m.manager.paused_overlay._fade
     if fade is not None:
         step_fade(fade, PAUSED_FADE_MS)
     assert _overlay(m) == {1.0}

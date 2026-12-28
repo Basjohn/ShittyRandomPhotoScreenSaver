@@ -4,33 +4,34 @@ Display manager for multi-monitor support.
 Owns one authoritative Quick display unit for each selected screen.
 """
 import logging
-import random
-import math
 import weakref
 from copy import deepcopy
-from dataclasses import asdict, replace
-from typing import Any, Callable, Iterable, Dict, Optional, Set, Mapping
-from PySide6.QtCore import QEvent, QObject, QPoint, Signal, Slot, Qt
-from PySide6.QtGui import QGuiApplication, QScreen
+from dataclasses import asdict
+from typing import Any, Callable, Dict, Optional, Set, Mapping
+from PySide6.QtCore import QObject, QPoint, Signal, Qt
+from PySide6.QtGui import QGuiApplication
 
 from core.logging.logger import (
     get_logger,
     is_perf_metrics_enabled,
 )
 from core.resources.manager import ResourceManager
-from core.screen_labels import screen_labels
 from core.settings.capability_activation import (
     apply_transition_menu_selection,
     is_widget_family_effective,
 )
-from core.settings.defaults import get_default_setting
 from core.settings.default_contract import require_canonical_default
 from core.settings.stored_values import freeze
-from core.constants.timing import TRANSITION_STAGGER_MS
+from engine.image_batch import ImageBatch
 from engine.layout_slot_previews import LayoutSlotPictures, LayoutSlotPreviews
+from engine.monitor_watch import MonitorWatch
 from engine.link_routes import leave_after_link, open_page, open_steam, while_current
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SAVER, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseState
+from engine.paused_overlay import PausedOverlay
 from engine.renewal_fades import RenewalFade, RenewalFades
+from engine.settings_input_hold import SettingsInputHold
+from engine.startup_reveal import StartupReveal
+from engine.transition_warmup import TransitionWarmup
 from rendering.display_modes import DisplayMode
 from rendering.quick.context_menu import (
     CARD_SETTINGS_ACTION,
@@ -55,55 +56,16 @@ from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
 from rendering.quick.display_unit import QuickDisplayUnit, create_quick_display_unit
 from rendering.quick.display_processing import DisplayProcessingDescriptor
 from rendering.quick.image_state import PresentationImage
-from rendering.quick.startup_desktop_capture import capture_startup_desktop_pixmap
 from rendering.quick.scene_controller import QuickSceneFactory
-from rendering.quick.startup_reveal import (
-    QUICK_STARTUP_DESKTOP_CROSSFADE_DURATION_MS,
-    QUICK_STARTUP_REVEAL_DURATION_MS,
-    QuickStartupRevealCoordinator,
-)
 from rendering.quick.state import (
     QuickSceneReadiness,
     QuickWindowPolicy,
     QuickWindowRole,
 )
-from rendering.quick.transitions.request_resolution import (
-    RandomTransitionSelection,
-    ResolvedQuickTransitionSpec,
-    resolve_quick_transition_spec,
-)
-from rendering.quick.transitions.run_geometry import (
-    has_run_geometry,
-    prepare_display_run_geometry,
-)
+from rendering.quick.transitions.request_resolution import RandomTransitionSelection
 from core.authored_clock import authored_now
 
 logger = get_logger(__name__)
-MONITOR_RECONCILE_DELAY_MS = 250
-# Bound each off-frame preparation to one program/target operation, then
-# space the next job through the already-owned one-shot scheduler. No redraw.
-IDLE_TRANSITION_WARM_STEP_SPACING_MS = 200
-IDLE_TRANSITION_WARM_MAX_STEPS_PER_DISPLAY = 96
-# Once one display of a generation is reveal-ready, a sibling that has not
-# reached its first frame within this bound no longer holds every other
-# display's widgets behind the closed startup gate. Healthy staggered displays
-# become ready within ~2 s of each other (100 ms show stagger, 200 ms image
-# stagger, 1.3 s desktop crossfade), so the bound only ever expires for a stall.
-QUICK_STARTUP_REVEAL_STALL_DEADLINE_MS = 6000
-MONITOR_TOPOLOGY_SCREEN_SIGNAL_NAMES = (
-    "geometryChanged",
-    "availableGeometryChanged",
-    "virtualGeometryChanged",
-    "logicalDotsPerInchChanged",
-    "physicalDotsPerInchChanged",
-)
-
-
-class _IdleTransitionWarmReporter(QObject):
-    """Brings a warm-up step's result from the render thread to its GUI owner, queued by Qt."""
-
-    finished = Signal(int, bool)
-
 
 
 def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
@@ -323,29 +285,6 @@ def _cover_ordinary_widgets(unit: Any, covered: bool, fade_s: float) -> None:
         setter(covered, fade_s=fade_s)
 
 
-#: The open Settings session's PAUSED overlay fades in first (operator, 6 Dec: "The pause fade can be first"): the
-#: start-up reveal's coordinator, one eased scalar with nothing else running, and the session builds and shows its
-#: dialog once it is fully up (``fade_in_settings_paused``). An unpark without a renewal (an abandoned open) lifts it
-#: the same way.
-SETTINGS_PAUSED_FADE_MS = 600
-#: The PAUSED glow's one gentle pulse (design decision 13): after the dim's fade in when pausing, before its fade out
-#: when resuming (the resume's fade holds for it). The start-up reveal's coordinator and easing, sin-shaped.
-PAUSED_GLOW_PULSE_MS = 1100        # operator, 12 Dec: 300 ms gentler and slower than the first 800
-#: The longest a resume holds PAUSED for the Visualizer's renewed session (decision 13): its helper takes about 1 s, and
-#: the pulse covers that; past this the rest of the display is worth more than the wait.
-RESUME_LIFT_DEADLINE_MS = 3000
-#: How long PAUSED stays on displays that just came back, by a wake or a lost one's return, before the pause that ends
-#: with it lifts (decision 20; operator, 17 Dec: "a ~5 second buffer ... wakes take time to settle in windows").
-WAKE_SETTLE_MS = 5000
-#: PAUSED moves (burn-in; decision 16 of Docs/Future_Work/Pause_Controls_and_Hidden_Work.md; opt-in,
-#: ``accessibility.pause.move_enabled``): every 10 minutes while the overlay is fully in and Float is off, one move
-#: dips PAUSED's own opacity out and back in, changing its spot at the bottom (the dim stays). The spots (the centre,
-#: then the four quadrant centres) are the scene's (``DisplayScene.qml``, ``pausedSpotOffset``).
-PAUSED_MOVE_INTERVAL_MS = 600_000
-PAUSED_MOVE_MS = 2400
-PAUSED_SPOT_COUNT = 5
-
-#: The input an application-modal dialog keeps from every other window (``settings_session``: ``dialog.setModal(True)``).
 # Presented frames after a Visualizer activation before the next click's settings are prepared: the preparation is
 # pure Python on a worker, and started at the completion it held the GIL against the GUI thread's own apply work in
 # every click of the 19 Dec hidden run. Counting swaps waits out slow frames by itself (~0.5 s at 90 Hz).
@@ -445,43 +384,6 @@ class _PresentedFrameCountdown(QObject):
             fired()
 
 
-_SETTINGS_HELD_INPUT = frozenset({
-    QEvent.Type.KeyPress, QEvent.Type.KeyRelease, QEvent.Type.ShortcutOverride,
-    QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease, QEvent.Type.MouseButtonDblClick,
-    QEvent.Type.MouseMove, QEvent.Type.Wheel, QEvent.Type.ContextMenu, QEvent.Type.NativeGesture,
-    QEvent.Type.TouchBegin, QEvent.Type.TouchUpdate, QEvent.Type.TouchEnd, QEvent.Type.TouchCancel,
-    QEvent.Type.TabletPress, QEvent.Type.TabletMove, QEvent.Type.TabletRelease,
-})
-
-
-class _SettingsInputHold(QObject):
-    """Holds every display window's input while an opening Settings session's PAUSED fade runs. The dialog is built
-    once the fade is up, so until then nothing holds the displays as its application modality will: an Escape or a
-    click (and, in the saver, any mouse move) would otherwise exit the runtime or act under the opening session.
-    Installed only for the fade, on the windows alive at its start; removed before the manager forgets it."""
-
-    def __init__(self, windows) -> None:
-        super().__init__()
-        self.held = 0
-        self._windows = list(windows)
-        for window in self._windows:
-            window.installEventFilter(self)
-
-    def eventFilter(self, _watched, event) -> bool:  # noqa: N802 (Qt override)
-        if event.type() in _SETTINGS_HELD_INPUT:
-            self.held += 1
-            return True
-        return False
-
-    def release(self) -> None:
-        import shiboken6
-
-        windows, self._windows = self._windows, []
-        for window in windows:
-            if shiboken6.isValid(window):
-                window.removeEventFilter(self)
-
-
 def _prepare_upscalers(section: Any) -> None:
     """Each upscaler any mode's Render Method draws with starts on the core's devices (the Upscalers guide's P3, P4):
     at the first activation, or the first after an edit picks it, so a later switch to that mode finds it ready."""
@@ -554,22 +456,10 @@ class DisplayManager(QObject):
     # The stored widgets (frozen) the displays still show while a layout load's write waits to reach them; None: they
     # show the store (``engine.layout_load``).
     layout_shown: Mapping[str, Any] | None = None
-    # The PAUSED overlay: the value last projected on every display, and the open's (or a plain unpark's) fade.
-    _settings_paused_opacity = 0.0
-    _settings_paused_fade = None
-    _paused_glow_pulse = None
-    _wake_settle = None             # the settle after a wake (the coordinator holding its gate) while it runs
-    _paused_move = None             # PAUSED's burn-in move (QuickStartupRevealCoordinator) while it runs
-    _paused_move_deadline = None    # the next move's single-shot deadline (SingleShotHandle) while armed
-    _paused_spot = 0                # PAUSED's spot: 0 the centre, 1-4 the quadrant centres
-    _paused_indicator_opacity = 1.0  # PAUSED's own opacity: below 1 only inside a move's dip
-    _paused_resumable = False       # what the live displays were last told about a click on PAUSED
+    _paused_overlay: PausedOverlay | None = None    # what a pause looks like (``paused_overlay``)
+    _startup_reveal: StartupReveal | None = None    # how the displays come up (``startup_reveal``)
     _overlay_controls_held = False  # what they were last told about the overlay glyphs (``_overlay_controls_refused``)
-    _settings_paused_faded = None
-    # The resume's wait for the Visualizer's renewed session: its serial (moved on when it ends or is dropped), its bound.
-    _paused_lift_wait = 0
-    _paused_lift_deadline = None
-    _settings_input_hold = None     # _SettingsInputHold while a PAUSED fade or the exit's fade-out runs (no modal dialog)
+    _settings_input_hold = None     # SettingsInputHold while a PAUSED fade or the exit's fade-out runs (no modal dialog)
 
     settings_target_requested = Signal(str)  # runtime widget -> semantic Settings target
     # The exact DisplayManager identity is a pointer-width Python integer.
@@ -669,88 +559,16 @@ class DisplayManager(QObject):
         self._display_startup_ready_expected: Set[int] = set()
         self._display_startup_ready_seen: Set[int] = set()
         self._display_startup_ready_emitted_generation: int = -1
-        self._authoritative_first_frame_screens: Set[int] = set()
-        self._authoritative_first_frame_emitted = False
-        # Screens whose retained base image is a one-session desktop snapshot.
-        # This staging source makes the first authored wallpaper a real crossfade
-        # without pretending the snapshot is queue/history/current-image truth.
-        self._startup_desktop_seed_screens: Set[int] = set()
-        self._startup_reveal_screens: Set[int] = set()
-        # Screens whose Quick readiness failed this generation: they can never
-        # present, so they are not awaited by the reveal/first-frame gates.
-        self._startup_failed_screens: Set[int] = set()
-        self._startup_reveal_started = False
-        self._startup_reveal_emitted = False
-        self._startup_reveal_deadline_armed = False
-        self._quick_startup_reveal: QuickStartupRevealCoordinator | None = None
-        # Screens the shared reveal drives, fixed when it starts (every awaited
-        # display normally; only the ready ones after the stall deadline). A
-        # display outside it keeps its widgets closed until its own first
-        # wallpaper and Quick readiness, then gets its own one-shot reveal.
-        self._startup_reveal_cohort: frozenset[int] | None = None
-        self._late_startup_reveals: Dict[int, QuickStartupRevealCoordinator] = {}
-        
-        self._transition_work_pending = False
-        self._quick_transition_batch_spec: ResolvedQuickTransitionSpec | None = None
-        self._quick_transition_spec_resolved = False
-        # The resolved batch's seed: each display's run re-draws its run seeds from it and that display's stable
-        # identity (plan 1D.15), so seeded transitions differ per display under one shared type and Settings.
-        self._quick_transition_batch_seed: int | None = None
-        # The open batch's displays under the Expanded Visualizer (every display while paused), read once as it opens:
-        # their run is a Crossfade (plan 01 E0, option C; step 13.3; crossfade_screens).
-        self._quick_batch_crossfade_screens: frozenset[int] = frozenset()
-        # Engine-made Random pick for the next resolved batch; kept until the
-        # engine replaces it so Previous (no new pick) reuses the current one.
-        self._random_transition_selection: RandomTransitionSelection | None = None
+        self.image_batch = ImageBatch(self)
+        self.transition_warmup = TransitionWarmup(self)
         # Plan 1D.12 C: the Visualizer modes whose 3D control hint has played. The engine hands each generation its
         # session's one set (set_control_hint_memory); this default serves a manager used alone.
         self._control_hint_shown_modes: set[str] = set()
         # The number keys' layout slots: a slot shows itself before it loads or is replaced.
         self._layout_slot_previews = LayoutSlotPreviews(self)
-        # Drawn when the next batch's transition is prepared while idle; the batch resolves
-        # its randomised parameters from it, so it meets the same spec the displays warmed
-        # and the geometry COMPUTE already built (unless Settings changed meanwhile).
-        self._next_batch_seed: int | None = None
-        self._quick_transition_paths: dict[int, str] = {}
-        self._quick_batch_expected_screens: set[int] = set()
-        self._quick_batch_published_screens: set[int] = set()
-        # One owner across *all* displays: idle warm-up jobs never overlap and never
-        # begin before the last selected display completes its transition.
-        self._idle_warm_reporter = _IdleTransitionWarmReporter(self)
-        self._idle_warm_shot = None
-        self._idle_warm_reporter.finished.connect(
-            self._on_idle_warm_step_finished, Qt.ConnectionType.QueuedConnection,
-        )
-        self._idle_warm_serial = 0
-        self._idle_warm_ticket = -1
-        self._idle_warm_seed: int | None = None
-        self._idle_warm_generation = self._runtime_generation
-        self._idle_warm_order: tuple[object, ...] = ()
-        self._idle_warm_index = 0
-        self._idle_warm_steps = 0
-        self._idle_warm_transition_id = ""
-        self._idle_warm_parameters: dict[str, object] = {}
-        self._idle_warm_spec: ResolvedQuickTransitionSpec | None = None
-        self._monitor_detection_app = None
-        self._monitor_detection_connected = False
-        self._monitor_reconcile_pending = False
-        # A resume edge may arrive while another topology edge already owns the
-        # coalesced one-shot. Preserve that semantic intent independently of the
-        # first scheduling reason so same-signature native-window revalidation
-        # cannot be lost to event ordering.
-        self._monitor_resume_revalidation_pending = False
-        self._monitor_detection_screens: list[QScreen] = []
-        self._screen_signature: tuple[tuple[object, ...], ...] = ()
-        # The screen list this generation was built on (``_screen_facts``), by the index its displays carry.
-        self._generation_screens: tuple[tuple[str, int, int, float], ...] = ()
-        # Its identities, once a monitor change left the running displays alone: their numbers are no longer the
-        # live list's, so a route resolves against the list they came from.
-        self._kept_screen_identities: tuple[str, ...] | None = None
         self._selection_suspended = False
         
-        # Monitor hotplug detection
-        self.screen_count = 0
-        self._setup_monitor_detection()
+        self.monitor_watch = MonitorWatch(self)
         
         logger.info("DisplayManager initialized (mode=%s, same_image=%s)" % (display_mode, same_image_mode))
 
@@ -784,383 +602,10 @@ class DisplayManager(QObject):
                     exc_info=True,
                 )
     
-    def _setup_monitor_detection(self) -> None:
-        """Setup event-driven monitor/topology detection.
-
-        ``screenAdded``/``screenRemoved`` are not sufficient on Windows sleep/wake:
-        Qt can keep the same ``QScreen`` wrapper while its geometry/DPI/virtual
-        desktop facts change, or resume with the same final signature after the
-        native fullscreen window was displaced.  Subscribe to Qt's existing
-        topology/metric/application-state edges and coalesce all of them through
-        the single monitor reconcile owner below.  There is no polling cadence.
-        """
-
-        app = QGuiApplication.instance()
-        if app:
-            app.screenAdded.connect(self._on_screen_added)
-            app.screenRemoved.connect(self._on_screen_removed)
-            primary_changed = getattr(app, "primaryScreenChanged", None)
-            if primary_changed is not None:
-                primary_changed.connect(self._on_primary_screen_changed)
-            application_state_changed = getattr(app, "applicationStateChanged", None)
-            if application_state_changed is not None:
-                application_state_changed.connect(self._on_application_state_changed)
-            self._monitor_detection_app = app
-            self._monitor_detection_connected = True
-            self._sync_monitor_screen_connections()
-
-            # Store initial screen count/signature only after every live screen is
-            # subscribed, so a wake edge cannot land in a construction gap.
-            self._screen_signature = self._current_screen_signature()
-            self.screen_count = len(self._screen_signature)
-            logger.info("Monitor detection enabled (%d screens)" % self.screen_count)
-
-    def _connect_monitor_screen(self, screen: QScreen) -> None:
-        if any(bound is screen for bound in self._monitor_detection_screens):
-            return
-        for name in MONITOR_TOPOLOGY_SCREEN_SIGNAL_NAMES:
-            try:
-                signal = getattr(screen, name, None)
-            except (RuntimeError, AttributeError):
-                signal = None
-            if signal is None:
-                continue
-            try:
-                signal.connect(self._on_screen_metrics_changed)
-            except (RuntimeError, TypeError, AttributeError):
-                logger.debug(
-                    "[DISPLAY_MANAGER] QScreen metric signal connect skipped signal=%s",
-                    name,
-                    exc_info=True,
-                )
-        self._monitor_detection_screens.append(screen)
-
-    def _disconnect_monitor_screen(self, screen: QScreen) -> None:
-        for name in MONITOR_TOPOLOGY_SCREEN_SIGNAL_NAMES:
-            try:
-                signal = getattr(screen, name, None)
-            except (RuntimeError, AttributeError):
-                signal = None
-            if signal is None:
-                continue
-            try:
-                signal.disconnect(self._on_screen_metrics_changed)
-            except (RuntimeError, TypeError, AttributeError):
-                pass
-        self._monitor_detection_screens = [
-            bound for bound in self._monitor_detection_screens if bound is not screen
-        ]
-
-    def _sync_monitor_screen_connections(self) -> None:
-        if not self._monitor_detection_connected:
-            return
-        try:
-            current = list(QGuiApplication.screens())
-        except Exception:
-            logger.debug(
-                "[DISPLAY_MANAGER] Failed to synchronize QScreen metric signals",
-                exc_info=True,
-            )
-            return
-        current_ids = {id(screen) for screen in current}
-        for screen in tuple(self._monitor_detection_screens):
-            if id(screen) not in current_ids:
-                self._disconnect_monitor_screen(screen)
-        for screen in current:
-            self._connect_monitor_screen(screen)
-
     def disconnect_monitor_detection(self) -> None:
-        """Detach every manager-owned Qt topology edge before replacement."""
+        """Follow the monitors no more (``MonitorWatch.stop``): this generation is being replaced."""
 
-        app = self._monitor_detection_app
-        if app is None or not self._monitor_detection_connected:
-            self._monitor_reconcile_pending = False
-            self._monitor_resume_revalidation_pending = False
-            return
-        try:
-            app.screenAdded.disconnect(self._on_screen_added)
-        except Exception:
-            logger.debug("[DISPLAY_MANAGER] screenAdded disconnect skipped", exc_info=True)
-        try:
-            app.screenRemoved.disconnect(self._on_screen_removed)
-        except Exception:
-            logger.debug("[DISPLAY_MANAGER] screenRemoved disconnect skipped", exc_info=True)
-        for signal_name, callback in (
-            ("primaryScreenChanged", self._on_primary_screen_changed),
-            ("applicationStateChanged", self._on_application_state_changed),
-        ):
-            signal = getattr(app, signal_name, None)
-            if signal is None:
-                continue
-            try:
-                signal.disconnect(callback)
-            except Exception:
-                logger.debug(
-                    "[DISPLAY_MANAGER] %s disconnect skipped",
-                    signal_name,
-                    exc_info=True,
-                )
-        for screen in tuple(self._monitor_detection_screens):
-            self._disconnect_monitor_screen(screen)
-        self._monitor_reconcile_pending = False
-        self._monitor_resume_revalidation_pending = False
-        self._monitor_detection_connected = False
-        self._monitor_detection_app = None
-
-    @staticmethod
-    def _call_screen_attr(obj: object, name: str, default: object = None) -> object:
-        try:
-            attr = getattr(obj, name)
-        except Exception:
-            return default
-        try:
-            return attr() if callable(attr) else attr
-        except Exception:
-            return default
-
-    def _screen_signature_part(self, index: int, screen: QScreen) -> tuple[object, ...]:
-        """Facts whose change requires a whole-generation rebuild.
-
-        Work area (``availableGeometry``) is deliberately absent: a taskbar
-        move or auto-hide edge changes no window, scene or routing fact, and
-        each Quick window already re-applies its bound screen geometry on that
-        edge. Rebuilding every healthy display for it was pure churn. The
-        work-area signal stays subscribed as a wake/reconcile edge.
-        """
-        geometry = self._call_screen_attr(screen, "geometry")
-
-        def _geom_part(rect: object) -> tuple[int, int, int, int]:
-            if rect is None:
-                return (0, 0, 0, 0)
-            return (
-                int(self._call_screen_attr(rect, "x", 0) or 0),
-                int(self._call_screen_attr(rect, "y", 0) or 0),
-                int(self._call_screen_attr(rect, "width", 0) or 0),
-                int(self._call_screen_attr(rect, "height", 0) or 0),
-            )
-
-        dpr = self._call_screen_attr(screen, "devicePixelRatio", 1.0)
-        try:
-            dpr = round(float(dpr), 3)
-        except Exception:
-            dpr = 1.0
-        try:
-            primary = QGuiApplication.primaryScreen()
-        except Exception:
-            primary = None
-        labels = screen_labels(screen)
-        return (
-            index,
-            labels.name,
-            labels.manufacturer,
-            labels.model,
-            labels.serial,
-            bool(screen is primary),
-            _geom_part(geometry),
-            dpr,
-        )
-
-    def _screen_facts(self, screen: QScreen) -> tuple[str, int, int, float]:
-        """What is a display's own: its identity, size and scale. Its place in the list, its position and which one is
-        primary are not: a monitor SRPSS is not shown on moves them."""
-        from rendering.custom_layout_contract import get_screen_signature, normalize_screen_signature
-
-        geometry = screen.geometry()
-        return (normalize_screen_signature(get_screen_signature(screen)), int(geometry.width()),
-                int(geometry.height()), round(float(screen.devicePixelRatio()), 3))
-
-    def _shown_displays_unchanged(self) -> bool:
-        """Whether the displays the selection asks for now are exactly the ones running (``Docs/Contracts.md``, "Runtime
-        replacement and monitor topology"). The caller has ruled out a lost screen binding."""
-        units = self._live_quick_units()
-        if not units or len(units) != len(self.displays):
-            return False
-        try:
-            shown = {self._generation_screens[unit.screen_index] for unit in units}
-            screens = [self._screen_facts(screen) for screen in QGuiApplication.screens()]
-            wanted = [screens[index] for index in self._get_allowed_screen_indices(len(screens))]
-        except Exception:
-            logger.warning("[DISPLAY_MANAGER] Screen facts unreadable; the displays are rebuilt", exc_info=True)
-            return False
-        return len(wanted) == len(units) and set(wanted) == shown
-
-    def _current_screen_signature(self) -> tuple[tuple[object, ...], ...]:
-        try:
-            screens = QGuiApplication.screens()
-        except Exception:
-            logger.debug("[DISPLAY_MANAGER] Failed to read screen signature", exc_info=True)
-            return ()
-        return tuple(self._screen_signature_part(index, screen) for index, screen in enumerate(screens))
-
-    def _schedule_monitor_reconcile(self, reason: str) -> None:
-        """Coalesce Qt screen churn into one settled topology reconcile.
-
-        Windows display wake can emit screenAdded/screenRemoved while
-        QGuiApplication.screens() still reports a stale count.  Rechecking a
-        short moment later by full screen signature avoids both missed rebuilds
-        and per-event rebuild storms.
-        """
-
-        if not self._monitor_detection_connected:
-            return
-        if reason == "applicationStateChanged":
-            # Preserve resume semantics even when another edge (for example a
-            # QScreen metric change) scheduled the coalesced pass first.
-            self._monitor_resume_revalidation_pending = True
-        if self._monitor_reconcile_pending:
-            logger.debug("[DISPLAY_MANAGER] Monitor reconcile already pending reason=%s", reason)
-            return
-        self._monitor_reconcile_pending = True
-
-        manager_ref = weakref.ref(self)
-
-        def _run() -> None:
-            manager = manager_ref()
-            if (
-                manager is None
-                or manager._retired
-                or not manager._monitor_detection_connected
-            ):
-                return
-            manager._monitor_reconcile_pending = False
-            resume_revalidation = manager._monitor_resume_revalidation_pending
-            manager._monitor_resume_revalidation_pending = False
-            manager._reconcile_monitor_topology(
-                reason,
-                resume_revalidation=resume_revalidation,
-            )
-
-        _run._srpss_runtime_generation = self._runtime_generation
-
-        if self._thread_manager is None or not hasattr(self._thread_manager, "single_shot"):
-            self._monitor_reconcile_pending = False
-            self._monitor_resume_revalidation_pending = False
-            logger.warning(
-                "[DISPLAY_MANAGER][FALLBACK] Monitor topology reconcile skipped: "
-                "ThreadManager single_shot unavailable"
-            )
-            return
-
-        try:
-            self._thread_manager.single_shot(MONITOR_RECONCILE_DELAY_MS, _run)
-        except Exception:
-            self._monitor_reconcile_pending = False
-            self._monitor_resume_revalidation_pending = False
-            logger.warning(
-                "[DISPLAY_MANAGER][FALLBACK] Monitor topology reconcile scheduling failed; "
-                "ThreadManager single_shot rejected the request",
-                exc_info=True,
-            )
-
-    def _reconcile_monitor_topology(
-        self,
-        reason: str,
-        *,
-        resume_revalidation: bool = False,
-    ) -> None:
-        if not self._monitor_detection_connected:
-            logger.debug("[DISPLAY_MANAGER] Ignoring monitor reconcile after manager disconnect reason=%s", reason)
-            return
-
-        self._sync_monitor_screen_connections()
-        old_count = self.screen_count
-        old_signature = self._screen_signature
-        new_signature = self._current_screen_signature()
-        new_count = len(new_signature)
-        # Qt can replace a QScreen during wake with another object exposing the
-        # same monitor facts. Binding loss permanently closes the old runtime;
-        # identical signature facts do not make that generation usable again.
-        binding_loss_screens = tuple(
-            unit.screen_index
-            for unit in self.displays
-            if isinstance(unit, QuickDisplayUnit)
-            and not unit.is_retired
-            and getattr(unit.runtime, "binding_loss", None) is not None
-        )
-        if (new_count == old_count and new_signature == old_signature
-                and not binding_loss_screens):
-            if resume_revalidation:
-                self._revalidate_quick_display_geometry_after_resume()
-            logger.debug("[DISPLAY_MANAGER] Monitor reconcile no-op reason=%s count=%d", reason, new_count)
-            return
-
-        if not binding_loss_screens and self._shown_displays_unchanged():
-            self.screen_count = new_count
-            self._screen_signature = new_signature
-            self._kept_screen_identities = tuple(facts[0] for facts in self._generation_screens)
-            logger.info("[DISPLAY_MANAGER] Monitor change left the running displays alone reason=%s old_count=%d "
-                        "new_count=%d shown=%s old_signature=%s new_signature=%s", reason, old_count, new_count,
-                        [unit.screen_index for unit in self.displays], old_signature, new_signature)
-            self._revalidate_quick_display_geometry_after_resume()      # the settled position, as after a resume
-            self.displays_kept.emit()
-            return
-
-        if new_count < old_count:           # the topology-loss edge (the reconcile's own, beside screenRemoved)
-            for key in sorted(self._live_screen_keys() - self._present_screen_keys()):
-                self.display_lost.emit(key)
-        self.screen_count = new_count
-        self._screen_signature = new_signature
-        logger.info(
-            "[DISPLAY_MANAGER] Monitor topology reconciled reason=%s old_count=%d new_count=%d old_signature=%s new_signature=%s binding_loss_screens=%s",
-            reason,
-            old_count,
-            new_count,
-            old_signature,
-            new_signature,
-            binding_loss_screens,
-        )
-        self.monitors_changed.emit(new_count)
-
-    def _revalidate_quick_display_geometry_after_resume(self) -> None:
-        """Repair native Quick placement when resume keeps the same topology.
-
-        A suspend/resume can restore the same final ``QScreen`` signature while
-        leaving an existing borderless native window displaced across the virtual
-        desktop.  Reapply each runtime's already-authoritative bound ``QScreen``
-        geometry and then re-anchor retained content.  This is an event-edge
-        repair only; it does not create a timer or a second topology authority.
-        """
-
-        for unit in tuple(self.displays):
-            if not isinstance(unit, QuickDisplayUnit) or unit.is_retired:
-                continue
-            runtime = unit.runtime
-            if getattr(runtime, "binding_loss", None) is not None:
-                continue
-            window = runtime.window
-            revalidate = getattr(window, "revalidate_bound_screen_geometry", None)
-            if not callable(revalidate):
-                continue
-            try:
-                revalidate()
-                if getattr(runtime, "binding_loss", None) is not None:
-                    continue
-                unit.reanchor_for_current_bounds()
-            except Exception:
-                logger.warning(
-                    "[DISPLAY_MANAGER] Resume display revalidation failed screen=%s",
-                    unit.screen_index,
-                    exc_info=True,
-                )
-
-    def _on_screen_metrics_changed(self, *_args: object) -> None:
-        """Treat live QScreen metric changes as topology evidence, not local-only geometry."""
-
-        self._schedule_monitor_reconcile("screenMetricsChanged")
-
-    def _on_primary_screen_changed(self, _screen: QScreen | None) -> None:
-        self._sync_monitor_screen_connections()
-        self._schedule_monitor_reconcile("primaryScreenChanged")
-
-    def _on_application_state_changed(self, state: object) -> None:
-        # Only the transition back to an active application is a resume/recovery
-        # edge. Inactive/suspended transitions must not schedule redundant work.
-        if state != Qt.ApplicationState.ApplicationActive:
-            return
-        # Resume/activation is an event edge, not a cadence. If the signature
-        # changed the normal rebuild path runs; if it did not, the settled pass
-        # reapplies the authoritative bound-screen geometry once.
-        self._schedule_monitor_reconcile("applicationStateChanged")
+        self.monitor_watch.stop()
 
     def _get_allowed_screen_indices(self, screen_count: int) -> set[int]:
         """Resolve physical saver selection before admitting any Quick resources.
@@ -1184,46 +629,6 @@ class DisplayManager(QObject):
         allowed = {number - 1 for number in numbers if number <= screen_count}
         logger.info("[DISPLAY] Physical selection allowed screen indices=%s", sorted(allowed))
         return allowed
-
-    def _on_screen_added(self, screen: QScreen) -> None:
-        """Handle screen added event."""
-        size = screen.geometry().size()
-        logger.info("Screen added: %s (%dx%d)", screen_labels(screen).name, size.width(), size.height())
-        self._connect_monitor_screen(screen)
-        self._schedule_monitor_reconcile("screenAdded")
-    
-    def _on_screen_removed(self, screen: QScreen) -> None:
-        """Handle screen removed event."""
-        logger.info("Screen removed: %s", screen_labels(screen).name)
-        from rendering.custom_layout_contract import get_screen_signature, screen_presence_key
-
-        key = screen_presence_key(get_screen_signature(screen))
-        if key in self._live_screen_keys():     # only a display SRPSS is shown on counts (decision 19)
-            self.display_lost.emit(key)
-        self._disconnect_monitor_screen(screen)
-        self._schedule_monitor_reconcile("screenRemoved")
-
-    def _live_screen_keys(self) -> set[str]:
-        """The presence keys (``screen_presence_key``: the CUSTOM layout's screen key less geometry) of the displays
-        SRPSS is shown on."""
-        from rendering.custom_layout_contract import screen_presence_key
-
-        keys = set()
-        for unit in self._live_quick_units():
-            try:
-                keys.add(screen_presence_key(str(unit.runtime.display_identity.screen_key)))
-            except Exception:
-                logger.debug("[DISPLAY_MANAGER] No screen key screen=%s", unit.screen_index, exc_info=True)
-        return keys
-
-    def _present_screen_keys(self) -> set[str]:
-        from rendering.custom_layout_contract import get_screen_signature, screen_presence_key
-
-        try:
-            return {screen_presence_key(get_screen_signature(screen)) for screen in QGuiApplication.screens()}
-        except Exception:
-            logger.debug("[DISPLAY_MANAGER] Failed to read the screen keys", exc_info=True)
-            return set()
 
     def _quick_window_policy(self) -> QuickWindowPolicy:
         """Resolve the production top-level role without importing QWidget policy."""
@@ -1922,23 +1327,8 @@ class DisplayManager(QObject):
         admission, not applied)."""
 
         return (self._apply_quick_dimming(unit) + self._apply_quick_pixel_shift(unit)
-                + self._apply_quick_halo_and_glow(unit) + self._apply_quick_paused_look(unit)
+                + self._apply_quick_halo_and_glow(unit) + self.paused_overlay.apply_look(unit)
                 + self._apply_quick_overlay_controls(unit))
-
-    def _apply_quick_paused_look(self, unit: QuickDisplayUnit) -> list[bool]:
-        """The PAUSED indicator's look (Accessibility, PAUSE; the active Widget Theme's ``overlay.paused.*`` roles) on one
-        display, from the store. Re-callable; a value no setter refuses changes nothing."""
-        settings = self.settings_manager
-        if settings is None:
-            return []
-        from rendering.quick.display_look import apply_paused_look
-
-        applied = [apply_paused_look(unit.runtime.scene_controller, settings)]
-        # A display built mid-pause joins the spot; one mid-move keeps the dip (a look edit never pops PAUSED in).
-        unit.runtime.scene_controller.set_paused_spot(self._paused_spot, self._paused_indicator_opacity)
-        unit.runtime.scene_controller.set_paused_resumable(self._paused_click_resumes())
-        self._sync_paused_move()                                                 # Float on or off decides the moves
-        return applied
 
     def _apply_quick_overlay_controls(self, unit: QuickDisplayUnit) -> list[bool]:
         """The overlay control glyphs on one display (Pause_Controls_and_Hidden_Work decisions 6 and 7): the product's
@@ -2180,6 +1570,22 @@ class DisplayManager(QObject):
         if VISUALIZER_PRESENCE in admitted:
             self._expanded_display_ready()
         self.renewal_fades.start_reveal()
+
+    @property
+    def startup_reveal(self) -> StartupReveal:
+        """How this generation's displays come up (``engine.startup_reveal``)."""
+
+        if self._startup_reveal is None:
+            self._startup_reveal = StartupReveal(self)
+        return self._startup_reveal
+
+    @property
+    def paused_overlay(self) -> PausedOverlay:
+        """What a pause looks like on this generation's displays (``engine.paused_overlay``)."""
+
+        if self._paused_overlay is None:
+            self._paused_overlay = PausedOverlay(self)
+        return self._paused_overlay
 
     @property
     def renewal_fades(self) -> RenewalFades:
@@ -3289,7 +2695,7 @@ class DisplayManager(QObject):
             self._refresh_quick_visualizer_edit_content_envelope
         )
         runtime.transition_finalized.connect(
-            lambda completion: live_unit_route(self._on_quick_transition_finalized, completion)
+            lambda completion: live_unit_route(self.image_batch.finalized, completion)
         )
         runtime.readiness_changed.connect(
             lambda readiness, generation=startup_generation: live_unit_route(
@@ -3300,7 +2706,7 @@ class DisplayManager(QObject):
             lambda _identity: live_unit_route(lambda display: display.reanchor_for_current_bounds())
         )
         runtime.topology_loss_detected.connect(
-            lambda _loss: self._schedule_monitor_reconcile("quick_binding_loss")
+            lambda _loss: self.monitor_watch.look_again("quick_binding_loss")
         )
         runtime.retirement_completed.connect(
             lambda _generation, idx=screen_index: self._on_quick_runtime_retired(idx)
@@ -3846,8 +3252,8 @@ class DisplayManager(QObject):
         """Whether ``unit``'s scene shows the layout as a load gives it: revealed and not fading, with no Edit, menu or
         PAUSED over it, and not covered by the display-wide Visualizer."""
         fades = self.renewal_fades
-        return bool(self._startup_reveal_emitted and not fades.is_fading_out and not fades.is_revealing
-                    and not self._widget_work_held() and self._settings_paused_opacity <= 0.0
+        return bool(self.startup_reveal.is_complete and not fades.is_fading_out and not fades.is_revealing
+                    and not self._widget_work_held() and self.paused_overlay.opacity <= 0.0
                     and not self._quick_custom_layout_owner.is_active and not _takeover_blocks_layout(self)
                     and not unit.runtime.scene_controller.ordinary_widgets_covered
                     and not unit.runtime.context_menu_model.menuVisible)
@@ -3971,16 +3377,11 @@ class DisplayManager(QObject):
                 unit.screen_index,
                 readiness.as_dict(),
             )
-            # A failed display cannot present this generation; its siblings'
-            # first-frame and reveal gates stop waiting for it.
-            self._startup_failed_screens.add(int(unit.screen_index))
-            self._evaluate_authoritative_first_frames()
-            self._evaluate_startup_reveal()
+            self.startup_reveal.display_failed(unit.screen_index)
             return
         if readiness.qml_root_created and readiness.admission_open:
             self._mark_display_startup_ready(unit, startup_generation)
-        if self._startup_reveal_admits(unit.screen_index, readiness):
-            self._mark_startup_reveal_ready(unit.screen_index)
+        self.startup_reveal.readiness_changed(unit.screen_index, readiness)
 
     def _on_quick_runtime_retired(self, screen_index: int) -> None:
         self._retiring_quick_units.pop(int(screen_index), None)
@@ -4026,7 +3427,7 @@ class DisplayManager(QObject):
         session (6B-1), renewed at the return unless a pause still holds it
         (``QuickDisplayVisualizerOwner.set_display_power``); the widgets' work
         stops as under a pause (``_project_widget_work_held``). Topology stays
-        with the monitor reconciler: this neither hides, rebinds nor rebuilds
+        with ``engine.monitor_watch``: this neither hides, rebinds nor rebuilds
         anything, and a unit or owner built while off inherits the state.
         Returns how many consumers changed.
         """
@@ -4060,7 +3461,7 @@ class DisplayManager(QObject):
             except Exception:
                 logger.exception("[DISPLAY_POWER] Visualizer power edge failed")
         self._project_widget_work_held()    # after the runtimes: a provider's catch-up may start a fade
-        self._sync_paused_move()        # dark displays get no burn-in moves (decision 16)
+        self.paused_overlay.sync_move()     # dark displays get no burn-in moves (decision 16)
         try:
             self._refresh_all_quick_context_menus()     # no Edit while dark: the menus' Edit row
         except Exception:
@@ -4120,33 +3521,6 @@ class DisplayManager(QObject):
         reasons = self._pause_state.reasons
         return (not self._retired and PAUSE_SETTINGS_SESSION not in reasons
                 and any(reason in reasons for reason in MANUAL_RESUME_REASONS))
-
-    def _project_paused_resumable(self) -> None:
-        """Tells the live displays when whether a click resumes changes (a display built later reads it in its PAUSED
-        look's apply); a display power edge or an unchanged answer writes nothing."""
-        resumable = self._paused_click_resumes()
-        if resumable == self._paused_resumable:
-            return
-        self._paused_resumable = resumable
-        for unit in self._live_quick_units():
-            setter = getattr(unit.runtime.scene_controller, "set_paused_resumable", None)
-            if callable(setter):
-                try:
-                    setter(resumable)
-                except Exception:
-                    logger.debug("[PAUSE] Resumable projection failed screen=%s", unit.screen_index, exc_info=True)
-
-    def _project_paused_shield(self) -> None:
-        """No click or wheel passes through PAUSED while any pause reason holds (decision 17); it ends with the pause,
-        not with the overlay's fade."""
-        paused = bool(self._pause_state.paused)
-        for unit in self._live_quick_units():
-            setter = getattr(unit.runtime.scene_controller, "set_paused_shield", None)
-            if callable(setter):
-                try:
-                    setter(paused)
-                except Exception:
-                    logger.exception("[PAUSE] Shield projection failed screen=%s", unit.screen_index)
 
     def _route_paused_click(self, display: object) -> None:
         """A click on PAUSED: the one manual resume, like Space, only while a click resumes (a late click after the
@@ -4257,15 +3631,16 @@ class DisplayManager(QObject):
         * every display's draw-only widget work and provider cadences stop through the widget hosts' suspension edge
           (``_project_widget_work_held``, as with the displays off); nothing is hidden or retired, and live edits still
           apply and render;
-        * image batches opened from now on run as the Crossfade on every display (``crossfade_screens``);
+        * image batches opened from now on run as the Crossfade on every display (``ImageBatch.crossfade_rule``);
         * the PAUSED overlay fades in. When the edge is the Settings session's open the fade is readied and the session
-          starts it (``fade_in_settings_paused``: its dialog is built once the overlay is up); every other edge starts
+          starts it (``PausedOverlay.fade_in``: its dialog is built once the overlay is up); every other edge starts
           it at once. Unpaused, it lifts, unless the Settings exit's renewal reveal lifts it later.
 
         Returns whether the Visualizer's park changed (False: no owner, a retired manager, or no change)."""
         menu_row = _pause_menu_row(self)
         self._pause_state = state       # recorded like _display_power_on: units and owners built later inherit it
-        self._project_paused_resumable()    # every reason change, edge or not (Settings opened during a user pause)
+        overlay = self.paused_overlay
+        overlay.project_click(self._paused_click_resumes())     # every reason change, edge or not (Settings opened during a user pause)
         self._project_overlay_controls_held()
         self._project_hover_edit_held()
         power = (state.display_power_on, state.display_power_generation)
@@ -4283,15 +3658,15 @@ class DisplayManager(QObject):
                 except Exception:
                     logger.exception("[PAUSE] Context menu refresh failed")
             return self._apply_visualizer_pause(state)
-        self._sync_paused_move()        # the burn-in moves' deadline: none until the overlay is fully in again
+        overlay.sync_move()             # the burn-in moves' deadline: none until the overlay is fully in again
         lift = False
         if not self._retired:
-            self._project_paused_shield()
+            overlay.project_shield(bool(paused))
             if paused:
                 self._close_edit_for_pause("paused")             # before the park
                 self.renewal_fades.displays_paused()            # reopened during the exit's fade-out or reveal
                 opening = previous is not None and PAUSE_SETTINGS_SESSION in state.reasons - previous.reasons
-                self._fade_settings_paused(1.0, start=not opening)
+                overlay.fade_to(1.0, start=not opening)
             else:       # not the Settings exit's, whose reveal lifts the overlay later
                 lift = not self.renewal_fades.lifts_paused
             self._project_widget_work_held()
@@ -4303,7 +3678,7 @@ class DisplayManager(QObject):
                     ",".join(sorted(state.reasons)) or "-")
         changed = self._apply_visualizer_pause(state)
         if lift:
-            self._fade_settings_paused(0.0, start=True)     # once the Visualizer renews: PAUSED lifts on its first frame
+            overlay.fade_to(0.0, start=True)     # once the Visualizer renews: PAUSED lifts on its first frame
         return changed
 
     def _apply_visualizer_pause(self, state: PauseState) -> bool:
@@ -4323,355 +3698,6 @@ class DisplayManager(QObject):
                              settings_session)
             return False
 
-    def settle_paused_overlay(self) -> None:
-        """Bring PAUSED to where the pause state says, from where it stands: a further renewal took over the reveal that
-        was to lift it (``RenewalFades.start_fade_out``)."""
-
-        self._fade_settings_paused(1.0 if self._pause_state.paused else 0.0, start=True)
-
-    def _fade_settings_paused(self, target: float, *, start: bool) -> None:
-        """Bring the session's PAUSED overlay (operator, 6 Dec) to ``target`` on every live display, from where it stands,
-        with the start-up reveal's coordinator (``SETTINGS_PAUSED_FADE_MS`` eased). At the open it waits for the
-        session (``fade_in_settings_paused``), which builds its dialog once the fade is up. A renewed exit lifts it with
-        its reveal."""
-
-        self._cancel_settings_paused_fade()
-        origin = self._settings_paused_opacity      # not `start`: that names whether the fade runs now
-        target = max(0.0, min(1.0, float(target)))
-        if origin == target:
-            return
-        # Resuming from a full PAUSED: the glow's pulse plays first and the dim's fade out holds for it (decision 13).
-        hold_ms = self._start_paused_glow_pulse() if (target < origin and origin >= 1.0 and start) else 0
-        if target < origin and start and self._lift_waits_for_the_visualizer():
-            return
-        self._run_settings_paused_fade(origin, target, delay_ms=hold_ms, start=start)
-
-    def _lift_waits_for_the_visualizer(self) -> bool:
-        """The resume's one sequence (decision 13): PAUSED lifts once the pulse has settled and the Visualizer's renewed
-        session has brought a frame, so it never leaves an old, frozen picture behind; after ``RESUME_LIFT_DEADLINE_MS``
-        it lifts all the same. False when no renewal is waiting (no Visualizer, the Settings session's warm park, dark
-        displays): the fade runs at once."""
-
-        owner = self._quick_visualizer_owner
-        wait = getattr(owner, "call_when_renewed", None)
-        if not callable(wait):
-            return False
-        serial, manager_ref = self._paused_lift_wait, weakref.ref(self)
-
-        def lift(cause: str) -> None:
-            manager = manager_ref()
-            if manager is not None:
-                manager._lift_after_the_visualizer(serial, cause)
-
-        if not wait(lambda: lift("the Visualizer's first frame")):
-            return False
-
-        def _due() -> None:
-            lift("the deadline")
-
-        _due._srpss_runtime_generation = self._runtime_generation
-        from core.threading.manager import ThreadManager
-
-        scheduler = self._thread_manager or ThreadManager
-        self._paused_lift_deadline = scheduler.single_shot(RESUME_LIFT_DEADLINE_MS, _due)
-        return True
-
-    def _drop_paused_lift_wait(self) -> None:
-        self._paused_lift_wait += 1
-        deadline, self._paused_lift_deadline = self._paused_lift_deadline, None
-        if deadline is not None:
-            deadline.cancel()
-
-    def _lift_after_the_visualizer(self, serial: int, cause: str) -> None:
-        if serial != self._paused_lift_wait or self._retired or self._pause_state.paused:
-            return                  # already lifted, or paused again: that edge owns the overlay
-        self._drop_paused_lift_wait()
-        pulse = self._paused_glow_pulse
-        delay_ms = int(pulse.remaining_ms) if pulse is not None else 0
-        logger.info("[PAUSE] PAUSED lifts: %s, in %d ms", cause, delay_ms)
-        self._run_settings_paused_fade(self._settings_paused_opacity, 0.0, delay_ms=delay_ms, start=True)
-
-    def _run_settings_paused_fade(self, origin: float, target: float, *, delay_ms: int, start: bool) -> None:
-        generation = int(self._runtime_generation or 0)
-        manager_ref = weakref.ref(self)
-
-        def _opacity_sink(value: float) -> int:
-            manager = manager_ref()
-            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
-                return 0
-            manager._project_settings_paused_opacity(origin + (target - origin) * value)
-            return 1
-
-        coordinator = QuickStartupRevealCoordinator(
-            runtime_generation=generation,
-            opacity_sink=_opacity_sink,
-            duration_ms=SETTINGS_PAUSED_FADE_MS,
-            delay_ms=delay_ms,
-            parent=self,
-        )
-        coordinator.completed.connect(self._on_settings_paused_fade_finished)
-        self._settings_paused_fade = coordinator
-        if start:
-            coordinator.start()
-
-    def fade_in_settings_paused(self, on_faded) -> bool:
-        """The open session's PAUSED fade, readied by the park, runs now and ``on_faded`` runs once the overlay is fully
-        up (the session builds and shows its dialog then, so nothing else shares the GUI thread with the fade). False
-        when there is nothing to fade (no live display, the overlay already up, a retired manager): the caller goes on at
-        once. A cancelled fade (an abandoned or aborted open) never calls ``on_faded``."""
-
-        fade = self._settings_paused_fade
-        if fade is None or fade.is_started or self._retired or not self._live_quick_units():
-            return False
-        self._settings_paused_faded = on_faded
-        self._hold_settings_input()
-        fade.start()
-        return True
-
-    def _on_settings_paused_fade_finished(self, _generation: int) -> None:
-        fade, self._settings_paused_fade = self._settings_paused_fade, None
-        on_faded, self._settings_paused_faded = self._settings_paused_faded, None
-        if fade is not None:
-            fade.deleteLater()
-        # Pausing: the dim and PAUSED are fully in, so the glow's pulse plays now (decision 13), before the session's
-        # dialog is built (its modal loop keeps the pulse's animation running).
-        if self._pause_state.paused and self._settings_paused_opacity >= 1.0 and not self._retired:
-            self._start_paused_glow_pulse()
-        self._sync_paused_move()
-        try:
-            if on_faded is not None:
-                on_faded()          # the session builds and shows its modal dialog: it holds the displays from here
-        finally:
-            self._release_settings_input_hold()
-
-    def _cancel_settings_paused_fade(self) -> None:
-        self._drop_paused_lift_wait()           # a lift still waiting for the Visualizer goes with it
-        fade, self._settings_paused_fade = self._settings_paused_fade, None
-        self._settings_paused_faded = None
-        self._release_settings_input_hold()
-        if fade is not None:
-            fade.cancel()
-            fade.deleteLater()
-
-    def _paused_glow_strength(self) -> float:
-        """The PAUSED glow's strength 0-1 from the store (0 when the toggle is off or there is no store)."""
-        settings = self.settings_manager
-        if settings is None:
-            return 0.0
-        from rendering.quick.paused_look import resolve_paused_look
-        try:
-            return float(resolve_paused_look(settings.get).resume_glow)
-        except Exception:
-            logger.debug("[PAUSE] Glow strength unreadable; no pulse", exc_info=True)
-            return 0.0
-
-    def _start_paused_glow_pulse(self, *, delay_ms: int = 0) -> int:
-        """One gentle pulse of PAUSED's glow on every live display (design decision 13), after ``delay_ms``: the start-up
-        reveal's coordinator, ``PAUSED_GLOW_PULSE_MS`` eased, its value shaped sin(pi * v) so it swells and settles to 0;
-        nothing runs once it ends. Returns the milliseconds until the glow has settled, which a resume's fade holds for.
-        A pulse already running is never cut or restarted (that would snap the glow): its remaining time is returned.
-        0 (nothing started) when the glow is off, the manager is retired or no display shows."""
-
-        running = self._paused_glow_pulse
-        if running is not None and running.remaining_ms > 0:
-            return int(running.remaining_ms)
-        self._cancel_paused_glow_pulse()
-        if self._retired or not self._live_quick_units() or self._paused_glow_strength() <= 0.0:
-            return 0
-        generation = int(self._runtime_generation or 0)
-        manager_ref = weakref.ref(self)
-
-        def _glow_sink(value: float) -> int:
-            manager = manager_ref()
-            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
-                return 0
-            return manager._project_paused_glow(math.sin(math.pi * value))
-
-        coordinator = QuickStartupRevealCoordinator(
-            runtime_generation=generation,
-            opacity_sink=_glow_sink,
-            duration_ms=PAUSED_GLOW_PULSE_MS,
-            delay_ms=max(0, int(delay_ms)),
-            parent=self,
-        )
-        coordinator.completed.connect(self._on_paused_glow_pulse_finished)
-        self._paused_glow_pulse = coordinator
-        coordinator.start()
-        return max(0, int(delay_ms)) + PAUSED_GLOW_PULSE_MS
-
-    def begin_wake_settle(self) -> bool:
-        """The displays just came back to an automatic pause: ``wake_settled`` follows once PAUSED has stayed
-        ``WAKE_SETTLE_MS`` on them (decision 20). The resume's own animation owner holding its gate and nothing more: one
-        finite pause, so no timer, poll or tick. Begun again it starts over; it ends with this generation, and False
-        (no live display yet) leaves it to the next one's ready edge."""
-        self._cancel_wake_settle()
-        if self._retired or not self._live_quick_units():
-            return False
-        self._wake_settle = settle = QuickStartupRevealCoordinator(
-            runtime_generation=int(self._runtime_generation or 0), opacity_sink=lambda _value: 0, duration_ms=0,
-            delay_ms=WAKE_SETTLE_MS, parent=self)
-        settle.completed.connect(self._on_wake_settle_finished)
-        settle.start()
-        logger.info("[PAUSE] The displays are back: PAUSED stays %d ms while they settle", WAKE_SETTLE_MS)
-        return True
-
-    def _on_wake_settle_finished(self, _generation: int) -> None:
-        self._cancel_wake_settle()
-        self.wake_settled.emit()
-
-    def _cancel_wake_settle(self) -> None:
-        settle, self._wake_settle = self._wake_settle, None
-        if settle is not None:
-            settle.cancel()
-            settle.deleteLater()
-
-    def _on_paused_glow_pulse_finished(self, _generation: int) -> None:
-        pulse, self._paused_glow_pulse = self._paused_glow_pulse, None
-        if pulse is not None:
-            pulse.deleteLater()
-        self._project_paused_glow(0.0)
-
-    def _cancel_paused_glow_pulse(self) -> None:
-        pulse, self._paused_glow_pulse = self._paused_glow_pulse, None
-        if pulse is None:
-            return
-        pulse.cancel()
-        pulse.deleteLater()
-        self._project_paused_glow(0.0)
-
-    def _paused_moves_wanted(self) -> bool:
-        """Move Every 10 Minutes is on (opt-in) and Float, which moves PAUSED already, is off, both as the look reads
-        them (``resolve_paused_look``), so the moves and the scene's Float never disagree."""
-        settings = self.settings_manager
-        if settings is None:
-            return False
-        from rendering.quick.paused_look import resolve_paused_look
-
-        try:
-            look = resolve_paused_look(settings.get)
-            return look.move_enabled and not look.float_enabled
-        except Exception:
-            return False
-
-    def _paused_fully_shown(self) -> bool:
-        """PAUSED is fully in on lit displays: the only time its burn-in moves run (decision 16)."""
-        return (not self._retired and self._pause_state.paused and self._settings_paused_opacity >= 1.0
-                and self._display_power_on and bool(self._live_quick_units()))
-
-    def _sync_paused_move(self) -> None:
-        """PAUSED's burn-in moves (decision 16) follow the overlay, the display power, their setting and Float. Fully
-        in on lit displays, the move on and Float off: the next move's deadline is armed (a running move arms it when it
-        ends). The move off or Float on: no deadline, and PAUSED away from the centre makes one move home (Float's tick
-        waits for the centre). Not fully in: no deadline; the spot returns to the centre once the overlay has faded out
-        (``_project_settings_paused_opacity``). Dark: no deadline, and a running move ends with PAUSED whole at the spot
-        it reached; the power-on edge arms a fresh deadline."""
-
-        if not self._paused_fully_shown():
-            self._disarm_paused_move()
-            if not self._display_power_on and self._paused_move is not None:
-                self._cancel_paused_move()
-                self._project_paused_spot(self._paused_spot, 1.0)
-            return
-        if self._paused_move is not None:
-            return
-        if not self._paused_moves_wanted():
-            self._disarm_paused_move()
-            if self._paused_spot != 0:
-                self._start_paused_move(0)
-            return
-        deadline = self._paused_move_deadline
-        if deadline is not None and deadline.active:
-            return
-        generation = int(self._runtime_generation or 0)
-        manager_ref = weakref.ref(self)
-
-        def _due() -> None:
-            manager = manager_ref()
-            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
-                return
-            manager._paused_move_deadline = None
-            manager._on_paused_move_due()
-
-        _due._srpss_runtime_generation = self._runtime_generation
-        from core.threading.manager import ThreadManager
-
-        scheduler = self._thread_manager or ThreadManager
-        self._paused_move_deadline = scheduler.single_shot(PAUSED_MOVE_INTERVAL_MS, _due)
-
-    def _disarm_paused_move(self) -> None:
-        deadline, self._paused_move_deadline = self._paused_move_deadline, None
-        if deadline is not None:
-            deadline.cancel()
-
-    def _on_paused_move_due(self) -> None:
-        if not self._paused_fully_shown() or self._paused_move is not None or not self._paused_moves_wanted():
-            self._sync_paused_move()
-            return
-        self._start_paused_move((self._paused_spot + 1) % PAUSED_SPOT_COUNT)
-
-    def _start_paused_move(self, spot: int) -> None:
-        """One move to ``spot``: the start-up reveal's coordinator over ``PAUSED_MOVE_MS``, PAUSED's own opacity
-        ``(1 + cos 2 pi v) / 2`` (out and back in), the spot changed at the bottom of the dip."""
-
-        generation = int(self._runtime_generation or 0)
-        manager_ref = weakref.ref(self)
-
-        def _move_sink(value: float) -> int:
-            manager = manager_ref()
-            if manager is None or manager._retired or int(manager._runtime_generation or 0) != generation:
-                return 0
-            shown_spot = spot if value >= 0.5 else manager._paused_spot
-            return manager._project_paused_spot(shown_spot, 0.5 * (1.0 + math.cos(2.0 * math.pi * value)))
-
-        coordinator = QuickStartupRevealCoordinator(
-            runtime_generation=generation,
-            opacity_sink=_move_sink,
-            duration_ms=PAUSED_MOVE_MS,
-            delay_ms=0,
-            parent=self,
-        )
-        coordinator.completed.connect(self._on_paused_move_finished)
-        self._paused_move = coordinator
-        coordinator.start()
-        logger.info("[PAUSE] PAUSED moves spot=%d->%d", self._paused_spot, spot)
-
-    def _on_paused_move_finished(self, _generation: int) -> None:
-        move, self._paused_move = self._paused_move, None
-        if move is not None:
-            move.deleteLater()
-        self._project_paused_spot(self._paused_spot, 1.0)
-        self._sync_paused_move()
-
-    def _cancel_paused_move(self) -> None:
-        move, self._paused_move = self._paused_move, None
-        if move is not None:
-            move.cancel()
-            move.deleteLater()
-
-    def _project_paused_spot(self, spot: int, opacity: float) -> int:
-        self._paused_spot = int(spot)
-        self._paused_indicator_opacity = max(0.0, min(1.0, float(opacity)))
-        changed = 0
-        for unit in self._live_quick_units():
-            setter = getattr(unit.runtime.scene_controller, "set_paused_spot", None)
-            if callable(setter):
-                try:
-                    changed += int(bool(setter(self._paused_spot, self._paused_indicator_opacity)))
-                except Exception:
-                    logger.debug("[PAUSE] Spot projection failed screen=%s", unit.screen_index, exc_info=True)
-        return max(changed, 1)
-
-    def _project_paused_glow(self, factor: float) -> int:
-        changed = 0
-        for unit in self._live_quick_units():
-            setter = getattr(unit.runtime.scene_controller, "set_paused_glow_factor", None)
-            if callable(setter):
-                try:
-                    changed += int(bool(setter(factor)))
-                except Exception:
-                    logger.debug("[PAUSE] Glow projection failed screen=%s", unit.screen_index, exc_info=True)
-        return max(changed, 1)
-
     def _hold_settings_input(self) -> None:
         self._release_settings_input_hold()
         windows = []
@@ -4680,7 +3706,7 @@ class DisplayManager(QObject):
                 windows.append(unit.runtime.window)
             except RuntimeError:
                 continue                                    # a retired window takes no input
-        self._settings_input_hold = _SettingsInputHold(windows)
+        self._settings_input_hold = SettingsInputHold(windows)
         logger.info("[SETTINGS_SESSION] Display input held while PAUSED fades in windows=%d", len(windows))
 
     def _release_settings_input_hold(self) -> None:
@@ -4689,21 +3715,6 @@ class DisplayManager(QObject):
             return
         hold.release()
         logger.info("[SETTINGS_SESSION] Display input released held_events=%d", hold.held)
-
-    def _project_settings_paused_opacity(self, opacity: float) -> None:
-        self._settings_paused_opacity = max(0.0, min(1.0, float(opacity)))
-        if self._settings_paused_opacity <= 0.0 and (self._paused_spot != 0 or self._paused_move is not None):
-            self._disarm_paused_move()          # faded out: the next pause starts at the centre
-            self._cancel_paused_move()
-            self._project_paused_spot(0, 1.0)
-        for unit in self._live_quick_units():
-            setter = getattr(unit.runtime.scene_controller, "set_settings_paused_opacity", None)
-            if not callable(setter):
-                continue
-            try:
-                setter(self._settings_paused_opacity)
-            except Exception:
-                logger.debug("[SETTINGS_SESSION] PAUSED overlay failed screen=%s", unit.screen_index, exc_info=True)
 
     def is_selection_suspended(self) -> bool:
         """No selected physical screen is present in this generation."""
@@ -4736,7 +3747,7 @@ class DisplayManager(QObject):
         # every assigned screen is absent. No Quick/provider owner is needed
         # until a normal topology replacement can admit a selected screen.
         allowed_indices = self._get_allowed_screen_indices(screen_count)
-        self._generation_screens = tuple(self._screen_facts(screen) for screen in screens)
+        self.monitor_watch.built_on(screens)
         self._selection_suspended = not allowed_indices
         if self._selection_suspended:
             logger.info("[DISPLAY] No selected physical screens present; awaiting topology change")
@@ -4782,8 +3793,9 @@ class DisplayManager(QObject):
         self._display_startup_ready_emitted_generation = -1
 
         self._admit_quick_visualizer(pending_displays)
-        self._prime_quick_startup_desktop_sources(pending_displays)
-        self._prepare_quick_startup_reveal(pending_displays)
+        if self._desktop_startup_crossfade_enabled:     # a run's first generation; a replacement's displays show at once
+            self.startup_reveal.seed_from_desktop(pending_displays)
+        self.startup_reveal.prime()
 
         # Preserve staggered show behavior without processEvents() re-entry.
         # Display registration happens before this loop, so visualizer owner
@@ -5052,7 +4064,7 @@ class DisplayManager(QObject):
                 reason="visualizer_capability_not_effective",
             )
 
-        requested = self._resolve_visualizer_requested_screen_index(widgets, self._kept_screen_identities)
+        requested = self._resolve_visualizer_requested_screen_index(widgets, self.monitor_watch.kept_identities)
 
         from rendering.quick.visualizer_admission import (
             resolve_quick_visualizer_owner_unit,
@@ -5921,9 +4933,7 @@ class DisplayManager(QObject):
                 was_pending = id(display) in expected
                 expected.discard(id(display))
                 self._emit_display_startup_ready_if_complete(startup_generation)
-                # The removed display no longer holds its siblings' gates.
-                self._evaluate_authoritative_first_frames()
-                self._evaluate_startup_reveal()
+                self.startup_reveal.displays_changed()      # the removed one no longer holds its siblings
                 # A shown display stays in the expected set, so an empty set after this failure means every
                 # display of this startup generation failed to show. Said once, last, by the failure that emptied it.
                 if was_pending and not expected and not self._retired:
@@ -5994,62 +5004,6 @@ class DisplayManager(QObject):
             for position, display in enumerate(self.displays)
         }
 
-    def _reset_quick_transition_batch(self) -> None:
-        self._quick_transition_batch_spec = None
-        self._quick_transition_batch_seed = None
-        self._quick_transition_spec_resolved = False
-        self._quick_batch_crossfade_screens = frozenset()
-        self._quick_transition_paths.clear()
-        self._quick_batch_expected_screens.clear()
-        self._quick_batch_published_screens.clear()
-
-    def _begin_quick_transition_batch(
-        self,
-        expected_screens: Set[int] | None = None,
-    ) -> None:
-        """Open one accepted destination-image batch exactly once."""
-
-        self._cancel_idle_transition_warmup()
-        if self._transition_work_pending:
-            if expected_screens:
-                self._quick_batch_expected_screens.update(
-                    int(screen) for screen in expected_screens
-                )
-            return
-        if self._quick_transition_paths or self.has_running_transition():
-            raise RuntimeError(
-                "cannot admit a new image batch while a Quick transition is active"
-            )
-        self._reset_quick_transition_batch()
-        self._quick_batch_expected_screens = {
-            int(screen)
-            for screen in (
-                expected_screens
-                if expected_screens is not None
-                else self._selected_destination_screen_indices()
-            )
-        }
-        # Coverage is read once, here: a display covered after this batch opened keeps the authored effect for it
-        # (it then runs under the card and finishes intact), one uncovered after it keeps its Crossfade.
-        self._quick_batch_crossfade_screens = self.crossfade_screens()
-        self._transition_work_pending = True
-
-    def _finish_quick_transition_batch_if_complete(self) -> bool:
-        """Close the batch after every admitted destination is authoritative."""
-
-        if not self._transition_work_pending:
-            return False
-        if self._quick_transition_paths or self.has_running_transition():
-            return False
-        if not self._quick_batch_expected_screens.issubset(
-            self._quick_batch_published_screens
-        ):
-            return False
-        self._transition_work_pending = False
-        self._reset_quick_transition_batch()
-        self.transition_batch_idle.emit()
-        return True
-
     def set_random_transition_selection(
         self,
         selection: RandomTransitionSelection | None,
@@ -6061,7 +5015,7 @@ class DisplayManager(QObject):
             RandomTransitionSelection,
         ):
             raise TypeError("selection must be a RandomTransitionSelection")
-        self._random_transition_selection = selection
+        self.image_batch.random_selection = selection
 
     def set_control_hint_memory(self, shown_modes: set[str]) -> None:
         """Adopt the session's control-hint memory (plan 1D.12 C) before any display binds.
@@ -6074,838 +5028,32 @@ class DisplayManager(QObject):
             raise TypeError("shown_modes must be a set")
         self._control_hint_shown_modes = shown_modes
 
-    def _resolve_quick_transition_batch_spec(
-        self,
-    ) -> ResolvedQuickTransitionSpec | None:
-        """Resolve Settings intent once, then share it across this batch.
-
-        Every batch has a seed: the one reserved while idle, else a fresh draw. Each display's run takes
-        ``_display_transition_spec``'s copy of this spec, its run seeds re-drawn from that seed and the display.
-        """
-
-        if not self._quick_transition_spec_resolved:
-            seed, self._next_batch_seed = self._next_batch_seed, None
-            if seed is None:
-                seed = random.getrandbits(64)
-            self._quick_transition_batch_spec = resolve_quick_transition_spec(
-                self.settings_manager,
-                random_selection=self._random_transition_selection,
-                random_source=random.Random(seed),
-            )
-            self._quick_transition_batch_seed = seed
-            self._quick_transition_spec_resolved = True
-            self._prepare_transition_run_geometry(self._quick_transition_batch_spec, seed, self.displays)
-        return self._quick_transition_batch_spec
-
-    @staticmethod
-    def _display_seed_key(display: object) -> str:
-        """The display's stable identity key (``get_screen_signature``, the one display moves bind to), never its
-        index; empty when the unit has no live runtime."""
-
-        try:
-            identity = getattr(getattr(display, "runtime", None), "display_identity", None)
-        except RuntimeError:
-            return ""  # a retired unit
-        return str(getattr(identity, "screen_key", "") or "")
-
-    def _display_transition_spec(
-        self,
-        display: object,
-        spec: ResolvedQuickTransitionSpec | None,
-        batch_seed: int | None,
-    ) -> ResolvedQuickTransitionSpec | None:
-        """One display's copy of a batch spec: its own run seeds (plan 1D.15), the batch's type and Settings. The
-        display under the Expanded Visualizer runs the batch as a Crossfade of the batch's duration (plan 01 E0,
-        option C): the same request path, timing and accounting, only the effect differs."""
-
-        if spec is not None and int(getattr(display, "screen_index", -1)) in self._crossfade_only_screens():
-            return spec.as_crossfade()
-        if spec is None or batch_seed is None or not spec.has_run_seed:
-            return spec
-        key = self._display_seed_key(display)
-        if not key:
-            logger.warning(
-                "[TRANSITION] Display has no stable identity; its run keeps the batch seed screen=%s",
-                getattr(display, "screen_index", None),
-            )
-            return spec
-        return spec.for_display(batch_seed, key)
-
     def prepare_next_transition(self, random_selection: RandomTransitionSelection | None) -> None:
-        """Reserve and prepare the next run only once the whole batch is idle.
+        """Prepare the next image change's transition while everything is idle (``engine.transition_warmup``)."""
 
-        Geometry is made on the pool, what the graphics card needs one step after the other on the render thread;
-        neither asks for a frame.
-        """
-
-        if self.has_transition_work_pending() or not self._authoritative_first_frame_emitted:
-            return
-        if self._next_batch_seed is None:
-            self._next_batch_seed = random.getrandbits(64)
-        try:
-            spec = resolve_quick_transition_spec(
-                self.settings_manager,
-                random_selection=random_selection,
-                random_source=random.Random(self._next_batch_seed),
-            )
-        except Exception:
-            logger.debug("[TRANSITION] Next transition not resolved for warm-up", exc_info=True)
-            return
-        if spec is None:
-            return
-        parameters = dict(spec.parameters)
-        generation = self._runtime_generation
-        reserved_seed = self._next_batch_seed
-        if (self._idle_warm_seed == reserved_seed
-                and self._idle_warm_generation == generation
-                and self._idle_warm_transition_id == spec.transition_id
-                and self._idle_warm_parameters == parameters
-                and self._idle_warm_order == tuple(self.displays)):
-            return  # no duplicate geometry submission, module import or warm-up job
-        # Geometry is per display now (its own seed): the first display's here, each next one's when the spaced chain
-        # reaches it (_on_idle_warm_step_finished), so the idle gap never builds more than one set at a time.
-        self._prepare_transition_run_geometry(spec, reserved_seed, self.displays[:1])
-        # The renderer module's import (its shader text build) is the chain's first unit, not a burst here: the
-        # display's step runs it at a spaced, already-rendered frame (BackgroundRenderItem.schedule_warm_step).
-        self._cancel_idle_transition_warmup()
-        self._idle_warm_seed = reserved_seed
-        self._idle_warm_generation = generation
-        self._idle_warm_order = tuple(self.displays)
-        self._idle_warm_transition_id = spec.transition_id
-        self._idle_warm_parameters = parameters
-        self._idle_warm_spec = spec
-        self._arm_next_idle_warm_step()
-
-    def _cancel_idle_transition_warmup(self) -> None:
-        """Cancel the owned delay and invalidate results without touching a step that runs."""
-        shot, self._idle_warm_shot = self._idle_warm_shot, None
-        if shot is not None:
-            cancel = getattr(shot, "cancel", None)
-            if callable(cancel):
-                cancel()
-        for display in self._idle_warm_order:
-            cancel = getattr(display, "cancel_transition_warm_up", None)
-            if callable(cancel):
-                try:
-                    cancel()
-                except (RuntimeError, AttributeError):
-                    pass  # a retired Quick unit already invalidated the node
-        self._idle_warm_serial += 1
-        self._idle_warm_ticket = -1
-        self._idle_warm_seed = None
-        self._idle_warm_spec = None
-        self._idle_warm_order = ()
-        self._idle_warm_index = 0
-        self._idle_warm_steps = 0
-        # Each display's node cancels its own queued job when a run starts or
-        # its scene graph is invalidated. An in-flight job completes normally.
-
-    def _idle_warm_valid(self, serial: int) -> bool:
-        return bool(
-            serial == self._idle_warm_serial
-            and not self._retired
-            and self._idle_warm_seed is not None
-            and self._idle_warm_generation == self._runtime_generation
-            and self._next_batch_seed == self._idle_warm_seed
-            and self._idle_warm_order
-            and all(display in self.displays for display in self._idle_warm_order)
-            and not self.has_transition_work_pending()
-        )
-
-    def _arm_next_idle_warm_step(self) -> None:
-        """Arm one generation-owned GUI continuation via ThreadManager.
-
-        Bind the actual QObject owner and runtime generation instead of
-        handing the timer service an anonymous closure with no ownership.
-        """
-        scheduler = self._thread_manager
-        shot = getattr(scheduler, "single_shot", None)
-        if not callable(shot):
-            self._cancel_idle_transition_warmup()
-            return
-        try:
-            handle = shot(
-                IDLE_TRANSITION_WARM_STEP_SPACING_MS,
-                self._admit_idle_warm_step,
-                self._idle_warm_serial,
-            )
-            if handle is None or not getattr(handle, "active", True):
-                self._cancel_idle_transition_warmup()
-            else:
-                self._idle_warm_shot = handle
-        except Exception:
-            logger.exception("[TRANSITION] Idle preparation could not be scheduled")
-            self._cancel_idle_transition_warmup()
-
-    @Slot(int)
-    def _admit_idle_warm_step(self, serial: int) -> None:
-        """GUI owner: admit one preparation step, only for the current reservation."""
-        self._idle_warm_shot = None
-        if not self._idle_warm_valid(serial):
-            return
-        if self._idle_warm_index >= len(self._idle_warm_order):
-            self._cancel_idle_transition_warmup()
-            return
-        display = self._idle_warm_order[self._idle_warm_index]
-        self._idle_warm_serial += 1
-        ticket = self._idle_warm_serial
-        self._idle_warm_ticket = ticket
-        request = getattr(display, "schedule_transition_warm_step", None)
-        admitted = False
-        try:
-            if callable(request):
-                # The display warms its own run (its own seed, so its own geometry upload).
-                # A covered display warms the Crossfade it will run, never the authored effect.
-                own = self._display_transition_spec(display, self._idle_warm_spec, self._idle_warm_seed)
-                admitted = bool(request(own, self._idle_warm_reporter, ticket))
-        except Exception:
-            logger.debug("[TRANSITION] Idle warm-up step not admitted", exc_info=True)
-        if not admitted:
-            self._on_idle_warm_step_finished(ticket, True)
-
-    @Slot(int, bool)
-    def _on_idle_warm_step_finished(self, ticket: int, done: bool) -> None:
-        """GUI-thread completion; only now may another display begin a step."""
-        if ticket != self._idle_warm_ticket or not self._idle_warm_valid(ticket):
-            return
-        self._idle_warm_steps += 1
-        advanced = False
-        if done or self._idle_warm_steps >= IDLE_TRANSITION_WARM_MAX_STEPS_PER_DISPLAY:
-            self._idle_warm_index += 1
-            self._idle_warm_steps = 0
-            advanced = True
-        if self._idle_warm_index >= len(self._idle_warm_order):
-            logger.debug("[TRANSITION] Idle preparation completed for all displays")
-            self._cancel_idle_transition_warmup()
-        else:
-            if advanced:
-                # The chain reached the next display: its own geometry set, one unit for this spaced step.
-                self._prepare_transition_run_geometry(
-                    self._idle_warm_spec, self._idle_warm_seed,
-                    self._idle_warm_order[self._idle_warm_index:self._idle_warm_index + 1],
-                )
-            self._arm_next_idle_warm_step()
-
-    def _prepare_transition_run_geometry(
-        self,
-        spec: ResolvedQuickTransitionSpec | None,
-        batch_seed: int | None,
-        displays: Iterable[object],
-    ) -> None:
-        """Build per-run fracture geometry on COMPUTE while the batch images process.
-
-        Each of ``displays`` (in order: the next to run first) gets its own set, keyed by its own run seed and render
-        aspect, in one COMPUTE task that builds them one after another. A set already prepared or in flight is not
-        built again.
-
-        The spec resolves in the pre-queue preflight, well before any display
-        starts the run. The render thread uploads the prepared bytes, waits
-        briefly for this preparation if it is still in flight, or builds the
-        identical bytes itself. The key's aspect must be the renderer's own
-        (the background item's size, i.e. the R-63 window, not the monitor
-        rectangle), or every run misses and builds on the render thread.
-        """
-
-        if spec is None or not has_run_geometry(spec.transition_id):
-            return
-        submit = getattr(self._thread_manager, "submit_compute_task", None)
-        if not callable(submit):
-            return
-        jobs: list[tuple[dict[str, object], float]] = []
-        for display in displays:
-            render_size = getattr(display, "transition_logical_size", None)
-            if not callable(render_size):
-                continue
-            try:
-                width, height = render_size()
-            except Exception:
-                logger.debug("[TRANSITION] Render size unavailable for geometry preparation", exc_info=True)
-                continue
-            if width > 0.0 and height > 0.0:
-                own = self._display_transition_spec(display, spec, batch_seed)
-                if own.transition_id != spec.transition_id:
-                    continue  # the covered display's Crossfade has no run geometry
-                jobs.append((dict(own.parameters), width / height))
-        if not jobs:
-            return
-        try:
-            submit(
-                prepare_display_run_geometry,
-                spec.transition_id,
-                tuple(jobs),
-                spec.direction,
-                category="transition_geometry",
-            )
-        except Exception:
-            logger.debug("[TRANSITION] Geometry preparation not submitted", exc_info=True)
+        self.transition_warmup.prepare(random_selection)
 
     def has_admissible_transition_for_open_batch(self) -> bool:
-        """Validate transition availability before producer queue mutation.
+        """Whether the open image batch may take a picture from the queue (``ImageBatch.is_admissible``)."""
 
-        The initial base frame legitimately has no source and therefore needs no
-        transition.  Once any selected display owns image state, the already-open
-        image batch must resolve one concrete transition spec before the engine is
-        allowed to advance queue/history truth.
-        """
+        return self.image_batch.is_admissible()
 
-        if not self._transition_work_pending:
-            return False
-        if not self.has_presented_image():
-            return True
-        try:
-            return self._resolve_quick_transition_batch_spec() is not None
-        except Exception:
-            logger.exception(
-                "[TRANSITION] Open image batch failed transition preflight"
-            )
-            return False
-
-    def _present_quick_captured_image(
-        self,
-        display: object,
-        destination: PresentationImage,
-        image_path: str,
-        *,
-        implicit_expected_screens: Set[int] | None = None,
-    ) -> str:
-        """Publish or transition one already-detached image through a destination unit."""
-
-        if not isinstance(destination, PresentationImage):
-            raise TypeError("destination must be detached PresentationImage state")
-
-        screen_index = int(getattr(display, "screen_index"))
-
-        current_image = getattr(display, "current_image", None)
-        publish = getattr(display, "present_captured_image", None)
-        start_transition = getattr(display, "start_transition", None)
-        if not all(
-            callable(operation)
-            for operation in (current_image, publish, start_transition)
-        ):
-            raise TypeError("display unit has no Quick image/transition contract")
-
-        # Image-change admission is transactional at the engine/manager seam.
-        # Reaching publication while this display still owns an active transition
-        # is therefore an invariant failure: never cancel/snap that run merely to
-        # make room for a newer image.  The active destination must finish intact;
-        # the newer request is rejected before queue mutation by the batch owner.
-        if bool(getattr(display, "has_running_transition")()):
-            raise RuntimeError(
-                f"screen {screen_index} still owns an active Quick transition "
-                "during admitted image publication"
-            )
-
-        if not self._transition_work_pending:
-            self._begin_quick_transition_batch(
-                implicit_expected_screens or {screen_index}
-            )
-
-        source = current_image()
-        if source is None:
-            publish(destination)
-            self._quick_batch_published_screens.add(screen_index)
-            # Close the final first-frame batch before publishing authoritative
-            # readiness.  Replacement-runtime reseeding runs synchronously from
-            # that readiness signal and must observe genuinely idle batch state;
-            # otherwise a direct first frame would wait forever for a transition
-            # completion event that cannot exist.
-            self._finish_quick_transition_batch_if_complete()
-            self._on_image_displayed(screen_index, image_path)
-            return "base_published"
-
-        startup_desktop_transition = (
-            screen_index in self._startup_desktop_seed_screens
-            and screen_index not in self.current_images
-        )
-        spec = (
-            self._startup_desktop_crossfade_spec()
-            if startup_desktop_transition
-            else self._resolve_quick_transition_batch_spec()
-        )
-        if spec is None:
-            # Once a source image exists, a missing/invalid transition is not
-            # permission to flash the destination directly.  Keep the current
-            # image authoritative and fail the batch loudly; startup with no
-            # source remains the only legitimate direct-publication path above.
-            logger.error(
-                "[TRANSITION] Image batch has no admissible transition; "
-                "destination withheld screen=%s image=%s",
-                screen_index,
-                image_path,
-            )
-            raise RuntimeError(
-                f"screen {screen_index} image batch has no admissible transition"
-            )
-        if not startup_desktop_transition:
-            # This display's own run seeds (plan 1D.15); the native route takes them in the same request. Under the
-            # Expanded Visualizer, or while paused, the run is the batch's Crossfade (plan 01 E0, option C; step 13.3).
-            spec = self._display_transition_spec(display, spec, self._quick_transition_batch_seed)
-            if screen_index in self._quick_batch_crossfade_screens:
-                logger.info(
-                    "[TRANSITION][BATCH] %s screen=%s runs Crossfade duration_ms=%s (batch effect %s)",
-                    "paused" if self._pause_state.paused else "covered",
-                    screen_index,
-                    spec.duration_ms,
-                    getattr(self._quick_transition_batch_spec, "transition_id", None),
-                )
-
-        request = spec.build_request(
-            runtime_generation=int(self._runtime_generation or 0),
-            source_image=source,
-            destination_image=destination,
-        )
-        if not startup_desktop_transition and len(self._quick_batch_expected_screens) > 1:
-            # The producer starts later displays after the authored long
-            # stagger. Extend only that display's request by the identical
-            # offset; do not mutate the shared Random/spec/settings authority.
-            ordered = sorted(self._quick_batch_expected_screens)
-            if screen_index in ordered:
-                extra_ms = ordered.index(screen_index) * TRANSITION_STAGGER_MS
-                if extra_ms:
-                    request = replace(request, duration_ms=request.duration_ms + extra_ms)
-        start_transition(request)
-        if startup_desktop_transition:
-            logger.info(
-                "[STARTUP_DESKTOP] Crossfade admitted screen=%s duration_ms=%s",
-                screen_index,
-                spec.duration_ms,
-            )
-        self._quick_transition_paths[screen_index] = str(image_path or "")
-        self._quick_batch_published_screens.add(screen_index)
-        return "transition_started"
-
-    def _on_quick_transition_finalized(
-        self,
-        display: QuickDisplayUnit,
-        completion: object,
-    ) -> None:
-        """Commit image/accounting truth only after destination finalization."""
-
-        screen_index = int(display.screen_index)
-        image_path = self._quick_transition_paths.pop(screen_index, None)
-        current = display.current_image()
-        destination_identity = str(
-            getattr(completion, "destination_image_identity", "") or ""
-        )
-        if (
-            image_path is not None
-            and current is not None
-            and current.identity == destination_identity
-        ):
-            self._on_image_displayed(screen_index, image_path)
-        elif image_path is not None and not self._retired:
-            logger.error(
-                "[TRANSITION] Finalized destination was not installed "
-                "screen=%s expected=%s current=%s",
-                screen_index,
-                destination_identity,
-                getattr(current, "identity", None),
-            )
-        # Reconcile whole-batch ownership before notifying downstream readiness
-        # consumers.  The final display completion is the event that makes
-        # transition work genuinely idle, allowing prefetch to resume without a
-        # 100 ms polling loop.
-        self._finish_quick_transition_batch_if_complete()
-        self.transition_completed.emit(screen_index)
-    
     def _on_image_displayed(self, screen_index: int, image_path: str) -> None:
         """Handle one authoritative authored image becoming fully displayed."""
-        self._startup_desktop_seed_screens.discard(int(screen_index))
         self.current_images[screen_index] = image_path
-        self._authoritative_first_frame_screens.add(int(screen_index))
         logger.debug(f"Image displayed on screen {screen_index}: {image_path}")
-        self._evaluate_authoritative_first_frames()
-        readiness = self._quick_readiness_by_screen.get(int(screen_index))
-        if readiness is not None and self._startup_reveal_admits(int(screen_index), readiness):
-            self._mark_startup_reveal_ready(int(screen_index))
+        self.startup_reveal.wallpaper_displayed(screen_index, self._quick_readiness_by_screen.get(int(screen_index)))
 
-    def _startup_reveal_admits(self, screen_index: int, readiness: QuickSceneReadiness) -> bool:
-        """The reveal's one rule for one display, on every backend: its scene
-        is presentable and presented a frame, its background drew a photo
-        (the native core's background layer, or the degraded display's image
-        node, ``QuickSceneReadiness.background_drawn``), and its first
-        authored wallpaper was displayed (``_on_image_displayed``). Without
-        the last two the widgets would fade in over black or the desktop
-        (N5.2h audit item 1). The decision is logged once per display.
-        """
+    def _on_startup_revealed(self) -> None:
+        """The displays' start-up reveal is over (``StartupReveal.complete``), once per generation."""
 
-        if not (
-            readiness.scene_presentable
-            and readiness.frame_presented
-            and readiness.background_drawn
-            and screen_index in self._authoritative_first_frame_screens
-        ):
-            return False
-        if screen_index not in self._startup_reveal_screens:
-            from rendering.quick.bootstrap import quick_backend_api
-
-            logger.info(
-                "[STARTUP_REVEAL] Display ready: its first wallpaper is "
-                "displayed and its background drew it screen=%s "
-                "generation=%s backend=%s",
-                screen_index,
-                int(self._runtime_generation or 0),
-                quick_backend_api(),
-            )
-        return True
-
-    def _startup_awaited_screens(self) -> Set[int]:
-        """Selected screens this generation's startup gates still wait for."""
-
-        return {
-            int(getattr(display, "screen_index", -1))
-            for display in self.displays
-        } - self._startup_failed_screens
-
-    def _evaluate_authoritative_first_frames(self) -> None:
-        expected = self._startup_awaited_screens()
-        if (
-            not self._authoritative_first_frame_emitted
-            and expected
-            and expected.issubset(self._authoritative_first_frame_screens)
-        ):
-            self._authoritative_first_frame_emitted = True
-            self.authoritative_first_frames_ready.emit(
-                int(self._runtime_generation or 0)
-            )
-
-    def _prime_quick_startup_desktop_sources(
-        self,
-        pending_displays: list[QuickDisplayUnit],
-    ) -> None:
-        """Capture the visible desktop once and seed each hidden Quick scene.
-
-        The windows are still hidden at this boundary, so ``QScreen.grabWindow(0)``
-        captures what the operator is actually looking at rather than recursively
-        capturing SRPSS. The seed is presentation-only and is explicitly excluded
-        from queue/history/current-image authority. No timer or steady-state owner
-        is introduced; the immutable capture is released by the first transition.
-        """
-
-        self._startup_desktop_seed_screens.clear()
-        if not self._desktop_startup_crossfade_enabled:
-            logger.debug(
-                "[STARTUP_DESKTOP] Desktop staging skipped for replacement runtime "
-                "generation=%s",
-                self._runtime_generation,
-            )
-            return
-
-        for display in pending_displays:
-            if display.is_retired:
-                continue
-            screen = display.runtime.window.bound_screen
-            if screen is None:
-                logger.error(
-                    "[STARTUP_DESKTOP] No QScreen available for startup capture "
-                    "screen=%s; first image will use the explicit no-seed path",
-                    display.screen_index,
-                )
-                continue
-            try:
-                desktop = screen.grabWindow(0)
-            except Exception:
-                logger.error(
-                    "[STARTUP_DESKTOP] Desktop capture raised screen=%s; "
-                    "first image will use the explicit no-seed path",
-                    display.screen_index,
-                    exc_info=True,
-                )
-                continue
-            if desktop.isNull() or desktop.width() <= 0 or desktop.height() <= 0:
-                logger.error(
-                    "[STARTUP_DESKTOP] Desktop capture was null screen=%s; "
-                    "first image will use the explicit no-seed path",
-                    display.screen_index,
-                )
-                continue
-            seed = capture_startup_desktop_pixmap(
-                desktop,
-                screen_index=int(display.screen_index),
-            )
-            display.present_captured_image(seed)
-            self._startup_desktop_seed_screens.add(int(display.screen_index))
-            logger.info(
-                "[STARTUP_DESKTOP] Seeded hidden Quick scene screen=%s "
-                "pixels=%sx%s dpr=%.3f",
-                display.screen_index,
-                desktop.width(),
-                desktop.height(),
-                float(desktop.devicePixelRatio()),
-            )
-
-    @staticmethod
-    def _startup_desktop_crossfade_spec() -> ResolvedQuickTransitionSpec:
-        """Return the fixed one-session desktop -> first-wallpaper transition."""
-
-        return ResolvedQuickTransitionSpec(
-            transition_id="crossfade",
-            requested_name="Crossfade",
-            selected_from_random=False,
-            duration_ms=QUICK_STARTUP_DESKTOP_CROSSFADE_DURATION_MS,
-            direction=None,
-            parameters=(),
-        )
-
-    def _apply_quick_startup_reveal_opacity(
-        self,
-        opacity: float,
-        *,
-        screens: frozenset[int] | None = None,
-    ) -> int:
-        """Apply the startup gate to ``screens`` (all displays when ``None``).
-
-        Family-authored fades are never rewritten; each display's host stores
-        its own gate, so a root admitted later inherits that display's value.
-        """
-
-        affected = 0
-        for display in tuple(self.displays):
-            if display.is_retired:
-                continue
-            if screens is not None and int(display.screen_index) not in screens:
-                continue
-            affected += len(display.presenter.set_startup_reveal_opacity(opacity))
-            try:
-                if display.runtime.scene_controller.set_visualizer_startup_reveal_opacity(
-                    opacity
-                ):
-                    affected += 1
-            except (RuntimeError, TypeError, ValueError):
-                logger.warning(
-                    "[STARTUP_REVEAL] Failed visualizer startup gate screen=%s",
-                    display.screen_index,
-                    exc_info=True,
-                )
-        return affected
-
-    def _prepare_quick_startup_reveal(
-        self,
-        pending_displays: list[QuickDisplayUnit],
-    ) -> None:
-        """Prime all admitted retained widgets at opacity zero before first show."""
-
-        self._cancel_quick_startup_reveal()
         generation = int(self._runtime_generation or 0)
-        manager_ref = weakref.ref(self)
-
-        def _opacity_sink(opacity: float) -> int:
-            manager = manager_ref()
-            if (
-                manager is None
-                or manager._retired
-                or int(manager._runtime_generation or 0) != generation
-            ):
-                return 0
-            # Priming closes every display; once started, the shared fade
-            # drives only its cohort and never a stalled sibling.
-            return manager._apply_quick_startup_reveal_opacity(
-                opacity,
-                screens=manager._startup_reveal_cohort,
-            )
-
-        coordinator = QuickStartupRevealCoordinator(
-            runtime_generation=generation,
-            opacity_sink=_opacity_sink,
-            duration_ms=QUICK_STARTUP_REVEAL_DURATION_MS,
-            parent=self,
-        )
-        coordinator.completed.connect(self._on_quick_startup_reveal_finished)
-        self._quick_startup_reveal = coordinator
-        target_count = coordinator.prime()
-        logger.info(
-            "[STARTUP_REVEAL] Primed coordinated retained reveal "
-            "generation=%s displays=%d families=%d",
-            generation,
-            len(pending_displays),
-            target_count,
-        )
-
-    def _mark_startup_reveal_ready(self, screen_index: int) -> None:
-        """Start the coordinated reveal once every selected display is ready.
-
-        A display that becomes ready after the shared reveal started without it
-        gets its own one-shot reveal instead of joining (or restarting) the
-        shared fade.
-        """
-
-        screen = int(screen_index)
-        self._startup_reveal_screens.add(screen)
-        if self._startup_reveal_started:
-            self._start_late_display_reveal(screen)
-            return
-        self._evaluate_startup_reveal()
-
-    def _evaluate_startup_reveal(self, *, stall_deadline_expired: bool = False) -> None:
-        """Reveal together, but never hold ready displays behind a stalled sibling.
-
-        The reveal waits for every selected, non-failed display. When at least
-        one display is ready and another is not, one generation-fenced one-shot
-        deadline bounds the wait; on expiry the shared reveal starts for the
-        ready displays only and the stall is reported. A stalled display's
-        widgets stay closed until it is ready on its own
-        (``_start_late_display_reveal``).
-        """
-
-        if self._startup_reveal_emitted or self._startup_reveal_started:
-            return
-        expected = self._startup_awaited_screens()
-        ready = expected & self._startup_reveal_screens
-        if not expected or not ready:
-            return
-        stalled = expected - ready
-        if stalled:
-            if not stall_deadline_expired:
-                self._arm_startup_reveal_stall_deadline()
-                return
-            logger.warning(
-                "[STARTUP_REVEAL][FALLBACK] Revealing ready displays without a "
-                "stalled sibling generation=%s ready=%s stalled=%s deadline_ms=%d",
-                int(self._runtime_generation or 0),
-                sorted(ready),
-                sorted(stalled),
-                QUICK_STARTUP_REVEAL_STALL_DEADLINE_MS,
-            )
-
-        self._startup_reveal_started = True
-        self._startup_reveal_cohort = frozenset(ready)
-        coordinator = self._quick_startup_reveal
-        if coordinator is None:
-            # Defensive no-animation shape: completion must still reflect the
-            # actual readiness gate rather than being emitted per display.
-            self._on_quick_startup_reveal_finished(
-                int(self._runtime_generation or 0)
-            )
-            return
-
-        logger.info(
-            "[STARTUP_REVEAL] Starting coordinated retained reveal "
-            "generation=%s displays=%d families=%d",
-            int(self._runtime_generation or 0),
-            len(expected),
-            coordinator.target_count,
-        )
-        coordinator.start()
-
-    def _start_late_display_reveal(self, screen_index: int) -> None:
-        """Give one display that missed the shared reveal its own one-shot fade.
-
-        Same coordinator type and duration as the shared reveal, scoped to this
-        display's gate; the shared fade and its lifecycle completion are not
-        touched. Idempotent per display and generation.
-        """
-
-        cohort = self._startup_reveal_cohort
-        if (
-            self._retired
-            or self._quick_startup_reveal is None
-            or cohort is None
-            or screen_index in cohort
-            or screen_index in self._late_startup_reveals
-        ):
-            return
-        generation = int(self._runtime_generation or 0)
-        manager_ref = weakref.ref(self)
-        screens = frozenset({screen_index})
-
-        def _opacity_sink(opacity: float) -> int:
-            manager = manager_ref()
-            if (
-                manager is None
-                or manager._retired
-                or int(manager._runtime_generation or 0) != generation
-            ):
-                return 0
-            return manager._apply_quick_startup_reveal_opacity(opacity, screens=screens)
-
-        def _on_completed(completed_generation: int) -> None:
-            logger.info(
-                "[STARTUP_REVEAL] Late display reveal complete generation=%s screen=%s",
-                completed_generation,
-                screen_index,
-            )
-
-        coordinator = QuickStartupRevealCoordinator(
-            runtime_generation=generation,
-            opacity_sink=_opacity_sink,
-            duration_ms=QUICK_STARTUP_REVEAL_DURATION_MS,
-            parent=self,
-        )
-        coordinator.completed.connect(_on_completed)
-        self._late_startup_reveals[screen_index] = coordinator
-        logger.info(
-            "[STARTUP_REVEAL] Late display ready; starting its own reveal "
-            "generation=%s screen=%s shared_cohort=%s",
-            generation,
-            screen_index,
-            sorted(cohort),
-        )
-        coordinator.start()
-
-    def _arm_startup_reveal_stall_deadline(self) -> None:
-        """Arm the one bounded reveal wait for this startup generation."""
-
-        if self._startup_reveal_deadline_armed:
-            return
-        self._startup_reveal_deadline_armed = True
-        manager_ref = weakref.ref(self)
-        startup_generation = self._display_startup_generation
-
-        def _expire() -> None:
-            manager = manager_ref()
-            if (
-                manager is None
-                or manager._retired
-                or manager._display_startup_generation != startup_generation
-            ):
-                return
-            manager._evaluate_startup_reveal(stall_deadline_expired=True)
-
-        _expire._srpss_runtime_generation = self._runtime_generation
-        from core.threading.manager import ThreadManager
-
-        scheduler = self._thread_manager or ThreadManager
-        scheduler.single_shot(QUICK_STARTUP_REVEAL_STALL_DEADLINE_MS, _expire)
-
-    def _on_quick_startup_reveal_finished(self, generation: int) -> None:
-        """Publish lifecycle completion only after the shared fade actually ends."""
-
-        if (
-            self._retired
-            or self._startup_reveal_emitted
-            or int(generation) != int(self._runtime_generation or 0)
-        ):
-            return
-        self._startup_reveal_emitted = True
-        logger.info(
-            "[STARTUP_REVEAL] Coordinated retained reveal complete generation=%s",
-            generation,
-        )
+        logger.info("[STARTUP_REVEAL] Coordinated retained reveal complete generation=%s", generation)
         from rendering.quick.bootstrap import report_upscalers
         report_upscalers()      # started with the first activation, normally settled by now
-        self.startup_reveal_completed.emit(int(generation))
+        self.startup_reveal_completed.emit(generation)
         self._layout_slot_previews.revealed()
 
-    def _cancel_quick_startup_reveal(self) -> None:
-        """Retire the generation's shared and late reveals without false completion."""
-
-        late_reveals = tuple(self._late_startup_reveals.values())
-        self._late_startup_reveals = {}
-        self._startup_reveal_cohort = None
-        for late in late_reveals:
-            late.cancel()
-            late.deleteLater()
-        coordinator = self._quick_startup_reveal
-        self._quick_startup_reveal = None
-        if coordinator is None:
-            return
-        try:
-            coordinator.completed.disconnect(self._on_quick_startup_reveal_finished)
-        except (RuntimeError, TypeError):
-            pass
-        coordinator.cancel()
-        coordinator.deleteLater()
-    
     def set_process_supervisor(self, supervisor) -> None:
         """Retain the process owner used by admitted generation services."""
 
@@ -6933,11 +5081,7 @@ class DisplayManager(QObject):
         display = self._display_for_screen_index(screen_index)
         if display is None:
             raise IndexError(f"no selected display for screen index {screen_index}")
-        return self._present_quick_captured_image(
-            display,
-            presentation_image,
-            image_path,
-        )
+        return self.image_batch.present(display, presentation_image, image_path)
     
     def show_error(self, message: str, screen_index: Optional[int] = None) -> None:
         """
@@ -6965,13 +5109,12 @@ class DisplayManager(QObject):
     
     def clear_all(self) -> None:
         """Clear all displays (removes image but keeps windows visible)."""
-        self._cancel_idle_transition_warmup()
+        self.transition_warmup.cancel()
         for display in self.displays:
             display.clear()
         self.current_images.clear()
-        self._startup_desktop_seed_screens.clear()
-        self._transition_work_pending = False
-        self._reset_quick_transition_batch()
+        self.startup_reveal.desktop_screens.clear()
+        self.image_batch.end()
         logger.info("All displays cleared")
 
     def quiesce_all(self) -> None:
@@ -7056,7 +5199,7 @@ class DisplayManager(QObject):
             return True
         for display in self.displays:
             screen_index = int(getattr(display, "screen_index", -1))
-            if screen_index in self._startup_desktop_seed_screens:
+            if screen_index in self.startup_reveal.desktop_screens:
                 continue
             runtime = getattr(display, "runtime", None)
             scene = getattr(runtime, "scene_controller", None)
@@ -7128,7 +5271,7 @@ class DisplayManager(QObject):
         for display in self.displays:
             snapshot = display.resource_ownership_snapshot(
                 first_frame_ready=(
-                    display.screen_index in self._authoritative_first_frame_screens
+                    display.screen_index in self.startup_reveal.wallpaper_screens
                 )
             )
             generation_key = str(snapshot["runtime_generation"])
@@ -7205,109 +5348,26 @@ class DisplayManager(QObject):
     
     def has_running_transition(self) -> bool:
         """Return True if any display currently has a running transition."""
-        try:
-            for display in self.displays:
-                try:
-                    if hasattr(display, "has_running_transition") and display.has_running_transition():
-                        return True
-                except Exception as e:
-                    logger.debug("[DISPLAY_MANAGER] Exception suppressed: %s", e)
-                    continue
-        except Exception as e:
-            logger.debug("[DISPLAY_MANAGER] Exception suppressed: %s", e)
-            return False
-        return False
 
-    def set_transition_work_pending(
-        self,
-        pending: bool,
-        *,
-        screen_index: int | None = None,
-    ) -> None:
-        """Open/reconcile one accepted image batch before transition start."""
+        return any(display.has_running_transition() for display in self.displays)
 
-        destination_screens = self._selected_destination_screen_indices()
-        if pending and destination_screens:
-            expected = (
-                destination_screens
-                if screen_index is None
-                else {int(screen_index)}
-            )
-            self._begin_quick_transition_batch(expected)
-        elif not pending and destination_screens:
-            if screen_index is not None:
-                missing_screen = int(screen_index)
-                self._quick_batch_expected_screens.discard(missing_screen)
-                self._quick_batch_published_screens.discard(missing_screen)
-            else:
-                # The producer has no more displays to publish for this batch.
-                # Preserve every already-started/direct destination, but do not
-                # let a failed/omitted screen pin accepted-work truth forever.
-                self._quick_batch_expected_screens.intersection_update(
-                    self._quick_batch_published_screens
-                )
-            self._finish_quick_transition_batch_if_complete()
-        elif not destination_screens:
-            self._transition_work_pending = bool(pending)
+    def set_transition_work_pending(self, pending: bool, *, screen_index: int | None = None) -> None:
+        """The engine's word on an image change that is on its way or done with (``ImageBatch.mark``)."""
 
-    def crossfade_screens(self) -> frozenset[int]:
-        """Screens whose image transitions run as a Crossfade: every selected screen while the saver is paused
-        (design ``Pause_Controls_and_Hidden_Work.md`` decision 2: rotation keeps its interval, the effect is the cheap
-        one-pass Crossfade, which still guards against burn-in), else the one the Expanded Visualizer covers. One rule,
-        the pause owner's (``PauseState.crossfade_screens``).
-
-        Plan 01 E0 (``02_E0_Covered_Display_Admission.md``), option C (operator, 30 Nov 2026): the covered display stays
-        an ordinary destination of every batch (same rotation edge, queue, decode, stagger, accounting and the batch
-        spec's duration) and only its effect differs, a Crossfade, so the wallpaper under a translucent card still
-        changes gently while no authored effect's geometry, 3D scene or multi-pass work competes with the expanded
-        Visualizer's frame. Other displays keep the authored effect. The batch reads it once as it opens
-        (``_quick_batch_crossfade_screens``), so a batch already running when the pause begins or ends finishes with
-        the effect it opened with; the idle warm-up reads it for the next run.
-        """
-
-        coordinator = self._expanded_display_coordinator
-        unit = getattr(coordinator, "covered_unit", None) if coordinator is not None else None
-        covered = () if unit is None else (int(getattr(unit, "screen_index", -1)),)
-        return self._pause_state.crossfade_screens(self._selected_destination_screen_indices(), covered)
-
-    def _crossfade_only_screens(self) -> frozenset[int]:
-        """The open batch's Crossfade screens while it runs, else the current rule (the idle warm-up's next run)."""
-
-        if self._transition_work_pending:
-            return self._quick_batch_crossfade_screens
-        return self.crossfade_screens()
+        self.image_batch.mark(pending, screen_index)
 
     def has_transition_work_pending(self) -> bool:
-        """Return True if image-change work is pending or any transition is running."""
-        if self._transition_work_pending:
-            return True
-        try:
-            for display in self.displays:
-                try:
-                    has_pending = getattr(display, "has_transition_work_pending", None)
-                    if callable(has_pending) and has_pending():
-                        return True
-                except Exception as e:
-                    logger.debug("[DISPLAY_MANAGER] Exception suppressed: %s", e)
-                    continue
-        except Exception as e:
-            logger.debug("[DISPLAY_MANAGER] Exception suppressed: %s", e)
-            return False
-        return False
-    
+        """Whether an image change is on its way or its transitions still run."""
+
+        return self.image_batch.is_open
+
     def cleanup(self) -> None:
         """Retire every display generation through its authoritative owner."""
-        self._cancel_idle_transition_warmup()
-        self._cancel_quick_startup_reveal()
-        # A session's PAUSED fade (and its input hold), the exit's fade-out and its reveal end with the generation they
-        # belong to, and so does the pause glow's pulse.
-        self._cancel_settings_paused_fade()
-        self._cancel_paused_glow_pulse()
-        self._cancel_wake_settle()
-        self._disarm_paused_move()
-        self._cancel_paused_move()
-        self._paused_spot = 0
-        self._paused_resumable = False
+        self.transition_warmup.cancel()
+        self.startup_reveal.cancel()
+        # What PAUSED has running (a session's fade and its input hold too), the exit's fade-out and its reveal end with
+        # the generation they belong to.
+        self.paused_overlay.end()
         self._overlay_controls_held = False
         if self._renewal_fades is not None:
             self._renewal_fades.end()
@@ -7315,14 +5375,7 @@ class DisplayManager(QObject):
         self._display_startup_ready_expected = set()
         self._display_startup_ready_seen = set()
         self._display_startup_ready_emitted_generation = -1
-        self._authoritative_first_frame_screens.clear()
-        self._authoritative_first_frame_emitted = False
-        self._startup_desktop_seed_screens.clear()
-        self._startup_reveal_screens.clear()
-        self._startup_failed_screens.clear()
-        self._startup_reveal_started = False
-        self._startup_reveal_emitted = False
-        self._startup_reveal_deadline_armed = False
+        self.startup_reveal.end()
         count = len(self.displays)
         logger.info("Cleaning up %d display runtimes", count)
 
@@ -7366,9 +5419,7 @@ class DisplayManager(QObject):
 
         self.displays = failed_units
         self.current_images.clear()
-        self._startup_desktop_seed_screens.clear()
-        self._transition_work_pending = False
-        self._reset_quick_transition_batch()
+        self.image_batch.end()
         self._quick_readiness_by_screen.clear()
         if cleanup_errors:
             raise RuntimeError(
@@ -7391,22 +5442,18 @@ class DisplayManager(QObject):
 
         if self._retired:
             return
-        self._cancel_idle_transition_warmup()
+        self.transition_warmup.cancel()
         coordinator = _takeover_coordinator(self)
         if coordinator is not None:
             coordinator.retire()
         self._retired = True
-        self._cancel_quick_startup_reveal()
+        self.startup_reveal.end()
         self.disconnect_monitor_detection()
         self.disconnect_runtime_signal_connections()
         self._display_startup_generation += 1
         self._display_startup_ready_expected.clear()
         self._display_startup_ready_seen.clear()
-        self._startup_desktop_seed_screens.clear()
-        self._monitor_reconcile_pending = False
-        self._monitor_resume_revalidation_pending = False
-        self._transition_work_pending = False
-        self._reset_quick_transition_batch()
+        self.image_batch.end()
 
         self._quick_custom_layout_owner.retire()
         self._layout_slot_previews.retire()

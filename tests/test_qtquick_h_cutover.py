@@ -1049,7 +1049,7 @@ def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app
                 request.destination_image
             )
             self._running_request = None
-            self.manager._on_quick_transition_finalized(
+            self.manager.image_batch.finalized(
                 self,
                 SimpleNamespace(
                     destination_image_identity=request.destination_image.identity,
@@ -1114,7 +1114,8 @@ def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app
         qobjects, python_owners = manager.collect_runtime_retirement_roots()
         assert qobjects[0] is manager
         assert qobjects[1:] == [
-            manager._idle_warm_reporter,               # the one helper it has here ends with it (R-318)
+            manager.transition_warmup,               # the helpers it has here end with it (R-318)
+            manager.monitor_watch,
             manager.displays[0].retirement_qobject,
             manager.displays[1].retirement_qobject,
         ]
@@ -1140,7 +1141,7 @@ def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app
         # A newer broadcast image now has a source on each screen, so it routes a
         # per-screen transition (R7) rather than snapping in; nothing new is
         # direct-published.
-        manager._begin_quick_transition_batch({2, 5})
+        manager.image_batch.open({2, 5})
         manager.present_processed_presentation_image(
             2, _presentation_image(8, 6, "all.jpg"), "all.jpg"
         )
@@ -1229,7 +1230,7 @@ def test_display_manager_resolves_one_transition_spec_and_commits_on_finalize(
             assert self.request is not None
             self._current = self.request.destination_image
             self.active = False
-            manager._on_quick_transition_finalized(
+            manager.image_batch.finalized(
                 self,
                 SimpleNamespace(
                     destination_image_identity=self._current.identity,
@@ -1316,28 +1317,28 @@ def test_display_manager_shares_engine_random_selection_across_batch_and_previou
     manager = DisplayManager(settings_manager=_Settings(), runtime_generation=704)
     try:
         manager.set_transition_work_pending(True)
-        assert manager._resolve_quick_transition_batch_spec() is None
+        assert manager.image_batch.resolve() is None
 
-        manager._reset_quick_transition_batch()
+        manager.image_batch._forget()
         manager.set_random_transition_selection(
             RandomTransitionSelection("Slide", direction="Top to Bottom")
         )
-        spec = manager._resolve_quick_transition_batch_spec()
+        spec = manager.image_batch.resolve()
         assert spec is not None
         assert (spec.transition_id, spec.direction) == ("slide", "down")
-        assert manager._resolve_quick_transition_batch_spec() is spec
+        assert manager.image_batch.resolve() is spec
 
         # Previous/implicit batches make no new pick and reuse the current one.
-        manager._reset_quick_transition_batch()
-        again = manager._resolve_quick_transition_batch_spec()
+        manager.image_batch._forget()
+        again = manager.image_batch.resolve()
         assert again is not None
         assert (again.transition_id, again.direction) == ("slide", "down")
 
-        manager._reset_quick_transition_batch()
+        manager.image_batch._forget()
         manager.set_random_transition_selection(
             RandomTransitionSelection("Wipe", direction="Diagonal TL-BR")
         )
-        wipe = manager._resolve_quick_transition_batch_spec()
+        wipe = manager.image_batch.resolve()
         assert wipe is not None
         assert (wipe.transition_id, wipe.direction) == ("wipe", "diag_tl_br")
 

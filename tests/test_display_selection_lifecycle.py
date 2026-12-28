@@ -52,8 +52,7 @@ def test_initialization_distinguishes_selection_from_window_failure(
                         lambda self, count: set() if empty_selection else {0})
     monkeypatch.setattr(module, "QuickSceneFactory", lambda **kwargs: SimpleNamespace())
     monkeypatch.setattr(DisplayManager, "_create_display_for_screen", lambda *args, **kwargs: None)
-    for name in ("_admit_quick_visualizer", "_prime_quick_startup_desktop_sources", "_prepare_quick_startup_reveal"):
-        monkeypatch.setattr(DisplayManager, name, lambda *args: None)
+    monkeypatch.setattr(DisplayManager, "_admit_quick_visualizer", lambda *args: None)
     try:
         assert engine._initialize_display() is empty_selection
         assert engine._display_initialized is empty_selection
@@ -62,6 +61,23 @@ def test_initialization_distinguishes_selection_from_window_failure(
         engine.display_manager.disconnect_monitor_detection()
         engine.display_manager._quick_scene_factory = None
         engine._refresh_transition_gate.close()
+        engine._state = EngineState.SHUTTING_DOWN
+
+
+@pytest.mark.parametrize("generation", [0, 1])
+def test_only_a_runs_first_displays_start_on_a_picture_of_the_desktop(qt_app, tmp_path, monkeypatch, generation):
+    """Displays built later in a run stand where the saver already shows: they would photograph the saver."""
+    engine = ScreensaverEngine()
+    engine.settings_manager = SettingsManager(application="DesktopStart", storage_base_dir=tmp_path)
+    engine._runtime_generation = generation
+    monkeypatch.setattr(DisplayManager, "initialize_displays", lambda manager: 1)
+    try:
+        assert engine._initialize_display()
+        assert engine.display_manager._desktop_startup_crossfade_enabled is (generation == 0)
+    finally:
+        engine.display_manager.disconnect_monitor_detection()
+        engine._refresh_transition_gate.close()
+        lifecycle_window.close_window()
         engine._state = EngineState.SHUTTING_DOWN
 
 

@@ -15,7 +15,8 @@ pytestmark = pytest.mark.qt
 def test_display_manager_warms_only_after_both_displays_idle_and_serially(qt_app, monkeypatch):
     import sys
     from types import SimpleNamespace
-    from engine.display_manager import DisplayManager, IDLE_TRANSITION_WARM_STEP_SPACING_MS
+    from engine.display_manager import DisplayManager
+    from engine.transition_warmup import STEP_SPACING_MS
     from rendering.quick.transitions.request_resolution import RandomTransitionSelection
 
     module = "rendering.quick.transitions.implementations.crumble"
@@ -33,12 +34,11 @@ def test_display_manager_warms_only_after_both_displays_idle_and_serially(qt_app
     class _Threads:
         def single_shot(self, delay, callback, *args):
             deferred.append((delay, lambda: callback(*args)))
-            return SimpleNamespace(active=True)
+            return SimpleNamespace(active=True, cancel=lambda: None)
 
     def _unit(name):
         return SimpleNamespace(
-            display_bounds=lambda: SimpleNamespace(x=0, y=0, width=1920, height=1080),
-            transition_logical_size=lambda: (1920.0, 1081.0),
+            screen_index=int(name[1:]), transition_logical_size=lambda: (1920.0, 1081.0),
             schedule_transition_warm_step=lambda spec, reporter, ticket:
                 (requests.append((name, spec.transition_id, ticket)) or True),
             cancel_transition_warm_up=lambda: None,
@@ -47,28 +47,28 @@ def test_display_manager_warms_only_after_both_displays_idle_and_serially(qt_app
     manager = DisplayManager(settings_manager=_Settings(), thread_manager=_Threads(), runtime_generation=706)
     try:
         manager.displays = [_unit("D0"), _unit("D1")]
-        manager._authoritative_first_frame_emitted = True
-        manager._transition_work_pending = True
+        manager.startup_reveal.first_frames_shown = True
+        manager.image_batch.is_open = True
         manager.prepare_next_transition(RandomTransitionSelection("Crumble"))
         assert not deferred and not requests
-        manager._transition_work_pending = False
+        manager.image_batch.is_open = False
         manager.prepare_next_transition(RandomTransitionSelection("Crumble"))
         # The idle edge imports nothing (the hitch rows, 22 Nov): the module's import is the display's first unit.
         assert module not in sys.modules and len(deferred) == 1 and not requests
-        assert deferred[0][0] == IDLE_TRANSITION_WARM_STEP_SPACING_MS
+        assert deferred[0][0] == STEP_SPACING_MS
         deferred.pop(0)[1]()
         assert [item[0] for item in requests] == ["D0"]
         ticket = requests[-1][2]
-        manager._on_idle_warm_step_finished(ticket, False)
+        manager.transition_warmup._step_finished(ticket, False)
         deferred.pop(0)[1]()
         assert [item[0] for item in requests] == ["D0", "D0"]
-        manager._on_idle_warm_step_finished(requests[-1][2], True)
+        manager.transition_warmup._step_finished(requests[-1][2], True)
         deferred.pop(0)[1]()
         assert [item[0] for item in requests] == ["D0", "D0", "D1"]
-        manager._on_idle_warm_step_finished(requests[-1][2], True)
-        assert not deferred and manager._idle_warm_seed is None
+        manager.transition_warmup._step_finished(requests[-1][2], True)
+        assert not deferred and manager.transition_warmup.seed is None
     finally:
-        manager._cancel_idle_transition_warmup()
+        manager.transition_warmup.cancel()
         manager.displays = []
 
 
@@ -87,7 +87,7 @@ def test_the_next_batch_meets_the_spec_and_geometry_prepared_while_idle(qt_app):
             return "task"
         def single_shot(self, delay, callback, *args):
             deferred.append((delay, lambda: callback(*args)))
-            return SimpleNamespace(active=True)
+            return SimpleNamespace(active=True, cancel=lambda: None)
 
     class _Settings:
         def __init__(self):
@@ -106,7 +106,7 @@ def test_the_next_batch_meets_the_spec_and_geometry_prepared_while_idle(qt_app):
 
     unit = display_unit_double(
         display_runtime_double(display_identity=quick_display_identity(0, "hidden-key-0", (0, 0, 1920, 1080))),
-        display_bounds=lambda: SimpleNamespace(x=0.0, y=0.0, width=1920.0, height=1080.0),
+        screen_index=0,
         transition_logical_size=lambda: (1920.0, 1081.0),
         schedule_transition_warm_step=lambda spec, reporter, ticket: (warmed.append(dict(spec.parameters)) or True),
         cancel_transition_warm_up=lambda: None,
@@ -115,7 +115,7 @@ def test_the_next_batch_meets_the_spec_and_geometry_prepared_while_idle(qt_app):
     manager = DisplayManager(settings_manager=settings, thread_manager=_Threads(), runtime_generation=707)
     try:
         manager.displays = [unit]
-        manager._authoritative_first_frame_emitted = True
+        manager.startup_reveal.first_frames_shown = True
         selection = RandomTransitionSelection("Glass Shatter")
         for _ in range(3):
             submitted.clear(), warmed.clear()
@@ -127,11 +127,11 @@ def test_the_next_batch_meets_the_spec_and_geometry_prepared_while_idle(qt_app):
             assert [func for func, _ in submitted] == [prepare_display_run_geometry]
             prepared = submitted[0][1]
             manager.set_random_transition_selection(selection)
-            spec = manager._resolve_quick_transition_batch_spec()
-            own = manager._display_transition_spec(unit, spec, manager._quick_transition_batch_seed)
+            spec = manager.image_batch.resolve()
+            own = manager.image_batch.spec_for(unit, spec, manager.image_batch._seed)
             assert dict(own.parameters) == warmed[0]           # the display's own seed and all: nothing re-drawn
             assert submitted[-1][1] == prepared                 # same preparation supplied to admission
-            manager._reset_quick_transition_batch()
+            manager.image_batch._forget()
         # Settings changed after the warm-up: the batch follows Settings, not the warm-up.
         manager.prepare_next_transition(selection)
         from core.settings.default_contract import require_canonical_default
@@ -140,13 +140,13 @@ def test_the_next_batch_meets_the_spec_and_geometry_prepared_while_idle(qt_app):
         shards = shards + 12 if shards < 150 else shards - 12
         settings.transitions = {**settings.transitions, "glass_shatter": {"shards": shards}}
         manager.set_random_transition_selection(selection)
-        spec = manager._resolve_quick_transition_batch_spec()
+        spec = manager.image_batch.resolve()
         assert spec.parameters and dict(spec.parameters) != warmed[-1]
-        manager._reset_quick_transition_batch()
+        manager.image_batch._forget()
         # Without an idle warm-up the batch draws fresh values, as before.
-        spec_a = manager._resolve_quick_transition_batch_spec()
-        manager._reset_quick_transition_batch()
-        spec_b = manager._resolve_quick_transition_batch_spec()
+        spec_a = manager.image_batch.resolve()
+        manager.image_batch._forget()
+        spec_b = manager.image_batch.resolve()
         assert dict(spec_a.parameters)["seed"] != dict(spec_b.parameters)["seed"]
     finally:
         manager.displays = []
@@ -282,14 +282,14 @@ def test_the_engine_prepares_the_first_transition_once_the_startup_reveal_comple
 def test_stale_reservation_and_recreation_cancel_idle_gl_jobs(qt_app, monkeypatch):
     """No stale callbacks after new batch, session teardown or new reservation."""
     from types import SimpleNamespace
-    import engine.display_manager as source
+    import engine.image_batch as source
     from engine.display_manager import DisplayManager
 
     warmed, deferred, cancelled = [], [], []
     class _Threads:
         def single_shot(self, delay, callback, *args):
             deferred.append((delay, lambda: callback(*args)))
-            return SimpleNamespace(active=True)
+            return SimpleNamespace(active=True, cancel=lambda: None)
 
     from rendering.quick.transitions.request_resolution import ResolvedQuickTransitionSpec
 
@@ -297,9 +297,9 @@ def test_stale_reservation_and_recreation_cancel_idle_gl_jobs(qt_app, monkeypatc
                                        selected_from_random=False, duration_ms=1000, direction=None, parameters=())
     monkeypatch.setattr(source, "resolve_quick_transition_spec", lambda *a, **k: spec)
     manager = DisplayManager(settings_manager=object(), thread_manager=_Threads(), runtime_generation=710)
-    manager._prepare_transition_run_geometry = lambda spec, seed, displays: None
-    manager._authoritative_first_frame_emitted = True
+    manager.startup_reveal.first_frames_shown = True
     manager.displays = [SimpleNamespace(
+        screen_index=0, has_running_transition=lambda: False,
         schedule_transition_warm_step=lambda *args: (warmed.append(args) or True),
         cancel_transition_warm_up=lambda: cancelled.append(True),
     )]
@@ -307,18 +307,17 @@ def test_stale_reservation_and_recreation_cancel_idle_gl_jobs(qt_app, monkeypatc
         manager.prepare_next_transition(None)
         assert len(deferred) == 1
         _, stale = deferred.pop(0)
-        manager._begin_quick_transition_batch({0})
+        manager.image_batch.open({0})
         stale()
         assert warmed == [] and cancelled
-        manager._transition_work_pending = False
-        manager._reset_quick_transition_batch()
+        manager.image_batch.end()
         manager.prepare_next_transition(None)
         deferred.pop(0)[1]()
         assert len(warmed) == 1
         old_ticket = warmed[-1][-1]
-        manager._cancel_idle_transition_warmup()
-        manager._on_idle_warm_step_finished(old_ticket, False)
+        manager.transition_warmup.cancel()
+        manager.transition_warmup._step_finished(old_ticket, False)
         assert not deferred
     finally:
-        manager._cancel_idle_transition_warmup()
+        manager.transition_warmup.cancel()
         manager.displays = []

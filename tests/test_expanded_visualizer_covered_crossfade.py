@@ -10,7 +10,6 @@ No authored value is a golden here: every duration is compared with the same bat
 """
 from __future__ import annotations
 
-import types
 from types import SimpleNamespace
 
 import pytest
@@ -25,7 +24,7 @@ from rendering.quick.display_image_route import presentation_image_from_processe
 from rendering.quick.display_processing import DisplayProcessingDescriptor
 from rendering.quick.transitions.request_resolution import IMPOSED_CROSSFADE_FRAME_STEP, RandomTransitionSelection
 from rendering.transition_registry import get_transition_descriptor
-from tests._display_manager_doubles import display_runtime_double, display_unit_double, quick_display_identity
+from tests._display_manager_doubles import bare_display_manager, display_runtime_double, display_unit_double, quick_display_identity
 
 pytestmark = pytest.mark.qt
 
@@ -73,7 +72,7 @@ class _Host:
         self.units = [self._unit(index, key) for index, key in enumerate(keys)]
         self.manager = DisplayManager(settings_manager=_Settings(), thread_manager=_Threads(), runtime_generation=1130)
         self.manager.displays = list(self.units)
-        self.manager._authoritative_first_frame_emitted = True
+        self.manager.startup_reveal.first_frames_shown = True
         self.selection = RandomTransitionSelection(get_transition_descriptor(_EFFECT).setting_name)
         self.manager.set_random_transition_selection(self.selection)
         self.cover(None)
@@ -100,17 +99,15 @@ class _Host:
         self.manager._expanded_display_coordinator = SimpleNamespace(covered_unit=unit)
 
     def open(self, seed: int) -> None:
-        self.manager._next_batch_seed = seed
+        self.manager.image_batch.next_seed = seed
         self.started.clear()
-        self.manager._begin_quick_transition_batch({unit.screen_index for unit in self.units})
+        self.manager.image_batch.open({unit.screen_index for unit in self.units})
 
     def present(self) -> dict[int, object]:
         for unit in self.units:
-            self.manager._present_quick_captured_image(unit, _image(f"new-{unit.screen_index}"), "new")
+            self.manager.image_batch.present(unit, _image(f"new-{unit.screen_index}"), "new")
         requests = dict(self.started)
-        self.manager._quick_transition_paths.clear()
-        self.manager._transition_work_pending = False
-        self.manager._reset_quick_transition_batch()
+        self.manager.image_batch.end()
         return requests
 
     def batch(self, seed: int, *, covered: int | None) -> dict[int, object]:
@@ -119,7 +116,7 @@ class _Host:
         return self.present()
 
     def close(self) -> None:
-        self.manager._cancel_idle_transition_warmup()
+        self.manager.transition_warmup.cancel()
         self.manager.displays = []
 
 
@@ -167,7 +164,7 @@ def test_negative_control_without_a_cover_no_display_crossfades(host_for):
     host = host_for()
     requests = host.batch(11, covered=None)
     assert {request.transition_id for request in requests.values()} == {_EFFECT}
-    assert host.manager.crossfade_screens() == frozenset()
+    assert host.manager.image_batch.crossfade_rule() == frozenset()
 
 
 def test_negative_control_a_cover_on_an_unselected_display_changes_nothing(host_for):
@@ -200,7 +197,7 @@ def test_idle_preparation_warms_the_crossfade_on_the_covered_display_and_builds_
     while host.deferred:
         host.deferred.pop(0)()
         _index, _tid, _params, ticket = host.warmed[-1]
-        manager._on_idle_warm_step_finished(ticket, True)
+        manager.transition_warmup._step_finished(ticket, True)
     warmed = {index: (tid, params) for index, tid, params, _ticket in host.warmed}
     assert warmed[0] == ("crossfade", {})
     assert warmed[1][0] == _EFFECT and warmed[1][1]
@@ -214,44 +211,31 @@ def test_negative_control_idle_preparation_without_a_cover_warms_the_effect_ever
     manager.prepare_next_transition(host.selection)
     while host.deferred:
         host.deferred.pop(0)()
-        manager._on_idle_warm_step_finished(host.warmed[-1][3], True)
+        manager.transition_warmup._step_finished(host.warmed[-1][3], True)
     assert {tid for _index, tid, _params, _ticket in host.warmed} == {_EFFECT}
     assert [len(args[1]) for _func, args in host.submitted] == [1, 1]
 
 
 # --- the image pipeline: the covered display is an ordinary destination -------------------------------------------
 
-_BOUND = (
-    "_selected_destination_screen_indices", "_reset_quick_transition_batch", "_begin_quick_transition_batch",
-    "_finish_quick_transition_batch_if_complete", "set_transition_work_pending", "crossfade_screens",
-)
-
-
 def _manager(screens=(0, 1), *, current=None, covered=None):
-    """The real batch methods on a stand-in owner; publication installs the image and closes like a finalization."""
+    """A bare manager's real batch; publication installs the image and closes like a finalization."""
     idle, presented = [], []
-    manager = SimpleNamespace(
-        displays=[SimpleNamespace(screen_index=screen) for screen in screens],
-        current_images=dict(current or {}),
-        _transition_work_pending=False, _quick_transition_batch_spec=None, _quick_transition_spec_resolved=False,
-        _quick_transition_batch_seed=None, _quick_batch_crossfade_screens=frozenset(), _pause_state=PauseState(),
-        _quick_transition_paths={}, _quick_batch_expected_screens=set(), _quick_batch_published_screens=set(),
+    manager = bare_display_manager(
+        displays=[SimpleNamespace(screen_index=screen, has_running_transition=lambda: False) for screen in screens],
+        current_images=dict(current or {}), _pause_state=PauseState(),
         _expanded_display_coordinator=SimpleNamespace(
             covered_unit=None if covered is None else SimpleNamespace(screen_index=covered)),
-        _cancel_idle_transition_warmup=lambda: None, has_running_transition=lambda: False,
-        transition_batch_idle=SimpleNamespace(emit=lambda: idle.append(True)),
         idle=idle, presented=presented,
     )
-    for name in _BOUND:
-        setattr(manager, name, types.MethodType(getattr(DisplayManager, name), manager))
-    manager.has_transition_work_pending = lambda: manager._transition_work_pending
+    manager.transition_batch_idle.connect(lambda: idle.append(True))
     manager.has_presented_image = lambda: bool(manager.current_images)
 
     def present(screen_index, image, path):
         presented.append(screen_index)
-        manager._quick_batch_published_screens.add(screen_index)
+        manager.image_batch.published.add(screen_index)
         manager.current_images[screen_index] = path
-        manager._finish_quick_transition_batch_if_complete()
+        manager.image_batch.close_if_complete()
         return "transition_started"
 
     manager.present_processed_presentation_image = present
@@ -327,8 +311,8 @@ def test_the_covered_display_is_an_ordinary_destination_of_the_batch(worker, sam
     engine = _engine(manager, same_image=same_image, queue=[_meta("next1")])
     engine._display_image_history.append([_meta("a"), _meta("b")])
     manager.set_transition_work_pending(True)        # the engine's claim (``_try_begin_image_change_work``)
-    assert manager._quick_batch_expected_screens == {0, 1}
-    assert manager._quick_batch_crossfade_screens == (frozenset() if covered is None else {covered})
+    assert manager.image_batch.expected == {0, 1}
+    assert manager.image_batch.crossfade_screens == (frozenset() if covered is None else {covered})
     assert pipeline.load_and_display_image_async(engine, _meta("next0")) is True
     (task, callback), = engine.thread_manager.tasks
     callback(SimpleNamespace(success=True, result=task()))
@@ -336,7 +320,7 @@ def test_the_covered_display_is_an_ordinary_destination_of_the_batch(worker, sam
     assert {screen for screen, _ in worker} == {0, 1}
     assert len(engine.pulled) == (0 if same_image else 1)
     assert sorted(manager.presented) == [0, 1] and manager.current_images[1] != "b"
-    assert manager.idle == [True] and not manager._transition_work_pending
+    assert manager.idle == [True] and not manager.image_batch.is_open
     assert len(engine._display_image_history[-1]) == 2 and engine._display_image_history[-1][1].name != "b"
 
 
@@ -357,7 +341,7 @@ def test_while_paused_every_display_crossfades_with_the_batchs_own_timing(host_f
             assert run.transition_id == "crossfade" and run.parameters == ()
             assert run.frame_step == IMPOSED_CROSSFADE_FRAME_STEP and control[screen].frame_step == 0.0
             assert run.duration_ms == control[screen].duration_ms
-    assert host.manager.crossfade_screens() == frozenset()
+    assert host.manager.image_batch.crossfade_rule() == frozenset()
 
 
 def test_the_pause_is_read_once_as_the_batch_opens(host_for):

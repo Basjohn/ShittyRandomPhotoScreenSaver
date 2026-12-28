@@ -379,13 +379,12 @@ first. It keeps the same logical contract and the same display `QQuickWindow`.
 
 Wallpaper pixels are opaque: the ImageWorker prescale (right after decode, every display mode) and the in-process
 `AsyncImageProcessor` (every branch, FILL perfect fit included) composite transparent source pixels over opaque black.
-The retained native background therefore labels its `QImage` `Format_RGBA8888_Premultiplied` and creates the texture
-`TextureIsOpaque`: byte-identical to straight RGBA for opaque pixels and free of Qt's per-upload conversion (PR-04: 8.1
-to 0.15 ms blocking at 4K). Never route non-opaque pixels into the wallpaper path, never relabel straight alpha as
-premultiplied, and do not blanket-convert inside the generic `capture_qimage` boundary. The native branch wraps the
-`PresentationImage` bytes without a deep copy and the node keeps that image as long as its texture exists, because Qt
-reads the bytes on the render thread after `updatePaintNode` returns (`tests/test_native_background_layer.py`). Never
-drop that ownership or reintroduce a per-change deep copy.
+The core's background layer reads the `PresentationImage`'s bytes where they lie and uploads them itself
+(`rendering/quick/render/native_background.py`, on both backends); the item keeps that image as long as the core may
+read it (`tests/test_native_background_layer.py`). Never route non-opaque pixels into the wallpaper path, never drop
+that ownership or reintroduce a per-change deep copy, and do not blanket-convert inside the generic `capture_qimage`
+boundary. Only the degraded display (`degraded_background.py`) wraps the bytes in a `QImage`, labelled
+`Format_RGBA8888_Premultiplied` with an opaque texture: the same bytes as straight RGBA where the pixels are opaque.
 
 The native core owns the presentation textures; the Python texture host and bridge stay deleted
 (`tests/test_python_route_deleted.py`). Never add a second deletion registry for presentation textures, and never let a

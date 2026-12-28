@@ -267,7 +267,7 @@ def test_active_transition_admission_is_transactional_and_rejects_a_newer_image(
             self.cancel_reasons.append(str(reason))
             self._current = request.destination_image
             self.active_request = None
-            self.manager._on_quick_transition_finalized(
+            self.manager.image_batch.finalized(
                 self,
                 SimpleNamespace(
                     destination_image_identity=self._current.identity,
@@ -280,7 +280,7 @@ def test_active_transition_admission_is_transactional_and_rejects_a_newer_image(
             assert request is not None
             self._current = request.destination_image
             self.active_request = None
-            self.manager._on_quick_transition_finalized(
+            self.manager.image_batch.finalized(
                 self,
                 SimpleNamespace(
                     destination_image_identity=self._current.identity,

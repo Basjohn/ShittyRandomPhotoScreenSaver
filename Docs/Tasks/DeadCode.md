@@ -55,21 +55,28 @@ below.
   - After it: `pixel_keys.py check`, one L compare, and `visualizer_live_check.py --load game60` starts.
   - `tools/labs/extruded_bubble_lab.py` goes too: the core draws its scenes now, and it feeds the bubbles' programs
     neither opacity nor lens radii, so it no longer shows what the product draws.
-- [ ] **5. The display manager gets smaller** (`engine/display_manager.py`, 7,458 lines;
-  [B5](../Audits/Code_Audit_Python_2026-12-24.md)): the pause look, then the start-up reveal, each into an owner the
-  manager holds, as `engine/pause_owner.py` is. The [player's
-  plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
-  before its first window. The Visualizer's owner has 3,427 lines.
-- [ ] **7. Harness code in the drawing core's product module,** about 2,700 lines and 40 entries that no product path
-  reaches ([finding 13](../Audits/Code_Audit_Native_Core_2026-12-24.md)). First step, with a build that is due anyway:
-  they move into files of their own. Whether the frozen build leaves them out is weighed then, for what ships would no
-  longer be the very file the checks ran.
+- [ ] **5. The display manager gets smaller** (`engine/display_manager.py`, 5,470 lines after 7,420;
+  [B5](../Audits/Code_Audit_Python_2026-12-24.md)). The pause look (`engine/paused_overlay.py`), the start-up reveal
+  (`engine/startup_reveal.py`), the change of the wallpaper (`engine/image_batch.py`) and its warm-up
+  (`engine/transition_warmup.py`) and the watch over the monitors (`engine/monitor_watch.py`) have owners of their own,
+  and every fade of a display generation is built in `engine/generation_fade.py`. Next: the Visualizer's view gestures
+  (turn, move, scale). The [player's plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)
+  wants the largest owners cut before its first window. The Visualizer's owner has 3,427 lines.
+- [ ] **The bridge for old Media Center Feeds snapshots** (`core/feeds/mc_snapshot_bridge.py`, 111 lines and its tests):
+  [its page](../Architecture/Persisted_Input_Compatibility.md) gave it until one release after 5.0.8, and 5.2.1 is out.
+  Only the operator closes such a horizon, so it goes on their word.
 - [ ] **6. With the next build of the drawing core, not alone.** `u_ghost_alpha` in Spline Curve's shader
   (`devcurve.frag`, `DEVCURVE_UNWRITTEN_MEMBERS` in `rendering/quick/visualizer/implementations/devcurve.py`): nobody
   writes it; the mode's pixel keys are taken anew with it. And eight comments that name pages which have moved.
   `native/core/src/abi.h`, notes 82 (`Vulkan_Waste_Audit.md`) and 89 to 93 (`NativeCoreOneBuild.md`): both lie in
   `Docs/Historical_Work/` now. `scene_upscale.h` ("Steps 3," is "What the core's step does") and `upscalers.h` ("stage
-  2" is gone from that page). A comment there changes the module's identity, so it waits for a build that is due anyway.
+  2" is gone from that page). Line 1 of `pipeline_door.h`, `pipeline_prepare.h` and `pipeline_recipe.h` names the task
+  sheet, and means `Docs/Architecture/Shader_Preparation.md`. A comment there changes the module's identity, so it waits
+  for a build that is due anyway.
+- [ ] **7. Harness code in the drawing core's product module,** about 2,700 lines and 40 entries that no product path
+  reaches ([finding 13](../Audits/Code_Audit_Native_Core_2026-12-24.md)). First step, with a build that is due anyway:
+  they move into files of their own. Whether the frozen build leaves them out is weighed then, for what ships would no
+  longer be the very file the checks ran.
 
 ## When a part is done
 

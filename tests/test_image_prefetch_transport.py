@@ -115,7 +115,7 @@ def test_requests_wait_while_the_prefetch_child_is_unavailable_and_run_once_it_i
     engine._image_cache = SimpleNamespace(max_memory_bytes=256 * 1024 * 1024, contains=lambda key: False,
                                           put=lambda key, image: None)
     engine.settings_manager = SimpleNamespace(get=lambda key: 4 if key == "cache.max_concurrent" else None)
-    engine.display_manager = SimpleNamespace(_transition_work_pending=False, _retired=False)
+    engine.display_manager = SimpleNamespace(image_batch=SimpleNamespace(is_open=False), _retired=False)
     engine._loading_in_progress = False
     engine._process_supervisor = SimpleNamespace(is_running=lambda worker: worker is WorkerType.IMAGE_PREFETCH
                                                  and running[0])

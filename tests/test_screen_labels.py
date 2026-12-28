@@ -7,6 +7,7 @@ import os
 from types import SimpleNamespace
 
 import pytest
+from PySide6.QtCore import QRect
 
 import core.screen_labels as screen_labels_module
 from core.screen_labels import ScreenLabelFollower, ScreenLabels, screen_labels
@@ -45,6 +46,12 @@ class _Screen:
 
     def name(self):
         return self.own.name
+
+    def geometry(self):
+        return QRect(0, 0, 1920, 1080)
+
+    def devicePixelRatio(self):
+        return 1.0
 
 
 class _Desktop:
@@ -140,7 +147,7 @@ def test_an_unanswered_monitor_changes_nothing(monkeypatch):
 
 def test_every_identity_follows_the_monitor(monkeypatch):
     """The signature layouts and routes bind to, its aliases, the presence key and the topology signature."""
-    from engine.display_manager import DisplayManager
+    from engine.monitor_watch import screen_facts
     from rendering.custom_layout_contract import get_screen_signature, get_screen_signature_aliases
 
     desktop = _followed(monkeypatch, DISPLAY1=MSI, DISPLAY2=TV)
@@ -150,8 +157,7 @@ def test_every_identity_follows_the_monitor(monkeypatch):
     desktop.change(DISPLAY1=TV, DISPLAY2=MSI)
     moved = desktop.screens()[0]
     assert (get_screen_signature(moved), get_screen_signature_aliases(moved)) == before
-    part = DisplayManager._screen_signature_part(
-        SimpleNamespace(_call_screen_attr=DisplayManager._call_screen_attr), 0, moved)
+    part = screen_facts(0, moved, True)
     assert "LG TV" in part and "MSI G321Q" not in part
 
 
