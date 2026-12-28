@@ -137,6 +137,13 @@ def test_what_is_no_value_of_its_kind_is_the_default_on_the_page_the_card_and_in
     assert (list(value) if isinstance(value, tuple) else value) == default
 
 
+def test_the_names_before_width_and_the_share_of_the_text_go_at_the_load() -> None:
+    from core.settings.retired_widget_leaves import drop_retired_widget_leaves
+
+    kept, changed = drop_retired_widget_leaves({"gmail": {"min_width": 1, "sender_column_width": 2, "width": 700}})
+    assert changed and kept["gmail"] == {"width": 700}
+
+
 def test_styled_combos_do_not_precreate_popup_views() -> None:
     """Calling view() in combo constructors creates top-level helper frames before show."""
     for path in (

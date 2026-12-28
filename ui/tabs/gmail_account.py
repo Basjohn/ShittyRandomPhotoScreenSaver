@@ -90,7 +90,7 @@ class GmailAccount(QWidget):
         for widget in (self.status, self.authorize, self.sign_out):
             line.addWidget(widget)
         line.addStretch()
-        self._show_panel(use_backend=False)
+        self._show_panel()
         _show_if_changed(self.authorize, False)
         _show_if_changed(self.sign_out, False)
         self.refresh_soon()
@@ -191,7 +191,7 @@ class GmailAccount(QWidget):
         """Show what the backend says of itself."""
         backend = _get_gmail_backend()
         if backend is None:
-            self._show_panel(use_backend=False)
+            self._show_panel()
             self.status.setText("Gmail unavailable")
             self.authorize.setEnabled(False)
             self.sign_out.setEnabled(False)
@@ -215,13 +215,9 @@ class GmailAccount(QWidget):
         _show_if_changed(self.sign_out, signed_in)
         self.sign_out.setEnabled(True)
 
-    def _show_panel(self, *, use_backend: bool = True) -> None:
-        """The fields of the way the backend goes; without one, of the way the box says."""
-        backend = _get_gmail_backend() if use_backend else None
+    def _show_panel(self) -> None:
+        """The fields of the way the box says; the box says the backend's as soon as there is one."""
         is_imap = self.backends.currentText() == _IMAP
-        if backend is not None:
-            from core.gmail.gmail_backend import GmailBackendMode
-            is_imap = backend.mode == GmailBackendMode.IMAP
         _show_if_changed(self._oauth_panel, not is_imap)
         _show_if_changed(self._imap_panel, is_imap)
 
