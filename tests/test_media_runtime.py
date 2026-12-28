@@ -443,8 +443,8 @@ def test_dirty_edge_triggers_one_shared_refresh_and_reason_is_counted() -> None:
     assert [s.info.title for s in first_consumer.snapshots] == ["Live"]
     assert [s.info.title for s in second_consumer.snapshots] == ["Live"]
     telemetry = owner.event_telemetry()
-    assert telemetry["event_counts"]["playback"] == 1
-    assert telemetry["refresh_sources"]["event"] >= 1
+    assert telemetry["events"]["playback"] == 1
+    assert telemetry["refreshes"]["event"] >= 1
 
 
 def test_idle_activity_cannot_manufacture_refresh_only_real_events_do() -> None:
@@ -472,7 +472,7 @@ def test_idle_activity_cannot_manufacture_refresh_only_real_events_do() -> None:
 
     # No native dirty edge has fired: event-sourced refreshes are zero and the
     # work queue is empty.
-    assert owner.event_telemetry()["refresh_sources"].get("event", 0) == 0
+    assert owner.event_telemetry()["refreshes"].get("event", 0) == 0
     assert len(tm.jobs) == 0
 
     # Idle application activity (time passing, repeated telemetry reads) must not
@@ -482,13 +482,13 @@ def test_idle_activity_cannot_manufacture_refresh_only_real_events_do() -> None:
         assert len(tm.jobs) == 0
     assert len(tm.timers) == 1
     assert tm.timers[0].interval == owner._RECONCILE_INTERVAL_MS
-    assert owner.event_telemetry()["refresh_sources"].get("event", 0) == 0
+    assert owner.event_telemetry()["refreshes"].get("event", 0) == 0
 
     # A real native media event still triggers exactly one shared refresh.
     controller.fire_dirty("playback")
     assert len(tm.jobs) == 1
     tm.complete()
-    assert owner.event_telemetry()["refresh_sources"]["event"] >= 1
+    assert owner.event_telemetry()["refreshes"]["event"] >= 1
     assert [snapshot.info.title for snapshot in consumer.snapshots] == ["Live"]
 
 
@@ -513,7 +513,7 @@ def test_event_storm_coalesces_to_one_inflight_and_one_pending() -> None:
         controller.fire_dirty("media_properties")
     assert len(tm.jobs) == 1
     assert owner._event_refresh_pending is True
-    assert owner.event_telemetry()["dirty_coalesced"] >= 9
+    assert owner.event_telemetry()["coalesced"] >= 9
 
     # Completing the in-flight refresh launches exactly one more (the pending).
     tm.complete()
@@ -1212,7 +1212,7 @@ def test_command_result_and_native_event_share_one_coalescing_owner() -> None:
     tm.complete()
     # Exactly one follow-up refresh launches for the pending edge (command wins).
     assert len(tm.jobs) == 1
-    sources = owner.event_telemetry()["refresh_sources"]
+    sources = owner.event_telemetry()["refreshes"]
     assert sources.get("command", 0) >= 1
 
 
@@ -1226,7 +1226,7 @@ def test_reconcile_watchdog_flags_missed_event_on_untracked_change() -> None:
     assert owner is not None
     controller = factory.controllers[0][1]
     tm.complete()  # accept "First"
-    assert owner.event_telemetry()["missed_events"] == 0
+    assert owner.event_telemetry()["missed"] == 0
 
     # The track changed but (hypothetically) no native event delivered it: the
     # reconcile heartbeat discovers the non-position change and flags it.
@@ -1234,8 +1234,8 @@ def test_reconcile_watchdog_flags_missed_event_on_untracked_change() -> None:
     owner._reconcile()
     tm.complete()
     telemetry = owner.event_telemetry()
-    assert telemetry["missed_events"] == 1
-    assert telemetry["refresh_sources"].get("reconcile", 0) >= 1
+    assert telemetry["missed"] == 1
+    assert telemetry["refreshes"].get("reconcile", 0) >= 1
 
     # A pure position advance on the same track is NOT counted as a missed event.
     controller.info = replace(
@@ -1244,7 +1244,7 @@ def test_reconcile_watchdog_flags_missed_event_on_untracked_change() -> None:
     )
     owner._reconcile()
     tm.complete()
-    assert owner.event_telemetry()["missed_events"] == 1
+    assert owner.event_telemetry()["missed"] == 1
 
 
 def test_unsupported_observation_is_degraded_and_never_fast_polls() -> None:
@@ -1342,8 +1342,8 @@ def test_timeline_only_edge_reuses_held_artwork_without_thumbnail_read(monkeypat
     assert owner._artwork.key == key_before
     assert owner._current_info.artwork == art
     assert consumer.snapshots and consumer.snapshots[-1].artwork.key == key_before
-    assert owner.event_telemetry()["artwork_reads_reused"] == 1
-    assert owner.event_telemetry()["refresh_sources"]["event"] == 1
+    assert owner.event_telemetry()["artwork_reused"] == 1
+    assert owner.event_telemetry()["refreshes"]["event"] == 1
 
 
 @pytest.mark.parametrize("reason", ["media_properties", "playback"])
@@ -1355,7 +1355,7 @@ def test_non_timeline_edges_always_read_artwork(monkeypatch, reason) -> None:
 
     assert controller.reuse_identities[-1] is None
     assert controller.thumbnail_reads == 2
-    assert owner.event_telemetry()["artwork_reads_reused"] == 0
+    assert owner.event_telemetry()["artwork_reused"] == 0
 
 
 def test_timeline_edge_on_a_new_track_reads_and_accepts_new_artwork(monkeypatch) -> None:
@@ -1369,7 +1369,7 @@ def test_timeline_edge_on_a_new_track_reads_and_accepts_new_artwork(monkeypatch)
     assert controller.thumbnail_reads == 2
     assert owner._current_info.artwork == new_art
     assert decodes == [len(art), len(new_art)]
-    assert owner.event_telemetry()["artwork_reads_reused"] == 0
+    assert owner.event_telemetry()["artwork_reused"] == 0
 
 
 def test_timeline_edge_without_held_artwork_keeps_reading(monkeypatch) -> None:
@@ -1496,18 +1496,18 @@ def test_when_the_last_card_goes_the_covers_end_and_no_event_counts_as_missed(mo
     owner._reconcile()
     tm.complete()
     assert controller.thumbnail_reads == 1 and owner.current_info().artwork is None
-    assert owner.event_telemetry()["missed_events"] == 0
+    assert owner.event_telemetry()["missed"] == 0
 
     again = _lease(card, factory)
     assert again.start()
     tm.complete()                                   # for the cover
     owner._reconcile()
     tm.complete()
-    assert controller.thumbnail_reads == 3 and owner.event_telemetry()["missed_events"] == 0
+    assert controller.thumbnail_reads == 3 and owner.event_telemetry()["missed"] == 0
     controller.info = _track(title="Unannounced", artwork=controller.info.artwork)
     owner._reconcile()
     tm.complete()
-    assert owner.event_telemetry()["missed_events"] == 1            # the watchdog still sees one
+    assert owner.event_telemetry()["missed"] == 1            # the watchdog still sees one
 
 
 def test_a_query_for_the_cover_that_fails_is_not_repeated_by_itself(monkeypatch) -> None:

@@ -43,7 +43,9 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   practices resurrecting over time"). A test holds each: no product file passes 1,500 lines, and those that already do
   have 100 to 200 lines of room and no more (Python, C++ and QML); `core` asks no more of the parts that stand on it
   than it does today (`tests/test_product_shape.py`); a new widget declares its settings once, and the list of the
-  hand-made ones only gets shorter (`tests/test_settings_one_declaration.py`). When one fails, look first whether the
+  hand-made ones only gets shorter (`tests/test_settings_one_declaration.py`); no product code of more than a few lines
+  is there for tests alone, and unfinished work is named there with the open plan item it waits for, never deleted for
+  the guard's sake (`tests/test_product_names.py`). When one fails, look first whether the
   code belongs elsewhere. If it belongs where it is, **no design is bent to satisfy a guard** (operator, 28 Dec: the
   strictness itself may bring bad architecture): the builder leaves it red, goes on, and says in the report what needs
   room and why; the lead raises the number or adds the name with the reason beside it.
