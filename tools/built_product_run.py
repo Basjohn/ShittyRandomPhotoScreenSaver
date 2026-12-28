@@ -859,6 +859,11 @@ def run_all(args) -> int:
     return 1 if failed else 0
 
 
+def one_that_is_on(display: int) -> int:
+    """``display``, or Display 0 while that one is off (operator, 28 Dec): on the private desktop nobody sees either."""
+    return display if display < ctypes.windll.user32.GetSystemMetrics(80) else 0        # SM_CMONITORS
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", type=Path, nargs="?", help="a build's release folder")
@@ -867,7 +872,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mode", default="bubble", help="the frozen set's Visualizer mode (default: bubble)")
     parser.add_argument("--preset", type=int, help="one of the mode's presets, from 1 (default: its frozen settings)")
     parser.add_argument("--seconds", type=float, default=35.0, help="the saver's own --exit-after")
-    parser.add_argument("--display", type=int, default=1, help="never 0, the operator's display")
+    parser.add_argument("--display", type=int, default=1, help="never 0; while this one is off, 0 stands in, unseen")
     parser.add_argument("--sandbox", type=Path, help=f"a folder inside {SANDBOX_PARENT}")
     parser.add_argument("--out", type=artifact_paths.evidence_arg,
                         help="where pictures, reports and logs go, inside the evidence layout (default: "
@@ -881,6 +886,7 @@ def main(argv: list[str] | None = None) -> int:
             raise Refusal("name a release folder")
         if args.display == 0:
             raise Refusal("display 0 is the operator's")
+        args.display = one_that_is_on(args.display)
         exe, kind = find_product(args.folder)
         args.out = artifact_paths.output_dir(args.out, "build", OWNER, artifact_paths.run_label(kind, args.scene), create=False)
         if args.scene == "all":
