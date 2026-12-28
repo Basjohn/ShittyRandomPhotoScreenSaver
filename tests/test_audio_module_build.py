@@ -279,6 +279,23 @@ def test_the_judge_of_two_sides_knows_one_channel_with_their_power_from_every_ot
     assert not noticed["the left side alone"] and noticed["silence"]
 
 
+@pytest.mark.parametrize("length", [1.0, 1.5, 2.0, 2.5, 5.0])
+def test_the_judge_of_two_sides_lets_a_rest_pass_and_no_hole(judges, length):
+    """In a rest the late copy still sounds on in the two sides. In a hole they have the song itself."""
+    random = np.random.default_rng(5)
+
+    def two(song):
+        copy = np.concatenate([np.zeros(900), song[:-900]])
+        return np.stack([1.2 * (0.9 * song + 0.436 * copy), 0.75 * (0.9 * song - 0.436 * copy)], 1)
+
+    for _ in range(8):
+        whole, begin = random.normal(0, 0.05, 20 * 2048 + 700), int(random.integers(5 * 2048, 10 * 2048))
+        rests = whole.copy()
+        rests[begin:begin + int(length * 2048)] = 0
+        assert judges.judge_drawn.as_two(rests[:, None], two(rests), 2048)["wrong"] == []
+        assert judges.judge_drawn.as_two(rests[:, None], two(whole), 2048)["wrong"]
+
+
 def test_the_judge_asks_that_a_file_says_what_of_it_is_not_played(judges, monkeypatch, tmp_path):
     told = {"rate": 48000, "channels": 1, "layout": 4, "type": "f32", "bits": 32, "told": 9, "gaps": [], "next": 0, "fault": "", "reason": "", "needs": -1}
 

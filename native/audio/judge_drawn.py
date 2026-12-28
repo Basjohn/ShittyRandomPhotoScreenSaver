@@ -22,6 +22,9 @@ NO_NUMBER = 9999.0      # dB: so far off is a sound that is none, or that has no
 MOMENT, SONG = 3.02, 0.75
 #: Powers: the copy still has a hundredth part a packet later; 60 dB; and a hundred times the noise of 16 bit sound.
 RINGING, HEARD, SOFT = 1e-2, 1e-6, 1e2 * 2.0 ** -30 / 12 * 768 * LINES
+#: Frames: a piece in which a stop is looked at, and how late the copy may be in full. In what FFmpeg and the format's own decoder play it
+#: comes 250 to 1500 frames late. Behind that it may fall by RINGING a packet. And the part of a place that may be neither sound nor copy.
+PIECE, LATE, UNEXPLAINED = 256, 1024, 0.1
 UNJUDGED = 0.05         # the largest part of all places with sound in them that may prove nothing
 
 
@@ -80,23 +83,45 @@ def louder(sound: np.ndarray, packet: int, number: int, band: int, channel: int)
     return out
 
 
-
 def beside(bands: np.ndarray, packets: int, of) -> np.ndarray:
     """Of each place the largest or the smallest number, by ``of``, of so many packets before it and behind it."""
     padded = np.pad(bands, ((packets, packets), (0, 0)), mode="edge")
     return of(np.stack([padded[at:at + len(bands)] for at in range(2 * packets + 1)]), axis=0)
 
 
+def rings_on(mine: np.ndarray, two: np.ndarray, packet: int) -> np.ndarray:
+    """Of each packet and band: whether all that the two sides have there can be the copy of the one channel, which comes late. For a
+    moment behind a sound that stops, it can. Where the sound goes on in the two sides and has a hole in the one channel, it cannot."""
+    step = PIECE // 2
+
+    def pieces(sound: np.ndarray) -> np.ndarray:
+        blocks = np.lib.stride_tricks.sliding_window_view(sound, PIECE, axis=0)[::step] * np.hanning(PIECE)
+        power = (np.abs(np.fft.rfft(blocks, axis=2)) ** 2).mean(axis=1)[:, :-1]
+        return np.add.reduceat(power, np.arange(0, step, PIECE * LINES // packet), axis=1)
+
+    ours, its = pieces(mine[:, :1]), pieces(two)
+    copy = np.maximum(ours, np.pad(ours[1:], ((0, 1), (0, 0))))  # a sound that begins inside of the next piece is in this one's window
+    for late in range(1, min(4 * packet // step, len(ours))):
+        copy[late:] = np.maximum(copy[late:], ours[:-late] * min(RINGING ** ((late * step - LATE) / packet), 1))
+    more, each = np.maximum(its - copy * 10 ** (MOMENT / 10), 0), packet // step
+    spans = [slice(at, at + each * 3 // 2) for at in range(0, len(its), each)]  # what a place of ``energies`` is made of
+    return np.stack([more[span].sum(axis=0) <= its[span].sum(axis=0) * UNEXPLAINED for span in spans])
+
+
 def as_two(mine: np.ndarray, two: np.ndarray, packet: int) -> dict:
     """HE-AAC v2: whether the core's one channel has the mean power of the two sides that another decoder makes of the file, in each band
     and packet and in each band of the whole song. The format makes the sides of the sound and of a late copy of it that rings on: so a
-    place may have the power of the packet before it or behind it, and one that is softer than that ringing tells nothing."""
+    place may have the power of the packet before it or behind it, and one that is softer than that ringing tells nothing. Behind a sound that
+    stops the one channel may be softer than the two sides by as much as the copy can explain."""
     with np.errstate(all="ignore"):
         ours, its = (np.maximum(one, 1e-300) for one in (energies(mine[:, :1], packet)[:, :, 0], energies(two, packet).mean(axis=2)))
         louder_one = np.maximum(ours, its)
         counts = ((louder_one > beside(its, 2, np.max) * RINGING) & (louder_one > SOFT)
                   & (louder_one > beside(its.max(axis=1, keepdims=True), 1, np.max) * HEARD))
-        over = 10 * np.log10(np.maximum(ours / beside(its, 1, np.max), beside(its, 1, np.min) / ours))
+        softer, over = (10 * np.log10(one) for one in (beside(its, 1, np.min) / ours, ours / beside(its, 1, np.max)))
+        if (counts & (softer > MOMENT)).any() and np.isfinite(mine).all():
+            softer[rings_on(mine, two, packet)[:len(softer)]] = -NO_NUMBER
+        over = np.maximum(over, softer)
         over = np.where(np.isfinite(over), over, NO_NUMBER)
         over = np.where(counts | ~np.isfinite(ours), over, -NO_NUMBER)
         whole, its_whole = ours.sum(axis=0), its.sum(axis=0)

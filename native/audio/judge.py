@@ -291,8 +291,10 @@ def two_sides(mine: np.ndarray, two: np.ndarray, packet: int, noticed: dict[str,
     louder, lines = mine[:, 0].copy(), np.fft.rfft(mine[:, 0])
     band = np.arange(len(lines)) * 2 * packet // len(mine) // (2 * judge_drawn.LINES)
     louder += np.fft.irfft(np.where(band == figures["loudest"], lines, 0), len(mine)) * (10 ** (1.5 / 20) - 1)
-    always = {"silence": mine * 0, "a band one step of its level louder": louder[:, None], "3 dB louder": mine * math.sqrt(2),
-              "its lower half alone": np.fft.irfft(np.where(band < packet // judge_drawn.LINES // 4, lines, 0), len(mine))[:, None], **no_numbers(mine)}
+    hole, whole = mine.copy(), len(mine) // packet
+    hole[packet * int((mine[:whole * packet, 0].reshape(whole, packet) ** 2).sum(axis=1).argmax()):][:packet] = 0
+    always = {"silence": mine * 0, "a hole of one packet": hole, "a band one step of its level louder": louder[:, None],
+              "3 dB louder": mine * math.sqrt(2), "its lower half alone": np.fft.irfft(np.where(band < packet // judge_drawn.LINES // 4, lines, 0), len(mine))[:, None], **no_numbers(mine)}
     for name, sound in {**always, "the left side alone": two[:, :1], "the right side alone": two[:, 1:],
                         "the sum of both sides": two.mean(axis=1, keepdims=True)}.items():
         refused = bool(judge_drawn.as_two(sound, two, packet)["wrong"])
