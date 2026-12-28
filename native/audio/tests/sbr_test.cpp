@@ -1053,10 +1053,14 @@ TEST(he_aac_its_second_version_has_two_sides_and_says_what_is_missing)
                 isPlain(song.lower.mp4());
         }
     }
-    // One packet that says so may be damaged. What comes later is told at the end.
+    // One packet that says so may be damaged. It is one that can be read alone, or it would say nothing at all.
+    const Told single(second.elements[0][0]);
+    SbrReader alone { 44100, 1 };
+    CHECK(alone.read(single.in, single.end, single.checked) && alone.spatial());
     described(plain, Tells::No);
-    plain.lower.packets[2] = second.lower.packets[2];
+    plain.lower.packets[0] = second.lower.packets[0];
     isPlain(plain.lower.mp4());
+    // What comes later is told at the end.
     WholeSong later(44100, kArrangements[0], 20, 31, { .usual = true, .second = 9 });
     described(later, Tells::No);
     proveFile(later.lower.mp4(), later, later.unpacked(false), 44100);

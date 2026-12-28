@@ -402,6 +402,18 @@ def test_the_judge_in_two_channels_takes_the_cores_sides_and_owns_up_to_what_it_
             judged(alike - straight)
 
 
+def test_the_judge_keeps_what_it_refuses_but_nothing_of_others(judges, tmp_path):
+    files = [judges.judge_files.File(name, tmp_path / name, encoder, "aac") for name, encoder in
+             (("good", "fdkaac"), ("bad", "fdkaac"), ("published", "outside"), ("never made", "fdkaac"))]
+    for file in files[:3]:
+        file.path.write_bytes(file.name.encode())
+    results = {file.name: {"wrong": [] if file.name == "good" else ["something"]} for file in files}
+    judges.keep_refused(files, results, tmp_path / "refused")
+    assert {path.name: path.read_bytes() for path in (tmp_path / "refused").iterdir()} == {"bad": b"bad"}
+    judges.keep_refused(files[:1], results, tmp_path / "none")
+    assert not (tmp_path / "none").exists()
+
+
 def test_the_judge_asks_that_a_file_says_what_of_it_is_not_played(judges, monkeypatch, tmp_path):
     told = {"rate": 48000, "channels": 1, "layout": 4, "type": "f32", "bits": 32, "told": 9, "gaps": [], "next": 0, "fault": "", "reason": "", "needs": -1}
 

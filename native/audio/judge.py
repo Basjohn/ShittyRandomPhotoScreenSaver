@@ -64,6 +64,7 @@ REFUSED = {"old_ape", "refused"}
 #: HE-AAC. In mono FFmpeg gives two equal sides, because a file may turn out to be of the second version.
 HIGH = ("he_aac", "he_aac_mono", "he_aac_v2")
 PIECE = 8192  # frames at each end of a song that are held against its original
+MOST_KEPT = 10  # refused files that go beside the report
 #: The largest mean error and the largest single one, full scale being 1. MP3: ISO 11172-4 and 13818-4, for a decoder of
 #: full accuracy. Nobody publishes one for Vorbis, and the one for Opus is made for the ear. But decoders that all compute
 #: in 32 bit floats or finer, AAC's too, differ by their rounding only: one step of 24 bit sound in the mean, eight at the
@@ -681,6 +682,15 @@ def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked, figures: 
     return missed
 
 
+def keep_refused(files: list[judge_files.File], results: dict[str, dict], folder: Path) -> None:
+    """Some encoders run on GitHub's machines only, so a refused file has to come with the report or nobody can look at it. Files of others are
+    kept nowhere."""
+    refused = [file.path for file in files if results[file.name]["wrong"] and file.encoder != "outside" and file.path.is_file()]
+    for path in refused[:MOST_KEPT]:
+        folder.mkdir(exist_ok=True)
+        shutil.copy(path, folder / path.name)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--program", type=Path, required=True, help="srpss_audio_tests")
@@ -800,6 +810,7 @@ def main() -> int:
         print(f"{'WRONG ' if figures['wrong'] else 'agrees'}  {file.name}  [{file.encoder}]{told}", flush=True)
         for problem in figures["wrong"]:
             print(f"        {problem}", flush=True)
+    keep_refused(maker.files, results, args.json.parent / "refused")
     for problem in maker.problems:
         print(f"NOT MADE  {problem}", flush=True)
     for problem in maker.absent:
