@@ -290,8 +290,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] `tools/ordinary_widget_resize_capture.py` shows a real window on the main screen and writes "OpenGL" into its
       ledger whatever drew: it takes a hidden host and records the backend in use. Until then only the lead runs it.
 
-- [ ] **The game's stand-in load has not run since the old OpenGL stage left the tools** (`visualizer_live_check.py
-      --load game60`; its parts import). Owner: the lead, ten minutes at most, on Display 1, while nobody plays.
 
 ## Said once, not enough to start
 
