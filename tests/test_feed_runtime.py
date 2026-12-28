@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from core.feeds.config import CUSTOM_FEED_WIDGET_IDS, CustomFeedConfig
-from core.feeds.news import NewsFeedConfig
+from core.feeds.config import NewsFeedConfig
 from core.feeds.models import (
     FeedDocument,
     FeedHealth,

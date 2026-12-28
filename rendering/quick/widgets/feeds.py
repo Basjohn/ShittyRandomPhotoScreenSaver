@@ -20,18 +20,19 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QColor, QImage, QPainter, QPen
 
-from core.feeds.config import CustomFeedConfig, feed_widget_config
+from core.feeds.config import FEED_WIDGET_IDS, CustomFeedConfig, NewsFeedConfig, feed_widget_config
 from core.feeds.magnet import admitted_magnet_uri
 from core.feeds.models import FeedRefreshResult
-from core.feeds.news import NewsFeedConfig
 from core.feeds.projection import FeedDisplay, FeedDisplayRow, project_feed
+from core.settings.capability_activation import is_widget_shown
 from core.settings.default_contract import require_canonical_default
 from core.settings.shadow_direction import resolve_directional_extensions, resolve_signed_offset
+from core.settings.widget_settings import WIDGET_SETTINGS
 from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 
 from .card_scaffold import CustomChildren, InteractiveCard, custom_child_geometry
-from .card_values import bounded_int, with_alpha
+from .card_values import with_alpha
 from .work_suspension import ProviderWorkSuspension
 from .host import (
     ORDINARY_CARD_SHADOW_BASE,
@@ -47,35 +48,6 @@ from .theme_projection import (
     resolve_header_colors,
     resolve_primary_text_color,
 )
-
-
-def _coerce_bool(value: object, default: bool) -> bool:
-    """As ``card_values.as_bool``, but a word that is neither yes nor no is the default."""
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        normalized = value.strip().casefold()
-        if normalized in {"true", "1", "yes", "on"}:
-            return True
-        if normalized in {"false", "0", "no", "off"}:
-            return False
-        return bool(default)
-    if value is None:
-        return bool(default)
-    return bool(value)
-
-
-def _rgba(value: object, fallback: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
-    """As ``card_values.rgba``, but only channels: a colour's name or hex text is the fallback."""
-    if isinstance(value, (tuple, list)) and len(value) in {3, 4}:
-        channels = list(value)
-        if len(channels) == 3:
-            channels.append(255)
-        try:
-            return tuple(max(0, min(255, int(channel))) for channel in channels)  # type: ignore[return-value]
-        except (TypeError, ValueError):
-            pass
-    return tuple(fallback)
 
 
 def _qcolor(value: tuple[int, int, int, int]) -> QColor:
@@ -263,42 +235,35 @@ class FeedPresentationConfig:
         widget_id: str,
     ) -> "FeedPresentationConfig":
         canonical = require_canonical_default(f"widgets.{widget_id}")
-        if not isinstance(canonical, Mapping):
-            raise TypeError(f"Canonical widgets.{widget_id} defaults must be a mapping")
-        values = widgets.get(widget_id, {}) if isinstance(widgets, Mapping) else {}
-        if not isinstance(values, Mapping):
-            values = {}
-        custom = feed_widget_config(widget_id, values)
+        values = WIDGET_SETTINGS[widget_id].read(widgets)
         text = resolve_primary_text_color(
             values=values,
             defaults=canonical,
-            text_color=_rgba(canonical["color"], (255, 255, 255, 230)),
+            text_color=tuple(values["color"]),
         )
         background, border = resolve_card_surface_colors(
             values=values,
             defaults=canonical,
-            background_color=_rgba(canonical["bg_color"], (35, 35, 35, 255)),
-            background_opacity=float(canonical["bg_opacity"]),
-            border_color=_rgba(canonical["border_color"], (255, 255, 255, 255)),
-            border_opacity=float(canonical["border_opacity"]),
+            background_color=tuple(values["bg_color"]),
+            background_opacity=values["bg_opacity"],
+            border_color=tuple(values["border_color"]),
+            border_opacity=values["border_opacity"],
         )
+        stored = widgets.get(widget_id)
         header_fill, header_border, header_text = resolve_header_colors(
             widget_id,
-            values=values,
+            values={**stored, **values} if isinstance(stored, Mapping) else values,     # no page has them, a profile may
             defaults=canonical,
             fill=background,
             border=border,
             text=text,
         )
         return cls(
-            custom=custom,
-            font_family=str(values.get("font_family") or canonical["font_family"]),
-            font_size=bounded_int(values.get("font_size"), int(canonical["font_size"]), 8, 48),
+            custom=feed_widget_config(widget_id, stored),
+            font_family=values["font_family"],
+            font_size=values["font_size"],
             text_color=text,
-            show_background=_coerce_bool(
-                values.get("show_background", canonical["show_background"]),
-                bool(canonical["show_background"]),
-            ),
+            show_background=values["show_background"],
             background_color=background,
             background_opacity=1.0,
             border_color=border,
@@ -306,8 +271,8 @@ class FeedPresentationConfig:
             header_fill_color=header_fill,
             header_border_color=header_border,
             header_text_color=header_text,
-            preferred_width=bounded_int(values.get("preferred_width"), int(canonical["preferred_width"]), 320, 1600),
-            preferred_height=bounded_int(values.get("preferred_height"), int(canonical["preferred_height"]), 180, 1800),
+            preferred_width=values["preferred_width"],
+            preferred_height=values["preferred_height"],
             monogram_ordinal=_monogram_ordinal(widgets, widget_id),
         )
 
@@ -323,8 +288,7 @@ def feed_monogram_initial(name: str) -> str:
 
 def feed_mark(widgets: Mapping[str, object], widget_id: str, rgba: tuple[int, int, int, int]) -> str:
     """The mark in ``widget_id``'s header with these settings."""
-    raw = widgets.get(widget_id)
-    name = feed_widget_config(widget_id, raw if isinstance(raw, Mapping) else {}).name
+    name = feed_widget_config(widget_id, widgets.get(widget_id)).name
     return _vector_monogram_data_uri(feed_monogram_initial(name), rgba, _monogram_ordinal(widgets, widget_id))
 
 
@@ -333,14 +297,8 @@ def _monogram_ordinal(widgets: Mapping[str, object], widget_id: str) -> int:
 
     Only enabled, configured cards are presented, so only they can collide.
     """
-    from core.feeds.config import FEED_WIDGET_IDS
-
-    live: list[tuple[str, str]] = []
-    for slot_id in FEED_WIDGET_IDS:
-        raw = widgets.get(slot_id, {}) if isinstance(widgets, Mapping) else {}
-        config = feed_widget_config(slot_id, raw if isinstance(raw, Mapping) else {})
-        if slot_id == widget_id or (config.enabled and config.configured):
-            live.append((slot_id, feed_monogram_initial(config.name)))
+    live = [(slot_id, feed_monogram_initial(feed_widget_config(slot_id, widgets.get(slot_id)).name))
+            for slot_id in FEED_WIDGET_IDS if slot_id == widget_id or is_widget_shown(widgets, slot_id)]
     initial = next((value for slot_id, value in live if slot_id == widget_id), None)
     sharing = [slot_id for slot_id, value in live if value == initial]
     if len(sharing) < 2:

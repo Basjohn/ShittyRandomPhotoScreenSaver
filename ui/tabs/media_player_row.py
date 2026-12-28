@@ -6,13 +6,13 @@ anything."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-import webbrowser
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QVBoxLayout
 
 from core import platform_paths
 from core.media.provider_registry import iter_media_providers, normalize_provider_id, provider_supports_app_volume
+from core.windows.secure_url_launcher import LINK_OPENS_AFTER_SAVER, on_secure_desktop, open_url
 from ui.tabs.shared_styles import add_aligned_row, apply_shared_label_style
 from ui.widgets import StyledComboBox
 from ui.widgets.outlined_button import OutlinedButton
@@ -74,11 +74,13 @@ def add_player_row(page: "SpecPage", rows: QVBoxLayout, control: "Kept") -> "Fie
                       "This plugin lets MusicBee register with Windows GSMTC for\n"
                       "track info, artwork, and playback controls.")
     plugin.setCursor(Qt.CursorShape.PointingHandCursor)
-    plugin.clicked.connect(lambda: webbrowser.open(_PLUGIN_PAGE))
+    plugin.clicked.connect(lambda: later_note.setVisible(
+        open_url(_PLUGIN_PAGE, prefer_direct=True, source="media_settings") and on_secure_desktop()))
     plugin.setVisible(False)
     line.addWidget(players)
     line.addWidget(plugin)
     line.addStretch()
+    later_note = _note(rows, LINK_OPENS_AFTER_SAVER)
     browser_note = _note(rows, _words(
         "Browser MPRIS identifies a browser, not a specific website. The browser's active media session is used; browser "
         "volume affects its whole audio session.",
@@ -92,6 +94,7 @@ def add_player_row(page: "SpecPage", rows: QVBoxLayout, control: "Kept") -> "Fie
         shown = players.currentData()
         provider = normalize_provider_id(shown)
         plugin.setVisible(provider == "musicbee" and not platform_paths.IS_LINUX)
+        later_note.setVisible(False)
         browser_note.setVisible(provider == _BROWSER)
         unknown_note.setVisible(provider is None)
         if provider is None:

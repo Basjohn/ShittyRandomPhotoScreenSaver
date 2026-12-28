@@ -13,7 +13,7 @@ from tests.test_settings_live_apply_l2b import _bound, _card_properties, _chrome
 def _feed_id() -> str:
     # A NEWS category is configured without a URL (a CUSTOM slot is not admitted until it has one). The rig gives no
     # thread manager, so nothing is fetched.
-    from core.feeds.news import NEWS_WIDGET_IDS
+    from core.feeds.config import NEWS_WIDGET_IDS
     return NEWS_WIDGET_IDS[0]
 
 

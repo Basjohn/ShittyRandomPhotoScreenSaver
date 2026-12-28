@@ -17,6 +17,7 @@ from importlib import import_module
 from types import MappingProxyType
 from typing import Any, Union
 
+from core.feeds.news import NEWS_CATEGORIES, news_category, news_providers_for
 from core.gpu_load import GPU_LOAD_EXPLAINED
 from core.settings.controls import Choice, Colour, EnabledWhen, FontFamily, Range, Slider, Text, Toggle, When
 from core.settings.default_contract import frozen_canonical_default
@@ -57,7 +58,22 @@ class ByDisplay:
         return {display: one for display, one in said.items() if display and one in self.choices}
 
 
-Control = Union[Slider, Toggle, Choice, Colour, Range, FontFamily, Text, Kept, ByDisplay]
+@dataclass(frozen=True)
+class Several:
+    """Any number of ``choices``, always in their order; a name that is none of them is ignored. None at all is a choice
+    too."""
+
+    key: str
+    choices: tuple[str, ...]
+    label: str = ""
+    tooltip: str = ""
+
+    def admit(self, value: object, default: object) -> list[str]:
+        said = {str(one).strip() for one in (value if isinstance(value, (list, tuple)) else default)}
+        return [choice for choice in self.choices if choice in said]
+
+
+Control = Union[Slider, Toggle, Choice, Colour, Range, FontFamily, Text, Kept, ByDisplay, Several]
 
 
 @dataclass(frozen=True)
@@ -165,11 +181,11 @@ class Folded:
     """Rows under a heading that opens and closes. ``key``: under it the page remembers that it was open.
 
     ``while_on``: the page's sections any one of which keeps the heading on the page while it is on. Without it that is
-    the page's own section; empty: the heading always stays."""
+    the section it belongs to; empty: the heading always stays."""
 
     key: str
     title: str
-    rows: tuple[Row | Rows, ...]
+    rows: tuple[Row | Rows | Folded, ...]
     while_on: tuple[str, ...] | None = None
 
 
@@ -217,17 +233,18 @@ def _first(kind: type, rows: tuple[Row | Rows | Folded, ...]) -> Any:
 
 @dataclass(frozen=True)
 class WidgetSettings:
-    """One stored section, and the page it opens. ``switch`` turns the widget on; ``rows`` are shown while it is,
-    ``while_off`` always. ``offpage``: keys that are stored and read but have no row here (colours are the Theme
+    """One stored section, and the page it opens. ``switch`` turns the widget on (None: what cards share, nothing to turn
+    on); ``rows`` are shown while it is, ``while_off`` always. ``offpage``: keys that are stored and read but have no row here (colours are the Theme
     Studio's). ``sizes``: the keys whose place Edit takes over while the card stands where Edit put it; the first one
     carries the note that says so.
 
-    A section can stand among another one's rows: its switch and its rows are drawn there, shown whether it is on or
-    not, and it stays a section of its own. ``read``, ``keys`` and all else here are this section's alone."""
+    A section can stand among another one's rows: its switch and its rows are drawn there, and it stays a section of its
+    own. Rows without headings are shown whether it is on or not, headings go with its switch. ``read``, ``keys`` and all
+    else here are this section's alone."""
 
     widget_id: str
     title: str
-    switch: Toggle
+    switch: Toggle | None
     rows: tuple[Row | Rows | Folded, ...]
     while_off: tuple[WhileOff, ...] = ()
     offpage: tuple[Control, ...] = ()
@@ -237,7 +254,7 @@ class WidgetSettings:
     @cached_property
     def page_controls(self) -> tuple[Control, ...]:
         """The controls with a place on the page, in its order; ``Place`` is not one of them."""
-        return (self.switch, *(row.toggle for row in self.while_off), *_controls_of(self.rows))
+        return (*((self.switch,) if self.switch else ()), *(row.toggle for row in self.while_off), *_controls_of(self.rows))
 
     @cached_property
     def sections(self) -> tuple[WidgetSettings, ...]:
@@ -262,13 +279,15 @@ class WidgetSettings:
 
     @cached_property
     def keys(self) -> tuple[str, ...]:
-        """Every key the widget's section stores."""
-        return (*(control.key for control in (*self.page_controls, *self.offpage)), *PLACE_KEYS)
+        """Every key the section stores; one without a place is no card's."""
+        return (*(control.key for control in (*self.page_controls, *self.offpage)),
+                *(PLACE_KEYS if self.place or self.line else ()))
 
     @property
     def renewed_keys(self) -> frozenset[str]:
         """What the card reads when it is made. The switches and the place have owners of their own."""
-        return frozenset(self.keys) - {self.switch.key, *(row.toggle.key for row in self.while_off), *PLACE_KEYS}
+        switches = {self.switch.key} if self.switch else set()
+        return frozenset(self.keys) - {*switches, *(row.toggle.key for row in self.while_off), *PLACE_KEYS}
 
     def read(self, widgets: Mapping[str, Any]) -> dict[str, Any]:
         """The widget's values out of the ``widgets`` section, each admitted; the canonical default where there is
@@ -682,10 +701,98 @@ def reddit_card(widgets: Mapping[str, Any], widget_id: str) -> dict[str, Any]:
     return {**REDDIT.read(widgets), **WIDGET_SETTINGS[widget_id].read(widgets)}
 
 
+_CARD_SIZE_TIP = (
+    "How {what} the card is until you drag one of its sides in Edit Widget Layout. The square corners there make the "
+    "whole card larger or smaller, with everything in it, and leave this number as it is.")
+
+
+def _feed_card(widget_id: str, title: str, source: Folded, counts: str) -> WidgetSettings:
+    """One Feed card, its own feed's or a news category's: they differ in ``source`` alone. ``counts``: its key there
+    without which the card does not appear."""
+    fold = _feed_fold(widget_id)
+    return WidgetSettings(
+        widget_id,
+        title,
+        Toggle("enabled", "", f"Enable {title}"),
+        rows=(
+            source,
+            Folded(f"{fold}_content", "Content", (
+                (Choice("view_mode", "Display Type:", ("grid", "list", "compact"), labels=("Grid", "List", "Compact Headlines")),
+                 _number("item_limit", "Max Items:", 3, 40, suffix="")),
+                Checks("", (
+                    Toggle("show_images", "", "Show Locally Cached Article Images"),
+                    Toggle("show_subtitle", "", "Show Feed Subtitle",
+                           "Show the feed/publisher title as small metadata below the branded header when it differs from "
+                           "the configured name."),
+                )),
+            )),
+            Folded(f"{fold}_layout", "Layout", (
+                Place(stacks=("font_size", "preferred_width", "preferred_height", counts)),
+                Margin(_number("margin", "Margin:", 0, 300)),
+                (FontFamily("font_family", "Font"), _number("font_size", "Font Size", 8, 48)),
+                (_number("preferred_width", "Card Width:", 320, 1600, tooltip=_CARD_SIZE_TIP.format(what="wide")),
+                 _number("preferred_height", "Card Height:", 180, 1800, tooltip=_CARD_SIZE_TIP.format(what="tall"))),
+            )),
+            Folded(f"{fold}_appearance", "Appearance", (
+                (Toggle("show_background", "", "Show Card Background"), _surface_material()),
+                Slider("bg_opacity", "Background Opacity:", 0.0, 1.0, percent=True, tick=10),
+                Slider("border_opacity", "Border Opacity:", 0.0, 1.0, percent=True, tick=10),
+            )),
+        ),
+        offpage=tuple(control for control in _CARD_COLOURS if control.key in ("color", "bg_color", "border_color")),
+        sizes=("preferred_width", "preferred_height", "font_size"),
+    )
+
+
+def _feed_fold(widget_id: str) -> str:
+    """Under what the page remembers the card's heading; the ones inside it go on from there."""
+    return widget_id.removeprefix("feeds_")
+
+
+def _own_feed(number: int) -> WidgetSettings:
+    widget_id = f"feeds_custom_{number}"
+    return _feed_card(widget_id, f"Custom {number}", Folded(f"{_feed_fold(widget_id)}_source", "Source", (
+        Text("name", "Name:", tooltip="The card's header title.", longest=80, wide=True),
+        Own(Text("feed_url", "Feed URL:", "Feed or website address",
+                 "An RSS, Atom or JSON Feed address, or a website address whose feed is found automatically. Nothing is "
+                 "fetched while you type; TEST FEED checks it now.\nTwo slots with the same address share one fetch.",
+                 longest=8192, wide=True),
+            "ui.tabs.feed_rows:add_address"),
+    )), "feed_url")
+
+
+def _news_feed(widget_id: str) -> WidgetSettings:
+    publishers = tuple(provider.provider_id for provider in news_providers_for(widget_id))
+    return _feed_card(widget_id, news_category(widget_id).label, Folded(f"{_feed_fold(widget_id)}_source", "Sources", (
+        Own(Several("providers", publishers), "ui.tabs.feed_rows:add_publishers"),)), "providers")
+
+
+OWN_FEEDS = tuple(_own_feed(number) for number in range(1, 5))
+NEWS_FEEDS = tuple(_news_feed(category.widget_id) for category in NEWS_CATEGORIES)
+
+#: What all the Feed cards share. It is no card and has no switch: each card has its own.
+FEEDS = WidgetSettings(
+    "feeds",
+    "Feeds",
+    None,
+    rows=(
+        _number("refresh_minutes", "Refresh:", 5, 24 * 60, suffix=" min",
+                tooltip="How often every enabled Feeds card checks its sources. All sources are checked together in one "
+                        "pass; an unchanged feed costs one small conditional request. A failing source waits out its own "
+                        "backoff instead."),
+        *(Folded(key, title, (Note(words, wraps=True), *(Folded(_feed_fold(card.widget_id), card.title, (card,)) for card in cards)))
+          for key, title, words, cards in (
+              ("news", "News", "Built-in news categories from official publisher feeds that need no account.", NEWS_FEEDS),
+              ("custom", "Custom", "Up to four custom feeds, each an RSS, Atom or JSON Feed address or a website address whose "
+                                   "feed is found automatically.", OWN_FEEDS))),
+    ),
+)
+
+
 WIDGET_SETTINGS: Mapping[str, WidgetSettings] = MappingProxyType(
-    {section.widget_id: section for page in (CLOCK, MEDIA, REDDIT, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER)
+    {section.widget_id: section for page in (CLOCK, FEEDS, MEDIA, REDDIT, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER)
      for section in page.sections})
 
-__all__ = ["ByDisplay", "CLOCK", "Checks", "Control", "Explained", "Folded", "Kept", "Line", "MEDIA", "Margin", "Note", "Own", "PLACE_KEYS",
-           "Place", "REDDIT", "REDDIT2", "Row", "Rows", "Strength", "SYSTEM_AUDIO_OSD", "SYSTEM_STATS",
+__all__ = ["ByDisplay", "CLOCK", "Checks", "Control", "Explained", "FEEDS", "Folded", "Kept", "Line", "MEDIA", "Margin",
+           "NEWS_FEEDS", "Note", "OWN_FEEDS", "Own", "PLACE_KEYS", "Place", "REDDIT", "REDDIT2", "Row", "Rows", "Several", "Strength", "SYSTEM_AUDIO_OSD", "SYSTEM_STATS",
            "WEATHER", "WIDGET_SETTINGS", "WhileOff", "WidgetSettings", "reddit_card"]

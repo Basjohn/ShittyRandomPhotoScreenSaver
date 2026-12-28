@@ -24,8 +24,8 @@ from tools import showcase_text  # noqa: E402
 
 def wanted(widgets: Mapping[str, Any], also: Collection[str] = ()) -> list:
     """The feeds to read: (``FeedSourceSpec``) of every selected publisher of a kind that may be shown."""
-    from core.feeds.config import CustomFeedConfig
-    from core.feeds.news import NEWS_CATEGORIES, NewsFeedConfig
+    from core.feeds.config import CustomFeedConfig, NewsFeedConfig
+    from core.feeds.news import NEWS_CATEGORIES
 
     specs = [provider.source_spec() for category in NEWS_CATEGORIES
              if category.category in showcase_text.FIT_NEWS or category.widget_id in also

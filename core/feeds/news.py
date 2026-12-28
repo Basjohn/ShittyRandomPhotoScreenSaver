@@ -17,15 +17,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit, urlunsplit
 
-from core.settings.default_contract import require_canonical_default
-
 from .models import (
     FeedDocument,
     FeedHealth,
     FeedRefreshResult,
     FeedSnapshot,
     FeedSourceSpec,
-    FeedViewMode,
 )
 
 
@@ -66,8 +63,6 @@ NEWS_CATEGORIES: tuple[NewsCategory, ...] = (
     NewsCategory("feeds_news_tech", "tech", "Tech News"),
     NewsCategory("feeds_news_anime", "anime", "Anime News"),
 )
-
-NEWS_WIDGET_IDS: tuple[str, ...] = tuple(category.widget_id for category in NEWS_CATEGORIES)
 
 
 @dataclass(frozen=True)
@@ -323,7 +318,6 @@ def _catalog_providers() -> tuple[NewsProvider, ...]:
 NEWS_PROVIDERS: tuple[NewsProvider, ...] = _catalog_providers()
 
 _CATEGORY_BY_WIDGET = {category.widget_id: category for category in NEWS_CATEGORIES}
-_VALID_VIEW_MODES = frozenset({"list", "grid", "compact"})
 
 # Merged stories kept per card; the card's own item limit (at most 40) then
 # projects the visible rows.
@@ -340,77 +334,6 @@ def news_category(widget_id: str) -> NewsCategory:
 def news_providers_for(widget_id: str) -> tuple[NewsProvider, ...]:
     category = news_category(widget_id).category
     return tuple(provider for provider in NEWS_PROVIDERS if provider.category == category)
-
-
-def _coerce_bool(raw: object, default: bool) -> bool:
-    if isinstance(raw, bool):
-        return raw
-    if isinstance(raw, str):
-        normalized = raw.strip().casefold()
-        if normalized in {"true", "1", "yes", "on"}:
-            return True
-        if normalized in {"false", "0", "no", "off"}:
-            return False
-        return bool(default)
-    if raw is None:
-        return bool(default)
-    return bool(raw)
-
-
-def _bounded_int(raw: object, default: object, low: int, high: int) -> int:
-    try:
-        value = int(raw)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        value = int(default)  # type: ignore[arg-type]
-    return max(low, min(high, value))
-
-
-@dataclass(frozen=True)
-class NewsFeedConfig:
-    """Headless settings of one NEWS card; field-compatible with CUSTOM where shared."""
-
-    widget_id: str
-    category: str
-    enabled: bool
-    name: str
-    providers: tuple[NewsProvider, ...]
-    view_mode: FeedViewMode
-    item_limit: int
-    show_images: bool
-    show_subtitle: bool
-
-    @classmethod
-    def from_mapping(cls, widget_id: str, value: Mapping[str, object] | None) -> "NewsFeedConfig":
-        category = news_category(widget_id)
-        defaults = require_canonical_default(f"widgets.{widget_id}")
-        if not isinstance(defaults, Mapping):
-            raise TypeError(f"canonical widgets.{widget_id} default must be a mapping")
-        raw = value if isinstance(value, Mapping) else {}
-        available = news_providers_for(widget_id)
-        selected_raw = raw.get("providers", defaults["providers"])
-        if not isinstance(selected_raw, (list, tuple)):
-            selected_raw = defaults["providers"]
-        selected = {str(entry).strip() for entry in selected_raw}
-        view = str(raw.get("view_mode", defaults["view_mode"]) or defaults["view_mode"]).strip().casefold()
-        if view not in _VALID_VIEW_MODES:
-            view = str(defaults["view_mode"]).casefold()
-        return cls(
-            widget_id=widget_id,
-            category=category.category,
-            enabled=_coerce_bool(raw.get("enabled", defaults["enabled"]), bool(defaults["enabled"])),
-            name=category.label,
-            # Catalog order, not stored order; a withdrawn provider ID is ignored.
-            providers=tuple(provider for provider in available if provider.provider_id in selected),
-            view_mode=view,  # type: ignore[arg-type]
-            item_limit=_bounded_int(raw.get("item_limit"), defaults["item_limit"], 3, 40),
-            show_images=_coerce_bool(raw.get("show_images", defaults["show_images"]), bool(defaults["show_images"])),
-            show_subtitle=_coerce_bool(
-                raw.get("show_subtitle", defaults["show_subtitle"]), bool(defaults["show_subtitle"])),
-        )
-
-    @property
-    def configured(self) -> bool:
-        return bool(self.providers)
 
 
 def _canonical_story_url(url: str) -> str:
@@ -514,9 +437,7 @@ __all__ = [
     "NEWS_CATEGORIES",
     "NEWS_MERGED_ITEM_CAP",
     "NEWS_PROVIDERS",
-    "NEWS_WIDGET_IDS",
     "NewsCategory",
-    "NewsFeedConfig",
     "NewsProvider",
     "merge_news_results",
     "news_category",

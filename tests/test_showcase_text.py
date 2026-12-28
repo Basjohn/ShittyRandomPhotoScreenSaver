@@ -178,7 +178,7 @@ def test_a_card_of_one_publisher_goes_to_one_without_adverts(cache):
 def test_a_card_reads_its_share_as_the_app_would(cache, tmp_path):
     """The dealt files and settings, through the app's own configs, cache and restored pictures."""
     from core.feeds.config import CustomFeedConfig
-    from core.feeds.news import NewsFeedConfig
+    from core.feeds.config import NewsFeedConfig
 
     share = showcase_text.Dealer(showcase_text.Stock([cache], {}), now=NOW).deal(
         0, {_card("gaming"): (FULL, "grid"), "feeds_custom_1": (FULL, "list"), "reddit": (FULL, "list")})
