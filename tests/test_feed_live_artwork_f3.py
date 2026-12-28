@@ -276,7 +276,7 @@ def test_a_news_card_warms_art_only_for_the_rows_it_merges(tmp_path, monkeypatch
     has answered, and a publisher whose share grows is warmed then (an event).
     Each warm still adds at most MAX_IMAGES_PER_WARM new images per source."""
     from core.feeds import artwork_transport
-    from core.feeds.news import NewsFeedConfig
+    from core.feeds.config import NewsFeedConfig
     from core.settings import storage_paths
     from widgets.feed_runtime import NewsRuntimeConfig, NewsRuntimeService
 

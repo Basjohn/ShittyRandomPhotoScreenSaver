@@ -6,7 +6,6 @@ from core.settings.default_contract import require_canonical_default
 from core.settings.widget_family_catalog import get_widget_family_descriptor
 from rendering.widget_descriptors import (
     get_widget_runtime_descriptor,
-    get_widget_settings_section_descriptor,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,37 +61,6 @@ def test_every_feed_card_runs_the_same_runtime_descriptor():
         ) == first
 
 
-def test_feeds_settings_section_is_lazy_descriptor_owned_for_every_feed_card():
-    from core.feeds.config import FEED_WIDGET_IDS
-
-    descriptor = get_widget_settings_section_descriptor("feeds")
-    assert descriptor is not None
-    assert descriptor.builder_module == "ui.tabs.widgets_tab_feeds"
-    assert descriptor.persisted_widget_keys == ("feeds",) + FEED_WIDGET_IDS
-
-
-def test_feed_subtitle_toggle_has_canonical_boolean_default_for_every_custom_slot():
-    from core.feeds.config import FEED_WIDGET_IDS
-
-    for widget_id in (item for item in FEED_WIDGET_IDS if item.startswith("feeds_custom_")):
-        assert isinstance(
-            require_canonical_default(f"widgets.{widget_id}.show_subtitle"),
-            bool,
-        )
-    settings = _text("ui/tabs/widgets_tab_feeds.py")
-    assert 'QCheckBox("Show Feed Subtitle")' in settings
-    assert '"show_subtitle": bool(_control(tab, widget_id, "show_subtitle").isChecked())' in settings
-
-
-def test_settings_feed_probe_is_explicit_and_never_bound_to_url_typing():
-    source = _text("ui/tabs/widgets_tab_feeds.py")
-    assert "lambda _checked=False, n=slot: _test_feed(tab, n)" in source
-    assert "url.textChanged.connect" not in source
-    assert "url.editingFinished.connect(tab._save_settings)" in source
-    assert "probe_feed_url(url)" in source
-    assert "Shiboken.isValid(owner)" in source
-
-
 def test_feed_qml_never_loads_remote_images_or_owns_network_cadence():
     qml = _text("rendering/quick/qml/FeedPresentation.qml")
     assert "Timer {" not in qml
@@ -112,16 +80,6 @@ def test_feed_external_actions_are_http_pages_and_validated_magnets_only():
         assert not admitted_link(refused), refused
     helper = _text("helpers/reddit_helper_worker.py")
     assert "admitted_magnet_uri(url)" in helper
-
-
-def test_f3_exposes_image_control_with_persisted_settings_and_local_only_rendering():
-    settings = _text("ui/tabs/widgets_tab_feeds.py")
-    assert '"show_images": bool(_control(tab, widget_id, "show_images").isChecked())' in settings
-    assert '_control(tab, widget_id, "show_images").setChecked(tab._config_bool(' in settings
-    assert '"show_subtitle": bool(_control(tab, widget_id, "show_subtitle").isChecked())' in settings
-    assert '_control(tab, widget_id, "show_subtitle").setChecked(tab._config_bool(' in settings
-    qml = _text("rendering/quick/qml/FeedPresentation.qml")
-    assert 'source: parent.visible ? gridCard.feedImageSource : ""' in qml
 
 
 def test_legacy_rss_background_log_redacts_feed_query_tokens():

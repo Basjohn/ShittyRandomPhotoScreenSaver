@@ -11,7 +11,7 @@ from core.media.provider_registry import iter_media_providers
 from core.settings.controls import Choice, Colour, FontFamily, Range, Slider, Text, Toggle
 from core.settings.default_contract import require_canonical_default
 from core.settings.widget_settings import (
-    CLOCK, MEDIA, PLACE_KEYS, REDDIT, REDDIT2, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, Folded,
+    CLOCK, FEEDS, MEDIA, NEWS_FEEDS, OWN_FEEDS, PLACE_KEYS, REDDIT, REDDIT2, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, Folded, Several,
 )
 from rendering.widget_descriptors import (
     CUSTOM_POSITION_OPTION_LABEL, get_widget_family_descriptors, get_widget_position_option_labels,
@@ -19,7 +19,9 @@ from rendering.widget_descriptors import (
 from ui.tabs.spec_page import SpecPage
 from ui.tabs.widgets_tab import WidgetsTab
 
-SPECS = list(WIDGET_SETTINGS.values())
+#: All of them, but of the Feed cards, which one function makes, one of each kind.
+SPECS = [spec for spec in WIDGET_SETTINGS.values() if spec not in (*OWN_FEEDS[1:], *NEWS_FEEDS[1:])]
+SWITCHED = [spec for spec in SPECS if spec.switch]              # what the Feed cards share has nothing to turn on
 #: Those with a page: Clocks 2 and 3 stand among the first clock's rows.
 PAGES = [spec for spec in SPECS if not any(spec in page.sections[1:] for page in SPECS)]
 ROWS = [(spec, control) for spec in SPECS for control in spec.page_controls]
@@ -36,6 +38,8 @@ def _another(control, value):
         return "Consolas" if value != "Consolas" else "Arial"
     if isinstance(control, Colour):
         return [10, 20, 30, 40] if value != [10, 20, 30, 40] else [9, 9, 9, 9]
+    if isinstance(control, Several):
+        return list(control.choices[:2] if value != list(control.choices[:2]) else control.choices[1:3])
     if isinstance(control, Text):
         return "Lima" if value != "Lima" else "Oslo"
     if control.key == "timezone":
@@ -114,7 +118,7 @@ def test_a_row_stores_its_one_key_and_shows_what_is_stored(tab, store, spec, con
     assert field.said() == control.admit(first, first) and page.changed == {}
 
 
-@pytest.mark.parametrize("spec", PAGES, ids=lambda spec: spec.widget_id)
+@pytest.mark.parametrize("spec", [spec for spec in SWITCHED if spec in PAGES or spec in FEEDS.sections], ids=lambda spec: spec.widget_id)
 def test_the_rows_are_there_while_the_widget_is_on(tab, store, spec):
     page = _page(tab, spec)
     switch = getattr(tab, spec.control_attr(spec.switch.key))
@@ -166,7 +170,7 @@ def test_a_refused_revert_gives_back_the_dropped_change(tab, store):
     assert store.get(key) is not before
 
 
-@pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.widget_id)
+@pytest.mark.parametrize("spec", SWITCHED, ids=lambda spec: spec.widget_id)
 def test_an_accepted_revert_leaves_nothing_owed(tab, store, spec):
     page, key = _page(tab, spec), f"widgets.{spec.widget_id}.{spec.switch.key}"
     before = store.get(key)
@@ -198,10 +202,10 @@ def test_the_sizes_are_edits_while_the_card_stands_where_edit_put_it(tab, spec):
     for label, enabled in ((free, True), (CUSTOM_POSITION_OPTION_LABEL, False), (free, True)):
         place.show(label)
         tab._refresh_custom_resize_lock_state()             # before it is stored: the place on the page counts
-        assert [box.isEnabledTo(page.widget) for box in sizes] == [enabled] * len(sizes)
+        assert [box.isEnabledTo(page._rows) for box in sizes] == [enabled] * len(sizes)
 
 
-@pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.widget_id)
+@pytest.mark.parametrize("spec", SWITCHED, ids=lambda spec: spec.widget_id)
 def test_the_display_can_be_any_and_its_control_is_known_to_who_assigns_it(tab, store, spec):
     combo = getattr(tab, f"{spec.widget_id}_monitor_combo")
     assert [combo.itemText(row) for row in range(combo.count())] == ["ALL", "1", "2", "3"]
@@ -252,7 +256,7 @@ def test_a_page_that_went_with_its_family_owes_nothing_and_stands_anew(store):
         tab.deleteLater()
 
 
-FOLDS = [(spec, row) for spec in SPECS for row in spec.rows if isinstance(row, Folded)]
+FOLDS = [(spec, row) for spec in PAGES for row in spec.rows if isinstance(row, Folded)]
 
 
 @pytest.mark.parametrize("spec, fold", FOLDS, ids=[f"{spec.widget_id}.{fold.key}" for spec, fold in FOLDS])
@@ -260,7 +264,7 @@ def test_an_open_heading_is_open_again_when_the_page_is_made_anew(store, spec, f
     tab = WidgetsTab(store, lazy_sections=True, initial_view_state={"subtab_id": spec.widget_id})
 
     def headings():
-        return {button.text(): button for button in _page(tab, spec)._rows.findChildren(QToolButton) if button.isCheckable()}
+        return {button.text(): button for button in _page(tab, spec).widget.findChildren(QToolButton) if button.isCheckable()}
 
     try:
         assert not any(button.isChecked() for button in headings().values())
@@ -272,7 +276,7 @@ def test_an_open_heading_is_open_again_when_the_page_is_made_anew(store, spec, f
         tab.deleteLater()
 
 
-@pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.widget_id)
+@pytest.mark.parametrize("spec", WIDGET_SETTINGS.values(), ids=lambda spec: spec.widget_id)
 def test_anything_a_file_can_hold_is_read_as_a_value_of_its_kind(spec):
     good = spec.read({})
     assert good == {key: value for key, value in require_canonical_default(f"widgets.{spec.widget_id}").items()
@@ -311,8 +315,9 @@ def test_the_close_of_settings_renews_the_card_for_what_it_reads(spec):
     others = {row.toggle.key for row in spec.while_off}                       # a switch that is not the card's own
     live = FAMILY_LEAVES | FAMILY_RUNTIME_LEAVES.get(spec.widget_id, frozenset())      # a running card takes these
     live = live if spec.widget_id in FAMILY_INSTANCES else frozenset()
-    groups = {key: FAMILY if key in live else RENEWED_FAMILY_READ for key in spec.read({}) if key not in others} | dict.fromkeys(PLACE_KEYS, GEOMETRY)
-    assert {key: table[key] for key in spec.keys if key not in others} == groups | {spec.switch.key: FAMILY_PRESENCE}
+    groups = {key: FAMILY if key in live else RENEWED_FAMILY_READ for key in spec.read({}) if key not in others}
+    groups |= (dict.fromkeys(PLACE_KEYS, GEOMETRY) | {spec.switch.key: FAMILY_PRESENCE}) if spec.switch else {}
+    assert {key: table[key] for key in spec.keys if key not in others} == groups
     assert all(table[key] != RENEWED_FAMILY_READ for key in others)           # each has an owner that applies it
 
 
@@ -355,11 +360,11 @@ def test_a_key_that_changes_the_cards_size_is_named_as_one(tab, monkeypatch, spe
     from ui.widget_stack_predictor import build_widget_estimates
 
     monkeypatch.setattr("core.gpu_load.driver_present", lambda: True)
-    plain = {**spec.read({}), "position": "Top Left", "monitor": "ALL",
+    plain = {**spec.read({}), "position": "Top Left", "monitor": "ALL", "feed_url": "https://example.invalid/rss",
              **{control.key: True for control in spec.page_controls if isinstance(control, Toggle)}}
 
     def size(values):
-        cards = build_widget_estimates({spec.widget_id: values}, defaults=tab._widget_defaults)
+        cards = build_widget_estimates({spec.widget_id: values, "family_activation": {"feeds": True}}, defaults=tab._widget_defaults)
         return [(card.widget_type, card.estimated_width, card.estimated_height) for card in cards]
 
     small = {**plain, **{control.key: control.low for control in spec.page_controls if isinstance(control, Slider)}}
@@ -367,7 +372,8 @@ def test_a_key_that_changes_the_cards_size_is_named_as_one(tab, monkeypatch, spe
     none = {control.key: False for control in spec.page_controls if isinstance(control, Toggle) and control is not spec.switch}
     moving = {control.key for beside in (plain, small, {**small, **choices}, {**plain, **choices, **none})
               for control in spec.page_controls
-              for value in ((control.low, control.high) if isinstance(control, Slider) else (_another(control, beside[control.key]),))
+              for value in ((control.low, control.high) if isinstance(control, Slider) else ([],) if isinstance(control, Several)
+                            else (_another(control, beside[control.key]),))
               if size({**beside, control.key: value}) != size(beside)}
     assert moving == spec.stack_keys - set(PLACE_KEYS)
 

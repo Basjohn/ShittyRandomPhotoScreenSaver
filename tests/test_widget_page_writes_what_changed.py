@@ -55,7 +55,7 @@ def test_looking_at_every_page_writes_nothing(tab, written):
     ("clock_show_seconds", "widgets.clock.show_seconds"), ("clock2_enabled", "widgets.clock2.enabled"),
     ("weather_show_forecast", "widgets.weather.show_forecast"), ("media_show_album", "widgets.media.show_album"),
     ("reddit_show_separators", "widgets.reddit.show_separators"), ("gmail_group_threads", "widgets.gmail.group_threads"),
-    ("feeds_custom1_show_images", "widgets.feeds_custom_1.show_images"),
+    ("feeds_custom_1_show_images", "widgets.feeds_custom_1.show_images"),
     ("steam_show_connection_info_icon", "widgets.steam.show_connection_info_icon"),
     ("system_stats_show_uptime", "widgets.system_stats.show_uptime"),
     ("system_audio_osd_enabled", "widgets.system_audio_osd.enabled"),
