@@ -144,9 +144,10 @@ below.
      - [ ] Then the small ones, Gmail and Steam last. Each deletes its page file and its lines in
        `engine/settings_live_apply.py`. What they still need of the spec, each with the first page that has it: more
        than one stored section on a page (Clock, Reddit, Steam, Feeds), a line of text (Weather's place, a subreddit, a
-       feed), and buttons (Gmail's sign-in, Steam's account). The surface material's list and its tooltip stand twice,
-       in the spec and in the shared row, until every page has moved. With the last one go `ui/tabs/page_values.py` and
-       the loader and saver fields of `WidgetSettingsSectionDescriptor`.
+       feed's name and address, Gmail's label), and buttons (Clock's Auto-Detect, a feed's Test, the accounts and
+       dialogs of Gmail and Steam). The surface material's list and its tooltip stand twice, in the spec and in the
+       shared row, until every page has moved. With the last one go `ui/tabs/page_values.py` and the loader and saver
+       fields of `WidgetSettingsSectionDescriptor`.
   4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes
      `controls.py`'s.
 
