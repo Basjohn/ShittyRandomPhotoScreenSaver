@@ -186,13 +186,14 @@ TEST(sbr_where_two_sides_lie_is_read_as_it_was_written)
             CHECK(is.moments == 1 && is.steps[0] == 32 && std::all_of(is.left[0], is.left[0] + 64, [](double left) { return left == 0.5; }));
             CHECK(alone.read(part, must.bits, is));
             CHECK_SAME(reader.places().moments, is.moments);
+            CHECK_SAME(size_t(is.moments), must.borders.size());
             if (must.bands == 0) {
                 ++without;
-                CHECK(is.moments == 1 && is.steps[0] == 32 && is.left[0][0] == 0.5 && is.left[0][63] == 0.5);
+                CHECK(std::equal(must.borders.begin(), must.borders.end(), is.steps));
+                CHECK(std::all_of(is.left[0], is.left[is.moments], [](double left) { return left == 0.5; }));
                 continue;
             }
             ++forms[must.bands == 10 ? 0 : must.bands == 20 ? 1 : 2][must.most == 15], still += is.moments == 0;
-            CHECK_SAME(size_t(is.moments), must.borders.size());
             for (size_t e = 0; e < must.borders.size(); ++e) {
                 CHECK_SAME(int(is.steps[e]), must.borders[e]);
                 for (int k = 0; k < 64; ++k) {
@@ -212,6 +213,92 @@ TEST(sbr_where_two_sides_lie_is_read_as_it_was_written)
     for (const auto &form : forms)
         CHECK(form[0] > 50 && form[1] > 50);
     CHECK(still > 50 && without > 50);
+}
+
+// What the file says by leaving it out, and what stays of the last levels under another header, word by word. FFmpeg's, Windows' and libxaac's
+// decoders were asked (07_HE_AAC.md, "What step 8 found"): the formulas above were written with the same idea of it as the core.
+TEST(sbr_places_without_levels_and_levels_of_another_kind)
+{
+    struct Set {
+        bool inTime;
+        std::vector<int> off; // the differences
+    };
+    SbrPlacesReader reader;
+    SbrPlaces is;
+    int kind = -1;
+    // `header`: -2 none, -1 one that says that there are no levels, else their kind. `code`: how many sets; `borders`: where they are told.
+    const auto say = [&](int header, int code, const std::vector<int> &borders, const std::vector<Set> &sets) {
+        BitWriter part;
+        part.put(header != -2, 1);
+        if (header != -2) {
+            kind = header;
+            part.put(header >= 0, 1);
+            if (header >= 0)
+                part.put(uint64_t(header), 3);
+            part.put(0, 2);
+        }
+        part.put(!borders.empty(), 1), part.put(uint64_t(code), 2);
+        for (const int border : borders)
+            part.put(uint64_t(border - 1), 5);
+        for (const Set &set : sets) {
+            part.put(set.inTime, 1);
+            for (const int off : set.off) {
+                std::string way;
+                CHECK(wayTo(kPlaceBooks[kind >= 3][set.inTime], 0, off + 2 * kPlaceMost[kind >= 3], way));
+                for (const char bit : way)
+                    part.put(bit == '1', 1);
+            }
+        }
+        CHECK(reader.read({ part.bytes.data(), part.bytes.size() }, part.count(), is));
+    };
+    const auto alike = [](int bands, int off) { return std::vector<int>(size_t(bands), off); };
+    const auto halves = [&](int bands, int step) { // so many steps to the left, and from the middle band on as many to the right
+        std::vector<int> off = alike(bands, 0);
+        off[0] = step, off[size_t(bands / 2)] = -2 * step;
+        return std::vector<Set> { { false, off } };
+    };
+    const auto lies = [&](int band, double decibels) { return near(is.left[is.moments - 1][band], 1 / (1 + std::pow(10, -decibels / 10))); };
+    const auto inTheMiddleFrom = [&](const std::vector<int> &steps) {
+        return is.moments == steps.size() && std::equal(steps.begin(), steps.end(), is.steps)
+            && std::all_of(is.left[0], is.left[is.moments], [](double left) { return left == 0.5; });
+    };
+    // The middle is reached with the first set, though it has nothing in it, and at the packet's end where there is none.
+    say(1, 1, {}, halves(20, 3));
+    CHECK(lies(0, 7) && lies(63, -7));
+    say(-1, 2, {}, {});
+    CHECK(inTheMiddleFrom({ 16, 32 }));
+    say(1, 1, {}, halves(20, 3));
+    say(-1, 1, { 4, 9 }, {});
+    CHECK(inTheMiddleFrom({ 4, 9 }));
+    say(-2, 0, {}, {});
+    CHECK(inTheMiddleFrom({ 32 }));
+    // From there a difference counts, also behind a lost packet, for all is known again.
+    reader.miss();
+    say(-2, 0, {}, {});
+    CHECK(inTheMiddleFrom({ 32 }));
+    say(1, 1, {}, { { true, alike(20, 2) } });
+    CHECK(lies(0, 4) && lies(63, 4));
+
+    // Of more or fewer bands the old steps go on. Ten are two of twenty each.
+    say(0, 1, {}, halves(10, 3)), say(1, 1, {}, { { true, alike(20, 1) } });
+    CHECK(lies(0, 10) && lies(3, 10) && lies(6, -4) && lies(63, -4));
+    say(1, 1, {}, halves(20, 3)), say(0, 1, {}, { { true, alike(10, 1) } });
+    CHECK(lies(0, 10) && lies(3, 10) && lies(6, -4) && lies(63, -4));
+    // 34 are other bands, but their steps go on by their number; one behind the last of twenty lies in the middle.
+    say(2, 1, {}, halves(34, 3)), say(1, 1, {}, { { true, alike(20, 0) } });
+    CHECK(lies(0, 7) && lies(14, 7) && lies(18, -7) && lies(63, -7));
+    say(2, 1, {}, { { true, alike(34, 0) } });
+    CHECK(lies(5, 7) && lies(6, -7) && lies(8, -7) && lies(9, 0) && lies(63, 0));
+    say(2, 1, {}, halves(34, 3)), say(0, 1, {}, { { true, alike(10, 0) } });
+    CHECK(lies(0, 7) && lies(22, 7) && lies(23, -7) && lies(63, -7));
+    // So do those of another size.
+    say(4, 1, {}, halves(20, 3));
+    CHECK(lies(0, 6) && lies(63, -6));
+    say(1, 1, {}, { { true, alike(20, 1) } });
+    CHECK(lies(0, 10) && lies(63, -4));
+    // And where the other header says nothing new, the sound stays where it is.
+    say(4, 0, {}, {});
+    CHECK(is.moments == 0);
 }
 
 // Damage may say anything. Places stay places, moments stay in order, and the two sides have the one channel's power together at every

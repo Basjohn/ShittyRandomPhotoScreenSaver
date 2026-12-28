@@ -44,7 +44,9 @@ private:
 
     SbrPlacesHeader header_;
     bool told_ = false, known_ = true;
-    int8_t before_[34] = {}; // the levels that a difference in time is told to: 0 where there were none of this kind
+    // The levels that a difference in time is told to. They outlive a header with more or fewer bands or finer steps: ten levels are two of
+    // twenty each, and a band that was not told before lies in the middle.
+    int8_t before_[34] = {};
 };
 
 // Makes the two sides. Together they always have the power of the one channel.

@@ -249,8 +249,8 @@ struct DrawnSide {
     std::vector<std::vector<double>> EOrig, QOrig;
 };
 struct DrawnPlaces { // where one channel lies between two sides, the standard's ps_data()
-    int bands = 0, most = 0;           // how many have a level, 0: none; and how many steps there are on each side of the middle
-    std::vector<int> borders;          // up to which slot each envelope goes
+    int bands = 0, most = 0;           // how many have a level, 0: none, and all is in the middle; and how many steps there are on each side of it
+    std::vector<int> borders;          // up to which slot each envelope goes. Of a packet without levels and envelopes: its end
     std::vector<std::vector<int>> iid; // the levels of each, as steps
     std::vector<uint8_t> bytes;        // as it was written
     size_t bits = 0;
@@ -274,6 +274,26 @@ inline uint32_t checksum(const std::vector<uint8_t> &bytes, uint64_t from, uint6
     }
     return sum;
 }
+
+// The levels that a difference in time is told to. They stay, as steps, under a header with more or fewer bands or finer steps: ten bands are two of
+// twenty each, and one that was not told before lies in the middle.
+struct LastLevels {
+    std::vector<int> steps = std::vector<int>(34);
+
+    std::vector<int> of(int bands) const
+    {
+        std::vector<int> all;
+        for (int b = 0; b < bands; ++b)
+            all.push_back(steps[size_t(bands == 10 ? 2 * b : b)]);
+        return all;
+    }
+    void tell(const std::vector<int> &levels) // none: the middle
+    {
+        const size_t wide = levels.size() == 10 ? 2 : 1;
+        for (size_t b = 0; b < steps.size(); ++b)
+            steps[b] = b / wide < levels.size() ? levels[b / wide] : 0;
+    }
+};
 
 // Which of the file's bands lie in band k of the filterbank, by the standard's tables for 20 and 34 of them.
 inline std::vector<int> placesIn(int k, int bands)
@@ -313,7 +333,8 @@ struct UpperTools {
     int second = INT_MAX; // from this packet on each one can make two channels of one: HE-AAC v2
     // Two sides as every decoder must play them, or -1: they differ in nothing but how loud they are, a level that changes does so from
     // one slot to the next, and the file's bands inside one of the filterbank have one level; if there are 34, all inside its lowest six,
-    // because the format cuts the lowest five into pieces that reach over into the next one. The number is that of the bands' division.
+    // because the format cuts the lowest five into pieces that reach over into the next one. The number is that of the bands' division. Now and then
+    // a header says that there are no levels.
     int sudden = -1;
 };
 
@@ -348,7 +369,7 @@ private:
         DrawnUpper now;
         if (tools_.gaps && !division_.fHigh.empty() && random_.below(6) == 0) { // the next levels cannot be told as differences to these
             before_[0] = before_[1] = {}, late_[0] = late_[1] = 0;
-            iidBefore_.clear(), iidLost_ = true;
+            iidLost_ = true;
             return now;
         }
         now.there = true;
@@ -433,13 +454,13 @@ private:
         static constexpr int kBands[] = { 10, 20, 34 };
         DrawnPlaces now;
         BitWriter out;
-        const bool told = !placesTold_ || (!tools_.rare && below(5) == 0);
+        const bool told = !placesTold_ || (!tools_.rare && below(tools_.sudden >= 0 && iidMode_ < 0 ? 2 : 5) == 0);
         out.put(told, 1);
-        bool other = false; // levels of another kind than before, or the first ones: a difference in time is one to 0
+        bool other = false; // levels of another kind than before, or the first ones
         if (told) {
-            const int iid = tools_.sudden >= 0 ? tools_.sudden : below(8) ? below(6) : -1, icc = tools_.sudden >= 0 ? iid : below(4) ? below(6) : -1;
-            if ((other = iid != iidMode_))
-                iidBefore_.assign(iidLost_ ? 0 : 34, 0);
+            const bool none = tools_.sudden >= 0 ? placesTold_ && below(3) == 0 : below(8) == 0;
+            const int iid = none ? -1 : tools_.sudden >= 0 ? tools_.sudden : below(6), icc = tools_.sudden >= 0 ? tools_.sudden : below(4) ? below(6) : -1;
+            other = iid != iidMode_;
             if (icc != iccMode_)
                 iccBefore_.clear();
             iidMode_ = iid, iccMode_ = icc, placesMore_ = tools_.sudden < 0 && below(3) == 0, placesTold_ = true;
@@ -465,17 +486,21 @@ private:
                 }
                 return levels;
             };
-            if (other) {
+            if (iidMode_ < 0) { // the way to the middle has one slot, and from then on it does not matter
+                free = free || other;
+                if (other)
+                    code = below(4), now.borders = { 1 };
+            } else if (other) {
                 free = true, code = 0, now.borders = { 1 }, wanted = { drawn() };
             } else if (free) {
                 code = code < 2 ? 1 : 3;
                 const int first = 1 + below(28), second = first + 2 + below(30 - first);
                 const std::vector<int> levels = drawn();
-                now.borders = { first, first + 1 }, wanted = { iidBefore_, levels };
+                now.borders = { first, first + 1 }, wanted = { iidLast_.of(int(levels.size())), levels };
                 if (code == 3)
                     now.borders.insert(now.borders.end(), { second, second + 1 }), wanted.insert(wanted.end(), { levels, drawn() });
             } else {
-                wanted.assign(4, iidBefore_);
+                wanted.assign(4, iidLast_.of(kBands[iidMode_ % 3]));
             }
         }
         const int envelopes = free ? code + 1 : (1 << code) / 2;
@@ -504,9 +529,17 @@ private:
         };
         if (iidMode_ >= 0) {
             now.bands = kBands[iidMode_ % 3], now.most = kPlaceMost[iidMode_ >= 3];
-            for (int e = 0; e < envelopes; ++e)
-                put(iidBefore_, now.bands, -now.most, now.most, wanted.empty() ? std::vector<int>() : wanted[size_t(e)], kPlaceBooks[iidMode_ >= 3]),
-                    now.iid.push_back(iidBefore_), iidLost_ = false;
+            for (int e = 0; e < envelopes; ++e) {
+                std::vector<int> levels = iidLost_ ? std::vector<int>() : iidLast_.of(now.bands);
+                if (std::any_of(levels.begin(), levels.end(), [&](int one) { return std::abs(one) > now.most; }))
+                    levels.clear(); // finer steps went further than these, and the book does not reach back from there
+                put(levels, now.bands, -now.most, now.most, wanted.empty() ? std::vector<int>() : wanted[size_t(e)], kPlaceBooks[iidMode_ >= 3]);
+                now.iid.push_back(levels), iidLast_.tell(levels), iidLost_ = false;
+            }
+        } else {
+            if (envelopes == 0)
+                now.borders = { 32 };
+            iidLast_.tell({}), iidLost_ = false;
         }
         for (int e = 0; iccMode_ >= 0 && e < envelopes; ++e)
             put(iccBefore_, kBands[iccMode_ % 3], 0, 7, std::vector<int>(tools_.sudden < 0 ? 0 : 34), kLikenessBooks);
@@ -780,7 +813,8 @@ private:
     Before before_[2];
     int iidMode_ = -1, iccMode_ = -1; // of the two sides
     bool placesTold_ = false, placesMore_ = false, iidLost_ = false;
-    std::vector<int> iidBefore_, iccBefore_;
+    LastLevels iidLast_;
+    std::vector<int> iccBefore_;
 };
 
 // ---- What rounding does ----
@@ -1034,8 +1068,10 @@ inline std::vector<std::vector<double>> placed(const Slots &X, const std::vector
         std::vector<int> borders;
         std::vector<std::vector<double>> angles;
         const std::vector<double> middle(64, kPi / 4);
-        if (!packet.there || (packet.places && packet.places->bands == 0)) {
+        if (!packet.there) {
             borders = { 32 }, angles = { middle };
+        } else if (packet.places && packet.places->bands == 0) {
+            borders = packet.places->borders, angles.assign(borders.size(), middle);
         } else if (packet.places) {
             const DrawnPlaces &places = *packet.places;
             borders = places.borders, cut = places.bands == 34 ? 5 : 3;
@@ -1091,7 +1127,7 @@ inline std::vector<std::vector<double>> inPieces(const Slots &X, const std::vect
             continue;
         DrawnPlaces places = *packets[p].places;
         if (places.bands == 0) // no levels are told, and all goes to the middle
-            places.bands = before.empty() ? 20 : int(before.size()), places.borders = { 32 }, places.iid = { std::vector<int>(size_t(places.bands)) };
+            places.bands = before.empty() ? 20 : int(before.size()), places.iid.assign(places.borders.size(), std::vector<int>(size_t(places.bands)));
         if (!before.empty() && before.size() != size_t(places.bands)) { // from other bands: each has what lay in the same one of the filterbank
             std::vector<double> other(size_t(places.bands));
             for (int k = 0; k < 64; ++k)

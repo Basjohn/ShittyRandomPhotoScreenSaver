@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "sbr_places_tables.h"
 
@@ -31,12 +32,7 @@ void spread(const SbrPlacesHeader &header, const int8_t *levels, double (&left)[
 {
     static const Shares shares;
     const SbrPlaceBands &bands = kPlaceBands[header.levels == 34];
-    uint32_t next = 0;
-    const auto share = [&] {
-        const uint32_t i = header.levels == 10 ? next / 2 : next;
-        ++next;
-        return shares.of[header.fine][levels[i] + kPlaceMost[header.fine]];
-    };
+    const auto share = [&] { return shares.of[header.fine][*levels++ + kPlaceMost[header.fine]]; };
     for (uint32_t band = 0; band < bands.shared; ++band) {
         double sum = 0;
         for (uint32_t i = 0; i < bands.inside[band]; ++i)
@@ -92,8 +88,6 @@ bool SbrPlacesReader::take(Bits &in, uint64_t end, SbrPlaces &places)
         if ((in.read(1) && !readCount(header.levels, header.fine)) || (in.read(1) && !readCount(header.likenesses, other)))
             return false;
         header.more = in.read(1) != 0;
-        if (header.levels != header_.levels || header.fine != header_.fine) // they are no numbers of a kind
-            std::fill(std::begin(before_), std::end(before_), int8_t(0));
         header_ = header, told_ = true;
     }
     if (!told_)
@@ -107,20 +101,27 @@ bool SbrPlacesReader::take(Bits &in, uint64_t end, SbrPlaces &places)
         if (i > 0 && places.steps[i] < places.steps[i - 1])
             return false;
     }
+    if (header_.levels == 0) { // then all lies in the middle, from the first of these moments on
+        std::fill_n(places.left[0], places.moments * kSbrBands, 0.5);
+        std::fill(std::begin(before_), std::end(before_), int8_t(0)), known_ = true;
+    }
     const int most = kPlaceMost[header_.fine];
+    const uint32_t wide = header_.levels == 10 ? 2 : 1;
     for (uint32_t i = 0; i < places.moments && header_.levels > 0; ++i) {
         const bool inTime = in.read(1) != 0;
         const SbrFork *const book = kPlaceBooks[header_.fine][inTime];
+        int8_t now[std::size(before_)] = {};
         int level = 0;
         for (uint32_t band = 0; band < header_.levels; ++band) {
-            level = (inTime ? before_[band] : level) + int(readTree(book, in)) - 2 * most;
+            level = (inTime ? before_[band * wide] : level) + int(readTree(book, in)) - 2 * most;
             if (level < -most || level > most) {
                 if (!inTime || known_)
                     return false;
                 level = 0; // nobody knows what it is
             }
-            before_[band] = int8_t(level);
+            std::fill_n(now + band * wide, wide, int8_t(level));
         }
+        std::copy_n(now, std::size(before_), before_);
         known_ = known_ || !inTime;
         if (known_)
             spread(header_, before_, places.left[i]);
@@ -137,7 +138,7 @@ bool SbrPlacesReader::take(Bits &in, uint64_t end, SbrPlaces &places)
         bytes += bytes == 15 ? in.read(8) : 0;
         in.skip(uint64_t(bytes) * 8);
     }
-    if (header_.levels == 0)
+    if (header_.levels == 0 && places.moments == 0)
         places = SbrPlaces::middle();
     return in.at() <= end;
 }

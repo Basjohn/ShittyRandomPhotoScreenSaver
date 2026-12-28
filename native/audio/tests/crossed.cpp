@@ -64,8 +64,6 @@ public:
             const int levels = in.read(1) ? int(in.read(3)) : -1;
             likenesses_ = in.read(1) ? int(in.read(3)) : -1, more_ = in.read(1);
             CHECK(levels < 6 && likenesses_ < 6);
-            if (levels != levels_)
-                before_.assign(34, 0); // what a difference in time is told to where there was nothing
             levels_ = levels, told_ = true;
             now.alike.put(levels >= 0, 1);
             if (levels >= 0)
@@ -83,13 +81,18 @@ public:
             now.places.bands = kBands[levels_ % 3], now.places.most = kPlaceMost[levels_ >= 3];
             for (int e = 0; e < envelopes; ++e) {
                 const bool inTime = in.read(1);
-                for (int b = 0; b < now.places.bands; ++b) {
-                    const int beside = inTime ? before_[size_t(b)] : b ? before_[size_t(b) - 1] : 0;
-                    before_[size_t(b)] = beside + int(readTree(kPlaceBooks[levels_ >= 3][inTime], in)) - 2 * now.places.most;
-                    CHECK(std::abs(before_[size_t(b)]) <= now.places.most);
+                std::vector<int> levels = last_.of(now.places.bands);
+                for (size_t b = 0; b < levels.size(); ++b) {
+                    const int beside = inTime ? levels[b] : b ? levels[b - 1] : 0;
+                    levels[b] = beside + int(readTree(kPlaceBooks[levels_ >= 3][inTime], in)) - 2 * now.places.most;
+                    CHECK(std::abs(levels[b]) <= now.places.most);
                 }
-                now.places.iid.emplace_back(before_.begin(), before_.begin() + now.places.bands);
+                now.places.iid.push_back(levels), last_.tell(levels);
             }
+        } else {
+            if (envelopes == 0)
+                now.places.borders = { 32 };
+            last_.tell({});
         }
         while (again.at() < in.at())
             now.alike.put(again.read(1), 1);
@@ -109,7 +112,7 @@ public:
 private:
     int levels_ = -1, likenesses_ = -1;
     bool more_ = false, told_ = false;
-    std::vector<int> before_; // the last levels
+    LastLevels last_;
 };
 
 class Crosser {

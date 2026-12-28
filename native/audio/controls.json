@@ -737,8 +737,8 @@
   {
     "name": "he-aac, two sides: ten levels lie by twos in the bands",
     "file": "src/codecs/aac/sbr_places.cpp",
-    "code": "header.levels == 10 ? next / 2 : next",
-    "without": "next",
+    "code": "std::fill_n(now + band * wide, wide, int8_t(level));",
+    "without": "now[band] = int8_t(level);",
     "test": "sbr_where_two_sides_lie_is_read_as_it_was_written"
   },
   {
@@ -763,11 +763,46 @@
     "test": "sbr_places_that_make_no_sense_are_the_middle"
   },
   {
-    "name": "he-aac, two sides: levels of another kind are no numbers to lean on",
+    "name": "he-aac, two sides: differences go on from the levels of another kind",
     "file": "src/codecs/aac/sbr_places.cpp",
-    "code": "            std::fill(std::begin(before_), std::end(before_), int8_t(0));\n",
-    "without": "            before_[0] = before_[0];\n",
-    "test": "sbr_where_two_sides_lie_is_read_as_it_was_written"
+    "code": "        header_ = header, told_ = true;\n",
+    "without": "        if (header.levels != header_.levels || header.fine != header_.fine)\n            std::fill(std::begin(before_), std::end(before_), int8_t(0));\n        header_ = header, told_ = true;\n",
+    "test": "sbr_places_without_levels_and_levels_of_another_kind"
+  },
+  {
+    "name": "he-aac, two sides: ten levels go on from two of twenty each",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "inTime ? before_[band * wide] : level",
+    "without": "inTime ? before_[band] : level",
+    "test": "sbr_places_without_levels_and_levels_of_another_kind"
+  },
+  {
+    "name": "he-aac, two sides: a band behind the last of twenty lay in the middle",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "std::copy_n(now, std::size(before_), before_);",
+    "without": "std::copy_n(now, header_.levels * wide, before_);",
+    "test": "sbr_places_without_levels_and_levels_of_another_kind"
+  },
+  {
+    "name": "he-aac, two sides: without levels the middle is reached at the first moment",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "if (header_.levels == 0 && places.moments == 0)",
+    "without": "if (header_.levels == 0)",
+    "test": "sbr_places_without_levels_and_levels_of_another_kind"
+  },
+  {
+    "name": "he-aac, two sides: behind a packet without levels a difference is one to the middle",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "        std::fill(std::begin(before_), std::end(before_), int8_t(0)), known_ = true;\n",
+    "without": "        known_ = true;\n",
+    "test": "sbr_places_without_levels_and_levels_of_another_kind"
+  },
+  {
+    "name": "he-aac, two sides: a packet without levels says where all lies, whatever was lost",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "int8_t(0)), known_ = true;",
+    "without": "int8_t(0));",
+    "test": "sbr_places_without_levels_and_levels_of_another_kind"
   },
   {
     "name": "he-aac, two sides: a part that ends elsewhere makes no sense",
@@ -779,7 +814,7 @@
   {
     "name": "he-aac, two sides: without levels all is in the middle",
     "file": "src/codecs/aac/sbr_places.cpp",
-    "code": "    if (header_.levels == 0)\n        places = SbrPlaces::middle();\n",
+    "code": "        std::fill_n(places.left[0], places.moments * kSbrBands, 0.5);\n",
     "without": "",
     "test": "sbr_where_two_sides_lie_is_read_as_it_was_written"
   },
