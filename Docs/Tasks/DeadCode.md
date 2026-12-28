@@ -63,17 +63,32 @@ below.
 - [ ] **The bridge for old Media Center Feeds snapshots** (`core/feeds/mc_snapshot_bridge.py`, 111 lines and its tests):
   [its page](../Architecture/Persisted_Input_Compatibility.md) gave it until one release after 5.0.8, and 5.2.1 is out.
   Only the operator closes such a horizon, so it goes on their word.
-- [ ] <a id="widget-specs"></a>**5b. The ordinary widgets get a settings spec, as the Visualizers have.** The chain, the
-  frozen values and the one writer serve every setting; the one declaration (rule 6 of the [Settings
+- [ ] <a id="widget-specs"></a>**5b. The ordinary widgets get a settings spec, and a tick writes one value.** The chain,
+  the frozen values and the one writer serve every setting; the one declaration (rule 6 of the [Settings
   architecture](../Architecture/Settings_Architecture.md)) covers only the Visualizer (996 of 2,030 defaults) and 3D
-  Quality. The widgets' about 600 are wired by hand: the Media card's mute switch stands in its default, its model
-  (three times), its reader, its descriptor, a list of leaves for the exit, and its page (built, loaded, saved). A key
-  forgotten in one of them stays unseen: `media_controls_surface_mode` has no default to this day
-  ([SideDefects](SideDefects.md)). Way: one spec for each widget (key, kind, bounds, label, section), from which the
-  page's row, its load and its save come, and the reader's and the exit's entries; the spec's controls are those of
-  `visualizer_mode_settings.py`, not a second kind. One widget at a time, System Audio OSD first (17 keys); each widens
-  `test_settings_one_declaration.py` by its section. Stored names never change, no migration, no page looks different.
-  After the display manager, before the player's first window, so that the player's page starts from a spec.
+  Quality. The widgets' about 600 still have the shape that page was written against, in two ways:
+  - *By hand.* The Media card's mute switch stands in its default, its model (three times), its reader, its descriptor,
+    a list of leaves for the exit, and its page (built, loaded, saved). A key forgotten in one of them stays unseen:
+    `media_controls_surface_mode` has no default to this day ([SideDefects](SideDefects.md)).
+  - *The whole for one.* Measured 28 Dec: one tick on a widget's page makes 4 to 5 copies of the whole widgets section
+    and one normalisation, 1 to 15 ms on the GUI thread, because `WidgetsTab._save_settings_now` takes the root, reads
+    every visited page's controls back into it and writes the root. A tick elsewhere in Settings, a click in the context
+    menu and a change of page make none.
+
+  In this order, each step merged and audited by itself:
+  1. [ ] The save first, without any spec: a control that changes writes its own key (`widgets.<id>.<key>`), a slider
+     when it is let go; `_save_settings_now` and the pages' `save_*_settings` go. Several keys at once are one
+     `change_set()`. Two lines join `CONTRACTS`: a widget's tick, and a slider's end, both without a copy or a
+     normalisation. To settle on the way: what the root's write did beside it (`sync_custom_layout_restore_routes`, the
+     family activation, the material rows) runs where its own key changes.
+  2. [ ] One spec for a widget: the control kinds of `visualizer_mode_settings.py` (`Toggle`, `Slider`, `Choice`,
+     `Colour`, `Range`), not a second set. From it come the page's row, its load and its write, the model's fields, the
+     reader's defaults and the exit's entries. First System Audio OSD (17 keys).
+  3. [ ] The other pages, one at a time, the largest last (Media, Gmail, Steam). Each widens
+     `test_settings_one_declaration.py` by its section and deletes its hand-written half.
+
+  Stored names never change, nothing migrates, no page looks different, and the card's running look follows an edit as
+  before. After the display manager, before the player's first window, so that the player's page starts from a spec.
 - [ ] **6. With the next build of the drawing core, not alone.** `u_ghost_alpha` in Spline Curve's shader
   (`devcurve.frag`, `DEVCURVE_UNWRITTEN_MEMBERS` in `rendering/quick/visualizer/implementations/devcurve.py`): nobody
   writes it; the mode's pixel keys are taken anew with it. And eight comments that name pages which have moved.
