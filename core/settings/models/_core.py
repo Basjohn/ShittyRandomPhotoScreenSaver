@@ -1,4 +1,4 @@
-"""Core application settings models: Display, Transition, Input, Cache, Source, Shadow, Clock."""
+"""The interaction settings and the cards' shadows, read from the store."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -6,8 +6,6 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 from core.settings.default_contract import require_canonical_default
-
-from core.settings.models._enums import DisplayMode, TransitionType
 
 if TYPE_CHECKING:
     from core.settings.settings_manager import SettingsManager
@@ -44,81 +42,6 @@ def _coerce_widget_glow_distance(value: Any) -> int:
         return max(6, min(48, int(value)))
     except (TypeError, ValueError, OverflowError):
         return int(require_canonical_default("input.widget_glow_distance"))
-
-
-@dataclass
-class DisplaySettings:
-    """Display-related settings projected from the canonical defaults authority."""
-
-    hw_accel: bool = bool(require_canonical_default("display.hw_accel"))
-    mode: DisplayMode = DisplayMode(require_canonical_default("display.mode"))
-    same_image_all_monitors: bool = bool(
-        require_canonical_default("display.same_image_all_monitors")
-    )
-    rotation_interval: int = int(require_canonical_default("timing.interval"))
-
-    @classmethod
-    def from_settings(cls, settings: "SettingsManager") -> "DisplaySettings":
-        mode_default = DisplayMode(require_canonical_default("display.mode"))
-        try:
-            mode = DisplayMode(settings.get("display.mode"))
-        except (TypeError, ValueError):
-            mode = mode_default
-        return cls(
-            hw_accel=bool(settings.get("display.hw_accel")),
-            mode=mode,
-            same_image_all_monitors=bool(settings.get("display.same_image_all_monitors")),
-            rotation_interval=int(settings.get("timing.interval")),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return {
-            "display.hw_accel": self.hw_accel,
-            "display.mode": self.mode.value,
-            "display.same_image_all_monitors": self.same_image_all_monitors,
-            "timing.interval": self.rotation_interval,
-        }
-
-
-@dataclass
-class TransitionSettings:
-    """Persisted transition settings; runtime random-choice history is excluded."""
-
-    type: TransitionType = TransitionType(require_canonical_default("transitions.type"))
-    random_always: bool = bool(require_canonical_default("transitions.random_always"))
-    duration_ms: int = int(require_canonical_default("transitions.duration_ms"))
-    durations: Dict[str, int] = field(
-        default_factory=lambda: require_canonical_default("transitions.durations")
-    )
-    pool: Dict[str, bool] = field(
-        default_factory=lambda: require_canonical_default("transitions.pool")
-    )
-
-    @classmethod
-    def from_settings(cls, settings: "SettingsManager") -> "TransitionSettings":
-        type_default = TransitionType(require_canonical_default("transitions.type"))
-        try:
-            trans_type = TransitionType(settings.get("transitions.type"))
-        except (TypeError, ValueError):
-            trans_type = type_default
-        durations = settings.get("transitions.durations")
-        pool = settings.get("transitions.pool")
-        return cls(
-            type=trans_type,
-            random_always=bool(settings.get("transitions.random_always")),
-            duration_ms=int(settings.get("transitions.duration_ms")),
-            durations=dict(durations) if isinstance(durations, dict) else require_canonical_default("transitions.durations"),
-            pool=dict(pool) if isinstance(pool, dict) else require_canonical_default("transitions.pool"),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return {
-            "transitions.type": self.type.value,
-            "transitions.random_always": self.random_always,
-            "transitions.duration_ms": self.duration_ms,
-            "transitions.durations": dict(self.durations),
-            "transitions.pool": dict(self.pool),
-        }
 
 
 @dataclass

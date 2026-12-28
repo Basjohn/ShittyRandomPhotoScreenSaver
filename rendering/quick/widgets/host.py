@@ -695,10 +695,6 @@ class OrdinaryWidgetPresentationHost:
         return self._ordinary_widgets_covered
 
     @property
-    def ordinary_widgets_held(self) -> bool:
-        return self._ordinary_widgets_held
-
-    @property
     def work_suspended(self) -> bool:
         """The display's ordinary widget work is suspended: its lanes are covered, or the work is held (the saver is
         paused, or the displays are off)."""

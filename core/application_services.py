@@ -39,12 +39,6 @@ from core.logging.logger import get_logger
 logger = get_logger(__name__)
 
 
-def service_owner_key(name: str) -> str:
-    """The ThreadManager owner key for a service's own delayed work (never a generation key)."""
-
-    return f"app-service:{name}"
-
-
 @dataclass(frozen=True)
 class ApplicationServiceDescriptor:
     """One declared application service.

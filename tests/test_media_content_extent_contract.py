@@ -334,12 +334,11 @@ def test_media_artist_child_is_one_role_with_two_crossfade_projections() -> None
 def test_media_landscape_permission_is_retired_and_custom_artwork_frame_is_freeform() -> None:
     defaults = _text("core/settings/default_settings.py")
     snapshot = json.dumps(build_defaults_snapshot(), indent=2, sort_keys=True)
-    model = _text("core/settings/models/_widget_settings.py")
     quick = _text("rendering/quick/widgets/media.py")
     settings_ui = _text("ui/tabs/widgets_tab_media.py")
     qml = _text("rendering/quick/qml/MediaPresentation.qml")
 
-    for source in (defaults, snapshot, model, quick, settings_ui, qml):
+    for source in (defaults, snapshot, quick, settings_ui, qml):
         assert "allow_landscape_artwork" not in source
         assert "allowLandscapeArtwork" not in source
     assert 'QCheckBox("Allow Landscape Artwork")' not in settings_ui

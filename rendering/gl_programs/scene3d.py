@@ -629,7 +629,6 @@ def _scene3d_box() -> tuple[float, ...]:
 
 
 SCENE3D_BOX_VERTICES = _scene3d_box()
-SCENE3D_BOX_ATTRIBUTES = (3, 3)   # position, outward normal; counter-clockwise faces
 
 
 # ---- The bendable grid surface (Page Curl, Shockwave Grid, folded sheets, reliefs, terrains, ribbons) ----

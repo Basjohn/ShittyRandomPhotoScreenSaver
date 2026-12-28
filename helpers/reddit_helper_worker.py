@@ -86,13 +86,6 @@ QUEUE_SAFE_TOKEN = re.compile(r"^[A-Za-z0-9_-]{1,160}$")
 WATCHER_MUTEX_NAME = r"Local\SRPSS_RedditHelper_Watcher"
 _ERROR_ALREADY_EXISTS = 183
 
-BROWSER_WINDOW_CLASSES = {
-    "chrome_widgetwin_1",
-    "chrome_widgetwin_0",
-    "applicationframewindow",
-    "mozillawindowclass",
-    "ieframe",
-}
 
 
 class ShellNotReadyError(RuntimeError):

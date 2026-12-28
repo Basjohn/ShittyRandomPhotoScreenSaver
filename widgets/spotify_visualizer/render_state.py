@@ -870,11 +870,6 @@ class ExtrudedBubbleFrame:
     def mode_id(self) -> str:
         return "extruded_bubble"
 
-    def wake_floats(self) -> tuple[float, ...]:
-        """The wake records as Python floats (their float32 values), for tools and checks."""
-        return tuple(array("f", self.wakes))
-
-
 _WAVEFORM_FRAME_CONTRACT: tuple = ()
 
 

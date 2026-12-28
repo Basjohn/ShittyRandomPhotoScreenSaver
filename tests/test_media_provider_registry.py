@@ -28,7 +28,6 @@ from core.media.provider_registry import (
     provider_matches_source_app_user_model_id,
     provider_supports_app_volume,
 )
-from core.settings.models import MediaWidgetSettings
 
 
 def test_spotify_browser_provider_uses_explicit_browser_host_identities() -> None:
@@ -126,30 +125,10 @@ def test_registry_has_stable_process_and_failover_identities() -> None:
     assert normalize_provider_id("spotify-browser") is None
     assert preserve_provider_setting(None) == "spotify"
     assert preserve_provider_setting("retired_alias") == "retired_alias"
-    assert MediaWidgetSettings.from_mapping({"provider": "spotify_browser"}).provider == "spotify_browser"
-    assert MediaWidgetSettings.from_mapping({"provider": "retired_alias"}).provider == "retired_alias"
+    assert preserve_provider_setting("spotify_browser") == "spotify_browser"
 
 
-def test_media_progress_typed_settings_roundtrip() -> None:
-    model = MediaWidgetSettings.from_mapping(
-        {
-            "playback_progress_enabled": True,
-            "playback_progress_height": 10,
-            "playback_progress_fill_color": [12, 130, 240, 220],
-            "playback_progress_shadow_enabled": True,
-            "playback_progress_glow_enabled": True,
-            "playback_progress_glow_color": [40, 180, 255, 170],
-        }
-    )
 
-    saved = model.to_dict()
-
-    assert saved["widgets.media.playback_progress_enabled"] is True
-    assert saved["widgets.media.playback_progress_height"] == 10
-    assert saved["widgets.media.playback_progress_fill_color"] == [12, 130, 240, 220]
-    assert saved["widgets.media.playback_progress_shadow_enabled"] is True
-    assert saved["widgets.media.playback_progress_glow_enabled"] is True
-    assert saved["widgets.media.playback_progress_glow_color"] == [40, 180, 255, 170]
 
 
 class _PlaybackStatus:

@@ -44,7 +44,6 @@ from core.settings.visualizer_mode_registry import (
 )
 
 __all__ = [
-    "DERIVED_VISUALIZER_KEYS",
     "VisualizerSettings",
     "activation_modes",
     "plain_copy",
@@ -65,9 +64,6 @@ _TECHNICAL_DERIVED: Tuple[Tuple[str, Callable[[Any], Any]], ...] = (
     ("transient_pulse_gain", float),
     ("transient_clamp", float),
 )
-#: The active mode's derived values every activation carries (never stored).
-DERIVED_VISUALIZER_KEYS: Tuple[str, ...] = (
-    "bar_count", *_ACTIVE_MODE_SHARED_VISUAL_KEYS, *(key for key, _ in _TECHNICAL_DERIVED[1:]))
 
 _PER_MODE_RESOLVERS: Dict[str, Callable[[Any], Any]] = {
     "dynamic_floor": bool, "manual_floor": float, "dynamic_range_enabled": bool, "agc_strength": float,

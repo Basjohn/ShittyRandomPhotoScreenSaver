@@ -525,7 +525,7 @@ def _two_screens(monkeypatch, count=2):
 
 
 def test_displays_page_asks_how_pictures_look_and_writes_the_existing_settings(qapp, settings, monkeypatch):
-    from core.settings.models import DisplayMode
+    from rendering.display_modes import DisplayMode
     _two_screens(monkeypatch)
     settings.set("display.show_on_monitors", "ALL")
     settings.writes.clear()

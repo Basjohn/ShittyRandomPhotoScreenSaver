@@ -597,8 +597,8 @@ def _media_models(manager):
 
 
 def _store_provider(settings) -> str:
-    from core.settings.models._widget_settings import MediaWidgetSettings
-    return MediaWidgetSettings.from_mapping(settings.get_widgets_map()["media"]).provider
+    from core.media.provider_registry import preserve_provider_setting
+    return preserve_provider_setting(settings.get_widgets_map()["media"]["provider"])
 
 
 def _providers(manager):

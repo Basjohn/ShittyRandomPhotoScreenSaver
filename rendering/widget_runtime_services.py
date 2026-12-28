@@ -15,6 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Optional
 
+from core.settings.default_contract import require_canonical_default
+
 
 @dataclass(frozen=True)
 class RuntimeServiceSpec:
@@ -140,9 +142,10 @@ def _build_system_stats_service(widget_id: str, widgets_config: Mapping[str, Any
 
 
 def _media_provider(widgets_config: Mapping[str, Any]) -> str:
-    from core.settings.models import MediaWidgetSettings
+    from core.media.provider_registry import preserve_provider_setting
 
-    return MediaWidgetSettings.from_mapping(_section(widgets_config, "media")).provider
+    return preserve_provider_setting(
+        _section(widgets_config, "media").get("provider", require_canonical_default("widgets.media.provider")))
 
 
 def _build_media_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:

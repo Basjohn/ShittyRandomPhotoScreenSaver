@@ -65,7 +65,6 @@ def _keyring_decrypt(ciphertext: bytes, purpose: str) -> bytes:
 
 # Lazily defined inside each function because ctypes/wintypes are only available on Windows.
 # Kept as a module-level helper to avoid duplication between encrypt and decrypt.
-_DATA_BLOB = None
 
 
 def _make_data_blob():

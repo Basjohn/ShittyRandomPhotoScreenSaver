@@ -3042,10 +3042,6 @@ class QuickSceneController(QObject):
             root.setProperty("hoverEditHeld", held)
         return True
 
-    @property
-    def ordinary_widgets_held(self) -> bool:
-        return self._ordinary_widgets_held
-
     def set_settings_paused_opacity(self, opacity: float) -> bool:
         """The open Settings session's PAUSED overlay on this display at ``opacity`` (operator, 6 Dec: a full dim behind
         a bold centred PAUSED). Purely visual and input-transparent, with no fade of its own: the display manager's

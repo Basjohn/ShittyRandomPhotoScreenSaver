@@ -14,10 +14,6 @@ APP_EXE_NAME: str = "SRPSS"
 APP_VERSION: str = "5.2.2"
 # Short description is used for Windows file metadata (Task Manager shows this string).
 APP_DESCRIPTION: str = "ShittyRandomPhotoScreenSaver"
-# Preserve the long-form marketing description for release notes, website copy, etc.
-APP_TAGLINE: str = (
-    "ShittyRandomPhotoScreenSaver - Random Image Screensaver & Media Centre. "
-)
 APP_COMPANY: str = "Jayde Ver Elst"
 
 
@@ -26,6 +22,5 @@ __all__ = [
     "APP_EXE_NAME",
     "APP_VERSION",
     "APP_DESCRIPTION",
-    "APP_TAGLINE",
     "APP_COMPANY",
 ]
