@@ -242,6 +242,80 @@ def test_a_target_that_cannot_prepare_is_moved_to_all_the_same(places):
     assert not rig.count("second", "feed_visualizer_prewarm")
 
 
+def _begin(rig, landed=None, *, end_expanded=False) -> bool:
+    return rig.owner.full_display.move_display(
+        rig.second, end_expanded=end_expanded, hop=lambda owner=weakref.ref(rig.owner): owner().set_host(rig.second),
+        on_complete=None if landed is None else landed.append)
+
+
+@pytest.mark.parametrize("cut", ["retired", "sent elsewhere"])
+def test_a_move_that_is_cut_short_leaves_nothing_prepared(places, cut):
+    rig = places(visualizer_prewarm_prepared=lambda _identity: False)
+    rig.publish(2.0)
+    landed = []
+    assert _begin(rig, landed)
+    rig.publish()
+    assert rig.count("second", "begin_visualizer_prewarm") == 1 and not rig.count("second", "end_visualizer_prewarm")
+    if cut == "retired":
+        rig.owner.retire()
+    else:
+        rig.owner.full_display.set_expanded_display(True, animate=True)
+        assert not rig.owner.full_display.display_move_active
+        rig.publish(2.0)
+        assert rig.owner.full_display.drawn and rig.owner.host is rig.first
+    assert rig.count("second", "end_visualizer_prewarm") == 1 and not landed
+
+
+def test_a_move_waits_a_while_for_its_target_and_no_longer(places):
+    rig = places(visualizer_prewarm_prepared=lambda _identity: False)
+    rig.publish(2.0)
+    landed = []
+    assert _begin(rig, landed)
+    rig.publish(1.0)
+    assert rig.shown["first"].scene_fade == 1.0 and not rig.count("first", "capture_visualizer_history")
+    rig.publish_until_moved()
+    assert landed == [True] and rig.owner.host is rig.second
+
+
+def test_a_move_cut_short_while_the_visualizer_wakes_tells_its_asker(places, monkeypatch):
+    rig = places()
+    rig.publish(2.0)
+    waits, landed = [], []
+
+    def when_awake(do, *, given_up=None, who=""):
+        waits.append((who, do, given_up))
+        return True
+    monkeypatch.setattr(rig.owner, "when_awake", when_awake)
+    assert _begin(rig, landed) and not rig.owner.full_display.display_move_active
+    ((who, _do, given_up),) = waits
+    given_up()
+    assert who == "move" and landed == [False] and not rig.count("second", "begin_visualizer_prewarm")
+
+
+@pytest.mark.parametrize("when", ["still", "mid move", "after a move", "display-wide"])
+def test_a_retired_owner_is_freed_by_its_references_alone(places, when):
+    """R-178: the part that holds the full display and the moves holds its owner weakly, or the saver ends late."""
+    rig = places()
+    rig.publish(2.0)
+    full = rig.owner.full_display
+    if when == "display-wide":
+        full.set_expanded_display(True, animate=True)
+        rig.publish(0.1)
+    elif when != "still":
+        assert _begin(rig, end_expanded=True)
+        rig.publish() if when == "mid move" else rig.publish_until_moved()
+    gc.collect()
+    gc.disable()
+    try:
+        assert rig.owner.retire()
+        kept, rig.owner = weakref.ref(rig.owner), SimpleNamespace(retire=lambda: None)
+        assert full.prepared_display is None and not full.fading
+        del full
+        assert kept() is None
+    finally:
+        gc.enable()
+
+
 def test_a_place_that_refuses_the_view_leaves_it_where_it_was(places):
     def refused(*_args, **_kwargs) -> None:
         raise RuntimeError("no view here")

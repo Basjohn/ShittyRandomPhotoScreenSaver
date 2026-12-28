@@ -1504,9 +1504,9 @@ class QuickCustomLayoutOwner:
         through the overlay's ``transferItem``). It preserves shape/size when the target can contain them, keeps
         approximately the same relative screen position, and lets the session notification own the actual
         retained-scene admission transfer. A running Visualizer moves as one fade-through (the owner's
-        ``full_display.move_display``, as a fullscreen swap: out where it is while the mode's GPU-held history is captured, the hop
-        at zero opacity carrying it, in on the target; the operator, 7 Dec: the small card's swap kept no drift at full
-        opacity): True when that move began, the hop following at its zero-opacity edge (``_run_arrow_hop``). A
+        ``full_display.move_display``, as a fullscreen swap: out where it is while the mode's GPU-held history is
+        captured, the hop at zero opacity carrying it, in on the target; the operator, 7 Dec: the small card's swap
+        kept no drift at full opacity): True when that move began, the hop following at its zero-opacity edge (``_run_arrow_hop``). A
         Visualizer that is not running hops at once, as before.
         """
 

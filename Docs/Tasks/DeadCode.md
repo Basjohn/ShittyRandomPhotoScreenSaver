@@ -74,8 +74,8 @@ below.
      `_worker_recovery` are one recovery; `_preparing_activation` repeats the bound identity; the first activation's
      inputs reach `configure` in four forms, and `bind` is handed what `engine_identity` just said; only tests pass a
      `presentation_resolver`.
-  3. [ ] **The parts,** each finished before the next begins. Done: *the full display and moves* (28 Dec, not audited):
-     `visualizer_full_display.py`; old and new told the same over 6,000 random sequences. The owner has 2,613 lines.
+  3. [ ] **The parts,** each finished before the next begins. Done: *the full display and moves* (28 Dec, audited):
+     `visualizer_full_display.py`; old and new told the same over 3,000 random sequences. The owner has 2,613 lines.
 
      | Part | What it owns | Its fields | Who asks it |
      | --- | --- | --- | --- |

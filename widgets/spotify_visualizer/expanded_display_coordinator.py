@@ -9,7 +9,7 @@ mode request and its completion, Edit, the owner's retirement), never per frame.
 Every event goes through the pure reducer (``core.expanded_visualizer_takeover.reduce``); this module only
 translates the facts in and performs the actions it returns through the existing owners:
 
-* the display-wide viewport through ``QuickDisplayVisualizerOwner.set_expanded_display`` (a presentation route;
+* the display-wide viewport through ``VisualizerFullDisplay.set_expanded_display`` (a presentation route;
   nothing is written to the ordinary geometry, CUSTOM, presets or Settings);
 * the intent through one narrow Settings write (``widgets.spotify_visualizer.expanded_display_requested``);
 * a mode request through the canonical path, held until a collapse commits when the target is incapable;
