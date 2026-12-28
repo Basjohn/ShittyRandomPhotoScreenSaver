@@ -1,7 +1,7 @@
 """F3/F4 production-shaped gates for the retained Quick Media family."""
 
 from __future__ import annotations
-from tests._invisible_windows import keep_off_screen  # real but never on screen
+from tests._invisible_windows import keep_off_screen, keep_on_own_screen  # real but never on screen
 
 import time
 from dataclasses import replace
@@ -9,13 +9,15 @@ from pathlib import Path
 
 import pytest
 from core.settings.default_contract import require_canonical_default
-from PySide6.QtCore import QPointF, QSize
+from PySide6.QtCore import QPoint, QPointF, QSize, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtQml import qmlEngine
 from PySide6.QtQuick import QQuickItem
+from PySide6.QtTest import QTest
 
 from core.media.media_controller import MediaPlaybackState, MediaTrackInfo
 from rendering.quick.media_artwork import MediaArtworkImageProvider
+from rendering.quick.runtime import QuickDisplayRuntime
 from rendering.quick.scene_controller import QuickSceneController, QuickSceneFactory
 from rendering.quick.state import QuickInputState, QuickWindowPolicy
 from rendering.quick.widgets.host import OverlayWidgetGeometry
@@ -2487,6 +2489,70 @@ def test_media_short_card_fades_low_priority_lines_instead_of_shrinking_below_mi
     assert "mediaTitle" in shown and "mediaArtist" in shown
     assert len(shown) < len(short), "a short card must fade its lowest-priority lines"
     assert all(size >= floor - 0.01 for size in shown.values()), (shown, floor)
+
+
+@pytest.fixture
+def full_card(qt_app, qtbot):
+    """A card with every part of it (title, transport, line, volume, mute), interactive, on a shown display."""
+    factory = QuickSceneFactory()
+    display = QuickDisplayRuntime(screen_index=0, runtime_generation=105, screen=qt_app.primaryScreen(),
+                                  scene_factory=factory,
+                                  window_policy=QuickWindowPolicy(always_on_top=False, blank_cursor=True))
+    window, scene = display.window, display.scene_controller
+    media = _FakeMediaRuntime()
+    model, _, _ = _model(factory.media_artwork_provider, media, _FakeMediaVolumeRuntime(), _FakeSystemMuteRuntime())
+    try:
+        presentation = RetainedMediaPresentation(host=scene.ordinary_widget_host, model=model,
+                                                 geometry=OverlayWidgetGeometry(35.0, 40.0, 620.0, 330.0))
+        presentation.activate(object())
+        media.publish(_snapshot(1, image=_image()))
+        display.input_controller.set_interaction_mode_enabled(True)
+        scene.apply_input_state(display.input_controller.input_state)
+        window.resize(800, 600)
+        keep_off_screen(window)
+        keep_on_own_screen(window)
+        window.show()
+        qtbot.waitUntil(window.isExposed, timeout=5000)
+        yield presentation.item, model, window
+    finally:
+        display.close_runtime()
+        factory.deleteLater()
+        qt_app.processEvents()
+
+
+@pytest.mark.qt
+def test_a_media_card_keeps_a_size_its_parts_fit_into_and_its_lines_never_touch(full_card, qt_app) -> None:
+    item, model, _window = full_card
+    assert model.set_content_extent(1, 1)
+    least = get_widget_runtime_descriptor("media").content_extent_minimum_size
+    assert (model.contentExtentWidth, model.contentExtentHeight) == tuple(least)
+    for width, height in ((1, 1), (900, 600)):
+        model.set_content_extent(width, height)
+        _settle(qt_app)
+        lines = [item.findChild(QQuickItem, name) for name in ("mediaTitle", "mediaArtist", "mediaAlbum")]
+        lines = [line for line in lines if line.isVisible() and line.height() > 0.0]
+        assert len(lines) >= 2
+        for upper, lower in zip(lines, lines[1:]):
+            foot = upper.mapToItem(item, 0.0, upper.height()).y()
+            assert lower.mapToItem(item, 0.0, 0.0).y() - foot >= 1.0, (upper.objectName(), lower.objectName())
+
+
+@pytest.mark.qt
+def test_every_control_of_a_media_card_shows_the_hand(full_card) -> None:
+    item, _model_, window = full_card
+
+    def over(target: QQuickItem, x: float, y: float):
+        point = target.mapToScene(QPointF(x, y))
+        QTest.mouseMove(window, QPoint(int(point.x()), int(point.y())))
+        return window.cursor().shape()
+
+    hand = Qt.CursorShape.PointingHandCursor
+    assert over(item.findChild(QQuickItem, "mediaTitle"), 4.0, 4.0) != hand
+    for name in ("mediaPreviousButton", "mediaPlayPauseButton", "mediaNextButton", "mediaProgressSeekArea",
+                 "mediaAppVolumeInputArea", "mediaSystemMuteButton"):
+        control = item.findChild(QQuickItem, name)
+        assert control is not None, name
+        assert over(control, control.width() / 2.0, control.height() / 2.0) == hand, name
 
 
 def test_media_card_surface_comes_only_from_the_shared_owner() -> None:

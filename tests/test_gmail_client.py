@@ -1,10 +1,11 @@
-"""Tests for Gmail REST API client with mocked requests (no real Google API calls)."""
+"""The Gmail REST client against a stand-in service: what it asks, what it gives back, what it says of a failure."""
 from __future__ import annotations
 
 from datetime import datetime
-from unittest.mock import MagicMock
+from types import SimpleNamespace
 
 import pytest
+import requests
 
 
 def test_email_metadata_frozen() -> None:
@@ -55,141 +56,68 @@ def test_email_metadata_hashable() -> None:
     assert len(email_set) == 2
 
 
-def test_list_messages_mocked() -> None:
-    """Verify list_messages() with mocked requests (no real API calls)."""
+class _Service:
+    """Google's side: answers by path, or refuses every request whose path holds ``refuse``."""
+
+    def __init__(self) -> None:
+        self.asked, self.answers, self.refuse = [], {}, None
+
+    def request(self, method, url, *, params=None, json=None, **_kwargs):
+        path = url.split("/users/me/", 1)[1]
+        self.asked.append((method, path, params, json))
+        if self.refuse is not None and self.refuse in path:
+            raise requests.exceptions.ConnectionError("refused")
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: self.answers.get(path, {}))
+
+
+@pytest.fixture
+def service(monkeypatch):
+    import core.network.http
+
+    service = _Service()
+    monkeypatch.setattr(core.network.http, "bounded_request", service.request)
+    return service
+
+
+@pytest.fixture
+def client():
     from core.gmail.gmail_client import GmailClient
-    from unittest.mock import patch, MagicMock
 
-    # Mock OAuth manager
-    mock_oauth = MagicMock()
-    mock_oauth.credentials = MagicMock()
-    mock_oauth.credentials.access_token = "fake_access_token"
-
-    # Mock requests.get to avoid real Google API calls
-    with patch("requests.get") as mock_get:
-        # Mock response
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_response.json.return_value = {
-            "messages": [
-                {"id": "msg1", "threadId": "thread1"},
-                {"id": "msg2", "threadId": "thread2"},
-            ]
-        }
-        mock_get.return_value = mock_response
-
-        # Create client with mocked OAuth manager
-        _ = GmailClient(oauth_manager=mock_oauth)
-
-        # Verify no real API call made (mocked)
-        assert mock_get.called is False  # Not called yet
+    return GmailClient(SimpleNamespace(credentials=SimpleNamespace(access_token="fake_access_token")))
 
 
-def test_mark_as_read_mocked() -> None:
-    """Verify mark_as_read() with mocked requests (no real API calls)."""
-    from core.gmail.gmail_client import GmailClient
-    from unittest.mock import patch, MagicMock
-
-    # Mock OAuth manager
-    mock_oauth = MagicMock()
-    mock_oauth.credentials = MagicMock()
-    mock_oauth.credentials.access_token = "fake_access_token"
-
-    # Mock requests.post to avoid real Google API calls
-    with patch("requests.post") as mock_post:
-        # Mock response
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_post.return_value = mock_response
-
-        # Create client with mocked OAuth manager
-        _ = GmailClient(oauth_manager=mock_oauth)
-
-        # Verify no real API call made (mocked)
-        assert mock_post.called is False
+def _message(sender: str, labels: list[str]) -> dict:
+    return {"threadId": "t-" + sender, "labelIds": labels, "payload": {"headers": [
+        {"name": "From", "value": sender}, {"name": "Subject", "value": "About " + sender},
+        {"name": "Date", "value": "Mon, 28 Dec 2026 10:00:00 +0000"}]}}
 
 
-def test_mark_as_unread_sends_unread_label() -> None:
-    """Verify mark_as_unread() adds the UNREAD label."""
-    from core.gmail.gmail_client import GmailClient
-    from unittest.mock import MagicMock
-
-    mock_oauth = MagicMock()
-    mock_oauth.credentials = MagicMock()
-    mock_oauth.credentials.access_token = "fake_access_token"
-    client = GmailClient(oauth_manager=mock_oauth)
-    calls = []
-    client._make_request = lambda method, endpoint, data=None: calls.append((method, endpoint, data)) or {}
-
-    assert client.mark_as_unread("fake_msg") is True
-    assert calls == [
-        ("POST", "users/me/messages/fake_msg/modify", {"addLabelIds": ["UNREAD"]})
-    ]
+def test_the_list_is_what_the_service_gave_and_one_unreadable_mail_costs_only_itself(service, client) -> None:
+    service.answers = {"messages": {"messages": [{"id": "m1"}, {"id": "m2"}]},
+                       "messages/m1": _message("Ada", ["INBOX", "UNREAD"]), "messages/m2": _message("Lee", ["INBOX"])}
+    mails = client.list_messages(label_ids=["INBOX"], query="is:unread", max_results=7)
+    assert service.asked[0] == ("GET", "messages", {"maxResults": 7, "labelIds": "INBOX", "q": "is:unread"}, None)
+    assert [(mail.id, mail.thread_id, mail.sender, mail.subject, mail.is_unread) for mail in mails] == [
+        ("m1", "t-Ada", "Ada", "About Ada", True), ("m2", "t-Lee", "Lee", "About Lee", False)]
+    service.refuse = "messages/m1"
+    assert [mail.id for mail in client.list_messages()] == ["m2"]
 
 
-def test_archive_message_mocked() -> None:
-    """Verify archive_message() with mocked requests (no real API calls)."""
-    from core.gmail.gmail_client import GmailClient
-    from unittest.mock import patch, MagicMock
-
-    # Mock OAuth manager
-    mock_oauth = MagicMock()
-    mock_oauth.credentials = MagicMock()
-    mock_oauth.credentials.access_token = "fake_access_token"
-
-    # Mock requests.post to avoid real Google API calls
-    with patch("requests.post") as mock_post:
-        # Mock response
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_post.return_value = mock_response
-
-        # Create client with mocked OAuth manager
-        _ = GmailClient(oauth_manager=mock_oauth)
-
-        # Verify no real API call made (mocked)
-        assert mock_post.called is False
+def test_a_list_the_service_refuses_is_a_failure_and_never_an_empty_inbox(service, client) -> None:
+    service.refuse = "messages"
+    with pytest.raises(requests.exceptions.RequestException):
+        client.list_messages()
 
 
-def test_no_real_credentials_in_code() -> None:
-    """Verify test code uses explicit fake credentials only."""
-    import inspect
-    import tests.test_gmail_client as test_module
-
-    # Get source code
-    source = inspect.getsource(test_module)
-
-    # Verify we use explicit "fake_" prefixes for all credentials
-    assert "fake_" in source, "Test code should use fake_ prefix for test credentials"
-    assert "fake_access_token" in source
-
-
-def test_client_initialization_with_fake_token() -> None:
-    """Verify GmailClient can be initialized with mocked OAuth manager."""
-    from core.gmail.gmail_client import GmailClient
-    from unittest.mock import MagicMock
-
-    # Mock OAuth manager with fake credentials
-    mock_oauth = MagicMock()
-    mock_oauth.credentials = MagicMock()
-    mock_oauth.credentials.access_token = "fake_access_token"
-
-    client = GmailClient(oauth_manager=mock_oauth)
-
-    assert client._oauth is mock_oauth
-
-
-def test_lock_usage_in_client() -> None:
-    """Verify GmailClient uses threading.Lock for thread safety."""
-    from core.gmail.gmail_client import GmailClient
-    from unittest.mock import MagicMock
-
-    # Mock OAuth manager
-    mock_oauth = MagicMock()
-    mock_oauth.credentials = MagicMock()
-
-    # Create client
-    client = GmailClient(oauth_manager=mock_oauth)
-
-    # Verify lock attribute exists (implementation detail)
-    assert hasattr(client, "_api_lock")
+@pytest.mark.parametrize("action, path, change", (
+    ("mark_as_read", "modify", {"removeLabelIds": ["UNREAD"]}),
+    ("mark_as_unread", "modify", {"addLabelIds": ["UNREAD"]}),
+    ("archive_message", "modify", {"removeLabelIds": ["INBOX"]}),
+    ("spam_message", "modify", {"addLabelIds": ["SPAM"]}),
+    ("trash_message", "trash", None),
+))
+def test_an_action_asks_for_its_own_change_and_says_whether_it_was_done(service, client, action, path, change) -> None:
+    assert getattr(client, action)("m1") is True
+    assert service.asked == [("POST", f"messages/m1/{path}", None, change)]
+    service.refuse = "m1"
+    assert getattr(client, action)("m1") is False

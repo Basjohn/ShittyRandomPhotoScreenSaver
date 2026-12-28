@@ -98,9 +98,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Settings, themes and widgets
 
-<a id="stats-hover"></a>
-- [~] **System Stats over the fullscreen Visualizer comes back on hover,** as Now Playing does (operator, 27 Dec).
-      Built, waiting for the operator's eye: [System Stats](../Reference/System_Stats_Widget.md) 9.1, "When it shows".
 - [ ] <a id="overlay-glides"></a>**Three small flaws of the fullscreen overlays, seen by the audit of 28 Dec** (none at
       rest; the scripts: `.artifacts/handover/audits_20261228/overlays/scripts/`). *A long preset name's room stays
       after it:* with text of 60 to 72 at 1280x720 the next short name stands mid-screen until it fades and comes again;

@@ -12,6 +12,7 @@ from PySide6.QtQuick import QQuickItem
 
 from core.reddit_post_provider import RedditProviderResult
 from core.reddit_preparation import RedditPost
+from tests._pointer_cues import assert_clickable_parts_show_the_hand
 from rendering.quick.scene_controller import QuickSceneController, QuickSceneFactory
 from rendering.quick.state import QuickWindowPolicy
 from rendering.quick.widgets.host import (
@@ -393,6 +394,7 @@ def test_reddit_family_mutates_rows_style_and_actions_without_recreation(qt_app)
         row_model = model.row_model
         first_row = _find_visual_item(item, "redditPostRow_0")
         assert first_row is not None
+        assert_clickable_parts_show_the_hand(item)
         assert _find_visual_item(item, "redditHeaderLogo") is not None
 
         item.openPostRequested.emit(row_model.rows[0].url)

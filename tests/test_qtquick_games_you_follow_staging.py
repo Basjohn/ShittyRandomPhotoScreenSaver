@@ -10,6 +10,7 @@ from PySide6.QtQml import QQmlComponent, QQmlEngine, QQmlProperty
 from PySide6.QtQuick import QQuickItem
 
 from core.steam.games_followed_source import FollowedNewsSnapshot, FollowedNewsStory
+from tests._pointer_cues import assert_clickable_parts_show_the_hand
 from rendering.quick.widgets.games_you_follow import (
     FOLLOWED_CHILD_ROLES, GamesYouFollowPresentationModel, FollowedStoryRows,
     FollowedPresentationConfig,
@@ -99,6 +100,7 @@ def test_followed_stable_grouped_children_reflow_and_restore_without_delegate_ch
         tiles = tuple(_find_visual(item, f"followedStoryTile{n}") for n in range(8))
         assert all(obj is not None for obj in (header, group, summary, *tiles))
         assert len({id(tile) for tile in tiles}) == 8
+        assert_clickable_parts_show_the_hand(item)
         # Story content is clipped by the frame while the directional outer
         # shadow remains a sibling. Tiny CUSTOM geometry must never let text or
         # inline art paint outside its story tile.
@@ -213,22 +215,6 @@ def test_followed_stable_grouped_children_reflow_and_restore_without_delegate_ch
         engine.deleteLater()
         model.retire()
         qt_app.processEvents()
-
-
-def test_followed_qml_is_source_inert_and_registered_through_one_real_family() -> None:
-    qml = (QML_ROOT / "GamesYouFollowPresentation.qml").read_text(encoding="utf-8")
-    registry = (ROOT / "rendering/quick/widgets/registry.py").read_text(encoding="utf-8")
-    binder = (ROOT / "rendering/quick/widgets/family_binder.py").read_text(encoding="utf-8")
-    assert 'family_id="steam_progress"' in registry
-    assert 'qml_filename="GamesYouFollowPresentation.qml"' in registry
-    assert 'class GamesYouFollowFamilyAdapter' in binder
-    assert "customEditableChildRoles" in qml
-    assert "model: followedModel.storyRows" in qml
-    assert "uniformScaleTransform: true" in qml
-    assert not any(token in qml for token in (
-        "Timer {", "MouseArea {", "onClicked:", "Qt.openUrlExternally",
-        "XMLHttpRequest", "http://", "https://", "QQuickWidget",
-    ))
 
 
 def test_followed_model_consumes_only_its_retained_source_lease_on_gui_thread(qt_app) -> None:

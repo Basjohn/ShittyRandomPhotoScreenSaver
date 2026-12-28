@@ -450,6 +450,31 @@ def test_weather_model_covers_missing_location_error_and_location_recovery_in_pl
 
 
 @pytest.mark.qt
+@pytest.mark.parametrize("side", ("LEFT", "RIGHT"))
+def test_the_condition_icon_stands_on_the_side_that_was_chosen(qt_app, side) -> None:
+    runtime = _FakeWeatherRuntime()
+    model, _ = _model(runtime, icon_alignment=side, show_condition_icon=True)
+    window = QuickDisplayWindow(screen_index=0, runtime_generation=94, screen=qt_app.primaryScreen(),
+                                policy=QuickWindowPolicy(always_on_top=False, blank_cursor=False))
+    factory = QuickSceneFactory()
+    controller = QuickSceneController(window=window, factory=factory)
+    try:
+        presentation = RetainedWeatherPresentation(host=controller.ordinary_widget_host, model=model,
+                                                   geometry=OverlayWidgetGeometry(40.0, 35.0, 460.0, 300.0))
+        presentation.activate(object())
+        runtime.publish(_sample())
+        qt_app.processEvents()
+        shown = [name for name in ("Left", "Right")
+                 if _find_visual_item(presentation.item, f"weatherConditionIcon{name}").width() > 0.0]
+        assert shown == [side.title()]
+    finally:
+        controller.quiesce_for_retirement()
+        window.deleteLater()
+        factory.deleteLater()
+        qt_app.processEvents()
+
+
+@pytest.mark.qt
 def test_weather_family_uses_current_scene_host_and_mutates_without_recreation(qt_app) -> None:
     screen = qt_app.primaryScreen()
     assert screen is not None

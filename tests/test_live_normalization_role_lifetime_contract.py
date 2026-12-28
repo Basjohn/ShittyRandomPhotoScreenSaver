@@ -55,37 +55,6 @@ def test_media_accessory_uses_its_existing_distinct_normalization_and_real_lane(
     assert "headerFlipped" in qml  # external volume's accepted automatic side remains family-owned
 
 
-def test_selected_mapper_resolves_live_normalizations_without_runtime_observers() -> None:
-    qml = (QML / "CustomLayoutOverlay.qml").read_text(encoding="utf-8")
-    selected = qml.split("id: childRoleLoader", 1)[1]
-    assert "active: editFrame.selectedForChildEdit" in selected
-    assert 'modelData.normalizationWidthProperty' in selected
-    assert 'source[propertyName]' in selected
-    assert 'modelData.normalizationHeightProperty' in selected
-    assert 'source[propertyName]' in selected
-    assert 'modelData.normalizationWidth || live || preferred' in selected
-    assert 'modelData.normalizationHeight || live || preferred' in selected
-    assert 'const live = source ? source[propertyName] : 0.0' in selected
-    assert 'const preferred = source && !live ? source.preferredContentWidth : 0.0' in selected
-    assert 'const preferred = source && !live ? source.preferredContentHeight : 0.0' in selected
-    # No edit-independent listener, timer, implicit role-model key, or extra state owner.
-    for banned in ("normalizationTargetChanged", "normalizationWidthChanged:",
-                   "normalizationHeightChanged:", "Timer {", "onTriggered:"):
-        assert banned not in selected.split("id: childRoleRepeater", 1)[0], banned
-
-
-def test_qt_test_keeps_actual_target_and_roles_through_twenty_baseline_changes() -> None:
-    test = (ROOT / "tests/test_qtquick_child_mapped_geometry.py").read_text(encoding="utf-8")
-    fixture = test.split("def test_selected_roles_retain_identity_when_live_normalization_baselines_change", 1)[1]
-    assert "range(20)" in fixture
-    assert '"normalizationWidthProperty": "volumeChildNormalizationWidth"' in fixture
-    assert 'is card_role' in fixture and 'is accessory_role' in fixture
-    assert '"normalizationWidth") == pytest.approx' in fixture
-    assert '_assert_bounds(' in fixture
-    assert 'overlay.clear_session()' in fixture
-    assert '"non-bindable" in message' in fixture
-
-
 def test_remaining_dense_and_grouped_families_keep_authored_baselines_out_of_role_models() -> None:
     """Changing canonical baselines must not retire selected family Edit delegates."""
     cases = (

@@ -754,8 +754,8 @@ class NoWheelSlider(QSlider):
     """Slider that ignores wheel changes and exposes a release-time commit signal.
 
     ``valueChanged`` remains the live presentation signal for labels/previews.
-    ``valueCommitted`` is the persistence boundary: a mouse drag emits once when
-    released, while discrete non-drag changes (keyboard/programmatic) emit once
+    ``valueCommitted`` is the persistence boundary: a mouse press, wherever it
+    lands and however far it drags, emits once when released, while discrete non-drag changes (keyboard/programmatic) emit once
     per accepted value change.  This keeps persistence out of the hot drag path
     without adding a timer/poller or changing SettingsManager semantics.
 
@@ -779,8 +779,20 @@ class NoWheelSlider(QSlider):
         self.destroyed.connect(self._clear_last_moved_ref)
 
     def _begin_commit_drag(self) -> None:
-        self._commit_drag_active = True
-        self._commit_drag_changed = False
+        if not self._commit_drag_active:
+            self._commit_drag_active = True
+            self._commit_drag_changed = False
+
+    def mousePressEvent(self, event) -> None:  # type: ignore[override]
+        # Before Qt's own handling: that may move the handle first and say ``sliderPressed`` after, and a press beside
+        # the handle says nothing at all.
+        self._begin_commit_drag()
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # type: ignore[override]
+        super().mouseReleaseEvent(event)
+        if not event.buttons():
+            self._finish_commit_drag()
 
     def _observe_commit_value(self, value: int) -> None:
         if self._commit_drag_active or self.isSliderDown():
