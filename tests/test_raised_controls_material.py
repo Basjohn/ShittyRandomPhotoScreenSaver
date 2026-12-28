@@ -112,9 +112,10 @@ def test_every_button_of_every_page_has_it(qt_app, tmp_path, glass, monkeypatch)
 
     laid, real = set(), material_relief.lay_raised
 
-    def spy(painter, owner, *rest):
-        laid.add(owner)
-        real(painter, owner, *rest)
+    def spy(painter, owner, rect, *rest):
+        if rect.width() > .8 * owner.width():               # all of it, not only the chosen part of a row
+            laid.add(owner)
+        real(painter, owner, rect, *rest)
 
     for holder in (material_relief, module, continuous_border, segmented_choice, shader_strip, two_line_button):
         monkeypatch.setattr(holder, "lay_raised", spy)
