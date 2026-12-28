@@ -178,7 +178,8 @@ def test_the_page_is_cards_in_a_grid_that_is_two_columns_wide_and_one_narrow(qt_
     from PySide6.QtGui import QResizeEvent
     from PySide6.QtWidgets import QApplication
 
-    from ui.tabs.scene3d_tab import SCROLLBAR_BAND, CardGrid, Scene3DTab, scene3d_card_modes
+    from ui.tabs.page_frame import CAST_ROOM
+    from ui.tabs.scene3d_tab import CARD_GAP, CardGrid, Scene3DTab, scene3d_card_modes
 
     tab = Scene3DTab(_manager(tmp_path, "grid"))
     try:
@@ -194,14 +195,7 @@ def test_the_page_is_cards_in_a_grid_that_is_two_columns_wide_and_one_narrow(qt_
             QApplication.sendEvent(grid, QResizeEvent(grid.size(), QSize()))
             return grid.columns()
 
-        threshold = 2 * least + 16
-        assert resized(threshold + 40) == 2 and resized(least + 40) == 1
-        # A scrollbar that appears (or goes) moves the width by less than the band: the columns never flip on it.
-        assert resized(threshold) == 2
-        assert resized(threshold - SCROLLBAR_BAND // 2) == 2        # the bar appears with two columns: stays two
-        assert resized(threshold - SCROLLBAR_BAND - 8) == 1         # clearly too narrow: one
-        assert resized(threshold - SCROLLBAR_BAND // 2) == 1        # the bar goes: still one (needs the full width)
-        assert resized(threshold) == 2
+        assert [resized(width) for width in (both + 40, least + 40, both, both - 1, both)] == [2, 1, 2, 1, 2]
     finally:
         tab.deleteLater()
 
