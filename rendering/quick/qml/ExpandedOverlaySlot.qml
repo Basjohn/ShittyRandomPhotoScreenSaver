@@ -115,9 +115,9 @@ Item {
     // The place it had when it last faded out: Show On Hover finds it and brings it back there. An event that makes
     // it appear, a change of the options and Fullscreen Edit forget it (the stage).
     property point keptPlace: Qt.point(0.0, 0.0)
-    // Where it stands on the way there. Within its column, and beside a column that grows wider or
-    // narrower, it glides. From one to the other it would cross its neighbours: it fades out, they glide, and it fades in where it now belongs. Without room it stays away until
-    // there is some (not in Fullscreen Edit, where it stays to be grabbed).
+    // Where it stands on the way there. Within its column, and beside a column that grows wider or narrower, it glides.
+    // From one to the other it would cross its neighbours: it fades out, they glide, and it fades in where it now
+    // belongs. Without room it stays away until there is some (not in Fullscreen Edit, where it stays to be grabbed).
     property real stackShift: 0.0
     property real stackAside: 0.0
     property real placeYield: 1.0

@@ -490,9 +490,10 @@ Item {
         // title of 1.12 x that size in points (1.12 x 4/3 px): bar / title = 2.15 / 1.4933 = 1.44. Here the bar keeps
         // that ratio to Now Playing's artist line (0.74 x the title), the line it sits under, so it is the card's bar
         // in proportion but smaller than the text block's headline. Compact: segments twice as wide as the bar is tall
-        // (the card's run the card's width), which keeps the card's glyph box (half the bar's height).
+        // (the card's run the card's width), which keeps the card's glyph box (half the bar's height). At very large
+        // text it is as wide as the text beside the artwork may be, never over the artwork.
         readonly property real controlsHeight: Math.max(16.0, Math.round(fontSize * 0.74 * 1.44))
-        readonly property real controlsWidth: Math.round(controlsHeight * 6.0) + 2.0
+        readonly property real controlsWidth: Math.min(Math.round(controlsHeight * 6.0) + 2.0, textWidthLimit)
         // The bar's size against the Media card's own bar (its outline, radius and shadow scale by this).
         readonly property real controlsFactor: controlsHeight / Math.max(
             38.0, overlays.mediaLook("fontSize", 17.0) * 2.15)
@@ -580,9 +581,10 @@ Item {
             ? 1 + Math.max(0, Math.floor((boxHeight - stackHeight + 0.5)
                                        / (titleLineHeight + artistMetrics.height + (albumShown ? albumMetrics.height : 0)))) : 1
         // A block larger than usual keeps for the title all the height its other rows leave: the title takes the largest
-        // size, on as many lines as that needs, that fits there, but no smaller than the usual one.
-        readonly property real smallestTitle: Math.min(fontSize, overlays.usualFontSize)
-        readonly property bool titleFills: fontSize > smallestTitle
+        // size, on as many lines as that needs, that fits there. It is cut only where four fifths of the usual size
+        // are too large as well.
+        readonly property bool titleFills: fontSize > overlays.usualFontSize
+        readonly property real smallestTitle: titleFills ? overlays.usualFontSize * 0.8 : fontSize
         readonly property real titleRoom: Math.max(titleLineHeight, Math.floor(blockHeight - stackHeight + titleLineHeight))
         readonly property int titleLines: titleFills
             ? Math.max(1, Math.floor(titleRoom / (titleLineHeight * smallestTitle / fontSize))) : metadataLines
