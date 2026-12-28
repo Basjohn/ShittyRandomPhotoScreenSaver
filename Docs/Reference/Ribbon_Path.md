@@ -29,10 +29,10 @@ actual expanded geometry at WR-02. Two-sided shading must orient those normals b
 changing world geometry, forcing positive normals, or disabling required occlusion.
 
 No hidden frame cache exists. Batch continuation passes its last valid `WidthFrame` as `initial_frame`;
-eviction retains the anchor preceding the first evaluated station. Anchors are scoped to history owner/epoch
-and sampling lattice by the caller. Reseeding a new oldest point can change global roll and is not equivalent.
+eviction retains the anchor preceding the first evaluated station. The caller keeps an anchor to its own
+path and sampling lattice. Reseeding a new oldest point can change global roll and is not equivalent.
 `strip_path` validates bounded sample/tangent pairs, preserves explicit gaps and returns immutable records.
-It accepts at most `(256-1)*8+1 = 2041` stations, derived from shared history/subdivision caps.
+It accepts at most `(256-1)*8+1 = 2041` stations, from the caps on samples and subdivisions.
 
 Zero-length tangents yield None: no visible station and no triangle bridge across the gap. A first oriented frame
 requires a non-parallel authored seed, projected onto the tangent-normal plane; it does not silently invent a world

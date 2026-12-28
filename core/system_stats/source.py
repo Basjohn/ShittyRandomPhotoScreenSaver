@@ -1,10 +1,10 @@
-"""Small, hardware-neutral sources for the System Stats card and S0 probes.
+"""Small, hardware-neutral sources for the System Stats card.
 
 The diagnostic ``--usage`` collector is intentionally not imported here: its
 process accounting is neither cheap enough nor semantically valid for a
 whole-system card. Product CPU, memory, uptime and aggregate network throughput
 share one cheap sample pulse, and so does the GPU, read through its driver's own library (``core.gpu_load``). The
-Windows counter candidate below (PDH) was measured and refused; only its probe uses it.
+Windows counters (PDH) were measured for the GPU and refused.
 """
 
 from __future__ import annotations

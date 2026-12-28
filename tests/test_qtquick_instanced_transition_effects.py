@@ -46,10 +46,6 @@ def test_exploding_tiles_grid_is_aspect_aware_and_bounded() -> None:
     assert effect.exploding_tiles_grid(48, 400, 4000) == (48, 48)
 
 
-    # Actual departure/retirement is checked against driver pixels across
-    # directions/aspects in test_qtquick_future_transition_gl.
-
-
 def test_pixel_accretion_adapts_high_resolution_grid_to_hard_instance_cap() -> None:
     effect = _load("pixel_accretion_program")
     cols, rows, actual = effect.pixel_accretion_grid(7680, 4320, 4)
@@ -81,3 +77,21 @@ def test_pixel_accretion_shader_translates_microquads_toward_one_event_vector() 
     assert "(uProgress - start) / .28" in source
     assert "sceneProjectAt(uMatrix, uItemSize, world, 3.0)" in source  # the shared camera at its authored distance
     assert "vUv = (cell + aUv) / uGrid" in source
+
+
+@pytest.mark.qt
+def test_pixel_accretion_starts_and_ends_on_the_pictures_themselves(qt_app) -> None:
+    import numpy as np
+
+    from tools.native_transition_capture import NativeTransitionCapture
+
+    capture = NativeTransitionCapture(320, 180)
+    try:
+        old, new = (np.asarray(image.convert("RGB")) for image in capture.images)
+        for direction in ("left", "down"):
+            run = capture.run("pixel_accretion", direction=direction)
+            first, middle, last = (np.asarray(capture.render(run, at)[0].convert("RGB")) for at in (0.0, 0.5, 1.0))
+            assert np.array_equal(first, old) and np.array_equal(last, new)
+            assert not np.array_equal(middle, old) and not np.array_equal(middle, new)
+    finally:
+        capture.close()

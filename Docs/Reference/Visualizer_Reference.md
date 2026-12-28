@@ -943,8 +943,8 @@ ordinary physical-flight policy. Perspective is the only projection (Orthographi
 removed 5 Nov 2026); every mode keeps its positive clipping.
 
 - **GLSL:** include `SCENE3D_GLSL` from `rendering/gl_programs/scene3d.py` (camera with a real near plane, lighting,
-  planar shadows, streaks, integer hash, impulse and departure helpers). Every function has a CPU mirror in the same
-  module, checked on the GPU by `tests/test_scene3d_glsl_mirrors.py`.
+  planar shadows, streaks, integer hash, impulse and departure helpers). `tests/test_scene3d_glsl_mirrors.py` holds each
+  against a copy in Python, on the GPU.
 - **Drawing:** the mode's native program (`rendering/native/<mode>_program.py`) asks the core for a multisampled scene
   target sized to the card's pixel rect, its blending, shadows and post passes; the shared texts and values they are
   made of are in `rendering/quick/scene3d/`. The composite stays inside the card clip.

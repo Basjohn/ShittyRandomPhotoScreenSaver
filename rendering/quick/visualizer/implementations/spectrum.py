@@ -63,7 +63,7 @@ def resolve_spectrum_decor_uniforms(
     )
 
 
-# The parameters read on every frame, likewise fetched in one call and only through the declaration.
+# The parameters read on every frame, fetched in ONE C call and only through the frame-input declaration.
 _PER_FRAME_PARAMETERS = input_names(source="parameters", per_frame=True)
 _per_frame_parameters = operator.itemgetter(*_PER_FRAME_PARAMETERS)
 
