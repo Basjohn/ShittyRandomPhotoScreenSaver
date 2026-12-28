@@ -319,6 +319,9 @@ class GmailPresentationRow:
     message_id: str
     sender: str
     subject: str
+    #: The same with every word: what a column shows whose width somebody has set in Edit.
+    sender_whole: str
+    subject_whole: str
     timestamp: str
     unread: bool
     count: int
@@ -336,6 +339,8 @@ class GmailRowListModel(QAbstractListModel):
     CountRole = IdentityRole + 6
     ArchiveSupportedRole = IdentityRole + 7
     BoundaryBeforeRole = IdentityRole + 8
+    SenderWholeRole = IdentityRole + 9
+    SubjectWholeRole = IdentityRole + 10
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -353,6 +358,8 @@ class GmailRowListModel(QAbstractListModel):
             self.MessageIdRole: row.message_id,
             self.SenderRole: row.sender,
             self.SubjectRole: row.subject,
+            self.SenderWholeRole: row.sender_whole,
+            self.SubjectWholeRole: row.subject_whole,
             self.TimestampRole: row.timestamp,
             self.UnreadRole: row.unread,
             self.CountRole: row.count,
@@ -367,6 +374,8 @@ class GmailRowListModel(QAbstractListModel):
             self.MessageIdRole: b"messageId",
             self.SenderRole: b"messageSender",
             self.SubjectRole: b"messageSubject",
+            self.SenderWholeRole: b"messageSenderWhole",
+            self.SubjectWholeRole: b"messageSubjectWhole",
             self.TimestampRole: b"messageTimestamp",
             self.UnreadRole: b"messageUnread",
             self.CountRole: b"messageCount",
@@ -571,21 +580,21 @@ class GmailPresentationModel(ReadsThemeColours, CustomChildren, QObject):
         for item in display_rows:
             email = item.email if hasattr(item, "email") else item
             count = int(getattr(item, "count", 1))
+            title = smart_title_case_subject(email.subject) if config.auto_title_case else email.subject
+            senders, subjects = (("", ""), ("", ""))
+            if config.show_sender:
+                senders = tuple(clean_sender_name(email.sender, enabled=config.clean_sender_names, max_words=words)
+                                for words in (config.max_sender_words, 0))
+            if config.show_subject:
+                subjects = tuple(shorten_subject(title, max_words=words) for words in (config.max_subject_words, 0))
             rows.append(
                 GmailPresentationRow(
                     identity=str(email.thread_id or email.id) if config.group_threads else str(email.id),
                     message_id=email.handle,
-                    sender=clean_sender_name(
-                        email.sender,
-                        enabled=config.clean_sender_names,
-                        max_words=config.max_sender_words,
-                    ) if config.show_sender else "",
-                    subject=shorten_subject(
-                        smart_title_case_subject(email.subject)
-                        if config.auto_title_case
-                        else email.subject,
-                        max_words=config.max_subject_words,
-                    ) if config.show_subject else "",
+                    sender=senders[0],
+                    subject=subjects[0],
+                    sender_whole=senders[1],
+                    subject_whole=subjects[1],
                     timestamp=format_email_date(email.date, config.date_display_mode) if config.show_timestamp else "",
                     unread=bool(email.is_unread),
                     count=count,

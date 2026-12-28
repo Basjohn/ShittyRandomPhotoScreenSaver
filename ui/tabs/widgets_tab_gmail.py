@@ -1058,6 +1058,9 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_max_subject_words.valueChanged.connect(tab._save_settings)
     subject_words_row.addWidget(tab.gmail_max_subject_words)
     subject_words_row.addStretch()
+    for words in (tab.gmail_max_sender_words, tab.gmail_max_subject_words):
+        words.setToolTip(shared_styles.wrapped_tooltip(
+            "A column you have resized on the card itself, in Edit, shows every word it has room for instead."))
 
     balance_row = _aligned_row(appearance_inner, "Text Balance:")
     tab.gmail_sender_subject_ratio = NoWheelSlider(Qt.Orientation.Horizontal)
