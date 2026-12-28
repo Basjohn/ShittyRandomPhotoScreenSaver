@@ -96,6 +96,16 @@ def _settled_count(motion) -> list[int]:
     return count
 
 
+def _over(motion, lasts: int) -> None:
+    """Past the end of a motion that ``lasts`` so many ms, however late a busy machine lets it run."""
+    QTest.qWait(lasts + 200)
+    for _ in range(200):
+        if not motion.opening and not motion.fading_out:
+            return
+        QTest.qWait(50)
+    raise AssertionError("the motion never ended")
+
+
 def _key() -> QKeyEvent:
     return QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Space, Qt.KeyboardModifier.NoModifier)
 
@@ -120,7 +130,7 @@ def test_the_fade_in_starts_transparent_before_the_show_and_ends_opaque(transiti
     motion.prepare_show()
     assert len(transitions) == 1                                   # before the native show
     assert window.opacities[0] == 0.0 and motion.fading_in and settled == []
-    QTest.qWait(FADE_IN_MS + 200)
+    _over(motion, FADE_IN_MS)
     assert not motion.fading_in and window.windowOpacity() == pytest.approx(1.0)
     assert window.opacities == sorted(window.opacities)            # rises only
     assert settled == [1] and window.moves == []                   # Slide off: never moved
@@ -135,7 +145,7 @@ def test_the_slide_enters_from_past_its_edge_and_ends_on_the_settled_rect(transi
     first = window.moves[0]
     assert first[0] == SETTLED[0] and first[1] + SETTLED[3] <= DISPLAY[1]   # wholly above the display
     assert motion.sliding and motion.settled_rect() == SETTLED and settled == []
-    QTest.qWait(SLIDE_MS + 200)
+    _over(motion, SLIDE_MS)
     assert not motion.sliding and (window.x(), window.y()) == SETTLED[:2] and motion.settled_rect() is None
     assert settled == [1]
     assert max(y for _x, y in window.moves) > SETTLED[1]           # it went past and came back
@@ -148,7 +158,7 @@ def test_a_shared_edge_slides_from_the_free_one(transitions, screens):
     motion.prepare_show()
     start = window.moves[0]
     assert start[1] == SETTLED[1] and start[0] + SETTLED[2] <= DISPLAY[0]   # from the left, never across the right
-    QTest.qWait(SLIDE_MS + 200)
+    _over(motion, SLIDE_MS)
     assert (window.x(), window.y()) == SETTLED[:2]
 
 
@@ -175,7 +185,7 @@ def test_fade_and_slide_run_together_and_settle_once(transitions, screens):
     settled = _settled_count(motion)
     motion.prepare_show()
     assert motion.fading_in and motion.sliding
-    QTest.qWait(max(FADE_IN_MS, SLIDE_MS) + 200)
+    _over(motion, max(FADE_IN_MS, SLIDE_MS))
     assert settled == [1] and not motion.opening
     assert window.windowOpacity() == pytest.approx(1.0) and (window.x(), window.y()) == SETTLED[:2]
 
@@ -186,7 +196,7 @@ def test_a_move_from_elsewhere_mid_slide_is_overridden_and_the_slide_still_settl
     motion.prepare_show()
     QTest.qWait(SLIDE_MS // 4)
     QWidget.move(window, 50, 60)                                    # a system move (no press on the window)
-    QTest.qWait(SLIDE_MS + 200)
+    _over(motion, SLIDE_MS)
     assert (window.x(), window.y()) == SETTLED[:2]
 
 
@@ -217,7 +227,7 @@ def test_a_press_on_the_window_settles_the_slide_before_it_is_handled(transition
     assert seen == [SETTLED[:2]]                                    # the press arrives with the window settled
     assert not motion.sliding and motion.fading_in and settled == []   # the fade-in goes on; settled at its end
     moves = len(window.moves)
-    QTest.qWait(FADE_IN_MS + 200)
+    _over(motion, FADE_IN_MS)
     assert len(window.moves) == moves and settled == [1]
     QCoreApplication.sendEvent(handle, press)                       # the filter left with the slide
     assert len(window.moves) == moves
@@ -245,7 +255,7 @@ def test_the_fade_out_swallows_input_at_the_native_window_then_closes_once(trans
     assert motion.fading_out and window.closes == 0
     QCoreApplication.sendEvent(handle, _key())
     assert recorder.keys == 1                                      # swallowed at the native window
-    QTest.qWait(FADE_OUT_MS + 200)
+    _over(motion, FADE_OUT_MS)
     assert window.closes == 1 and motion.faded_out and not motion.fading_out
     assert window.windowOpacity() == pytest.approx(0.0)
     QCoreApplication.sendEvent(handle, _key())
@@ -264,7 +274,7 @@ def test_a_close_mid_open_fades_down_from_where_it_was_and_the_slide_stops(trans
     assert 0.0 < reached < 1.0
     began, moved = len(window.opacities), len(window.moves)
     assert motion.fade_out_then_close() is True and not motion.opening
-    QTest.qWait(FADE_OUT_MS + 200)
+    _over(motion, FADE_OUT_MS)
     assert window.closes == 1 and window.windowOpacity() == pytest.approx(0.0)
     out = window.opacities[began:]
     assert out and max(out) <= round(reached, 4) and out == sorted(out, reverse=True)   # down from where it was
@@ -276,7 +286,7 @@ def test_a_cut_stops_the_fade_out_and_its_close_never_runs(transitions, screens)
     motion = SettingsWindowMotion(window, _Settings(fade=True))
     assert motion.fade_out_then_close() is True
     motion.cut()
-    QTest.qWait(FADE_OUT_MS + 200)
+    _over(motion, FADE_OUT_MS)
     assert window.closes == 0 and not motion.fading_out and not motion.faded_out
     motion.reset_after_close()
     assert window.windowOpacity() == pytest.approx(1.0)
@@ -387,7 +397,7 @@ def test_an_interactive_close_fades_out_then_finishes_once(dialog):
     assert dialog.close_interactively() is False                   # the fade-out runs; the dialog closes at its end
     assert dialog._window_motion.fading_out and dialog.finished_closes == []
     assert dialog.close_interactively() is False                   # a second click waits for the same fade
-    QTest.qWait(FADE_OUT_MS + 200)
+    _over(dialog._window_motion, FADE_OUT_MS)
     assert dialog.finished_closes == [1]
     assert not dialog._window_motion.faded_out and dialog.windowOpacity() == pytest.approx(1.0)
 
@@ -403,7 +413,7 @@ def test_the_title_bar_close_and_a_native_close_fade_and_a_second_native_close_w
     assert dialog._window_motion.fading_out and dialog.finished_closes == []
     QCoreApplication.sendEvent(dialog.windowHandle(), QCloseEvent())
     assert dialog.finished_closes == []                            # ignored: the fade-out's own close follows
-    QTest.qWait(FADE_OUT_MS + 200)
+    _over(dialog._window_motion, FADE_OUT_MS)
     assert dialog.finished_closes == [1]
 
 
@@ -424,7 +434,7 @@ def test_a_programmatic_close_during_the_fade_out_ends_it_and_closes_once_at_ful
     assert dialog.close() is True
     assert dialog.finished_closes == [1] and not dialog._window_motion.fading_out
     assert dialog.windowOpacity() == pytest.approx(1.0) and not dialog._window_motion.prepared
-    QTest.qWait(FADE_OUT_MS + 200)
+    _over(dialog._window_motion, FADE_OUT_MS)
     assert dialog.finished_closes == [1]                           # the cut fade never closed it again
 
 
@@ -465,7 +475,7 @@ def test_the_opens_popups_wait_for_its_motion(dialog):
     _show(dialog)
     decide = dialog._decide_no_sources_after_show
     assert decide not in dialog.scheduled and dialog._window_motion.opening
-    QTest.qWait(max(FADE_IN_MS, SLIDE_MS) + 200)
+    _over(dialog._window_motion, max(FADE_IN_MS, SLIDE_MS))
     assert dialog.scheduled.count(decide) == 1                     # once, at the motion's end
 
 
@@ -478,7 +488,7 @@ def test_a_maximize_mid_slide_starts_from_the_settled_rect_and_stays_maximized(d
     maximized = dialog.geometry()
     assert not dialog._window_motion.sliding
     assert dialog._normal_geometry == QRect(*settled)              # the restore goes back to the settled rect
-    QTest.qWait(SLIDE_MS + 200)
+    _over(dialog._window_motion, SLIDE_MS)
     assert dialog.geometry() == maximized                          # never pulled back along the path
     dialog._restore_from_maximize()
     assert dialog.geometry() == QRect(*settled)

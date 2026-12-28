@@ -47,12 +47,12 @@ def test_the_framed_view_is_sent_once_per_edge_and_never_across_steady_frames(qt
             return sum(1 for before, view in zip(sent[since - 1:], sent[since:]) if view != before)
 
         assert views() and owner.controller.framed_view is not None
-        fade = 2.0 * owner.expanded_display_fade_half_s + 0.4
+        fade = 2.0 * owner.fade_half_s + 0.4
         counts = {}
         for edge in ("steady", "expand", "steady_expanded", "collapse", "origin", "expand_faded", "collapse_faded"):
             sent, resolved, published = len(views()), len(resolves), len(rig.published)
             if edge in ("expand", "collapse", "expand_faded", "collapse_faded"):
-                assert owner.set_expanded_display(edge.startswith("expand"), animate=edge.endswith("faded"))
+                assert owner.full_display.set_expanded_display(edge.startswith("expand"), animate=edge.endswith("faded"))
             elif edge == "origin":
                 x, y, _w, _h = _drawn(owner).outer_rect
                 assert owner.set_authored_outer_origin(x + 17.0, y + 9.0)

@@ -2,15 +2,18 @@
 goes the way the page is read. No label, order or count of a page is named here."""
 from __future__ import annotations
 
+import gc
+
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtGui import QAccessible
 from PySide6.QtWidgets import (
     QAbstractButton, QAbstractSlider, QAbstractSpinBox, QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QScrollBar,
-    QSlider, QSpinBox, QVBoxLayout, QWidget,
+    QSlider, QSpacerItem, QSpinBox, QVBoxLayout, QWidget, QWidgetItem,
 )
 
 from tests.test_control_alignment import _build_every_page
+from ui.flow_layout import FlowLayout
 from ui.settings_reading_order import follow_the_page
 from ui.tabs.shared_styles import build_bucket_toggle
 
@@ -24,6 +27,12 @@ def _line(page: QVBoxLayout, *parts) -> None:
         line.addWidget(QLabel(part) if isinstance(part, str) else part)
     line.addStretch()
     page.addLayout(line)
+
+
+def _layout_items() -> list:
+    """The Python objects of Qt's layout items. One that outlives its item kills the process (``ui/layout_reading.py``)."""
+    gc.collect()
+    return [item for item in gc.get_objects() if type(item) in (QWidgetItem, QSpacerItem)]
 
 
 def _stops(window: QWidget) -> list[QWidget]:
@@ -73,9 +82,11 @@ def test_tab_goes_from_a_folds_header_into_its_own_body(qt_app):
 def test_every_field_of_the_real_settings_says_what_it_is_called_and_every_fold_leads_into_itself(tmp_path, qt_app):
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
+    from ui.widgets.bucket_tree import BucketTreeBody
     from ui.widgets.continuous_border import BucketToggle
 
     manager = SettingsManager(application="reading_order", storage_base_dir=tmp_path)
+    before = _layout_items()                                    # held, so that no new one can have the place of one of these
     dialog, nameless, strays = SettingsDialog(manager), [], []
 
     def look(_dialog=None) -> None:
@@ -95,6 +106,11 @@ def test_every_field_of_the_real_settings_says_what_it_is_called_and_every_fold_
         _build_every_page(dialog, qt_app, on_mode_body=look)
         look()
         assert not nameless and not strays
+        for fold in dialog.findChildren(BucketTreeBody):        # its rail reads its rows while it is drawn
+            fold.grab()
+        kept = [item for item in _layout_items() if not any(item is older for older in before)]
+        flows = [item for flow in dialog.findChildren(FlowLayout) for item in flow._items]
+        assert [item for item in kept if not any(item is own for own in flows)] == [], "read it with ui/layout_reading.py"
     finally:
         dialog.close()
         dialog.deleteLater()

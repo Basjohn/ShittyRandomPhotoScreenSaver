@@ -10,7 +10,7 @@ from core.settings.capability_activation import is_transition_activated
 from core.settings.default_contract import require_canonical_default
 from core.settings.settings_manager import SettingsManager
 from rendering.transition_registry import get_transition_setting_names
-from ui.tabs.transitions_tab import TransitionsTab, _SETUP_NAV_KEY
+from ui.tabs.transitions_tab import TransitionsTab, _SETUP_BLOCK_MOST, _SETUP_NAV_KEY
 
 
 @pytest.fixture
@@ -55,25 +55,25 @@ def test_setup_module_grid_and_pills_are_responsive(qapp, settings_manager, qtbo
     tab.hide()
 
 
-def test_a_names_second_dot_stays_by_its_name_in_a_window_of_any_width(qapp, settings_manager, qtbot):
+def test_the_two_blocks_are_alike_share_the_box_and_keep_their_dots_in_one_column(qapp, settings_manager, qtbot):
     tab = _make(qapp, settings_manager, qtbot)
     keep_off_screen(tab)
-    places = []
-    for width in (1000, 1700):
+    for width in (1000, 1700, 2600):
         tab.resize(width, 700)
         tab.show()
         qapp.processEvents()
-        gaps = {}                                     # each block's dots, against the longest of its names
+        blocks = {}                                   # where a block's names begin -> its lines (end of a name, dot)
         for name, box in tab._activation_checkboxes.items():
-            dot = tab._pool_checkboxes[name]
-            ends = box.mapTo(tab, QPoint(box.sizeHint().width(), 0)).x()
-            left = dot.mapTo(tab, QPoint(0, 0)).x()
-            gaps.setdefault(left, []).append(left - ends)
-        assert len(gaps) == 2
-        nearest = [min(block) for block in gaps.values()]
-        assert all(0 <= gap < 3 * tab._pool_checkboxes[name].sizeHint().height() for gap in nearest), nearest
-        places.append(nearest)
-    assert places[0] == places[1], places
+            begin, dot = (at.mapTo(tab, QPoint(0, 0)).x() for at in (box, tab._pool_checkboxes[name]))
+            blocks.setdefault(begin, []).append((begin + box.sizeHint().width(), dot))
+        (first, left), (second, right) = sorted(blocks.items())
+        dots = [{dot for _end, dot in lines} for lines in (left, right)]
+        assert [len(column) for column in dots] == [1, 1] and all(dot >= end for end, dot in left + right)
+        (near,), (far,) = dots
+        assert abs((near - first) - (far - second)) <= 1, "one block's dots stand further off than the other's"
+        assert second > near and near - first <= _SETUP_BLOCK_MOST, "a dot stays near its name in a wide window"
+        if width == 1000:
+            assert tab._setup_page.mapTo(tab, QPoint(tab._setup_page.width(), 0)).x() - far < 160, "the box stays empty"
     tab.hide()
 
 

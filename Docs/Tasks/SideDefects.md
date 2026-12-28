@@ -98,15 +98,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Settings, themes and widgets
 
-- [ ] **A press that itself moves a slider's handle is saved at the press, and again when it is let go.** One save too
-      many, never a wrong value. Qt moves the handle before it says `sliderPressed`, so `NoWheelSlider`
-      (`ui/tabs/shared_styles.py`, `_observe_commit_value`) still takes that change for a key step. Seen on Transitions'
-      Duration (its handle's middle is 7 ms off). Cure: open the drag in `mousePressEvent`, before Qt's own handling;
-      then `tests/test_settings_slider_commit_contract.py` loses its `saves.clear()` after the press. Owner: who has
-      `ui/tabs` next.
-<a id="stats-hover"></a>
-- [~] **System Stats over the fullscreen Visualizer comes back on hover,** as Now Playing does (operator, 27 Dec).
-      Built, waiting for the operator's eye: [System Stats](../Reference/System_Stats_Widget.md) 9.1, "When it shows".
 - [ ] <a id="overlay-glides"></a>**Three small flaws of the fullscreen overlays, seen by the audit of 28 Dec** (none at
       rest; the scripts: `.artifacts/handover/audits_20261228/overlays/scripts/`). *A long preset name's room stays
       after it:* with text of 60 to 72 at 1280x720 the next short name stands mid-screen until it fades and comes again;
@@ -120,17 +111,18 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       Visual Auditor looked at 35 pages in four themes, each for itself
       (`.artifacts/handover/audits_20261228/settings_pages/`). An accepted look: the operator sees before and after,
       then it is merged.
-  - [~] Usage Ratio is a panel; buttons, tabs, folding heads and the chosen segment have a dense relief in their own
-    fill (`lead-material`). Nothing more is drawn and it costs nothing.
-  - [ ] **Cut or invisible, no question of taste:** cards end at four right edges (1187 to 1210) and the widest lose
-    their cast, with "Move To Custom" and a last letter; 1202 wins. The Reddit page's Shared Provider is cut at its
-    foot. Default Dark's slider cannot be seen (1.1 to 1.8 to 1). About's banner casts on the first line under it, and
-    its three dots look switched off.
-  - [ ] **One look for one job:** folding heads as ordinary buttons (32 px, 13 px bold, the theme's edge); tabs of 32 px
-    bold on every page (3D Quality and Visualizers have 44 px pills, Transitions thin letters); one Open Studio; one
-    switch; page headings at one place; the cards of 3D Quality built as the others are.
+  - [x] Built and seen by the operator (before and after in `.artifacts/evidence/settings/20261228_material_audit/`):
+    material on every button, tab, folding heading and segment, cut from one sheet across the page (their word, 28 Dec:
+    "Much better, solid improvement all around if it lands with those fixes"); pills in columns; one frame, one pill and
+    one pair of edges on every page; headings of the pills' height that say beside them what is in them; 3D Quality's
+    cards as ordinary boxes; nothing cut at the right; sliders that can be seen in all themes. OPEN STUDIO keeps its
+    capitals (operator, 6 Nov).
   - [ ] **What is off, and what is chosen:** a switched-off row is hardly dimmer in two themes and nearly gone in
-    Default Dark; a popup's main button has the other's fill and only a paler edge.
+    Default Dark; a popup's main button has the other's fill and only a paler edge. About's banner casts on the first
+    line under it, and its three dots look switched off. One switch for on and off (a circle here, a slide in 3D
+    Quality).
+  - [ ] About's button with the three dots is hardly seen beside its neighbours: it has colours of its own
+    (`about.more.*`). It becomes one of them, and its roles leave with the others below.
   - [ ] A faint relief for popups, value fields, slider handles. None for lists, text fields, menus and tooltips.
 - [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in `ui/studio/appearance/parts.py`. In
       Settings: the size grip, disabled helper text, group title text, the slider's recommended mark, the ghost action's
@@ -152,6 +144,11 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       first.
 - [ ] **Letters show through Guided Setup's picture of Spectrum.** The preview has another
   text's lettering behind it. Owner: whoever takes those pictures next.
+- [ ] **Small looks in Settings, seen 28 Dec:** the keyboard marker is two lines close together on the smallest buttons
+      in Default Dark; a folded heading's edge is faint there; on the Visualizers page a preset's name nearly touches
+      the slider's handle. Owner: whoever does [the material's rest](#material-audit).
+- [ ] **A theme change still holds Settings for about 330 ms** (28 Dec, every page built). To measure: pages not on
+      the screen take the theme only when they are next opened.
 
 ## Start, transitions and shaders
 
@@ -192,6 +189,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       `owner_render_parity.py`, `_ParityRoute`), but with shaders new to the driver that one frame compiles all of them
       and can pass its 60 s, as the captures did. Cure: play the first frame until nothing is left to compile, then ask.
       Owner: the lead, with the stores' next capture.
+- [ ] **Concrete Rain's shaders are called ready and then compiled again** (the built Diagnostic, 28 Dec: "7 pipelines
+      called ready had to be compiled again", `core/shader_preparation/notes.py`). Either its list names what the frame
+      asks for otherwise, or the store was cleared between; the log beside the line says which. Owner: the next change
+      of the core's store.
 
 ## Music player's core
 
@@ -267,7 +268,11 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       the core was given, not those it drew.
 - [ ] `tools/ordinary_widget_resize_capture.py` shows a real window on the main screen and writes "OpenGL" into its
       ledger whatever drew: it takes a hidden host and records the backend in use. Until then only the lead runs it.
-
+- [ ] **Three tests fail now and then on a busy machine and pass alone** (28 Dec): `test_studio_shape_instrument.py` (a
+      wrapper of Qt's comes back as another class: `QMetaObject has no attribute objectName`),
+      `test_unattributed_startup_failure_is_diagnostic_and_retains_exact_recovery`, and
+      `test_the_worker_paced_owner_keeps_its_cadence_against_a_slow_gui[extruded_bubble]`. The cause of none is known.
+      Owner: the builder of the slow test files.
 
 ## Said once, not enough to start
 

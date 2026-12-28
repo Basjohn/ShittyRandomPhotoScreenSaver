@@ -45,8 +45,9 @@ with a conflict shown, a pair's halves start at one place, a hidden partner move
   Gloss Size and Light Direction and Steam's Custom App ID.
 - The Studio's hex field shows where the slider keeps 80 px, and always in the colour picker.
 - Transitions → Setup is one list, "Transitions and Random", with two dots a row ("Available", "In random"), each column
-  with its heading, All and None above the whole list, a leading line from a short name to its dot. The second dot of an
-  unavailable name is off and grey; what was chosen there comes back with it. Nothing stored changes shape.
+  with its heading, All and None above the whole list, each over its own end of it, a line from every name to its dot;
+  both halves are alike and share the box. The second dot of an unavailable name is off and grey; what was chosen there
+  comes back with it. Nothing stored changes shape.
 - A Studio panel of a feature that is off ends under its switch and only grows or shrinks where it stands. One shared
   part does it for every mode, so a mode declares nothing.
 - A dot stays white under the pointer and its ring gets stronger. One typeface for check box texts and labels.

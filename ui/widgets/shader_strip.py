@@ -19,6 +19,7 @@ from core.settings.surface_borders import settings_corner_radius
 from ui.tabs import shared_styles
 from ui.widgets import control_shadow
 from ui.widgets.continuous_border import rounded_border_path, theme_color
+from ui.widgets.material_relief import lay_raised
 
 FADE_MS = 400
 _BAR_HEIGHT = 6
@@ -171,7 +172,9 @@ class ShaderStrip(QWidget):
         painter.fillPath(control_shadow.cast_shadow_path(bounds, radius, offset), cast.color)
         body = QPainterPath()
         body.addRoundedRect(bounds, radius, radius)
-        painter.fillPath(body, theme_color("control.mode.surface"))
+        fill = theme_color("control.mode.surface")
+        painter.fillPath(body, fill)
+        lay_raised(painter, self, bounds, radius, fill)
         painter.setPen(QPen(theme_color("control.mode.border"), _BORDER))
         painter.drawPath(rounded_border_path(bounds, _BORDER, radius))
 

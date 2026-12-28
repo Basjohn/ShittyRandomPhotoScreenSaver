@@ -173,6 +173,8 @@ def test_now_playing_shows_the_media_card_of_the_other_live_display(
         def when_first_shown(self, call) -> None:
             self.first_shown = call
 
+        full_display = property(lambda self: self)
+
         def set_expanded_display_style(self, _style) -> bool:
             return False
 

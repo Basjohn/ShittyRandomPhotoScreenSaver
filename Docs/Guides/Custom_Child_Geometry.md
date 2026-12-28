@@ -213,9 +213,11 @@ defaults or another schema. With no saved order the header orientation gives the
 later header flips, and Restore Size clears it.
 
 One record applies to every row, including rows that arrive later. Text elides inside its own column and never bleeds
-into the next. AGE and AGO keep their 2 logical px gap when adjacent; a title-adjacent rail uses Reddit's scale-aware
-legibility gap. Gmail keeps the configured sender/subject width ratio and the fixed menu and envelope controls. A swap
-mirrors no glyphs, does not change the parent size, rebuilds no provider model and no row delegate.
+into the next. A Gmail column with a record of its own shows every word its width has room for; Settings' Max Sender
+Words and Max Subject Words cut only a column that stands as authored. AGE and AGO keep their 2 logical px gap when
+adjacent; a title-adjacent rail uses Reddit's scale-aware legibility gap. Gmail keeps the configured sender/subject
+width ratio and the fixed menu and envelope controls. A swap mirrors no glyphs, does not change the parent size,
+rebuilds no provider model and no row delegate.
 
 A column that Settings switches off gives up its room and the others close up (`openColumns`; Gmail's date, sender and
 subject, where the sender goes only while the subject can carry a conversation's count); it has no grip or span. One

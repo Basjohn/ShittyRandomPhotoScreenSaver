@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QPushButton
 from core.settings.surface_borders import settings_corner_radius
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.tabs import shared_styles
+from ui.widgets.material_relief import raised_button
 
 _BUTTON_BORDERS = ("control.button.border", "control.button.border",
                    "control.button.pressed_border", "control.ghost_action.disabled_border")
@@ -109,17 +110,17 @@ class OutlinedButton(QPushButton):
         return QColor(*get_active_settings_theme().color(token).as_tuple())
 
     def paintEvent(self, event) -> None:  # type: ignore[override]
-        super().paintEvent(event)
+        del event
         _style, radius, width, _css_width, _tokens = _ROLES[self._role]
         width += 0.75 if self._main else 0.0
         radius = settings_corner_radius(radius, _ROLE_CORNER_CAPS[self._role])
+        family = "control.mode" if self._role == "themes" else "control.button"
+        painter = raised_button(self, f"{family}.{'hover_surface' if self.underMouse() else 'surface'}", radius, width)
         inset = width / 2.0
         rect = QRectF(self.rect()).adjusted(inset, inset, -inset, -inset)
         radius = max(0.0, min(radius - inset, rect.height() / 2.0, rect.width() / 2.0))
         path = QPainterPath()
         path.addRoundedRect(rect, radius, radius)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(QPen(self._border_color(), width))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(path)

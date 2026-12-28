@@ -4,7 +4,7 @@ import threading
 import weakref
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox, QLineEdit
+from PySide6.QtWidgets import QLineEdit
 from shiboken6 import isValid
 
 from ui.onboarding.common import Page, action, checkbox, text_label

@@ -76,7 +76,7 @@ class ExpandedOverlays:
         owner = manager.visualizer_admission.visualizer
         if owner is None or owner.is_retired or manager._retired:
             return False
-        return bool(owner.set_expanded_display_style(
+        return bool(owner.full_display.set_expanded_display_style(
             resolve_display_style(manager._visualizer_setting("fullscreen_overlays"))))
 
     # The preset's name ------------------------------------------------------------------------------------------------

@@ -727,7 +727,7 @@ def test_a_page_built_later_has_each_of_its_columns_worked_out_once(qt_app, monk
     _pump(qt_app)
     looked_at = []
     box_column = settings_control_columns.box_column
-    monkeypatch.setattr(settings_control_columns, "box_column", lambda box: looked_at.append(box) or box_column(box))
+    monkeypatch.setattr(settings_control_columns, "box_column", lambda box, page: looked_at.append(box) or box_column(box, page))
     page = QWidget()
     form = QVBoxLayout(page)
     boxes = [_filled("Bottom Center"), *(QSpinBox() for _ in range(9))]

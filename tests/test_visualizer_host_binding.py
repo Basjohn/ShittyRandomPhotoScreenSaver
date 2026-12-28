@@ -79,6 +79,8 @@ def _owner_class(constructed: list):
         def set_display_power(self, _on) -> None:
             return None
 
+        full_display = property(lambda self: self)
+
         def set_expanded_display_style(self, _style) -> bool:
             return False
 

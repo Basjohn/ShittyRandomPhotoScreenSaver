@@ -8,13 +8,12 @@ from typing import Optional
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QListWidget,
-    QLineEdit, QFileDialog, QCheckBox,
-    QScrollArea, QFrame, QSizePolicy,
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QFileDialog, QCheckBox, QFrame, QSizePolicy,
 )
 from PySide6.QtGui import QColor, QPainter, QPen, QPalette
 from ui.widgets.continuous_border import OutlinedListWidget
 from ui.tabs import shared_styles
+from ui.tabs.page_frame import build_page_frame
 from ui.tabs.online_source_rows import (
     LIST_HEADING, LIST_TOOLTIP, bind_to_choice, build_online_source_list, refresh_online_source_list, remove_source, selected_source,
 )
@@ -177,24 +176,7 @@ class SourcesTab(QWidget):
 
     def _setup_ui(self) -> None:
         """Setup tab UI."""
-        # Use a scroll area so this tab behaves consistently with the other
-        # tabs when the settings dialog is resized to smaller heights.
-        scroll = QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scroll.setFrameShape(QScrollArea.NoFrame)
-        shared_styles.apply_scroll_area_style(scroll, "SLIDER_STYLE")
-
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(12)
-
-        # Title
-        title = QLabel("Image Sources")
-        shared_styles.apply_shared_label_style(title, "PAGE_TITLE_STYLE")
-        layout.addWidget(title)
+        scroll, layout = build_page_frame(self, "Image Sources")
 
         # Folders and Online Wallpaper Feeds: one accordion of buckets, closed by
         # default like every Settings bucket; titles carry the counts.
@@ -202,6 +184,7 @@ class SourcesTab(QWidget):
             layout, "Folders",
             expanded=self._settings.get("ui.basic_bucket_path") == "sources:folders",
             on_toggle=lambda checked: self._set_source_bucket("folders", checked),
+            words="Pictures on this computer or your network.",
         )
         folder_layout.setSpacing(12)
 
@@ -226,6 +209,7 @@ class SourcesTab(QWidget):
             layout, "Online Wallpaper Feeds",
             expanded=self._settings.get("ui.basic_bucket_path") == "sources:feeds",
             on_toggle=lambda checked: self._set_source_bucket("feeds", checked),
+            words="Wallpapers from the internet: the pools of Just Make It Work and feeds of your own.",
         )
         rss_layout.setSpacing(12)
 
@@ -305,11 +289,6 @@ class SourcesTab(QWidget):
         # RSS save to disk option
         self.rss_save_to_disk = QCheckBox("Save All RSS Images To Disk")
         self.rss_save_to_disk.setProperty("circleIndicator", True)
-        shared_styles.bind_shared_styles(
-            self.rss_save_to_disk,
-            "CIRCLE_CHECKBOX_STYLE",
-            base_style="",
-        )
         self.rss_save_to_disk.setToolTip(
             "Hope you have space! Every wallpaper feed image that is kept is also copied "
             "to a folder of your choosing, and nothing is ever deleted from it."
@@ -387,10 +366,6 @@ class SourcesTab(QWidget):
 
         layout.addStretch()
 
-        scroll.setWidget(content)
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(scroll)
 
     def _load_sources(self) -> None:
         """Load sources from settings."""

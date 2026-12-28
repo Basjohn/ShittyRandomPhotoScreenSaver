@@ -258,17 +258,17 @@ def test_the_real_owners_session_holds_the_drawn_cards_framed_view(qt_app, pcm, 
         for expanded in (True, False):
             drawn = _drawn(owner)
             seen.append(session.framed_view == renderer_view(drawn, display_device) == owner.controller.framed_view)
-            assert owner.set_expanded_display(expanded)
+            assert owner.full_display.set_expanded_display(expanded)
             _pump(rig, 0.3)
             rig.settle()
             assert _drawn(owner) != drawn
         seen.append(session.framed_view == renderer_view(_drawn(owner), display_device))
         # 1D.2: a display style switch while expanded (a fade-through) lands the new style's view in the worker.
-        assert owner.set_expanded_display(True)
+        assert owner.full_display.set_expanded_display(True)
         _pump(rig, 0.3)
         rig.settle()
         default_view = session.framed_view
-        assert owner.set_expanded_display_style("hide_borders")
+        assert owner.full_display.set_expanded_display_style("hide_borders")
         _pump(rig, 1.5)
         rig.settle()
         assert _drawn(owner).display_style == "hide_borders" and _drawn(owner).scene_fade == 1.0

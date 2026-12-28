@@ -18,8 +18,9 @@ once and not once for each of its members); it holds no state, timer, poll or pe
 """
 from __future__ import annotations
 
-from PySide6.QtWidgets import QAbstractSpinBox, QBoxLayout, QComboBox, QFontComboBox, QLayout, QLayoutItem, QLineEdit, QWidget
+from PySide6.QtWidgets import QAbstractSpinBox, QBoxLayout, QComboBox, QFontComboBox, QLayout, QLineEdit, QWidget
 
+from ui.layout_reading import LayoutReading, Member
 from ui.tabs.shared_styles import PAIR_FIELD_WIDTH, NotedRow
 
 _QWIDGETSIZE_MAX = 16777215
@@ -33,22 +34,22 @@ def _is_box(widget: QWidget | None) -> bool:
             or isinstance(widget, QLineEdit) and bool(widget.property("settingsEndsWithColumn")))
 
 
-def _is_half(layout: QLayout | None) -> bool:
-    """Whether ``layout`` is one half of a pair, or a row with its note: part of a row, never a form column of its own."""
-    return layout is not None and (bool(layout.property("settingsPairHalf")) or isinstance(layout, NotedRow))
+def _is_half(member: Member | None) -> bool:
+    """Whether this is one half of a pair, or a row with its note: part of a row, never a form column of its own."""
+    return isinstance(member, QLayout) and (bool(member.property("settingsPairHalf")) or isinstance(member, NotedRow))
 
 
-def _by_place(item: QLayoutItem) -> list[list[QWidget]]:
-    """The boxes of one row item by their place in the row, in layout order (a row widget's layout, or a nested
-    one). Either half of a pair counts from the first place, so its two boxes share one."""
-    widget = item.widget()
-    if _is_box(widget):
-        return [[widget]]
-    inner = widget.layout() if widget is not None else item.layout()
+def _by_place(member: Member | None, page: LayoutReading) -> list[list[QWidget]]:
+    """The boxes of one row by their place in the row, in layout order (a row widget's layout, or a nested one). Either
+    half of a pair counts from the first place, so its two boxes share one."""
+    if isinstance(member, QWidget):
+        if _is_box(member):
+            return [[member]]
+        member = member.layout()
     places: list[list[QWidget]] = []
-    for index in range(inner.count() if inner is not None else 0):
-        below = _by_place(inner.itemAt(index))
-        if not _is_half(inner.itemAt(index).layout()):
+    for part in page.members(member) if member is not None else ():
+        below = _by_place(part, page)
+        if not _is_half(part):
             places.extend(below)
             continue
         for place, boxes in enumerate(below):
@@ -59,58 +60,34 @@ def _by_place(item: QLayoutItem) -> list[list[QWidget]]:
     return places
 
 
-def _chain_to(layout: QLayout, target: QWidget) -> list[tuple[QLayout, int]] | None:
-    """Path of (layout, item index) from ``layout`` down to the item holding ``target`` (through nested layouts
-    and through child widgets' own layouts)."""
-    for index in range(layout.count()):
-        item = layout.itemAt(index)
-        if item.widget() is target:
-            return [(layout, index)]
-        inner = item.layout()
-        if inner is None and item.widget() is not None and item.widget() is not target:
-            inner = item.widget().layout()
-        if inner is not None:
-            tail = _chain_to(inner, target)
-            if tail is not None:
-                return [(layout, index)] + tail
-    return None
-
-
-def _holds_pairs(form: QLayout) -> bool:
+def _holds_pairs(form: QLayout, page: LayoutReading) -> bool:
     """Whether one of the rows of a form column is a pair."""
-    rows = [row for row in (form.itemAt(index).layout() for index in range(form.count())) if row is not None]
-    parts = [part for row in rows for part in (row.itemAt(index).layout() for index in range(row.count()))
-             if part is not None]
-    return any(_is_half(part) for part in parts) or any(
-        isinstance(row, NotedRow) and _holds_pairs(row) for row in rows)
+    rows = [row for row in page.members(form) if isinstance(row, QLayout)]
+    return any(_is_half(part) for row in rows for part in page.members(row)) or any(
+        isinstance(row, NotedRow) and _holds_pairs(row, page) for row in rows)
 
 
-def box_column(box: QWidget) -> tuple[list[QWidget], bool]:
+def box_column(box: QWidget, page: LayoutReading) -> tuple[list[QWidget], bool]:
     """Every box stacked in the same form column as ``box`` (``box`` included), or just ``box``; and whether the column has
     pairs, whose first halves hold no more than ``PAIR_FIELD_WIDTH``."""
     held = box
-    while True:
-        parent = held.parentWidget()
-        if parent is None:
-            return [box], False
+    while (parent := held.parentWidget()) is not None:
         top = parent.layout()
-        chain = _chain_to(top, held) if top is not None else None
-        if chain is not None:
-            # The nearest vertical box layout above it (a pair's half is part of a row, not a column) is the form
-            # column; the item below it is its row.
-            for layout, row_index in reversed(chain):
-                if isinstance(layout, QBoxLayout) and not _is_half(layout) and layout.direction() in (
-                        QBoxLayout.Direction.TopToBottom, QBoxLayout.Direction.BottomToTop):
-                    column = next((place for place, boxes in enumerate(_by_place(layout.itemAt(row_index)))
-                                   if box in boxes), None)
-                    if column is None:
-                        return [box], False
-                    rows = [_by_place(layout.itemAt(other)) for other in range(layout.count())]
-                    return ([member for row in rows if column < len(row) for member in row[column]],
-                            _holds_pairs(layout))
+        # The nearest vertical box layout above it (a pair's half is part of a row, not a column) is the form column; what
+        # leads down from there is its row.
+        for layout, row in reversed(page.path(top, held)) if top is not None else ():
+            if isinstance(layout, QBoxLayout) and not _is_half(layout) and layout.direction() in (
+                    QBoxLayout.Direction.TopToBottom, QBoxLayout.Direction.BottomToTop):
+                column = next((place for place, boxes in enumerate(_by_place(row, page)) if box in boxes), None)
+                if column is None:
+                    return [box], False
+                rows = [_by_place(other, page) for other in page.members(layout)]
+                return ([member for row in rows if column < len(row) for member in row[column]],
+                        _holds_pairs(layout, page))
         if parent.isWindow():
-            return [box], False
+            break
         held = parent                                # no vertical layout at this level: climb to the row's host
+    return [box], False
 
 
 def _is_pinned(spin: QAbstractSpinBox) -> bool:
@@ -157,10 +134,11 @@ def equalise_columns(*scopes: QWidget) -> None:
         boxes.extend(box for kind in (QAbstractSpinBox, QComboBox, QLineEdit) for box in scope.findChildren(kind)
                      if _is_box(box))
     done: set[int] = set()
+    page = LayoutReading()
     for box in boxes:
         if id(box) in done:
             continue
-        column, paired = box_column(box)
+        column, paired = box_column(box, page)
         limit = PAIR_FIELD_WIDTH if paired else _QWIDGETSIZE_MAX       # what every box of the column has room for
         done.update(id(member) for member in column)
         spins = {member: _own_spin_width(member) for member in column

@@ -231,15 +231,17 @@ def test_the_cover_is_a_visual_policy_never_a_lifetime_signal(display):
 class _Owner:
     """The Visualizer owner's route as the coordinator sees it; an animated change completes on ``finish``."""
 
-    expanded_display_fade_half_s = FADE_S
+    fade_half_s = FADE_S
 
     def __init__(self) -> None:
         self.controller = SimpleNamespace(mode_id="extruded_bubble",
                                           engine=SimpleNamespace(get_activation_id=lambda: 1))
         self.is_retired = False
         self.expanded_display = False
-        self.expanded_display_transition_active = False
+        self.fading = False
         self._pending = None
+
+    full_display = property(lambda self: self)
 
     def set_expanded_display(self, expanded, *, animate=False, on_complete=None):
         self._pending = (bool(expanded), on_complete)

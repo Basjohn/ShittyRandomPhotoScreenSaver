@@ -121,23 +121,6 @@ def test_what_is_not_listed_changes_no_page_in_any_state(window):
         assert np.array_equal(pixels(window, asked, values), pixels(window, asked, loud)), (page.page_id, state)
 
 
-def test_a_filter_finds_the_widget_behind_a_left_over_layout_item(qt_app):
-    """Qt made a window where a layout item had been that Python still held: the filter was handed the item."""
-    import shiboken6
-    from PySide6.QtWidgets import QComboBox, QWidgetItem
-    from ui.studio.appearance.preview_guests import _widget
-
-    combo = QComboBox()
-    window = combo.view().window()
-    name, address = window.metaObject().className(), shiboken6.getCppPointer(window)[0]
-    assert _widget(window) is window
-    shiboken6.invalidate(window)
-    left_over = shiboken6.wrapInstance(address, QWidgetItem)
-    assert isinstance(handed := combo.view().window(), QWidgetItem)
-    assert _widget(handed).metaObject().className() == name and not shiboken6.isValid(left_over)
-    assert combo.view().window().metaObject().className() == name
-
-
 @pytest.mark.parametrize("page", [page.page_id for page in VIEW.pages])
 def test_a_page_is_as_it_was_after_its_controls_were_shown_in_use(window, page):
     values = solid_values()

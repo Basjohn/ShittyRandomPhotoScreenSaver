@@ -5,7 +5,6 @@ from types import SimpleNamespace
 import pytest
 from PySide6.QtCore import QObject, QPoint, QPointF, QRect
 from PySide6.QtQml import QQmlContext, QQmlEngine, QQmlExpression
-from PySide6.QtQuick import QQuickItem
 
 from rendering.custom_layout_session import CustomLayoutKey, CustomLayoutSession, CustomLayoutSessionItem
 from rendering.quick.custom_layout_overlay import RetainedCustomLayoutOverlay
@@ -468,3 +467,21 @@ def test_a_conversations_count_moves_to_the_subject_when_the_sender_is_off(scene
     live.settle()
     subject = one(live.presentation.item, NAMES["subject"] + "0")
     assert subject.isVisible() and subject.property("text").endswith("(3)")
+
+
+@pytest.mark.parametrize("role, side", (("subject", "left"), ("sender", "right")))
+def test_a_gmail_column_somebody_has_arranged_shows_what_fits_and_the_others_keep_to_their_words(scene, role, side):
+    """Reddit's titles always did; Gmail's words were cut before a column saw them, so a wider one showed no more."""
+    live = _gmail_scene(scene, max_sender_words=1, max_subject_words=2)
+    whole, short = {"sender": "Retained Sender Name", "subject": "Retained column text"}, live.rects()
+    assert all(len(row[name][2].split()) < len(words.split()) for row in short for name, words in whole.items())
+    live.enter()
+    assert live.rects() == short
+    live.resize(role, side, 12 if side == "left" else -12)
+    other = "sender" if role == "subject" else "subject"
+    for before, after in zip(short, live.rects()):
+        assert after[role][2].lower() == whole[role].lower() and after[other][2] == before[other][2]
+    live.overlay.clear_session()
+    live.presentation._apply_custom_layout_size_payload({})      # Restore Size: as authored again
+    live.settle()
+    assert [row[role][2] for row in live.rects()] == [row[role][2] for row in short]

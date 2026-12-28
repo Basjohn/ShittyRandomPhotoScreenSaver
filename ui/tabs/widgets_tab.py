@@ -61,6 +61,7 @@ from core.settings.capability_activation import (
 )
 from rendering.custom_layout_contract import CUSTOM_LAYOUT_RESTORE_SETTINGS_KEY
 from ui.tabs import shared_styles
+from ui.tabs.page_frame import build_page_frame, pill_row
 from ui.tabs.shared_styles import (
     STATUS_LABEL_STYLE,
     style_group_box,
@@ -82,6 +83,8 @@ from ui.tabs.widget_surface_material_row import drop_surface_material_rows
 _WIDGET_MODULE_ROW_MIN_WIDTH = 220
 from ui.styled_popup import StyledPopup
 from ui.widget_stack_predictor import WidgetType, build_widget_estimates, get_position_status_for_widget
+from ui.widgets.material_relief import RaisedButton
+from ui.widgets.nav_pill import NavPill
 
 logger = get_logger(__name__)
 
@@ -89,20 +92,13 @@ logger = get_logger(__name__)
 def _build_widget_section_buttons(
     owner: Any,
     button_group: QButtonGroup,
-    button_style: str,
     descriptors,
-) -> tuple[QPushButton, ...]:
+) -> tuple[NavPill, ...]:
     """Create Widgets-tab section buttons from neutral descriptor metadata."""
 
-    buttons: list[QPushButton] = []
+    buttons: list[NavPill] = []
     for idx, descriptor in enumerate(descriptors):
-        button = QPushButton(descriptor.button_label)
-        button.setCheckable(True)
-        button.setStyleSheet(button_style)
-        # FlowLayout asks for the size hint before final placement. Reserve the
-        # full text plus authored horizontal padding so long labels do not clip.
-        label_width = button.fontMetrics().horizontalAdvance(descriptor.button_label)
-        button.setMinimumWidth(max(70, label_width + 40))
+        button = NavPill(descriptor.button_label)
         setattr(owner, descriptor.button_attr_name, button)
         button_group.addButton(button, idx)
         buttons.append(button)
@@ -705,62 +701,23 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
     def _setup_ui(self) -> None:
         """Setup tab UI with scroll area."""
         perf_scope = time.perf_counter()
-        # Create scroll area
-        scroll = QScrollArea(self)
-        self._scroll_area = scroll
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-        shared_styles.apply_scroll_area_style(scroll)
-
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(24, 20, 24, 20)
-        layout.setSpacing(16)
-
-        # The scroll area, its page and the tab's styles are in place before the sections are built: a finished section
-        # is then styled once, on insertion, not again by the page's insertion and by the tab's style sheet.
-        scroll.setWidget(content)
-
-        main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.addWidget(scroll)
-
-        shared_styles.bind_shared_styles(
-            self,
-            "SPINBOX_STYLE",
-            "TOOLTIP_STYLE",
-            "CIRCLE_CHECKBOX_STYLE",
-            "COMBOBOX_STYLE",
-            "SLIDER_STYLE",
-        )
-
-        # Title
-        title = QLabel("Overlay Widgets")
-        shared_styles.apply_shared_label_style(title, "PAGE_TITLE_STYLE")
-        layout.addWidget(title)
+        # The page and its styles are in place before the sections are built: a finished section is then styled once, on
+        # insertion, not again by the page's insertion.
+        self._scroll_area, layout = build_page_frame(self, "Overlay Widgets")
 
         # Subtab-style toggle buttons (Setup / Clocks / Weather / ...). A
         # responsive FlowLayout wraps the pills onto extra rows instead of
         # clipping at narrower Settings widths.
-        subtab_container = FlowContainer(h_spacing=8, v_spacing=8)
+        subtab_container = pill_row()
         self._subtab_group = QButtonGroup(self)
         self._subtab_group.setExclusive(True)
-
-        button_style = shared_styles.WIDGET_NAV_PILL_STYLE
-
 
         buttons = _build_widget_section_buttons(
             self,
             self._subtab_group,
-            button_style,
             self._widget_section_descriptors,
         )
         for btn in buttons:
-            shared_styles.bind_shared_styles(
-                btn, "WIDGET_NAV_PILL_STYLE", base_style=""
-            )
             subtab_container.addWidget(btn)
 
         layout.addWidget(subtab_container)
@@ -904,8 +861,8 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
 
         # Enable/Disable All in a wrapping flow so they stay reachable (§6E).
         action_host = FlowContainer(h_spacing=10, v_spacing=8)
-        enable_all = QPushButton("Enable All")
-        disable_all = QPushButton("Disable All")
+        enable_all = RaisedButton("Enable All", "control.setup_action", (8.0, 15.0))
+        disable_all = RaisedButton("Disable All", "control.setup_action", (8.0, 15.0))
         shared_styles.bind_shared_styles(
             enable_all, "WIDGET_SETUP_ACTION_STYLE", base_style=""
         )

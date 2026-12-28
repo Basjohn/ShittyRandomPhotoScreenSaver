@@ -35,6 +35,7 @@ from core.threading.manager import ThreadManager
 from ui.settings_outside_effects import OUTSIDE_EFFECT_NOTE, with_outside_effect_note
 from ui.styled_popup import StyledPopup
 from ui.tabs import shared_styles
+from ui.widgets.material_relief import raised_button
 from ui.widgets.outlined_button import OutlinedButton
 from ui.tabs.shared_styles import (
     add_aligned_row,
@@ -45,7 +46,7 @@ from ui.tabs.shared_styles import (
     finalize_bucket_body as _finalize_bucket_body,
     style_group_box,
 )
-from ui.tabs.widget_card_rows import page_around
+from ui.tabs.page_frame import page_around
 from ui.settings_theme_runtime import get_active_settings_theme
 
 if TYPE_CHECKING:
@@ -236,8 +237,13 @@ class _ShadowDirectionButton(QPushButton):
         self._grid_col = int(grid_col)
 
     def paintEvent(self, event) -> None:  # noqa: N802
-        super().paintEvent(event)
+        del event
+        state = "checked_surface" if self.isChecked() else "hover_surface" if self.underMouse() else "surface"
+        painter = raised_button(self, f"shadow.direction.{state}", 6.0, 2.0 if self.isChecked() else 1.0)
+        self._paint_arrow(painter)
+        painter.end()
 
+    def _paint_arrow(self, painter: QPainter) -> None:
         dx = float(self._grid_col - 1)
         dy = float(self._grid_row - 1)
         magnitude = (dx * dx + dy * dy) ** 0.5
@@ -249,8 +255,6 @@ class _ShadowDirectionButton(QPushButton):
         cx = (self.width() - 1) * 0.5
         cy = (self.height() - 1) * 0.5
 
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         pen = QPen(QColor(*get_active_settings_theme().color("control.button.text").as_tuple()))
         pen.setWidthF(1.8)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
@@ -267,7 +271,7 @@ class _ShadowDirectionButton(QPushButton):
         py = vx
         painter.drawLine(tip, QPointF(base_x + px * 2.7, base_y + py * 2.7))
         painter.drawLine(tip, QPointF(base_x - px * 2.7, base_y - py * 2.7))
-        painter.end()
+
 
 def _add_shadow_spin_row(
     tab: "WidgetsTab",
@@ -366,21 +370,21 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         "Appearance",
         expanded=tab.get_widget_bucket_state("defaults", "appearance"),
         on_toggle=lambda checked: tab.set_widget_bucket_state("defaults", "appearance", checked),
-        defer_initial_visibility=True,
+        defer_initial_visibility=True, words="Glyphs, 3D Control Hints and the shadows of cards, headers and text.",
     )
     layout_toggle, layout_body, layout_settings_layout = build_bucket_toggle(
         content_layout,
         "Layout",
         expanded=tab.get_widget_bucket_state("defaults", "layout"),
         on_toggle=lambda checked: tab.set_widget_bucket_state("defaults", "layout", checked),
-        defer_initial_visibility=True,
+        defer_initial_visibility=True, words="Widgets in the same place, collisions and Reset Widget Positions.",
     )
     cache_toggle, cache_body, cache_layout = build_bucket_toggle(
         content_layout,
         "Cache Maintenance",
         expanded=tab.get_widget_bucket_state("defaults", "cache"),
         on_toggle=lambda checked: tab.set_widget_bucket_state("defaults", "cache", checked),
-        defer_initial_visibility=True,
+        defer_initial_visibility=True, words="Clear what the widgets keep on this computer.",
     )
     tab._general_appearance_toggle = appearance_toggle
     tab._general_layout_toggle = layout_toggle

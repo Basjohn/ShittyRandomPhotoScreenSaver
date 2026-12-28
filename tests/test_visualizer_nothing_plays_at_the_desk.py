@@ -117,7 +117,7 @@ def test_what_waits_for_the_waking_is_given_up_when_another_reason_parks_it(desk
     _fall_silent(at.rig, at.owner)
     hopped, told = [], []
     assert at.glyph("rotate")
-    assert at.owner.move_display(visualizer_host_double(), end_expanded=False, on_complete=told.append,
+    assert at.owner.full_display.move_display(visualizer_host_double(), end_expanded=False, on_complete=told.append,
                                  hop=lambda: hopped.append(True) or True)
     assert at.owner.is_unparked and told == []
     at.owner.set_park_reason(ends, True)
@@ -134,7 +134,7 @@ def test_the_end_of_the_owner_gives_up_what_waits(desk):
     at = desk()
     _fall_silent(at.rig, at.owner)
     told: list = []
-    assert at.owner.move_display(visualizer_host_double(), end_expanded=False, on_complete=told.append, hop=lambda: True)
+    assert at.owner.full_display.move_display(visualizer_host_double(), end_expanded=False, on_complete=told.append, hop=lambda: True)
     at.owner.retire()
     assert told == [False]
 

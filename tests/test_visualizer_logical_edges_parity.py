@@ -189,11 +189,10 @@ class _OwnerHost:
             lambda target: log.append(("owner.activate_committed_layout_profile", (target,), {})))
         owner._pending_mode_activation = None
         # What the real owner carries since the Spectrum motion span (685fd21fd) and the native route (8bf041325):
-        # ``start`` resolves the prospective drawn record through ``_resolve_motion_presentation`` (the ordinary
+        # ``start`` resolves the prospective drawn record through ``full_display.resolve_motion`` (the ordinary
         # route's resolver, here a fixed record), and ``_sync`` is the presentation sync the host binding's own
         # ``construct`` asks (unset until the owner binds a scene; the owner's guards read it as absent).
         owner._presentation_resolver = lambda: _MotionPresentation()
-        owner._takeover = None
         owner._activation_fade_started_at = None
         owner._mode_transition_fade = 1.0
         owner._sync = None

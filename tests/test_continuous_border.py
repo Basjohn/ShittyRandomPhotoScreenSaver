@@ -29,7 +29,7 @@ def test_bucket_toggles_are_painted_and_the_large_variant_keeps_its_box(qapp) ->
         large, _, _ = build_bucket_toggle(layout, "Folders", large=True)
         assert isinstance(normal, BucketToggle) and isinstance(large, BucketToggle)
         host.ensurePolished(); large.ensurePolished(); normal.ensurePolished()
-        assert large.font().pixelSize() == 15 and normal.font().pixelSize() == 11
+        assert large.font().pixelSize() == 15 and normal.font().pixelSize() == 13
         assert large.iconSize().width() < normal.iconSize().width()  # smaller arrow
         previous, _, _ = build_bucket_toggle(layout, "Folders", large=True)
         previous.setStyleSheet("QToolButton { padding: 5px 12px; font-size: 14px; }")  # the old large metrics

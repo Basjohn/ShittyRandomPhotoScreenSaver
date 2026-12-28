@@ -126,7 +126,7 @@ class VisualizerPark:
             return ParkState.WARM
         if self._park_frame_owed is not None:
             return ParkState.FRAME_OWED
-        return ParkState.RENEWING if self._renewing and self._renewal_waits() else ParkState.RUNNING
+        return ParkState.RENEWING if self._renewing and self.renewal_waits() else ParkState.RUNNING
 
     def _say_whether_it_runs(self) -> None:
         running.tell(self, self._started and self._unparked and not self._retired)
@@ -191,7 +191,7 @@ class VisualizerPark:
         finally:
             self._project_quiet()
             if reasons - {PARK_REASON_NOTHING_PLAYS}:
-                self._give_up_waking()                # a waking cut short: nothing of it is done at a later one
+                self.give_up_waking()                 # a waking cut short: nothing of it is done at a later one
 
     def _take_park_reasons(self, reasons: frozenset, *, settings_open: bool) -> bool:
         """``set_park_reason``'s change of state. ``settings_open``: Settings opened just now, under no pause."""
@@ -210,7 +210,7 @@ class VisualizerPark:
                 elif self._owes_paused_frame():
                     self._park_frame_owed = OwedFrame()
                     return self._renew_session()
-                self._project_expanded_overlays()     # the displays' power may have moved under the ended session
+                self.full_display.project_overlays()  # the displays' power may have moved under the ended session
                 return False
             return self._renew_session()
         if not dark and (PARK_REASON_PAUSED in reasons and self._owes_paused_frame()
@@ -288,7 +288,7 @@ class VisualizerPark:
                 and self._mode_transition_phase in ("recovering", "waiting_target", "fading_in"))
 
     # What waits for the waking: one way in (``when_awake``), two ways out, done (``_tell_awake``) or given up with its
-    # asker told (``_give_up_waking``: another reason parks it, or it retires). It never freezes while something waits.
+    # asker told (``give_up_waking``: another reason parks it, or it retires). It never freezes while something waits.
 
     def when_awake(self, do: Callable[[], object], *, given_up: Callable[[], object] | None = None,
                    who: str = "") -> bool:
@@ -307,7 +307,7 @@ class VisualizerPark:
             self._awaits_waking = tuple(rest)
             self._answer_waking(do)
 
-    def _give_up_waking(self, who: str | None = None) -> None:
+    def give_up_waking(self, who: str | None = None) -> None:
         """Nothing that waits (or nothing of ``who``'s) will be done: each asker is told."""
         dropped = [entry for entry in self._awaits_waking if who is None or entry[0] == who]
         self._awaits_waking = tuple(entry for entry in self._awaits_waking if entry not in dropped)
@@ -327,7 +327,7 @@ class VisualizerPark:
         session paces the held frame's fade-out, and never on dark displays. The host draws it."""
         quiet = (self._session_ended and PARK_REASON_NOTHING_PLAYS in self._park_reasons
                  and PARK_REASON_DISPLAY_POWER not in self._park_reasons
-                 or self._quiet_drawn and self._renewal_waits())
+                 or self._quiet_drawn and self.renewal_waits())
         if quiet != self._quiet_drawn and self._host is not None:
             self._quiet_drawn = quiet
             self._host.set_visualizer_quiet(quiet, QUIET_DIM_S if quiet else self._transition_half_duration_s)
@@ -336,12 +336,12 @@ class VisualizerPark:
         """Run ``callback`` once at the first presentation the renewed session paces (its held frame begins to fade out,
         or with nothing held its own first frame fades in). False when no renewal is waiting for one. The newest caller
         wins; a park or the retirement drops it, so the caller keeps a deadline of its own."""
-        if self._retired or not self._renewal_waits():
+        if self._retired or not self.renewal_waits():
             return False
         self._on_renewed = callback
         return True
 
-    def _renewal_waits(self) -> bool:
+    def renewal_waits(self) -> bool:
         """The session was renewed and nothing of it has reached the screen yet."""
         if self._session_ended or not self._unparked:
             return False
@@ -365,7 +365,7 @@ class VisualizerPark:
     def _at_work(self) -> bool:
         """Whether ``nothing_plays`` finds the picture unfinished: not shown in full yet, or changing."""
         return (self._owes_paused_frame() or self._mode_transition_phase in ("fading_out", "recovering")
-                or self._takeover is not None)
+                or self.full_display.fading)
 
     def _park_on_shown_frame(self) -> None:
         """The frame a pause was owed is on screen: the park it put off, for the reasons present now."""
@@ -388,7 +388,7 @@ class VisualizerPark:
         self._say_whether_it_runs()
         if not on:
             self._stop_saying_preparing()              # no presentation would end it
-        self._project_expanded_overlays()
+        self.full_display.project_overlays()
         if self._recovery_stage:
             # An engine-worker recovery in flight (on the worker, or after its fallback in process): no held frame
             # survives a park (A7-L3); the unpark re-arms its deadline.
@@ -483,7 +483,7 @@ class VisualizerPark:
         self._unparked = False
         self._say_whether_it_runs()
         self._stop_saying_preparing()
-        self._project_expanded_overlays()
+        self.full_display.project_overlays()
         if self._first_preparation_held:
             self._release_first_preparation()          # nothing draws while parked: no maps held for a draw
         logger.info("[SPOTIFY_VIS][PAUSE] Visualizer session ended for the park reasons=%s held=%s mode=%s%s",
@@ -508,7 +508,7 @@ class VisualizerPark:
         self._session_ended = False
         self._unparked = True
         self._say_whether_it_runs()
-        self._project_expanded_overlays()
+        self.full_display.project_overlays()
         if self._worker_recovery is None and self._sync is not None and self._mode_transition_phase != "failed":
             self._begin_worker_recovery()             # none began at the session's end (a phase that had none then)
         else:
@@ -550,7 +550,7 @@ class VisualizerPark:
                 self.engine_identity() if controller.engine is not None
                 else (bound.engine_generation, bound.activation_id) if bound is not None else None)
             if recovery["done"] and recovery["identity"] is not None:
-                self._finish_worker_recovery(float(self._transition_clock()))
+                self._finish_worker_recovery(self.now())
         return True
 
     def _set_unparked_on_worker(self, on: bool) -> bool:

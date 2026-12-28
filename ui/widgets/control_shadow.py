@@ -9,6 +9,7 @@ import math
 import re
 import weakref
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from typing import Optional, Sequence, Tuple, Type
 
 from PySide6.QtCore import QObject, QPoint, QPointF, QEvent, QRectF, QTimer, Qt, QSize
@@ -34,6 +35,7 @@ from PySide6.QtWidgets import (
 
 from shiboken6 import isValid
 
+from ui.layout_reading import holder_of
 from ui.settings_theme_runtime import (
     get_active_settings_theme,
     subscribe_settings_theme,
@@ -201,7 +203,16 @@ def fitted_cast_path(base_rect: QRectF, radius: float, offset: QPointF, band: fl
 
     The shadow is always the full rectangle's outline moved by ``offset`` (so its offset, size and far edge are the
     same in both modes); what it is cut by is the control's *visible* body, which is ``band`` in from the rectangle
-    while borderless (see ``fill_band``). The cast then runs right up to the fill with no bare ring between."""
+    while borderless (see ``fill_band``). The cast then runs right up to the fill with no bare ring between.
+
+    Kept, like ``cast_shadow_path``'s: every control asks for the same one at each paint. Nobody changes what it gets."""
+    return _fitted_cast_path(base_rect.getRect(), radius, offset.toTuple(), band)
+
+
+@lru_cache(maxsize=512)
+def _fitted_cast_path(rect: tuple[float, float, float, float], radius: float, by: tuple[float, float],
+                      band: float) -> QPainterPath:
+    base_rect, offset = QRectF(*rect), QPointF(*by)
     if band <= 0.0:
         return cast_shadow_path(base_rect, radius, offset)
     inner = base_rect.adjusted(band, band, -band, -band)
@@ -212,6 +223,16 @@ def fitted_cast_path(base_rect: QRectF, radius: float, offset: QPointF, band: fl
     body = QPainterPath()
     body.addRoundedRect(inner, max(0.0, radius - band), max(0.0, radius - band))
     return shadow.subtracted(body)
+
+
+@lru_cache(maxsize=512)
+def _grown_cast_path(rect: tuple[float, float, float, float], radius: float, by: tuple[float, float], band: float,
+                     grow: float) -> QPainterPath:
+    """One step of a soft cast: ``grow`` larger all round, and still nothing of it on the visible body."""
+    base, body = QRectF(*rect), QPainterPath()
+    body.addRoundedRect(base.adjusted(band, band, -band, -band), max(0.0, radius - band), max(0.0, radius - band))
+    grown = _fitted_cast_path(base.adjusted(-grow, -grow, grow, grow).getRect(), radius + grow, by, band)
+    return grown.subtracted(body)
 
 
 def _corner(radius: float) -> float:
@@ -285,11 +306,7 @@ class _BodyShadowEffect(QGraphicsEffect):
                 grow = self._blur * step / steps if self._blur > 0 else 0.0
                 color = QColor(self._color)
                 color.setAlpha(max(1, int(round(self._color.alpha() / steps))))
-                cast = fitted_cast_path(base.adjusted(-grow, -grow, grow, grow), radius + grow, self._offset, band)
-                body = QPainterPath()
-                body.addRoundedRect(base.adjusted(band, band, -band, -band), max(0.0, radius - band),
-                                    max(0.0, radius - band))
-                painter.fillPath(cast.subtracted(body), color)
+                painter.fillPath(_grown_cast_path(base.getRect(), radius, self._offset.toTuple(), band, grow), color)
             painter.restore()
         if widget is None or not (_rendering_window or _inside_another_effect(widget)):
             self.drawSource(painter)            # exact: the control's own painting, unchanged
@@ -760,6 +777,12 @@ def cast_shadow_path(base_rect: QRectF, radius: float, offset: QPointF) -> QPain
 
     Outside-only, so a translucent surface never shows its own shadow through it. Shared with the Studio's
     painted panel frames (``ui/studio/chrome.py``)."""
+    return _cast_shadow_path(base_rect.getRect(), radius, offset.toTuple())
+
+
+@lru_cache(maxsize=512)
+def _cast_shadow_path(rect: tuple[float, float, float, float], radius: float, by: tuple[float, float]) -> QPainterPath:
+    base_rect, offset = QRectF(*rect), QPointF(*by)
     shadow_rect = QRectF(base_rect)
     shadow_rect.translate(offset)
     base_path = QPainterPath()
@@ -862,23 +885,6 @@ class _CastShadowHelper(_HardShadowHelper):
         self._sync()
 
 
-def _layout_containing_widget(layout, widget: QWidget):
-    """Return the nested layout that directly contains ``widget``, if any."""
-
-    for index in range(layout.count()):
-        item = layout.itemAt(index)
-        if item is None:
-            continue
-        if item.widget() is widget:
-            return layout
-        child_layout = item.layout()
-        if child_layout is not None:
-            found = _layout_containing_widget(child_layout, widget)
-            if found is not None:
-                return found
-    return None
-
-
 def _reserve_parent_layout_shadow_clearance(widget: QWidget, config: ShadowConfig, *, below: bool = True) -> None:
     """Reserve right (and bottom) room when a cast would otherwise be clipped by layout bounds."""
 
@@ -889,7 +895,7 @@ def _reserve_parent_layout_shadow_clearance(widget: QWidget, config: ShadowConfi
     while parent is not None:
         layout = parent.layout()
         target_layout = (
-            _layout_containing_widget(layout, child)
+            holder_of(layout, child)
             if layout is not None
             else None
         )

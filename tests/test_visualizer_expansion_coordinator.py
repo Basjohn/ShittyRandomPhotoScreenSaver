@@ -51,7 +51,7 @@ HALF = 0.25   # the stand-in owner's fade half (the production owner reports its
 class _Owner:
     """Records route calls; an animated change completes when the test says so (the publication edge)."""
 
-    expanded_display_fade_half_s = HALF
+    fade_half_s = HALF
 
     def __init__(self, mode: str) -> None:
         self.controller = SimpleNamespace(mode_id=mode, engine=_Engine())
@@ -60,11 +60,13 @@ class _Owner:
         self.calls: list[tuple[bool, bool]] = []
         self.pending = None
 
+    full_display = property(lambda self: self)
+
     def set_expanded_display_style(self, _style) -> bool:
         return False
 
     @property
-    def expanded_display_transition_active(self) -> bool:
+    def fading(self) -> bool:
         return self.pending is not None
 
     def set_expanded_display(self, expanded, *, animate=False, on_complete=None):
@@ -253,7 +255,7 @@ def test_capable_to_capable_keeps_the_takeover():
     accepted, forwarded = host.request_mode(CAPABLE)          # the same capable mode family, e.g. a preset path
     assert accepted and forwarded == [CAPABLE]
     host.complete_mode(CAPABLE)
-    assert host.coordinator.phase is Phase.EXPANDED and host.owner.expanded_display
+    assert host.coordinator.phase is Phase.EXPANDED and host.owner.full_display.expanded_display
 
 
 @pytest.mark.parametrize("order,target", [
@@ -274,7 +276,7 @@ def test_a_double_click_while_expanded_with_no_other_capable_mode_stays_put():
     host = _expanded_by_user()
     accepted, requested = host.request_cycle((INCAPABLE, INCAPABLE_2))
     assert not accepted and requested == []
-    assert host.coordinator.phase is Phase.EXPANDED and host.owner.expanded_display
+    assert host.coordinator.phase is Phase.EXPANDED and host.owner.full_display.expanded_display
 
 
 def test_an_explicit_incapable_selection_while_expanded_still_collapses():
@@ -444,7 +446,7 @@ def test_an_incapable_mode_collapse_a_failed_enter_and_a_retirement_bring_the_wi
 
     refused = _Host()
     refused.coordinator.generation_ready()
-    refused.owner.set_expanded_display = lambda *args, **kwargs: False    # the owner cannot draw it
+    refused.owner.full_display.set_expanded_display = lambda *args, **kwargs: False    # the owner cannot draw it
     refused.press(True)
     assert refused.covers == [(key, True, HALF), (key, False, HALF)]
     assert refused.coordinator.phase is Phase.ORDINARY
@@ -531,7 +533,7 @@ def test_a_refused_move_stays_collapsed_on_the_source():
     host.owner.finish()
     assert host.moves == [display_key(target)] and host.unit is source
     assert host.coordinator.phase is Phase.ORDINARY and host.owner.calls == [("move", True)] and host.writes == []
-    assert not host.owner.expanded_display and host.covers == []           # it faded back in where it was
+    assert not host.owner.full_display.expanded_display and host.covers == []           # it faded back in where it was
     assert host.glyphs[-1] == (display_key(source), True, False)
 
 
@@ -554,7 +556,7 @@ def test_the_other_displays_glyph_moves_an_expanded_view_expanded(accept):
     assert host.unit is landed
     assert host.covers[-2:] == [(display_key(source), False, HALF), (display_key(landed), True, HALF)]
     assert [call for call in host.owner.calls if call[0] != "move"] == [(True, True)]   # only the first enter
-    assert host.coordinator.phase is Phase.EXPANDED and host.owner.expanded_display
+    assert host.coordinator.phase is Phase.EXPANDED and host.owner.full_display.expanded_display
     assert host.writes == [True]
     assert host.glyphs[-1] == (display_key(landed), True, True)
 
@@ -795,7 +797,7 @@ def test_a_diagonal_moves_the_expanded_view_to_that_neighbour(side, accept):
     owner.finish()
     landed = units[1 + side] if accept else units[1]
     assert moves == [units[1 + side]] and manager.visualizer_admission.display is landed
-    assert owner.calls[-1] == ("move", True) and owner.expanded_display
+    assert owner.calls[-1] == ("move", True) and owner.full_display.expanded_display
     assert manager._expanded_display_coordinator.phase is Phase.EXPANDED
     assert manager.expanded_view.is_wanted() is writes
     assert landed.runtime.scene_controller.glyph == (True, True)

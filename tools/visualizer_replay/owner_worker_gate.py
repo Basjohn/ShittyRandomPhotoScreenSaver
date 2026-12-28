@@ -589,8 +589,8 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                 scene_mirror.owner = owner               # the mirror's per-frame trace reads the bound identity
             controller = owner.controller
             if virtual_display is not None:
-                owner.set_expanded_display_style(virtual_display.style)
-                if not owner.set_expanded_display(True, animate=False):
+                owner.full_display.set_expanded_display_style(virtual_display.style)
+                if not owner.full_display.set_expanded_display(True, animate=False):
                     raise RuntimeError("the production owner refused diagnostic expansion before input zero")
             if not worker:
                 # The worker session's mode-generator seed (Bubble's spawn), on this owner's own controller: built,

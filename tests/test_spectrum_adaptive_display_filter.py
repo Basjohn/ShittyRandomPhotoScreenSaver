@@ -218,7 +218,7 @@ def test_real_owner_prepares_geometry_before_any_logical_input_and_restores_tran
         owner.configure(playing=False)
         owner.bind(engine_generation=1,activation_id=1)
         original=owner.controller.display_motion_span_px
-        assert original == resolve_spectrum_motion_span_px(owner._resolve_current_presentation())
+        assert original == resolve_spectrum_motion_span_px(owner.resolve_ordinary_presentation())
         assert owner.controller.logical_mailbox.peek() is None
         # Binding a new unpresented scene explicitly clears the old fact, then
         # the owner resolves its exact new record before producer work resumes.
@@ -257,9 +257,8 @@ def test_hidden_worker_activation_uses_target_geometry_on_actual_route_and_resto
         owner.bind(engine_generation=1,activation_id=1)
         owner.controller.set_display_motion_span_px(123.)
         source=object()
-        owner._expanded_display=expanded
-        owner._expanded_display_style='hide_borders'
-        owner._expanded_source=source
+        full=owner.full_display
+        full._wide,full._style,full._ordinary=expanded,'hide_borders',source
         owner._committed_layout_profile_resolver=lambda _mode: ((30.,40.,630.,315.),(630.,315.),{'spectrum':1})
         owner.controller.commit_content_rotation_map({'spectrum':1})
         sent=[]
@@ -269,15 +268,15 @@ def test_hidden_worker_activation_uses_target_geometry_on_actual_route_and_resto
         pending={key:None for key in ('settings_model','resolved_activation','technical_cache','logical_kwargs','presentation_kwargs')}
         owner._activate_pending_mode_on_worker(1.,pending,kind='preset' if outgoing=='spectrum' else 'mode',
                                                 target='spectrum',outgoing_mode=outgoing,edit_profile_switched=False)
-        expected=resolve_spectrum_motion_span_px(owner._resolve_motion_presentation('spectrum'))
+        expected=resolve_spectrum_motion_span_px(owner.full_display.resolve_motion('spectrum'))
         assert sent[-2:] == [('view',expected),('mode',expected)]
         assert expected != 123.
         if expanded:
-            ordinary=resolve_spectrum_motion_span_px(owner._resolve_current_presentation(mode_id='spectrum'))
+            ordinary=resolve_spectrum_motion_span_px(owner.resolve_ordinary_presentation(mode_id='spectrum'))
             assert expected > ordinary
-            assert owner._expanded_source is source  # prospective resolve is not a route publication
+            assert full.ordinary_record is source  # prospective resolve is not a route publication
         else:
-            assert owner._resolve_motion_presentation('spectrum').content_rotation_quarters == 1
+            assert owner.full_display.resolve_motion('spectrum').content_rotation_quarters == 1
         owner._abandon_worker_commit()
         assert owner.controller.display_motion_span_px == 123.
     finally:
@@ -300,9 +299,8 @@ def test_inprocess_start_callback_commits_expanded_motion_before_cadence(qt_app,
         owner.configure(playing=False)
         owner.bind(engine_generation=1,activation_id=1)
         ordinary=owner.controller.display_motion_span_px
-        owner._expanded_display=True
-        owner._expanded_display_style='hide_borders'
-        expected=resolve_spectrum_motion_span_px(owner._resolve_motion_presentation('spectrum'))
+        owner.full_display._wide,owner.full_display._style=True,'hide_borders'
+        expected=resolve_spectrum_motion_span_px(owner.full_display.resolve_motion('spectrum'))
         entered=[]
         monkeypatch.setattr(module,'start_logical_cadence',lambda controller,**_:entered.append(controller.display_motion_span_px))
         owner._start_logical_runtime()
@@ -324,11 +322,11 @@ def test_prospective_custom_same_extent_does_not_reuse_outgoing_shell_policy(qt_
         owner.configure(playing=False)
         owner.bind(engine_generation=1,activation_id=1)
         owner.controller.set_custom_viewport_override((600.,360.))
-        working=owner._resolve_current_presentation()
+        working=owner.resolve_ordinary_presentation()
         runtime.scene_controller.apply_visualizer_presentation(working,active=True)
         owner.controller.set_custom_viewport_override((600.,360.))
-        assert owner._resolve_current_presentation().shell_policy == working.shell_policy
-        target=owner._resolve_current_presentation(mode_id='spectrum')
+        assert owner.resolve_ordinary_presentation().shell_policy == working.shell_policy
+        target=owner.resolve_ordinary_presentation(mode_id='spectrum')
         assert target.viewport_extent == working.viewport_extent
         assert target.content_rotation_quarters == working.content_rotation_quarters
         assert target.shell_policy == get_visualizer_presentation_policy('spectrum').shell_policy
