@@ -16,6 +16,12 @@ its own logical simulation. Optional scenery has its own pages: [Kelp Habitat](K
 - The world never follows the camera: populations are world-fixed, nothing is copied, rehomed or respawned to fill a
   view, and alpha, not radius, fades a bubble.
 - Perspective is the only projection.
+- **The ice on the bubbles is the one of 23 Dec 2026** (`98ae1a2e9`; operator, 26 Dec: "The first image is better than
+  all the work any of you have done"). Nobody changes its look without the operator's word; on their word only its place
+  changed, to the side turned from the light. A change that has to touch it (cost, a defect) is shown beside the
+  pictures of 23 Dec at the same places
+  (`.artifacts/evidence/visualizers/extruded_bubble/ice/20261223_shell_frost_fourth/`), and if it is not plainly as good
+  it does not go in.
 
 ## Owners
 
