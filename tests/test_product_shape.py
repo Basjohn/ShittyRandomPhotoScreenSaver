@@ -45,7 +45,6 @@ LARGE = {
     "native/core/src/upscalers.cpp": 2100,
     "native/core/src/vulkan_context.cpp": 2400,
     "rendering/gl_programs/neon_lake_basin_program.py": 2300,
-    "rendering/gl_programs/ribbon.py": 1700,
     "rendering/quick/custom_layout_owner.py": 4200,
     "rendering/quick/qml/AchievementPulsePresentation.qml": 1700,
     "rendering/quick/qml/CustomLayoutOverlay.qml": 4200,
