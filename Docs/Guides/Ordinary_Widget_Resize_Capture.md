@@ -4,8 +4,9 @@
 the resize normalization project. Production code must not import it.
 
 Run from the repository root with the project's Python/PySide6, Pillow and NumPy dependencies. **The tool shows a real
-Qt Quick window on the primary screen**, so agents do not run it: only the lead, on Display 1, through the hidden routes
-([Orchestrator Handbook](Orchestrator_Handbook.md) section 7). No environment variables, network access, provider
+Qt Quick window on the primary screen**, where the operator works, and it has no hidden way and no choice of display. So
+nobody runs it but the lead, on the operator's word for that run ([Orchestrator Handbook](Orchestrator_Handbook.md)
+section 7). No environment variables, network access, provider
 activation or real account data are needed.
 
 ```powershell

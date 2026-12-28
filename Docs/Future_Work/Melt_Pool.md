@@ -1,4 +1,4 @@
-> Operator-supplied concept brief, copied verbatim from `references/Reactive_Liquid_Audio_Melt_Pool_Concept_and_Architecture.zip` (local, git-ignored) on 2026-10-25 so the plan can
+> Operator-supplied concept brief, copied verbatim from `references/Reactive_Liquid_Audio_Melt_Pool_Concept_Needs-Vulkan_Update.zip` (local, git-ignored) on 2026-10-25 so the plan can
 > link it. The mock image(s) (Reactive_Liquid_Audio_Melt_Pool_Low_High_Concept.png) stay in that package. **Deferred (operator, 22 Dec 2026): Concrete Rain, which it was to be the basis for, already has much higher fidelity.**
 
 # SRPSS | Reactive Liquid / Audio Melt Pool

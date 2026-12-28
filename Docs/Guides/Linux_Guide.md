@@ -352,8 +352,7 @@ The route, all inside Debian:
 
 GPU-route runs are WSLg evidence (GPU through D3D12 translation), never native Linux driver or pacing evidence.
 
-Frame rates in WSL measure WSL's presentation, not SRPSS (8 Dec, evidence
-`linux/wsl_performance/20261208/results.txt`).
+Frame rates in WSL measure WSL's presentation, not SRPSS (8 Dec).
 
 - **Rendering is not the limit.** The core's hidden host renders on Dozen at about 1,800 fps, and a fixed GPU load
   costs what it does on Windows (0.438 against 0.435 ms).
