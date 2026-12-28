@@ -1,17 +1,17 @@
 # The ribbon: its path, frames, packet and material
 
-The strip the Waveform Ribbon is drawn from: what a sample may be (`core/ribbon_geometry.py`), the packet
+The strip the Waveform Ribbon is drawn from: its limits (`core/ribbon_geometry.py`), the packet
 (`core/ribbon_packet.py`), the incremental producer (`core/ribbon_ring.py`), the shader texts
 (`rendering/gl_programs/ribbon.py`), the look's values (`core/ribbon_style.py`) and the numbers of each draw
 (`rendering/quick/scene3d/ribbon_values.py`). The native core draws it for the Waveform Ribbon, its only mode.
 `tools/gl_reference/ribbon.py` (`RibbonPrimitive`) is the reference drawing the checks use; the product never runs it.
 How the mode looks is owned by [Waveform Ribbon](Waveform_Ribbon.md).
 
-## What a sample may be, and the curve through them
+## What a knot may be, and the curve through them
 
-- A `PathSample` is finite, with a positive half-width. Bounds: position and width 1e6 world units, unwrapped twist 1e6
-  radians, absolute coordinate 1e12. They are limits of the arithmetic, not of a setting. Anything else is refused by
-  name.
+- `RibbonRing.append` takes finite knots with a half-width of at least 1e-4. Bounds: position and width 1e6 world units,
+  unwrapped twist 1e6 radians, absolute coordinate 1e12. They are limits of the arithmetic, not of a setting. Anything
+  else is refused, and the ring stays as it was.
 - A coordinate is the caller's logical sample time, on its own sampling lattice: never a distance, a share of the point
   count or the renderer's clock. Coordinates rise strictly; positions may repeat or turn back.
 - The curve is centripetal Catmull-Rom (intervals by the root of the chord). Repeated points give a constant piece,
@@ -31,8 +31,9 @@ two-sided shading turns them by the face's direction.
 
 ## The packet and what the vertex stage makes of it
 
-`core/ribbon_packet.py` owns immutable std430 packet admission; the shader expands centripetal centre-line knots into
-independent oriented triangles. Neither owns a camera, target, depth, blend, clock, simulation or material.
+`core/ribbon_packet.py` says how the std430 packet is laid out, `RibbonRing` admits the knots and publishes it whole;
+the shader expands centripetal centre-line knots into independent oriented triangles. None of them owns a camera,
+target, depth, blend, clock, simulation or material.
 
 - At most 8 admitted paths, 256 knots/path and 1–8 subdivisions/interval. Bounds apply before anything is uploaded.
   Empty/non-drawable input allocates/uploads/draws nothing.
@@ -58,16 +59,16 @@ independent oriented triangles. Neither owns a camera, target, depth, blend, clo
     of the packet and the clock. `halo` adds a soft glow around each filament and `glow` scales its bloom share.
   - Material `glow` scales the light pass's emission (its bloom share) without changing its colour output;
     `hot` whitens the brightest hashed strands' cores. 1 and 0 leave the look unchanged.
-- Positions upload relative to the first active knot's float64 packet origin. The owner composes the supplied
-  world MVP with that translation in float64 before float32 uniform upload; logical positions/eye remain fixed.
-  Packets enforce a 1024-unit local spatial domain and float32 quantization checks. The spline derivative uses
-  segment-local differences, so exact large-coordinate input cannot erase a tangent. Shader position varyings are
-  packet-local; lights, probes and eye inputs use that same coordinate frame and never mix local and absolute spaces.
-- Absolute CPU coordinates remain unchanged. Local float32 coordinates rebase to the oldest knot with a span ceiling
-  of `MAX_LOCAL_SPAN` (128 s: the Waveform's idle history spans up to 85 s) and strictly preserved ordering. Periodic
-  phase = CPU-reduced origin phase + local/period; at most 4096 periods/window. Twist similarly rebases to a reduced
-  origin angle with at most 32 local turns. Nonfinite, collapsed-width or unrepresentable float32 positions/widths fail
-  before upload. These limits are explicit admission, not silent Settings clamps.
+- Positions upload relative to the packet's float64 origin: the middle of the ribbons' knots at the ring's last rebase.
+  The owner composes the supplied world MVP with that translation in float64; logical positions/eye remain fixed. The
+  ring rebases when a new knot lies over 64 units, 16 s or 8 turns from its origins, and refuses one that would leave a
+  retained knot over 128 units (`MAX_POSITION_SPREAD`) away. The spline derivative uses segment-local differences, so
+  large coordinates cannot erase a tangent. Positions, lights, probes and eye share the packet-local frame.
+- Absolute CPU coordinates remain unchanged. Local float32 coordinates count from the last rebase's knot, so older ones
+  are negative. The retained span ends at `MAX_LOCAL_SPAN` (128 s: the Waveform's idle history spans up to 85 s), and a
+  step is at least 1e-4 s, so the order holds. Periodic phase = CPU-reduced origin phase + local/period; at most 4096
+  periods/window. Twist counts from a reduced origin angle, a retained knot at most 32 turns from it. These limits are
+  explicit admission, not silent Settings clamps.
 - Vertex-stage expansion emits two independent triangles per subdivision. Both endpoint stations must be valid
   before any of their six vertices emit. Invalid/gap intervals cannot leave one vertex at an offscreen sentinel
   and stretch a surviving triangle across the viewport. Invalid outer support knots are replaced by endpoint

@@ -6,8 +6,9 @@ reads the newest whole frame with ``FramePacketReader``, decodes it and acknowle
 in-process mailbox: one latest-wins slot (never a queue), superseded states counted, a GUI wake on the
 empty -> populated edge in process (one lock serialises publish and take), and across processes one wake byte per
 publish (audit C1: the reader acknowledges only after decoding, so an edge derived from its acknowledgement can be
-missed for good; the owner's wake emitter coalesces repeated wakes), short-lived protected edges carried into the newest unread state until the reader
-acknowledges, and a retired generation's frame never handed to a replacement runtime.
+missed for good; the owner's wake emitter coalesces repeated wakes), and short-lived protected edges carried into the
+newest unread state until the reader acknowledges. A retired generation's frame is refused by who takes it
+(``quick_presentation_sync``) and by the render bridge, not here.
 
 Work order 3 proves the codec and the reader on the production owner's live publication path with identical frame
 digests (``tests/test_visualizer_engine_packet_mailbox.py``). Production keeps the in-process mailbox until the

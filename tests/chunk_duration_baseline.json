@@ -711,7 +711,6 @@
  "test_ribbon_bursts.py": 11.3,
  "test_ribbon_continuation.py": 3.55,
  "test_ribbon_continuation_culling.py": 3.44,
- "test_ribbon_geometry.py": 1.78,
  "test_ribbon_gpu.py": 1.99,
  "test_ribbon_lattice.py": 1.12,
  "test_ribbon_lighting.py": 1.72,

@@ -5,8 +5,7 @@ import pytest
 from tools.gl_error_policy import disable_per_call_gl_error_checking
 disable_per_call_gl_error_checking()
 from OpenGL import GL as gl
-from core.ribbon_geometry import PathSample
-from tests.test_ribbon_ring import pack_ribbons, strip_frames
+from tests.test_ribbon_ring import PathSample, pack_ribbons, strip_frames
 from core.settings.framed_camera import perspective_matrix
 from core.ribbon_geometry import BOW_STATIONS, BOW_STRIPS
 from tools.gl_reference import gl_query

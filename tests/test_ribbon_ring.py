@@ -1,12 +1,21 @@
 import math
+from dataclasses import dataclass
 
 import numpy as np
 import pytest
 
 from core.ribbon_continuation import CONTINUATION_WAVE
-from core.ribbon_geometry import MAX_PATH_SAMPLES, PathSample
+from core.ribbon_geometry import MAX_COORDINATE_MAGNITUDE, MAX_PATH_SAMPLES, MAX_TWIST_MAGNITUDE, MAX_WORLD_MAGNITUDE
 from core.ribbon_packet import KNOT_ROWS, MAX_LOCAL_SPAN, RIBBON_BYTES, RibbonPacket
 from core.ribbon_ring import HEADER_ROWS, RibbonRing
+
+
+@dataclass(frozen=True)
+class PathSample:
+    coordinate: float
+    position: tuple[float, float, float]
+    half_width: float = .25
+    twist: float = 0.
 
 
 def _unit(vector):
@@ -194,6 +203,18 @@ def test_rejected_knots_leave_the_ring_untouched(bad):
     with pytest.raises(ValueError):
         ring.append(**item)
     assert ring.packet() is before and len(ring) == 2
+
+
+@pytest.mark.parametrize('bad', [
+    dict(coordinate=2*MAX_COORDINATE_MAGNITUDE), dict(positions=[(2*MAX_WORLD_MAGNITUDE, 0, 0)]),
+    dict(half_widths=2*MAX_WORLD_MAGNITUDE), dict(twists=2*MAX_TWIST_MAGNITUDE), dict(twists=math.nan),
+    dict(positions=[(0, 0)])])
+def test_a_first_knot_out_of_range_is_refused(bad):
+    """No knot stands before it, so only the range itself can refuse it."""
+    ring = RibbonRing(1, capacity=8)
+    with pytest.raises(ValueError):
+        ring.append(**{**dict(coordinate=0., positions=[(0., 0., -10.)], half_widths=.2, twists=0.), **bad})
+    assert len(ring) == 0
 
 
 def test_packet_is_cached_until_change_and_empty_without_a_drawable_interval():

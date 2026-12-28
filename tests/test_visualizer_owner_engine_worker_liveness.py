@@ -111,8 +111,8 @@ def _fail_session_behind_the_owners_back(stand_in) -> None:
 
 def test_a_full_wake_pipe_never_blocks_the_worker_tick(monkeypatch):
     # A reader that stopped draining fills the wake pipe; the writer (the worker's cadence thread) drops the byte
-    # instead of blocking (the reader has wakes pending and takes the newest frame per wake). Negative control: the
-    # pre-5.5 blocking send never returns.
+    # instead of blocking (the reader has wakes pending and takes the newest frame per wake), and once the reader has
+    # made room the next publish wakes it again. Negative control: the pre-5.5 blocking send never returns.
     from core.visualizer_engine import packet_mailbox
     from core.visualizer_engine.packet_mailbox import PacketMailbox
 
@@ -122,13 +122,11 @@ def test_a_full_wake_pipe_never_blocks_the_worker_tick(monkeypatch):
         writer = PacketMailbox(role="writer", attach=reader.mapping_name, wake_sender=sender)
         write = (lambda conn: (conn.send_bytes(b"w"), True)[1]) if blocking else \
             packet_mailbox.send_wake_byte_without_blocking
-        refused = []
+        written = []
 
         def send(conn) -> bool:
-            sent = write(conn)
-            if not sent:
-                refused.append(True)
-            return sent
+            written.append(write(conn))
+            return written[-1]
 
         done = threading.Event()
 
@@ -141,11 +139,21 @@ def test_a_full_wake_pipe_never_blocks_the_worker_tick(monkeypatch):
 
         threading.Thread(target=publish_many, daemon=True).start()
         finished = done.wait(3.0)
-        dropped = len(refused)
+        dropped = written.count(False)
         drained = 0
         if receiver.poll(1.0):                         # the pipe holds wakes for its reader
             receiver.recv_bytes()
             drained += 1
+        if finished:                                   # room again (POSIX frees a page at a time): the next wake goes out
+            written.clear()
+            with monkeypatch.context() as patch:
+                patch.setattr(packet_mailbox, "send_wake_byte_without_blocking", send)
+                for _ in range(1000):
+                    writer._send_wake()
+                    if True in written:
+                        break
+                    receiver.recv_bytes()
+            assert True in written, "a refused wake byte silenced the writer for good"
         # Closing the reading end releases a blocked writer: its sends fail from here on. Reading the 65,536 queued
         # wakes one by one instead took 17 to 30 s on Windows, where each read and peek walks the whole queue.
         receiver.close()

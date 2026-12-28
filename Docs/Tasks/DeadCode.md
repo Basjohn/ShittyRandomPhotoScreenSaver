@@ -78,6 +78,19 @@ below.
      says; the `getattr` guards that only stand-ins in tests need (`describe_display_states`,
      `snapshot_processing_descriptors`, `set_settings_session_lowered`); whether the expanded view's coordinator still
      has to be told in `retire_runtime`, for `owner_retired` has run by then and no test misses it.
+- [ ] <a id="only-tests"></a>**What only tests ask for, left after the cut of 28 Dec:**
+  - `anchored_allocation` (`rendering/native/scene_targets.py`): R-271's test holds this copy to itself, so it would
+    miss the bug's return. The core offers its rule beside `scene_target_next_allocation`, the test asks that, and the
+    copy moves into the test. With a build that is due anyway.
+  - `MaterialDriftReference`, `MaterialPaths` and `ProceduralOffsets` (`extruded_bubble_drift_log.py`,
+    `extruded_bubble_material_paths.py`): the CPU reference of the drift solver, asked by six test files. It moves to
+    them; `KnotDecisions` beside it is alive. `tools/eb_logical_cost_probe.py` times it as if the product ran it, and is
+    mended or goes.
+  - `settings_prefixes` (`rendering/widget_descriptors.py`), read by nobody, and `ensure_all_sections_built`
+    (`ui/tabs/widgets_tab.py`), asked by two tests: with [the widgets' specs](#widget-specs).
+  - Fields: nobody reads `CacheClearResult.selected_ids`, `LogicalPublication.produced_ts` and
+    `QuickBootstrapState.surface_preferences`. Not judged yet: the rest of the list (`deadfields.txt`, some fifty names)
+    in `.artifacts/handover/only_tests_20261228/`, whose script makes it anew.
 - [ ] <a id="test-audit"></a>**After that audit, once: the tests and the tools** (operator, 28 Dec: "given how much dead
   code you've removed I am suspicious much of it probably just kept dead code asserted"). One usual auditor, high
   effort, which only reports. In this order: tests that hold nothing a user or the code depends on (what is gone, a
@@ -131,7 +144,9 @@ below.
   `native/core/src/abi.h`, notes 82 (`Vulkan_Waste_Audit.md`) and 89 to 93 (`NativeCoreOneBuild.md`): both lie in
   `Docs/Historical_Work/` now. `scene_upscale.h` ("Steps 3," is "What the core's step does") and `upscalers.h` ("stage
   2" is gone from that page). Line 1 of `pipeline_door.h`, `pipeline_prepare.h` and `pipeline_recipe.h` names the task
-  sheet, and means `Docs/Architecture/Shader_Preparation.md`. A comment there changes the module's identity, so it waits
+  sheet, and means `Docs/Architecture/Shader_Preparation.md`. And two Python copies of the core's maths that only their
+  own tests ask, with the comments that name them: `resample_levels` (`spectrum.cpp`) and `logical_uv_from_physical_uv`
+  (`composite.h`, `composite.frag`, `composite_analysis.py`). A comment there changes the module's identity, so it waits
   for a build that is due anyway.
 - [ ] **7. Harness code in the drawing core's product module,** about 2,700 lines and 40 entries that no product path
   reaches ([finding 13](../Audits/Code_Audit_Native_Core_2026-12-24.md)). First step, with a build that is due anyway:

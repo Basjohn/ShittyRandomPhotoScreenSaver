@@ -132,7 +132,7 @@ class RibbonRing:
         if not (np.isfinite(p).all() and np.isfinite(w).all() and np.isfinite(tw).all()):
             raise ValueError('Ribbon knots require finite positions, widths and twists')
         if (np.abs(p) > MAX_WORLD_MAGNITUDE).any() or (np.abs(tw) > MAX_TWIST_MAGNITUDE).any():
-            raise ValueError('Ribbon position or twist exceeds the reference range')
+            raise ValueError("Ribbon position or twist exceeds the ribbon's range")
         if (w < MIN_HALF_WIDTH).any() or (w > MAX_WORLD_MAGNITUDE).any():
             raise ValueError('Ribbon half-width must be resolvable and bounded')
         full = self._count == self.capacity
