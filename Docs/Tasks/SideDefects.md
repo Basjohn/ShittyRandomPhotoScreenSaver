@@ -98,15 +98,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Settings, themes and widgets
 
-- [ ] **A press that itself moves a slider's handle is saved at the press, and again when it is let go.** One save too
-      many, never a wrong value. Qt moves the handle before it says `sliderPressed`, so `NoWheelSlider`
-      (`ui/tabs/shared_styles.py`, `_observe_commit_value`) still takes that change for a key step. Seen on Transitions'
-      Duration (its handle's middle is 7 ms off). Cure: open the drag in `mousePressEvent`, before Qt's own handling;
-      then `tests/test_settings_slider_commit_contract.py` loses its `saves.clear()` after the press. Owner: who has
-      `ui/tabs` next.
-<a id="stats-hover"></a>
-- [~] **System Stats over the fullscreen Visualizer comes back on hover,** as Now Playing does (operator, 27 Dec).
-      Built, waiting for the operator's eye: [System Stats](../Reference/System_Stats_Widget.md) 9.1, "When it shows".
 - [ ] <a id="overlay-glides"></a>**Three small flaws of the fullscreen overlays, seen by the audit of 28 Dec** (none at
       rest; the scripts: `.artifacts/handover/audits_20261228/overlays/scripts/`). *A long preset name's room stays
       after it:* with text of 60 to 72 at 1280x720 the next short name stands mid-screen until it fades and comes again;
