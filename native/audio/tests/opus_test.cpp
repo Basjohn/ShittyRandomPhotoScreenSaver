@@ -204,7 +204,7 @@ TEST(opus_what_would_be_far_too_loud_is_damaged)
         const auto track = openTrack(packed.file, reason);
         CHECK(track != nullptr);
         const std::vector<float> got = floatsOf(readOn(*track));
-        CHECK(std::all_of(got.begin(), got.end(), [](float value) { return std::abs(value) <= 4; }));
+        CHECK(std::all_of(got.begin(), got.end(), [](float value) { return std::abs(value) <= 16; }));
         CHECK(got.size() < packed.wanted.size() / 4); // no shreds of it either, while the decoder finds its level again
         CHECK(track->gaps().empty());
         CHECK(track->ending().fault == Fault::Damaged);

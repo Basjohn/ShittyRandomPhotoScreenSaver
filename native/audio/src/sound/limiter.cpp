@@ -31,7 +31,8 @@ TruePeak begun(uint32_t rate, uint32_t channels)
 } // namespace
 
 Limiter::Limiter(uint32_t rate, uint32_t channels)
-    : rate_(rate), channels_(channels), between_(begun(rate, channels)), late_(between_.ahead()), ahead_(int64_t(kAheadSeconds * rate)),
+    : rate_(rate), channels_(channels), between_(begun(rate, channels)), late_(between_.ahead()),
+      ahead_(std::max(int64_t(kAheadSeconds * rate), 2 * late_)),
       quickShare_(share(kQuickSeconds, rate)),
       slowShare_(share(kSlowSeconds, rate)), chargeShare_(share(kChargeSeconds, rate)),
       line_(size_t(ahead_ + kMostFed) * channels), tops_(size_t(late_ + kMostFed)), exact_(tops_.size()),
@@ -118,7 +119,7 @@ void Limiter::pass(double *frames, int64_t count, const uint8_t *exact, uint8_t 
     between_.feed(frames, count, gaps_.data(), kReadsHigh);
     double most = 0.0; // of those frames whose turn it is, and of what lies behind each
     for (size_t i = 0; i < size_t(count); ++i) {
-        if (!exact_[i] && gaps_[i] > kReadsHigh)
+        if (gaps_[i] > kReadsHigh && !exact_[i] && !exact_[i + 1])
             tops_[i] = std::max(tops_[i], double(gaps_[i]));
         most = std::max(most, tops_[i]);
     }

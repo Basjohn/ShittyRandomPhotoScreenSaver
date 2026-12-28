@@ -1535,8 +1535,8 @@
   {
     "name": "track: far too loud is damage, in AAC",
     "file": "src/track.cpp",
-    "code": "const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : kLoudest;",
-    "without": "const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : 1e30 * kLoudest;",
+    "code": "const double most = stored ? kMostSound : kLoudest;",
+    "without": "const double most = stored ? kMostSound : 1e30 * kLoudest;",
     "test": "aac_what_would_be_far_too_loud_is_damaged"
   },
   {
@@ -4489,8 +4489,8 @@
   {
     "name": "track: far too loud is damage, in MP3",
     "file": "src/track.cpp",
-    "code": "constexpr double kLoudestMp3 = 16;",
-    "without": "constexpr double kLoudestMp3 = 1e30;",
+    "code": "constexpr double kLoudest = 16;",
+    "without": "constexpr double kLoudest = 1e30;",
     "test": "mp3_a_wrong_bit_in_what_a_frame_says_of_its_loudness_frightens_nobody"
   },
   {
@@ -5035,15 +5035,15 @@
   {
     "name": "damage: a sound that is far too loud is noticed",
     "file": "src/track.cpp",
-    "code": "const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : kLoudest;",
-    "without": "const double most = stored ? 1e300 : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : kLoudest;",
+    "code": "const double most = stored ? kMostSound : kLoudest;",
+    "without": "const double most = stored ? 1e300 : kLoudest;",
     "test": "broken_wav_and_aiff_files_harm_nobody"
   },
   {
     "name": "damage: a lossy sound that is far too loud is noticed",
     "file": "src/track.cpp",
-    "code": "const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : kLoudest;",
-    "without": "const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? 1e300 * kLoudestMp3 : kLoudest;",
+    "code": "const double most = stored ? kMostSound : kLoudest;",
+    "without": "const double most = stored ? kMostSound : kLoudest * 1e300;",
     "test": "mp3_broken_files_harm_nobody"
   },
   {
@@ -5182,7 +5182,7 @@
   {
     "name": "limiter: what is to stay as it is stays",
     "file": "src/sound/limiter.cpp",
-    "code": "if (!exact_[i] && gaps_[i] > kReadsHigh)",
+    "code": "if (gaps_[i] > kReadsHigh && !exact_[i] && !exact_[i + 1])",
     "without": "if (gaps_[i] > kReadsHigh)",
     "test": "alone_with_a_device_a_loud_song_keeps_its_own_numbers_and_with_the_smallest_change_it_does_not_pass_full_scale"
   },
@@ -5278,13 +5278,6 @@
     "test": "alac_no_more_is_loaded_than_a_packet_can_have"
   },
   {
-    "name": "track: twice as high as music goes is damage",
-    "file": "src/track.cpp",
-    "code": "constexpr double kLoudest = Loudness::kHighest;",
-    "without": "constexpr double kLoudest = 4.0 * Loudness::kHighest;",
-    "test": "aac_what_would_be_far_too_loud_is_damaged"
-  },
-  {
     "name": "exact: a song that waits for another device is mixed anew",
     "file": "src/engine/engine.cpp",
     "code": "(exact() != through_.exact || (",
@@ -5315,8 +5308,36 @@
   {
     "name": "track: in MP3 a right packet may go beyond four",
     "file": "src/track.cpp",
-    "code": "constexpr double kLoudestMp3 = 16;",
-    "without": "constexpr double kLoudestMp3 = 4;",
+    "code": "constexpr double kLoudest = 16;",
+    "without": "constexpr double kLoudest = 4;",
     "test": "mp3_a_song_whose_frames_were_all_made_louder_plays_as_it_says"
+  },
+  {
+    "name": "track: in AAC a right packet may go beyond four",
+    "file": "src/track.cpp",
+    "code": "constexpr double kLoudest = 16;",
+    "without": "constexpr double kLoudest = 4;",
+    "test": "aac_a_song_whose_packets_are_all_far_louder_than_music_plays_as_it_says"
+  },
+  {
+    "name": "limiter: the place before a song's first frame is not the song's",
+    "file": "src/sound/limiter.cpp",
+    "code": " && !exact_[i + 1])",
+    "without": ")",
+    "test": "alone_with_a_device_a_song_that_begins_as_loud_as_it_goes_keeps_its_own_numbers_also_behind_a_jump"
+  },
+  {
+    "name": "limiter: at the lowest rates it looks as far ahead as its filter needs",
+    "file": "src/sound/limiter.cpp",
+    "code": "std::max(int64_t(kAheadSeconds * rate), 2 * late_)",
+    "without": "int64_t(kAheadSeconds * rate)",
+    "test": "a_loud_song_of_a_very_low_rate_is_turned_down_in_time_and_no_frame_of_it_is_missing"
+  },
+  {
+    "name": "limiter: and farther, so that it can turn down",
+    "file": "src/sound/limiter.cpp",
+    "code": "std::max(int64_t(kAheadSeconds * rate), 2 * late_)",
+    "without": "std::max(int64_t(kAheadSeconds * rate), late_)",
+    "test": "a_loud_song_of_a_very_low_rate_is_turned_down_in_time_and_no_frame_of_it_is_missing"
   }
 ]

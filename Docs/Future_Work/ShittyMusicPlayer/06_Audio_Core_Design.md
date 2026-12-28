@@ -87,7 +87,7 @@ formulas and decoders that are not ours; scripts and figures in `.artifacts/evid
 
 | What | Built | Seen |
 | --- | --- | --- |
-| Rates and widths | every rate from 8 to 768 kHz, 8 to 32 bit whole numbers, floats, up to 32 channels | 14 rates and 1 to 8 channels come out as they are in the file, with all that lies above 20 kHz |
+| Rates and widths | every rate from 1 to 768 kHz, 8 to 32 bit whole numbers, floats, up to 32 channels | 14 rates and 1 to 8 channels come out as they are in the file, with all that lies above 20 kHz |
 | Formats | [the table below](#what-each-format-does-at-its-edges), HE-AAC with it, version 2 in stereo without its width | FLAC, ALAC, WavPack, WAV and AIFF give the same numbers as FFmpeg; MP3, AAC, Opus and Vorbis differ from it by 117 to 138 dB less than the sound, on made files and 135 of the operator's songs (16 more are FLAC). Lengths differ from FFmpeg's in 33 of them: ours leave out the delay and the end that the file or the decoder tells. Monkey's Audio gives the same numbers in all its five modes; HE-AAC differs from FFmpeg by 126 to 136 dB less than the sound; the two sides of version 2 are the format's but for [three things](07_HE_AAC.md#what-step-8-found) |
 | Damaged files | silence in the place of what is lost, and the state says so; else a plain refusal | 320 files damaged at random in 20 kinds: none crashed it, none came out louder than full scale |
 | Resampler | our own, only where the device wants another rate | level true to 0.0001 dB, what it adds 150 dB below, what must vanish 155 dB below |
@@ -96,7 +96,7 @@ formulas and decoders that are not ours; scripts and figures in `.artifacts/evid
 | Equalizer | [10, 15 or 31 sliders](#the-equalizer) or up to 64 free bands, its own room before it | within 0.004 dB of the analog curve up to 20 kHz from 44.1 to 192 kHz; off, the numbers are the file's; no click when it is turned while it plays |
 | Speakers and headphones | [2 to 7.1](#the-speakers-one-stage-behind-the-ring): level, distance, bass to the bass speaker, upmixing in two ways, balance, mono, swapped sides, crossfeed | each does what it says; a distance is right to the frame |
 | Night Mode | [planned from the whole song](#night-mode) | on six songs the range went from 4.5 to 12.1 LU down to 3.5 to 8.3, and the song stayed as loud as it was |
-| Limiter | [the last stage](#the-limiter) | no sample above full scale. *Between* two samples, where sound that is far too loud went up to 3 dB beyond, 0.3 dB at most; in fifteen songs made 3 dB too loud 0.09 for 1.02 |
+| Limiter | [the last stage](#the-limiter) | no sample above full scale. *Between* two samples far too loud tones go at most 0.43 dB beyond, where it was 3; noise and hard cuts 0.4 to 1.6, where it was 2.5 to 7.3; fifteen songs made 3 dB too loud 0.09, where it was 1.02 |
 | Play, pause, seek, volume | as named | a seek is right to the frame; pause and play without a click in 30 ms; the volume rises by 20 dB a second |
 | Visualizers | the [ring](#5-the-ring-for-the-visualizers), half a second ahead, and [what they hear](#what-the-visualizers-hear) | every song at one level, with the equalizer, without the speakers and the volume; one look costs 8 microseconds |
 | Devices | Windows shared and alone, Linux shared, another device, unplugged and lost, [past the PC's effects](#past-the-pcs-sound-effects) | on the operator's PC, shared: past the effects Windows' mixer gets the numbers of the memory, times 1.000000; with them it is 20 dB more for soft sound; no gap in play, pause, seek, mute, the way past the effects and from one device to the other; 30 minutes and 20 songs in a row under load without a gap, the clock true to 0.004 ms. Alone, unplugged and Linux on pretended devices only: [still owed](#owed-on-a-real-device) |
@@ -337,15 +337,16 @@ sound far louder than any music.
 
 **No damage is louder than music** (24 Dec 2026, from the audit of the audio core). In an MP3 one wrong bit makes a
 frame up to thousands of times louder, and until then the limiter only held that at full scale for its 26 ms. All lossy
-formats are held to a bound in the one place that every packet passes (`Track::weigh`): 4 times full scale, and 16 in
-MP3. Loud music comes to 2; one of the MPEG vectors goes beyond 4 and is right, and so may a song whose gain was changed
-in its frames. A packet beyond the bound is a damaged one, and behind it nothing is heard before the codec's own run-up
-holds the bound (in HE-AAC one packet): a decoder that began anew is quieter at first, and a song that is too loud
-throughout would come through in shreds. Below it the limiter holds a wrong packet at full scale, and it makes no song
-softer ([loudness](#loudness)). A WAV file says three times how wide its samples are. If the frame's size and the bytes
-a second both speak against the bits, the samples lie in the upper bytes of wider numbers, or the file is refused; read
-by the bits alone it was loud noise from start to end. And the last guard before the device holds every number without
-an end at full scale, also where the listener's own press opened it.
+formats are held to one bound in the one place that every packet passes (`Track::weigh`): 16 times full scale. Loud
+music comes to 2, but a right packet may go beyond 4: one of the MPEG vectors does, and so may soft music whose gain was
+changed in the file. A bound of 4, tried on 28 December, cut holes of 70 to 140 ms into such a song. A packet beyond the
+bound is a damaged one, and behind it nothing is heard before the codec's own run-up holds the bound (in HE-AAC one
+packet): a decoder that began anew is quieter at first, and a song that is too loud throughout would come through in
+shreds. Below it the limiter holds a wrong packet at full scale, and it makes no song softer ([loudness](#loudness)). A
+WAV file says three times how wide its samples are. If the frame's size and the bytes a second both speak against the
+bits, the samples lie in the upper bytes of wider numbers, or the file is refused; read by the bits alone it was loud
+noise from start to end. And the last guard before the device holds every number without an end at full scale, also
+where the listener's own press opened it.
 
 - **The samples have the last word on their width** `[~]`. Where a WAV file's frames are larger than its bits need, the
   lower bytes are looked at in sixteen places. Empty: whole numbers in the upper bytes, also if one of the other fields
@@ -658,13 +659,15 @@ draws a curve through the samples, and cuts that off as well.
   standard's (ITU-R BS.1770-4, annex 2). The filter is ours: 24 numbers for each place where the standard's example has
   12, because that one reads up to 0.17 dB too high and at 20 kHz 3.5 dB too little.
 - **Sound that stays within full scale is not touched,** bit for bit, also where it reaches full scale exactly. The
-  stage then only looks. The filter reads a tone up to 0.065 dB too high, so it is believed only from there on.
+  stage then only looks. The filter reads a tone up to 0.065 dB too high, so it is believed only from there on. That is
+  no promise for noise: of 600 sounds just within full scale 2 were turned down, by 0.12 and 0.17 dB (audit, 28 Dec).
 - **On a device used alone** a song that nothing has changed keeps its own numbers. Only a sample that is too high
-  itself is held there; what lies between two is the song's own affair. With the smallest change, a volume below full or
-  a crossfade, it is looked at like everywhere else.
-- **It looks ahead 5 ms and turns down in time.** A quarter of a millisecond of that goes to the filter. Before a place
-  that is too high the level goes down over the rest in a smooth curve, so nothing clicks and nothing is cut off. All
-  channels get the same level, so nothing moves in the room.
+  itself is held there; what lies between two is the song's own affair, also in front of its first frame. With the
+  smallest change, a volume below full or a crossfade, it is looked at like everywhere else.
+- **It looks ahead 5 ms and turns down in time.** A quarter of a millisecond of that goes to the filter; below 4.8 kHz,
+  where 5 ms are too few frames for both, it looks 24 frames ahead. Before a place that is too high the level goes down
+  over the rest in a smooth curve, so nothing clicks and nothing is cut off. All channels get the same level, so nothing
+  moves in the room.
 - **It comes back at two speeds.** Behind a single peak most of the way within 50 ms, so nobody hears a hole; where the
   sound has been too loud for a while with 0.4 s, so the level does not go up and down with every beat. After that it is
   out of the way entirely, not almost: a quarter of a second behind a single peak that was 3.5 dB too high.
@@ -685,6 +688,9 @@ kHz, and a computed song that was cut off at full scale:
 | 48 kHz | 2.98, now 0.17 | 2.69, now 0.23 |
 | 96 kHz | 0.69, now 0.14 | 1.18, now 0.07 |
 | 192 kHz | 0.17, now 0.17 | 0.64, now 0.64: far above what anybody hears |
+
+The worst steady tone up to 20 kHz (17.6 kHz at a rate of 44.1) goes 0.43 dB beyond; noise and hard cuts up to 96 kHz go
+0.4 to 1.6 dB, where it was 2.5 to 7.3 (audit, 28 Dec). Nobody hears any of it.
 
 What it does to music (28 December: the ten recordings, in mono, and the five published HE-AAC songs):
 
@@ -1300,7 +1306,7 @@ What no file may do, however it is damaged:
 | Time, for opening it, five stretches of sound and four jumps | 10 s; 60 s under a checker | 0.8 s, beside other work |
 | Memory in one piece | 256 MB; under the memory checker 512 MB, the libraries' own pieces too | 2.8 MB |
 | Memory in all pieces it asks for, also those it gives back | 1 GB | 48 MB |
-| Loudness in a lossy format | [4 times full scale, in MP3 16](#damage-inside-a-song) | |
+| Loudness in a lossy format | [16 times full scale](#damage-inside-a-song) | |
 | Loudness where a file holds floats | 256 times, or it is told as a gap at just that frame. Not asked of Monkey's Audio: there they are what went in, and the mixer makes silent what is no sound | |
 | A refusal | says why | |
 

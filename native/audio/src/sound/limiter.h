@@ -29,7 +29,7 @@ public:
     void begin(); // nothing came before
     // `count` frames go in, and as many come out in their place: those that lie ahead() before them, at first silence.
     // `exact`, if there is any such, of each that goes in: its numbers are to come out as they are if no sample is too high.
-    // What lies between two of them is not looked at. `changed` says of each that comes out whether its numbers are other ones
+    // What lies on either side of it is not looked at. `changed` says of each that comes out whether its numbers are other ones
     // now, `after`, if somebody wants to know, of each that goes in what is remembered behind it.
     void pass(double *frames, int64_t count, const uint8_t *exact, uint8_t *changed, Levels *after);
     // It has begun once more, and the last remembers() frames of an earlier time have gone in again. This is what it
@@ -57,7 +57,8 @@ private:
     const uint32_t rate_, channels_;
     TruePeak between_;
     // Frames by which it learns later how high the sound goes between two samples than how high the samples are. They are a
-    // part of ahead_: it has so much less time to turn down.
+    // part of ahead_: it has so much less time to turn down. At the lowest rates 5 ms are fewer frames than that: there it looks
+    // twice as far ahead as the filter needs.
     const int64_t late_, ahead_;
     const double quickShare_, slowShare_, chargeShare_;
     std::vector<double> line_;   // the frames that have not come out yet, and room for those that go in

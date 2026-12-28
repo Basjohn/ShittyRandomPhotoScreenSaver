@@ -12,8 +12,7 @@ class SbrUpper {
 public:
     // The next packet of 1024 samples. `side`: what it says about this channel's upper half, null: there is none, and the lower
     // half is all. `since`, `tone`: how many steps there were under this header before this packet's first one, and which
-    // quarter of a tone's turn that one has. `all`: gets the packet's steps, and comes
-    // empty.
+    // quarter of a tone's turn that one has. `all`: gets the packet's steps, and comes empty.
     void run(const double *low, const SbrReader &reader, const SbrSide *side, uint32_t since, uint32_t tone, Complex (*all)[kSbrBands]);
     void reset() { *this = {}; }
 

@@ -108,7 +108,7 @@ Sound corners(double seconds, uint32_t rate = 48000)
 
 TEST(nothing_passes_full_scale_and_only_what_is_near_it_is_changed)
 {
-    for (const uint32_t rate : { 8000u, 44100u, 192000u })
+    for (const uint32_t rate : { 1000u, 2205u, 8000u, 44100u, 192000u })
         for (const uint32_t channels : { 1u, 2u, 6u }) {
             const Case at(std::to_string(rate) + " Hz, " + std::to_string(channels) + " channels");
             // Quiet, a single peak, quiet, loud noise, steps, a tone up to full scale, and at the end loud up to the last frame.
@@ -312,6 +312,95 @@ TEST(alone_with_a_device_a_loud_song_keeps_its_own_numbers_and_with_the_smallest
     within(played(song, true, format, wish(room)), "the balance");
     within(played(song, true, format, [](Player &player) { player.volume(0.9999); }), "the volume");
     within(played(song, true, other, nothing), "another rate");
+}
+
+// In front of a song's first frame lies silence, and in front of the first one behind a jump as well. What the filter finds between
+// the two is not the song's.
+TEST(alone_with_a_device_a_song_that_begins_as_loud_as_it_goes_keeps_its_own_numbers_also_behind_a_jump)
+{
+    Sound song { 48000, 2, 16, {} };
+    for (int64_t i = 0; i < 2 * kSecond; ++i) {
+        const int64_t since = i % kSecond;
+        const auto value = since < 12 ? (since % 2 ? -32767 : 32767) : int32_t(std::lround(9000.0 * std::sin(kTurn * double(i) / 100.0)));
+        song.samples.insert(song.samples.end(), 2, value);
+    }
+    const Numbers own = numbersOf(song);
+    Numbers begins(256, 0.0);
+    for (int64_t i = 0; i < 1000; ++i)
+        begins.push_back(own[size_t(i) * 2]);
+    CHECK(limited(begins, 1, 48000).changed[255]); // or it would show nothing
+    for (const int64_t from : { int64_t(0), kSecond }) {
+        const Case at("from frame " + std::to_string(from));
+        Player player(stream(SampleType::F32), true);
+        player.track(makeWav(song), 1, from);
+        player.send(Kind::Play);
+        const Numbers got = numbers(player.run(kSecond / 2), SampleType::F32);
+        CHECK_SAME(player.state().limited, uint64_t(0));
+        const int64_t rises = from > 0 ? kSecond * 3 / 100 : 0; // the fade that every song has which goes on in its middle
+        CHECK(std::equal(got.begin() + rises * 2, got.end(), own.begin() + (from + rises) * 2));
+        player.clean();
+    }
+}
+
+// The lowest rates that the core takes: there 5 ms are fewer frames than the filter between two samples needs.
+TEST(a_loud_song_of_a_very_low_rate_is_turned_down_in_time_and_no_frame_of_it_is_missing)
+{
+    for (const uint32_t rate : { 1000u, 2205u }) {
+        const Case at(std::to_string(rate) + " Hz");
+        std::vector<float> loud; // up to its last frame
+        for (int64_t i = 0; i < 3 * int64_t(rate); ++i)
+            loud.push_back(float((i < rate ? 0.5 : 1.5) * std::sin(0.3 * double(i))));
+        const Bytes song = floatWav(rate, 1, loud);
+        Player player; // the output takes the song's own rate
+        player.track(song, 1);
+        player.send(Kind::Play);
+        const Numbers got = numbers(player.run(4 * int64_t(rate)), SampleType::F32); // a second of silence behind it
+        CHECK_SAME(player.output.format().rate, rate);
+        CHECK(std::all_of(got.begin() + ptrdiff_t(loud.size()), got.end(), [](double value) { return value == 0.0; }));
+        CHECK(highestOf(got) <= 1.0 && ended(player.state()) == std::vector<uint64_t> { 1 });
+        double before = 1.0, steepest = 0.0;
+        for (size_t i = 0; i < loud.size(); ++i) {
+            if (std::abs(loud[i]) < 0.1f)
+                continue;
+            const double level = got[i] / double(loud[i]);
+            CHECK(level > 0.6 && level <= 1.0);
+            steepest = larger(steepest, std::abs(level - before));
+            before = level;
+        }
+        note("the level moves by at most " + shown(steepest, 3) + " from frame to frame");
+        CHECK(before < 0.7 && steepest < 0.1);
+        player.clean();
+
+        // Without a device, and behind another song that has one for itself, it is planned at its own rate; not so for a shared one.
+        for (const char *way : { "no device", "alone", "shared" }) {
+            const Case how(way);
+            auto all = std::make_shared<World>();
+            const bool isThere = std::string(way) != "no device", alone = std::string(way) == "alone";
+            if (isThere) {
+                all->units["a"].name = "Headphones";
+                all->standard = "a";
+            }
+            DevicePlayer other(all);
+            other.to("", alone);
+            if (alone) {
+                other.track(makeWav(makeLoud(48000, 2, 16, 4800)), 1);
+                other.send(Kind::Play);
+                other.run(5);
+            }
+            other.track(song, 2);
+            other.send(Kind::Play);
+            other.run(150);
+            const State state = other.state();
+            CHECK_SAME(state.track, uint64_t(2));
+            CHECK_SAME(state.open, isThere);
+            if (isThere) {
+                CHECK(state.phase == State::Phase::Playing && state.limited > 0);
+                const Numbers heard = heardFrom(other.unit("a"));
+                CHECK(highestOf(heard) <= 1.0 && highestOf(heard) > 0.9);
+            }
+            other.clean();
+        }
+    }
 }
 
 TEST(alone_with_a_device_night_mode_and_a_crossfade_do_not_pass_full_scale_where_they_change_a_loud_song)

@@ -156,7 +156,7 @@ struct Tools {
     bool noise = false, onlyNoise = false;
     int alike = -1;      // whether the two channels of a pair are mixed: 1 in every band, 0 in none, -1 as it is drawn
     bool narrow = false; // only the lower bands have something in them, so that several packets fit into one frame of ADTS
-    double level = 7e3;  // about the size of a number in the spectrum
+    double level = 3e4;  // about the size of a number in the spectrum
     // Only what every decoder understands in the same way: the shapes of the windows follow each other as the standard says,
     // pulses lie in bands that are there, and no pair is mixed throughout that tells one channel by the other as well.
     bool usual = false;
