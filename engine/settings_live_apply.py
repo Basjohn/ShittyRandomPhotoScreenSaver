@@ -457,9 +457,10 @@ del _instance
 #: Typography (``font_size``, ``font_family``) of every instance with its own: read by the family's config at admission
 #: (``*Config.from_widgets_mapping``) and by the CUSTOM size payload's hydration in the same admission
 #: (``custom_layout_hydration``; a committed Clock payload owns its font size there, as at a fresh start); the card's
-#: preferred size and its layout follow from that config. ``reddit2`` draws Reddit's section (no typography of its own).
+#: preferred size and its layout follow from that config. Clocks 2 and 3 and ``reddit2`` have the first card's.
 TYPOGRAPHY_LEAVES = frozenset({"font_size", "font_family"})
-TYPOGRAPHY_INSTANCE_IDS = tuple(instance for instance in PRESENCE_INSTANCE_IDS if instance != "reddit2")
+TYPOGRAPHY_INSTANCE_IDS = tuple(instance for instance in PRESENCE_INSTANCE_IDS
+                                if instance not in WIDGET_SETTINGS or TYPOGRAPHY_LEAVES <= set(WIDGET_SETTINGS[instance].keys))
 RENEWED_FAMILY_LEAVES: dict[str, frozenset[str]] = {instance: TYPOGRAPHY_LEAVES for instance in TYPOGRAPHY_INSTANCE_IDS}
 #: What a running card takes as it is changed (``FAMILY``) keeps its group: the close has nothing left to renew there.
 RENEWED_FAMILY_LEAVES.update({

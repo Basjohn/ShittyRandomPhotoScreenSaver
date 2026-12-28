@@ -600,13 +600,13 @@ CLOCK = WidgetSettings(
 )
 
 
-def _subreddit(placeholder: str) -> tuple[Row, ...]:
+def _subreddit(placeholder: str, *stacks: str) -> tuple[Row, ...]:
     """What each Reddit card has for itself: whose posts, how many, and where it stands."""
     return (
         (Text("subreddit", "Subreddit:", placeholder, "Enter the subreddit name (without r/ prefix)"),
          _number("limit", "Items:", LIST_WIDGET_MIN_CAPACITY, LIST_WIDGET_MAX_CAPACITY, suffix="", reads=(1, 25),
                  accelerated=True, tooltip="Number of Reddit posts to display in the widget")),
-        Place(stacks=("limit",), position_tip="Screen position for the Reddit widget (9-grid layout)",
+        Place(stacks=("limit", *stacks), position_tip="Screen position for the Reddit widget (9-grid layout)",
               display_tip="Which monitor(s) to show the Reddit widget on"),
     )
 
@@ -633,7 +633,7 @@ REDDIT = WidgetSettings(
                          labels=("Arctic Shift (Archive)", "Reddit RSS (Live)", "Reddit HTML (Direct)",
                                  "PullPush (Hosted)", "Reddit Public JSON")),
                   "Shared by Reddit 1 and Reddit 2."),
-        Folded("reddit1", "Reddit 1", _subreddit("e.g. wallpapers")),
+        Folded("reddit1", "Reddit 1", _subreddit("e.g. wallpapers", "font_size")),
         Folded("secondary", "Reddit 2", (
             Note("Reddit 2 Inherits Typography and Appearance from Reddit 1.", "aside"),
             REDDIT2,
