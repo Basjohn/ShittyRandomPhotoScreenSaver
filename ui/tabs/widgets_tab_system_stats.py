@@ -271,28 +271,24 @@ def load_system_stats_settings(tab: "WidgetsTab", widgets: Mapping[str, Any]) ->
 
 
 def save_system_stats_settings(tab: "WidgetsTab") -> dict[str, Any]:
-    payload = tab._widget_save_base("system_stats")
-    payload.update(
-        {
-            "enabled": bool(tab.system_stats_enabled.isChecked()),
-            "show_over_fullscreen": bool(tab.system_stats_show_over_fullscreen.isChecked()),
-            "position": tab.system_stats_position.currentText(),
-            "monitor": tab._monitor_value_from_combo(
-                "system_stats", tab.system_stats_monitor_combo
-            ),
-            "font_family": tab.system_stats_font_family.currentFont().family(),
-            "font_size": int(tab.system_stats_font_size.value()),
-            "sample_interval_seconds": int(
-                tab.system_stats_sample_interval_seconds.value()
-            ),
-            "show_cpu": bool(tab.system_stats_show_cpu.isChecked()),
-            "show_memory": bool(tab.system_stats_show_memory.isChecked()),
-            "show_uptime": bool(tab.system_stats_show_uptime.isChecked()),
-            "show_network": bool(tab.system_stats_show_network.isChecked()),
-            "show_gpu": bool(tab.system_stats_show_gpu.isChecked()),
-        }
-    )
-    return payload
+    return {
+        "enabled": bool(tab.system_stats_enabled.isChecked()),
+        "show_over_fullscreen": bool(tab.system_stats_show_over_fullscreen.isChecked()),
+        "position": tab.system_stats_position.currentText(),
+        "monitor": tab._monitor_value_from_combo(
+            "system_stats", tab.system_stats_monitor_combo
+        ),
+        "font_family": tab.system_stats_font_family.currentFont().family(),
+        "font_size": int(tab.system_stats_font_size.value()),
+        "sample_interval_seconds": int(
+            tab.system_stats_sample_interval_seconds.value()
+        ),
+        "show_cpu": bool(tab.system_stats_show_cpu.isChecked()),
+        "show_memory": bool(tab.system_stats_show_memory.isChecked()),
+        "show_uptime": bool(tab.system_stats_show_uptime.isChecked()),
+        "show_network": bool(tab.system_stats_show_network.isChecked()),
+        "show_gpu": bool(tab.system_stats_show_gpu.isChecked()),
+    }
 
 
 __all__ = [

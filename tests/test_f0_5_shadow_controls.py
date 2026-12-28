@@ -215,7 +215,7 @@ def _fake_general_tab(existing_shadows: dict) -> SimpleNamespace:
 
 
 @pytest.mark.qt
-def test_general_save_merges_and_preserves_canonical_and_future_keys(qt_app) -> None:
+def test_general_says_its_own_controls_and_no_other_shadow_value(qt_app) -> None:
     tab = _fake_general_tab(
         {
             "enabled": True,
@@ -248,9 +248,8 @@ def test_general_save_merges_and_preserves_canonical_and_future_keys(qt_app) -> 
     assert shadows_config["text_extra_offset"] == 2
     assert shadows_config["soft_text_on_light_themes"] is True
     assert shadows_config["direction"] == "SE"
-    # Unedited canonical and unknown-future keys are preserved.
-    assert shadows_config["color"] == [0, 0, 0, 255]
-    assert shadows_config["future_unknown_key"] == 7
+    # What it has no control for it does not name, so the save leaves it as it is stored (test_widget_page_writes_what_changed.py).
+    assert not {"color", "future_unknown_key"} & set(shadows_config)
 
 
 @pytest.mark.qt

@@ -4,11 +4,10 @@ from core.settings.defaults import get_default_settings
 from rendering.widget_descriptors import (
     CUSTOM_POSITION_OPTION_LABEL,
     WidgetSettingsSectionDescriptor,
-    apply_widget_section_save_results,
     build_widget_stack_preview_config,
     collect_widget_section_containers,
     collect_widget_section_save_result,
-    collect_widget_section_save_results,
+    collect_widget_page_values,
     collect_widget_section_signal_block_targets,
     collect_widget_section_signal_block_targets_for_sections,
     collect_widget_stack_status_targets,
@@ -443,7 +442,7 @@ def test_load_widget_section_runs_only_requested_loader():
     assert calls == ["media:7"]
 
 
-def test_collect_widget_section_save_results_runs_savers_and_preserves_unbuilt_sections():
+def test_what_the_pages_say_is_asked_of_the_built_ones_alone():
     owner = object()
     descriptors = (
         type(
@@ -468,49 +467,7 @@ def test_collect_widget_section_save_results_runs_savers_and_preserves_unbuilt_s
         )(),
     )
 
-    results = collect_widget_section_save_results(
-        owner,
-        {"weather": {"location": "Johannesburg"}},
-        descriptors,
-    )
-
-    assert results == {
-        "clock": {"enabled": True},
-        "clock2": {"enabled": False},
-        "weather": {"location": "Johannesburg"},
-    }
-
-
-def test_collect_widget_section_save_results_keeps_unhydrated_guard_active():
-    blocked = []
-
-    class _Owner:
-        def _can_save_widget_section(self, section_id):
-            return False
-
-        def _log_widget_hydration_blocked_save(self, section_id):
-            blocked.append(section_id)
-
-    owner = _Owner()
-    descriptor = type(
-        "_D",
-        (),
-        {
-            "section_id": "steam",
-            "persisted_widget_keys": ("steam",),
-            "can_save_for_owner": lambda self, current_owner: True,
-            "resolve_saver": lambda self: lambda current_owner: {"enabled": False},
-        },
-    )()
-
-    results = collect_widget_section_save_results(
-        owner,
-        {"steam": {"enabled": True, "future_key": "preserved"}},
-        (descriptor,),
-    )
-
-    assert blocked == ["steam"]
-    assert results == {"steam": {"enabled": True, "future_key": "preserved"}}
+    assert collect_widget_page_values(owner, descriptors) == {"clock": {"enabled": True}, "clock2": {"enabled": False}}
 
 
 def test_collect_widget_section_save_result_runs_requested_saver():
@@ -541,45 +498,6 @@ def test_collect_widget_section_save_result_runs_requested_saver():
         {"mode": "bubble"},
     )
     assert collect_widget_section_save_result(owner, "missing", descriptors) is None
-
-
-def test_apply_widget_section_save_results_uses_descriptor_owned_persisted_keys():
-    widgets_config = {
-        "clock": {"enabled": True},
-        "spotify_visualizer": {"mode": "bubble"},
-        "weather": {"location": "Cape Town"},
-    }
-    results = {
-        "clock": {"enabled": False},
-        "clock2": {"enabled": True},
-        "spotify_visualizer": {"mode": "spectrum"},
-        "weather": {"location": "Johannesburg"},
-    }
-    descriptors = (
-        type(
-            "_D",
-            (),
-            {"persisted_widget_keys": ("clock", "clock2")},
-        )(),
-        type(
-            "_D",
-            (),
-            {"persisted_widget_keys": ("weather", "spotify_visualizer")},
-        )(),
-    )
-
-    merged = apply_widget_section_save_results(
-        widgets_config,
-        results,
-        exclude_keys=("spotify_visualizer",),
-        descriptors=descriptors,
-    )
-
-    assert merged is widgets_config
-    assert widgets_config["clock"] == {"enabled": False}
-    assert widgets_config["clock2"] == {"enabled": True}
-    assert widgets_config["weather"] == {"location": "Johannesburg"}
-    assert widgets_config["spotify_visualizer"] == {"mode": "bubble"}
 
 
 def test_widget_default_init_descriptors_cover_standard_widgets_tab_attrs():

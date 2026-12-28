@@ -1109,15 +1109,21 @@ class TestWidgetsTab:
 
             tab._widget_section_descriptors = (
                 SimpleNamespace(
+                    section_id="a",
                     can_load_for_owner=lambda owner: True,
+                    persisted_widget_keys=(),
                     resolve_loader=lambda: _loader_a,
                 ),
                 SimpleNamespace(
+                    section_id="b",
                     can_load_for_owner=lambda owner: False,
+                    persisted_widget_keys=(),
                     resolve_loader=lambda: _loader_b,
                 ),
                 SimpleNamespace(
+                    section_id="c",
                     can_load_for_owner=lambda owner: True,
+                    persisted_widget_keys=(),
                     resolve_loader=lambda: None,
                 ),
             )
@@ -1195,30 +1201,6 @@ class TestWidgetsTab:
         finally:
             tab.deleteLater()
 
-    def test_widgets_tab_save_settings_uses_descriptor_apply_helper(self, qt_app, settings_manager, monkeypatch):
-        tab = WidgetsTab(settings_manager)
-        try:
-            calls: list[tuple[object, object, tuple[str, ...]]] = []
-
-            def _fake_apply(widgets_config, section_results, *, exclude_keys=(), descriptors=None):
-                calls.append((widgets_config, section_results, tuple(exclude_keys)))
-                return widgets_config
-
-            monkeypatch.setattr(
-                "ui.tabs.widgets_tab.apply_widget_section_save_results",
-                _fake_apply,
-            )
-
-            tab._save_settings_now()
-
-            assert len(calls) == 1
-            widgets_config, section_results, exclude_keys = calls[0]
-            assert isinstance(widgets_config, dict)
-            assert isinstance(section_results, dict)
-            assert exclude_keys == ("spotify_visualizer",)
-        finally:
-            tab.deleteLater()
-
     def test_widgets_tab_defaults_section_uses_descriptor_load_and_save_paths(self, qt_app, settings_manager):
         tab = WidgetsTab(settings_manager)
         try:
@@ -1256,23 +1238,8 @@ class TestWidgetsTab:
             assert saved_shadows["enabled"] is True
             assert saved_shadows["text_enabled"] is True
             assert saved_shadows["header_enabled"] is False
-            # F0.5: the General save now writes the full canonical shadow mapping
-            # instead of a 3-key partial map that erased sibling state. Mutable
-            # values remain owned by canonical defaults rather than this test.
-            for key in (
-                "direction",
-                "frame_opacity",
-                "blur_radius",
-                "frame_extra_offset",
-                "text_opacity",
-                "text_extra_offset",
-            ):
-                expected = require_canonical_default(f"widgets.shadows.{key}")
-                if isinstance(expected, float):
-                    assert saved_shadows[key] == pytest.approx(expected)
-                else:
-                    assert saved_shadows[key] == expected
-            assert "offset" not in saved_shadows
+            # Nobody touched the rest: it is not written, and reads as its default.
+            assert set(saved_shadows) == {"enabled", "text_enabled", "header_enabled"}
             assert widgets_cfg["global"]["card_border_width_px"] == 6      # Style Overrides' key: this page leaves it
             for key in ("child_collision_enabled", "stacking_enabled"):
                 assert widgets_cfg["global"][key] == require_canonical_default(
@@ -1512,30 +1479,16 @@ def test_build_current_widgets_config_uses_live_clock_preview_fields(qt_app, set
 
 
 
-def test_clock_settings_save_preserves_runtime_display_mode_overrides(
-    qt_app,
-    settings_manager,
-):
-    from ui.tabs.widgets_tab_clock import save_clock_settings
-
-    widgets = settings_manager.get_widgets_map()
-    widgets.setdefault("clock", {})["display_mode_overrides"] = {
-        "serial:A": "analog",
-        "serial:B": "digital",
-    }
-    widgets.setdefault("clock2", {})["display_mode_overrides"] = {"serial:C": "analog"}
-    widgets.setdefault("clock3", {})["display_mode_overrides"] = {}
-    settings_manager.set_widgets_map(widgets)
-
+def test_a_save_of_the_clocks_leaves_the_faces_chosen_by_double_click(qt_app, settings_manager):
+    faces = {"clock": {"serial:A": "analog", "serial:B": "digital"}, "clock2": {"serial:C": "analog"}, "clock3": {}}
+    for clock, chosen in faces.items():
+        settings_manager.set(f"widgets.{clock}.display_mode_overrides", chosen)
     tab = WidgetsTab(settings_manager)
     try:
-        clock, clock2, clock3 = save_clock_settings(tab)
-        assert clock["display_mode_overrides"] == {
-            "serial:A": "analog",
-            "serial:B": "digital",
-        }
-        assert clock2["display_mode_overrides"] == {"serial:C": "analog"}
-        assert clock3["display_mode_overrides"] == {}
+        tab.clock_seconds.setChecked(not tab.clock_seconds.isChecked())
+        tab.clock2_enabled.setChecked(not tab.clock2_enabled.isChecked())
+        tab._save_settings_now()
+        assert {clock: settings_manager.get(f"widgets.{clock}.display_mode_overrides") for clock in faces} == faces
     finally:
         tab.deleteLater()
 

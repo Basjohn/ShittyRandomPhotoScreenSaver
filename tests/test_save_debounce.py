@@ -9,6 +9,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from ui.tabs.page_values import PageValues
+
 
 def _seed_minimal_widgets_tab_state(tab) -> None:
     tab._custom_resize_lock_notice_labels = {}
@@ -16,6 +18,8 @@ def _seed_minimal_widgets_tab_state(tab) -> None:
     tab._refresh_custom_resize_lock_state = MagicMock()
     tab._auto_switch_preset_to_custom = MagicMock()
     tab._save_coalesce_token = 0
+    tab._family_activation_checkboxes = {}
+    tab._page_values = PageValues()
 
 
 @pytest.fixture
@@ -88,21 +92,6 @@ class TestSaveDebounce:
             tab._settings = mock_settings
             _seed_minimal_widgets_tab_state(tab)
 
-            # Mock the widget attribute accessed during save and all delegates
-            tab.widget_shadows_enabled = MagicMock()
-            tab.widget_shadows_enabled.isChecked.return_value = True
-            tab.widget_text_shadows_enabled = MagicMock()
-            tab.widget_text_shadows_enabled.isChecked.return_value = True
-            tab.widget_header_shadows_enabled = MagicMock()
-            tab.widget_header_shadows_enabled.isChecked.return_value = True
-            tab.widget_stacking_enabled = MagicMock()
-            tab.widget_stacking_enabled.isChecked.return_value = False
-
-            with patch("ui.tabs.widgets_tab.collect_widget_section_save_results", return_value={}), \
-                 patch(
-                     "ui.tabs.widgets_tab.apply_widget_section_save_results",
-                     side_effect=lambda widgets, _results, **_kwargs: widgets,
-                 ):
-                tab._save_settings_now()
+            tab._save_settings_now()
 
             assert tab._save_coalesce_pending is False

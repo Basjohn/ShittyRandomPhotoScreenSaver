@@ -34,14 +34,12 @@ from core.steam.abandonment_issues import (
 )
 from core.steam.achievement_pulse_cache import load_recent_game_titles_from_cache
 from core.account_setup.controllers import SteamConnectionController, SteamConnectionStatus
-from core.settings.steam_switch_input_compat import STEAM_SWITCH_VERSION, STEAM_SWITCH_VERSION_KEY
 from core.settings.storage_paths import ProfileRef
 from core.steam.credentials import (
     get_storage_status,
     normalize_api_key,
     read_credential_metadata,
 )
-from core.steam.openid import SteamOpenIdLinkSession
 from core.threading.manager import ThreadManager
 from core.windows.secure_url_launcher import (
     LINK_OPENS_AFTER_SAVER,
@@ -682,6 +680,10 @@ def _hydrate_achievement_selection_titles(tab: "WidgetsTab") -> None:
         _apply_achievement_selection_titles(tab, ())
 
 
+def _appid(stored: object) -> int | None:
+    return next(iter(parse_appid_list(stored)), None)
+
+
 def _set_abandonment_pinned_appid(combo: StyledComboBox, appid: int | None) -> None:
     for index in range(combo.count()):
         if combo.itemData(index) == appid:
@@ -701,9 +703,7 @@ def _apply_abandonment_library_choices(
     combo = getattr(tab, "abandonment_issues_pinned_game", None)
     if combo is None:
         return
-    selected = combo.currentData()
-    if not selected:
-        selected = getattr(tab, "_abandonment_pending_pinned_appid", None)
+    selected = combo.currentData()              # a stored game the list does not have stands in it as "App ..."
     blocker = QSignalBlocker(combo)
     try:
         combo.clear()
@@ -1460,15 +1460,7 @@ def _build_card_group(
         pinned_game.addItem("Not set", None)
         pinned_game.completer().setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         pinned_game.completer().setFilterMode(Qt.MatchFlag.MatchContains)
-        pending_pinned = tab._widget_default(key, "pinned_appid")
-        try:
-            tab._abandonment_pending_pinned_appid = int(pending_pinned) if pending_pinned else None
-        except (TypeError, ValueError):
-            tab._abandonment_pending_pinned_appid = None
-        _set_abandonment_pinned_appid(
-            pinned_game,
-            tab._abandonment_pending_pinned_appid,
-        )
+        _set_abandonment_pinned_appid(pinned_game, tab._widget_default(key, "pinned_appid"))
         pinned_game.currentIndexChanged.connect(tab._save_settings)
         tab.abandonment_issues_pinned_game = pinned_game
         pinned_row.addWidget(pinned_game)
@@ -2088,14 +2080,7 @@ def load_steam_settings(tab: "WidgetsTab", widgets_config: Mapping[str, Any]) ->
                 canonical_value=tab._default_str(key, "selection_mode"),
             )
             pinned_value = config.get("pinned_appid", tab._widget_default(key, "pinned_appid"))
-            try:
-                tab._abandonment_pending_pinned_appid = int(pinned_value) if pinned_value else None
-            except (TypeError, ValueError):
-                tab._abandonment_pending_pinned_appid = None
-            _set_abandonment_pinned_appid(
-                tab.abandonment_issues_pinned_game,
-                tab._abandonment_pending_pinned_appid,
-            )
+            _set_abandonment_pinned_appid(tab.abandonment_issues_pinned_game, _appid(pinned_value))
             for setting_key, attr_name in (
                 ("minimum_playtime_minutes", "abandonment_issues_minimum_playtime_minutes"),
                 (
@@ -2186,7 +2171,7 @@ def load_steam_settings(tab: "WidgetsTab", widgets_config: Mapping[str, Any]) ->
 
 
 def _save_card(tab: "WidgetsTab", key: str) -> dict[str, Any]:
-    payload = tab._widget_save_base(key)
+    payload: dict[str, Any] = {}
     payload.update({
         "enabled": getattr(tab, f"{key}_enabled").isChecked(),
         "position": getattr(tab, f"{key}_position").currentText(),
@@ -2226,7 +2211,6 @@ def _save_card(tab: "WidgetsTab", key: str) -> dict[str, Any]:
             )
         )
         payload["square_artwork_size"] = int(tab.achievement_pulse_square_artwork_size.value())
-        payload.pop("double_capsule_long_data", None)
         payload["double_capsules"] = bool(tab.achievement_pulse_double_capsules.isChecked())
         payload["progress_pulse"] = bool(tab.achievement_pulse_progress_pulse.isChecked())
         payload["progress_circle_material"] = bool(
@@ -2328,7 +2312,6 @@ def save_steam_settings(tab: "WidgetsTab") -> tuple[dict[str, Any], ...]:
         "privacy_mode": tab.steam_privacy_mode.currentText(),
         "refresh_minutes": int(tab.steam_refresh_minutes.value()),
         "show_connection_info_icon": bool(tab.steam_show_connection_info_icon.isChecked()),
-        STEAM_SWITCH_VERSION_KEY: STEAM_SWITCH_VERSION,
     }
     return (
         steam_payload,

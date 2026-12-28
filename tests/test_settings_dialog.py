@@ -983,7 +983,7 @@ def test_widgets_tab_save_batching_keeps_one_timer_and_flushes_on_close(qapp, se
             qapp.processEvents()
         tab = dialog.widgets_tab
         writes = []
-        monkeypatch.setattr(tab, "_save_settings_now", lambda token=None: writes.append(token))
+        monkeypatch.setattr(tab, "_save_settings_now", lambda token=None, *, everything=False: writes.append(token))
         handles = []
         for _ in range(5):  # a slider drag
             tab._save_settings()
