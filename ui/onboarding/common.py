@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 )
 
 from ui.tabs import shared_styles
-from ui.tabs.page_frame import fit_page_layout, page_scroll
+from ui.tabs.page_frame import PAGE_STYLES, fit_page_layout, page_scroll
 from ui.widgets.continuous_border import OutlinedListWidget
 from ui.widgets.dpr_pixmap import scale_pixmap_for_dpr
 from utils.text_utils import title_case  # noqa: F401  (the one SRPSS Title Case rule, re-exported)
@@ -258,8 +258,9 @@ class Page(QWidget):
         else:
             self.body.setContentsMargins(16, 12, 16, 12)
             self.body.setSpacing(16)
-        shared_styles.bind_shared_styles(self, "CIRCLE_CHECKBOX_STYLE", "SPINBOX_STYLE", "COMBOBOX_STYLE", "SLIDER_STYLE")
-        if scrollable:
+        if not scrollable:
+            shared_styles.bind_shared_styles(self, *PAGE_STYLES)
+        else:
             scroll = page_scroll(self)
             scroll.setWidget(content)
             self.scroll_area = scroll

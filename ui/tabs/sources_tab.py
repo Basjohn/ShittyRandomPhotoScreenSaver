@@ -176,7 +176,7 @@ class SourcesTab(QWidget):
 
     def _setup_ui(self) -> None:
         """Setup tab UI."""
-        scroll, layout = build_page_frame(self, "Image Sources", roles=("SLIDER_STYLE",))
+        scroll, layout = build_page_frame(self, "Image Sources")
 
         # Folders and Online Wallpaper Feeds: one accordion of buckets, closed by
         # default like every Settings bucket; titles carry the counts.
@@ -289,11 +289,6 @@ class SourcesTab(QWidget):
         # RSS save to disk option
         self.rss_save_to_disk = QCheckBox("Save All RSS Images To Disk")
         self.rss_save_to_disk.setProperty("circleIndicator", True)
-        shared_styles.bind_shared_styles(
-            self.rss_save_to_disk,
-            "CIRCLE_CHECKBOX_STYLE",
-            base_style="",
-        )
         self.rss_save_to_disk.setToolTip(
             "Hope you have space! Every wallpaper feed image that is kept is also copied "
             "to a folder of your choosing, and nothing is ever deleted from it."

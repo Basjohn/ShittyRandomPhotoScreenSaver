@@ -110,7 +110,7 @@ class DisplayTab(SectionPills, QWidget):
         """
         # The themed slider look, as every other tab binds it (the Interaction glow sliders drew Qt's native
         # slider without it, operator 7 Nov).
-        scroll, layout = build_page_frame(self, "Display Settings", roles=("SLIDER_STYLE",))
+        scroll, layout = build_page_frame(self, "Display Settings")
         self._build_section_pills(layout, scroll, (
             ("monitors", "Monitors", self._build_monitor_section),
             ("display_mode", "Display Mode", self._build_display_mode_section),
@@ -119,13 +119,6 @@ class DisplayTab(SectionPills, QWidget):
             ("interaction", "Interaction", self._build_interaction_section),
         ))
         layout.addStretch()
-
-        shared_styles.bind_shared_styles(
-            self,
-            "SPINBOX_STYLE",
-            "CIRCLE_CHECKBOX_STYLE",
-            "COMBOBOX_STYLE",
-        )
 
     @staticmethod
     def _new_section_group(title: str) -> tuple[QGroupBox, QVBoxLayout]:

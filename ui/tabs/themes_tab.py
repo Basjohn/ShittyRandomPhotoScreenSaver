@@ -73,14 +73,13 @@ class ThemesTab(SectionPills, QWidget):
     # The page -------------------------------------------------------------------------------------------------------
 
     def _setup_ui(self) -> None:
-        scroll, layout = build_page_frame(self, "Themes", roles=("SLIDER_STYLE",))
+        scroll, layout = build_page_frame(self, "Themes")
         self._scroll_area = scroll
         self._build_section_pills(layout, scroll, (
             ("themes", "Themes", self._build_group),
             ("overrides", "Style Overrides", self._build_overrides),
         ))
         layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        shared_styles.bind_shared_styles(self, "COMBOBOX_STYLE", "SPINBOX_STYLE")      # Style Overrides' controls
 
     def _build_group(self) -> QGroupBox:
         group = QGroupBox("Available Themes")

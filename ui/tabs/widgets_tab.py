@@ -701,18 +701,9 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
     def _setup_ui(self) -> None:
         """Setup tab UI with scroll area."""
         perf_scope = time.perf_counter()
-        # The scroll area, its page and the tab's styles are in place before the sections are built: a finished section
-        # is then styled once, on insertion, not again by the page's insertion and by the tab's style sheet.
+        # The page and its styles are in place before the sections are built: a finished section is then styled once, on
+        # insertion, not again by the page's insertion.
         self._scroll_area, layout = build_page_frame(self, "Overlay Widgets")
-
-        shared_styles.bind_shared_styles(
-            self,
-            "SPINBOX_STYLE",
-            "TOOLTIP_STYLE",
-            "CIRCLE_CHECKBOX_STYLE",
-            "COMBOBOX_STYLE",
-            "SLIDER_STYLE",
-        )
 
         # Subtab-style toggle buttons (Setup / Clocks / Weather / ...). A
         # responsive FlowLayout wraps the pills onto extra rows instead of

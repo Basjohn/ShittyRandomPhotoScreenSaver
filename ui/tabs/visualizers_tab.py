@@ -140,20 +140,6 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         return widgets_defaults
 
     def _setup_ui(self) -> None:
-        # V7 acceptance: the old Widgets-hosted builders inherited this complete
-        # control skin from WidgetsTab. Rebind the same canonical Settings-theme
-        # vocabulary at the new top-level owner so sliders/spinboxes/combos do not
-        # fall through to platform/Qt presentation. Bound before any child exists:
-        # a stylesheet set on a built tree repolishes every descendant (the whole
-        # tab's styling a second time, the largest step of this build; plan 13.2t).
-        shared_styles.bind_shared_styles(
-            self,
-            "SPINBOX_STYLE",
-            "TOOLTIP_STYLE",
-            "CIRCLE_CHECKBOX_STYLE",
-            "COMBOBOX_STYLE",
-            "SLIDER_STYLE",
-        )
         scroll, root = build_page_frame(
             self, "Visualizers", "Open a mode to edit its presets and controls. The dot marks the mode the saver shows. "
                                  "To switch, close Settings on another mode's page. "

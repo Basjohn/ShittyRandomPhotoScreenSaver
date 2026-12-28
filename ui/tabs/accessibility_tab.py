@@ -71,17 +71,13 @@ class AccessibilityTab(SectionPills, QWidget):
     def _setup_ui(self) -> None:
         """Setup tab UI with scroll area."""
         scroll, layout = build_page_frame(
-            self, "Accessibility", "Reduce eye strain, choose when the saver pauses itself, and protect older displays from burn-in.",
-            roles=("SLIDER_STYLE",))
+            self, "Accessibility", "Reduce eye strain, choose when the saver pauses itself, and protect older displays from burn-in.")
         self._build_section_pills(layout, scroll, (
             ("dimming", "Background Dimming", self._create_dimming_group),
             ("pause", "Pause", self._create_pause_group),
             ("pixel_shift", "Pixel Shift", self._create_pixel_shift_group),
         ))
         layout.addStretch()
-
-        # The Paused Font box and the Float spinboxes wear the shared skins.
-        shared_styles.bind_shared_styles(self, "CIRCLE_CHECKBOX_STYLE", "COMBOBOX_STYLE", "SPINBOX_STYLE")
     
     @staticmethod
     def _section_layout(group: QGroupBox, *, spacing: int = shared_styles.BUCKET_ROW_SPACING) -> QVBoxLayout:

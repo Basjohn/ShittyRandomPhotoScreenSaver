@@ -33,15 +33,19 @@ class PageFrame(NamedTuple):
     layout: QVBoxLayout
 
 
-def page_scroll(parent: QWidget, *roles: str) -> QScrollArea:
-    """A page's scroll area; ``roles`` are shared styles it carries for its page beside its own."""
+#: What every page's controls wear. It hangs on the page's scroll area alone, before there is anything in it: each sheet
+#: further out styles the whole page once more, at its building and at every theme change (50 ms on the Widgets page).
+PAGE_STYLES = ("SLIDER_STYLE", "SPINBOX_STYLE", "COMBOBOX_STYLE", "CIRCLE_CHECKBOX_STYLE", "TOOLTIP_STYLE")
+
+
+def page_scroll(parent: QWidget) -> QScrollArea:
     scroll = QScrollArea(parent)
     scroll.setVerticalScrollBar(PageBar(Qt.Orientation.Vertical, scroll))
     scroll.setWidgetResizable(True)
     scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
     scroll.setFrameShape(QFrame.Shape.NoFrame)
-    shared_styles.apply_scroll_area_style(scroll, *roles)
+    shared_styles.apply_scroll_area_style(scroll, *PAGE_STYLES)
     return scroll
 
 
@@ -51,10 +55,10 @@ def fit_page_layout(layout: QVBoxLayout) -> QVBoxLayout:
     return layout
 
 
-def build_page_frame(tab: QWidget, title: str, words: str = "", *, roles: tuple[str, ...] = ()) -> PageFrame:
+def build_page_frame(tab: QWidget, title: str, words: str = "") -> PageFrame:
     """``tab``'s whole page: scrolling, with its title and, where it needs them, its words. What the page holds goes
     into the layout given back, a box in a ``page_around`` it."""
-    scroll = page_scroll(tab, *roles)
+    scroll = page_scroll(tab)
     content = QWidget()
     layout = fit_page_layout(QVBoxLayout(content))
     scroll.setWidget(content)
@@ -92,5 +96,5 @@ def page_around(*boxes: QWidget) -> QWidget:
     return page
 
 
-__all__ = ["CAST_ROOM", "PAGE_MARGIN", "PAGE_SPACING", "PageBar", "PageFrame", "build_page_frame", "fit_page_layout",
+__all__ = ["CAST_ROOM", "PAGE_MARGIN", "PAGE_SPACING", "PAGE_STYLES", "PageBar", "PageFrame", "build_page_frame", "fit_page_layout",
            "page_around", "page_scroll", "pill_row"]

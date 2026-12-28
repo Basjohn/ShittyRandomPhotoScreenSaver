@@ -333,7 +333,7 @@ class TransitionsTab(QWidget):
 
     def _setup_ui(self) -> None:
         """Setup tab UI with scroll area."""
-        scroll, layout = build_page_frame(self, "Transition Settings", roles=("SLIDER_STYLE",))
+        scroll, layout = build_page_frame(self, "Transition Settings")
         self._scroll_area = scroll
 
         # Layout helpers are instance methods (see below) so lazy per-transition
@@ -437,13 +437,6 @@ class TransitionsTab(QWidget):
         if setup_button is not None:
             setup_button.setChecked(True)
         self._on_nav_selected(_SETUP_NAV_KEY)
-
-        shared_styles.bind_shared_styles(
-            self,
-            "SPINBOX_STYLE",
-            "COMBOBOX_STYLE",
-            "CIRCLE_CHECKBOX_STYLE",
-        )
 
     # ---- E2 capability SETUP subtab ---------------------------------------
 
