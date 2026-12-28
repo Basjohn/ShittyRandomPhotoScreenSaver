@@ -18,9 +18,9 @@ is closed. This page says what binds a correction, how each part is made and wha
 
 ## Handover
 
-**The ice is closed (operator, 27 Dec 2026):** "let it finish what it's done now, merge it in and correct any real
-problems or blatant performance issues, otherwise cap it". Corrections go on; everything else is the one deferred list,
-[what comes next](#what-comes-next-on-top-of-the-checkpoint).
+**The ice is closed (operator, 27 Dec 2026):** what was under way was finished and merged; only real faults and plain
+performance trouble are still corrected. Corrections go on; everything else is the one deferred list, [what comes
+next](#what-comes-next-on-top-of-the-checkpoint).
 
 Targets: the operator's [ice mock](../../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png) (local, outside
 Git), the [whole-scene target](../../Reference/Extruded_Bubble/Target.md) and the [art

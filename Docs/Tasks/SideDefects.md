@@ -111,18 +111,16 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       to 400 ms, up to 96x117 px, when a long name pushes another aside; `takeStand` should fade instead where the
       straight way meets one. *An overlay moved by hand and then pushed out of its column* is drawn with its offset,
       which the search for a place leaves out: it may land on a neighbour (only read). Owner: the next UX builder.
-- [ ] <a id="material-audit"></a>**Raised parts of Settings without the material** (operator, 28 Dec: "a visual audit of
-      settings for UI/UX consistency/uplift. There are other raised sections and items like buttons don't carry a hint
-      of material when they could have a dense readable one (if performance doesn't change ...)"). The lead and the
-      Visual Auditor looked at 35 pages in four themes, each for itself
+- [ ] <a id="material-audit"></a>**Raised parts of Settings without the material** (operator, 28 Dec: Settings looked at
+      as a whole; raised sections and buttons carry a dense, readable hint of the material, as long as it costs no
+      speed). The lead and the Visual Auditor looked at 35 pages in four themes, each for itself
       (`.artifacts/handover/audits_20261228/settings_pages/`). An accepted look: the operator sees before and after,
       then it is merged.
   - [x] Built and seen by the operator (before and after in `.artifacts/evidence/settings/20261228_material_audit/`):
-    material on every button, tab, folding heading and segment, cut from one sheet across the page (their word, 28 Dec:
-    "Much better, solid improvement all around if it lands with those fixes"); pills in columns; one frame, one pill and
-    one pair of edges on every page; headings of the pills' height that say beside them what is in them; 3D Quality's
-    cards as ordinary boxes; nothing cut at the right; sliders that can be seen in all themes. OPEN STUDIO keeps its
-    capitals (operator, 6 Nov).
+    material on every button, tab, folding heading and segment, cut from one sheet across the page (accepted by them on
+    28 Dec, merged the same night); pills in columns; one frame, one pill and one pair of edges on every page; headings
+    of the pills' height that say beside them what is in them; 3D Quality's cards as ordinary boxes; nothing cut at the
+    right; sliders that can be seen in all themes. OPEN STUDIO keeps its capitals (operator, 6 Nov).
   - [ ] **What is off, and what is chosen:** a switched-off row is hardly dimmer in two themes and nearly gone in
     Default Dark; a popup's main button has the other's fill and only a paler edge. About's banner casts on the first
     line under it, and its three dots look switched off. One switch for on and off (a circle here, a slide in 3D

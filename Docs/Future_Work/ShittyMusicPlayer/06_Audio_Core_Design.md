@@ -1672,9 +1672,9 @@ and before the limiter. It hears nothing and follows nothing: what it does is se
 
 #### Night Mode planned ahead
 
-- [~] **The whole song is looked at first** (operator, 27 Dec: "Dynamics ALWAYS fail in music. The smarter method is to
-  assess the waveform early if you are going to boost and prepare the adjustment before hand or do the adjustment
-  statically to give a reliable experience."). Until that day a slow hand followed the last two seconds. It is gone.
+- [~] **The whole song is looked at first** (operator, 27 Dec: a gain that follows the music as it plays always fails;
+      look at the waveform early and prepare the change beforehand, or keep it fixed). Until that day a slow hand
+      followed the last two seconds. It is gone.
   - **The song's loudness line.** The pass that [measures a song](#measuring-a-song) also gives two bytes for every half
     second: how loud it is to the ear, and its highest value between the samples. 960 bytes for four minutes. It lies in
     the library's database [beside the waveform](Library.md) (operator: "our database can contain waveform
@@ -1758,9 +1758,8 @@ minute. The hand that is gone is there to compare. Evidence: `.artifacts/evidenc
 
 ### Past the PC's sound effects
 
-- [~] **The player can leave out what the PC does to its sound** (operator, 27 Dec: "Build the bypass. The player gets
-  an option to skip the PC's effects"). Built 27 Dec, proven on pretended devices, and the same day on the operator's
-  own [device](#the-operators-listening).
+- [~] **The player can leave out what the PC does to its sound** (operator, 27 Dec). Built 27 Dec, proven on pretended
+  devices, and the same day on the operator's own [device](#the-operators-listening).
   - **Windows calls it a raw stream** (`AUDCLNT_STREAMOPTIONS_RAW`). The device stays shared and other programs sound as
     before. Off by default: who has an equalizer or a correction for headphones in Windows wants it heard.
   - **It is a wish about the way to a device:** `raw` in the `output` command, beside the device and `alone`

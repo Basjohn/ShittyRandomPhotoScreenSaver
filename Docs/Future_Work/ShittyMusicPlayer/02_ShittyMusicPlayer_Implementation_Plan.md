@@ -114,8 +114,8 @@ The third column has the older names, for older notes.
 | Last | Radio and podcasts (operator, 23 Dec: "last in that plan, or second last if we count skins") | new, [library](Library.md) |
 | Deferred | Skins, until the operator says otherwise (28 Dec) | M10, [skins](05_Theme_Skin_Studio.md) |
 
-**What of the app has to stand first** (operator, 28 Dec: "Wouldn't landing the widget spec be smart before the library
-or the full player?"):
+**What of the app has to stand first** (operator, 28 Dec: the widgets' spec lands before the library and the full
+player):
 - **Before step 5,** whose face is today's Media card: the [widgets' settings
   spec](../../Tasks/DeadCode.md#widget-specs) itself, proven on one small widget, and the Media page moved onto it.
 - **Before step 6:** the same table of controls serves the player's own settings (key, kind, range, default, words), so

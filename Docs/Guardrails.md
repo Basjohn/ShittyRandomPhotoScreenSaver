@@ -39,21 +39,21 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   already deleted" in a later test). Ask the class for its meta object. The same with a context's engine:
   `contextForObject(item).engine()` lets every item of that engine go for Python; `PySide6.QtQml.qmlEngine(item)` does
   not.
-- <a id="shape"></a>**The shape only gets better** (operator, 28 Dec: guard rails "to prevent the bad architectural
-  practices resurrecting over time"). A test holds each: no product file passes 1,500 lines, and those that already do
-  have 100 to 200 lines of room and no more (Python, C++ and QML); `core` asks no more of the parts that stand on it
-  than it does today (`tests/test_product_shape.py`); a new widget declares its settings once, and the list of the
-  hand-made ones only gets shorter (`tests/test_settings_one_declaration.py`); no product code of more than a few lines
-  is there for tests alone, and unfinished work is named there with the open plan item it waits for, never deleted for
-  the guard's sake (`tests/test_product_names.py`). When one fails, look first whether the
-  code belongs elsewhere. If it belongs where it is, **no design is bent to satisfy a guard** (operator, 28 Dec: the
-  strictness itself may bring bad architecture): the builder leaves it red, goes on, and says in the report what needs
-  room and why; the lead raises the number or adds the name with the reason beside it.
+- <a id="shape"></a>**The shape only gets better** (operator, 28 Dec: guard rails, so that bad practice does not come
+  back over time). A test holds each: no product file passes 1,500 lines, and those that already do have 100 to 200
+  lines of room and no more (Python, C++ and QML); `core` asks no more of the parts that stand on it than it does today
+  (`tests/test_product_shape.py`); a new widget declares its settings once, and the list of the hand-made ones only gets
+  shorter (`tests/test_settings_one_declaration.py`); no product code of more than a few lines is there for tests alone,
+  and unfinished work is named there with the open plan item it waits for, never deleted for the guard's sake
+  (`tests/test_product_names.py`). When one fails, look first whether the code belongs elsewhere. If it belongs where it
+  is, **no design is bent to satisfy a guard** (operator, 28 Dec: the strictness itself may bring bad architecture): the
+  builder leaves it red, goes on, and says in the report what needs room and why; the lead raises the number or adds the
+  name with the reason beside it.
 - Qt Quick owns scheduling; preserve latest-wins state, transition admission, render-thread safety and bounded lifetime.
   No unnecessary dormant work or GUI blocking.
 - Keep visualizers musically faithful and geometrically correct. Performance changes cannot reduce authored fidelity.
 - <a id="accepted-looks"></a>**In a look the operator has accepted, a fault that we find is no task by itself**
-  (operator, 27 Dec: "For existing looks I have accepted we need to be more defensive"). The lead checks it first, at
+  (operator, 27 Dec: accepted looks are defended harder). The lead checks it first, at
   normal size and in motion, and throws it out if it is only light, water or a reflection. If it is still there, it does
   not hang on the operator (27 Dec, afternoon: what waits for them is settled without them): the lead decides, and
   defensively. Only the fault's own pixels may change and the rest stays the same to the bit, an Auditor compares before

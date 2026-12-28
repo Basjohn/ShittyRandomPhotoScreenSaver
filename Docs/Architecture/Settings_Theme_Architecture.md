@@ -682,7 +682,7 @@ place they stand in, computed when first asked for; `shared_styles.show_status` 
   on a page takes `SUBSECTION_DIVIDER_STYLE` and `attach_cast_shadow(panel=True)`, never colours of its own.
 
 <a id="words-over-clear-glass"></a>
-**Words over clear glass** (operator, 28 Dec: "keep it with material"). Glass and Acrylic themes that let a bright
+**Words over clear glass** (operator, 28 Dec: the panels keep the material). Glass and Acrylic themes that let a bright
 desktop through lost their small words. The page stays clear; only what carries small words changes, and only in a theme
 where they fall under 3:1 (`PANEL_WORDS_FLOOR`) over a white or a black desktop:
 - *Panels* (`PANEL_ROLES`: group boxes, the pages' cards, About's card, the fold-out headings; `_covered`). First

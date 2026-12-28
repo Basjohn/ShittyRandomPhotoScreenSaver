@@ -18,7 +18,7 @@ a successor could take over, audits had slackened, and agents went in circles. S
   While they are away the lead goes on with the Visual Auditor. **Why:** Concrete Rain's first look, built so, was
   approved in 3.5 hours; ice went through 27 agents in four days. But the rain had been judged from stills, and its
   motion took another 30 hours.
-- **Few at once** (operator, 28 Dec: "Keep agent counts modest"): one builder on medium effort, for everything that is
+- **Few at once** (operator, 28 Dec): one builder on medium effort, for everything that is
   not in the lines around this one, exact and mechanical visual work included; beside it one auditor or one builder for
   the cores. What runs is never interrupted for this.
 - **One builder on extra effort, only for** the cores, C++ and what is extremely delicate, foundational or tricky:
@@ -27,7 +27,7 @@ a successor could take over, audits had slackened, and agents went in circles. S
 **One task, one agent.** Every turn reads the whole context again, so a new task goes to a fresh successor with a short
 brief and the last one's handover page, also when it is related. Only corrections to its own unmerged task go back to a
 builder, and only while it has room for them. **Where an agent would fill up (400k), it is not carried on: it journals,
-and a successor gets the remaining work** (operator, 27 Dec: "instead of bloating an agent over and over"). So the lead
+and a successor gets the remaining work** (operator, 27 Dec). So the lead
 looks at an agent's size before writing to it: from 300k on, a correction goes to a successor too, who gets the branch,
 the journal and the findings; a few lines the lead mends itself. **The task is cut to fit,** an audit too: a helper
 starts at about 50k tokens and hands over at 400k (raised from 200k on 27 Dec, the operator's yes: three helpers in a
@@ -40,10 +40,10 @@ last. A builder that repeats itself is stopped, and the lead plans the task anew
 [SideDefects](../Tasks/SideDefects.md) or is an improvement a user would feel. Every task is weighed by what it does for
 the user.
 
-**Nothing waits for the operator that we can settle** (operator, 27 Dec: "This project is largely automated. You have
-permission."). A choice of look, a test file, a setting's start value is decided by the lead, written down with its
-reason and shown afterwards. Theirs alone: product builds and releases, uploads, reactivity, cadence, the card's power
-limits, exclusive use of a sound device, and new rules, which the lead proposes first.
+**Nothing waits for the operator that we can settle** (operator, 27 Dec). A choice of look, a test file, a setting's
+start value is decided by the lead, written down with its reason and shown afterwards. Theirs alone: product builds and
+releases, uploads, reactivity, cadence, the card's power limits, exclusive use of a sound device, and new rules, which
+the lead proposes first.
 
 **Auditors** do not count as builders, nor do captures and runs. One heavy visualizer job runs at a time.
 - **The Auditor** reads diffs against the brief, the operator's words and the plan's invariants. It never builds.
