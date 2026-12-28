@@ -166,7 +166,7 @@ Item {
     // taken, the next free one beyond.
     function takePlace(slot) {
         const nearer = (a, b) => a.keptPlace.x - b.keptPlace.x || a.keptPlace.y - b.keptPlace.y
-        const peers = peersOf(slot, true).map(peer => ({ slot: peer, place: stackPlace(peer) }))
+        const peers = allPlaces().filter(one => one.slot !== slot)
         const standing = peers.filter(one => one.place.x >= 0.0)
         for (const one of standing)
             one.slot.keptPlace = one.place
@@ -174,8 +174,9 @@ Item {
         if (found)
             slot.keptPlace = found
         // The order says the same: the nearer the corner, the newer; last what has no room.
-        const stack = standing.map(one => one.slot).concat(found ? slot : []).sort(nearer)
-            .concat(found ? [] : slot, peers.filter(one => one.place.x < 0.0).map(one => one.slot))
+        const here = one => one.slot.corner === slot.corner
+        const stack = standing.filter(here).map(one => one.slot).concat(found ? slot : []).sort(nearer)
+            .concat(found ? [] : slot, peers.filter(one => here(one) && one.place.x < 0.0).map(one => one.slot))
         revealCounter += stack.length
         stack.forEach((peer, index) => { peer.order = revealCounter - index })
     }
@@ -184,16 +185,22 @@ Item {
         for (const slot of [presetSlot, nowPlayingSlot, systemStatsSlot]) {
             if (all || !slot.hoverHeld)
                 slot.keptPlace = Qt.point(0.0, 0.0)
+            slot.forgetRoom()
         }
     }
     onConfigChanged: forgetPlaces(false)
 
-    // A showing older overlay in the same corner stands where ``slot`` comes (it has to make room).
-    function cornerPeerShowing(slot) {
+    // Another that will make room for it still stands where ``slot`` comes.
+    function peerInTheWay(slot) {
         const place = stackPlace(slot)
-        return place.x >= 0.0 && peersOf(slot, true).some(peer => peer.presence > 0.001 && peer.order < slot.order
-            && peer.stackAside < place.x + slot.width && place.x < peer.stackAside + peer.width
-            && peer.stackShift < place.y + slot.height + stackGap - 0.5)
+        if (place.x < 0.0)
+            return false
+        const rect = slot.rectAt(place, true)
+        return peersOf(slot, true).some(peer => peer.presence > 0.001 && peer.order < slot.order
+                && peer.stackAside < place.x + slot.width && place.x < peer.stackAside + peer.width
+                && peer.stackShift < place.y + slot.height + stackGap - 0.5)
+            || peersOf(slot, false).some(peer => peer.presence > 0.001
+                && meet(rect, Qt.rect(peer.x, peer.y, peer.width, peer.height), 0.0))
     }
     // The other overlays that show, in the corner of ``slot`` or in the others.
     function peersOf(slot, sameCorner) {
@@ -222,57 +229,99 @@ Item {
 
     // Stacking: overlays in one corner stack without overlapping, the newer nearer the corner's edge. One that faded
     // out keeps the place it had (``keptPlace``); one that shows goes beyond it where a newer one reaches there, and
-    // beside the column where that lies beyond the safe area. x -1: there is no room for it.
+    // elsewhere where that lies beyond the safe area or on an overlay of another corner. x -1: there is no room for it.
     function stackPlace(slot) {
-        const newer = slot.shown ? peersOf(slot, true).filter(peer => peer.order > slot.order) : []
-        if (newer.length === 0)
-            return slot.keptPlace
-        // An overlay moved in Fullscreen Edit out of a column too long for the display stays where it was put.
-        const column = Qt.point(0.0, columnPlace(slot))
-        if (slot.keptPlace.x === 0.0 && !slot.overflowsAt(column))
-            return column
-        return freePlace(slot, slot.keptPlace, newer.map(peer => ({ slot: peer, place: stackPlace(peer) }))
-            .filter(one => one.place.x >= 0.0), false) || Qt.point(-1.0, column.y)
+        return slot.shown ? allPlaces().find(one => one.slot === slot).place : slot.keptPlace
+    }
+    // Every overlay that shows with its place ({slot, place}). First the newest of each corner, then those behind
+    // them, newest first: each keeps clear of those before it, so none waits for another.
+    function allPlaces() {
+        const all = [presetSlot, nowPlayingSlot, systemStatsSlot].filter(slot => slot.shown)
+        const behind = slot => all.some(peer => peer.corner === slot.corner && peer.order > slot.order) ? 1 : 0
+        const placed = []
+        for (const slot of all.sort((a, b) => behind(a) - behind(b) || b.order - a.order))
+            placed.push({ slot: slot, place: placeAfter(slot, placed) })
+        return placed
+    }
+    // Who stands where: the same text as long as no overlay comes, goes or changes its corner or its turn.
+    function neighbourhood() {
+        return [presetSlot, nowPlayingSlot, systemStatsSlot].filter(slot => slot.shown)
+            .map(slot => slot.objectName + slot.corner + slot.order).join()
+    }
+    function placeAfter(slot, before) {
+        const others = before.filter(one => one.place.x >= 0.0)
+        // In its corner's column, beyond the newer ones as if it had no end. An overlay moved in Fullscreen Edit stays
+        // where that and its offset put it; any other goes elsewhere if it would lie on one that is not in the column.
+        const inColumn = one => one.slot.corner === slot.corner && one.place.x === 0.0
+        const column = Qt.point(0.0, others.filter(inColumn).reduce((along, one) =>
+            Math.max(along, one.place.y + one.slot.fullHeight + stackGap), columnPlace(slot)))
+        if (slot.keptPlace.x === 0.0 && (before.length === 0 || !slot.overflowsAt(column))) {
+            const moved = slot.offsetX !== 0.0 || slot.offsetY !== 0.0, here = slot.rectAt(column, false)
+            // One moved away from its own place, or onto this one, does not push it off.
+            if (moved || !others.some(one => !inColumn(one) && meet(here, one.slot.rectAt(one.place, true), 0.0)
+                                             && meet(here, one.slot.rectAt(one.place, false), 0.0)))
+                return column
+        }
+        return freePlace(slot, slot.keptPlace, others, false) || Qt.point(-1.0, column.y)
     }
     // Its distance from the edge in a column without an end.
     function columnPlace(slot) {
         return peersOf(slot, true).filter(peer => peer.order > slot.order).reduce(
-            (along, peer) => Math.max(along, columnPlace(peer) + peer.height + stackGap), slot.keptPlace.y)
+            (along, peer) => Math.max(along, columnPlace(peer) + peer.fullHeight + stackGap), slot.keptPlace.y)
     }
-    // The first place from ``start`` that is free of ``others`` ({slot, place}): beyond them in that column, else in the
-    // columns beside, each from the corner's edge; null where there is none. ``between``: also in a gap they leave.
+    // Two rectangles lie on each other, or nearer than ``near``.
+    function meet(a, b, near) {
+        const least = near - 0.5
+        return a.x < b.x + b.width + least && b.x < a.x + a.width + least
+            && a.y < b.y + b.height + least && b.y < a.y + a.height + least
+    }
+    // The first place from ``start`` that is free of ``others`` ({slot, place}): beyond them in that column, else beside
+    // what is in the way there, from the corner's edge again, and so on; null only where the display has none.
+    // ``between``: also in a gap its own corner's overlays leave.
     function freePlace(slot, start, others, between) {
-        const near = stackGap * 0.5
-        const inOrder = others.slice().sort((a, b) => a.place.y - b.place.y)
-        // An overlay alone in another corner stands at its own place; a column beside keeps clear of it too.
-        const elsewhere = peersOf(slot, false).map(peer => ({ slot: peer, place: peer.keptPlace }))
-        let aside = start.x, along = start.y
-        for (let step = 0; step < 6; ++step) {
-            for (const one of inOrder) {
-                const end = stackGap + (one.place.x > 0.0 ? one.slot.reachAt(one.place)
-                                                          : one.place.y + one.slot.height)
-                if (one.place.x < aside + slot.width && aside < one.place.x + one.slot.width && along < end
-                        && !(between && one.place.y >= along + slot.height + stackGap))
+        const mates = others.filter(one => one.slot.corner === slot.corner).sort((a, b) => a.place.y - b.place.y)
+        const rects = others.map(one => one.slot.rectAt(one.place, true))
+        // Beyond its own corner's overlays in the column at ``aside``.
+        function beyond(aside, along, gap) {
+            for (const one of mates) {
+                const end = gap + (one.place.x > 0.0 ? slot.shiftOf(one.slot.rectAt(one.place, true))
+                                                     : one.place.y + one.slot.fullHeight)
+                if (one.place.x < aside + slot.roomWidth && aside < one.place.x + one.slot.roomWidth && along < end
+                        && !(between && one.place.y >= along + slot.roomHeight + gap))
                     along = end
             }
-            const place = Qt.point(aside, along)
-            if (aside === 0.0 && !slot.overflowsAt(place) && others.every(one => one.place.x === 0.0))
-                return place
-            // Beside, its own offset does not count: it leads away from the place that is looked for here.
-            const corner = slot.anchorX(aside), here = aside > 0.0 ? slot.unmovedAt(place) : slot.rectAt(place)
-            // How far it has to go from the corner's side to stand a gap beside each one it would touch.
-            const ways = (aside > 0.0 ? others.concat(elsewhere) : others).map(one => one.slot.rectAt(one.place))
-                .filter(there => here.x < there.x + there.width + near && there.x < here.x + here.width + near
-                    && here.y < there.y + there.height + near && there.y < here.y + here.height + near)
-                .map(there => stackGap + (slot.rightSide ? corner + slot.width - there.x
-                                                         : there.x + there.width - corner))
+            return along
+        }
+        // Only in the corner's column its offset counts: elsewhere that leads away from the place looked for here.
+        function inTheWay(place, moved, near) {
+            const here = slot.rectAt(place, moved)
+            return rects.filter(rect => meet(here, rect, near))
+        }
+        for (let aside = start.x, step = 0; step < 6; ++step) {
+            const place = Qt.point(aside, beyond(aside, step === 0 ? start.y : 0.0, stackGap))
+            const ways = inTheWay(place, aside === 0.0, stackGap * 0.5).map(rect => slot.asideOf(rect) + stackGap)
             if (ways.length === 0)
                 return place
-            const way = Math.min(...ways)
-            if (way <= 0.0)
-                return null
-            aside += way
-            along = 0.0
+            const next = Math.min(...ways)
+            if (next <= aside)
+                break
+            aside = next
+        }
+        // Nothing on that way. A free place always has one that rests against an overlay, the edge or the controls on
+        // both axes, so those are all there is to try: with the whole gap, else with half of it, else with none.
+        const rising = (a, b) => a - b
+        for (const gap of [stackGap, stackGap * 0.5, 0.0]) {
+            const asides = [0.0, slot.controlsAside].concat(rects.map(rect => slot.asideOf(rect) + gap))
+            for (const aside of asides.filter(value => value >= 0.0).sort(rising)) {
+                const along = beyond(aside, 0.0, gap)
+                const alongs = [along].concat(rects.map(rect => slot.shiftOf(rect) + gap)
+                    .filter(end => end > along).sort(rising), slot.edgeShift)
+                for (const shift of alongs) {
+                    const place = Qt.point(aside, shift)
+                    if (inTheWay(place, false, Math.min(gap, stackGap * 0.5)).length === 0)
+                        return place
+                }
+            }
         }
         return null
     }
@@ -376,6 +425,8 @@ Item {
         stage: overlays
         options: overlays.presetOptions
         defaultCorner: "top_left"
+        hasContent: overlays.presetName.length > 0
+        keepsRoom: true
         fadeInMs: 700
         holdMs: 2600
         fadeOutMs: 1400
@@ -442,6 +493,7 @@ Item {
         stage: overlays
         options: overlays.nowPlayingOptions
         defaultCorner: "bottom_left"
+        hasContent: overlays.liveTrackKey.length > 0
         // Correct live-Visualizer translucency: never sample the wallpaper-only
         // material backdrop for Now Playing. Zero bias retains the resolved Normal
         // card alpha. This does not affect the separate Preset Name overlay.
@@ -1144,6 +1196,7 @@ Item {
         stage: overlays
         options: overlays.systemStatsOptions
         defaultCorner: "top_right"
+        hasContent: overlays.statsWanted
         // Never the wallpaper's backdrop over a live Visualizer, as Now Playing.
         cardSurfaceMode: "normal"
         cardShadowBlur: edgeWidth > 0.0 ? overlays.cardShadowBlur : 0.0
@@ -1151,8 +1204,6 @@ Item {
         fadeInMs: 1300
         holdMs: 5200
         fadeOutMs: 2000
-        // Always Show turned on or off while it is here: it comes to stand, or goes as after an event.
-        onAlwaysShowChanged: if (overlays.entered && overlays.statsWanted && !overlays.editing) _showAgain()
 
         // The model whose rows are drawn: kept until the fade-out ends, so switched-off rows fade as they stand.
         property var rowsModel: null

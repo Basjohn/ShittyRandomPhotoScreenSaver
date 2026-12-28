@@ -287,15 +287,18 @@ OSD owns volume), no permanent timer or poller, no second transport controller.
   the edge; Always Show (content still crossfades; off by default); Media Controls (the Media card's one transport bar,
   `bar` or `floating` style; off); Seek Bar (off); Show On Hover, Now Playing (off) and System Stats (on), one
   non-blocking hover handler each, no timer; a theme card around an overlay (off).
-- **Where three do not fit in one corner** (a very large text): what no longer fits in the corner's column stands beside
-  it, a gap from the widest it would touch, beginning again at the corner's edge. The text keeps its size. Everything
-  that fits stands in the one column, also a little nearer to its neighbour than the gap (down to half of it). The
-  column beside keeps clear of the card's controls and of an overlay in another corner. What finds no room there either,
-  the oldest, fades away and comes back as soon as there is room; Fullscreen Edit shows it. One that changes its column
-  does not travel across the others: it fades out, they glide, it fades in at its new place. A moved overlay's offset
-  counts from its place in the endless column as long as that puts it inside the safe area, else from its place beside,
-  so an arrangement made in Edit stays as it was made (`stackPlace` and `freePlace` in
-  `ExpandedVisualizerOverlays.qml`).
+- **Where they do not fit** (a very large text): what no longer fits in its corner's column, or would lie on an overlay
+  of another corner, stands beside, a gap from what is in the way, beginning again at the corner's edge; where that is
+  taken too, at the nearest free place of the display. The text keeps its size. Everything that fits stands in the one
+  column, also a little nearer to its neighbour than the gap (down to half of it). The newest of each corner is placed
+  first, then those behind them, so none waits for another. Only what has no free place on the whole display, the
+  oldest, fades away until there is one; Fullscreen Edit shows it. Between the column and beside an overlay does not
+  travel across the others: it fades out, they glide, it fades in at its new place. Places follow the size a card is
+  going to have, and neighbours glide as it eases; the preset's name keeps the room of the largest name since it came
+  (or an option changed), so long and short names in turn leave it standing. A moved overlay's offset counts from its
+  place in the endless column as long as that puts it inside the safe area, else from its place beside, so an
+  arrangement made in Edit stays as it was made (`allPlaces` and `freePlace` in `ExpandedVisualizerOverlays.qml`).
+- **Always Show** turned off fades an overlay at once; turned on, it comes to stand.
 - **Fades** are one-shot QML animations from the event, never vanishing, never looping.
 - **Priority:** the volume OSD over the overlay (which fades aside), then collapse, camera and preset controls, then the
   overlays; nothing steals focus, drag or wheel from the card. Overlays keep inside a safe area (border plus
