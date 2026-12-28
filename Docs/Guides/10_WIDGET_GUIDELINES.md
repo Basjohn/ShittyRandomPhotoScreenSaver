@@ -116,7 +116,7 @@ names the controls whose words that code says (`words`). A key that a running ca
 owner in `engine/settings_live_apply.py` and is not renewed at the close.
 
 A colour or opacity that a page does not show stands in the spec without a row (`offpage`): the Theme Studio edits it. A
-card that stands in line with the others of its corner says `Place(stacks=True)` and gets its size in
+card that stands in line with the others of its corner says `Place(stacks=("font_size", ...))`, the keys that change its size, and gets its size in
 `ui/widget_stack_predictor.py`, for the line that says what it runs into.
 
 Media, System Audio OSD and System Stats have a spec. The others still say each setting by hand in their page, their

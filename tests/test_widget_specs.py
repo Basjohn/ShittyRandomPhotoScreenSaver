@@ -285,7 +285,7 @@ def test_the_close_of_settings_renews_the_card_for_what_it_reads(spec):
 
 
 def test_the_line_under_the_place_follows_the_page(tab, store):
-    """Each change on the page is said at once, the place and what makes the card higher alike."""
+    """The place, the switch and what makes the card higher are said at once; nothing else asks."""
     store.set("widgets.weather", {**store.get("widgets.weather"), "enabled": True, "position": "Top Left", "monitor": "ALL"})
     tab.load_from_settings()                                # Weather's page stands here, so what it says counts
     page, line = tab.system_stats_page, getattr(tab, SYSTEM_STATS.stack_status_attr)
@@ -293,12 +293,45 @@ def test_the_line_under_the_place_follows_the_page(tab, store):
     for place in ("Bottom Right", "Top Left", "Bottom Right"):
         page._fields["position"].show(place)
         assert ("Weather" in line.text()) is (place == "Top Left") and line.isHidden() is not bool(line.text())
-    said = []
+
+
+STANDING_IN_LINE = [spec for spec in SPECS if spec.stack_keys]
+
+
+@pytest.mark.parametrize("spec", STANDING_IN_LINE, ids=lambda spec: spec.widget_id)
+def test_only_what_can_move_the_line_asks_for_it(tab, spec):
+    """The line costs more than the whole rest of a tick, so a key without a say in the card's size asks for nothing."""
+    page, said = _page(tab, spec), []
     tab._update_stack_status = lambda: said.append(True)
-    for control in page.spec.page_controls:
+    for control in spec.page_controls:
         said.clear()
         _hand(page, control, _another(control, page._fields[control.key].said()))
-        assert said, control.key
+        assert bool(said) is (control.key in spec.stack_keys), control.key
+    for key, value in (("position", CUSTOM_POSITION_OPTION_LABEL), ("position", "Top Left"), ("monitor", "3"), ("monitor", "ALL")):
+        said.clear()
+        page._fields[key].show(value)
+        assert said, key
+
+
+@pytest.mark.parametrize("spec", STANDING_IN_LINE, ids=lambda spec: spec.widget_id)
+def test_a_key_that_changes_the_cards_size_is_named_as_one(tab, monkeypatch, spec):
+    """Every key is asked against the prediction, at both its ends and beside large and small neighbours: one the spec
+    forgot would leave the line behind."""
+    from ui.widget_stack_predictor import build_widget_estimates
+
+    monkeypatch.setattr("core.gpu_load.driver_present", lambda: True)
+    plain = {**spec.read({}), "position": "Top Left", "monitor": "ALL",
+             **{control.key: True for control in spec.page_controls if isinstance(control, Toggle)}}
+
+    def size(values):
+        cards = build_widget_estimates({spec.widget_id: values}, defaults=tab._widget_defaults)
+        return [(card.widget_type, card.estimated_width, card.estimated_height) for card in cards]
+
+    small = {**plain, **{control.key: control.low for control in spec.page_controls if isinstance(control, Slider)}}
+    moving = {control.key for beside in (plain, small) for control in spec.page_controls
+              for value in ((control.low, control.high) if isinstance(control, Slider) else (_another(control, plain[control.key]),))
+              if size({**beside, control.key: value}) != size(beside)}
+    assert moving == spec.stack_keys - set(PLACE_KEYS)
 
 
 def test_a_change_estimates_the_cards_once_however_many_lines_there_are(tab, monkeypatch):
@@ -318,7 +351,7 @@ def test_a_change_estimates_the_cards_once_however_many_lines_there_are(tab, mon
     monkeypatch.setattr(widgets_tab, "build_widget_estimates", counted)
     for page in (tab.media_page, tab.system_stats_page):
         asked.clear()
-        page._fields["show_background" if page is tab.media_page else "show_cpu"].widget.click()
+        page._fields["enabled"].widget.click()
         assert len(asked) == 1
 
 

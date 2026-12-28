@@ -271,7 +271,7 @@ class SpecPage:
             return
         self.changed[key] = self._fields[key].said()
         self._tab._save_settings()
-        if self.spec.place is not None and self.spec.place.stacks:
+        if key in self.spec.stack_keys:
             self._tab._update_stack_status()
 
     def stored(self, values: Mapping[str, Any]) -> None:

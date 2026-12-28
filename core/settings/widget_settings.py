@@ -43,9 +43,10 @@ Control = Union[Slider, Toggle, Choice, Colour, Range, FontFamily, Kept]
 class Place:
     """Where the card stands: its position and its display, side by side. The placement owners admit and apply them
     (``rendering/widget_descriptors.py``, ``core/settings/monitor_routes.py``). ``stacks``: the card stands in line with
-    the others of its corner, and the row says what it runs into (``ui/widget_stack_predictor.py``)."""
+    the others of its corner, and the row says what it runs into (``ui/widget_stack_predictor.py``); these are the keys
+    that change the card's size there, so the row is asked anew for them, the switch and the place alone."""
 
-    stacks: bool = False
+    stacks: tuple[str, ...] = ()
 
 
 #: What the placement owners read of a card: the two that ``Place`` shows, and the margin from the display's edge, which
@@ -211,6 +212,12 @@ class WidgetSettings:
     def page_attr(self) -> str:
         return f"{self.widget_id}_page"
 
+    @cached_property
+    def stack_keys(self) -> frozenset[str]:
+        """The keys that can move the line under the place (``Place.stacks``); none where the card stands for itself."""
+        stacks = self.place.stacks if self.place else ()
+        return frozenset((self.switch.key, *PLACE_KEYS[:2], *stacks)) if stacks else frozenset()
+
     @property
     def stack_status_attr(self) -> str:
         """The line under the place that says what the card runs into (``Place.stacks``)."""
@@ -305,7 +312,7 @@ SYSTEM_STATS = WidgetSettings(
             )),
         )),
         Folded("layout", "Layout", (
-            Place(stacks=True),
+            Place(stacks=("font_size", "show_cpu", "show_gpu", "show_memory", "show_uptime", "show_network")),
             (FontFamily("font_family", "Font"), _number("font_size", "Font Size", 10, 72, reads=(8, 96))),
         )),
         Folded("appearance", "Appearance", (_surface_material(),)),
@@ -335,7 +342,7 @@ MEDIA = WidgetSettings(
             Own(Kept("provider", "Provider:", "core.media.provider_registry:preserve_provider_setting"),
                 "ui.tabs.media_player_row:add_player_row",
                 words=("enabled", "provider", "mute_button_enabled", "spotify_volume_enabled")),
-            Place(stacks=True),
+            Place(stacks=("font_size", "artwork_size")),
             (FontFamily("font_family", "Font"), _number("font_size", "Font Size", 10, 72, reads=(8, 256), accelerated=True)),
             Margin(_number("margin", "Margin:", 0, 100, accelerated=True)),
         )),

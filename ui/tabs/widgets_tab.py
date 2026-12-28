@@ -1446,8 +1446,8 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
     def _update_stack_status(self) -> None:
         """Update all widget stack status labels based on current settings.
         
-        This is called when any position combo changes, and at every change of a page whose spec
-        says its card stands in line: the cards are estimated once for all the labels.
+        This is called when any position combo changes, and when a page with a spec changes what can
+        move its line (``WidgetSettings.stack_keys``): the cards are estimated once for all the labels.
         """
         try:
             # Build current settings from UI state (not saved yet)

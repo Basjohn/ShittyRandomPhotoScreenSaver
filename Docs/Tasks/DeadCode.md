@@ -132,7 +132,7 @@ below.
   3. [ ] The other pages, one at a time.
      - [x] System Stats (28 Dec, audited), the old page to the pixel. It brought what most pages have: headings that
        fold (`Folded`), ticks in columns (`Checks`), the surface material, the line that says what the card runs into
-       (`Place(stacks=True)`), a switch that stays greyed while the widget is off (`WhileOff`). Eight stored settings of
+       (`Place(stacks=...)` names the keys that change its size), a switch that stays greyed while the widget is off (`WhileOff`). Eight stored settings of
        five widgets that no card reads go with it, [by their own step at the
        load](../Architecture/Persisted_Input_Compatibility.md).
      - [x] Media (28 Dec), the old page to the pixel, but for two hand-edited cases: an opacity beyond 100 % reads 100
