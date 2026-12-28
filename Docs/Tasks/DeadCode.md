@@ -160,11 +160,16 @@ below.
        with its words behind it (`Explained`), how a note looks, tooltips on `Place`. Each card
        is on by its own tick alone and the shared rows stay while either is, as the clocks'; Reddit 2 has Reddit 1's
        whole look, and the colours it stored went at the load.
-     - [ ] Then the small ones, Gmail and Steam last. Each deletes its page file and its lines in
-       `engine/settings_live_apply.py`. What they still need of the spec, each with the first page that has it: buttons
-       (a feed's Test, the accounts and dialogs of Gmail and Steam). The surface material's list and its tooltip stand
-       twice, in the spec and in the shared row, until every page has moved. With the last one go
-       `ui/tabs/page_values.py` and the loader and saver fields of `WidgetSettingsSectionDescriptor`.
+     - [~] Feeds (28 Dec), ten cards and the section they share, the old page to the pixel, but for two faults that
+       went: the percent beside an opacity says the stored one (it said the default's until the slider was moved), and
+       the line under the place is told anew for the size, the font, the address and the publishers and no longer for
+       the number of items. It brought headings under headings, a section without a switch, `Several`, `Text(wide,
+       longest)` and `is_widget_shown`. The two rows with a Test button are the page's own (`ui/tabs/feed_rows.py`).
+     - [ ] Gmail, then Steam. Each deletes its page file and its lines in `engine/settings_live_apply.py`. What they
+       still need of the spec, each with the first page that has it: buttons without a value beside them (the accounts
+       and dialogs). The surface material's list and its tooltip stand twice, in the spec and in the shared row, until
+       every page has moved. With the last one go `ui/tabs/page_values.py` and the loader and saver fields of
+       `WidgetSettingsSectionDescriptor`.
   4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes
      `controls.py`'s.
 
