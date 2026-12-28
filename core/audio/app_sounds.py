@@ -45,8 +45,6 @@ JEDI_WITHIN, MAIL_WITHIN = 1000, 10_000
 #: What a file of one channel is multiplied by: it comes out of two loudspeakers. Qt did it, too, so both sounds stay as loud
 #: as they were.
 ONE_CHANNEL = math.sqrt(0.5)
-#: Of a file whose stereo is narrower than it was made (HE-AAC v2). It plays all the same.
-NARROW = "This sound will be played in stereo, but narrower than it was made: the file stores the width in a way that is not supported yet."
 #: So many engines may still wait for their disk to let them go. With that many the disk is dead, and no new one is made.
 MOST_CLOSING = 4
 
@@ -72,10 +70,10 @@ class _Sound:
     """One engine, from the file's name to the end of its sound."""
 
     def __init__(self, kind: str, path: Path, level: float | None = None, *, instead: Path | None = None,
-                 say: Callable[[str], object] | None = None) -> None:
+                 failed: Callable[[str], object] | None = None) -> None:
         self.kind, self.path, self.level = kind, path, level
         self.instead = instead          # the file that is played if this one cannot be
-        self.say = say                  # gets the sentence that says why nothing is heard, or something else, or not all of it
+        self.failed = failed            # gets the sentence that says why nothing is heard, or something else
         self.engine: Any = None
         self.awake: Any = None          # Qt's own object that hears the engine's event
         self.late: Any = None           # what gives it up when nothing is heard in time
@@ -107,10 +105,9 @@ class AppSounds:
         """Jedi Mode's, two of them at once at most. A third is dropped, never queued."""
         ThreadManager.run_on_ui_thread(self._jedi)
 
-    def check(self, path: str, say: Callable[[str], object]) -> None:
-        """Whether a file can be played, without a sound: ``say`` gets the reason if it cannot, and a sentence if it can but not as
-        wide as it was made."""
-        ThreadManager.run_on_ui_thread(self._check, Path(path), say)
+    def check(self, path: str, failed: Callable[[str], object]) -> None:
+        """Whether a file can be played, without a sound: ``failed`` gets the reason if it cannot."""
+        ThreadManager.run_on_ui_thread(self._check, Path(path), failed)
 
     def _mail(self, path: str, level: float, failed: Callable[[str], object] | None) -> None:
         default = resolve_notification_sound_path(DEFAULT_NOTIFICATION_SOUND_RELATIVE)
@@ -124,7 +121,7 @@ class AppSounds:
             if sound.path == chosen and not sound.plays:
                 return                  # its disk is not awake yet, and one sound for both mails is enough
             self._end(sound)
-        self._begin(_Sound("mail", chosen, level, instead=default if default != chosen else None, say=failed), MAIL_WITHIN)
+        self._begin(_Sound("mail", chosen, level, instead=default if default != chosen else None, failed=failed), MAIL_WITHIN)
 
     def _jedi(self) -> None:
         if len(self._of("jedi")) >= MOST_JEDI:
@@ -136,10 +133,10 @@ class AppSounds:
         else:
             self._begin(_Sound("jedi", path, JEDI_LEVEL), JEDI_WITHIN)
 
-    def _check(self, path: Path, say: Callable[[str], object]) -> None:
+    def _check(self, path: Path, failed: Callable[[str], object]) -> None:
         for sound in self._of("check"):
             self._end(sound)
-        self._begin(_Sound("check", path, say=say), MAIL_WITHIN)
+        self._begin(_Sound("check", path, failed=failed), MAIL_WITHIN)
 
     # ------------------------------------------------------------------------------------------- from the file to the end
 
@@ -182,8 +179,6 @@ class AppSounds:
             self._fail(sound, gone["reason"], of_the_file=gone["kind"] == "track_failed")
         elif phase == "ended" or (phase == "paused" and sound.kind == "check"):
             self._end(sound)
-            if sound.kind == "check" and state["not_played"] == "width":
-                sound.say(NARROW)
         elif phase == "playing":
             if state["open"]:           # told to play is not yet heard: a device may take long to open
                 sound.late.cancel()
@@ -202,8 +197,8 @@ class AppSounds:
         if of_the_file and sound.instead is not None:
             self._begin(_Sound(sound.kind, sound.instead, sound.level), MAIL_WITHIN)
             why += " The default sound is played instead."
-        if sound.say is not None:
-            sound.say(why)
+        if sound.failed is not None:
+            sound.failed(why)
 
     def _end(self, sound: _Sound) -> None:
         """Nothing of it is listened to from here on, and its engine is closed: what is heard fades."""
