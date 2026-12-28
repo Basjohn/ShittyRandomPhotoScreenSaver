@@ -200,7 +200,7 @@ class VisualizerAdmission:
             shadow_values=lambda: live()._shadow_values_snapshot,
             thread_manager=lambda: live()._thread_manager,
             process_supervisor=lambda: live()._process_supervisor,
-            display_power_on=lambda: live().pause.power_on,
+            display_power_on=lambda: live().pause.state.display_power_on,
             paused=lambda: bool(live().pause.state.reasons - {PAUSE_SETTINGS_SESSION}),
             settings_session_paused=lambda: live().pause.under_settings,
             set_construct_outcome=self.note,

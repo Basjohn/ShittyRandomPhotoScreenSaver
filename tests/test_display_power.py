@@ -404,7 +404,7 @@ def test_the_settings_session_park_is_warm_released_and_resumed_fenced_and_rebas
                      lambda owner: owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, False), ends_session=False)
 
 
-def test_display_manager_applies_edges_in_generation_order_to_units_and_owner():
+def test_an_edge_reaches_the_displays_then_the_visualizer_the_widgets_and_the_menus_once():
     from rendering.quick.display_unit import QuickDisplayUnit
 
     calls = []
@@ -413,7 +413,7 @@ def test_display_manager_applies_edges_in_generation_order_to_units_and_owner():
     unit._runtime = SimpleNamespace(
         set_display_power=lambda on: calls.append(("runtime", on)) or True,
         scene_controller=SimpleNamespace(set_ordinary_widgets_held=lambda held: calls.append(("widget work", held))))
-    from tests._display_manager_doubles import bare_display_manager, visualizer_owner_double
+    from tests._display_manager_doubles import bare_display_manager, bound_pause_owner, visualizer_owner_double
 
     # The bare SimpleNamespace() display is deliberate: a display entry that is not a unit must be skipped.
     manager = bare_display_manager(
@@ -421,11 +421,13 @@ def test_display_manager_applies_edges_in_generation_order_to_units_and_owner():
         visualizer=visualizer_owner_double(
             None, set_display_power=lambda on: calls.append(("owner", on))),
         context_menus=dict(refresh_all=lambda: calls.append(("menus",))))     # no Edit row while dark
-    assert manager.pause.set_display_power(False, generation=2) == 1
+    owner = bound_pause_owner(manager)
+    assert calls == []
+    owner.set_display_power(False, generation=2)
     off = [("runtime", False), ("owner", False), ("widget work", True), ("menus",)]
-    assert calls == off and manager.pause.power_on is False
-    assert manager.pause.set_display_power(True, generation=1) == 0   # stale edge
-    assert calls == off and manager.pause.power_on is False
+    assert calls == off and manager.pause.work_held
+    owner.set_display_power(False, generation=2)                        # said again; a stale one the kernel refuses
+    assert calls == off
 
 
 def test_paused_and_dark_hold_the_same_widget_work_until_neither_holds():

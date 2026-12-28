@@ -803,7 +803,7 @@ them from the `QScreen` (`tests/test_screen_labels.py`).
 
 **Display power** is owned by one process-scoped `core.display_power.DisplayPowerAuthority` on the application kernel
 (the only display-power listener; Windows `GUID_CONSOLE_DISPLAY_STATE` message-only window, Linux Mutter or explicit
-inert). Its coalesced, generation-numbered edges reach rotation, `DisplaysPause.set_display_power` (each runtime's
+inert). Its coalesced, generation-numbered edges reach rotation, `DisplaysPause.apply_pause_state` (each runtime's
 transition snap
 + `QuickFramePacer.power_suspended`, the Visualizer owner's session end and renewal, `visualizer_park.py`) and
   `GlobalClockTicker`; it

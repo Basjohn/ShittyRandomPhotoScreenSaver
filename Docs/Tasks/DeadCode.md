@@ -70,12 +70,12 @@ below.
 - [ ] <a id="after-the-manager"></a>**What that audit found needless, in this order:**
   1. [x] The Visualizer's record is `engine/visualizer_admission.py`'s, its only writer: one record, read as
      `visualizer` and `display`. The player's hand-over [builds on it](../Future_Work/ShittyMusicPlayer/Hosts.md).
-  2. The widgets the displays show become the store's frozen root. Four modules patch the held copy by hand today
-     (`_widgets_config_snapshot`), and `layout_shown` is there because of it.
-  3. Small ones: `pause.power_on` says what `pause.state` says; `current_images` what `startup_reveal.wallpaper_screens`
-     says; the `getattr` guards that only stand-ins in tests need (`describe_display_states`,
-     `snapshot_processing_descriptors`, `set_settings_session_lowered`); whether the expanded view's coordinator still
-     has to be told in `retire_runtime`, for `owner_retired` has run by then and no test misses it.
+  2. [x] The widgets the displays show are [the store's frozen
+     root](../Architecture/Settings_Architecture.md#the-chain); an older one is held for two reasons, by one owner. It
+     cured a turn saved in Fullscreen Edit that a change of the mode took back.
+  3. [x] The displays' power stands in `pause.state` alone, and which screens have had a wallpaper in `current_images`;
+     the three `getattr` guards are gone, and so is the coordinator's own end (`owner_retired` says it).
+  4. [ ] Proof: the breaks, the near files as one run and two hidden runs.
 - [ ] <a id="only-tests"></a>**What only tests ask for, left after the cut of 28 Dec:**
   - `anchored_allocation` (`rendering/native/scene_targets.py`): R-271's test holds this copy to itself, so it would
     miss the bug's return. The core offers its rule beside `scene_target_next_allocation`, the test asks that, and the

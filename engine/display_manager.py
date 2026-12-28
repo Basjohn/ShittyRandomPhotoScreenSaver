@@ -19,7 +19,6 @@ from engine.display_connections import connect_display
 from engine.displays_look import LAYOUT, DisplaysLook
 from engine.displays_pause import DisplaysPause
 from engine.displays_renewal import DisplaysRenewal
-from engine.edit_state import takeover_coordinator
 from engine.expanded_overlays import ExpandedOverlays
 from engine.expanded_view import ExpandedView
 from engine.hover_edit_glyphs import HoverEditGlyphs
@@ -147,7 +146,7 @@ class DisplayManager(QObject):
         self._retiring_quick_units: dict[int, QuickDisplayUnit] = {}
         self._retire_manager_when_quick_complete = False
         self._shadow_values_snapshot: dict[str, Any] = {}
-        self.current_images: dict[int, str] = {}  # screen_index -> image_path
+        self.current_images: dict[int, str] = {}        # the wallpaper each screen shows in full, from its first on
         self._display_startup_generation = 0
         self._display_startup_ready_expected: set[int] = set()
         self._display_startup_ready_seen: set[int] = set()
@@ -348,13 +347,9 @@ class DisplayManager(QObject):
             return 0
         self._settings_session_lowered = lowered
         moved = 0
-        for unit in list(getattr(self, "displays", ()) or ()):
-            window = getattr(getattr(unit, "runtime", None), "window", None)
-            setter = getattr(window, "set_settings_session_lowered", None)
-            if not callable(setter):
-                continue
+        for unit in self.displays:
             try:
-                moved += bool(setter(lowered))
+                moved += bool(unit.runtime.window.set_settings_session_lowered(lowered))
             except Exception:
                 logger.exception("[SETTINGS_SESSION] Display window band edge failed lowered=%s", lowered)
         logger.info("[SETTINGS_SESSION] Display windows %s the topmost band moved=%d",
@@ -529,7 +524,7 @@ class DisplayManager(QObject):
             apply_quick_committed_payloads(display, self.look.widgets)
             self.look.configure(display)
             self.context_menus.refresh(display)
-            if not self.pause.power_on:
+            if not self.pause.state.display_power_on:
                 display.runtime.set_display_power(False)
             if self.pause.work_held:
                 display.runtime.scene_controller.set_ordinary_widgets_held(True)
@@ -776,20 +771,7 @@ class DisplayManager(QObject):
     ) -> tuple[DisplayProcessingDescriptor, ...]:
         """Return immutable per-display inputs without exposing presenter objects."""
 
-        targets: list[DisplayProcessingDescriptor] = []
-        for display in self.displays:
-            snapshot = getattr(display, "processing_descriptor", None)
-            if not callable(snapshot):
-                raise TypeError(
-                    "display collection member has no processing-target contract"
-                )
-            target = snapshot(self.display_mode)
-            if not isinstance(target, DisplayProcessingDescriptor):
-                raise TypeError(
-                    "display unit returned an invalid processing-target snapshot"
-                )
-            targets.append(target)
-        return tuple(targets)
+        return tuple(display.processing_descriptor(self.display_mode) for display in self.displays)
 
     def has_presented_image(self) -> bool:
         """Return whether any selected display has accepted current image state."""
@@ -812,18 +794,12 @@ class DisplayManager(QObject):
         states: list[dict[str, Any]] = []
         for display in self.displays:
             try:
-                describe = getattr(display, "describe_runtime_state", None)
-                if callable(describe):
-                    state = describe()
-                else:
-                    runtime = getattr(display, "runtime", None)
-                    runtime_describe = getattr(runtime, "describe_runtime_state", None)
-                    state = runtime_describe() if callable(runtime_describe) else None
+                state = display.runtime.describe_runtime_state()
             except Exception as exc:
                 # Lifecycle snapshots are telemetry, never teardown authority. A
                 # poisoned/deleted Qt wrapper must be visible in diagnostics but
                 # cannot prevent the actual generation destruction from running.
-                screen_index = getattr(display, "screen_index", "?")
+                screen_index = display.screen_index
                 logger.exception(
                     "[LIFECYCLE] Display-state diagnostic failed screen=%s; "
                     "continuing teardown",
@@ -833,8 +809,7 @@ class DisplayManager(QObject):
                     "screen_index": screen_index,
                     "diagnostic_error": f"{type(exc).__name__}: {exc}",
                 }
-            if isinstance(state, dict):
-                states.append(state)
+            states.append(state)
         return tuple(states)
 
     def describe_resource_ownership(self) -> dict[str, Any]:
@@ -853,7 +828,7 @@ class DisplayManager(QObject):
         for display in self.displays:
             snapshot = display.resource_ownership_snapshot(
                 first_frame_ready=(
-                    display.screen_index in self.startup_reveal.wallpaper_screens
+                    display.screen_index in self.current_images
                 )
             )
             generation_key = str(snapshot["runtime_generation"])
@@ -1008,9 +983,6 @@ class DisplayManager(QObject):
         window and scene of it has told its end. A replacement waits for that (the destruction barrier)."""
         if self._retired:
             return
-        coordinator = takeover_coordinator(self)
-        if coordinator is not None:
-            coordinator.retire()
         self._retired = True
         self.disconnect_monitor_detection()
         self.disconnect_runtime_signal_connections()

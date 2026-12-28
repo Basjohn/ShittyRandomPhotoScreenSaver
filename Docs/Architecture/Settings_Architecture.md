@@ -28,6 +28,11 @@ SettingsManager             meaning, normalisation, one publication for each rea
 
 No second store, cache, model, writer or notifier beside it. A change that needs one is a redesign for the lead.
 
+**What the displays show** is the store's own frozen `widgets` root, asked for each time (`DisplaysLook.widgets` in
+`engine/displays_look.py`): no copy, and nobody patches one after a write. Only while the store is ahead of the displays
+is the root from before held: a layout that is written, until they show it, and an open Settings session, whose edits
+move it on one by one. A write from a click on the displays is shown already and holds nothing.
+
 ## The rules
 
 The number is the one code comments cite ("settings proposal 3"). 7 was withdrawn; 9 is the music player's, not built.

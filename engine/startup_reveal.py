@@ -62,7 +62,6 @@ class StartupReveal:
         #: Screens that still show the desktop's picture, or the dark after it: no wallpaper, and never queue, history or current-image truth.
         self.desktop_screens: set[int] = set()
         self._without_wallpaper = False         # a start that found no picture (``go_without_a_wallpaper``)
-        self.wallpaper_screens: set[int] = set()        # whose first authored wallpaper was displayed
         self.first_frames_shown = False                 # on every awaited display (``authoritative_first_frames_ready``)
         self.is_complete = False                        # the shared fade has ended (``startup_reveal_completed``)
         self._ready: set[int] = set()
@@ -143,7 +142,8 @@ class StartupReveal:
         ``wallpaper_displayed``, whichever comes last."""
         screen = int(screen)
         if not (readiness.scene_presentable and readiness.frame_presented and (
-                self._without_wallpaper or readiness.background_drawn and screen in self.wallpaper_screens)):
+                self._without_wallpaper or readiness.background_drawn
+                and screen in self._manager_ref().current_images)):
             return
         if screen not in self._ready and not self._without_wallpaper:
             from rendering.quick.bootstrap import quick_backend_api
@@ -155,7 +155,6 @@ class StartupReveal:
     def wallpaper_displayed(self, screen: int, readiness: QuickSceneReadiness | None) -> None:
         """An authored image is fully displayed on ``screen``, whose scene stands at ``readiness``."""
         self.desktop_screens.discard(int(screen))
-        self.wallpaper_screens.add(int(screen))
         self._tell_first_frames()
         if readiness is not None:
             self.readiness_changed(screen, readiness)
@@ -201,7 +200,7 @@ class StartupReveal:
     def _tell_first_frames(self) -> None:
         manager = self._manager_ref()
         awaited = self._awaited_screens(manager) if manager is not None else set()
-        if not self.first_frames_shown and awaited and awaited <= self.wallpaper_screens:
+        if not self.first_frames_shown and awaited and awaited <= manager.current_images.keys():
             self.first_frames_shown = True
             manager.authoritative_first_frames_ready.emit(int(manager._runtime_generation or 0))
 

@@ -115,7 +115,7 @@ def test_the_others_go_on_when_one_cannot_be_shown(displays_on, shows, qtbot, mo
     stays = manager.displays[0]
     admit_double(manager, manager.visualizer_admission.visualizer, stays)
     monkeypatch.setattr(manager.expanded_overlays, "bind_media", bound.append)
-    manager.startup_reveal.wallpaper_screens.add(0)
+    manager.current_images[0] = "first.jpg"
     qtbot.waitUntil(lambda: manager.displays == [stays], timeout=3000)
     admit_double(manager, manager.visualizer_admission.visualizer)
     assert first_frames == [manager._runtime_generation]        # it waits for the failed one no longer

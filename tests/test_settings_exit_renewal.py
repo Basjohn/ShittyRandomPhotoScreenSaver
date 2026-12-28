@@ -920,11 +920,11 @@ def test_display_power_off_during_the_reveal_lets_it_finish_behind_the_dark_disp
     if phase == "lift":
         _step(m, hold + length)
         _step(m, LIFT_MS // 2)
-    m.manager.pause.set_display_power(False, generation=1)
+    m.rig.engine.pause_owner.set_display_power(False, generation=1)
     assert m.manager.renewal_fades._reveal is not None             # not cancelled, not snapped
     _finish_the_reveal(m, hold, length)
     _settled(m)
-    m.manager.pause.set_display_power(True, generation=2)
+    m.rig.engine.pause_owner.set_display_power(True, generation=2)
     _settled(m)
 
 
@@ -942,13 +942,13 @@ def test_display_power_off_during_the_fade_out_renews_an_owner_parked_until_powe
     _startup_revealed(m)
     _held_fade_out(m)
     _visit(m)
-    m.manager.pause.set_display_power(False, generation=1)
+    m.rig.engine.pause_owner.set_display_power(False, generation=1)
     m.manager.renewal_fades._fade_out._timeline.setCurrentTime(FADE_OUT_MS)
     new = _running(m)
     assert m.rig.stops == [] and new is not None and new is not old
     assert new.park_reasons == frozenset({PARK_REASON_DISPLAY_POWER}) and new.is_unparked is False
     assert _gates(m) == {1.0} and _paused(m) == {0.0}
-    m.manager.pause.set_display_power(True, generation=2)
+    m.rig.engine.pause_owner.set_display_power(True, generation=2)
     assert new.park_reasons == frozenset() and new.is_unparked is True
 
 
@@ -962,7 +962,7 @@ def test_negative_control_an_owner_that_ignores_the_power_edge_runs_behind_the_d
     _startup_revealed(m)
     _held_fade_out(m)
     _visit(m)
-    m.manager.pause.set_display_power(False, generation=1)
+    m.rig.engine.pause_owner.set_display_power(False, generation=1)
     monkeypatch.setattr(QuickDisplayVisualizerOwner, "set_display_power", lambda self, on: False)
     m.manager.renewal_fades._fade_out._timeline.setCurrentTime(FADE_OUT_MS)
     assert _running(m).park_reasons == frozenset() and _running(m).is_unparked is True

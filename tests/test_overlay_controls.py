@@ -439,9 +439,9 @@ def test_a_pause_or_the_displays_off_hold_every_cards_hover_edit_glyphs(frig):
     assert _held(m) == ({True}, {True})
     _owner(m).set_reason(PAUSE_USER, False)
     assert _held(m) == ({False}, {False})
-    m.manager.pause.set_display_power(False, generation=1)
+    _owner(m).set_display_power(False, generation=1)
     assert _held(m) == ({True}, {True})
-    m.manager.pause.set_display_power(True, generation=2)
+    _owner(m).set_display_power(True, generation=2)
     assert _held(m) == ({False}, {False})
 
 

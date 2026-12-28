@@ -318,8 +318,8 @@ class PausedOverlay:
     def _fully_shown_manager(self) -> Any | None:
         """The live manager while PAUSED is fully in on lit displays: the only time the moves run."""
         manager = self._shown_manager()
-        shown = manager is not None and manager.pause.power_on and manager.pause.state.paused and self.opacity >= 1.0
-        return manager if shown else None
+        state = None if manager is None else manager.pause.state
+        return manager if state is not None and state.display_power_on and state.paused and self.opacity >= 1.0 else None
 
     def sync_move(self) -> None:
         """The burn-in moves (decision 16) follow the overlay, the display power, their setting and Float. Fully in on lit
@@ -332,7 +332,7 @@ class PausedOverlay:
         if manager is None:
             self._disarm_move()
             dark = self._manager_ref()
-            if self._move is not None and dark is not None and not dark.pause.power_on:
+            if self._move is not None and dark is not None and not dark.pause.state.display_power_on:
                 self._cancel_move()
                 self._set_spot(self._spot, 1.0)
         elif self._move is not None:

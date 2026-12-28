@@ -32,7 +32,6 @@ class DisplaysPause:
         self._manager_ref = weakref.ref(manager)
         self.state = PauseState()
         self.owner: PauseOwner | None = None
-        self.power_on, self._power_generation = True, 0
         # What the displays were last told about their glyphs (``glyphs_refused``).
         self._glyphs_held = False
         #: Keeps the displays' input while PAUSED fades in before Settings' dialog, which then holds it itself.
@@ -41,7 +40,7 @@ class DisplaysPause:
     @property
     def work_held(self) -> bool:
         """Nobody can use what the widgets do now: paused, whatever for, or the displays off."""
-        return self.state.paused or not self.power_on
+        return self.state.work_held
 
     @property
     def under_settings(self) -> bool:
@@ -151,7 +150,7 @@ class DisplaysPause:
         power = (state.display_power_on, state.display_power_generation)
         if power != ((True, state.display_power_generation) if previous is None
                      else (previous.display_power_on, previous.display_power_generation)):
-            self.set_display_power(state.display_power_on, generation=state.display_power_generation)
+            self._apply_display_power(state.display_power_on)
         paused = state.paused
         if paused == (previous is not None and previous.paused):
             # Only the displays' power, or another reason beside those there were: the menus' row may change, and
@@ -192,22 +191,16 @@ class DisplaysPause:
             logger.exception("[PAUSE] Visualizer park edge failed paused=%s settings_session=%s", paused, under_settings)
             return False
 
-    def set_display_power(self, on: bool, *, generation: int = 0) -> int:
-        """The displays were switched off, or on again (``core.display_power``). Each snaps a running image change to
-        its end and stops its frames, the Visualizer ends its session and the widgets' work stops, until they are back.
-        No window is hidden, moved or built again: which displays there are is ``engine.monitor_watch``'s. How much
-        changed."""
-        manager, on, generation = self._manager_ref(), bool(on), int(generation)
-        if generation < self._power_generation:
-            logger.info("[DISPLAY_POWER] Stale edge ignored on=%s generation=%d applied=%d", on, generation,
-                        self._power_generation)
-            return 0
-        self._power_generation, self.power_on = generation, on
+    def _apply_display_power(self, on: bool) -> None:
+        """The displays were switched off, or on again (``core.display_power``; ``ApplicationKernel`` refuses a stale
+        edge). Each snaps a running image change to its end and stops its frames, the Visualizer ends its session and the
+        widgets' work stops, until they are back. No window is hidden, moved or built again: which displays there are is
+        ``engine.monitor_watch``'s."""
+        manager = self._manager_ref()
         if manager._retired:
-            return 0
+            return
         if not on:
             manager.layout_edit.close_for("displays off")       # before the Visualizer is parked, as a pause's
-        manager.hover_edit_glyphs.refresh_held()
         changed = 0
         for unit in manager._live_quick_units():
             try:
@@ -224,8 +217,7 @@ class DisplaysPause:
         manager.paused_overlay.sync_move()          # none while dark (decision 16)
         self._refresh_menus(f"displays on={on}")    # no Edit while dark
         logger.info("[DISPLAY_POWER] Displays %s applied generation=%d consumers_changed=%d", "ON" if on else "OFF",
-                    generation, changed)
-        return changed
+                    self.state.display_power_generation, changed)
 
     def _refresh_menus(self, why: str) -> None:
         try:

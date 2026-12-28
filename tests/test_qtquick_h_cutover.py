@@ -42,7 +42,7 @@ from rendering.quick.scene_controller import QuickSceneFactory
 from rendering.quick.state import QuickWindowPolicy
 from rendering.quick.frame_pacer import QuickFrameDemand
 from rendering.widget_runtime_manager import WidgetRuntimeManager
-from tests._display_manager_doubles import admit_double
+from tests._display_manager_doubles import admit_double, bound_pause_owner
 from widgets.spotify_visualizer import tick_pipeline
 from tests._visualizer_presentation import neutral_card_shadow_kwargs
 from widgets.spotify_visualizer.presentation_geometry import (
@@ -334,7 +334,7 @@ def test_a_display_built_while_the_screens_are_off_does_not_draw(qt_app, qtbot, 
     monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
     manager = DisplayManager(runtime_generation=702)
     try:
-        manager.pause.set_display_power(False)
+        bound_pause_owner(manager).set_display_power(False, generation=1)
         assert manager.initialize_displays() == len(qt_app.screens())
         for unit in manager.displays:
             assert unit.runtime.set_display_power(False) is False       # it was told: nothing left to change

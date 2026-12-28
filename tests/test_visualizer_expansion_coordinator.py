@@ -453,8 +453,7 @@ def test_an_incapable_mode_collapse_a_failed_enter_and_a_retirement_bring_the_wi
     retired.owner = None                                      # the admission ended (reload, Visualizer off)
     retired.coordinator.owner_retired("reload")
     assert retired.covers[-1] == (key, False, HALF)           # with the fade the owner had
-    retired.coordinator.retire()
-    assert retired.covers[-1] == (key, False, HALF) and len(retired.covers) == 2
+    assert len(retired.covers) == 2
 
 
 def test_twenty_cycles_balance_the_cover_on_the_owning_display_only():
@@ -862,14 +861,22 @@ def test_only_the_takeovers_own_transfer_passes_the_layout_wait():
     assert seam("other") and reported == [1]                         # an ordinary Edit hop is reported
 
 
-def test_after_retire_nothing_is_called():
+def test_after_the_visualizers_end_what_comes_late_does_nothing():
+    """The display manager's end is the end of its Visualizer's admission, and needs no word of its own: a fade that ends
+    later, a press, a mode and an Edit are all stale."""
     host = _expanded_by_user()
-    host.coordinator.retire()
-    calls, writes = list(host.owner.calls), list(host.writes)
-    host.coordinator.generation_ready()
-    host.press(False)
+    assert host.press(False)                                  # its fade still runs as the admission ends
+    owner, host.owner = host.owner, None
+    host.coordinator.owner_retired("the manager's end")
+    said = list(owner.calls), list(host.writes), list(host.covers), list(host.glyphs)
+    owner.finish()
+    assert not host.press(True)
     host.coordinator.mode_activated()
-    assert host.owner.calls[: len(calls)] == calls and host.writes == writes
+    host.coordinator.edit_entered()
+    host.coordinator.edit_exited(saved=False)
+    host.coordinator.display_transferred()
+    assert (owner.calls, host.writes, host.covers, host.glyphs) == said
+    assert host.coordinator.phase is Phase.RETIRING and host.coordinator.covered_unit is None
 
 
 # ----------------------------------------------------------------------------- display manager: lazy, dormant
