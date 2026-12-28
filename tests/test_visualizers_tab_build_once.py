@@ -1,7 +1,7 @@
 """Plan 13.2t: the Visualizers tab's first visit does its build work once, on the real SettingsDialog (never shown).
 
 The visit built the tab on the GUI thread in 0.37 s inside a Settings session. Three causes, each fixed at its owner and
-each barred here structurally (never a timing): the tab's shared styles were bound after its whole tree existed, so
+each barred here structurally (never a timing): the page's shared styles were bound after its whole tree existed, so
 every descendant was styled a second time; the dialog restored the tab's remembered page at the build and the visit
 then selected its page again (two hydrations, and a body built for a page the visit left); and four reads each copied
 the whole widgets root for one leaf or the Visualizer section. Test-owned profile; values derived from the canonical
@@ -13,7 +13,7 @@ from copy import deepcopy
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
-from PySide6.QtWidgets import QApplication, QScrollArea
+from PySide6.QtWidgets import QApplication
 
 from core.settings.capability_activation import set_widget_family_activated
 from core.settings.default_contract import require_canonical_default
@@ -70,23 +70,23 @@ def _destroy(dialog):
     QCoreApplication.processEvents()
 
 
-def test_the_tab_styles_are_bound_before_its_first_child(manager, monkeypatch):
-    import ui.tabs.visualizers_tab as visualizers_tab
+def test_a_page_has_its_styles_before_anything_is_in_it(manager, monkeypatch):
+    """A sheet given to a built tree styles every widget in it a second time."""
+    from ui.tabs.page_frame import PAGE_STYLES
+    from ui.tabs import shared_styles
 
-    seen: list[str] = []
+    given: list[tuple[tuple[str, ...], bool]] = []
+    real = shared_styles.apply_scroll_area_style
 
-    class RecordingScrollArea(QScrollArea):
-        def __init__(self, parent=None):
-            # The tab's first child: what its owner's stylesheet is when the tree starts.
-            seen.append(parent.styleSheet() if parent is not None else "")
-            super().__init__(parent)
+    def recording(scroll, *roles):
+        given.append((roles, scroll.widget() is None))
+        real(scroll, *roles)
 
-    monkeypatch.setattr(visualizers_tab, "QScrollArea", RecordingScrollArea)
+    monkeypatch.setattr(shared_styles, "apply_scroll_area_style", recording)
     dialog = _dialog(manager)
+    given.clear()
     tab = _visit(dialog)
-    assert seen, "the tab builds its scroll area"
-    assert tab.styleSheet(), "the tab owns its shared control styles"
-    assert seen[0] == tab.styleSheet(), "bound before the first child, so the tree is styled once"
+    assert given == [(PAGE_STYLES, True)] and not tab.styleSheet()
     _destroy(dialog)
 
 

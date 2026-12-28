@@ -82,9 +82,11 @@ class SettingsPreview:
     COMES_IN_SLOWLY: Final = False
 
     def __init__(self, settings: Any, themes_directory: Any) -> None:
+        from core.settings.surface_borders import BORDERED, WIDGETS_BORDERS_KEY
         from core.settings.window_motion import FADE_KEY, SLIDE_KEY
 
-        settings.set_many({FADE_KEY: False, SLIDE_KEY: False})      # it opens where it is put, at once
+        # It opens where it is put, at once; and one button of the Themes page stands latched, as after somebody's choice.
+        settings.set_many({FADE_KEY: False, SLIDE_KEY: False, WIDGETS_BORDERS_KEY: BORDERED})
         dialog = _PreviewDialog(settings, themes_directory=themes_directory)
         dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
         dialog.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
