@@ -129,16 +129,18 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
       in all light themes and give them the contrast the other themes have. Owner: the next theme round.
-- [ ] <a id="clear-glass"></a>**Words in Ghost's sidebar look smeared over a bright wallpaper.** The shadow of the
-  words, not of the buttons, is strong there against a pale panel. Look at the text shadows of the clear-glass themes
-  over a bright desktop (`text.*` in `SETTINGS_SHADOW_STACKS`). Owner: the lead.
-- [ ] **The quiet words of Settings and Guided Setup vanish when something plain white lies behind clear glass.** The
-  panel covers a third, so over white it is 178 and the words (`text.secondary`, 170) stand at about 1.1 to 1, white
-  words at about 2 to 1. Over real wallpapers both read well. First a look at the real window over a white one, because
-  what Windows adds to the glass is not in the pictures; then the panel's cover follows how bright it is behind it,
-  never the words' colour alone. Measured since: in 32 of the 34 Glass themes and 23 of the 28 Acrylic ones the page's
-  own panel has no cover at all and the quiet words fall under 3 to 1 over white. Three proposals with pictures wait
-  for a decision (`.artifacts/evidence/settings/readable/20261228_second/`). Owner: the lead, with the entry above.
+- [ ] <a id="clear-glass"></a>**Words on clear glass smear or vanish over something bright.** Today's shadow is a hard,
+  offset copy of the words: over a dark wallpaper it does no harm, over a bright one the sidebar, the headings and the
+  window's title look smeared, and the small quiet words vanish over white (1.3 to 1 in Ghost). In 32 of the 34 Glass
+  themes and 23 of the 28 Acrylic ones the page's own panel has no cover at all. Decided by the lead on the pictures
+  (`.artifacts/evidence/settings/readable/20261228_second/`, "clear_glass"):
+  - the tighter, lighter shadow (variant 1) for the window's title, the headings, the titles of groups and the sidebar's
+    words: read over white, not a pixel's difference that one sees over a dark wallpaper. The small words get a softer
+    one than in the picture, where they clot;
+  - no more cover (variant 2) by itself. It reads best, but over a bright wallpaper it turns the page of 55 themes grey,
+    and Opacity under Style Overrides gives it to whoever wants it. It is built if the operator asks for it.
+  Windows' own blur is only imitated in the pictures: look at the real window over a white one before this closes.
+  Owner: the lead.
 - [ ] **The Media bar's surface choice has no default of its own.**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
