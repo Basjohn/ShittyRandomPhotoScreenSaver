@@ -82,6 +82,7 @@ def bare_display_manager(**attributes: Any):
     from PySide6.QtCore import QObject
 
     from engine.display_manager import DisplayManager
+    from engine.hover_edit_glyphs import HoverEditGlyphs
     from engine.image_batch import ImageBatch
     from engine.transition_warmup import TransitionWarmup
     from engine.visualizer_edit_frame import VisualizerEditFrame
@@ -93,6 +94,7 @@ def bare_display_manager(**attributes: Any):
         setattr(manager, name, builder())
     manager.image_batch, manager.transition_warmup = ImageBatch(manager), TransitionWarmup(manager)
     manager.visualizer_view, manager.visualizer_edit_frame = VisualizerView(manager), VisualizerEditFrame(manager)
+    manager.hover_edit_glyphs = HoverEditGlyphs(manager)
     manager.monitor_watch = SimpleNamespace(kept_identities=None, stop=lambda: None)      # the real one follows the app
     for name, value in attributes.items():
         setattr(manager, name, value)

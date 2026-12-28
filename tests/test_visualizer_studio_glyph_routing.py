@@ -1,7 +1,6 @@
 """Studio/rotate glyphs must traverse the real hover admission and editor owners."""
 from types import SimpleNamespace
 
-from engine.display_manager import DisplayManager
 from rendering.quick.scene_controller import QuickSceneController
 from tests._display_manager_doubles import (
     bare_display_manager,
@@ -52,7 +51,7 @@ def test_studio_click_routes_to_lifecycle_target_with_live_mode_without_entering
                                    _quick_visualizer_owner=owner, settings_target_requested=signals,
                                    _start_quick_custom_layout_session=lambda _entry: (_ for _ in ()).throw(
                                        AssertionError("Studio click must not enter CUSTOM")))
-    assert DisplayManager._route_hover_edit_glyph(manager, unit, "studio", "spotify_visualizer")
+    assert manager.hover_edit_glyphs.press(unit, "studio", "spotify_visualizer")
     assert len(signals.values) == 1
     target = resolve_settings_launch_target(signals.values[0][0])
     assert target is not None and target.studio_mode == "spectrum"
@@ -69,9 +68,9 @@ def test_studio_action_rejected_for_wrong_identity_or_closed_admission(monkeypat
                                    _quick_visualizer_owner=visualizer_owner_double(
                                        SimpleNamespace(mode_id="spectrum", presentation_state=object())),
                                    settings_target_requested=signals)
-    assert not DisplayManager._route_hover_edit_glyph(manager, unit, "studio", "clock")
+    assert not manager.hover_edit_glyphs.press(unit, "studio", "clock")
     scene._input_state.context_menu_active = True
-    assert not DisplayManager._route_hover_edit_glyph(manager, unit, "studio", "spotify_visualizer")
+    assert not manager.hover_edit_glyphs.press(unit, "studio", "spotify_visualizer")
     assert not signals.values
 
 
@@ -111,16 +110,16 @@ def test_fullscreen_rotate_uses_existing_edit_card_and_model(monkeypatch):
                                    _expanded_display_coordinator=coordinator,
                                    _start_quick_custom_layout_session=lambda _entry: actions.append("start") or True,
                                    _save_quick_custom_layout=lambda: actions.append("save") or True)
-    assert DisplayManager._route_hover_edit_glyph(manager, unit, "rotate", "spotify_visualizer")
+    assert manager.hover_edit_glyphs.press(unit, "rotate", "spotify_visualizer")
     assert actions == ["start", 0, "save"]
     actions.clear()
     layout.is_editing = True
-    assert DisplayManager._route_hover_edit_glyph(manager, unit, "rotate", "spotify_visualizer")
+    assert manager.hover_edit_glyphs.press(unit, "rotate", "spotify_visualizer")
     assert actions == ["start", 0]
     layout.is_editing = False
     actions.clear()
     coordinator.phase = Phase.ENTERING
-    assert not DisplayManager._route_hover_edit_glyph(manager, unit, "rotate", "spotify_visualizer")
+    assert not manager.hover_edit_glyphs.press(unit, "rotate", "spotify_visualizer")
     assert actions == []
 
 

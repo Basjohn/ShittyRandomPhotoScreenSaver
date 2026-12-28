@@ -57,7 +57,7 @@ class _Desk:
         self.manager._route_quick_visualizer_touch(self.unit, getattr(self.manager.visualizer_view, route), *args)
 
     def glyph(self, action) -> bool:
-        return self.manager._route_hover_edit_glyph(self.unit, action, "spotify_visualizer")
+        return self.manager.hover_edit_glyphs.press(self.unit, action, "spotify_visualizer")
 
     def layout(self):
         """(the Visualizer's stored place, its turn) of the store."""
@@ -156,12 +156,12 @@ def test_a_ctrl_click_counts_though_ctrl_is_let_go_while_it_wakes(desk, monkeypa
     at = desk()
     moved: list = []
     monkeypatch.setattr(at.edit, "visualizer_display_transfer_options", lambda _unit: (True, True))   # a second display
-    monkeypatch.setattr(at.manager, "_route_hover_edit_action", lambda *click: moved.append(click[-1]) or True)
+    monkeypatch.setattr(at.manager.hover_edit_glyphs, "_edit", lambda *click: moved.append(click[-2]) or True)
     at.interact(interaction_mode_enabled=False, ctrl_held=True)
     _fall_silent(at.rig, at.owner)
     assert at.glyph(action) and at.owner.returning
     at.interact(ctrl_held=False)
-    at.until(lambda: at.layout()[1] == 1 if action == "rotate" else moved == ["right"])
+    at.until(lambda: at.layout()[1] == 1 if action == "rotate" else moved == ["transfer_right"])
     assert not at.glyph(action)                                          # a new click is judged as ever
 
 

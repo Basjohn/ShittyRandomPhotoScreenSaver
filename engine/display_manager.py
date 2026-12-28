@@ -22,6 +22,19 @@ from core.settings.capability_activation import (
 )
 from core.settings.default_contract import require_canonical_default
 from core.settings.stored_values import freeze
+from engine.edit_state import (
+    edit_holds_visualizer,
+    edit_open_on,
+    fullscreen_draft_pending,
+    fullscreen_edit_open,
+    keep_visualizer_awake_for_edit,
+    takeover_blocks_layout,
+    takeover_coordinator,
+    takeover_edit_exited,
+    takeover_owner_retired,
+    visualizer_waking,
+)
+from engine.hover_edit_glyphs import HoverEditGlyphs
 from engine.image_batch import ImageBatch
 from engine.layout_slot_previews import LayoutSlotPictures, LayoutSlotPreviews
 from engine.monitor_watch import MonitorWatch
@@ -65,7 +78,6 @@ from rendering.quick.state import (
     QuickWindowRole,
 )
 from rendering.quick.transitions.request_resolution import RandomTransitionSelection
-from core.authored_clock import authored_now
 
 logger = get_logger(__name__)
 
@@ -106,7 +118,7 @@ def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
         if owner is None:
             # The one place an admission ends (retire, reload, Settings, topology, a failed construction).
             live._drop_quick_visualizer_preparation()
-            _takeover_owner_retired(live)
+            takeover_owner_retired(live)
         else:
             # The first click of a run is prepared too, once the first Visualizer is on screen and has settled; from now
             # every write of its inputs prepares again.
@@ -129,7 +141,7 @@ def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
         layout = live._quick_custom_layout_owner
         # Fullscreen Edit, and an Edit beside the expanded view (plan 1B.1), hold no Visualizer item: a capable ->
         # capable switch has no profile to stage.
-        return (not layout.is_editing or not live.edit_holds_visualizer()
+        return (not layout.is_editing or not edit_holds_visualizer(live)
                 or layout.activate_edit_visualizer_profile(target))
 
     def _release_view_state() -> None:
@@ -187,34 +199,13 @@ def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
         cycle_preset=_cycle_preset,
         volume_step=_volume_step,
         refresh_context_menus=lambda: _live()._refresh_all_quick_context_menus(),
-        refresh_transfer_glyphs=lambda: _live()._refresh_quick_visualizer_transfer_glyphs(),
+        refresh_transfer_glyphs=lambda: _live().hover_edit_glyphs.refresh_arrows(),
     ))
 
 
 # ---------------------------------------------------------------- Expanded Visualizer (plan 01 M2) helpers
 # Module functions over the manager's one optional coordinator, so the routes that consult it read nothing that a
 # manager without one (none created yet, or a partially built stand-in) lacks.
-
-
-def _takeover_coordinator(manager: Any) -> Any | None:
-    return getattr(manager, "_expanded_display_coordinator", None)
-
-
-def _takeover_blocks_layout(manager: Any) -> bool:
-    """An expanded (or changing) view: ordinary layout gestures, edit glyphs and transfers wait."""
-    coordinator = _takeover_coordinator(manager)
-    return coordinator is not None and coordinator.blocks_ordinary_layout
-
-
-def _takeover_owner_retired(manager: Any) -> None:
-    coordinator = _takeover_coordinator(manager)
-    if coordinator is not None:
-        coordinator.owner_retired()
-
-
-def _fullscreen_edit_open(manager: Any) -> bool:
-    """Fullscreen Edit (M3c) is open: the layout owner's session edits the expanded display's overlays only."""
-    return getattr(getattr(manager, "_quick_custom_layout_owner", None), "is_fullscreen", False) is True
 
 
 def _pause_menu_row(manager: Any) -> tuple[bool, bool]:
@@ -226,41 +217,6 @@ def _pause_menu_row(manager: Any) -> tuple[bool, bool]:
                  and not getattr(getattr(manager, "_quick_custom_layout_owner", None), "is_editing", False))
     resumes = available and manager._paused_click_resumes()
     return resumes or available and not manager._pause_state.paused, resumes
-
-
-def _edit_open_on(manager: Any, unit: Any) -> bool:
-    """Edit is open and its session edits ``unit``'s display (Edit edits the display it was entered on, plan 1B.1:
-    in Fullscreen Edit only the expanded display, in an Edit beside it every other one, in a global Edit all)."""
-    layout = getattr(manager, "_quick_custom_layout_owner", None)
-    if layout is None or not layout.is_editing:
-        return False
-    edits_display = getattr(layout, "edits_display", None)
-    return True if edits_display is None else bool(edits_display(unit))
-
-
-def _fullscreen_draft_pending(manager: Any) -> bool:
-    """Fullscreen Edit holds an unsaved draft (Save or Cancel first)."""
-    return getattr(getattr(manager, "_quick_custom_layout_owner", None), "fullscreen_draft_pending", False) is True
-
-
-def _takeover_edit_exited(manager: Any, *, saved: bool) -> None:
-    coordinator = _takeover_coordinator(manager)
-    if coordinator is not None and not manager._quick_custom_layout_owner.is_active:
-        coordinator.edit_exited(saved=saved)
-
-
-def _keep_visualizer_awake_for_edit(manager: Any) -> None:
-    """An open Edit, or a direct gesture's session, works on a running Visualizer, whatever plays
-    (``VisualizerPark.keep_awake``)."""
-    owner = manager._quick_visualizer_owner
-    if owner is not None and not owner.is_retired:
-        owner.keep_awake("edit", manager._quick_custom_layout_owner.is_active)
-
-
-def _visualizer_waking(manager: Any) -> bool:
-    """It was woken from standing still and is not fully shown yet: Save and Cancel wait for that."""
-    owner = manager._quick_visualizer_owner
-    return owner is not None and not owner.is_retired and owner.returning
 
 
 def _publish_expand_glyph(unit: Any, available: bool, expanded: bool, *,
@@ -551,6 +507,7 @@ class DisplayManager(QObject):
         self.transition_warmup = TransitionWarmup(self)
         self.visualizer_view = VisualizerView(self)
         self.visualizer_edit_frame = VisualizerEditFrame(self)
+        self.hover_edit_glyphs = HoverEditGlyphs(self)
         # Plan 1D.12 C: the Visualizer modes whose 3D control hint has played. The engine hands each generation its
         # session's one set (set_control_hint_memory); this default serves a manager used alone.
         self._control_hint_shown_modes: set[str] = set()
@@ -667,11 +624,6 @@ class DisplayManager(QObject):
                 # A replacement generation can retire between snapshot and push.
                 continue
 
-    def edit_holds_visualizer(self) -> bool:
-        """The open Edit works on the Visualizer's ordinary card: never Fullscreen Edit, which works on the overlays,
-        nor an Edit beside the expanded view, whose session leaves the view's display out."""
-        return not _fullscreen_edit_open(self) and _edit_open_on(self, self._quick_visualizer_unit)
-
     def _quick_custom_layout_active(self) -> bool:
         # Edit's own keys (undo, lock, Save/Cancel) belong to Edit, never to a direct gesture.
         return bool(self._quick_custom_layout_owner.is_editing)
@@ -682,7 +634,7 @@ class DisplayManager(QObject):
         owner = self._quick_custom_layout_owner
         if owner.is_direct:
             return True
-        if (owner.is_active or _takeover_blocks_layout(self) or self._layout_edit_refused()
+        if (owner.is_active or takeover_blocks_layout(self) or self._layout_edit_refused()
                 or self.renewal_fades.is_fading_out):       # this layer is about to be replaced
             # Paused or dark: the Visualizer's session is ended (6B-1), so a gesture's Save would refuse until the
             # pause's end; the pause closes any open one (``_close_edit_for_pause``).
@@ -698,7 +650,7 @@ class DisplayManager(QObject):
                 self._set_quick_authored_layout_enabled(True)
             raise
         if began:
-            _keep_visualizer_awake_for_edit(self)
+            keep_visualizer_awake_for_edit(self)
         elif self._authored_layout_allowed_by_settings():
             self._set_quick_authored_layout_enabled(True)
         return began
@@ -710,41 +662,9 @@ class DisplayManager(QObject):
         if not owner.is_direct:
             return
         owner.finish_direct_visualizer_gesture()
-        _keep_visualizer_awake_for_edit(self)
+        keep_visualizer_awake_for_edit(self)
         if self._authored_layout_allowed_by_settings():
             self._set_quick_authored_layout_enabled(True)
-
-    def _rotate_quick_visualizer_outside_edit(self, source: QuickDisplayUnit, widget_id: str) -> bool:
-        """The card's hover Rotate outside Edit (plan 1D.7; operator 13-14 Nov: Rotate never drops the user into Edit).
-
-        One committed change with no Edit chrome: the direct session (Alt drag's: the Visualizer alone, its display
-        bound with no overlay, guides or input block) runs Edit's own turn (``rotate_visualizer_content``, the overlay
-        model's Rotate handler), whose working orientation the bound scene draws at once, and the session's end
-        commits it through the owner's Save with the live promotion (no rebuild). Inside Edit, Rotate stays Edit's
-        undoable draft step (``_route_hover_edit_action``). A direct gesture still held commits on its own first.
-        """
-        visualizer = self._quick_visualizer_owner
-        layout = self._quick_custom_layout_owner
-        if (widget_id != "spotify_visualizer" or source is not self._quick_visualizer_unit or visualizer is None
-                or visualizer.is_retired or not visualizer.is_started
-                or not visualizer.controller.presentation_policy.content_rotation_capable):
-            return False
-        if visualizer.when_awake(lambda: self._rotate_quick_visualizer_outside_edit(source, widget_id)):
-            return True                         # it stood still because nothing plays: it turns once it runs
-        if not layout.visualizer_activation_idle:
-            return False
-        if layout.is_direct:
-            self._finish_direct_visualizer_session()
-        if not self._begin_quick_visualizer_gesture():
-            return False
-        rotated = False
-        try:
-            session = layout.session
-            item = next(iter(session.items()), None) if session is not None else None
-            rotated = item is not None and bool(layout.rotate_visualizer_content(item))
-        finally:
-            self._finish_direct_visualizer_session()
-        return rotated and not layout.is_active
 
     def _route_quick_visualizer_input(self, unit, callback, *args) -> None:
         if (unit.is_retired or unit.runtime.runtime_generation != self._runtime_generation
@@ -1182,7 +1102,7 @@ class DisplayManager(QObject):
             coming.append(following)
             following = str(next_visualizer_mode_id(following, activation))
         resolve_mode = getattr(settings, "resolve_visualizer_mode_activation", None)
-        if callable(resolve_mode) and _takeover_coordinator(self) is None:
+        if callable(resolve_mode) and takeover_coordinator(self) is None:
             # The expanded view's cycle skips modes it cannot expand; its next mode is not prepared.
             next_mode = coming[0] if coming else None
         manager_ref = weakref.ref(self)
@@ -1229,7 +1149,7 @@ class DisplayManager(QObject):
     def _announce_quick_visualizer_activation_to_takeover(self) -> None:
         """An activation advances the activation id; the takeover (and an expanded view) stays and hears it."""
 
-        coordinator = _takeover_coordinator(self)
+        coordinator = takeover_coordinator(self)
         if coordinator is not None:
             self._announce_expanded_overlay_preset()
             coordinator.mode_activated()
@@ -1263,7 +1183,7 @@ class DisplayManager(QObject):
             preset_rows = vars(self).setdefault("_quick_preset_menu_rows", QuickPresetMenuRows())
             preset_entries = preset_rows.rows(current_visualizer,
                                               get_active_preset_index(settings, current_visualizer))
-        fullscreen_edit = _fullscreen_edit_open(self)
+        fullscreen_edit = fullscreen_edit_open(self)
         # Select Layout Slot: a load rebuilds the runtime, so Fullscreen Edit refuses it (``_load_layout_slot``).
         from core.settings.widget_family_catalog import get_widget_member_label, given_widget_names
 
@@ -1282,11 +1202,11 @@ class DisplayManager(QObject):
             visualizer_available=visualizer_available,
             # Per display (plan 1B.1): a display the open Edit does not edit offers Edit Layout (entering Edit there
             # edits it), never the other session's Save/Cancel.
-            edit_mode_active=_edit_open_on(self, unit),
+            edit_mode_active=edit_open_on(self, unit),
             layout_actions_available=self._quick_custom_layout_owner.can_start() and not self._layout_edit_refused(),
             # Fullscreen Edit (M3c): Settings waits for its unsaved draft (Save or Cancel first); the overlays have
             # no authored layout to reset to.
-            settings_available=not _fullscreen_draft_pending(self),
+            settings_available=not fullscreen_draft_pending(self),
             layout_reset_available=not fullscreen_edit,
             preset_entries=preset_entries,
             layout_slot_entries=layout_slot_entries,
@@ -1326,22 +1246,10 @@ class DisplayManager(QObject):
         return card_settings_target(card, {"family_activation": families}, mode)
 
     def _refresh_all_quick_context_menus(self) -> None:
-        self._refresh_quick_visualizer_transfer_glyphs()
+        self.hover_edit_glyphs.refresh_arrows()
         for display in tuple(self.displays):
             if isinstance(display, QuickDisplayUnit) and not display.is_retired:
                 self._refresh_quick_context_menu(display)
-
-    def _refresh_quick_visualizer_transfer_glyphs(self) -> None:
-        live = tuple(display for display in self.displays
-                     if isinstance(display, QuickDisplayUnit) and not display.is_retired)
-        if not live:
-            return
-        source = self._quick_visualizer_unit
-        options = ((False, False) if source not in live else
-                   self._quick_custom_layout_owner.visualizer_display_transfer_options(source))
-        for display in live:
-            display.runtime.scene_controller.set_visualizer_display_transfer_available(
-                *(options if display is source else (False, False)))
 
     def _enforce_single_quick_context_menu(
         self, opening_unit: QuickDisplayUnit
@@ -1468,7 +1376,7 @@ class DisplayManager(QObject):
                 return self.cancel_custom_layout_session()
             if action == "reset_layout":
                 reset = self._quick_custom_layout_owner.reset_to_authored()
-                _keep_visualizer_awake_for_edit(self)
+                keep_visualizer_awake_for_edit(self)
                 if reset:
                     self._refresh_all_quick_context_menus()
                 return reset
@@ -1630,7 +1538,7 @@ class DisplayManager(QObject):
         if not _through_takeover:
             # The takeover coordinator already admitted this request (a cycle it resolved).
             return _forward()
-        coordinator = _takeover_coordinator(self)
+        coordinator = takeover_coordinator(self)
         if coordinator is None and self._expanded_display_mode_capable(target):
             coordinator = self._expanded_display(create=True)
             if coordinator is not None:
@@ -1651,7 +1559,7 @@ class DisplayManager(QObject):
         # be reachable by double-click/context-menu cycling.
         model = getattr(owner.controller, "settings_model", None)
         mode_activation = getattr(model, "mode_activation", None)
-        coordinator = _takeover_coordinator(self)
+        coordinator = takeover_coordinator(self)
         if coordinator is not None:
             # Expanded Visualizer: while expanded the cycle skips modes that cannot be expanded (operator, 7 Nov).
             from rendering.quick.visualizer.double_click_admission import visualizer_mode_cycle_order
@@ -1861,7 +1769,7 @@ class DisplayManager(QObject):
         self.visualizer_edit_frame.refresh()
         self._prepare_quick_visualizer_next_steps()
         logger.info("[SPOTIFY_VIS] Persisted Quick visualizer mode=%s", mode_id)
-        coordinator = _takeover_coordinator(self)
+        coordinator = takeover_coordinator(self)
         if coordinator is not None:
             # The active preset changed with the mode: the full-display preset toast shows it (M3b).
             self._announce_expanded_overlay_preset()
@@ -2050,12 +1958,12 @@ class DisplayManager(QObject):
         )
         runtime.scene_controller.hover_edit_glyph_requested.connect(
             lambda action, widget_id: live_unit_route(
-                self._route_hover_edit_glyph, str(action), str(widget_id)
+                self.hover_edit_glyphs.press, str(action), str(widget_id)
             )
         )
         runtime.scene_controller.visualizer_transfer_hover_changed.connect(
             lambda action, hovered: live_unit_route(
-                self._route_hover_transfer_preparation, str(action), bool(hovered)
+                self.hover_edit_glyphs.point_at_arrow, str(action), bool(hovered)
             )
         )
         runtime.scene_controller.visualizer_expand_requested.connect(
@@ -2233,227 +2141,6 @@ class DisplayManager(QObject):
 
         return not is_global_custom_layout_mode_selected(widgets)
 
-    def _route_hover_transfer_preparation(self, source: QuickDisplayUnit, action: str, hovered: bool) -> bool:
-        """The hover transfer arrow's edges (1C.2): entering prepares the display its click moves the Visualizer to,
-        leaving releases it. While its own click runs (the Edit session it opens retires the hover chrome, whose leave
-        then arrives), the preparation is kept for the hop that adopts it."""
-        owner = self._quick_custom_layout_owner
-        if owner is None or self._retired:
-            return False
-        if not hovered:
-            if getattr(self, "_hover_transfer_click_active", False):
-                return False
-            return owner.release_visualizer_display_preparation()
-        if (source.is_retired or source not in self.displays or source is not self._quick_visualizer_unit
-                or _takeover_blocks_layout(self) or owner.is_active):
-            return False
-        direction = action.removeprefix("transfer_")
-        return owner.prepare_visualizer_display_transfer(source, direction)
-
-    def _route_hover_edit_glyph(
-        self, source: QuickDisplayUnit, action: str, widget_id: str
-    ) -> bool:
-        """One Interaction/Ctrl click -> existing global Edit -> existing model action.
-
-        The source QML draws chrome only; CUSTOM owns selection, permission,
-        working geometry, undo and persistence. All identities are revalidated
-        after admission, never carried as stale row indices between generations.
-        """
-        if (
-            self._retired or source.is_retired or source not in self.displays
-            or action not in {"close", "restore", "rotate", "lock", "studio", "transfer_left", "transfer_right"}
-        ):
-            return False
-        if (widget_id == "spotify_visualizer" and action not in {"studio", "rotate"}
-                and _takeover_blocks_layout(self)):
-            return False
-        scene = source.runtime.scene_controller
-        state = getattr(scene, "_input_state", None)
-        if (
-            state is None or not state.admission_open or state.exiting
-            or state.context_menu_active
-            or not (state.interaction_mode_enabled or state.ctrl_held)
-            or not state.always_show_glyphs
-        ):
-            return False
-        return self._run_hover_edit_glyph(source, action, widget_id)
-
-    def _run_hover_edit_glyph(self, source: QuickDisplayUnit, action: str, widget_id: str) -> bool:
-        """``_route_hover_edit_glyph``'s admitted click. A Visualizer that stands still because nothing plays wakes first,
-        and the click goes on from here: it was judged when it was made, so a Ctrl let go meanwhile takes nothing back."""
-        if source.is_retired or source not in self.displays:
-            return False
-        if action == "studio":
-            # A Studio is a separate Settings-owned lifetime, not a CUSTOM Edit
-            # operation. Hand off primitive camera values while the live owner
-            # exists, then use the established deferred full teardown path.
-            visualizer = self._quick_visualizer_owner
-            if (widget_id != "spotify_visualizer" or source is not self._quick_visualizer_unit
-                    or visualizer is None or visualizer.is_retired or not visualizer.is_started):
-                return False
-            mode = str(visualizer.controller.mode_id)
-            from ui.studio.registry import has_studio
-            if not has_studio(mode):
-                return False
-            from core.authored_clock import authored_now
-            from core.settings.framed_camera import spec_for_mode
-            from widgets.spotify_visualizer.view_orbit import (view_pose_values, FramedFlightMotion,
-                                                                framed_flight_position)
-            from ui.settings_launch_targets import make_studio_launch_target
-
-            state = visualizer.controller.presentation_state
-            now = authored_now()
-            values = view_pose_values(state, mode, now)
-            spec = spec_for_mode(mode)
-            if spec is not None:
-                position_key = spec.key("camera_position")
-                motion = getattr(state, "_view_framed_flight_motion", None)
-                position = (framed_flight_position(motion, now)
-                            if isinstance(motion, FramedFlightMotion) and motion.mode_id == mode
-                            else getattr(state, "_" + position_key))
-                values[position_key] = list(position)
-                values[spec.key("camera_fov")] = getattr(state, "_" + spec.key("camera_fov"))
-            # No QtWidgets imports: the engine resolves Settings/Studio only
-            # after retiring this entire QQuickWindow generation.
-            target = make_studio_launch_target(mode, values)
-            logger.info("[STUDIO] Live glyph accepted mode=%s camera_keys=%s; requesting Settings teardown",
-                        mode, tuple(sorted(values)))
-            self.settings_target_requested.emit(target)
-            return True
-        if action == "rotate" and widget_id == "spotify_visualizer" and _takeover_blocks_layout(self):
-            if source is not self._quick_visualizer_unit:
-                return False
-            visualizer = self._quick_visualizer_owner
-            if (visualizer is None or visualizer.is_retired or not visualizer.is_started
-                    or not visualizer.controller.presentation_policy.content_rotation_capable):
-                return False
-            coordinator = _takeover_coordinator(self)
-            from core.expanded_visualizer_takeover import Phase
-            if coordinator is None or coordinator.phase is not Phase.EXPANDED:
-                return False
-            if visualizer.when_awake(lambda: self._run_hover_edit_glyph(source, action, widget_id)):
-                return True                     # it stood still because nothing plays: it turns once it runs
-            layout = self._quick_custom_layout_owner
-            # Outside Edit (plan 1D.7, operator 13-14 Nov: Rotate never drops the user into Edit) the turn is
-            # committed at once: Fullscreen Edit's own card turn and Save, opened and closed inside this one call, so
-            # no event-loop turn (and no frame) ever sees its chrome. Inside Edit it stays Edit's draft step.
-            was_editing = layout.is_editing
-            if not was_editing and not layout.visualizer_activation_idle:
-                return False    # Save could not commit during an activation, and the click must not strand Edit
-            if not self._start_quick_custom_layout_session(source):
-                return False
-            rotated = False
-            if layout.is_fullscreen:
-                from rendering.quick.fullscreen_overlay_edit import is_card_item
-                model = source.runtime.scene_controller.custom_layout_overlay.model
-                row = next((index for index, item in enumerate(model._items) if is_card_item(item)), -1)
-                rotated = row >= 0 and bool(model.rotateContent(row))
-            if was_editing:
-                return rotated
-            if rotated and self._save_quick_custom_layout():
-                return True
-            if layout.is_editing:
-                self.cancel_custom_layout_session()
-            return False
-        if action == "rotate" and not self._quick_custom_layout_owner.is_editing:
-            return self._rotate_quick_visualizer_outside_edit(source, widget_id)
-        owner = self._quick_custom_layout_owner
-        transfer_direction = action.removeprefix("transfer_") if action.startswith("transfer_") else None
-        if transfer_direction is not None:
-            if widget_id != "spotify_visualizer" or source is not self._quick_visualizer_unit:
-                return False
-            options = owner.visualizer_display_transfer_options(source)
-            if not options[0 if transfer_direction == "left" else 1]:
-                return False
-            visualizer = self._quick_visualizer_owner
-            if visualizer is not None and visualizer.when_awake(
-                    lambda: self._run_hover_edit_glyph(source, action, widget_id),
-                    given_up=owner.release_visualizer_display_preparation):
-                return True                     # it stood still because nothing plays: it moves once it runs
-            # The click's own Edit session retires the hover chrome; the arrow's leave must not release the display it
-            # prepared before the hop adopts it (1C.2). A click that does not move releases it.
-            self._hover_transfer_click_active = True
-            try:
-                moved = self._route_hover_edit_action(source, action, widget_id, transfer_direction)
-            finally:
-                self._hover_transfer_click_active = False
-            if not moved:
-                owner.release_visualizer_display_preparation()
-            return moved
-        return self._route_hover_edit_action(source, action, widget_id, None)
-
-    def _route_hover_edit_action(
-        self, source: QuickDisplayUnit, action: str, widget_id: str, transfer_direction: str | None
-    ) -> bool:
-        """``_route_hover_edit_glyph``'s Edit part: open (or join) the one Edit session and run the model action."""
-        owner = self._quick_custom_layout_owner
-        scene = source.runtime.scene_controller
-        # Edit already open on this display (a request from a display it does not edit opens a new session there).
-        was_editing = _edit_open_on(self, source)
-        if not self._start_quick_custom_layout_session(source):
-            return False
-        session = owner.session
-        binding = next(
-            (entry for entry in owner._bindings.values() if entry.unit is source),
-            None,
-        )
-        target = next(
-            (item for item in session.items()
-             if binding is not None
-             and item.current_display_identity == binding.identity
-             and item.source_key.widget_id == widget_id
-             and item.current_enabled and not item.removed
-             and not item.profile_parked),
-            None,
-        ) if session is not None else None
-        if target is None:
-            if not was_editing:
-                self.cancel_custom_layout_session()
-            return False
-        if action == "restore" and not target.size_reset_capable:
-            return False
-        if action == "rotate" and not target.content_rotation_capable:
-            return False
-        if action == "lock":
-            scene_item = scene.ordinary_widget_host.presentation_for_model_identity(widget_id)
-            if scene_item is None or not scene_item.is_qt_alive:
-                return False
-            roles = scene_item.item.property("customEditableChildRoles")
-            if hasattr(roles, "toVariant"):
-                roles = roles.toVariant()
-            if not isinstance(roles, (list, tuple)) or not roles:
-                return False
-        if session.selected_item() is not target:
-            session.select_item(target)
-        model = source.runtime.scene_controller.custom_layout_overlay.model
-        row = next(
-            (index for index, item in enumerate(model._items) if item is target),
-            -1,
-        )
-        if row < 0:
-            if not was_editing:
-                self.cancel_custom_layout_session()
-            return False
-        if action == "close":
-            model.closeItem(row)
-            return True
-        if action == "restore":
-            return bool(model.restoreSize(row))
-        if action == "rotate":
-            return bool(model.rotateContent(row))
-        if transfer_direction is not None:
-            try:
-                moved = bool(model.transferItem(row, transfer_direction))
-            except Exception:
-                if not was_editing:
-                    self.cancel_custom_layout_session()
-                raise
-            if not moved and not was_editing:
-                self.cancel_custom_layout_session()
-            return moved
-        model.requestToggleChildEditLockForWidget(widget_id)
-        return True
-
     def _start_quick_custom_layout_from_shortcut(
         self, unit: QuickDisplayUnit
     ) -> bool:
@@ -2503,7 +2190,7 @@ class DisplayManager(QObject):
                             "and has unsaved changes (Save or Cancel first)", getattr(unit, "screen_index", None))
                 return False
             # Nothing to lose: end the open session through its own Cancel, then enter Edit on this display.
-            if _visualizer_waking(self):
+            if visualizer_waking(self):
                 logger.info("[CUSTOM_LAYOUT] Edit request from screen=%s waits: the Visualizer is waking",
                             getattr(unit, "screen_index", None))
                 return False
@@ -2511,7 +2198,7 @@ class DisplayManager(QObject):
                 return False
         # Wait for a cross-display handoff to settle so the session captures the correct retained display.
         # A resting expansion still admits Fullscreen Edit or an ordinary Edit beside it.
-        coordinator = _takeover_coordinator(self)
+        coordinator = takeover_coordinator(self)
         if coordinator is not None and coordinator.display_move_pending:
             return False
         excluded: tuple[QuickDisplayUnit, ...] = ()
@@ -2530,14 +2217,14 @@ class DisplayManager(QObject):
         except Exception:
             if self._authored_layout_allowed_by_settings():
                 self._set_quick_authored_layout_enabled(True)
-            _takeover_edit_exited(self, saved=False)
+            takeover_edit_exited(self, saved=False)
             raise
         if not started:
             if self._authored_layout_allowed_by_settings():
                 self._set_quick_authored_layout_enabled(True)
-            _takeover_edit_exited(self, saved=False)
+            takeover_edit_exited(self, saved=False)
             return False
-        _keep_visualizer_awake_for_edit(self)
+        keep_visualizer_awake_for_edit(self)
         self.visualizer_edit_frame.refresh()
         self._refresh_all_quick_context_menus()
         return True
@@ -2558,19 +2245,19 @@ class DisplayManager(QObject):
             started = bool(unit is not None and not unit.is_retired
                            and self._quick_custom_layout_owner.start_fullscreen(unit, committed))
         except Exception:
-            _takeover_edit_exited(self, saved=False)
+            takeover_edit_exited(self, saved=False)
             raise
         if not started:
-            _takeover_edit_exited(self, saved=False)
+            takeover_edit_exited(self, saved=False)
             return False
-        _keep_visualizer_awake_for_edit(self)
+        keep_visualizer_awake_for_edit(self)
         self._refresh_all_quick_context_menus()
         return True
 
     def _fullscreen_edit_holds_draft(self, what: str) -> bool:
         """Fullscreen Edit's unsaved draft is never discarded or saved implicitly: ``what`` waits for Save/Cancel."""
 
-        if not _fullscreen_draft_pending(self):
+        if not fullscreen_draft_pending(self):
             return False
         logger.info("[EXPANDED_VIS] %s refused: Fullscreen Edit has unsaved changes (Save or Cancel first)", what)
         return True
@@ -2578,24 +2265,24 @@ class DisplayManager(QObject):
     def _end_fullscreen_overlay_edit(self) -> None:
         """The takeover's forced end of Fullscreen Edit (its view cannot stay expanded): Cancel, nothing saved."""
 
-        if _fullscreen_edit_open(self):
+        if fullscreen_edit_open(self):
             logger.warning("[EXPANDED_VIS] Fullscreen Edit cancelled with its view (the mode is no longer capable)")
             self.cancel_custom_layout_session()
 
     def _save_quick_custom_layout(self) -> bool:
         """Save and close the session. Asked while the Visualizer wakes (``when_awake``) it is done once that runs: True."""
-        if (self._quick_custom_layout_owner.is_active and _visualizer_waking(self)
+        if (self._quick_custom_layout_owner.is_active and visualizer_waking(self)
                 and self._quick_visualizer_owner.when_awake(self._save_quick_custom_layout)):
             return True
-        fullscreen = _fullscreen_edit_open(self)
+        fullscreen = fullscreen_edit_open(self)
         saved = self._quick_custom_layout_owner.save()
-        _keep_visualizer_awake_for_edit(self)
+        keep_visualizer_awake_for_edit(self)
         if saved:
             # A geometry-only Save stays in this generation. Keep authored
             # placement dormant now that persisted CUSTOM owns the geometry.
             self._refresh_all_quick_context_menus()
             self.visualizer_edit_frame.refresh()
-            _takeover_edit_exited(self, saved=True)
+            takeover_edit_exited(self, saved=True)
             if fullscreen:
                 # The overlays show the committed value (the draft just saved).
                 self._publish_expanded_overlays()
@@ -2606,21 +2293,21 @@ class DisplayManager(QObject):
         (``_close_edit_for_pause``; ``QuickCustomLayoutOwner.cancel``). Asked while the Visualizer wakes it is done once
         that runs, or at once should anything else park it meanwhile: True."""
 
-        if (not closing and self._quick_custom_layout_owner.is_active and _visualizer_waking(self)
+        if (not closing and self._quick_custom_layout_owner.is_active and visualizer_waking(self)
                 and self._quick_visualizer_owner.when_awake(
                     self.cancel_custom_layout_session,
                     given_up=lambda: self.cancel_custom_layout_session(closing=True))):
             return True
-        fullscreen = _fullscreen_edit_open(self)
+        fullscreen = fullscreen_edit_open(self)
         cancelled = self._quick_custom_layout_owner.cancel(closing=closing)
-        _keep_visualizer_awake_for_edit(self)
+        keep_visualizer_awake_for_edit(self)
         if cancelled:
             # Fullscreen Edit never quiesced the authored layout, so there is nothing to restore there.
             if not fullscreen and self._authored_layout_allowed_by_settings():
                 self._set_quick_authored_layout_enabled(True)
             self._refresh_all_quick_context_menus()
             self.visualizer_edit_frame.refresh()
-            _takeover_edit_exited(self, saved=False)
+            takeover_edit_exited(self, saved=False)
             if fullscreen:
                 # The overlays return to the committed value (the pre-Edit geometry, exactly).
                 self._publish_expanded_overlays()
@@ -2648,7 +2335,7 @@ class DisplayManager(QObject):
 
     def _layout_slots_refused(self) -> bool:
         """Fullscreen Edit: a slot is the ordinary layout, which it does not edit (both owners below say so)."""
-        return _fullscreen_edit_open(self)
+        return fullscreen_edit_open(self)
 
     def _layout_picture_unit(self, pressed: QuickDisplayUnit | None) -> QuickDisplayUnit | None:
         """The display a slot's picture shows: the one with the most cards of the layout (the Visualizer is one), and
@@ -2664,7 +2351,7 @@ class DisplayManager(QObject):
         fades = self.renewal_fades
         return bool(self.startup_reveal.is_complete and not fades.is_fading_out and not fades.is_revealing
                     and not self._widget_work_held() and self.paused_overlay.opacity <= 0.0
-                    and not self._quick_custom_layout_owner.is_active and not _takeover_blocks_layout(self)
+                    and not self._quick_custom_layout_owner.is_active and not takeover_blocks_layout(self)
                     and not unit.runtime.scene_controller.ordinary_widgets_covered
                     and not unit.runtime.context_menu_model.menuVisible)
 
@@ -2674,7 +2361,7 @@ class DisplayManager(QObject):
         settings = self.settings_manager
         if settings is None:
             return False
-        if _fullscreen_edit_open(self):
+        if fullscreen_edit_open(self):
             # A slot holds the ordinary layout, which Fullscreen Edit does not edit (and its Save would save the
             # overlays' draft implicitly).
             logger.info("[LAYOUT_SLOT] Slot save refused during Fullscreen Edit: %s", slot_id)
@@ -2709,7 +2396,7 @@ class DisplayManager(QObject):
             return False
         finally:
             if custom_save_completed:
-                _keep_visualizer_awake_for_edit(self)
+                keep_visualizer_awake_for_edit(self)
                 topology_reason = (
                     self._quick_custom_layout_owner.take_deferred_topology_reconciliation()
                 )
@@ -2726,7 +2413,7 @@ class DisplayManager(QObject):
         settings = self.settings_manager
         if settings is None:
             return False
-        if _fullscreen_edit_open(self):
+        if fullscreen_edit_open(self):
             # A slot load renews the widgets and would discard Fullscreen Edit's draft implicitly.
             logger.info("[LAYOUT_SLOT] Slot load refused during Fullscreen Edit: %s", slot_id)
             return False
@@ -2746,7 +2433,7 @@ class DisplayManager(QObject):
             # they have faded out; the renewal's geometry stage derives the mode (authored or CUSTOM) from the slot.
             if self._quick_custom_layout_owner.is_active:
                 # At once, also while the Visualizer wakes: a Cancel done later would put the old places back.
-                self.cancel_custom_layout_session(closing=_visualizer_waking(self))
+                self.cancel_custom_layout_session(closing=visualizer_waking(self))
             settings.set_widgets_map(widgets_map, emit_change=False)
             settings.save()
             logger.info("[LAYOUT_SLOT] Loaded Quick layout slot %s", slot_id)
@@ -2854,7 +2541,7 @@ class DisplayManager(QObject):
             return 0
         if not on:
             self._close_edit_for_pause("displays off")       # before the park, as a pause's
-        self._project_hover_edit_held()
+        self.hover_edit_glyphs.refresh_held()
         changed = 0
         for unit in tuple(self.displays):
             if not isinstance(unit, QuickDisplayUnit) or unit.is_retired:
@@ -3008,16 +2695,6 @@ class DisplayManager(QObject):
             except Exception:
                 logger.debug("[PAUSE] Overlay glyph hold failed screen=%s", unit.screen_index, exc_info=True)
 
-    def _project_hover_edit_held(self) -> None:
-        """Edit refused (paused, or the displays off) fades the hover Edit glyphs out on every display (each
-        opens Edit, so a click there did nothing). Each controller writes only a change."""
-        held = self._layout_edit_refused()
-        for unit in self._live_quick_units():
-            try:
-                unit.runtime.scene_controller.set_hover_edit_held(held)
-            except Exception:
-                logger.debug("[PAUSE] Hover Edit glyph hold failed screen=%s", unit.screen_index, exc_info=True)
-
     def _route_space(self, display: object) -> None:
         """Space (design decision 11): while a user or AUTO-PAUSE reason holds it resumes through the one owner call and
         is consumed; otherwise it is media Play/Pause. It never starts a pause and never clears Settings' pause."""
@@ -3052,7 +2729,7 @@ class DisplayManager(QObject):
         overlay = self.paused_overlay
         overlay.project_click(self._paused_click_resumes())     # every reason change, edge or not (Settings opened during a user pause)
         self._project_overlay_controls_held()
-        self._project_hover_edit_held()
+        self.hover_edit_glyphs.refresh_held()
         power = (state.display_power_on, state.display_power_generation)
         if previous is None and not state.display_power_on or previous is not None and power != (
                 previous.display_power_on, previous.display_power_generation):
@@ -3528,7 +3205,7 @@ class DisplayManager(QObject):
     # ------------------------------------------------------------- Expanded Visualizer (plan 01 M2)
 
     def _expanded_display(self, *, create: bool) -> Any | None:
-        coordinator = _takeover_coordinator(self)
+        coordinator = takeover_coordinator(self)
         if coordinator is not None or not create or self._retired:
             return coordinator
         from widgets.spotify_visualizer.expanded_display_coordinator import (
@@ -3651,7 +3328,7 @@ class DisplayManager(QObject):
             return False
         left, right = self._expand_glyph_neighbours(unit)
         target = left if int(side) < 0 else right
-        coordinator = _takeover_coordinator(self)
+        coordinator = takeover_coordinator(self)
         if coordinator is None or target is None:
             return False
         return coordinator.expand_on_display(unit, target)
@@ -3680,7 +3357,7 @@ class DisplayManager(QObject):
         owner = self._quick_visualizer_owner
         if owner is None or owner.is_retired:
             return
-        coordinator = _takeover_coordinator(self)
+        coordinator = takeover_coordinator(self)
         if coordinator is None:
             if not (self._expanded_display_mode_capable(owner.controller.mode_id)
                     or self._expanded_display_requested()):
@@ -3829,7 +3506,7 @@ class DisplayManager(QObject):
         state = unit.runtime.input_controller.input_state
         if not state.admission_open or state.context_menu_active:
             return False
-        coordinator = _takeover_coordinator(self)
+        coordinator = takeover_coordinator(self)
         return False if coordinator is None else coordinator.glyph_pressed(unit, bool(expand))
 
     def _toggle_quick_visualizer_expansion_from_key(self, source: QuickDisplayUnit) -> bool:
@@ -3915,14 +3592,14 @@ class DisplayManager(QObject):
         """The Media card whose state the full-display Now Playing on *unit* shows; without a card it shows nothing.
         Whether music plays the Visualizer hears itself (``follow_playback``)."""
 
-        if _takeover_coordinator(self) is not None:
+        if takeover_coordinator(self) is not None:
             self._publish_expanded_overlay_stats()      # that card comes and goes at the same edges
         model = self._resolve_quick_visualizer_media_model(unit)
         if model is None:
             self._release_now_playing_media()
             return
         self._quick_visualizer_media_model = model
-        if _takeover_coordinator(self) is not None:
+        if takeover_coordinator(self) is not None:
             self._publish_expanded_overlay_media(model)
 
     def _release_now_playing_media(self) -> None:
@@ -4008,11 +3685,11 @@ class DisplayManager(QObject):
     def _transfer_quick_visualizer_unit(self, target: QuickDisplayUnit) -> bool:
         """Move the single visualizer to ``target`` through the host binding's transaction."""
 
-        coordinator = _takeover_coordinator(self)
+        coordinator = takeover_coordinator(self)
         # The takeover's own transfer (a display glyph, plan 1B.12) is the one move admitted while layout waits: it
         # runs inside the reducer's transfer transaction, so it is not reported back to it.
         own = coordinator is not None and coordinator.transfer_in_flight
-        if _takeover_blocks_layout(self) and not own:
+        if takeover_blocks_layout(self) and not own:
             raise RuntimeError("visualizer display transfer refused while the view is display-wide")
         moved = _visualizer_host_binding(self).transfer(target)
         if moved and coordinator is not None:
@@ -4300,7 +3977,7 @@ class DisplayManager(QObject):
             if self._pause_state.paused:
                 display.runtime.scene_controller.set_paused_shield(True)
             self.displays.append(display)
-            self._refresh_quick_visualizer_transfer_glyphs()
+            self.hover_edit_glyphs.refresh_arrows()
             logger.info("Quick display unit created for screen %d" % screen_index)
             if show_immediately:
                 self._show_display_widget(display)
@@ -4853,7 +4530,7 @@ class DisplayManager(QObject):
         if self._retired:
             return
         self.transition_warmup.cancel()
-        coordinator = _takeover_coordinator(self)
+        coordinator = takeover_coordinator(self)
         if coordinator is not None:
             coordinator.retire()
         self._retired = True

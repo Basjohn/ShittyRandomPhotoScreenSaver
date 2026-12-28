@@ -14,6 +14,7 @@ from typing import Any
 
 from core.authored_clock import authored_now
 from core.settings.visualizer_mode_registry import get_visualizer_geometry_kind, get_visualizer_mode_descriptor
+from engine.edit_state import edit_holds_visualizer
 
 #: Its frame needs the picture's own input: the bars, not only the settings.
 _SPECTRUM = "extruded_spectrum"
@@ -70,7 +71,7 @@ class VisualizerEditFrame:
             return                                  # sound without a picture: the first picture is still to come
         controller, scene = owner.controller, unit.runtime.scene_controller
         mode_id = controller.mode_id
-        if not manager.edit_holds_visualizer() or get_visualizer_geometry_kind(mode_id) != "freeform_3d":
+        if not edit_holds_visualizer(manager) or get_visualizer_geometry_kind(mode_id) != "freeform_3d":
             owner.set_edit_orbit_publication_callback(None)
             self._last = None
             scene.set_visualizer_edit_content_envelope(None)

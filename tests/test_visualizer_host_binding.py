@@ -429,7 +429,7 @@ def test_display_manager_routes_through_the_binding_with_one_owner(constructed) 
         settings_manager=None, participants_provider=lambda: (), visualizer_provider=lambda: (None, None),
         reload_request=lambda _kind: None)
     manager._refresh_all_quick_context_menus = lambda: None
-    manager._refresh_quick_visualizer_transfer_glyphs = lambda: None
+    manager.hover_edit_glyphs.refresh_arrows = lambda: None
     manager.visualizer_view.can_orbit = lambda: False
     manager.visualizer_view.admit_input = lambda *_args, **_kwargs: None
 
@@ -460,7 +460,7 @@ def test_an_owner_built_during_a_settings_session_starts_parked_and_the_close_re
         settings_manager=None, participants_provider=lambda: (), visualizer_provider=lambda: (None, None),
         reload_request=lambda _kind: None)
     manager._refresh_all_quick_context_menus = lambda: None
-    manager._refresh_quick_visualizer_transfer_glyphs = lambda: None
+    manager.hover_edit_glyphs.refresh_arrows = lambda: None
     manager.visualizer_view.can_orbit = lambda: False
     manager.visualizer_view.admit_input = lambda *_args, **_kwargs: None
 

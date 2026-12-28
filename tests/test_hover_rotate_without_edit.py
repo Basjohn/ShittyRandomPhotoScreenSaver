@@ -15,7 +15,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from engine.display_manager import DisplayManager
 from tests._display_manager_doubles import bare_display_manager, display_runtime_double, display_unit_double
 
 pytestmark = pytest.mark.qt
@@ -157,7 +156,7 @@ class _Stack:
         return normalize_content_rotation_by_mode(entry.size_payload.get("content_rotation_quarters_by_mode"))
 
     def rotate(self) -> bool:
-        return DisplayManager._route_hover_edit_glyph(self.manager, self.unit, "rotate", "spotify_visualizer")
+        return self.manager.hover_edit_glyphs.press(self.unit, "rotate", "spotify_visualizer")
 
     def close(self) -> None:
         if self.edit.is_active:
@@ -269,5 +268,5 @@ def test_restore_size_and_child_lock_still_enter_edit(action, widget_id, expecte
     with their action as its draft; only Rotate commits without Edit. Pinned so a later change cannot take them out
     of Edit by accident."""
     manager, source, calls = _manager_for_edit_entry(widget_id)
-    assert DisplayManager._route_hover_edit_glyph(manager, source, action, widget_id)
+    assert manager.hover_edit_glyphs.press(source, action, widget_id)
     assert calls == ["start", expected]               # Edit opened, the action ran, and nothing saved or cancelled
