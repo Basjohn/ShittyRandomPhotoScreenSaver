@@ -9,7 +9,10 @@ list are read from the registry and the warm-up's own list, never pinned.
 """
 from __future__ import annotations
 
+import subprocess
+import sys
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
@@ -20,6 +23,8 @@ from core.settings.default_contract import require_canonical_default
 from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_mode_registry import build_visualizer_mode_activation, iter_visualizer_mode_descriptors
 from core.settings.stored_values import thaw
+
+ROOT = Path(__file__).resolve().parents[1]
 
 pytestmark = pytest.mark.qt
 
@@ -80,6 +85,27 @@ def test_settings_idle_imports_the_first_studio_open_and_its_mode(manager, monke
     assert set(warm_up.STUDIO_OPEN_MODULES) <= set(imported)
     assert adapter_module in imported, "the stored mode's adapter module is imported at idle"
     _destroy(dialog)
+
+
+def test_no_step_brings_many_modules_at_once():
+    """A step holds the window as long as its imports take: 36 of ours in one, and 112 of others, took a quarter of a second. Counted in a
+    process of its own, as Settings alone starts. A package of others' (numpy) comes whole."""
+    script = """
+import importlib, sys
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+import ui.settings_dialog
+from ui.studio.warm_up import STUDIO_OPEN_MODULES
+ours = lambda: {name for name in sys.modules if name.partition(".")[0] in ("core", "engine", "rendering", "ui", "utils", "widgets")}
+for name in STUDIO_OPEN_MODULES:
+    before = ours()
+    importlib.import_module(name)
+    print(len(ours() - before), name)
+"""
+    run = subprocess.run([sys.executable, "-c", script], cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert run.returncode == 0, run.stderr[-2000:]
+    brought = {name: int(count) for count, name in (line.split() for line in run.stdout.splitlines() if line[:1].isdigit())}
+    assert brought and max(brought.values()) <= 24, sorted(brought.items(), key=lambda row: -row[1])[:5]
 
 
 def test_settings_idle_derives_the_studio_theme_the_open_reads(manager, monkeypatch):

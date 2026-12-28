@@ -104,6 +104,8 @@ Name: "{commonappdata}\SRPSS\helper_signals"; Permissions: users-modify
 ; Clean it on upgrade so retired frozen dependencies (WebEngine/pytz/etc.) cannot
 ; survive merely because a prior onefile payload had already extracted them.
 Type: filesandordirs; Name: "{localappdata}\SRPSS\onefile"
+; Compiled OpenGL programs of versions up to 5.1: nothing of ours compiles one any more.
+Type: filesandordirs; Name: "{localappdata}\SRPSS\gl_program_cache"
 
 ; 5.0.0 migration-reset task. Delete the user's settings: the older one-file profile and the v3 owner files with
 ; their commit record (a v3 set left behind would keep the profile); caches, credentials, themes, presets, and other
