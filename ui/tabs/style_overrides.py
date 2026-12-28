@@ -193,7 +193,7 @@ class StyleOverrides(QGroupBox):
         return swatch
 
     def _material(self, label: str, key: str, tip: str) -> StyledComboBox:
-        from rendering.quick.widgets.surface_material import INHERIT, SURFACE_MATERIAL_LABELS, SURFACE_MATERIALS, THEME
+        from core.settings.surface_materials import INHERIT, SURFACE_MATERIAL_LABELS, SURFACE_MATERIALS, THEME
 
         combo = self.materials[key] = StyledComboBox()
         combo.addItem(SURFACE_MATERIAL_LABELS[THEME], THEME if key == "surface_material" else INHERIT)
@@ -278,9 +278,9 @@ class StyleOverrides(QGroupBox):
     # What is stored -------------------------------------------------------------------------------------------------------
 
     def load_from_settings(self) -> None:
+        from core.settings.surface_materials import NORMAL, THEME, normalize_surface_material
         from rendering.quick.widgets.surface_material import (
-            NORMAL, THEME, normalize_surface_material, resolve_border_surface_mode, resolve_header_surface_mode,
-            resolve_media_controls_surface_mode,
+            resolve_border_surface_mode, resolve_header_surface_mode, resolve_media_controls_surface_mode,
         )
 
         widgets = self._settings.get("widgets")

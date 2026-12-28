@@ -71,10 +71,7 @@ def widget_theme_from_payload(payload: Any) -> WidgetThemeSpec:
     roles = {}
     surface_material = obj.get("surface_material")
     if surface_material is not None:
-        from rendering.quick.widgets.surface_material import (
-            SURFACE_MATERIALS,
-            normalize_surface_material,
-        )
+        from core.settings.surface_materials import SURFACE_MATERIALS, normalize_surface_material
 
         if not isinstance(surface_material, str) or normalize_surface_material(surface_material) is None:
             raise WidgetThemeFileError(

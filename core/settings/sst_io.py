@@ -32,6 +32,7 @@ from core.settings.disk_owner import run_file_action
 from core.settings.older_theme_input_compat import (
     OLDER_SETTINGS_KEYS, OLDER_WIDGET_ROOT, waiting_themes, with_waiting_themes,
 )
+from core.settings.retired_widget_leaves import drop_retired_widget_leaves
 from core.settings.steam_switch_input_compat import bridge_steam_switch
 from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
 from core.settings.transition_retired import strip_retired_transition_settings
@@ -603,8 +604,8 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
                     section.setdefault(leaf, value)     # own copy: folded holds a dict() copy of every widget section
                 else:
                     folded[key] = value
-        widgets = normalized["widgets"] = migrate_layout_slots_to_one_switch(
-            bridge_steam_switch(folded, a_file=True)[0])
+        widgets = normalized["widgets"] = drop_retired_widget_leaves(migrate_layout_slots_to_one_switch(
+            bridge_steam_switch(folded, a_file=True)[0]))[0]
     if isinstance(widgets, Mapping) and isinstance(widgets.get("spotify_visualizer"), Mapping):
         section = name_unnamed_custom_choices(migrate_visualizer_section(widgets["spotify_visualizer"]),
                                               normalized.get("visualizer_custom_presets"))

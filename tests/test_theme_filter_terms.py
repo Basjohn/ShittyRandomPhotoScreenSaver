@@ -7,7 +7,7 @@ from dataclasses import replace
 import pytest
 
 from ui.appearance_projection import appearance_from_projections
-from rendering.quick.widgets.surface_material import SURFACE_MATERIAL_LABELS, SURFACE_MATERIALS
+from core.settings.surface_materials import SURFACE_MATERIAL_LABELS, SURFACE_MATERIALS
 from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, NATIVE_BACKDROP_MODES, NativeBackdropStyle, Rgba
 from ui.theme_semantics import (_HUE_FAMILY_BOUNDS, GREY_FAMILY, THEME_COLOUR_FAMILIES, THEME_TONES,
                                 colour_family, filter_words, theme_filter_terms, theme_matches_filter)

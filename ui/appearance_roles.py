@@ -148,7 +148,7 @@ def admit_role_value(role: AppearanceRole, value: Any) -> Any:
                 raise ValueError("must be one radius or four (top left, top right, bottom right, bottom left)")
             return tuple(_number(radius, role.low, role.high) for radius in value)
         return _corners(_number(value, role.low, role.high))
-    from rendering.quick.widgets.surface_material import SURFACE_MATERIALS
+    from core.settings.surface_materials import SURFACE_MATERIALS
 
     allowed = (*SURFACE_MATERIALS, INHERIT_MATERIAL) if role.default == INHERIT_MATERIAL else SURFACE_MATERIALS
     if not isinstance(value, str) or value not in allowed:

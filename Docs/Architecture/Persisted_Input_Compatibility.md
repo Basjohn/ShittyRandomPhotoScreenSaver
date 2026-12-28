@@ -93,6 +93,14 @@ without the safe path below.
   in line: with the switch off in it, loading it here shows no Steam card. *Blocked:* dropping the marker from the page
   save (the next load would undo the user's "off"). Whether a card is on is
   `capability_activation.is_widget_switched_on`, for every reader. Tests: `tests/test_steam_switch.py`.
+- **Eight widget settings nothing read are dropped (28 Dec 2026).** `clock.shared_tick`, `system_stats.metric_capacity`
+  and `.preferred_height`, `friend_pulse.preferred_height`, and both `preferred_*` of `achievement_pulse` and
+  `abandonment_issues` (`core/settings/retired_widget_leaves.py`, called by
+  `SettingsManager._drop_retired_widget_leaves` and, for an SST, by `sst_io.normalize_sst_snapshot`), from the cards of
+  now and from every stored layout. No value is carried over: none ever reached a card. An older build beside this one
+  writes its defaults back, and the next load here drops them again. *Blocked:* dropping them from the cards alone (a
+  stored layout would put them back in the middle of a session, and closing Settings would rebuild the displays for a
+  setting nobody reads). Tests: `tests/test_retired_widget_leaves.py`.
 - **Two themes become one (bridge, 22 Dec 2026, `[~]`).** `ui.settings_theme_selection`, `ui.theme_favourites` and the
   `widget_theme` root (`selected_id`, `keep_synced`, `custom`) are replaced by the `appearance` root. A profile that has
   an older key (`core/settings/older_theme_input_compat.py`) and no `appearance` root is converted once, in the

@@ -582,9 +582,6 @@ def test_widget_preview_and_custom_position_repair_use_canonical_sections() -> N
 
     assert "fallback_position" not in descriptors
     assert "field.fallback" not in descriptors
-    assert "_canonical_preview_value" in descriptors
-    assert "resolver(widget_id, field.canonical_key or field.key)" in descriptors
-    assert 'canonical_key="show_timezone"' in descriptors
 
     # Previously this registry duplicated positions such as Top Left/Bottom
     # Right for Custom-slot recovery; current profile canonical state owns them.

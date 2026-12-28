@@ -13,12 +13,9 @@ from rendering.quick.widgets.achievement_pulse import (
     AchievementPulsePresentationConfig,
     AchievementPulsePresentationStyle,
 )
+from core.settings.surface_materials import INHERIT, SURFACE_MATERIALS
 from rendering.quick.widgets.surface_material import (
-    INHERIT,
-    SURFACE_MATERIALS,
-    resolve_achievement_pulse_child_surface_modes,
-    resolve_surface_material,
-    with_surface_material,
+    resolve_achievement_pulse_child_surface_modes, resolve_surface_material, with_surface_material,
 )
 from rendering.quick.widgets.theme_projection import with_borderless
 from rendering.widget_descriptors import collect_widget_section_save_result

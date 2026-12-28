@@ -115,7 +115,7 @@ def theme_filter_terms(theme) -> ThemeFilterTerms:
 
     Pure: authored role maps only (no active-theme or opacity state), so imported and user themes are covered.
     """
-    from rendering.quick.widgets.surface_material import NORMAL, SURFACE_MATERIAL_LABELS
+    from core.settings.surface_materials import NORMAL, SURFACE_MATERIAL_LABELS
 
     window, cards = theme.settings.colors, theme.widgets.colors
     surfaces = (window["panel.group.surface"], cards["card.background"])

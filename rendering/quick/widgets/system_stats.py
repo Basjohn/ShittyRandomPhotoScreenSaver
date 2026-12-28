@@ -15,6 +15,7 @@ from PySide6.QtCore import QObject, Property, Signal
 from PySide6.QtGui import QColor
 
 from core.settings.default_contract import require_canonical_default
+from core.settings.widget_settings import SYSTEM_STATS
 from core.settings.shadow_direction import (
     resolve_directional_extensions,
     resolve_signed_offset,
@@ -33,7 +34,7 @@ from .host import (
 )
 from .logos import SYSTEM_STATS_ICON
 from .card_scaffold import CustomChildren, RetainedCard, custom_child_geometry
-from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
+from .card_values import with_alpha
 from .theme_projection import (
     drawn_card_corners,
     resolve_soft_text_shadow,
@@ -84,95 +85,55 @@ class SystemStatsPresentationConfig:
     show_uptime: bool
     show_network: bool
     show_gpu: bool
-    metric_capacity: int
     authored_width: int
 
     @classmethod
     def from_widgets_mapping(
         cls, widgets: Mapping[str, object]
     ) -> "SystemStatsPresentationConfig":
-        values = widgets.get("system_stats", {}) if isinstance(widgets, Mapping) else {}
-        merged = dict(_DEFAULTS)
-        if isinstance(values, Mapping):
-            merged.update(values)
+        stored = widgets.get("system_stats") if isinstance(widgets, Mapping) else None
+        stored = stored if isinstance(stored, Mapping) else {}
+        values = SYSTEM_STATS.read(widgets if isinstance(widgets, Mapping) else {})
+
+        def colour(key: str) -> tuple[int, int, int, int]:
+            return tuple(values[key])
+
         config = cls(
-            font_family=str(merged.get("font_family") or _DEFAULTS["font_family"]),
-            font_size=bounded_int(
-                merged.get("font_size"), int(_DEFAULTS["font_size"]), 8, 96
-            ),
-            text_color=rgba(merged.get("color"), tuple(_DEFAULTS["color"])),
-            show_background=as_bool(
-                merged.get("show_background"), bool(_DEFAULTS["show_background"])
-            ),
-            background_color=rgba(merged.get("bg_color"), tuple(_DEFAULTS["bg_color"])),
-            background_opacity=bounded_float(
-                merged.get("bg_opacity"),
-                float(_DEFAULTS["bg_opacity"]),
-                0.0,
-                1.0,
-            ),
-            border_color=rgba(
-                merged.get("border_color"), tuple(_DEFAULTS["border_color"])
-            ),
-            border_opacity=bounded_float(
-                merged.get("border_opacity"),
-                float(_DEFAULTS["border_opacity"]),
-                0.0,
-                1.0,
-            ),
-            header_fill_color=rgba(
-                merged.get("header_fill_color"),
-                tuple(_DEFAULTS["header_fill_color"]),
-            ),
-            header_border_color=rgba(
-                merged.get("header_border_color"),
-                tuple(_DEFAULTS["header_border_color"]),
-            ),
-            header_text_color=rgba(
-                merged.get("header_text_color"),
-                tuple(_DEFAULTS["header_text_color"]),
-            ),
-            cpu_accent_color=rgba(
-                merged.get("cpu_accent_color"),
-                tuple(_DEFAULTS["cpu_accent_color"]),
-            ),
-            ram_accent_color=rgba(
-                merged.get("ram_accent_color"),
-                tuple(_DEFAULTS["ram_accent_color"]),
-            ),
+            font_family=values["font_family"],
+            font_size=values["font_size"],
+            text_color=colour("color"),
+            show_background=values["show_background"],
+            background_color=colour("bg_color"),
+            background_opacity=values["bg_opacity"],
+            border_color=colour("border_color"),
+            border_opacity=values["border_opacity"],
+            header_fill_color=colour("header_fill_color"),
+            header_border_color=colour("header_border_color"),
+            header_text_color=colour("header_text_color"),
+            cpu_accent_color=colour("cpu_accent_color"),
+            ram_accent_color=colour("ram_accent_color"),
             metric_border_color=(151, 187, 214, 128),
             track_color=(8, 14, 22, 176),
             tip_surface_color=(43, 43, 43, 255),
             tip_border_color=(154, 154, 154, 200),
             tip_text_color=(255, 255, 255, 255),
-            show_cpu=as_bool(merged.get("show_cpu"), bool(_DEFAULTS["show_cpu"])),
-            show_memory=as_bool(merged.get("show_memory"), bool(_DEFAULTS["show_memory"])),
-            show_uptime=as_bool(merged.get("show_uptime"), bool(_DEFAULTS["show_uptime"])),
-            show_network=as_bool(merged.get("show_network"), bool(_DEFAULTS["show_network"])),
-            show_gpu=as_bool(merged.get("show_gpu"), bool(_DEFAULTS["show_gpu"])),
-            metric_capacity=bounded_int(
-                merged.get("metric_capacity"),
-                int(_DEFAULTS["metric_capacity"]),
-                4,
-                4,
-            ),
-            authored_width=bounded_int(
-                merged.get("preferred_width"),
-                int(_DEFAULTS["preferred_width"]),
-                440,
-                900,
-            ),
+            show_cpu=values["show_cpu"],
+            show_memory=values["show_memory"],
+            show_uptime=values["show_uptime"],
+            show_network=values["show_network"],
+            show_gpu=values["show_gpu"],
+            authored_width=values["preferred_width"],
         )
         header_fill, header_border, header_text = resolve_header_colors(
             "system_stats",
-            values=values if isinstance(values, Mapping) else {},
+            values=stored,
             defaults=_DEFAULTS,
             fill=config.header_fill_color,
             border=config.header_border_color,
             text=config.header_text_color,
         )
         card_background, card_border = resolve_card_surface_colors(
-            values=values if isinstance(values, Mapping) else {},
+            values=stored,
             defaults=_DEFAULTS,
             background_color=config.background_color,
             background_opacity=config.background_opacity,
@@ -180,7 +141,7 @@ class SystemStatsPresentationConfig:
             border_opacity=config.border_opacity,
         )
         text_color = resolve_primary_text_color(
-            values=values if isinstance(values, Mapping) else {},
+            values=stored,
             defaults=_DEFAULTS,
             text_color=config.text_color,
         )
@@ -228,12 +189,10 @@ class SystemStatsPresentationConfig:
             track_color=track,
         )
 
-    @property
-    def authored_height(self) -> int:
-        """The height for up to ``metric_capacity`` rows; the card's QML adds ``EXTRA_ROW_HEIGHT`` for one more."""
-        return 110 + self.metric_capacity * 80
 
-
+#: The rows the card's own height is for; its QML adds ``EXTRA_ROW_HEIGHT`` for one more.
+METRIC_CAPACITY = 4
+AUTHORED_HEIGHT = 110 + METRIC_CAPACITY * 80
 #: The least logical height a card with a row can be given (the descriptor's ``content_extent_minimum_size``).
 LEAST_ROWS_HEIGHT = 190
 
@@ -243,7 +202,7 @@ def height_with_rows_again(widgets: Mapping[str, object], extent: tuple[float, f
     every other box. Only that card is lower than ``LEAST_ROWS_HEIGHT``, and no row fits into it."""
     config = SystemStatsPresentationConfig.from_widgets_mapping(widgets)
     chosen = any(getattr(config, f"show_{row}") for row in ROW_ORDER)
-    return float(config.authored_height) if chosen and round(extent[1]) < LEAST_ROWS_HEIGHT else None
+    return float(AUTHORED_HEIGHT) if chosen and round(extent[1]) < LEAST_ROWS_HEIGHT else None
 
 
 def saved_box_extent(widgets: Mapping[str, object], width: float, height: float) -> tuple[float, float]:
@@ -257,7 +216,7 @@ def saved_box_extent(widgets: Mapping[str, object], width: float, height: float)
     config = SystemStatsPresentationConfig.from_widgets_mapping(widgets)
     logical = config.authored_width * height / width
     rounding = logical * (1.0 / width + 1.0 / height)
-    for rows in (config.authored_height, config.authored_height + EXTRA_ROW_HEIGHT):
+    for rows in (AUTHORED_HEIGHT, AUTHORED_HEIGHT + EXTRA_ROW_HEIGHT):
         if abs(logical - rows) <= rounding:
             logical = float(rows)
     return float(config.authored_width), logical
@@ -832,16 +791,16 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     def authoredHeight(self) -> float:
         if self._content_extent is not None:
             return float(self._content_extent[1])
-        return float(self.config.authored_height)
+        return float(AUTHORED_HEIGHT)
 
     @Property(float, constant=True)
     def baseAuthoredHeight(self) -> float:
-        return float(self.config.authored_height)
+        return float(AUTHORED_HEIGHT)
 
     @Property(int, constant=True)
     def metricCapacity(self) -> int:
         """How many rows ``baseAuthoredHeight`` holds."""
-        return self.config.metric_capacity
+        return METRIC_CAPACITY
 
     @Property(float, constant=True)
     def extraRowHeight(self) -> float:

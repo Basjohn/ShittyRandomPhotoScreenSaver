@@ -121,15 +121,25 @@ below.
      From the spec come the page (`ui/tabs/spec_page.py`; the widget's own page file is gone), the values its card
      reads, the note while Edit owns its size, and what the close of Settings renews. A control stores its own key. The
      page is the old one to the pixel.
-  3. [ ] The other pages, one at a time: System Stats next, for it brings the kinds that every page has (buckets, ticks
-     in columns, the surface material, the stack's note); then Media, the small ones, Gmail and Steam last. Each deletes
-     its page file and its lines in `engine/settings_live_apply.py`. What the audit says they need of the spec, each
-     with the first page that has it: the surface material as a control (its shared row writes into a saver's result,
-     and a spec page has no saver, so it would show and store nothing); a row that another one hides or greys, and the
-     buckets (the page refuses both until then); colours, sliders in percent and with a decimal place, text and buttons
-     (refused, too); the stack's note told of a change; the margin's row; and more than one section on a page, as Clock,
-     Reddit, Steam and Feeds have. With the last one go `ui/tabs/page_values.py` and the loader and saver fields of
-     `WidgetSettingsSectionDescriptor`.
+  3. [ ] The other pages, one at a time.
+     - [x] System Stats (28 Dec, audited), the old page to the pixel. It brought what most pages have: headings that
+       fold (`Folded`), ticks in columns (`Checks`), the surface material, the line that says what the card runs into
+       (`Place(stacks=True)`), a switch that stays greyed while the widget is off (`WhileOff`). Eight stored settings of
+       five widgets that no card reads go with it, [by their own step at the
+       load](../Architecture/Persisted_Input_Compatibility.md).
+     - [ ] Then Media (its bar's surface gets its missing default with it), the small ones, Gmail and Steam last. Each
+       deletes its page file and its lines in `engine/settings_live_apply.py`. What they still need of the spec, each
+       with the first page that has it: a row that another one hides or greys; colours, sliders in percent and with a
+       decimal place, text and buttons (the page refuses them until then); the margin's row; more than one section on a
+       page, as Clock, Reddit, Steam and Feeds have. With the last one go `ui/tabs/page_values.py` and the loader and
+       saver fields of `WidgetSettingsSectionDescriptor`.
+     - **Media, by the audit of 28 Dec,** has all of these: colour swatches, and sliders in percent beside one; a number
+       with decimals; rows that hide or grey, in chains (bar on, then its shadow or glow); the margin's row; a tick
+       beside a number or a material. Its provider's parts are its own: a button, two notes, words that differ by
+       system, a volume switch greyed by what the player can do, and a stored player this system does not have, which is
+       kept and named, never shown as the default. `widgets_tab_media.py` also loads and saves the Visualizers page:
+       that moves out first. The surface material's list and its tooltip stand twice, in the spec and in the shared row,
+       until every page has moved.
   4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes
      `controls.py`'s.
 

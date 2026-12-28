@@ -223,7 +223,8 @@ def resolve_layout_slot_look(widgets: Mapping[str, Any], shadow_values: Mapping[
     from ui.widget_theme_active import get_active_widget_theme
 
     from .context_menu import project_quick_context_menu_palette, project_quick_context_menu_shadow
-    from .widgets.surface_material import NORMAL, resolve_border_surface_mode, resolve_global_surface_material, \
+    from core.settings.surface_materials import NORMAL
+    from .widgets.surface_material import resolve_border_surface_mode, resolve_global_surface_material, \
         surface_text_color
     from .widgets.theme_projection import drawn_borderless, drawn_card_border_width_px, drawn_card_corners, \
         drawn_opacity_adjust, resolve_rgba_role, theme_surface_mode

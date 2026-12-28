@@ -1168,7 +1168,7 @@ class QuickSceneController(QObject):
                                             guard: bool = True) -> bool:
         """Project the Context Menu's surface material (the Widget Theme baseline) and its legibility guard."""
 
-        from .widgets.surface_material import normalize_surface_material
+        from core.settings.surface_materials import normalize_surface_material
 
         root = self._scene_root
         if root is None or not self._readiness.admission_open:
@@ -1196,7 +1196,7 @@ class QuickSceneController(QObject):
     ) -> bool:
         """Project the Visualizer face and independently chosen frame material."""
 
-        from .widgets.surface_material import normalize_surface_material
+        from core.settings.surface_materials import normalize_surface_material
 
         if self._scene_root is None or not self._readiness.admission_open:
             return False

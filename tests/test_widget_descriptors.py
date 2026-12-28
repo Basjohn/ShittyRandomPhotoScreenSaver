@@ -877,7 +877,7 @@ def test_stack_preview_descriptors_capture_live_widgets_tab_preview_contract():
     assert {field.key for field in clock.fields} >= {
         "enabled",
         "display_mode",
-        "show_timezone_label",
+        "show_timezone",
         "show_day_of_week",
         "show_date",
         "calendar_layout",
@@ -932,7 +932,7 @@ def test_build_widget_stack_preview_config_reads_live_clock_controls(qt_app, set
 
         assert config["clock"]["enabled"] is True
         assert config["clock"]["display_mode"] == "analog"
-        assert config["clock"]["show_timezone_label"] is True
+        assert config["clock"]["show_timezone"] is True
         assert config["clock"]["show_day_of_week"] is True
         assert config["clock"]["show_date"] is True
         assert config["clock"]["calendar_layout"] == "two_lines"

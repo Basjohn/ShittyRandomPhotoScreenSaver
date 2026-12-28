@@ -115,8 +115,8 @@ def test_steam_defaults_include_shared_preferences_and_valid_cards() -> None:
         route = str(card["monitor"]).strip()
         assert route.upper() == "ALL" or (route.isdecimal() and int(route) > 0)
         assert isinstance(card["show_background"], bool)
-        assert int(card["preferred_width"]) >= 260
-        assert int(card["preferred_height"]) >= 120
+    assert int(widgets["steam_progress"]["preferred_width"]) >= 260
+    assert int(widgets["steam_progress"]["preferred_height"]) >= 120
     achievement = widgets["achievement_pulse"]
     assert isinstance(achievement["show_artwork"], bool)
     assert achievement["artwork_shape"] in {"wide", "square", "portrait"}

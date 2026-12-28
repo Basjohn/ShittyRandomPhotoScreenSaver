@@ -27,10 +27,8 @@ QML = ROOT / "rendering" / "quick" / "qml"
 def test_baseline_follows_the_theme_and_a_widget_value_beats_it() -> None:
     from dataclasses import replace
     from core.settings.default_contract import require_canonical_default
-    from rendering.quick.widgets.surface_material import (
-        SURFACE_MATERIALS, THEME, resolve_global_surface_material, resolve_surface_material,
-        normalize_surface_material,
-    )
+    from core.settings.surface_materials import SURFACE_MATERIALS, THEME, normalize_surface_material
+    from rendering.quick.widgets.surface_material import resolve_global_surface_material, resolve_surface_material
     from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME
 
     # Authored defaults may change; validate the domain rather than today's choice.
@@ -286,7 +284,8 @@ def test_text_runs_change_only_on_an_active_material() -> None:
 
 def test_per_family_row_round_trips_and_a_page_save_keeps_unbuilt_values(qt_app, settings_manager) -> None:
     from core.settings.default_contract import require_canonical_default
-    from rendering.quick.widgets.surface_material import INHERIT, normalize_surface_material, resolve_surface_material
+    from core.settings.surface_materials import INHERIT, normalize_surface_material
+    from rendering.quick.widgets.surface_material import resolve_surface_material
     from ui.tabs.widgets_tab import WidgetsTab
 
     # Every card family declares the key (a valid value or Inherit), so a page save keeps it.

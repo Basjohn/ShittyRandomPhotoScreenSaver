@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from core.settings.defaults import get_default_settings
 
 
@@ -212,6 +214,7 @@ def test_widget_stack_predictor_includes_presented_feed_cards_only():
     from ui.widget_stack_predictor import WidgetType, build_widget_estimates, get_position_status_for_widget
 
     settings = {
+        "family_activation": {"feeds": True},
         "feeds_custom_1": {"enabled": True, "feed_url": "https://example.test/rss",
                            "position": "Bottom Left", "preferred_width": 600, "preferred_height": 300},
         "feeds_custom_2": {"enabled": True, "feed_url": "", "position": "Bottom Left"},
@@ -231,6 +234,42 @@ def test_widget_stack_predictor_includes_presented_feed_cards_only():
     assert "Custom 1" in message
 
 
+@pytest.mark.parametrize("switched_off, gone", (("reddit", {"reddit"}), ("media", {"media", "spotify_visualizer"}),
+                                                ("visualizers", {"spotify_visualizer"})))
+def test_a_card_whose_family_is_switched_off_on_setup_is_no_obstacle(switched_off, gone):
+    """No card is made of it, though its own switch is still stored as on. The Visualizer goes with Media."""
+    from ui.widget_stack_predictor import build_widget_estimates
+
+    on = {name: {"enabled": True, "position": "Top Left"} for name in ("reddit", "media", "spotify_visualizer", "weather")}
+    families = dict.fromkeys(("reddit", "media", "visualizers", "weather"), True)
+
+    def counted(activation):
+        cards = build_widget_estimates({**on, "family_activation": activation}, defaults=_widget_defaults())
+        return {card.widget_type.value for card in cards} & set(on)
+
+    assert counted(families) == set(on)
+    assert counted({**families, switched_off: False}) == set(on) - gone
+
+
+@pytest.mark.parametrize("broken", (None, "large", [], {}, float("nan"), float("inf")))
+def test_a_size_that_is_no_number_counts_as_the_default_and_silences_nothing(broken):
+    from ui.widget_stack_predictor import WidgetType, build_widget_estimates, get_position_status_for_widget
+
+    defaults, sizes = _widget_defaults(), {}
+    for card in WidgetType:
+        for key in ("font_size", "artwork_size", "width", "preferred_width", "preferred_height", "limit", "calendar_font_size",
+                    "visible_row_capacity"):
+            if key in defaults[card.value]:
+                sizes.setdefault(card.value, {})[key] = broken
+    on = {card.value: {"enabled": True, "position": "Top Left", "monitor": "ALL"} for card in WidgetType} | {
+        "steam": {"enabled": True}}
+    whole = build_widget_estimates(on, defaults=defaults)
+    spoiled = {name: {**section, **sizes.get(name, {})} for name, section in on.items()}
+    assert build_widget_estimates(spoiled, defaults=defaults) == whole
+    assert {card.monitor for card in whole} == {"ALL"}         # where the default's display is a number, too
+    assert get_position_status_for_widget(spoiled, WidgetType.SYSTEM_STATS, "Top Left", "ALL", defaults=defaults)[1]
+
+
 def test_predicting_leaves_the_settings_and_the_defaults_as_they_were():
     """The estimates read both maps without copying them, so nothing on the way may write to either."""
     from copy import deepcopy
@@ -247,3 +286,40 @@ def test_predicting_leaves_the_settings_and_the_defaults_as_they_were():
     _, message = get_position_status_for_widget(settings, WidgetType.WEATHER, "Top Left", "ALL", defaults=defaults)
     assert message
     assert (settings, defaults) == before
+
+
+def test_the_line_on_a_page_counts_the_cards_of_pages_that_were_never_opened(qt_app, settings_manager) -> None:
+    """Settings builds a page when it is first opened: for the other cards what is stored counts, never their defaults;
+    where a page stands, what it says counts before it is stored."""
+    from core.settings.default_contract import require_canonical_default
+    from rendering.widget_descriptors import build_widget_stack_preview_config, get_widget_stack_preview_descriptors
+    from ui.tabs.widgets_tab import WidgetsTab
+
+    for descriptor in get_widget_stack_preview_descriptors():      # every key handed over is one the section stores
+        assert {field.key for field in descriptor.fields} <= set(require_canonical_default(f"widgets.{descriptor.widget_id}"))
+
+    for widget_id in ("weather", "gmail", "reddit"):
+        settings_manager.set(f"widgets.family_activation.{widget_id}", True)
+        settings_manager.set(f"widgets.{widget_id}.monitor", "1")
+        settings_manager.set(f"widgets.{widget_id}.position", "Top Center")
+    settings_manager.set("widgets.weather.enabled", True)
+    settings_manager.set("widgets.gmail.enabled", True)
+    settings_manager.set("widgets.reddit.enabled", False)
+    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "weather"})
+    try:
+        assert not hasattr(tab, "gmail_enabled")
+        line = tab.weather_stack_status
+        assert "Gmail" in line.text() and "Reddit" not in line.text()
+        settings_manager.set("widgets.gmail.position", "Bottom Left")
+        tab._update_stack_status()
+        assert "Gmail" not in line.text()
+
+        settings_manager.set("widgets.gmail.position", "Top Center")
+        tab.weather_position.setCurrentText("Bottom Right")       # said by the page, not stored yet
+        assert settings_manager.get("widgets.weather.position") == "Top Center"
+        preview = build_widget_stack_preview_config(tab)
+        assert preview["weather"]["position"] == "Bottom Right" and "Gmail" not in line.text()
+        assert settings_manager.get("widgets")["weather"]["position"] == "Top Center"      # reading changes nothing
+    finally:
+        tab.deleteLater()
+        qt_app.processEvents()

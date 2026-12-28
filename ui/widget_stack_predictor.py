@@ -14,9 +14,10 @@ from enum import Enum
 from typing import Any, Dict, List, Mapping, Tuple
 
 from core.logging.logger import get_logger
-from core.settings.capability_activation import is_widget_switched_on
+from core.settings.capability_activation import is_widget_family_effective, is_widget_switched_on
+from core.settings.controls import finite_number
 from core.settings.widget_capacity_policy import clamp_list_capacity
-from core.settings.widget_family_catalog import get_widget_member_label
+from core.settings.widget_family_catalog import get_family_id_for_widget, get_widget_member_label
 from widgets.spotify_visualizer.render_state import (
     CANONICAL_VISUALIZER_BASELINE_ASPECT_RATIO,
 )
@@ -371,14 +372,18 @@ def estimate_gmail_size(font_size: int, item_count: int, width: int = 600) -> Tu
     )
 
 
-def _system_stats_extra_height(section: Mapping[str, Any]) -> int:
-    """What the GPU's row adds to a System Stats card that shows every other row too."""
+def _system_stats_height(section: Mapping[str, Any]) -> int:
+    """The card's own height, and what the GPU's row adds where every other row is shown too."""
     from core import gpu_load
-    from rendering.quick.widgets.system_stats import EXTRA_ROW_HEIGHT
+    from rendering.quick.widgets.system_stats import AUTHORED_HEIGHT, EXTRA_ROW_HEIGHT
 
     rows = ("show_cpu", "show_memory", "show_uptime", "show_network", "show_gpu")
     full = all(bool(section[row]) for row in rows)
-    return EXTRA_ROW_HEIGHT if full and gpu_load.driver_present() else 0
+    return AUTHORED_HEIGHT + (EXTRA_ROW_HEIGHT if full and gpu_load.driver_present() else 0)
+
+
+#: About how large the two Steam cards stand that say their size themselves (by their artwork's shape and their fields).
+_STEAM_CARD_SIZES = {"achievement_pulse": (600, 334), "abandonment_issues": (600, 331)}
 
 
 def estimate_steam_card_size(font_size: int, width: int = 420, height: int = 180) -> Tuple[int, int]:
@@ -454,6 +459,11 @@ def _merge_section_defaults(
     return merged
 
 
+#: What the estimates count with. Not every number: a card's display is one, and may be stored as "ALL".
+_SIZES = ("font_size", "calendar_font_size", "artwork_size", "width", "preferred_width", "preferred_height", "limit",
+          "visible_row_capacity")
+
+
 def _resolved_widget_section(
     settings: Mapping[str, Any],
     defaults: Mapping[str, Any],
@@ -463,7 +473,12 @@ def _resolved_widget_section(
     if not isinstance(canonical, Mapping):
         raise KeyError(f"Canonical Widget defaults are missing widgets.{section}")
     current = settings.get(section) if isinstance(settings, Mapping) else None
-    return _merge_section_defaults(canonical, current if isinstance(current, Mapping) else None)
+    merged = _merge_section_defaults(canonical, current if isinstance(current, Mapping) else None)
+    for key in _SIZES:          # no number there: the default's, as on the card; it would silence every page's line
+        if key in canonical:
+            number = finite_number(merged[key])
+            merged[key] = canonical[key] if number is None else number
+    return merged
 
 
 def build_widget_estimates(
@@ -611,8 +626,7 @@ def build_widget_estimates(
         else:
             w, h = estimate_steam_card_size(
                 int(steam_card["font_size"]),
-                int(steam_card["preferred_width"]),
-                int(steam_card["preferred_height"]),
+                *_STEAM_CARD_SIZES.get(section) or (int(steam_card["preferred_width"]), int(steam_card["preferred_height"])),
             )
         estimates.append(WidgetEstimate(
             widget_type=widget_type,
@@ -631,7 +645,7 @@ def build_widget_estimates(
         w, h = estimate_steam_card_size(
             int(system_stats["font_size"]),
             int(system_stats["preferred_width"]),
-            int(system_stats["preferred_height"]) + _system_stats_extra_height(system_stats),
+            _system_stats_height(system_stats),
         )
         estimates.append(
             WidgetEstimate(
@@ -691,7 +705,10 @@ def build_widget_estimates(
             estimated_height=vis_height,
         ))
 
-    return estimates
+    # Of a family that is switched off on Setup no card is made, whatever the card's own switch says.
+    effective = {family: is_widget_family_effective(settings, family)
+                 for family in {get_family_id_for_widget(card.widget_type.value) for card in estimates}}
+    return [card for card in estimates if effective[get_family_id_for_widget(card.widget_type.value)]]
 
 
 def _get_widget_display_name(widget_type: WidgetType) -> str:

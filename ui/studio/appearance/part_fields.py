@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
-from rendering.quick.widgets.surface_material import SURFACE_MATERIAL_LABELS, SURFACE_MATERIALS
+from core.settings.surface_materials import SURFACE_MATERIAL_LABELS, SURFACE_MATERIALS
 from ui.appearance_roles import BIAS, CORNERS, FLAG, FRACTION, INHERIT_MATERIAL, LENGTH, MATERIAL, TONE
 from ui.settings_theme_spec import NATIVE_BACKDROP_MODES, TINTED_BACKDROP_MODES
 from ui.studio.appearance.draft import ROLES, split_key

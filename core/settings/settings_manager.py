@@ -183,6 +183,8 @@ class SettingsManager(QObject):
 
         self._migrate_steam_switch_before_defaults()
 
+        self._drop_retired_widget_leaves()
+
         self._convert_older_themes_before_defaults()
 
         # Every Visualizer migration runs here, at every load, *before* current defaults are merged: a default would
@@ -428,6 +430,22 @@ class SettingsManager(QObject):
             self._settings.setValue("widgets", bridged)
             self._settings.sync()
             self._clear_cache_locked()
+
+    def _drop_retired_widget_leaves(self) -> None:
+        """Take the stored widget leaves nothing reads any more out of the profile and its stored layouts, once."""
+
+        from core.settings.retired_widget_leaves import drop_retired_widget_leaves
+        with self._lock:
+            raw_widgets = self._settings.value("widgets", None)
+            if not isinstance(raw_widgets, Mapping):
+                return
+            kept, changed = drop_retired_widget_leaves(raw_widgets)
+            if not changed:
+                return
+            self._settings.setValue("widgets", kept)
+            self._settings.sync()
+            self._clear_cache_locked()
+        logger.info("Dropped the widget settings nothing reads any more")
 
     def _convert_older_themes_before_defaults(self) -> None:
         """Turn the older theme pair into the one Appearance Theme selection, and the user's older theme files into

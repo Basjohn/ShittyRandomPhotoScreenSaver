@@ -14,33 +14,7 @@ from dataclasses import replace
 
 from PySide6.QtGui import QColor
 
-NORMAL = "normal"
-INHERIT = "inherit"
-# The Style Overrides baseline's default: the active Widget Theme's material.
-THEME = "theme"
-# Canonical order: the Settings combo lists them so; Normal is the default.
-SURFACE_MATERIALS: tuple[str, ...] = ("normal", "acrylic", "glass", "frosted", "mica", "smoked")
-SURFACE_MATERIAL_LABELS: dict[str, str] = {
-    "theme": "Theme",
-    "normal": "Normal",
-    "acrylic": "Acrylic",
-    "glass": "Glass",
-    "frosted": "Frosted",
-    "mica": "Mica",
-    "smoked": "Smoked",
-}
-
-
-def normalize_surface_material(value: object, *, allow_inherit: bool = False,
-                               allow_theme: bool = False) -> str | None:
-    """The canonical material id for ``value`` (case-insensitive), or None if unknown."""
-
-    text = str(value or "").strip().lower()
-    if allow_inherit and text == INHERIT:
-        return INHERIT
-    if allow_theme and text == THEME:
-        return THEME
-    return text if text in SURFACE_MATERIALS else None
+from core.settings.surface_materials import INHERIT, NORMAL, SURFACE_MATERIALS, THEME, normalize_surface_material
 
 
 def theme_surface_material(theme=None) -> str:

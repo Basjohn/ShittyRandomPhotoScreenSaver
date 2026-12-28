@@ -388,7 +388,7 @@ def _widgets(lines: list[str]) -> None:
 
 
 def _materials(lines: list[str]) -> None:
-    from rendering.quick.widgets.surface_material import SURFACE_MATERIAL_LABELS
+    from core.settings.surface_materials import SURFACE_MATERIAL_LABELS
 
     lines += ["", "## Materials", "",
               "Card surface materials (`widgets.global.surface_material` and per-widget overrides): "

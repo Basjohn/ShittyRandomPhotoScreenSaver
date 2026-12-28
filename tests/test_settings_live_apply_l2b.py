@@ -560,7 +560,7 @@ def _global(**moved):
 
 
 def _chrome_moves():
-    from rendering.quick.widgets.surface_material import NORMAL, SURFACE_MATERIALS
+    from core.settings.surface_materials import NORMAL, SURFACE_MATERIALS
     material = next(m for m in SURFACE_MATERIALS if m not in {NORMAL, "inherit", "theme"})
     return {"surface_material": material, "widget_opacity_adjust": 0.2, "border_surface_mode": material,
             "header_surface_mode": material}
@@ -652,7 +652,7 @@ def test_every_family_of_a_global_apply_is_checked_before_the_first_is_touched(q
 @pytest.mark.qt
 def test_the_scene_chrome_entries_follow_the_new_snapshot(qt_app):
     """`DisplaysLook` over a real scene: the menu and Visualizer frame material follow."""
-    from rendering.quick.widgets.surface_material import SURFACE_MATERIALS, NORMAL
+    from core.settings.surface_materials import SURFACE_MATERIALS, NORMAL
     from tests.test_qtquick_family_binder import _make_runtime
     runtime, factory = _make_runtime(qt_app, 905)
     try:

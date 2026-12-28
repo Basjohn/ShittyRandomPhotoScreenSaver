@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from core.settings.widget_settings import SYSTEM_STATS
 from core.settings.defaults_snapshot_builder import build_defaults_snapshot
 
 import json
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,15 +24,8 @@ def test_system_stats_defaults_and_settings_expose_metric_selection() -> None:
         "show_network": True,
         "show_gpu": True,
     }.items() <= defaults.items()
-    settings = _text("ui/tabs/widgets_tab_system_stats.py")
-    for attr in (
-        "system_stats_show_cpu",
-        "system_stats_show_memory",
-        "system_stats_show_uptime",
-        "system_stats_show_network",
-        "system_stats_show_gpu",
-    ):
-        assert attr in settings
+    metrics = {"show_cpu", "show_memory", "show_uptime", "show_network", "show_gpu"}
+    assert metrics <= {control.key for control in SYSTEM_STATS.page_controls}
 
 
 def test_system_stats_uses_shared_content_extent_reflow_contract() -> None:
@@ -69,13 +65,24 @@ def test_widgets_nav_pills_reserve_full_label_width() -> None:
     assert "button.setMinimumWidth(max(70, label_width + 40))" in widgets_tab
 
 
-def test_system_stats_metric_selection_skips_disabled_source_reads() -> None:
-    source = _text("core/system_stats/source.py")
-    services = _text("rendering/widget_runtime_services.py")
-    assert "sample_cpu: bool = True" in source
-    assert 'else ("disabled", None)' in source
-    assert '"sample_network": selected("show_network")' in services
-    assert "WholeSystemCpuRamSource(**metric_selection)" in services
+@pytest.mark.parametrize("metric", ("cpu", "memory", "uptime", "network", "gpu"))
+def test_a_metric_that_is_off_is_not_read(metric) -> None:
+    """Each switch steers its own reading: with one on, that one is read and no other."""
+    from rendering.widget_runtime_services import get_runtime_service_spec
+
+    metrics = ("cpu", "memory", "uptime", "network", "gpu")
+    service = get_runtime_service_spec("system_stats").build("system_stats", {"system_stats": {
+        **{f"show_{name}": name == metric for name in metrics}, "sample_interval_seconds": 25}})
+    assert service._sample_interval_ms == 25_000
+    source = service._source_factory()
+    try:
+        assert [name for name in metrics if getattr(source, f"_sample_{name}")] == [metric]
+        sample = source.sample()
+        read = {"cpu": sample.cpu_status, "memory": sample.ram_status, "uptime": sample.uptime_status,
+                "network": sample.network_status, "gpu": sample.gpu_status}
+        assert {name for name, status in read.items() if status != "disabled"} == {metric}
+    finally:
+        source.close()
 
 
 def test_system_stats_metrics_are_one_editable_stack_with_authored_flipped_children() -> None:

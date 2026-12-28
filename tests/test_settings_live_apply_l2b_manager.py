@@ -131,7 +131,7 @@ def test_a_global_apply_over_a_bound_family_without_an_entry_is_refused_and_touc
 
 def test_the_card_chrome_follows_the_snapshot_on_every_live_display_and_a_refusing_scene_raises(
         two_displays, settings_manager, monkeypatch):
-    from rendering.quick.widgets.surface_material import NORMAL, SURFACE_MATERIALS
+    from core.settings.surface_materials import NORMAL, SURFACE_MATERIALS
     manager = two_displays
     material = next(m for m in SURFACE_MATERIALS if m not in {NORMAL, "inherit", "theme"})
     settings_manager.set("widgets.global.surface_material", material)

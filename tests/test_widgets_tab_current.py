@@ -1469,7 +1469,7 @@ def test_build_current_widgets_config_uses_live_clock_preview_fields(qt_app, set
 
         assert built["enabled"] is True
         assert built["display_mode"] == "analog"
-        assert built["show_timezone_label"] is True
+        assert built["show_timezone"] is True
         assert built["show_day_of_week"] is True
         assert built["show_date"] is True
         assert built["show_separator"] is True

@@ -3,10 +3,11 @@ card's reading and what the close of Settings renews all come from the one spec.
 from __future__ import annotations
 
 import pytest
+from PySide6.QtWidgets import QToolButton
 
 from core.settings.controls import Choice, Colour, FontFamily, Slider, Toggle
 from core.settings.default_contract import require_canonical_default
-from core.settings.widget_settings import PLACE_KEYS, WIDGET_SETTINGS
+from core.settings.widget_settings import PLACE_KEYS, SYSTEM_STATS, WIDGET_SETTINGS, Folded
 from rendering.widget_descriptors import (
     CUSTOM_POSITION_OPTION_LABEL, get_widget_family_descriptors, get_widget_position_option_labels,
 )
@@ -203,6 +204,26 @@ def test_a_page_that_went_with_its_family_owes_nothing_and_stands_anew(store):
         tab.deleteLater()
 
 
+FOLDS = [(spec, row) for spec in SPECS for row in spec.rows if isinstance(row, Folded)]
+
+
+@pytest.mark.parametrize("spec, fold", FOLDS, ids=[f"{spec.widget_id}.{fold.key}" for spec, fold in FOLDS])
+def test_an_open_heading_is_open_again_when_the_page_is_made_anew(store, spec, fold):
+    tab = WidgetsTab(store, lazy_sections=True, initial_view_state={"subtab_id": spec.widget_id})
+
+    def headings():
+        return {button.text(): button for button in _page(tab, spec)._rows.findChildren(QToolButton) if button.isCheckable()}
+
+    try:
+        assert not any(button.isChecked() for button in headings().values())
+        headings()[fold.title].click()
+        tab._retire_widget_section(spec.widget_id)
+        tab._build_lazy_subtab_content(tab._widget_section_index(spec.widget_id))
+        assert [title for title, button in headings().items() if button.isChecked()] == [fold.title]
+    finally:
+        tab.deleteLater()
+
+
 @pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.widget_id)
 def test_anything_a_file_can_hold_is_read_as_a_value_of_its_kind(spec):
     good = spec.read({})
@@ -214,7 +235,9 @@ def test_anything_a_file_can_hold_is_read_as_a_value_of_its_kind(spec):
             assert type(value) is type(good[key]), key
     for control in (*spec.page_controls, *spec.offpage):
         if isinstance(control, Slider):
-            for far, end in ((control.low - 1000, control.low), (control.high + 1000, control.high)):
+            low = control.low if control.admission_low is None else control.admission_low
+            high = control.high if control.admission_high is None else control.admission_high
+            for far, end in ((low - 1000, low), (high + 1000, high)):
                 assert spec.read({spec.widget_id: {control.key: far}})[control.key] == end
         elif isinstance(control, Colour):
             assert spec.read({spec.widget_id: {control.key: [300, -4, 7, 9]}})[control.key] == [255, 0, 7, 9]
@@ -234,5 +257,45 @@ def test_the_close_of_settings_renews_the_card_for_what_it_reads(spec):
     from engine.settings_live_apply import APPEARANCE_TABLE, FAMILY_PRESENCE, GEOMETRY, RENEWED_FAMILY_READ
 
     table = APPEARANCE_TABLE[f"widgets.{spec.widget_id}"]
-    groups = {key: RENEWED_FAMILY_READ for key in spec.read({})} | dict.fromkeys(PLACE_KEYS, GEOMETRY)
-    assert {key: table[key] for key in spec.keys} == groups | {spec.switch.key: FAMILY_PRESENCE}
+    others = {row.toggle.key for row in spec.while_off}                       # a switch that is not the card's own
+    groups = {key: RENEWED_FAMILY_READ for key in spec.read({}) if key not in others} | dict.fromkeys(PLACE_KEYS, GEOMETRY)
+    assert {key: table[key] for key in spec.keys if key not in others} == groups | {spec.switch.key: FAMILY_PRESENCE}
+    assert all(table[key] != RENEWED_FAMILY_READ for key in others)           # each has an owner that applies it
+
+
+def test_the_line_under_the_place_follows_the_page(tab, store):
+    """Each change on the page is said at once, the place and what makes the card higher alike."""
+    store.set("widgets.weather", {**store.get("widgets.weather"), "enabled": True, "position": "Top Left", "monitor": "ALL"})
+    tab.load_from_settings()                                # Weather's page stands here, so what it says counts
+    page, line = tab.system_stats_page, getattr(tab, SYSTEM_STATS.stack_status_attr)
+    page._fields["enabled"].show(True)
+    for place in ("Bottom Right", "Top Left", "Bottom Right"):
+        page._fields["position"].show(place)
+        assert ("Weather" in line.text()) is (place == "Top Left") and line.isHidden() is not bool(line.text())
+    said = []
+    tab._update_stack_status = lambda: said.append(True)
+    for control in page.spec.page_controls:
+        said.clear()
+        page._fields[control.key].show(_another(control, page._fields[control.key].said()))
+        assert said, control.key
+
+
+def test_the_line_under_the_place_counts_what_the_page_says_before_it_is_stored(tab, store, monkeypatch):
+    """System Stats' card is higher with all five rows than with four, where the GPU can be read."""
+    from rendering.quick.widgets.system_stats import AUTHORED_HEIGHT, EXTRA_ROW_HEIGHT
+    from rendering.widget_descriptors import build_widget_stack_preview_config
+    from ui.widget_stack_predictor import WidgetType, build_widget_estimates
+
+    monkeypatch.setattr("core.gpu_load.driver_present", lambda: True)
+
+    def height():
+        estimates = build_widget_estimates(build_widget_stack_preview_config(tab), defaults=tab._widget_defaults)
+        return next(card.estimated_height for card in estimates if card.widget_type is WidgetType.SYSTEM_STATS)
+
+    page = tab.system_stats_page
+    for control in page.spec.page_controls:
+        if control.key.startswith("show_") or control.key == "enabled":
+            page._fields[control.key].show(True)
+    assert height() == AUTHORED_HEIGHT + EXTRA_ROW_HEIGHT
+    page._fields["show_uptime"].show(False)
+    assert store.get("widgets.system_stats.show_uptime") is True and height() == AUTHORED_HEIGHT

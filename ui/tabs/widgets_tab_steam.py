@@ -65,11 +65,8 @@ from ui.tabs.shared_styles import (
     fit_group_layout,
     style_group_box,
 )
-from rendering.quick.widgets.surface_material import (
-    SURFACE_MATERIALS,
-    SURFACE_MATERIAL_LABELS,
-    normalize_pulse_child_surface_mode,
-)
+from core.settings.surface_materials import SURFACE_MATERIALS, SURFACE_MATERIAL_LABELS
+from rendering.quick.widgets.surface_material import normalize_pulse_child_surface_mode
 from ui.widgets import StyledComboBox, StyledFontComboBox
 from ui.widgets.outlined_button import OutlinedButton
 from ui.tabs.widget_card_rows import page_around
