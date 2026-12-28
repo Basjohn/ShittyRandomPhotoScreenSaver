@@ -266,8 +266,8 @@ read every v3 `main` as a one-file profile and set its Visualizer file aside).
   still holds carved leaves is read as is and both owners are owed, so the next flush moves them in one commit; where
   both files hold a leaf the terrain file wins. Accepted limit: a sculpt made in an older build after a newer one wrote
   the terrain file is lost at the next flush.
-- Switching Settings tabs writes `ui.last_tab_key` and `ui.last_tab_index` as one change set: one write, none when
-  neither changed.
+- Going from page to page in Settings writes nothing. Its close writes where it was (`ui.last_tab_key`,
+  `ui.last_tab_index`, `ui.tab_state`) as one change set: one write, none when nothing changed.
 
 ## Scoped camera saves and notice readers
 
