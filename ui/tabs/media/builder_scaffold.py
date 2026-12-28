@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
+from ui.layout_reading import LayoutReading
 from ui.tabs import shared_styles
 from ui.tabs.page_frame import CAST_ROOM
 
@@ -58,12 +59,8 @@ def build_mode_body(
     # existing direct child with this marker means a previous factory attempt
     # failed before it could be committed. Remove that stale presentation body
     # before trying again; authored settings/presets live outside the QWidget.
-    stale_bodies = []
-    for index in range(parent_layout.count()):
-        item = parent_layout.itemAt(index)
-        candidate = item.widget() if item is not None else None
-        if candidate is not None and candidate.objectName() == body_object_name:
-            stale_bodies.append(candidate)
+    stale_bodies = [body for body in LayoutReading().members(parent_layout)
+                    if isinstance(body, QWidget) and body.objectName() == body_object_name]
     for stale in stale_bodies:
         parent_layout.removeWidget(stale)
         stale.hide()

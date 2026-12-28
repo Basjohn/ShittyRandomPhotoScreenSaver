@@ -17,10 +17,11 @@ from collections.abc import Iterator
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QAbstractButton, QAbstractSlider, QAbstractSpinBox, QBoxLayout, QComboBox, QGridLayout, QLabel, QLayout, QLayoutItem,
-    QLineEdit, QScrollArea, QWidget,
+    QAbstractButton, QAbstractSlider, QAbstractSpinBox, QBoxLayout, QComboBox, QGridLayout, QLabel, QLayout, QLineEdit,
+    QScrollArea, QWidget,
 )
 
+from ui.layout_reading import LayoutReading, Member
 from ui.widgets.bucket_tree import BucketTreeBody
 from ui.widgets.continuous_border import BucketToggle
 
@@ -28,19 +29,19 @@ _FIELDS = (QAbstractSpinBox, QComboBox, QAbstractSlider, QLineEdit)
 _CALLED = "settingsCalledByItsLine"
 
 
-def _lines(layout: QLayout) -> Iterator[list[QLayoutItem]]:
-    """The items of ``layout``, line by line."""
-    items = [layout.itemAt(index) for index in range(layout.count())]
+def _lines(layout: QLayout, page: LayoutReading) -> Iterator[list[Member | None]]:
+    """What stands in ``layout``, line by line."""
+    members = page.members(layout)
     if isinstance(layout, QGridLayout):
-        rows: dict[int, list[tuple[int, QLayoutItem]]] = {}
-        for index, item in enumerate(items):
+        rows: dict[int, list[tuple[int, Member | None]]] = {}
+        for index, member in enumerate(members):
             row, column = layout.getItemPosition(index)[:2]
-            rows.setdefault(row, []).append((column, item))
-        yield from ([item for _column, item in sorted(rows[row], key=lambda at: at[0])] for row in sorted(rows))
+            rows.setdefault(row, []).append((column, member))
+        yield from ([member for _column, member in sorted(rows[row], key=lambda at: at[0])] for row in sorted(rows))
     elif isinstance(layout, QBoxLayout) and layout.direction() == QBoxLayout.Direction.LeftToRight:
-        yield items
+        yield members
     else:
-        yield from ([item] for item in items)
+        yield from ([member] for member in members)
 
 
 def _said_by(label: QLabel) -> str:
@@ -48,15 +49,15 @@ def _said_by(label: QLabel) -> str:
     return "" if "<" in text else text
 
 
-def _read(layout: QLayout, words: str, stops: list[QWidget]) -> tuple[str, bool]:
+def _read(layout: QLayout, words: str, stops: list[QWidget], page: LayoutReading) -> tuple[str, bool]:
     """Add the Tab stops of ``layout`` to ``stops`` and call its fields by their words. The words that hold after it, and
     whether something has them already."""
     taken = False
-    for number, line in enumerate(_lines(layout)):
+    for number, line in enumerate(_lines(layout, page)):
         if number and (taken or not words.endswith(":")):       # a label on a line of its own speaks for the next one
             words, taken = "", False
-        for item in line:
-            widget, inner = item.widget(), item.layout()
+        for member in line:
+            widget, inner = (member, None) if isinstance(member, QWidget) else (None, member)
             if isinstance(widget, QScrollArea):
                 widget = widget.widget()
             if isinstance(widget, QLabel):
@@ -74,7 +75,7 @@ def _read(layout: QLayout, words: str, stops: list[QWidget]) -> tuple[str, bool]
             else:
                 inner = inner if widget is None else widget.layout()
                 if inner is not None:
-                    words, below = _read(inner, words, stops)
+                    words, below = _read(inner, words, stops, page)
                     taken = taken or below
     return words, taken
 
@@ -96,10 +97,11 @@ def _start_of(scope: QWidget) -> tuple[QWidget | None, QWidget]:
 
 def follow_the_page(scopes: list[QWidget]) -> None:
     """Call the fields under ``scopes`` by their lines and let Tab follow the page, as the module says."""
+    page = LayoutReading()
     for header, start in dict.fromkeys(_start_of(scope) for scope in scopes):
         if (layout := start.layout()) is None:
             continue
         stops = [] if header is None else [header]
-        _read(layout, "", stops)
+        _read(layout, "", stops, page)
         for before, after in zip(stops, stops[1:]):
             QWidget.setTabOrder(before, after)

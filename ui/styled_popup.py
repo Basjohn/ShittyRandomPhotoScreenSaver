@@ -14,6 +14,7 @@ from PySide6.QtGui import QColor, QPalette, QPainter, QPen, QBrush, QLinearGradi
 
 from core.logging.logger import get_logger
 from core.threading.manager import ThreadManager
+from ui.layout_reading import LayoutReading
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.settings_theme_spec import SettingsThemeSpec
 from ui.widgets import control_shadow
@@ -531,7 +532,7 @@ class _ColorPickerDialog(QDialog):
         # The colours and the fields: their own box keeps some of that room already.
         fields = self._color_dialog.findChild(QSpinBox).parentWidget()      # held: its layout goes with the reference
         kept = fields.layout().contentsMargins().right()
-        whole.itemAt(0).layout().setContentsMargins(0, 0, max(0, room - kept), 0)
+        LayoutReading().members(whole)[0].setContentsMargins(0, 0, max(0, room - kept), 0)
         # Qt says "color" where the rest of SRPSS says "colour".
         for words in (*self._color_dialog.findChildren(QLabel), *self._color_dialog.findChildren(QPushButton)):
             words.setText(words.text().replace("olor", "olour"))

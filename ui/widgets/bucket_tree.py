@@ -10,8 +10,9 @@ from collections.abc import Iterator
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QGridLayout, QLabel, QLayout, QLayoutItem, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGridLayout, QLabel, QLayout, QSizePolicy, QVBoxLayout, QWidget
 
+from ui.layout_reading import LayoutReading, Member
 from ui.settings_theme_runtime import get_active_settings_theme
 
 
@@ -47,85 +48,76 @@ class RailLine(QWidget):
         painter.end()
 
 
-def _items(layout: QLayout) -> list[QLayoutItem]:
-    return [layout.itemAt(index) for index in range(layout.count())]
+def _shown(widget: QWidget, owner: QWidget, *, words: bool = False) -> bool:
+    """Whether ``widget`` counts on its row: visible, no child bucket's body, no explanatory text (unless ``words``) and no
+    empty label that only holds a place."""
+    return not (isinstance(widget, BucketTreeBody) or not widget.isVisibleTo(owner)
+                or (widget.property("settingsAnnotation") and not words)
+                or isinstance(widget, QLabel) and not widget.text() and widget.pixmap().isNull())
 
 
-def _first_visible_widget(items: list[QLayoutItem], owner: QWidget, *, words: bool = False) -> QWidget | None:
+def _first_visible_widget(row: list[Member | None], owner: QWidget, page: LayoutReading, *,
+                          words: bool = False) -> QWidget | None:
     """Find the leading visible label/control, without entering a child bucket (``words``: explanatory text counts)."""
-    for item in items:
-        widget = item.widget()
-        if widget is not None:
-            if (isinstance(widget, BucketTreeBody) or not widget.isVisibleTo(owner)
-                    or (widget.property("settingsAnnotation") and not words)):
+    for member in row:
+        inner = member
+        if isinstance(member, QWidget):
+            if not _shown(member, owner, words=words):
                 continue
-            if isinstance(widget, QLabel) and not widget.text() and widget.pixmap().isNull():
-                continue  # empty alignment placeholders are not visible controls
-            inner = widget.layout()
-            if inner is not None:
-                leading = _first_visible_widget(_items(inner), owner, words=words)
-                if leading is not None:
-                    return leading
-                continue
-            return widget
-        inner = item.layout()
+            inner = member.layout()
+            if inner is None:
+                return member
         if inner is not None:
-            leading = _first_visible_widget(_items(inner), owner, words=words)
+            leading = _first_visible_widget(page.members(inner), owner, page, words=words)
             if leading is not None:
                 return leading
     return None
 
 
-def _row_start(items: list[QLayoutItem], owner: QWidget) -> QWidget | None:
+def _row_start(row: list[Member | None], owner: QWidget, page: LayoutReading) -> QWidget | None:
     """Where one horizontal row begins, or None for a row that holds no control.
 
     A row's own label can carry a description style (Guided Setup's form rows, a status line before its button). It is
     still where the row begins: a rail that went on to the control ran straight through its words."""
-    if _first_visible_widget(items, owner) is None:
+    if _first_visible_widget(row, owner, page) is None:
         return None
-    return _first_visible_widget(items, owner, words=True)
+    return _first_visible_widget(row, owner, page, words=True)
 
 
-def _rows_of(layout: QLayout) -> Iterator[list[QLayoutItem]]:
+def _rows_of(layout: QLayout, page: LayoutReading) -> Iterator[list[Member | None]]:
     """The rows a layout shows: each row of a grid (check boxes in columns, a table), or the whole of any other. A grid
     row whose first place is empty has no start of its own at the rail."""
+    members = page.members(layout)
     if not isinstance(layout, QGridLayout):
-        yield _items(layout)
+        yield members
         return
-    for row in range(layout.rowCount()):
-        first = layout.itemAtPosition(row, 0)
-        if first is not None:
-            yield [first]
+    first: dict[int, Member | None] = {}
+    for index, member in enumerate(members):
+        row, column, rows, _columns = layout.getItemPosition(index)
+        if column == 0:
+            for at in range(row, row + rows):
+                first.setdefault(at, member)
+    yield from ([first[row]] for row in sorted(first))
 
 
-def _row_widgets(layout: QLayout, owner: QWidget) -> Iterator[QWidget]:
+def _row_widgets(layout: QLayout, owner: QWidget, page: LayoutReading) -> Iterator[QWidget]:
     """Unwrap vertical grouping hosts, but preserve horizontal form rows.
 
     Settings uses both bare layouts and transparent QWidgets to group rows.
     Neither creates a hierarchy level. Only a bucket body owns descendants.
     """
-    for index in range(layout.count()):
-        item = layout.itemAt(index)
-        widget = item.widget()
-        if widget is not None:
-            if (isinstance(widget, BucketTreeBody) or not widget.isVisibleTo(owner)
-                    or widget.property("settingsAnnotation")):
+    for member in page.members(layout):
+        inner = member
+        if isinstance(member, QWidget):
+            if not _shown(member, owner):
                 continue
-            if isinstance(widget, QLabel) and not widget.text() and widget.pixmap().isNull():
-                continue
-            inner = widget.layout()
-            if isinstance(inner, QVBoxLayout):
-                yield from _row_widgets(inner, owner)
-            elif inner is not None:
-                yield from filter(None, (_row_start(row, owner) for row in _rows_of(inner)))
-            else:
-                yield widget
-        else:
-            inner = item.layout()
-            if isinstance(inner, QVBoxLayout):
-                yield from _row_widgets(inner, owner)
-            elif inner is not None:
-                yield from filter(None, (_row_start(row, owner) for row in _rows_of(inner)))
+            inner = member.layout()
+            if inner is None:
+                yield member
+        if isinstance(inner, QVBoxLayout):
+            yield from _row_widgets(inner, owner, page)
+        elif inner is not None:
+            yield from filter(None, (_row_start(row, owner, page) for row in _rows_of(inner, page)))
 
 
 class BucketTreeBody(QWidget):
@@ -134,7 +126,7 @@ class BucketTreeBody(QWidget):
     Layout requests already own insertion, conditions and disclosure reflow.
     They also invalidate this decoration; no child observers, timers, retained
     endpoints or geometry writes are involved. Paint only visits this level's
-    layout items and the leading widget of each row, never descendant bodies.
+    layout and the leading widget of each row, never descendant bodies.
     """
 
     def event(self, event) -> bool:  # type: ignore[override]
@@ -149,7 +141,7 @@ class BucketTreeBody(QWidget):
         if layout is None:
             return ()
         anchors = []
-        for leading in _row_widgets(layout, self):
+        for leading in _row_widgets(layout, self, LayoutReading()):
             if leading.width() <= 0 or leading.height() <= 0:
                 continue
             origin = leading.mapTo(self, QPoint(0, 0))

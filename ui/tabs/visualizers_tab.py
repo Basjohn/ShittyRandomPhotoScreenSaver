@@ -39,6 +39,7 @@ from core.threading.manager import ThreadManager
 from rendering.widget_descriptors import (
     get_widget_settings_section_descriptor,
 )
+from ui.layout_reading import LayoutReading
 from ui.tabs import shared_styles
 from ui.tabs.page_frame import PAGE_SPACING, build_page_frame, pill_row
 from ui.tabs.media.visualizer_mode_binding import load_visualizer_family_values
@@ -493,12 +494,9 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             # QWidget now rather than leaving it to overlap the old page.
             # The error still propagates; this only restores the last valid UI.
             if not host.is_constructed(target):
-                for index in reversed(range(self._mode_body_layout.count())):
-                    item = self._mode_body_layout.itemAt(index)
-                    candidate = item.widget() if item is not None else None
-                    if (candidate is not None and candidate.objectName()
-                            == f"visualizer_mode_body_{target}"):
-                        self._retire_visualizer_mode_body(target, candidate)
+                for body in LayoutReading().members(self._mode_body_layout):
+                    if isinstance(body, QWidget) and body.objectName() == f"visualizer_mode_body_{target}":
+                        self._retire_visualizer_mode_body(target, body)
             self._active_visualizer_mode_id = previous
             self._vis_loaded_config = previous_config
             if (previous_page_is_mode and previous_host_mode

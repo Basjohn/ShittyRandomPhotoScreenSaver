@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 
 from shiboken6 import isValid
 
+from ui.layout_reading import holder_of
 from ui.settings_theme_runtime import (
     get_active_settings_theme,
     subscribe_settings_theme,
@@ -884,23 +885,6 @@ class _CastShadowHelper(_HardShadowHelper):
         self._sync()
 
 
-def _layout_containing_widget(layout, widget: QWidget):
-    """Return the nested layout that directly contains ``widget``, if any."""
-
-    for index in range(layout.count()):
-        item = layout.itemAt(index)
-        if item is None:
-            continue
-        if item.widget() is widget:
-            return layout
-        child_layout = item.layout()
-        if child_layout is not None:
-            found = _layout_containing_widget(child_layout, widget)
-            if found is not None:
-                return found
-    return None
-
-
 def _reserve_parent_layout_shadow_clearance(widget: QWidget, config: ShadowConfig, *, below: bool = True) -> None:
     """Reserve right (and bottom) room when a cast would otherwise be clipped by layout bounds."""
 
@@ -911,7 +895,7 @@ def _reserve_parent_layout_shadow_clearance(widget: QWidget, config: ShadowConfi
     while parent is not None:
         layout = parent.layout()
         target_layout = (
-            _layout_containing_widget(layout, child)
+            holder_of(layout, child)
             if layout is not None
             else None
         )

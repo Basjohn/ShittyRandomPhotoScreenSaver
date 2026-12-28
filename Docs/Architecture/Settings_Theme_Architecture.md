@@ -771,6 +771,14 @@ Required transaction behavior:
 This distinction is important for native Glass/Acrylic as well as QSS. A stale root-QSS listener must not abort theme
 publication before the live native-backdrop listeners receive the committed theme.
 
+**A layout's items are never asked for in Python** (`QLayout.itemAt`, `itemAtPosition`). PySide keeps the object it
+makes for an item as long as the layout lives, also after Qt freed the item because its widget went. When Qt then puts a
+new widget at that address, PySide hands out the old object in its place, and the next call on it ends the process. One
+look through Settings left 1,794 of them, and the tests died of it three times on 28 Dec 2026. What stands in a layout
+is read with `ui/layout_reading.py`, which asks for the place of each widget instead; `test_settings_reading_order.py`
+builds and draws every page and allows no such object. `ui/flow_layout.py`, a layout of our own, owns its items and
+gives them up with their widgets.
+
 ## Native transition ownership
 
 The native mode is stateful but simple. Avoid compositor churn.

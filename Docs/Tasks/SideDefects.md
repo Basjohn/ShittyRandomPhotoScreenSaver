@@ -268,11 +268,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       the core was given, not those it drew.
 - [ ] `tools/ordinary_widget_resize_capture.py` shows a real window on the main screen and writes "OpenGL" into its
       ledger whatever drew: it takes a hidden host and records the backend in use. Until then only the lead runs it.
-- [ ] **A test process died once inside Qt** (0xC0000005, 28 Dec): `QQmlEngine()` in `preferred_size_measurement.py`,
-      reached from the layout page's preview (`ui/onboarding/arrange_model.py`), in a process that had run many files
-      before (`test_settings_chosen_visualizer_two_owners.py`; alone 88 passed). The product makes that engine the same
-      way, once a session. Seen again: run the same batch in the same order, then halve it to find what damages the heap
-      before.
 - [ ] **Three tests fail now and then on a busy machine and pass alone** (28 Dec): `test_studio_shape_instrument.py` (a
       wrapper of Qt's comes back as another class: `QMetaObject has no attribute objectName`),
       `test_unattributed_startup_failure_is_diagnostic_and_retains_exact_recovery`, and

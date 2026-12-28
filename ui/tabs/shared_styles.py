@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QGridLayout,
     QLabel,
+    QLayout,
     QSlider,
     QToolButton,
     QSizePolicy,
@@ -687,15 +688,22 @@ SECTION_GAP = 8
 
 
 class NotedRow(QVBoxLayout):
-    """A row and its note, which reaches into the space the row leaves below its controls. The controls' shadows need that
-    space, so it cannot shrink."""
+    """``row`` and its ``note``, which reaches into the space the row leaves below its controls. The controls' shadows need
+    that space, so it cannot shrink."""
+
+    def __init__(self, row: QWidget | QLayout, note: QLayout) -> None:
+        super().__init__()
+        self.setContentsMargins(0, 0, 0, 0)
+        self.setSpacing(0)
+        (self.addWidget if isinstance(row, QWidget) else self.addLayout)(row)
+        self.addLayout(note)
+        self._row, self._note = row, note
 
     def setGeometry(self, rect) -> None:  # type: ignore[override]
         super().setGeometry(rect)
-        row, note = self.itemAt(0), self.itemAt(1)
-        place = note.geometry()
-        place.moveTop(row.geometry().bottom() + 1 - (ROW_MARGIN - NOTE_GAP))
-        note.setGeometry(place)
+        place = self._note.geometry()
+        place.moveTop(self._row.geometry().bottom() + 1 - (ROW_MARGIN - NOTE_GAP))
+        self._note.setGeometry(place)
 
 
 def add_row_note(parent_layout: QVBoxLayout, note: QLabel) -> None:
@@ -703,20 +711,12 @@ def add_row_note(parent_layout: QVBoxLayout, note: QLabel) -> None:
     ("Conflicts with ...") belong to that row and never widen the page. Call it when the row is complete. While the note is
     hidden nothing changes."""
     row = parent_layout.takeAt(parent_layout.count() - 1)
-    noted = NotedRow()
-    noted.setContentsMargins(0, 0, 0, 0)
-    noted.setSpacing(0)
-    if row.widget() is not None:
-        noted.addWidget(row.widget())
-    else:
-        noted.addLayout(row.layout())
     line = QHBoxLayout()
     line.setContentsMargins(LABEL_WIDTH + 12, 0, 0, 0)
     note.setWordWrap(True)
     note.hide()
     line.addWidget(note)
-    noted.addLayout(line)
-    parent_layout.addLayout(noted)
+    parent_layout.addLayout(NotedRow(row.widget() or row.layout(), line))
 
 
 def fit_group_layout(layout: QVBoxLayout, *, spacing: int = BUCKET_HEADER_SPACING) -> QVBoxLayout:
