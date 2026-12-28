@@ -1,5 +1,5 @@
 """The preset catalogue's writers take its build lock: a worker may be building a mode's list for the next click
-(``DisplayManager._submit_quick_visualizer_next_steps``) while Settings or the Studio reloads it (Auditor, 19 Dec)."""
+(``engine.visualizer_next_steps``) while Settings or the Studio reloads it (Auditor, 19 Dec)."""
 
 from __future__ import annotations
 

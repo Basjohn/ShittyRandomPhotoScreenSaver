@@ -53,7 +53,6 @@ OverlayWidget {
     readonly property real canonicalSeparatorWidth: Math.max(1.0,
         friendPulseModel.authoredWidth - 2.0 * canonicalSeparatorX)
     readonly property real canonicalSeparatorHeight: friendStrokeWidth(1.0)
-    readonly property real canonicalRowFrameWidth: Math.max(72.0, baseAuthoredWidth - 48.0)
     readonly property real canonicalRowFrameHeight: 50.0
     readonly property real canonicalRowAvatarSize: 36.0
     readonly property real canonicalGridViewportHeight: Math.max(1.0, baseAuthoredHeight - 110.0)

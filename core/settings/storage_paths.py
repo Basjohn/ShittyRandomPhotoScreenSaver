@@ -143,11 +143,6 @@ def get_state_dir(profile: ProfileRef = None) -> Path:
     return d
 
 
-def get_feed_health_file(profile: ProfileRef = None) -> Path:
-    """Return ``<app_data>/state/feed_health.json``."""
-    return get_state_dir(profile) / "feed_health.json"
-
-
 def get_preset_recovery_dir(profile: ProfileRef = None) -> Path:
     """Return ``<app_data>/preset_recovery/`` without touching disk: the before-images of a failed curated-preset
     rollback (``core.visualizer_preset_tree``) live here, durable where ``%TEMP%`` may be emptied."""

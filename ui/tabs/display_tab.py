@@ -28,6 +28,7 @@ from ui.tabs import shared_styles
 from ui.tabs.section_pills import SectionPills
 from ui.tabs.shared_styles import (
     BUCKET_ROW_SPACING,
+    ROW_MARGIN,
     create_inline_label,
     add_aligned_row,
     add_aligned_row_widget,
@@ -162,22 +163,24 @@ class DisplayTab(SectionPills, QWidget):
     def _build_monitor_section(self) -> QWidget:
         group, layout = self._new_section_group("Monitor Configuration")
 
-        show_row, monitor_label = add_aligned_row(
-            layout,
-            "Show Screensaver On:",
-        )
-        monitor_label.parentWidget().layout().setAlignment(monitor_label, Qt.AlignmentFlag.AlignTop)
+        shown_on = QVBoxLayout()
+        shown_on.setContentsMargins(0, ROW_MARGIN, 0, ROW_MARGIN)
+        shown_on.setSpacing(8)
+        layout.addLayout(shown_on)
+        show_row, _ = add_aligned_row(shown_on, "Show Screensaver On:", margins=(0, 0, 0, 0))
         self.show_all_check = QCheckBox("All")
         self.show_all_check.setProperty("circleIndicator", True)
         self.monitor_checks: List[QCheckBox] = []
         self.show_all_check.stateChanged.connect(self._on_show_on_changed)
+        show_row.addWidget(self.show_all_check)
+        show_row.addStretch()
+        monitors_row, _ = add_aligned_row(shown_on, "", margins=(0, 0, 0, 0))   # under "All", beside which the label stands
         choices = QWidget()
         self._monitor_choices_layout = QVBoxLayout(choices)
         self._monitor_choices_layout.setContentsMargins(0, 0, 0, 0)
         self._monitor_choices_layout.setSpacing(8)
-        self._monitor_choices_layout.addWidget(self.show_all_check)
-        show_row.addWidget(choices)
-        show_row.addStretch()
+        monitors_row.addWidget(choices)
+        monitors_row.addStretch()
 
         self.same_image_check = QCheckBox("Show Same Image on All Monitors")
         self.same_image_check.setProperty("circleIndicator", True)

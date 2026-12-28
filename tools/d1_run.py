@@ -1264,7 +1264,7 @@ class D1Driver:
         with contextlib.suppress(Exception):
             facts["mode"] = str(owner.controller.mode_id)
         with contextlib.suppress(Exception):
-            facts["expanded_requested"] = bool(manager._expanded_display_requested())
+            facts["expanded_requested"] = bool(manager.expanded_view.is_wanted())
         with contextlib.suppress(Exception):
             facts["covered_screen"] = manager._expanded_display_coordinator.covered_unit.screen_index
         return facts
@@ -1310,7 +1310,7 @@ class D1Driver:
         if engine.pause_owner.manually_resumable is on:
             raise RuntimeError(f"pause:{'on' if on else 'off'}: the glyph would do the other now (reasons {before})")
         manager = engine.display_manager
-        manager._route_overlay_control(manager.displays[0], PAUSE)
+        manager.pause.press_glyph(manager.displays[0], PAUSE)
         return {"reasons_before": before, "reasons": sorted(engine.pause_owner.reasons)}
 
     def _displays(self, on: bool) -> dict:

@@ -385,7 +385,7 @@ def _style_of(section: str, widgets: dict):
     if section.startswith("reddit"):
         return reddit.RedditPresentationConfig.from_widgets_mapping(widgets, widget_id=section)
     if section == "steam_progress":
-        return games_you_follow.followed_card_style(widgets)
+        return games_you_follow.followed_visual_style(widgets).card_style
     return {
         "media": media.MediaPresentationConfig, "gmail": gmail.GmailPresentationConfig,
         "weather": weather.WeatherPresentationConfig, "friend_pulse": friend_pulse.FriendPulsePresentationConfig,

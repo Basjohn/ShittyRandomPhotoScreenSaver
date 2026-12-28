@@ -227,7 +227,7 @@ class GmailOAuthManager(QObject):
                     "refusing plaintext token write"
                 )
                 return
-            atomic_write_bytes(self._token_path, ciphertext)
+            atomic_write_bytes(self._token_path, ciphertext, durable=True)
             logger.info("[GMAIL_OAUTH] Saved credentials")
         except Exception as exc:
             logger.error("[GMAIL_OAUTH] Failed to save credentials: %s", exc)

@@ -19,7 +19,7 @@ def _text(relative: str) -> str:
 
 
 def test_saver_external_link_families_share_one_secure_handoff_boundary() -> None:
-    display = _text("engine/display_manager.py")
+    routes = _text("engine/link_routes.py")
     binder = _text("rendering/quick/widgets/family_binder.py")
     gmail = _text("rendering/quick/widgets/gmail.py")
 
@@ -27,7 +27,7 @@ def test_saver_external_link_families_share_one_secure_handoff_boundary() -> Non
     # client opens a message itself; a successful handoff is reported back to the same exit.
     for route in ("reddit_open_requested", "feed_open_requested", "steam_open_requested", "gmail_open_inbox_requested",
                   "gmail_browser_opened"):
-        assert f"{route}=while_current(" in display
+        assert f'"{route}": lambda live' in routes
     assert "GmailFamilyAdapter(" in binder
     assert "on_browser_opened=gmail_browser_opened" in binder
     assert 'self._connect("openMessageRequested", self._handle_open_message_requested)' in gmail
@@ -71,14 +71,6 @@ def test_saver_runtime_modules_cannot_grow_direct_browser_launches() -> None:
             if any(token in source for token in forbidden):
                 offenders.append(path.relative_to(ROOT).as_posix())
     assert offenders == []
-
-
-def test_gmail_runtime_propagates_secure_handoff_failure() -> None:
-    source = _text("widgets/gmail_runtime.py")
-    block = source.split("def open_message_in_browser(self, message_id: str) -> bool:", 1)[1]
-    block = block.split("# ------------------------------------------------------------------", 1)[0]
-    assert "return bool(opener(message_id))" in block
-    assert "opener(message_id)\n            return True" not in block
 
 
 def test_secure_launcher_fails_closed_for_ordinary_saver_and_task_owns_helper() -> None:
@@ -136,3 +128,17 @@ def test_only_dashboard_and_diagnostic_keep_running_after_a_link_and_never_on_a_
         run_as(monkeypatch, DASHBOARD if is_dashboard else SCREENSAVER)
         monkeypatch.setattr(secure_url_launcher, "is_diagnostic_build", lambda v=is_diagnostic: v)
         assert secure_url_launcher.stays_after_link() is stays
+
+
+def test_no_test_can_open_the_users_browser(qt_app) -> None:
+    import webbrowser
+
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QDesktopServices
+
+    from tests import conftest
+
+    asked = conftest._BROWSER.asked
+    before = len(asked)
+    assert QDesktopServices.openUrl(QUrl("https://example.test/a")) and webbrowser.open("https://example.test/b") is False
+    assert asked[before:] == ["https://example.test/a", "https://example.test/b"]

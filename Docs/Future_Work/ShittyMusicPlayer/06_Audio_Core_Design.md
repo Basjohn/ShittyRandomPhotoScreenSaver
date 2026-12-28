@@ -81,17 +81,37 @@ This page owns the core's shape. Chapter 03 owns what it must be able to do, `Ve
 for sound and drives. Nothing here is a setting or a screen. Accepted by the lead on 23 December 2026, with seven points
 that are worked in; `[~]` until it is built.
 
-Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format, volume, mute),
-the containers and codecs of the table below, HE-AAC v2 excepted, what a running stream needs (our own resampler,
-speaker maps and dither), [ReplayGain](#loudness), the [one pass that measures a song](#measuring-a-song), [gapless
-joins and fades](#from-one-track-to-the-next), the [equalizer](#the-equalizer), the [speakers with upmixing and
-crossfeed](#the-speakers-one-stage-behind-the-ring), the [limiter](#the-limiter), the [ring for the
-Visualizers](#5-the-ring-for-the-visualizers) with its Python reader, the [event that wakes
-Python](#how-python-is-woken), and the outputs of Windows and Linux: everything they decide is proven on devices that
-are only pretended, and the first readings on a real one are of [27 Dec](#the-operators-listening) ([what is still
-owed](#owed-on-a-real-device)). To listen to it there is a [small test player](#11-both-systems), `tools/smp_player.py`.
-The Visualizers' own side of the ring is built too ([what they hear](#what-the-visualizers-hear)), and so is [Night
-Mode](#night-mode). Whoever builds something more begins at [For the next builder](#14-for-the-next-builder).
+**What is built, and what it was seen to do** (28 December, everything played into memory; the judges are formulas and
+decoders that are not ours; scripts and figures in `.artifacts/evidence/media/core_examination/20261228/`). `[~]` until
+the operator accepts it. The [examination](../../../Current_Plan.md#1-order-of-work-strict) goes on: real devices and
+the reading of every part are still to come.
+
+| What | Built | Seen |
+| --- | --- | --- |
+| Rates and widths | every rate from 8 to 768 kHz, 8 to 32 bit whole numbers, floats, up to 32 channels | 14 rates and 1 to 8 channels come out as they are in the file, with all that lies above 20 kHz |
+| Formats | [the table below](#what-each-format-does-at-its-edges), HE-AAC with it, version 2 in mono | FLAC, ALAC, WavPack, WAV and AIFF give the same numbers as FFmpeg; MP3, AAC, Opus and Vorbis differ from it by 117 to 138 dB less than the sound, on made files and 135 of the operator's songs (16 more are FLAC). Lengths differ from FFmpeg's in 33 of them: ours leave out the delay and the end that the file or the decoder tells. Monkey's Audio gives the same numbers in all its five modes; HE-AAC differs from FFmpeg by 126 to 136 dB less than the sound, version 2 from the mean of its two sides |
+| Damaged files | silence in the place of what is lost, and the state says so; else a plain refusal | 320 files damaged at random in 20 kinds: none crashed it, none came out louder than full scale |
+| Resampler | our own, only where the device wants another rate | level true to 0.0001 dB, what it adds 150 dB below, what must vanish 155 dB below |
+| From song to song | [gapless, fade and crossfade](#from-one-track-to-the-next) up to 12 s | a sound cut in two comes out as if it had never been cut, to the bit, also with equalizer, mono, surround or Night Mode on; the crossfade keeps the power even |
+| Loudness | [ReplayGain](#loudness) per track or album from every kind of tag, and the [one pass that measures a song](#measuring-a-song) without | the loudness agrees with a second computation to 0.01; songs come out at -18.00 |
+| Equalizer | [10, 15 or 31 sliders](#the-equalizer) or up to 64 free bands, its own room before it | within 0.004 dB of the analog curve up to 20 kHz from 44.1 to 192 kHz; off, the numbers are the file's; no click when it is turned while it plays |
+| Speakers and headphones | [2 to 7.1](#the-speakers-one-stage-behind-the-ring): level, distance, bass to the bass speaker, upmixing in two ways, balance, mono, swapped sides, crossfeed | each does what it says; a distance is right to the frame |
+| Night Mode | [planned from the whole song](#night-mode) | on six songs the range went from 4.5 to 12.1 LU down to 3.5 to 8.3, and the song stayed as loud as it was |
+| Limiter | [the last stage](#the-limiter) | no sample above full scale. *Between* two samples up to 3 dB more, for sound that is far too loud |
+| Play, pause, seek, volume | as named | a seek is right to the frame; pause and play without a click in 30 ms; the volume rises by 20 dB a second |
+| Visualizers | the [ring](#5-the-ring-for-the-visualizers), half a second ahead, and [what they hear](#what-the-visualizers-hear) | every song at one level, with the equalizer, without the speakers and the volume; one look costs 8 microseconds |
+| Devices | Windows shared and alone, Linux shared, another device, unplugged and lost, [past the PC's effects](#past-the-pcs-sound-effects) | pretended devices, and one [first reading on a real one](#the-operators-listening), shared; [still owed](#owed-on-a-real-device) |
+| Processor and memory | | 0.7 % of one core for a FLAC at 44.1 kHz, 1.2 % for AAC, 3 % for Monkey's Audio at its strongest; 1.7 % with conversion and ten sliders; 6.5 % with 31 sliders, surround on 7.1, bass and Night Mode at once, 8.9 % at 192 kHz. 45 MB with all of that. A song of four minutes is measured in half a second |
+| Host | the [event that wakes Python](#how-python-is-woken), a [small test player](#11-both-systems), `tools/smp_player.py` | |
+
+**What is not built:** the stereo of HE-AAC v2 ([page 07](07_HE_AAC.md#the-order-of-commits), step 8); [Vocal
+Boost](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), of which there is a trial
+only (the test player's curve "Voices" is a setting of the equalizer and lifts everything in the voice's range); the
+[beat map](#a-beat-map-per-song); a file's title, artist and picture (it reads the tags for the loudness only); a
+limiter that sees what lies between two samples; reading from the network, which radio needs last of all; DSD, ASIO and
+PipeWire without its Pulse side, which nothing here promises. The player that uses all this, with its queue, settings
+and saved state, is not begun (`smp/` holds the ring's reader). Whoever builds something more begins at [For the next
+builder](#14-for-the-next-builder).
 
 ## The path of a sample
 
@@ -228,7 +248,7 @@ packet takes long, `prepare(packet, block)` does it in small parts ([Monkey's Au
 samples (one more than the format allows; libFLAC refuses them, too), MPEG layers I and II (so far only "not a sound
 file the player knows"), Opus for ambisonics, MP4 made of pieces for streaming, ALAC in CAF files, WavPack with one bit
 sound (DSD), Monkey's Audio of versions before 3.93, songs locked by their shop, AAC of other profiles than LC, with
-packets of 960 frames or with coupled channels, HE-AAC v2 until [its step](07_HE_AAC.md#the-order-of-commits). **WMA is
+packets of 960 frames or with coupled channels. **WMA is
 dropped** (operator, 23 Dec): it is refused by its name.
 
 ### A song of several parts
@@ -399,10 +419,12 @@ in the tests, and AAC is unpacked by us.
 - **Speakers:** the arrangements with a number, and those a file describes element by element.
 - **HE-AAC v1 plays** `[~]`, in MP4 and in ADTS, in mono, stereo and six channels: [how, and what was
   found](07_HE_AAC.md#what-steps-5-and-6-found).
-- **v2 is refused with its reason until its own step** (decided 23 Dec). Many HE-AAC files do not announce themselves,
-  so the first five packets are asked, not only the header. What else an AAC file is, and what its encoder leaves behind
-  each packet, the first two tell, as before. One packet alone refuses nothing: it may be damaged, and then the song
-  plays without it.
+- **v2 plays as one channel** `[~]`, with all frequencies, and the state and the measurement say so from the opening on:
+  `not_played` is then `"stereo"` ([when, and how it was judged](07_HE_AAC.md#what-step-7-found)). It is no fault and
+  not how a song ends. Many HE-AAC files do not announce themselves, so the first five packets are asked, not only the
+  header. What else an AAC file is, and what its encoder leaves behind
+  each packet, the first two tell, as before. One packet alone decides nothing: it may be damaged, and then the song
+  plays without it. No packet is larger than 6,144 bytes; one whose table claims more counts as damaged.
 
 ### Gains: the format's and the host's
 
@@ -525,7 +547,7 @@ Python's lock, without an engine or a device, and `stop()` ends it at once, what
 | `hash` | BLAKE2b, 128 bits, of all packets as they lie in the file. Another name or other tags change nothing of it |
 | `line` | two bytes for every half second: how loud it is to the ear and its highest value, -70 LUFS or dB of full scale and 0.3 for each step. [Night Mode](#night-mode) is planned from it |
 | `blocks` | how many pieces of 0.4 s were how loud, in 1000 steps of 0.1 LU: 4000 bytes, most of them 0 |
-| `frames`, `format`, `codec`, `gaps`, `fault`, `reason` | as the engine's state has them |
+| `frames`, `format`, `codec`, `not_played`, `gaps`, `fault`, `reason` | as the engine's state has them |
 
 - **It hears what is played:** the core's own decoders, all [parts of a song](#a-song-of-several-parts), without the
   encoder's delay and padding, silence where the file is damaged. Of a song that breaks off it measures what is there,
@@ -1161,6 +1183,7 @@ How far two correct decoders may be apart, full scale being 1 (one step of 16 bi
 | Opus | as Vorbis | the same reasoning, against FFmpeg's libopus decoder, another version than ours | 0.00000002, 0.00000036 |
 | AAC | as Vorbis | the same reasoning | 0.000000024, 0.00000043 |
 | HE-AAC v1 | 0.00000048, 0.0000019, and each band of each packet by itself | [computed](07_HE_AAC.md#how-far-two-decoders-may-be-apart) | 0.000000037, 0.0000012; five files are further off in single places, 0.0000041 at most, by [their own rounding](07_HE_AAC.md#the-five-files-in-which-loud-music-stops) |
+| HE-AAC v2, against FFmpeg's one channel | as v1; and in power at most 3.02 dB at a moment and 0.75 dB in a band of the song from FFmpeg's two sides | [the format's mixture, and half a level step](07_HE_AAC.md#what-step-7-found) | 0.00000003, 0.00000042; 1.84 dB, 0.49 dB |
 | HE-AAC v1, the published songs | 0.51 and 1.51 steps of 16 bit sound from the format's own decoder, and each band from FFmpeg's | that sound is in 16 bits, with noise of up to a step on it | 0.50 and 1.50 steps |
 | AAC where it is noise | in any band of 1 kHz and any half second at most 20 dB further from us than we are from ourselves with other noise; all noise together within 0.5 dB | computed noise in our own trial came to 7 dB and 0.1 dB: some bands hold noise for one packet only, a handful of random numbers | 17.2 dB, 0.19 dB |
 
@@ -1950,7 +1973,7 @@ parts of one song may have unlike channels. A stage that must know what a song h
 | **DSD without conversion** needs DoP or a driver of its own | the format carries it; drivers decide | the first DSD step finds out |
 | **ASIO** has its own licence terms | not read yet | an output of its own if exclusive WASAPI is not enough |
 | **AAC** without delay data | such a file has to join by the usual delay of its encoder | our own decoder, MP4 reader and count around it |
-| **v2 of HE-AAC in stereo:** the format's own way is under United States patents until 9 December 2028 | claims and dates [read 27 Dec](07_HE_AAC.md#the-patents); v1 is free of what was read | mono with all frequencies; perhaps the places by a way of our own |
+| **v2 of HE-AAC in stereo:** the format's own way is under United States patents until 9 December 2028 | claims and dates [read 27 Dec](07_HE_AAC.md#the-patents); v1 is free of what was read | mono with all frequencies, then the places by a way of our own (operator, 28 Dec) |
 | **Rare formats** (TAK, TTA and the like; WMA is dropped) | each needs a container reader and a codec | our own or a plain refusal, one by one, when a format is wanted |
 | **The media host is Python** | a stopped Python delays commands, never sound | the engine plays on, also through the next track it already has |
 | **A seek or equalizer change takes the lead back** | a Visualizer that looked ahead must let go of about 0.5 s | the revision number |

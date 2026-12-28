@@ -55,15 +55,15 @@ def test_a_fixed_transition_and_random_reach_the_rotation_and_the_menu_and_the_c
     runnable = _runnable(store)
     wanted = next(name for name in runnable if name != store.get("transitions.type"))
     currents: list = []
-    from engine import display_manager as dm
+    from engine.context_menus import rows as menu_rows
 
-    real = dm.build_quick_context_menu_entries
+    real = menu_rows.build_quick_context_menu_entries
 
     def recording(**kwargs):
         currents.append(kwargs["current_transition"])
         return real(**kwargs)
 
-    monkeypatch.setattr(dm, "build_quick_context_menu_entries", recording)
+    monkeypatch.setattr(menu_rows, "build_quick_context_menu_entries", recording)
     _session_writing(m, {"transitions.type": wanted, "transitions.random_always": False})
     assert m.rig.stops == []
     assert _transition_rotation_pool(store) == (wanted, None)

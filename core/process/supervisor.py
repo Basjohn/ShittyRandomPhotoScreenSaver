@@ -88,7 +88,6 @@ class ProcessSupervisor:
     REQUEST_QUEUE_SIZE = 64    # Max pending requests per worker
     RESPONSE_QUEUE_SIZE = 64   # Max pending responses per worker
     MAX_BUFFERED_RESPONSES = 128
-    POLL_TIMEOUT_MS = 10       # Non-blocking poll timeout
     WORKER_READY_TIMEOUT_S = 10.0  # Longest wait for a spawned child's ready signal
     _RESPONSE_LISTENER_STOP = "__SRPSS_RESPONSE_LISTENER_STOP__"
     #: Roles whose (re)starts belong to their client, never to the heartbeat (native core P2b, work order 5 slice
@@ -898,11 +897,6 @@ class ProcessSupervisor:
                 worker_type=worker_type,
                 state=WorkerState.STOPPED,
             ))
-    
-    def get_all_health(self) -> dict[WorkerType, HealthStatus]:
-        """Get health status for all workers."""
-        with self._lock:
-            return {wt: self._health[wt] for wt in WorkerType}
     
     def get_detailed_health(self, worker_type: WorkerType) -> dict[str, Any]:
         """Get detailed health diagnostics for a worker.

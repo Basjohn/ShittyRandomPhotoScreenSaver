@@ -178,7 +178,6 @@ class FolderSource(ImageProvider):
             file_size=stat.st_size,
             format=file_path.suffix[1:].lower(),  # Remove leading dot
             created_date=datetime.fromtimestamp(stat.st_ctime),
-            modified_date=datetime.fromtimestamp(stat.st_mtime),
         )
         
         return metadata

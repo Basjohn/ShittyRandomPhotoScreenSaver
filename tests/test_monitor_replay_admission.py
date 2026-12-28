@@ -43,9 +43,6 @@ class _DisplayOwner:
     def has_admissible_transition_for_open_batch(self) -> bool:
         return True
 
-    def show_error(self, _message: str) -> None:
-        pass
-
 
 class _Queue:
     def __init__(self) -> None:

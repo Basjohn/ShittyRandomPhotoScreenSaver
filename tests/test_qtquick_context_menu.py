@@ -748,7 +748,6 @@ def test_images_submenu_actions_use_the_same_admission_and_click_through_guard(q
     """Nested Previous/Next/Save Image go model -> admitted action -> guarded manager route."""
     from types import SimpleNamespace
     import rendering.runtime_input as runtime_input
-    from engine.display_manager import DisplayManager
 
     guards = []
     monkeypatch.setattr(runtime_input, "suppress_runtime_pointer_input",
@@ -765,7 +764,7 @@ def test_images_submenu_actions_use_the_same_admission_and_click_through_guard(q
     owner = QObject()
     model = QuickContextMenuModel(screen_index=1, runtime_generation=1, parent=owner)
     model.replace_entries(_entries())
-    model.set_action_handler(lambda action, payload: DisplayManager._handle_quick_context_action(manager, unit, action, payload))
+    model.set_action_handler(lambda action, payload: manager.context_menus.act(unit, action, payload))
     for action in ("save_image", "previous", "next"):
         assert model.open_at(10.0, 10.0) is True
         assert model.requestAction(action, "", True) is True
@@ -777,7 +776,6 @@ def test_images_submenu_actions_use_the_same_admission_and_click_through_guard(q
 def test_double_right_edit_shortcut_dismisses_menu_before_starting_editor(monkeypatch) -> None:
     from types import SimpleNamespace
     import rendering.runtime_input as runtime_input
-    from engine.display_manager import DisplayManager
 
     from tests._display_manager_doubles import bare_display_manager, display_runtime_double, display_unit_double
 
@@ -786,7 +784,7 @@ def test_double_right_edit_shortcut_dismisses_menu_before_starting_editor(monkey
     unit = display_unit_double(display_runtime_double(context_menu_model=model))
     manager = bare_display_manager(
         # Edit is entered on the display the shortcut came from (plan 1B.1).
-        _start_quick_custom_layout_session=lambda entry: order.append("start") or entry is unit
+        layout_edit=dict(start=lambda entry: order.append("start") or entry is unit)
     )
     guards: list[tuple[int, str]] = []
     monkeypatch.setattr(
@@ -795,6 +793,6 @@ def test_double_right_edit_shortcut_dismisses_menu_before_starting_editor(monkey
         lambda ms, reason: guards.append((ms, reason)),
     )
 
-    assert DisplayManager._start_quick_custom_layout_from_shortcut(manager, unit) is True
+    assert manager.layout_edit.start_from_shortcut(unit) is True
     assert order == ["dismiss", "start"]
     assert guards == [(700, "double_right_edit")]

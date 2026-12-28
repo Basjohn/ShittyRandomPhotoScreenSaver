@@ -214,20 +214,18 @@ def test_the_slot_rows_are_built_again_only_for_other_slots_or_another_answer():
 
 
 def _asked(manager, entries, parent, unit=None):
-    from engine.display_manager import DisplayManager
 
     unit = unit or display_unit_double(screen_index=0)
     model = QuickContextMenuModel(screen_index=0, runtime_generation=1, parent=parent)
     model.replace_entries(entries)
-    model.set_action_handler(lambda action, payload: DisplayManager._handle_quick_context_action(
-        manager, unit, action, payload))
+    model.set_action_handler(lambda action, payload: manager.context_menus.act(unit, action, payload))
     return model
 
 
 def test_picking_a_slot_loads_it_through_the_number_keys_owner(settings_manager, qt_app, monkeypatch):
     manager = bare_display_manager(settings_manager=settings_manager)
     loads = []
-    monkeypatch.setattr(manager, "_load_layout_slot", lambda slot_id: loads.append(slot_id) or True)
+    monkeypatch.setattr(manager.layout_slots, "load", lambda slot_id: loads.append(slot_id) or True)
     parent = QObject()
     model = _asked(manager, _menu(), parent)
     assert model.requestAction(SELECT_LAYOUT_SLOT_ACTION, "3", True) is False             # not open
@@ -261,17 +259,15 @@ def test_a_slot_emptied_under_the_menu_and_fullscreen_edit_are_refused_by_the_ow
 @pytest.fixture
 def paused_manager(qt_app, settings_manager):
     """A manager with the engine's pause owner bound; ``menu()`` is what its Pause row composes."""
-    from engine import display_manager as dm
-
     manager = bare_display_manager(settings_manager=settings_manager, _runtime_generation=1,
                                    _quick_custom_layout_owner=SimpleNamespace(is_active=False, is_editing=False))
-    manager.attach_pause_owner(bound_pause_owner(manager))
+    owner = bound_pause_owner(manager)
 
     def menu():
-        available, resumes = dm._pause_menu_row(manager)
+        available, resumes = manager.pause.menu_row()
         return _menu(pause_available=available, pause_resumes=resumes)
 
-    return SimpleNamespace(manager=manager, owner=manager._pause_owner, menu=menu)
+    return SimpleNamespace(manager=manager, owner=owner, menu=menu)
 
 
 def _pause_row(entries) -> QuickContextMenuEntry:
@@ -282,7 +278,7 @@ def test_the_pause_row_does_nothing_under_the_screensaver_but_take_back_ones_own
     """Nor does the Pause glyph stand there doing nothing: the glyphs are held back, as under Settings."""
     from engine.pause_owner import PAUSE_SAVER
 
-    owner, held = paused_manager.owner, paused_manager.manager._overlay_controls_refused
+    owner, held = paused_manager.owner, lambda: paused_manager.manager.pause.glyphs_refused
     assert not held()
     owner.set_reason(PAUSE_SAVER, True)
     assert _pause_row(paused_manager.menu()).enabled is False and held()
@@ -318,7 +314,7 @@ def test_the_pause_row_never_ends_the_settings_pause_and_does_nothing_without_an
     model = _asked(manager, before, parent)                                               # a menu from before the edge
     assert model.open_at(1.0, 1.0) and model.requestAction(PAUSE_ACTION, "", True) is False
     assert PAUSE_SETTINGS_SESSION in owner.reasons and owner.paused
-    manager._pause_owner = None
+    manager.pause.owner = None
     assert _pause_row(paused_manager.menu()).enabled is False
 
 
@@ -336,7 +332,7 @@ def test_the_pause_row_never_discards_an_open_edit(paused_manager):
 def test_the_menus_follow_every_change_of_the_pause_rows_answer_and_nothing_else(paused_manager, monkeypatch):
     """Also the ones without a paused edge: a user pause on top of a minimized one, and Settings over a user pause."""
     refreshes = []
-    monkeypatch.setattr(paused_manager.manager, "_refresh_all_quick_context_menus", lambda: refreshes.append(True))
+    monkeypatch.setattr(paused_manager.manager.context_menus, "refresh_all", lambda: refreshes.append(True))
     owner = paused_manager.owner
     seen = []
     for reason, active in ((PAUSE_MINIMIZED, True), (PAUSE_USER, True), (PAUSE_AUTO_IDLE, True), (PAUSE_USER, False),
@@ -366,11 +362,12 @@ def test_a_row_turned_off_in_settings_leaves_every_menu_and_the_close_keeps_the_
     _close(m.rig)
     assert m.rig.stops == []                                                              # no rebuild for it
     # A write of the value already stored is no change: no menu is composed for it.
-    from engine import display_manager as dm
+    from engine.context_menus import rows
 
     composed = []
-    real = dm.build_quick_context_menu_entries
-    monkeypatch.setattr(dm, "build_quick_context_menu_entries", lambda **facts: composed.append(True) or real(**facts))
+    real = rows.build_quick_context_menu_entries
+    monkeypatch.setattr(rows, "build_quick_context_menu_entries",
+                        lambda **facts: composed.append(True) or real(**facts))
     m.rig.manager.set(HIDDEN_ROWS_KEY, ["images"])
     _deliver()
     assert composed == []
@@ -383,7 +380,7 @@ def test_the_preview_composes_what_a_running_display_does(frig):
     store.set("widgets.layout_slots", _SLOTS)
     for hidden in ([], ["transition", "layout_slot", "interaction"], ["settings", "layout", "pause"]):
         store.set(HIDDEN_ROWS_KEY, hidden)
-        m.manager._refresh_all_quick_context_menus()
+        m.manager.context_menus.refresh_all()
         preview = [entry.as_dict() for entry in StoredContextMenu().read(store).entries]
         for unit in m.manager.displays:
             shown = [dict(entry) for entry in unit.runtime.context_menu_model.entries if not entry["needsCard"]]

@@ -23,12 +23,8 @@ NO_RUNTIME_CONSUMER_KEYS = frozenset({"appearance.favourites", "appearance.conve
 #: The store names a structured root one level down (``widgets.global``), so the leaf is judged inside the net
 #: comparison (``same_ignoring_inert_leaves``). ``widgets`` itself is not loosened; an unknown leaf still counts.
 #: ``settings_opacity_adjust``: read only by the Settings theme and dialog.
-#: L7-a, family leaves with no runtime reader (audit 7 Dec): Gmail's ``account_slot`` and Reddit's ``exit_on_click``
-#: (their Settings tabs and the layout slots only).
 INERT_LEAVES = {
     "widgets.global": frozenset({"settings_opacity_adjust"}),
-    "widgets.gmail": frozenset({"account_slot"}),
-    "widgets.reddit": frozenset({"exit_on_click"}),
 }
 
 #: L7-a: keys read once at the process's start (the graphics backend and the surface format, before Qt exists; the worker

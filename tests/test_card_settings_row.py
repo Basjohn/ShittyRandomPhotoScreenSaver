@@ -14,6 +14,7 @@ from PySide6.QtQuick import QQuickItem
 from core.settings.context_menu_rows import CONTEXT_MENU_ROW_IDS, HIDDEN_ROWS_KEY
 from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
 from core.settings.widget_family_catalog import get_widget_family_catalog, get_widget_member_label
+from engine.link_routes import open_settings_at
 from rendering.quick.context_menu import CARD_SETTINGS_ACTION
 from rendering.quick.widgets.host import OverlayWidgetGeometry
 from tests.test_settings_bucket_reopen_real_dialog import _close, _dialog
@@ -169,7 +170,7 @@ def test_a_family_switched_off_or_a_mode_without_a_page_gives_no_row(saver):
     activation = dict(saver.settings.get("widgets.family_activation"))
     saver.settings.set("widgets.family_activation", {**activation, "weather": False})
     assert not _choose(model) and saver.targets == []                   # switched off under the open menu
-    saver.manager._refresh_all_quick_context_menus()
+    saver.manager.context_menus.refresh_all()
     assert model.menuVisible and not _row(model)
     assert not _row(saver.click())
     saver.settings.set("widgets.family_activation", activation)
@@ -241,7 +242,7 @@ def test_no_edit_has_the_row_and_none_loses_its_draft_to_it(saver, monkeypatch):
     model = saver.click()
     layout = saver.manager._quick_custom_layout_owner
     ended = []
-    monkeypatch.setattr(saver.manager, "cancel_custom_layout_session", lambda *a, **k: ended.append(True) or True)
+    monkeypatch.setattr(saver.manager.layout_edit, "cancel", lambda *a, **k: ended.append(True) or True)
     with monkeypatch.context() as edit:
         edit.setattr(type(layout), "is_editing", property(lambda _self: True))
         assert not _choose(model)                                       # an Edit begun under the open menu
@@ -254,8 +255,8 @@ def test_no_edit_has_the_row_and_none_loses_its_draft_to_it(saver, monkeypatch):
 
 def test_an_edit_that_does_not_end_keeps_settings_shut(saver, monkeypatch):
     monkeypatch.setattr(type(saver.manager._quick_custom_layout_owner), "is_active", property(lambda _self: True))
-    monkeypatch.setattr(saver.manager, "cancel_custom_layout_session", lambda *a, **k: False)
-    assert not saver.manager._open_settings_at("card:weather") and saver.targets == []
+    monkeypatch.setattr(saver.manager.layout_edit, "cancel", lambda *a, **k: False)
+    assert not open_settings_at(saver.manager, "card:weather") and saver.targets == []
 
 
 def test_a_paused_saver_offers_it_too(saver):
@@ -290,7 +291,7 @@ def test_another_card_changes_one_label_and_builds_no_row_again(saver):
         assert row.y() + row.height() == settings.y()                   # right above Settings
         saver.app.processEvents()
         assert drawn() == over
-    saver.manager._refresh_all_quick_context_menus()                    # a refresh under the open menu keeps its card
+    saver.manager.context_menus.refresh_all()                    # a refresh under the open menu keeps its card
     assert _row(model) and drawn()[0]
     saver.click(ELSEWHERE)
     assert drawn() == away and built == []

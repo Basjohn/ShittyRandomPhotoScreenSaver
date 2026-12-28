@@ -328,13 +328,13 @@ def test_the_display_manager_reads_only_the_keys_it_needs_not_the_whole_section(
     manager.set("widgets.spotify_visualizer.mode_activation", activation)
     manager.set(DOTTED, _flipped())
     display = bare_display_manager(settings_manager=manager)
-    section = display._visualizer_section()
+    section = manager.get("widgets.spotify_visualizer")
 
     reads: list[str] = []
     real_get = manager.get
     manager.get = lambda key, *args: reads.append(key) or real_get(key, *args)
-    capable = {mode: display._expanded_display_mode_capable(mode) for mode in VISUALIZER_MODE_IDS}
-    requested = display._expanded_display_requested()
+    capable = {mode: display.expanded_view.is_capable(mode) for mode in VISUALIZER_MODE_IDS}
+    requested = display.expanded_view.is_wanted()
 
     assert reads and "widgets.spotify_visualizer" not in reads
     assert capable == {mode: resolve_expanded_display_capable(mode, section.get("mode_activation"))
@@ -350,6 +350,6 @@ def test_a_settings_double_without_the_key_falls_back_to_the_engine_snapshot():
 
     display = bare_display_manager(settings_manager=SimpleNamespace(get=lambda key, default=None: None))
     display._widgets_config_snapshot = {"spotify_visualizer": {KEY: _flipped()}}
-    assert display._expanded_display_requested() is _flipped()
+    assert display.expanded_view.is_wanted() is _flipped()
     display._widgets_config_snapshot = {}
-    assert display._expanded_display_requested() is models.normalize_expanded_display_requested(False)
+    assert display.expanded_view.is_wanted() is models.normalize_expanded_display_requested(False)

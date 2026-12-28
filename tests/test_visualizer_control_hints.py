@@ -10,7 +10,6 @@ mouse events sent to the window exercise Qt Quick's own hover and press delivery
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
 import uuid
 
 import pytest
@@ -241,25 +240,13 @@ def test_native_hint_admission_suppresses_edit_menu_borderless_other_mode_and_to
     assert hint.isVisible()
 
 
-def _manager_method(name):
-    import ast
-    import weakref
-    tree = ast.parse((ROOT/"engine/display_manager.py").read_text(encoding="utf-8"))
-    cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "DisplayManager")
-    node = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == name)
-    scope = {"QuickDisplayUnit": object, "weakref": weakref}
-    exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])), "<actual manager method>", "exec"), scope)
-    return scope[name]
-
-
 @pytest.mark.parametrize("mode,retired,expected", [
     ("extruded_bubble",False,True), ("shockwave_grid",False,True),
     ("bubble",False,False), (None,False,False), ("extruded_bubble",True,False),
 ])
 def test_new_display_bind_seeds_hint_capability_with_existing_owner(mode, retired, expected):
-    from engine.visualizer_edit_frame import VisualizerEditFrame
-    from engine.visualizer_view import VisualizerView
-    from tests._display_manager_doubles import visualizer_owner_double
+    from engine.display_connections import connect_display
+    from tests._display_manager_doubles import bare_display_manager, visualizer_owner_double
     from tests.test_neon_settings_lifecycle_and_editor import FakeUnit
     from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
     unit = FakeUnit()
@@ -269,22 +256,10 @@ def test_new_display_bind_seeds_hint_capability_with_existing_owner(mode, retire
     unit.runtime.scene_controller.set_visualizer_camera_reset_available = lambda value: None
     unit.runtime.scene_controller.set_visualizer_control_hints_available = lambda value: projected.update(hint=value)
 
-    class Manager:
-        def __init__(self):
-            self._quick_visualizer_owner = None if mode is None else visualizer_owner_double(
-                VisualizerRuntimeController(runtime_generation=0, initial_mode=mode, engine_factory=lambda _n: None),
-                retired=retired)
-            self._quick_readiness_by_screen = {}
-            self._quick_custom_layout_owner = SimpleNamespace(undo_last_change=lambda: None)
-            self._layout_slot_previews = Mock()
-            self._control_hint_shown_modes = set()
-            self.visualizer_view, self.visualizer_edit_frame = VisualizerView(self), VisualizerEditFrame(self)
-        def __getattr__(self, name):
-            if name in ("previous_requested", "next_requested", "cycle_transition_requested", "jedi_mode_requested",
-                        "pointer_moved"):
-                return SimpleNamespace(emit=lambda *a: None)
-            return lambda *a, **kw: None
-    _manager_method("_connect_quick_runtime")(Manager(), unit, startup_generation=0)
+    connect_display(bare_display_manager(
+        _quick_visualizer_owner=None if mode is None else visualizer_owner_double(
+            VisualizerRuntimeController(runtime_generation=0, initial_mode=mode, engine_factory=lambda _n: None),
+            retired=retired)), unit, 0)
     assert projected == {"hint":expected, "transform":expected}
 
 

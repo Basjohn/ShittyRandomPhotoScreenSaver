@@ -678,22 +678,6 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
         """What the card says when it has no row to show."""
         return "No graphics card can be read here." if self.config.show_gpu else "Nothing is chosen for this card."
 
-    @Property(bool, notify=stateChanged)
-    def showCpu(self) -> bool:
-        return self.config.show_cpu
-
-    @Property(bool, notify=stateChanged)
-    def showMemory(self) -> bool:
-        return self.config.show_memory
-
-    @Property(bool, notify=stateChanged)
-    def showUptime(self) -> bool:
-        return self.config.show_uptime
-
-    @Property(bool, notify=stateChanged)
-    def showNetwork(self) -> bool:
-        return self.config.show_network
-
     @Property(str, notify=stateChanged)
     def fontFamily(self) -> str:
         return self.config.font_family

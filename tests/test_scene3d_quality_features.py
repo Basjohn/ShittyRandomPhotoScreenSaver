@@ -64,16 +64,15 @@ def test_vrs_auto_is_on_at_every_tier_and_a_choice_wins(tier):
 
 def test_an_activation_hands_the_mode_its_resolved_feature(tmp_path):
     from core.settings.models import VisualizerSettings
-    from engine.display_manager import DisplayManager
+    from engine.visualizer_change import presentation_values
     from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
 
     manager = _manager(tmp_path, "activation")
-    display = SimpleNamespace(settings_manager=manager)
     model = VisualizerSettings.from_mapping({}, apply_preset_overlay=False)
-    assert DisplayManager._visualizer_presentation_kwargs(display, model, "waveform_ribbon")["scene3d_vrs"] is True
-    assert "scene3d_vrs" not in DisplayManager._visualizer_presentation_kwargs(display, model, "spectrum")
+    assert presentation_values(manager, model, "waveform_ribbon")["scene3d_vrs"] is True
+    assert "scene3d_vrs" not in presentation_values(manager, model, "spectrum")
     manager.set("scene3d.waveform_ribbon_vrs", "Off")
-    kwargs = DisplayManager._visualizer_presentation_kwargs(display, model, "waveform_ribbon")
+    kwargs = presentation_values(manager, model, "waveform_ribbon")
     assert kwargs["scene3d_vrs"] is False
     host = SimpleNamespace(_view_orbit_motion=None, runtime_controller=SimpleNamespace(mode_id="waveform_ribbon"))
     apply_presentation_vis_mode_kwargs(host, kwargs)
@@ -104,7 +103,7 @@ def _drawn_live(mode: str, manager):
     """The mode's frame as the display gets it: the stored values resolved as an activation does, given to the presentation of
     a running controller, and one of the mode's own captures of it, at rest."""
     from core.settings.models import VisualizerSettings
-    from engine.display_manager import DisplayManager
+    from engine.visualizer_change import presentation_values
     from rendering.quick.visualizer.framed_view import resolve_framed_view
     from tests._visualizer_frozen_settings import frozen_visualizer_settings
     from ui.studio.native_viewport import studio_presentation
@@ -118,7 +117,7 @@ def _drawn_live(mode: str, manager):
         controller = offline_controller(ReplayBeatEngine(32), mode, settings)
         try:
             model = VisualizerSettings.for_activation(settings)
-            values = DisplayManager._visualizer_presentation_kwargs(SimpleNamespace(settings_manager=manager), model, mode)
+            values = presentation_values(manager, model, mode)
             apply_presentation_vis_mode_kwargs(controller.presentation_state, values)
             controller.set_framed_view(resolve_framed_view(studio_presentation(mode, (640.0, 360.0), None, (), dpr=1.0)))
             controller.playing, controller.engine = False, None           # nothing plays, and no music was analysed
@@ -153,10 +152,10 @@ def test_a_mode_that_declares_vrs_draws_with_it_whatever_its_render_method_is(qt
     """From the stored switch to the program that is drawn, on the display and in the Studio. Concrete Rain offered the switch
     and never drew with it: its captures left it behind, and its program dropped it under DLSS and FSR."""
     from core.settings import graphics_abilities
-    from engine import display_manager
+    from engine import visualizer_change
 
     monkeypatch.setattr(graphics_abilities, "ability_unmet_reason", lambda *_args, **_kwargs: "")     # this run's card has both upscalers
-    monkeypatch.setattr(display_manager, "_prepare_upscalers", lambda _section: None)
+    monkeypatch.setattr(visualizer_change, "prepare_upscalers_for", lambda _section: None)
     manager = _manager(tmp_path, "drawn")
     _store(manager, mode, method, "Off")
     off = drawn(mode, manager)
@@ -402,7 +401,7 @@ def test_extruded_bubbles_vrs_shades_only_its_chosen_passes_and_leaves_the_full_
 def test_ngx_is_prepared_once_and_only_when_a_mode_draws_dlss(monkeypatch):
     """P3: the first activation with any mode on DLSS asks the core to start NGX on its devices, once a process."""
     from core.settings import graphics_abilities
-    from engine import display_manager
+    from engine import visualizer_change
     from rendering.quick import bootstrap
 
     asked = []
@@ -411,20 +410,20 @@ def test_ngx_is_prepared_once_and_only_when_a_mode_draws_dlss(monkeypatch):
     monkeypatch.setattr(bootstrap, "_owner", owner)
     monkeypatch.setattr(graphics_abilities, "_run_abilities",
                         lambda: frozenset((graphics_abilities.VULKAN, graphics_abilities.DLSS)))
-    display_manager._prepare_upscalers({"extruded_bubble_render_method": "Native"})
+    visualizer_change.prepare_upscalers_for({"extruded_bubble_render_method": "Native"})
     assert asked == []                                                     # nothing on DLSS: NGX never starts
-    display_manager._prepare_upscalers({"extruded_bubble_render_method": "DLSS"})
-    display_manager._prepare_upscalers({"extruded_bubble_render_method": "DLSS"})
+    visualizer_change.prepare_upscalers_for({"extruded_bubble_render_method": "DLSS"})
+    visualizer_change.prepare_upscalers_for({"extruded_bubble_render_method": "DLSS"})
     assert asked == ["dlss"]                                               # once a process
-    display_manager._prepare_upscalers({"extruded_bubble_render_method": "FSR"})   # the run has no FSR: Native
+    visualizer_change.prepare_upscalers_for({"extruded_bubble_render_method": "FSR"})   # the run has no FSR: Native
     assert asked == ["dlss"]
     monkeypatch.setattr(graphics_abilities, "_run_abilities",
                         lambda: frozenset((graphics_abilities.VULKAN, graphics_abilities.FSR)))
-    display_manager._prepare_upscalers({"extruded_bubble_render_method": "FSR"})
+    visualizer_change.prepare_upscalers_for({"extruded_bubble_render_method": "FSR"})
     assert asked == ["dlss", "fsr"]                                        # each method once
     owner.upscalers_prepared = set()
     monkeypatch.setattr(graphics_abilities, "_run_abilities", lambda: frozenset((graphics_abilities.VULKAN,)))
-    display_manager._prepare_upscalers({"extruded_bubble_render_method": "DLSS"})
+    visualizer_change.prepare_upscalers_for({"extruded_bubble_render_method": "DLSS"})
     assert asked == ["dlss", "fsr"]                                        # control: a run without DLSS draws Native
 
 
@@ -432,7 +431,7 @@ def test_an_upscaler_that_does_not_start_is_said_and_its_mode_draws_native(monke
     """A supported GPU can still refuse the start (the probe asks support only): without this the mode stays at its
     two-thirds-size frame enlarged plainly, and nothing says so."""
     from core.settings.graphics_abilities import DLSS
-    from engine import display_manager
+    from engine import visualizer_change
     from rendering.quick import bootstrap
 
     state = {"devices": [], "lifted": 0, "evaluated": 0}
@@ -450,7 +449,7 @@ def test_an_upscaler_that_does_not_start_is_said_and_its_mode_draws_native(monke
         return lines
 
     caplog.set_level("INFO")
-    display_manager._prepare_upscalers(section)
+    visualizer_change.prepare_upscalers_for(section)
     state["devices"] = [{"method": "dlss", "state": "ready", "why": ""}, {"method": "dlss", "state": "pending", "why": ""}]
     bootstrap.report_upscalers()
     assert said() == []                                     # one display's device is still starting
@@ -461,7 +460,7 @@ def test_an_upscaler_that_does_not_start_is_said_and_its_mode_draws_native(monke
     assert DLSS in bootstrap.quick_backend_abilities()
 
     state["devices"][1].update(state="failed", why="NGX refused the device (0xbad)")
-    display_manager._prepare_upscalers(section)
+    visualizer_change.prepare_upscalers_for(section)
     (level, line), = said()
     assert level == "WARNING" and "NGX refused the device (0xbad)" in line
     assert DLSS not in bootstrap.quick_backend_abilities()

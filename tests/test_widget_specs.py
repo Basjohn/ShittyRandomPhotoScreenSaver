@@ -7,7 +7,9 @@ import pytest
 from core.settings.controls import Choice, Colour, FontFamily, Slider, Toggle
 from core.settings.default_contract import require_canonical_default
 from core.settings.widget_settings import PLACE_KEYS, WIDGET_SETTINGS
-from rendering.widget_descriptors import get_widget_family_descriptors
+from rendering.widget_descriptors import (
+    CUSTOM_POSITION_OPTION_LABEL, get_widget_family_descriptors, get_widget_position_option_labels,
+)
 from ui.tabs.spec_page import SpecPage
 from ui.tabs.widgets_tab import WidgetsTab
 
@@ -118,6 +120,74 @@ def test_a_refused_revert_gives_back_the_dropped_change(tab, store):
     assert store.get(key) is not before
 
 
+@pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.widget_id)
+def test_an_accepted_revert_leaves_nothing_owed(tab, store, spec):
+    page, key = _page(tab, spec), f"widgets.{spec.widget_id}.{spec.switch.key}"
+    before = store.get(key)
+    page._fields[spec.switch.key].show(not before)
+    assert tab.cancel_pending_changes()
+    tab.load_from_settings()                                # Revert has written the store back and the page reads it
+    assert page.changed == {}
+    tab.flush_pending_changes(force=True)
+    assert store.get(key) is before
+
+
+@pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.widget_id)
+def test_what_the_page_shows_while_it_loads_is_no_change(tab, spec):
+    page = _page(tab, spec)
+    tab._loading = True
+    try:
+        for control in spec.page_controls:
+            page._fields[control.key].show(_another(control, page._fields[control.key].said()))
+    finally:
+        tab._loading = False
+    assert page.changed == {}
+
+
+@pytest.mark.parametrize("spec", [spec for spec in SPECS if spec.sizes], ids=lambda spec: spec.widget_id)
+def test_the_sizes_are_edits_while_the_card_stands_where_edit_put_it(tab, spec):
+    page = _page(tab, spec)
+    place, sizes = page._fields["position"], [page._fields[key].widget for key in spec.sizes]
+    free = next(label for label in get_widget_position_option_labels(spec.widget_id) if label != CUSTOM_POSITION_OPTION_LABEL)
+    for label, enabled in ((free, True), (CUSTOM_POSITION_OPTION_LABEL, False), (free, True)):
+        place.show(label)
+        tab._refresh_custom_resize_lock_state()             # before it is stored: the place on the page counts
+        assert [box.isEnabledTo(page.widget) for box in sizes] == [enabled] * len(sizes)
+
+
+@pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.widget_id)
+def test_the_display_can_be_any_and_its_control_is_known_to_who_assigns_it(tab, store, spec):
+    combo = getattr(tab, f"{spec.widget_id}_monitor_combo")
+    assert [combo.itemText(row) for row in range(combo.count())] == ["ALL", "1", "2", "3"]
+    assert combo.property("physicalAssignmentWidgetId") == spec.widget_id
+    for said, stored in (("3", 3), ("ALL", "ALL")):
+        combo.setCurrentText(said)
+        tab.flush_pending_changes()
+        assert store.get(f"widgets.{spec.widget_id}.monitor") == stored
+
+
+@pytest.mark.parametrize("spec, control", ROWS, ids=NAMES)
+def test_a_control_says_what_the_spec_says(tab, spec, control):
+    widget = _page(tab, spec)._fields[control.key].widget
+    assert widget.toolTip() == control.tooltip
+    if isinstance(control, Slider):
+        assert (widget.minimum(), widget.maximum(), widget.singleStep(), widget.suffix()) == (
+            control.low, control.high, control.step, control.suffix)
+    elif isinstance(control, Choice):
+        assert [widget.itemText(row) for row in range(widget.count())] == list(control.labels or control.choices)
+
+
+def test_the_osd_card_has_its_own_width_and_height_and_can_be_without_a_card():
+    from rendering.quick.widgets.system_audio_osd import SystemAudioOSDConfig
+
+    said = {"preferred_width": 640, "preferred_height": 96, "bar_thickness": 9, "show_background": False}
+    config = SystemAudioOSDConfig.from_widgets_mapping({"system_audio_osd": said})
+    assert (config.preferred_width, config.preferred_height, config.bar_thickness) == (640.0, 96.0, 9.0)
+    assert config.card_style.shell_enabled is False
+    assert SystemAudioOSDConfig.from_widgets_mapping(
+        {"system_audio_osd": {**said, "show_background": True}}).card_style.shell_enabled is True
+
+
 def test_a_page_that_went_with_its_family_owes_nothing_and_stands_anew(store):
     spec = SPECS[0]
     tab = WidgetsTab(store, lazy_sections=True, initial_view_state={"subtab_id": spec.widget_id})
@@ -153,7 +223,8 @@ def test_anything_a_file_can_hold_is_read_as_a_value_of_its_kind(spec):
 def test_a_kind_no_page_has_a_row_for_is_refused_and_not_drawn_wrongly(qt_app):
     from ui.tabs.spec_page import _field
 
-    for control in (Colour("c", "C", "C"), Slider("s", "S", 0.0, 1.0)):
+    for control in (Colour("c", "C", "C"), Slider("s", "S", 0.0, 1.0), Toggle("t", "", "T", when=("other", True)),
+                    Toggle("t", "", "T", enabled_when=("other", True)), Toggle("t", "", "T", bucket="more")):
         with pytest.raises(TypeError):
             _field(control)
 

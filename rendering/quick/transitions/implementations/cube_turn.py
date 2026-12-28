@@ -44,7 +44,6 @@ def cube_turn_parameters(parameters: Mapping[str, object]) -> float:
 class QuickCubeTurnRenderer(NativeScenePasses):
     transition_id = "cube_turn"
 
-    _BOX_SAMPLERS = ("uOldTex", "uNewTex")   # every other value is in the programs' pass blocks
 
     # ------------------------------------------------------------------------------- N5.2c: the scene, one owner
 

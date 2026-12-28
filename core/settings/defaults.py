@@ -24,7 +24,6 @@ from copy import deepcopy
 from functools import lru_cache
 
 from .default_settings import DEFAULT_SETTINGS
-from .default_profile_overrides import PROFILE_DEFAULT_OVERRIDES
 from .default_contract import (
     DASHBOARD_PROFILE,
     MISSING_DEFAULT,
@@ -68,12 +67,6 @@ def get_base_default_settings() -> Dict[str, Any]:
     """Return the authoritative Normal-profile defaults."""
 
     return deepcopy(DEFAULT_SETTINGS)
-
-
-def get_profile_default_overrides() -> Dict[str, Dict[str, Any]]:
-    """Return a safe copy of the editable profile override data."""
-
-    return deepcopy(PROFILE_DEFAULT_OVERRIDES)
 
 
 @lru_cache(maxsize=None)            # one tree for each product

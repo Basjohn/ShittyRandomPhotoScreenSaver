@@ -33,24 +33,6 @@ from typing import Any
 
 # The controller-owned fields the logical host exposes by delegation. Mirrors the
 # legacy widget adapter so a state-owned host and a widget host are interchangeable.
-_CONTROLLER_DELEGATED: tuple[str, ...] = (
-    "_engine",
-    "_spotify_playing",
-    "_enabled",
-    "_bar_count",
-    "_settings_model",
-    "_technical_config_cache",
-    "_thread_manager",
-    "_process_supervisor",
-    "_logical_mailbox",
-    "_logical_present_pending",
-    "_committed_activation_identity",
-    "_mode_activation_committed_for",
-    "_pending_engine_generation",
-    "_last_engine_generation_seen",
-    "_pending_engine_activation_id",
-    "_last_engine_activation_seen",
-)
 
 
 class VisualizerLogicalTickState:
@@ -364,6 +346,5 @@ def install_default_logical_tick_state(state: Any, *, bar_count: int) -> None:
 
 __all__ = [
     "VisualizerLogicalTickState",
-    "_CONTROLLER_DELEGATED",
     "install_default_logical_tick_state",
 ]

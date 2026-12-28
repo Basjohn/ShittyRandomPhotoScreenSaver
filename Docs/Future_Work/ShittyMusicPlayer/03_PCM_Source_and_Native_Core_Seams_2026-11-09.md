@@ -111,10 +111,10 @@ FFmpeg's place is in the tests.
 | WavPack | its own library | BSD-3-Clause | 23 Dec; take only the library's files |
 | APE | own ([how](06_Audio_Core_Design.md#monkeys-audio-how-it-is-built)), from version 3.93 on. The SDK starts threads and reads files by itself; it makes the test files | ours (SDK 13.72 in the tests: BSD-3-Clause) | 23 Dec |
 | AAC-LC | own, after the open formats ([how](06_Audio_Core_Design.md#aac-a-decoder-of-our-own)) | ours | - |
-| HE-AAC (v1 and v2) | own, as the last format; refused with a reason until then ([report and plan](07_HE_AAC.md)) | ours; rules and tables from libxaac (Apache-2.0), 3GPP's code stays closed | 27 Dec, the patents too |
+| HE-AAC (v1 and v2) | own, as the last format; v2 in mono, which it says ([report and plan](07_HE_AAC.md)) | ours; rules and tables from libxaac (Apache-2.0), 3GPP's code stays closed | 27 Dec, the patents too |
 | WMA | none: dropped by the operator, refused with a reason | - | 23 Dec |
 
-Built `[~]`: all of them but HE-AAC. The rarer kinds of a format that are refused stand [on page
+Built `[~]`: all of them, HE-AAC v2 in mono. The rarer kinds of a format that are refused stand [on page
 06](06_Audio_Core_Design.md#what-each-format-does-at-its-edges).
 - **Everything ships inside the app** (operator, 23 Dec: "I don't want us requiring user dependencies and so on"). The
   decoders are compiled into the core, and no codec pack, runtime or download is asked of a user. On Linux the sound
@@ -299,13 +299,15 @@ for the Visualizer, and the analysis tap never holds playback back.
   hardware/driver permits, use a suitable digital-output capture to verify the external path. Ordinary WASAPI loopback
   captures shared-mode audio and cannot validate exclusive-mode output. Record supported and refused device formats.
   Linux output is shared only; exclusive is shown as unavailable there, never silently substituted.
-- [ ] **Gapless playback** across tracks of the same stream format (0 ms gap, measured on a recorded loopback of a
-  known gapless album), with LAME/iTunes encoder delay and padding honoured for MP3/AAC; **crossfade** (0-12 s,
-  equal-power, optional auto-only-between-albums) as an alternative; pre-buffered next track.
-- [ ] **Formats measured, not promised:** FLAC, MP3, AAC/M4A/ALAC, Ogg Vorbis, Opus, WAV/AIFF, WavPack, APE
-  (optional), DSD (optional, PCM conversion). Each format's load, seek accuracy (≤ 1 frame), duration, sample rate,
-  bit depth and gapless behaviour recorded in a matrix from legally available fixtures; unverified ones are shown as
-  unsupported in the UI.
+- [~] **Gapless playback** (built [in the core](06_Audio_Core_Design.md#from-one-track-to-the-next)): one song goes over
+  into the next to the sample, at different rates too, with the encoders' delay and padding honoured; **fade** and
+  **crossfade** (0-12 s, equal power) as alternatives; the next track is unpacked ahead. *Open, the host's:* a crossfade
+  only between albums, and the recorded loopback of a known gapless album.
+- [~] **Formats measured, not promised** (built [in the
+  core](06_Audio_Core_Design.md#what-each-format-does-at-its-edges), measured against [other
+  decoders](06_Audio_Core_Design.md#scope-and-status)): FLAC, MP3, AAC and HE-AAC, ALAC, Ogg Vorbis, Opus, WAV, AIFF,
+  WavPack and Monkey's Audio; each with its length, seeks to the frame, rate and width. *Open:* the stereo of HE-AAC v2,
+  which plays in mono. DSD is not built and nothing asks for it.
 - [~] **DSP chain** ([its order](06_Audio_Core_Design.md#the-path-of-a-sample)), **each bypassable and bit-transparent
   at neutral:** ReplayGain (track/album, pre-amp, clip prevention; tags read, never written on play), a parametric / 10-
   or 31-band graphic EQ with presets, a user-ordered insert slot, volume with a dither stage at the output bit depth,
@@ -321,14 +323,16 @@ for the Visualizer, and the analysis tap never holds playback back.
   bit-transparent when the source and device layouts match. The equalizer above is a first-class feature with
   presets and per-device memory, not only a stage in a list. What it consists of stands
   [below](#speakers-upmixing-and-headphones).
-- [ ] **Transport quality:** sample-accurate seek with a short fade to avoid clicks, play/pause fades (configurable
-  0-500 ms), stop fades, no pops on device switch, resume-at-position after restart, A-B repeat optional.
+- [~] **Transport quality** (built [in the core](06_Audio_Core_Design.md#7-commands-and-state)): seeks right to the
+  frame with a short fade, play, pause and stop fade in 30 ms, a device that changes keeps the place. *Open:* that
+  fade's length as a setting (it is fixed), and what is the host's: the place after a restart, A-B repeat.
 - [ ] **Adjustability exposed in the SMP Settings tab (§14) Playback and Audio pills:** output device and mode,
   exclusive on/off, buffer size, sample-rate policy, bit depth, dither, resampler quality, ReplayGain mode, EQ, fades
   and crossfade, with tooltips carrying the explanations; every value a canonical default.
-- [ ] **Beyond MusicBee where cheap:** per-device remembered settings; an audio-path readout ("FLAC 96 kHz 24-bit ->
-  exclusive 96 kHz 24-bit, bit-perfect") in the Media card and the SMP transport; loudness-aware crossfade; a
-  visualizer analysis tap behind ReplayGain and equalizer, so the picture reacts to what is heard, and before the
+- [ ] **Beyond MusicBee where cheap** (in the core `[~]`: what the readout is made of, and the Visualizers' tap; the
+  rest is the host's): per-device remembered settings; an audio-path readout ("FLAC 96 kHz 24-bit -> exclusive 96 kHz
+  24-bit, bit-perfect") in the Media card and the SMP transport; loudness-aware crossfade; a visualizer analysis tap
+  behind ReplayGain and equalizer, so the picture reacts to what is heard, and before the
   [speakers](06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring), so no speaker setting changes it.
 - [~] **Loudness for songs without tags ("normalize"):** the song's loudness and true peak are measured by our own code
   (EBU R128) in [one pass](06_Audio_Core_Design.md#measuring-a-song), kept in the library and used from then on as a
@@ -361,7 +365,7 @@ host's and still open.
   little of each side on the other one (crossfeed), all off by default.
 - [~] **Night Mode** (loud places down, quiet ones up), off by default and behind the Visualizers' tap: the picture
   keeps the music's own dynamics. Built in the core, planned from the whole song before it is heard
-  ([how](06_Audio_Core_Design.md#night-mode)), and not listened to yet.
+  ([how](06_Audio_Core_Design.md#night-mode)). The operator heard the one before it (27 Dec), not yet this one.
 - [~] Each is neutral to the last bit when it is off, warms up as the page on [the filters'
   memory](06_Audio_Core_Design.md#13-the-resampler-and-the-filters-memory) says, and has one row in Settings.
 - [ ] **Vocal Boost, small, off by default** (operator, 26 Dec: "A small boost will be interesting if it is reliable";

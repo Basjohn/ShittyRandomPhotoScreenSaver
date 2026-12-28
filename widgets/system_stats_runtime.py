@@ -11,7 +11,6 @@ picture (``_SharedSystemStatsOwner.card_shown``), and given back with the last l
 from __future__ import annotations
 
 from dataclasses import dataclass
-import time
 from typing import Any, Callable
 import weakref
 
@@ -42,7 +41,6 @@ def normalize_sample_interval_ms(value: Any) -> int:
 @dataclass(frozen=True)
 class SystemStatsRuntimeSnapshot:
     revision: int
-    accepted_monotonic: float
     sample: CpuRamSample
 
 
@@ -376,7 +374,6 @@ class _SharedSystemStatsOwner(SharedRuntimeOwner):
         self._revision += 1
         self._snapshot = SystemStatsRuntimeSnapshot(
             revision=self._revision,
-            accepted_monotonic=time.monotonic(),
             sample=result.result,
         )
         for lease in list(self._active_leases):

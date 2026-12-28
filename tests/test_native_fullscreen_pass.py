@@ -77,7 +77,7 @@ def test_the_seven_fullscreen_transitions_are_in_the_shape_the_core_admits():
 
 def test_the_cores_triangle_gives_each_fragment_its_uv_by_the_fragments_names():
     from rendering.gl_programs.item_quad import item_quad_vertex_source
-    from widgets.spotify_visualizer.shaders import load_fragment_shader
+    from tests._visualizer_mode_sources import flat_shader
 
     def out_name(source: str) -> str:
         (name,) = re.findall(r"layout\s*\(\s*location\s*=\s*0\s*\)\s*out\s+vec2\s+(\w+)\s*;", source)
@@ -88,7 +88,7 @@ def test_the_cores_triangle_gives_each_fragment_its_uv_by_the_fragments_names():
         return name
 
     # The y-down uv is the one the 2D mode fragments read; the y-up uv is the item quad's (the transitions').
-    down = {in_name(load_fragment_shader(mode)) for mode in ("spectrum", "bubble", "devcurve", "oscilloscope")}
+    down = {in_name(flat_shader(mode)) for mode in ("spectrum", "bubble", "devcurve", "oscilloscope")}
     assert len(down) == 1
     (visualizer,), item = tuple(down), out_name(item_quad_vertex_source(""))
     cpp = mode_source()

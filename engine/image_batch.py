@@ -110,7 +110,7 @@ class ImageBatch:
         keeps its interval, which guards against burn-in."""
         manager = self._manager_ref()
         unit = getattr(manager._expanded_display_coordinator, "covered_unit", None)
-        return manager._pause_state.crossfade_screens(
+        return manager.pause.state.crossfade_screens(
             manager._selected_destination_screen_indices(), () if unit is None else (int(unit.screen_index),))
 
     def resolve_spec(self, selection: RandomTransitionSelection | None, seed: int) -> ResolvedQuickTransitionSpec | None:
@@ -225,7 +225,7 @@ class ImageBatch:
             own = self.spec_for(display, spec, self._seed)
             if screen in self.crossfade_screens:
                 logger.info("[TRANSITION][BATCH] %s screen=%s runs Crossfade duration_ms=%s (batch effect %s)",
-                            "paused" if manager._pause_state.paused else "covered", screen, own.duration_ms,
+                            "paused" if manager.pause.state.paused else "covered", screen, own.duration_ms,
                             spec.transition_id)
             request = own.build_request(runtime_generation=int(manager._runtime_generation or 0),
                                         source_image=source, destination_image=image)

@@ -185,10 +185,6 @@ class ImageQueue:
             )
             return len(images)
     
-    def get_local_ratio(self) -> int:
-        """Get current local/RSS usage ratio."""
-        return self._local_ratio
-    
     def _should_use_local(self) -> bool:
         """
         Determine if next image should come from local pool based on ratio.
@@ -771,20 +767,6 @@ class ImageQueue:
         if count < len(history_list):
             history_list = history_list[-count:]
         return [str(img.local_path) for img in history_list]
-    
-    def is_in_recent_history(self, image_path: str, lookback: int = 10) -> bool:
-        """
-        Check if image was recently shown.
-        
-        Args:
-            image_path: Path to check
-            lookback: Number of recent images to check
-        
-        Returns:
-            True if image was shown recently
-        """
-        recent = self.get_history(lookback)
-        return str(image_path) in recent
     
     def get_stats(self) -> dict:
         """

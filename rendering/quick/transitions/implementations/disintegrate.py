@@ -106,8 +106,6 @@ class QuickDisintegrateRenderer(NativeScenePasses):
                 "uProgress": progress, "uSeed": seed, "uWind": wind}
 
     # The photographs each program reads (bind_frame binds them); every other value is in a block.
-    _INTACT_SAMPLERS = ("uOldTex", "uNewTex")
-    _GRAIN_SAMPLERS = ("uOldTex",)
 
 
 def create_transition_renderer() -> QuickDisintegrateRenderer:

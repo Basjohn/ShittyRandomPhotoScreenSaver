@@ -344,11 +344,6 @@ def dashboard_window_splash_admitted() -> bool:
     return active_experiment_flags().dashboard_window_splash
 
 
-def visualizer_switch_telemetry_admitted() -> bool:
-    """True when opt-in render-host switch/resource telemetry must be allocated."""
-    return active_experiment_flags().lifecycle_telemetry_admitted
-
-
 def visualizer_engine_worker_platform_default() -> bool:
     """Whether the Visualizer runs on the engine worker when no path was chosen: on every platform the product
     supports. Windows is the measured, accepted platform (gates 2 to 4, the frozen checks). Linux has the same
@@ -408,7 +403,6 @@ __all__ = [
     "abc_exclude_seconds",
     "profile_cpu_admitted",
     "dashboard_window_splash_admitted",
-    "visualizer_switch_telemetry_admitted",
     "visualizer_engine_worker_platform_default",
     "visualizer_engine_worker_admitted",
     "ONLY_DISPLAY_FLAG",

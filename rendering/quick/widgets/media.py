@@ -123,8 +123,6 @@ class MediaPresentationConfig:
     controls_separator_color: tuple[int, int, int, int]
     controls_icon_color: tuple[int, int, int, int]
     system_mute_background_color: tuple[int, int, int, int]
-    system_mute_border_color: tuple[int, int, int, int]
-    system_mute_inner_border_color: tuple[int, int, int, int]
     system_mute_icon_color: tuple[int, int, int, int]
     system_mute_muted_icon_color: tuple[int, int, int, int]
     playback_progress_track_color: tuple[int, int, int, int]
@@ -222,8 +220,6 @@ class MediaPresentationConfig:
             controls_separator_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
             controls_icon_color=rgba(merged["color"], tuple(defaults["color"])),
             system_mute_background_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            system_mute_border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
-            system_mute_inner_border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
             system_mute_icon_color=rgba(merged["color"], tuple(defaults["color"])),
             system_mute_muted_icon_color=rgba(merged["color"], tuple(defaults["color"])),
         )
@@ -341,14 +337,6 @@ class MediaPresentationConfig:
             ),
             system_mute_background_color=resolve_rgba_role(
                 "media.mute.surface", local_roles=local_common, fallback=config.background_color
-            ),
-            system_mute_border_color=resolve_rgba_role(
-                "media.mute.border", local_roles={**local_common, "local.border": (255, 255, 255, 65)},
-                fallback=(255, 255, 255, 65),
-            ),
-            system_mute_inner_border_color=resolve_rgba_role(
-                "media.mute.inner_border", local_roles={**local_common, "local.border": (0, 0, 0, 60)},
-                fallback=(0, 0, 0, 60),
             ),
             system_mute_icon_color=resolve_rgba_role(
                 "media.mute.icon", local_roles=local_common, fallback=config.text_color
@@ -837,24 +825,6 @@ class MediaPresentationModel(CustomChildren, QObject):
             return None
         return service.step_system_volume(float(delta))
 
-    def has_live_system_mute_runtime(self) -> bool:
-        service = self._system_mute_runtime_service
-        return bool(
-            self.is_active
-            and service is not None
-            and self.config.system_mute_enabled
-            and self._snapshot.system_mute_runtime_available
-            and service.is_running()
-        )
-
-    def request_system_mute_refresh(
-        self, *, force: bool = False, source: str = "refresh"
-    ) -> bool:
-        service = self._system_mute_runtime_service
-        if not self.is_active or service is None or not service.is_running():
-            return False
-        return bool(service.request_refresh(force=force, source=source))
-
     def is_media_consumer_alive(self) -> bool:
         return self.is_active
 
@@ -1307,14 +1277,6 @@ class MediaPresentationModel(CustomChildren, QObject):
         return QColor(*self.config.system_mute_background_color)
 
     @Property(QColor, notify=stateChanged)
-    def systemMuteBorderColor(self) -> QColor:
-        return QColor(*self.config.system_mute_border_color)
-
-    @Property(QColor, notify=stateChanged)
-    def systemMuteInnerBorderColor(self) -> QColor:
-        return QColor(*self.config.system_mute_inner_border_color)
-
-    @Property(QColor, notify=stateChanged)
     def systemMuteIconColor(self) -> QColor:
         if self._snapshot.system_muted:
             return QColor(*self.config.system_mute_muted_icon_color)
@@ -1630,15 +1592,6 @@ class RetainedMediaPresentation(InteractiveCard[MediaPresentationModel]):
         """Route an already-admitted global-volume step."""
 
         return self._model.request_system_volume_step(delta)
-
-    def has_live_system_mute_runtime(self) -> bool:
-        return self._model.has_live_system_mute_runtime()
-
-    def request_system_mute_refresh(
-        self, *, force: bool = False, source: str = "refresh"
-    ) -> bool:
-        return self._model.request_system_mute_refresh(force=force, source=source)
-
 
 __all__ = [
     "MediaPresentationConfig",

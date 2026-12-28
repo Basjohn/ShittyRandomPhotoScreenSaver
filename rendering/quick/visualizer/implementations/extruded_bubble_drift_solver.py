@@ -280,7 +280,6 @@ void main() {{
 """
 
 PROGRAMS = (("drift_chains", CHAIN_COMPUTE), ("drift_clouds", CLOUD_COMPUTE), ("drift_pair_check", PAIR_CHECK_COMPUTE))
-_CLOUD_FIELDS = {"snow": (_R["count_snow"], _R["amount_snow"]), "specks": (_R["count_specks"], _R["amount_specks"])}
 
 
 def pair_check_cases() -> tuple[np.ndarray, dict[str, np.ndarray]]:

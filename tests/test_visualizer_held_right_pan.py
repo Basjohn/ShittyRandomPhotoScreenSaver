@@ -19,6 +19,7 @@ from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QGuiApplication, QMouseEvent
 from PySide6.QtQml import QQmlComponent, QQmlEngine
 
+from engine.display_connections import pass_input
 from rendering.quick.input_controller import QuickInputController
 from rendering.quick.state import QuickWindowPolicy
 from rendering.quick.window import QuickDisplayWindow
@@ -272,7 +273,7 @@ def live_card(production_card, monkeypatch):
                              ("scene_pan_requested", card.manager.visualizer_view.pan),
                              ("scene_pan_finished", card.manager.visualizer_view.finish)):
         getattr(card.unit.runtime, signal).connect(
-            lambda *args, cb=callback: card.manager._route_quick_visualizer_input(card.unit, cb, *args))
+            lambda *args, cb=callback: pass_input(card.manager, card.unit, cb, *args))
 
     class Capture:
         cleanup_pending = False

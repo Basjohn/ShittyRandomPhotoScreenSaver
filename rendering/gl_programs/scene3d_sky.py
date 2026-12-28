@@ -1,7 +1,7 @@
 """Shared sky effects for 3D scenes: lattice noise, drifting clouds and nebulae.
 
-Noise is value noise on the shared integer hash (``sceneRandom``), identical on every GPU and mirrored
-exactly here on the CPU (checked on the GPU by ``tests/test_scene3d_sky.py``). The effects are pure
+Noise is value noise on the shared integer hash (``sceneRandom``), identical on every GPU
+(``tests/test_scene3d_sky.py`` holds it to its own copy). The effects are pure
 functions of a view ray and their parameters: a mode includes ``SCENE3D_SKY_GLSL`` and calls them from
 its own sky shading, so they cost nothing where a mode does not call them and need no resources.
 
@@ -19,11 +19,9 @@ its own sky shading, so they cost nothing where a mode does not call them and ne
 """
 from __future__ import annotations
 
-import math
-
-from core.sky_lattice import MASK32, X, Y, Z
+from core.sky_lattice import X, Y, Z
 from core.steady_clock import ROUND
-from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL, scene3d_random
+from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL
 from rendering.gl_programs.steady_clock import STEADY_CELLS_GLSL
 
 SCENE3D_SKY_GLSL = SCENE3D_HASH_GLSL + STEADY_CELLS_GLSL + f"""
@@ -245,71 +243,4 @@ vec4 skyNebula(vec3 ray, vec3 rim, vec3 core, vec4 nebula, vec3 focus, float dri
 """.replace("KEY_X", f"{X:#x}u").replace("KEY_Y", f"{Y:#x}u").replace("KEY_Z", f"{Z:#x}u")
 
 
-def _u32(value: int) -> int:
-    return value & MASK32
-
-
-def _lattice2(cx: int, cy: int, seed: int) -> float:
-    return scene3d_random(_u32(cx * X) ^ _u32(cy * Y), 0, seed)
-
-
-def _lattice3(cx: int, cy: int, cz: int, seed: int) -> float:
-    return scene3d_random(_u32(cx * X) ^ _u32(cy * Y) ^ _u32(cz * Z), 1, seed)
-
-
-def _smooth(f: float) -> float:
-    return f * f * (3.0 - 2.0 * f)
-
-
-def _mix(a: float, b: float, t: float) -> float:
-    return a + (b - a) * t
-
-
-def sky_noise2(x: float, y: float, seed: int) -> float:
-    """CPU mirror of ``skyNoise2``."""
-    cx, cy = math.floor(x), math.floor(y)
-    ux, uy = _smooth(x - cx), _smooth(y - cy)
-    a, b = _lattice2(cx, cy, seed), _lattice2(cx + 1, cy, seed)
-    d, e = _lattice2(cx, cy + 1, seed), _lattice2(cx + 1, cy + 1, seed)
-    return _mix(_mix(a, b, ux), _mix(d, e, ux), uy)
-
-
-def sky_noise3(x: float, y: float, z: float, seed: int) -> float:
-    """CPU mirror of ``skyNoise3``."""
-    cx, cy, cz = math.floor(x), math.floor(y), math.floor(z)
-    ux, uy, uz = _smooth(x - cx), _smooth(y - cy), _smooth(z - cz)
-    x00 = _mix(_lattice3(cx, cy, cz, seed), _lattice3(cx + 1, cy, cz, seed), ux)
-    x10 = _mix(_lattice3(cx, cy + 1, cz, seed), _lattice3(cx + 1, cy + 1, cz, seed), ux)
-    x01 = _mix(_lattice3(cx, cy, cz + 1, seed), _lattice3(cx + 1, cy, cz + 1, seed), ux)
-    x11 = _mix(_lattice3(cx, cy + 1, cz + 1, seed), _lattice3(cx + 1, cy + 1, cz + 1, seed), ux)
-    return _mix(_mix(x00, x10, uy), _mix(x01, x11, uy), uz)
-
-
-def sky_fbm2(x: float, y: float, octaves: int, seed: int) -> float:
-    """CPU mirror of ``skyFbm2``."""
-    total = amplitude_sum = 0.0
-    amplitude = 0.5
-    for octave in range(octaves):
-        total += amplitude * sky_noise2(x, y, seed + octave)
-        amplitude_sum += amplitude
-        # GLSL mat2(a, b, c, d) is column-major: columns (a, b) and (c, d).
-        x, y = (0.8 * x - 0.6 * y) * 2.03 + 17.1, (0.6 * x + 0.8 * y) * 2.03 + 9.4
-        amplitude *= 0.5
-    return total / amplitude_sum
-
-
-def sky_fbm3(x: float, y: float, z: float, octaves: int, seed: int) -> float:
-    """CPU mirror of ``skyFbm3``."""
-    total = amplitude_sum = 0.0
-    amplitude = 0.5
-    for octave in range(octaves):
-        total += amplitude * sky_noise3(x, y, z, seed + octave)
-        amplitude_sum += amplitude
-        x, y, z = ((0.00 * x + 0.80 * y + 0.60 * z) * 2.03 + 17.1,
-                   (-0.80 * x + 0.36 * y - 0.48 * z) * 2.03 + 9.4,
-                   (-0.60 * x - 0.48 * y + 0.64 * z) * 2.03 + 4.7)
-        amplitude *= 0.5
-    return total / amplitude_sum
-
-
-__all__ = ["SCENE3D_SKY_GLSL", "sky_fbm2", "sky_fbm3", "sky_noise2", "sky_noise3"]
+__all__ = ["SCENE3D_SKY_GLSL"]

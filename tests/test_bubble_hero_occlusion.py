@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from widgets.spotify_visualizer.bubble_hero_occlusion import (
-    BIG_CLASS_WORDS, MAX_HERO_BUBBLES, admit_big_class_bits, composite_hero_layers, pack_big_class_bits,
+    BIG_CLASS_WORDS, MAX_HERO_BUBBLES, admit_big_class_bits, pack_big_class_bits,
 )
 
 _ZERO = (0,) * BIG_CLASS_WORDS
@@ -49,17 +49,6 @@ def test_class_bits_reject_out_of_bounds_or_non_uint32_words():
         admit_big_class_bits((1 << 3, 0, 0, 0), 3)
     with pytest.raises(ValueError):
         admit_big_class_bits(_words(0, 0, 0, 0, 1), 128)
-
-
-def test_big_hero_foreground_hides_only_small_bodies_not_scene_underlay():
-    under = (.12, .19, .24, 1.)
-    small = (.78, .75, .80, 1.)
-    big = (.37, .50, .60, 1.)
-    assert composite_hero_layers(under, small, under, 0.) == small
-    assert composite_hero_layers(under, under, big, 0.) == big
-    assert composite_hero_layers(under, small, big, 1.) == pytest.approx(big)
-    halfway = composite_hero_layers(under, small, big, .5)
-    assert halfway == pytest.approx(tuple(b + .5 * (s-u) for u,s,b in zip(under,small,big)))
 
 
 def test_immutable_frame_rejects_unbound_big_class_bits():

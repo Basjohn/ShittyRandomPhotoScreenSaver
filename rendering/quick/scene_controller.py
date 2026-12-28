@@ -2974,11 +2974,6 @@ class QuickSceneController(QObject):
     def visualizer_expand_glyph(self) -> tuple[bool, bool]:
         return self._visualizer_expand_glyph
 
-    @property
-    def visualizer_expand_sides(self) -> tuple[bool, bool]:
-        """(up-left offered, up-right offered): a display to the left / right of this one (plan 1B.12)."""
-        return self._visualizer_expand_sides
-
     def set_ordinary_widgets_covered(self, covered: bool, *, fade_s: float = 0.0) -> bool:
         """Cover (fade out, then hide) or uncover this display's ordinary widget lanes (Expanded Visualizer, M3).
 
@@ -3013,7 +3008,7 @@ class QuickSceneController(QObject):
 
     def set_ordinary_widgets_held(self, held: bool) -> bool:
         """The pause owner's hidden-work rule on this display's widget work: paused for any reason, or the displays
-        off (``PauseState.work_held``, ``DisplayManager._project_widget_work_held``).
+        off (``PauseState.work_held``, ``engine.displays_pause``).
 
         No visual change: the widgets stay drawn under the PAUSED dim, retained and live. The ordinary host's
         suspension edge, the one the Expanded Visualizer cover drives, stops their draw-only cadences and provider
@@ -3031,7 +3026,7 @@ class QuickSceneController(QObject):
         return True
 
     def set_hover_edit_held(self, held: bool) -> bool:
-        """Edit is refused (paused, or the displays off; ``DisplayManager._layout_edit_refused``): the cards' and the
+        """Edit is refused (paused, or the displays off; ``LayoutEdit.refused``): the cards' and the
         Visualizer's hover Edit glyphs and the Visualizer's Rotate fade out, so none offers a click that does nothing.
         A host or Visualizer bound later inherits it. Returns whether anything changed."""
 
@@ -3046,10 +3041,6 @@ class QuickSceneController(QObject):
         if root is not None and _qobject_is_alive(root):
             root.setProperty("hoverEditHeld", held)
         return True
-
-    @property
-    def ordinary_widgets_held(self) -> bool:
-        return self._ordinary_widgets_held
 
     def set_settings_paused_opacity(self, opacity: float) -> bool:
         """The open Settings session's PAUSED overlay on this display at ``opacity`` (operator, 6 Dec: a full dim behind
@@ -3348,10 +3339,6 @@ class QuickSceneController(QObject):
         if root is not None and _qobject_is_alive(root):
             root.setProperty("expandedOverlayPresetName", value[0])
             root.setProperty("expandedOverlayPresetSerial", value[1])
-
-    @property
-    def visualizer_overlay_preset(self) -> tuple[str, int]:
-        return self._visualizer_overlay_preset
 
     def set_visualizer_overlay_media_model(self, model: QObject | None) -> None:
         """The Media card's model the full-display Now Playing shows, or None."""

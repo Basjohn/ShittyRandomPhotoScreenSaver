@@ -14,6 +14,7 @@ from core.settings import visualizer_drawable as drawable
 from core.settings import visualizer_mode_registry as modes
 from core.settings import visualizer_mode_settings as specs
 from core.settings import visualizer_presets as presets
+from core.settings.controls import control_condition
 from core.settings.default_contract import require_canonical_default
 from core.settings.graphics_abilities import MESH_SHADERS, VULKAN, Needs
 from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
@@ -29,7 +30,7 @@ def _switch_with_followers():
             if not isinstance(control, specs.Toggle) or control.when or control.enabled_when or control.source:
                 continue
             followers = [other for other in spec.body_controls
-                         if (control.key, (True,)) in specs.control_condition(other, "enabled_when")]
+                         if (control.key, (True,)) in control_condition(other, "enabled_when")]
             if followers:
                 return spec, control, followers
     raise AssertionError("no spec has a switch other controls wait on")
@@ -324,8 +325,6 @@ def test_the_settings_slider_keeps_a_stored_preset_shown_and_steps_over_the_rest
         slider._slider.setValue(1)
         slider._slider.setValue(0)                                            # the left end is one it cannot draw
         assert slider.preset_index() == 1
-        slider.cycle_previous()                                               # wraps past it to Custom
-        assert slider.preset_index() == slider.custom_index()
         assert set(chosen) <= {1, 3, slider.custom_index()}
     finally:
         slider.deleteLater()

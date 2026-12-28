@@ -57,7 +57,6 @@ class QuickBeamRenderer(NativeFragmentPass):
     instanced_passes = (BEAM_SPARK_PASS,)
 
     # Every other value is in the programs' pass blocks (BEAM_BLOCK, BEAM_SPARK_BLOCK).
-    _BEAM_SAMPLERS = ("uOldTex", "uNewTex")
 
     def native_instanced_passes(self, parameters: Mapping[str, object]) -> tuple[NativeQuadInstances, ...]:
         """The sparks pass while the run's Sparks switch is on; none otherwise."""

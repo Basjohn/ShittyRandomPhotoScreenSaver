@@ -70,7 +70,7 @@ def manager(qt_app, tmp_path):
     settings = SettingsManager(application=f"CameraContract_{uuid.uuid4().hex}", storage_base_dir=tmp_path)
     manager = bare_display_manager(settings_manager=settings, _widgets_config_snapshot={})
     manager.visualizer_edit_frame.refresh = lambda *a: None
-    manager._refresh_all_quick_context_menus = lambda: None
+    manager.context_menus.refresh_all = lambda: None
     manager.visualizer_view.can_orbit = lambda: True
 
     def own(mode_id):

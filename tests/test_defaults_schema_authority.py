@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from core.settings.defaults_snapshot_builder import build_defaults_snapshot, build_sst_defaults_document  # canonical defaults, in memory
+from core.settings.defaults_snapshot_builder import build_defaults_snapshot, build_sst_defaults_snapshot  # canonical defaults, in memory
 from core.settings.default_settings import DEFAULT_SETTINGS
 
 import ast
@@ -415,8 +415,8 @@ def test_dead_transition_precompute_worker_is_removed() -> None:
     snapshot = build_defaults_snapshot()
     assert "transition" not in defaults["workers"]
     assert "transition" not in snapshot["workers"]
-    assert "workers.transition.enabled" not in json.dumps(build_sst_defaults_document("Screensaver"))
-    assert "workers.transition.enabled" not in json.dumps(build_sst_defaults_document("Dashboard"))
+    assert "workers.transition.enabled" not in json.dumps(build_sst_defaults_snapshot("Screensaver"))
+    assert "workers.transition.enabled" not in json.dumps(build_sst_defaults_snapshot("Dashboard"))
     # NOTE: the caller-dead widgets/spotify_visualizer/renderers island (and
     # rendering/image_processor.py) are proven to have no production importer, but
     # both are still entangled in mixed test files that also cover live behaviour.

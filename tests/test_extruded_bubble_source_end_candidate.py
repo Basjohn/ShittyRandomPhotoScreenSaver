@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
 
 from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_mode_settings import ScenePath, require_mode_settings
-from core.settings.visualizer_paths import (admit_path, direction_of, world_point, square_to_disc, disc_to_square)
+from core.settings.visualizer_paths import admit_path, direction_of, world_point
 from tools.visualizer_replay.eb_simulation_support import simulation_module
 from tests._eb_program_source import program_source
 
@@ -39,14 +39,6 @@ def test_legacy_eb_preset_angles_migrate_without_clobbering_presets():
             norm = math.sqrt(sum(x*x for x in direction_of(points)))
             assert abs(norm - 1.0) < 1e-9
         assert hashlib.sha256(path.read_bytes()).digest() == hashlib.sha256(old).digest()
-
-
-def test_square_disc_projection_reaches_all_source_boundaries():
-    for x, y in ((-1, -1), (1, 1), (1, -0.5), (-0.5, 1), (0, -1), (0, 0), (0.77, -0.33)):
-        u, v = square_to_disc(x, y)
-        assert math.hypot(u, v) <= 1.0000001
-        xx, yy = disc_to_square(u, v)
-        assert abs(x - xx) < 1e-9 and abs(y - yy) < 1e-9
 
 
 def test_scene_path_is_six_coordinates_and_rejects_coincident_or_nonfinite_inputs():

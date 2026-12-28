@@ -53,16 +53,13 @@ below.
   - After it: `pixel_keys.py check`, one L compare, and `visualizer_live_check.py --load game60` starts.
   - `tools/labs/extruded_bubble_lab.py` goes too: the core draws its scenes now, and it feeds the bubbles' programs
     neither opacity nor lens radii, so it no longer shows what the product draws.
-- [ ] **5. The display manager gets smaller** (`engine/display_manager.py`, 4,557 lines after 7,420;
-  [B5](../Audits/Code_Audit_Python_2026-12-24.md)). Owners of their own by now, all in `engine/`: the pause look
-  (`paused_overlay.py`), the start-up reveal (`startup_reveal.py`), the change of the wallpaper (`image_batch.py`) and
-  its warm-up (`transition_warmup.py`), the watch over the monitors (`monitor_watch.py`), the Visualizer's view
-  (`visualizer_view.py`), Edit's frame around it (`visualizer_edit_frame.py`) and the edit glyphs under the pointer
-  (`hover_edit_glyphs.py`). Every fade of a display generation is built in `generation_fade.py`; what Edit and the
-  expanded view are doing is asked in `edit_state.py`. Next: Edit's own session (its entry, Save, Cancel, the direct
-  gestures), or the Visualizer's change of mode and preset. The [player's
+- [ ] **5. The largest owners get smaller** ([B5](../Audits/Code_Audit_Python_2026-12-24.md)). The display manager is
+  done: 1,103 lines after 7,420. It holds the list of displays, their birth, their end and the pictures handed to
+  them. Every other part is a module of `engine/` whose first lines say what it owns, and `display_connections.py` ties
+  what a display asks for to the part that does it. Next: the Visualizer's owner
+  (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`, 3,427 lines). The [player's
   plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
-  before its first window. The Visualizer's owner has 3,427 lines.
+  before its first window.
 - [ ] **The bridge for old Media Center Feeds snapshots** (`core/feeds/mc_snapshot_bridge.py`, 111 lines and its tests):
   [its page](../Architecture/Persisted_Input_Compatibility.md) gave it until one release after 5.0.8, and 5.2.1 is out.
   Only the operator closes such a horizon, so it goes on their word.
@@ -70,6 +67,15 @@ below.
   whole, on extra effort (operator, 28 Dec: "ONLY Once completely done with display manager's dead code"). That is when
   every part with an owner of its own is out of it and merged, and nothing in it is without a caller. Then its findings,
   and the search for dead code goes on elsewhere.
+- [ ] <a id="test-audit"></a>**After that audit, once: the tests and the tools** (operator, 28 Dec: "given how much dead
+  code you've removed I am suspicious much of it probably just kept dead code asserted"). One usual auditor, high
+  effort, which only reports. In this order: tests that hold nothing a user or the code depends on (what is gone, a
+  file's wording, a second copy of the code they test); tests that break when nothing is wrong; tests that say the same
+  as another, or take far more machinery than what they guard; the slowest, with their times out of the kept logs,
+  beside [Hygiene's list](Hygiene.md). The tools in the same sweep: which no page, build, test or workflow names, which
+  cannot start any more, which do what another does. Each finding with its proof: what still catches the fault when the
+  test is gone. The lead checks each and cuts in batches; a guard with a story behind it (`Docs/Historical_Bugs/`)
+  stays.
 - [ ] <a id="widget-specs"></a>**5b. The ordinary widgets get a settings spec, and a tick writes one value.** The chain,
   the frozen values and the one writer serve every setting; the one declaration (rule 6 of the [Settings
   architecture](../Architecture/Settings_Architecture.md)) covers only the Visualizer (996 of 2,030 defaults) and 3D
@@ -86,19 +92,21 @@ below.
      tick with every page visited takes 4 ms on the GUI thread instead of 9. Chosen over binding 220 controls to their
      keys by hand, which steps 2 and 3 would have done again. Until its page has a spec the tab still reads the controls
      of the pages it has built (about 1 ms); that and `save_*_settings` go page by page.
-  2. [~] One spec for a widget (28 Dec), first System Audio OSD's 17 keys: `core/settings/widget_settings.py`. The
-     control kinds moved out of `visualizer_mode_settings.py` into `core/settings/controls.py`, for both to use. From
-     the spec come the page (`ui/tabs/spec_page.py`; the widget's own page file is gone), the values its card reads, the
-     note while Edit owns its size, and what the close of Settings renews. A control stores its own key. The page is the
-     old one to the pixel.
+  2. [x] One spec for a widget (28 Dec, audited), first System Audio OSD's 17 keys: `core/settings/widget_settings.py`.
+     The control kinds moved out of `visualizer_mode_settings.py` into `core/settings/controls.py`, for both to use.
+     From the spec come the page (`ui/tabs/spec_page.py`; the widget's own page file is gone), the values its card
+     reads, the note while Edit owns its size, and what the close of Settings renews. A control stores its own key. The
+     page is the old one to the pixel.
   3. [ ] The other pages, one at a time.
      - [~] System Stats (28 Dec), the old page to the pixel. It brought what most pages have: headings that fold
        (`Folded`), ticks in columns (`Checks`), the surface material, the line that says what the card runs into
        (`Place(stacks=True)`), a switch that stays greyed while the widget is off (`WhileOff`).
      - [ ] Then Media (its bar's surface gets its missing default with it), the small ones, Gmail and Steam last. Each
-           deletes
-     its page file and its lines in `engine/settings_live_apply.py`. With the last one go `ui/tabs/page_values.py` and
-     the loader and saver fields of `WidgetSettingsSectionDescriptor`.
+       deletes its page file and its lines in `engine/settings_live_apply.py`. What they still need of the spec, each
+       with the first page that has it: a row that another one hides or greys; colours, sliders in percent and with a
+       decimal place, text and buttons (the page refuses them until then); the margin's row; more than one section on a
+       page, as Clock, Reddit, Steam and Feeds have. With the last one go `ui/tabs/page_values.py` and the loader and
+       saver fields of `WidgetSettingsSectionDescriptor`.
   4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes
      `controls.py`'s.
 
@@ -124,5 +132,6 @@ below.
 
 - The named tests of what it touched, `pixel_keys.py check` where something drawn was near, and for a change of the
   native core [what every such change owes](../Guides/Orchestrator_Handbook.md#core-changes).
+- `tools/lost_names.py` says 0: nothing asks for a name that is gone, not even code Windows never runs.
 - Lines before and after in the commit; no new file that only holds what was cut.
 - An audit before the merge that searches for a caller the builder missed.

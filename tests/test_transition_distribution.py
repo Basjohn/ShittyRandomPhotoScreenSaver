@@ -518,7 +518,6 @@ def test_empty_queue_result_releases_opened_batch_and_shows_nothing() -> None:
         set_transition_work_pending=lambda value: calls["pending"].append(value),
         has_transition_work_pending=lambda: False,
         has_admissible_transition_for_open_batch=lambda: True,
-        show_error=lambda _message: None,
     )
     engine = SimpleNamespace(
         image_queue=_Queue(),
@@ -562,7 +561,6 @@ def test_show_next_image_prepares_random_choice_once_for_accepted_image_batch() 
         set_transition_work_pending=lambda value: calls["pending"].append(value),
         has_transition_work_pending=lambda: False,
         has_admissible_transition_for_open_batch=lambda: True,
-        show_error=lambda _message: None,
     )
     engine = SimpleNamespace(
         image_queue=_Queue(),

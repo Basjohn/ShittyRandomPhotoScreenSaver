@@ -457,7 +457,7 @@ def test_windows_file_written_by_this_branch_is_read_by_mains_reader(windows, tm
 
 def test_windows_file_written_by_main_is_read_by_this_branch(windows, tmp_path):
     path = tmp_path / "imap.enc"
-    # main: save_encrypted(path, json) == encrypt_user_data(data) then path.write_bytes
+    # as the versions before wrote it: the encrypted JSON, straight into the file
     path.write_bytes(dpapi.encrypt_user_data(json.dumps({"email": "fake@example.test", "app_password": "fake_password"}).encode("utf-8")))
     assert storage.load_imap_credentials(path) == ("fake@example.test", "fake_password")
 

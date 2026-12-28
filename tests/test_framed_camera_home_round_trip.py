@@ -42,7 +42,7 @@ def manager(qt_app, tmp_path, preset_root):
     settings = SettingsManager(application=f"CameraHome_{uuid.uuid4().hex}", storage_base_dir=tmp_path / "profile")
     manager = bare_display_manager(settings_manager=settings, _widgets_config_snapshot={})
     manager.visualizer_edit_frame.refresh = lambda *a: None
-    manager._refresh_all_quick_context_menus = lambda: None
+    manager.context_menus.refresh_all = lambda: None
     manager.visualizer_view.can_orbit = lambda: True
 
     def own(mode_id, preset_index):
@@ -257,7 +257,7 @@ def test_a_camera_save_and_reset_write_the_view_and_refresh_no_context_menu(mana
     from core.settings.framed_camera import home_view
     from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
     refreshed = []
-    manager._refresh_all_quick_context_menus = lambda: refreshed.append(True)
+    manager.context_menus.refresh_all = lambda: refreshed.append(True)
     writes = []
     write = manager.visualizer_view.store
     manager.visualizer_view.store = lambda *args: writes.append(args[0]) or write(*args)

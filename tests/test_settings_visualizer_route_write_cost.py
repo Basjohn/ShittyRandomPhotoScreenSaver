@@ -574,8 +574,8 @@ def _saver(store: SettingsManager, mode: str):
     saver = bare_display_manager(_quick_visualizer_owner=owner.double, settings_manager=store,
                                  _thread_manager=compute,
                                  _quick_custom_layout_owner=SimpleNamespace(is_direct=False, is_active=False))
-    for part, name in ((saver, "_refresh_all_quick_context_menus"), (saver.visualizer_edit_frame, "refresh"),
-                       (saver, "_announce_quick_visualizer_activation_to_takeover"),
+    for part, name in ((saver.context_menus, "refresh_all"), (saver.visualizer_edit_frame, "refresh"),
+                       (saver.visualizer_change, "_tell_takeover"),
                        (saver.visualizer_view, "publish_admission")):
         setattr(part, name, lambda *_args, **_kwargs: None)
     return saver, owner, compute
@@ -587,13 +587,13 @@ def _preset_click(store, saver, owner, compute, mode, direction, costs, *, prepa
     from core.settings.visualizer_presets import get_active_preset_index, get_custom_preset_index
     compute.run()
     if prepared:
-        saver._prepare_quick_visualizer_next_steps()
+        saver.visualizer_next_steps.prepare()
         compute.run()
     else:
         settings_manager_module._VISUALIZER_PREPARED_STEPS.pop(store._settings, None)
     source = get_active_preset_index(store, mode)
     before = costs.snapshot()
-    assert saver._request_quick_visualizer_preset_change(direction, index=index) is True
+    assert saver.visualizer_change.request_preset(direction, index=index) is True
     owner.complete()
     spent = costs.since(before, own=(mode,))
     target = owner.requests[-1]["resolved_activation"].preset_index
@@ -703,12 +703,12 @@ def _mode_pairs():
 def _mode_click(store, saver, owner, compute, target, costs, *, prepared: bool):
     compute.run()
     if prepared:
-        saver._prepare_quick_visualizer_next_steps()
+        saver.visualizer_next_steps.prepare()
         compute.run()
     else:
         settings_manager_module._VISUALIZER_ACTIVATION_MEMOS.pop(store._settings, None)
     before = costs.snapshot()
-    assert saver._request_quick_visualizer_mode(target) is True
+    assert saver.visualizer_change.request_mode(target) is True
     owner.complete()
     spent = costs.since(before, own=(target,))
     compute.run()
@@ -1110,17 +1110,16 @@ def _slot_loads(tmp_path):
     asked = []
     saver = bare_display_manager(
         settings_manager=store, _runtime_generation=1, _instance_identity="slots",
-        _quick_custom_layout_owner=SimpleNamespace(is_direct=False, is_active=False, take_stored_before_write=lambda: None),
-        _layout_slot_previews=SimpleNamespace(loaded=lambda *_a: None, saved=lambda *_a: None))
+        _quick_custom_layout_owner=SimpleNamespace(is_direct=False, is_active=False, take_stored_before_write=lambda: None))
     saver.custom_layout_reload_requested.connect(lambda kind, *_rest: asked.append(kind))
-    assert saver._save_layout_slot("1")
+    assert saver.layout_slots.save("1")
     route = store.get_widgets_map()["spotify_visualizer"]
     store.set_many({"widgets.media.position": "Bottom Left", "widgets.clock.enabled": False,
                     "widgets.spotify_visualizer.monitor": _other_route_value("monitor", route["monitor"])})
-    assert saver._save_layout_slot("2")
+    assert saver.layout_slots.save("2")
 
     def load(slot):
-        assert saver._load_layout_slot(slot) and asked.pop() == "slot_load"
+        assert saver.layout_slots.load(slot) and asked.pop() == "slot_load"
         plan, refusal = plan_layout_load(saver)
         saver.layout_shown = None
         return plan, refusal

@@ -103,7 +103,6 @@ class GmailPresentationConfig:
     boundary_separator_thickness: int
     action_popup_surface_color: tuple[int, int, int, int]
     action_popup_border_color: tuple[int, int, int, int]
-    action_popup_hover_color: tuple[int, int, int, int]
     action_popup_text_color: tuple[int, int, int, int]
     auto_title_case: bool
     clean_sender_names: bool
@@ -166,7 +165,6 @@ class GmailPresentationConfig:
             # ``from_widgets_mapping`` resolves them through the active Widget Theme.
             action_popup_surface_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
             action_popup_border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
-            action_popup_hover_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
             action_popup_text_color=rgba(merged["color"], tuple(defaults["color"])),
         )
 
@@ -245,11 +243,6 @@ class GmailPresentationConfig:
                 "gmail.action.border",
                 local_roles={"local.border": config.action_popup_border_color},
                 fallback=config.action_popup_border_color,
-            ),
-            action_popup_hover_color=resolve_rgba_role(
-                "gmail.action.hover",
-                local_roles={"local.surface.alt": config.action_popup_hover_color},
-                fallback=config.action_popup_hover_color,
             ),
             action_popup_text_color=resolve_rgba_role(
                 "gmail.action.text",
@@ -578,11 +571,10 @@ class GmailPresentationModel(ReadsThemeColours, CustomChildren, QObject):
         for item in display_rows:
             email = item.email if hasattr(item, "email") else item
             count = int(getattr(item, "count", 1))
-            message_id = email.imap_uid if email.provider in {"gmail", "imap"} and email.imap_uid else email.id
             rows.append(
                 GmailPresentationRow(
                     identity=str(email.thread_id or email.id) if config.group_threads else str(email.id),
-                    message_id=str(message_id),
+                    message_id=email.handle,
                     sender=clean_sender_name(
                         email.sender,
                         enabled=config.clean_sender_names,
@@ -791,10 +783,6 @@ class GmailPresentationModel(ReadsThemeColours, CustomChildren, QObject):
     def errorText(self) -> str:
         return self._snapshot.error_text
 
-    @Property(int, notify=stateChanged)
-    def unreadCount(self) -> int:
-        return self._snapshot.unread_count
-
     @Property(bool, notify=stateChanged)
     def refreshing(self) -> bool:
         return self._snapshot.refreshing
@@ -880,10 +868,6 @@ class GmailPresentationModel(ReadsThemeColours, CustomChildren, QObject):
     @Property(QColor, notify=stateChanged)
     def actionPopupBorderColor(self) -> QColor:
         return QColor(*self.config.action_popup_border_color)
-
-    @Property(QColor, notify=stateChanged)
-    def actionPopupHoverColor(self) -> QColor:
-        return QColor(*self.config.action_popup_hover_color)
 
     @Property(QColor, notify=stateChanged)
     def actionPopupTextColor(self) -> QColor:
@@ -982,10 +966,6 @@ class GmailPresentationModel(ReadsThemeColours, CustomChildren, QObject):
         # SSOT default visible count (non-CUSTOM). CUSTOM content-extent overrides
         # the *effective* count in QML but never rewrites this setting.
         return int(self.config.limit)
-
-    @Property(int, constant=True)
-    def maxHeldEmails(self) -> int:
-        return int(_MAX_HELD_EMAILS)
 
     @Property(float, notify=stateChanged)
     def contentExtentWidth(self) -> float:

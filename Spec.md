@@ -459,10 +459,10 @@ checkboxes paints the same entries: both sides take the settings' share of the f
   in any Edit (it would throw the draft away) or in a preview. Which card it is lies outside the entries
   (`QuickContextMenuModel.set_card`), so another card changes one label and QML builds no row anew (16 ms an open
   against 0.6).
-- **Pause** is P's toggle (`DisplayManager._toggle_user_pause`): it reads Resume while a user or auto pause holds, and
+- **Pause** is P's toggle (`DisplaysPause.toggle`): it reads Resume while a user or auto pause holds, and
   is disabled while Settings holds the pause and in Edit, whose draft a pause would discard.
 - **Select Layout Slot** lists the saved slots with the widgets each shows and loads one through the number keys' own
-  `_load_layout_slot`; it is disabled in Fullscreen Edit. No slot is marked as current: nothing records which one was
+  `LayoutSlots.load`; it is disabled in Fullscreen Edit. No slot is marked as current: nothing records which one was
   loaded.
 
 **Every key the running saver knows** stands in one table, `core/settings/runtime_keys.py`. Settings' About page lists
@@ -527,11 +527,11 @@ Media transport is non-blocking at GUI ingress. Queue admission is not provider 
 Play/Pause/Toggle/Previous/Next/seek publishes its asynchronous Boolean or exception outcome to the single shared Media
 runtime owner, which generation-fences it and then refreshes accepted state. Play/Pause capability is the
 state-appropriate union of canonical GSMTC Play, Pause and Toggle controls; seek position is an absolute 100 ns tick
-value. Quick runtime Space/Home (play/pause), Left (previous) and Right (next) shortcuts route through `DisplayManager`
-to exactly one **live** Media presentation across all active displays, preferring the invoking display when it owns
-Media. Input focus on a display without Media must not drop the command. Retired display/generation units are
-ineligible. The canonical Media action names are `play`, `previous`, `next`; do not reintroduce `prev` at the Media
-boundary or emit commands on multiple displays. P is the overlay Pause glyph's toggle
+value. Quick runtime Space/Home (play/pause), Left (previous) and Right (next) shortcuts route through
+`engine/media_routes.py` to exactly one **live** Media presentation across all active displays, preferring the invoking
+display when it owns Media. Input focus on a display without Media must not drop the command. Retired display/generation
+units are ineligible. The canonical Media action names are `play`, `previous`, `next`; do not reintroduce `prev` at the
+Media boundary or emit commands on multiple displays. P is the overlay Pause glyph's toggle
 (`Docs/Future_Work/Pause_Controls_and_Hidden_Work.md`, decision 11), never media.
 
 ## Dynamic images
@@ -776,8 +776,8 @@ canonical `(420,280)`. During one live Edit session, viewport-only resizing has 
 authority. Side and corner handles consume that scalar; they must not relearn scale independently from later retained
 presentation publications. Only explicit wheel uniform scaling or an unavoidable cross-display target-fit projection may
 update the scalar, and the new rectangle + viewport extent + scalar must remain one coherent transaction. Cross-display
-transfer may clear a retained target Visualizer admission only when `DisplayManager` proves that target display unit
-owns **no** Visualizer lifecycle owner; any target lifecycle owner is a hard conflict. A manager-proven orphan is
+transfer may clear a retained target Visualizer admission only when `VisualizerAdmission` proves that target display
+unit owns **no** Visualizer lifecycle owner; any target lifecycle owner is a hard conflict. A manager-proven orphan is
 scene-local residue, not permission to recreate or move the logical runtime.
 
 During a live edit, the working rectangle also owns its preview scale. Normal logical-frame publications cannot

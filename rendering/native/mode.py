@@ -1061,8 +1061,6 @@ class DefocusStep:
         return entry
 
 
-#: N5.2c (N4.j): the most environment steps a program takes, and the most texels a side.
-MAX_ENVIRONMENT_STEPS = 2
 MAX_ENVIRONMENT_SIDE = 4096
 
 
@@ -1426,7 +1424,7 @@ def mode_blocks(module: ModuleType, schema: Any, passes: Sequence[ModePass], set
 
 __all__ = ["BLEND_FACTORS", "BLEND_OPS", "BUILTIN_QUAD_MESH", "BlendState", "COMPUTE_RESOURCES", "CULL_MODES",
            "CapturePass", "ComputeBinding", "ComputePass", "DEPTH_TESTS", "EnvironmentStep", "GLOW_FORMS",
-           "COMPUTE_TRIGGERS", "MAX_ENVIRONMENT_SIDE", "MAX_ENVIRONMENT_STEPS", "PASS_VIEWPORTS", "MAX_COMPUTE_BINDINGS", "MAX_STORAGE_BUFFERS",
+           "COMPUTE_TRIGGERS", "MAX_ENVIRONMENT_SIDE", "PASS_VIEWPORTS", "MAX_COMPUTE_BINDINGS", "MAX_STORAGE_BUFFERS",
            "MAX_STORAGE_IMAGES", "STORAGE_ACCESS", "STORAGE_IMAGE_FORMATS", "StorageBuffer", "StorageImage",
            "MAX_BATCHES", "MAX_MESH_ATTRIBUTES", "MAX_PASSES", "MAX_PASS_INPUTS", "MAX_TARGETS", "MAX_TARGET_COLOUR",
            "MAX_TARGET_SAMPLES", "MAX_UNREAD", "MODE_CARD_KEYS", "MODE_CORE_MEMBERS",

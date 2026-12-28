@@ -398,15 +398,6 @@ class CustomLayoutSessionItem:
 
         self.current_viewport_extent = normalize_viewport_extent((width, height))
 
-    def transfer_to_display(self, display_identity: str, global_rect: QRect) -> None:
-        self.set_current_display(display_identity)
-        self.current_global_rect = QRect(global_rect)
-        if self.geometry_kind == "freeform_3d":
-            self.uniform_stage_reference = (
-                float(self.current_global_rect.width()) / max(1.0e-6, self.resize_scale),
-                float(self.current_global_rect.height()) / max(1.0e-6, self.resize_scale),
-            )
-
     def set_current_display(
         self,
         display_identity: str,

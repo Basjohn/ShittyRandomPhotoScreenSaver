@@ -176,11 +176,11 @@ def test_mat3_members_pack_as_three_padded_columns():
 def test_the_2d_modes_draw_one_block_declared_once_in_their_shader(mode, block):
     import importlib
 
-    from widgets.spotify_visualizer.shaders import load_fragment_shader
+    from tests._visualizer_mode_sources import flat_shader
 
     module = importlib.import_module(f"rendering.quick.visualizer.implementations.{mode}")
     prefix = mode.upper()
-    fragment = load_fragment_shader(mode)
+    fragment = flat_shader(mode)
     declaration = block_declaration(fragment, block)
     assert getattr(module, f"{prefix}_BLOCK") == block_layout_from_glsl(declaration)
     loose = [line for line in fragment.splitlines()
@@ -190,9 +190,9 @@ def test_the_2d_modes_draw_one_block_declared_once_in_their_shader(mode, block):
 
 def test_spectrum_draws_one_block_declared_once_in_its_shader():
     from rendering.quick.visualizer.implementations import spectrum
-    from widgets.spotify_visualizer.shaders import load_fragment_shader
+    from tests._visualizer_mode_sources import flat_shader
 
-    fragment = load_fragment_shader("spectrum")
+    fragment = flat_shader("spectrum")
     declaration = block_declaration(fragment, "SpectrumDraw")
     assert spectrum.SPECTRUM_BLOCK == block_layout_from_glsl(declaration)
     assert "\nuniform " not in fragment.replace("\nuniform SpectrumDraw", "")

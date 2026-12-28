@@ -129,20 +129,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
       in all light themes and give them the contrast the other themes have. Owner: the next theme round.
-- [ ] <a id="blind-look"></a>**Small flaws two blind looks at Settings found (28 Dec).** The shadow of a button that
-  stands at the right end of its row is cut off straight (Move To Custom, Reset Widget Layouts); "Show Screensaver On:"
-  stands 5 pixels above the first of its choices; the heading LAYOUT is in capitals and no other page's is; over a white
-  desktop Ghost's chosen page in the sidebar is hardly darker than the others. Owner: the lead, with the focus edge of
-  the push buttons.
-- [ ] <a id="two-switches"></a>**Two settings on the pages do nothing (found 28 Dec, the lead's).** Both worked until
-      the old window host went (`85772e9fc`) and are to work again, not to go.
-      - *Reddit, "Exit Screensaver When Reddit Links Are Opened":* a link always ends the saver. Off should open the
-        link and stay, so that one can open several. The route is `open_page` (`engine/link_routes.py`), called by the
-        family adapters' callbacks; mend it once the emptied display manager is on main.
-      - *Gmail, "Account Slot":* messages and the inbox always open the browser's first signed-in account.
-        `build_open_url` and `gmail_inbox_url` (`core/gmail/gmail_deeplinks.py`) take the slot and nobody hands it to
-        them. The row has no tooltip either: it should say that 0 is the account signed in first.
-      - Both leaves then leave `INERT_LEAVES` (`core/settings/session_changes.py`) for the leaves the close renews.
+- [ ] <a id="blind-look"></a>**Small flaws two blind looks at Settings found (28 Dec).** Mended: cut shadows (two
+      buttons at the right end of a row, one stretched over its page, the last heading of Layout), the label "Show
+      Screensaver On:", two headings in capitals. Left: over a white desktop Ghost's chosen page in the sidebar is
+      hardly darker than the others. Owner: the lead, with the focus edge of the push buttons.
 - [ ] **The Media bar's surface choice has no default of its own.**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
@@ -188,8 +178,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] **Two small losses while a paused Visualizer wakes.** A Save that still waits when another pause comes is
   dropped, because that pause cancels Edit; and a layout slot saved from an open Edit in the first second answers "Not
   saved". Fix: the Save is done before the pause takes the card, and the slot waits for the card. Owner: the lead.
-- [ ] **Reddit cards show the raw `requests` error to the user** (proxy and connection errors; seen in Linux suite runs,
-  not rechecked).
 
 ## Start, transitions and shaders
 
@@ -202,12 +190,12 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   480 ms at the transition's end lies on a still picture and is seen by nobody. Evidence:
   `.artifacts/evidence/native_core/transition_start/20261227_n_ahead1` to `3` (1 and 3 without the step).
 - [ ] **With only online sources and nothing to fetch, the saver shows no picture and never says why** (27 Dec, read in
-  the code, not yet seen). `DisplayManager.show_error("No images available")` writes a line into the log and draws
-  nothing, so a first start without a network is a dark screen with cards on it. Local folders without a picture are
-  told by a message since 27 Dec, and Settings opens on Sources. Cure: one quiet line on the display while no picture
-  is there ("Waiting for the first picture", and after a failed fetch "No connection to the picture sources"), in the
-  cards' own style, gone with the first picture; no timer. First step: start with one online source and the network
-  off, look. Owner: the next free builder.
+  the code, not yet seen). The engine writes "No image from queue" into the log and nothing draws a word, so a first
+  start without a network is a dark screen with cards on it. Local folders without a picture are told by a message since
+  27 Dec, and Settings opens on Sources. Cure: one quiet line on the display while no picture is there ("Waiting for the
+  first picture", and after a failed fetch "No connection to the picture sources"), in the cards' own style, gone with
+  the first picture; no timer. First step: start with one online source and the network off, look. Owner: the next free
+  builder.
 - [ ] **On a display where nothing moves the next transition is not prepared.** The idle warm-up takes its
   steps after frames that are rendered anyway. With only a clock it goes on about once a second, so its last step, the
   run drawn ahead, came 3 to 7 s after a change (two of nine not within 9 s); without a clock or a Visualizer it stands
@@ -251,6 +239,17 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Music player's core
 
+- [ ] <a id="aac-small-things"></a>**Four small things of the audio core, with its next build** (audit of HE-AAC v2, 28
+  Dec). A damaged AAC file can burst up to full scale, because a packet is refused only from 16 times that on
+  (`native/audio/src/track.cpp`); loud music reaches about 2, so 4 would do. A jump to the very last frame of an HE-AAC
+  file gives other numbers than playing to it. An HE-AAC v2 file whose version 2 data comes later than its first
+  packets, as in a piece cut out of a stream or the published `al_sbr_ps_04_new.mp4`, plays right and does not say that
+  its stereo is left out. ALAC in MP4 loads a packet as large as the file's table claims, up to the file's size; AAC no
+  longer does.
+- [ ] <a id="between-samples"></a>**The limiter looks at samples and not between them:** sound that is far too loud
+  leaves it up to 3 dB above full scale there (measured 28 Dec). What a song needs less is taken from its true peak, so
+  with ReplayGain on it does not come to that. The same stage, looking at four times as many points ([page
+  06](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-limiter)).
 - [ ] **What is left of the odd files other players play.** The FLAC testbench and the MPEG vectors
       play and stand in `native/audio/judge.py`
       ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-song-of-several-parts)). Left, all small: MPEG

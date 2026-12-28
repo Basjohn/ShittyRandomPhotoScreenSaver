@@ -126,7 +126,7 @@ def shared(core, folder: Path) -> bool:
     return (len(heard) == 48000 and all(abs(value - 0.25) < 1e-6 for value in heard[2000:])
             and (half["volume"], half["muted"], half["pure"], half["output"]["rate"]) == (0.5, False, False, 48000)
             and (place, track, frame, rate) == (0, 5, 0, 44100)
-            and (half["at"], half["codec"]) == ((5, 22050), "pcm")
+            and (half["at"], half["codec"], half["not_played"]) == ((5, 22050), "pcm", "")
             and not any(silent) and (muted["volume"], muted["muted"]) == (0.5, True) and muted["breaches"] == 0
             and half["clock"]["pace"] == 48000.0 and half["clock"]["since"] == 0
             and half["device"] == dict(id="", name="", alone=False, raw=False, effects="", ready=False, trouble="", gaps=0,
@@ -404,7 +404,8 @@ def measured(core, folder: Path) -> dict[str, bool]:
         "a song is measured": abs(found["loudness"] + 23) < 0.1 and abs(found["peak"] / height - 1) < 0.01
         and found["mixture"] == found["peak"] and found["hash"] == hashlib.blake2b(samples.tobytes(), digest_size=16).hexdigest()
         and list(array.array("b", found["waveform"])) == [-127, 127] * 10
-        and (found["frames"], found["format"]["rate"], found["codec"], found["gaps"], found["fault"]) == (5 * rate, rate, "pcm", [], "")
+        and (found["frames"], found["format"]["rate"], found["codec"], found["not_played"], found["gaps"], found["fault"])
+        == (5 * rate, rate, "pcm", "", [], "")
         and abs(core.module.album_loudness([found["blocks"]] * 3) + 23) < 0.1 and core.module.album_loudness([bytes(4000)]) is None
         and nothing is None and (missing["fault"], missing["format"]["rate"]) == ("cannot_read", 0),
         "and played at the loudness that was found": state["gain"]["source"] == "measured" and abs(state["gain"]["given"] - 5) < 0.1

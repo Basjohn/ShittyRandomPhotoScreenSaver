@@ -19,7 +19,6 @@ OverlayWidget {
     property bool activeActionArchiveSupported: false
     property real actionPopupX: 0.0
     property real actionPopupY: 0.0
-    readonly property real committedContentHeight: gmailModel.contentHeight
 
     // Content-driven outer size (H option A): Gmail is a fixed-width list card;
     // its preferred width is the authored width setting (via the model) and its

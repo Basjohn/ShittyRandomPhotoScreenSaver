@@ -211,27 +211,6 @@ def test_history_max_size(sample_images):
     assert Path(history[2]).as_posix() == "/test/image_4.jpg"
 
 
-def test_is_in_recent_history(sample_images):
-    """Test checking if image in recent history."""
-    from pathlib import Path
-    queue = ImageQueue(shuffle=False)
-    queue.add_images(sample_images)
-    
-    # Show first 3 images
-    queue.next()  # image_0
-    queue.next()  # image_1
-    queue.next()  # image_2
-    
-    # Use actual path format from platform
-    img0_path = str(Path("/test/image_0.jpg"))
-    img1_path = str(Path("/test/image_1.jpg"))
-    img5_path = str(Path("/test/image_5.jpg"))
-    
-    assert queue.is_in_recent_history(img0_path, lookback=5) is True
-    assert queue.is_in_recent_history(img1_path, lookback=5) is True
-    assert queue.is_in_recent_history(img5_path, lookback=5) is False
-
-
 def test_shuffle_method(sample_images):
     """Test manual shuffle of queue."""
     queue = ImageQueue(shuffle=False)

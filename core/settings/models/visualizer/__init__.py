@@ -7,7 +7,7 @@ mode models built for it and the active mode's derived values.
 """
 from __future__ import annotations
 
-from typing import Dict, Tuple
+from typing import Dict
 
 from core.settings.models.visualizer._mode_model import (
     HandRule,
@@ -48,11 +48,6 @@ if _missing:
     raise ImportError(f"Visualizer modes without a slice model: {_missing}")
 
 
-def visualizer_mode_models() -> Tuple[type, ...]:
-    """Every registered mode's model, in registry order."""
-    return tuple(VISUALIZER_MODE_MODELS[mode_id] for mode_id in VISUALIZER_MODE_IDS)
-
-
 def visualizer_slice_model(slice_id: str) -> type:
     """The model of one slice of the Visualizer section (the sliced root's ``slice_model``)."""
     if slice_id == SHARED_SLICE:
@@ -61,7 +56,6 @@ def visualizer_slice_model(slice_id: str) -> type:
 
 
 from core.settings.models.visualizer.composite import (  # noqa: E402 (reads the two functions above)
-    DERIVED_VISUALIZER_KEYS,
     VisualizerSettings,
     activation_modes,
     plain_copy,
@@ -73,7 +67,6 @@ from core.settings.models.visualizer.composite import (  # noqa: E402 (reads the
 __all__ = [
     "BubbleModel",
     "ConcreteRainModel",
-    "DERIVED_VISUALIZER_KEYS",
     "DevCurveModel",
     "ExtrudedBubbleModel",
     "ExtrudedSpectrumModel",
@@ -98,7 +91,6 @@ __all__ = [
     "plain_copy",
     "shared_bar_rule",
     "visualizer_default",
-    "visualizer_mode_models",
     "visualizer_route_value",
     "visualizer_section_order",
     "visualizer_section_store_rules",

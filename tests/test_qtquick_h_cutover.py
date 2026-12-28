@@ -308,17 +308,42 @@ def test_display_manager_constructs_only_authoritative_quick_units(
             (0, "system_volume", -0.05),
             (0, "mute"),
         ]
+        asked = list(actions)
 
         manager.cleanup()
         assert manager.displays == []
         assert len(manager._retiring_quick_units) == len(screens)
+        runtime.next_track_requested.emit()                 # a key on its way when the display ended
+        runtime.global_mute_toggle_requested.emit()
+        assert actions == asked
         qtbot.waitUntil(
             lambda: not manager._retiring_quick_units,
             timeout=3000,
         )
     finally:
+        if manager.displays:                                # a failed test must not leave pytest waiting for them
+            manager.cleanup()
         if not manager._retired:
             manager.retire_runtime()
+        qt_app.processEvents()
+
+
+@pytest.mark.qt
+def test_a_display_built_while_the_screens_are_off_does_not_draw(qt_app, qtbot, monkeypatch) -> None:
+    monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
+    manager = DisplayManager(runtime_generation=702)
+    try:
+        manager.pause.set_display_power(False)
+        assert manager.initialize_displays() == len(qt_app.screens())
+        for unit in manager.displays:
+            assert unit.runtime.set_display_power(False) is False       # it was told: nothing left to change
+            assert unit.runtime.set_display_power(True) is True
+        manager.cleanup()
+        qtbot.waitUntil(lambda: not manager._retiring_quick_units, timeout=3000)
+    finally:
+        if manager.displays:
+            manager.cleanup()
+        manager.retire_runtime()
         qt_app.processEvents()
 
 
@@ -370,6 +395,11 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
             }
             self.custom_presets = {}
             self.save_calls = 0
+
+        prepare_visualizer_section_for_write = None         # each step is resolved at the click, from the whole section
+
+        def take_prepared_visualizer_preset_step(self, mode, direction):
+            return None
 
         def get_widgets_map(self):
             return deepcopy(self.widgets)
@@ -497,7 +527,7 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
         media_presentation = chosen.presenter.presentation_for_widget_id("media")
         assert media_presentation is not None
         media_model = media_presentation.model
-        assert manager._quick_visualizer_media_model is media_model
+        assert manager.expanded_overlays.media_model is media_model
         assert engine.playback[-1] is False
         owner.set_playing(True)             # who tells it: tests/test_visualizer_hears_media.py
         assert engine.playback[-1] is True
@@ -690,7 +720,7 @@ def test_preset_completion_drops_replaced_and_retired_visualizer_owners(
     )
     try:
         manager._quick_visualizer_owner = replacement_owner
-        manager._complete_quick_visualizer_preset_change(
+        manager.visualizer_change.preset_completed(
             "bubble",
             expected_owner=expected_owner,
             target=target,
@@ -698,7 +728,7 @@ def test_preset_completion_drops_replaced_and_retired_visualizer_owners(
 
         expected_owner.is_retired = True
         manager._quick_visualizer_owner = expected_owner
-        manager._complete_quick_visualizer_preset_change(
+        manager.visualizer_change.preset_completed(
             "bubble",
             expected_owner=expected_owner,
             target=target,
@@ -833,6 +863,8 @@ def test_display_manager_populates_and_routes_retained_context_menu(
             timeout=3000,
         )
     finally:
+        if manager.displays:                                # a failed test must not leave pytest waiting for them
+            manager.cleanup()
         if not manager._retired:
             manager.retire_runtime()
         qt_app.processEvents()
@@ -956,18 +988,18 @@ def test_display_manager_owns_layout_slot_persistence_and_fenced_reload(
         )
     )
     try:
-        assert manager._save_layout_slot("1") is True
+        assert manager.layout_slots.save("1") is True
         settings.widgets["clock"]["position"] = "Bottom Right"
         settings.widgets["clock"]["display_mode"] = "analog"
         settings.widgets["clock"]["display_mode_overrides"] = {"screen:A": "digital"}
-        assert manager._load_layout_slot("1") is True
+        assert manager.layout_slots.load("1") is True
         assert settings.widgets["clock"]["position"] == "Top Left"
         assert settings.widgets["clock"]["display_mode"] == "digital"
         assert settings.widgets["clock"]["display_mode_overrides"] == {"screen:A": "analog"}
         assert settings.save_calls == 2
         assert reloads == [("slot_load", 702, id(manager))]
-        assert manager._save_layout_slot("bad") is False
-        assert manager._load_layout_slot("9") is False
+        assert manager.layout_slots.save("bad") is False
+        assert manager.layout_slots.load("9") is False
     finally:
         manager.disconnect_monitor_detection()
         manager.deleteLater()
@@ -1104,7 +1136,7 @@ def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app
         ]
         assert all(item.display_mode is DisplayMode.FIT for item in descriptors)
         assert manager.has_presented_image() is False
-        assert manager.wake_media_runtime() == 2
+        assert manager.media_routes.wake() == 2
         assert media_wakes == [True, True]
         assert manager.describe_display_states() == (
             {"screen_index": 2},
@@ -1164,11 +1196,6 @@ def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app
         assert manager.has_transition_work_pending() is True
         manager.set_transition_work_pending(False)
         assert manager.has_transition_work_pending() is False
-        manager.set_dimming_all_displays(True, 0.4)
-        assert published[-2:] == [
-            (2, "dimming", True, 0.4),
-            (5, "dimming", True, 0.4),
-        ]
         manager.quiesce_all()
         assert [unit.quiesce_calls for unit in manager.displays] == [1, 1]
         manager.clear_all()
@@ -1571,28 +1598,28 @@ def test_media_shortcuts_cross_displays_once_and_ignore_retired_owners() -> None
     manager = bare_display_manager(_retired=False, displays=[focused, media_owner, another_owner])
 
     for action in ("play", "previous", "next"):
-        assert DisplayManager._route_quick_media_transport(manager, focused, action)
+        assert manager.media_routes.press(focused, action)
         assert commands[-2:] == [("focused", action), ("media", action)]
     assert not any(name == "another" for name, _ in commands)
 
     commands.clear()
     focused.accepts = True
-    assert DisplayManager._route_quick_media_transport(manager, focused, "play")
+    assert manager.media_routes.press(focused, "play")
     assert commands == [("focused", "play")]
 
     commands.clear()
     focused.is_retired = True
-    assert not DisplayManager._route_quick_media_transport(manager, focused, "play")
+    assert not manager.media_routes.press(focused, "play")
     assert commands == []
 
     focused.is_retired = False
     media_owner.is_retired = True
     focused.accepts = False
-    assert DisplayManager._route_quick_media_transport(manager, focused, "next")
+    assert manager.media_routes.press(focused, "next")
     assert commands == [("focused", "next"), ("another", "next")]
     commands.clear()
     manager._retired = True
-    assert not DisplayManager._route_quick_media_transport(manager, focused, "play")
+    assert not manager.media_routes.press(focused, "play")
     manager._retired = False
-    assert not DisplayManager._route_quick_media_transport(manager, _Unit("stale"), "play")
+    assert not manager.media_routes.press(_Unit("stale"), "play")
     assert commands == []

@@ -78,7 +78,7 @@ def test_the_resample_filter_and_sharpening_reach_the_next_pictures_request_and_
 # --- the hardware gate -----------------------------------------------------------------------------------------------------
 
 def test_the_hardware_gate_reaches_the_rotation_and_the_menu_and_the_close_keeps_the_generation(frig, monkeypatch):
-    from engine import display_manager as dm
+    from engine.context_menus import rows as menu_rows
     from engine.screensaver_engine import _transition_rotation_pool
     from rendering.transition_registry import get_transition_descriptor
 
@@ -89,8 +89,8 @@ def test_the_hardware_gate_reaches_the_rotation_and_the_menu_and_the_close_keeps
     gated = [name for name in _runnable(store) if get_transition_descriptor(name).requires_hw_accel]
     assert gated, "no pooled transition needs the hardware gate"
     rebuilt: list = []
-    real = dm.build_quick_context_menu_entries
-    monkeypatch.setattr(dm, "build_quick_context_menu_entries", lambda **kw: rebuilt.append(kw) or real(**kw))
+    real = menu_rows.build_quick_context_menu_entries
+    monkeypatch.setattr(menu_rows, "build_quick_context_menu_entries", lambda **kw: rebuilt.append(kw) or real(**kw))
     _session_writing(m, {"display.hw_accel": False})
     assert m.rig.stops == []
     _fixed, available = _transition_rotation_pool(store)

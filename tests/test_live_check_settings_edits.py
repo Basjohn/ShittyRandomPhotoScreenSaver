@@ -322,12 +322,13 @@ def test_the_driver_takes_no_stills_when_asked_not_to_and_records_a_missing_wind
         session.stop_observing()
 
 
-def test_observed_park_and_activation_calls_are_recorded_with_the_phase():
+def test_observed_park_and_activation_calls_are_recorded_with_the_phase(monkeypatch):
+    from engine.displays_pause import DisplaysPause
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
-    class Manager:
-        def apply_pause_state(self, state, previous):
-            return True
 
+    monkeypatch.setattr(DisplaysPause, "apply_pause_state", lambda _displays, _state, _previous: True)  # the real name
+
+    class Manager:
         def _on_image_displayed(self, *a): ...
 
     class Owner(QuickDisplayVisualizerOwner):
@@ -360,7 +361,7 @@ def test_observed_park_and_activation_calls_are_recorded_with_the_phase():
         driver._current = {}
         driver.phase = "open"
         from engine.pause_owner import PAUSE_SETTINGS_SESSION, PauseState
-        Manager().apply_pause_state(PauseState(), PauseState(reasons=frozenset({PAUSE_SETTINGS_SESSION})))
+        DisplaysPause(Manager()).apply_pause_state(PauseState(), PauseState(reasons=frozenset({PAUSE_SETTINGS_SESSION})))
         driver.phase = "closing"
         activation = {"settings_model": 1, "resolved_activation": 1, "technical_cache": {},
                       "logical_kwargs": {}, "presentation_kwargs": {}}

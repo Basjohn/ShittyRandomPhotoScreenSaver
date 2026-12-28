@@ -80,10 +80,6 @@ _FIELD_IDS: tuple[str, ...] = (
     "source",
     "selected",
 )
-_FIELD_DEFAULTS: tuple[tuple[str, bool], ...] = tuple(
-    (field_id, bool(_ACHIEVEMENT_DEFAULTS[f"show_{field_id}"]))
-    for field_id in _FIELD_IDS
-)
 
 # ``latest`` controls the unlock text/icon hierarchy, not a supporting bottom
 # capsule.  Keep it in the runtime field-visibility contract while excluding it
@@ -303,7 +299,6 @@ class AchievementPulsePresentationConfig:
         )
         semantic_palette = project_steam_semantic_palette(
             fallback=SteamSemanticPalette(
-                artwork_surface=(12, 15, 20, 230),
                 # The portrait/wide artwork frame is a real opaque outline.
                 # The previous translucent white fallback made the edge change
                 # apparent weight with whatever image/background sat beneath it.
@@ -1087,10 +1082,6 @@ class AchievementPulsePresentationModel(CustomChildren, QObject):
     @Property(QColor, notify=stateChanged)
     def steamTooltipTextColor(self) -> QColor:
         return QColor(*self.config.semantic_palette.tooltip_text)
-
-    @Property(QColor, notify=stateChanged)
-    def steamArtworkSurfaceColor(self) -> QColor:
-        return QColor(*self.config.semantic_palette.artwork_surface)
 
     @Property(QColor, notify=stateChanged)
     def steamArtworkBorderColor(self) -> QColor:

@@ -208,13 +208,5 @@ def scene_surface(grid, basin, gu, gv, origin=None, delta=None):
     return np.where(water, -drop, land - drop), water
 
 
-def surface_points(size: int, heights, basin, u, v, terrain_height: float = 1.0, origin=None) -> np.ndarray:
-    """World positions of grid uv points resting on the scene's surface."""
-    grid = np.asarray(heights, dtype=np.float64).reshape(size, size)
-    land, _water = scene_surface(grid, basin, u, v, origin)
-    return world_points(size, basin, np.asarray(u, dtype=np.float64), np.asarray(v, dtype=np.float64),
-                        land * float(terrain_height))
-
-
-__all__ = ["far_hills", "scene_heights", "scene_surface", "seed_heights", "surface_points", "terrain_delta",
+__all__ = ["far_hills", "scene_heights", "scene_surface", "seed_heights", "terrain_delta",
            "world_points"]

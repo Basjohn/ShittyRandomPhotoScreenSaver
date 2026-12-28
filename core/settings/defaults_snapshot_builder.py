@@ -11,19 +11,9 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any, Dict, Mapping
 
-from core.settings.default_contract import DASHBOARD_PROFILE, NORMAL_PROFILE
 from core.settings.defaults import get_default_settings
 from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
 from core.settings.visualizer_settings_snapshot import normalize_visualizer_section_mapping
-
-
-_SST_PROFILES = (NORMAL_PROFILE, DASHBOARD_PROFILE)
-_SST_SETTINGS_VERSION = 2
-_SST_SNAPSHOT_VERSION = 1
-_SST_DEFAULTS_METADATA = {
-    "artifact_kind": "canonical_defaults",
-    "source": "core.settings.defaults_snapshot_builder.build_sst_defaults_snapshot",
-}
 
 
 def build_defaults_snapshot(application: str | None = None) -> Dict[str, Any]:
@@ -87,22 +77,3 @@ def build_sst_defaults_snapshot(application: str | None = None) -> Dict[str, Any
             snapshot[section] = deepcopy(value)
 
     return snapshot
-
-
-def build_sst_defaults_document(application: str) -> Dict[str, Any]:
-    """Return one deterministic SST defaults document for a profile.
-
-    Transport metadata plus the canonical projection above, built on demand;
-    the metadata is not product-default authority.
-    """
-    profile = str(application)
-    if profile not in _SST_PROFILES:
-        raise ValueError(f"Unsupported SST defaults profile: {application!r}")
-    return {
-        "application": profile,
-        "metadata": dict(_SST_DEFAULTS_METADATA),
-        "profile": profile,
-        "settings_version": _SST_SETTINGS_VERSION,
-        "snapshot": build_sst_defaults_snapshot(profile),
-        "snapshot_version": _SST_SNAPSHOT_VERSION,
-    }

@@ -311,17 +311,6 @@ def wrapper_text(body: str, pass_id: str, members: tuple[str, ...], *, defines: 
     return "\n".join(lines) + "\n"
 
 
-def pass_members() -> dict[str, tuple[str, ...]]:
-    """Each pass id's block members (unprefixed), in order."""
-    bodies = _bodies()
-    found: dict[str, tuple[str, ...]] = {}
-    for _name, body, pass_id in PASS_FILES:
-        members = block_members(bodies[body])
-        if found.setdefault(pass_id, members) != members:
-            raise ValueError(f"the {pass_id} pass's stages declare different blocks")
-    return found
-
-
 #: The native schema's table of the pass files' members (``core/visualizer_engine/waveform_native_members.py``):
 #: written from ``pass_numbers`` so the schema needs no renderer import (the engine worker loads every runtime schema).
 MEMBERS_MODULE = "core/visualizer_engine/waveform_native_members.py"
@@ -355,5 +344,5 @@ def waveform_shader_files() -> dict[str, str]:
     return files
 
 
-__all__ = ["PASS_FILES", "block_members", "body_text", "instanced", "member_name", "pass_members",
+__all__ = ["PASS_FILES", "block_members", "body_text", "instanced", "member_name",
            "waveform_shader_files", "wrapper_text"]

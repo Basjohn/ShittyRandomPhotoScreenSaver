@@ -233,11 +233,6 @@ class _RuntimeClient:
         self.actions.append(("mark_read", message_id))
         return True
 
-    def open_message_in_browser(self, message_id: str) -> bool:
-        self.actions.append(("open", message_id))
-        return True
-
-
 class _RuntimeBackend:
     def __init__(self, client: _RuntimeClient) -> None:
         self.client = client
@@ -393,7 +388,6 @@ def test_gmail_model_groups_rows_and_keeps_stable_thread_identity() -> None:
     assert row_model.rows[0].count == 2
     assert row_model.rows[0].sender == "Example Sender"
     assert row_model.rows[0].subject == "A Retained Gmail Subject..."
-    assert model.unreadCount == 2
     assert model.viewState == "ready"
 
 
@@ -615,6 +609,8 @@ def test_real_gmail_runtime_drives_registered_scene_host_actions_and_state_in_pl
     qt_app, monkeypatch
 ) -> None:
     reset_shared_gmail_runtime_for_tests()
+    opened_mails: list[str] = []
+    monkeypatch.setattr("core.windows.secure_url_launcher.open_url", lambda url, source: opened_mails.append(source) or True)
     cached = (
         _email("one", subject="cached first message"),
         _email("two", subject="cached second message", minute=1),
@@ -733,7 +729,7 @@ def test_real_gmail_runtime_drives_registered_scene_host_actions_and_state_in_pl
         item.authRequested.emit()
         item.actionRequested.emit("mark_read", "one")
         assert opened_inbox == ["inbox"]
-        assert client.actions == [("open", "one")]
+        assert opened_mails == ["gmail:message"] and client.actions == []
         assert backend.auth_calls == 1
         assert [task.category for task in manager.tasks] == ["gmail_action"]
 
@@ -864,7 +860,7 @@ def test_gmail_qml_keeps_popup_and_dynamic_height_out_of_row_identity(qt_app) ->
         # inside that component). The header-to-model border wiring is asserted
         # at the QML-text seam in the presentation-only test; here we only need
         # the header frame to exist, which is confirmed above.
-        one_row_height = float(item.property("committedContentHeight"))
+        one_row_height = model.contentHeight
 
         item.setProperty("activeActionIdentity", "one")
         item.setProperty("activeActionMessageId", "one")
@@ -872,7 +868,7 @@ def test_gmail_qml_keeps_popup_and_dynamic_height_out_of_row_identity(qt_app) ->
         item.setProperty("activeActionArchiveSupported", True)
         qt_app.processEvents()
         assert popup.isVisible() is True
-        assert float(item.property("committedContentHeight")) == pytest.approx(
+        assert model.contentHeight == pytest.approx(
             one_row_height
         )
         assert _find_visual_item(item, "gmailActionIcon_mark_read") is not None
@@ -892,7 +888,7 @@ def test_gmail_qml_keeps_popup_and_dynamic_height_out_of_row_identity(qt_app) ->
         assert model.row_model is row_model
         assert _find_visual_item(item, "gmailMessageRow_0") is first_row
         # Mail population changes the rows, never the authored parent height.
-        assert float(item.property("committedContentHeight")) == pytest.approx(one_row_height)
+        assert model.contentHeight == pytest.approx(one_row_height)
         assert qmlEngine(item) is engine
 
         model.on_gmail_runtime_snapshot(_snapshot(3, (_email("two"),), unread=0))
@@ -924,7 +920,6 @@ def test_gmail_qml_is_presentation_only_and_keeps_popup_height_independent() -> 
     assert "signal actionMenuPointerGesture()" in qml
     assert "actionMenuPointerGesture()\n        dismissActionMenu()" in qml
     assert "gmailRoot.actionMenuPointerGesture()" in qml
-    assert "committedContentHeight: gmailModel.contentHeight" in qml
     # H9/R-67: Gmail is a whole-card uniform-transform family. The content-driven
     # term is already outer width and excludes the shell inset; Reusable Headers
     # made width the header-aware max of that content width and the header's own
@@ -1060,7 +1055,6 @@ def test_gmail_content_extent_override_is_ssot_safe() -> None:
     config = _config(limit=10)
     model = GmailPresentationModel(config, _style(config))
     assert model.emailLimit == 10
-    assert model.maxHeldEmails >= 10
     assert model.contentExtentWidth == 0.0
     assert model.contentExtentHeight == 0.0
 

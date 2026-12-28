@@ -519,6 +519,7 @@ def test_what_still_rebuilds(monkeypatch, tmp_path):
 
 def test_a_kept_generation_resolves_its_visualizer_route_by_the_numbers_it_started_with(monkeypatch, tmp_path):
     from core.settings.monitor_routes import BINDINGS_KEY
+    from engine.visualizer_admission import visualizer_screen_index as resolve
     from rendering.custom_layout_contract import get_screen_signature
 
     msi, tv = _Screen("MSI", 0), _Screen("TV", 2560, 2560, 1440)
@@ -528,7 +529,6 @@ def test_a_kept_generation_resolves_its_visualizer_route_by_the_numbers_it_start
     assert manager.monitor_watch.kept_identities is None                     # nothing changed yet: the live list, as always
     tv.set_geometry(QRect(0, 0, 2560, 1440))
     _settle(app, scheduler, [tv], tv)
-    resolve = manager._resolve_visualizer_requested_screen_index
     assert resolve(widgets, manager.monitor_watch.kept_identities) == manager.displays[0].screen_index == 1
     assert resolve(widgets) == 0                                       # control: the live list calls it 0 now
     manager.disconnect_monitor_detection()

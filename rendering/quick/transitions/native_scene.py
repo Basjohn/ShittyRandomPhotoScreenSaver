@@ -33,8 +33,6 @@ from .fullscreen_pass import SHOW_EFFECT, SHOW_NEW, SHOW_OLD
 SCENE_TEXTURES = ("old", "new", "environment", "motion", "ghosts", "source_environment")
 #: The built-in mesh: the item quad's four corners (``aPosition``, 0..1), drawn as a strip.
 QUAD_MESH = "quad"
-#: N5.2d (N4.i): the targets a scene pass draws into: the scene, or the trails' ghost buffer (R8, MAX).
-SCENE_TARGETS = ("scene", "ghosts")
 
 
 @dataclass(frozen=True)
@@ -431,7 +429,7 @@ def flat_values(values: Mapping[str, object]) -> dict[str, object]:
 
 __all__ = ["MOTION_GATHER", "MOTION_TILE_MAX", "MotionGeometry", "NativeScene", "NativeSceneMesh", "NativeScenePass",
            "NativeScenePasses", "NativeScenePopulation", "POPULATION_BLOCKS", "POPULATION_SCAN", "population_scan_sources",
-           "population_values", "NativeSceneTexture", "QUAD_MESH", "SCENE_TARGETS", "SCENE_TEXTURES", "SHOW_EFFECT",
+           "population_values", "NativeSceneTexture", "QUAD_MESH", "SCENE_TEXTURES", "SHOW_EFFECT",
            "SHOW_NEW", "SHOW_OLD", "TRAIL_EDGES", "TRAIL_EDGES_PASS", "eased_show", "flat_values", "ghost_pass_name",
            "ghost_values", "item_quad_pass", "motion_geometry", "motion_post_sources", "motion_post_values",
            "NATIVE_CLIP_DEPTH_LINE", "native_clip_depth", "native_frame_text", "native_one_block",

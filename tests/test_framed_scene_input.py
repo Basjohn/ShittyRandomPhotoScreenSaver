@@ -10,6 +10,7 @@ from core.settings import SettingsManager
 from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor, get_visualizer_view_pose_keys
 from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+from engine.display_connections import pass_input
 from rendering.quick.ctrl_coordinator import SharedCtrlCoordinator
 from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
 from rendering.quick.display_unit import create_quick_display_unit
@@ -50,7 +51,7 @@ def card(qt_app, tmp_path, monkeypatch):
     manager = bare_display_manager(
         _quick_visualizer_owner=visualizer, _quick_visualizer_unit=unit, _quick_custom_layout_owner=layout,
         _runtime_generation=617, _widgets_config_snapshot=widgets, settings_manager=settings)
-    manager._refresh_all_quick_context_menus = lambda: None
+    manager.context_menus.refresh_all = lambda: None
     manager.visualizer_edit_frame.refresh = lambda *a: None
     _configure_visualizer(visualizer, playing=True)
     visualizer.configure_committed_layout(local_rect=(220., 180., 480., 210.), viewport_extent=(160., 90.))
@@ -64,7 +65,7 @@ def card(qt_app, tmp_path, monkeypatch):
         ('visualizer_move_requested', manager.visualizer_view.move),
         ('visualizer_scale_requested', manager.visualizer_view.scale),
         ('visualizer_gesture_finished', manager.visualizer_view.finish)]:
-        getattr(unit.runtime, signal).connect(lambda *args, cb=callback: manager._route_quick_visualizer_input(unit, cb, *args))
+        getattr(unit.runtime, signal).connect(lambda *args, cb=callback: pass_input(manager, unit, cb, *args))
     unit.runtime.input_controller.set_interaction_mode_enabled(True)
     unit.runtime.input_controller.set_view_orbit_enabled(True)
     unit.runtime.input_controller.set_scene_transform_enabled(True, mode_id=MODE)
@@ -278,7 +279,7 @@ def test_stale_generation_or_mode_pan_cannot_write_or_move_geometry(card):
     card.manager.visualizer_view.forget()
     mouse(card, QEvent.Type.MouseButtonPress, p, Qt.MouseButton.RightButton)
     card.visualizer.controller._mode_id = 'extruded_spectrum'
-    card.manager._begin_quick_visualizer_gesture = lambda: pytest.fail('stale scene gesture entered CUSTOM')
+    card.manager.layout_edit.begin_gesture = lambda: pytest.fail('stale scene gesture entered CUSTOM')
     mouse(card, QEvent.Type.MouseMove, p + QPointF(20., 10.), Qt.MouseButton.RightButton)
     mouse(card, QEvent.Type.MouseButtonRelease, p, Qt.MouseButton.RightButton)
     assert card.writes == []
@@ -332,7 +333,6 @@ def test_plain_edit_wheel_retains_outer_geometry_authoring(card):
 
 
 def test_scene_gesture_settlement_does_not_stop_held_wasd(card, monkeypatch):
-    from engine import display_manager
     from widgets.spotify_visualizer.view_orbit import view_orbit_values
     clock = [100.]
     monkeypatch.setattr(__import__("core.authored_clock").authored_clock, "authored_clock_source", lambda: clock[0])

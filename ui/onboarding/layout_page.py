@@ -28,7 +28,7 @@ class LayoutPage(SectionPills, Page):
     def __init__(self, settings, parent=None):
         super().__init__(settings, parent, scrollable=True)
         self.arrange = None
-        self.body.addWidget(text_label("LAYOUT", heading=True))
+        self.body.addWidget(text_label("Layout", heading=True))
         self.body.addWidget(text_label("Arrange your widgets on each display, keep layouts in slots, and choose what the right-click menu shows."))
         self._build_section_pills(self.body, self.scroll_area, (
             ("widgets", "Widget Layout", self._create_widget_layout),
@@ -40,7 +40,7 @@ class LayoutPage(SectionPills, Page):
     def _create_widget_layout(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(0, 0, 0, 8)               # the last heading's shadow
         layout.setSpacing(self.body.spacing())
         self.arrange_toggle, _, self.arrange_layout = build_bucket_toggle(layout, "Arrange Widgets", on_toggle=self._open_arrange)
         self.arrange_toggle.setToolTip("Move and scale widgets on a map of your displays. Nothing is saved until Apply.")
@@ -57,7 +57,8 @@ class LayoutPage(SectionPills, Page):
         self.reset_toggle, _, reset = build_bucket_toggle(layout, "Reset Widget Layouts")
         self.reset_toggle.setToolTip("Restore authored positions and monitor routes; content settings and slots are kept.")
         reset.addWidget(text_label("Restore authored parent positions and monitor routes and clear CUSTOM placements. Widget content settings, accounts and saved layout slots are kept."))
-        reset.addWidget(action("Reset Widget Layouts", self.reset_layouts))
+        row = QHBoxLayout()
+        row.addWidget(action("Reset Widget Layouts", self.reset_layouts)); row.addStretch(); reset.addLayout(row)
         return page
 
     def _create_context_menu(self) -> QWidget:

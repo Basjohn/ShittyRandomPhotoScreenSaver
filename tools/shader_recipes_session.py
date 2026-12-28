@@ -100,7 +100,7 @@ class ShaderSession:
         self._after(TICK_S, self._watch)
 
     def _choose(self, preset: int) -> None:
-        if not self._engine.display_manager._request_quick_visualizer_preset_change(index=preset):
+        if not self._engine.display_manager.visualizer_change.request_preset(index=preset):
             raise RuntimeError(f"the app refused preset {preset}")
 
     def _start_transition(self, name: str) -> None:

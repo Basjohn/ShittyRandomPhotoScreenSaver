@@ -5,7 +5,6 @@ from pathlib import Path
 
 from widgets.service_widget_runtime import (
     get_automatic_startup_refresh_decision,
-    should_run_automatic_startup_refresh,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +18,6 @@ def test_startup_refresh_runs_without_cache_timestamp(monkeypatch):
     decision = get_automatic_startup_refresh_decision(cache_timestamp=None)
     assert decision.run is True
     assert decision.reason == "missing_cache_timestamp"
-    assert should_run_automatic_startup_refresh(cache_timestamp=None) is True
 
 
 def test_startup_refresh_skips_when_cache_is_fresh(monkeypatch):

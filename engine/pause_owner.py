@@ -2,7 +2,7 @@
 
 One engine-scoped owner holds every reason the saver is paused, and the console display power, as one composed
 state. Every trigger enters and leaves through ``set_reason`` (display power through ``set_display_power``); no
-trigger writes an effect itself. The owner's one sink, the live display generation (``DisplayManager``), applies the
+trigger writes an effect itself. The owner's one sink, the live display generation (``engine.displays_pause``), applies the
 composed state as a whole (``apply_pause_state``), so clearing one reason never undoes another: the saver stays
 paused while any reason remains, and the display-power park survives every pause reason's end.
 
@@ -71,7 +71,7 @@ class PauseState:
     @property
     def work_held(self) -> bool:
         """Work nobody can use is held: paused for any reason, or the displays off (design decision 2, "One rule for
-        hidden work"). The widget providers (``DisplayManager._project_widget_work_held``), the RSS refresh and
+        hidden work"). The widget providers (``engine.displays_pause``), the RSS refresh and
         Media's reconcile (``ScreensaverEngine._apply_work_held``) follow it and catch up once when it ends."""
         return self.paused or not self.display_power_on
 
@@ -87,7 +87,8 @@ class PauseState:
 class PauseSink(Protocol):
     def apply_pause_state(self, state: PauseState, previous: PauseState | None) -> bool:
         """Apply ``state`` (``previous`` is what the sink last applied, None right after it is bound); whether the
-        Visualizer's park changed."""
+        Visualizer's park changed. One with displays has ``attach_pause_owner`` too, to be told who owns the pause, and
+        ``begin_wake_settle``, to keep PAUSED while they settle after a wake."""
 
 
 class PauseOwner:

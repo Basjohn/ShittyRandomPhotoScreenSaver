@@ -10,7 +10,6 @@ import pytest
 from core.settings.capability_activation import normalize_transition_capability_state
 from core.settings.defaults import get_default_settings
 from rendering.quick.transitions.implementation_registry import (
-    canonical_enabled_transition_ids,
     resolve_quick_transition_renderer,
 )
 from rendering.transition_registry import (
@@ -26,8 +25,6 @@ def test_tendril_has_no_product_registry_runtime_or_source_admission():
     assert get_transition_descriptor("Tendril Reveal") is None
     assert get_transition_descriptor_for_runtime_identity("tendril_reveal") is None
     assert not is_transition_available("Tendril Reveal")
-    with pytest.raises(ValueError, match="unknown canonical transition"):
-        canonical_enabled_transition_ids(("Tendril Reveal",))
     with pytest.raises(ValueError, match="unknown canonical transition"):
         resolve_quick_transition_renderer(
             "tendril_reveal", enabled_transition_ids=frozenset({"tendril_reveal"})

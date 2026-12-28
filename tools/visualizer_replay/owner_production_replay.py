@@ -130,7 +130,7 @@ class RecordedPlayback:
 
 def _presentation_kwargs(model: Any, mode: str, *, acceptance_presentation: Any = None,
                          scene3d: Any = None) -> dict:
-    """``DisplayManager._visualizer_presentation_kwargs`` with no Settings manager (the model plus the 3D tier).
+    """``engine.visualizer_change.presentation_values`` with no Settings manager (the model plus the 3D tier).
     ``scene3d``: a harness's 3D section (``scene3d_quality_features``' keys, ``<mode>_<feature>``): its resolved
     quality features are added as the product adds them; without one none is (the stores were taken so)."""
     if acceptance_presentation is not None:

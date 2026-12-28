@@ -17,7 +17,7 @@ Two parts, one owner of each:
 * ``apply_live_appearance``: the one apply the session's close and a layout load call, always with ``renew`` (operator,
   6 Dec: the gentle partial rebuild; ``engine.presentation_renewal``). It swaps in a new widgets snapshot (a fresh projection of the store, never an edit of the
   held one), runs the scene-level stages the plan names
-  (theme typography, chrome, stacking, Interaction Mode), the renewal (``manager.renew_live_presentation``, the
+  (theme typography, chrome, stacking, Interaction Mode), the renewal (``DisplaysRenewal.renew``, the
   Visualizer still parked) and the retained geometry, then the unpark, the presence finish (the Expanded takeover's
   readiness), the Visualizer HUD, the HUD presentation and the transition menu. It returns None when everything applied
   and the reason when anything did not (an exception, a refusing owner): the caller then logs it once and rebuilds.
@@ -62,7 +62,7 @@ FAMILY = "family"                      # one family instance's own appearance le
 VISUALIZER_LOOK = "visualizer_look"    # the current mode's look: parked per edit, carried by the exit's renewal
 VISUALIZER_MODE = "visualizer_mode"    # L3-d: the exit's renewal brings a new Visualizer in the stored mode
 VISUALIZER_STORE_READ = "visualizer_store_read"   # L3-d: read from the store when used; nothing to present
-VISUALIZER_HUD = "visualizer_hud"      # the Fullscreen overlays, display style included (``_publish_expanded_overlays``)
+VISUALIZER_HUD = "visualizer_hud"      # the Fullscreen overlays, display style included (``ExpandedOverlays.publish``)
 HUD_INPUT = "hud_input"                # widget glow and halo
 HUD_DIMMING = "hud_dimming"            # dimming
 HUD_PIXEL_SHIFT = "hud_pixel_shift"    # L7-a: pixel shift (the auxiliary controller's, re-callable)
@@ -83,7 +83,7 @@ STACKING = "stacking"                  # L7-a: the ordinary cards' stacking swit
 TRANSITION_READ = "transition_read"    # L7-a: read from the store by every transition request; the next one runs it
 LAYOUT_SLOTS_READ = "layout_slots_read"   # L7-a: read from the store by the slot save and load actions when used
 #: L7-a: read by the Visualizer's admission (``construct``'s mode resolution and model, the takeover's readiness edge
-#: ``_expanded_display_ready``) and by the requests and menus of the owner it admits: a new owner carries it.
+#: ``ExpandedView.visualizer_ready``) and by the requests and menus of the owner it admits: a new owner carries it.
 VISUALIZER_ADMISSION_READ = "visualizer_admission_read"
 NEXT_START = "next_start"              # L7-a: read once at the process's or the engine's start (``NEXT_START_KEYS``)
 
@@ -205,7 +205,7 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     # The global ``duration_ms``: the Transitions tab's alone (each transition has its own duration).
     "transitions.duration_ms": DIALOG_READ,
     # L7-a: 3D Detail (``core.settings.scene3d_quality``). The transitions' tier is read by every transition request; the
-    # general tier, the Visualizers' and each 3D mode's by the Visualizer's admission (``_visualizer_presentation_kwargs``;
+    # general tier, the Visualizers' and each 3D mode's by the Visualizer's admission (``presentation_values``;
     # transition requests read the general one too), which the renewal runs.
     "scene3d.transitions_detail": TRANSITION_READ,
     **{f"scene3d.{leaf}": VISUALIZER_ADMISSION_READ for leaf in _scene3d_leaves() if leaf != "transitions_detail"},
@@ -228,7 +228,7 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     "input.interaction_mode": INTERACTION,
     # L3-d: each mode's Custom cache, which the Visualizers tab writes beside a Custom edit. Nothing presents it: an
     # activation and a fresh start read the section, and the runtime preset cycle reads the cache from the store when
-    # it runs (``DisplayManager._request_quick_visualizer_preset_change``).
+    # it runs (``VisualizerChange.request_preset``).
     **{f"{VISUALIZER_CUSTOM_STORAGE_KEY}.{mode_id}": VISUALIZER_STORE_READ for mode_id in VISUALIZER_MODE_IDS},
     # L3-c: every ``sources`` key the engine's source initialisation reads (folders and feeds, the pools, the local
     # share, the RSS cache, save, refresh and staleness values): one in-place rebuild of the sources at the close. The
@@ -465,7 +465,7 @@ RENEWED_FAMILY_LEAVES.update({widget_id: spec.renewed_keys for widget_id, spec i
 #: (audit 7 Dec): the renewal retires each instance with its services and admits it from the snapshot. A family on two
 #: or more displays shares one runtime owner per generation (Gmail's sound and query leaves, System Stats' interval and
 #: metrics); the renewal retires on every display before it admits on any, so that owner is built from the snapshot
-#: too (``DisplayManager._reconcile_live_families``). Leaves with no runtime reader are ``INERT_LEAVES``
+#: too (``DisplaysRenewal``). Leaves with no runtime reader are ``INERT_LEAVES``
 #: (``core.settings.session_changes``). Plain data, exact leaves.
 _CARD_SURFACE_LEAVES = frozenset({"bg_color", "bg_opacity", "border_color", "border_opacity", "color", "show_background",
                                   "surface_material"})
@@ -488,10 +488,10 @@ _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
         "playback_progress_track_color", "rounded_artwork_border", "show_album", "show_controls", "show_header_frame",
         "show_playback_state", "spotify_volume_border_color", "spotify_volume_border_width_px",
         "spotify_volume_enabled", "spotify_volume_fill_color", "spotify_volume_track_color"}),
-    "reddit": frozenset({"limit", "provider", "show_refresh_spiral", "show_separators", "subreddit"}),
+    "reddit": frozenset({"exit_on_click", "limit", "provider", "show_refresh_spiral", "show_separators", "subreddit"}),
     "reddit2": frozenset({"limit", "subreddit"}),
     "gmail": frozenset({
-        "auto_title_case", "boundary_separator_color", "boundary_separator_thickness", "clean_sender_names",
+        "account_slot", "auto_title_case", "boundary_separator_color", "boundary_separator_thickness", "clean_sender_names",
         "date_display_mode", "desaturate_when_no_unread", "filter_label", "group_threads", "limit", "max_sender_words",
         "max_subject_words", "play_sound_on_new_mail", "refresh_minutes", "sender_subject_ratio", "separator_color",
         "separator_thickness", "show_envelope_icon", "show_header_border", "show_refresh_spiral", "show_sender",
@@ -638,12 +638,12 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
     """Apply ``plan`` to the kept generation ``manager``; None on success, else the reason it did not (the caller rebuilds).
 
     ``resume`` unparks the Visualizer: called once, after the scene, family, renewal and geometry entries and before
-    ``finish_live_presence``, the overlays and the HUD (not at all when an earlier stage fails: the caller rebuilds).
+    ``DisplaysRenewal.finish``, the overlays and the HUD (not at all when an earlier stage fails: the caller rebuilds).
 
     ``renew`` (whose fades run around it; the Settings exit, operator 6 Dec: "the gentle partial rebuild ... reinits
     everything but the compositor with a gentle fade in", always, and a layout load; both through
     ``engine.presentation_renewal``): every family instance and the Visualizer are replaced from the
-    snapshot (``manager.renew_live_presentation``), so the plan's family restyle and ``RENEWED_GROUPS`` do not run (a
+    snapshot (``DisplaysRenewal.renew``), so the plan's family restyle and ``RENEWED_GROUPS`` do not run (a
     fresh owner reads them from the store); the scene-level stages do. Without ``renew`` (the per-edit drains while
     Settings is open) the plan never carries ``HELD_FOR_CLOSE_GROUPS`` (held for the close), and a presence change blocks
     the per-edit path altogether (``engine.settings_live_edit``).
@@ -655,46 +655,43 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
     stage = "start"
     try:
         stage = "snapshot"
-        manager.replace_widgets_snapshots()
+        manager.look.take_snapshots()
         if THEME in plan.groups:
             stage = "theme typography"
-            manager.apply_live_theme_typography()
+            manager.look.apply_typography()
         if plan.restyles_scene:
             stage = "scene chrome"
-            manager.apply_live_card_chrome()
+            manager.look.apply_chrome()
         if STACKING in plan.groups:
             stage = "stacking"
-            manager.apply_live_stacking()
+            manager.look.apply_stacking()
         if INTERACTION in plan.groups:
             stage = "interaction mode"
-            manager.apply_live_interaction_mode()
+            manager.look.apply_interaction_mode()
         if plan.restyles_families and renew is None:
             stage = "families"
-            if THEME in plan.groups:
-                manager.apply_live_family_appearance(plan.target_family_ids, theme_changed=True)
-            else:
-                manager.apply_live_family_appearance(plan.target_family_ids)
-        admitted = None
+            manager.look.apply_to_cards(plan.target_family_ids, theme_changed=THEME in plan.groups)
+        has_visualizer = False
         if renew is not None:
             stage = "presentation renewal"
-            admitted = manager.renew_live_presentation(renew)
+            has_visualizer = manager.renewal.renew(renew)
         if GEOMETRY in plan.groups:      # held per edit (``HELD_FOR_CLOSE_GROUPS``): only after the renewal
             stage = "retained geometry"
-            manager.apply_live_geometry()
+            manager.renewal.place()
         stage = "unpark"
         resume()
-        if admitted is not None:
+        if renew is not None:
             stage = "presence after the unpark"
-            manager.finish_live_presence(admitted)
+            manager.renewal.finish(has_visualizer)
         if plan.groups & {VISUALIZER_HUD, THEME}:
             stage = "visualizer hud"
-            manager.apply_live_expanded_overlays()
+            manager.expanded_overlays.publish()
         if plan.groups & {HUD_INPUT, HUD_DIMMING, HUD_PIXEL_SHIFT, HUD_PAUSE_LOOK, THEME}:
             stage = "hud presentation"
-            manager.apply_live_hud_presentation(refresh_menus=HUD_DIMMING in plan.groups)
-        if plan.groups & {TRANSITION_MENU, MENU_ROWS}:
+            manager.look.apply_hud()
+        if plan.groups & {HUD_DIMMING, TRANSITION_MENU, MENU_ROWS}:      # rows that show what changed
             stage = "context menus"
-            manager.apply_live_context_menus()
+            manager.context_menus.refresh_all()
     except LiveApplyUnavailable as exc:
         return f"{stage}: {exc}"
     except Exception as exc:

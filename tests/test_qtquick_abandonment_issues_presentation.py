@@ -300,7 +300,6 @@ def test_accepted_presentation_keeps_model_and_field_identity_stable(tmp_path) -
     assert model.field_model is field_model
     assert model.title == "Outer Wilds"
     assert model.appid == 753640
-    assert model.artworkIdentity == str(tmp_path / "abandonment.png")
     assert model.artworkSource.startswith("file:")
     assert model.desaturationBucket == 40
     assert field_model.rowCount() == len(
@@ -336,7 +335,6 @@ def test_unavailable_presentation_stays_literal_and_does_not_invent_artwork() ->
     assert model.title == "Rediscovery Shelf"
     assert model.metricValue == "Unavailable"
     assert model.artworkSource == ""
-    assert model.artworkIdentity == ""
 
 
 def test_animated_acceptance_defers_state_and_semantic_actions_until_commit(

@@ -213,7 +213,7 @@ DESTINATION_PROFILE = (
     # and the permanent always-on Qt/QML capture baseline. Each runs in its own
     # isolated pytest process (per-target isolation), so their PySide/QML engine
     # setup cannot cross-contaminate the rest of the profile.
-    "test_clock_display_mode_override.py",
+    "test_clock_mode_is_stored.py",
     "test_qtquick_clock_custom_variant_geometry.py",
     "test_qtquick_product_wiring_contract.py",
     "test_qtquick_startup_reveal.py",

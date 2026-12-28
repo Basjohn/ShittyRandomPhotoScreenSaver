@@ -20,7 +20,6 @@ from core.utils.atomic_files import atomic_write_bytes, atomic_write_text
 from core.platform_paths import IS_LINUX
 from core.settings.storage_paths import (
     ProfileRef,
-    get_steam_cache_dir,
     get_steam_dir,
     get_steam_credential_meta_file,
     get_steam_credentials_file,
@@ -396,18 +395,6 @@ def write_credential_metadata(
     }
     atomic_write_text(path, json.dumps(payload, indent=2, sort_keys=True))
     return path
-
-
-def get_profile_cache_dir_for_credentials(
-    credential: SteamCredentialPayload,
-    *,
-    profile: ProfileRef = None,
-) -> Path:
-    """Return the hashed Steam account cache dir for a credential payload."""
-    return get_steam_cache_dir(
-        profile=profile,
-        profile_key=derive_profile_cache_key(credential.profile_identifier),
-    )
 
 
 def steam_storage_available() -> bool:
