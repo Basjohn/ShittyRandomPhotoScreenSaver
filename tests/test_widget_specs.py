@@ -163,8 +163,10 @@ def test_the_close_of_settings_renews_the_card_for_what_it_reads(spec):
     from engine.settings_live_apply import APPEARANCE_TABLE, FAMILY_PRESENCE, GEOMETRY, RENEWED_FAMILY_READ
 
     table = APPEARANCE_TABLE[f"widgets.{spec.widget_id}"]
-    groups = {key: RENEWED_FAMILY_READ for key in spec.read({})} | dict.fromkeys(PLACE_KEYS, GEOMETRY)
-    assert {key: table[key] for key in spec.keys} == groups | {spec.switch.key: FAMILY_PRESENCE}
+    others = {row.toggle.key for row in spec.while_off}                       # a switch that is not the card's own
+    groups = {key: RENEWED_FAMILY_READ for key in spec.read({}) if key not in others} | dict.fromkeys(PLACE_KEYS, GEOMETRY)
+    assert {key: table[key] for key in spec.keys if key not in others} == groups | {spec.switch.key: FAMILY_PRESENCE}
+    assert all(table[key] != RENEWED_FAMILY_READ for key in others)           # each has an owner that applies it
 
 
 def test_the_line_under_the_place_counts_what_the_page_says_before_it_is_stored(tab, store, monkeypatch):

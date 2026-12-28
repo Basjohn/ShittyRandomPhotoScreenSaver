@@ -59,7 +59,8 @@ class Folded:
 
 @dataclass(frozen=True)
 class WhileOff:
-    """A switch that stays on the page while the widget is off, greyed, and ``reason`` with it."""
+    """A switch that stays on the page while the widget is off, greyed, and ``reason`` with it: something else shows by
+    it what the widget has (``engine/settings_live_apply.py`` names who applies it)."""
 
     toggle: Toggle
     reason: str
@@ -115,8 +116,8 @@ class WidgetSettings:
 
     @property
     def renewed_keys(self) -> frozenset[str]:
-        """What the card reads when it is made. The switch and the place have owners of their own."""
-        return frozenset(self.keys) - {self.switch.key, *PLACE_KEYS}
+        """What the card reads when it is made. The switches and the place have owners of their own."""
+        return frozenset(self.keys) - {self.switch.key, *(row.toggle.key for row in self.while_off), *PLACE_KEYS}
 
     def read(self, widgets: Mapping[str, Any]) -> dict[str, Any]:
         """The widget's values out of the ``widgets`` section, each admitted; the canonical default where there is

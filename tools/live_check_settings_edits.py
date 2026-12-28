@@ -23,8 +23,8 @@ store's observer saw, the store revisions it moved). ``revert`` is not a write: 
   ``entry_view`` (the visit opened the stored mode's page on its stored preset; a later cycle's stored mode is the
   earlier cycle's choice) and ``placement`` (after the close the Visualizer runs on the same display with the same card
   geometry as before the session), beside ``close``'s renewed-mode check.
-* ``unknown``: a boolean leaf of the Clock section that has a runtime consumer and that the live classifier does not name
-  (chosen by asking ``engine.settings_live_apply.classify_changes`` and ``keys_needing_runtime_rebuild`` themselves).
+* ``unknown``: a leaf of the Clock's section, which has a runtime consumer, that the live classifier does not name
+  (``engine.settings_live_apply.classify_changes`` and ``keys_needing_runtime_rebuild`` are asked; no setting has it).
 * ``revert``: always last, whatever its place in the spec.
 
 **The gates** (``analyse_edit_session``), per completed cycle, each ``pass`` / ``fail`` / ``not_proven`` (a gate that
@@ -66,6 +66,8 @@ _FAMILY_ORDER = ("clock", "media", "weather", "reddit", "gmail")
 _CHROME_KEYS = (("widgets.global.widget_opacity_adjust", None, 0.1), ("widgets.global.card_border_width_px", (0, 12), 1))
 _VISUALIZER = "widgets.spotify_visualizer"
 _UNKNOWN_SECTION = "widgets.clock"
+#: No setting has this name: every leaf the product stores is named by the classifier. The next load of the profile drops it.
+_UNKNOWN_LEAF = "named_by_nobody"
 
 
 class EditUnavailable(Exception):
@@ -248,21 +250,17 @@ def plan_otherlook(manager) -> dict:
 
 def plan_unknown(manager) -> dict:
     from core.settings.session_changes import keys_needing_runtime_rebuild
-    from engine.settings_live_apply import FAMILY_LEAVES, classify_changes
+    from engine.settings_live_apply import classify_changes
 
     if not keys_needing_runtime_rebuild([_UNKNOWN_SECTION]):
         raise EditUnavailable(f"{_UNKNOWN_SECTION} has no runtime consumer for the session to count")
     section = _section(manager, _UNKNOWN_SECTION)
-    for leaf in sorted(section):
-        value = section[leaf]
-        if not isinstance(value, bool) or leaf in FAMILY_LEAVES or leaf == "enabled":
-            continue
-        moved = {**section, leaf: not value}
-        plan, _why = classify_changes({_UNKNOWN_SECTION: (section, moved)})
-        if plan is None:
-            return _plan(f"{_UNKNOWN_SECTION}.{leaf}", value, not value,
-                         "a Clock content leaf: a runtime consumer the live classifier does not name")
-    raise EditUnavailable("no Clock leaf is both consumed at runtime and unknown to the live classifier")
+    value = bool(section.get(_UNKNOWN_LEAF, False))
+    plan, _why = classify_changes({_UNKNOWN_SECTION: (section, {**section, _UNKNOWN_LEAF: not value})})
+    if plan is not None:
+        raise EditUnavailable(f"the live classifier names {_UNKNOWN_LEAF}")
+    return _plan(f"{_UNKNOWN_SECTION}.{_UNKNOWN_LEAF}", value, not value,
+                 "a leaf of the Clock's section that the live classifier does not name")
 
 
 def plan_capability(manager) -> dict:
