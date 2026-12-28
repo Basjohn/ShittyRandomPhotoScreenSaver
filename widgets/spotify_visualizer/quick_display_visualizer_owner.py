@@ -49,6 +49,7 @@ from widgets.spotify_visualizer.logical_edges import (
     release_engine_started_parked,
     start_logical_cadence,
 )
+from widgets.spotify_visualizer.visualizer_full_display import VisualizerFullDisplay
 from widgets.spotify_visualizer.visualizer_host import VisualizerHost
 from widgets.spotify_visualizer.visualizer_park import (
     PARK_REASON_DISPLAY_POWER, PARK_REASON_NOTHING_PLAYS, OwedFrame, VisualizerPark)
@@ -82,93 +83,6 @@ _ACTIVATION_TRANSACTION_DEADLINE_MS = 6000
 # once and draws the target, a busy GUI or a loaded machine only delays the reply). Such a deadline is extended, at
 # most this many times; a target with no progress in a whole window fails as before (one fenced reconstruction).
 _SLOW_TARGET_DEADLINE_EXTENSIONS = 4
-
-
-class _TakeoverFade:
-    """One display-wide viewport change in flight (Expanded Visualizer, plan 01 §D1.7/§D2.4).
-
-    The whole Visualizer presentation fades out where it is, the viewport swaps at the midpoint, and it fades in
-    at the target: one GL target reallocation, at the swap, never one per frame of a geometry tween. It is sampled
-    on the existing publication edge against the owner's transition clock, like the activation and mode fades; it
-    owns no timer.
-    """
-
-    __slots__ = ("target", "source", "started_at", "on_complete", "drawn_expanded", "done", "move",
-                 "source_style", "target_style", "drawn_target", "renewal")
-
-    def __init__(self, *, target: bool, source: bool, started_at: float,
-                 on_complete: Callable[[], None] | None, source_style: str = "default",
-                 target_style: str = "default") -> None:
-        self.target = target
-        self.source = source
-        self.started_at = started_at
-        self.on_complete = on_complete
-        self.drawn_expanded = source
-        self.done = False
-        #: A fade-through across two displays (1C.2): its midpoint is the move (``_DisplayMove``).
-        self.move: _DisplayMove | None = None
-        #: The display style (1D.2) each side draws when it is display-wide, and whether the target side is drawn now
-        #: (an expanded-to-expanded fade-through, a style change, has the same ``drawn_expanded`` on both sides).
-        self.source_style = source_style
-        self.target_style = target_style
-        self.drawn_target = False
-        #: Asked of a Visualizer that stood still because nothing plays (``VisualizerPark.stir``): "waits" for the renewed
-        #: session's first publication, then "runs" beside the renewal's own fades, one fade out and one in for both, and
-        #: completes once that has finished too. None: its own clock alone.
-        self.renewal: str | None = None
-
-    @property
-    def drawn_style(self) -> str:
-        return self.target_style if self.drawn_target else self.source_style
-
-
-# The prewarmed target's card while its renderer prepares (1C.2): below one 8-bit level, so nothing shows, yet above
-# Qt Quick's opacity cut (a subtree under 0.001 is not rendered, and an unrendered node prepares nothing).
-_PREWARM_SCENE_FADE = 0.002
-# N3.9: how long a display move's source is held at the end of its fade-out, still drawn (``_PREWARM_SCENE_FADE``), for
-# its GPU-held history's capture to land before the hop. Asked as the fade-out begins, it lands within a few frames
-# (Vulkan completes it at a later frame; OpenGL reads it when its batch runs), so this bounds a stalled source only:
-# past it the move goes on and the target's history starts afresh. With the fade-out it stays well inside the drift's
-# step window (``STEP_HISTORY``, ~1.4 s), so the target applies the steps after the captured one.
-_HISTORY_CAPTURE_DEADLINE_S = 0.5
-
-
-class _DisplayMove:
-    """One display move as one fade-through (1C.2): warm the target while the source draws, fade out while the source's
-    GPU-held history is captured (N3.9), move the admission at zero opacity (``hop``, which carries the history), fade
-    in on the target."""
-
-    __slots__ = ("hop", "on_fade_out", "on_fade_in", "on_complete", "stage", "stage_at",
-                 "moved", "identity", "prewarm_host", "fade_out_due", "fade_in_due", "capture_host",
-                 "capture_wait_from")
-
-    def __init__(self, hop: Callable[[], bool], on_fade_out: Callable[[], None] | None,
-                 on_fade_in: Callable[[bool], None] | None, on_complete: Callable[[bool], None] | None,
-                 started_at: float) -> None:
-        self.hop = hop
-        self.on_fade_out = on_fade_out
-        self.on_fade_in = on_fade_in
-        self.on_complete = on_complete
-        self.stage = "warm"          # warm -> out -> hop -> hold -> in
-        self.stage_at = started_at
-        self.moved: bool | None = None
-        self.identity: Any = None
-        self.prewarm_host: VisualizerHost | None = None
-        self.fade_out_due = False
-        self.fade_in_due = False
-        self.capture_host: VisualizerHost | None = None     # N3.9: the source asked for its history's capture
-        self.capture_wait_from: float | None = None
-
-
-def _expanded_display_size(host: VisualizerHost, style: str) -> tuple[float, float]:
-    """The display size the display-wide record is resolved on (1D.2).
-
-    Default keeps today's input, the host's area (Qt's whole-logical screen size), so its record is unchanged. A style
-    whose card meets the display's edges uses the exact laid-out size: on 2560 px at 150 % Qt's 1707 would put the
-    card's right edge half a device pixel past the monitor, and the snapped frame one pixel off it.
-    """
-
-    return host.visualizer_area if style == "default" else host.visualizer_exact_area
 
 
 def _shared_beat_engine(bar_count: int) -> Any:
@@ -288,24 +202,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._undrawn: tuple[Any, float] | None = None
         self._says_preparing = False
         self._first_shown: weakref.WeakMethod | None = None    # ``when_first_shown``: called once, then dropped
-        # Expanded Visualizer (plan 01 M2): the display-wide viewport is a presentation route, swapped at event
-        # edges only. ``_expanded_display`` is the committed route; ``_takeover`` a fade-through in flight;
-        # ``_expanded_source`` the ordinary record the last display-wide one derived from (its metrics, never the
-        # display-wide ones, reach the controller, so the ordinary geometry round-trips untouched).
-        self._expanded_display = False
-        self._takeover: _TakeoverFade | None = None
-        # A neighbouring display prepared ahead of Edit's hop or a hover transfer arrow (1C.2): (its host, prepared
-        # identity), from the edge that begins it (``prepare_display``) to the edge that ends it or the hop
-        # that adopts it; the prepared identity is the render identity whose renderer the neighbour reported prepared
-        # (no more feeding while it is current; a mode change while the arrow is held prepares the new one).
-        self._neighbour_prewarm: tuple[VisualizerHost, Any] | None = None
-        self._expanded_source: Any = None
         self._ordinary_host: VisualizerHost | None = None
-        # The display-wide card's display style (Settings' ``fullscreen_overlays.display_style``,
-        # pushed by the display manager): what the display-wide route draws. A change while expanded retargets the
-        # card in place through the expanded-to-expanded fade-through; a change while collapsed applies at the next
-        # expansion. The ordinary record never depends on it.
-        self._expanded_display_style = "default"
+        self._full_display = VisualizerFullDisplay(self)
         # Native core P2b: the process path, read once per construction (never an environment flag): the engine worker
         # by default, in process when ``--viz-in-process`` chose it. ``_worker`` is the live
         # ``engine_worker_link.EngineWorkerLink`` while this owner runs on the worker (None: in process);
@@ -373,6 +271,34 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     def when_first_shown(self, call: Callable[[], None]) -> None:
         """``call`` (a method, kept weakly) runs once, when this owner's first frame has gone to its scene."""
         self._first_shown = weakref.WeakMethod(call)
+
+    @property
+    def full_display(self) -> VisualizerFullDisplay:
+        """The card over its whole display, a move to another one, and the neighbour kept ready for it."""
+        return self._full_display
+
+    def now(self) -> float:
+        """The clock of every fade of this Visualizer."""
+        return float(self._transition_clock())
+
+    @property
+    def fade_half_s(self) -> float:
+        """One half of a fade-through (seconds): the ordinary widgets on this display fade over the same span, out while
+        the card fades out at its ordinary rect, back in while the display-wide card fades out (plan 01 M3)."""
+        return self._transition_half_duration_s
+
+    @property
+    def is_settled(self) -> bool:
+        """No change of mode or preset and no recovery is under way."""
+        return self._mode_transition_phase == "idle"
+
+    @property
+    def is_bound(self) -> bool:
+        return self._sync is not None
+
+    def set_presentation_route(self, resolve: Callable[[], Any], commit: Callable[[Any], None]) -> None:
+        """How publications are resolved and shown from now on (``full_display.route``)."""
+        self._sync.set_presentation_route(resolve, commit)
 
     @property
     def is_started(self) -> bool:
@@ -511,8 +437,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
 
         self._sync = QuickVisualizerPresentationSync(
             self._controller,
-            resolve_presentation=self._resolve_current_presentation,
-            commit_presentation=self._apply_resolved_presentation,
+            resolve_presentation=self.resolve_ordinary_presentation,
+            commit_presentation=self.apply_presentation,
             request_present=self._request_retained_present,
             resolve_screen_index=lambda: int(self._host.screen_index),
         )
@@ -535,7 +461,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         # Resolve the exact prospective drawn record before producer start.
         # Waiting for the first logical publication would race worker ticks.
         if controller.mode_id == 'spectrum':
-            resolve, _commit = self._route_pair()
+            resolve, _commit = self._full_display.route()
             self._host.resolve_visualizer_framed_view(resolve())
 
     def _release_view(self) -> None:
@@ -578,20 +504,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             raise RuntimeError(
                 "fresh visualizer publication has no retained presentation item"
             )
-        neighbour = self._neighbour_prewarm
-        identity = self._render_identity
-        if neighbour is not None and (identity is None or neighbour[1] != identity):
-            # A preparing neighbour (1C.2) draws the snapshot just published, so its render thread keeps preparing,
-            # until its renderer reports prepared: from that edge it is fed nothing and redraws nothing (the renderer
-            # is kept) until the hop, which binds the live source and draws its newest frame, or the release. A new
-            # render identity (the mode changed while the arrow is held) is prepared again the same way.
-            host = neighbour[0]
-            if identity is not None and host.visualizer_prewarm_prepared(identity):
-                self._neighbour_prewarm = (host, identity)
-                logger.info("[SPOTIFY_VIS] Neighbouring display prepared; it rests until the hop screen=%s",
-                            host.screen_index)
-            else:
-                host.feed_visualizer_prewarm(self._controller.render_bridge.peek())
+        self._full_display.feed_prepared()
 
     def hear(self, ring: str | None) -> None:
         """Whose sound the Visualizer hears from now on: the music player's own, by the name of its ring
@@ -749,73 +662,11 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             if self._worker is not None:
                 self._worker.send_view(force=True)
             raise
-        neighbour = self._neighbour_prewarm
-        if neighbour is not None:
-            # The hop that moved here adopted a neighbour prepared on this display (its renderer kept, nothing to
-            # end); one prepared elsewhere is released.
-            self._neighbour_prewarm = None
-            if neighbour[0] is not host:
-                self._end_prewarm_on(neighbour[0])
+        self._full_display.release_prepared_display()      # the hop adopted it, or it was prepared elsewhere
         if self._quiet_drawn:
             previous.set_visualizer_quiet(False, 0.0)
             host.set_visualizer_quiet(True, 0.0)
         return True
-
-    def prepare_display(self, target_host: VisualizerHost | None) -> bool:
-        """Prepare ``target_host``'s display for a hop that may follow (1C.2): Edit's display hop and the hover
-        transfer arrows move the live view at full opacity, so the target's renderer is built ahead of the hop on the
-        target's own render thread, exactly as a glyph move's warm (``begin_visualizer_prewarm``), until
-        ``release_prepared_display`` or the hop (which adopts it). Called at an edge only: the pointer entering a
-        transfer arrow, a drag's card nearing the seam. One neighbour at a time; a second replaces the first. False
-        (nothing done) when not running, during a display move (it warms its own target), or for this display."""
-
-        if self._retired or self._sync is None or not self._started:
-            return False
-        if target_host is None or target_host is self._host:
-            return False
-        if self.display_move_active:
-            return False
-        neighbour = self._neighbour_prewarm
-        if neighbour is not None:
-            if neighbour[0] is target_host:
-                return True
-            self.release_prepared_display()
-        identity = self._render_identity
-        if identity is None:
-            return False
-        record = self._move_target_presentation(target_host, False)
-        if record is None or not target_host.begin_visualizer_prewarm(identity, record):
-            return False
-        self._neighbour_prewarm = (target_host, None)
-        target_host.feed_visualizer_prewarm(self._controller.render_bridge.peek())
-        logger.info("[SPOTIFY_VIS] Neighbouring display prepared screen=%s -> %s",
-                    self._host.screen_index, target_host.screen_index)
-        return True
-
-    def release_prepared_display(self, target_host: VisualizerHost | None = None) -> bool:
-        """End the neighbour's preparation (the pointer left the arrow, the drag turned back or ended): its renderer is
-        released once. ``target_host``: only when that display is the prepared one. False when nothing was."""
-
-        neighbour = self._neighbour_prewarm
-        if neighbour is None or (target_host is not None and neighbour[0] is not target_host):
-            return False
-        self._neighbour_prewarm = None
-        if neighbour[0] is not self._host:
-            self._end_prewarm_on(neighbour[0])
-        return True
-
-    @property
-    def prepared_display(self) -> VisualizerHost | None:
-        """The host whose display is prepared ahead of a hop, or None."""
-        neighbour = self._neighbour_prewarm
-        return None if neighbour is None else neighbour[0]
-
-    @staticmethod
-    def _end_prewarm_on(host: VisualizerHost) -> None:
-        try:
-            host.end_visualizer_prewarm()
-        except RuntimeError:
-            pass                                      # a scene already retiring with its display
 
     def set_authored_outer_origin(self, x: float, y: float) -> bool:
         """Set ordinary/non-CUSTOM presentation origin without adding a cadence.
@@ -834,9 +685,9 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if self._configured:
             if self._started:
                 # Through the current route: an expanded view stays display-wide while its ordinary rect moves.
-                self._reapply_route()
+                self._full_display.reapply()
             else:
-                self._controller.commit_presentation_metrics(self._resolve_current_presentation())
+                self._controller.commit_presentation_metrics(self.resolve_ordinary_presentation())
         return True
 
     def apply_card_chrome(self, card_shadow_kwargs: Mapping[str, object]) -> bool:
@@ -850,485 +701,14 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             return False
         self._card_shadow_kwargs = values
         if self._configured:
-            self._reapply_route(request_present=True)
+            self._full_display.reapply(request_present=True)
         return True
 
     def resolved_outer_size(self) -> tuple[float, float]:
         """Return current outer size for ordinary layout planning (the ordinary rect, also while expanded)."""
 
-        presentation = self._resolve_current_presentation()
+        presentation = self.resolve_ordinary_presentation()
         return (float(presentation.outer_rect[2]), float(presentation.outer_rect[3]))
-
-    # ------------------------------------------------- display-wide viewport (Expanded Visualizer, plan 01 M2)
-
-    @property
-    def expanded_display(self) -> bool:
-        """True once the display-wide route is committed (and while a collapse from it is still fading)."""
-
-        return self._expanded_display
-
-    @property
-    def expanded_display_transition_active(self) -> bool:
-        return self._takeover is not None
-
-    @property
-    def expanded_display_fade_half_s(self) -> float:
-        """One half of the fade-through (seconds): the ordinary widgets on this display fade over the same span, out
-        while the card fades out at its ordinary rect, back in while the display-wide card fades out (plan 01 M3)."""
-
-        return self._transition_half_duration_s
-
-    def set_expanded_display(
-        self,
-        expanded: bool,
-        *,
-        animate: bool = False,
-        on_complete: Callable[[], None] | None = None,
-    ) -> bool:
-        """Show the Visualizer card near the display's extents, or back at its ordinary rect, at this event edge.
-
-        The display-wide card is inset by only what its own chrome needs (``expanded_card_inset``).
-        The display-wide record is a variant of the ordinary one (``resolve_expanded_visualizer_presentation``);
-        it never reaches the controller's committed metrics, CUSTOM, presets or Settings, so collapsing restores
-        the ordinary rect exactly. ``animate`` fades the whole presentation out, swaps the viewport and fades it
-        back in on the publication edge, then calls ``on_complete`` once; without it the route swaps now (the
-        readiness restore before reveal, or Edit's collapse) and ``on_complete`` runs before this returns. A new
-        call supersedes one in flight (its ``on_complete`` is dropped). Returns False, changing nothing, when the
-        owner is retired or not bound.
-        """
-
-        if self._retired or self._sync is None:
-            return False
-        expanded = bool(expanded)
-        self.stir()
-        drawn_style = self._drawn_expanded_style()
-        self._abandon_display_move()
-        self._takeover = None
-        if not animate:
-            self._finish_takeover(expanded, on_complete, reapply=True)
-            return True
-        self._takeover = _TakeoverFade(
-            target=expanded,
-            source=self._expanded_display,
-            started_at=float(self._transition_clock()),
-            on_complete=on_complete,
-            source_style=drawn_style,
-            target_style=self._expanded_display_style,
-        )
-        if self.returning:
-            self._takeover.renewal = "waits" if self._renewal_waits() else "runs"
-        self._sync.set_presentation_route(
-            self._resolve_takeover_presentation, self._commit_takeover_presentation
-        )
-        if self._started:
-            # Present the first faded frame now; later frames ride the logical publications.
-            self._reapply_route(request_present=True)
-        return True
-
-    def _drawn_expanded_style(self) -> str:
-        takeover = self._takeover
-        return takeover.drawn_style if takeover is not None else self._expanded_display_style
-
-    def set_expanded_display_style(self, style: object) -> bool:
-        """Take the display-wide card's display style (1D.2) at this event edge; True when it changed.
-
-        Retarget before rebuild: nothing is created or torn down (engine, controller, render item and overlays stay).
-        While the card is drawn display-wide and no fade-through runs, the change runs the existing expanded-to-
-        expanded fade-through (``set_expanded_display`` machinery): out in the old style, the swap at zero opacity, in
-        in the new one, sampled on the publication edge (no timer). A fade-through in flight takes it for its target
-        side when that side is not drawn yet, or follows with its own fade-through once it completes. While
-        collapsed it is stored and applies at the next expansion. The ordinary record is never changed by it.
-        """
-
-        from core.settings.fullscreen_overlays import normalize_display_style
-
-        style = normalize_display_style(style)
-        if self._retired or style == self._expanded_display_style:
-            return False
-        previous = self._drawn_expanded_style()
-        self._expanded_display_style = style
-        takeover = self._takeover
-        if takeover is not None:
-            if takeover.target and not takeover.drawn_target:
-                takeover.target_style = style            # its display-wide side has not been drawn yet
-            # Otherwise the fade-through in flight finishes in its own style and the change follows it.
-            return True
-        if not self._expanded_display or self._sync is None:
-            return True                                   # applies at the next expansion
-        self._begin_style_fade(previous)
-        logger.info("[EXPANDED_VIS] Display style %s -> %s (retargeted in place)", previous, style)
-        return True
-
-    def _begin_style_fade(self, source_style: str) -> None:
-        self._takeover = _TakeoverFade(
-            target=True, source=True, started_at=float(self._transition_clock()), on_complete=None,
-            source_style=source_style, target_style=self._expanded_display_style,
-        )
-        self._sync.set_presentation_route(self._resolve_takeover_presentation, self._commit_takeover_presentation)
-        if self._started:
-            self._reapply_route(request_present=True)
-
-    def move_display(
-        self,
-        target_host: VisualizerHost | None,
-        *,
-        end_expanded: bool,
-        hop: Callable[[], bool],
-        on_fade_out: Callable[[], None] | None = None,
-        on_fade_in: Callable[[bool], None] | None = None,
-        on_complete: Callable[[bool], None] | None = None,
-    ) -> bool:
-        """Move the live view to ``target_host``'s display as one fade-through.
-
-        Nothing is torn down: this owner, its controller, logical runtime and engine (worker session) stay; only the
-        presentation edge moves. In order, each step at a publication edge (no timer): the target's renderer is
-        prepared on the target's own render thread from the latest snapshot while the source keeps drawing (bounded by
-        the prepared reveal's deadline); the view fades out where it is (``on_fade_out``) while the mode's GPU-held
-        history is captured (N3.9; at the fade's end the source is held, still drawn, until it lands, bounded by
-        ``_HISTORY_CAPTURE_DEADLINE_S``); at zero opacity it is put on its ordinary card and ``hop`` moves the retained
-        admission, the scene transfer carrying the activation's held history (the route's, and the GPU-held one inside
-        the core, put over the target's storage before its first dispatch); it fades in on the target, display-wide when
-        ``end_expanded`` (``on_fade_in(moved)``), and ``on_complete(moved)`` follows the fully visible frame. A hop
-        that fails fades the view back in where it was. False (nothing done) when retired, not running, or already
-        on that display. A later ``set_expanded_display`` or retirement abandons the move (its callbacks are dropped).
-        """
-
-        if self._retired or self._sync is None or not self._started:
-            return False
-        if target_host is None or target_host is self._host:
-            return False
-
-        def not_moved() -> None:
-            if on_complete is not None:
-                on_complete(False)
-
-        def once_awake() -> None:
-            if not self.move_display(target_host, end_expanded=end_expanded, hop=hop, on_fade_out=on_fade_out,
-                                     on_fade_in=on_fade_in, on_complete=on_complete):
-                not_moved()
-
-        if self.when_awake(once_awake, given_up=not_moved, who="move"):
-            return True                               # it stood still because nothing plays: it moves once it runs
-        if self._neighbour_prewarm is not None:
-            if self._neighbour_prewarm[0] is target_host:
-                self._neighbour_prewarm = None        # the move's warm below continues what is prepared there
-            else:
-                self.release_prepared_display()
-        drawn_style = self._drawn_expanded_style()
-        self._abandon_display_move()
-        now = float(self._transition_clock())
-        takeover = _TakeoverFade(target=bool(end_expanded), source=self._expanded_display, started_at=now,
-                                 on_complete=None, source_style=drawn_style,
-                                 target_style=self._expanded_display_style)
-        move = _DisplayMove(hop, on_fade_out, on_fade_in, on_complete, now)
-        takeover.move = move
-        self._takeover = takeover
-        identity = self._render_identity
-        if identity is not None:
-            record = self._move_target_presentation(target_host, bool(end_expanded))
-            if record is not None and target_host.begin_visualizer_prewarm(identity, record):
-                move.identity = identity
-                move.prewarm_host = target_host
-                target_host.feed_visualizer_prewarm(self._controller.render_bridge.peek())
-        self._sync.set_presentation_route(self._resolve_takeover_presentation, self._commit_takeover_presentation)
-        self._reapply_route(request_present=True)
-        logger.info("[SPOTIFY_VIS] Display move began screen=%s -> %s end_expanded=%s prewarm=%s",
-                    self._host.screen_index, target_host.screen_index, bool(end_expanded),
-                    move.prewarm_host is not None)
-        return True
-
-    @property
-    def display_move_active(self) -> bool:
-        takeover = self._takeover
-        return takeover is not None and takeover.move is not None
-
-    def _move_target_presentation(self, host: VisualizerHost, end_expanded: bool) -> Any:
-        """The record the view arrives in on ``host``'s display, at the prewarm's sub-visible opacity."""
-
-        ordinary = self._resolve_current_presentation()
-        if ordinary is None:
-            return None
-        if end_expanded:
-            from widgets.spotify_visualizer.presentation_geometry import resolve_expanded_visualizer_presentation
-
-            style = self._expanded_display_style
-            record = resolve_expanded_visualizer_presentation(
-                ordinary, display_size=_expanded_display_size(host, style), dpr=host.visualizer_pixel_ratio,
-                display_style=style)
-        else:
-            record = replace(ordinary, dpr=host.visualizer_pixel_ratio)
-        return replace(record, scene_fade=_PREWARM_SCENE_FADE, content_fade=0.0)
-
-    def _abandon_display_move(self) -> None:
-        self._give_up_waking("move")                  # one still waiting for the Visualizer to wake
-        takeover = self._takeover
-        move = None if takeover is None else takeover.move
-        if move is None:
-            return
-        takeover.move = None
-        self._end_move_prewarm(move)
-
-    def _end_move_prewarm(self, move: _DisplayMove) -> None:
-        """The move's warmed target is not needed any more: ended, unless the view now lives there."""
-
-        host, move.prewarm_host = move.prewarm_host, None
-        if host is not None and host is not self._host:
-            self._end_prewarm_on(host)
-
-    def _move_fade(self, takeover: _TakeoverFade, move: _DisplayMove) -> float:
-        """Sample one display move's fade-through (``move_display``) at a publication edge."""
-
-        half = self._transition_half_duration_s
-        now = float(self._transition_clock())
-        if move.stage == "warm":
-            takeover.drawn_expanded, takeover.drawn_target = takeover.source, False
-            host = move.prewarm_host
-            if host is not None and now - move.stage_at < _PREPARED_REVEAL_DEADLINE_S:
-                if not host.visualizer_prewarm_prepared(move.identity):
-                    return 1.0
-            elif host is not None:
-                logger.info("[SPOTIFY_VIS] Display move goes ahead before the target's renderer prepared (%.1f s)",
-                            _PREPARED_REVEAL_DEADLINE_S)
-            move.stage, move.stage_at, move.fade_out_due = "out", now, True
-            self._begin_history_capture(move)
-        if move.stage == "out":
-            takeover.drawn_expanded, takeover.drawn_target = takeover.source, False
-            elapsed = now - move.stage_at
-            if half > 0.0 and elapsed < half:
-                linear = 1.0 - elapsed / half
-                return linear * linear * (3.0 - 2.0 * linear)
-            if self._history_capture_waits(move, now):
-                return _PREWARM_SCENE_FADE            # nothing shows, yet the source draws on, so its capture lands
-            move.stage = "hop"                        # the commit edge moves the admission at zero opacity
-            return 0.0
-        if move.stage == "hop":
-            return 0.0
-        if move.stage == "hold":
-            takeover.drawn_expanded, takeover.drawn_target = takeover.target, True
-            move.stage, move.stage_at, move.fade_in_due = "in", now, True
-        takeover.drawn_expanded, takeover.drawn_target = takeover.target, True
-        elapsed = now - move.stage_at
-        if half <= 0.0 or elapsed >= half:
-            takeover.done = True
-            return 1.0
-        linear = elapsed / half
-        return linear * linear * (3.0 - 2.0 * linear)
-
-    def _begin_history_capture(self, move: _DisplayMove) -> None:
-        """N3.9, as the fade-out begins: the source's GPU-held history (Extruded Bubble's drift) captured at its native
-        item's next record, while it still draws; the hop's scene transfer carries it to the target's item."""
-
-        try:
-            if self._host.capture_visualizer_history():
-                move.capture_host = self._host
-        except Exception:
-            logger.exception("[SPOTIFY_VIS] Display move's history capture failed; the target starts it afresh")
-
-    def _history_capture_waits(self, move: _DisplayMove, now: float) -> bool:
-        """Whether the faded-out source is held (still drawn) for its capture, bounded by
-        ``_HISTORY_CAPTURE_DEADLINE_S``; never once it landed or none was asked."""
-
-        if move.capture_host is None or move.capture_host.visualizer_history_captured():
-            return False
-        if move.capture_wait_from is None:
-            move.capture_wait_from = now
-        if now - move.capture_wait_from < _HISTORY_CAPTURE_DEADLINE_S:
-            return True
-        logger.info("[SPOTIFY_VIS] Display move goes ahead before the source's history capture landed (%.2f s); the "
-                    "target starts it afresh", _HISTORY_CAPTURE_DEADLINE_S)
-        move.capture_host = None
-        return False
-
-    def _run_display_hop(self, takeover: _TakeoverFade, move: _DisplayMove) -> None:
-        """The move's midpoint, at a commit edge with the view at zero opacity on the source."""
-
-        move.stage, move.stage_at = "hold", float(self._transition_clock())
-        source_expanded = bool(takeover.source)
-        # Withdraw the source's overlays at zero opacity before moving the admission.
-        self._expanded_display = False
-        self._expanded_source = None
-        takeover.drawn_expanded = False
-        self._project_expanded_overlays()
-        moved = False
-        try:
-            moved = bool(move.hop())
-        except Exception:
-            logger.exception("[SPOTIFY_VIS] Display move failed; the view returns where it was")
-        move.moved = moved
-        self._end_move_prewarm(move)                  # nothing where the move landed there
-        if not moved:
-            takeover.target = source_expanded
-        takeover.on_complete = (lambda m=move: m.on_complete(bool(m.moved))) if move.on_complete else None
-        logger.info("[SPOTIFY_VIS] Display move %s screen=%s", "landed" if moved else "refused",
-                    self._host.screen_index)
-        self._host.request_visualizer_present()
-
-    def _route_pair(self) -> tuple[Callable[[], Any], Callable[[Any], None]]:
-        if self._takeover is not None:
-            return self._resolve_takeover_presentation, self._commit_takeover_presentation
-        if self._expanded_display:
-            return self._resolve_expanded_presentation, self._apply_expanded_presentation
-        return self._resolve_current_presentation, self._apply_resolved_presentation
-
-    def _reapply_route(self, *, request_present: bool = False) -> None:
-        """Resolve and commit once through the current route at an event edge (not a cadence)."""
-
-        resolve, commit = self._route_pair()
-        presentation = resolve()
-        if presentation is None:
-            return
-        commit(presentation)
-        if request_present:
-            self._host.request_visualizer_present()
-
-    def _finish_takeover(
-        self, expanded: bool, on_complete: Callable[[], None] | None, *, reapply: bool,
-        drawn_style: str | None = None,
-    ) -> None:
-        """Commit the steady route. ``drawn_style``: the display style a completed fade-through ended in; when the
-        style changed meanwhile (1D.2), its own expanded-to-expanded fade-through follows at once, so the steady
-        route never swaps the style without a fade."""
-
-        self._takeover = None
-        self._expanded_display = bool(expanded)
-        if not expanded:
-            self._expanded_source = None
-        if expanded and drawn_style is not None and drawn_style != self._expanded_display_style:
-            self._begin_style_fade(drawn_style)
-        else:
-            resolve, commit = self._route_pair()
-            self._sync.set_presentation_route(resolve, commit)
-            if reapply and self._started:
-                self._reapply_route(request_present=True)
-        self._project_expanded_overlays()
-        if on_complete is not None:
-            on_complete()
-
-    def _expanded_drawn(self) -> bool:
-        """The side the card is drawn on now: display-wide or ordinary (a fade-through draws its source first)."""
-
-        takeover = self._takeover
-        return bool(takeover.drawn_expanded) if takeover is not None else self._expanded_display
-
-    def _project_expanded_overlays(self) -> None:
-        """Admit the full-display overlays exactly while the display-wide card is drawn and the displays are on.
-
-        Called at the route's edges only: a committed swap, the fade-through's midpoint (where the card is at zero
-        opacity, so the overlays appear and leave with it, never popping), display power and retirement. Parked
-        displays hold no overlay (no fade animation runs while the displays are off); waking brings them back.
-        """
-
-        # Display power alone drops the overlays; a Settings park holds the frame (and its overlays) as drawn.
-        self._host.set_visualizer_expanded_overlays_drawn(
-            PARK_REASON_DISPLAY_POWER not in self._park_reasons and self._expanded_drawn())
-
-    def _resolve_expanded_presentation(self, style: str | None = None, *, mode_id: str | None = None) -> Any:
-        """The display-wide record in ``style`` (the owner's display style when None: the steady route)."""
-
-        ordinary = self._resolve_current_presentation(mode_id=mode_id)
-        if ordinary is None:
-            return None
-        from widgets.spotify_visualizer.presentation_geometry import (
-            resolve_expanded_visualizer_presentation,
-        )
-
-        style = self._expanded_display_style if style is None else style
-        if mode_id is None:
-            self._expanded_source = ordinary
-        return resolve_expanded_visualizer_presentation(
-            ordinary, display_size=_expanded_display_size(self._host, style),
-            dpr=self._host.visualizer_pixel_ratio, display_style=style)
-
-    def _resolve_motion_presentation(self, mode_id: str) -> Any:
-        """Prospective target geometry on the actual drawn route, without publishing or changing its source."""
-        if self._expanded_drawn():
-            style = self._takeover.drawn_style if self._takeover is not None else None
-            return self._resolve_expanded_presentation(style, mode_id=mode_id)
-        return self._resolve_current_presentation(mode_id=mode_id)
-
-    def _apply_expanded_presentation(self, presentation: Any) -> None:
-        """Commit a display-wide record: the scene shows it; the controller keeps the ordinary metrics, and learns the
-        drawn card's world (``set_drawn_world_extent``: the world grows on the display's long axis, and a simulation
-        whose world is the extent must live in the world the renderer lays its frame onto)."""
-
-        self._host.apply_visualizer_presentation(presentation)
-        ordinary = self._expanded_source
-        if ordinary is not None and not self._controller.has_custom_viewport_override:
-            self._controller.commit_presentation_metrics(ordinary)
-        self._controller.set_drawn_world_extent(presentation.viewport_extent)      # an equal one does nothing
-        self._committed_layout_extent = None
-
-    def _start_waiting_takeover(self, now: float) -> None:
-        takeover = self._takeover
-        if takeover is not None and takeover.renewal == "waits":
-            takeover.renewal, takeover.started_at = "runs", now
-
-    def _takeover_fade(self, takeover: _TakeoverFade) -> float:
-        """Sample the fade-through and pick the side drawn now (smoothstep each half)."""
-
-        if takeover.move is not None:
-            return self._move_fade(takeover, takeover.move)
-        if takeover.renewal == "waits":
-            return 1.0                                # its source side, as it stands
-        half = self._transition_half_duration_s
-        elapsed = max(0.0, float(self._transition_clock()) - takeover.started_at)
-        if half <= 0.0 or elapsed >= 2.0 * half:
-            takeover.drawn_expanded, takeover.drawn_target = takeover.target, True
-            takeover.done = True
-            return 1.0
-        if elapsed < half:
-            takeover.drawn_expanded, takeover.drawn_target = takeover.source, False
-            linear = 1.0 - elapsed / half
-        else:
-            takeover.drawn_expanded, takeover.drawn_target = takeover.target, True
-            linear = (elapsed - half) / half
-        return linear * linear * (3.0 - 2.0 * linear)
-
-    def _resolve_takeover_presentation(self) -> Any:
-        takeover = self._takeover
-        if takeover is None:
-            resolve, _commit = self._route_pair()
-            return resolve()
-        fade = self._takeover_fade(takeover)
-        base = (
-            self._resolve_expanded_presentation(takeover.drawn_style)
-            if takeover.drawn_expanded
-            else self._resolve_current_presentation()
-        )
-        if base is None:
-            return None
-        return replace(base, scene_fade=float(base.scene_fade) * fade)
-
-    def _commit_takeover_presentation(self, presentation: Any) -> None:
-        takeover = self._takeover
-        if takeover is None or not takeover.drawn_expanded:
-            self._apply_resolved_presentation(presentation)
-        else:
-            self._apply_expanded_presentation(presentation)
-        if takeover is not None:
-            # Changes at the fade-through's midpoint (only this route carries it, and only during the fade).
-            self._project_expanded_overlays()
-        move = None if takeover is None else takeover.move
-        if move is not None and self._takeover is takeover:
-            if move.stage == "warm" and move.prewarm_host is not None:
-                # The target prepares from the snapshot just published (the source consumes its own copy).
-                move.prewarm_host.feed_visualizer_prewarm(self._controller.render_bridge.peek())
-            if move.fade_out_due:
-                move.fade_out_due = False
-                if move.on_fade_out is not None:
-                    move.on_fade_out()
-            if move.stage == "hop":
-                self._run_display_hop(takeover, move)
-                return
-            if move.fade_in_due:
-                move.fade_in_due = False
-                if move.on_fade_in is not None:
-                    move.on_fade_in(bool(move.moved))
-        if (takeover is not None and takeover.done and self._takeover is takeover
-                and (takeover.renewal is None or self._mode_transition_phase == "idle")):
-            # The target is on screen at full opacity: commit the steady route, then report completion.
-            self._finish_takeover(takeover.target, takeover.on_complete, reapply=False,
-                                  drawn_style=takeover.target_style)
 
     def configure_committed_layout(
         self,
@@ -1388,7 +768,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         # The same resolved record is later published by the GUI synchronization
         # edge, validating the current mode policy without creating another owner.
         self._controller.commit_presentation_metrics(
-            self._resolve_current_presentation()
+            self.resolve_ordinary_presentation()
         )
         # Keep the persisted extent as a one-shot recreation hydration fence
         # until the first retained presentation is actually committed.  A
@@ -1444,7 +824,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             raise RetainedRuntimeIncoherenceError("stored layout refresh conflicts with a live Edit or activation")
         self._controller.render_bridge.discard_pending()
         self._activate_committed_layout_profile(self._controller.mode_id)
-        self._reapply_route(request_present=True)
+        self._full_display.reapply(request_present=True)
 
     def present_custom_layout_draft(self) -> None:
         """Resolve and commit the current route once at a CUSTOM Save edge, so the drawn record carries the working
@@ -1455,7 +835,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         (Rotate outside Edit commits at once, plan 1D.7). One event edge, never a cadence.
         """
         if self._started and not self._retired:
-            self._reapply_route(request_present=True)
+            self._full_display.reapply(request_present=True)
 
     def commit_live_custom_layout(
         self,
@@ -1534,8 +914,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         """The ordinary card's resolved record: the drawn one, or, while the card is display-wide, the record the
         display-wide one derives from (its latest resolve). None before the first presentation."""
 
-        if self._expanded_drawn():
-            return self._expanded_source
+        if self._full_display.drawn:
+            return self._full_display.ordinary_record
         return self._host.visualizer_item.presentation
 
     def _activation_scene_fade(self) -> float:
@@ -1550,14 +930,14 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         started = self._activation_fade_started_at
         if started is None:
             return 1.0
-        linear = (float(self._transition_clock()) - started) / ACTIVATION_SCENE_FADE_DURATION_S
+        linear = (self.now() - started) / ACTIVATION_SCENE_FADE_DURATION_S
         if linear <= 0.0:
             return 0.0
         if linear >= 1.0:
             return 1.0
         return linear * linear * (3.0 - 2.0 * linear)
 
-    def _resolve_current_presentation(self, *, mode_id: str | None = None) -> Any:
+    def resolve_ordinary_presentation(self, *, mode_id: str | None = None) -> Any:
         mode_id = self._controller.mode_id if mode_id is None else mode_id
         scene_fade = self._activation_scene_fade()
         if self._presentation_resolver is not None:
@@ -1590,7 +970,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if has_custom_override:
             # A display-wide card is never the ordinary working stage (Fullscreen Edit's orientation preview sets an
             # override while the scene draws the expanded variant): resolve the ordinary record from committed truth.
-            working = (None if self._expanded_drawn()
+            working = (None if self._full_display.drawn
                        else self._host.visualizer_item.presentation)
             # The working stage is reused only while it is this mode's shell: after Edit's hidden profile switch
             # (planar to a framed 3D mode) it is still the outgoing card's, and a new profile can share its extent
@@ -1641,23 +1021,25 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             **self._card_shadow_kwargs,
         )
 
-    def _apply_resolved_presentation(self, presentation: Any) -> None:
-        """Commit the exact presentation embedded in the published snapshot.
+    def apply_presentation(self, ordinary: Any, *, wide: Any = None) -> None:
+        """Show the record a published snapshot carries: the ordinary card's, or ``wide``, the display-wide one made from
+        it. The controller keeps the ordinary metrics either way, and learns the world of a display-wide card
+        (``set_drawn_world_extent``: it grows on the display's long axis, and a simulation whose world is the extent must
+        live in the world the renderer lays its frame onto).
 
-        The scene controller owns retained shell/item projection. Keeping this
-        callback on the GUI-side synchronization edge prevents a bridge snapshot
-        from being published while the VisualizerRenderItem still has no (or a
-        different) presentation record.
+        On the GUI-side synchronization edge, so a snapshot is never published while the ``VisualizerRenderItem`` has no
+        record or another one.
         """
 
-        self._host.apply_visualizer_presentation(presentation)
+        self._host.apply_visualizer_presentation(ordinary if wide is None else wide)
         # CUSTOM's live projection is temporary working truth. Committing it
         # here would overwrite the normal baseline on every logical frame, so
         # Cancel could only restore the last edit rectangle. Save promotes it
         # explicitly through commit_live_custom_layout instead.
         if not self._controller.has_custom_viewport_override:
-            self._controller.commit_presentation_metrics(presentation)
-        self._controller.set_drawn_world_extent(None)        # the ordinary card's world is the controller's own metrics
+            self._controller.commit_presentation_metrics(ordinary)
+        # None: the ordinary card's world is the controller's own metrics; an equal one does nothing.
+        self._controller.set_drawn_world_extent(None if wide is None else wide.viewport_extent)
         # The retained scene has now consumed one coherent presentation.  Drop
         # the one-shot persisted-layout hydration fence so later live CUSTOM
         # edits / transfers continue to follow the controller normally.
@@ -1735,7 +1117,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             self._mode_transition_started_at = 0.0
             self._mode_transition_fade = self._fade_out_from
             try:
-                self._reapply_route()
+                self._full_display.reapply()
                 self._request_retained_present()
             except Exception:
                 logger.exception("[SPOTIFY_VIS] Could not restore stalled outgoing scene")
@@ -1820,7 +1202,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     def sync_present(self) -> bool:
         published = self._sync_present_owed()
         self._say_what_is_prepared()
-        if self._on_renewed is not None and not self._renewal_waits():
+        if self._on_renewed is not None and not self.renewal_waits():
             callback, self._on_renewed = self._on_renewed, None
             try:
                 callback()
@@ -1849,11 +1231,11 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if item.renderer_prepared(*activation):
             if self._says_preparing and self._undrawn is not None:
                 logger.info("[SPOTIFY_VIS] %s is drawn, after %.1f s", identity.mode_id,
-                            float(self._transition_clock()) - self._undrawn[1])
+                            self.now() - self._undrawn[1])
             self._drawn_identity, self._undrawn = identity, None
             self._stop_saying_preparing()
             return
-        now = float(self._transition_clock())
+        now = self.now()
         if self._undrawn is None or self._undrawn[0] != identity:
             self._undrawn = identity, now
             self._stop_saying_preparing()             # the one before never came
@@ -1880,10 +1262,10 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         appeared = self._activation_scene_fade() >= 1.0
         published = self._sync_present_guarded()
         taken = getattr(self._controller.logical_mailbox, "last_taken", None)
-        now = float(self._transition_clock())
+        now = self.now()
         if (published and taken is not None and self._park_frame_owed is owed
                 and owed.settled(taken.state, now, shown=(
-                    appeared and self._mode_transition_phase == "idle" and self._takeover is None
+                    appeared and self._mode_transition_phase == "idle" and not self._full_display.fading
                     and not self._awaits_waking and self._paused_frame_drawn(owed, now)))):
             self._park_on_shown_frame()
         return published
@@ -1930,9 +1312,9 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             # turn subsequent logical mailbox wakes into an exception storm.
             return False
         if phase == "recovering":
-            return self._sync_recovery(float(self._transition_clock()))
+            return self._sync_recovery(self.now())
 
-        now = float(self._transition_clock())
+        now = self.now()
         elapsed = max(0.0, now - self._mode_transition_started_at)
         duration = self._transition_half_duration_s
         progress = 1.0 if duration <= 0.0 else min(1.0, elapsed / duration)
@@ -2139,7 +1521,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         # recovery since audit 8's A8-M2; kept so a request can never flash a hidden frame back in).
         self._fade_out_from = float(self._mode_transition_fade)
         self._mode_transition_phase = "fading_out"
-        self._mode_transition_started_at = float(self._transition_clock())
+        self._mode_transition_started_at = self.now()
         self._transition_request_serial += 1
         self._transition_recovery_issued = False
         try:
@@ -2368,7 +1750,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if self._controller.mode_id == 'spectrum':
             from rendering.quick.visualizer.framed_view import resolve_spectrum_motion_span_px
             self._controller.set_display_motion_span_px(resolve_spectrum_motion_span_px(
-                self._resolve_motion_presentation('spectrum')))
+                self._full_display.resolve_motion('spectrum')))
         start_logical_cadence(self._controller, interval_s=interval_s)
 
     def start(self, *, interval_s: float | None = None) -> None:
@@ -2378,7 +1760,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if not self._configured or self._sync is None:
             raise RuntimeError("visualizer owner must be configured and bound before start")
         if self._worker is not None or self._session_ended and self._renew_on_worker:
-            self._activation_fade_started_at = float(self._transition_clock())
+            self._activation_fade_started_at = self.now()
             self._started = True
             self._say_whether_it_runs()
             link = self._worker
@@ -2398,7 +1780,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             # Arm the authored scene fade before the logical producer can publish
             # the first frame. Mailbox empty->populated publication wakes Qt's GUI
             # thread directly; there is no display-refresh polling pacer here.
-            self._activation_fade_started_at = float(self._transition_clock())
+            self._activation_fade_started_at = self.now()
             self._started = True
             self._say_whether_it_runs()
             self._start_logical_runtime(interval_s=interval_s)
@@ -2557,7 +1939,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             self._controller.bar_count = link.bar_count   # presentation readers (Edit's envelope) see the session's
         logger.info("[SPOTIFY_VIS][ENGINE_WORKER] Visualizer configured on the engine worker mode=%s namespace=%d "
                     "engine=%s/%s", self._controller.mode_id, link.label_namespace, identity[0], identity[1])
-        now = float(self._transition_clock())
+        now = self.now()
         recovery = self._worker_recovery
         if recovery is not None:
             recovery["identity"] = identity
@@ -2665,7 +2047,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 # Target ticks precede the GUI reply; preserve the actual expanded
                 # route/style/DPR as well as target policy/profile/orientation.
                 from rendering.quick.visualizer.framed_view import resolve_spectrum_motion_span_px
-                prospective = self._resolve_motion_presentation(target)
+                prospective = self._full_display.resolve_motion(target)
                 controller.set_display_motion_span_px(resolve_spectrum_motion_span_px(prospective))
             if profile_changed or target == 'spectrum':
                 link.send_view(force=True)
@@ -2689,7 +2071,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         controller = self._controller
         kind, target, inputs = commit["kind"], commit["target"], commit["inputs"]
         generation, activation_id = int(identity[0]), int(identity[1])
-        now = float(self._transition_clock())
+        now = self.now()
         if kind == "mode":
             controller.set_mode(target)
         if commit["link"].bar_count is not None:
@@ -2861,7 +2243,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
 
     def _present_held(self, held: Any, revision: int) -> bool:
         """Present ``held`` (a frame already shown) once more at the content fade set now."""
-        resolve, commit = self._route_pair()
+        resolve, commit = self._full_display.route()
         presentation = resolve()
         if presentation is None or not self._controller.publish_render_snapshot(
                 held.state, presentation, logical_revision=revision):
@@ -2876,7 +2258,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         Left out, the wake showed no card for about a second and then, at that session's first frame, all of it at
         once (16 Dec, a real loss)."""
         try:
-            self._reapply_route()
+            self._full_display.reapply()
         except Exception:
             logger.exception("[SPOTIFY_VIS][DISPLAY_POWER] Could not place the empty card")
 
@@ -2956,7 +2338,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                                              engine_acquired=self._engine_acquired):
                 self._engine_acquired = False
         identity = self.engine_identity()
-        now = float(self._transition_clock())
+        now = self.now()
         if (self._worker_recovery is None and self._mode_transition_phase == "fading_out"
                 and self._pending_mode_activation is not None):
             self._recovery_held = None                # a change asked before the worker's first answer goes on in process
@@ -3006,7 +2388,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             return
         if recovery["reveal"]:
             self._bind_replacement(recovery["identity"], now, reveal=True)
-            self._start_waiting_takeover(now)
+            self._full_display.renewal_paced(now)
             pending = self._pending_mode_activation
             if pending is not None and pending.get("kept"):
                 self._begin_kept_request(now)
@@ -3047,7 +2429,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             return False
         if recovery["started_at"] is None:
             recovery["started_at"] = now
-            self._start_waiting_takeover(now)
+            self._full_display.renewal_paced(now)
         duration = self._transition_half_duration_s
         elapsed = max(0.0, now - recovery["started_at"])
         progress = 1.0 if duration <= 0.0 else min(1.0, elapsed / duration)
@@ -3148,7 +2530,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             self._release_preparation()
         self._retiring = True       # the first configure's deadline is inert from here, joined or not (A9-L1)
         self._drop_silence_deadline()
-        self._give_up_waking()
+        self.give_up_waking()
         self._leave_playback()
         # Disarm the queued one-shot before touching Qt/engine retirement roots;
         # even a failed logical join must not make a stale transition callback
@@ -3188,7 +2570,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             link.retire()
         self._release_frame_completion()          # its reader is closed (or there was none): nothing in flight
         try:
-            self.release_prepared_display()        # a neighbour prepared ahead of a hop (1C.2)
+            self._full_display.release_prepared_display()    # a neighbour prepared ahead of a hop (1C.2)
         except Exception:
             logger.exception("[SPOTIFY_VIS] A prepared neighbour could not be released at retirement")
         joined = bool(self._controller.stop_logical_runtime())
@@ -3217,14 +2599,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._recovery_held = None
         self._worker_commit = None
         self._recovery_stage = 0
-        # A takeover fade dies with the owner; its completion is never reported to a retired generation.
-        try:
-            self._abandon_display_move()
-        except Exception:
-            logger.exception("[SPOTIFY_VIS] A display move's prewarm could not be ended at retirement")
-        self._takeover = None
-        self._expanded_display = False
-        self._expanded_source = None
+        self._full_display.retire()
         self._ordinary_host = None
         self._transition_failure_callback = None
         self._presentation_resolver = None

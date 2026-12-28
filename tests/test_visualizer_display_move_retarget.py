@@ -101,7 +101,7 @@ class _Rig:
         _configure_visualizer(self.owner, playing=True)
         self.owner.set_authored_outer_origin(100., 100.)
         self.owner.bind(engine_generation=3, activation_id=5)
-        self.owner._apply_resolved_presentation(self.owner._resolve_current_presentation())
+        self.owner.apply_presentation(self.owner.resolve_ordinary_presentation())
         self.owner.start(interval_s=10.)
         state = self.owner.controller.logical_tick_state
         state._mode_teardown_block_until_ready = False
@@ -276,7 +276,7 @@ def test_on_the_engine_worker_a_move_keeps_the_session_both_ways(qt_app, worker_
                 def hop() -> bool:
                     owner.host.scene_controller.transfer_visualizer_to(target.scene_controller)
                     return owner.set_host(target)
-                assert owner.move_display(target, end_expanded=False, hop=hop, on_complete=done.append)
+                assert owner.full_display.move_display(target, end_expanded=False, hop=hop, on_complete=done.append)
                 for step in range(400):
                     clock[0] += 0.02
                     _pump(rig, 0.02)
@@ -339,7 +339,7 @@ def _publish_until_moved(rig: _Rig, limit: int = 600) -> int:
     """An arrow's hop is one fade-through (``transfer_display``): publications until the move has completed."""
     for count in range(1, limit + 1):
         rig.publish()
-        if not rig.owner.display_move_active and rig.owner._takeover is None:
+        if not rig.owner.full_display.display_move_active and not rig.owner.full_display.fading:
             return count
     raise AssertionError("the display move never completed")
 
@@ -361,7 +361,7 @@ def test_edits_hop_swaps_into_the_display_its_arrow_prepared(qt_app, quiet_ticks
         identity = rig.owner.render_identity
         model.setTransferHover(row, "right", True)
         assert trace.begun == [identity] and target_scene.visualizer_item.prewarming
-        assert rig.owner.prepared_display is rig.units[1].runtime
+        assert rig.owner.full_display.prepared_display is rig.units[1].runtime
         assert trace.root.property("prepareOnly") is True
         rig.publish()
         rig.publish()
@@ -376,7 +376,7 @@ def test_edits_hop_swaps_into_the_display_its_arrow_prepared(qt_app, quiet_ticks
         item = target_scene.visualizer_item
         assert item.render_identity == identity and not item.prewarming
         assert trace.ended == 0                    # adopted, never released
-        assert rig.owner.prepared_display is None
+        assert rig.owner.full_display.prepared_display is None
         assert trace.root.property("prepareOnly") is False
         model.setTransferHover(row, "right", False)    # the arrow's leave after the hop releases nothing
         assert trace.ended == 0
@@ -422,7 +422,7 @@ def test_a_prepared_neighbour_redraws_nothing_until_the_hop_binds_the_live_sourc
             assert rig.publish()
         assert trace.fed == fed and updates[0] == redrawn         # resting: nothing fed, no redraw requested
         assert item.prewarming and trace.ended == 0
-        assert rig.owner.prepared_display is rig.units[1].runtime
+        assert rig.owner.full_display.prepared_display is rig.units[1].runtime
         assert model.transferItem(row, "right") is True
         _publish_until_moved(rig)
         assert rig.current["unit"] is rig.units[1] and rig.reloads == []
@@ -468,7 +468,7 @@ def test_an_arrow_hop_is_one_fade_through_that_carries_the_gpu_history(qt_app, q
     try:
         assert rig.publish(2.0)
         if hop == "control-at-once":
-            monkeypatch.setattr(rig.owner, "move_display", lambda *_a, **_k: False)
+            monkeypatch.setattr(rig.owner.full_display, "move_display", lambda *_a, **_k: False)
         assert rig.layout.start() is True
         source_scene = rig.units[0].runtime.scene_controller
         model, row = source_scene.custom_layout_overlay.model, _visualizer_row(source_scene)
@@ -525,7 +525,7 @@ def test_an_arrow_hop_that_no_longer_stands_at_zero_opacity_fades_back_where_it_
         model, row = source_scene.custom_layout_overlay.model, _visualizer_row(source_scene)
         assert model.transferItem(row, "right") is True
         rig.publish()
-        assert rig.owner.display_move_active
+        assert rig.owner.full_display.display_move_active
         if meanwhile == "edit-cancelled":
             rig.layout.cancel()
             expected = rig.units[0]
@@ -671,7 +671,7 @@ def test_an_abandoned_arrow_hover_releases_the_prepared_display_exactly_once(qt_
         model.setTransferHover(row, "right", False)
         rig.layout.cancel()
         assert trace.ended == 1
-        assert rig.current["unit"] is rig.units[0] and rig.owner.prepared_display is None
+        assert rig.current["unit"] is rig.units[0] and rig.owner.full_display.prepared_display is None
     finally:
         rig.close()
 
@@ -695,11 +695,11 @@ def test_a_drag_nearing_the_seam_prepares_the_neighbour_and_turning_back_release
         drag_to(100)                                    # far from the seam: nothing
         assert trace.begun == []
         drag_to(1280 - width - width // 2)              # within one card width of the seam
-        assert len(trace.begun) == 1 and rig.owner.prepared_display is rig.units[1].runtime
+        assert len(trace.begun) == 1 and rig.owner.full_display.prepared_display is rig.units[1].runtime
         drag_to(1280 - width - width)                   # between the two distances: kept
         assert trace.ended == 0
         drag_to(1280 - width - 2 * width)               # turned back past one and a half widths
-        assert trace.ended == 1 and rig.owner.prepared_display is None
+        assert trace.ended == 1 and rig.owner.full_display.prepared_display is None
         drag_to(1280 - width - 10)
         assert len(trace.begun) == 2
         rig.layout.clear_move_guides()                  # the drag ends without crossing
@@ -782,7 +782,7 @@ def test_a_diagonal_is_one_fade_through_that_ends_expanded_on_the_target(qt_app,
                 break
         assert coordinator.phase is Phase.EXPANDED, coordinator.phase
         assert rig.reloads == [] and rig.identity() == before and rig.current["unit"] is target
-        assert rig.owner.expanded_display and writes == [True]
+        assert rig.owner.full_display.expanded_display and writes == [True]
         # The source: only fading out (display-wide when it started so), then once at zero on its ordinary card
         # (the record the move commits), never visible again.
         on_source = [(fade, wide) for index, fade, wide in commits if index == 0]
@@ -810,7 +810,7 @@ def test_a_move_captures_the_gpu_history_as_the_fade_out_begins_and_holds_the_so
     move completes (the target starts its history afresh). Control: a mode with no GPU history holds nothing."""
     from core.expanded_visualizer_takeover import Phase
     from rendering.quick.scene_controller import QuickSceneController
-    from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
+    from widgets.spotify_visualizer import visualizer_full_display as part
 
     rig = _Rig(qt_app, QRect(1280, 0, 1920, 1080))
     asked: list = []
@@ -839,12 +839,12 @@ def test_a_move_captures_the_gpu_history_as_the_fade_out_begins_and_holds_the_so
         assert coordinator.phase is Phase.EXPANDED and rig.current["unit"] is target
         assert asked == [source.runtime.scene_controller]             # once, on the source
         on_source = [fade for index, fade, _wide in commits if index == 0]
-        held = [fade for fade in on_source if fade == round(owner_module._PREWARM_SCENE_FADE, 4)]
+        held = [fade for fade in on_source if fade == round(part._PREWARM_SCENE_FADE, 4)]
         assert held                                                   # the source held, still drawn
         assert on_source[0] > held[0]                                 # asked while the fade-out showed the source
         if lands_after is None:
             # Bounded: the hold spans the deadline at the rig's publication step (1/60 s), then the move goes on.
-            assert len(held) <= int(owner_module._HISTORY_CAPTURE_DEADLINE_S * 60) + 2
+            assert len(held) <= int(part._HISTORY_CAPTURE_DEADLINE_S * 60) + 2
     finally:
         rig.close()
 
@@ -852,7 +852,7 @@ def test_a_move_captures_the_gpu_history_as_the_fade_out_begins_and_holds_the_so
 def test_control_a_move_with_no_gpu_history_holds_nothing(qt_app, quiet_ticks, monkeypatch):
     from core.expanded_visualizer_takeover import Phase
     from rendering.quick.scene_controller import QuickSceneController
-    from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
+    from widgets.spotify_visualizer import visualizer_full_display as part
 
     monkeypatch.setattr(QuickSceneController, "capture_visualizer_history", lambda self: False)
     monkeypatch.setattr(QuickSceneController, "visualizer_history_captured", lambda self: False)
@@ -867,7 +867,7 @@ def test_control_a_move_with_no_gpu_history_holds_nothing(qt_app, quiet_ticks, m
             if coordinator.phase is not Phase.TRANSFER_PENDING:
                 break
         assert coordinator.phase is Phase.EXPANDED
-        assert round(owner_module._PREWARM_SCENE_FADE, 4) not in [fade for index, fade, _w in commits if index == 0]
+        assert round(part._PREWARM_SCENE_FADE, 4) not in [fade for index, fade, _w in commits if index == 0]
     finally:
         rig.close()
 
@@ -952,7 +952,7 @@ def test_fullscreen_excursion_returns_to_the_ordinary_card(qt_app, quiet_ticks, 
         assert coordinator.covered_unit is None
         assert writes == ([False] if route == "restored-at-startup" else [True, False])
         assert rig.settings.save_calls == len(writes)
-        assert not rig.owner.expanded_display
+        assert not rig.owner.full_display.expanded_display
         for unit in rig.units:
             scene = unit.runtime.scene_controller
             assert not scene.visualizer_expanded_overlays_drawn
@@ -990,11 +990,11 @@ def test_a_fullscreen_excursion_comes_back_on_its_display_after_a_settings_retur
         # Settings: the owner retires (the view collapses unanimated, the widgets return) and its close admits the
         # owner at its ordinary placement again (here the retained admission moved back, scene and all).
         coordinator.owner_retired("settings")
-        assert rig.layout.transfer_visualizer_presentation_to(source) and not rig.owner.expanded_display
+        assert rig.layout.transfer_visualizer_presentation_to(source) and not rig.owner.full_display.expanded_display
         assert rig.current["unit"] is source
         coordinator.generation_ready()
         assert coordinator.phase is Phase.EXPANDED and rig.current["unit"] is target
-        assert rig.owner.expanded_display and coordinator.state.ordinary_display == display_key(source)
+        assert rig.owner.full_display.expanded_display and coordinator.state.ordinary_display == display_key(source)
         assert target.runtime.scene_controller.ordinary_widgets_covered
         assert not source.runtime.scene_controller.ordinary_widgets_covered
         assert rig.publish()

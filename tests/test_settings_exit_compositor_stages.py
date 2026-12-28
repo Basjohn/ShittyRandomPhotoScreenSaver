@@ -218,7 +218,7 @@ def test_the_renewed_owner_has_the_new_display_style_before_the_close_republishe
     _close(m.rig)
     assert m.rig.stops == []
     owner = _running(m)
-    assert owner is not None and owner._expanded_display_style == style
+    assert owner is not None and owner.full_display._style == style
     assert m.manager._expanded_display_coordinator is not None           # a takeover can draw them: the publish ran
     assert restyles == [(False, {0.0})]                                  # nothing to retarget, behind the closed gate
     _finish_the_reveal(m, hold, length)

@@ -334,14 +334,15 @@ def test_negative_control_the_digests_see_a_display_wide_record_reaching_the_con
     expanded commit avoids) changes Bubble's published frames."""
     from unittest.mock import patch
 
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+    from widgets.spotify_visualizer.visualizer_full_display import VisualizerFullDisplay
 
     def leaky(self, presentation):
-        self._host.apply_visualizer_presentation(presentation)
-        self._controller.commit_presentation_metrics(presentation)
+        owner = self._owner_ref()
+        owner.host.apply_visualizer_presentation(presentation)
+        owner.controller.commit_presentation_metrics(presentation)
 
     ordinary = _replay(qt_app, looped_clip, "bubble")["digests"]
-    with patch.object(QuickDisplayVisualizerOwner, "_apply_expanded_presentation", leaky):
+    with patch.object(VisualizerFullDisplay, "_commit_wide", leaky):
         leaked = _replay(qt_app, looped_clip, "bubble", expand_at=0)["digests"]
     assert leaked != ordinary
 
@@ -365,19 +366,19 @@ def test_the_ordinary_path_keeps_its_own_resolve_and_commit(qt_app, looped_clip)
     try:
         owner.bind(engine_generation=1, activation_id=1)
         sync = owner._sync
-        ordinary_pair = (owner._resolve_current_presentation, owner._apply_resolved_presentation)
+        ordinary_pair = (owner.resolve_ordinary_presentation, owner.apply_presentation)
         assert (sync._resolve_presentation, sync._commit_presentation) == ordinary_pair
-        assert owner.set_expanded_display(True) is True and owner.expanded_display
+        assert owner.full_display.set_expanded_display(True) is True and owner.full_display.expanded_display
         assert (sync._resolve_presentation, sync._commit_presentation) == (
-            owner._resolve_expanded_presentation, owner._apply_expanded_presentation)
-        assert owner.set_expanded_display(False) is True and not owner.expanded_display
+            owner.full_display._resolve_wide, owner.full_display._commit_wide)
+        assert owner.full_display.set_expanded_display(False) is True and not owner.full_display.expanded_display
         assert (sync._resolve_presentation, sync._commit_presentation) == ordinary_pair
         # Laying out the ordinary card still plans with the ordinary size while expanded.
-        owner.set_expanded_display(True)
+        owner.full_display.set_expanded_display(True)
         assert owner.resolved_outer_size() == (420.0, 280.0)
     finally:
         owner.retire()
         runtime.close_runtime()
         factory.deleteLater()
         qt_app.processEvents()
-    assert owner.set_expanded_display(True) is False          # a retired owner changes nothing
+    assert owner.full_display.set_expanded_display(True) is False          # a retired owner changes nothing

@@ -120,7 +120,7 @@ def _real_owner(manager, mode: str):
     owner._render_identity = None
     owner._arm_transition_deadline = lambda: None        # fired by hand: ``_on_transition_deadline`` is the real one
     owner._apply_park = lambda _on: True
-    owner._reapply_route = lambda **_kwargs: None
+    owner.full_display.reapply = lambda **_kwargs: None
     owner._request_retained_present = lambda: None
     owner._start_logical_runtime = lambda: None
     return owner
@@ -287,6 +287,8 @@ def rrig(real_rig, monkeypatch):  # noqa: F811
             return None
 
         styles = None
+
+        full_display = property(lambda self: self)
 
         def set_expanded_display_style(self, style):
             """The display style the manager hands the admitted owner, with the park state it arrived in."""

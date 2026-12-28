@@ -130,7 +130,7 @@ class _Stack:
             ExpandedDisplayServices,
         )
 
-        assert self.owner.set_expanded_display(True)
+        assert self.owner.full_display.set_expanded_display(True)
         self.drawn()
         # The real takeover reducer, resting EXPANDED (its owner side is the route stand-in its own tests use).
         self.takeover_owner = _VisualizerOwner()
@@ -143,7 +143,7 @@ class _Stack:
         self.manager._expanded_display_coordinator = coordinator
 
     def drawn(self):
-        self.owner._reapply_route()      # one publication edge (no logical runtime runs here)
+        self.owner.full_display.reapply()      # one publication edge (no logical runtime runs here)
         self.qt_app.processEvents()
         return self.scene.visualizer_item.presentation
 

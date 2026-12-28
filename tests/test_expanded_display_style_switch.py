@@ -103,11 +103,11 @@ def clip():
 
 
 def _expand(owner):
-    return owner.set_expanded_display(True)
+    return owner.full_display.set_expanded_display(True)
 
 
 def _style(style):
-    return lambda owner: owner.set_expanded_display_style(style)
+    return lambda owner: owner.full_display.set_expanded_display_style(style)
 
 
 def _switch_frames(run: _Run, start: int):
@@ -140,12 +140,12 @@ def test_a_style_change_while_expanded_fades_through_in_place(qt_app, clip):
 
 def test_negative_control_a_swap_without_the_fade_is_caught(qt_app, clip, monkeypatch):
     """The bars above see a style applied directly (no fade-through): the swap lands at full opacity."""
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+    from widgets.spotify_visualizer.visualizer_full_display import VisualizerFullDisplay
 
     def snap(self, _source_style):
-        self._reapply_route(request_present=True)
+        self.reapply(request_present=True)
 
-    monkeypatch.setattr(QuickDisplayVisualizerOwner, "_begin_style_fade", snap)
+    monkeypatch.setattr(VisualizerFullDisplay, "_begin_style_fade", snap)
     run = _replay(clip, events={5: _expand, 30: _style(DISPLAY_STYLE_HIDE_BORDERS)})
     after = _switch_frames(run, 30)
     swap = [frame[1] for frame in after].index(DISPLAY_STYLE_HIDE_BORDERS)
@@ -167,7 +167,7 @@ def test_a_change_during_an_expansion_fade_lands_on_its_target_side(qt_app, clip
     """An expansion fading through takes a change for its display-wide side when that side is not drawn yet; once it
     is drawn, the change follows with its own fade-through (never a pop)."""
     def expand_animated(owner):
-        return owner.set_expanded_display(True, animate=True)
+        return owner.full_display.set_expanded_display(True, animate=True)
 
     early = _replay(clip, events={5: expand_animated, 6: _style(DISPLAY_STYLE_HIDE_BORDERS)})
     expanded_styles = {frame[1] for frame in early.frames if frame[4]}
@@ -237,22 +237,21 @@ def test_a_card_on_the_displays_edges_uses_the_exact_display_size():
         resolve_card_drawn_rect,
         resolve_expanded_visualizer_presentation,
     )
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import _expanded_display_size
+    from widgets.spotify_visualizer.visualizer_full_display import VisualizerFullDisplay
 
     exact = (2560 / 1.5, 1440 / 1.5)
-    host = visualizer_host_double(visualizer_area=(1707.0, 960.0), visualizer_exact_area=exact)
-    assert _expanded_display_size(host, DISPLAY_STYLE_DEFAULT) == (1707.0, 960.0)
+    host = visualizer_host_double(visualizer_area=(1707.0, 960.0), visualizer_exact_area=exact,
+                                  visualizer_pixel_ratio=1.5)
+    card = ordinary("devcurve", "canonical", "no_shadow", "2560x1440_150")
+    assert VisualizerFullDisplay._wide_record(card, host, DISPLAY_STYLE_DEFAULT) == (
+        resolve_expanded_visualizer_presentation(card, display_size=(1707.0, 960.0), dpr=1.5,
+                                                 display_style=DISPLAY_STYLE_DEFAULT))
     for style in (DISPLAY_STYLE_BORDERS_TO_EDGE, DISPLAY_STYLE_HIDE_BORDERS):
-        size = _expanded_display_size(host, style)
-        assert size == exact
-        record = resolve_expanded_visualizer_presentation(ordinary("devcurve", "canonical", "no_shadow",
-                                                                   "2560x1440_150"), display_size=size, dpr=1.5,
-                                                          display_style=style)
+        record = VisualizerFullDisplay._wide_record(card, host, style)
         x, _y, width, _h = resolve_card_drawn_rect(record)
         assert round((x + width) * 1.5) == 2560
         # Negative control: Qt's whole-logical geometry puts the snapped card one device pixel past the monitor.
-        wrong = resolve_expanded_visualizer_presentation(ordinary("devcurve", "canonical", "no_shadow",
-                                                                  "2560x1440_150"), display_size=(1707.0, 960.0),
-                                                         dpr=1.5, display_style=style)
+        wrong = resolve_expanded_visualizer_presentation(card, display_size=(1707.0, 960.0), dpr=1.5,
+                                                         display_style=style)
         x, _y, width, _h = resolve_card_drawn_rect(wrong)
         assert round((x + width) * 1.5) == 2561

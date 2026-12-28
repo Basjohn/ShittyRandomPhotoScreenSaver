@@ -85,8 +85,8 @@ class _View:
         self.is_retired = False
         self.is_started = False
         self.expanded_display = False
-        self.expanded_display_transition_active = False
-        self.expanded_display_fade_half_s = 0.25
+        self.fading = False
+        self.fade_half_s = 0.25
         self._mode_transition_phase = "idle"
         self.calls: list[tuple[bool, bool]] = []
         self.kept_awake: list[tuple[str, bool]] = []
@@ -95,6 +95,11 @@ class _View:
 
     def keep_awake(self, who, on):
         self.kept_awake.append((who, bool(on)))
+
+    full_display = property(lambda self: self)
+
+    def release_prepared_display(self) -> bool:
+        return False                  # no neighbour is ever prepared
 
     def set_expanded_display(self, expanded, *, animate=False, on_complete=None):
         self.calls.append((bool(expanded), bool(animate)))
@@ -212,7 +217,7 @@ class _Rig:
         from core.expanded_visualizer_takeover import Phase
 
         assert self.coordinator.phase is Phase.EXPANDED
-        assert self.visualizer.calls == [(True, True)] and self.visualizer.expanded_display
+        assert self.visualizer.calls == [(True, True)] and self.visualizer.full_display.expanded_display
         _run(self.display, 60)
         root = self.display.scene._visualizer_root
         assert root is not None and root.isVisible()

@@ -232,15 +232,15 @@ def _request(rig, owner, kind: str, target: str, done: list) -> bool:
 def _record_drawn(owner) -> list:
     """(what the eye sees of the card's opacity, whether it is display-wide) of every record drawn from now on."""
     drawn: list = []
-    for name, wide in (("_apply_resolved_presentation", False), ("_apply_expanded_presentation", True)):
-        commit = getattr(owner, name)
+    commit = owner.apply_presentation
 
-        def recording(presentation, _commit=commit, _wide=wide):
-            drawn.append((float(presentation.scene_fade) * float(presentation.content_fade), _wide))
-            _commit(presentation)
+    def recording(ordinary, *, wide=None):
+        presentation = ordinary if wide is None else wide
+        drawn.append((float(presentation.scene_fade) * float(presentation.content_fade), wide is not None))
+        commit(ordinary, wide=wide)
 
-        setattr(owner, name, recording)
-    owner._sync.set_presentation_route(*owner._route_pair())
+    owner.apply_presentation = recording
+    owner._sync.set_presentation_route(*owner.full_display.route())
     return drawn
 
 
@@ -326,7 +326,7 @@ def test_a_song_starting_in_the_middle_of_a_request_wins(qt_app, rigs, phase):
     done: list = []
     assert _request(rig, owner, "mode", "oscilloscope", done)
     if phase != "asked":
-        _pump(rig, 10.0, until=lambda: owner._mode_transition_phase == phase and not owner._renewal_waits())
+        _pump(rig, 10.0, until=lambda: owner._mode_transition_phase == phase and not owner.renewal_waits())
         assert owner._mode_transition_phase == phase
     opened = _sent(stand_in, "VIS_CONFIGURE")
     owner.set_playing(True)
@@ -343,10 +343,10 @@ def test_a_move_to_fullscreen_while_it_stands_still_goes_with_the_one_fade(qt_ap
     _stand_in, rig, owner = rigs()
     _fall_silent(rig, owner)
     drawn, done = _record_drawn(owner), []
-    assert owner.set_expanded_display(True, animate=True, on_complete=lambda: done.append(owner._mode_transition_phase))
+    assert owner.full_display.set_expanded_display(True, animate=True, on_complete=lambda: done.append(owner._mode_transition_phase))
     _pump(rig, 15.0, until=lambda: bool(done))
     values = [value for value, _wide in drawn]
-    assert done == ["idle"] and owner.expanded_display, values
+    assert done == ["idle"] and owner.full_display.expanded_display, values
     assert _one_fade_out_and_one_in(values), values
     turn = [wide for _value, wide in drawn].index(True)
     assert max(value for value, _wide in drawn[max(0, turn - 1):turn + 1]) < 0.2, drawn       # swapped unseen
@@ -462,14 +462,14 @@ def test_it_dims_by_itself_never_adds_to_paused_and_the_dim_leaves_with_the_held
         light = (1.0 - shade()) * (1.0 - paused * strength)
         assert light == pytest.approx(1.0 - strength)
     fades = []
-    present = owner._apply_resolved_presentation
+    present = owner.apply_presentation
 
     def recording(presentation):
         fades.append((float(presentation.content_fade), bool(root.property("quiet"))))
         present(presentation)
 
-    owner._apply_resolved_presentation = recording
-    owner._sync.set_presentation_route(owner._resolve_current_presentation, recording)
+    owner.apply_presentation = recording
+    owner._sync.set_presentation_route(owner.resolve_ordinary_presentation, recording)
     owner.set_playing(True)
     assert root.property("quiet") is True                                     # nothing new to show yet: still dim
     _pump(rig, 10.0, until=lambda: len(fades) >= 2)

@@ -64,7 +64,7 @@ LARGE = {
     "widgets/spotify_visualizer/beat_engine.py": 2200,
     "widgets/spotify_visualizer/bubble_simulation.py": 3200,
     "widgets/spotify_visualizer/extruded_bubble_simulation.py": 2200,
-    "widgets/spotify_visualizer/quick_display_visualizer_owner.py": 3600,
+    "widgets/spotify_visualizer/quick_display_visualizer_owner.py": 2800,
     "widgets/spotify_visualizer/sphere_frame_runtime.py": 2100,
 }
 

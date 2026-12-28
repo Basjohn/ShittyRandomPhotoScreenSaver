@@ -158,7 +158,7 @@ def test_a_direct_gesture_moves_and_resizes_live_and_commits_once_through_edits_
         _configure_visualizer(visualizer, playing=True)
         visualizer.configure_committed_layout(local_rect=(120.0, 90.0, 480.0, 270.0), viewport_extent=(160.0, 90.0))
         identity = visualizer.bind(engine_generation=3, activation_id=5)
-        visualizer._apply_resolved_presentation(visualizer._resolve_current_presentation())
+        visualizer.apply_presentation(visualizer.resolve_ordinary_presentation())
         visualizer.start(interval_s=10.0)
         state = visualizer.controller.logical_tick_state
         state._mode_teardown_block_until_ready = False

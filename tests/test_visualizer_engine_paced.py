@@ -354,7 +354,7 @@ def test_a_step_that_raises_once_is_logged_and_the_next_step_publishes_in_proces
     # The bare owner has no scene: the drawn route's record is the code-owned offline card, which
     # ``_start_logical_runtime`` turns into the Spectrum motion span the display filter needs.
     from widgets.spotify_visualizer.feature_replay import offline_canonical_presentation
-    owner._resolve_motion_presentation = offline_canonical_presentation
+    owner.full_display.resolve_motion = offline_canonical_presentation
     reached, revisions = threading.Event(), []
 
     def on_wake():

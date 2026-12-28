@@ -189,9 +189,10 @@ def _takeover_ready(m):
 
     patch = m.monkeypatch
     owner_class = owner_module.QuickDisplayVisualizerOwner           # vrig's stand-in
-    patch.setattr(owner_class, "expanded_display_fade_half_s", 0.25, raising=False)
+    patch.setattr(owner_class, "full_display", property(lambda self: self), raising=False)
+    patch.setattr(owner_class, "fade_half_s", 0.25, raising=False)
     patch.setattr(owner_class, "expanded_display", False, raising=False)
-    patch.setattr(owner_class, "expanded_display_transition_active", False, raising=False)
+    patch.setattr(owner_class, "fading", False, raising=False)
     patch.setattr(owner_class, "set_expanded_display", set_expanded_display, raising=False)
     patch.setattr(type(m.manager.expanded_overlays), "publish", lambda self: None)
     patch.setattr(type(m.manager.expanded_view), "_show_glyph", lambda *a: None)

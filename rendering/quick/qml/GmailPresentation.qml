@@ -452,6 +452,8 @@ OverlayWidget {
                 required property string messageId
                 required property string messageSender
                 required property string messageSubject
+                required property string messageSenderWhole
+                required property string messageSubjectWhole
                 required property string messageTimestamp
                 required property bool messageUnread
                 required property int messageCount
@@ -622,7 +624,10 @@ OverlayWidget {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: openArea.columnWidth("sender")
                                 height: parent.height
-                                text: messageRow.messageSender
+                                // A column somebody has arranged in Edit shows what its width has room for; one as
+                                // authored keeps to the words that Settings allows.
+                                text: (gmailRoot.childRecord("sender")
+                                        ? messageRow.messageSenderWhole : messageRow.messageSender)
                                     + (messageRow.messageCount > 1
                                         ? " (" + messageRow.messageCount + ")" : "")
                                 color: messageRow.messageUnread
@@ -649,7 +654,8 @@ OverlayWidget {
                                 width: openArea.columnWidth("subject")
                                 anchors.verticalCenter: parent.verticalCenter
                                 height: parent.height
-                                text: messageRow.messageSubject
+                                text: (gmailRoot.childRecord("subject")
+                                        ? messageRow.messageSubjectWhole : messageRow.messageSubject)
                                     + (messageRow.messageCount > 1 && !openArea.columnOpen("sender")
                                         ? " (" + messageRow.messageCount + ")" : "")
                                 color: messageHover.hovered && openArea.canActivate
