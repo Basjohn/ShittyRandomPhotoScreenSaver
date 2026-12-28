@@ -97,6 +97,38 @@ TEST(aac_every_tool_gives_what_the_formulas_give)
     note("furthest from the formulas: " + std::to_string(furthest * 16777216) + " steps of 24 bit sound");
 }
 
+// The formulas are met to within a rounding of 32 bits. This notices much less: every sample of a few songs is counted in millionths of
+// full scale, so a change far below one of them moves some of the many over a border, while what two systems' sines differ by, a
+// billionth of that, moves none. Whoever changes AAC-LC's sound on purpose writes the new sums here, and says why in the commit.
+TEST(aac_its_sound_is_what_it_was)
+{
+    const auto sum = [](const Bytes &data) { return seedOf(std::string(data.begin(), data.end())); };
+    struct Known {
+        size_t arrangement;
+        bool noise;
+        uint64_t file, sound;
+    };
+    static constexpr Known kKnown[] = {
+        { 0, false, 3983386257498820334u, 5440456754794686779u },
+        { 1, false, 8412149280968057063u, 9274305217770720874u },
+        { 1, true, 4603140211805309048u, 13699569428406710465u },
+        { 5, false, 6285372501349646841u, 17391943922146780031u },
+    };
+    for (const Known &known : kKnown) {
+        const Case what("song " + std::to_string(&known - kKnown));
+        const Bytes file = makeSong(44100, kArrangements[known.arrangement], 24, 900 + known.arrangement, { .noise = known.noise, .level = 1e4 }).mp4();
+        Reason reason;
+        const auto track = openTrack(file, reason);
+        CHECK(track != nullptr);
+        const Bytes sound = readOn(*track);
+        Writer counted;
+        for (size_t i = 0; i < sound.size() / 4; ++i)
+            counted.be(uint64_t(int64_t(std::floor(valueAt(sound, SampleType::F32, i) * 0x1p20))), 8);
+        CHECK_SAME(sum(file), known.file); // or it is another song
+        CHECK_SAME(sum(counted.data), known.sound);
+    }
+}
+
 TEST(aac_a_jump_gives_what_a_straight_reading_gives_noise_included)
 {
     for (const Tools &tools : { Tools {}, Tools { .noise = true } }) {
@@ -104,6 +136,24 @@ TEST(aac_a_jump_gives_what_a_straight_reading_gives_noise_included)
         const Bytes file = song.mp4(), alone = adts(song);
         proveJumps(file, whole(file, song));
         proveJumps(alone, whole(alone, song));
+    }
+}
+
+// A list may call its first packets as large as the whole file. They are looked at to find out what the file is, and none of them is
+// loaded for that which is larger than a packet of AAC can be.
+TEST(aac_no_more_is_loaded_for_a_look_than_a_packet_can_have)
+{
+    for (const size_t size : { size_t(6144), size_t(6145), size_t(1) << 20 }) {
+        const Case what(std::to_string(size) + " bytes");
+        Song song = makeSong(44100, kArrangements[1], 12, 8);
+        for (size_t i = 0; i < 5; ++i)
+            song.packets[i].resize(size);
+        MemoryReader reader(song.mp4());
+        Contents contents;
+        Reason reason;
+        CHECK(openContainer(reader, 0, contents, reason) != nullptr);
+        CHECK_SAME(contents.setup.size() > 5 * 6144, size == 6144);
+        CHECK(contents.setup.size() < 6 * 6144);
     }
 }
 
@@ -250,9 +300,6 @@ TEST(aac_other_kinds_of_it_are_refused_in_words)
         return song;
     };
     prove(described({ { 2, 5 }, { 4, 4 }, { 2, 4 }, { 0, 3 } }).mp4(), described({ { 2, 5 }, { 4, 4 }, { 2, 4 }, { 0, 3 } }));
-    refused(described({ { 5, 5 }, { 7, 4 }, { 2, 4 }, { 4, 4 }, { 2, 5 }, { 0, 3 } }).mp4(), Fault::Unsupported);  // HE-AAC
-    refused(described({ { 29, 5 }, { 7, 4 }, { 2, 4 }, { 4, 4 }, { 2, 5 }, { 0, 3 } }).mp4(), Fault::Unsupported); // and its second version
-    refused(described({ { 2, 5 }, { 7, 4 }, { 2, 4 }, { 0, 3 }, { 0x2B7, 11 }, { 5, 5 }, { 1, 1 }, { 4, 4 } }).mp4(), Fault::Unsupported);
     refused(described({ { 1, 5 }, { 4, 4 }, { 2, 4 }, { 0, 3 } }).mp4(), Fault::Unsupported);          // Main
     refused(described({ { 2, 5 }, { 4, 4 }, { 2, 4 }, { 4, 3 } }).mp4(), Fault::Unsupported);          // packets of 960
     refused(described({ { 31, 5 }, { 10, 6 }, { 4, 4 }, { 2, 4 }, { 0, 3 } }).mp4(), Fault::Unsupported); // USAC
@@ -265,42 +312,34 @@ TEST(aac_other_kinds_of_it_are_refused_in_words)
     other.config[13] = 0x6B; // MP3 in MP4
     refused(makeMp4(other, song.described()), Fault::Unsupported);
 
-    // The upper half of HE-AAC's sound, which only the packets tell of; and channels that are mixed into others.
-    for (const uint32_t extra : { 13u, 14u, 0u }) {
-        Song told = song;
-        BitWriter out;
-        if (extra) {
-            out.put(6, 3), out.put(1, 4), out.put(extra, 4), out.put(0, 4);
-            for (int i = 0; i < 7; ++i) // and empty ones, up to a whole number of bytes
-                out.put(6, 3), out.put(0, 4);
-        } else {
-            out.put(2, 3);
-        }
-        for (const uint8_t byte : song.packets[0])
-            out.put(byte, 8);
-        told.packets[0] = told.packets[1] = out.bytes;
-        refused(told.mp4(), Fault::Unsupported);
-        refused(adts(told), Fault::Unsupported);
-        // Damage may look like that, too: where the next packet is as it should be, and later in a song.
-        told.packets[1] = song.packets[1];
-        for (const Bytes &file : { told.mp4(), adts(told) }) {
-            Reason nothing;
-            const auto played = openTrack(file, nothing);
-            CHECK(played != nullptr);
-            checkBridged(*played, readOn(*played), whole(song.mp4(), song));
-            CHECK(!played->ending().failed());
-            CHECK(played->gaps() == (std::vector<Gap> { { 0, 2 * 1024, true } }));
-        }
-        told = makeSong(44100, kArrangements[1], 12, 15);
-        const Bytes good = whole(told.mp4(), told);
-        told.packets[5] = told.packets[11] = Bytes(out.bytes.begin(), out.bytes.begin() + 40);
-        Reason reason;
-        const auto track = openTrack(told.mp4(), reason);
-        CHECK(track != nullptr);
-        checkBridged(*track, readOn(*track), good);
-        CHECK(track->ending().fault == Fault::Damaged);
-        CHECK(track->gaps() == (std::vector<Gap> { { 5 * 1024, 2 * 1024, true } }));
+    // Channels that are mixed into others.
+    Song told = song;
+    BitWriter out;
+    out.put(2, 3);
+    for (const uint8_t byte : song.packets[0])
+        out.put(byte, 8);
+    std::fill(told.packets.begin(), told.packets.begin() + 5, out.bytes);
+    refused(told.mp4(), Fault::Unsupported);
+    refused(adts(told), Fault::Unsupported);
+    // Damage may look like that, too: where the next packet is as it should be, and later in a song.
+    std::copy_n(song.packets.begin() + 1, 4, told.packets.begin() + 1);
+    for (const Bytes &file : { told.mp4(), adts(told) }) {
+        Reason nothing;
+        const auto played = openTrack(file, nothing);
+        CHECK(played != nullptr);
+        checkBridged(*played, readOn(*played), whole(song.mp4(), song));
+        CHECK(!played->ending().failed());
+        CHECK(played->gaps() == (std::vector<Gap> { { 0, 2 * 1024, true } }));
     }
+    told = makeSong(44100, kArrangements[1], 12, 15);
+    const Bytes good = whole(told.mp4(), told);
+    told.packets[5] = told.packets[11] = Bytes(out.bytes.begin(), out.bytes.begin() + 40);
+    Reason reason;
+    const auto track = openTrack(told.mp4(), reason);
+    CHECK(track != nullptr);
+    checkBridged(*track, readOn(*track), good);
+    CHECK(track->ending().fault == Fault::Damaged);
+    CHECK(track->gaps() == (std::vector<Gap> { { 5 * 1024, 2 * 1024, true } }));
 }
 
 TEST(aac_a_damaged_packet_is_silent_as_long_as_it_was_and_the_song_goes_on)
@@ -350,6 +389,9 @@ TEST(aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged)
     };
     prove(more(0, 12, 0).mp4(), song);    // zeros are nothing
     prove(more(0, 12, 0x5A).mp4(), song); // an encoder that always does it
+    Song often = more(0, 12, 0x5A);       // or nearly always
+    often.packets[2] = song.packets[2];
+    prove(often.mp4(), song);
     for (const size_t one : { size_t(0), size_t(5) }) { // the first packet alone proves no habit
         const Case at("packet " + std::to_string(one));
         Reason reason;

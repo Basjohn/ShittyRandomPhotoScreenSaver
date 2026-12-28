@@ -82,9 +82,9 @@ for sound and drives. Nothing here is a setting or a screen. Accepted by the lea
 that are worked in; `[~]` until it is built.
 
 Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format, volume, mute),
-the containers and codecs of the table below, HE-AAC excepted, what a running stream needs (our own resampler, speaker
-maps and dither), [ReplayGain](#loudness), the [one pass that measures a song](#measuring-a-song), [gapless joins and
-fades](#from-one-track-to-the-next), the [equalizer](#the-equalizer), the [speakers with upmixing and
+the containers and codecs of the table below, HE-AAC v2 excepted, what a running stream needs (our own resampler,
+speaker maps and dither), [ReplayGain](#loudness), the [one pass that measures a song](#measuring-a-song), [gapless
+joins and fades](#from-one-track-to-the-next), the [equalizer](#the-equalizer), the [speakers with upmixing and
 crossfeed](#the-speakers-one-stage-behind-the-ring), the [limiter](#the-limiter), the [ring for the
 Visualizers](#5-the-ring-for-the-visualizers) with its Python reader, the [event that wakes
 Python](#how-python-is-woken), and the outputs of Windows and Linux: everything they decide is proven on devices that
@@ -219,8 +219,8 @@ packet takes long, `prepare(packet, block)` does it in small parts ([Monkey's Au
 | Opus | A jump unpacks half a second in front of the wanted frame. The 80 ms the format's text asks for leave a difference that can be measured |
 | FLAC | What the frames say counts, never what the description in front of them says. The last whole frame tells the length; every frame tells its rate, channels, width and size, and room is taken by that, within what the format allows. The description may stand behind other blocks, and a block that is wrong about its own length costs no sound. Where the width changes, all is played in the widest. Frames without a file around them, as cut out of a stream, play too. A file cut off exactly behind a whole frame ends without a word: nothing in it is broken. Where several frames count to the same place, as in files put together or a piece that is there twice, the first one in the file is heard, after a jump as well |
 | Ogg | Several recordings behind each other in one file are [parts of one song](#a-song-of-several-parts) |
-| MP4 | The length of the last packet comes from the packet itself, or from the file's table where that says less. What an edit list leaves out at the beginning and at the end is left out; new versions of FFmpeg tell the true end only there. Its units are coarse, so an end that differs from the table's by less than one unit is not believed: it would cost a lossless song its last frames. For AAC iTunes' note (`iTunSMPB`) tells the encoder's delay and the exact length, and wins over the edit list |
-| AAC in a file of its own | Nothing tells the encoder's delay, so all that is there is played. FAAC's files are the exception, in MP4 too: that encoder writes its name into the first packet, and its delay is one packet. It is read through once for its length |
+| MP4 | The length of the last packet comes from the packet itself, or from the file's table where that says less. What an edit list leaves out at the beginning and at the end is left out; new versions of FFmpeg tell the true end only there. Its units are coarse, so an end that differs from the table's by less than one unit is not believed: it would cost a lossless song its last frames. For AAC iTunes' note (`iTunSMPB`) tells the encoder's delay and the exact length, and wins over the edit list. HE-AAC may [count in either of its two rates](07_HE_AAC.md#what-steps-5-and-6-found) |
+| AAC in a file of its own | Nothing tells the encoder's delay, so all that is there is played. FAAC's files are the exception, in MP4 too: that encoder writes its name into the first packet, and its delay is one packet. It is read through once for its length. That it is HE-AAC it never says: the first five packets tell |
 | WavPack | A lossy file with a correction file beside it plays as the lossy one. Of two files put together only the first one plays |
 | Monkey's Audio | Its packets last from 1.7 to 27 seconds, and nothing of a packet is heard before its checksum is known to be right. Everything from version 3.93 on plays, up to 32 channels, 32 bit and floats |
 
@@ -228,8 +228,8 @@ packet takes long, `prepare(packet, block)` does it in small parts ([Monkey's Au
 samples (one more than the format allows; libFLAC refuses them, too), MPEG layers I and II (so far only "not a sound
 file the player knows"), Opus for ambisonics, MP4 made of pieces for streaming, ALAC in CAF files, WavPack with one bit
 sound (DSD), Monkey's Audio of versions before 3.93, songs locked by their shop, AAC of other profiles than LC, with
-packets of 960 frames or with coupled channels, HE-AAC until the last step. **WMA is dropped** (operator, 23 Dec): it is
-refused by its name.
+packets of 960 frames or with coupled channels, HE-AAC v2 until [its step](07_HE_AAC.md#the-order-of-commits). **WMA is
+dropped** (operator, 23 Dec): it is refused by its name.
 
 ### A song of several parts
 
@@ -284,7 +284,7 @@ Every format skips the damaged place, counts it and plays on (the lead's rule, 2
 | WavPack | every block carries its place. If the first one is damaged, the next one describes the sound |
 | Ogg (Opus, Vorbis, FLAC) | the next good page says where the sound stands. Not exact only when that is the last page, which may hold more than it counts. Damage in the comments or a cover picture costs nothing |
 | Monkey's Audio | every packet but the last is equally long, and each has a checksum of its finished sound. A wrong place in the table costs that one packet |
-| MP4 | its table says it. A wrong place in the table costs that one packet. In AAC every packet leans on the one before it, so the packet behind a lost one is silent too |
+| MP4 | its table says it. A wrong place in the table costs that one packet. In AAC every packet leans on the one before it, so the packet behind a lost one is silent too, in HE-AAC two of them |
 | AAC in a file of its own | the frame's header says it. Not exact when the header itself is damaged |
 | MP3 | at a constant rate the size of the hole says it, otherwise the encoder's notes. Not exact when several places of a file with a variable rate are damaged and more frames than places are missing, or when it has no notes. Behind a hole the next frames may lean on the lost one and stay silent too, more of them the lower the bit rate |
 | WAV, AIFF | nothing is ever missing inside. A packet of floats that are no sound (below) is silent for its own length |
@@ -296,13 +296,13 @@ sound far louder than any music.
 **No damage is louder than music** (24 Dec 2026, from the audit of the audio core). In an MP3 one wrong bit makes a
 frame up to thousands of times louder, and until then the limiter only held that at full scale for its 26 ms. All lossy
 formats share one bound now, 16 times full scale, in the one place that every packet passes (`Track::weigh`; behind such
-a packet nothing is heard before the codec's own run-up holds the bound, because a decoder that began anew is quieter at
-first, and a song that is too loud throughout would come through in shreds): a packet beyond it is a damaged one. Below
-it the limiter holds a wrong packet at full scale, and it makes no song softer ([loudness](#loudness)). A WAV file says
-three times how wide its samples are. If the frame's size and the bytes a second both speak against the bits, the
-samples lie in the upper bytes of wider numbers, or the file is refused; read by the bits alone it was loud noise from
-start to end. And the last guard before the device holds every number without an end at full scale, also where the
-listener's own press opened it.
+a packet nothing is heard before the codec's own run-up holds the bound, in HE-AAC one packet, because a decoder that
+began anew is quieter at first, and a song that is too loud throughout would come through in shreds): a packet beyond it
+is a damaged one. Below it the limiter holds a wrong packet at full scale, and it makes no song softer
+([loudness](#loudness)). A WAV file says three times how wide its samples are. If the frame's size and the bytes a
+second both speak against the bits, the samples lie in the upper bytes of wider numbers, or the file is refused; read by
+the bits alone it was loud noise from start to end. And the last guard before the device holds every number without an
+end at full scale, also where the listener's own press opened it.
 
 - **The samples have the last word on their width** `[~]`. Where a WAV file's frames are larger than its bits need, the
   lower bytes are looked at in sixteen places. Empty: whole numbers in the upper bytes, also if one of the other fields
@@ -397,11 +397,12 @@ in the tests, and AAC is unpacked by us.
   may be as far from ours as our two are from each other, and must be as loud. Everywhere else it is held to the
   samples.
 - **Speakers:** the arrangements with a number, and those a file describes element by element.
-- **HE-AAC (v1 and v2) is wanted, but last:** [its report and its plan](07_HE_AAC.md).
-- **Until then such a file is refused with its reason** (decided 23 Dec). Its AAC-LC part alone is the same song at half
-  the rate, without the upper half of its sound. Playing that would sound like a fault of the player. Many of these
-  files do not announce themselves, so the first two packets are asked, not only the header. One packet alone refuses
-  nothing: it may be damaged, and then the song plays without it.
+- **HE-AAC v1 plays** `[~]`, in MP4 and in ADTS, in mono, stereo and six channels: [how, and what was
+  found](07_HE_AAC.md#what-steps-5-and-6-found).
+- **v2 is refused with its reason until its own step** (decided 23 Dec). Many HE-AAC files do not announce themselves,
+  so the first five packets are asked, not only the header. What else an AAC file is, and what its encoder leaves behind
+  each packet, the first two tell, as before. One packet alone refuses nothing: it may be damaged, and then the song
+  plays without it.
 
 ### Gains: the format's and the host's
 
@@ -578,8 +579,8 @@ largest, so the processor decides.
     than its neighbours that one time. The other way would delay every first click by up to 0.7 s.
 - **One measurement at a time,** on one thread of its own at normal priority, below the sound's. When the listener goes
   on to another song before it is done, it is stopped, so clicking through twenty songs does not read twenty files.
-- **Never a pass over the whole library.** What nobody plays is not read
-  ([drives](Verification.md#0a5a-the-operators-sound-and-drives)).
+- **Never a pass over the whole library unasked.** What nobody plays is not read, unless the listener starts such a pass
+  themself ([drives](Verification.md#0a5a-the-operators-sound-and-drives)).
 - **Playing beside it** stays whole: songs measured one behind the other as fast as they go, 15 to 25 of 20 s each
   second on one core, and no late frame, no wait and no breach on the render thread while another one plays by the
   clock.
@@ -1159,6 +1160,8 @@ How far two correct decoders may be apart, full scale being 1 (one step of 16 bi
 | Vorbis | 0.00000012, 0.00000095 | nobody publishes one; rounding of 32 bit floats, one and eight steps of 24 bit sound | 0.000000035, 0.00000039 |
 | Opus | as Vorbis | the same reasoning, against FFmpeg's libopus decoder, another version than ours | 0.00000002, 0.00000036 |
 | AAC | as Vorbis | the same reasoning | 0.000000024, 0.00000043 |
+| HE-AAC v1 | 0.00000048, 0.0000019, and each band of each packet by itself | [computed](07_HE_AAC.md#how-far-two-decoders-may-be-apart) | 0.000000037, 0.0000012; five files are further off in single places, 0.0000041 at most, by [their own rounding](07_HE_AAC.md#the-five-files-in-which-loud-music-stops) |
+| HE-AAC v1, the published songs | 0.51 and 1.51 steps of 16 bit sound from the format's own decoder, and each band from FFmpeg's | that sound is in 16 bits, with noise of up to a step on it | 0.50 and 1.50 steps |
 | AAC where it is noise | in any band of 1 kHz and any half second at most 20 dB further from us than we are from ourselves with other noise; all noise together within 0.5 dB | computed noise in our own trial came to 7 dB and 0.1 dB: some bands hold noise for one packet only, a handful of random numbers | 17.2 dB, 0.19 dB |
 
 - **Why AAC's noise comes so near its limit, and that it is the format and not us.** Where an encoder says "noise here",

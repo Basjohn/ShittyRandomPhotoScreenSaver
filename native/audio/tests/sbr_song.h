@@ -3,6 +3,7 @@
 // The upper half of HE-AAC's sound (ISO/IEC 14496-3, 4.6.18). As for AAC's lower half (aac_song.h), what a packet says is
 // drawn at random and written bit by bit, and what must come out is computed from the standard's formulas as they stand
 // there. The names are the standard's, too.
+#include <climits>
 #include <complex>
 #include <optional>
 
@@ -264,6 +265,8 @@ struct UpperTools {
     // have to be known again under a new header, and no coupled pair while its sides remember other modes of the filter for
     // bands of noise that the header does not have.
     bool usual = false;
+    bool rare = false;    // the header comes with the first packet and never again
+    int second = INT_MAX; // from this packet on each one can make two channels of one: HE-AAC v2
 };
 
 class UpperDrawer {
@@ -272,6 +275,14 @@ public:
 
     // The next packet's upper half, as a fill element.
     DrawnUpper draw(BitWriter &out)
+    {
+        DrawnUpper now = drawOne(out);
+        ++packet_;
+        return now;
+    }
+
+private:
+    DrawnUpper drawOne(BitWriter &out)
     {
         DrawnUpper now;
         if (tools_.gaps && !division_.fHigh.empty() && random_.below(6) == 0) { // the next levels cannot be told as differences to these
@@ -285,7 +296,7 @@ public:
         const bool other = first || (tools_.changing && random_.below(6) == 0);
         if (other)
             now.reset = drawHeader() || first;
-        const bool told = other || random_.below(5) == 0;
+        const bool told = other || (!tools_.rare && random_.below(5) == 0);
         inside.put(told, 1);
         if (told)
             putHeader(inside);
@@ -294,12 +305,13 @@ public:
         if (now.reset)
             before_[0] = before_[1] = {};
         putSides(inside, now.sides, now.reset);
-        if (random_.below(4) == 0) { // something we do not know
+        const bool second = packet_ >= tools_.second;
+        if (second || random_.below(4) == 0) { // something we do not know
             const auto bytes = uint32_t(1 + random_.below(20));
             inside.put(1, 1), inside.put(std::min(bytes, 15u), 4);
             if (bytes >= 15)
                 inside.put(bytes - 15, 8);
-            const auto kind = uint64_t(random_.below(tools_.usual ? 2 : 3));
+            const auto kind = second ? uint64_t(2) : uint64_t(random_.below(tools_.usual ? 2 : 3));
             now.spatial = channels_ == 1 && kind == 2;
             inside.put(kind, 2), inside.put(0, 6);
             for (uint32_t i = 1; i < bytes; ++i)
@@ -312,7 +324,7 @@ public:
         if (bytes > 269) { // more a fill element cannot hold: another one
             const test::Random random = random_;
             *this = before, random_ = random;
-            return draw(out);
+            return drawOne(out);
         }
         while (inside.count() < bytes * 8 - 4 - (checked ? 10 : 0))
             inside.put(uint64_t(random_.below(2)), 1);
@@ -334,7 +346,6 @@ public:
         return now;
     }
 
-private:
     struct Before {
         std::vector<int> E, Q; // in high resolution
         int ampRes = 0;
@@ -595,6 +606,7 @@ private:
     Division division_;
     bool divides_ = false, limits_ = false, coupled_ = false;
     int late_[2] = {};
+    int packet_ = 0;
     int modes_[2][5] = {}; // of the filter, the last one of each band of noise, of which there are five at most
     Before before_[2];
 };

@@ -52,6 +52,10 @@ struct Contents {
     // Frames of the longest packet, where packets stand on their own and are so long that unpacking one takes a while. The
     // track then keeps the last one for jumps, begins with the next one early, and does not end over a single lost one.
     int64_t longest = 0;
+    // HE-AAC: the sound has twice the rate of its lower half, and some files count everything in that one's.
+    bool doubled = false;
+    // HE-AAC: frames by which its upper half makes all of the sound late. iTunes' way to tell an encoder's delay leaves them out.
+    int64_t late = 0;
 };
 
 // For a codec that must look at packets before it can say what they are: puts one behind the setup, its length in front.
@@ -89,6 +93,10 @@ public:
     virtual bool linked() const { return false; }
     // Frames that must be unpacked before the first right one after a jump.
     virtual int64_t runUp() const { return 0; }
+    // Frames behind such a new beginning that may be softer than they should be.
+    virtual int64_t soft() const { return runUp(); }
+    // What of the sound was not played, though no packet was damaged. Told at the end.
+    virtual Reason missing() const { return {}; }
 };
 
 std::unique_ptr<Codec> makeCodec(CodecId id);

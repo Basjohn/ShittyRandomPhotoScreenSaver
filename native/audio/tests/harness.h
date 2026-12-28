@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <sstream>
 #include <string>
+#include <vector>
 
 // The audio core's tests, a program of its own: it computes its sounds, makes its files, plays into memory and opens no
 // device. Every check is one of behaviour; controls.json names the code each of the important ones guards.
@@ -60,7 +61,17 @@ int program(int argc, char **argv); // everything main() does
 
 // For the second judge (unpack.cpp).
 int unpack(const std::string &from, const std::string &to, const std::string &again, int jumps, uint64_t part);
-int draw(const std::string &folder, int count); // sbr_test.cpp; main.cpp asks for it
+// These two main.cpp asks for: sbr_test.cpp and rounded.cpp.
+int draw(const std::string &folder, int count);
+int rounded(const std::string &from, const std::string &to);
+
+// What 32 bit roundings make of an HE-AAC file, by the format's plain formulas (rounded.cpp).
+struct Rounding {
+    size_t channels;
+    std::vector<float> off; // how far each sample is from the exact one: all of them, once for each round
+    double apart, loudest;  // how far the core's sound is from the exact one, at most, and the loudest sample
+};
+Rounding rounding(const std::vector<uint8_t> &file, int rounds);
 
 // The larger one, or the one that is no number, which std::max(most, value) would leave out: a sound that is none would pass.
 template <typename T>
