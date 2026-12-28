@@ -41,11 +41,10 @@ public:
                 for (const Box &around : { track, movie })
                     readLoudness(around, notes.said);
                 contents.loudness = notes.found();
-                // AAC's description does not say everything: the codec looks at the first packets, too. Larger than the format
-                // allows only damage is, and that is not loaded for a look.
+                // AAC's description does not say everything: the codec looks at the first packets, too.
                 std::vector<uint8_t> packet;
                 for (size_t i = 0; contents.codec == CodecId::Aac && i < std::min<size_t>(packets_.size(), 5); ++i)
-                    if (packets_[i].size <= kMostAacPacket && load(packets_[i], packet))
+                    if (load(packets_[i], packet))
                         addPacket(contents.setup, packet);
                 return {};
             }
@@ -208,6 +207,7 @@ private:
             || !isTag(p + 8, "soun"))
             return {};
         isSound = true;
+        most_ = UINT32_MAX;
         const Reason broken = damaged("The file's list of its packets is damaged.");
         if (!find(media, "minf", info) || !find(info, "stbl", tables) || !find(media, "mdhd", box) || box.size() < 24
             || !(p = window_.at(box.begin, 24)))
@@ -294,6 +294,7 @@ private:
         if (!enter(5))
             return broken;
         contents.codec = CodecId::Aac;
+        most_ = kMostAacPacket;
         contents.setup = { 0, uint8_t((end - at) >> 8), uint8_t(end - at) };
         contents.setup.insert(contents.setup.end(), all.begin() + ptrdiff_t(at), all.begin() + ptrdiff_t(end));
         return {};
@@ -442,10 +443,11 @@ private:
 
     bool isThere(const Entry &entry) const { return entry.size <= reader_.size() && entry.at <= reader_.size() - entry.size; }
 
+    // False: it cannot be read, or it is larger than the format allows, which only damage is.
     bool load(const Entry &entry, std::vector<uint8_t> &bytes)
     {
         bytes.clear();
-        if (!isThere(entry))
+        if (entry.size > most_ || !isThere(entry))
             return false;
         bytes.resize(entry.size);
         return reader_.read(entry.at, bytes.data(), bytes.size()) == bytes.size();
@@ -470,6 +472,7 @@ private:
     bool noted_ = false;     // iTunes' note is there:
     int64_t delay_ = 0, frames_ = 0;
     int64_t runUp_ = 0;
+    uint32_t most_ = UINT32_MAX; // bytes of a packet
     std::vector<Entry> packets_;
     size_t next_ = 0;
 };

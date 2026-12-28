@@ -44,6 +44,7 @@ public:
     bool explore(const std::atomic<bool> &stop);
 
     CodecId codec();
+    bool asOne();         // it has two sides, at least in one of its parts so far, and both are played as one channel
     Format format();      // these two as the song begins. Rate 0: nobody has looked at it yet
     int64_t frames();     // of all of it, -1: unknown until its end
     Reason trouble();     // of its parts so far
@@ -71,6 +72,7 @@ private:
     Mutex mutex_; // guards what follows
     std::vector<Part> parts_; // in their order
     CodecId codec_ = CodecId::Pcm;
+    bool asOne_ = false;
     int64_t frames_ = -1;
     uint64_t limit_ = ~uint64_t(0); // from this place on nothing is played
     Reason trouble_;

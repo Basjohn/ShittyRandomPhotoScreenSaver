@@ -8,8 +8,8 @@ Jedi Mode of the widget glow. Both now play through our own audio core, and Qt M
 
 **In main since 27 December** `[~]`, its audit's findings mended. **Left:**
 
-- [ ] **No release before HE-AAC is in** ([07](07_HE_AAC.md)): a mail sound in that format plays in today's release and
-      would give the default sound in one built now.
+- [x] **HE-AAC is in** ([07](07_HE_AAC.md)), so a mail sound in that format goes on playing: v1 as today, v2 in mono,
+      which Settings says when it is picked.
 - [ ] **The first ordered product build shows the rest:** that each product compiles with the module, carries it and
       plays both sounds into memory. It refuses by itself if not. Then this page goes to `Docs/Historical_Work/`.
 - **From source the two sounds are silent** unless the app is started with `--app-sounds=on`; Test in Settings says so.
@@ -124,7 +124,7 @@ Not in this step: D2, D3, D4 and D6 belong to the music's own process, which thi
 | --- | --- | --- |
 | Picked mail sound: Ogg Vorbis, Opus, MP3, WAV, FLAC, AAC, ALAC, AIFF, WavPack, Monkey's Audio | plays | plays |
 | WMA | plays | refused by its name; the default sound plays (decided 23 December) |
-| HE-AAC | plays | the same, until [its own step](07_HE_AAC.md) brings it; v2 then plays in mono |
+| HE-AAC | plays | plays; v2 in mono, and [Settings says so](07_HE_AAC.md#what-step-7-found) |
 | Rare ones: MPEG layer I and II, AC-3, DTS, AMR, Speex, CAF, AU, MKV and WebM | play | the same |
 | A file that cannot be played | silence until the next start, one line in the log | the default sound, the reason in the log, and a plain sentence in Settings at Browse and Test |
 | Begin of a sound | after loading some 30 ms, then Qt fills up to 64 ms ahead | not later: some 6 ms for the file, then one period of the device |
@@ -209,7 +209,7 @@ Files" or was typed. It then lists what the core plays.
        a control for each refusal: used alone, a road without its switch, no device. On Linux' silent server the name
        and the kind are read back.
 2. [~] **The app's sounds,** from source, in memory: both files as loud as Qt gives them, to 0.1 dB; two at once and no
-       third; a mail during the sound begins it anew; WMA and HE-AAC give the default sound and a sentence; without a
+       third; a mail during the sound begins it anew; WMA gives the default sound and a sentence; without a
        device, or when it goes, nothing is heard later; a disk that does not answer holds nobody up; the program ends
        during a sound; no thread and no stream after the end; nothing loaded before the first sound; no worker, no test
        and no run of ours is admitted, the real screensaver on Windows' own desktop is. Settings, onboarding and the
@@ -229,4 +229,5 @@ no device's answer can stop the app's own threads. If it proves wrong after a re
 rest of the app is untouched.
 
 **Decided at the audit (lead, 27 Dec):** HE-AAC comes behind this step, and both before the next release, so no user
-sees the gap: a mail sound in HE-AAC plays today ([its steps](07_HE_AAC.md#the-order-of-commits)).
+sees a gap: a mail sound in HE-AAC plays in the release before this step ([its
+steps](07_HE_AAC.md#the-order-of-commits)).
