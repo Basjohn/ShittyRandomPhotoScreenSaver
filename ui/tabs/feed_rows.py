@@ -6,6 +6,7 @@ thread, and leaves the card's cache alone."""
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -114,8 +115,6 @@ class _Test:
 
 
 def add_address(page: "SpecPage", rows: QVBoxLayout, control: "Text") -> "Field":
-    from ui.tabs.spec_page import Field
-
     line = page.make(control)
     page.add_labelled(rows, control.label, control.key, line)
     test = _Test(rows, "TEST FEED", "Fetch the address once and report what it contains.", line.said,
@@ -125,7 +124,7 @@ def add_address(page: "SpecPage", rows: QVBoxLayout, control: "Text") -> "Field"
     def show(address: str) -> None:
         line.show(address)
         test.say("")
-    return Field(line.widget, line.changed, show, line.said, fills=line.fills)
+    return replace(line, show=show)
 
 
 class _Publishers(QWidget):

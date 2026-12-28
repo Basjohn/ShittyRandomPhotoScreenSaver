@@ -168,16 +168,50 @@ def test_the_line_under_the_place_knows_a_card_that_does_not_appear(feeds_tab):
     line = getattr(tab, news.spec.stack_status_attr)
     assert "Custom 1" not in line.text()
     own.field("feed_url").show("example.invalid/rss")
+    tab._save_settings_now()
     assert "Custom 1" in line.text()
     own.field("feed_url").show("")
+    tab._save_settings_now()
     assert "Custom 1" not in line.text()
     line, publishers = getattr(tab, own.spec.stack_status_attr), news.field("providers")
     own.field("feed_url").show("example.invalid/rss")
+    tab._save_settings_now()
     chosen = publishers.said()
     publishers.show([])
     assert "World News" not in line.text()
     publishers.show(chosen)
     assert "World News" in line.text()
+
+
+def test_typing_an_address_estimates_the_cards_once_and_not_at_every_letter(feeds_tab, monkeypatch):
+    own, asked = feeds_tab.feeds_custom_1_page, []
+    own.field("enabled").show(True)
+    feeds_tab._save_settings_now()
+    monkeypatch.setattr(feeds_tab, "_update_stack_status", lambda: asked.append(1))
+    for length in range(1, 11):
+        own.field("feed_url").show("example.invalid/rss"[:length])
+    assert not asked
+    feeds_tab._save_settings_now()
+    assert len(asked) == 1
+
+
+def test_a_feed_card_is_told_when_edit_has_placed_it_and_loses_the_interval_of_its_own():
+    from core.settings.retired_widget_leaves import drop_retired_widget_leaves
+    from rendering.widget_descriptors import get_widget_custom_position_option_descriptors
+
+    told = {option.widget_id for option in get_widget_custom_position_option_descriptors()}
+    for spec in (*OWN_FEEDS, *NEWS_FEEDS):
+        assert spec.widget_id in told
+        kept, held = drop_retired_widget_leaves({spec.widget_id: {"refresh_minutes": 5, "enabled": True}, "feeds": {"refresh_minutes": 7}})
+        assert held and kept == {spec.widget_id: {"enabled": True}, "feeds": {"refresh_minutes": 7}}
+
+
+def test_a_header_colour_that_only_the_profile_has_is_drawn():
+    from rendering.quick.widgets.feeds import FeedPresentationConfig
+
+    plain, own = (FeedPresentationConfig.from_widgets_mapping({"feeds_custom_1": more}, widget_id="feeds_custom_1")
+                  for more in ({}, {"header_fill_color": [1, 2, 3, 200], "header_text_color": [9, 8, 7, 255]}))
+    assert own.header_fill_color != plain.header_fill_color and own.header_text_color != plain.header_text_color
 
 
 class _Tasks:

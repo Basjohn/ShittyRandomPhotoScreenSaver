@@ -249,16 +249,17 @@ class FeedPresentationConfig:
             border_color=tuple(values["border_color"]),
             border_opacity=values["border_opacity"],
         )
+        stored = widgets.get(widget_id)
         header_fill, header_border, header_text = resolve_header_colors(
             widget_id,
-            values=values,
+            values={**stored, **values} if isinstance(stored, Mapping) else values,     # no page has them, a profile may
             defaults=canonical,
             fill=background,
             border=border,
             text=text,
         )
         return cls(
-            custom=feed_widget_config(widget_id, widgets.get(widget_id)),
+            custom=feed_widget_config(widget_id, stored),
             font_family=values["font_family"],
             font_size=values["font_size"],
             text_color=text,

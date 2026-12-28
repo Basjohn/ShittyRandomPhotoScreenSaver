@@ -408,6 +408,9 @@ def test_only_what_can_move_the_line_asks_for_it(tab, spec):
     for control in spec.page_controls:
         said.clear()
         _hand(page, control, _another(control, page._fields[control.key].said()))
+        if page._fields[control.key].typed:                 # once it is typed and stored, not at every letter
+            assert not said, control.key
+            tab._save_settings_now()
         assert bool(said) is (control.key in spec.stack_keys), control.key
     for key, value in (("position", CUSTOM_POSITION_OPTION_LABEL), ("position", "Top Left"), ("monitor", "3"), ("monitor", "ALL")):
         if key not in page._fields:                         # Clock 2's position is not on the page
@@ -909,3 +912,24 @@ def test_the_second_reddit_card_takes_from_the_first_what_it_has_no_setting_for(
     own = {"widget_id": "reddit2", "subreddit": card["subreddit"], "limit": 9}
     assert card == {**shown, **own} and "two" in card["subreddit"]
     assert (card["font_family"], card["font_size"], card["show_background"]) == ("Consolas", 33, False)
+
+
+def test_a_page_that_opens_only_after_the_saver_is_said_beside_its_button(tab, monkeypatch):
+    from PySide6.QtWidgets import QLabel, QPushButton
+
+    from core.windows.secure_url_launcher import LINK_OPENS_AFTER_SAVER
+    from ui.tabs import media_player_row
+
+    page = tab.media_page
+    page.field("provider").show("musicbee")
+    button = next(one for one in page.widget.findChildren(QPushButton) if one.text() == "Get GSMTC Plugin")
+    note = next(one for one in page.widget.findChildren(QLabel) if one.text() == LINK_OPENS_AFTER_SAVER)
+    opened = []
+    monkeypatch.setattr(media_player_row, "open_url", lambda url, **more: opened.append(more) or True)
+    for secure in (False, True):
+        monkeypatch.setattr(media_player_row, "on_secure_desktop", lambda secure=secure: secure)
+        button.click()
+        assert note.isHidden() is not secure
+    assert opened == [{"prefer_direct": True, "source": "media_settings"}] * 2
+    page.field("provider").show("spotify_desktop")
+    assert note.isHidden()

@@ -55,6 +55,7 @@ class Field:
     said: Callable[[], Any]
     value: QLabel | None = None        # the words beside a slider
     fills: bool = False                # it takes the whole of its row
+    typed: bool = False                # it changes with every letter
 
 
 def _field(control: Control) -> Field:
@@ -125,7 +126,7 @@ def _field(control: Control) -> Field:
         if control.helped_by:
             module, _, name = control.helped_by.partition(":")
             getattr(import_module(module), name)(line)          # it belongs to the field
-        field = Field(line, line.textChanged, line.setText, lambda: line.text().strip(), fills=control.wide)
+        field = Field(line, line.textChanged, line.setText, lambda: line.text().strip(), fills=control.wide, typed=True)
     else:
         raise TypeError(f"no row for {type(control).__name__} {control.key!r}")
     if control.label:                                           # for who hears the page: the label is a widget beside it
@@ -432,7 +433,7 @@ class SpecPage:
             return
         self.changed[key] = self._fields[key].said()
         self._tab._save_settings()
-        if key in self.spec.stack_keys:
+        if key in self.spec.stack_keys and not self._fields[key].typed:
             self._tab._update_stack_status()
 
     def stored(self, values: Mapping[str, Any]) -> None:
@@ -440,6 +441,8 @@ class SpecPage:
         for key, value in values.items():
             if key in self.changed and self.changed[key] == value:
                 del self.changed[key]
+        if any(self._fields[key].typed for key in self.spec.stack_keys & values.keys()):
+            self._tab._update_stack_status()                    # every card is estimated: once it is typed, not at each letter
 
 
 def build_spec_page(spec: WidgetSettings, tab: "WidgetsTab") -> QWidget:
