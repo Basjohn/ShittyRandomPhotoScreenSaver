@@ -475,6 +475,40 @@ TEST(mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on)
     }
 }
 
+TEST(mp3_a_song_whose_frames_were_all_made_louder_plays_as_it_says)
+{
+    // As programs do it that change a file's own gain: each part of a frame says in 8 bits how loud it is, and 12 more are 8 times
+    // as loud. That is far more than music needs, but every frame is right.
+    const Bytes file = encode(makeLoud(44100, 2, 16, 59628), { .kbps = 128, .mode = STEREO }), all = whole(file);
+    Bytes louder = file;
+    const std::vector<Mark> marks = marksOf(file, true); // the last one is the file's end
+    for (size_t i = 0; i + 1 < marks.size(); ++i)
+        for (const int part : { 0, 1, 2, 3 }) {
+            const size_t first = (marks[i].at + 4) * 8 + size_t(9 + 3 + 8 + 59 * part + 12 + 9);
+            int said = 0;
+            for (size_t bit = first; bit < first + 8; ++bit)
+                said = said << 1 | ((louder[bit / 8] >> (7 - bit % 8)) & 1);
+            CHECK(said + 12 < 256);
+            for (size_t bit = first; bit < first + 8; ++bit) {
+                const auto one = uint8_t(0x80 >> bit % 8);
+                louder[bit / 8] = uint8_t((louder[bit / 8] & ~one) | ((said + 12) >> (first + 7 - bit) & 1 ? one : 0));
+            }
+        }
+    Reason reason;
+    const auto track = openTrack(louder, reason);
+    CHECK(track != nullptr);
+    const Bytes got = readOn(*track);
+    CHECK(track->gaps().empty() && !track->ending().failed());
+    CHECK_SAME(got.size(), all.size());
+    double highest = 0;
+    for (size_t i = 0; i < got.size() / 4; ++i) {
+        const double value = valueAt(got, SampleType::F32, i);
+        highest = larger(highest, std::abs(value));
+        CHECK(std::abs(value / 8 - valueAt(all, SampleType::F32, i)) < 1e-6);
+    }
+    CHECK(highest > 4 && highest < 16);
+}
+
 TEST(mp3_a_wrong_bit_in_what_a_frame_says_of_its_loudness_frightens_nobody)
 {
     // A frame of two channels has four parts, and each says in 8 bits how loud it is; four more are twice as loud.

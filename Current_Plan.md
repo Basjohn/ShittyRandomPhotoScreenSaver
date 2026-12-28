@@ -170,11 +170,10 @@ The steps keep their numbers, because other pages name them.
     lead's, softly and shared; the speakers, right by measure and heard by nobody; one level of every song for the
     Visualizers, whatever the ear is given.
   - [x] **The core is examined properly** (operator, 28 Dec): run part by part, in memory and on the operator's device,
-    and held against what chapter 03 and the design promise. [24 of its 30 parts are
+    and held against what chapter 03 and the design promise. [25 of its 30 parts are
     built](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-count); what is missing is named there. The
     readers of the files' formats were run and not read again.
-  - [ ] What is missing of the core, one at a time: the limiter between two samples, with the [four small
-    things](Docs/Tasks/SideDefects.md#aac-small-things); a file's title, artist and picture, before the library. Vocal
+  - [ ] What is missing of the core, one at a time: a file's title, artist and picture, before the library. Vocal
     Boost's strength is settled by measuring (operator, 28 Dec), the beat map waits for the player, the network for
     radio.
   - [ ] The player starts at -10 dB the first time, later where it was left (lead, 27 Dec, from the operator's own run).

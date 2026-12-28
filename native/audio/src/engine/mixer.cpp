@@ -200,9 +200,12 @@ void Mixer::takeRow()
 {
     if (next_ && !render_.still())
         return; // it will be heard in a moment, or refused: either rings
+    // The beginning of the plan, which nobody has heard yet, is taken back until it is known whether another one is needed.
+    // Else the render thread could begin it while that one is made from the same place, and the song would begin twice.
+    const bool isFirst = finish_ && next_ && next_->take.number == taken_ && !isHeard();
     {
         std::lock_guard lock(mutex_);
-        if (!changed_)
+        if (!changed_ || (isFirst && !render_.offer(nullptr))) // the second: it is begun in this moment, and that rings
             return;
         cues_.swap(row_);
         row_.clear();
@@ -211,10 +214,18 @@ void Mixer::takeRow()
     }
     if (!finish_)
         return;
-    if (building_ && jump_)
+    if (building_ && jump_) {
         go(); // nothing of it is mixed yet
-    else if (finish_->change(cues_, treatment_))
+    } else if (finish_->change(cues_, treatment_)) {
+        if (isFirst) {
+            next_->take.fate.store(Take::Fate::Refused);
+            next_ = nullptr;
+            ready_.store(0);
+        }
         again();
+    } else if (isFirst) {
+        render_.offer(&next_->take);
+    }
     control_.ring();
 }
 

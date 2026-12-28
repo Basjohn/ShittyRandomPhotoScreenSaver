@@ -15,6 +15,9 @@ namespace srpss_audio {
 struct Treatment {
     std::shared_ptr<const Equalizer> equalizer {};
     std::shared_ptr<const Staging> staging {}; // for the speakers
+    // The device is ours alone and the volume is full. So where nothing else has changed a song's numbers, they come out as they
+    // are in its file, also if the sound passes full scale between two of them: that is what such a device was asked for.
+    bool exact = false;
 
     bool operator==(const Treatment &) const = default;
 };
@@ -75,6 +78,11 @@ private:
     void copy(double *to, int64_t place, int64_t count) const;
     int64_t feed(int64_t most, bool first); // first: not once more
     void curve(int64_t at, int64_t count);
+    // Whether the equalizer or the speakers change anything.
+    bool rings() const { return treatment_.equalizer || (treatment_.staging && !treatment_.staging->copies()); }
+    // Whether anything before the limiter has changed this frame's numbers. The one place that says so: for the limiter, and
+    // through the take's depths for the render thread, which tells whoever shows it (pure).
+    bool altered(int64_t place) const { return rings() || night_.changes(place) || depths_[size_t((place + room_) % room_)] == kAltered; }
     size_t ofCurves() const { return ofEqualizer_ > 0 ? 2 * ofEqualizer_ + 1 : 0; }
 
     const Format stream_;
@@ -98,11 +106,11 @@ private:
     int64_t fed_ = 0;              // and gone on towards the limiter
     int64_t place_ = 0;            // the next one that comes out of it
     bool anew_ = false;            // the reel has another row, and has not gone back yet
-    bool cold_ = false;            // the equalizer or the speakers are others, and nothing has gone through them yet
+    bool cold_ = false;            // the treatment is another one, and nothing has gone through it yet
     bool turns_ = false;           // Night Mode was switched, and has not gone back yet
     std::vector<double> work_;     // frames under way
     std::vector<double> shown_;    // and for the Visualizers
-    std::vector<uint8_t> changed_;
+    std::vector<uint8_t> changed_, exact_;
 };
 
 } // namespace srpss_audio

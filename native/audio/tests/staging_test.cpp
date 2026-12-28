@@ -926,7 +926,7 @@ TEST(what_is_still_on_its_way_to_a_speaker_when_the_last_song_ends_fades)
 
 TEST(no_room_makes_a_song_in_stereo_too_loud)
 {
-    // As loud as songs are sold, and as loud as none is: pressed until it is nearly a square wave.
+    // As loud as a song can be that is within full scale between its samples too, and pressed until it is nearly a square wave.
     Band_ band = playing(48000, 5.0);
     const double most = std::max(peak(band.left), peak(band.right));
     std::string told;
@@ -935,6 +935,17 @@ TEST(no_room_makes_a_song_in_stereo_too_loud)
         for (Numbers *side : { &loud.left, &loud.right })
             for (double &value : *side)
                 value = std::tanh(2.0 * pressed * value / most) / std::tanh(2.0 * pressed);
+        TruePeak height;
+        height.begin(48000, 1);
+        double between = 1.0;
+        for (const Numbers *side : { &loud.left, &loud.right })
+            for (size_t i = 0; i + 4096 <= side->size(); i += 4096) {
+                height.feed(side->data() + i, 4096);
+                between = larger(between, height.highest() * 1.000001); // it counts in 32 bits
+            }
+        for (Numbers *side : { &loud.left, &loud.right })
+            for (double &value : *side)
+                value /= between;
         const Bytes song = stereo(loud, 48000);
         double worst = 0;
         std::string where;

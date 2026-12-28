@@ -189,17 +189,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Music player's core
 
-- [ ] <a id="aac-small-things"></a>**Four small things of the audio core, with its next build** (audit of HE-AAC v2, 28
-  Dec). A damaged AAC file can burst up to full scale, because a packet is refused only from 16 times that on
-  (`native/audio/src/track.cpp`); loud music reaches about 2, so 4 would do. A jump to the very last frame of an HE-AAC
-  file gives other numbers than playing to it. An HE-AAC v2 file whose version 2 data comes later than its first
-  packets, as in a piece cut out of a stream or the published `al_sbr_ps_04_new.mp4`, plays right and does not say that
-  its stereo is left out. ALAC in MP4 loads a packet as large as the file's table claims, up to the file's size; AAC no
-  longer does.
-- [ ] <a id="between-samples"></a>**The limiter looks at samples and not between them:** sound that is far too loud
-  leaves it up to 3 dB above full scale there (measured 28 Dec). What a song needs less is taken from its true peak, so
-  with ReplayGain on it does not come to that. The same stage, looking at four times as many points ([page
-  06](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-limiter)).
 - [ ] **What is left of the odd files other players play.** The FLAC testbench and the MPEG vectors
       play and stand in `native/audio/judge.py`
       ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-song-of-several-parts)). Left, all small: MPEG
@@ -215,10 +204,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       mended `[~]` since 26 December, but for a second one that fills more than twice as many bytes as the first. Of two
       WavPack files put together only the first one plays; their jumps, which landed in the second, are mended `[~]`
       like FLAC's (26 Dec).
-- [ ] **A test of the audio core that a busy machine can upset.**
-      `volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer` failed at "no longer muted"
-      (`native/audio/tests/device_test.cpp`) while eight test programs ran side by side, and passed five times in a row
-      alone. Whether it waits by the clock was not looked at. Owner: whoever touches that file next.
 - [ ] **The thread checker has not seen the newer half of the audio core, and one damaged Monkey's Audio file is
       believed.** Both are described where they were found ([the audio core's
       audit](../Audits/Code_Audit_Audio_Core_2026-12-24.md), "What is left, as boxes"). Owner: whoever touches
@@ -228,23 +213,18 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       it. Found by reading (the same audit, C1 point 6), not tried. It must be settled before the player has a window
       that closes.
 - [ ] **A damaged MP3 frame can still be up to 16 times too loud** (the same audit, A3 point 1): one wrong bit lies
-      below the bound. The limiter holds the burst at full scale. MP3's own checksum covers just these bits and nobody
-      reads it: where a file has one it proves the damage without any bound.
+      below the bound, and a lower bound refuses a right file (tried on 28 Dec: the MPEG vector `l3-si_huff` goes beyond
+      4). The limiter holds the burst at full scale. MP3's own checksum covers just these bits and nobody reads it:
+      where a file has one it proves the damage without any bound.
 - [ ] **An AIFF file whose program never came to fill in its length.** A WAV of that kind
       plays to its end since 26 December; an AIFF is called damaged, or plays nothing and counts as played
       (`native/audio/src/containers/pcm_file.cpp`, `AiffFile::open`). Rare: such programs mostly write WAV. Owner:
       whoever touches that reader next.
-- [ ] **Two workflows still build any commit that GitHub finds by its number**, also one of a stranger's copy of the
-      repository, if its number is given by mistake: `audio-module.yml` and `native-module-linux.yml`. The others ask
-      whether it lies on a branch of ours (28 Dec). These two are a part of the stored builds' identity, so their four
-      lines go in with the next change that builds the module anyway, and their names out of `owed` in
-      `tests/test_github_remote_build.py`. Build Runner itself only ever sends a branch's commit. Owner: whoever makes
-      that change.
-- [ ] **The audio core's tests do not compile with GCC 13 and newer.** Two of its new warnings
-      are wrong about older lines (`Writer::text` in `native/audio/tests/support.h`, called by `makeWav`: "writing 1
-      byte into a region of size 0"; `loudness_test.cpp` 94 and 198: "possibly dangling reference"), and warnings are
-      errors there. The runner has Ubuntu 22.04 with GCC 11, so nothing is broken today. Owner: whoever moves the audio
-      module to a newer Ubuntu.
+- [ ] **One workflow still builds any commit that GitHub finds by its number**, also one of a stranger's copy of the
+      repository, if its number is given by mistake: `native-module-linux.yml`. The others ask whether it lies on a
+      branch of ours (28 Dec). It is a part of the stored builds' identity, so its four lines go in with the next change
+      that builds the module anyway, and its name out of `owed` in `tests/test_github_remote_build.py`. Build Runner
+      itself only ever sends a branch's commit. Owner: whoever makes that change.
 
 ## Tests, tools and packaging
 

@@ -358,6 +358,7 @@ struct UpperTools {
     // because the format cuts the lowest five into pieces that reach over into the next one. The number is that of the bands' division. Now and then
     // a header says that there are no levels.
     int sudden = -1;
+    bool lowest = false; // but those inside the lowest six have a level each
 };
 
 // The way to a symbol's end in a book.
@@ -504,7 +505,7 @@ private:
                 for (int k = 0; k < 64; ++k) {
                     const int level = below(2 * most + 1) - most;
                     for (const int b : placesIn(k, bands))
-                        levels[size_t(b)] = bands == 34 && k > 0 && k < 6 ? levels[0] : level;
+                        levels[size_t(b)] = bands == 34 && k > 0 && k < 6 && !tools_.lowest ? levels[0] : level;
                 }
                 return levels;
             };
@@ -1062,8 +1063,8 @@ inline std::vector<double> raised(const std::vector<double> &core, const std::ve
 // ---- Two sides ----
 
 // What a judge must notice: the sides changed for each other, every band's place in the next one, the levels a step further to the left,
-// those of the packet before, and a single level of a single packet a step off.
-enum class Misplaced { No, Swapped, Band, Step, Late, One };
+// those of the packet before, a single level of a single packet a step off, and of 34 levels two in the second band that belong in the first.
+enum class Misplaced { No, Swapped, Band, Step, Late, One, Grouped };
 
 // The left side's share of the power. The file tells a level as c = 10^(steps' dB / 20), and it is c^2 / (1 + c^2).
 inline double shareOf(const DrawnPlaces &places, int step)
@@ -1102,7 +1103,9 @@ inline std::vector<std::vector<double>> placed(const Slots &X, const std::vector
                 angles.emplace_back();
                 for (int k = 0; k < 64; ++k) {
                     double share = 0;
-                    const std::vector<int> in = placesIn(fault == Misplaced::Band ? std::max(k - 1, 0) : k, places.bands);
+                    std::vector<int> in = placesIn(fault == Misplaced::Band ? std::max(k - 1, 0) : k, places.bands);
+                    if (fault == Misplaced::Grouped && places.bands == 34 && k < 2)
+                        in = k == 0 ? std::vector<int> { 0, 1, 2, 3 } : std::vector<int> { 4, 5, 6, 7, 8, 9 };
                     for (const int b : in) {
                         const bool other = fault == Misplaced::Step || (fault == Misplaced::One && p == one && b == places.bands / 2);
                         const int step = iid[size_t(b)];

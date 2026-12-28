@@ -189,7 +189,7 @@ State Engine::newest()
     return state;
 }
 
-bool Engine::settled(bool decoders)
+bool Engine::settled(bool decoders, bool control)
 {
     std::lock_guard lock(decksMutex_);
     const auto rings = [this] {
@@ -200,7 +200,7 @@ bool Engine::settled(bool decoders)
     };
     // A sleeping thread only starts again when it is rung. If all sleep and nobody rang meanwhile, nothing is under way.
     const uint32_t before = rings();
-    if (!bell_.quiet() || !mixerBell_.quiet() || !render_.quiet())
+    if ((control && !bell_.quiet()) || !mixerBell_.quiet() || !render_.quiet())
         return false;
     if (decoders)
         for (const auto &deck : decks_)
@@ -663,7 +663,7 @@ Treatment Engine::treatment()
         equalizer_ = std::make_shared<const Equalizer>(curve_, format_.rate);
     if (!staging_ || staging_->room != wishes_.room || !fits(staging_->stream))
         staging_ = std::make_shared<const Staging>(wishes_.room, format_);
-    return { equalizer_, staging_->nothing() ? nullptr : staging_ };
+    return { equalizer_, staging_->nothing() ? nullptr : staging_, exact() };
 }
 
 // The track that is heard and those behind it that are there and can use the same stream. The next one is opened when it
@@ -779,8 +779,10 @@ void Engine::reconcile()
         }
         return;
     }
-    if (!planDue_ && !open_ && playing_ && !atEnd_ && !fits(output_.likely(deck_->format()))) {
-        from_ = place(); // while it was let go, the output has become another one
+    // While it was let go, the output has become another one. And what is mixed for a device of our own is not for one that
+    // others use as well: a plan of its own, because a change would fade over from it where it is heard already.
+    if (!planDue_ && !open_ && !atEnd_ && (exact() != through_.exact || (playing_ && !fits(output_.likely(deck_->format()))))) {
+        from_ = place();
         planDue_ = true;
         if (turn()) {
             bell_.ring();
