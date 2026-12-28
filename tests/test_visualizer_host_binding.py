@@ -206,7 +206,7 @@ class _Caller:
         self.widgets = {
             "family_activation": {"media": True, "visualizers": True},
             "media": {"enabled": True, "position": "Top Left", "monitor": "1"},
-            "spotify_visualizer": {"enabled": True, "visualizers_enabled": True, "position": "Top Left",
+            "spotify_visualizer": {"enabled": True, "position": "Top Left",
                                    "monitor": "1"},
         }
 

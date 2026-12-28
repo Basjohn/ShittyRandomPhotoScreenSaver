@@ -23,6 +23,7 @@ from core.settings.bubble_gradient_semantics import (
     resolve_bubble_gradient_direction,
 )
 from core.settings.default_contract import require_canonical_default
+from core.settings.normalization import normalize_bool
 from core.settings.visualizer_mode_registry import (
     get_owned_mode_setting_keys,
     migrate_legacy_enabled_modes_to_activation,
@@ -59,6 +60,10 @@ logger = get_logger(__name__)
 # Per-mode card-height growth was pre-Quick geometry state: the retained geometry contract is viewport/aspect driven.
 # Dropped from a stored or imported section (a preset repair keeps what a preset authored; the loader drops it).
 RETIRED_CARD_GROWTH_KEYS = frozenset({"spectrum_growth", "osc_growth", "bubble_growth", "devcurve_growth"})
+
+# "Enable Visualizers", a second switch above the Visualizer's own ``enabled`` until 28 Dec 2026; the saver ran only with
+# both on. It was on by default, so a profile without it had it on.
+RETIRED_SECOND_SWITCH = "visualizers_enabled"
 
 
 class LegacyVisualizerInput(ValueError):
@@ -172,6 +177,52 @@ def _drop_card_growth(data: Dict[str, Any], prefix: str) -> Dict[str, Any]:
     return data
 
 
+def _second_switch_off(data: Mapping[str, Any], prefix: str) -> bool:
+    return any(not normalize_bool(data[key], True) for key in (RETIRED_SECOND_SWITCH, f"{prefix}.{RETIRED_SECOND_SWITCH}")
+               if key in data)
+
+
+def _one_switch(data: Dict[str, Any], prefix: str) -> Dict[str, Any]:
+    """The Visualizer stays on only where both switches were on. A section that does not state ``enabled`` is told only
+    that it was off."""
+    if _second_switch_off(data, prefix):
+        dotted = f"{prefix}.enabled"
+        stated = [key for key in ("enabled", dotted) if key in data]
+        data.update(dict.fromkeys(stated or ["enabled" if RETIRED_SECOND_SWITCH in data else dotted], False))
+    return _drop_second_switch(data, prefix)
+
+
+def _drop_second_switch(data: Dict[str, Any], prefix: str = PREFIX) -> Dict[str, Any]:
+    data.pop(RETIRED_SECOND_SWITCH, None)
+    data.pop(f"{prefix}.{RETIRED_SECOND_SWITCH}", None)
+    return data
+
+
+def migrate_layout_slots_to_one_switch(widgets: Mapping[str, Any], *, prefix: str = PREFIX) -> Mapping[str, Any]:
+    """The ``widgets`` root with its saved layouts read as they were shown: a layout holds the Visualizer's own switch
+    alone, so with the second one off none of them showed it, and loading one must not bring it back. Asked before the
+    section itself is migrated, which takes the second switch away. The argument itself where nothing changes."""
+    section, stored = widgets.get("spotify_visualizer"), widgets.get("layout_slots")
+    slots = stored.get("slots") if isinstance(stored, Mapping) else None
+    if not isinstance(slots, Mapping):
+        return widgets
+    hidden = isinstance(section, Mapping) and _second_switch_off(section, prefix)
+    changed: Dict[str, Any] = {}
+    for slot_id, slot in slots.items():
+        sections = slot.get("widgets") if isinstance(slot, Mapping) else None
+        saved = sections.get("spotify_visualizer") if isinstance(sections, Mapping) else None
+        if not isinstance(saved, Mapping):
+            continue
+        migrated = _one_switch(dict(saved), prefix)
+        if hidden and "enabled" in migrated:
+            migrated["enabled"] = False
+        if migrated != dict(saved):
+            changed[slot_id] = {**slot, "widgets": {**sections, "spotify_visualizer": migrated}}
+    if not changed:
+        return widgets
+    return {**widgets, "layout_slots": {**stored, "slots": {**slots, **changed}}}
+
+
 def _split_keys(data: Dict[str, Any], prefix: str = PREFIX) -> Dict[str, Any]:
     """Each row that became several (``SPLIT_VISUALIZER_KEYS``) hands its value to those not set yet; it is dropped here."""
     for old, news in SPLIT_VISUALIZER_KEYS.items():
@@ -193,6 +244,7 @@ def _section_steps(prefix: str, schema_version: int | None) -> list[tuple[str, C
             steps.append(("Neon Lake catalogue selection", lambda data: migrate_neon_experimental_catalog_selection(
                 data, schema_version=schema_version, prefix=prefix)))
     steps += [
+        ("one switch", lambda data: _one_switch(data, prefix)),
         ("enabled modes", lambda data: migrate_legacy_visualizer_mode_activation_schema(data, prefix=prefix)),
         ("Sphere finish", lambda data: migrate_legacy_sphere_finish_keys(data, prefix=prefix)),
         ("Sphere controls", lambda data: migrate_legacy_sphere_control_keys(data, prefix=prefix)),
@@ -392,8 +444,9 @@ def migrate_preset_own_shapes(mode: str, section: Mapping[str, Any]) -> Dict[str
     """A preset file's own migration set, what ``tools/visualizer_preset_repair.py`` rewrites files with: the renames
     of the preset's mode (Extruded Bubble's Flicker, Neon Lake's surface styles, the Sphere keys; the section migration
     after it finds them done), and the shapes only presets had (doubled mode prefixes, Spectrum's pre-render-mode
-    keys, the shared Rainbow keys of the preset's mode)."""
-    settings = dict(section)
+    keys, the shared Rainbow keys of the preset's mode). A preset never turns the Visualizer on or off: the second
+    switch an old file carries is dropped here, before the section migration would read it."""
+    settings = _drop_second_switch(dict(section))
     if mode == "extruded_bubble":
         settings = migrate_extruded_bubble_ray_controls(settings)
     if mode == "shockwave_grid":
@@ -419,6 +472,7 @@ def migrate_preset_own_shapes(mode: str, section: Mapping[str, Any]) -> Dict[str
 # What the refusal looks for: every key a migration above reads that no canonical section holds.
 LEGACY_VISUALIZER_KEYS: frozenset[str] = frozenset({
     "enabled_modes",
+    RETIRED_SECOND_SWITCH,
     "sphere_material",
     "sphere_material_color",
     "sphere_material_fx",

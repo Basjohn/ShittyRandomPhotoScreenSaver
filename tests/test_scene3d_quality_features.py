@@ -316,7 +316,7 @@ def _enable_bubble(manager) -> None:
     from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
 
     config = deepcopy(manager.get("widgets.spotify_visualizer"))
-    config.update(mode="extruded_bubble", enabled=True, visualizers_enabled=True,
+    config.update(mode="extruded_bubble", enabled=True,
                   mode_activation=build_visualizer_mode_activation(["extruded_bubble"]))
     manager.set("widgets.spotify_visualizer", config)
 

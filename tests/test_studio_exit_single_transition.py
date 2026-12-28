@@ -107,7 +107,7 @@ def settings_dialog(qt_app, tmp_path, popups):
     manager = SettingsManager(organization="SRPSSFocusedTests", application="StudioExitTransition",
                               storage_base_dir=tmp_path / "profile")
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
-    config.update({"enabled": True, "visualizers_enabled": True, "mode": MODE,
+    config.update({"enabled": True, "mode": MODE,
                    "mode_activation": build_visualizer_mode_activation([MODE])})
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config

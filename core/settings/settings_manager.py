@@ -559,6 +559,7 @@ class SettingsManager(QObject):
         """
         from core.settings.defaults import get_default_settings
         from core.settings.visualizer_migrations import (
+            migrate_layout_slots_to_one_switch,
             migrate_visualizer_custom_cache,
             migrate_visualizer_section,
             name_unnamed_custom_choices,
@@ -580,6 +581,12 @@ class SettingsManager(QObject):
             pending = pending if isinstance(pending, Mapping) else {}
             next_pending: dict[str, Any] = {}
             with self._settings.change_set():
+                if isinstance(raw_widgets, Mapping):
+                    bridged = migrate_layout_slots_to_one_switch(raw_widgets)
+                    if bridged is not raw_widgets:
+                        self._settings.setValue("widgets", bridged)
+                        raw_widgets = bridged
+                        changed.append("layouts")
                 if isinstance(raw_vis, Mapping):
                     source, dropped = _without_filled_keys(raw_vis, pending.get("filled"))
                     section_failures: list[tuple[str, str]] = []

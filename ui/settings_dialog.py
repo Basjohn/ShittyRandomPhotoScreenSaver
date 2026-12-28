@@ -1287,7 +1287,7 @@ class SettingsDialog(QDialog):
 
     def _reload_visualizers_tab_after_layout_write(self) -> None:
         """Layout wrote whether the Visualizer shows (a slot, or a card taken off or put on in Arrange): a tab built
-        earlier follows it, or its next save wrote its old Enable Beat Visualizer back. Its next entry comes back to the
+        earlier follows it, or its next save wrote its old Enable Visualizer back. Its next entry comes back to the
         page one left."""
         self._reload_built_tab("visualizers")
 

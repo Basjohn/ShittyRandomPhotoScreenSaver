@@ -79,7 +79,6 @@ def normalize_when_nothing_plays(value: Any) -> str:
 # (a display move's Save) pays the shared slice's pass, every mode slice coming from the slice memo.
 _ROUTE_READS: Dict[str, Callable[[Any], Any]] = {
     "enabled": bool,
-    "visualizers_enabled": bool,
     "monitor": str,
     "position": str,
 }
@@ -88,7 +87,6 @@ VISUALIZER_ROUTE_SETTINGS: Tuple[str, ...] = tuple(_ROUTE_READS)
 # The shared keys' stored forms, in stored order (the preset indices follow, ``preset_store_rules``).
 SHARED_STORE_RULES: Dict[str, Callable[[Any], Any]] = {
     "enabled": bool,
-    "visualizers_enabled": bool,
     "monitor": str,
     "position": str,
     "mode": str,
@@ -199,7 +197,6 @@ class VisualizerSharedModel:
     """The shared slice: the selection, the widget's own keys and the active mode's Rainbow mirrors."""
 
     enabled: bool = field(default_factory=lambda: visualizer_default("enabled"))
-    visualizers_enabled: bool = field(default_factory=lambda: visualizer_default("visualizers_enabled"))
     monitor: str = field(default_factory=lambda: visualizer_default("monitor"))
     position: str = field(default_factory=lambda: visualizer_default("position"))
     mode: str = field(default_factory=lambda: visualizer_default("mode"))

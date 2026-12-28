@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 from core.logging.logger import get_logger
 from core.settings.defaults import get_default_settings
 from core.settings.models import normalize_when_nothing_plays
+from core.settings.notice_keys import notice_touches
 from core.settings.prepare_ahead import PREPARE_AHEAD_KEY, read_prepare_ahead
 from core.settings.scene3d_quality import is_scene3d_key, read_scene3d_section
 from core.settings.settings_manager import SettingsManager
@@ -64,7 +65,6 @@ from ui.tabs.visualizer_settings_context import (
 from ui.tabs.visualizers_fullscreen_page import FULLSCREEN_BUCKET_SCOPE, FullscreenModePage
 from ui.tabs.widgets_tab_media import (
     _install_visualizer_body_host,
-    _update_spotify_vis_enabled_visibility,
     _update_visualizers_enabled_visibility,
     load_visualizer_settings,
     save_visualizer_settings,
@@ -79,6 +79,7 @@ from ui.widgets.nothing_plays_choice import LABEL as NOTHING_PLAYS_LABEL, PAUSE_
 
 logger = get_logger(__name__)
 
+_SWITCH_KEY = "widgets.spotify_visualizer.enabled"
 _CHOSEN_TIP = "The chosen mode: the one the saver shows."
 #: Among the words at the page's head; it names the tick, so it is true while that is off too.
 PREPARE_AHEAD_NOTE = ("Prepare Visualizers Ahead makes each ready while Settings is open, so it starts right away the "
@@ -187,34 +188,48 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         root.addWidget(title)
 
         intro = QLabel(
-            "Configure Visualizer availability and appearance, then go to an enabled mode "
-            "to edit its presets and controls. The dot marks the mode the saver "
-            "shows. To switch, close Settings on another mode's page. " + PREPARE_AHEAD_NOTE
+            "Open a mode to edit its presets and controls. The dot marks the mode the saver shows. "
+            "To switch, close Settings on another mode's page. "
+            f"{PAUSE_NOTE} {PREPARE_AHEAD_NOTE}"
         )
         intro.setWordWrap(True)
         shared_styles.apply_shared_label_style(intro, "INFO_LABEL_STYLE")
         root.addWidget(intro)
 
-        self.visualizers_enabled = QCheckBox("Enable Visualizers")
-        self.visualizers_enabled.setProperty("circleIndicator", True)
-        self.visualizers_enabled.setChecked(
-            self._default_bool("spotify_visualizer", "visualizers_enabled")
+        self.vis_enabled_checkbox = QCheckBox("Enable Visualizer")
+        self.vis_enabled_checkbox.setProperty("circleIndicator", True)
+        self.vis_enabled_checkbox.setChecked(
+            self._default_bool("spotify_visualizer", "enabled")
         )
-        self.visualizers_enabled.setToolTip("Master switch for all visualizer controls.")
-        self.visualizers_enabled.stateChanged.connect(self._save_settings)
-        self.visualizers_enabled.stateChanged.connect(
+        self.vis_enabled_checkbox.setToolTip("Shows the Visualizer in the saver. Off keeps everything you have set.")
+        self.vis_enabled_checkbox.stateChanged.connect(self._save_settings)
+        self.vis_enabled_checkbox.stateChanged.connect(
             lambda _state: _update_visualizers_enabled_visibility(self)
         )
-        # Not the Visualizer section's: only Settings reads it, and a saver draws the same either way. Both ticks are about
-        # all Visualizers, so they share a line: a group of its own would make Setup scroll at the window's smallest size.
+        self._nothing_plays = nothing_plays_choice()
+        self._nothing_plays.value_changed.connect(self._save_settings)
+        self._nothing_plays_label = QLabel(f"{NOTHING_PLAYS_LABEL}:")
+        shared_styles.apply_shared_label_style(self._nothing_plays_label, "FORM_ROW_LABEL_STYLE")
+        self._nothing_plays_label.setContentsMargins(0, 0, 0, 0)    # not the role's lift: on one line with the tick's words
+        self._nothing_plays_row = QWidget()
+        nothing_plays_line = QHBoxLayout(self._nothing_plays_row)
+        nothing_plays_line.setContentsMargins(0, 0, 0, 0)
+        nothing_plays_line.setSpacing(14)
+        nothing_plays_line.addWidget(self._nothing_plays_label)
+        nothing_plays_line.addWidget(self._nothing_plays)
+        # Not the Visualizer section's: only Settings reads it, and a saver draws the same either way.
         self.prepare_ahead_checkbox = QCheckBox("Prepare Visualizers Ahead")
         self.prepare_ahead_checkbox.setProperty("circleIndicator", True)
         self.prepare_ahead_checkbox.setChecked(read_prepare_ahead(self._settings))
         self.prepare_ahead_checkbox.setAccessibleDescription(PREPARE_AHEAD_NOTE)
         self.prepare_ahead_checkbox.toggled.connect(self._on_prepare_ahead_toggled)
+        # All three are about every Visualizer, so they share a line: one of its own would make Setup scroll at the
+        # window's smallest size.
         all_line = QHBoxLayout()
         all_line.setSpacing(14)
-        all_line.addWidget(self.visualizers_enabled)
+        all_line.addWidget(self.vis_enabled_checkbox)
+        all_line.addStretch()
+        all_line.addWidget(self._nothing_plays_row)
         all_line.addStretch()
         all_line.addWidget(self.prepare_ahead_checkbox)
         root.addLayout(all_line)
@@ -291,36 +306,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         behavior_layout = shared_styles.fit_group_layout(
             QVBoxLayout(behavior_group), spacing=shared_styles.BUCKET_ROW_SPACING)
 
-        self.vis_enabled_checkbox = QCheckBox("Enable Beat Visualizer")
-        self.vis_enabled_checkbox.setProperty("circleIndicator", True)
-        self.vis_enabled_checkbox.setChecked(
-            self._default_bool("spotify_visualizer", "enabled")
-        )
-        self.vis_enabled_checkbox.setToolTip(
-            "Enable the Media-linked visualizer presentation while preserving its settings."
-        )
-        self.vis_enabled_checkbox.stateChanged.connect(self._save_settings)
-        self.vis_enabled_checkbox.stateChanged.connect(
-            lambda _state: _update_spotify_vis_enabled_visibility(self)
-        )
-        # Both are about every mode, so they share a line (a line of its own would make the page scroll at the window's
-        # smallest size).
-        self._nothing_plays = nothing_plays_choice()
-        self._nothing_plays.value_changed.connect(self._save_settings)
-        self._nothing_plays_label = QLabel(f"{NOTHING_PLAYS_LABEL}:")
-        shared_styles.apply_shared_label_style(self._nothing_plays_label, "FORM_ROW_LABEL_STYLE")
-        self._nothing_plays_label.setContentsMargins(0, 0, 0, 0)    # not the role's lift: on one line with the tick's words
-        family_line = QHBoxLayout()
-        family_line.setSpacing(14)
-        family_line.addWidget(self.vis_enabled_checkbox)
-        family_line.addStretch()
-        family_line.addWidget(self._nothing_plays_label)
-        family_line.addWidget(self._nothing_plays)
-        behavior_layout.addLayout(family_line)
-
         mode_intro = QLabel(
-            f"{PAUSE_NOTE} Choose the modes you want: each gets a page of its own above. At least one stays on. "
-            + LOAD_LEGEND
+            f"Choose the modes you want: each gets a page of its own above. At least one stays on. {LOAD_LEGEND}"
         )
         mode_intro.setWordWrap(True)
         shared_styles.apply_shared_label_style(mode_intro, "INFO_LABEL_STYLE")
@@ -370,23 +357,16 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
-        # Detailed mode controls preserve the old Beat-Visualizer enable gate.
-        self._vis_controls_container = QWidget()
-        controls_layout = QVBoxLayout(self._vis_controls_container)
-        controls_layout.setContentsMargins(0, 0, 0, 0)
-        controls_layout.setSpacing(8)
-
         self._mode_body_host_widget = QWidget()
         self._mode_body_layout = QVBoxLayout(self._mode_body_host_widget)
         self._mode_body_layout.setContentsMargins(0, 0, 0, 0)
         self._mode_body_layout.setSpacing(4)
-        controls_layout.addWidget(self._mode_body_host_widget)
+        layout.addWidget(self._mode_body_host_widget)
 
         # The shared Bar Appearance and Rainbow families (stored per owning mode, declared in each mode's spec) are
         # edited in the Studios; the page holds their values in a value cache and builds no widget for them.
         load_visualizer_family_values(self, {})
 
-        layout.addWidget(self._vis_controls_container)
         layout.addStretch()
 
         self._vis_loaded_config = None
@@ -395,7 +375,6 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             self._mode_body_layout,
             retire_body=self._retire_visualizer_mode_body,
         )
-        _update_spotify_vis_enabled_visibility(self)
         return page
 
     def _reset_view_scroll(self) -> None:
@@ -420,14 +399,14 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
 
     def entry_view_state(self, remembered: Dict[str, Any] | None) -> Dict[str, Any] | None:
         """The page a visit to Settings opens on: the chosen Visualizer's mode page (its preset row shows the mode's
-        current preset) when the family is admitted, Enable Visualizers on and the mode enabled and drawable; otherwise
+        current preset) when the family is admitted, Enable Visualizer on and the mode enabled and drawable; otherwise
         the remembered page (operator, 7 Dec), but never another mode's, on which a close would choose that one. The
         chosen Visualizer is the stored mode, never the page's (8 Dec: a remembered Bubble page opened over a live Neon
         Lake). Asked at the tab's first entry of the visit, and again when the choice was made elsewhere since
         (``entry_outdated``); other entries come back to the page one left."""
         self._stand_over_choice()
         mode_id = self._stored_visualizer_mode()
-        if (self.isEnabled() and self.visualizers_enabled.isChecked()
+        if (self.isEnabled() and self.vis_enabled_checkbox.isChecked()
                 and mode_id in self._mode_pills
                 and mode_id in self._vis_body_host.enabled_modes
                 and mode_id not in self._modes_without_renderer):
@@ -448,10 +427,10 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
     def choose_shown_visualizer(self) -> bool:
         """Settings closes with this tab in front: the Visualizer whose own page is showing becomes the chosen one. The
         one place that writes ``mode`` for a page; nothing is written when it is the chosen one already, when Setup,
-        Fullscreen Mode or switched-off Visualizers show, or when the choice was made elsewhere since the page was
+        Fullscreen Mode or a switched-off Visualizer shows, or when the choice was made elsewhere since the page was
         opened. True when it wrote."""
         mode_id = str(self._active_visualizer_mode_id)
-        if (not self.visualizers_enabled.isChecked() or self._page_stack.currentWidget() is not self._mode_page
+        if (not self.vis_enabled_checkbox.isChecked() or self._page_stack.currentWidget() is not self._mode_page
                 or mode_id == self._stored_visualizer_mode() or self.entry_outdated()):
             return False
         self._settings.set("widgets.spotify_visualizer.mode", mode_id)
@@ -689,11 +668,20 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         return chosen
 
     def _on_store_changed(self, key, _value) -> None:
-        """Variable Rate Shading, DLSS and FSR make a Visualizer lighter: its load pills follow them."""
+        """Variable Rate Shading, DLSS and FSR make a Visualizer lighter: its load pills follow them. And the Visualizer
+        can go on or off elsewhere (its card closed in Edit, a change the saver finished): the tick follows, or this page's
+        next save would write its old one back. An edit of this page that still waits to be saved is the newer word."""
         if is_scene3d_key(key):
             scene3d = read_scene3d_section(self._settings.get)
             for pill in self.findChildren(LoadPill):
                 pill.set_scene3d(scene3d)
+        if (notice_touches(key, _SWITCH_KEY)
+                and not (self._loading or self._writing_settings or self._save_coalesce_pending)):
+            self._loading = True
+            try:
+                self.vis_enabled_checkbox.setChecked(bool(self._settings.get(_SWITCH_KEY)))
+            finally:
+                self._loading = False
 
     def showEvent(self, event) -> None:  # noqa: N802
         """Another tab can choose a Visualizer (a layout slot applied in Arrange): the mark is read at each entry."""

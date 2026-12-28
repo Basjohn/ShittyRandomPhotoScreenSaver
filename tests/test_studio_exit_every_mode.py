@@ -68,7 +68,7 @@ def mode_dialog(qt_app, settings_manager):
 
     def build(mode):
         settings_manager.set("widgets", {"spotify_visualizer": {
-            "enabled": True, "visualizers_enabled": True, "mode": mode,
+            "enabled": True, "mode": mode,
             "mode_activation": build_visualizer_mode_activation([mode]),
             f"preset_{mode}": get_custom_preset_index(mode)}})
         dialog = QDialog()

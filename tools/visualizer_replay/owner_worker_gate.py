@@ -255,7 +255,7 @@ class OwnerRig:
         self.widgets = {
             "family_activation": {"media": True, "visualizers": True},
             "media": {"enabled": True, "position": "Top Left", "monitor": "1"},
-            "spotify_visualizer": {"enabled": True, "visualizers_enabled": True, "mode": mode, f"preset_{mode}": 0,
+            "spotify_visualizer": {"enabled": True, "mode": mode, f"preset_{mode}": 0,
                                    "mode_activation": {m: True for m in (mode, *extra_modes)}},
         }
         if settings:

@@ -110,7 +110,7 @@ def visualizers_tab(qt_app, tmp_path):
     def build(mode, before_tab=lambda: None):
         manager = _manager(tmp_path)
         manager.set("widgets", {"spotify_visualizer": {
-            "enabled": True, "visualizers_enabled": True, "mode": mode,
+            "enabled": True, "mode": mode,
             "mode_activation": build_visualizer_mode_activation([mode]),
             f"preset_{mode}": vp.get_custom_preset_index(mode)}})
         before_tab()                                          # the profile is loaded (startup: not watched)
