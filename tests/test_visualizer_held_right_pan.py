@@ -268,9 +268,9 @@ def _right(card, kind, position, buttons):
 @pytest.fixture
 def live_card(production_card, monkeypatch):
     card = production_card
-    for signal, callback in (("scene_pan_started", card.manager._start_quick_scene_pan),
-                             ("scene_pan_requested", card.manager._pan_quick_visualizer_scene),
-                             ("scene_pan_finished", card.manager._finish_quick_visualizer_gesture)):
+    for signal, callback in (("scene_pan_started", card.manager.visualizer_view.start_pan),
+                             ("scene_pan_requested", card.manager.visualizer_view.pan),
+                             ("scene_pan_finished", card.manager.visualizer_view.finish)):
         getattr(card.unit.runtime, signal).connect(
             lambda *args, cb=callback: card.manager._route_quick_visualizer_input(card.unit, cb, *args))
 
@@ -323,7 +323,8 @@ def test_a_mode_switch_mid_pan_never_writes_the_old_pan_into_the_new_mode(live_c
     start = card_point(card)
     _right(card, QEvent.Type.MouseButtonPress, start, RIGHT)
     _right(card, QEvent.Type.MouseMove, start + QPointF(40, 0), RIGHT)
-    card.manager._quick_scene_view_gesture = (object(),) + card.manager._quick_scene_view_gesture[1:]  # replaced
+    view = card.manager.visualizer_view
+    view._press = view._press._replace(owner=object())           # another Visualizer has taken its place
     card.unit.runtime.input_controller.set_scene_transform_enabled(True, mode_id="extruded_bubble")
     assert card.writes == []                                     # the stale gesture never saves another view
     assert card.window._plain_orbit_card is None

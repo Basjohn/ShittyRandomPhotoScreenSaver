@@ -1561,8 +1561,8 @@ def test_display_manager_visualizer_transfer_moves_unit_retirement_authority(fai
         _quick_visualizer_owner=visualizer,
         _quick_visualizer_unit=source,
         displays=[source, target],
-        _refresh_quick_visualizer_transfer_glyphs=refresh,
     )
+    manager.hover_edit_glyphs.refresh_arrows = refresh
 
     if fail_projection:
         with pytest.raises(RuntimeError, match="projection failed"):

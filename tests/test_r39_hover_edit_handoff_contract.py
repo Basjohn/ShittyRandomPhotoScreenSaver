@@ -11,18 +11,11 @@ def test_hover_glyphs_require_existing_interaction_admission():
     ordinary = source('rendering/quick/qml/OverlayWidget.qml')
     visualizer = source('rendering/quick/qml/VisualizerPresentation.qml')
     glue = source('rendering/quick/scene_controller.py')
-    manager = source('engine/display_manager.py')
+    # What a press does: tests/test_hover_rotate_without_edit.py and test_visualizer_hover_transfer.py.
     assert 'hoverEditGlyphRequested(action)' in ordinary
     assert 'hoverEditGlyphRequested(action)' in visualizer
     assert 'not (state.interaction_mode_enabled or state.ctrl_held)' in glue
     assert 'not state.always_show_glyphs' in glue
-    assert 'not (state.interaction_mode_enabled or state.ctrl_held)' in manager
-    assert 'self._start_quick_custom_layout_session(source)' in manager
-    assert 'session.select_item(target)' in manager
-    assert 'model.closeItem(row)' in manager
-    assert 'model.restoreSize(row)' in manager
-    assert 'model.rotateContent(row)' in manager
-    assert 'model.requestToggleChildEditLockForWidget(widget_id)' in manager
 
 
 def test_lock_is_visible_on_hover_without_parent_selection():

@@ -49,22 +49,21 @@ def card(qt_app, tmp_path, monkeypatch):
         visualizer_provider=lambda: (visualizer, unit), reload_request=lambda reason: None, live_config_commit=lambda config: None)
     manager = bare_display_manager(
         _quick_visualizer_owner=visualizer, _quick_visualizer_unit=unit, _quick_custom_layout_owner=layout,
-        _runtime_generation=617, _quick_view_orbit_pending=None, _quick_view_pose_owner=None,
-        _quick_scene_view_gesture=None, _widgets_config_snapshot=widgets, settings_manager=settings)
+        _runtime_generation=617, _widgets_config_snapshot=widgets, settings_manager=settings)
     manager._refresh_all_quick_context_menus = lambda: None
-    manager._refresh_quick_visualizer_edit_content_envelope = lambda *a: None
+    manager.visualizer_edit_frame.refresh = lambda *a: None
     _configure_visualizer(visualizer, playing=True)
     visualizer.configure_committed_layout(local_rect=(220., 180., 480., 210.), viewport_extent=(160., 90.))
     visualizer.bind(engine_generation=3, activation_id=5)
     visualizer._apply_resolved_presentation(visualizer._resolve_current_presentation())
     # Wire the same generation-fenced product callbacks as runtime binding.
-    for signal, callback in [('view_orbit_requested', manager._orbit_quick_visualizer_view),
-        ('view_orbit_rates_changed', manager._set_quick_view_orbit_rates),
-        ('view_orbit_finished', manager._persist_quick_visualizer_view),
-        ('visualizer_move_started', manager._start_quick_visualizer_move),
-        ('visualizer_move_requested', manager._move_quick_visualizer),
-        ('visualizer_scale_requested', manager._scale_quick_visualizer),
-        ('visualizer_gesture_finished', manager._finish_quick_visualizer_gesture)]:
+    for signal, callback in [('view_orbit_requested', manager.visualizer_view.orbit),
+        ('view_orbit_rates_changed', manager.visualizer_view.set_orbit_rates),
+        ('view_orbit_finished', manager.visualizer_view.save),
+        ('visualizer_move_started', manager.visualizer_view.start_move),
+        ('visualizer_move_requested', manager.visualizer_view.move),
+        ('visualizer_scale_requested', manager.visualizer_view.scale),
+        ('visualizer_gesture_finished', manager.visualizer_view.finish)]:
         getattr(unit.runtime, signal).connect(lambda *args, cb=callback: manager._route_quick_visualizer_input(unit, cb, *args))
     unit.runtime.input_controller.set_interaction_mode_enabled(True)
     unit.runtime.input_controller.set_view_orbit_enabled(True)
@@ -225,10 +224,10 @@ def _live_pan_changes(card, offset):
     mouse(card, QEvent.Type.MouseButtonRelease, p + QPointF(offset), Qt.MouseButton.RightButton)
     release_alt(card)
     start = pose(card)
-    card.manager._start_quick_scene_pan()
-    card.manager._pan_quick_visualizer_scene(offset)
+    card.manager.visualizer_view.start_pan()
+    card.manager.visualizer_view.pan(offset)
     held = tuple(pose(card)[key] - start[key] for key in keys)
-    card.manager._finish_quick_visualizer_gesture()
+    card.manager.visualizer_view.finish()
     return alt, held
 
 
@@ -276,7 +275,7 @@ def test_stale_generation_or_mode_pan_cannot_write_or_move_geometry(card):
     mouse(card, QEvent.Type.MouseButtonRelease, p, Qt.MouseButton.RightButton)
     assert pose(card) == before and card.writes == []
     card.manager._runtime_generation = 617
-    card.manager._quick_scene_view_gesture = None
+    card.manager.visualizer_view.forget()
     mouse(card, QEvent.Type.MouseButtonPress, p, Qt.MouseButton.RightButton)
     card.visualizer.controller._mode_id = 'extruded_spectrum'
     card.manager._begin_quick_visualizer_gesture = lambda: pytest.fail('stale scene gesture entered CUSTOM')

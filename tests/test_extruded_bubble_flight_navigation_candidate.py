@@ -90,17 +90,10 @@ def test_persistent_single_owner_motion_and_other_modes_untouched():
 def test_input_and_settings_crash_contracts_are_explicit_and_mode_scoped():
     inp = (ROOT/'rendering/runtime_input.py').read_text(encoding='utf-8')
     rt = (ROOT/'rendering/quick/runtime.py').read_text(encoding='utf-8')
-    manager = (ROOT/'engine/display_manager.py').read_text(encoding='utf-8')
     assert 'self._framed_flight_enabled' in inp
     assert 'Qt.Key.Key_Escape:' in inp and 'if key == Qt.Key.Key_Q:\n            return False' in inp
     assert 'self._framed_shift' in inp and 'view_framed_flight_rates_changed.emit' in inp
     assert 'self._input.view_framed_flight_rates_changed.connect' in rt
-    # Mode isolation is proved by the state/motion test above; require the
-    # real display-manager input gate, not the old equality spelling in one
-    # particular branch (which now rightly rejects non-EB modes with !=).
-    # Flight and the saved Camera Position follow the mode's declared framed camera (shared standard).
-    assert 'physical = bool(admitted and mode and spec_for_mode(mode) is not None)' in manager
-    assert 'set_framed_flight_enabled(physical)' in manager
-    assert "saved_view[position_key] = list(getattr(owner.controller.presentation_state, '_' + position_key))" in manager
+    # Which modes fly: test_visualizer_camera_contract. That the place flown to is saved: test_framed_camera_home_round_trip.
     from core.settings.framed_camera import spec_for_mode
     assert spec_for_mode('extruded_bubble').key('camera_position') == 'extruded_bubble_camera_position'

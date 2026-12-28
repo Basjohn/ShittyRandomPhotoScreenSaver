@@ -309,3 +309,20 @@ def test_until_says_when_the_time_is_up_and_knows_a_run_that_is_over(tmp_path):
     began = time.monotonic()
     assert turns.until("core: build", 10.0, appear=8.0, pause=0.05) and time.monotonic() - began < 2.0
     assert turns.last("core: build").split(",")[4] == "1"
+
+
+def test_a_note_is_read_while_its_run_holds_the_lock(tmp_path):
+    """``--until`` and ``--show`` read it beside the run: one fell over the locked byte behind the note (28 Dec)."""
+    from tools import run_turn
+
+    path = tmp_path / "slot"
+    lock = run_turn._Lock(path)
+    assert lock.take()
+    try:
+        lock.note("lead: window buttons")
+        assert run_turn._note_of(path) == "lead: window buttons"
+        lock.note("x" * (2 * run_turn._LOCKED_BYTE))
+        assert set(run_turn._note_of(path)) == {"x"}
+    finally:
+        lock.drop()
+    assert run_turn._note_of(tmp_path / "gone") == "a run"

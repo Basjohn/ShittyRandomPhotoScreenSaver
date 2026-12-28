@@ -74,10 +74,9 @@ def test_key_and_glyph_one_reset_signal_and_single_persistence_authority():
     assert 'cameraResetRequested()' in qml and 'visualizerCameraResetGlyph' in qml
     assert 'self._visualizer_camera_reset_available' in scene
     assert 'visualizer_camera_reset_requested.emit' in scene
-    assert 'callback=self._reset_quick_visualizer_camera' in manager
-    # The reset stores the home through the live view's one write (behaviour: test_visualizer_view_persist_off_frame_path).
-    assert 'self._write_quick_visualizer_view(mode, {**home, **lens})' in manager
-    assert 'self._quick_scene_view_gesture = None' in manager
+    # What the reset stores and ends: test_visualizer_view_persist_off_frame_path, test_framed_camera_home_round_trip,
+    # test_visualizer_view_keeps_to_its_visualizer.
+    assert '(runtime.view_camera_reset_requested, view.reset)' in manager
 
 
 def test_idle_motion_ten_percent_more_without_changing_surface_phase():
