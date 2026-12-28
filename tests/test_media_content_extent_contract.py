@@ -335,13 +335,13 @@ def test_media_landscape_permission_is_retired_and_custom_artwork_frame_is_freef
     defaults = _text("core/settings/default_settings.py")
     snapshot = json.dumps(build_defaults_snapshot(), indent=2, sort_keys=True)
     quick = _text("rendering/quick/widgets/media.py")
-    settings_ui = _text("ui/tabs/widgets_tab_media.py")
+    settings_ui = _text("core/settings/widget_settings.py")
     qml = _text("rendering/quick/qml/MediaPresentation.qml")
 
     for source in (defaults, snapshot, quick, settings_ui, qml):
         assert "allow_landscape_artwork" not in source
         assert "allowLandscapeArtwork" not in source
-    assert 'QCheckBox("Allow Landscape Artwork")' not in settings_ui
+    assert "Allow Landscape Artwork" not in settings_ui
     assert "customArtworkWidthScale" in qml
     assert "customArtworkHeightScale" in qml
     assert "Image.PreserveAspectCrop" in qml
@@ -387,12 +387,10 @@ def test_media_custom_child_geometry_stays_on_retained_payload_owner_and_narrow_
 
 
 def test_media_custom_settings_lock_matches_child_geometry_authority() -> None:
-    descriptors = _text("rendering/widget_descriptors.py")
-    block = descriptors.split('section_id="media"', 1)[1].split(
-        'section_id="reddit"', 1
-    )[0]
-    assert '"media_artwork_size"' in block
-    assert '"media_playback_progress_height"' in block
+    from rendering.widget_descriptors import get_widget_custom_resize_lock_descriptors
+
+    locked = next(lock for lock in get_widget_custom_resize_lock_descriptors() if lock.section_id == "media")
+    assert {"media_artwork_size", "media_playback_progress_height"} <= set(locked.control_attrs)
 
 
 def test_media_metadata_compaction_preserves_orientation_specific_visual_anchor() -> None:

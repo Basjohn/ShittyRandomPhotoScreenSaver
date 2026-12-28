@@ -6,19 +6,17 @@ a one-attachment owner for the sorted fallback).
 
 The module (``release/native_module``, built on GitHub) is loaded the product's way in one child process per graphics
 API (OpenGL, then Vulkan on the module's own instance and devices with synchronisation validation and its
-shader-access checks), and the Python stages (``SceneTarget``, ``BloomChain``, ``DefocusLayer``) in a child of their
-own (an offscreen OpenGL context). No window is ever visible.
+shader-access checks). No window is ever visible.
 
 Rounds:
   defocus_boundaries  OpenGL boundary-only and timestamp-query comparisons at one and four samples.
-  parity   (each API; and the reference) every case's targets read back (the scene's colour and emission, the
-           transparency target's accumulation and coverage, the near layer's every mip level) and its composited frame.
-           Rule (a): native OpenGL against the Python stages, under the shared pixel tolerance (tools/pixel_tolerance.py,
-           D12): the frame's mask is derived from the reference (its translucent pixels, the pixels its glow, its
-           transparent layers and its defocus composite blended into), a float texture in units of one float16 ulp
-           with every texel in the mask; single-sampled cases gate, multisampled ones are repeat-relative (D8 point 1:
-           the native frame repeats exactly; against Python reported) except the per-sample resolve's band pixels.
-           Rule (b): native Vulkan against native OpenGL, the defocus layer's mips at every level (odd sizes
+  parity   (each API) every case's targets read back (the scene's colour and emission, the
+           transparency target's accumulation and coverage, the near layer's every mip level) and its
+           composited frame. Rule (b): native Vulkan against native OpenGL, under the shared pixel
+           tolerance (tools/pixel_tolerance.py, D12): the frame's mask is the pixels its glow, its
+           transparent layers and its defocus blended into (OpenGL's own, ``frame_mask``), a float texture
+           in units of one float16 ulp with every texel in the mask; single-sampled cases gate,
+           multisampled ones repeat exactly and are reported; the defocus layer's mips at every level (odd sizes
            included). Analytic: coverage stored inverted equals the textbook revealage; two draw orders of the discs
            agree within half-float rounding; light past 1 kept to the tone map; no glow without emission; the
            per-sample resolve against the first-sample control (wrong exactly in the partial-coverage bands).
@@ -49,21 +47,18 @@ Run alone:
   gl_errors (OpenGL) every case without a control, one and four samples, on a debug context: the driver's debug log
            holds no error and no undefined-behaviour message over each case's first frames (N5.2h: Qt 6.12.0 set
            sampler state on the multisampled textures the resolves read, GL_INVALID_ENUM; gl_sampler_state.h).
-  shafts   (each API, and the reference child) N5.5's composite with light shafts (shafts_composite_check.py): the
-           reference's Python frames and the core text's emulation with its controls; each API's frames and the
-           program's description; rule (a) native OpenGL against Python, rule (b) Vulkan against OpenGL.
+  shafts   (each API) N5.5's composite with light shafts (shafts_composite_check.py): each API's frames and
+           the program's description, Vulkan against OpenGL.
   declared_fade (each API) N5.3's overlay composite at "fade": "none" (n53_core_check.py): the declared, plain and
            doubled-fade (control) programs at 1, 2 and 4 samples and fades 1, 0.5, 0, judged analytically.
   depth_clear (each API) N5.3's depth-clear entry (n53_core_check.py): the clear, the frag-depth wipe and the clear
            left out (control) at 1, 2 and 4 samples, the frame and the other target's colour judged by quarters; then
            each form's GPU time at 4K.
-  python_cost, python_defocus_cost (the reference child, OpenGL) the Python stages on the same loads; the Python
-           defocus steps each timed by GL timestamps, and glGenerateTextureMipmap on immutable and mutable storage.
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/post_stage_check.py --module-dir release/native_module --require-validation
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
-  [--apis opengl vulkan] [--rounds parity gate rest steady retire barriers cost python_cost] [--label n34_post_stages]
+  [--apis opengl vulkan] [--rounds parity gate rest steady retire barriers cost] [--label n34_post_stages]
 Evidence: .artifacts/evidence/native_core/n3_4/<date>_<label>/ (summary.json; sheet_<case>.png). Exit 0 for PASS,
 1 for FAIL; the verdict is the last printed line ("N34 VERDICT PASS" or "N34 VERDICT FAIL: ...").
 """
@@ -77,7 +72,7 @@ import sys
 import tempfile
 import time
 import traceback
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -96,28 +91,17 @@ APIS = ("opengl", "vulkan")
 ROUNDS = ("parity", "gate", "rest", "steady", "retire", "barriers", "cost")
 ALONE_ROUNDS = ("defocus_cost", "showcase", "big_frames", "defocus_draws", "defocus_boundaries", "accounting",
                 "gl_errors", "shafts", "declared_fade", "depth_clear")
-#: Rounds the reference child (offscreen OpenGL, Python's renderer) also runs: N5.5's shafts composite
-#: (shafts_composite_check: Python's frames and the core text's emulation, then rules (a) and (b)).
-REFERENCE_ROUNDS = ("parity", "shafts")
 GL_ERROR_FRAMES = 4                # a case's first frame (its textures' first binds), a record after a change, two more
-PYTHON_ROUNDS = ("python_cost", "python_defocus_cost")
 CHILD_TIMEOUT_S = 2400
 MARGIN = stc.MARGIN
-CARD = (640, 384)                  # bucket-aligned: the defocus layer equals Python's exact-size layer (choice H)
-UNALIGNED = (600, 350)             # within one bucket: the near layer's allocation is larger than Python's
+CARD = (640, 384)                  # bucket-aligned
+UNALIGNED = (600, 350)             # within one bucket: the near layer's allocation is larger than the card
 BAND = 0.05                        # the first disc's partial-coverage bands (vUv: about 19 rows each)
 HALF_ULP = stc.HALF_ULP
-# Coverage stored inverted (c' = a + c(1 - a), clear 0) against Python's revealage (r' = r(1 - a), clear 1): each
+# Coverage stored inverted (c' = a + c(1 - a), clear 0) against the textbook revealage (r' = r(1 - a), clear 1): each
 # blend rounds into float16 once, so after three layers the two differ by at most a few ulps of the larger value.
 COVERAGE_ULPS = 3
-# The frame's rules. Rule (a): exact outside the reference's mask (opaque content, bare background); one level on the
-# mask. Rule (b): the same. The measured worsts and their reasons are recorded in the summary (D12).
-FRAME_RULE_A = pt.Tolerance("post stages frame, rule (a)", masked_level=1)
 FRAME_RULE_B = pt.Tolerance("post stages frame, rule (b)", masked_level=1)
-# A float texture's unit is one float16 ulp (``float_units``; ``DEFOCUS_ULPS`` on defocus-blended texels). Rule (a)
-# admits 2 texels a texture at 2 units, isolated or on an edge (measured: 1 texel of the EB scene's colour beside the
-# defocus mask, the inverted coverage's ulp carried through the gather).
-TEXTURE_RULE_A = pt.Tolerance("post stages texture, rule (a)", masked_level=1, tie_pixels=2)
 # Rule (b) admits 36 texels a texture at up to 3 units (the edge class's level), isolated or on an edge: the two
 # backends' fp32 sin() differ in the last bits, and on the Oscilloscope trace's steep edge that is up to 3 float16 ulps
 # of its emission (measured: 17 texels at 2 and 7 at 3 of 827 differing, with the trace's vUv quantised to the pixel
@@ -135,7 +119,6 @@ BARRIER_RECORDS = 30
 CONTROL_RECORDS = 12
 COST_HOSTS = ((2560, 1440), (3840, 2160))
 COST_FRAMES = 240
-PYTHON_COST_FRAMES = 120
 _ALLOWED_ENV: set[str] = set()
 
 # The validation phases whose finding is expected (each control's own): how each is recognised (an id or a text in the
@@ -173,8 +156,6 @@ class Case:
     variant: str = "full"
     controls: tuple[str, ...] = ()
     changes: dict = field(default_factory=dict)
-    reference: str | None = "same"      # "same": the Python stages; "sorted": the sorted packs; None: native only
-    against: str | None = None          # a native-only case's comparison case
     capture: bool = True                # the EB scene's capture step (the cost split's no-capture variants drop it)
 
 
@@ -183,17 +164,16 @@ DARK = {"u_back_emission": 0.0, "u_l1_light": [0.0, 0.0, 0.0, 3.0], "u_l2_light"
 CASES = (
     Case("eb_1x", "eb"),
     Case("eb_4x", "eb", samples=4),
-    Case("eb_reversed_1x", "eb", order=(3, 2, 1), reference=None, against="eb_1x"),
+    Case("eb_reversed_1x", "eb", order=(3, 2, 1)),
     Case("eb_band_4x", "eb", samples=4, band=BAND),
-    Case("eb_band_4x_first_sample", "eb", samples=4, band=BAND, controls=("transparency_first_sample",),
-         reference=None, against="eb_band_4x"),
+    Case("eb_band_4x_first_sample", "eb", samples=4, band=BAND, controls=("transparency_first_sample",)),
     Case("eb_unaligned_1x", "eb", card=UNALIGNED),
-    Case("eb_dark_1x", "eb", changes=DARK, reference=None),
+    Case("eb_dark_1x", "eb", changes=DARK),
     Case("osc_1x", "osc", changes={"u_hdr_exposure": 0.0}),
     Case("tiles_1x", "tiles"),
     Case("tiles_4x", "tiles", samples=4),
     Case("solo_1x", "solo"),
-    Case("solo_fallback_1x", "solo", controls=("blend_formats_missing",), reference="sorted"),
+    Case("solo_fallback_1x", "solo", controls=("blend_formats_missing",)),
 )
 CASE = {c.name: c for c in CASES}
 #: A setting each scene changes to force a record (and back).
@@ -394,10 +374,9 @@ def _layer_geometry(card, values: dict, n: int):
     return inside, visible, guard
 
 
-def coverage_analytic(native: dict, reference: dict | None, values: dict, card) -> dict:
+def coverage_analytic(native: dict, values: dict, card) -> dict:
     """D17 choice B: the stored coverage (c' = a + c(1 - a) from 0) is the textbook revealage's complement
-    (1 - prod(1 - a)) over the visible discs; against Python's own revealage (clear 1, ZERO, ONE_MINUS_SRC_COLOR) when
-    the reference is there. Within ``COVERAGE_ULPS`` float16 ulps of the larger value."""
+    (1 - prod(1 - a)) over the visible discs, within ``COVERAGE_ULPS`` float16 ulps of the larger value."""
     import numpy as np
 
     keep = np.ones(card[::-1], bool)
@@ -414,14 +393,6 @@ def coverage_analytic(native: dict, reference: dict | None, values: dict, card) 
              "pixels_covered": int((expected > 0)[keep].sum()), "past_bound": int((error > bound)[keep].sum()),
              "layers_max": float(expected.max())}
     ok = facts["past_bound"] == 0 and facts["pixels_covered"] > 0
-    if reference is not None and "glass.coverage_textbook" in reference:
-        textbook = stc._content(reference["glass.coverage_textbook"]).astype(np.float64)
-        vs = np.abs(got - textbook)
-        tb = np.maximum(np.abs(got), np.abs(textbook)) * (COVERAGE_ULPS * HALF_ULP) + 1e-6
-        facts["python_revealage"] = {"max_error": float(vs.max()), "past_bound": int((vs > tb).sum()),
-                                     "max_ulps": float((vs / (np.maximum(np.abs(got), np.abs(textbook)) * HALF_ULP
-                                                              + 1e-7)).max())}
-        ok = ok and facts["python_revealage"]["past_bound"] == 0
     return {"pass": bool(ok), "bound_ulps": COVERAGE_ULPS, **facts}
 
 
@@ -441,9 +412,8 @@ def band_masks(card, values: dict, band: float):
     return first, second, guard
 
 
-def per_sample_analytic(native: dict, control: dict, reference: dict | None, values: dict, card) -> dict:
-    """D17 choice C: the per-sample resolve against Python's at the bands' pixels (float16 ulps), and the control
-    (every sample reads sample 0) wrong exactly in the bands: differing from the per-sample frame in them and nowhere
+def per_sample_analytic(native: dict, control: dict, values: dict, card) -> dict:
+    """D17 choice C: the control of the per-sample resolve (every sample reads sample 0) is wrong exactly in the bands: differing from the per-sample frame in them and nowhere
     else."""
     import numpy as np
 
@@ -455,12 +425,6 @@ def per_sample_analytic(native: dict, control: dict, reference: dict | None, val
              "control_wrong_elsewhere": int((wrong & ~(first | second) & guard).sum())}
     ok = facts["band_pixels"] > 0 and facts["control_wrong_in_bands"] == facts["band_pixels"] and \
         facts["control_wrong_elsewhere"] == 0
-    if reference is not None:
-        ref = stc._content(reference["scene.colour"]).astype(np.float64)[..., :3]
-        units = np.abs(colour - ref) / (np.maximum(np.abs(colour), np.abs(ref)) * HALF_ULP + 1e-7)
-        facts["against_python_in_bands_max_ulps"] = float(units.max(axis=2)[bands].max())
-        facts["against_python_in_bands_past_2_ulps"] = int((units.max(axis=2)[bands] > 2.0).sum())
-        ok = ok and facts["against_python_in_bands_past_2_ulps"] == 0
     return {"pass": bool(ok), **facts}
 
 
@@ -498,27 +462,22 @@ def hdr_and_glow_analytic(eb: dict, dark: dict) -> dict:
     return {"pass": bool(ok), **facts}
 
 
-MASKS = ("frame", "frame_mask", "defocus_mask", "glass.coverage_textbook")
+MASKS = ("frame", "frame_mask", "defocus_mask")
 
 
-def _textures_judged(a: dict, b: dict, tolerance, *, skip=MASKS, defocus=None, exclude=None) -> dict:
+def _textures_judged(a: dict, b: dict, tolerance, *, defocus=None) -> dict:
     """Each texture both sets hold, judged; ``defocus`` (content-sized): the defocus-blended texels, judged in units of
-    ``DEFOCUS_ULPS`` on the scene's colour; ``exclude`` (content-sized): texels left out of the verdict (set equal),
-    reported apart."""
+    ``DEFOCUS_ULPS`` on the scene's colour."""
     import numpy as np
 
     out = {}
     for key, entry in a.items():
-        if key in skip or key not in b or key.endswith(("capture_colour", "capture_depth")):
+        if key in MASKS or key not in b or key.endswith(("capture_colour", "capture_depth")):
             continue
         reference = b[key]
         unit = None
         if defocus is not None and key == "scene.colour" and entry["format"] != "rgba8":
             unit = np.where(_allocation_mask(defocus, entry), float(DEFOCUS_ULPS), 1.0)
-        if exclude is not None and key.startswith("scene.") and entry["array"].shape == reference["array"].shape:
-            left = _allocation_mask(exclude, entry)
-            entry = dict(entry, array=np.where(left[..., None] if entry["array"].ndim == 3 else left,
-                                               reference["array"], entry["array"]))
         out[key] = judge_texture(entry, reference, tolerance, unit)
     return out
 
@@ -536,56 +495,9 @@ def _odd_source(frames: dict, key: str) -> bool:
 
 
 def cross_compare(out: Path) -> dict:
-    """Rule (a) (native OpenGL against the Python stages), rule (b) (Vulkan against OpenGL) and the analytic checks
-    on each API's frames."""
-    gl, vk, ref = stc._load(out, "post_opengl"), stc._load(out, "post_vulkan"), stc._load(out, "post_reference")
-    result: dict = {"rule_a": {}, "rule_b": {}, "analytic": {}}
-    # Rule (a).
-    if gl and ref:
-        ok = True
-        for case in CASES:
-            if case.reference is None or case.name not in gl or case.name not in ref:
-                continue
-            native, reference = gl[case.name], ref[case.name]
-            mask = reference["frame_mask"]["array"].astype(bool)
-            defocus = reference["defocus_mask"]["array"].astype(bool) if "defocus_mask" in reference else None
-            # Choice H: at the unaligned card Python's layer is the card's exact size and the core's the bucket's, so
-            # the defocus-blended pixels are reported apart and left out of the verdict.
-            exclude = defocus if case.name == "eb_unaligned_1x" else None
-            native_frame = native["frame"]
-            if exclude is not None:
-                import numpy as np
-
-                native_frame = dict(native_frame, array=np.where(exclude[..., None], reference["frame"]["array"],
-                                                                 native_frame["array"]))
-            frame = judge_frame(native_frame, reference["frame"], mask, FRAME_RULE_A)
-            textures = _textures_judged(native, reference, TEXTURE_RULE_A, skip=MASKS + ("glass.coverage",),
-                                        defocus=defocus, exclude=exclude)
-            judged = {"frame": frame, **textures}
-            if exclude is not None:
-                judged["defocus_reported"] = {"frame": judge_frame(native["frame"], reference["frame"], mask,
-                                                                   FRAME_RULE_A),
-                                              **_textures_judged(native, reference, TEXTURE_RULE_A,
-                                                                 skip=MASKS + ("glass.coverage",), defocus=defocus)}
-                judged["defocus_reported"]["pass"] = True
-            # Gated: single-sampled cases (D8 point 1: multisampled output is repeat-relative, reported here).
-            gated = case.samples == 1
-            case_ok = all(v.get("pass") for v in judged.values()) if gated else True
-            result["rule_a"][case.name] = {"pass": case_ok, "gated": gated, "judged": judged}
-            ok = ok and case_ok
-        result["rule_a"]["pass"] = ok and any(isinstance(v, dict) and v.get("judged") for v in result["rule_a"].values())
-        result["rule_a"]["bounds"] = {"frame": FRAME_RULE_A.bound(), "texture": TEXTURE_RULE_A.bound()}
-    else:
-        result["rule_a"] = {"pass": False, "error": "a frame set is missing"}
-    # Reported, never gated: the native frames against Python's bloom source as the product samples it today (NEAREST,
-    # REPEAT; the side defect the designed reference corrects, _bloom_source_as_designed).
-    product = stc._load(out, "post_reference_product")
-    if gl and product:
-        result["rule_a_product_bloom_source"] = {
-            case: {k: v for k, v in judge_frame(gl[case]["frame"], product[case]["frame"],
-                                                product[case]["frame_mask"]["array"].astype(bool),
-                                                FRAME_RULE_A).items() if k != "reasons"}
-            for case in product if case in gl}
+    """Rule (b) (Vulkan against OpenGL) and the analytic checks on each API's frames."""
+    gl, vk = stc._load(out, "post_opengl"), stc._load(out, "post_vulkan")
+    result: dict = {"rule_b": {}, "analytic": {}}
     # Rule (b).
     if gl and vk:
         ok = True
@@ -593,12 +505,9 @@ def cross_compare(out: Path) -> dict:
             if case.name not in gl or case.name not in vk:
                 continue
             a, b = vk[case.name], gl[case.name]
-            reference = ref.get(case.name if case.reference == "same" else (case.against or ""), {})
-            mask = reference.get("frame_mask", {}).get("array")
-            if mask is None:
-                mask = pt.translucent_by_alpha(b["frame"]["array"], additive=True) | (_rgb(b["frame"]).max(axis=2) > 0)
-            defocus = reference["defocus_mask"]["array"].astype(bool) if "defocus_mask" in reference else None
-            frame = judge_frame(a["frame"], b["frame"], mask.astype(bool), FRAME_RULE_B)
+            mask = b["frame_mask"]["array"].astype(bool)
+            defocus = b["defocus_mask"]["array"].astype(bool) if "defocus_mask" in b else None
+            frame = judge_frame(a["frame"], b["frame"], mask, FRAME_RULE_B)
             textures = _textures_judged(a, b, TEXTURE_RULE_B, defocus=defocus)
             # Choice G: QRhi's generateMips is a linear blit on Vulkan and the driver's own filter on OpenGL; they
             # agree wherever a level halves an even-sized one (the 64 px bucket makes levels 1 to 6 such), while a
@@ -626,14 +535,13 @@ def cross_compare(out: Path) -> dict:
         checks = {}
         try:
             checks["coverage_inverted_is_the_textbook_revealage"] = coverage_analytic(
-                frames["eb_1x"], ref.get("eb_1x") if api == "opengl" else None, eb_values, CARD)
+                frames["eb_1x"], eb_values, CARD)
             checks["two_orders_agree"] = order_analytic(frames["eb_1x"], frames["eb_reversed_1x"])
             checks["hdr_kept_and_no_glow_without_emission"] = hdr_and_glow_analytic(frames["eb_1x"],
                                                                                    frames["eb_dark_1x"])
             band_values = dict(eb_values, u_l1_band=BAND)
             checks["per_sample_resolve"] = per_sample_analytic(
-                frames["eb_band_4x"], frames["eb_band_4x_first_sample"],
-                ref.get("eb_band_4x") if api == "opengl" else None, band_values, CARD)
+                frames["eb_band_4x"], frames["eb_band_4x_first_sample"], band_values, CARD)
         except Exception:
             checks["error"] = {"pass": False, "error": traceback.format_exc()}
         result["analytic"][api] = {"pass": all(v.get("pass") for v in checks.values()), "checks": checks}
@@ -643,6 +551,38 @@ def cross_compare(out: Path) -> dict:
 
 
 # --------------------------------------------------------------------------------------------------- native rounds
+
+def _masks(core, engine, app, host, packs: dict, case: Case, textures: dict) -> dict:
+    """Where the case's frame is blended, from the case itself: its translucent pixels, its transparent layers, and what
+    its glow and its defocus step change (the same case drawn without each), widened by a pixel. Everywhere else the
+    two backends must agree exactly."""
+    import numpy as np
+
+    def widened(changed):
+        return pt._neighbourhood(changed.astype(np.uint8), np.maximum).astype(bool)
+
+    def without(key: str, **drop):
+        plain = run_case(core, engine, app, host, packs, replace(case, **drop))["textures"]
+        there, here = plain[key], textures[key]
+        cut = stc._content if key != "frame" else (lambda entry: entry["array"][..., :3])
+        return widened((cut(there) != cut(here)).any(axis=2))
+
+    colour = "solo.colour" if case.scene == "solo" else "scene.colour"
+    alpha = stc._content(textures[colour])[..., 3]
+    mask = (alpha > 0) & (alpha < (255 if textures[colour]["format"] == "rgba8" else 1.0))
+    for key in ("glass.coverage", "solo_glass.coverage"):
+        if key in textures:
+            mask |= widened(stc._content(textures[key]) > 1.0 / 1024.0)
+    if case.scene != "solo":
+        mask |= without("frame", changes=dict(case.changes, u_bloom_strength=0.0))
+    masks = {}
+    if case.scene == "eb":
+        defocus = without("scene.colour", variant="no_defocus")
+        masks["defocus_mask"] = _entry(defocus.astype(np.uint8), case.card, "mask")
+        mask |= defocus
+    masks["frame_mask"] = _entry(mask.astype(np.uint8), case.card, "mask")
+    return masks
+
 
 def round_parity(core, engine, app, api: str, packs: dict, out: Path) -> dict:
     checks, facts, frames = {}, {}, {}
@@ -663,6 +603,8 @@ def round_parity(core, engine, app, api: str, packs: dict, out: Path) -> dict:
                 checks["solo_fallback_recorded"] = len(facts[case.name]["fallbacks"] or []) == 1
             elif case.scene in ("eb", "solo"):
                 checks[f"{case.name}_admitted"] = not facts[case.name]["fallbacks"]
+            if api == "opengl":        # rule (b) judges Vulkan against it
+                frames[case.name].update(_masks(core, engine, app, host, packs, case, run["textures"]))
     finally:
         host.close()
         host_check._flush_deletes(app)
@@ -976,7 +918,7 @@ def stage_accounting_verdict(actual: dict, baseline: dict, expected: dict) -> di
 
 
 def _stage_accounting_expected(stage: str, state: dict, values: dict, *, vulkan: bool = False) -> dict:
-    from tools.gl_reference.post import BLOOM_LEVELS
+    from rendering.native.mode import BLOOM_LEVELS
 
     expected = dict.fromkeys(ACCOUNTING_KEYS, 0)
     name = "scene" if stage == "bloom" else "near"
@@ -1744,656 +1686,8 @@ def round_showcase(core, engine, app, api: str, packs: dict, out: Path) -> dict:
     return {"pass": True, "receipt": receipt}
 
 
-def python_defocus_steps(core, packs: dict, size, samples: int, frames: int) -> dict:
-    """Python's defocus steps on the EB load, each timed by itself (GL timestamps between them, read once the frame
-    is finished: a counted loop): the near pass (``begin`` to ``end``), the two ``glGenerateTextureMipmap``, the clip,
-    the gather and the sprites (``DefocusLayer.composite``'s own calls, in its order and state)."""
-    import ctypes
-    from types import SimpleNamespace
-
-    from OpenGL import GL as gl
-
-    from tools.gl_reference import defocus as dm
-    from tools.gl_reference.resources import MeshResources
-    from tools.gl_reference.target import SceneTarget
-
-    ps = _ps()
-    w, h = size
-    passes, _targets, values = build(Case("cost", "eb", card=size, samples=samples), packs)
-    values = dict(ps.SETTINGS, **values)
-    radius, highlight = float(values["u_defocus_radius"]), float(values["u_defocus_highlight"])
-    ref = GLReference(core, packs, size)
-    names = ("near_pass", "mips", "clip", "gather", "sprites")
-    times: dict = {n: [] for n in names}
-    with ref.target.current():
-        resources, scene, layer = MeshResources("n34 split"), SceneTarget("n34 split"), dm.DefocusLayer("n34 split")
-        frame = SimpleNamespace(viewport=(0, 0, w, h), logical_size=(w, h),
-                                matrix_values=(2 / w, 0, 0, 0, 0, -2 / h, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1),
-                                quad_vao=ref.target.vao)
-        queries = (ctypes.c_uint * 6)()
-        gl.glGenQueries(6, queries)
-        try:
-            for index in range(frames + 4):
-                gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, ref.target.fbo)
-                scene.begin(frame, samples, (0, 0, w, h), overlay=1.0, emission=True, depth_texture=True, oit=True,
-                            hdr=True)
-                gl.glEnable(gl.GL_DEPTH_TEST)
-                gl.glDepthMask(gl.GL_TRUE)
-                gl.glDisablei(gl.GL_BLEND, 0)
-                gl.glDepthFunc(gl.GL_ALWAYS)
-                with scene.emission_writes():
-                    ref.draw("backdrop", dict(values, u_back_gain=values["u_back_gain"] + 0.001 * (index % 2)))
-                gl.glQueryCounter(int(queries[0]), gl.GL_TIMESTAMP)
-                layer.begin(w, h)
-                ref.draw("near", values)
-                layer.end()
-                gl.glQueryCounter(int(queries[1]), gl.GL_TIMESTAMP)
-                # DefocusLayer.composite's calls, in its order, a timestamp after each step.
-                level, rw, rh = layer._read_size(radius)
-                gl.glGenerateTextureMipmap(layer._colour)
-                gl.glGenerateTextureMipmap(layer._circle)
-                gl.glQueryCounter(int(queries[2]), gl.GL_TIMESTAMP)
-                gl.glDisable(gl.GL_DEPTH_TEST)
-                for unit, texture in ((0, layer._colour), (1, layer._circle)):
-                    gl.glActiveTexture(gl.GL_TEXTURE0 + unit)
-                    gl.glBindTexture(gl.GL_TEXTURE_2D, texture)
-                gl.glBindVertexArray(layer._vao)
-                layer._ensure_below(rw, rh)
-                gl.glBindFramebuffer(gl.GL_DRAW_FRAMEBUFFER, layer._below_fbo)
-                gl.glViewport(0, 0, rw, rh)
-                gl.glDisablei(gl.GL_BLEND, 0)
-                gl.glUseProgram(layer._clip)
-                with layer._blocks.bound(dm._CLIP_BLOCK.pack({"uLevel": level, "uHighlight": highlight,
-                                                              "uMaxRadius": radius})):
-                    gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
-                gl.glQueryCounter(int(queries[3]), gl.GL_TIMESTAMP)
-                gl.glBindFramebuffer(gl.GL_DRAW_FRAMEBUFFER, scene.framebuffer)
-                gl.glViewport(0, 0, w, h)
-                gl.glEnablei(gl.GL_BLEND, 0)
-                gl.glBlendFuncSeparatei(0, gl.GL_ONE, gl.GL_ONE_MINUS_SRC_ALPHA, gl.GL_ONE, gl.GL_ONE_MINUS_SRC_ALPHA)
-                gl.glActiveTexture(gl.GL_TEXTURE2)
-                gl.glBindTexture(gl.GL_TEXTURE_2D, layer._below)
-                gl.glUseProgram(layer._program)
-                with layer._blocks.bound(dm._GATHER_BLOCK.pack({"uMaxRadius": radius})):
-                    gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
-                gl.glQueryCounter(int(queries[4]), gl.GL_TIMESTAMP)
-                gl.glBlendFuncSeparatei(0, gl.GL_ONE, gl.GL_ONE, gl.GL_ZERO, gl.GL_ONE)
-                gl.glUseProgram(layer._sprites)
-                with layer._blocks.bound(dm._SPRITE_BLOCK.pack({"uLevel": level, "uHighlight": highlight,
-                                                                "uMaxRadius": radius,
-                                                                "uSize": (float(layer._size[0]),
-                                                                          float(layer._size[1]))})):
-                    gl.glDrawArraysInstanced(gl.GL_TRIANGLE_STRIP, 0, 4, rw * rh)
-                gl.glQueryCounter(int(queries[5]), gl.GL_TIMESTAMP)
-                gl.glDisablei(gl.GL_BLEND, 0)
-                gl.glActiveTexture(gl.GL_TEXTURE0)
-                scene.end(frame, resources, bloom=float(values["u_bloom_strength"]))
-                stamps = []
-                for q in range(6):
-                    value = (ctypes.c_uint64 * 1)()
-                    gl.glGetQueryObjectui64v(int(queries[q]), gl.GL_QUERY_RESULT, value)
-                    stamps.append(int(value[0]))
-                if index >= 4:
-                    for n, name in enumerate(names):
-                        times[name].append(stamps[n + 1] - stamps[n])
-                for buffer in ref.buffers:
-                    gl.glDeleteBuffers(1, [buffer])
-                ref.buffers = []
-        finally:
-            gl.glDeleteQueries(6, queries)
-            scene.release()
-            layer.release()
-            resources.release_resources()
-            ref.release()
-    ref.target.close()
-    return {name: stc._time_summary(sorted(values_)) for name, values_ in times.items()}
-
-
-def python_mip_storage(core, size, frames: int) -> dict:
-    """``glGenerateTextureMipmap`` on one RGBA16F texture of ``size`` with a full chain, immutable storage
-    (``glTextureStorage2D``, Python's) against mutable (``glTexImage2D`` per level), each timed alone (TIME_ELAPSED,
-    read every frame)."""
-    import ctypes
-
-    from OpenGL import GL as gl
-
-    from tools.labs.render_target import OffscreenRenderTarget
-
-    target = OffscreenRenderTarget(64, 64, label="n34-mips")
-    out = {}
-    with target.current():
-        query = (ctypes.c_uint * 1)()
-        gl.glGenQueries(1, query)
-        for label in ("immutable", "mutable"):
-            name = (ctypes.c_uint * 1)()
-            gl.glCreateTextures(gl.GL_TEXTURE_2D, 1, name)
-            texture = int(name[0])
-            levels = max(size).bit_length()
-            if label == "immutable":
-                gl.glTextureStorage2D(texture, levels, gl.GL_RGBA16F, size[0], size[1])
-            else:
-                gl.glBindTexture(gl.GL_TEXTURE_2D, texture)
-                for level in range(levels):
-                    gl.glTexImage2D(gl.GL_TEXTURE_2D, level, gl.GL_RGBA16F, max(1, size[0] >> level),
-                                    max(1, size[1] >> level), 0, gl.GL_RGBA, gl.GL_HALF_FLOAT, None)
-                gl.glTextureParameteri(texture, gl.GL_TEXTURE_MAX_LEVEL, levels - 1)
-                gl.glBindTexture(gl.GL_TEXTURE_2D, 0)
-            gl.glClearTexImage(texture, 0, gl.GL_RGBA, gl.GL_FLOAT, (ctypes.c_float * 4)(0.3, 0.2, 0.1, 1.0))
-            times = []
-            for index in range(frames + 4):
-                gl.glBeginQuery(gl.GL_TIME_ELAPSED, int(query[0]))
-                gl.glGenerateTextureMipmap(texture)
-                gl.glEndQuery(gl.GL_TIME_ELAPSED)
-                value = (ctypes.c_uint64 * 1)()
-                gl.glGetQueryObjectui64v(int(query[0]), gl.GL_QUERY_RESULT, value)
-                if index >= 4:
-                    times.append(int(value[0]))
-            gl.glDeleteTextures([texture])
-            out[label] = stc._time_summary(sorted(times))
-        gl.glDeleteQueries(1, query)
-    target.close()
-    return out
-
-
-def round_python_defocus_cost(core, packs: dict) -> dict:
-    size = COST_HOSTS[-1]
-    from rendering.native.scene_targets import bucket_pixels
-
-    allocation = (bucket_pixels(size[0]), bucket_pixels(size[1]))
-    facts = {f"x{n}": python_defocus_steps(core, packs, size, n, PYTHON_COST_FRAMES) for n in (1, 4)}
-    facts["generate_mips_storage"] = {"card": python_mip_storage(core, size, PYTHON_COST_FRAMES),
-                                      "allocation": python_mip_storage(core, allocation, PYTHON_COST_FRAMES)}
-    return {"pass": True, "facts": facts}
-
-
-# --------------------------------------------------------------------------------------------------- the reference
-
-REFERENCE_VERTEX = stc.REFERENCE_VERTEX
-
-
-class GLReference:
-    """The harness fragments in the reference's own context, each pass's block packed by the module."""
-
-    def __init__(self, core, packs: dict, size) -> None:
-        from tools.labs.render_target import OffscreenRenderTarget
-
-        self.core, self.packs = core, packs
-        self.target = OffscreenRenderTarget(int(size[0]), int(size[1]), label="n34-reference")
-        self.programs: dict = {}
-        self.buffers: list[int] = []
-
-    def program(self, name: str) -> int:
-        from tools.gl_reference.gl_resources import compile_program
-
-        if name not in self.programs:
-            self.programs[name] = compile_program(REFERENCE_VERTEX, _ps().texts()[name], label=f"n34 {name}")
-        return self.programs[name]
-
-    def draw(self, name: str, values: dict) -> None:
-        import ctypes
-
-        from OpenGL import GL as gl
-
-        ps = _ps()
-        data, _facts = self.core.program_block_pack(self.packs[name], ps.BLOCKS[name], ps.members(name, values))
-        buffer = (ctypes.c_uint * 1)()
-        gl.glCreateBuffers(1, buffer)
-        gl.glNamedBufferData(int(buffer[0]), len(data), data, gl.GL_STATIC_DRAW)
-        self.buffers.append(int(buffer[0]))
-        gl.glUseProgram(self.program(name))
-        gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, 18, int(buffer[0]))
-        gl.glBindVertexArray(self.target.vao)
-        gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
-
-    def release(self) -> None:
-        from OpenGL import GL as gl
-
-        from tools.gl_reference.gl_resources import delete_program
-
-        for buffer in self.buffers:
-            gl.glDeleteBuffers(1, [buffer])
-        for program in self.programs.values():
-            delete_program(program)
-        self.buffers, self.programs = [], {}
-
-
-def _read(texture: int, w: int, h: int, fmt: str, level: int = 0, content=None) -> dict:
-    """A texture's level read back as the core reads its own (rows flipped to the image's top first)."""
-    import numpy as np
-    from OpenGL import GL as gl
-
-    if fmt == "rgba8":
-        array = np.empty((h, w, 4), np.uint8)
-        gl.glGetTextureImage(texture, level, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE, array.nbytes, array)
-    elif fmt == "rgba16f":
-        array = np.empty((h, w, 4), np.float16)
-        gl.glGetTextureImage(texture, level, gl.GL_RGBA, gl.GL_HALF_FLOAT, array.nbytes, array)
-    elif fmt == "r16f":
-        array = np.empty((h, w), np.float16)
-        gl.glGetTextureImage(texture, level, gl.GL_RED, gl.GL_HALF_FLOAT, array.nbytes, array)
-    else:
-        array = np.empty((h, w), np.float32)
-        gl.glGetTextureImage(texture, level, gl.GL_RED, gl.GL_FLOAT, array.nbytes, array)
-    return {"array": array[::-1].copy(), "content": tuple(content or (w, h)), "size": (w, h), "format": fmt,
-            "samples": 1}
-
-
-def _resolved(fbo: int, attachment: int, w: int, h: int, fmt: str, content) -> dict:
-    """A multisampled attachment averaged (a resolve blit, as QRhi's OpenGL resolve) and read."""
-    import ctypes
-
-    from OpenGL import GL as gl
-
-    internal = {"rgba8": gl.GL_RGBA8, "rgba16f": gl.GL_RGBA16F, "r16f": gl.GL_R16F}[fmt]
-    names = (ctypes.c_uint * 1)()
-    gl.glCreateTextures(gl.GL_TEXTURE_2D, 1, names)
-    texture = int(names[0])
-    gl.glTextureStorage2D(texture, 1, internal, w, h)
-    gl.glCreateFramebuffers(1, names)
-    resolve = int(names[0])
-    gl.glNamedFramebufferTexture(resolve, gl.GL_COLOR_ATTACHMENT0, texture, 0)
-    gl.glNamedFramebufferReadBuffer(fbo, gl.GL_COLOR_ATTACHMENT0 + attachment)
-    gl.glBlitNamedFramebuffer(fbo, resolve, 0, 0, w, h, 0, 0, w, h, gl.GL_COLOR_BUFFER_BIT, gl.GL_NEAREST)
-    gl.glNamedFramebufferReadBuffer(fbo, gl.GL_COLOR_ATTACHMENT0)
-    gl.glFinish()
-    entry = _read(texture, w, h, fmt, content=content)
-    gl.glDeleteFramebuffers(1, [resolve])
-    gl.glDeleteTextures([texture])
-    return entry
-
-
-def _scene_read(scene, key: str, attachment: int, fmt: str, content) -> dict:
-    w, h = scene._key[0], scene._key[1]
-    if scene._samples > 1:
-        fbo = scene._names["oit_fbo"] if key.startswith("oit_") else scene._names["fbo"]
-        return _resolved(fbo, attachment, w, h, fmt, content)
-    return _read(scene._names[key], w, h, fmt, content=content)
-
-
-def _frame_read(ref: GLReference, card) -> dict:
-    import numpy as np
-    from OpenGL import GL as gl
-
-    w, h = card
-    gl.glBindFramebuffer(gl.GL_READ_FRAMEBUFFER, ref.target.fbo)
-    raw = gl.glReadPixels(0, 0, w, h, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE)
-    array = np.frombuffer(raw, np.uint8).reshape(h, w, 4)[::-1].copy()
-    return _entry(array, card)
-
-
-def _glow_mask(scene, strength: float, card):
-    """The pixels the reference's glow adds to (its half-size level 0 read where each pixel samples it, widened by a
-    texel: the dither floor's pixels and their neighbours)."""
-    import numpy as np
-
-    from rendering.gl_programs.scene3d import SCENE_DITHER_STEP
-
-    texture, _fbo, gw, gh = scene._bloom._levels[0]
-    glow = _read(texture, gw, gh, "rgba16f")["array"].astype(np.float64)[..., :3].max(axis=2) * strength
-    lit = glow >= SCENE_DITHER_STEP / 8.0
-    lit = pt._neighbourhood(lit.astype(np.uint8), np.maximum).astype(bool)
-    full = np.repeat(np.repeat(lit, 2, axis=0), 2, axis=1)
-    # Top-first rows of the half-size texture over the allocation; the content is the allocation's bottom-left in GL
-    # (its last rows top first).
-    rows = full.shape[0]
-    return full[rows - card[1]:, :card[0]]
-
-
-def _bloom_source_as_designed(scene) -> None:
-    """The bloom chain's source sampled as its own levels are (LINEAR, CLAMP_TO_EDGE), where ``SceneTarget`` leaves
-    the scene's colour, emission and their resolves at ``_allocate_plain_texture``'s NEAREST and GL's default REPEAT
-    (target.py:1167-1173): the 13-tap filter is designed for bilinear taps, and REPEAT carries light from the opposite
-    edge. The core's chain samples its source LINEAR and CLAMP_TO_EDGE (post_stages.cpp)."""
-    from OpenGL import GL as gl
-
-    for key in ("colour", "emission", "resolve_texture", "emission_resolve"):
-        texture = scene._names.get(key)
-        if not texture or (key in ("colour", "emission") and scene._samples > 1):
-            continue
-        for parameter in (gl.GL_TEXTURE_MIN_FILTER, gl.GL_TEXTURE_MAG_FILTER):
-            gl.glTextureParameteri(texture, parameter, gl.GL_LINEAR)
-        for wrap in (gl.GL_TEXTURE_WRAP_S, gl.GL_TEXTURE_WRAP_T):
-            gl.glTextureParameteri(texture, wrap, gl.GL_CLAMP_TO_EDGE)
-
-
-def _prepare_resolves(scene) -> None:
-    """A multisampled scene's resolve textures exist before ``end`` (so their sampling state can be set)."""
-    if scene._samples > 1:
-        if scene._names["emission"] and not scene._names["emission_resolve"]:
-            scene._allocate_emission_resolve()
-        if not scene._names["emission"] and not scene._names["resolve_texture"]:
-            scene._allocate_resolve()
-
-
-def _end_with_bloom(scene, frame, resources, values: dict, bloom_source: str) -> None:
-    _prepare_resolves(scene)
-    if bloom_source == "designed":
-        _bloom_source_as_designed(scene)
-    scene.end(frame, resources, bloom=float(values["u_bloom_strength"]))
-
-
-#: How the reference's bloom source is sampled: "designed" (LINEAR, CLAMP_TO_EDGE, as the core's) or "product"
-#: (Python's NEAREST and REPEAT as drawn today).
-BLOOM_SOURCES = ("designed", "product")
-
-
-def reference_case(core, packs: dict, case: Case, bloom_source: str = "designed") -> dict:
-    """The Python stages drawing ``case``: textures, frame and the frame's explained mask."""
-    import numpy as np
-    from types import SimpleNamespace
-
-    from OpenGL import GL as gl
-
-    from tools.gl_reference.defocus import DefocusLayer
-    from tools.gl_reference.resources import MeshResources
-    from tools.gl_reference.target import SceneTarget
-
-    ps = _ps()
-    w, h = case.card
-    passes, _targets, values = build(case, packs)
-    values = dict(ps.SETTINGS, **values)
-    ref = GLReference(core, packs, case.card)
-    out: dict = {}
-    with ref.target.current():
-        resources, scene, layer = MeshResources("n34 reference"), SceneTarget("n34 reference"), DefocusLayer("n34")
-        frame = SimpleNamespace(viewport=(0, 0, w, h), logical_size=(w, h),
-                                matrix_values=(2 / w, 0, 0, 0, 0, -2 / h, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1),
-                                quad_vao=ref.target.vao)
-        gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, ref.target.fbo)
-        gl.glViewport(0, 0, w, h)
-        gl.glClearColor(0.0, 0.0, 0.0, 0.0)
-        gl.glClearDepth(1.0)
-        gl.glDepthMask(gl.GL_TRUE)
-        gl.glClear(gl.GL_COLOR_BUFFER_BIT | gl.GL_DEPTH_BUFFER_BIT)
-        gl.glDisable(gl.GL_BLEND)
-        gl.glDisable(gl.GL_DEPTH_TEST)
-        mask = np.zeros((h, w), bool)
-        rect = (0, 0, w, h)
-        try:
-            if case.scene == "eb":
-                scene.begin(frame, case.samples, rect, overlay=1.0, emission=True, depth_texture=True, oit=True,
-                            hdr=True)
-                scene._exposure = max(float(values["u_hdr_exposure"]), 1e-3)
-                gl.glEnable(gl.GL_DEPTH_TEST)
-                gl.glDepthMask(gl.GL_TRUE)
-                gl.glDisablei(gl.GL_BLEND, 0)
-                gl.glDepthFunc(gl.GL_ALWAYS)
-                with scene.emission_writes():
-                    ref.draw("backdrop", values)
-                scene.background(frame, resources)
-                gl.glDepthFunc(gl.GL_LESS)
-                with scene.transparent_writes(frame, resources):
-                    for n in case.order:
-                        ref.draw(f"eb_layer{n}", values)
-                content = (w, h)
-                before = _scene_read(scene, "colour", 0, "rgba16f", content)
-                layer.begin(w, h)
-                ref.draw("near", values)
-                layer.end()
-                layer.composite(float(values["u_defocus_radius"]), float(values["u_defocus_highlight"]))
-                gl.glFinish()
-                out["scene.colour"] = _scene_read(scene, "colour", 0, "rgba16f", content)
-                out["scene.emission"] = _scene_read(scene, "emission", 1, "rgba16f", content)
-                spread = np.abs(stc._content(out["scene.colour"]).astype(np.float64)
-                                - stc._content(before).astype(np.float64)).max(axis=2) > 0
-                spread = pt._neighbourhood(spread.astype(np.uint8), np.maximum).astype(bool)
-                mask |= spread
-                out["defocus_mask"] = _entry(spread.astype(np.uint8), case.card, "mask")
-                if case.samples == 1:
-                    aw, ah = scene._key[0], scene._key[1]
-                    out["glass.accum"] = _read(scene._names["oit_accum"], aw, ah, "rgba16f", content=content)
-                    reveal = _read(scene._names["oit_reveal"], aw, ah, "r16f", content=content)
-                    textbook = 1.0 - reveal["array"].astype(np.float64)
-                    out["glass.coverage_textbook"] = dict(reveal, array=textbook.astype(np.float32), format="r32f")
-                    covered = stc._content(dict(reveal, array=textbook)) > 1.0 / 1024.0
-                else:
-                    reveal = _resolved(scene._names["oit_fbo"], 1, scene._key[0], scene._key[1], "r16f", content)
-                    covered = stc._content(reveal).astype(np.float64) < 1.0 - 1.0 / 1024.0
-                mask |= pt._neighbourhood(covered.astype(np.uint8), np.maximum).astype(bool)
-                if case.card == CARD:
-                    lw, lh = layer._size
-                    level, size = 0, (lw, lh)
-                    while True:
-                        suffix = f"@{level}" if level else ""
-                        out[f"near.colour{suffix}"] = _read(layer._colour, size[0], size[1], "rgba16f", level)
-                        out[f"near.circle{suffix}"] = _read(layer._circle, size[0], size[1], "rgba16f", level)
-                        if size == (1, 1):
-                            break
-                        level, size = level + 1, (max(1, size[0] // 2), max(1, size[1] // 2))
-                _end_with_bloom(scene, frame, resources, values, bloom_source)
-                mask |= _glow_mask(scene, float(values["u_bloom_strength"]), case.card)
-            elif case.scene == "osc":
-                scene.begin(frame, 1, rect, overlay=1.0, emission=True)
-                with scene.emission_writes():
-                    for i in (0, 1):
-                        gl.glEnablei(gl.GL_BLEND, i)
-                        gl.glBlendEquationSeparatei(i, gl.GL_MAX, gl.GL_MAX)
-                        gl.glBlendFuncSeparatei(i, gl.GL_ONE, gl.GL_ONE, gl.GL_ONE, gl.GL_ONE)
-                    for n in ps.TRACES:
-                        ref.draw(f"trace{n}", values)
-                    for i in (0, 1):
-                        gl.glBlendEquationSeparatei(i, gl.GL_FUNC_ADD, gl.GL_FUNC_ADD)
-                        gl.glDisablei(gl.GL_BLEND, i)
-                gl.glFinish()
-                out["scene.colour"] = _scene_read(scene, "colour", 0, "rgba8", (w, h))
-                out["scene.emission"] = _scene_read(scene, "emission", 1, "rgba16f", (w, h))
-                _end_with_bloom(scene, frame, resources, values, bloom_source)
-                mask |= _glow_mask(scene, float(values["u_bloom_strength"]), case.card)
-            elif case.scene == "tiles":
-                scene.begin(frame, case.samples, rect)
-                ref.draw("tiles", values)
-                gl.glFinish()
-                out["scene.colour"] = _scene_read(scene, "colour", 0, "rgba8", (w, h))
-                _end_with_bloom(scene, frame, resources, values, bloom_source)
-                mask |= _glow_mask(scene, float(values["u_bloom_strength"]), case.card)
-            elif case.scene == "solo" and case.reference == "same":
-                scene.begin(frame, case.samples, rect, overlay=1.0, oit=True)
-                gl.glEnable(gl.GL_DEPTH_TEST)
-                gl.glDepthMask(gl.GL_TRUE)
-                gl.glDepthFunc(gl.GL_ALWAYS)
-                ref.draw("solo_back", values)
-                gl.glDepthFunc(gl.GL_LESS)
-                with scene.transparent_writes(frame, resources):
-                    for n in ps.LAYERS:
-                        ref.draw(f"solo_layer{n}", values)
-                gl.glFinish()
-                out["solo.colour"] = _scene_read(scene, "colour", 0, "rgba8", (w, h))
-                aw, ah = scene._key[0], scene._key[1]
-                out["solo_glass.accum"] = _read(scene._names["oit_accum"], aw, ah, "rgba16f", content=(w, h))
-                reveal = _read(scene._names["oit_reveal"], aw, ah, "r16f", content=(w, h))
-                covered = stc._content(reveal).astype(np.float64) < 1.0 - 1.0 / 1024.0
-                mask |= pt._neighbourhood(covered.astype(np.uint8), np.maximum).astype(bool)
-                gl.glDisable(gl.GL_DEPTH_TEST)
-                # The plain overlay writes straight colour for the caller's alpha blend (Quick's; the core's surface
-                # pass: "alpha"), so the target holds it premultiplied as the core's surface does.
-                gl.glEnable(gl.GL_BLEND)
-                gl.glBlendEquation(gl.GL_FUNC_ADD)
-                gl.glBlendFuncSeparate(gl.GL_SRC_ALPHA, gl.GL_ONE_MINUS_SRC_ALPHA, gl.GL_ONE, gl.GL_ONE_MINUS_SRC_ALPHA)
-                scene.end(frame, resources)
-                gl.glDisable(gl.GL_BLEND)
-            else:
-                # The sorted fallback: the owner's pass, then each disc's sorted pack premultiplied over, in order,
-                # depth tested and not written, into an RGBA8 colour and a depth at the bucketed allocation.
-                out.update(_sorted_reference(ref, values, case.card))
-            gl.glFinish()
-            frame_entry = _frame_read(ref, case.card)
-            out["frame"] = frame_entry
-            mask |= pt.translucent_by_alpha(frame_entry["array"])
-            out["frame_mask"] = _entry(mask.astype(np.uint8), case.card, "mask")
-        finally:
-            scene.release()
-            layer.release()
-            resources.release_resources()
-            ref.release()
-    ref.target.close()
-    return out
-
-
-def _sorted_reference(ref: GLReference, values: dict, card) -> dict:
-    import ctypes
-
-    from OpenGL import GL as gl
-
-    from rendering.native.scene_targets import bucket_pixels
-
-    ps = _ps()
-    aw, ah = bucket_pixels(card[0]), bucket_pixels(card[1])
-    names = (ctypes.c_uint * 2)()
-    gl.glCreateTextures(gl.GL_TEXTURE_2D, 2, names)
-    colour, depth = int(names[0]), int(names[1])
-    gl.glTextureStorage2D(colour, 1, gl.GL_RGBA8, aw, ah)
-    gl.glTextureStorage2D(depth, 1, gl.GL_DEPTH_COMPONENT32F, aw, ah)
-    fbo = (ctypes.c_uint * 1)()
-    gl.glCreateFramebuffers(1, fbo)
-    fbo = int(fbo[0])
-    gl.glNamedFramebufferTexture(fbo, gl.GL_COLOR_ATTACHMENT0, colour, 0)
-    gl.glNamedFramebufferTexture(fbo, gl.GL_DEPTH_ATTACHMENT, depth, 0)
-    gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, fbo)
-    gl.glViewport(0, 0, aw, ah)
-    gl.glClearColor(0.0, 0.0, 0.0, 0.0)
-    gl.glClearDepth(1.0)
-    gl.glDepthMask(gl.GL_TRUE)
-    gl.glClear(gl.GL_COLOR_BUFFER_BIT | gl.GL_DEPTH_BUFFER_BIT)
-    gl.glViewport(0, 0, card[0], card[1])
-    gl.glEnable(gl.GL_DEPTH_TEST)
-    gl.glDepthFunc(gl.GL_ALWAYS)
-    gl.glDisable(gl.GL_BLEND)
-    ref.draw("solo_back", values)
-    gl.glDepthFunc(gl.GL_LESS)
-    gl.glDepthMask(gl.GL_FALSE)
-    gl.glEnable(gl.GL_BLEND)
-    gl.glBlendEquation(gl.GL_FUNC_ADD)
-    gl.glBlendFuncSeparate(gl.GL_ONE, gl.GL_ONE_MINUS_SRC_ALPHA, gl.GL_ONE, gl.GL_ONE_MINUS_SRC_ALPHA)
-    for n in ps.LAYERS:
-        ref.draw(f"solo_layer{n}_sorted", values)
-    gl.glDisable(gl.GL_BLEND)
-    gl.glDisable(gl.GL_DEPTH_TEST)
-    gl.glDepthMask(gl.GL_TRUE)
-    gl.glFinish()
-    out = {"solo.colour": _read(colour, aw, ah, "rgba8", content=card)}
-    # The frame: the plain overlay composite of that colour (straight times the fade, over the cleared target).
-    gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, ref.target.fbo)
-    gl.glViewport(0, 0, card[0], card[1])
-    gl.glBlitNamedFramebuffer(fbo, ref.target.fbo, 0, 0, card[0], card[1], 0, 0, card[0], card[1],
-                              gl.GL_COLOR_BUFFER_BIT, gl.GL_NEAREST)
-    gl.glDeleteFramebuffers(1, [fbo])
-    gl.glDeleteTextures([colour, depth])
-    return out
-
-
-def round_reference(core, packs: dict, out: Path) -> dict:
-    errors = {}
-    for source in BLOOM_SOURCES:
-        frames = {}
-        for case in CASES:
-            if case.reference is None or (source == "product" and case.scene not in ("eb", "osc", "tiles")):
-                continue
-            try:
-                frames[case.name] = reference_case(core, packs, case, source)
-            except Exception:
-                errors[f"{case.name} ({source})"] = traceback.format_exc()
-        name = "post_reference" if source == "designed" else "post_reference_product"
-        stc._save(out, name, frames)
-        if source == "designed":
-            _sheets(out, "reference", frames)
-    return {"pass": not errors, "errors": errors}
-
-
-def python_cost(core, packs: dict, size, samples: int, variant: str, frames: int) -> dict:
-    """The Python stages' GPU time on the EB load (``variant`` leaves stages out as the native cost round does), GL
-    TIME_ELAPSED around the whole scope, one query a frame (read before the next: a counted loop, no sleep)."""
-    import ctypes
-    from types import SimpleNamespace
-
-    from OpenGL import GL as gl
-
-    from tools.gl_reference.defocus import DefocusLayer
-    from tools.gl_reference.resources import MeshResources
-    from tools.gl_reference.target import SceneTarget
-
-    ps = _ps()
-    w, h = size
-    case = Case("cost", "eb", card=size, samples=samples, variant=variant)
-    passes, _targets, values = build(case, packs)
-    values = dict(ps.SETTINGS, **values)
-    transparency = variant in ("full", "no_bloom", "no_defocus")
-    bloom = variant in ("full", "no_transparency", "no_defocus")
-    defocus = variant in ("full", "no_transparency", "no_bloom")
-    ref = GLReference(core, packs, size)
-    times: list[int] = []
-    with ref.target.current():
-        resources, scene, layer = MeshResources("n34 cost"), SceneTarget("n34 cost"), DefocusLayer("n34 cost")
-        frame = SimpleNamespace(viewport=(0, 0, w, h), logical_size=(w, h),
-                                matrix_values=(2 / w, 0, 0, 0, 0, -2 / h, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1),
-                                quad_vao=ref.target.vao)
-        query = (ctypes.c_uint * 1)()
-        gl.glGenQueries(1, query)
-        try:
-            for index in range(frames + 4):
-                gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, ref.target.fbo)
-                gl.glBeginQuery(gl.GL_TIME_ELAPSED, int(query[0]))
-                scene.begin(frame, samples, (0, 0, w, h), overlay=1.0, emission=bloom, depth_texture=True,
-                            oit=transparency, hdr=bloom)
-                scene._exposure = 1.0 if bloom else 0.0
-                gl.glEnable(gl.GL_DEPTH_TEST)
-                gl.glDepthMask(gl.GL_TRUE)
-                gl.glDisablei(gl.GL_BLEND, 0)
-                gl.glDepthFunc(gl.GL_ALWAYS)
-                with scene.emission_writes():
-                    ref.draw("backdrop", dict(values, u_back_gain=values["u_back_gain"] + 0.001 * (index % 2)))
-                scene.background(frame, resources)
-                gl.glDepthFunc(gl.GL_LESS)
-                if transparency:
-                    with scene.transparent_writes(frame, resources):
-                        for n in ps.LAYERS:
-                            ref.draw(f"eb_layer{n}", values)
-                if defocus:
-                    layer.begin(w, h)
-                    ref.draw("near", values)
-                    layer.end()
-                    layer.composite(float(values["u_defocus_radius"]), float(values["u_defocus_highlight"]))
-                gl.glDisable(gl.GL_DEPTH_TEST)
-                scene.end(frame, resources, bloom=float(values["u_bloom_strength"]) if bloom else 0.0)
-                gl.glEndQuery(gl.GL_TIME_ELAPSED)
-                value = (ctypes.c_uint64 * 1)()
-                gl.glGetQueryObjectui64v(int(query[0]), gl.GL_QUERY_RESULT, value)
-                if index >= 4:
-                    times.append(int(value[0]))
-                for buffer in ref.buffers:
-                    gl.glDeleteBuffers(1, [buffer])
-                ref.buffers = []
-        finally:
-            gl.glDeleteQueries(1, query)
-            scene.release()
-            layer.release()
-            resources.release_resources()
-            ref.release()
-    ref.target.close()
-    times.sort()
-    return stc._time_summary(times)
-
-
-def round_python_cost(core, packs: dict) -> dict:
-    ps = _ps()
-    facts = {}
-    for size in COST_HOSTS:
-        label = f"{size[0]}x{size[1]}"
-        facts[label] = {}
-        for samples in (1, 4):
-            timings = {v: python_cost(core, packs, size, samples, v, PYTHON_COST_FRAMES) for v in ps.EB_VARIANTS}
-            stages = {}
-            for variant, stage in (("no_transparency", "transparency"), ("no_bloom", "bloom_and_glow_composite"),
-                                   ("no_defocus", "defocus")):
-                a, b = timings["full"]["median_ms"], timings[variant]["median_ms"]
-                stages[stage] = {"median_ms": None if a is None or b is None else round(a - b, 4)}
-            facts[label][f"x{samples}"] = {"timings": timings, "stages": stages}
-    return {"pass": True, "facts": facts}
-
-
-# --------------------------------------------------------------------------------------------------- the sheets
-
 def _sheets(out: Path, api: str, frames: dict) -> None:
-    """One look sheet per API: each case's frame (and the reference's mask), 320 px wide."""
+    """One look sheet per API: each case's frame (and its mask), 320 px wide."""
     import numpy as np
     from PIL import Image
 
@@ -2423,11 +1717,11 @@ def child(args) -> dict:
     root = host_check._root(args.repo)
     out = Path(args.out_dir)
     record: dict = {"api": args.api, "rounds": list(args.rounds), "module_loaded": False, "instance_created": False}
-    if args.api in ("opengl", "reference"):
+    if args.api == "opengl":
         from rendering.quick.bootstrap import configure_quick_graphics
 
         configure_quick_graphics(backend="opengl", reason="post-stage-check")
-        if args.api == "opengl" and "gl_errors" in args.rounds:
+        if "gl_errors" in args.rounds:
             from PySide6.QtGui import QSurfaceFormat
 
             debug = QSurfaceFormat.defaultFormat()     # the round's driver message log (QRhi takes the default)
@@ -2477,49 +1771,30 @@ def child(args) -> dict:
         if set(n53.ROUNDS) & set(args.rounds):
             packs.update(n53.bake(Path(scratch)))
         try:
-            if args.api == "reference":
-                if "parity" in args.rounds:
-                    try:
-                        record["reference"] = round_reference(core, packs, out)
-                    except Exception:
-                        record["reference"] = {"pass": False, "error": traceback.format_exc()}
-                if "shafts" in args.rounds:
-                    try:
-                        record["shafts_reference"] = sc.round_reference(out)
-                    except Exception:
-                        record["shafts_reference"] = {"pass": False, "error": traceback.format_exc()}
-                for name, run in (("python_cost", round_python_cost), ("python_defocus_cost", round_python_defocus_cost)):
-                    if name in args.rounds:
-                        try:
-                            record[name] = run(core, packs)
-                        except Exception:
-                            record[name] = {"pass": False, "error": traceback.format_exc()}
-                record["rounds"] = [r for r in ("reference", "shafts_reference", *PYTHON_ROUNDS) if r in record]
-            else:
-                rounds = {"parity": lambda: round_parity(core, engine, app, args.api, packs, out),
-                          "gate": lambda: round_gate(core, engine, app, args.api, packs),
-                          "rest": lambda: round_rest(core, engine, app, args.api, packs),
-                          "steady": lambda: round_steady(core, engine, app, args.api, packs),
-                          "retire": lambda: round_retire(core, engine, app, args.api, packs),
-                          "accounting": lambda: round_accounting(core, engine, app, args.api, packs),
-                          "barriers": lambda: round_barriers(core, engine, app, args.api, packs),
-                          "cost": lambda: round_cost(core, engine, app, args.api, packs),
-                          "defocus_cost": lambda: round_defocus_cost(core, engine, app, args.api, packs),
-                          "showcase": lambda: round_showcase(core, engine, app, args.api, packs, out),
-                          "big_frames": lambda: round_big_frames(core, engine, app, args.api, packs, out),
-                          "defocus_draws": lambda: round_defocus_draws(core, engine, app, args.api, packs),
-                          "defocus_boundaries": lambda: round_defocus_boundaries(core, engine, app, args.api, packs),
-                          "gl_errors": lambda: round_gl_errors(core, engine, app, args.api, packs),
-                          "shafts": lambda: sc.round_native(core, engine, app, args.api, packs, out),
-                          "declared_fade": lambda: n53.round_declared_fade(core, engine, app, args.api, packs),
-                          "depth_clear": lambda: n53.round_depth_clear(core, engine, app, args.api, packs)}
-                for name in args.rounds:
-                    if vulkan:
-                        core.set_vulkan_phase(f"n34 {name}")
-                    try:
-                        record[name] = rounds[name]()
-                    except Exception:
-                        record[name] = {"pass": False, "error": traceback.format_exc()}
+            rounds = {"parity": lambda: round_parity(core, engine, app, args.api, packs, out),
+                      "gate": lambda: round_gate(core, engine, app, args.api, packs),
+                      "rest": lambda: round_rest(core, engine, app, args.api, packs),
+                      "steady": lambda: round_steady(core, engine, app, args.api, packs),
+                      "retire": lambda: round_retire(core, engine, app, args.api, packs),
+                      "accounting": lambda: round_accounting(core, engine, app, args.api, packs),
+                      "barriers": lambda: round_barriers(core, engine, app, args.api, packs),
+                      "cost": lambda: round_cost(core, engine, app, args.api, packs),
+                      "defocus_cost": lambda: round_defocus_cost(core, engine, app, args.api, packs),
+                      "showcase": lambda: round_showcase(core, engine, app, args.api, packs, out),
+                      "big_frames": lambda: round_big_frames(core, engine, app, args.api, packs, out),
+                      "defocus_draws": lambda: round_defocus_draws(core, engine, app, args.api, packs),
+                      "defocus_boundaries": lambda: round_defocus_boundaries(core, engine, app, args.api, packs),
+                      "gl_errors": lambda: round_gl_errors(core, engine, app, args.api, packs),
+                      "shafts": lambda: sc.round_native(core, engine, app, args.api, packs, out),
+                      "declared_fade": lambda: n53.round_declared_fade(core, engine, app, args.api, packs),
+                      "depth_clear": lambda: n53.round_depth_clear(core, engine, app, args.api, packs)}
+            for name in args.rounds:
+                if vulkan:
+                    core.set_vulkan_phase(f"n34 {name}")
+                try:
+                    record[name] = rounds[name]()
+                except Exception:
+                    record[name] = {"pass": False, "error": traceback.format_exc()}
         finally:
             host_check._flush_deletes(app)
             record["live_hosts_at_end"] = core.live_hosts()
@@ -2537,15 +1812,6 @@ def child(args) -> dict:
 
 
 def api_verdict(api: str, record: dict, require_validation: bool, rounds) -> tuple[bool, list[str]]:
-    if api == "reference":
-        if record.get("exit_code", 0) != 0:
-            return False, [f"{api}: child process failed ({record['exit_code']}); no successful proof"]
-        names = [n for n in ("reference", "shafts_reference", *PYTHON_ROUNDS) if n in record]
-        failed = [f"{n}: {json.dumps(record[n].get('errors') or record[n].get('error') or 'failed')[-1500:]}"
-                  for n in names if not record[n].get("pass")]
-        if not names:
-            failed.append(f"reference: {record.get('error')}")
-        return not failed, failed
     ok, failed = host_check.api_verdict(api, record, require_validation)
     if api == "vulkan" and "barriers" in rounds and record.get("instance_created"):
         for phase, c in ((record.get("validation") or {}).get("controls") or {}).items():
@@ -2580,14 +1846,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--module-dir", default="release/native_module")
     parser.add_argument("--repo", default=".", help="the repository root (default: the current directory)")
     parser.add_argument("--apis", nargs="+", default=list(APIS), choices=APIS)
-    parser.add_argument("--rounds", nargs="+", default=list(ROUNDS), choices=(*ROUNDS, *ALONE_ROUNDS, *PYTHON_ROUNDS))
+    parser.add_argument("--rounds", nargs="+", default=list(ROUNDS), choices=(*ROUNDS, *ALONE_ROUNDS))
     parser.add_argument("--label", default="n34_post_stages")
     parser.add_argument("--layer-path", type=Path, default=None,
                         help="the folder holding VkLayer_khronos_validation.json (VK_ADD_LAYER_PATH for this run only)")
     parser.add_argument("--require-validation", action="store_true",
                         help="a Vulkan run whose validation layer did not load is a FAIL, never a pass")
     parser.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
-    parser.add_argument("--api", choices=(*APIS, "reference"), help=argparse.SUPPRESS)
+    parser.add_argument("--api", choices=APIS, help=argparse.SUPPRESS)
     parser.add_argument("--out-dir", help=argparse.SUPPRESS)
     parser.add_argument("--child-json", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
@@ -2614,19 +1880,12 @@ def main(argv: list[str] | None = None) -> int:
     environment = vk_validation.environment_record(_ALLOWED_ENV)
     machine = {"before": _machine_state()}
     results: dict = {}
-    native_rounds = [r for r in args.rounds if r not in PYTHON_ROUNDS]
-    children = [a for a in APIS if a in args.apis and native_rounds]
-    if (("parity" in args.rounds and "opengl" in args.apis) or "shafts" in args.rounds
-            or set(PYTHON_ROUNDS) & set(args.rounds)):
-        children.append("reference")
-    for api in children:
+    for api in args.apis:
         child_json = out / f"child_{api}.json"
         child_json.unlink(missing_ok=True)  # discard any earlier child record before launch
-        rounds = ([r for r in args.rounds if r in (*REFERENCE_ROUNDS, *PYTHON_ROUNDS)] if api == "reference"
-                  else native_rounds)
         command = [sys.executable, str(Path(__file__).resolve()), "--child", "--api", api, "--repo", str(root),
                    "--module-dir", args.module_dir, "--out-dir", str(out), "--child-json", str(child_json),
-                   "--rounds", *rounds]
+                   "--rounds", *args.rounds]
         started = time.monotonic()
         try:
             proc = subprocess.run(command, capture_output=True, text=True, timeout=CHILD_TIMEOUT_S, cwd=str(root))
@@ -2634,7 +1893,7 @@ def main(argv: list[str] | None = None) -> int:
         except subprocess.TimeoutExpired as exc:
             exit_code, stderr = "timeout", str(exc.stderr or "")
         record = json.loads(child_json.read_text(encoding="utf-8")) if child_json.exists() else {
-            "api": api, "rounds": rounds, "error": f"the child process ended without a record ({exit_code})"}
+            "api": api, "rounds": args.rounds, "error": f"the child process ended without a record ({exit_code})"}
         child_json.unlink(missing_ok=True)
         record["exit_code"] = exit_code
         record["seconds"] = round(time.monotonic() - started, 1)
@@ -2648,8 +1907,7 @@ def main(argv: list[str] | None = None) -> int:
     cross = None
     if "parity" in args.rounds:
         cross = cross_compare(out)
-        needs = {"rule_a": "opengl" in args.apis, "rule_b": "vulkan" in args.apis and "opengl" in args.apis,
-                 "analytic": True}
+        needs = {"rule_b": "vulkan" in args.apis and "opengl" in args.apis, "analytic": True}
         for rule, needed in needs.items():
             if needed and not cross[rule].get("pass"):
                 failing = {k: v for k, v in cross[rule].items() if isinstance(v, dict) and v.get("pass") is False}

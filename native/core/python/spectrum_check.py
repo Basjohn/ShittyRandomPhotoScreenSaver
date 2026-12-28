@@ -7,8 +7,8 @@ is ever visible: the native item draws into the module's hidden host.
 The records are the product route's own (one renderer): the OpenGL child runs Spectrum's span
 of the parity script on the shipped clip GPU-free (``delivered_records``: the deliveries ``native_record_identity.py``
 writes and ``native_stream_player.py`` plays) and keeps them for the Vulkan child. The block, the drawn pixels and
-Vulkan against OpenGL are judged by the stored baselines (``tools/visualizer_replay/reactivity_store.py``, layers L and
-P); the Python renderer they were once compared with is gone, and its rounds with it.
+Vulkan against OpenGL are judged by the stored baselines (``tools/visualizer_replay/reactivity_store.py``) and the
+pixel keys (``pixel_keys.py``); the Python renderer they were once compared with is gone, and its rounds with it.
 
 Rounds:
   item    (each API) the item's contract in the module's hidden host: frames of a native stream accepted at the sync on

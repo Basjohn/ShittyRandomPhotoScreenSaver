@@ -1,9 +1,8 @@
 """N5.6, Extruded Bubble's core C++ boxes (ABI 42), GPU-free (``native/core/src/abi.h`` 42).
 
-Box 1, the scene probe (``scene_targets.h`` cube targets, ``cube_prefilter.h``): Python's ``SceneProbe``
-(``tools/gl_reference/probe.py``) is the oracle for the faces' order and orientation, the prefilter's filter and
-its cone. Each test's negative control is a mutated form of the source, seen failing. The drawn proofs (every face and
-level read back against Python's capture on both backends, a lookup across a face edge) run on the built module.
+Box 1, the scene probe (``scene_targets.h`` cube targets, ``cube_prefilter.h``): the faces' order and orientation
+(``rendering.gl_programs.scene3d_probe``), the prefilter's rows and its cone. Each test's negative control is a mutated form of the source, seen failing. The drawn proofs (every face and
+level read back, a lookup across a face edge) run on the built module.
 
 Box 2, geometry once per key (``geometry_arena.h``, ``ModeStorage::syncGeometry``): D3's rules as source predicates and
 a Python twin of the arena's layout. Box 3, the drift pair check's one-shot readback (``CheckReadback``). Box 4, the
@@ -31,36 +30,24 @@ def _function(text: str, start: str, end: str) -> str:
     return text[text.index(start):text.index(end, text.index(start))]
 
 
-def _probe_prefilter_body() -> str:
-    """probe.py's prefilter fragment as authored (before portable_program rewrites it), from ``vec3 helper`` on."""
-    text = (ROOT / "tools" / "gl_reference" / "probe.py").read_text(encoding="utf-8")
-    fragment = text[text.index('_PREFILTER_FRAGMENT = """'):]
-    fragment = fragment[:fragment.index('"""\n', len('_PREFILTER_FRAGMENT = """'))]
-    return fragment[fragment.index("    vec3 helper"):fragment.rindex("}")]
-
-
 # ------------------------------------------------------------------------------------------ box 1: the prefilter
 
-def prefilter_is_probes(frag: str, probe_body: str) -> bool:
-    """The core's prefilter filters as probe.py's: the same body from the cone's frame to the stored level, its axis
-    from the face's rotation over an NDC that reads OpenGL's rows (fragPixel's memory row 0 at NDC -1), no gl_Layer."""
-    if "gl_Layer =" in frag or "layout(triangles" in frag:
-        return False
-    body = frag[frag.index("    vec3 helper"):frag.rindex("}")]
-    return (body == probe_body
+def prefilter_reads_its_face(frag: str) -> bool:
+    """One face a draw, never a layer; its axis from the face's rotation over an NDC whose row 0 is the bottom; 32 taps
+    round the cone, their mean stored."""
+    return ("gl_Layer =" not in frag and "layout(triangles" not in frag
             and "vec2 fNdc = fragPixel(vec2(uSide)) / uSide * 2.0 - 1.0;" in frag
             and "vec3 axis = transpose(mat3(uWorldToFace[uFace])) * normalize(vec3(fNdc, -1.0));" in frag
-            and "uniform samplerCube uSource;" in frag)
+            and "uniform samplerCube uSource;" in frag and "i < 32" in frag and "/ 32.0" in frag)
 
 
-def test_the_prefilter_is_probe_pys_filter_tap_for_tap():
+def test_the_prefilter_draws_one_face_the_right_way_up():
     frag = (SHADERS / "cube_prefilter.frag").read_text(encoding="utf-8")
-    probe_body = _probe_prefilter_body()
-    assert prefilter_is_probes(frag, probe_body)
-    # Negative controls: fewer taps, a mirrored row order, a layered geometry-shader form.
-    assert not prefilter_is_probes(frag.replace("i < 32", "i < 16").replace("/ 32.0", "/ 16.0"), probe_body)
-    assert not prefilter_is_probes(frag.replace("/ uSide * 2.0 - 1.0;", "/ uSide * -2.0 + 1.0;"), probe_body)
-    assert not prefilter_is_probes(frag + "\n// gl_Layer = face;\n", probe_body)
+    assert prefilter_reads_its_face(frag)
+    # Negative controls: fewer taps than the mean divides by, a mirrored row order, a layered geometry-shader form.
+    assert not prefilter_reads_its_face(frag.replace("i < 32", "i < 16"))
+    assert not prefilter_reads_its_face(frag.replace("/ uSide * 2.0 - 1.0;", "/ uSide * -2.0 + 1.0;"))
+    assert not prefilter_reads_its_face(frag + "\n// gl_Layer = face;\n")
 
 
 def _core_faces(cpp: str):

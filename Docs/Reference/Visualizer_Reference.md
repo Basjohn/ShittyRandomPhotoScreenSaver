@@ -720,8 +720,8 @@ must be localized across Media truth -> owner -> source freshness -> mode readin
 rather than hidden by retuning the historical ramp.
 
 Normal Pause/Play must not turn into renderer/window recreation. Current timing/reactivity authoring guidance lives in
-`Docs/Guides/Visualizer_Reactivity_Authoring.md`; the reactivity and timing proof (stored references, layers L/P/T/C) is
-`Docs/Guides/Visualizer_Proofs.md`.
+`Docs/Guides/Visualizer_Reactivity_Authoring.md`; the reactivity and timing proof (stored references, pixel keys,
+smoothness and cost) is `Docs/Guides/Visualizer_Proofs.md`.
 
 Pause holds more than a clock: [the presentation guardrail](../Guardrails/Visualizer_Presentation.md), section 13.
 Reactivity without Dynamic Floor, and what a new mode's response is measured against:

@@ -71,9 +71,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       Python audit](../Audits/Code_Audit_Python_2026-12-24.md), not tried). A playing one follows by itself, an ordinary
       card is placed anew. To see it: full display, music paused, change the display's resolution; the picture must be
       drawn anew at the new size.
-- [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
-  historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
-  owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
 - [~] **Back Alley's cables stood in steps while the view moved: mended 27 Dec, to be seen by the operator, who had
       called the stills jagged.** Each cable is now drawn where it hangs, by its own numbers ([a moving
       view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same
@@ -128,12 +125,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       buttons at the right end of a row, one stretched over its page, the last heading of Layout), the label "Show
       Screensaver On:", two headings in capitals. Left: over a white desktop Ghost's chosen page in the sidebar is
       hardly darker than the others. Owner: the lead, with the focus edge of the push buttons.
-- [ ] **The Media bar's surface choice has no default of its own.**
-      `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
-      `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
-      `widgets.media.controls_surface_material` speak while the new key is absent, so it migrates at every read.
-      Proposed: move the old value once at load, declare the default `inherit` beside the header's and the border's,
-      read one key. Harmless today: both spellings give the same look.
 - [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in
       `ui/studio/appearance/parts.py`. In Settings: the size grip, disabled helper text, group title text, the slider's
       recommended mark, the ghost action's own colours, the check box's four edge colours twice, the popup's own
@@ -147,14 +138,12 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [~] **Eight product faults the Theme Studio's coverage found are mended, each with its test:** roles a theme
   sets and a surface did not show, and things unreadable in some themes (the list: this file at `491ebdec6`). Close with
   the Studio's acceptance.
-- [ ] **Settings by keyboard and screen reader.** (1) One
-  control in nine has no name a screen reader can say: a box or slider behind a label (Position, Margin, Monitor, a
-  transition's duration) is announced as its kind alone. Cure to look at: the one place that already visits every field
-  of a page with its column (`ui/settings_control_columns.py`) gives a nameless one the words of its row's label. (2)
-  Tab passes the headers of all buckets before it enters the open one, because the headers are built first
-  (`build_bucket_toggle`'s callers); it should go from a header into its own body. (3) The pages' and the sidebar's push
-  buttons have no `:focus` rule either, so Tab is lost to the eye on them: only segmented choices, switches and, since
-  28 Dec, the window's buttons show it. Cure: the window buttons' focus edge for all. Owner: the lead.
+- [ ] <a id="button-focus"></a>**Tab is lost to the eye on the push buttons of Settings:** only segmented choices,
+      switches and the window's buttons show that the keyboard stands on them. Cure: the edge the window's buttons have
+      (`ui/widgets/window_button.py`), for the page's and the sidebar's as well, only where the keyboard brought the
+      focus and never after a click, held against pictures in light, dark and clear themes. Owner: the next UX builder,
+      with Porcelain Cobalt and Ghost above. (Every field says its name and Tab follows the page since 28 Dec:
+      `ui/settings_reading_order.py`.)
 - [ ] **Onboarding media disagree with their generator.** The committed source PNGs are smaller
       than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
@@ -179,12 +168,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   again by itself."; once the start has given up on a first picture the displays go dark and the widgets come. The line
   goes with the first picture, which a later refresh now shows at once (`engine/picture_notice.py`,
   `StartupReveal.go_without_a_wallpaper`). Waits for the operator's eye.
-- [ ] **On a display where nothing moves the next transition is not prepared.** The idle warm-up takes its
-  steps after frames that are rendered anyway. With only a clock it goes on about once a second, so its last step, the
-  run drawn ahead, came 3 to 7 s after a change (two of nine not within 9 s); without a clock or a Visualizer it stands
-  still. Such a run begins at its beginning, but the standing photo waits 30 to 240 ms for it, by whether the driver has
-  its pipelines. Fix: let the idle step ask for its one frame where none comes; that widens `Spec.md`'s exception to "no
-  repaint-for-warmup", so the lead decides. Owner: the lead.
 - [ ] **Page Curl's start drawn ahead holds the GUI thread for 18 to 25 ms.** The others take 2 to 9. About
   half of it are modules that its scene imports only there, the other half its page's grid, made in one go (9 ms the
   first time, 4 later). It falls into the still time between two photos, and a playing Visualizer may lose a frame or
@@ -208,17 +191,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       `owner_render_parity.py`, `_ParityRoute`), but with shaders new to the driver that one frame compiles all of them
       and can pass its 60 s, as the captures did. Cure: play the first frame until nothing is left to compile, then ask.
       Owner: the lead, with the stores' next capture.
-- [ ] **Our runs share NVIDIA's store of compiled shaders with the screensaver.** It is one for all programs
-  (`%LOCALAPPDATA%\NVIDIA\GLCache`) and ends at 1 GB here. While it stood there it kept nothing new, and
-  `pipeline_door_check.py --rounds prepare` failed three times on a sound core; later that day the driver had made room
-  (889 MB) and the same check passed. In that state a program compiles anew at each start what it could not store, a
-  mesh pipeline about 0.75 s; what the app's own preparation does then was not looked at. That round has a store of its
-  own now. Fix: `tools/run_turn.py` gives every run one on D: (`__GL_SHADER_DISK_CACHE_PATH`, beside its `TEMP`), which
-  also makes the first runs in it slow. Owner: the lead.
-- [ ] **The main process grows over display hotplugs on a headless Linux:** from about 490 to 780 MB over three
-  generations under llvmpipe (early November), not investigated. First repeat it over ten generations: a step that ends
-  is the renderer's own memory, one that goes on is a display generation that is kept; then find what holds it. Done
-  when the last generations add nothing.
 
 ## Music player's core
 
@@ -295,11 +267,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   swap`, `image_change_frames_cheaper_than_in_frame`: medians of 5 and 10 frames jump between 0.7 and 3.7 ms with the
   card's clock (ABI 92 and 93 alike, 1 of 17 runs failed). Fix: more frames of each kind in turn. Owner: the next core
   builder.
-- [ ] **`shadow_map_check.py` fails on a soft edge since 22 Dec (found 26 Dec).** Round `through`,
-  `no_step_in_the_soft_edge`: the largest step from pixel to pixel is 0.062 where 0.06 is allowed. The core is not the
-  cause: the same build with the shadow's text of before `65c8caf98` (the levels read as a smooth curve) gives 0.045,
-  as ABI 84 did. Look at the edge first; then mend the text, or say why this step is right. Owner: whoever holds
-  Shadow Theatre.
+- [ ] **The Linux Dashboard's build must be told which build of the drawing core to take** (`native_run_id` in
+      `linux-build.yml`), so Build Runner has one made each time, of the same source or not. For the audio core the same
+      workflow finds the earlier green build of that source by itself. One way for both, with the next change to the
+      Linux build, not alone (operator asked, 28 Dec; it costs two minutes a build today).
 - [ ] **Some tests of the core never run on Linux.** They name the Windows folder and the `.pyd` themselves
   (`test_neon_*`, `test_waveform_cloth_mirror`, `_puddles`, `_smoke`, `test_extruded_bubble_ice`, `_lanterns` and a few
   more: search `tests` for `"native_module"`), where `tests/_native_module.py` knows the platform's own.
@@ -308,12 +279,9 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] <a id="documents"></a>**The documents have outgrown their readers.** The operator chose a read-only audit of
   every document but the historical records, then one area after the other: each rule kept in one place,
   finished history out. The audit is being carried out (27 Dec). Owner: the lead.
-- [ ] The small core changes of 24-26 Dec were merged without their closing gate: run the native core build, module,
-  host, timer, upscale-step and run-drawable test files on the current module, draw one frame of each mode and look.
 - [ ] `tools/ordinary_widget_resize_capture.py` shows a real window on the main screen and writes "OpenGL" into its
       ledger whatever drew: it takes a hidden host and records the backend in use. Until then only the lead runs it.
-- [ ] `native/core/python/transition_references.py` finds its references only in a scratch folder on D:. They move to
-      the kept evidence, or the tool says plainly how to take them again.
+
 
 ## Said once, not enough to start
 

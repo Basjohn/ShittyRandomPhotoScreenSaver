@@ -159,6 +159,13 @@ def test_a_hidden_run_whose_display_is_absent_falls_back_to_the_primary_and_a_vi
         d1_run.check_display_choice([D0], D0.index)
 
 
+def test_the_widgets_of_an_absent_display_come_along_to_the_one_that_stands_in():
+    widgets = {"media": {"monitor": 2}, "steam": {"monitor": "2"}, "clock": {"monitor": "ALL"}, "mail": {"monitor": 1},
+               "own": {"monitor": 2}, "a_number": 2, "none": {}}
+    assert d1_run.moved_routes(widgets, 1, 0, {"widgets.own.monitor"}) == [
+        ("widgets.media.monitor", 1), ("widgets.steam.monitor", "1")]
+
+
 def test_the_windows_monitor_must_match_exactly_one_and_not_the_primary():
     assert d1_run.match_monitor(D1, MONITORS) is MONITORS[1]
     with pytest.raises(d1_run.Refusal, match="matches 0"):

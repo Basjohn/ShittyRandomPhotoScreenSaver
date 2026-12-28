@@ -20,6 +20,8 @@ namespace test {
 
 namespace {
 
+const char *notPlayed(bool narrow) { return narrow ? "width" : ""; }
+
 bool write(const std::string &to, const Bytes &sound)
 {
     std::ofstream out(to, std::ios::binary);
@@ -91,7 +93,7 @@ std::string measured(const Bytes &file)
     char text[200];
     std::snprintf(text, sizeof text, "{\"loudness\": %s, \"peak\": %.9f, \"mixture\": %.9f, \"frames\": %lld, \"not_played\": \"%s\", \"seconds\": %.4f}",
                   found->loudness ? std::to_string(*found->loudness).c_str() : "null", found->peak, found->mixture,
-                  static_cast<long long>(found->frames), found->asOne ? "stereo" : "", took.count());
+                  static_cast<long long>(found->frames), notPlayed(found->narrow), took.count());
     return text;
 }
 
@@ -124,7 +126,7 @@ int unpack(const std::string &from, const std::string &to, const std::string &ag
                 "\"gaps\": [%s], \"next\": %llu, \"not_played\": \"%s\", \"fault\": \"%s\", \"reason\": \"%s\", \"needs\": %d, \"measured\": %s}\n",
                 format.rate, format.channels, format.layout, kTypes[size_t(format.type)], format.bits, static_cast<long long>(told),
                 static_cast<long long>(sound.size() / format.frameBytes()), gaps.c_str(),
-                static_cast<unsigned long long>(track->next()), track->asOne() ? "stereo" : "", faultName(track->ending().fault), track->ending().text.c_str(), need,
+                static_cast<unsigned long long>(track->next()), notPlayed(track->narrow()), faultName(track->ending().fault), track->ending().text.c_str(), need,
                 part ? "null" : measured(file).c_str());
     return 0;
 }

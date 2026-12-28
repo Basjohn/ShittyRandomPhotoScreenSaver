@@ -9,13 +9,9 @@ the window as the product lays it out: its scene root at a whole device pixel in
 pixel right, two down), at dpr 1 and 1.5.
 
 Rounds (one child process per API; OpenGL first, its frames kept for Vulkan's comparison):
-  draw      every photo and fit at both dprs: OpenGL's Python presenter (the product's ``BackgroundRenderItem``, its
-            retained ``QSGImageNode``) is the reference, drawn in a hidden host of its own; the native layer in another
-            (the frame driver's probe clean of Python): rule (a) OpenGL native equal to the Python presenter, pixel for
-            pixel over the whole window; rule (b) Vulkan native equal to OpenGL native under VULKAN_RULE_B (and, as a fact, of the
-            Python reference); a stale image (processed for dpr 1, shown at 1.5: both stretch it by the one placement
-            owner) recorded against the Python presenter's (a fact); the negative control: a native frame against
-            another photo's reference differs.
+  draw      every photo and fit at both dprs: the display's pixels are the processed photo's exactly (the frame driver's
+            probe clean of Python); rule (b) Vulkan equal to OpenGL under VULKAN_RULE_B, a stale image among the frames
+            (processed for dpr 1, shown at 1.5: stretched); the negative control: another photo's frame differs.
             Vulkan also through the product's route (``BackgroundRenderItem`` on the native backend makes the layer at
             its first image): the same pixels as the layer drawn directly.
   change    4K photos changed while drawing, each through the device's route (Vulkan: N3.8's job service): the
@@ -29,8 +25,8 @@ Rounds (one child process per API; OpenGL first, its frames kept for Vulkan's co
             count moves by one per frame, and the module's GPU-free count of two drivers' edges in one frame
             (window_edges_self_test: the hidden host releases a detached driver at once, so only that count has two
             drivers in one frame; its control, the count before M1, was [1, 2, 3, 4]).
-  cost      at 2560 x 1440: QRhi's whole-frame GPU time and the frame's wall time at rest, the native layer against the
-            protected retained-background path (the Python presenter, OpenGL) and an empty scene (control).
+  cost      at 2560 x 1440: QRhi's whole-frame GPU time and the frame's wall time at rest, the native layer against
+            an empty scene (control).
   fail      N5.2h: the product route's layer failing after it was made (the core's verdict) fades to the degraded
             display (the photo through Qt's own image node), never to nothing, and fades back in when it draws again;
             the control (the degraded display unhooked) fades to black.
@@ -53,7 +49,6 @@ import json
 import statistics
 import subprocess
 import sys
-import tempfile
 import time
 import traceback
 from dataclasses import asdict
@@ -67,7 +62,6 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools import pixel_tolerance as pt  # noqa: E402
-import transition_references as refs  # noqa: E402  (native/core/python)
 
 APIS = ("opengl", "vulkan")
 ROUNDS = ("draw", "change", "rest", "edges", "cost", "fail", "lifetime")
@@ -91,7 +85,6 @@ COST_SIZE = (2560, 1440)
 #: the layer draws an opaque photo unfiltered, and the two APIs' frames are bit for bit the same (measured: 0 differing
 #: pixels in every one of the 13 frames), so the bound is exact: no mask, no scatter, no tie.
 VULKAN_RULE_B = pt.EXACT
-STALE_TOLERANCE = 1                 # a stretched stale image, native against the Python presenter
 MAX_WAIT_FRAMES = 600
 REST_FRAMES = 6
 TIMED_FRAMES = 120
@@ -151,8 +144,7 @@ def compare(a, b) -> dict:
 
 class Scene:
     """A black window with the display's scene root on whole device pixels at OFFSET (the overscan placement), and in
-    it one background: the product's ``BackgroundRenderItem`` (the Python presenter, or on the native backend its
-    route), or a plain item the native layer is made in."""
+    it one background: the product's ``BackgroundRenderItem`` (its route), or a plain item the native layer is made in."""
 
     def __init__(self, core, engine, host, dpr: float, display: tuple[int, int], *, kind: str) -> None:
         from PySide6.QtCore import QUrl
@@ -186,14 +178,9 @@ class Scene:
         else:
             from rendering.quick.render.background_item import BackgroundRenderItem
 
-            if kind not in ("python", "route"):
+            if kind != "route":
                 raise ValueError(f"unknown scene kind {kind!r}")
             self.item = BackgroundRenderItem(scene, screen_index=0)
-            if kind == "python":
-                # The Python presenter as the reference (N5.2h: the product draws natively on both APIs; the harness
-                # keeps today's Python drawing until the references are cached, the switch's cache box).
-                self.item._renderers_on_backend = True
-                self.item._native_layer_wanted = False
             self.item.setWidth(scene.width())
             self.item.setHeight(scene.height())
 
@@ -318,34 +305,6 @@ def _variants():
             yield f"{label}_{fit}", PHOTO_FOLDER / name, fit
 
 
-def presenter_references(core, engine, app, dpr: float, images: dict, stale, facts: dict) -> dict:
-    """Rule (a)'s references at ``dpr``: the Python presenter's window per photo and fit (and, at 1.5, the stale image),
-    from the reference cache (``transition_references``; drawn live and stored with ``--python-references record``)."""
-    shown = {(key, dpr): images[(key, dpr)] for key, _path, _fit in _variants()}
-    if dpr == 1.5:
-        shown[("stale", dpr)] = stale
-    cases = {key: {"photo": key[0], "dpr": float(dpr), "window": list(WINDOW), "display": list(DISPLAY),
-                   "picture": refs.arrays_digest([rows])} for key, (_image, rows) in shown.items()}
-
-    def draw() -> dict:
-        # The reference: the Python presenter, in a host of its own (Python runs at its sync there).
-        drawn = {}
-        host = _host(core, WINDOW, dpr)
-        scene = Scene(core, engine, host, dpr, DISPLAY, kind="python")
-        try:
-            for key, (image, _rows) in shown.items():
-                scene.present(image)
-                host.frames(2)
-                drawn[key] = {"frame": scene.read()}
-        finally:
-            scene.close(app)
-            facts.setdefault("host_close", []).append(_close_host(app, host))
-        return drawn
-
-    stored = refs.references("background_layer_check", cases, draw)
-    return {key: stored[key]["frame"] for key in cases}
-
-
 def round_draw(core, engine, app, api: str, work: Path, out: Path) -> dict:
     import numpy as np
 
@@ -356,15 +315,12 @@ def round_draw(core, engine, app, api: str, work: Path, out: Path) -> dict:
     for key, path, fit in _variants():
         for dpr in DPRS:
             images[(key, dpr)] = processed(path, fit, DISPLAY)
-    # The stale image: processed for a dpr-1 display of the same logical size, shown at 1.5 (both paths stretch it).
+    # The stale image: processed for a dpr-1 display of the same logical size, shown at 1.5 (the layer stretches it).
     stale_size = (round(DISPLAY[0] / 1.5), round(DISPLAY[1] / 1.5))
     stale = processed(PHOTO_FOLDER / PHOTOS[0][1], "fill", stale_size)
     native: dict = {}
-    reference: dict = {}
     tiles = []
     for dpr in DPRS:
-        if not vulkan:
-            reference.update(presenter_references(core, engine, app, dpr, images, stale, facts))
         host = _host(core, WINDOW, dpr)
         scene = Scene(core, engine, host, dpr, DISPLAY, kind="layer")
         try:
@@ -389,29 +345,12 @@ def round_draw(core, engine, app, api: str, work: Path, out: Path) -> dict:
         drawn = native[(key, dpr)]
         photo_rows = images[(key, dpr)][1]
         entry = {"photo": compare(display_rows(drawn, DISPLAY), photo_rows)}
-        if not vulkan:
-            entry["python"] = compare(drawn, reference[(key, dpr)])
-            entry["python_equals_photo"] = compare(display_rows(reference[(key, dpr)], DISPLAY), photo_rows)["equal"]
         facts["variants"][f"{key}@{dpr}"] = entry
         if len(tiles) < 4:
-            tiles.append([_tile(drawn)] + ([_tile(reference[(key, dpr)])] if not vulkan else []))
+            tiles.append([_tile(drawn)])
     np.savez_compressed(work / f"frames_{api}.npz", **{f"{key}@{dpr}": rows for (key, dpr), rows in native.items()})
-    if not vulkan:
-        np.savez_compressed(work / "frames_python.npz",
-                            **{f"{key}@{dpr}": rows for (key, dpr), rows in reference.items()})
-        checks["rule_a_native_equals_python_presenter"] = all(
-            facts["variants"][f"{k}@{d}"]["python"]["equal"] for k, d in keys)
-        checks["python_presenter_draws_the_photo_exactly"] = all(
-            facts["variants"][f"{k}@{d}"]["python_equals_photo"] for k, d in keys)
-        # A fact (both paths stretch a stale image by the one owner's rule, each through its own interpolation).
-        facts["stale"] = dict(compare(native[("stale", 1.5)], reference[("stale", 1.5)]),
-                              within_tolerance=None)
-        facts["stale"]["within_tolerance"] = facts["stale"]["max_level"] <= STALE_TOLERANCE
-        # Negative control: a native frame against another photo's reference differs.
-        first, second = keys[0], keys[2]
-        control = compare(native[first], reference[second])
-        facts["control_other_photo"] = control
-        checks["control_other_photo_differs"] = not control["equal"]
+    facts["control_other_photo"] = compare(native[keys[0]], native[keys[2]])
+    checks["control_other_photo_differs"] = not facts["control_other_photo"]["equal"]
     checks["native_draws_the_photo_exactly"] = all(facts["variants"][f"{k}@{d}"]["photo"]["equal"] for k, d in keys)
     checks["frame_driver_without_python"] = all(
         facts[f"driver_dpr_{d}"].get("edges_with_python_thread_state", 1) == 0 for d in DPRS)
@@ -454,17 +393,14 @@ def _route_on_vulkan(core, engine, app, images, facts) -> dict:
 def vulkan_against_opengl(work: Path) -> dict:
     import numpy as np
 
-    vk_path, gl_path, py_path = (work / "frames_vulkan.npz", work / "frames_opengl.npz", work / "frames_python.npz")
+    vk_path, gl_path = work / "frames_vulkan.npz", work / "frames_opengl.npz"
     if not (vk_path.exists() and gl_path.exists()):
         return {"pass": False, "error": "both APIs' frames are needed"}
     vk, gl = np.load(vk_path), np.load(gl_path)
-    py = np.load(py_path) if py_path.exists() else None
     results = {}
     judged: list[dict] = []
     for key in sorted(set(vk.files) & set(gl.files)):
         results[key] = {"opengl_native": compare(vk[key], gl[key])}
-        if py is not None and key in py.files:
-            results[key]["python"] = compare(vk[key], py[key])
         # A frame of another shape fails (judge reports it): compare() above has already said so.
         judged.append(pt.judge(vk[key][..., :3], gl[key][..., :3], VULKAN_RULE_B))
     worst = max((r["opengl_native"]["max_level"] for r in results.values()), default=255)
@@ -623,17 +559,14 @@ def round_edges(core, engine, app) -> dict:
 # --------------------------------------------------------------------------------------------------- cost
 
 
-def round_cost(core, engine, app, api: str) -> dict:
-    """QRhi's whole-frame GPU time and the frame's wall time at rest at COST_SIZE: the native layer against the
-    protected retained-background path (OpenGL's Python presenter) and an empty scene."""
-    vulkan = api == "vulkan"
-    photo, photo_rows = processed(PHOTO_FOLDER / PHOTOS[0][1], "fill", COST_SIZE)
+def round_cost(core, engine, app) -> dict:
+    """QRhi's whole-frame GPU time and the frame's wall time at rest at COST_SIZE: the native layer against an empty
+    scene."""
+    photo, _rows = processed(PHOTO_FOLDER / PHOTOS[0][1], "fill", COST_SIZE)
     results: dict = {}
-    live_python = not vulkan and refs.mode() == "record"
-    kinds = ("empty", "python", "layer") if live_python else ("empty", "layer")
-    for kind in kinds:
+    for kind in ("empty", "layer"):
         host = _host(core, COST_SIZE, 1.0, timestamps=True)
-        scene = Scene(core, engine, host, 1.0, COST_SIZE, kind="layer" if kind == "layer" else "python")
+        scene = Scene(core, engine, host, 1.0, COST_SIZE, kind="layer" if kind == "layer" else "route")
         try:
             if kind != "empty":
                 scene.present(photo)
@@ -656,17 +589,6 @@ def round_cost(core, engine, app, api: str) -> dict:
             scene.close(app)
             _close_host(app, host)
     checks = {"layer_records_nothing_at_rest": results["layer"]["core_surface_passes"] == 0}
-    if not vulkan:
-        # The protected path's rest frame: timed live beside the layer's (record) or its stored baseline (cache).
-        case = {"round": "cost", "kind": "python", "size": list(COST_SIZE), "frames": TIMED_FRAMES,
-                "picture": refs.arrays_digest([photo_rows])}
-        results["python"] = refs.cost_figures("background_layer_check", {"python": case},
-                                              lambda: {"python": results["python"]})["python"]
-        # A fact for the lead, not a pass gate: the layer's rest frame against the protected path's (same session when
-        # recorded live).
-        results["layer_minus_python_gpu_median_ms"] = round(
-            results["layer"]["qrhi_frame_gpu"].get("median_ms", 0.0) - results["python"]["qrhi_frame_gpu"].get(
-                "median_ms", 0.0), 4)
     return {"pass": all(checks.values()), "checks": checks, "facts": results}
 
 
@@ -803,7 +725,6 @@ def child(args) -> dict:
     import vk_validation
 
     root = host_check._root(args.repo)
-    refs.configure_from(args)
     out = Path(args.out_dir)
     work = out / "work"
     work.mkdir(parents=True, exist_ok=True)
@@ -857,7 +778,7 @@ def child(args) -> dict:
                 elif name == "edges":
                     record[name] = round_edges(core, engine, app)
                 elif name == "cost":
-                    record[name] = round_cost(core, engine, app, args.api)
+                    record[name] = round_cost(core, engine, app)
                 elif name == "fail":
                     record[name] = round_fail(core, engine, app, args.api)
                 else:
@@ -913,7 +834,6 @@ def main(argv: list[str] | None = None) -> int:
                         help="the folder holding VkLayer_khronos_validation.json (VK_ADD_LAYER_PATH for this run only)")
     parser.add_argument("--require-validation", action="store_true",
                         help="a Vulkan run whose validation layer did not load is a FAIL, never a pass")
-    refs.add_arguments(parser)
     parser.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--api", choices=APIS, help=argparse.SUPPRESS)
     parser.add_argument("--out-dir", help=argparse.SUPPRESS)
@@ -947,7 +867,7 @@ def main(argv: list[str] | None = None) -> int:
         child_json.unlink(missing_ok=True)  # discard any earlier child record before launch
         command = [sys.executable, str(Path(__file__).resolve()), "--child", "--api", api, "--repo", str(root),
                    "--module-dir", args.module_dir, "--out-dir", str(out), "--child-json", str(child_json),
-                   "--rounds", *args.rounds, *refs.child_arguments(args)]
+                   "--rounds", *args.rounds]
         started = time.monotonic()
         try:
             proc = subprocess.run(command, capture_output=True, text=True, timeout=CHILD_TIMEOUT_S, cwd=str(root))
@@ -990,7 +910,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{api} record time per change at {CHANGE_SIZE[0]}x{CHANGE_SIZE[1]}: {change['record_ms']}; "
                   f"GUI hand-over {change.get('gui_present_ms')}")
         cost = (results[api].get("cost") or {}).get("facts") or {}
-        for kind in ("empty", "python", "layer"):
+        for kind in ("empty", "layer"):
             if kind in cost:
                 print(f"{api} rest {kind}: QRhi frame GPU {cost[kind]['qrhi_frame_gpu']}, wall {cost[kind]['frame_wall']}")
     print(f"evidence: {out / 'summary.json'}")

@@ -7,6 +7,10 @@
 nothing to the opposite edge), with the negative control `test_the_wrap_guard_fails_on_the_old_nearest_repeat_sampler`
 (the old sampler state back: the same probe sees the wrapped light).
 
+**Since 28 Dec 2026** that Python stage and its tests are gone. The core's stages hold the same two rules:
+`tests/test_native_post_stages.py::test_every_stage_samples_linear_and_clamped` (broken in memory in the test itself),
+and the transitions' keys, which move when a scene with bloom clears to alpha 1.
+
 ## Symptom
 
 None reported. Emission at a card edge lit a few pixels at the opposite edge, and the chain's 13-tap

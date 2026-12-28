@@ -137,7 +137,7 @@ def _shared_edges(widths: list[int], limit: int) -> list[int]:
     return edges
 
 
-def _outermost(scopes: tuple[QWidget, ...]) -> list[QWidget]:
+def outermost(scopes: tuple[QWidget, ...]) -> list[QWidget]:
     """The scopes that lie in no other one."""
     known, outermost = set(scopes), []
     for scope in dict.fromkeys(scopes):
@@ -152,7 +152,7 @@ def _outermost(scopes: tuple[QWidget, ...]) -> list[QWidget]:
 def equalise_columns(*scopes: QWidget) -> None:
     """End the boxes of every column under ``scopes`` at one edge, as the module says."""
     boxes: list[QWidget] = []
-    for scope in _outermost(scopes):
+    for scope in outermost(scopes):
         boxes.extend([scope] if _is_box(scope) else [])
         boxes.extend(box for kind in (QAbstractSpinBox, QComboBox, QLineEdit) for box in scope.findChildren(kind)
                      if _is_box(box))

@@ -26,12 +26,10 @@ def _pure_resolver():
     return namespace["resolve_media_controls_surface_mode"]
 
 
-def test_media_choice_migrates_old_settings_without_changing_the_media_card():
+def test_the_bars_surface_is_one_key_and_medias_own_section_has_no_say():
     resolver = _pure_resolver()
     assert resolver({}) == "inherit"
-    assert resolver({"media": {"controls_surface_material": "flat"}}) == "normal"
-    assert resolver({"media": {"controls_surface_material": "normal"}}) == "normal"
-    assert resolver({"media": {"controls_surface_material": "inherit"}}) == "inherit"
+    assert resolver({"media": {"controls_surface_material": "normal"}}) == "inherit"       # moved where it is loaded
     assert resolver({"media": {"controls_surface_material": "normal"},
                      "global": {"media_controls_surface_mode": "inherit"}}) == "inherit"
     assert resolver({"media": {"controls_surface_material": "inherit"},
@@ -51,13 +49,12 @@ def test_two_new_opacity_adjustments_use_exact_original_zero():
 
 
 def test_the_media_bars_surface_has_no_second_control_on_medias_own_page():
-    media_ui = read("ui/tabs/widgets_tab_media.py")
+    from core.settings.widget_settings import MEDIA
+
     conf = read("core/settings/default_settings.py")
     for name in ("header_surface", "media_controls"):
         assert f'"{name}_opacity_adjust"' in conf.replace("'", '"')
-    assert '"Control Bar Surface:"' not in media_ui
-    assert 'tab.media_controls_surface_material' not in media_ui
-    assert '"media_controls_surface_mode" in global_values' in read("rendering/quick/widgets/surface_material.py")
+    assert not [control.key for control in MEDIA.page_controls if "controls_surface" in control.key]
 
 
 def test_header_only_adjustment_projects_to_all_nine_branded_headers():

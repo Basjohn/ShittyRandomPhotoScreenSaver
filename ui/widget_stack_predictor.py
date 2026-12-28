@@ -9,15 +9,17 @@ This module is ONLY used by the settings dialog and does not affect runtime.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Dict, List, Mapping, Tuple
+from typing import Any, List, Tuple
 
 from core.logging.logger import get_logger
 from core.settings.capability_activation import is_widget_family_effective, is_widget_switched_on
 from core.settings.controls import finite_number
 from core.settings.widget_capacity_policy import clamp_list_capacity
 from core.settings.widget_family_catalog import get_family_id_for_widget, get_widget_member_label
+from core.settings.widget_settings import WIDGET_SETTINGS
 from widgets.spotify_visualizer.render_state import (
     CANONICAL_VISUALIZER_BASELINE_ASPECT_RATIO,
 )
@@ -474,6 +476,8 @@ def _resolved_widget_section(
         raise KeyError(f"Canonical Widget defaults are missing widgets.{section}")
     current = settings.get(section) if isinstance(settings, Mapping) else None
     merged = _merge_section_defaults(canonical, current if isinstance(current, Mapping) else None)
+    if spec := WIDGET_SETTINGS.get(section):
+        return {**merged, **spec.read(settings if isinstance(settings, Mapping) else {})}
     for key in _SIZES:          # no number there: the default's, as on the card; it would silence every page's line
         if key in canonical:
             number = finite_number(merged[key])
@@ -848,6 +852,7 @@ def get_position_status_for_widget(
     monitor: str,
     *,
     defaults: Mapping[str, Any],
+    estimates: List[WidgetEstimate] | None = None,
 ) -> Tuple[bool, str]:
     """Get stacking status for a specific widget configuration.
     
@@ -859,6 +864,7 @@ def get_position_status_for_widget(
         widget_type: Widget being configured
         position: Position being set
         monitor: Monitor selection ("ALL", "1", "2", "3")
+        estimates: ``build_widget_estimates`` of the same settings, from who asks for several widgets
         
     Returns:
         Tuple of (can_stack: bool, status_message: str)
@@ -869,7 +875,8 @@ def get_position_status_for_widget(
     if not bool(global_cfg["stacking_enabled"]):
         return (True, "")
 
-    estimates = build_widget_estimates(settings, defaults=defaults)
+    if estimates is None:
+        estimates = build_widget_estimates(settings, defaults=defaults)
     
     # Determine the effective screen height for prediction
     # If this widget or any conflicting widget is on "ALL", use minimum height

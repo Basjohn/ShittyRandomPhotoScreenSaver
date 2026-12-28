@@ -316,7 +316,6 @@ class _LandHeights:
         from rendering.gl_programs.shockwave_grid_program import SHOCKWAVE_DEPTH, SHOCKWAVE_HALF_WIDTH
         from tools.gl_reference.gl_resources import compile_program
         from tools.gl_reference.heightfield import HeightfieldTexture
-        from tools.gl_reference.stream import StreamRing
         from tools.labs.neon_growth_probe import GrowthSettler, ShoreTracer
         from tools.labs.render_target import OffscreenRenderTarget
 
@@ -332,7 +331,7 @@ class _LandHeights:
             self.overlay.ensure(terrain["size"], terrain["delta"])
         self.settler = GrowthSettler(grown=self.overlay is not None)
         self.tracer = ShoreTracer(grown=self.overlay is not None)
-        self.stream = StreamRing("land height probe events")
+        self.events = int(gl.glGenBuffers(1))
         declarations = NEON_VERTEX_SOURCE.partition("out vec3 vWorld;")[0].replace(
             "layout(location=0) in vec2 aUv;", "")
         self.program = compile_program(_FULLSCREEN, declarations + _HEIGHT_PROBE_MAIN, label="land height probe")
@@ -415,11 +414,13 @@ class _LandHeights:
         gl.glUniform4f(self.locations["uProbeUvRect"], *self.uv_rect)
         gl.glUniform1i(self.locations["uProbeSize"], self.size)
         gl.glBindVertexArray(self.vao)
+        gl.glBindBuffer(gl.GL_SHADER_STORAGE_BUFFER, self.events)
+        gl.glBufferData(gl.GL_SHADER_STORAGE_BUFFER, len(records), records, gl.GL_STREAM_DRAW)
+        gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER, _EVENT_BINDING, self.events)
         with ExitStack() as stack:
             stack.enter_context(self.texture.bound(0))
             if self.overlay is not None:
                 stack.enter_context(self.overlay.bound(1))
-            stack.enter_context(self.stream.bound(gl.GL_SHADER_STORAGE_BUFFER, _EVENT_BINDING, records))
             gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
         raw = gl.glReadPixels(0, 0, self.size, self.size, gl.GL_RGBA, gl.GL_FLOAT)
         data = np.frombuffer(bytes(raw), dtype=np.float32).reshape(self.size, self.size, 4)
@@ -430,7 +431,7 @@ class _LandHeights:
         gl = self.gl
         self.settler.close()
         self.tracer.close()
-        self.stream.release()
+        gl.glDeleteBuffers(1, [self.events])
         self.texture.release()
         if self.overlay is not None:
             self.overlay.release()

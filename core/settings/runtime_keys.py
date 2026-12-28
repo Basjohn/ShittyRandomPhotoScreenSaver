@@ -65,7 +65,7 @@ RUNTIME_KEY_GROUPS: tuple[RuntimeKeyGroup, ...] = (
         RuntimeKey("camera_turn", ("Q", "E"), "Look left / right", ("Q", "E")),
         RuntimeKey("camera_home", ("R",), "Reset the view", ("R",)),
         RuntimeKey("auto_rotate", ("O",), "Turning on / off", ("O",)),
-        RuntimeKey("camera_drag", ("Ctrl + Alt + drag",), "Turn or move it"),
+        RuntimeKey("camera_drag", ("Ctrl + drag",), "Left turns, right pans"),
     )),
     RuntimeKeyGroup("Displays", (
         RuntimeKey("pause", ("P",), "Pause / resume", ("P",)),

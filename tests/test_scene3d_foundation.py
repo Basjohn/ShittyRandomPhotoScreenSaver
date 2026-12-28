@@ -1,16 +1,10 @@
-"""The shared 3D scene foundation: pure math mirrors, 3D Detail tiers, the
-multisampled scene target and its per-run lifetime (park after every run).
-
-GL cases render through the production transition host into an offscreen
-framebuffer; no window is shown.
-"""
+"""The shared 3D scene foundation: pure math mirrors and the 3D Detail tiers."""
 from __future__ import annotations
 
 import random
 
 import numpy as np
 import pytest
-from OpenGL import GL as gl
 
 from rendering.gl_programs.scene3d import (
     SCENE3D_DETAIL_NAMES, SCENE3D_DETAIL_TIERS, SCENE3D_KEY_LIGHT, scene3d_detail,
@@ -18,7 +12,6 @@ from rendering.gl_programs.scene3d import (
 from tests.test_scene3d_glsl_mirrors import (
     scene3d_cast_on_plane, scene3d_departure_travel, scene3d_impulse, scene3d_screen_uv,
 )
-from tools.labs.render_target import OffscreenRenderTarget
 
 
 def _inside(point, half_box) -> bool:
@@ -63,6 +56,14 @@ def test_projection_and_shadows_follow_the_camera_and_key_light():
     assert cast[0] * SCENE3D_KEY_LIGHT[0] < 0 and cast[1] * SCENE3D_KEY_LIGHT[1] < 0
 
 
+def test_a_motion_blur_tile_has_a_fixed_largest_size():
+    from rendering.quick.scene3d.motion import MOTION_BLUR_MAX_TILE, motion_blur_tile
+
+    assert motion_blur_tile(MOTION_BLUR_MAX_TILE * 40) == MOTION_BLUR_MAX_TILE
+    with pytest.raises(ValueError, match="capacity"):
+        motion_blur_tile((MOTION_BLUR_MAX_TILE + 1) * 40)
+
+
 def test_detail_tiers_trade_cost_monotonically():
     tiers = [SCENE3D_DETAIL_TIERS[name] for name in SCENE3D_DETAIL_NAMES]
     assert [tier.name for tier in tiers] == list(SCENE3D_DETAIL_NAMES)
@@ -82,53 +83,6 @@ def test_detail_tiers_trade_cost_monotonically():
     assert all(tier.reflections for tier in tiers[:-1]) and not tiers[-1].reflections
     with pytest.raises(ValueError):
         scene3d_detail("Ultra")
-
-
-_MIGRATED = (("glass_shatter", "center_out"), ("crumble", None), ("pixel_accretion", "left"), ("block_spins", "left"))
-
-
-@pytest.mark.qt
-def test_the_bloom_pass_takes_only_the_alpha_marked_light(qt_app):
-    """A white field marked non-emissive stays put; a small emissive spot spreads a glow."""
-    from types import SimpleNamespace
-
-    from tools.gl_reference.resources import MeshResources
-    from tools.gl_reference.target import SceneTarget
-
-    capture = OffscreenRenderTarget(256, 144)
-    resources, target = MeshResources("bloom test"), SceneTarget("bloom test")
-    texture = int(gl.glGenTextures(1))
-    try:
-        image = np.zeros((144, 256, 4), dtype=np.uint8)
-        image[..., :3] = 40
-        image[:, :96, :3] = 255                       # a white field, alpha 0: not emitted
-        image[60:84, 180:204] = (255, 140, 40, 255)    # an orange spot, alpha 1: emitted
-        gl.glBindTexture(gl.GL_TEXTURE_2D, texture)
-        for parameter in (gl.GL_TEXTURE_MIN_FILTER, gl.GL_TEXTURE_MAG_FILTER):
-            gl.glTexParameteri(gl.GL_TEXTURE_2D, parameter, gl.GL_NEAREST)
-        gl.glTexImage2D(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA8, 256, 144, 0, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE, image)
-        frame = SimpleNamespace(viewport=(0, 0, 256, 144), logical_size=(256.0, 144.0),
-                                matrix_values=(2 / 256, 0, 0, 0, 0, -2 / 144, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1),
-                                quad_vao=capture.vao)
-
-        def draw(bloom):
-            gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, capture.fbo)
-            gl.glViewport(0, 0, 256, 144)
-            with target.scope(frame, 1, resources, bloom=bloom):
-                resources.draw_image(frame, texture)
-            pixels = gl.glReadPixels(0, 0, 256, 144, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE)
-            return np.flipud(np.frombuffer(bytes(pixels), dtype=np.uint8).reshape(144, 256, 4)).astype(np.int16)
-
-        plain, glowing = draw(0.0), draw(1.0)
-        added = (glowing - plain)[..., :3].max(axis=2)
-        assert added[72, 170] > 10          # beside the emissive spot: glow
-        assert added[72, 110] <= 1          # beside the white field: nothing
-        assert (glowing[..., 3] == 255).all()   # Quick always gets opaque pixels
-    finally:
-        gl.glDeleteTextures([texture])
-        target.release()
-        resources.release_resources()
-        capture.close()
 
 
 def test_the_shared_orbit_reproduces_each_3d_visualizers_former_projection():

@@ -17,6 +17,7 @@ from PySide6.QtGui import QColor
 
 from core.settings.default_contract import require_canonical_default
 from ui.resources.assets import resource_exists, resource_url
+from core.settings.widget_settings import WEATHER
 from core.settings.shadow_direction import (
     resolve_directional_extensions,
     resolve_signed_offset,
@@ -24,7 +25,7 @@ from core.settings.shadow_direction import (
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 
 from .card_scaffold import CustomChildren, RetainedCard, custom_child_geometry
-from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
+from .card_values import with_alpha
 from .theme_projection import (
     ReadsThemeColours,
     drawn_card_corners,
@@ -156,60 +157,39 @@ class WeatherPresentationConfig:
     detail_icon_size: int
 
     @classmethod
-    def from_mapping(
-        cls,
-        values: Mapping[str, object],
-        *,
-        widget_id: str = "weather",
-    ) -> "WeatherPresentationConfig":
-        """Normalize Weather state with canonical defaults as the repair baseline."""
+    def from_mapping(cls, values: Mapping[str, object]) -> "WeatherPresentationConfig":
+        """Weather's section alone, without what the theme says."""
+        return cls._from_read(WEATHER.read({"weather": values}))
 
-        defaults = require_canonical_default("widgets.weather")
-        if not isinstance(defaults, Mapping):
-            raise TypeError("Canonical widgets.weather default must be a mapping")
-        merged = dict(defaults)
-        merged.update(values if isinstance(values, Mapping) else {})
-
-        default_alignment = str(defaults["icon_alignment"]).upper()
-        alignment = str(merged["icon_alignment"] or default_alignment).upper()
-        if alignment not in {"LEFT", "RIGHT", "NONE"}:
-            alignment = default_alignment
+    @classmethod
+    def _from_read(cls, values: Mapping[str, Any]) -> "WeatherPresentationConfig":
+        """``values`` as ``WEATHER.read`` gives them: each admitted, none missing."""
         return cls(
-            widget_id=str(widget_id or "weather"),
-            location=str(merged["location"] or defaults["location"]).strip(),
-            font_family=str(merged["font_family"] or defaults["font_family"]),
-            font_size=bounded_int(merged["font_size"], int(defaults["font_size"]), 8, 256),
-            text_color=rgba(merged["color"], tuple(defaults["color"])),
-            show_background=as_bool(merged["show_background"], bool(defaults["show_background"])),
-            background_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            background_opacity=bounded_float(merged["bg_opacity"], float(defaults["bg_opacity"]), 0.0, 1.0),
-            border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
-            border_opacity=bounded_float(merged["border_opacity"], float(defaults["border_opacity"]), 0.0, 1.0),
-            show_forecast=as_bool(merged["show_forecast"], bool(defaults["show_forecast"])),
-            show_five_day_forecast=as_bool(merged["show_five_day_forecast"], bool(defaults["show_five_day_forecast"])),
-            show_condition_icon=as_bool(merged["show_condition_icon"], bool(defaults["show_condition_icon"])),
-            icon_alignment=alignment,
-            icon_size=bounded_int(merged["icon_size"], int(defaults["icon_size"]), 32, 256),
-            show_details_row=as_bool(merged["show_details_row"], bool(defaults["show_details_row"])),
-            detail_icon_size=bounded_int(merged["detail_icon_size"], int(defaults["detail_icon_size"]), 8, 96),
+            widget_id="weather",
+            location=values["location"],
+            font_family=values["font_family"],
+            font_size=values["font_size"],
+            text_color=tuple(values["color"]),
+            show_background=values["show_background"],
+            background_color=tuple(values["bg_color"]),
+            background_opacity=values["bg_opacity"],
+            border_color=tuple(values["border_color"]),
+            border_opacity=values["border_opacity"],
+            show_forecast=values["show_forecast"],
+            show_five_day_forecast=values["show_five_day_forecast"],
+            show_condition_icon=values["show_condition_icon"],
+            icon_alignment=values["icon_alignment"],
+            icon_size=values["icon_size"],
+            show_details_row=values["show_details_row"],
+            detail_icon_size=values["detail_icon_size"],
         )
 
     @classmethod
-    def from_widgets_mapping(
-        cls,
-        widgets: Mapping[str, object],
-    ) -> "WeatherPresentationConfig":
-        """Project canonical Weather settings without leaking persistence ownership."""
-
+    def from_widgets_mapping(cls, widgets: Mapping[str, object]) -> "WeatherPresentationConfig":
+        """What the card draws: the section, and the theme where the user chose nothing."""
         defaults = require_canonical_default("widgets.weather")
-        values = widgets.get("weather", {})
-        if not isinstance(defaults, Mapping):
-            raise TypeError("Canonical widgets.weather default must be a mapping")
-        if not isinstance(values, Mapping):
-            values = {}
-        merged = dict(defaults)
-        merged.update(values)
-        config = cls.from_mapping(merged)
+        values = WEATHER.read(widgets)
+        config = cls._from_read(values)
         card_background, card_border = resolve_card_surface_colors(
             values=values,
             defaults=defaults,
@@ -808,7 +788,6 @@ class WeatherPresentationModel(ReadsThemeColours, CustomChildren, QObject):
         return (
             self._snapshot.view_state == "ready"
             and self.config.show_condition_icon
-            and self.config.icon_alignment != "NONE"
             and bool(self._snapshot.condition_icon_source)
         )
 

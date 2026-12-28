@@ -128,9 +128,9 @@ LOOK_SIZE = (128, 64)
 
 
 def face_frag(face: int) -> str:
-    """A face pass drawing the world direction of its pixel (probe.py's rotation for ``face``), encoded d * 0.5 + 0.5.
+    """A face pass drawing the world direction of its pixel (``scene3d_probe``'s rotation for ``face``), encoded d * 0.5 + 0.5.
     v_uv is y down (render_contract.py), as in a face framebuffer Python draws: OpenGL's NDC y is 1 - 2 v_uv.y."""
-    from tools.gl_reference.probe import scene3d_probe_face_rotation
+    from rendering.gl_programs.scene3d_probe import scene3d_probe_face_rotation
 
     r = scene3d_probe_face_rotation(face)
     vec = lambda v: "vec3(%r, %r, %r)" % tuple(float(x) for x in v)  # noqa: E731

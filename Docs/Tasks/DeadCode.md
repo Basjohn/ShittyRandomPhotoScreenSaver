@@ -36,23 +36,23 @@ below.
 
 ## Order of work
 
-- [ ] **3. The native checks' halves that compare with the old stage** (about 1,500 lines), with the old stage's classes
-  in `tools/gl_reference/`, their tests, and what stored whole takes of pixels: **only layer P**, in
-  `native_stream_player.py` (`--store`), `native_record_identity.py`, `reactivity_plan.py`, `reactivity_store.py`,
-  `record.py` and the [guide's](../Guides/Visualizer_Proofs.md#13-special-tools) section 13.
-  - **What stays:** `recordings.json` to the letter, because its own sum is part of every stored proof; those files with
-    everything of layer L and its stores; the frozen settings, from which the pixel keys are drawn too; `gl_resources`,
-    `gl_query` and `offscreen_target`, on which the `game60` load, labs and 33 GPU test files stand.
-  - With it the record mode of `backdrop_pyramid_check.py`, `fullscreen_pass_check.py` and `transition_route_check.py`:
-    it imports the old classes (`surface_backdrop`, `TransitionCapture`), which are gone, so it can only fail.
-  - `native/core/python/transition_references.py` and its pictures stay until these halves end ([finding
-    12](../Audits/Code_Audit_Native_Core_2026-12-24.md#12-the-checks-reference-halves)).
-  - In the product's own files only the old stage still draws `RIBBON_SPARK_*` (`rendering/gl_programs/ribbon.py`),
-    `fog_march_source`, `fog_detail_noise` and `FOG_MARCH_*` (`fog_volume.py`, about 150 lines) and `FLAT`
-    (`waveform_ribbon.py`): they go with it.
-  - After it: `pixel_keys.py check`, one L compare, and `visualizer_live_check.py --load game60` starts.
-  - `tools/labs/extruded_bubble_lab.py` goes too: the core draws its scenes now, and it feeds the bubbles' programs
-    neither opacity nor lens radii, so it no longer shows what the product draws.
+- [x] **3. What only the old OpenGL stage needs** is gone (28 Dec, audited): the native checks' halves that compared
+  with it, its classes in `tools/gl_reference/`, both labs, layer P, the stored transition pictures' comparison, and
+  their tests. Lines out and in, stored data apart: product 155 and 43, tools and checks 12,626 and 1,125, tests 6,574
+  and 799; stored data 8,143 and 842. What to know:
+  - **The pictures are what they were:** every pixel key of the ten modes and every transition key, before the last cuts
+    and after them; one stored stretch each of Neon Lake and Waveform, IDENTICAL.
+  - **What holds the looks now:** the modes' keys, the transitions' (`transition_keys.py`) and the backdrop pyramid's
+    (`backdrop_keys.py`), all in `tools/visualizer_replay/`. Nothing reads the old pictures on D: any more; the operator
+    is asked. The audit's gaps have their keys: a Waveform picture of a large display, whose reflection is drawn
+    smaller first, and the options of five transitions with a path of their own. A ceiling on light is held by the keys
+    alone, so a key is never taken anew without its cause.
+  - **What stays:** `recordings.json` to the letter, `"P"` in it and in `reactivity_store.py` included, because its own
+    sum is part of every stored proof; everything of layer L; `gl_resources`, `offscreen_target` and `heightfield`, on
+    which the `game60` load, a lab and the shader tests stand, with two small rigs (`tests/_gl_draw_rig.py`,
+    `tests/_gl_compute_rig.py`).
+  - **The fog march stays** (`rendering/gl_programs/fog_volume.py`: `fog_march_source`, `FOG_MARCH_*`,
+    `FOG_COMPOSITE_*`, `fog_detail_noise`): [the fine fog](Design/N4_Ports.md#fine-fog-and-veil-study) waits for it.
 - [ ] **5. The largest owners get smaller** ([B5](../Audits/Code_Audit_Python_2026-12-24.md)). The display manager is
   done: 1,049 lines after 7,840. It holds the list of displays, their birth, their end and the pictures handed to
   them. Every other part is a module of `engine/` whose first lines say what it owns, and `display_connections.py` ties
@@ -60,9 +60,13 @@ below.
   (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`, 3,427 lines). The [player's
   plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
   before its first window.
-- [ ] **The bridge for old Media Center Feeds snapshots** (`core/feeds/mc_snapshot_bridge.py`, 111 lines and its tests):
-  [its page](../Architecture/Persisted_Input_Compatibility.md) gave it until one release after 5.0.8, and 5.2.1 is out.
-  Only the operator closes such a horizon, so it goes on their word.
+- [ ] <a id="alt-controls"></a>**The Alt controls of the 3D Visualizers go** (operator, 28 Dec: "fine to remove if we
+  keep the hold left and hold right click"; no priority of its own). With the owner's part "The full display and moves",
+  whose lines they share: Alt and left drag, right drag and wheel in `rendering/runtime_input.py`, the direct move and
+  resize they start (`custom_layout_owner.py`, `engine/visualizer_view.py`, `scene_controller.py`), their half of
+  `CustomLayoutOverlay.qml`, and the pages. Holding left (turn) and right (pan) stay as they are. Two things only Alt
+  does today: *in Edit* the left drag moves the card, so the view is turned there by dragging with the right button;
+  *zoom*, which the framed scenes have on W and S, and the others by their size in Edit.
 - [x] <a id="manager-audit"></a>**After box 5, once: `engine/display_manager.py` read whole** by the auditor of complex
   work (operator, 28 Dec). It found six faults that one display of several brings on the others, or that need three
   displays; all are mended (`tests/test_display_faults.py`, each broken once to see its test fail). The displays' end
@@ -84,6 +88,9 @@ below.
     `extruded_bubble_material_paths.py`): the CPU reference of the drift solver, asked by six test files. It moves to
     them; `KnotDecisions` beside it is alive. `tools/eb_logical_cost_probe.py` times it as if the product ran it, and is
     mended or goes.
+  - The numbers in `RibbonSparks` (`core/ribbon_style.py`): made every frame and carried to the drawing, which only asks
+    whether they are there. A yes or no does it; with the frame codec's next new schema, whose list of types is never
+    renumbered.
   - `settings_prefixes` (`rendering/widget_descriptors.py`), read by nobody, and `ensure_all_sections_built`
     (`ui/tabs/widgets_tab.py`), asked by two tests: with [the widgets' specs](#widget-specs).
 - [ ] <a id="dead-names-guard"></a>**Then the fourth guard rail** (operator's yes, 28 Dec), once the list above is
@@ -114,7 +121,7 @@ below.
   Quality. The widgets' about 600 still have the shape that page was written against, in two ways:
   - *By hand.* The Media card's mute switch stands in its default, its model (three times), its reader, its descriptor,
     a list of leaves for the exit, and its page (built, loaded, saved). A key forgotten in one of them stays unseen:
-    `media_controls_surface_mode` has no default to this day ([SideDefects](SideDefects.md)).
+    `media_controls_surface_mode` had no default until Media's page moved.
   - *The whole for one:* gone with step 1. A tick made 4 to 5 copies of the whole widgets section and one normalisation,
     and dropped every stored value its page had no control for.
 
@@ -132,22 +139,26 @@ below.
   3. [ ] The other pages, one at a time.
      - [x] System Stats (28 Dec, audited), the old page to the pixel. It brought what most pages have: headings that
        fold (`Folded`), ticks in columns (`Checks`), the surface material, the line that says what the card runs into
-       (`Place(stacks=True)`), a switch that stays greyed while the widget is off (`WhileOff`). Eight stored settings of
-       five widgets that no card reads go with it, [by their own step at the
+       (`Place(stacks=...)` names the keys that change its size), a switch that stays greyed while the widget is off
+       (`WhileOff`). Eight stored settings of five widgets that no card reads go with it, [by their own step at the
        load](../Architecture/Persisted_Input_Compatibility.md).
-     - [ ] Then Media (its bar's surface gets its missing default with it), the small ones, Gmail and Steam last. Each
-       deletes its page file and its lines in `engine/settings_live_apply.py`. What they still need of the spec, each
-       with the first page that has it: a row that another one hides or greys; colours, sliders in percent and with a
-       decimal place, text and buttons (the page refuses them until then); the margin's row; more than one section on a
-       page, as Clock, Reddit, Steam and Feeds have. With the last one go `ui/tabs/page_values.py` and the loader and
-       saver fields of `WidgetSettingsSectionDescriptor`.
-     - **Media, by the audit of 28 Dec,** has all of these: colour swatches, and sliders in percent beside one; a number
-       with decimals; rows that hide or grey, in chains (bar on, then its shadow or glow); the margin's row; a tick
-       beside a number or a material. Its provider's parts are its own: a button, two notes, words that differ by
-       system, a volume switch greyed by what the player can do, and a stored player this system does not have, which is
-       kept and named, never shown as the default. `widgets_tab_media.py` also loads and saves the Visualizers page:
-       that moves out first. The surface material's list and its tooltip stand twice, in the spec and in the shared row,
-       until every page has moved.
+     - [x] Media (28 Dec), the old page to the pixel, but for what only a hand edit can store: an opacity beyond 100 %
+       reads 100 %, a fraction where a whole number belongs is rounded (19.6 draws 20), and what is no value of its kind
+       (a colour as a word, a tick that is neither, a player or a place of the icon that no page offers) gives the
+       default, on the page and on the card alike. It brought colours, percents and decimals, the margin's row, rows
+       that another one hides or greys (`Rows`), and a place for the widget's own code (`Own`). Its card, player, logo,
+       name and size in the corner's line read the spec, and its bar's surface has one key with a default ([the
+       move](../Architecture/Persisted_Input_Compatibility.md)).
+     - [x] Weather (28 Dec), the old page to the pixel, but for its margin: the old page never read the stored one and
+       showed the default. It brought a line of text (`Text`, which `helped_by` gives its completer) and words that
+       stand on the page (`Note`). `detail_icon_size` has no row: the card draws at least 30 px, so only a hand edit
+       above that shows.
+     - [ ] Then the small ones, Gmail and Steam last. Each deletes its page file and its lines in
+       `engine/settings_live_apply.py`. What they still need of the spec, each with the first page that has it: more
+       than one stored section on a page (Clock, Reddit, Steam, Feeds), and buttons (Clock's Auto-Detect, a feed's Test,
+       the accounts and dialogs of Gmail and Steam). The surface material's list and its tooltip stand twice, in the
+       spec and in the shared row, until every page has moved. With the last one go `ui/tabs/page_values.py` and the
+       loader and saver fields of `WidgetSettingsSectionDescriptor`.
   4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes
      `controls.py`'s.
 

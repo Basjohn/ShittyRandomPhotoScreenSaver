@@ -16,7 +16,7 @@ WINDOWS = {
 
 
 def test_candidate_material_selects_exact_mode_local_windows_without_extra_sentinels():
-    items = store.select_material(MODE, all_material=True, layers=('L', 'P'))
+    items = store.select_material(MODE, all_material=True)
     assert not store.material_problems(MODE)
     assert not store.uncovered_variants(MODE)
     assert not store.SENTINELS.get(MODE)
@@ -28,8 +28,6 @@ def test_candidate_material_selects_exact_mode_local_windows_without_extra_senti
             name, start, end - start, ['L'], '')
         assert store.select_material(MODE, recording=item['recording'], window=name) == [item]
     assert len({store.material_key(item) for item in items}) == len(items)
-    p = store.select_material(MODE, all_material=True, layers=('P',))
-    assert len(p) == 1 and p[0]['role'] == 'canonical' and p[0]['window'] is None
 
 
 def test_frozen_fixture_is_valid_and_resolves_through_explicit_high_owner_boundary():
@@ -45,15 +43,6 @@ def test_frozen_fixture_is_valid_and_resolves_through_explicit_high_owner_bounda
     assert projected is not None
     facts = store.fixture_identity(MODE)
     assert facts['fixture'] == store.fixture(MODE).name and len(facts['sha256']) == 64
-
-
-def test_expanded_definition_is_canonical_without_operator_display_dependencies():
-    from tools.visualizer_replay.virtual_display import VirtualDisplay, normalize
-    descriptor = store.P_PRESENTATIONS[MODE]
-    assert normalize(descriptor) == descriptor
-    display = VirtualDisplay.from_descriptor(descriptor)
-    assert display.metrics == (tuple(descriptor['visible_logical']), tuple(descriptor['display_pixels']))
-    assert tuple(round(value * display.dpr) for value in display.logical) == display.pixels
 
 
 @pytest.mark.parametrize('change', ['unselected', 'bounds', 'layers'])

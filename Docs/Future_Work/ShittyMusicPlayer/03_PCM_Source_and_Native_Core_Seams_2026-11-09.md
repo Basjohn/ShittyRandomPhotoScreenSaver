@@ -111,11 +111,11 @@ FFmpeg's place is in the tests.
 | WavPack | its own library | BSD-3-Clause | 23 Dec; take only the library's files |
 | APE | own ([how](06_Audio_Core_Design.md#monkeys-audio-how-it-is-built)), from version 3.93 on. The SDK starts threads and reads files by itself; it makes the test files | ours (SDK 13.72 in the tests: BSD-3-Clause) | 23 Dec |
 | AAC-LC | own, after the open formats ([how](06_Audio_Core_Design.md#aac-a-decoder-of-our-own)) | ours | - |
-| HE-AAC (v1 and v2) | own, as the last format; v2 in mono, which it says ([report and plan](07_HE_AAC.md)) | ours; rules and tables from libxaac (Apache-2.0), 3GPP's code stays closed | 27 Dec, the patents too |
+| HE-AAC (v1 and v2) | own, as the last format; v2 in stereo by a way of our own, without its width, which it says ([report and plan](07_HE_AAC.md)) | ours; rules and tables from libxaac (Apache-2.0), 3GPP's code stays closed | 27 Dec, the patents too |
 | WMA | none: dropped by the operator, refused with a reason | - | 23 Dec |
 
-Built `[~]`: all of them, HE-AAC v2 in mono. The rarer kinds of a format that are refused stand [on page
-06](06_Audio_Core_Design.md#what-each-format-does-at-its-edges).
+Built `[~]`: all of them, HE-AAC v2 without the width of its stereo. The rarer kinds of a format that are refused stand
+[on page 06](06_Audio_Core_Design.md#what-each-format-does-at-its-edges).
 - **Everything ships inside the app** (operator, 23 Dec: "I don't want us requiring user dependencies and so on"). The
   decoders are compiled into the core, and no codec pack, runtime or download is asked of a user. On Linux the sound
   client library is the one the app's capture already uses. A format that needs something installed is not supported.
@@ -306,8 +306,8 @@ for the Visualizer, and the analysis tap never holds playback back.
 - [~] **Formats measured, not promised** (built [in the
   core](06_Audio_Core_Design.md#what-each-format-does-at-its-edges), measured against [other
   decoders](06_Audio_Core_Design.md#scope-and-status)): FLAC, MP3, AAC and HE-AAC, ALAC, Ogg Vorbis, Opus, WAV, AIFF,
-  WavPack and Monkey's Audio; each with its length, seeks to the frame, rate and width. *Open:* the stereo of HE-AAC v2,
-  which plays in mono. DSD is not built and nothing asks for it.
+  WavPack and Monkey's Audio; each with its length, seeks to the frame, rate and width. *Open:* the width of HE-AAC v2's
+  stereo, which waits for a patent's end. DSD is not built and nothing asks for it.
 - [~] **DSP chain** ([its order](06_Audio_Core_Design.md#the-path-of-a-sample)), **each bypassable and bit-transparent
   at neutral:** ReplayGain (track/album, pre-amp, clip prevention; tags read, never written on play), a parametric / 10-
   or 31-band graphic EQ with presets, a user-ordered insert slot, volume with a dither stage at the output bit depth,

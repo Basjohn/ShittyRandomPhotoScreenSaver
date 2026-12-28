@@ -35,9 +35,6 @@ renders presets (plus `--set` overrides) and pastes the three panels is worth wr
 then zoom: crop the same region of the mock and the render, and enlarge crops 3x (nearest-neighbour) when the
 question is pixel-level (edges, aliasing, a bead's shading).
 
-- **The lab is a waypoint, not the goal.** `tools/labs/extruded_bubble_lab.py` composes each scene by hand and came
-  closest to the mocks first; reach it, then keep going toward the mock. Where the lab and the mock disagree, the
-  mock wins.
 - **When a transcription of a good recipe still looks bad, the gap is the world, not the values.** EB's presets
   were already the lab's recipes yet rendered far worse; the lab rendered at 62 degrees (presets 45), composed by
   on-screen size (production showed nothing under 18 px), drew deep-light rays with coverage off and kept its lights

@@ -307,4 +307,3 @@ class Recipe:
 
 
 FLOOR_CONTACT = (0., .03, .15)
-VIEW_SLOPE = math.tan(math.radians(-SPEC.pitch_base_degrees))

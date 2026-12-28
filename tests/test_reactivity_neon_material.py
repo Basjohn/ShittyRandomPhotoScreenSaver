@@ -25,7 +25,7 @@ def test_branch_sentinels_are_the_declared_pairwise_set_and_cover_every_pair():
 
 
 def test_candidate_material_has_only_fixed_regimes_short_branches_and_canonical():
-    material = store.select_material(MODE, all_material=True, layers=('L', 'P'))
+    material = store.select_material(MODE, all_material=True)
     assert not store.material_problems(MODE)
     assert len({store.material_key(item) for item in material}) == len(material)
     regimes = [item for item in material if item['role'].startswith('window:')]
@@ -51,10 +51,7 @@ def test_short_branch_run_is_required_to_disambiguate_the_shared_window():
 
 
 def test_candidate_policy_is_canonical_and_terrain_remains_frozen_authored_input():
-    from tools.visualizer_replay.virtual_display import normalize
     from rendering.gl_programs.heightfield import normalize_heightfield, heightfield_origin
-    descriptor = store.P_PRESENTATIONS[MODE]
-    assert normalize(descriptor) == descriptor
     terrain = settings.load_settings_fixture(store.fixture(MODE), MODE)['shockwave_grid_terrain']
     before = copy.deepcopy(terrain)
     assert normalize_heightfield(terrain) == terrain
