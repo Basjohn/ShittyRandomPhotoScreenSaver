@@ -335,13 +335,13 @@ def test_media_landscape_permission_is_retired_and_custom_artwork_frame_is_freef
     defaults = _text("core/settings/default_settings.py")
     snapshot = json.dumps(build_defaults_snapshot(), indent=2, sort_keys=True)
     quick = _text("rendering/quick/widgets/media.py")
-    settings_ui = _text("ui/tabs/widgets_tab_media.py")
+    settings_ui = _text("core/settings/widget_settings.py")
     qml = _text("rendering/quick/qml/MediaPresentation.qml")
 
     for source in (defaults, snapshot, quick, settings_ui, qml):
         assert "allow_landscape_artwork" not in source
         assert "allowLandscapeArtwork" not in source
-    assert 'QCheckBox("Allow Landscape Artwork")' not in settings_ui
+    assert "Allow Landscape Artwork" not in settings_ui
     assert "customArtworkWidthScale" in qml
     assert "customArtworkHeightScale" in qml
     assert "Image.PreserveAspectCrop" in qml

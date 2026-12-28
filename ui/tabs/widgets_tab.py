@@ -7,9 +7,8 @@ Allows users to configure overlay widgets:
 - Media/Spotify widget
 - Reddit widget
 
-Per-widget UI, load, and save logic is delegated to extraction modules:
-  widgets_tab_clock.py, widgets_tab_weather.py, widgets_tab_media.py,
-  widgets_tab_reddit.py
+A widget with a spec (core/settings/widget_settings.py) has its page from it (spec_page.py); the others' pages, with
+their load and save, are widgets_tab_<widget>.py.
 """
 import time
 from typing import Optional, Dict, Any, Mapping

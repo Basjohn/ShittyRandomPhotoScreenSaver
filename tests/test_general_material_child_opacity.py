@@ -51,12 +51,12 @@ def test_two_new_opacity_adjustments_use_exact_original_zero():
 
 
 def test_the_media_bars_surface_has_no_second_control_on_medias_own_page():
-    media_ui = read("ui/tabs/widgets_tab_media.py")
+    from core.settings.widget_settings import MEDIA
+
     conf = read("core/settings/default_settings.py")
     for name in ("header_surface", "media_controls"):
         assert f'"{name}_opacity_adjust"' in conf.replace("'", '"')
-    assert '"Control Bar Surface:"' not in media_ui
-    assert 'tab.media_controls_surface_material' not in media_ui
+    assert not [control.key for control in MEDIA.page_controls if "controls_surface" in control.key]
     assert '"media_controls_surface_mode" in global_values' in read("rendering/quick/widgets/surface_material.py")
 
 

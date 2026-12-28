@@ -31,9 +31,7 @@ def test_media_transport_projection_uses_canonical_defaults() -> None:
 
 
 def test_the_media_page_leaves_the_older_value_as_it_is_stored(qt_app, tmp_path) -> None:
-    saver = (ROOT / "ui/tabs/widgets_tab_media.py").read_text(encoding="utf-8")
     projection = (ROOT / "rendering/quick/widgets/media.py").read_text(encoding="utf-8")
-    assert "controls_surface_material" not in saver
     assert 'merged["controls_surface_material"]' in projection
     assert 'get("controls_surface_material", "inherit")' not in projection
 
