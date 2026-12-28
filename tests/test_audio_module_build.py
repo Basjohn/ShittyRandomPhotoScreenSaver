@@ -296,6 +296,124 @@ def test_the_judge_of_two_sides_lets_a_rest_pass_and_no_hole(judges, length):
         assert judges.judge_drawn.as_two(rests[:, None], two(whole), 2048)["wrong"]
 
 
+def _by_levels(judges, packets=24):
+    """Two sides of one sound that differ in their loudness only: FFmpeg's, and what the format's way between two levels adds to the core's."""
+    song = np.random.default_rng(6).normal(0, 0.05, packets * 2048)
+    alike = np.stack([1.2 * song, 0.75 * song], 1)
+    return song, alike, alike * np.linspace(-0.02, 0.02, len(song))[:, None], judges.judge_drawn
+
+
+def _only_band(data, band):
+    """What of it lies in one band of the filterbank."""
+    lines = np.fft.rfft(data, axis=0)
+    width = len(lines) // 64
+    lines[:band * width], lines[(band + 1) * width:] = 0, 0
+    return np.fft.irfft(lines, len(data), axis=0)
+
+
+def test_the_judge_of_two_sides_by_their_levels_lets_pass_what_is_known_and_nothing_else(judges):
+    _song, alike, straight, drawn = _by_levels(judges)
+    nothing = np.zeros_like(alike)
+
+    def judged(mine, straight=straight, pieces=nothing):
+        return drawn.by_levels(mine, alike, straight, pieces, 3, 2048)
+
+    mine = alike - straight
+    assert judged(mine)["wrong"] == [] and judged(mine)["places"] and not judged(mine)["blind above"]
+    assert judged(mine, straight=nothing)["wrong"], "the way between two levels is no rounding"
+    for band in (2, 30):                                                              # the smallest step of a level, in one band
+        step = _only_band(alike, band) * (10 ** (0.885 / 20) - 1)
+        assert judged(mine + step)["wrong"]
+        # In the lowest bands the format cuts finer. That excuses a difference there, and not one of the same size far above.
+        assert bool(judged(mine + step, pieces=_only_band(step, 2))["wrong"]) == (band == 30)
+    assert judged(mine, pieces=_only_band(alike, 2) * 1e4)["wrong"], "with so much allowed the bands above would prove nothing"
+    last = mine[:-100].copy()                                                         # behind the last whole packet nothing is compared
+    last[-1, 1] = np.nan
+    assert drawn.by_levels(last, alike[:-100], straight[:-100], nothing[:-100], 3, 2048)["wrong"]
+
+
+def test_how_far_two_sides_are_apart_is_told_in_decibels_of_their_loudness(judges):
+    song, alike, _straight, drawn = _by_levels(judges)
+    louder = alike * [10 ** (2 / 20), 1]
+    louder[5 * 2048:6 * 2048] *= 10 ** (3 / 20)
+    figures = drawn.side_by_side(louder, alike, 2048)
+    assert figures["moment"] == pytest.approx(5, abs=0.3) and 2 < figures["song"] < 2.5 and 1 < figures["mean"] < 1.5
+    assert set(drawn.side_by_side(alike, alike, 2048).values()) == {0.0}
+    assert drawn.side_by_side(alike * 0, alike * 0, 2048) == {}
+
+
+def test_a_side_may_be_louder_than_its_level_by_what_the_late_copy_can_add_and_no_more(judges):
+    drawn, turns = judges.judge_drawn, 2 * np.pi * np.arange(24 * 2048) / 2048
+    tone = 0.2 * np.sin(turns * 88)
+    alike = np.stack([1.2 * tone, 0.75 * tone], 1)
+    together = np.stack([1.2 * tone * 2 ** 0.5, 0 * tone], 1)                         # a steady tone and its copy: all on one side
+    assert 3 < drawn.louder_sides(together, alike, 2048) <= drawn.MOMENT
+    assert drawn.louder_sides(together * 10 ** (0.1 / 20), alike, 2048) > drawn.MOMENT
+    assert drawn.louder_sides(alike[:, ::-1] * 2 ** 0.5, alike, 2048) > drawn.MOMENT
+
+
+def test_a_file_of_two_sides_is_read_as_it_was_meant_or_not_judged(judges, monkeypatch, tmp_path):
+    told: dict = {}
+    monkeypatch.setattr(judges.subprocess, "run", lambda *_a, **_more: types.SimpleNamespace(returncode=0, stdout=json.dumps(told), stderr=""))
+
+    def crossed(name="song.m4a", **now):
+        told.update({"marks": 57, "ends": 57, "first": 3} | now)
+        return judges.crossed(Path("program"), Path(name), tmp_path / "unpacked.raw")
+
+    copies = crossed()
+    assert copies.first == 3 and len({copies.one, copies.alike, copies.later, Path("song.m4a")}) == 4
+    with pytest.raises(ValueError, match="1 of 57 packets"):
+        crossed(ends=56)
+    with pytest.raises(ValueError, match="nothing is crossed out"):
+        crossed(marks=0, ends=0)
+
+
+def test_the_judge_in_two_channels_takes_the_cores_sides_and_owns_up_to_what_it_would_not_notice(judges, monkeypatch, tmp_path):
+    """The core's sides are FFmpeg's but for the way between two levels, and FFmpeg's of the file itself have the late copy in them, too."""
+    song, alike, straight, drawn = _by_levels(judges)
+    copy = np.concatenate([np.zeros(900), song[:-900]])
+    whole = np.stack([1.2 * (0.9 * song + 0.436 * copy), 0.75 * (0.9 * song - 0.436 * copy)], 1)
+    off, apart = {"a_band_later": np.roll(alike, 40, axis=0) - alike}, 0.0
+
+    def program(command, **_more):
+        for name, sound in {"straight": straight, "pieces": alike * 0, **off}.items():
+            sound.astype("<f4").tofile(Path(command[3]) / f"{name}.raw")
+        said = {"from the formulas": apart, "loudest": 0.5, "sounds": ["straight", "pieces", *off], "finer": 3}
+        return types.SimpleNamespace(returncode=0, stdout=json.dumps(said), stderr="")
+
+    monkeypatch.setattr(judges.subprocess, "run", program)
+    monkeypatch.setattr(judges, "theirs", lambda path, **_more: judges.Unpacked(48000, 3, {"song": whole, "alike": alike}[path.name]))
+    first = 700                                                                       # an MP4 file's sound begins inside of a packet
+
+    def judged(mine):
+        noticed: dict[str, bool] = {}
+        found = judges.in_two(Path("program"), Path("song"), tmp_path / "unpacked.raw", mine[first:].astype("<f4"), Path("alike"), first, noticed)
+        return found, noticed
+
+    figures, noticed = judged(alike - straight)
+    assert figures["wrong"] == [] and all(noticed.values()) and "a band later" in noticed and len(noticed) > 5
+    assert figures["apart"]["by the lowest bands"]["moment"] < 1e-3 < figures["apart"]["by the way between two levels"]["mean"]
+    assert figures["apart"]["by the width"]["mean"] > 0.3 and figures["louder than FFmpeg"] <= drawn.MOMENT
+    assert judged(alike)[0]["wrong"], "FFmpeg's own sides are not what the core has to play"
+    off = {"a_click_at_the_edge": np.where(np.arange(len(song)) == drawn.SETTLED * 2048, 0.01, 0)[:, None] * [1, 1]}
+    assert any("a click at the edge" in one for one in judged(alike - straight)[0]["wrong"])  # no window sees it there
+    for apart in (1e-6, float("nan")):
+        with pytest.raises(ValueError, match="from the formulas"):
+            judged(alike - straight)
+
+
+def test_the_judge_keeps_what_it_refuses_but_nothing_of_others(judges, tmp_path):
+    files = [judges.judge_files.File(name, tmp_path / name, encoder, "aac") for name, encoder in
+             (("good", "fdkaac"), ("bad", "fdkaac"), ("published", "outside"), ("never made", "fdkaac"))]
+    for file in files[:3]:
+        file.path.write_bytes(file.name.encode())
+    results = {file.name: {"wrong": [] if file.name == "good" else ["something"]} for file in files}
+    judges.keep_refused(files, results, tmp_path / "refused")
+    assert {path.name: path.read_bytes() for path in (tmp_path / "refused").iterdir()} == {"bad": b"bad"}
+    judges.keep_refused(files[:1], results, tmp_path / "none")
+    assert not (tmp_path / "none").exists()
+
+
 def test_the_judge_asks_that_a_file_says_what_of_it_is_not_played(judges, monkeypatch, tmp_path):
     told = {"rate": 48000, "channels": 1, "layout": 4, "type": "f32", "bits": 32, "told": 9, "gaps": [], "next": 0, "fault": "", "reason": "", "needs": -1}
 
@@ -304,7 +422,7 @@ def test_the_judge_asks_that_a_file_says_what_of_it_is_not_played(judges, monkey
         monkeypatch.setattr(judges, "asked", lambda *_a: {**told, "not_played": said, "measured": {"frames": 9, "not_played": measured}, **more})
         return lambda **wanted: judges.ours(Path("program"), Path("song"), tmp_path / "raw", 0, False, **wanted)
 
-    assert unpack("stereo", "stereo")(not_played="stereo").told == 9
+    assert unpack("width", "width")(not_played="width").told == 9
     for said, measured, wanted in (("", "", "stereo"), ("stereo", "", "stereo"), ("stereo", "stereo", "")):
         with pytest.raises(ValueError, match="not played"):
             unpack(said, measured)(not_played=wanted)

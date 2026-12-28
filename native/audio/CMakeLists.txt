@@ -73,6 +73,7 @@ add_library(srpss_audio OBJECT
     src/codecs/aac/sbr_bands.cpp
     src/codecs/aac/sbr_data.cpp
     src/codecs/aac/sbr_filterbank.cpp
+    src/codecs/aac/sbr_places.cpp
     src/codecs/aac/sbr_upper.cpp
     src/codecs/alac/alac_codec.cpp
     src/codecs/ape/ape_codec.cpp
