@@ -153,8 +153,14 @@ The steps keep their numbers, because other pages name them.
   own its steps. Nothing of it is in a Screensaver or Dashboard build until the operator calls it production ready.
   - [~] Sound (steps 2 and 3) and what the Visualizers hear (step 4) are in main, proven in memory. Owed: [the first
     runs on a real device](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#owed-on-a-real-device), the
-    lead's, softly and shared; the speakers, which nobody has heard; one level of every song for the Visualizers,
-    whatever the ear is given.
+    lead's, softly and shared; the speakers, right by measure and heard by nobody; one level of every song for the
+    Visualizers, whatever the ear is given.
+  - [ ] **The core is examined properly** (operator, 28 Dec), as soon as the four open branches are merged: every part
+    read, built and run, and what it does held against what [chapter
+    03](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) and the design promise:
+    the formats, joins, equalizer, limiter, loudness, speakers and upmixing, Night Mode, devices, ring. A page is no
+    evidence, a run is. Done when page 06 has for each part what was seen to work, what is missing or wrong, and one
+    figure for the whole that is counted from that list.
   - [ ] The player starts at -10 dB the first time, later where it was left (lead, 27 Dec, from the operator's own run).
   - [ ] Steps 5 to 11.
 
