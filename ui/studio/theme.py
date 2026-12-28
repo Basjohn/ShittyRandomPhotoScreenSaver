@@ -362,9 +362,6 @@ def _derive_studio_theme(theme) -> dict[str, str]:
     return {
         "backdrop": mode, "windowSurface": window_surface, "titlebar": titlebar,
         "titlebarText": _hex(title_text),
-        "titlebarHover": role("window.titlebar.button.hover", (62, 62, 62, 204), header),
-        "titlebarPressed": role("window.titlebar.button.pressed", (50, 50, 50, 220), header),
-        "closeHover": role("window.titlebar.close.hover", (232, 17, 35, 204), header),
         "outerBorder": _hex(*outer_border),
         "panelAlpha": "%.3f" % panel_alpha,
         # Settings' panel cast (panel.group), scaled to the Studio's tight gutters; hard and static, like Settings'.

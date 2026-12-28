@@ -64,9 +64,6 @@ Rectangle {
     readonly property color cWindow: tc("windowSurface", cBg)
     readonly property color cTitlebar: tc("titlebar", cHeader)
     readonly property color cTitleText: tc("titlebarText", cText)
-    readonly property color cTitleHover: tc("titlebarHover", cRaised)
-    readonly property color cTitlePressed: tc("titlebarPressed", cRaised)
-    readonly property color cCloseHover: tc("closeHover", "#e81123")
     readonly property real panelAlpha: Number(tc("panelAlpha", "1"))
     function withAlpha(c, a) { return Qt.rgba(c.r, c.g, c.b, c.a * a) }
     readonly property color cPanelFill: cPanel
@@ -229,21 +226,18 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 10
             Repeater {
-                model: [{"id": "minimize", "glyph": "−", "tip": "Minimise"},
-                        {"id": "maximize", "glyph": shell.maximized ? "❐" : "□",
-                         "tip": shell.maximized ? "Restore" : "Maximise"},
-                        {"id": "close", "glyph": "×", "tip": "Close the Studio and return to Settings"}]
-                delegate: Rectangle {
+                model: [{"id": "minimize", "tip": "Minimise"},
+                        {"id": "maximize", "tip": shell.maximized ? "Restore" : "Maximise"},
+                        {"id": "close", "tip": "Close the Studio and return to Settings"}]
+                delegate: StudioWindowButton {
                     objectName: "titleBarButton"
-                    property string action: modelData.id
-                    width: 40; height: 30; radius: 4
-                    color: buttonMouse.pressed ? (action === "close" ? shell.cCloseHover : shell.cTitlePressed)
-                           : buttonMouse.containsMouse ? (action === "close" ? shell.cCloseHover : shell.cTitleHover)
-                           : "transparent"
+                    action: modelData.id
+                    width: 40; height: 30
+                    hovered: buttonMouse.containsMouse; pressed: buttonMouse.pressed
+                    restores: shell.maximized && action === "maximize"
+                    themeColours: shell.t
                     Accessible.role: Accessible.Button
                     Accessible.name: modelData.tip
-                    Text { anchors.centerIn: parent; text: modelData.glyph; color: shell.cTitleText
-                           font.pixelSize: action === "close" ? 18 : 16; font.bold: true }
                     MouseArea {
                         id: buttonMouse
                         anchors.fill: parent

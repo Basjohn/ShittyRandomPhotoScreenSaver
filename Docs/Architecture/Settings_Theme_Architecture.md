@@ -634,14 +634,16 @@ place they stand in, computed when first asked for; `shared_styles.show_status` 
 
 **What a control draws that no theme holds** is derived in the same place and read with
 `SettingsThemeSpec.derived_color(name)`; a theme's own values stay as they are.
-- *The window's buttons* (`titlebar.button.*`, `_titlebar_buttons`). Their strokes lie on the window's glass. Where they
-  fall under 3:1 over a white or a black desktop (`TITLEBAR_STROKE_FLOOR`: clear Glass, most dark Acrylics), minimise,
-  maximise and close take the mode buttons' surface, edge and ink. Under the pointer and pressed the fill is the mode
-  buttons' too (close keeps the theme's own), moved toward the ink as far as it takes to differ from the plate
-  (`PLATE_STATE_STEP`). In every other theme they are drawn from `window.titlebar.*`, without an edge. Keyboard focus is
-  the 2 px edge of the theme's choices and switches (`control.mode.checked_border`), held to the strokes' floor; the
-  strokes' ink where the plate rests in that colour, and 3 px where that is the same too. Only Tab focuses them, and a
-  Settings that opens has the focus on the window itself, so no edge is seen until Tab is used.
+- *The window's buttons* (`titlebar.button.*`, `_titlebar_buttons`; one painter for Settings and the Studio,
+  `ui/widgets/window_button.py`). Drawn strokes, centred on whole device pixels, on the bare glass; they never rest in a
+  box (one was tried for a day and looked foreign: operator, 28 Dec). Where the glass is so clear that they fall under
+  3:1 over a white or a black desktop (`TITLEBAR_STROKE_FLOOR`), a tight shadow of the opposite pole lies around them.
+  Under the pointer and pressed they stand in a box in the theme's own `window.titlebar.*` colours, which wears the
+  relief of the theme's material (`RELIEF`, after the cards' recipe in `MaterialSurface.qml`): light across Glass, grain
+  on Acrylic and Frosted, a haze on Frosted, smoke on Smoked. The box is the largest of whole pixels inside its button:
+  a style sheet's began on half a pixel at 150 % and bled at its corners. Keyboard focus is an edge inside the button,
+  in the colour of the theme's choices and switches; only Tab gives it, and a Settings that opens has the focus on the
+  window itself.
 - *Usage Ratio on the Sources page* (`sources.ratio.*`, `_ratio_frame`). Its two figures hold 4.5:1 on the frame's own
   fill, on and off. Off, the frame's fill keeps within `RATIO_OFF_STEP` of the one it has while on and its edge steps
   back like a switched-off field's: many themes give "off" their accent, which was the loudest thing on the page. The

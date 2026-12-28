@@ -47,6 +47,7 @@ from ui.widgets.control_shadow import (
     apply_shadows_to_existing,
     apply_shadows_to_inputs,
 )
+from ui.widgets.window_button import WindowButton
 from ui.settings_menu_style import build_settings_menu_stylesheet
 from ui.settings_theme_runtime import (
     get_active_settings_theme,
@@ -173,23 +174,12 @@ class CustomTitleBar(QWidget):
         self.title_label.setGraphicsEffect(title_shadow)
         
         # Buttons
-        self.minimize_btn = QPushButton("−")
-        self.minimize_btn.setObjectName("titleBarButton")
-        self.minimize_btn.setFixedSize(40, 30)
+        self.minimize_btn = WindowButton("minimize")
         self.minimize_btn.clicked.connect(self.minimize_clicked.emit)
-        
-        self.maximize_btn = QPushButton("□")
-        self.maximize_btn.setObjectName("titleBarButton")
-        self.maximize_btn.setFixedSize(40, 30)
+        self.maximize_btn = WindowButton("maximize")
         self.maximize_btn.clicked.connect(self.maximize_clicked.emit)
-        
-        self.close_btn = QPushButton("×")
-        self.close_btn.setObjectName("titleBarCloseButton")
-        self.close_btn.setFixedSize(40, 30)
+        self.close_btn = WindowButton("close")
         self.close_btn.clicked.connect(self.close_clicked.emit)
-        
-        for button in (self.minimize_btn, self.maximize_btn, self.close_btn):
-            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)      # a click leaves no focus edge behind
 
         # Layout
         layout.addWidget(self.title_label)
@@ -2773,6 +2763,7 @@ class SettingsDialog(QDialog):
         self._window_motion.settle()
         self._normal_geometry = self.geometry()
         self._is_maximized = True
+        self.title_bar.maximize_btn.set_restores(True)
         available = self._screen_available_rect()
         # Reduce by a pixel to avoid overlapping taskbar bounds on some DPIs
         available.adjust(0, 0, -1, -1)
@@ -2782,6 +2773,7 @@ class SettingsDialog(QDialog):
     def _restore_from_maximize(self) -> None:
         target = self._normal_geometry
         self._is_maximized = False
+        self.title_bar.maximize_btn.set_restores(False)
         if target is not None:
             self.setGeometry(target)
         self._normal_geometry = self.geometry()
