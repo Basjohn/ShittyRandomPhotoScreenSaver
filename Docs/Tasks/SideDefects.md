@@ -296,15 +296,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       goes by Windows' count of a process, which said 50 to 69 % of a card that was full. A clip's reading is mended
       ([Benchmarks](../Reference/Benchmarks.md#how-much-of-the-computer-a-scene-takes)): until this one is, scenes are
       weighed by clips and `--app` is for the processor and the pictures a second.
-- [ ] **Two tests of `tests/test_qtquick_runtime.py` can never run on this PC.** They want two displays beside
-      the primary, three in all, so that nothing shows on the operator's own. Tests stand on a hidden desktop today,
-      where nothing shows on any display: there the primary may count, and two displays are enough.
-- [ ] **Two test files cannot share a process in this order.**
-  `tests/test_logging_config.py` before `tests/test_visualizer_engine_worker_lifetime.py`: the CUSTOM reload test there
-  reaches the real `QCoreApplication.exit(1)`, because the old display generation is never released and its barrier
-  times out. Alone, and after other files, it passes. Likely what the logging tests leave set up keeps a record that
-  refers to the generation. Cure: find what holds it (`gc.get_referrers` at the timeout) and have the logging tests put
-  it back. Owner: the lead; until then a chunk that draws this order fails there.
 - [ ] **One timing check of the job thread fails now and then on an idle card.** `job_service_check.py --rounds
   swap`, `image_change_frames_cheaper_than_in_frame`: medians of 5 and 10 frames jump between 0.7 and 3.7 ms with the
   card's clock (ABI 92 and 93 alike, 1 of 17 runs failed). Fix: more frames of each kind in turn. Owner: the next core

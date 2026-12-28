@@ -20,14 +20,17 @@ from rendering.quick.state import capture_display_identity
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _non_primary(qt_app) -> list[int]:
-    """The Qt screen indices the smoke opens its windows on: every non-primary screen (Display 0, the operator's
-    primary, is never used by a test)."""
+def _screens(qt_app, count: int) -> list[int]:
+    """The Qt screen indices the smoke opens ``count`` windows on: the others first, and the primary (Display 0, the
+    operator's) only where they are too few, its windows invisible (their word, 28 Dec). Skips where there are fewer."""
     primary = qt_app.primaryScreen()
-    return [index for index, screen in enumerate(qt_app.screens()) if screen is not primary]
+    order = sorted(range(len(qt_app.screens())), key=lambda index: qt_app.screens()[index] is primary)
+    if len(order) < count:
+        pytest.skip(f"{count} displays are needed and {len(order)} is on")
+    return order[:count]
 
 
-def test_the_smoke_never_opens_a_window_on_the_primary_display():
+def test_the_smoke_opens_no_window_on_the_primary_display_where_there_are_others():
     """The smoke's screens are the non-primary ones (or the ``--screens`` given, the primary refused), and its
     topology plan is the first and second of them, never Qt's screens 0 and 1."""
     from argparse import Namespace
@@ -41,6 +44,13 @@ def test_the_smoke_never_opens_a_window_on_the_primary_display():
     assert selectable_screen_indices(screens, primary, [0, 1])[1]          # the primary refused
     assert selectable_screen_indices(screens, primary, [5])[1]             # not a screen
     assert selectable_screen_indices([primary], primary) == ([], None)     # nothing to open: the smoke errors
+    # Allowed to fill in, the primary comes last and only where the others are too few.
+    assert selectable_screen_indices(screens, primary, fill_up_to=2) == ([1, 2], None)
+    assert selectable_screen_indices(screens, primary, [0], fill_up_to=2)[1]
+    assert selectable_screen_indices([primary, second], primary, fill_up_to=2) == ([1, 0], None)
+    assert selectable_screen_indices([primary, second], primary, [0], fill_up_to=2) == ([0], None)
+    assert selectable_screen_indices([primary], primary, fill_up_to=1) == ([0], None)
+    assert selectable_screen_indices([primary, second], object(), fill_up_to=2)[1]     # which it is must be known
     # The runner's own selection (a QObject: its methods called on a stand-in holding its state).
     runner = Namespace(_args=Namespace(topology_recreate=False), _window_count=1, _generation=0, _screens=[1])
     runner._topology_plan = lambda: _SmokeRunner._topology_plan(runner)
@@ -82,7 +92,7 @@ def test_the_smokes_primary_check_fails_closed_and_is_checked_again_each_generat
 
     monkeypatch.setattr(smoke, "QGuiApplication", Gui)
     finished, created = [], []
-    runner = Namespace(_generation=1, _runtime_root_destruction_barriers=[], _cycle_token=0, _errors=[],
+    runner = Namespace(_generation=1, _runtime_root_destruction_barriers=[], _cycle_token=0, _errors=[], _fill_up_to=0,
                        _selected_screen_indices=lambda: [1, 2], _finish_report=lambda: finished.append(True),
                        _create_window=lambda *args, **kwargs: created.append(args))
     smoke._SmokeRunner._start_generation(runner)
@@ -161,16 +171,7 @@ def test_runtime_is_a_narrow_qobject_owner_with_queued_window_retirement():
         assert forbidden not in source
 
 
-def _needs_a_second_display(completed) -> None:
-    """The smoke is a fresh process and sees the displays as they are now. This one's own list can be older: on the hidden
-    test desktop Windows tells it nothing when a display is switched off, and only the primary one is left."""
-    if "no screen but the primary display" in completed.stdout:
-        pytest.skip("only the primary display is on now (it is never used)")
-
-
 def test_threaded_runtime_teardown_recreates_generation_zero_to_one(qt_app):
-    if not _non_primary(qt_app):
-        pytest.skip("a non-primary display is required (the primary is never used)")
     env = os.environ.copy()
     env["QSG_RENDER_LOOP"] = "basic"
     completed = subprocess.run(
@@ -178,6 +179,7 @@ def test_threaded_runtime_teardown_recreates_generation_zero_to_one(qt_app):
             sys.executable,
             "-m",
             "tools.qtquick_render_node_smoke",
+            "--primary-if-needed",
             "--windows",
             "1",
             "--generations",
@@ -200,7 +202,6 @@ def test_threaded_runtime_teardown_recreates_generation_zero_to_one(qt_app):
         timeout=30,
     )
 
-    _needs_a_second_display(completed)
     assert completed.returncode == 0, completed.stdout + completed.stderr
     report = json.loads(completed.stdout[completed.stdout.index("{") :])
     assert report["valid"] is True
@@ -268,7 +269,7 @@ def test_threaded_runtime_teardown_recreates_generation_zero_to_one(qt_app):
         assert window["final"]["layer_mode_released"] is True
         assert window["final"]["item_dropped_layer"] is True
 
-    screen = _non_primary(qt_app)[0]
+    screen = _screens(qt_app, 1)[0]
     assert report["selected_screen_indices"] == [screen]
     assert object_names == [
         f"srpss-quick-display-{screen}-generation-0",
@@ -277,8 +278,6 @@ def test_threaded_runtime_teardown_recreates_generation_zero_to_one(qt_app):
 
 
 def test_threaded_runtime_input_exit_retires_complete_display_set(qt_app):
-    if not _non_primary(qt_app):
-        pytest.skip("a non-primary display is required (the primary is never used)")
     env = os.environ.copy()
     env["QSG_RENDER_LOOP"] = "basic"
     completed = subprocess.run(
@@ -286,6 +285,7 @@ def test_threaded_runtime_input_exit_retires_complete_display_set(qt_app):
             sys.executable,
             "-m",
             "tools.qtquick_render_node_smoke",
+            "--primary-if-needed",
             "--windows",
             "2",
             "--generations",
@@ -306,7 +306,6 @@ def test_threaded_runtime_input_exit_retires_complete_display_set(qt_app):
         timeout=30,
     )
 
-    _needs_a_second_display(completed)
     assert completed.returncode == 0, completed.stdout + completed.stderr
     report = json.loads(completed.stdout[completed.stdout.index("{") :])
     assert report["valid"] is True
@@ -322,7 +321,7 @@ def test_threaded_runtime_input_exit_retires_complete_display_set(qt_app):
     assert barriers[0]["native_resources_released"] is True
 
     exit_sequence = report["exit_sequence"]
-    assert report["selected_screen_indices"] == _non_primary(qt_app)[: report["concurrent_windows"]]
+    assert report["selected_screen_indices"] == _screens(qt_app, report["concurrent_windows"])
     assert exit_sequence["source_screen_index"] == report["selected_screen_indices"][0]
     assert exit_sequence["source_runtime_generation"] == 0
     assert exit_sequence["source_event_accepted"] is True
@@ -364,9 +363,7 @@ def test_threaded_runtime_input_exit_retires_complete_display_set(qt_app):
 
 def test_threaded_runtime_uses_exact_identity_for_two_physical_displays(qt_app):
     screens = list(qt_app.screens())
-    selected = _non_primary(qt_app)[:2]
-    if len(selected) < 2:
-        pytest.skip("two non-primary displays are required for the multi-display gate (the primary is never used)")
+    selected = _screens(qt_app, 2)
     expected = [
         capture_display_identity(
             screen_index=index,
@@ -383,6 +380,7 @@ def test_threaded_runtime_uses_exact_identity_for_two_physical_displays(qt_app):
             sys.executable,
             "-m",
             "tools.qtquick_render_node_smoke",
+            "--primary-if-needed",
             "--windows",
             "2",
             "--generations",
@@ -400,7 +398,6 @@ def test_threaded_runtime_uses_exact_identity_for_two_physical_displays(qt_app):
         timeout=30,
     )
 
-    _needs_a_second_display(completed)
     assert completed.returncode == 0, completed.stdout + completed.stderr
     report = json.loads(completed.stdout[completed.stdout.index("{") :])
     assert report["valid"] is True
@@ -442,9 +439,7 @@ def test_threaded_runtime_uses_exact_identity_for_two_physical_displays(qt_app):
 
 def test_threaded_runtime_recreates_removed_and_added_physical_topology(qt_app):
     screens = list(qt_app.screens())
-    selected = _non_primary(qt_app)[:2]
-    if len(selected) < 2:
-        pytest.skip("two non-primary displays are required for the topology gate (the primary is never used)")
+    selected = _screens(qt_app, 2)
     first, second = selected
     expected = {
         (generation, index): capture_display_identity(
@@ -463,6 +458,7 @@ def test_threaded_runtime_recreates_removed_and_added_physical_topology(qt_app):
             sys.executable,
             "-m",
             "tools.qtquick_render_node_smoke",
+            "--primary-if-needed",
             "--windows",
             "2",
             "--generations",
@@ -481,7 +477,6 @@ def test_threaded_runtime_recreates_removed_and_added_physical_topology(qt_app):
         timeout=30,
     )
 
-    _needs_a_second_display(completed)
     assert completed.returncode == 0, completed.stdout + completed.stderr
     report = json.loads(completed.stdout[completed.stdout.index("{") :])
     assert report["valid"] is True
@@ -656,7 +651,7 @@ def test_threaded_runtime_recreates_removed_and_added_physical_topology(qt_app):
     displaced_final = next(
         window
         for window in report["windows"]
-        if window["generation"] == 0 and window["index"] == 0
+        if window["generation"] == 0 and window["index"] == first
     )
     assert displaced_final["runtime_state"]["binding_loss"] == displacement[
         "topology_loss"

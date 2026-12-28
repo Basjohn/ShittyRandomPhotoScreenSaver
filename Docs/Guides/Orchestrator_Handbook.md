@@ -289,8 +289,10 @@ From the main checkout, on `main`:
 
 - **Displays.** Display 1 is the lead's, through `tools/d1_run.py`, bounded and hidden; look whether it is on first
   (`--list-displays`), and if it is not, the run stays a pending box and holds nothing. Display 0 only for a specific
-  check nothing else can make (`--allow-primary`, the reason in the label), never in a test or recipe. Agents show no
-  window on a real screen. A figure of time or memory says whether the displays were on.
+  check nothing else can make (`--allow-primary`, the reason in the label), never in a test or recipe. **Invisible
+  windows may use Display 0 whenever Display 1 is not there** (operator, 28 Dec), those of tests and agents too; with
+  both on they stay on Display 1. Agents show no window on a real screen. A figure of time or memory says whether the
+  displays were on.
 - **Sound** (operator, 27 Dec): the lead alone may play, rarely, softly, in the background, for a technical reading, and
   only our own program's sound is ever recorded. Exclusive use of a device needs the operator's yes for that one time.
   Builders, tests and scripts open no device.

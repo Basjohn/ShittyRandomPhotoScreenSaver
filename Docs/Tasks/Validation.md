@@ -23,7 +23,8 @@ Bubble evidence media.
   bounded, frames read back from the saver's own window and from the desktop, crops, logs; refuses the primary display;
   `--help` holds the recipes); both in `Docs/Reference/Harness_Index.md`.
 - Permissions (operator, 11 Nov): bounded runs on Display 1 are the lead's; Display 0 is rare (the lead only, through
-  `--allow-primary`, never in a test, recipe or automated run; agents never take it); builds run only through GitHub's
+  `--allow-primary`, never in a test, recipe or automated run; agents never take it), but for invisible windows while
+  Display 1 is not there (28 Dec); builds run only through GitHub's
   workflows.
 - Agents build harnesses and prove them hidden; each visible run is short, bounded, fails closed and tears down.
 - Every check in this plan that needs a visible native window, Display 1 or the real product is a box here, and none
