@@ -157,8 +157,9 @@ below.
        box since Reddit's step, and with Clock 1 off the page keeps "Additional Clocks", and what the clocks share while
        any of them is on (`Folded.while_on`). Their margin still has no row.
      - [~] Reddit (28 Dec), the old page to the pixel; Reddit 2's boxes have Reddit 1's tooltips. It brought a control
-       with its words behind it (`Explained`), how a note looks, tooltips on `Place`. Its tick writes one value: Reddit
-       2 is on while both ticks are (`shared_switch_section`, as Steam's), and its own choice stays stored.
+       with its words behind it (`Explained`), how a note looks, tooltips on `Place`. Each card
+       is on by its own tick alone and the shared rows stay while either is, as the clocks'; Reddit 2 has Reddit 1's
+       whole look, and the colours it stored went at the load.
      - [ ] Then the small ones, Gmail and Steam last. Each deletes its page file and its lines in
        `engine/settings_live_apply.py`. What they still need of the spec, each with the first page that has it: buttons
        (a feed's Test, the accounts and dialogs of Gmail and Steam). The surface material's list and its tooltip stand

@@ -104,10 +104,11 @@ without the safe path below.
   `clock3` the look they were never drawn with (`color`, `display_mode`, `font_family`, `font_size`, `format`,
   `show_numerals`, `show_seconds`, `show_timezone`: the first clock's count). Their `position`, `margin` and `monitor`
   stay: they are where the card stands. A layout of the first format resets the faces of every clock it holds, which it
-  told by `display_mode` before. Since Reddit's spec it drops of `reddit2` `font_family`, `font_size`, `provider`,
-  `show_refresh_spiral` and `show_separators`: Reddit 1's count, as the page says, and no page ever stored others.
-  A stored `reddit2.enabled` stays as it is. Where Reddit is off and it is on, nothing of Reddit shows; where the
-  page of then stored it as off together with Reddit, it stays off until the user ticks it.
+  told by `display_mode` before. Since Reddit's spec it drops of `reddit2` its whole look (`font_family`, `font_size`,
+  `color`, `bg_*`, `border_*`, `show_background`, `show_refresh_spiral`, `show_separators`) and `provider`: Reddit 1's
+  count, as the page always said, and no page ever offered others. Whoever had changed Reddit 1's colours sees them on
+  Reddit 2 from then on. A stored `reddit2.enabled` stays as it is and counts alone; where the page of then stored it as
+  off together with Reddit 1, it stays off until the user ticks it.
   Tests: `tests/test_retired_widget_leaves.py`.
 - **The Media bar's surface has one key (28 Dec 2026).** `widgets.media.controls_surface_material` counted wherever
   `widgets.global.media_controls_surface_mode` was absent, so it was migrated at every read. The present key has its

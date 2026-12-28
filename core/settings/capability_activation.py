@@ -187,7 +187,7 @@ def _shared_switch_section(widget_id: str) -> str | None:
 
 
 def is_widget_switched_on(widgets_config: Mapping[str, Any] | None, widget_id: str) -> bool:
-    """Whether a widget is on: by its own switch and, where its family has one, by its family's (Steam's, Reddit's).
+    """Whether a widget is on: by its own switch and, where its family has one, by its family's (the Steam switch).
 
     The one owner of that question, for the ``widgets`` root and for a stored layout's sections alike. What is missing
     is the canonical default. Whether the family is activated at all is ``is_widget_family_effective``."""
@@ -199,15 +199,14 @@ def is_widget_switched_on(widgets_config: Mapping[str, Any] | None, widget_id: s
 def set_widget_switched_on(widgets_config: Mapping[str, Any], widget_id: str, enabled: bool) -> Dict[str, Any]:
     """The widgets config with one widget on or off and every other widget as it was seen, never a change of its argument.
 
-    A widget goes on together with its family's switch; the members that switch was hiding go off by their own. Where
-    the family's switch is the widget's own (Reddit's), it writes that alone: the others keep what they were given."""
+    A widget goes on together with its family's switch; the members that switch was hiding go off by their own."""
     config = dict(widgets_config)
 
     def write(section: str, leaf: str, value: bool) -> None:
         config[section] = {**_as_mapping(config.get(section)), leaf: value}
 
     shared = _shared_switch_section(widget_id)
-    if enabled and shared not in (None, widget_id) and not _switched_on(config, shared, "enabled"):
+    if enabled and shared is not None and not _switched_on(config, shared, "enabled"):
         for member in get_widget_family_descriptor(get_family_id_for_widget(widget_id)).member_widget_ids:
             if _switched_on(config, *_switch_setting(member)):
                 write(*_switch_setting(member), False)

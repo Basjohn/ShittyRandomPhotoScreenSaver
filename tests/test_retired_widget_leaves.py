@@ -177,8 +177,8 @@ def test_a_file_that_says_nothing_of_the_bar_leaves_the_users_choice(tmp_path):
 
 
 def test_reddit_2_keeps_its_own_and_loses_what_its_page_says_it_inherits():
-    own = {"subreddit": "cats", "limit": 9, "enabled": True, "bg_color": [1, 2, 3, 4]}
-    stored = {**own, "font_size": 40, "provider": "html", "show_separators": False}
+    own = {"subreddit": "cats", "limit": 9, "enabled": True, "margin": 44}
+    stored = {**own, "bg_color": [1, 2, 3, 4], "show_background": False, "font_size": 40, "provider": "html", "show_separators": False}
     kept, changed = drop_retired_widget_leaves(
         {"reddit2": stored, "layout_slots": {"slots": {"1": {"widgets": {"reddit2": stored}}}}})
     assert changed and kept["reddit2"] == own and kept["layout_slots"]["slots"]["1"]["widgets"]["reddit2"] == own

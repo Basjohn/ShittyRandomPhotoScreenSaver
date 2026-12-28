@@ -114,7 +114,8 @@ and its percent on one row, `Margin` the distance from the edge, two controls in
 `Text` is a line the user writes, `Note` words that stand on the page (`look`: `info`, `good`, `aside`; `wraps`), and
 `Explained` a control with its words behind it. `Place` takes the tooltips of its two boxes. A heading (`Folded`)
 stands while the page's own section is on; on a page of several sections `while_on` names those any one of which
-keeps it there, and an empty one keeps it always: what is on a display must never be out of reach. `Own` is a
+keeps it there, and an empty one keeps it always: what is on a display must never be out of reach. Rows under no
+heading say it themselves (`Rows(while_on=...)`). `Own` is a
 place the widget's own code fills, for what no other widget has (Media's player, `ui/tabs/media_player_row.py`); it
 names the controls whose words that code says (`words`). A key that a running card takes as it is changed stays with its
 owner in `engine/settings_live_apply.py` and is not renewed at the close.

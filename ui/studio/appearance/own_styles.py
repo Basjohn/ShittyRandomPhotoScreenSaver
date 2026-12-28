@@ -17,7 +17,7 @@ from core.settings.surface_borders import (
 )
 from core.settings.surface_opacity import resolve_opacity_adjust
 from core.settings.widget_family_catalog import get_widget_member_label
-from core.settings.widget_settings import MEDIA, WIDGET_SETTINGS, reddit_card
+from core.settings.widget_settings import MEDIA, WIDGET_SETTINGS
 from ui.studio.appearance.part_fields import summary, swatches
 from ui.studio.appearance.parts import FOLLOWERS, PARENTS, PARTS
 
@@ -58,16 +58,16 @@ def _rgba(value: Any) -> tuple[int, int, int, int] | None:
 
 
 def _sections(widgets: Mapping[str, Any]) -> Iterator[tuple[str, Mapping[str, Any], Mapping[str, Any]]]:
-    """Each widget that has a style of its own: its values and its defaults. Clocks 2 and 3 have none; as its renderer
-    does, Reddit 2 takes what it does not say from Reddit 1."""
-    for section, stored in widgets.items():
-        defaults = frozen_canonical_default(f"widgets.{section}")
+    """Each widget with its style's values and their defaults: its own, or its family's first card's."""
+    from rendering.quick.widgets.surface_material import STYLE_SECTION
+
+    for section in widgets:
+        first = STYLE_SECTION.get(section, section)
+        stored, defaults = widgets.get(first), frozen_canonical_default(f"widgets.{first}")
         if not isinstance(stored, Mapping) or not isinstance(defaults, Mapping) or "color" not in defaults \
                 or section == "shadows":
             continue
-        if section == "reddit2":
-            stored, defaults = reddit_card(widgets, section), {**frozen_canonical_default("widgets.reddit"), **defaults}
-        elif spec := WIDGET_SETTINGS.get(section):
+        if spec := WIDGET_SETTINGS.get(first):
             stored = spec.read(widgets)
         yield section, stored, defaults
 

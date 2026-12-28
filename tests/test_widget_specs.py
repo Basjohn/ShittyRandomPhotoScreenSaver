@@ -2,6 +2,8 @@
 card's reading and what the close of Settings renews all come from the one spec. Held for every widget that has one."""
 from __future__ import annotations
 
+from itertools import combinations
+
 import pytest
 from PySide6.QtWidgets import QComboBox, QToolButton
 
@@ -77,7 +79,7 @@ def _widgets_page(store, *cards):
 def tab(store, request):
     """The page with the card a case is about; for a case about none, with them all."""
     spec = getattr(request.node, "callspec", None) and request.node.callspec.params.get("spec")
-    yield from _widgets_page(store, *([spec.widget_id] if spec else []))
+    yield from _widgets_page(store, *(page.widget_id for page in PAGES if spec in page.sections))
 
 
 @pytest.fixture
@@ -117,7 +119,7 @@ def test_the_rows_are_there_while_the_widget_is_on(tab, store, spec):
     page = _page(tab, spec)
     switch = getattr(tab, spec.control_attr(spec.switch.key))
     if any(isinstance(row, Folded) and row.while_on is not None for row in spec.rows):
-        pytest.skip("this page keeps headings by a rule of its own: test_what_the_clocks_share_...")
+        pytest.skip("this page keeps headings by a rule of its own: test_what_two_cards_share_...")
     for on in (False, True):
         switch.setChecked(on)
         assert page._rows.isHidden() is not on
@@ -594,6 +596,16 @@ def test_the_studio_names_the_style_a_card_draws_and_not_the_one_that_is_stored(
     assert own_styles(beyond, {}) == own_styles(held, {}) != {}
 
 
+def test_the_studio_names_every_card_that_an_own_colour_is_drawn_on():
+    from core.settings.default_settings import DEFAULT_SETTINGS
+    from ui.studio.appearance.own_styles import own_styles
+
+    widgets = DEFAULT_SETTINGS["widgets"]
+    for first, cards in (("reddit", ("Reddit 1", "Reddit 2")), ("clock", ("Clock", "Clock 2", "Clock 3")), ("gmail", ("Gmail",))):
+        said = own_styles({**widgets, first: {**widgets[first], "color": [1, 2, 3, 4]}}, {})["widgets.colors.card.text"]
+        assert [set(style.widgets) for style in said] == [set(cards)]
+
+
 def test_an_own_style_of_a_broken_value_is_what_the_card_draws():
     from ui.studio.appearance.own_styles import _general_styles
 
@@ -750,12 +762,19 @@ def test_the_words_over_the_further_clocks_are_no_row_of_the_fold(tab):
     assert [label.property("settingsAnnotation") for label in words] == [True]
 
 
+#: Of each page with further cards: the heading that always stays, those that are the first card's, and its own rows
+#: under the headings the cards share.
+SHARING = {CLOCK: ("Additional Clocks", set(), ("position", "margin", "timezone")), REDDIT: ("Reddit 2", {"Reddit 1"}, ("margin",))}
+SOME_ON = [(spec, set(on)) for spec in SHARING for names in [[section.widget_id for section in spec.sections]]
+           for count in range(len(names) + 1) for on in combinations(names, count)]
+
+
 @pytest.mark.parametrize("load", (False, True))
-@pytest.mark.parametrize("on", ({"clock"}, {"clock2"}, {"clock3"}, {"clock2", "clock3"}, set()), ids=lambda on: "+".join(sorted(on)) or "none")
-def test_what_the_clocks_share_stays_while_one_of_them_is_on(tab, store, on, load):
-    """The further clocks can always be reached; what is the first one's alone goes with it."""
-    page = _page(tab, CLOCK)
-    for section in CLOCK.sections:
+@pytest.mark.parametrize("spec, on", SOME_ON, ids=["+".join(sorted(on)) or f"no {spec.widget_id}" for spec, on in SOME_ON])
+def test_what_two_cards_share_stays_while_one_of_them_is_on(tab, store, spec, on, load):
+    """The further cards can always be reached; what is the first one's alone goes with it."""
+    page, (always, of_the_first, rows) = _page(tab, spec), SHARING[spec]
+    for section in spec.sections:
         if load:
             store.set(f"widgets.{section.widget_id}.enabled", section.widget_id in on)
         else:
@@ -766,11 +785,15 @@ def test_what_the_clocks_share_stays_while_one_of_them_is_on(tab, store, on, loa
     def shown(widget) -> bool:
         return widget.isVisibleTo(page.widget)
     headings = {button.text(): shown(button) for button in page.widget.findChildren(QToolButton) if button.text()}
-    assert headings.pop("Additional Clocks") and set(headings.values()) == {bool(on)}
+    first_on = spec.widget_id in on
+    assert headings.pop(always) and {headings.pop(title) for title in of_the_first} <= {first_on}
+    assert set(headings.values()) == {bool(on)}
+    if spec is REDDIT:                                      # it stands under no heading
+        assert shown(page.field("provider").widget) is bool(on)
     own = [host for host, when, _enabled in page._ruled if when == (("enabled", (True,)),)]
-    for key in ("position", "margin", "timezone"):
+    for key in rows:
         host = next(host for host in own if host.isAncestorOf(page.field(key).widget))
-        assert host.isHidden() is ("clock" not in on), key
+        assert host.isHidden() is not first_on, key
 
 
 @pytest.mark.parametrize("spec", CLOCK.sections[1:], ids=lambda spec: spec.widget_id)
@@ -788,7 +811,9 @@ def test_a_further_clocks_position_is_its_own_and_moves_its_line(tab, store, spe
     assert [store.get(f"widgets.{section.widget_id}.position") for section in others] == before
 
 
-def test_reddits_switch_writes_one_value_and_leaves_the_second_cards_alone(tab, store):
+@pytest.mark.parametrize("spec", REDDIT.sections, ids=lambda spec: spec.widget_id)
+def test_a_reddit_tick_writes_one_value_and_leaves_the_other_cards_alone(tab, store, spec):
+    other = next(section for section in REDDIT.sections if section is not spec)
     for section in REDDIT.sections:
         store.set(f"widgets.{section.widget_id}.enabled", True)
     tab.load_from_settings()
@@ -796,17 +821,20 @@ def test_reddits_switch_writes_one_value_and_leaves_the_second_cards_alone(tab, 
     store.settings_changed.connect(lambda changed, value: told.__setitem__(changed, value))
     for on in (False, True):
         told.clear()
-        _page(tab, REDDIT).field("enabled").widget.setChecked(on)
+        _page(tab, spec).field("enabled").widget.setChecked(on)
         tab.flush_pending_changes()
-        assert told == {"widgets.reddit.enabled": on}
-        assert store.get("widgets.reddit2.enabled") is True and _page(tab, REDDIT2).on
+        assert told == {f"widgets.{spec.widget_id}.enabled": on}
+        assert store.get(f"widgets.{other.widget_id}.enabled") is True and _page(tab, other).on
 
 
 def test_the_second_reddit_card_takes_from_the_first_what_it_has_no_setting_for():
     from rendering.quick.widgets.reddit import RedditPresentationConfig
 
-    first = {"font_family": "Consolas", "font_size": 33, "show_separators": False, "subreddit": "one", "limit": 7}
-    card = RedditPresentationConfig.from_widgets_mapping(
-        {"reddit": first, "reddit2": {"subreddit": "two", "limit": 9}}, widget_id="reddit2")
-    assert (card.font_family, card.font_size, card.show_separators) == ("Consolas", 33, False)
-    assert card.limit == 9 and "two" in card.subreddit
+    first = {"font_family": "Consolas", "font_size": 33, "show_separators": False, "subreddit": "one", "limit": 7,
+             "color": [1, 2, 3, 200], "bg_color": [4, 5, 6, 255], "border_color": [7, 8, 9, 255], "border_opacity": 0.4,
+             "bg_opacity": 0.9, "show_background": False, "header_fill_color": [9, 9, 9, 9]}
+    widgets = {"reddit": first, "reddit2": {"subreddit": "two", "limit": 9}}
+    shown, card = (vars(RedditPresentationConfig.from_widgets_mapping(widgets, widget_id=name)) for name in ("reddit", "reddit2"))
+    own = {"widget_id": "reddit2", "subreddit": card["subreddit"], "limit": 9}
+    assert card == {**shown, **own} and "two" in card["subreddit"]
+    assert (card["font_family"], card["font_size"], card["show_background"]) == ("Consolas", 33, False)

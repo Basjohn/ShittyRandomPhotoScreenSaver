@@ -5,7 +5,7 @@ The Clock's ``shared_tick`` was read into the settings model and used by nothing
 Achievement Pulse and Abandonment Issues say their own height, Friend Pulse counts its rows); ``metric_capacity`` could
 only be 4. Clocks 2 and 3 stored a look of their own and were drawn with the first clock's; Weather's ``detail_icon_size``
 stood at 16, no page, Edit or layout ever wrote another, and the card draws 30 at least. Reddit 2 has the first
-one's font, separators, spiral and provider, as its page says; no page ever stored one for it. Dropped where a profile is loaded
+one's look and provider, as its page says; no page ever offered it one of its own. Dropped where a profile is loaded
 and a settings file is read, from the cards of now and from every stored
 layout, so that no layout brings one back and the close of Settings never meets one.
 
@@ -34,7 +34,8 @@ RETIRED_WIDGET_LEAVES: Mapping[str, frozenset[str]] = MappingProxyType({
     "achievement_pulse": frozenset({"preferred_width", "preferred_height"}),
     "friend_pulse": frozenset({"preferred_height"}),
     "media": frozenset({_BAR_SURFACE_THEN}),
-    "reddit2": frozenset({"font_family", "font_size", "provider", "show_refresh_spiral", "show_separators"}),
+    "reddit2": frozenset({"bg_color", "bg_opacity", "border_color", "border_opacity", "color", "font_family", "font_size",
+                          "provider", "show_background", "show_refresh_spiral", "show_separators"}),
     "system_stats": frozenset({"metric_capacity", "preferred_height"}),
     "weather": frozenset({"detail_icon_size"}),
 })

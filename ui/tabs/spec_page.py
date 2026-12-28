@@ -142,7 +142,7 @@ class SpecPage:
         self._ruled: list[tuple[QWidget, tuple, tuple]] = []
         self._sections: list[SpecPage] = []
         self._rows: QWidget | None = None
-        self._headings: list[tuple[QToolButton, QWidget, tuple[str, ...]]] = []     # with its rows and who keeps it
+        self._kept: list[tuple[QWidget, QWidget | None, tuple[str, ...]]] = []  # a heading and its rows, or rows; who keeps it
         self._reasons: list[tuple[QWidget, QLabel]] = []
         setattr(tab, spec.page_attr, self)
         if among is None:
@@ -228,7 +228,7 @@ class SpecPage:
         for row in folded.rows:
             self._add_row(inner, row)
         finalize_bucket_body(toggle, body)
-        self._headings.append((toggle, body, (widget_id,) if folded.while_on is None else folded.while_on))
+        self._kept.append((toggle, body, (widget_id,) if folded.while_on is None else folded.while_on))
 
     def _add_half(self, half: QVBoxLayout, control: Control) -> None:
         """A switch has its words itself; anything else stands behind a label."""
@@ -245,6 +245,8 @@ class SpecPage:
                 self._add_row(inner, one)
             rows.addWidget(host)
             self._ruled.append((host, control_condition(row), control_condition(row, "enabled_when")))
+            if row.while_on:
+                self._kept.append((host, None, row.while_on))
         elif isinstance(row, WidgetSettings):
             self._sections.append(SpecPage(row, self._tab, rows))
         elif isinstance(row, Line):
@@ -348,11 +350,12 @@ class SpecPage:
         on = self.on
         if self._rows is not None:
             sections = {page.spec.widget_id: page.on for page in (self, *self._sections)}
-            kept = [not names or any(sections[name] for name in names) for _heading, _body, names in self._headings]
+            kept = [not names or any(sections[name] for name in names) for _host, _body, names in self._kept]
             if any(kept):
-                for (heading, body, _names), shown in zip(self._headings, kept, strict=True):
-                    heading.setVisible(shown)
-                    body.setVisible(shown and heading.isChecked())
+                for (host, body, _names), shown in zip(self._kept, kept, strict=True):
+                    host.setVisible(shown)
+                    if body is not None:
+                        body.setVisible(shown and host.isChecked())
             self._rows.setVisible(on or any(kept))
         for switch, reason in self._reasons:
             switch.setEnabled(on)

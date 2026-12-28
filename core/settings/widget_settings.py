@@ -148,11 +148,14 @@ Row = Union[Place, Margin, Note, Explained, Control, tuple[Control, Control], Ch
 @dataclass(frozen=True)
 class Rows:
     """Rows that another control hides (``when``) or greys (``enabled_when``) as one. A single control that another one
-    greys says so itself (``enabled_when`` of its kind); inside such rows it needs both."""
+    greys says so itself (``enabled_when`` of its kind); inside such rows it needs both. ``while_on``: the page's
+    sections any one of which keeps them there while it is on, as a heading's (``Folded``); for rows that stand under
+    no heading."""
 
     rows: tuple[Row, ...]
     when: When = ()
     enabled_when: EnabledWhen = ()
+    while_on: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -535,7 +538,8 @@ def _further_clock(number: int) -> WidgetSettings:
 
 #: What the clocks share stays on the page while any of them is on.
 _ANY_CLOCK = ("clock", "clock2", "clock3")
-_CLOCK_1_ON = ("enabled", True)
+#: What is the first card's alone goes with it, though the rows around it stay for the further ones.
+_FIRST_ON = ("enabled", True)
 
 CLOCK = WidgetSettings(
     "clock",
@@ -545,7 +549,7 @@ CLOCK = WidgetSettings(
         Folded("time", "Time Content", (
             (Choice("format", "Format:", ("12h", "24h"), labels=("12 Hour", "24 Hour")),
              Toggle("show_seconds", "", "Show Seconds")),
-            Rows((Own(_ZONE, "ui.tabs.clock_rows:add_zone_row"),), when=_CLOCK_1_ON),
+            Rows((Own(_ZONE, "ui.tabs.clock_rows:add_zone_row"),), when=_FIRST_ON),
             Toggle("show_timezone", "", "Show Timezone Abbreviation"),
             Checks("", (
                 Toggle("show_day_of_week", "", "Show Day of the Week", "Show the timezone-aware weekday below the clock."),
@@ -578,9 +582,9 @@ CLOCK = WidgetSettings(
             Rows((
                 Place(stacks=("font_size", "calendar_font_size", "calendar_layout", "display_mode", "show_date",
                               "show_day_of_week", "show_seconds", "show_timezone")),
-            ), when=_CLOCK_1_ON),
+            ), when=_FIRST_ON),
             (FontFamily("font_family", "Font"), _number("font_size", "Font Size", 12, 144, reads=(8, 512), accelerated=True)),
-            Rows((Margin(_number("margin", "Margin:", 0, 100, accelerated=True)),), when=_CLOCK_1_ON),
+            Rows((Margin(_number("margin", "Margin:", 0, 100, accelerated=True)),), when=_FIRST_ON),
         ), while_on=_ANY_CLOCK),
         Folded("appearance", "Appearance", (
             Colour("color", "Text Colour:", "Choose Clock Colour"),
@@ -611,46 +615,49 @@ def _subreddit(placeholder: str, *stacks: str) -> tuple[Row, ...]:
     )
 
 
-#: The second card. It is on while Reddit is (``shared_switch_section``, ``core/settings/widget_family_catalog.py``) and
-#: its own switch too. It has the first one's typography; the rest of its look is stored here and has no row.
+#: What the two cards share stays on the page while either is on.
+_ANY_REDDIT = ("reddit", "reddit2")
+
+#: The second card. It looks like the first one (``reddit_card``).
 REDDIT2 = WidgetSettings(
     "reddit2",
     "Reddit 2",
-    Toggle("enabled", "", "Enable Reddit 2"),
+    Toggle("enabled", "", "Enable Reddit 2",
+           "Shows a second list of posts, with a subreddit and a place of its own. Reddit 1 can be on or off."),
     rows=_subreddit("e.g. earthporn"),
-    offpage=tuple(control for control in _CARD_COLOURS if not control.key.startswith("header_")),
 )
 
 REDDIT = WidgetSettings(
     "reddit",
     "Reddit",
-    Toggle("enabled", "", "Enable Reddit Widget",
-           "Shows a small list of posts from a subreddit using the selected Reddit provider."),
+    Toggle("enabled", "", "Enable Reddit 1",
+           "Shows a small list of posts from a subreddit using the selected Reddit provider. Reddit 2 has a tick of its "
+           "own under its heading."),
     rows=(
-        Explained(Choice("provider", "Shared Provider:", ("arctic_shift", "rss", "html", "pullpush", "public_json"),
-                         "Shared post source for Reddit 1 and Reddit 2. Arctic Shift lists newest archived posts; indexing "
-                         "may lag Reddit. Saved provider selections are respected.",
-                         labels=("Arctic Shift (Archive)", "Reddit RSS (Live)", "Reddit HTML (Direct)",
-                                 "PullPush (Hosted)", "Reddit Public JSON")),
-                  "Shared by Reddit 1 and Reddit 2."),
+        Rows((Explained(Choice("provider", "Shared Provider:", ("arctic_shift", "rss", "html", "pullpush", "public_json"),
+                               "Shared post source for Reddit 1 and Reddit 2. Arctic Shift lists newest archived posts; indexing "
+                               "may lag Reddit. Saved provider selections are respected.",
+                               labels=("Arctic Shift (Archive)", "Reddit RSS (Live)", "Reddit HTML (Direct)",
+                                       "PullPush (Hosted)", "Reddit Public JSON")),
+                        "Shared by Reddit 1 and Reddit 2."),), while_on=_ANY_REDDIT),
         Folded("reddit1", "Reddit 1", _subreddit("e.g. wallpapers", "font_size")),
         Folded("secondary", "Reddit 2", (
             Note("Reddit 2 Inherits Typography and Appearance from Reddit 1.", "aside"),
             REDDIT2,
-        )),
+        ), while_on=()),
         Folded("interaction", "Link Behavior", (
             Note("Links open in your browser and only respond while Ctrl-held or Interaction Mode interaction modes are "
                  "active.", wraps=True),
             Toggle("exit_on_click", "", "Exit Screensaver When Reddit Links Are Opened",
                    "On: a click opens the link in your browser and ends the screensaver.\n"
                    "Off: the screensaver stays, so you can open several links and read them later."),
-        )),
+        ), while_on=_ANY_REDDIT),
         Folded("shared_layout", "Shared Layout", (
             (FontFamily("font_family", "Font", "Font family for Reddit post titles"),
              _number("font_size", "Font Size", 10, 72, reads=(8, 96), accelerated=True,
                      tooltip="Font size for Reddit post titles (10-72px)")),
-            Margin(_number("margin", "Margin:", 0, 100, accelerated=True)),
-        )),
+            Rows((Margin(_number("margin", "Margin:", 0, 100, accelerated=True)),), when=_FIRST_ON),
+        ), while_on=_ANY_REDDIT),
         Folded("shared_appearance", "Shared Appearance", (
             Colour("color", "Text Colour:", "Choose Reddit Text Colour"),
             Checks("", (
@@ -660,7 +667,7 @@ REDDIT = WidgetSettings(
             (Toggle("show_background", "", "Show Background Frame"), _surface_material()),
             _strength("Background", "Reddit", "bg_color", "bg_opacity"),
             _strength("Border", "Reddit", "border_color", "border_opacity"),
-        )),
+        ), while_on=_ANY_REDDIT),
     ),
     offpage=tuple(control for control in _CARD_COLOURS if control.key.startswith("header_")),
     sizes=("font_size",),
@@ -669,14 +676,8 @@ REDDIT = WidgetSettings(
 
 
 def reddit_card(widgets: Mapping[str, Any], widget_id: str) -> dict[str, Any]:
-    """What a Reddit card is drawn with. Reddit 2 takes from Reddit 1 what it has no setting for, and what its section
-    does not say."""
-    if widget_id == REDDIT.widget_id:
-        return REDDIT.read(widgets)
-    stored, shared = widgets.get(REDDIT2.widget_id), REDDIT.read(widgets)
-    stored = stored if isinstance(stored, Mapping) else {}
-    look = {control.key for control in REDDIT2.offpage}
-    return {**shared, **{key: value for key, value in REDDIT2.read(widgets).items() if key in stored or key not in look}}
+    """What a Reddit card is drawn with. Reddit 2 takes from Reddit 1 what it has no setting for: its whole look."""
+    return {**REDDIT.read(widgets), **WIDGET_SETTINGS[widget_id].read(widgets)}
 
 
 WIDGET_SETTINGS: Mapping[str, WidgetSettings] = MappingProxyType(
