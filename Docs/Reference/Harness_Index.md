@@ -63,8 +63,8 @@ Every tool writes evidence and scratch through one owner, `tools/artifact_paths.
   a junction still count as inside the layout; moving data never needs a code change, a config value or an
   environment variable. References in documents always stay repo-relative `.artifacts/...` paths.
 - Not evidence, so not routed: product assets (`tools/release_media.py` showcase WebPs in `assets/webp/`,
-  `convert_svg_to_png.py`, `convert_weather_svgs.py`, `regen_qrc.py`, `onboarding_preview_foundry.py`,
-  `onboarding_sheet_previews.py`, `download_weather_icons.py`, `build_studio_clips.py`, the foundries and preset
+  `convert_svg_to_png.py`, `regen_qrc.py`, `onboarding_preview_foundry.py`,
+  `onboarding_sheet_previews.py`, `build_studio_clips.py`, the foundries and preset
   authoring tools), builds (`build_runner.py`, `linux_build.py`, `frozen_build_audit.py`), committed fixtures
   and baselines (`freeze_visualizer_settings.py`, `visualizer_replay/sphere_golden.py --write-visual` into
   `tests/goldens`, `overhead_baseline.py` into `tools/baselines/overhead`), GODZIP packaging of loose logs,
@@ -402,7 +402,7 @@ controls are in the script's first lines and `--help`, and the no-build tests ar
 
 | Claim | Script |
 | --- | --- |
-| Spectrum's native frame schema on real frames | `tools/native_schema_check.py` |
+| Spectrum's native frame schema on real frames | `native/core/python/packet_reader_check.py`, round `parity` |
 | The C++ packet reader equals the Python reference reader (GPU-free), adversarial streams included | `native/core/python/packet_reader_check.py (tools/packet_reader_adversary.py; fields from tools/native_frame_abi_header.py)` |
 | The core loads into the venv's PySide6 (GPU-free) | `native/core/python/import_check.py` |
 | Host interface and frame driver, per API | `native/core/python/host_check.py` |

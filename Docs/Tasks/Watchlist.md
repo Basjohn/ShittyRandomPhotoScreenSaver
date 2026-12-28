@@ -26,6 +26,7 @@ it, and only the frozen release gate has boxes.
     Nov)](#extruded-bubble-response-during-sustained-playback-operator-23-nov)
   - [Engine worker and platform (reopen only on evidence; no simple test
     exists)](#engine-worker-and-platform-reopen-only-on-evidence-no-simple-test-exists)
+  - [Waveform's very first start on OpenGL (known limit)](#waveforms-very-first-start-on-opengl-known-limit)
   - [Neon Lake (`shockwave_grid`) camera step on real music
     (pre-existing)](#neon-lake-shockwave_grid-camera-step-on-real-music-pre-existing)
   - [Neon render tests load-sensitive under parallel runs (5-6
@@ -57,7 +58,6 @@ it, and only the frozen release gate has boxes.
   - [Installed builds as an ordinary Windows user (no such account or fresh install exists
     to…](#installed-builds-as-an-ordinary-windows-user-no-such-account-or-fresh-install-exists-to-test-on)
   - [Frozen release gate (operator scheduled)](#frozen-release-gate-operator-scheduled)
-  - [Extruded Bubble's first-draw import stall](#extruded-bubbles-first-draw-import-stall)
   - [A window's end held by the driver's compiles (R-312)](#a-windows-end-held-by-the-drivers-compiles-r-312)
   - [Accepted work, physical scenarios left to a report](#accepted-work-physical-scenarios-left-to-a-report)
   - [Conditional evidence only](#conditional-evidence-only)
@@ -151,14 +151,14 @@ it, and only the frozen release gate has boxes.
   blocker.
 - Reopen only on a fresh recurrence or failing automated take, with native clip/grab facts at the first trapped edge and
   the orbit/adjust → Custom drag → save/close sequence.
-- Original evidence: `logs/evidence_chest/logsb218595b28.zip`, 1 Dec 14:21:50–14:23:00.
+- First seen on 1 Dec, 14:21:50–14:23:00; its log is no longer kept.
 - Do not infer a leaked clip from a missing cancel log or attribute onset to the later overlay-close guard.
 - No operator validation is owed merely to close this slice.
 
 #### Extruded Bubble response during sustained playback (operator, 23 Nov)
 
 - Reopen if a failing take reproduces a persistent relative delay against a good take with the same profile.
-  The supplied `logs/evidence_chest/logs077d6cc043.zip` has frame delivery but no independent audio-output clock.
+  The supplied log had frame delivery but no independent audio-output clock.
   Matched recorded PCM, actual D1 worker snapshots, 4K shell pixels and the Realtek loopback comparison found no
   sustained fullscreen-start phase shift. The controls detected deliberate late PCM and late shell motion with fresh
   frame stamps. Keep the playback ramp and R-219 optics. Align independently timestamped audio output with callbacks,
@@ -173,6 +173,12 @@ it, and only the frozen release gate has boxes.
   identity and software-Vulkan product execution passed. Residual provider/distribution checks remain there; reopen the
   engine worker here only on new product evidence. `--viz-in-process` remains the diagnostic escape. No duplicate
   Watchlist dispatch.
+
+#### Waveform's very first start on OpenGL (known limit)
+
+- With no shaders of the driver's kept yet it draws after 31 s, and the window stands meanwhile (the clock's timer had
+  gaps of 2 to 4 s); the next start draws after 6 s. OpenGL is the last resort and prepares nothing (operator, 26 Dec).
+  Owner: none. No work.
 
 #### Neon Lake (`shockwave_grid`) camera step on real music (pre-existing)
 
@@ -231,7 +237,7 @@ it, and only the frozen release gate has boxes.
 
 #### Steam artwork 404
 
-- Asset hash `9b4a68b51c5f` (23 Oct MC run, `logs/run_matrix/2026-10-23_idle_hint_shaft/`) and earlier
+- Asset hash `9b4a68b51c5f` (23 Oct MC run) and earlier
   `4b349d51e996` / `3f5b734df3c5`: decide stale metadata vs genuinely missing CDN asset before changing lookup.
 
 #### Monitor power/wake
@@ -250,7 +256,7 @@ it, and only the frozen release gate has boxes.
 
 260 and 298 ms inside `app.exec()` while a GitHub build was downloading and import-checking native modules. Not
 reproduced with that trigger (19 Dec, visible D1 with a native build re-download and import check mid-run, quiet,
-`20261219_visible_d1_recover`; and under `--game60` with Extruded Bubble display-wide,
+`20261219_visible_d1_recover`; and under `--load game60` with Extruded Bubble display-wide,
 `20261219_visible_d1_eb_game60`: no frame gap over 43 ms). On a recurrence that run's frame trace and stall stacks name
 it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 
@@ -292,8 +298,8 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 **Context**
 
 - `Docs/Guides/GitHub_Remote_Build.md`.
-- Installing a remote-built product on an ordinary user account is the "Installed builds" entry below; the frozen run of
-  1B.14 covers the artifact.
+- Installing a remote-built product on an ordinary user account is the "Installed builds" entry below; the [release
+  gate](#frozen-release-gate-operator-scheduled) covers the artifact.
 
 - The tab's Linux job runs beside the Windows runs on its own process owner (never holding their retrieval) and
   a stop cancels its run even before it was followed; tested with fakes only, so the next Remote run with Linux
@@ -338,7 +344,7 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 #### Feeds refreshed twice after a layout load (seen once, 14 Dec)
 
 - Three anime feeds refreshed twice, 27 s apart, after a layout slot load dropped a refresh that had waited behind
-  Gmail's (`logs/evidence_chest/logse3bf67a3ac.zip`; trigger unknown). Reopen if the `[FEEDS] Refresh` lines name one
+  Gmail's (trigger unknown; its log is no longer kept). Reopen if the `[FEEDS] Refresh` lines name one
   source twice inside its interval without a manual refresh.
 
 #### The saver on Winlogon's own desktop (what the private desktop cannot reach)
@@ -355,8 +361,8 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 
 - Durable behaviour: `Docs/Reference/Visualizer_Studio.md`; evidence:
   `Docs/Historical_Bugs/R-182_Installed_Preset_Files_Lacked_User_Modify_Permission.md`.
-- Source-level file/Qt checks do not establish installed ACLs; the frozen run of 1B.14 covers the artifact, not an
-  installed ProgramData tree.
+- Source-level file/Qt checks do not establish installed ACLs; the [release
+  gate](#frozen-release-gate-operator-scheduled) covers the artifact, not an installed ProgramData tree.
 
 - On a freshly installed Screensaver or Dashboard build as an ordinary Windows user (when one is available): the
   installer grants Modify on the shared ProgramData Visualizer preset tree **and its existing files**; Save and Save
@@ -378,16 +384,25 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 - [ ] `release/gitpack` and receipt replacement; the installers' v3 reset lines (downgrade to an older executable stays
   unsupported without the documented reverse tool; injected fault tests do not certify real power loss).
 - [ ] L5-j: the promoted live-Settings profiles, once.
+- [ ] The build itself: `tools/github_remote_build.py` on the pushed commit, on the operator's word
+  ([handbook](../Guides/Orchestrator_Handbook.md) 7).
+- [ ] From the artifact: the engine worker's import closure is QtCore only and the image worker's Qt dependencies are
+  the expected ones (the oracle of `tests/test_visualizer_engine_import_weight.py`, run against the frozen manifest);
+  icons unchanged.
+- [ ] The frozen product on D1 with diagnostic flags: worker memory flat across a Settings round trip; the first Neon
+  Lake activation logs a cold link or a cache hit and never an activation-failure reload; the second run a cache hit.
+- [ ] In the same frozen run: saves work, and a Studio opens (the 6 Nov "QtQuick.Controls.Basic is not installed" fix;
+  contract `Spec.md`, frozen QML package contract; `test_every_shipped_qml_import_survives_the_frozen_prune`).
+- [ ] A layout load during a first and a warm start of Concrete Rain, with the card quiet and busy (R-312; the build of
+  `b4df0f279` ended twice of twice).
+- [ ] The Screensaver with a password reaches the Dashboard on the other desktop, and an unlock sets it going
+  (`core/running_apps.py`).
+- [ ] The Screensaver and the Dashboard side by side, one of the two started as administrator, the other not: they still
+  know of each other.
 - `README.md` is left as it is (operator, 26 Dec): no task of ours.
 - Watch, not a task (operator, 11 Dec: "a watchlist for the next build we deem worthy of a build"): both Windows
   installers carry `third_party_notices/` (the Dashboard's onedir payload, the Screensaver installer's `{app}` line).
   Linux is proved; `Docs/Guides/Third_Party_Notices.md` owns the proof.
-
-#### Extruded Bubble's first-draw import stall
-
-- Reopen only if the operator notices it (operator, 14 Dec). The 13 Dec soak's first Extruded Bubble draw imported
-  its modules on the GUI thread, a 59.6 ms stall at 03:40:34 (the R-287 pattern). The fix would import them in the
-  idle warm-up.
 
 #### A window's end held by the driver's compiles (R-312)
 
@@ -396,8 +411,7 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
   from 24.4 s to 0.38 s, in source runs on this PC.
 - Watch in the log: `the GUI thread was held` and `[VULKAN_DEVICE] a device's end took`. Either one over a second is a
   new find.
-- Still to be seen on the next product build: a layout load during a first and a warm start of Concrete Rain, with the
-  card quiet and busy (the build of `b4df0f279` ended twice of twice).
+- What a product build still has to show stands in the [release gate](#frozen-release-gate-operator-scheduled).
 
 #### Accepted work, physical scenarios left to a report
 

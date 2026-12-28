@@ -64,7 +64,7 @@ _CORE_LESS_WINDOW = pytest.mark.skipif(sys.platform != "win32", reason="builds a
                                        "which only Windows admits (degraded display); Linux refuses it")
 
 
-@pytest.mark.parametrize("entrypoint", ["production", "flicker", "resize", "stack"])
+@pytest.mark.parametrize("entrypoint", ["production", "main_setup", "resize", "stack"])
 def test_graphics_bootstrap_selects_the_vulkan_default_and_the_proven_surface_format_in_clean_process(entrypoint,
                                                                                                      tmp_path):
     # Vulkan is the default and OpenGL only its fallback; every backend gets the same OpenGL 4.6 Core surface format.
@@ -78,9 +78,12 @@ from pathlib import Path
 
 from rendering.quick.bootstrap import configure_quick_graphics, quick_qml_root
 
-if sys.argv[1] == "flicker":
-    from tools.flicker_test import _apply_main_py_setup
-    _apply_main_py_setup()
+if sys.argv[1] == "main_setup":
+    # What main.py does before it makes the application.
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    configure_quick_graphics(reason="main-setup")
 elif sys.argv[1] in ("resize", "stack"):
     # The capture tools show their display window: kept off screen here (the inline keep_off_screen), so the probe
     # never puts a window on the operator's desktop; the scene is still grabbed from the scene graph.

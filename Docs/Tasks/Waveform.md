@@ -22,7 +22,6 @@ Tests establish mechanisms, not visual acceptance.
   - [Floor Give](#floor-give)
   - [Pulse Rim](#pulse-rim)
   - [Travel Direction](#travel-direction)
-  - [Idle and first-play blackout](#idle-and-first-play-blackout)
   - [Grounded camera, near-flat tilt and infinite view](#grounded-camera-near-flat-tilt-and-infinite-view)
   - [Floor coverage, collision, reflection and viewport
     changes](#floor-coverage-collision-reflection-and-viewport-changes)
@@ -31,6 +30,7 @@ Tests establish mechanisms, not visual acceptance.
   - [Loaded render budget](#loaded-render-budget)
   - [Camera, retirement and cost gates (from the port)](#camera-retirement-and-cost-gates-from-the-port)
   - [From the lab](#from-the-lab)
+  - [Said once, not enough to start](#said-once-not-enough-to-start)
 
 ### 7.1 Waveform Ribbon
 
@@ -46,7 +46,7 @@ Tests establish mechanisms, not visual acceptance.
 - Keep the travelling pulse and the accumulated twist (the reference's reaction model).
 - [ ] **Slow streams throw tall arcs past the frame's top (side defect, 12 Dec).** At a constant 0.8 (equal ends, the
   former code path) the ribbon reaches the frame's top row at 4K; at 1.6 it stays more than 600 px below it
-  (`display/d1_run/20261212_wf_stream_eq08` against `20261212_wf_stream_eq16`, recorded music). Stream Speed's quiet end
+  (12 Dec, recorded music, two runs whose pictures are no longer kept). Stream Speed's quiet end
   keeps the old 0.8 floor until this is fixed (the design's 0.4 waits on it). First find why a slower history throws
   taller arcs (denser knots under the same swell, or the framed camera's vertical fit), then fix it at that owner, with
   a negative control at 0.4 and 0.8 on recorded music.
@@ -68,10 +68,8 @@ Tests establish mechanisms, not visual acceptance.
 - `Docs/Reference/Images/Waveform_Ribbon_Material_Baseline_20261103.png` and its `.capture.json` preserve the exact
   chosen image/settings/source; the baseline settings are applied to Preset 3.
 
-- [ ] Use this material direction; do not darken the background or lower the floor's colour level. Retain this
-  reference before further work.
-- [ ] Floor brightness is provisionally approved, not the entire floor/atmosphere.
-- [ ] Remaining lumps and reactive detail still need improvement.
+- This is the material direction: the background is not darkened and the floor's colour level is not lowered. The
+  floor's brightness is approved provisionally, the rest of floor and atmosphere is not.
 
 #### Four-ribbon maximum and Preset 3 (Awaiting Validation)
 
@@ -87,9 +85,6 @@ Tests establish mechanisms, not visual acceptance.
   - [ ] Continuous wet textured floor.
   - [ ] The large quiet-to-peak geometric change shown.
 - [ ] Native low/high/recorded captures must reach that range without pinning or swapping scene/camera identity.
-- [ ] The recorded draft still needs visual correction: white/rope-like overlaps, repeated continuation, weak/dark
-  atmosphere and a poor floor/contact strip remain rejected.
-- [ ] Do not equate source tests, particle/root counts or larger amplitude with reference fidelity.
 
 #### Particles (candidate)
 
@@ -116,15 +111,13 @@ Tests establish mechanisms, not visual acceptance.
 
 **Context**
 
-- Evidence `studio_20261105/floor4/`; measurements in Waveform Ribbon reference section 7.
+- They are candidates of early November; the Mist and Floor cards are gone since, the looks are not.
 
 - [~] Lead review on rendered sheets: lattice sheets (V3).
 - [~] Lead review on rendered strips: wet concrete with stable soft coloured reflection mass (no horizon line, no
   flicker-prone streaks; operator prefers smeared colour to streaks).
 - [~] Lead review on rendered sheets: one bounded night medium with a slight local ribbon tint (strong Local Light
   can no longer wash the frame).
-- [ ] Wide sheets (P2) still graze the floor on ~60% of ticks: optional Floor Give (below) lets the wet floor dent
-  under them instead.
 
 #### Floor Give
 
@@ -165,13 +158,6 @@ Tests establish mechanisms, not visual acceptance.
   way).
 - [~] Lead review on rendered strips: Left To Right mirrors history, pulses, held swells, Tilt Shift, sparks,
   strands and floor give.
-
-#### Idle and first-play blackout
-
-- [ ] Keep subtle low-energy body motion and the same ready scene on first play; no blackout, re-priming or scene
-  reset.
-- [ ] Test cold playing-before-start, silence, pause/resume and source changes.
-- [ ] Idle must not emit fake musical hits or particles.
 
 #### Grounded camera, near-flat tilt and infinite view
 
@@ -267,8 +253,6 @@ Tests establish mechanisms, not visual acceptance.
 - [ ] Admit a genuinely near-flat tilt with visible floor.
 - [ ] Keep eye/basis, navigation, editor markers and saved pose under the shared owner; preserve continuous/infinite
   body with no exposed ends and complete Edit scaffolding.
-- [ ] Reproduce the new cut-to-black at one end and staggered entry at the opposite end against recorded wide/angled
-  playback.
 - [ ] Current visual route (operator delegates the choice): a restrained long-lens Perspective primary view,
   calibrated with a farther physical eye and narrow lens together; preserve stable height, orbit and actual
   camera movement; no camera-dependent actor density or audio compensation.
@@ -309,7 +293,7 @@ Tests establish mechanisms, not visual acceptance.
 **Context**
 
 - Offline GPU at the live card size: P2 7.2-7.6 ms with strands, 6.0-6.6 without (strands ~1.1 ms); logical tick budget
-  2.5 ms (measured history: Waveform Ribbon reference section 7).
+  2.5 ms (November).
 
 - Today's cost: [Benchmarks](../Reference/Benchmarks.md#what-each-visualizer-costs).
 
@@ -320,11 +304,11 @@ Tests establish mechanisms, not visual acceptance.
 - The prior run labelled fog-OFF rendered fog because preset activation overwrote its CLI values; it is a failed fog-ON
   run, not an A/B.
 
-- [ ] One post-optimisation run, after step 8's Waveform Preset 4 box: the corrected
-  actual-config live check under game60 on Presets 2 and 4. Verify the applied configuration, audible input and rendered
-  features first (curated activation can overwrite CLI values), then packet lease/GPU envelope/culling retirement and
-  finite-consumer parity, the body/birth/floor cost with the rejected volume disabled (CPU reduction as a test oracle;
-  no readback or duplicate live preparation), and the replacement atmosphere's own measured budget.
+- [ ] One run of the live check under load (`tools/visualizer_live_check.py --load game60`, the lead's) on Presets 2 and
+  4, with the exact cuts of 27 Dec in. Verify the applied configuration, audible input and rendered features first
+  (curated activation can overwrite CLI values), then packet lease/GPU envelope/culling retirement and finite-consumer
+  parity, the body/birth/floor cost with the rejected volume disabled (CPU reduction as a test oracle; no readback or
+  duplicate live preparation), and the replacement atmosphere's own measured budget.
 
 #### Camera, retirement and cost gates (from the port)
 
@@ -345,3 +329,10 @@ Tests establish mechanisms, not visual acceptance.
 - [ ] Reflection registration under a moving eye (an off-centre coloured light; the same logical snapshot, no lag).
 - [ ] Fine strands and points at native pixels, several subpixel offsets and small cards: nothing sparkles or crawls.
 - [ ] Bloom-off and emission-only pictures: crossings neither wash out nor clip the dark gaps.
+
+#### Said once, not enough to start
+
+For the lead to settle.
+
+- A cut to black at one end and a staggered entry at the opposite end, in recorded wide and angled playback (early
+  November): the take, the preset and the angle are not said. The full orbit and the smooth ribbons came after it.

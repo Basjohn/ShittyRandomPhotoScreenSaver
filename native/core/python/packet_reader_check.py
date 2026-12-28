@@ -2,7 +2,7 @@
 reference reader, through ``rendering.native``. GPU-free: no host, no window, no graphics API.
 
 Rounds:
-  parity  the shipped Studio clip replayed through the production owner on Spectrum (as tools/native_schema_check.py),
+  parity  the shipped Studio clip replayed through the production owner on Spectrum,
           every logical frame published by the engine worker's native writer (PacketMailbox(role="writer",
           payload="native")) and read by the C++ reader: accepted, acknowledged at the accept edge, its record byte for
           byte the encoder's and the slot's, its fields (decoded by the C++ table) equal bit for bit to the reference
@@ -165,7 +165,7 @@ def parity(core, frames: list) -> dict:
 
 def reference_clip_half(frames: list) -> dict:
     """The Python half the C++ reader is compared with: the native writer, the slot-head check and the reference
-    decoder against the tagged codec, through a real native stream (tools/native_schema_check.py's comparison)."""
+    decoder against the tagged codec, through a real native stream."""
     from core.visualizer_engine import spectrum_native_schema as spectrum
     from core.visualizer_engine.packet_mailbox import PacketMailbox
 

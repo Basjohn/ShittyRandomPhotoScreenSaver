@@ -16,6 +16,7 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [Start, transitions and shaders](#start-transitions-and-shaders)
 - [Music player's core](#music-players-core)
 - [Tests, tools and packaging](#tests-tools-and-packaging)
+- [Said once, not enough to start](#said-once-not-enough-to-start)
 
 ## Extruded Bubble
 
@@ -47,12 +48,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       twentieth of its strength; ice on it turns into a dark veil. Rarer since 27 Dec, when such a bubble is let go for
       good. Cure to weigh: the highlight fades with the square of the glass's share. Owner: Extruded Bubble's builder,
       together with the [dissolve](VisualImprovements.md) (box 13): the same glass, one film for the operator.
-- [ ] **Hidden solids may be shaded all the same.** A
-      fragment drawn into the scene's shared target ends in `srpssItemOnly`, which may throw the pixel away; with a
-      depth write the driver then tests depth after shading, so drawing front to back saves nothing. Extruded Bubble's
-      leaves, stems, rock and shelf solids (`extruded_bubble_program.py`, `extruded_bubble_shelf.py`) are drawn that
-      way. Cure: `layout(early_fragment_tests) in;` in each such fragment that neither writes its own depth nor cuts a
-      shape out by throwing pixels away; measure before and after. Owner: Extruded Bubble's builder.
 - [ ] **The inner ring of a big, out-of-focus bubble near the eye is stepped: to be smoothed (decided by the lead, 27
       Dec)** ([the rule](../Guardrails.md#accepted-looks)). Looked at in normal size: the steps show there too, on the
       bubble at the upper right of picture 2168 of `cindarellaman_heavy2`, and the glass of before the cuts has them as
@@ -63,16 +58,12 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       `native/core/shaders/defocus_gather.frag` (its fine taps, which read the full size, and the share of the wide ones
       from the smaller copy). First prove which of the two, by switching each off. Owner: the builder of the cores, with
       a build of the core that is due anyway.
-- [ ] **Light Veils costs about 3 ms at 4K.** Owner: the core's item 5, the exact
-      cuts.
 - [ ] **A Studio slider that sets a pace throws the pattern once after a long run.**
       Where a pace comes from a setting (Extruded Bubble's surface way, light width, path length), a new value applies
       to the whole way gone so far, so the pattern jumps while the slider moves. Cure: keep the way gone at a change and
       count from there. Owner: Extruded Bubble's next builder.
 - [ ] **Ice Sheet leaving 0 changes the shafts and Light Veils in one step,** from the open water's to the ice's (45 of
       255 apart on average); the water, the sun and the floes change smoothly.
-- [ ] **One ice lump grows a stretched, glassy neck** (back view at 28 s of the test song, pixels 1470-1540 x 760-835
-      of the 1080p picture).
 
 ## Other Visualizers
 
@@ -95,10 +86,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       assume 48 kHz (`raw_audio_scale.ANALYSIS_SAMPLE_RATE`). A cure changes reactivity, so nothing is touched without
       the operator. Owner: the lead, with SMP step 4, which measures it ([what was
       found](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)).
-- [ ] **On OpenGL, Waveform's very first start stands for half a minute.** With no shaders of
-      the driver's kept yet it drew after 31 s, and the clock's timer had gaps of 2 to 4 s meanwhile, so the window
-      stands with it; the next start drew after 6 s. OpenGL is only the fallback. Owner: shaders that prepare themselves
-      ([QoL](QoL.md)), which should cover OpenGL's programs too.
 - [ ] **Neon Lake under an orbit (operator, 24 Dec; low priority: "It can be addressed when another primitive needs to
       be proven on neon lake").**
       - [ ] Crescent Gap: "if you orbit the camera at all the light source detaches from the moon". In the operator's
@@ -122,10 +109,11 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   `Sphere_Visualizer.md` ("three times as bright"); Bubble's runtime caps in `Visualizer_Reference.md`. Searched but not
   read line by line: the rest of that page, the later parts of the reactivity guide, the dated parts of `Target.md`.
   Until then nobody briefs from these without reading the code. Owner: whoever next works on the mode.
-- [ ] Spectrum Extra Calm is not monotonic: at strength 1 a tiny alternating input makes a latch cycle before the
-  solid-bar hysteresis (about 0.66 px at Calm 1 against 0.13 at Calm 0), and small-event travel after it can rise over
-  Calm 0. Do not retune the shared Bubble filter or the hysteresis to hide it
-  ([history](../Historical_Work/Spectrum_Filter_Reproduction.md)).
+- [ ] **Spectrum's Extra Calm is not monotonic** (an option, off by default): at strength 1 a tiny alternating input
+  makes a latch cycle before the solid-bar hysteresis (about 0.66 px at Calm 1 against 0.13 at Calm 0), and small-event
+  travel after it can rise over Calm 0. Do not retune the shared Bubble filter or the hysteresis to hide it; keep the
+  counterexample ([history](../Historical_Work/Spectrum_Filter_Reproduction.md)). It is reactivity: it goes with 8.19
+  ([Performance](Performance.md#conditional-and-side-investigations)), on the operator's word.
 
 ## Settings, themes and widgets
 
@@ -141,21 +129,17 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
       in all light themes and give them the contrast the other themes have. Owner: the next theme round.
-- [ ] <a id="clear-glass"></a>**Ghost's own window buttons vanish over a bright wallpaper.** Minimise, maximise and
-      close are white strokes on clear glass with nothing behind them. Cure: the surface the mode buttons have there.
-      Pictures: `.artifacts/evidence/settings/shader_strip/20261226_strip`. Owner: the next theme round.
-- [ ] **Words in Ghost's sidebar look smeared over a bright wallpaper.** The shadow of the words, not of the buttons, is
-  strong there against a pale panel. Look at the text shadows of the clear-glass themes over a bright desktop (`text.*`
-  in `SETTINGS_SHADOW_STACKS`). Owner: the lead.
+- [ ] **Keyboard focus on the window's buttons cannot be seen, in any theme.** Minimise, maximise and close have no
+  `:focus` rule (`ui/settings_theme.py`). Cure: the focus edge the theme's other buttons have. Owner: the builder of the
+  readable Settings, second half.
+- [ ] <a id="clear-glass"></a>**Words in Ghost's sidebar look smeared over a bright wallpaper.** The shadow of the
+  words, not of the buttons, is strong there against a pale panel. Look at the text shadows of the clear-glass themes
+  over a bright desktop (`text.*` in `SETTINGS_SHADOW_STACKS`). Owner: the lead.
 - [ ] **The quiet words of Settings and Guided Setup vanish when something plain white lies behind clear glass.** The
   panel covers a third, so over white it is 178 and the words (`text.secondary`, 170) stand at about 1.1 to 1, white
   words at about 2 to 1. Over real wallpapers both read well. First a look at the real window over a white one, because
   what Windows adds to the glass is not in the pictures; then the panel's cover follows how bright it is behind it,
   never the words' colour alone. Owner: the lead, with the entry above.
-- [ ] **Usage Ratio on the Sources page is hard to read in some themes.** Its frame takes the theme's accent fill and
-  its two figures keep the page's text colour: 2.6 to 1 in Alpine Observatory, where text needs 4.5. The frame also
-  stays as bright while the control is off. Fix: the figures take a text role checked on the frame's own fill
-  (`ui/tabs/sources_tab.py`, `ratioFrame`). Owner: the lead.
 - [ ] **The Media bar's surface choice has no default of its own.**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
@@ -175,13 +159,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [~] **Eight product faults the Theme Studio's coverage found are mended, each with its test:** roles a theme
   sets and a surface did not show, and things unreadable in some themes (the list: this file at `491ebdec6`). Close with
   the Studio's acceptance.
-- [~] **The settings tree's rail strikes through labels.**
-  Guided Setup's Clocks, Gmail and Steam pages and Cache Maintenance: `ui/widgets/bucket_tree.py` skips a row's own
-  label when it has a description style, so the rail runs through it to the control. Built, waiting for the look:
-  [Settings alignment](Settings_Alignment.md).
-- [~] **"Conflicts with ..." makes a widget's Layout page wider than the window.**
-  The line never wraps and its end is cut (24 to 97 px): `ui/tabs/widgets_tab.py::_update_stack_status`.
-  Built, waiting for the look: [Settings alignment](Settings_Alignment.md).
 - [ ] **Settings by keyboard and screen reader.** (1) One
   control in nine has no name a screen reader can say: a box or slider behind a label (Position, Margin, Monitor, a
   transition's duration) is announced as its kind alone. Cure to look at: the one place that already visits every field
@@ -192,26 +169,11 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       (`ui/widgets/segmented_choice.py`) is one painted widget without a value for assistive tools: every quality row in
       Settings, and Guided Setup's picture fit and 3D Quality since. Cure: an accessible interface with one radio button
       per segment. Owner: the lead.
-- [ ] <a id="about-keys"></a>**About lists five keys and leaves out the rest.** Missing: Z and X (image), C
-  (transition), P (pause) and the number keys (layout slots), which the menu's own rows name
-  (`core/settings/context_menu_rows.py`, `ui/settings_about_tab.py`). Cure: one table both read. Owner: the lead.
 - [ ] **A System Stats card with nothing to show is an empty card.** With CPU, memory, uptime and network off
   and the GPU's row off too, or on where no card can be read, the header stands over an empty box of full height
   (`SystemStatsPresentation.qml`, `rowsHeight` holds four rows whatever is shown). Older than the GPU row, which only
   adds the second way there. Cure to choose: the page keeps the last box ticked, or the card says in one line that
   nothing is chosen. Owner: the lead.
-- [~] **Reindex in Preset Repair wrote a preset's whole file anew.** No setting ever changed, but Git showed all 13,167
-  lines of Crescent Gap as new. Three causes: Reindex and Swap both wrote two spaces deep whatever the file had
-  (Crescent Gap has four), Reindex sorted the keys, and both wrote Windows line endings (operator: "Isn't that likely a
-  line ending issue?"; Git hides those, an editor does not). Both now write through `format_like_source`, as the
-  Studio's save does: all 79 presets shuffled with gaps on a copy differ from before in two lines each at most.
-- [~] **The lowest 10 px of a Studio panel took no clicks.** The scroll
-  view's horizontal bar, unseen and with nothing to scroll, lay over them; a row scrolled to the panel's lower edge
-  could be missed. `C.ScrollBar.horizontal.policy` is off in every scroll view of the Studio (`StudioShell.qml`,
-  `ThemeEditor.qml`, `HelpOverlay.qml`).
-- [~] **The Studio's Response Editor scrolls sideways in a 1280 window.** It asks for
-  820 px and gets 808 (`ui/studio/qml/StudioShell.qml`, `dockFlick`); not at the default 1500. Owner: the same list,
-  step 4.
 - [ ] **Onboarding media disagree with their generator.** The committed source PNGs are smaller
       than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
@@ -262,13 +224,14 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   pictures, 33 MB each at 4K); they go at the next window's first frame, so they never add up. Seen with hidden
   windows (`composite_live`, `job_images`); whether a closed Dashboard page does it too was not looked at. Fix (C++):
   free what waits when a device goes to rest. Owner: the builder of the cores.
-- [ ] **A graphics chip with one queue in all still compiles in the frame.** ABI 88 needs a second queue for
-      its background compiles; some old integrated chips have none. Owner: the lead, with [shaders that prepare
-      themselves](QoL.md), whose separate process covers those chips too.
-- [ ] **Qt Quick's own shader file is still written whole at each close.** `qqpc_vulkan`, capped at 64 MB since
-      ABI 88, and 54 MB large on 25 Dec from source runs: past the cap it is not read at the next start, so it has to be
-      trimmed or begun anew before that; the core's own files are written only when something new was compiled. Owner:
-      with [shaders that prepare themselves](QoL.md).
+- [ ] **A graphics chip with one queue in all still compiles in the frame.** ABI 88 needs a second queue for its
+      background compiles; some old integrated chips have none. Since 26 Dec [a process of its
+      own](../Architecture/Shader_Preparation.md) prepares the shaders ahead, for those chips too; what is left is a
+      mode or transition shown before that is done. Owner: the lead; no such chip here.
+- [ ] **Qt Quick's own shader file is still written whole at each close.** `qqpc_vulkan`, capped at 64 MB since ABI 88,
+      and 54 MB large on 25 Dec from source runs: past the cap it is not read at the next start, so it has to be trimmed
+      or begun anew before that; the core's own files are written only when something new was compiled. Whether the
+      preparation ahead helps here is said nowhere. Owner: the builder of the cores.
 - [ ] **The replay tools still ask for a whole build in one record.** They want it, so that
       their hashes do not follow the cache (`tools/visualizer_replay/native_stream_adapters.py`, `prepare`;
       `owner_render_parity.py`, `_ParityRoute`), but with shaders new to the driver that one frame compiles all of them
@@ -281,10 +244,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   mesh pipeline about 0.75 s; what the app's own preparation does then was not looked at. That round has a store of its
   own now. Fix: `tools/run_turn.py` gives every run one on D: (`__GL_SHADER_DISK_CACHE_PATH`, beside its `TEMP`), which
   also makes the first runs in it slow. Owner: the lead.
-- [ ] **The main process grows over display hotplugs on a headless Linux** (about 490 to 780 MB over three generations
-  under llvmpipe; not investigated).
-- [ ] Headless monitor churn: the main process's RSS went from about 490 to 780 MB over three hotplug generations under
-  llvmpipe (Linux, early November; not investigated).
+- [ ] **The main process grows over display hotplugs on a headless Linux:** from about 490 to 780 MB over three
+  generations under llvmpipe (early November), not investigated. First repeat it over ten generations: a step that ends
+  is the renderer's own memory, one that goes on is a display generation that is kept; then find what holds it. Done
+  when the last generations add nothing.
 
 ## Music player's core
 
@@ -353,13 +316,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   times out. Alone, and after other files, it passes. Likely what the logging tests leave set up keeps a record that
   refers to the generation. Cure: find what holds it (`gc.get_referrers` at the timeout) and have the logging tests put
   it back. Owner: the lead; until then a chunk that draws this order fails there.
-- [~] **Tests reached the operator's own link queue.** Nothing kept a test from the link helper's folder in
-      `%ProgramData%\SRPSS` or from its scheduled task. `tests/test_reddit_helper_runtime.py` wrote the real launch
-      record on every run (for 15 s the saver then wakes no helper), and a control that put a fault back queued a
-      made-up Steam page, which was taken out again before any helper ran. `%ProgramData%` is the tests' own folder now,
-      from the first line of `tests/conftest.py` like the two profile folders, so a process that a test starts keeps to
-      it too; each test process has one of its own that begins empty and goes with it, so nothing carries over; and no
-      test starts a helper (bar: `tests/test_storage_root_isolation.py`).
 - [ ] **One timing check of the job thread fails now and then on an idle card.** `job_service_check.py --rounds
   swap`, `image_change_frames_cheaper_than_in_frame`: medians of 5 and 10 frames jump between 0.7 and 3.7 ms with the
   card's clock (ABI 92 and 93 alike, 1 of 17 runs failed). Fix: more frames of each kind in turn. Owner: the next core
@@ -385,15 +341,7 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   every document but the historical records, then one area after the other: each rule kept in one place,
   finished history out. The audit is being carried out (27 Dec). Owner: the lead.
 - [ ] The small core changes of 24-26 Dec were merged without their closing gate: run the native core build, module,
-  host, timer, upscale-step and run-drawable test files on the current module, draw one frame of each mode and look, and
-  mark the core audit findings 1, 8, 9, 16, 17 and 18 built.
-- [ ] Very many drifting specks weigh on the engine: a frame of Extruded Bubble carries every drift family's geometry,
-      which the shared arena already holds (`geometry_arena.py`). The shipped presets carry 0 to 78 KB a step, but the
-      most specks a user can set, drifting, are 6.8 MB: 6.5 ms to write and 2 ms to read, 90 times a second (28 Dec).
-      Cure: across processes the frame names a family's key without its bytes; the slot (`frame_capacity.py`) then
-      shrinks from 8 MB to some 1.4 (the chains' knot decisions stay). It ends the codec's promise that a decoded frame
-      is the encoded one to the letter, on which `owner_worker_gate`'s comparison rests: that must allow for the missing
-      bytes.
+  host, timer, upscale-step and run-drawable test files on the current module, draw one frame of each mode and look.
 - [ ] Importing a settings file saves its theme before the settings themselves are known to fit
       (`ui/appearance_transport.py`, called in `core/settings/sst_io.py`). If that then fails, the import says so but
       the theme stays in the user's list. Cure: save and admit it once the settings are in.
@@ -402,3 +350,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] `native/core/python/transition_references.py` finds its references only in a scratch folder on D:. They move to
       the kept evidence, or the tool says plainly how to take them again.
 
+## Said once, not enough to start
+
+For the lead to settle; none of them says enough to begin.
+
+- Light Veils (Extruded Bubble's water) costs about 3 ms at 4K (December): which preset, step and take is not said.
+- One ice lump grows a stretched, glassy neck (December; back view, 28 s into "the test song", pixels 1470-1540 x
+  760-835 of the 1080p picture): the song and the preset are not said.

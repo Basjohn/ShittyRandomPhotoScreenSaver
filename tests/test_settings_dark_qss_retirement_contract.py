@@ -125,7 +125,6 @@ def test_production_settings_sources_do_not_reference_legacy_dark_qss_path() -> 
         "ui/settings_menu_style.py",
         "ui/system_tray.py",
         "ui/styled_popup.py",
-        "tools/flicker_test.py",
         "tools/godzip_foundry_theme.py",
     ):
         text = _source(relative)

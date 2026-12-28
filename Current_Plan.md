@@ -54,8 +54,8 @@ lead clears dead code out of that player's way (14b). Accepted reactivity stays 
 
 ## 1. Order of work (strict)
 
-**Where it stands.** 5.2.1 is public since 24 Dec, Concrete Rain included. No further product build without the
-operator's word, and none while a significant bug is open ([the
+**Where it stands.** 5.2.1 is public since 24 Dec, Concrete Rain included; 5.2.2 is built (27 Dec) and not published. No
+further product build without the operator's word, and none while a significant bug is open ([the
 rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Not seen in any built product yet: a resize
 with DLSS or FSR, the Visualizer without a Media card, the Steam switch, the Theme Studio's window, the installers, the
 Linux packages.

@@ -465,6 +465,10 @@ checkboxes paints the same entries: both sides take the settings' share of the f
   `_load_layout_slot`; it is disabled in Fullscreen Edit. No slot is marked as current: nothing records which one was
   loaded.
 
+**Every key the running saver knows** stands in one table, `core/settings/runtime_keys.py`. Settings' About page lists
+it in columns, and the menu rows' tips name their keys from it. `tests/test_runtime_keys.py` presses every key Qt names
+in every state the input code tells apart and fails on one that does something and is not listed.
+
 Each display's retained context menu (`rendering/quick/context_menu.py::QuickContextMenuModel`) always holds the
 current rows, but a hidden menu tells QML only when it next opens: `replace_entries` on a hidden menu marks the rows
 stale and `open_at` publishes them before it shows. An open menu updates at once. A Visualizer mode change therefore

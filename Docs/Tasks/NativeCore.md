@@ -25,6 +25,7 @@ live plan's.
     rehearsal](#n2b-the-background-layer-natively-and-the-first-full-rehearsal)
   - [N3. The 3D substrate core (C++; harness scenes, no mode
     yet)](#n3-the-3d-substrate-core-c-harness-scenes-no-mode-yet)
+  - [Said once, not enough to start](#said-once-not-enough-to-start)
 
 ### Item 8b. The native core: one C++ core for everything we draw; Vulkan the default, OpenGL selectable
 
@@ -59,16 +60,18 @@ live plan's.
   (`test_bubble_reactivity.py::test_group_drift_aligns_non_swirl_bubble_motion[random-x]` depends on the draw).
 - [ ] Neon Lake's driver memory at its first draw (`private_other`, about +280 MB committed, mostly not resident)
   is not attributed: read GPU allocations around the first draw.
-- [ ] P2-C1 remainder (closeout section 2): a failed high-water admission preserves the last good frame without
-  silently changing the worker path; the load part only after the operator's yes.
-- [ ] P2-C2 remainder: leases and holds release exactly once across Settings, mode switches, worker death, a
-  failed reload and a Visualizer-off run; one worker and mapping at most, no worker cost while disabled.
-- [ ] M5 remainder: measure the Studios and the post-failure fallback separately (the in-process and worker laps
-  show a first-visit GPU high-water step, not growth).
-- [ ] L3 remainder: `collect_ms` with the displays on and under load (the one live reading, 13.5-21 ms over four
-  processes, was taken with the displays asleep and the Visualizer parked).
-- [ ] L4 residual: a blocked cadence thread fails its session closed at the worker's heartbeat, but the thread
-  itself stays in the worker until it returns.
+- [ ] A frame larger than the engine worker's slot that cannot be given a larger one (`required_slot_bytes`, the
+  high-water mark) keeps the last good frame, and the worker path does not change without a word. No test shows it. The
+  part under load only after the operator's yes.
+- [ ] The engine worker's leases and holds are released exactly once across Settings, mode switches, worker death, a
+  failed reload and a Visualizer-off run; one worker and mapping at most, no worker cost while disabled. A sweep over
+  these, as a test, is owed.
+- [ ] Memory over many mode switches: measure the Studios and the fallback after a worker failure separately (in process
+  and on the worker a first visit adds GPU memory once, and no growth follows).
+- [ ] What the usage sampler costs (`collect_ms`) with the displays on and under load: the one live reading, 13.5-21 ms
+  over four processes, was taken with the displays asleep and the Visualizer parked.
+- [ ] A blocked cadence thread fails its session closed at the worker's heartbeat, but the thread itself stays in the
+  worker until it returns (`tests/test_visualizer_engine_worker_cadence_liveness.py`).
 - [ ] **"Visualizer swaps are pretty bad into 3D modes (they fade back in long before they are ready to show frames)"**
   (operator, 22 Nov). Built since 30 Nov: the fade-in starts on the incoming mode's first drawn frame
   (`_reveal_waits_for_renderer`). Left: until then the outgoing mode holds (fade, never vanish); today it is hidden
@@ -83,8 +86,14 @@ live plan's.
   (`native/core/src/host_adapter.cpp`, `device_losses`). Belongs with N3.6.
 - [ ] D1 liveness: the reader keeps `copies_started` and `copies_finished`; no product code reads them, so a reader
   stalled inside a copy is not reported.
-- [ ] D3 point 2: the frame slot is still sized with the drift geometry that now travels in the arena
-  (`core/visualizer_engine/frame_capacity.py`). Shrink it, or say why it stays.
+- [ ] **D3 point 2: very many drifting specks weigh on the engine.** The frame slot is still sized with the drift
+  geometry, which the shared arena already holds (`core/visualizer_engine/frame_capacity.py`, `geometry_arena.py`): each
+  frame of Extruded Bubble carries every drift family. The shipped presets carry 0 to 78 KB a step, but the most specks
+  a user can set, drifting (216,000 of 32 bytes), are 6.9 MB: 6.5 ms to write and 2 ms to read, 90 times a second (28
+  Dec). The slot is 1 MB without drift, 8.0 MB with the specks and 8.4 with snow and bead chains too.
+  - Cure: across processes the frame names a family's key without its bytes; the slot then shrinks to some 1.4 MB (the
+    chains' knot decisions stay). It ends the codec's promise that a decoded frame is the encoded one to the letter, on
+    which `owner_worker_gate`'s comparison rests: that must allow for the missing bytes.
 - [ ] D4: the drift pair check runs only in the harness (`eb_core_check.py --rounds readback`); the product program
   leaves it out (`rendering/native/extruded_bubble_program.py`), so a device whose compiler drops `precise` is not
   reported. Decide: run it once at warm-up, or accept it.
@@ -125,28 +134,17 @@ live plan's.
     without the layer do not close it; compare reactivity through `Visualizer_Proofs.md` section 4, never
     restamp or recapture.
 
-- [ ] N0.7 remaining Qt 6.12 checks (the rest of 6.12 is researched in `Docs/Future_Work/Qt_6_12_Gains.md`; qtbase and
-  qtdeclarative `changes-6.12.0` were unreachable, so the threaded render loop, layers, D3D12/DirectComposition and the
-  Windows platform plugin are unread there):
-  - [ ] The handoff probe's inherited-state assertion was narrowed from Qt's whole sync to the item's
-    `updatePaintNode` (its test, `test_qtquick_native_texture_handoff_gl.py`, is gone) on the statement that Qt 6.12's
-    own sync resets the array-buffer binding; no control shows it. Add the control: a sync in which the adopting
-    code does nothing, GL state read before and after. If the binding still changes, record it as Qt's; if not,
-    restore the whole-sync assertion.
-  - [ ] Text: DirectWrite now reads a font's GASP table to choose antialiasing. Compare text crops (a widget title
-    and body text, the Settings dialog via the offscreen render route) before and after; a visible change in
-    weight or crispness is recorded and judged by the lead.
-  - [ ] QML required properties now fail instead of building silently: grep every run's log for "required
-    property" and QML component errors (the next D1 run and the next hidden-window test run); each hit is fixed at
-    its component.
+- [ ] N0.7: qtbase's and qtdeclarative's `changes-6.12.0` could not be reached when
+  [Qt_6_12_Gains](../Future_Work/Qt_6_12_Gains.md) was written, so the threaded render loop, layers,
+  D3D12/DirectComposition and the Windows platform plugin are unread there. Read them (Qt keeps its notes in the
+  repository `qtreleasenotes`) and write into that page what concerns us.
 
 #### N1. Every shader portable: done; what is left of the old stage
 
 Every shader the product draws is the native core's. The Python OpenGL stage, now `tools/gl_reference/`, is drawn by no
-product path: labs, reference tools and tests read it. **`rendering/quick/scene3d/` is not that stage:** it holds values
-and shader texts the product imports, and nothing in it is deleted as old.
-
-- [ ] The end of `tools/gl_reference/` is item 8 of the core's line in the live plan.
+product path: labs, reference tools and tests read it, and its end is box 3 of [Dead code](DeadCode.md#order-of-work).
+**`rendering/quick/scene3d/` is not that stage:** it holds values and shader texts the product imports, and nothing in
+it is deleted as old.
 
 #### N2. The substrate's 2D half and Spectrum (C++)
 
@@ -172,20 +170,15 @@ and shader texts the product imports, and nothing in it is deleted as old.
 
 **Open work**
 
-- [ ] N3.1b The four-sample capture cost on Vulkan (D14 point 13). At 4K Vulkan's 4x minus 1x is 0.58 ms against the
-  Python path's 0.41 (OpenGL 0.45 is within noise, accepted); `cost_parts` puts about 0.5 ms of it in the capture step
-  at four samples against 0.08 ms single-sampled, and cannot split it further. The load-op fast clear is rejected
-  (D14 point 12): do not retry it.
-  - [ ] Per-run GPU timing inside a content: the GPU timer's scopes around each run of passes on a scene target, each
-    core resolve (nearest, and QRhi's resolve at a run's end) and each capture, opt-in with the timer (no queries and
-    no work when it is off: `core/diagnostics` rule), reported per scope in the content's state and the frame trace;
-    a GPU-free test of the scope list and a harness check that the scopes sum to the surface's time within 5%.
-  - [ ] Locate the capture step's 4x cost on Vulkan at 4K on a quiet GPU (`nvidia-smi` recorded with the figures) by
-    scope (the nearest pass reading the multisampled D32F, the depth's layout switch before the second run, the second
-    run's load of the multisampled attachments, the second colour resolve), each candidate with a harness control that
-    removes it, then fix what the scopes show: if Vulkan's 4K 4x minus 1x reaches the Python path's or below with exact
-    parity and clean validation, done; otherwise the figure and cause go to the lead with the operator's look question
-    (4K defaulting to fewer samples).
+- [ ] N3.1b What two samples cost on Vulkan at 4K. The Visualizers draw with two at most since 8 Dec
+  (`SCENE_SAMPLES_MAX`, `rendering/gl_programs/scene3d.py`); only the 3D Transitions still offer four. Known is the cost
+  of four: 0.58 ms more than one sample, about 0.5 of it in the capture step (`cost_parts`, which cannot split it
+  further). First measure two against one, in a quiet moment, with `nvidia-smi` beside the figures; if it is small, the
+  box closes. The load-op fast clear is rejected (D14 point 12): do not retry it.
+  - [ ] Only if it is not small: the GPU timer's scopes around each run of passes on a scene target, each core resolve
+    and each capture, opt-in with the timer (no queries and no work when it is off), with a test of the scope list and a
+    harness check that the scopes sum to the surface's time within 5%. Then find the step that costs, each candidate
+    with a control that removes it, and mend it with the picture the same.
 - [ ] N3.3 leftovers: checkpoint audit 5's findings left to the plan
   (`git show 66e64a363:Docs/Future_Work/Checkpoint_Audits_Nov15.md`, "Checkpoint audit 5") (still open in source):
   - [ ] L2, a trigger consumed by a record that dispatches nothing: `ModeContent::decideDispatches` advances
@@ -209,7 +202,7 @@ and shader texts the product imports, and nothing in it is deleted as old.
         Sphere clears a target's depth between passes; the code reads right, but no hardware round covers it.
   - [ ] A real loss injection cannot reach: on a really lost device Qt's own renderer rebuild may fail and retry
     without the scene-graph invalidation the replacement listens for, so no replacement is made. Mesh readiness, M1, M2
-    and L2 are proved at ABI 50 (`native_core/n3_6/20261129_order2_abi50/`).
+    and L2 are proved at ABI 50.
   - [ ] The window record reads Qt's QRhi device as 0 right after a threaded-loop re-initialisation: read it at the next
     frame (C++, next ABI round), then restore `device_loss_check`'s `qrhi_rebuilt_on_the_new_device` check.
   - [ ] `host_check.py`'s window round puts its invisible window on the default screen: use a secondary screen or skip
@@ -222,5 +215,10 @@ and shader texts the product imports, and nothing in it is deleted as old.
     `QQuickRenderControlPrivate::resetRhi` against Qt source; the parent box's lazy creation, mode-switch release,
     gradual warm-up and P2 working-set rerun stay open. OpenGL windows get no `qqpc_opengl` cache file either (R-268's
     side finding; left for NF).
-- [ ] N3.7 The orientation and quarter-turn contract (the scene frame's rotation in the composite) and the
-  Expanded Visualizer's display-size targets at 4K (the M6 budget).
+
+#### Said once, not enough to start
+
+For the lead to settle.
+
+- Text under Qt 6.12 (November): DirectWrite reads a font's GASP table to choose antialiasing, so text may have changed
+  its weight. A comparison needs crops from Qt 6.11, which is no longer installed.

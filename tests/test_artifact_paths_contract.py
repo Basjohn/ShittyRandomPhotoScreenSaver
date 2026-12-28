@@ -36,7 +36,6 @@ OWNERS = {"tools/artifact_paths.py", "tools/evidence_media.py"}
 NOT_EVIDENCE = {
     "tools/release_media.py": "product showcase WebPs in assets/webp (release media)",
     "tools/convert_svg_to_png.py": "product icon PNGs beside their SVG sources",
-    "tools/convert_weather_svgs.py": "product weather icon PNGs in assets",
     "tools/regen_qrc.py": "product QRC resource packs in ui/resources and the Qt Quick shader packs beside their "
                           "sources (--shaders)",
     "tools/linux_build.py": "release build output (release/linux)",
@@ -57,7 +56,6 @@ NOT_EVIDENCE = {
                                        "five-per-HEAD retention: archives of the app's loose logs, not agent evidence",
     "tools/frozen_build_audit.py": "frozen-build audit report beside the build it audits",
     "tools/defaults_foundry_core.py": "atomic in-place writes of authored defaults",
-    "tools/artifact_migration.py": "one-off move of the legacy evidence roots into the layout (reads them by name)",
     "tools/linux_native_inventory.py": "--json is written where the caller says: .github/workflows/native-module-linux.yml "
                                        "line 138 and the Linux Guide pass task paths outside the layout; "
                                        "tools/github_remote_build.py imports it",

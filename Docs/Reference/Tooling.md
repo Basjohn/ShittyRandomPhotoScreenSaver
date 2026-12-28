@@ -7,8 +7,8 @@ document describe it. It is the inventory: if a tool exists it has a row here. F
 
 **Keeping it current.** Whoever adds, renames, removes or changes a tool edits its row in the same commit (a new file
 under `tools/`, `scripts/` or `native/core/python/` without a row is an incomplete change;
-`tests/test_tooling_inventory.py` reads the first cell of every row). A tool nobody calls goes to the
-[Candidates to retire](#candidates-to-retire) table first; retiring it is the lead's decision.
+`tests/test_tooling_inventory.py` reads the first cell of every row). A tool nobody calls gets a box in
+[Dead code](../Tasks/DeadCode.md) first; retiring it is the lead's decision.
 
 ## Conventions in this page
 
@@ -166,8 +166,6 @@ heavy-load acceptance.
 | `tools/scheduler_trace_capture.py` | Bounded external WPR scheduler capture while SRPSS is in a stable heavy state (R-87). | LEAD | out-dir | `test_scheduler_trace_capture.py` |
 | `tools/scheduler_trace_reduce.py` | Reduces one WPR ETL to a tiny attribution report. `CAPTURE_DIR --srpss-log-dir DIR [--render-tid N] [--output-json F] [--output-text F] [--delete-etl]`. | LEAD | outputs | R-87 |
 | `tools/visualizer_switch_abc_harness.py` | A/B/C causal oracle for Visualizer switches (R-80 window-local event-loop). | LEAD (`contention`, `auto`); ANY (`score`, `classify`) | `--out` | `test_visualizer_switch_abc_harness.py`; R-80 |
-| `tools/gc_gen2_attribution_harness.py`, `tools/viz_logical_gil_contention_harness.py` | Headless GC and GIL-contention attribution for the closed P0 Visualizer hitch. No flags. | ANY | stdout | Tooling.md (Candidates to retire) |
-| `tools/SRPSS_R80_ABC_Runner_GUI_v2.py` | The corrected R-80 ABC oracle runner (GUI). See Candidates to retire. | OP | | R-80 |
 
 ### 4.1 External profilers on this machine (outside the repository, nothing installed as a service)
 
@@ -238,7 +236,6 @@ window, render control and device that frame holds, and the process ends itself 
 | `tools/visualizer_replay/live_audio.py` | `recorded_pcm` and `RecordedLoopback`: a recording's native PCM played into the worker's capture callback in real time, never a device. | LIB | none | gates above |
 | `tools/card_clip_contract.py` | The Visualizer card's clip contract read off rendered frames, one reading for every renderer that composites into the card: three frames judged against the hidden read, within `TOLERANCE` levels. | LIB | none | `test_visualizer_card_clip_contract.py`, `test_native_core_composite.py`; Harness_Index §13 |
 | `tools/native_frame_abi_header.py` | Writes the frame packet ABI and the native frame schemas as `native/core/src/frame_abi_generated.h` for the C++ packet reader; the Python modules stay the single source. | ANY | the header (without `--check`) | `test_native_packet_reader_sources.py`; Harness_Index §13 |
-| `tools/native_schema_check.py` | Spectrum's native frame schema on real frames: a shipped clip through the production owner, every frame through an in-process native `PacketMailbox`, each decoded record against the tagged codec bit for bit. | ANY | layout `visualizers/spectrum/native_schema` | Harness_Index §13 |
 | `tools/packet_reader_adversary.py` | Adversarial frame streams for the packet readers: one case table run against the Python reference reader or the C++ reader, each case with its negative control. | LIB | none | `test_native_packet_reader_sources.py`, `test_native_core_packet_reader.py` |
 | `tools/visualizer_replay/reactivity_plan.py` | Read-only one-mode material/coverage inventory and selected cost preview. No selector lists inventory only; explicit selection reuses the acceptance material/cost owners. | ANY / read-only CPU | JSON stdout / errors stderr | `test_reactivity_plan.py` |
 | `tools/visualizer_replay/virtual_display.py` | CPU expanded-owner diagnostic metrics: one explicit physical display/DPR/style descriptor drives runtime identity, exact scene rectangle, host bounds and recording route. | LIB / CPU diagnostic caller | explicit scratch deliveries and evidence | `test_native_expanded_delivery.py` |
@@ -335,7 +332,7 @@ live in `assets/production/studio_clips`). Pixels are evidence, not listening ac
 | `tools/visualizer_replay/record.py` | Records live loopback into a schema 2 clip with no window. | OP | `logs/visualizer_recordings/` | Harness_Index §6 |
 | `tools/visualizer_replay/mode_audit.py` | Reactivity audit (level, motion, ceiling/zero occupancy) on recorded music. | ANY | `--save` | TestSuite |
 | `tools/visualizer_replay/analysis_controls_audit.py` | Which Audio Analysis controls change a mode's published frame. | ANY | `--out` | `test_audio_analysis_controls.py` |
-| `tools/visualizer_replay/cadence_parity.py` | Behaviour at other logical cadences. See Candidates. | ANY | stdout | |
+| `tools/visualizer_replay/cadence_parity.py` | Behaviour at other logical cadences. Runs as `-m`. | ANY | stdout | |
 | `tools/visualizer_replay/pcm_reanalysis.py` | `reanalyzed_bubble_bands()`: the one seam that recomputes body-band DSP from recorded native PCM (used by `--reanalyze-pcm`). | LIB | none | 6 tests |
 | `tools/visualizer_replay/capture_time_strip.py` | Side-by-side time strip from capture MP4s. | ANY | `--output` | Reactivity_Authoring.md |
 | `tools/freeze_visualizer_settings.py` | Freezes resolved Visualizer settings as test fixtures. A deliberate fixture change. | ANY | `tests/` fixture | `_visualizer_frozen_settings.py` |
@@ -346,11 +343,10 @@ live in `assets/production/studio_clips`). Pixels are evidence, not listening ac
 |---|---|---|---|---|
 | `tools/neon_lake_capture.py` | Neon Lake (`shockwave_grid`) art through the native route (the core's frames read back from the process's hidden host), no settings writes. | ANY | layout `visualizers/shockwave_grid/capture` | `test_neon_terrain_growth.py`; Neon_Lake_Basin.md |
 | `tools/visualizer_replay/neon_lake_music_response.py` | The song's envelope against what the lake, island and shore do. | ANY | `--out` | `test_neon_lake_music_response_chain.py` |
-| `tools/extruded_bubble_source_audit.py` | Read-only EB source/geometry diagnostic with documented negative findings; not an acceptance test. See Candidates. | ANY | `--output` | none |
 | `tools/visualizer_replay/extruded_bubble_forensics.py` | Bounded, tool-only observation of a production replay, on the processor alone. | ANY | layout | `test_extruded_bubble_recorded_reactivity.py`; Harness_Index §6 |
 | `tools/visualizer_replay/bubble_response_comparison.py` | Paired real-input, same-window 2D Bubble / EB response custody. | ANY | layout | same test; Reactivity_Authoring §13A |
 | `tools/visualizer_replay/bubble_breathing_continuity.py`, `bubble_breathing_overlay.py` | Per-identity breathing from that comparison: `DIR [--min-seconds 2] [--report FILE]`; `DIR --window START,STOP --output PNG [--ids 4]`. | ANY | layout | Reactivity_Authoring.md |
-| `tools/visualizer_replay/extruded_bubble_coverage_probe.py`, `extruded_bubble_held_bands.py`, `extruded_bubble_world_probe.py` | EB probes: coverage runs as `-m`; held bands does not start (Candidates); the world probe is the camera's arithmetic for the other tools and has no command. | ANY | layout | `test_extruded_bubble_world_probe_camera.py`; Harness_Index §6 |
+| `tools/visualizer_replay/extruded_bubble_coverage_probe.py`, `extruded_bubble_world_probe.py` | EB probes: coverage runs as `-m`; the world probe is the camera's arithmetic for the other tools and has no command. | ANY | layout | `test_extruded_bubble_world_probe_camera.py`; Harness_Index §6 |
 | `tools/visualizer_replay/extruded_bubble_log_inventory.py` | Reads log ZIPs without extracting; EB-only receipts. | ANY | layout | EB Investigation |
 | `tools/visualizer_replay/extruded_bubble_layer_speed.py` | Extruded Bubble's per-layer speed on recorded music, no renderer or window. | ANY | layout | none |
 | `tools/visualizer_replay/extruded_bubble_projection_gate_probe.py`, `extruded_bubble_range_energy_audit.py` | Qt-free EB camera/near-layer discontinuity probe on the presets a run chooses (`--visualizer-preset MODE=N`, repeatable; default the mode's first); quiet/loud Range audit. Each `[--json]`. | ANY | stdout | `test_tool_preset_identity.py`, `test_extruded_bubble_range_energy_audit.py` |
@@ -402,7 +398,6 @@ live in `assets/production/studio_clips`). Pixels are evidence, not listening ac
 | `native/core/python/transition_references.py` | The cached Python transition and background references the four proof checks read: entries keyed by a digest of what each frame is made of, a missing or changed entry refused with the case named. | ANY | the cache `D:\Temp\Scratch\SRPSS\fast_proof\transition_references\<check>\` | `transition_route_check.py`, `fullscreen_pass_check.py`, `background_layer_check.py`, `backdrop_pyramid_check.py`; proof guide section 3 |
 | `tools/qtquick_render_node_smoke.py` | Production-shaped threaded Qt Quick lifecycle smoke. Opens windows; the tests drive it. | OP (tests: ANY) | layout | 6 tests; Transitions.md |
 | `tools/gl_error_policy.py` | Turns PyOpenGL's per-call error checking off for a tool that measures or replays a production cost; called before `OpenGL.GL` is first imported. The product loads no PyOpenGL. | LIB | none | `test_gl_error_policy.py` |
-| `tools/gl_object_ledger.py` | Live GL object names per kind (textures, buffers, VAOs, FBOs, renderbuffers, queries, programs, shaders, syncs) made through PyOpenGL. It sees nothing the native core makes. See Candidates. | LIB | none | none |
 | `tools/release_media.py` | Registry-derived showcase WebPs through production offscreen owners (README and release media). One showcase per new or reworked effect; review it yourself. | ANY | `assets/webp/trans`, `assets/webp/viz` (product assets, not evidence) | `test_release_media.py`; [Release_Media.md](Release_Media.md) |
 | `tools/overhead_baseline.py`, `tools/conventions_identity.py` | Transition cost and identity: see sections 4 and 5. | | | |
 
@@ -431,7 +426,6 @@ window is operator-only (probes never show visible windows).
 | `tools/onboarding_sheet_previews.py` | Cuts Guided Setup widget previews out of an operator screenshot sheet. | LEAD | `ui/assets/onboarding/source` | `test_artifact_paths_contract.py`; Guided_Setup.md |
 | `tools/visualizer_capture_core.py`, `tools/visualizer_capture_studio.py` | Operator GUI (`PY tools/visualizer_capture_studio.py`) over `release_media.py`; the core orchestrates it. | OP (GUI) | the chosen folder; `assets/temp` until one is chosen | `test_capture_studio_wallpaper.py`, `test_capture_studio_orbit.py`, `test_capture_studio_vulkan_gpu.py`, `test_artifact_paths_contract.py` |
 | `tools/convert_svg_to_png.py` | SVG to transparent PNG with Qt. `SOURCE_DIR [--output DIR] [--size 64] [--keep-svg]`. | ANY | `--output` (product assets) | |
-| `tools/convert_weather_svgs.py`, `tools/download_weather_icons.py` | One-off weather-icon convert/fetch helpers (no flags). `download_weather_icons` uses the network. | OP | weather icon assets | |
 | `tools/srpss_border_studio.py`, `tools/srpss_border_core.py` | Border Studio: drag-and-drop GUI that converts images to frame-preserving animated WebP borders; the core is the converter. Full size first, lossless WebP first at each size when it fits the cap, then lossy, shrinking last (20 Dec: a 90 % start resampled every output). Its other two pages are the Showcase and the Close-ups (next row); Godzip Foundry has a card for each (Showcase Maker, Preset Close-ups). | OP | beside the inputs / chosen folder | `test_artifact_paths_contract.py`, `test_border_studio_sharpness.py` |
 | `tools/showcase_songs.py` | Collects the songs that play, with their covers, for the release showcase (reads what Windows says is playing; plays nothing, presses nothing). Kept in `D:/SRPSS_Keep/Showcase Songs`, never in Git. | ANY | `D:/SRPSS_Keep/Showcase Songs` | `test_showcase_songs.py` |
 | `tools/showcase_core.py`, `showcase_page.py`, `showcase_match.py`, `showcase_data.py`, `showcase_text.py`, `showcase_headlines.py`, `showcase_subjects.py`, `showcase_subject_editor.py`, `showcase_session.py`, `showcase_previews.py`, `showcase_closeups.py`, `showcase_authored.json` | A release's top picture by itself: Border Studio's Showcase page, or `PY tools/showcase_core.py propose [--layouts 2 4 6 wide \| --count 12] [--seed N]`, `make [--shots FILE \| --layouts...] [--also KEY...] [--label NAME] [--webp]`, `webp --show FOLDER`. | OP (page), ANY (`make`) | layout `media/showcase`, `media/showcase_closeups` | `test_showcase_core.py`, `test_showcase_data.py`, `test_showcase_text.py`, `test_showcase_page.py`, `test_showcase_closeups.py` |
@@ -441,7 +435,6 @@ window is operator-only (probes never show visible windows).
 | Path | What it does and how to run it | Who | Out | Tests / docs |
 |---|---|---|---|---|
 | `tools/profile_copy.py` | A tool's view of the operator's settings profile. | LIB | owner scratch | `test_live_check_display_guard.py`, `test_d1_run.py`, `test_visualizer_live_check.py` |
-| `tools/settings_borderless_capture.py` | Borderless Settings captures and the off-identity compare. | ANY | layout `settings/borderless_settings` | none (lab tool, not imported by product code) |
 | `tools/settings_preparation_capture.py` | Pictures of the strip Settings shows while Visualizers are prepared ahead. | ANY | layout `settings/shader_strip` | none (lab tool, not imported by product code) |
 | `tools/visualizer_preparing_capture.py` | Pictures of a Visualizer's card while its pipelines are still being made. | GPU | layout `visualizers/shared/preparing_on_the_card` | none (lab tool, not imported by product code) |
 | `tools/settings_reverse_split.py` | The one operator command that downgrades a profile: reverses the v3 owner-file layout to the one-file `settings_v2.json`, writing the image atomically and only then removing the v3 files. | OP (destructive on the real profile; ANY on a copy with `--base`) | `settings_v2.json` in the profile | `test_settings_callers_slice4b.py` |
@@ -454,8 +447,6 @@ window is operator-only (probes never show visible windows).
 | `tools/check_defaults_authority.py` | Fail-fast audit of canonical defaults ownership. | ANY | stdout | `test_defaults_schema_authority.py` |
 | `tools/settings_window_probe.py` | Records every top-level window this process creates while Settings opens (WinEvent hook; the dialog is visible). | OP | `--out` | Harness_Index §8.3 |
 | `tools/settings_border_experiment.py` | Lab tool: renders the real offscreen `SettingsDialog` on one populated page for catalogue-picked themes in three border variants made from modified `.srappearance` files through the production writer and `themes_directory=`. | ANY (offscreen, never shown) | `.artifacts/evidence/settings/border_experiment/` | none |
-| `tools/flicker_test.py` | Settings-dialog flicker reproduction and constructor-phase isolator (opens windows). | OP | stdout | `test_settings_dark_qss_retirement_contract.py` |
-| `tools/winprobe_observer.py` | External Win32 window/foreground observer for flicker investigations. | OP | `--out` | R-18 |
 
 ## 10. Tests and static checks
 
@@ -465,7 +456,6 @@ window is operator-only (probes never show visible windows).
 | `tools/test_durability_audit.py` | High-signal audit for accidental brittleness in the suite (read-only). | ANY | stdout | `test_test_suite_durability.py`; Guides/Test_Durability.md |
 | `tools/test_oracle_review.py` | Review-only scanner for brittle source oracles and operator-intrusive tests. | ANY | stdout | `test_test_oracle_review.py` |
 | `tools/default_pin_scan.py` | Lists test assertions that may copy today's canonical defaults. | ANY | stdout | `test_default_pin_scan.py` |
-| `tools/check_ui_parity.py` | Static parity checks for Settings UI widgets. See Candidates. | ANY | stdout | |
 | `tools/pytest_qt_noenv.py` | Opt-in `QApplication` fixture: `-p tools.pytest_qt_noenv` for focused GL tests that own their storage. | LIB | none | 3 tests; TestSuite |
 | `tools/qt_garbage_census.py` | Which Qt objects only Python's collector would end, where each was made and what holds it. | ANY | the named JSON | `test_qt_objects_end_on_their_thread.py`; R-318 |
 | `tests/studio_worker_probe.py` | Test-only helpers for Studio clip-worker lifetime: `-m tests.studio_worker_probe clip SETTINGS OUTPUT SECONDS \| parent READY_FILE [unbound] \| suspended READY_FILE [unbound]`. | LIB (tests) | `.ready` file | `test_studio_worker_lifetime.py` |
@@ -494,8 +484,6 @@ WSL testing and isolated source staging: `Docs/Guides/Linux_Guide.md` §10. Wind
 
 | Path | What it does and how to run it | Who | Out | Tests / docs |
 |---|---|---|---|---|
-| `tools/artifact_migration.py` | One-off: moves the pre-layout flat evidence (and `logs/evidence_chest`) into the evidence layout and rewrites references. | LEAD | the layout | `test_artifact_migration.py` |
-| `tools/settings_migration_audit.py` | Pre-migration against current settings-defaults completeness and diff. | ANY | stdout | `test_settings_defaults_completeness.py` |
 | `scripts/cutover_python314.ps1`, `scripts/python314_runtime.ps1` | **Destructive** CPython 3.14 cutover: deletes the repository `.venv` with no backup, reinstalls pinned dependencies, validates the ABI, optionally uninstalls 3.11. | OP | `.venv` | `test_python314_migration_contract.py`; Python314_Cutover.md |
 
 ## 13. Probes (one question each; operator hardware, real windows or network)
@@ -504,8 +492,6 @@ WSL testing and isolated source staging: `Docs/Guides/Linux_Guide.md` §10. Wind
 |---|---|---|---|---|
 | `tools/cursor_exit_native_harness.py` | Native reproduction of "the cursor keeps its changed shape after exit" (windows, real pointer). | OP | stdout | `test_qtquick_exit_native_arrow.py`; Contracts.md |
 | `tools/cursor_exit_observer.py` | What Windows itself shows as the cursor while the saver exits (windowless observer). | OP | layout `input/cursor_exit` | `test_cursor_exit_observer.py` |
-| `tools/hardware_ingress_validator.py` | U-05 hardware ingress validation of a launched Dashboard. | OP | layout `input/hardware_ingress` | |
-| `tools/media_key_reality_harness.py`, `media_key_matrix_harness.py`, `media_key_matrix_compare.py` | Media/key routing investigations for Dashboard: observer-backed reality harness; the matrix harness; and the compare runner. | OP | layout `media/` | |
 | `tools/gsm_tc_spotify_video_probe.py` | Standalone Spotify GSMTC live-thumbnail cadence probe. | OP | stdout/frames | |
 | `tools/feed_probe.py` | Native feed probe for CUSTOM addresses and the shipped NEWS publishers (network). | OP | `--json` | Feeds.md |
 | `tools/reddit_helper_task_harness.py` | The Reddit helper's Windows Task Scheduler contract. No live Reddit; the actions touch Task Scheduler and ACLs. | OP | stdout | `test_reddit_helper_task_harness.py` |
@@ -523,7 +509,6 @@ Lab gates and plans: [Docs/Historical_Work/Waveform_Ribbon_Lab_Plan.md](../Histo
 | `tools/labs/waveform_ribbon_preflight.py` | WR-00 reference custody and projection fixtures. | layout | `test_waveform_ribbon_preflight.py` |
 | `tools/labs/waveform_ribbon_music_bakeoff.py` | Audio-synchronised full-reactivity comparison on recorded PCM. | layout | |
 | `tools/labs/waveform_ribbon_reactivity.py`, `waveform_ribbon_recorded_input.py`, `ribbon_lighting.py`, `render_target.py` | Lab-only deterministic sources and head dynamics; the adapter over the recorded-PCM authority; optical reduction of ribbon history; the shared context-owned offscreen target. | none | `test_waveform_ribbon_reactivity.py`, `test_ribbon_lighting.py` |
-| `tools/labs/ribbon_frame_probe.py` | An early Waveform probe: CPU width-frame cards `[--output DIR]`. See Candidates. | layout | |
 | `tools/gl_reference/` | The old Python OpenGL drawing stage: the scene target, its passes, Waveform's scene, the link helper (`gl_resources`) and the offscreen context. | none | `test_product_imports_no_pyopengl.py` |
 | `tools/labs/extruded_bubble_lab.py` | EB composition lab (section 4A primitives per operator mock, beside the mocks). No argparse. | `Docs/Reference/Extruded_Bubble/` target paths | |
 | `tools/labs/extruded_bubble_references.py` | Resolves the current EB target paths from their sole asset registry, before GL. Library. | none | `test_extruded_bubble_references.py` |
@@ -542,26 +527,4 @@ Lab gates and plans: [Docs/Historical_Work/Waveform_Ribbon_Lab_Plan.md](../Histo
 | `.github/workflows/windows-build.yml`, `linux-build.yml`, `native-module.yml`, `audio-module.yml` | The only build paths; driven by `tools/github_remote_build.py` / `scripts/linux/build_from_windows.ps1`. |
 | `.github/workflows/audio-search.yml` | No build path: the search in damaged files of the audio core, started by hand (`gh workflow run`). |
 | `tests/test_build_linux_dashboard_contract.py` | The Linux Dashboard's build selection (with `tests/test_build_linux_dashboard_remote_preflight_contract.py` for its remote pre-flight). |
-| `tests/_*.py` (`_display_manager_doubles.py`, `_gl_test_utils.py`, `_invisible_windows.py`, `_settings_context_stub.py`, `_feed_transport_cancel_probe.py`, `_network_stall_harness.py`, `_qt_exit_tripwire_probe.py`, `_msaa_render_noise.py`, `_visualizer_frozen_settings.py`, `_visualizer_presentation.py`, reference-form modules) | Test infrastructure the rules point agents at: shared doubles, windows that stay out of each other's way (opacity 0, transparent for input, tool window), frozen settings. Not commands. |
-
-## Candidates to retire
-
-Which of these are retired is the lead's decision (useful tools and labs that add no product overhead stay). Evidence is
-what a grep of `tests/`, `Docs/` (outside the historical-bug entries and audit snapshots), `.github/` and other tools
-finds, counting an import or a path mention as a caller. "Newer" names the tool that does the job now.
-
-| Tool | Evidence it is dead or superseded | Newer / keeper | Confidence |
-|---|---|---|---|
-| `tools/convert_weather_svgs.py`, `tools/download_weather_icons.py` | One-off weather-icon helpers; only `test_artifact_paths_contract.py` (an unrouted-writer list) and nothing else mentions them; `convert_weather_svgs` repeats `convert_svg_to_png`. | `tools/convert_svg_to_png.py` | medium |
-| `tools/SRPSS_R80_ABC_Runner_GUI_v2.py` | GUI front for the R-80 oracle; no test and no tool or doc caller; the CLI `visualizer_switch_abc_harness.py auto/score/classify` does the same job and has a test. | `tools/visualizer_switch_abc_harness.py` | medium |
-| `tools/gc_gen2_attribution_harness.py`, `tools/viz_logical_gil_contention_harness.py` | Attribution for the closed P0 Visualizer hitch; no test; the lesson is recorded (GIL-held C calls); the live check reports the GIL share and `--usage` the sampler cost. | `visualizer_live_check.py`, `--usage` | medium |
-| `tools/check_ui_parity.py` | Static Settings-UI parity scan; no test and no caller; real-dialog tests replaced stub-host checks. | tests that open the real `SettingsDialog` | medium |
-| `tools/extruded_bubble_source_audit.py` | Read-only diagnostic whose violations were its documented purpose; EB is accepted; no test, only TestSuite notes. | `visualizer_replay/extruded_bubble_forensics.py` | low (documented as a diagnostic) |
-| `tools/visualizer_replay/cadence_parity.py`, `eb_collision_probe.py`, `eb_chain_population_probe.py`, `extruded_bubble_coverage_probe.py`, `extruded_bubble_held_bands.py`, `extruded_bubble_traces.py` | EB/Bubble one-question probes with no test. `extruded_bubble_held_bands.py` does not even start: it names `artifact_paths` before it imports it; EB is accepted ("reused only when a concrete regression is reopened"). | `extruded_bubble_forensics.py`, `bubble_response_comparison.py` | low |
-| `tools/labs/ribbon_frame_probe.py` | An early probe (CPU cards) from before the production Waveform mode; no test; `Ribbon_Path.md` only. | `tools/labs/waveform_ribbon_lab.py` | low |
-| `tools/qtquick_*_smoke.py` for Abandonment, Achievement Pulse, Clock, Gmail, Media, Reddit, Weather, Friend/System Stats (8 tools) | No test; all draw on the hidden host; `card_surface_capture` and `surface_material_capture` render the same cards. Keep while retained-state sheets are wanted. | hidden captures in section 8 | low |
-| `tools/hardware_ingress_validator.py`, `media_key_reality_harness.py`, `media_key_matrix_harness.py`, `media_key_matrix_compare.py` | Four overlapping U-05 harnesses (same scenarios, same flags); no test and no doc. | one of them, the lead's choice | low |
-| `tools/native_schema_check.py` | Spectrum-only native schema parity that `native/core/python/packet_reader_check.py`'s `parity` round repeats through the C++ reader (its docstring says "as tools/native_schema_check.py"); no test imports it; the Python half is covered by `test_native_packet_reader_sources.py`. | `packet_reader_check.py` | low |
-| `tools/gl_object_ledger.py` | It wraps PyOpenGL calls, which the product no longer makes; no code imports it. | the core's own release and device-loss checks | medium |
-| `tools/artifact_migration.py` | One-off move of the pre-layout flat folders (has a test); retire once the lead confirms `plan`/`refs` report nothing left. | the layout owner | low |
-| `tools/settings_migration_audit.py` | Its default reference tree `deleteme/PreSettings` is not in git; only the library function `resolvable_key_gaps` is used (by a test). | keep the function, retire the CLI | low |
+| `tests/_*.py` (`_display_manager_doubles.py`, `_invisible_windows.py`, `_settings_context_stub.py`, `_feed_transport_cancel_probe.py`, `_network_stall_harness.py`, `_qt_exit_tripwire_probe.py`, `_msaa_render_noise.py`, `_visualizer_frozen_settings.py`, `_visualizer_presentation.py`, reference-form modules) | Test infrastructure the rules point agents at: shared doubles, windows that stay out of each other's way (opacity 0, transparent for input, tool window), frozen settings. Not commands. |

@@ -248,13 +248,13 @@ def _build_form_label_style() -> str:
 
 FORM_LABEL_STYLE = _build_form_label_style()
 
-def _build_form_row_label_style() -> str:
+def _build_form_row_label_style(ink: str | None = None) -> str:
     return (
         "font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif';"
         "font-weight: 500;"
         "font-size: 14px;"
         "letter-spacing: 0.35px;"
-        f"color: {_theme_qss_color('text.primary')};"
+        f"color: {ink or _theme_qss_color('text.primary')};"
         f"min-height: {FORM_LABEL_HEIGHT}px;"
         "line-height: 34px;"
         "padding-top: 0px;"
@@ -267,6 +267,24 @@ def _build_form_row_label_style() -> str:
 
 
 FORM_ROW_LABEL_STYLE = _build_form_row_label_style()
+
+
+def _derived_qss_color(name: str) -> str:
+    """A colour the composition derives for one control (``ui/settings_surface_composition.py``)."""
+
+    return render_qss_color(_SETTINGS_THEME.derived_color(name))
+
+
+def _build_source_ratio_figure_style() -> str:
+    return _build_form_row_label_style(_derived_qss_color("sources.ratio.text"))
+
+
+def _build_source_ratio_off_figure_style() -> str:
+    return _build_form_row_label_style(_derived_qss_color("sources.ratio.off_text"))
+
+
+SOURCE_RATIO_FIGURE_STYLE = _build_source_ratio_figure_style()
+SOURCE_RATIO_OFF_FIGURE_STYLE = _build_source_ratio_off_figure_style()
 
 def _build_form_label_style_disabled() -> str:
     return (
@@ -314,6 +332,8 @@ _SHARED_LABEL_STYLE_ROLES = (
     "FORM_ROW_LABEL_STYLE",
     "FORM_LABEL_STYLE_DISABLED",
     "FORM_ROW_LABEL_STYLE_DISABLED",
+    "SOURCE_RATIO_FIGURE_STYLE",
+    "SOURCE_RATIO_OFF_FIGURE_STYLE",
     "PAGE_TITLE_STYLE",
     "SECTION_HEADING_STYLE",
     "SECTION_HEADING_STYLE_DISABLED",
@@ -1529,9 +1549,14 @@ SOURCE_RATIO_ACTIVE_STYLE = _build_source_ratio_active_style()
 def _build_source_ratio_disabled_style() -> str:
     return (
         "#ratioFrame {"
-        f" background-color: {_theme_qss_color('sources.ratio.disabled_surface')};"
-        f" border: 2px solid {_theme_qss_color('sources.ratio.disabled_border')};"
+        f" background-color: {_derived_qss_color('sources.ratio.off_surface')};"
+        f" border: 2px solid {_derived_qss_color('sources.ratio.off_border')};"
         f" border-radius: {_corner(6)}; padding: 8px;"
+        " }"
+        "#ratioFrame QSlider::groove:horizontal, #ratioFrame QSlider::sub-page:horizontal,"
+        " #ratioFrame QSlider::handle:horizontal {"
+        f" background: {_derived_qss_color('sources.ratio.off_border')};"
+        f" border-color: {_derived_qss_color('sources.ratio.off_border')};"
         " }"
     )
 
@@ -1973,6 +1998,8 @@ ACCESSIBILITY_SECTION_DESC_STYLE = _build_accessibility_section_desc_style()
 _THEME_STYLE_BUILDERS = {
     "FORM_LABEL_STYLE": _build_form_label_style,
     "FORM_ROW_LABEL_STYLE": _build_form_row_label_style,
+    "SOURCE_RATIO_FIGURE_STYLE": _build_source_ratio_figure_style,
+    "SOURCE_RATIO_OFF_FIGURE_STYLE": _build_source_ratio_off_figure_style,
     "FORM_LABEL_STYLE_DISABLED": _build_form_label_style_disabled,
     "FORM_ROW_LABEL_STYLE_DISABLED": _build_form_row_label_style_disabled,
     "SPINBOX_STYLE": _build_spinbox_style,

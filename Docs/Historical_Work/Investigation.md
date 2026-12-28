@@ -5,7 +5,8 @@
 The record of how Extruded Bubble reached its accepted look: attempts, measurements, logs and failures, with the
 operator's verdicts in their words. The mode is accepted; "failed", "open" and "unaccepted" below are the state at
 their date. To go on: reproduce a concrete defect first, then read the rejected ways. The builder's page is
-[Extruded Bubble](../Reference/Extruded_Bubble/README.md). Two sections are numbered 65 and two 66; there is no 35.
+[Extruded Bubble](../Reference/Extruded_Bubble/README.md). Two sections are numbered 65 and two 66; there is no 35. The
+pictures and recordings of 20 Oct that the sections name are gone from the disk; do not look for them.
 
 ## Index
 

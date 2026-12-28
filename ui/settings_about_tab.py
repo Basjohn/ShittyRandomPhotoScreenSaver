@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap, QImage
 
 from core.logging.logger import get_logger
+from core.settings.runtime_keys import RUNTIME_KEY_GROUPS, RUNTIME_KEYS_NOTE
 from core.settings.surface_borders import settings_corner_px
 from ui.settings_theme_runtime import (
     get_active_settings_theme,
@@ -86,7 +87,36 @@ def _about_link_button_style() -> str:
 
 
 def _about_hotkeys_style() -> str:
-    return f"color: {_theme_qss_color('about.hotkeys.text')}; margin-top: 16px;"
+    return f"color: {_theme_qss_color('about.hotkeys.text')}; font-size: 12px; margin-top: 0px;"
+
+
+#: The groups of keys that stand under one another, from the left; what is left over is a column of its own.
+_KEY_COLUMNS = (("Pictures", "Leaving"), ("Music",), ("Visualizer",))
+
+
+def _strong(words: str) -> str:
+    """Bold by name: the face light themes read in has no bold that ``<b>`` would find."""
+    return f'<span style="font-family: Jost; font-weight: 700;">{words}</span>'
+
+
+def runtime_keys_html() -> str:
+    """Every key of the running saver (``core/settings/runtime_keys.py``) in columns, one table: the keys line up."""
+
+    placed = {title for column in _KEY_COLUMNS for title in column}
+    columns = (*_KEY_COLUMNS, tuple(group.title for group in RUNTIME_KEY_GROUPS if group.title not in placed))
+    groups = {group.title: group for group in RUNTIME_KEY_GROUPS}
+    cells = []
+    for number, column in enumerate(columns):
+        rows = []
+        for title in column:
+            above = ' style="padding-top: 7px;"' if rows else ""
+            rows.append(f'<tr><td colspan="2"{above}>{_strong(title)}</td></tr>')
+            rows += (f'<tr><td style="padding-right: 8px; white-space: nowrap;">{_strong(row.shown)}</td>'
+                     f'<td style="white-space: nowrap;">{row.does}</td></tr>' for row in groups[title].rows)
+        apart = "" if number == len(columns) - 1 else ' style="padding-right: 28px;"'
+        cells.append(f'<td{apart}><table cellspacing="0" cellpadding="0">{"".join(rows)}</table></td>')
+    return (f'<div>{_strong("Hotkeys While Running")} ({RUNTIME_KEYS_NOTE})</div>'
+            f'<table cellspacing="0" cellpadding="0" style="margin-top: 4px;"><tr>{"".join(cells)}</tr></table>')
 
 
 def _about_more_style() -> str:
@@ -319,18 +349,9 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     buttons_row.addWidget(_make_link_button("GITHUB", "https://github.com/Basjohn?tab=repositories"))
     card_layout.addLayout(buttons_row)
 
-    # Hotkeys section beneath links
-    hotkeys_label = QLabel(
-        "<p><b>Hotkeys While Running:</b></p>"
-        "<p>"
-        "<b>Right-Click (Ctrl Held/Interaction Mode)</b> - Opens Context Menu<br>"
-        "<b>V</b> - Toggle the fullscreen Visualizer<br>"
-        "<b>ESC</b> - Exit screensaver<br>"
-        "<b>Ctrl (HOLD)</b> - Temporary interaction mode (widgets clickable without exiting)<br>"
-        "<b>Mouse Click/Any Other Key</b> - Exit screensaver"
-        "</p>"
-    )
-    hotkeys_label.setWordWrap(True)
+    # What every key does while the saver runs, beneath the links
+    hotkeys_label = QLabel(runtime_keys_html())
+    hotkeys_label.setTextFormat(Qt.TextFormat.RichText)
     hotkeys_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
     hotkeys_label.setStyleSheet(_about_hotkeys_style())
     dialog._about_hotkeys_label = hotkeys_label

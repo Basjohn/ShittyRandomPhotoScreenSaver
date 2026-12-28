@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QLineEdit, QFileDialog, QCheckBox,
     QScrollArea, QFrame, QSizePolicy,
 )
-from PySide6.QtGui import QPainter, QPen, QPalette
+from PySide6.QtGui import QColor, QPainter, QPen, QPalette
 from ui.widgets.continuous_border import OutlinedListWidget
 from ui.tabs import shared_styles
 from ui.tabs.online_source_rows import (
@@ -29,6 +29,7 @@ from core.settings.settings_manager import SettingsManager
 from core.logging.logger import get_logger
 from core.sources.folder_paths import contains_folder, display_folder_path, without_folder
 from ui.settings_outside_effects import with_outside_effect_note
+from ui.settings_theme_runtime import get_active_settings_theme
 from ui.styled_popup import StyledPopup
 from ui.widgets.outlined_button import OutlinedButton
 
@@ -116,8 +117,10 @@ class _RatioNotchBar(QWidget):
             return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        palette = self.palette()
-        color = palette.color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text)
+        if self.isEnabled():
+            color = self.palette().color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text)
+        else:
+            color = QColor(*get_active_settings_theme().derived_color("sources.ratio.off_border").as_tuple())
         pen = QPen(color)
         pen.setWidth(2)
         painter.setPen(pen)
@@ -332,7 +335,6 @@ class SourcesTab(QWidget):
         self.rss_save_dir_btn.setVisible(False)
 
         # Usage ratio, below both sources: interactable only when both exist.
-        # Only interactable when both source types are configured
         ratio_row, self.ratio_label = add_aligned_row(
             layout,
             "Usage Ratio:",
@@ -377,6 +379,9 @@ class SourcesTab(QWidget):
         frame_layout.addWidget(self.rss_ratio_label)
 
         ratio_row.addWidget(self.ratio_frame, 1)
+        self.ratio_reason = QLabel("Needs both folders and online feeds.")
+        shared_styles.apply_shared_label_style(self.ratio_reason, "INFO_LABEL_STYLE")
+        shared_styles.add_row_note(layout, self.ratio_reason)
 
         layout.addStretch()
 
@@ -705,8 +710,9 @@ class SourcesTab(QWidget):
         has_rss = count > 0
         both_available = has_folders and has_rss
 
-        # Only enable slider when both source types are configured
         self.ratio_slider.setEnabled(both_available)
+        self._ratio_notch_bar.setEnabled(both_available)
+        self.ratio_reason.setVisible(not both_available)
 
         # Update styling to indicate disabled state
         if both_available:
@@ -723,8 +729,10 @@ class SourcesTab(QWidget):
             shared_styles.apply_shared_label_style(
                 self.ratio_label, "SECTION_HEADING_STYLE_DISABLED"
             )
-        self.local_ratio_label.setEnabled(both_available)
-        self.rss_ratio_label.setEnabled(both_available)
+        for figure in (self.local_ratio_label, self.rss_ratio_label):
+            figure.setEnabled(both_available)
+            shared_styles.apply_shared_label_style(
+                figure, "SOURCE_RATIO_FIGURE_STYLE" if both_available else "SOURCE_RATIO_OFF_FIGURE_STYLE")
         # Closed buckets still say what is configured (same wording as Guided Setup).
         self.folders_toggle.setText(f"Folders  ·  {len(folders)}" if has_folders else "Folders")
         self.feeds_toggle.setText(

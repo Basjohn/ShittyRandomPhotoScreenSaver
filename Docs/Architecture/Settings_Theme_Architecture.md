@@ -631,6 +631,19 @@ coming near the enabled text, and its frame and stepper are mixed opaquely into 
 the authored colour still gives the hue. Status words ("Conflicts with ...", an account's state) take
 `SettingsThemeSpec.status_text(kind)`: the theme's own success, warning and error colours raised to 4.5:1 over every
 place they stand in, computed when first asked for; `shared_styles.show_status` is the only way a page shows one.
+
+**What a control draws that no theme holds** is derived in the same place and read with
+`SettingsThemeSpec.derived_color(name)`; a theme's own values stay as they are.
+- *The window's buttons* (`titlebar.button.*`, `_titlebar_buttons`). Their strokes lie on the window's glass. Where they
+  fall under 3:1 over a white or a black desktop (`TITLEBAR_STROKE_FLOOR`: clear Glass, most dark Acrylics), minimise,
+  maximise and close take the mode buttons' surface, edge and ink. Under the pointer and pressed the fill is the mode
+  buttons' too (close keeps the theme's own), moved toward the ink as far as it takes to differ from the plate
+  (`PLATE_STATE_STEP`). In every other theme they are drawn from `window.titlebar.*`, without an edge.
+- *Usage Ratio on the Sources page* (`sources.ratio.*`, `_ratio_frame`). Its two figures hold 4.5:1 on the frame's own
+  fill, on and off. Off, the frame's fill keeps within `RATIO_OFF_STEP` of the one it has while on and its edge steps
+  back like a switched-off field's: many themes give "off" their accent, which was the loudest thing on the page. The
+  slider and its notches take that edge, and a line under the frame says what it needs.
+
 No extra panel density is invented
 when a very transparent stack cannot meet a conservative desktop bound. Native pixel evidence remains necessary for
 actual ink, blur and layered-window composition; the analytic model cannot prove every painted glyph or native AA
