@@ -36,3 +36,17 @@ def test_a_renewal_takes_the_store_with_what_the_old_visualizer_stores_as_it_goe
         started_in.append(manager.look.widgets["spotify_visualizer"]["view"])) or renewed)
     assert manager.renewal.renew(None) is True
     assert started_in == ["as it went"] and manager.look.held_widgets is None
+
+
+def test_a_settings_open_that_is_given_up_lets_go_of_the_displays(qt_app):
+    """Its close renews nothing: only the end of its pause lets go of what they show."""
+    from engine.pause_owner import PAUSE_SETTINGS_SESSION, PauseState
+
+    store = WidgetsStore({"clock": {"enabled": True}})
+    manager = bare_display_manager(settings_manager=store, _runtime_generation=1)
+    idle, settings = PauseState(), PauseState(reasons=frozenset({PAUSE_SETTINGS_SESSION}))
+    manager.pause.apply_pause_state(settings, idle)
+    store.widgets["clock"]["enabled"] = False
+    assert manager.look.widgets["clock"]["enabled"] is True
+    manager.pause.apply_pause_state(idle, settings)
+    assert manager.look.widgets["clock"]["enabled"] is False

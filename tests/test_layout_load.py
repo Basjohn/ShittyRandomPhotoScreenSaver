@@ -202,6 +202,7 @@ def test_a_slot_already_on_screen_fades_and_builds_nothing(lrig):
     after = _presentations(m)
     assert events == [] and all(after[key] is before[key] for key in before)
     assert m.pictures == [{1.0}] and m.rig.engine._pending_custom_layout_reload_intent is None
+    assert m.manager.look.held_widgets is None                                   # nothing was renewed: still let go
     _load(m, "2")
     assert _retired(events)                                                      # another one is loaded
 
@@ -256,7 +257,7 @@ def test_loaded_there_and_back_during_the_fade_the_old_layer_returns_untouched(l
     _reveal(m)
     after = _presentations(m)
     assert _gates(m) == {1.0} and all(after[key] is before[key] for key in before)
-    assert m.rig.stops == [] and m.pictures == [{1.0}]
+    assert m.rig.stops == [] and m.pictures == [{1.0}] and m.manager.look.held_widgets is None
 
 
 def test_a_load_while_the_new_layer_fades_in_goes_on_from_there(lrig):
@@ -552,6 +553,21 @@ def test_an_edit_save_that_edit_cannot_hand_over_takes_the_same_route(lrig, monk
     m.rig.drain()
     _deliver()
     _assert_a_fresh_starts_layout(m)
+
+
+def test_a_save_that_is_stored_and_then_fails_leaves_the_displays_with_what_is_stored(lrig, monkeypatch):
+    m = lrig
+    owner = m.manager._quick_custom_layout_owner
+    assert m.manager.layout_edit.start(m.manager.displays[0]) is True
+
+    def broken(_widgets) -> None:
+        assert m.manager.look.held_widgets is not None
+        raise TypeError("a fault of our own")
+
+    monkeypatch.setattr(owner, "_promote_live_geometry_commit", broken)
+    with pytest.raises(TypeError):
+        owner.save()
+    assert m.manager.look.held_widgets is None and not owner.is_active
 
 
 @pytest.mark.parametrize("ask", ("save", "reset_to_authored", "a slot"))

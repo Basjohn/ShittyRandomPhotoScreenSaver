@@ -40,6 +40,8 @@ from functools import lru_cache
 from types import SimpleNamespace
 from typing import Any
 
+from core.settings.stored_values import freeze
+
 _EMPTY_CALLS = {"list": list, "dict": dict, "set": set, "tuple": tuple, "frozenset": frozenset}
 
 
@@ -91,8 +93,9 @@ def admit_double(manager: Any, visualizer: Any = None, display: Any = None) -> N
 
 
 class WidgetsStore:
-    """The widgets' half of ``SettingsManager`` in memory: what is written is what every reader gets, copied and never
-    frozen. ``widgets`` is the store itself, for a test to change."""
+    """The widgets' half of ``SettingsManager`` in memory: what is written is what every reader gets, frozen as the
+    product's (a card that hands one on to QML would hand on nothing). ``widgets`` is the store itself, for a test to
+    change."""
 
     def __init__(self, widgets: dict) -> None:
         self.widgets = deepcopy(widgets)
@@ -105,7 +108,7 @@ class WidgetsStore:
         self.widgets = deepcopy(widgets)
 
     def peek_store_key(self, _key):
-        return self.widgets
+        return freeze(deepcopy(self.widgets))
 
     def save(self) -> None:
         self.save_calls += 1
@@ -116,7 +119,7 @@ class WidgetsStore:
             if not isinstance(current, dict) or part not in current:
                 return default
             current = current[part]
-        return deepcopy(current)
+        return freeze(deepcopy(current))
 
     def get_bool(self, key: str) -> bool:
         from core.settings.default_contract import require_canonical_default
