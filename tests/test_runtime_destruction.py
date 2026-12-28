@@ -177,7 +177,6 @@ def test_teardown_barrier_releases_display_roots_without_gc(
             )
 
     manager = DisplayManager(
-        resource_manager=object(),
         thread_manager=None,
         runtime_generation=301,
     )
@@ -236,7 +235,6 @@ def test_display_manager_retires_only_owned_signal_connections_without_warnings(
     qt_app,
 ):
     manager = DisplayManager(
-        resource_manager=object(),
         thread_manager=None,
         runtime_generation=303,
     )
@@ -463,7 +461,6 @@ def test_the_barrier_completes_with_a_workers_shot_still_queued_at_the_teardown(
 
 def test_display_manager_publishes_generation_milestones_once(qt_app):
     manager = DisplayManager(
-        resource_manager=object(),
         thread_manager=None,
         runtime_generation=52,
     )

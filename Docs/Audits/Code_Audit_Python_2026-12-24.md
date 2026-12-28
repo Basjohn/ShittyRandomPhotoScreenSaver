@@ -496,7 +496,7 @@ player's window needs a session without one, which is SMP's own step and not a c
 - **What changes.** The pattern exists: `engine/renewal_fades.py`, `pause_owner.py` and `settings_session.py` are owners
   the manager holds. Next, in this order: links (B4); the pause look (its fade, pulse, dim and lift touch the rest only
   through live units, the generation and the input hold); the start-up reveal. The Visualizer's part follows A4.
-- **State, 28 Dec: done for the display manager,** 1,098 lines after 7,840. What it held is now in twenty modules of
+- **State, 28 Dec: done for the display manager,** 1,097 lines after 7,840. What it held is now in twenty modules of
   `engine/`, each saying in its first lines what it owns; `engine/display_connections.py` ties what a display asks for
   to the one that does it. The next largest is the Visualizer's owner ([DeadCode,
   5](../Tasks/DeadCode.md#order-of-work)).
