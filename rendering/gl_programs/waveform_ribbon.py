@@ -576,7 +576,6 @@ void main() {
     Emission=vec4(glowing,dot(glowing,vec3(0.2126,0.7152,0.0722)));
 }
 """
-FLAT = {'ribbon': (1., 0., 1.)}
 
 # N1.6: the floor's values in one std140 pass block (``portable_program``), each sampler at the unit its owner binds
 # (``rendering.quick.scene3d.waveform_plan``): albedo 0, slope 1, reflection 2, roughness 3, the specular pre-pass 4, the

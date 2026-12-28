@@ -87,6 +87,24 @@ def test_the_bloom_passes_keep_the_light_they_are_given() -> None:
     assert ".rgb * 4.0;" in up and re.search(r"\)\s*\* 2\.0;", up) and "sum / 16.0" in up     # 1 x 4 + 4 x 2 + 4 = 16
 
 
+def _loose_samplers(source: str) -> list[str]:
+    """The samplers a stage makes that are not linear and clamped on both axes."""
+    made = re.findall(r"newSampler\(([^;]*)\)\);", source)
+    assert made, "the stages make their samplers another way: read this test again"
+    return [one for one in made if not one.startswith("QRhiSampler::Linear, QRhiSampler::Linear,")
+            or one.count("QRhiSampler::ClampToEdge") != 2 or "QRhiSampler::Repeat" in one or "Mirror" in one]
+
+
+def test_every_stage_samples_linear_and_clamped() -> None:
+    """R-224: a bloom source read NEAREST and REPEAT let light wrap in from the opposite edge of the card. Each of the
+    old faults, put back into the text, is told."""
+    source = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
+    assert _loose_samplers(source) == []
+    assert _loose_samplers(source.replace("QRhiSampler::ClampToEdge", "QRhiSampler::Repeat", 1))
+    assert _loose_samplers(source.replace("newSampler(QRhiSampler::Linear, QRhiSampler::Linear",
+                                          "newSampler(QRhiSampler::Nearest, QRhiSampler::Nearest", 1))
+
+
 def test_the_bloom_chain_is_one_texture_a_level_and_never_generate_mips() -> None:
     stages = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
     header = (CORE / "src" / "post_stages.h").read_text(encoding="utf-8")

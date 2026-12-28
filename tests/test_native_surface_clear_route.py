@@ -29,15 +29,13 @@ if str(HARNESS) not in sys.path:
 class _Stand:
     """A stand-in core, scene and host for ``_clear_control``: counts per route and a frame that is the progress."""
 
-    def __init__(self, *, known=True, by_pass=True, same_pixels=True, share_returns=True, route="surface",
-                 stray_draws=0):
+    def __init__(self, *, known=True, by_pass=1, by_draw=0, same_pixels=True, share_returns=True, route="surface"):
         import transition_route_check as trc
 
-        # stray_draws: targets still cleared by the draw on the pass's route (a negative: none since 121087442).
-        self.stray_draws = stray_draws
         self.control = False
         self.known = known
-        self.by_pass = by_pass
+        # How many targets a record clears on the default route by their pass and by the draw.
+        self.by_pass, self.by_draw = by_pass, by_draw
         self.same = same_pixels
         self.share = share_returns
         self.name, self.prefix = trc.CLEAR_ROUTES[route]
@@ -53,9 +51,9 @@ class _Stand:
         return True
 
     def _record(self):
-        route = "draw" if self.control or not self.by_pass else "pass"
-        self.live[f"{self.prefix}_{route}_clears"] += 1
-        self.live[f"{self.prefix}_draw_clears"] += self.stray_draws
+        by_pass = 0 if self.control else self.by_pass
+        self.live[f"{self.prefix}_pass_clears"] += by_pass
+        self.live[f"{self.prefix}_draw_clears"] += self.by_pass + self.by_draw - by_pass
 
     def composite_live(self):
         return dict(self.live)
@@ -76,12 +74,12 @@ class _Stand:
         return [SimpleNamespace(kind=2, nanoseconds=record), SimpleNamespace(kind=0, nanoseconds=80_000)]
 
 
-def _run(stand, by_pass=True, route="surface"):
+def _run(stand, clears=(("one",), ()), route="surface"):
     import transition_route_check as trc
 
     clock = SimpleNamespace(at=lambda run, progress: setattr(stand, "progress", progress))
     scene = SimpleNamespace(layer=stand.layer, frames=stand.frames, read=stand.read)
-    return trc._clear_control(stand, by_pass, scene, stand, clock, object(), route=route)
+    return trc._clear_control(stand, clears, scene, stand, clock, object(), route=route)
 
 
 def test_the_scene_clear_control_judges_the_scene_route_by_its_own_control_and_counts():
@@ -90,18 +88,27 @@ def test_the_scene_clear_control_judges_the_scene_route_by_its_own_control_and_c
     # The scene route asks for its own control and reads its own counts: a module with only the surface's control
     # judges nothing for scenes, and a scene still cleared by the draw, or a share that did not return, fails.
     assert _run(_Stand(route="surface"), route="scene") == ({"available": False}, {})
-    assert not _run(_Stand(route="scene", by_pass=False), route="scene")[1]["clear_route_counted"]
+    assert not _run(_Stand(route="scene", by_pass=0, by_draw=1), route="scene")[1]["clear_route_counted"]
     assert not _run(_Stand(route="scene", share_returns=False), route="scene")[1]["clear_route_share_returns"]
 
 
-def test_a_scene_target_still_cleared_by_the_draw_beside_the_pass_fails_the_count():
-    # Since 121087442 every scene target the control variants declare clears by its pass on OpenGL (crumble_both_4x:
-    # [n, 0] pass and [0, m] draw clears, run 20261128_n52h_pass_clear), so a draw clear beside the pass's on the
-    # default route is a regression on either route; a multisampled scene on Vulkan is drawn clear in both phases.
-    assert not _run(_Stand(route="scene", stray_draws=1), route="scene")[1]["clear_route_counted"]
-    assert not _run(_Stand(stray_draws=1))[1]["clear_route_counted"]
-    record, checks = _run(_Stand(route="scene", stray_draws=1, by_pass=False), by_pass=False, route="scene")
-    assert checks["clear_route_counted"], record
+def test_every_named_target_is_cleared_by_its_own_route_and_none_beside_them():
+    """A 4x scene with its ghosts and blurred picture: the scene is drawn clear, the two of one sample clear by their
+    pass (Vulkan, ABI 96). One more draw, one pass fewer, or a clear by the pass under the control is told."""
+    import transition_route_check as trc
+
+    clears = trc.SCENE_CLEARS["crumble_both_4x"]
+    assert [len(names) for names in clears] == [2, 1]
+    record, checks = _run(_Stand(route="scene", by_pass=2, by_draw=1), clears, route="scene")
+    assert all(checks.values()), (checks, record)
+    for by_pass, by_draw in ((3, 0), (0, 3), (1, 2), (1, 1), (2, 2), (3, 1)):
+        stand = _Stand(route="scene", by_pass=by_pass, by_draw=by_draw)
+        assert not _run(stand, clears, route="scene")[1]["clear_route_counted"], (by_pass, by_draw)
+    stand = _Stand(route="scene", by_pass=2, by_draw=1)
+    stand._stage_control = stand.module.stage_control = lambda name, on: name == stand.name    # the control does nothing
+    assert not _run(stand, clears, route="scene")[1]["clear_route_counted"]
+    # A target of one sample still cleared by the draw beside the pass's.
+    assert not _run(_Stand(by_draw=1))[1]["clear_route_counted"]
 
 
 def test_the_clear_control_passes_on_the_pass_route_and_fails_on_its_negatives():
@@ -109,19 +116,19 @@ def test_the_clear_control_passes_on_the_pass_route_and_fails_on_its_negatives()
     assert record["available"] and all(checks.values()), checks
     assert record["pass_clears"][1] == 0 and record["draw_clears"][0] == 0
     # What the pass cannot clear: the draw in both phases is the expected route there.
-    record, checks = _run(_Stand(by_pass=False), by_pass=False)
+    record, checks = _run(_Stand(by_pass=0, by_draw=1), ((), ("one",)))
     assert all(checks.values()), checks
     # Negative controls: the pre-change module (no control: nothing judged), a module still clearing by the draw, and a
     # pass clear that changed the pixels.
     assert _run(_Stand(known=False)) == ({"available": False}, {})
-    assert not _run(_Stand(by_pass=False))[1]["clear_route_counted"]
+    assert not _run(_Stand(by_pass=0, by_draw=1))[1]["clear_route_counted"]
     assert not _run(_Stand(same_pixels=False))[1]["clear_route_pixels_equal"]
     # Both routes are timed in the control's own alternating blocks, and the draw's share must come back with the
     # draw (a control that timed the same route twice, or a share that did not return, fails).
     record, _checks = _run(_Stand())
     assert record["core_record_gpu_clear_draw"]["median_ms"] > record["core_record_gpu_clear_pass"]["median_ms"]
     assert not _run(_Stand(share_returns=False))[1]["clear_route_share_returns"]
-    assert _run(_Stand(share_returns=False, by_pass=False), by_pass=False)[1]["clear_route_share_returns"]
+    assert _run(_Stand(share_returns=False, by_pass=0, by_draw=1), ((), ("one",)))[1]["clear_route_share_returns"]
 
 
 # ------------------------------------------------------------------------------------ the scene-pass round

@@ -5,7 +5,7 @@ import pytest
 from core.ribbon_continuation import (_jet_arithmetic,_prepare_jet,anchors,endpoint_jet,continued_values,cloth_points,
                                       cloth_values,frustum_axial_span)
 from core.ribbon_ring import RibbonRing
-from core.waveform_ribbon_scene import SPEC,FLOOR_CONTACT,Recipe,VIEW_SLOPE
+from core.waveform_ribbon_scene import FLOOR_CONTACT
 from rendering.quick.visualizer.implementations.waveform_ribbon import physical_view
 from tests.test_waveform_ribbon_camera import camera
 

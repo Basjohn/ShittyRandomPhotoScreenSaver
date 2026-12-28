@@ -289,6 +289,7 @@ rules for them: TestSuite 6.4 and Visualizer_Proofs section 10. `tools/music_rec
 | Deterministic replay floors | `-m pytest tests/test_visualizer_replay.py`; `-m tools.visualizer_replay` |
 | Reactivity on real recordings, per mode | `-m tools.visualizer_replay.mode_audit`, `sphere_ramp`, `sphere_zones`, `light_flicker`, `mode_load` |
 | Every transition still draws the picture it drew | `tools/visualizer_replay/transition_keys.py check` (seconds) |
+| Every level of the backdrop pyramid still holds what it held | `tools/visualizer_replay/backdrop_keys.py check` (seconds) |
 | Two trees draw the same pictures of a preset from any view | `tools/visualizer_replay/same_pictures.py` (with `pixel_keys.py`) |
 | Voxel Sphere golden visuals | `-m tools.visualizer_replay.sphere_golden` |
 | Bubble radius judder, by production-object identity (negative control: instant release) | `-m tools.visualizer_replay.bubble_judder --compare-release --px-per-unit 300 --min-px 0.5 --report <path>` (`--fixtures --frozen` for committed evidence) |

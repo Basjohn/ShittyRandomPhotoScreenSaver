@@ -262,21 +262,20 @@ class RibbonValues:
             self._strand_bounds_payload=strand_births
         return self._strand_bounds
 
-    def sparks(self, packet, mvp, sparks, now, mist, mist_frame, grade, material, sweep_axis, floor=None,
-               strays=None, strand_births=None, strand_origin=0., continuation=None, floor_give=None, viewport=None):
-        """(values, first knot, knots) of a sparks or (with ``strays``) strays draw (
-        ``floor_give`` without its texture, ``viewport`` the bound target's for the strays), or None when
-        nothing draws (an empty packet, or cohorts with no births)."""
+    def strays(self, packet, mvp, strays, now, mist, mist_frame, grade, material, sweep_axis, floor=None,
+               strand_births=None, strand_origin=0., continuation=None, floor_give=None, viewport=None):
+        """(values, first knot, knots) of a strays draw (``floor_give`` without its texture, ``viewport`` the bound
+        target's), or None when nothing draws (an empty packet, or cohorts with no births)."""
         if packet.instances == 0:
             return None
-        cohorts=strays is not None and strand_births is not None
+        cohorts=strand_births is not None
         if cohorts:
             if not isinstance(strand_births,bytes) or len(strand_births) not in (0,packet.instances*COHORT_BYTES):
                 raise ValueError('Strand cohorts must match the packet physical knot slots')
             if not strand_births:return None
             self.strand_bounds(strand_births)
         if now is None or not math.isfinite(float(now)):
-            raise ValueError('Sparks need the absolute now of the ribbon clock')
+            raise ValueError('Strays need the absolute now of the ribbon clock')
         origin = np.asarray(packet.world_origin, dtype=float)
         matrix = np.asarray(mvp, dtype=float).reshape(4, 4, order='F').copy()
         matrix[:, 3] = matrix @ np.array((*origin, 1.))
@@ -285,22 +284,15 @@ class RibbonValues:
         u['uMvp'] = tuple(matrix.astype(np.float32).flatten(order='F'))
         u['uSweepAxis'] = sweep_axis
         u['uSurface'] = (material.cross_curve,1.,material.strand_body)
-        clock = (float(now) - float(packet.coordinate_origin), float(packet.coordinate_origin) % 1000.)
-        if strays is None:
-            u['uSpark'] = (float(sparks.per_knot), sparks.lifetime, sparks.drift, sparks.rise)
-            u['uSparkLook'] = (sparks.smallest, sparks.largest, sparks.light, sparks.twinkle)
-            u['uSparkClock'] = clock
-            u['uSparkWhite'] = sparks.white
-        else:
-            u['uStray'] = (float(strays.per_knot), strays.length, strays.reach, strays.chance)
-            u['uStrayLook'] = (strays.width, strays.light, strays.beads, strays.peel_time)
-            u['uStrayClock'] = clock
-            u['uStrayGlow'] = (strays.halo, strays.glow)
-            u['uStrayAdmission'] = strays.admission_softness
-            if cohorts:
-                u['uStrayBirthNow'] = float(now)-float(strand_origin)
-                u['uStrayPulse'] = (strays.pulse_growth,strays.pulse_glow)
-            u['uViewport'] = tuple(float(v) for v in viewport)
+        u['uStray'] = (float(strays.per_knot), strays.length, strays.reach, strays.chance)
+        u['uStrayLook'] = (strays.width, strays.light, strays.beads, strays.peel_time)
+        u['uStrayClock'] = (float(now) - float(packet.coordinate_origin), float(packet.coordinate_origin) % 1000.)
+        u['uStrayGlow'] = (strays.halo, strays.glow)
+        u['uStrayAdmission'] = strays.admission_softness
+        if cohorts:
+            u['uStrayBirthNow'] = float(now)-float(strand_origin)
+            u['uStrayPulse'] = (strays.pulse_growth,strays.pulse_glow)
+        u['uViewport'] = tuple(float(v) for v in viewport)
         mist_values = {'uMist': (0., 0., 1., 1.), 'uMistShape': (0., 0., 0., 0.), **FOG_OFF, **(mist or {})}
         u['uMist'] = mist_values['uMist']
         u['uMistShape'] = mist_values['uMistShape']
@@ -312,10 +304,8 @@ class RibbonValues:
         u['uFloorContact'] = _floor_contact(floor, frame)
         _floor_give_values(u, floor_give, frame)
         u.update({**GRADE_OFF, **(grade or {})})
-        first,count=0,MAX_PATH_SAMPLES*(sparks.per_knot if strays is None else 1)
-        if strays is not None:
-            first,count=self._stray_range(packet,strays,cohorts,continuation,frame)
-            u['uVertexBase']=first*strays.per_knot*STRAY_SEGMENTS*6   # every draw counts from vertex 0 (N5.4)
+        first,count=self._stray_range(packet,strays,cohorts,continuation,frame)
+        u['uVertexBase']=first*strays.per_knot*STRAY_SEGMENTS*6   # every draw counts from vertex 0 (N5.4)
         return u, first, count
 
     def _stray_range(self,packet,strays,cohorts,continuation,frame):

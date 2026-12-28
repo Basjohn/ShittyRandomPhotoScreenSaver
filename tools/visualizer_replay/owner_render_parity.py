@@ -566,7 +566,7 @@ RULE_A_SCATTER_GROUP = {"bubble": 22}
 RULE_A_SCATTER_WINDOW: dict[str, int] = {"bubble": 26}
 #: A mode judged by its frame statistics instead of the classes (``pixel_tolerance`` "Statistics"): mode -> (mean
 #: absolute, mean signed, share 2 to 3 levels off, share past 3), its single-sampled form against Python's.
-#: Waveform Ribbon: layer P's measured worst times 1.5 (two significant figures, rounded up), within the lead's
+#: Waveform Ribbon: the measured worst times 1.5 (two significant figures, rounded up), within the lead's
 #: provisional bound (0.16, 0.10, 3 %, 0.6 %, 22 Nov), over 35,531 judged frames of every reaction mode (one full take
 #: each, display and overscan for variants a and b, coverage windows from the other two takes, late-song windows
 #: included; n5_4/20261122_p_*): worst mean 0.042 and signed 0.041 (human Group Wave input 3835), 2-3 levels 0.34 %
@@ -576,7 +576,7 @@ RULE_A_SCATTER_WINDOW: dict[str, int] = {"bubble": 26}
 #: frames): the ribbons half a pixel right 1,153, the fog x 1.03 1,146, the bloom x 1.03 1,155, the camera x 1.05 and
 #: the bloom off 1,158 (n5_4/20261122_p_control_*). Its scene's geometry is
 #: placed through the core's target clip (a 64-pixel bucket) where Python's viewport places it directly, so where a
-#: ribbon edge runs along a row of pixel centres the whole row flips (P, ragdoll Frozen Past, input 997: 339 pixels past
+#: ribbon edge runs along a row of pixel centres the whole row flips (ragdoll Frozen Past, input 997: 339 pixels past
 #: 3 levels and 1,142 at 2 to 3 along one near-horizontal edge, no frame offset: Python's neighbouring frames differ by
 #: 129,000), and its bloom and fog round one level apart over wide soft regions (groups of 3,097 one-level pixels).
 RULE_A_STATISTICS: dict[str, tuple[float, float, float, float]] = {"waveform_ribbon": (0.063, 0.062, 0.0052, 0.006)}
@@ -1567,7 +1567,7 @@ def native_shader_control(mode: str, name: str | None, out: Path):
 
 def harness_registration(mode: str):
     """A context manager under which the route draws ``mode`` for the run: ``native_record_identity.MODES[mode].
-    register`` for a port the product's route does not draw yet (its registration is the port's last step, after P, T
+    register`` for a port the product's route does not draw yet (its registration is the port's last step, after its pictures, T
     and C), else nothing."""
     from rendering.quick.visualizer.native_route import NATIVE_MODE_IDS
 

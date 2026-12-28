@@ -187,24 +187,6 @@ class OffscreenRenderTarget:
         self._delete_target(*previous)
         gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, self.fbo)
 
-    def upload_image(self, image):
-        """A PIL image as an RGBA8 texture of this context (linear filter, clamped edges), top row first. The
-        target owns it and deletes it at close(); the returned name is a borrowed view."""
-        import numpy as np
-        from OpenGL import GL as gl
-        pixels = np.asarray(image.convert("RGBA"))
-        height, width = pixels.shape[:2]
-        self.make_current()
-        texture = int(gl.glGenTextures(1))
-        self._images.append(texture)
-        gl.glBindTexture(gl.GL_TEXTURE_2D, texture)
-        for axis in (gl.GL_TEXTURE_WRAP_S, gl.GL_TEXTURE_WRAP_T):
-            gl.glTexParameteri(gl.GL_TEXTURE_2D, axis, gl.GL_CLAMP_TO_EDGE)
-        for filt in (gl.GL_TEXTURE_MIN_FILTER, gl.GL_TEXTURE_MAG_FILTER):
-            gl.glTexParameteri(gl.GL_TEXTURE_2D, filt, gl.GL_LINEAR)
-        gl.glTexImage2D(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA8, width, height, 0, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE, pixels)
-        return texture
-
     def bind(self, *, clear=(0., 0., 0., 0.)):
         from OpenGL import GL as gl
         self.make_current()

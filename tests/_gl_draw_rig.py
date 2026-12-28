@@ -13,10 +13,14 @@ from OpenGL import GL as gl
 
 from core.ribbon_style import RibbonMaterial
 from rendering.gl_programs import ribbon as texts
-from rendering.gl_programs.portable import pack_block
+from rendering.gl_programs.portable import pack_block, portable_program
 from rendering.gl_programs.scene3d import SCENE3D_PASS_BLOCK_BINDING
 from rendering.quick.scene3d.ribbon_values import _FRAGMENTS, STRAY_SEGMENTS, RibbonValues, _sweep_axis
 from tools.gl_reference.gl_resources import compile_compute_program, compile_program, delete_program
+
+#: One free strand as its text is written: the product draws it only in cohorts, whose text is made from this one.
+_STRAY_VERTEX, (_STRAY_FRAGMENT,), _STRAY_BLOCK = portable_program(
+    texts.RIBBON_STRAY_VERTEX, (texts.RIBBON_STRAY_FRAGMENT,), block="RibbonStrayDraw", samplers=texts._SAMPLERS)
 
 
 class DrawRig:
@@ -80,15 +84,15 @@ class DrawRig:
         material = material or RibbonMaterial()
         if shading == "strays":
             cohorts = strand_births is not None
-            found = self.values.sparks(packet, mvp, None, now, None, (0., 0., 0.), None, material, _sweep_axis(sweep_axis),
-                                       None, strays, strand_births, strand_origin, continuation, None, viewport)
+            found = self.values.strays(packet, mvp, strays, now, None, (0., 0., 0.), None, material, _sweep_axis(sweep_axis),
+                                       None, strand_births, strand_origin, continuation, None, viewport)
             if found is None:
                 return
             drawn, _first, knots = found
-            block, vertices = (texts.RIBBON_COHORT_STRAY_BLOCK if cohorts else texts.RIBBON_STRAY_BLOCK,
+            block, vertices = (texts.RIBBON_COHORT_STRAY_BLOCK if cohorts else _STRAY_BLOCK,
                                knots*strays.per_knot*STRAY_SEGMENTS*6)
             program = (self.program("cohort strays", texts.RIBBON_COHORT_STRAY_VERTEX, texts.RIBBON_COHORT_STRAY_FRAGMENT)
-                       if cohorts else self.program("strays", texts.RIBBON_STRAY_VERTEX, texts.RIBBON_STRAY_FRAGMENT))
+                       if cohorts else self.program("strays", _STRAY_VERTEX, _STRAY_FRAGMENT))
             if cohorts:
                 self.storage(1, strand_births)
         else:

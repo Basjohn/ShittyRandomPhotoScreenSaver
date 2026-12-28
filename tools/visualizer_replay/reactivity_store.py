@@ -385,7 +385,7 @@ def _es_variant_of_configuration(configuration) -> tuple:
     return variant_of(snapshot)
 
 
-#: ES's all-reachable partition is diagnostic; only material-required variants enter positive L/P admission.
+#: ES's all-reachable partition is diagnostic; only material-required variants enter positive admission.
 def _es_skipped_variants() -> dict[tuple, str]:
     from rendering.native.extruded_spectrum_program import pass_names
 
@@ -518,7 +518,7 @@ def uncovered_variants(mode: str) -> list[str]:
 
     A multi-program mode without an enumerator fails closed. Settings reachability
     alone does not admit missing material or establish per-pass draw coverage. ES's two transparent skipped
-    tuples are separately exposed by _es_skipped_variants and verified by CPU schema controls, never P baselines.
+    tuples are separately exposed by _es_skipped_variants and verified by CPU schema controls, never by stored runs.
     """
     from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
 

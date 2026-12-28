@@ -254,7 +254,7 @@ def _neon_stroke(terrain) -> dict:
 
 
 def neon_coverage_script(clip_frames, mode: str, settings: dict) -> list:
-    """The parity script (``owner_render_parity.parity_script``, unchanged: it is in every P reference's key) with Neon
+    """The parity script (``owner_render_parity.parity_script``, unchanged) with Neon
     Lake's coverage edits (``NEON_COVERAGE_AT``) inserted before the input at each time. The stroke paints the
     terrain the run's own activation resolves (the rig's Settings section with ``settings`` laid over it)."""
     from tools.visualizer_replay import owner_render_parity as parity
@@ -416,7 +416,7 @@ ES_COVERAGE_AT = {"wallpaper": 4.0, "translucent": 8.0, "edges": 11.0, "nothing"
 
 
 def es_coverage_script(clip_frames, mode: str, settings: dict) -> list:
-    """The parity script (unchanged: it is in every P reference's key) with Extruded Spectrum's coverage edits
+    """The parity script (unchanged) with Extruded Spectrum's coverage edits
     (``ES_COVERAGE_AT``), each a live Settings edit of the presentation (``present``) or the rig's second photograph
     (``reflect``). The fill keeps the run's own colour (the rig's Settings with ``settings`` over it), its alpha moved."""
     from tools.visualizer_replay import owner_render_parity as parity
@@ -446,7 +446,7 @@ SPHERE_COVERAGE_AT = {"wallpaper": 4.0, "hard": 7.0, "shadow_off": 10.0, "back":
 
 
 def sphere_coverage_script(clip_frames, mode: str, settings: dict) -> list:
-    """The parity script (unchanged: it is in every P reference's key) with Sphere's coverage edits
+    """The parity script (unchanged) with Sphere's coverage edits
     (``SPHERE_COVERAGE_AT``). The shadow comes back with the run's own softness (``settings``, the base run's)."""
     from tools.visualizer_replay import owner_render_parity as parity
 
@@ -1345,7 +1345,7 @@ class IdentityMirror:
             return {"input": index, "response_observed": selected}
         self.index = index
         selected = self.window is None or self.window[0] <= index < self.window[1]
-        # The native packer is stateless. Warm the entire owner, but do not pack blocks that neither L nor P uses.
+        # The native packer is stateless. Warm the entire owner, but do not pack blocks that L does not use.
         skip_blocks = not selected and self.deliveries is None and not self.controls
         native = self._native(pack_blocks=False) if skip_blocks else self._native()
         if self.deliveries is not None:
@@ -1515,7 +1515,7 @@ def normalize_delivery_presentation(mode: str, value: dict) -> dict:
 def with_preset_at(script: list, mode: str, seconds: float) -> list:
     """``script`` with the rig's same-mode preset re-activation (``("preset", mode)``, which arms Auto Rotate as the
     product's preset activation does) once, before the first input at or after ``seconds`` into the take. The script
-    itself (the parity script, hashed into every P key) is not changed."""
+    itself (the parity script) is not changed."""
     inputs = [(i, v) for i, (kind, v) in enumerate(script) if kind == "input"]
     if not inputs:
         raise ValueError("--preset-at needs a take with inputs")
@@ -1567,7 +1567,7 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                              "no module, deliveries, expansion, restart, placement, variant override or L expectation")
         acceptance = collect_response = True
     if collect_response and (delivery_only or not acceptance or expect is not None):
-        raise ValueError("response capture requires original acceptance inputs without an L expectation or P delivery")
+        raise ValueError("response capture requires original acceptance inputs without an L expectation or a delivery")
     if delivery_only:
         from tools.visualizer_replay.virtual_display import VirtualDisplay, normalize
 

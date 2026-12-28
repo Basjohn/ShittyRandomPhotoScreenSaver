@@ -646,21 +646,25 @@ CLEAR_CONTROL_BLOCK_FRAMES = 24
 
 
 #: N5.2h's clear-route controls: the ``stage_control`` name and the ``composite_live`` count prefix of the mode surface's
-#: first-run clear (Crossfade's control) and of a scene target's (SCENE_CLEAR_CONTROL_VARIANTS', box 3).
+#: first-run clear (Crossfade's control) and of a scene target's (SCENE_CLEARS').
 CLEAR_ROUTES = {"surface": ("surface_clear_draw", "mode_surface"), "scene": ("scene_clear_draw", "mode_scene")}
-#: The scene variants that run the scene clear control in the cost round: a single-sampled scene and the 4x scene with
-#: motion blur and trails (three attachments, four samples: the draw's largest share).
-SCENE_CLEAR_CONTROL_VARIANTS = ("crumble_plain", "crumble_both_4x")
+#: The scene variants that run the scene clear control in the cost round, each with the targets a record clears: (by their
+#: pass, by the clearing draw) on the default route. Vulkan draws the clear of a target of several samples and of no
+#: other (ABI 96), so the 4x scene with motion blur and trails is drawn clear, and its ghosts and its blurred picture,
+#: of one sample, clear by their pass. OpenGL clears every target by its pass.
+SCENE_CLEARS = {"crumble_plain": (("scene",), ()), "crumble_both_4x": (("ghosts", "blurred"), ("scene",))}
 
 
-def _clear_control(core, by_pass: bool, scene, host, clock, run, route: str = "surface") -> tuple[dict, dict]:
-    """N5.2h's negative control on Crossfade: the surface cleared at its first run by the pass's own clear (``by_pass``:
-    what the default route does here; Vulkan's multisampled scenes keep the draw) against the clearing draw again (``stage_control``'s
+def _clear_control(core, clears: tuple[tuple[str, ...], tuple[str, ...]], scene, host, clock, run,
+                   route: str = "surface") -> tuple[dict, dict]:
+    """N5.2h's negative control on Crossfade: what a record clears on the default route (``clears``: the targets cleared by
+    their pass, those cleared by the draw) against the clearing draw for all of them (``stage_control``'s
     ``surface_clear_draw``): the same pixels (the display read at one progress), the clears counted by their route
     (``composite_live``'s ``mode_surface_pass_clears`` and ``mode_surface_draw_clears``), and the record and frame GPU
     time with the draw back (its share returns). ``route`` "scene": the same for a scene target's first run
     (``scene_clear_draw``, ``mode_scene_*``). A module without the control: ``available`` False, nothing judged."""
     control_name, prefix = CLEAR_ROUTES[route]
+    by_pass, by_draw = clears
     if not core.module.stage_control(control_name, False):
         return {"available": False}, {}
 
@@ -679,7 +683,7 @@ def _clear_control(core, by_pass: bool, scene, host, clock, run, route: str = "s
     middle = counts()
     core.module.stage_control(control_name, True)
     try:
-        by_draw = drawn(0.5)
+        drawn_clear = drawn(0.5)
         neighbour = drawn(0.55)                                  # the comparison's own control: another progress
         after = counts()
         # Both routes timed under the same conditions: the pass route and the draw route alternate in blocks over the same progress span (the control is read per
@@ -701,13 +705,14 @@ def _clear_control(core, by_pass: bool, scene, host, clock, run, route: str = "s
         host.set_gpu_timer(False)
     finally:
         core.module.stage_control(control_name, False)
-    pixels = blc.compare(first, by_draw)
-    control = blc.compare(by_draw, neighbour)
+    pixels = blc.compare(first, drawn_clear)
+    control = blc.compare(drawn_clear, neighbour)
 
     def stats(draw_route: bool, kind: int) -> dict:
         return blc._ms_stats([x.nanoseconds / 1e6 for x in timed[draw_route] if x.kind == kind])
 
-    record = {"available": True, "pixels_pass_against_draw": pixels, "pixels_against_next_progress": control,
+    record = {"available": True, "cleared_by_pass": list(by_pass), "cleared_by_draw": list(by_draw),
+              "pixels_pass_against_draw": pixels, "pixels_against_next_progress": control,
               "pass_clears": [middle[0] - before[0], after[0] - middle[0]],
               "draw_clears": [middle[1] - before[1], after[1] - middle[1]],
               # The alternating blocks: the record (kind 2) and the whole frame (kind 0) on each route.
@@ -715,15 +720,16 @@ def _clear_control(core, by_pass: bool, scene, host, clock, run, route: str = "s
               "qrhi_frame_gpu_clear_pass": stats(False, 0), "qrhi_frame_gpu_clear_draw": stats(True, 0)}
     pass_ms = record["core_record_gpu_clear_pass"].get("median_ms")
     draw_ms = record["core_record_gpu_clear_draw"].get("median_ms")
+    # Every named target is cleared once a record, by its own route, and nothing beside them; by the draw under the control.
+    records = sum(count[0] for count in (record["pass_clears"], record["draw_clears"])) // len(by_pass + by_draw)
     checks = {"clear_route_pixels_equal": pixels["equal"], "clear_route_control_differs": not control["equal"],
-              # The draw's share comes back under the control (the record's median above the pass route's); a target that
-              # is drawn clear in both phases has none, so nothing is judged there but that both were timed.
+              # The draw's share comes back under the control (the record's median above the pass route's); where a target
+              # is drawn clear in both phases nothing is judged but that both were timed.
               "clear_route_share_returns": pass_ms is not None and draw_ms is not None
-              and (draw_ms > pass_ms if by_pass else True),
-              # [default, control]: every first run cleared by the pass by default and by the draw under the control, or by
-              # the draw in both.
-              "clear_route_counted": (record["pass_clears"][0] > 0) == by_pass and record["pass_clears"][1] == 0
-              and record["draw_clears"][1] > 0 and (record["draw_clears"][0] == 0) == by_pass}
+              and (draw_ms > pass_ms if not by_draw else True),
+              "clear_route_counted": records > 0 and record["pass_clears"] == [records * len(by_pass), 0]
+              and record["draw_clears"][0] == records * len(by_draw)
+              and record["draw_clears"][1] > 0 and record["draw_clears"][1] % len(by_pass + by_draw) == 0}
     return record, checks
 
 
@@ -887,14 +893,13 @@ def round_cost(core, engine, app, api: str, variants) -> dict:
                                                "fields": (scene.layer.state().get("mode") or {}).get("fields")}
                 checks[f"{label}_{variant}_fields_in"] = fields_in
                 if variant == "crossfade":
-                    control, control_checks = _clear_control(core, True, scene, host, clock, run)
+                    control, control_checks = _clear_control(core, (("surface",), ()), scene, host, clock, run)
                     facts[f"{label}_{variant}"]["clear_control"] = control
                     checks.update({f"{label}_{variant}_{k}": v for k, v in control_checks.items()})
-                if variant in SCENE_CLEAR_CONTROL_VARIANTS:
-                    # Vulkan clears a scene of one sample by its pass, a multisampled one by the draw (ABI 96).
-                    single = facts[f"{label}_{variant}"]["samples"] <= 1
-                    control, control_checks = _clear_control(core, single or api == "opengl", scene, host, clock, run,
-                                                             route="scene")
+                if variant in SCENE_CLEARS:
+                    by_pass, by_draw = SCENE_CLEARS[variant]
+                    clears = (by_pass, by_draw) if api == "vulkan" else (by_pass + by_draw, ())
+                    control, control_checks = _clear_control(core, clears, scene, host, clock, run, route="scene")
                     facts[f"{label}_{variant}"]["scene_clear_control"] = control
                     checks.update({f"{label}_{variant}_scene_{k}": v for k, v in control_checks.items()})
                 if variant in SCENE_PASS_VARIANTS:

@@ -786,3 +786,21 @@ def test_a_capture_cannot_add_a_run_to_a_store_drawn_under_the_other_backend(tmp
         rs.store_run(file, mode="bubble", key="other",
                      entry=_l_entry({"record": _column(4, "r")}), drawn_on="vulkan")
     assert set(rs.load(file)["runs"]) == {"k"}
+
+
+@pytest.mark.parametrize('convert', [True, False])
+def test_a_conversion_never_counts_as_a_whole_capture(tmp_path, monkeypatch, convert):
+    """A conversion of every run draws nothing anew, so a store drawn under another graphics API stays in the staged
+    set and is judged there; only a capture of the whole material may replace it."""
+    from rendering.quick import bootstrap
+    from tools.visualizer_replay import native_record_identity as identity
+
+    mode, staged = 'bubble', []
+    whole = [item for item in rs.material(mode) if 'L' in item['layers']]
+    rs.store_run(rs.path(mode, tmp_path), mode=mode, key='old', entry={'payload': 'old'}, drawn_on='opengl')
+    monkeypatch.setattr(bootstrap, 'quick_backend_api', lambda: 'vulkan')
+    monkeypatch.setattr(identity, '_baseline_runs',
+                        lambda *a, store, **kw: staged.append(rs.path(mode, store).is_file()) or {'pass': False})
+    identity.baseline_runs(mode, 'capture', whole, out=tmp_path / 'out', module_dir=tmp_path, store=tmp_path,
+                           reason='test', convert=convert, replace_backend=True)
+    assert staged == [convert]

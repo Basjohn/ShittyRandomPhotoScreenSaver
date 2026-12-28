@@ -18,8 +18,8 @@ three alike while its key is not resident (ABI 46):
   barrier between the passes, never a race between workgroups).
 
 The Python text's ``DriftDispatch`` block becomes plain globals the cursor sets, and its ``main`` a function the cursor
-calls; nothing of its arithmetic changes. Its pixels are layer P's (the drift's continuity through the restart and
-rebase edges: the Coverage windows box).
+calls; nothing of its arithmetic changes. The drift's continuity
+through the restart and the rebase edges is held by the mode's pixel keys and stored reactions.
 """
 from __future__ import annotations
 
