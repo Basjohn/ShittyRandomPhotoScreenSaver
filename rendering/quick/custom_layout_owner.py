@@ -324,7 +324,8 @@ class QuickCustomLayoutOwner:
 
     @property
     def visualizer_activation_idle(self) -> bool:
-        """No Visualizer mode activation is under way: Save and Cancel are admitted (both refuse during one)."""
+        """No Visualizer mode activation is under way. During one Save and Cancel refuse, but while the Visualizer only
+        wakes (``returning``)."""
         owner, _unit = self._visualizer_provider()
         return (getattr(owner, "_mode_transition_phase", "idle") if owner is not None else "idle") == "idle"
 

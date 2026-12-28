@@ -1812,8 +1812,9 @@ class ScreensaverEngine(QObject):
                 self._refresh_transition_gate.end_transition()
             return False
 
-    def _schedule_startup_first_image_retry(self, attempt: int = 1) -> None:
-        """Best-effort bounded retry owned by one runtime generation."""
+    def _schedule_startup_first_image_retry(self, attempt: int = 1, waited: int = 0) -> None:
+        """Best-effort bounded retry owned by one runtime generation. While a fade runs (the start's, or the one to dark)
+        no picture is admitted: ``waited`` counts those turns apart, or the tries would be over before its end."""
         if self._display_selection_suspended():
             return
         if self._rss_startup_image_pending():
@@ -1826,7 +1827,7 @@ class ScreensaverEngine(QObject):
             )
             self._end_replacement_watchdog("first_image_retry_exhausted")
             if self.display_manager is not None:
-                self.display_manager.startup_reveal.go_without_a_wallpaper()
+                self.display_manager.picture_notice.nothing_came(self)
             return
 
         delay_ms = 180
@@ -1845,6 +1846,9 @@ class ScreensaverEngine(QObject):
                 self._schedule_startup_first_image_retry(attempt + 1)
                 return
             if display_manager.has_presented_image():
+                return
+            if display_manager.has_transition_work_pending() and waited < 20:
+                self._schedule_startup_first_image_retry(attempt, waited + 1)
                 return
             if self._show_next_image(origin="startup_retry"):
                 logger.warning(

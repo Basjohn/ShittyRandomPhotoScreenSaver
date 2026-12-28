@@ -203,7 +203,7 @@ def test_a_held_camera_key_keeps_it_awake_only_until_somebody_clears_it(desk, ro
 
 
 @pytest.mark.parametrize("ending", ("save", "cancel"))
-def test_save_and_cancel_asked_while_it_wakes_close_edit_once_it_runs(desk, ending):
+def test_save_and_cancel_asked_while_it_wakes_close_edit_at_once(desk, ending):
     at = desk()
     _fall_silent(at.rig, at.owner)
     assert at.manager.layout_edit.start(at.unit)

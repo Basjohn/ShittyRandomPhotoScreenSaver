@@ -172,6 +172,23 @@ def test_display_success_guards_queue_and_leaves_unselected_displays_and_hide_un
     assert api_calls == [] and calls[-1] == ("queued", "hide")
 
 
+def test_no_window_of_a_hidden_run_can_take_the_focus(monkeypatch):
+    """While Display 1 is off these runs go on the operator's own display (their word, 28 Dec): the product's windows,
+    which do take the focus, refuse it there, and stay below what the operator works in."""
+    from PySide6.QtCore import Qt
+
+    from rendering.quick import state, window
+    from tools import visualizer_live_check as live
+
+    monkeypatch.setattr(state.QuickWindowPolicy, "flags", state.QuickWindowPolicy.flags)
+    monkeypatch.setattr(window.QuickDisplayWindow, "_queue_meta_call", window.QuickDisplayWindow._queue_meta_call)
+    policy = state.QuickWindowPolicy()
+    refuses, above = Qt.WindowType.WindowDoesNotAcceptFocus, Qt.WindowType.WindowStaysOnTopHint
+    assert policy.accepts_focus and not policy.flags() & refuses and policy.flags() & above
+    live.install_invisible_windows()
+    assert policy.flags() & refuses and not policy.flags() & above
+
+
 def fake_dialogs(monkeypatch):
     Window, calls = fake_windows(monkeypatch)
 

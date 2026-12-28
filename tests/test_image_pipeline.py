@@ -666,10 +666,11 @@ def test_normal_async_worker_authority_failure_does_not_advance_retry_queue(monk
         display_mode=DisplayMode.FILL,
         _device_pixel_ratio=1.0,
     )
-    pending_calls = []
+    pending_calls, nothing = [], []
     display_manager = SimpleNamespace(
         snapshot_processing_descriptors=lambda: _processing_targets(display),
         set_transition_work_pending=lambda value: pending_calls.append(value),
+        picture_notice=SimpleNamespace(nothing_came=lambda engine: nothing.append(engine._loading_in_progress)),
     )
 
     class _Threads:
@@ -715,6 +716,30 @@ def test_normal_async_worker_authority_failure_does_not_advance_retry_queue(monk
     assert queue_calls == []
     assert engine._loading_in_progress is False
     assert pending_calls == [False]
+    assert nothing == [False]                       # displays without a picture are told, once the load is over
+
+
+@pytest.mark.parametrize("how", ["nothing_read", "hand_over_failed"])
+def test_a_load_that_ends_without_a_picture_tells_the_displays(monkeypatch, how):
+    from engine import image_pipeline as pipeline
+
+    display = SimpleNamespace(get_target_size=lambda: QSize(4, 4), display_mode=DisplayMode.FILL)
+    done, nothing = [], []
+    engine = SimpleNamespace(
+        display_manager=SimpleNamespace(
+            snapshot_processing_descriptors=lambda: _processing_targets(display),
+            set_transition_work_pending=lambda _value: None,
+            picture_notice=SimpleNamespace(nothing_came=lambda engine: nothing.append(engine._loading_in_progress))),
+        thread_manager=SimpleNamespace(
+            submit_compute_task=lambda _task, **kw: done.append(kw["callback"]), run_on_ui_thread=lambda call: call()),
+        settings_manager=_prefetch_settings(), image_queue=SimpleNamespace(next=lambda: None),
+        _process_supervisor=SimpleNamespace(is_running=lambda _worker: True),
+        _runtime_generation=1, _shutting_down=False, _loading_in_progress=True)
+    assert pipeline.load_and_display_image_async(engine, SimpleNamespace(local_path=r"C:\wall\broken.jpg", url=None))
+    assert nothing == []
+    result = None if how == "nothing_read" else {"processed": None, "same_image": False}
+    done[0](SimpleNamespace(success=True, result=result))
+    assert nothing == [False]
 
 
 def test_normal_async_retry_retains_existing_image_change_owner():
@@ -778,7 +803,7 @@ def test_foreground_image_batch_cannot_publish_from_a_replaced_source_queue(monk
     from engine.screensaver_engine import ScreensaverEngine
 
     display = SimpleNamespace(get_target_size=lambda: QSize(4, 4), display_mode=DisplayMode.FILL)
-    published, pending, scheduled, tasks = [], [], [], []
+    published, pending, scheduled, tasks, asked_anew = [], [], [], [], []
     manager = SimpleNamespace(
         snapshot_processing_descriptors=lambda: _processing_targets(display, display),
         set_transition_work_pending=lambda value, **kw: pending.append((value, kw)),
@@ -794,8 +819,10 @@ def test_foreground_image_batch_cannot_publish_from_a_replaced_source_queue(monk
         image_queue=SimpleNamespace(next=lambda: None), _runtime_generation=1, _shutting_down=False,
         _loading_in_progress=True, _loading_lock=threading.Lock(), _refresh_transition_gate=None,
         _process_supervisor=SimpleNamespace(is_running=lambda _: True),
-        _display_image_history=[],
+        _display_image_history=[], rss_coordinator=None,
     )
+    monkeypatch.setattr("engine.engine_rss.show_first_picture",
+                        lambda _engine, _coordinator, queue: asked_anew.append((queue, engine._loading_in_progress)))
     engine._clear_unaccepted_image_change_work = lambda: ScreensaverEngine._clear_unaccepted_image_change_work(engine)
     meta = SimpleNamespace(local_path=r"C:\removed\image.jpg", url=None)
     processed = {i: SimpleNamespace(presentation_image=object(), path=meta.local_path) for i in range(2)}
@@ -828,8 +855,10 @@ def test_foreground_image_batch_cannot_publish_from_a_replaced_source_queue(monk
     if boundary in ("worker_start", "completion"):
         assert published == [] and engine._display_image_history == []
         assert engine._loading_in_progress is False and pending == [(False, {})]
+        # The new sources' own request was passed over while this load ran: it is made again, now that it is over.
+        assert asked_anew == ([] if previous else [(engine.image_queue, False)])
     else:
-        assert published == [0] and len(scheduled) == 1
+        assert asked_anew == [] and published == [0] and len(scheduled) == 1
         if boundary == "stagger":
             engine.image_queue = object()
         scheduled[0]()

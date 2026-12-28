@@ -105,7 +105,9 @@ below.
   beside [Hygiene's list](Hygiene.md). The tools in the same sweep: which no page, build, test or workflow names, which
   cannot start any more, which do what another does. Each finding with its proof: what still catches the fault when the
   test is gone. The lead checks each and cuts in batches; a guard with a story behind it (`Docs/Historical_Bugs/`)
-  stays.
+  stays. Already suspected: `test_startup_desktop_qpixmap_exception_has_one_production_callsite`,
+  `test_runtime_is_a_narrow_qobject_owner_with_queued_window_retirement` (both read source text),
+  `test_native_record_identity.py` (3.5 minutes alone), `tools/ordinary_widget_resize_capture.py`.
 - [ ] <a id="widget-specs"></a>**5b. The ordinary widgets get a settings spec, and a tick writes one value.** The chain,
   the frozen values and the one writer serve every setting; the one declaration (rule 6 of the [Settings
   architecture](../Architecture/Settings_Architecture.md)) covers only the Visualizer (996 of 2,030 defaults) and 3D

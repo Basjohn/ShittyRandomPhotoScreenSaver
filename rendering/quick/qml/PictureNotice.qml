@@ -2,7 +2,7 @@ import QtQuick
 
 // One quiet line, low on the display, while no wallpaper is there: what the display waits for (engine/picture_notice.py
 // says it). It comes after a moment, so that a picture that is only a second away brings no words, and goes with the
-// first picture. It takes no input, and at rest nothing of it exists.
+// first picture, or while a Visualizer is the whole display. It takes no input, and at rest nothing of it exists.
 Item {
     id: notice
     objectName: "pictureNotice"
