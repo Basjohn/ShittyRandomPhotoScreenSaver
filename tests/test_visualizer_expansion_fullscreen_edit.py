@@ -562,8 +562,8 @@ class _VisualizerOwner:
         self.controller = SimpleNamespace(mode_id="extruded_bubble", engine=SimpleNamespace(get_activation_id=lambda: 1))
         self.is_retired = False
         self.expanded_display = False
-        self.expanded_display_transition_active = False
-        self.expanded_display_fade_half_s = 0.25
+        self.fading = False
+        self.fade_half_s = 0.25
         self.calls: list[tuple[bool, bool]] = []
         self.awake: list[tuple[str, bool]] = []
 
@@ -571,6 +571,8 @@ class _VisualizerOwner:
 
     def keep_awake(self, who, on):
         self.awake.append((who, on))
+
+    full_display = property(lambda self: self)
 
     def set_expanded_display(self, expanded, *, animate=False, on_complete=None):
         self.calls.append((bool(expanded), bool(animate)))
@@ -1245,6 +1247,7 @@ class _Visualizer:
             committed_viewport_extent=tuple(ordinary.viewport_extent),
             committed_content_rotations=dict(rotations or {}))
         self.ordinary_presentation = ordinary
+        self.full_display = SimpleNamespace(release_prepared_display=lambda: False)      # no neighbour is ever prepared
         self.promoted: list[dict] = []
 
     def present_custom_layout_draft(self) -> None:
@@ -1407,7 +1410,7 @@ def test_the_production_owner_previews_saves_and_cancels_a_turn_while_expanded(q
     scene = runtime.scene_controller
 
     def drawn():
-        owner._reapply_route()           # one publication edge (no logical runtime runs here)
+        owner.full_display.reapply()           # one publication edge (no logical runtime runs here)
         qt_app.processEvents()
         return scene.visualizer_item.presentation
 
@@ -1427,7 +1430,7 @@ def test_the_production_owner_previews_saves_and_cancels_a_turn_while_expanded(q
         ordinary = drawn()
         extent = controller.committed_viewport_extent
         if fullscreen:
-            assert owner.set_expanded_display(True)
+            assert owner.full_display.set_expanded_display(True)
         expanded = drawn()
         assert (expanded.outer_rect != ordinary.outer_rect) is fullscreen
         assert expanded.content_rotation_quarters == 0
@@ -1476,7 +1479,7 @@ def test_the_production_owner_previews_saves_and_cancels_a_turn_while_expanded(q
         assert all(abs(a - b) <= 0.5 for a, b in zip(saved.getRect(), ordinary.outer_rect))
         # Collapsing shows the ordinary card turned, at its own rect.
         if fullscreen:
-            assert owner.set_expanded_display(False)
+            assert owner.full_display.set_expanded_display(False)
         collapsed = drawn()
         assert collapsed.content_rotation_quarters == 1 and collapsed.outer_rect == ordinary.outer_rect
     finally:

@@ -1243,7 +1243,9 @@ middle-click / wheel input admissions, the transactional cross-host transfer, ro
 admissions) and Edit retirement. A host is any unit with the display-unit surface the binding names. Of the place the
 Visualizer is shown in, the owner and the binding know one written interface and nothing behind it, `VisualizerHost`
 (`widgets/spotify_visualizer/visualizer_host.py`): the rectangle, the item that draws, what the place tells the owner, a
-move, the input. A display's runtime is the only one there is. The caller keeps only the admitted (owner, unit) record
+move, the input. What is drawn over the whole display, every fade there, back and to another display, and the
+neighbour kept ready are recorded in `visualizer_full_display.py` alone (`owner.full_display`), which holds its owner
+weakly. A display's runtime is the only one there is. The caller keeps only the admitted (owner, unit) record
 and reaches the binding through `VisualizerHostServices`, whose callables hold it weakly. `DisplayManager` never imports
 or builds the owner; a future host (Expanded Visualizer, SMP dock or Pop Out) binds through the same binding and never
 adds a second construction site. Whether music plays the Visualizer hears itself: its owner holds a lease on the shared

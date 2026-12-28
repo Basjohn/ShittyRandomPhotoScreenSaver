@@ -89,14 +89,14 @@ def _record_fades(rig, owner) -> list:
     """(content fade, the logical frame presented) for every presentation from now on (the steady route and the
     recovery's commit)."""
     fades: list = []
-    commit = owner._apply_resolved_presentation
+    commit = owner.apply_presentation
 
     def recording(presentation):
         fades.append((float(presentation.content_fade), rig.published[-1] if rig.published else None))
         commit(presentation)
 
-    owner._apply_resolved_presentation = recording
-    owner._sync.set_presentation_route(owner._resolve_current_presentation, recording)
+    owner.apply_presentation = recording
+    owner._sync.set_presentation_route(owner.resolve_ordinary_presentation, recording)
     return fades
 
 

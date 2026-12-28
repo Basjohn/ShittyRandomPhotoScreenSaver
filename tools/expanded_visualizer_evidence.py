@@ -139,7 +139,7 @@ def owner_replay(clip: Any, mode: str, *, preset: int = 0, settings: Any = None,
     # What hears raw bands (Waveform Ribbon) reads production DSP recomputed from each frame's native PCM.
     reanalysis = (PcmReanalysis() if hears_raw_bands(mode, offline_activation_request(mode, preset, None, settings)["logical_kwargs"])
                   else None)
-    has_route = hasattr(QuickDisplayVisualizerOwner, "set_expanded_display")
+    has_route = hasattr(QuickDisplayVisualizerOwner, "full_display")
     if not has_route and (expand_at is not None or collapse_at is not None):
         raise RuntimeError("this tree has no display-wide viewport (main): ordinary digests only")
     digests: list[str] = []
@@ -183,12 +183,12 @@ def owner_replay(clip: Any, mode: str, *, preset: int = 0, settings: Any = None,
                 if reanalysis is not None:
                     reanalysis.accept(engine, feature)
                 if index == expand_at:
-                    ordinary_records["before"] = owner._resolve_current_presentation()
+                    ordinary_records["before"] = owner.resolve_ordinary_presentation()
                     ordinary_records["before_extent"] = controller.committed_viewport_extent
-                    owner.set_expanded_display(True, animate=animate,
+                    owner.full_display.set_expanded_display(True, animate=animate,
                                                on_complete=lambda: events.append((current[0], "entered")))
                 if index == collapse_at:
-                    owner.set_expanded_display(False, animate=animate,
+                    owner.full_display.set_expanded_display(False, animate=animate,
                                                on_complete=lambda: events.append((current[0], "collapsed")))
                 logical = logical_tick(controller.logical_tick_state)
                 if logical is None:
@@ -205,7 +205,7 @@ def owner_replay(clip: Any, mode: str, *, preset: int = 0, settings: Any = None,
                     frames.append(logical)
                     presentations.append(presentation)
             if collapse_at is not None:
-                ordinary_records["after"] = owner._resolve_current_presentation()
+                ordinary_records["after"] = owner.resolve_ordinary_presentation()
                 ordinary_records["after_extent"] = controller.committed_viewport_extent
                 ordinary_records["after_drawn"] = item.visualizer_item.presentation
             display = tuple(runtime.display_identity.geometry)
@@ -760,17 +760,18 @@ def leak_control() -> dict:
     expanded commit avoids) and show the digests of every extent-sensitive mode change."""
     from unittest.mock import patch
 
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+    from widgets.spotify_visualizer.visualizer_full_display import VisualizerFullDisplay
 
     def leaky(self, presentation):
-        self._host.apply_visualizer_presentation(presentation)
-        self._controller.commit_presentation_metrics(presentation)
+        owner = self._owner_ref()
+        owner.host.apply_visualizer_presentation(presentation)
+        owner.controller.commit_presentation_metrics(presentation)
 
     out = {}
     for mode in EXTENT_SENSITIVE:
         clip = shipped_clip(4.0) if mode == "waveform_ribbon" else looped_fixture()
         ordinary = series_digest(owner_replay(clip, mode)["digests"])
-        with patch.object(QuickDisplayVisualizerOwner, "_apply_expanded_presentation", leaky):
+        with patch.object(VisualizerFullDisplay, "_commit_wide", leaky):
             leaked = series_digest(owner_replay(clip, mode, expand_at=0)["digests"])
         out[mode] = {"ordinary": ordinary, "leaked": leaked, "detected": ordinary != leaked}
         print("leak_control", mode, out[mode]["detected"], flush=True)

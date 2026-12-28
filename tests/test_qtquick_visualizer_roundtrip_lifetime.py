@@ -65,9 +65,9 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
             )
         )
         owner.bind(engine_generation=3, activation_id=5)
-        first = owner._resolve_current_presentation()
+        first = owner.resolve_ordinary_presentation()
         assert first.viewport_extent == (630.0, 280.0)
-        owner._apply_resolved_presentation(first)
+        owner.apply_presentation(first)
         admission = object()
         middle_admission = object()
         source.scene_controller.set_visualizer_double_click_admission(admission)
@@ -85,7 +85,7 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
             viewport_extent=(630.0, 280.0),
             **owner._card_shadow_kwargs,
         )
-        owner._apply_resolved_presentation(second)
+        owner.apply_presentation(second)
 
         assert source.scene_controller._visualizer_item.render_identity is None
         assert target.scene_controller.visualizer_item is not None
@@ -120,7 +120,7 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
         for destination in (source, target, source, target):
             current.scene_controller.transfer_visualizer_to(destination.scene_controller)
             assert owner.set_host(destination)
-            owner._apply_resolved_presentation(second)
+            owner.apply_presentation(second)
             assert all(isValid(obj) for obj in protected), "transfer"
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             assert all(isValid(obj) for obj in protected), "deferred deletion"

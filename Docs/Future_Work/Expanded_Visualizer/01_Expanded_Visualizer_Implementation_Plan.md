@@ -198,9 +198,9 @@ new edge. Tests: `tests/test_visualizer_expansion_reducer.py`, `..._coordinator.
 8. Persist the intent once, when the user's enter commits. A failure restores ordinary.
 
 The route swaps the publication sync's resolve and commit pair at the edge
-(`set_expanded_display`, `set_presentation_route`), so the steady path has no per-frame branch and a collapse restores
-the ordinary methods themselves. The controller always gets the ordinary record's metrics, so CUSTOM, presets and
-Settings never see the display rect.
+(`VisualizerFullDisplay.set_expanded_display`, `set_presentation_route`), so the steady path has no per-frame branch and
+a collapse restores the ordinary methods themselves. The controller always gets the ordinary record's metrics, so
+CUSTOM, presets and Settings never see the display rect.
 
 ### D2. Exiting
 

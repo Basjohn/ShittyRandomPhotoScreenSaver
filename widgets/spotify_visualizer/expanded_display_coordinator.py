@@ -9,7 +9,7 @@ mode request and its completion, Edit, the owner's retirement), never per frame.
 Every event goes through the pure reducer (``core.expanded_visualizer_takeover.reduce``); this module only
 translates the facts in and performs the actions it returns through the existing owners:
 
-* the display-wide viewport through ``QuickDisplayVisualizerOwner.set_expanded_display`` (a presentation route;
+* the display-wide viewport through ``VisualizerFullDisplay.set_expanded_display`` (a presentation route;
   nothing is written to the ordinary geometry, CUSTOM, presets or Settings);
 * the intent through one narrow Settings write (``widgets.spotify_visualizer.expanded_display_requested``);
 * a mode request through the canonical path, held until a collapse commits when the target is incapable;
@@ -407,7 +407,7 @@ class ExpandedDisplayCoordinator:
         elif isinstance(action, RunEnter):
             # D1.6 before D1.7: the widgets fade out with the card's first half (a restore before reveal snaps).
             self._cover_widgets(True, animate=bool(action.animate))
-            started = owner is not None and owner.set_expanded_display(
+            started = owner is not None and owner.full_display.set_expanded_display(
                 True,
                 animate=bool(action.animate),
                 on_complete=lambda txn=action.txn, gen=generation: self._complete(EnterCommitted(gen, txn)),
@@ -417,8 +417,8 @@ class ExpandedDisplayCoordinator:
         elif isinstance(action, CancelEnter):
             # Whatever had begun to fade comes back with a fade (fade, never vanish or pop).
             self._cover_widgets(False, animate=True)
-            if owner is not None and (owner.expanded_display or owner.expanded_display_transition_active):
-                owner.set_expanded_display(False, animate=False)
+            if owner is not None and (owner.full_display.expanded_display or owner.full_display.fading):
+                owner.full_display.set_expanded_display(False, animate=False)
         elif isinstance(action, BeginExit):
             if action.return_display is not None:
                 self._run_display_move(generation, action, action.return_display)
@@ -427,7 +427,7 @@ class ExpandedDisplayCoordinator:
             animate = bool(action.animate) and action.reason is not ExitReason.EDIT
             # D2.2 before D2.4: the widgets fade back in while the display-wide card fades out.
             self._cover_widgets(False, animate=animate)
-            done = owner is not None and owner.set_expanded_display(
+            done = owner is not None and owner.full_display.set_expanded_display(
                 False,
                 animate=animate,
                 on_complete=lambda txn=action.txn, gen=generation: self._complete(ExitCommitted(gen, txn)),
@@ -479,7 +479,7 @@ class ExpandedDisplayCoordinator:
             # is retiring with the generation ignores it).
             self._cover_widgets(False, animate=True)
             if owner is not None and not bool(getattr(owner, "is_retired", True)):
-                owner.set_expanded_display(False, animate=False)
+                owner.full_display.set_expanded_display(False, animate=False)
         else:  # pragma: no cover - the reducer's action set is closed
             raise TypeError(f"unknown takeover action: {action!r}")
 
@@ -538,7 +538,7 @@ class ExpandedDisplayCoordinator:
             done(False)
             return
         animate = bool(action.animate) and (not returning or action.reason is not ExitReason.EDIT)
-        if animate and owner is not None and owner.move_display(
+        if animate and owner is not None and owner.full_display.move_display(
             runtime, end_expanded=end_expanded, hop=hop, on_fade_out=faded_out, on_fade_in=fading_in, on_complete=done,
         ):
             return
@@ -548,7 +548,7 @@ class ExpandedDisplayCoordinator:
             self._cover_widgets(False, animate=False)
             live = self._services.admitted_owner()
             if live is not None:
-                live.set_expanded_display(end_expanded, animate=False)
+                live.full_display.set_expanded_display(end_expanded, animate=False)
             self._cover_widgets(end_expanded, animate=False)
         done(moved)
 
@@ -578,7 +578,7 @@ class ExpandedDisplayCoordinator:
         display is ever covered: covering another first uncovers the previous one.
         """
 
-        half = getattr(self._services.admitted_owner(), "expanded_display_fade_half_s", None)
+        half = getattr(self._services.admitted_owner(), "fade_half_s", None)
         if isinstance(half, (int, float)) and float(half) > 0.0:
             # Remembered: a retirement uncovers after the owner has gone, with the same fade.
             self._fade_half_s = float(half)

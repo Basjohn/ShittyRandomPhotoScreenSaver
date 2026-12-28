@@ -64,7 +64,7 @@ def stage(qt_app, tmp_path, monkeypatch, request):
     _configure_visualizer(visualizer, playing=True)
     visualizer.configure_committed_layout(local_rect=(220., 180., 480., 210.), viewport_extent=(160., 90.))
     visualizer.bind(engine_generation=3, activation_id=5)
-    visualizer._apply_resolved_presentation(visualizer._resolve_current_presentation())
+    visualizer.apply_presentation(visualizer.resolve_ordinary_presentation())
     rates = []
     for signal, callback in [('view_orbit_requested', manager.visualizer_view.orbit),
                              ('view_orbit_finished', manager.visualizer_view.save)]:

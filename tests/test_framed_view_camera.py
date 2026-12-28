@@ -157,7 +157,7 @@ def test_the_sessions_waveform_capture_spans_the_drawn_cards_frustum(qt_app, pcm
         with engine_worker_link.recorded_capture_for_testing(pcm=pcm[0], pcm_rate=pcm[1]):
             owner = rig.build()
         _pump(rig, 0.4, until=lambda: _drawn(owner) is not None)
-        assert owner.set_expanded_display(True)
+        assert owner.full_display.set_expanded_display(True)
         _pump(rig, 0.3)
         rig.settle()
         before = len(spans)
