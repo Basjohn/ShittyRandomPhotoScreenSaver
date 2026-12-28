@@ -54,12 +54,41 @@ below.
   - `tools/labs/extruded_bubble_lab.py` goes too: the core draws its scenes now, and it feeds the bubbles' programs
     neither opacity nor lens radii, so it no longer shows what the product draws.
 - [ ] **5. The largest owners get smaller** ([B5](../Audits/Code_Audit_Python_2026-12-24.md)). The display manager is
-  done: 1,049 lines after 7,840. It holds the list of displays, their birth, their end and the pictures handed to
-  them. Every other part is a module of `engine/` whose first lines say what it owns, and `display_connections.py` ties
-  what a display asks for to the part that does it. Next: the Visualizer's owner
-  (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`, 3,427 lines). The [player's
+  done: 999 lines after 7,840. It holds the list of displays, their birth, their end and the pictures handed to them.
+  Every other part is a module of `engine/` whose first lines say what it owns, and `display_connections.py` ties what a
+  display asks for to the part that does it. The [player's
   plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
   before its first window.
+- [ ] <a id="visualizer-owner"></a>**5, second half: the Visualizer's owner**
+  (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`, 3,427 lines, 73 fields; its pause already stands in
+  `visualizer_park.py`). First what is needless goes, then the rest is cut by who owns the state.
+  1. [ ] **Needless and certain,** by what it saves:
+     - 22 fields declared twice, in the class and in `__init__`, and the `getattr` fallbacks beside them: only for tests
+       that build an owner without its `__init__`. A shared double builds a real one.
+     - `request_mode_change`, `request_preset_change` and what they call: one list of eight arguments, three times.
+     - The list of names a card's look must have: the function that draws it asks for the same ones.
+     - A failed session's replacement and a renewed one: the same four steps written twice. So are the binding of a
+       hidden target and the late first bind, in process and with the engine's own process.
+     - `_configure_services` and `_thread_manager`: the controller holds both.
+     - `_engine_released_for_park`: started without holding the engine says it.
+     - `_bound`: the presentation's sync is there. `_bind_deferred`: it is there and no identity is bound.
+     - `_expanded_overlays_drawn` and `_drawn_world_published`: the display's scene and the controller remember them.
+     - `_apply_configuration`, `_forward_view`, two second names of one constant and one function, `outgoing` in a
+       request, a fade of no length, and what `retire` empties though nobody reads it afterwards.
+  2. [ ] **Needless, and goes with its part below:** a sent commit (`_worker_commit`) copies the request it belongs to;
+     `_worker_identity` says what the link was answered; `_recovery_stage`, `_renewing`, `_worker_failures` and
+     `_worker_recovery` are one recovery; `_preparing_activation` repeats the bound identity; the first activation's
+     inputs reach `configure` in four forms, and `bind` is handed what `engine_identity` just said; only tests pass a
+     `presentation_resolver`.
+  3. [ ] **The parts,** each finished before the next begins:
+
+     | Part | What it owns | Its fields | Who asks it |
+     | --- | --- | --- | --- |
+     | The full display and moves | the way to the display-wide card and back, a move between displays, the neighbour kept ready | `_takeover`, `_expanded_*`, `_neighbour_prewarm` | full-screen coordinator, Edit, transfer arrows |
+     | The place | the stored rectangle, Edit's live one, the card's look: the ordinary record | `_committed_layout_*`, `_legacy_*`, `_authored_outer_origin`, `_card_shadow_kwargs`, `_ordinary_host` | host binding, Edit, the part above |
+     | The change of mode | one request from the click to the last frame of its fade, its deadline, what is prepared for it | `_mode_transition_*`, `_pending_mode_activation`, `_worker_commit`, `_preparing_*`, `_transition_*` | the clicks, Settings |
+     | The engine's process | the link, its identity, recovery, falling back | `_worker*`, `_recovery_*`, `_activation_inputs`, `_frame_completion`, `_renewing` | the owner, the pause |
+     | What stays | the host, the controller, the sync, start and end | `_host`, `_controller`, `_sync`, `_publication_wake`, `_render_identity`, `_started`, `_retired` | everybody |
 - [ ] **The bridge for old Media Center Feeds snapshots** (`core/feeds/mc_snapshot_bridge.py`, 111 lines and its tests):
   [its page](../Architecture/Persisted_Input_Compatibility.md) gave it until one release after 5.0.8, and 5.2.1 is out.
   Only the operator closes such a horizon, so it goes on their word.
