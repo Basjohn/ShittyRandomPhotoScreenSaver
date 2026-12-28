@@ -971,19 +971,23 @@ def _unpack_ahead(program: dict) -> None:
         core.shaders_ahead(program)
 
 
+#: The modes whose passes depend on what only a frame brings: the bars' colours, the scene, the card it is drawn in.
+VARIANT_NEEDS_A_FRAME = frozenset({"bubble", "extruded_spectrum", "sphere", "waveform_ribbon"})
+
+
 def _prepare_first_draw(mode_id: str, parameters: Any) -> None:
     """The pool's work for any mode: its record's schema (the bind asks for it first, and it alone is loaded), the modules
     above, then the shader packs of the program ``parameters`` ask for (the
     mode's drawn parameters where the caller has them, else None): built here, so the GUI thread's own build takes its
-    packs from memory, and unpacked (:func:`_unpack_ahead`). A mode whose variant asks for more than its parameters reads
-    and unpacks its packs itself."""
+    packs from memory, and unpacked (:func:`_unpack_ahead`). A mode whose variant asks for more than its parameters
+    (``VARIANT_NEEDS_A_FRAME``) reads and unpacks its packs itself."""
     from core.visualizer_engine.native_schema import schema_for_mode
 
     schema_for_mode(mode_id)
     for name in (*FIRST_DRAW_MODULES, *MODE_FIRST_DRAW_MODULES.get(mode_id, ())):
         importlib.import_module(name)
     entry = GENERIC_MODE_PROGRAM_VARIANTS.get(mode_id)
-    if entry is None or parameters is None:
+    if entry is None or parameters is None or mode_id in VARIANT_NEEDS_A_FRAME:
         return
     variant_of, program = entry
     try:

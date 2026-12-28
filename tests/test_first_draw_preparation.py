@@ -139,3 +139,16 @@ def test_the_owner_hands_over_the_settings_its_presentation_holds(monkeypatch):
     assert parameters["extruded_bubble_kelp"] == state._extruded_bubble_kelp
     variant_of, _program = native_route.GENERIC_MODE_PROGRAM_VARIANTS["extruded_bubble"]
     assert variant_of(native_route.parameters_snapshot(parameters))
+
+
+def test_a_mode_is_named_as_needing_a_frame_exactly_where_its_program_is_not_known_without_one():
+    """28 Dec: the attempt was made at every start of Extruded Spectrum, and its failure stood in the log as an error."""
+    from rendering.quick.visualizer import native_route
+
+    unknown = set()
+    for mode_id, (variant_of, _program) in native_route.GENERIC_MODE_PROGRAM_VARIANTS.items():
+        try:
+            variant_of(native_route.parameters_snapshot(_parameters(mode_id)))
+        except (AttributeError, KeyError, TypeError):
+            unknown.add(mode_id)
+    assert unknown == native_route.VARIANT_NEEDS_A_FRAME
