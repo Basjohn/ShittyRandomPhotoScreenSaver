@@ -12,10 +12,7 @@ import weakref
 from typing import Optional, List
 
 import shiboken6
-from PySide6.QtWidgets import (
-    QApplication, QWidget, QVBoxLayout, QLabel,
-    QSpinBox, QGroupBox, QCheckBox, QScrollArea,
-)
+from PySide6.QtWidgets import QApplication, QWidget, QVBoxLayout, QGroupBox, QCheckBox
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 
@@ -25,6 +22,7 @@ from core.settings.settings_manager import SettingsManager
 from core.settings.models import InputSettings
 from core.logging.logger import get_logger
 from ui.tabs import shared_styles
+from ui.tabs.page_frame import build_page_frame
 from ui.tabs.section_pills import SectionPills
 from ui.tabs.shared_styles import (
     BUCKET_ROW_SPACING,
@@ -110,24 +108,9 @@ class DisplayTab(SectionPills, QWidget):
         whole-tab atomic. Making these individual pages lazy would add
         partial-hydration/save hazards for no meaningful benefit.
         """
-        scroll = QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scroll.setFrameShape(QScrollArea.NoFrame)
         # The themed slider look, as every other tab binds it (the Interaction glow sliders drew Qt's native
         # slider without it, operator 7 Nov).
-        shared_styles.apply_scroll_area_style(scroll, "SLIDER_STYLE")
-
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(16)
-
-        title = QLabel("Display Settings")
-        shared_styles.apply_shared_label_style(title, "PAGE_TITLE_STYLE")
-        layout.addWidget(title)
-
+        scroll, layout = build_page_frame(self, "Display Settings")
         self._build_section_pills(layout, scroll, (
             ("monitors", "Monitors", self._build_monitor_section),
             ("display_mode", "Display Mode", self._build_display_mode_section),
@@ -136,19 +119,6 @@ class DisplayTab(SectionPills, QWidget):
             ("interaction", "Interaction", self._build_interaction_section),
         ))
         layout.addStretch()
-
-        scroll.setWidget(content)
-
-        main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.addWidget(scroll)
-
-        shared_styles.bind_shared_styles(
-            self,
-            "SPINBOX_STYLE",
-            "CIRCLE_CHECKBOX_STYLE",
-            "COMBOBOX_STYLE",
-        )
 
     @staticmethod
     def _new_section_group(title: str) -> tuple[QGroupBox, QVBoxLayout]:

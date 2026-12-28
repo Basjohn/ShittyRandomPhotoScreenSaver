@@ -115,7 +115,7 @@ def test_a_button_with_its_own_disabled_rule_keeps_it_under_the_root_sheet(qt_ap
     host, layout = _root_host()
     button = QPushButton("Mode")
     button.setCheckable(True)
-    shared_styles.bind_shared_styles(button, "MODE_TOGGLE_BUTTON_STYLE")
+    shared_styles.bind_shared_styles(button, "NAV_PILL_STYLE")
     layout.addWidget(button)
     try:
         button.setEnabled(False)

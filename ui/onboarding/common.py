@@ -3,10 +3,13 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QSignalBlocker, QSize, Qt
 from PySide6.QtGui import QFont, QPixmap
-from PySide6.QtWidgets import (QLabel, QPushButton, QCheckBox, QListWidget,
-    QScrollArea, QStyle, QStyleOptionButton, QStyledItemDelegate, QStyleOptionViewItem, QSizePolicy, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QLabel, QPushButton, QCheckBox, QStyle, QStyleOptionButton, QStyledItemDelegate, QStyleOptionViewItem,
+    QSizePolicy, QVBoxLayout, QWidget,
+)
 
 from ui.tabs import shared_styles
+from ui.tabs.page_frame import PAGE_STYLES, fit_page_layout, page_scroll
 from ui.widgets.continuous_border import OutlinedListWidget
 from ui.widgets.dpr_pixmap import scale_pixmap_for_dpr
 from utils.text_utils import title_case  # noqa: F401  (the one SRPSS Title Case rule, re-exported)
@@ -250,14 +253,15 @@ class Page(QWidget):
         self.settings = settings
         content = QWidget(self) if scrollable else self
         self.body = QVBoxLayout(content)
-        self.body.setContentsMargins(16, 12, 16, 12)
-        self.body.setSpacing(16)
-        shared_styles.bind_shared_styles(self, "CIRCLE_CHECKBOX_STYLE", "SPINBOX_STYLE", "COMBOBOX_STYLE", "SLIDER_STYLE")
-        if scrollable:
-            scroll = QScrollArea(self)
-            scroll.setWidgetResizable(True)
-            scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-            shared_styles.apply_scroll_area_style(scroll)
+        if scrollable:                                  # it stands in Settings as a page of its own
+            fit_page_layout(self.body)
+        else:
+            self.body.setContentsMargins(16, 12, 16, 12)
+            self.body.setSpacing(16)
+        if not scrollable:
+            shared_styles.bind_shared_styles(self, *PAGE_STYLES)
+        else:
+            scroll = page_scroll(self)
             scroll.setWidget(content)
             self.scroll_area = scroll
             layout = QVBoxLayout(self)

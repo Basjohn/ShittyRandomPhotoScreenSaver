@@ -1,22 +1,33 @@
 """The checkable pills of Settings' sub-navigation."""
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, QSize
-from PySide6.QtGui import QFontMetrics, QPainter
+from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import QPushButton, QWidget
 
+from core.settings.surface_borders import settings_corner_radius
 from ui.theme_typography import selected_tab_font
 from ui.widgets.continuous_border import theme_color
-from ui.widgets.segmented_choice import mode_ink, paint_marker_dot
+from ui.widgets.material_relief import raised_button
+from ui.widgets.segmented_choice import paint_marker_dot
 
 
 class NavPill(QPushButton):
-    """Wide enough for its label in the selected, bolder font: Qt measures a button in its plain font, so a pill with a
-    long label lost its first and last letters while it was selected."""
+    """One look, size and weight on every page: it brings its own style. It is wide enough for its label in the selected,
+    bolder font: Qt measures a button in its plain font, so a pill with a long label lost its first and last letters
+    while it was selected.
 
-    def __init__(self, text: str, parent: QWidget | None = None) -> None:
+    It can carry the house's marker, the dot after its name (the segmented choice's), in its name's ink. The dot sits in
+    the pill's own padding: marking a pill moves nothing."""
+
+    def __init__(self, text: str = "", parent: QWidget | None = None) -> None:
         super().__init__(text, parent)
+        from ui.tabs.shared_styles import bind_shared_styles
+
+        self._marked = False
         self.setCheckable(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        bind_shared_styles(self, "NAV_PILL_STYLE", base_style="")
 
     def sizeHint(self) -> QSize:  # noqa: N802
         hint = super().sizeHint()
@@ -28,17 +39,6 @@ class NavPill(QPushButton):
     def minimumSizeHint(self) -> QSize:  # noqa: N802
         return self.sizeHint()
 
-
-class ModePill(QPushButton):
-    """A pill in the mode controls' style (``MODE_TOGGLE_BUTTON_STYLE``) that can carry the house's marker, the dot after
-    its name (the segmented choice's), in the ink its name has. The dot sits in the pill's own padding: marking a pill
-    moves nothing."""
-
-    def __init__(self, text: str, parent: QWidget | None = None) -> None:
-        super().__init__(text, parent)
-        self.setCheckable(True)
-        self._marked = False
-
     def marked(self) -> bool:
         return self._marked
 
@@ -48,20 +48,17 @@ class ModePill(QPushButton):
             self.update()
 
     def paintEvent(self, event) -> None:  # noqa: N802
-        super().paintEvent(event)
+        del event
+        state = "selected_surface" if self.isChecked() else "hover_surface" if self.underMouse() else "surface"
+        painter = raised_button(self, f"navigation.subtab.{state}", settings_corner_radius(8.0, 15.0), 1.0)
         if not self._marked:
+            painter.end()
             return
-        if not self.isEnabled():
-            ink = theme_color("control.mode.disabled_text")
-        elif self.isChecked() or self.underMouse():
-            ink = mode_ink("checked" if self.isChecked() else "hover")
-        else:
-            ink = theme_color("control.mode.text")
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        ink = theme_color("navigation.subtab.text" if self.isEnabled() else "control.mode.disabled_text")
         middle = QRectF(self.rect()).center()
-        paint_marker_dot(painter, middle.x() + self.fontMetrics().horizontalAdvance(self.text()) / 2.0, middle.y(), ink)
+        drawn = QFontMetrics(selected_tab_font(self.font())) if self.isChecked() else self.fontMetrics()
+        paint_marker_dot(painter, middle.x() + drawn.horizontalAdvance(self.text()) / 2.0, middle.y(), ink)
         painter.end()
 
 
-__all__ = ["ModePill", "NavPill"]
+__all__ = ["NavPill"]

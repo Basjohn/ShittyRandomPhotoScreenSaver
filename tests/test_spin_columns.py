@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from tests._invisible_windows import keep_off_screen
+from ui.layout_reading import LayoutReading
 from ui.tabs import shared_styles
 from ui.widgets.control_shadow import apply_shadows_to_inputs
 
@@ -169,7 +170,7 @@ def test_no_settings_spin_box_is_pinned_under_its_hint_or_split_from_its_column(
                 offenders.append(f"{name}: pinned under its hint")
             if spin.maximumWidth() < _QWIDGETSIZE_MAX:
                 offenders.append(f"{name}: its tab fixes its width")
-            column, paired = box_column(spin)
+            column, paired = box_column(spin, LayoutReading())
             members = [box for box in column if isinstance(box, QAbstractSpinBox)]
             if len({m.minimumWidth() for m in members if not paired or m.minimumWidth() <= PAIR_FIELD_WIDTH}) > 1:
                 offenders.append(f"{name}: column minimum widths differ")

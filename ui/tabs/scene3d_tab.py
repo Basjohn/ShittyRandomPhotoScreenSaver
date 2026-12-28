@@ -14,33 +14,23 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtWidgets import (
-    QButtonGroup,
-    QGridLayout,
-    QLabel,
-    QPushButton,
-    QScrollArea,
-    QSizePolicy,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtCore import QSize, Signal
+from PySide6.QtWidgets import QButtonGroup, QGridLayout, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from core.logging.logger import get_logger
 from core.settings.defaults import get_default_setting
 from core.settings.scene3d_quality import SCENE3D_SECTION, scene3d_entry_key
 from core.settings.scene3d_quality_features import QUALITY_FEATURES, mode_quality_features, scene3d_feature_key
 from core.settings.settings_manager import SettingsManager
-from ui.flow_layout import FlowContainer
-from ui.tabs import shared_styles
+from ui.tabs.page_frame import CAST_ROOM, build_page_frame, page_around, pill_row
 from ui.tabs.scene3d_quality_card import Scene3DQualityCard, family_card, general_card, mode_card
+from ui.widgets.nav_pill import NavPill
 
 logger = get_logger(__name__)
 
 PAGES = (("general", "General"), ("transitions", "3D Transitions"), ("visualizers", "3D Visualizers"))
 CARD_GAP = 16
 MAX_COLUMNS = 2
-SCROLLBAR_BAND = 32      # more than any Settings scrollbar's width plus its inset
 
 
 def scene3d_visualizer_entries() -> tuple[tuple[str, str], ...]:
@@ -85,7 +75,7 @@ class CardGrid(QWidget):
         self._cards: list[QWidget] = []
         self._columns = 0
         self._grid = QGridLayout(self)
-        self._grid.setContentsMargins(0, 0, 0, 0)
+        self._grid.setContentsMargins(0, 0, CAST_ROOM, CAST_ROOM)
         self._grid.setSpacing(CARD_GAP)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
 
@@ -103,22 +93,12 @@ class CardGrid(QWidget):
     def _card_least_width(self) -> int:
         return max((card.minimumSizeHint().width() for card in self._cards), default=0)
 
-    def _fit(self, width: int) -> int:
+    def columns_for(self, width: int) -> int:
         least = max(1, self._card_least_width())
-        return max(1, min(MAX_COLUMNS, (width + CARD_GAP) // (least + CARD_GAP), len(self._cards) or 1))
-
-    def columns_for(self, width: int, current: int = 0) -> int:
-        """The columns ``width`` holds. ``current`` (the columns now drawn) adds a hysteresis band: a scrollbar that
-        appears because a column was dropped, or goes because one was added, narrows or widens the page by up to
-        ``SCROLLBAR_BAND`` and must not flip the layout back; fewer columns are taken only once the width is that
-        much short of holding the current ones."""
-        wanted = self._fit(width)
-        if current and wanted < current and self._fit(width + SCROLLBAR_BAND) >= current:
-            return current
-        return wanted
+        return max(1, min(MAX_COLUMNS, (width - CAST_ROOM + CARD_GAP) // (least + CARD_GAP), len(self._cards) or 1))
 
     def _reflow(self, force: bool = False) -> None:
-        columns = self.columns_for(self.width(), self._columns)
+        columns = self.columns_for(self.width())
         if columns == self._columns and not force:
             return
         self._columns = columns
@@ -153,33 +133,14 @@ class Scene3DTab(QWidget):
     # ---- construction -------------------------------------------------------------------
 
     def _setup_ui(self) -> None:
-        scroll = QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-        shared_styles.apply_scroll_area_style(scroll)
-
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(20)
-        title = QLabel("3D Quality")
-        shared_styles.apply_shared_label_style(title, "PAGE_TITLE_STYLE")
-        layout.addWidget(title)
-        intro = QLabel("How much quality 3D transitions and 3D Visualizers draw with, for this computer.")
-        intro.setWordWrap(True)
-        shared_styles.apply_shared_label_style(intro, "ACCESSIBILITY_DESC_STYLE")
-        layout.addWidget(intro)
-
-        nav = FlowContainer(h_spacing=8, v_spacing=8)
+        _scroll, layout = build_page_frame(
+            self, "3D Quality", "How much quality 3D transitions and 3D Visualizers draw with, for this computer.")
+        nav = pill_row()
         self._nav_group = QButtonGroup(self)
         self._nav_group.setExclusive(True)
         self._nav_buttons: dict[str, QPushButton] = {}
         for key, label in PAGES:
-            button = QPushButton(label)          # the Visualizers page's own tab control (mode pills)
-            button.setCheckable(True)
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
-            shared_styles.bind_shared_styles(button, "MODE_TOGGLE_BUTTON_STYLE", base_style="")
+            button = NavPill(label)
             button.clicked.connect(lambda _checked=False, k=key: self.show_page(k))
             self._nav_group.addButton(button)
             self._nav_buttons[key] = button
@@ -200,10 +161,6 @@ class Scene3DTab(QWidget):
         self._pages["visualizers"] = visualizers
 
         layout.addStretch(1)
-        scroll.setWidget(content)
-        main = QVBoxLayout(self)
-        main.setContentsMargins(0, 0, 0, 0)
-        main.addWidget(scroll)
         self.show_page("general")
 
     def _track(self, card: Scene3DQualityCard) -> None:
@@ -214,10 +171,10 @@ class Scene3DTab(QWidget):
         page = QWidget()
         page_layout = QVBoxLayout(page)
         page_layout.setContentsMargins(0, 0, 0, 0)
-        page_layout.setSpacing(CARD_GAP)
+        page_layout.setSpacing(CARD_GAP - CAST_ROOM)
         for card in cards:
             self._track(card)
-            page_layout.addWidget(card)
+        page_layout.addWidget(page_around(*cards))
         layout.addWidget(page)
         return page
 

@@ -27,7 +27,8 @@ logger = get_logger(__name__)
 
 # Bucket header padding (vertical, horizontal): renderer geometry, read by this QSS and by
 # BucketToggle's own label layout (ui/widgets/continuous_border.py).
-BUCKET_PADDING = (3, 8)
+BUCKET_PADDING = (5, 12)
+TAB_BUTTON_MARGIN = (3, 3, 5, 5)         # left, top, right, bottom of a sidebar button's box: room for its shadow
 BUCKET_LARGE_PADDING = (4, 12)
 
 _THEMED_WIDGETS: WeakSet = WeakSet()
@@ -121,7 +122,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                     color: %(tab_text)s;
                     text-align: left;
                     padding: 10px 20px;
-                    margin: 3px 5px 5px 3px;
+                    margin: %(tab_margin)s;
                     border-radius: %(r_tab)s;
                     border: 1.5px solid %(panel_border)s;
                     font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif';
@@ -288,8 +289,8 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                     border-radius: %(r_bucket)s;
                     padding: %(bucket_padding)s;
                     font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif';
-                    font-size: 11px;
-                    font-weight: 500;
+                    font-size: 13px;
+                    font-weight: 600;
                 }
                 /* Guided Setup feature buckets: a quarter larger than the norm. */
                 QToolButton[autoRaise="true"][bucketSize="large"] {
@@ -425,6 +426,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
         ),
         # Geometry shared with BucketToggle's own content layout.
         "bucket_padding": "%dpx %dpx" % BUCKET_PADDING,
+        "tab_margin": "{1}px {2}px {3}px {0}px".format(*TAB_BUTTON_MARGIN),
         "bucket_large_padding": "%dpx %dpx" % BUCKET_LARGE_PADDING,
         "bucket_closed_surface": _theme_rgba(theme, "bucket.closed.surface"),
         "bucket_closed_text": _theme_rgba(theme, "bucket.closed.text"),
@@ -458,7 +460,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
         "r_row": settings_borderless_only_corner_px(6),
         "r_button": settings_corner_px(8, 15),
         "r_group": settings_corner_px(18),
-        "r_bucket": settings_corner_px(3, 10),
+        "r_bucket": settings_corner_px(8, 15),
         "r_bucket_large": settings_corner_px(4, 12),
         "r_tooltip": settings_corner_px(4, 10),
     }

@@ -91,6 +91,18 @@ composition still requires its own evidence; QWidget captures cannot certify Stu
 named-area crops at 3× or greater in both bordered/borderless modes over both dark and bright wallpapers before claiming
 the change accepted. Preserve the existing capture/display holds.
 
+**Raised controls are cut from one sheet of the material that lies across their page:** each button, tab, folding
+heading and segment shows the part it stands on, between its fill and its words (`RAISED`, `lay_raised`, `RaisedButton`,
+`ui/widgets/material_relief.py`). So no two are alike, and none has a light of its own, which is gloss and looks cheap
+(operator, 28 Dec). The sheet scrolls with its page. Each control's cut is kept, a paint only copies it. A thin fill
+gets less light and a pale one hardly any depth: the words stay at 4.4 to 1, or keep
+97 % of what they had where that was less. A new button of an ordinary style sheet is
+a `RaisedButton`; the test of every page's buttons finds one that is not.
+
+**Sliders can be seen in every theme:** the filled part stands at 2.4 from its panel, the handle's edge at 3.0, and in
+Borderless Settings, where nothing has an edge, the handle's own fill; one that is switched off stands at 1.8.
+Bar: `tests/test_raised_controls_material.py`.
+
 **What is chosen stands out by its fill.** The sidebar's page and the pill of the open page differ from their neighbours
 by about 0.1 (light themes) to 0.14 and more in Oklab, in the theme's own hue, and the chosen row of an open list is the
 row its menus use; text on them keeps 4.5:1. Clear glass takes much of that away again, so the shipped themes are judged
@@ -758,6 +770,14 @@ Required transaction behavior:
 
 This distinction is important for native Glass/Acrylic as well as QSS. A stale root-QSS listener must not abort theme
 publication before the live native-backdrop listeners receive the committed theme.
+
+**A layout's items are never asked for in Python** (`QLayout.itemAt`, `itemAtPosition`). PySide keeps the object it
+makes for an item as long as the layout lives, also after Qt freed the item because its widget went. When Qt then puts a
+new widget at that address, PySide hands out the old object in its place, and the next call on it ends the process. One
+look through Settings left 1,794 of them, and the tests died of it three times on 28 Dec 2026. What stands in a layout
+is read with `ui/layout_reading.py`, which asks for the place of each widget instead; `test_settings_reading_order.py`
+builds and draws every page and allows no such object. `ui/flow_layout.py`, a layout of our own, owns its items and
+gives them up with their widgets.
 
 ## Native transition ownership
 

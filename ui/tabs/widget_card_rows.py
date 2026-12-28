@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox, QGroupBox, QLabel, QSlider, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QLabel, QSlider, QVBoxLayout
 
 from ui.styled_popup import ColorSwatchButton
 from ui.tabs.shared_styles import NoWheelSlider, add_aligned_row, add_colour_strength_row, add_pair_row
@@ -16,16 +16,6 @@ from ui.tabs.widget_surface_material_row import add_surface_material_row
 
 if TYPE_CHECKING:
     from ui.tabs.widgets_tab import WidgetsTab
-
-
-def page_around(group: QGroupBox) -> QWidget:
-    """The page that holds a widget's box: the box starts at the same height on every page. Call it while the box is still
-    empty: a filled one is styled again, widget by widget, when it is moved (30 ms on the Steam page)."""
-    page = QWidget()
-    layout = QVBoxLayout(page)
-    layout.setContentsMargins(0, 20, 0, 0)
-    layout.addWidget(group)
-    return page
 
 
 def add_frame_row(tab: "WidgetsTab", layout: QVBoxLayout, show_frame: QCheckBox, section: str) -> None:

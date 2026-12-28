@@ -37,6 +37,7 @@ class FlowContainer(QWidget):
         h_spacing: int = 12,
         v_spacing: int = 10,
         uniform_cells: bool = False,
+        columns: bool = False,
     ) -> None:
         super().__init__(parent)
         self._flow = FlowLayout(
@@ -45,6 +46,7 @@ class FlowContainer(QWidget):
             h_spacing=h_spacing,
             v_spacing=v_spacing,
             uniform_cells=uniform_cells,
+            columns=columns,
         )
         policy = self.sizePolicy()
         policy.setHorizontalPolicy(QSizePolicy.Policy.Preferred)
@@ -78,6 +80,11 @@ class FlowLayout(QLayout):
     ``uniform_cells`` turns the flow into an aligned responsive grid: every
     visible item takes the widest visible item's width, so one long label
     cannot push the rest of its row out of column alignment.
+
+    ``columns``: a row of tabs. On one row they are as wide as the widest, or, where that is too much, end at the row's
+    end; on more than one they stand in columns that fill the width, each under one of the row above, and one with a
+    long name takes two, as does the last one before it where no room for both is left. The fewest rows win, then the
+    fewest wide ones, then the fullest last row.
     """
 
     def __init__(
@@ -88,9 +95,11 @@ class FlowLayout(QLayout):
         h_spacing: int = 12,
         v_spacing: int = 10,
         uniform_cells: bool = False,
+        columns: bool = False,
     ) -> None:
         super().__init__(parent)
         self._items: list[QLayoutItem] = []
+        self._columns = bool(columns)
         self._h_spacing = h_spacing
         self._v_spacing = v_spacing
         self._uniform_cells = bool(uniform_cells)
@@ -143,11 +152,53 @@ class FlowLayout(QLayout):
 
     # --- Layout engine -----------------------------------------------------
 
+    def _in_columns(self, items: list[QLayoutItem], width: int) -> list[tuple[int, int, int]]:
+        """(row, from, to) of each of ``items`` over ``width``."""
+        gap, wants = self._h_spacing, [item.sizeHint().width() for item in items]
+        most, spare = max(wants), width - sum(wants) - gap * (len(wants) - 1)
+        if spare >= 0:                                              # one row
+            if (most + gap) * len(wants) - gap <= width:
+                return [(0, index * (most + gap), index * (most + gap) + most) for index in range(len(wants))]
+            ends = [sum(wants[:index + 1]) + gap * index + round(spare * (index + 1) / len(wants)) for index in range(len(wants))]
+            return [(0, 0 if index == 0 else ends[index - 1] + gap, end) for index, end in enumerate(ends)]
+        best = None
+        for count in range(1, len(wants) + 1):
+            cell = (width - gap * (count - 1)) / count
+            if count > 1 and cell < min(wants):
+                break
+            row = at = 0
+            placed, wide = [], 0
+            for want in wants:
+                span = min(count, max(1, -int(-(want + gap) // (cell + gap))))
+                if at + span > count:
+                    if at < count:                                  # the row still ends at the edge: its last one is wider
+                        placed[-1], wide = (row, placed[-1][1], count), wide + 1
+                    row, at = row + 1, 0
+                placed.append((row, at, at + span))
+                wide, at = wide + (span > 1), at + span
+            score = (row, wide, count - at)
+            if best is None or score < best[0]:
+                best = (score, [(line, round(first * (cell + gap)), round(last * (cell + gap)) - gap)
+                                for line, first, last in placed])
+        return best[1]
+
     def _do_layout(self, rect: QRect, *, test_only: bool) -> int:
         margins = self.contentsMargins()
         effective = rect.adjusted(
             margins.left(), margins.top(), -margins.right(), -margins.bottom()
         )
+        if self._columns:
+            items = [item for item in self._items if item.widget() is None or not item.widget().isHidden()]
+            if not items:
+                return margins.top() + margins.bottom()
+            height = max(item.sizeHint().height() for item in items)
+            places = self._in_columns(items, max(0, effective.width()))
+            if not test_only:
+                for item, (row, first, last) in zip(items, places, strict=True):
+                    item.setGeometry(QRect(effective.x() + first, effective.y() + row * (height + self._v_spacing),
+                                           last - first, height))
+            rows = places[-1][0] + 1
+            return margins.top() + rows * height + (rows - 1) * self._v_spacing + margins.bottom()
         x = effective.x()
         y = effective.y()
         line_height = 0

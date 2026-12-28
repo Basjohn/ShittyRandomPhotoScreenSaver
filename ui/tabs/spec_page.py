@@ -16,11 +16,14 @@ from typing import Any, NamedTuple, TYPE_CHECKING
 
 from PySide6.QtCore import QSignalBlocker, Qt, SignalInstance
 from PySide6.QtGui import QColor, QFont
-from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QGroupBox, QLabel, QLineEdit, QSlider, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QCheckBox, QDoubleSpinBox, QGroupBox, QLabel, QLineEdit, QSlider, QSpinBox, QVBoxLayout, QWidget,
+)
 
 from core.settings.controls import Choice, Colour, FontFamily, Slider, Text, Toggle, control_condition
 from core.settings.widget_settings import (
     Checks, Control, Explained, Folded, Kept, Line, Margin, Note, Own, Place, Rows, Strength, WhileOff, WidgetSettings,
+    words_of,
 )
 from rendering.widget_descriptors import (
     CUSTOM_POSITION_OPTION_LABEL, get_widget_position_option_labels, get_widget_runtime_descriptor,
@@ -30,7 +33,7 @@ from ui.tabs.shared_styles import (
     bind_shared_styles, build_bucket_toggle, create_inline_label, end_with_column, finalize_bucket_body, fit_group_layout, fit_nested_rows, mark_label_annotation, style_group_box,
 )
 from ui.styled_popup import ColorSwatchButton
-from ui.tabs.widget_card_rows import page_around
+from ui.tabs.page_frame import page_around
 from ui.widgets import StyledComboBox, StyledFontComboBox
 
 if TYPE_CHECKING:
@@ -275,7 +278,7 @@ class SpecPage:
         toggle, body, inner = build_bucket_toggle(
             rows, folded.title, expanded=tab.get_widget_bucket_state(page_id, folded.key),
             on_toggle=lambda is_open: tab.set_widget_bucket_state(page_id, folded.key, is_open),
-            defer_initial_visibility=True)
+            defer_initial_visibility=True, words=words_of(folded))
         if _has_headings(folded.rows):
             inner.setSpacing(BUCKET_HEADER_SPACING)
         for row in folded.rows:

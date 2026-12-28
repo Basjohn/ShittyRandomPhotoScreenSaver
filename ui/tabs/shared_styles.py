@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QGridLayout,
     QLabel,
+    QLayout,
     QSlider,
     QToolButton,
     QSizePolicy,
@@ -336,15 +337,13 @@ _SHARED_LABEL_STYLE_ROLES = (
     "LIST_HEADING_STYLE",
     "ADV_HELPER_LABEL_STYLE",
     "INFO_LABEL_STYLE_DISABLED",
-    "ACCESSIBILITY_TITLE_STYLE",
-    "ACCESSIBILITY_DESC_STYLE",
     "ACCESSIBILITY_SECTION_DESC_STYLE",
 )
 
 
 _ANNOTATION_LABEL_STYLE_ROLES = frozenset((
     "INFO_LABEL_STYLE", "INFO_LABEL_EMPHASIS_STYLE", "INFO_LABEL_STYLE_DISABLED", "ADV_HELPER_LABEL_STYLE",
-    "ACCESSIBILITY_DESC_STYLE", "ACCESSIBILITY_SECTION_DESC_STYLE",
+    "ACCESSIBILITY_SECTION_DESC_STYLE",
 ))
 
 
@@ -689,15 +688,22 @@ SECTION_GAP = 8
 
 
 class NotedRow(QVBoxLayout):
-    """A row and its note, which reaches into the space the row leaves below its controls. The controls' shadows need that
-    space, so it cannot shrink."""
+    """``row`` and its ``note``, which reaches into the space the row leaves below its controls. The controls' shadows need
+    that space, so it cannot shrink."""
+
+    def __init__(self, row: QWidget | QLayout, note: QLayout) -> None:
+        super().__init__()
+        self.setContentsMargins(0, 0, 0, 0)
+        self.setSpacing(0)
+        (self.addWidget if isinstance(row, QWidget) else self.addLayout)(row)
+        self.addLayout(note)
+        self._row, self._note = row, note
 
     def setGeometry(self, rect) -> None:  # type: ignore[override]
         super().setGeometry(rect)
-        row, note = self.itemAt(0), self.itemAt(1)
-        place = note.geometry()
-        place.moveTop(row.geometry().bottom() + 1 - (ROW_MARGIN - NOTE_GAP))
-        note.setGeometry(place)
+        place = self._note.geometry()
+        place.moveTop(self._row.geometry().bottom() + 1 - (ROW_MARGIN - NOTE_GAP))
+        self._note.setGeometry(place)
 
 
 def add_row_note(parent_layout: QVBoxLayout, note: QLabel) -> None:
@@ -705,20 +711,12 @@ def add_row_note(parent_layout: QVBoxLayout, note: QLabel) -> None:
     ("Conflicts with ...") belong to that row and never widen the page. Call it when the row is complete. While the note is
     hidden nothing changes."""
     row = parent_layout.takeAt(parent_layout.count() - 1)
-    noted = NotedRow()
-    noted.setContentsMargins(0, 0, 0, 0)
-    noted.setSpacing(0)
-    if row.widget() is not None:
-        noted.addWidget(row.widget())
-    else:
-        noted.addLayout(row.layout())
     line = QHBoxLayout()
     line.setContentsMargins(LABEL_WIDTH + 12, 0, 0, 0)
     note.setWordWrap(True)
     note.hide()
     line.addWidget(note)
-    noted.addLayout(line)
-    parent_layout.addLayout(noted)
+    parent_layout.addLayout(NotedRow(row.widget() or row.layout(), line))
 
 
 def fit_group_layout(layout: QVBoxLayout, *, spacing: int = BUCKET_HEADER_SPACING) -> QVBoxLayout:
@@ -756,8 +754,8 @@ class NoWheelSlider(QSlider):
     """Slider that ignores wheel changes and exposes a release-time commit signal.
 
     ``valueChanged`` remains the live presentation signal for labels/previews.
-    ``valueCommitted`` is the persistence boundary: a mouse drag emits once when
-    released, while discrete non-drag changes (keyboard/programmatic) emit once
+    ``valueCommitted`` is the persistence boundary: a mouse press, wherever it
+    lands and however far it drags, emits once when released, while discrete non-drag changes (keyboard/programmatic) emit once
     per accepted value change.  This keeps persistence out of the hot drag path
     without adding a timer/poller or changing SettingsManager semantics.
 
@@ -781,8 +779,20 @@ class NoWheelSlider(QSlider):
         self.destroyed.connect(self._clear_last_moved_ref)
 
     def _begin_commit_drag(self) -> None:
-        self._commit_drag_active = True
-        self._commit_drag_changed = False
+        if not self._commit_drag_active:
+            self._commit_drag_active = True
+            self._commit_drag_changed = False
+
+    def mousePressEvent(self, event) -> None:  # type: ignore[override]
+        # Before Qt's own handling: that may move the handle first and say ``sliderPressed`` after, and a press beside
+        # the handle says nothing at all.
+        self._begin_commit_drag()
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # type: ignore[override]
+        super().mouseReleaseEvent(event)
+        if not event.buttons():
+            self._finish_commit_drag()
 
     def _observe_commit_value(self, value: int) -> None:
         if self._commit_drag_active or self.isSliderDown():
@@ -1368,7 +1378,7 @@ NAV_TAB_FONT_STYLE_ACTIVE = (
 )
 
 
-def _build_widget_nav_pill_style() -> str:
+def _build_nav_pill_style() -> str:
     return (
         "QPushButton {"
         f" {NAV_TAB_FONT_STYLE}"
@@ -1385,33 +1395,17 @@ def _build_widget_nav_pill_style() -> str:
         f" background-color: {_theme_rgba255('navigation.subtab.selected_surface')};"
         f" border: 1px solid {_theme_qss_color('navigation.subtab.border')};"
         " }"
-    )
-
-
-WIDGET_NAV_PILL_STYLE = _build_widget_nav_pill_style()
-
-
-def _build_transition_nav_pill_style() -> str:
-    return (
-        "QPushButton {"
-        f" background-color: {_theme_rgba255('navigation.subtab.surface')};"
-        f" color: {_theme_qss_color('navigation.subtab.text')};"
-        f" border: 1px solid {_theme_qss_color('navigation.subtab.border')};"
-        f" border-radius: {_corner(8, 14)}; padding: 5px 14px;"
-        " }"
-        "QPushButton:hover {"
-        f" background-color: {_theme_rgba255('navigation.subtab.hover_surface')};"
-        " }"
-        "QPushButton:checked {"
-        f" background-color: {_theme_rgba255('navigation.subtab.selected_surface')};"
+        "QPushButton:disabled {"
+        f" color: {_theme_qss_color('control.mode.disabled_text')};"
+        f" border-color: {_theme_qss_color('control.mode.disabled_border')};"
         " }"
     )
 
 
-TRANSITION_NAV_PILL_STYLE = _build_transition_nav_pill_style()
+NAV_PILL_STYLE = _build_nav_pill_style()
 
 
-def _build_transition_setup_action_style() -> str:
+def _build_widget_setup_action_style() -> str:
     return (
         "QPushButton {"
         f" background-color: {_theme_rgba255('control.setup_action.surface')};"
@@ -1422,16 +1416,7 @@ def _build_transition_setup_action_style() -> str:
         "QPushButton:hover {"
         f" background-color: {_theme_rgba255('control.setup_action.hover_surface')};"
         " }"
-    )
-
-
-TRANSITION_SETUP_ACTION_STYLE = _build_transition_setup_action_style()
-
-
-def _build_widget_setup_action_style() -> str:
-    return (
-        _build_transition_setup_action_style()
-        + "QPushButton:pressed {"
+        "QPushButton:pressed {"
         f" background-color: {_theme_rgba255('control.setup_action.pressed_surface')};"
         " }"
     )
@@ -1562,34 +1547,6 @@ def _build_shadow_direction_cell_style() -> str:
 SHADOW_DIRECTION_CELL_STYLE = _build_shadow_direction_cell_style()
 
 
-def _build_mode_toggle_button_style() -> str:
-    return (
-        "QPushButton {"
-        f" background-color: {_theme_qss_color('control.mode.surface')};"
-        f" color: {_theme_qss_color('control.mode.text')};"
-        f" border: 2px solid {_theme_qss_color('control.mode.border')};"
-        f" border-radius: {_corner(18, 21)}; padding: 10px 20px;"
-        " font-weight: 600; min-height: 18px;"
-        " }"
-        "QPushButton:hover {"
-        f" background-color: {_theme_qss_color('control.mode.hover_surface')};"
-        f" color: {render_qss_color(_SETTINGS_THEME.mode_state_ink('hover'))};"
-        " }"
-        "QPushButton:checked {"
-        f" background-color: {_theme_qss_color('control.mode.checked_surface')};"
-        f" color: {render_qss_color(_SETTINGS_THEME.mode_state_ink('checked'))};"
-        f" border-color: {_theme_qss_color('control.mode.checked_border')};"
-        " }"
-        "QPushButton:disabled {"
-        f" color: {_theme_qss_color('control.mode.disabled_text')};"
-        f" border-color: {_theme_qss_color('control.mode.disabled_border')};"
-        " }"
-    )
-
-
-MODE_TOGGLE_BUTTON_STYLE = _build_mode_toggle_button_style()
-
-
 TWO_LINE_PAD_X = 18
 TWO_LINE_PAD_Y = 4
 TWO_LINE_RADIUS = 18
@@ -1602,7 +1559,7 @@ def _build_theme_two_line_button_style() -> str:
 
     return (
         "QPushButton {"
-        f" background-color: {_theme_qss_color('control.mode.surface')};"
+        f" background-color: {_theme_rgba255('control.mode.surface')};"
         f" color: {_theme_qss_color('control.mode.text')};"
         f" border: {THEME_BUTTON_BORDER_PX}px solid {_theme_qss_color('control.mode.border')};"
         f" border-radius: {_corner(TWO_LINE_RADIUS, TWO_LINE_RADIUS + 2)};"
@@ -1610,11 +1567,11 @@ def _build_theme_two_line_button_style() -> str:
         " font-weight: 600; min-height: 14px;"
         " }"
         "QPushButton:hover {"
-        f" background-color: {_theme_qss_color('control.mode.hover_surface')};"
+        f" background-color: {_theme_rgba255('control.mode.hover_surface')};"
         f" color: {render_qss_color(_SETTINGS_THEME.mode_state_ink('hover'))};"
         " }"
         "QPushButton:checked {"
-        f" background-color: {_theme_qss_color('control.mode.checked_surface')};"
+        f" background-color: {_theme_rgba255('control.mode.checked_surface')};"
         f" color: {render_qss_color(_SETTINGS_THEME.mode_state_ink('checked'))};"
         f" border-color: {_theme_qss_color('control.mode.checked_border')};"
         " }"
@@ -1923,26 +1880,6 @@ SLIDER_STYLE = _build_slider_style()
 
 
 
-def _build_accessibility_title_style() -> str:
-    return (
-        "font-size: 18px; font-weight: bold; "
-        f"color: {_theme_qss_color('text.primary')};"
-    )
-
-
-ACCESSIBILITY_TITLE_STYLE = _build_accessibility_title_style()
-
-
-def _build_accessibility_desc_style() -> str:
-    return (
-        f"color: {_theme_qss_color('text.secondary')};"
-        " font-size: 11px; margin-bottom: 10px; qproperty-indent: 0;"
-    )
-
-
-ACCESSIBILITY_DESC_STYLE = _build_accessibility_desc_style()
-
-
 def _build_accessibility_section_desc_style() -> str:
     return (
         f"color: {_theme_qss_color('text.tertiary')};"
@@ -1972,9 +1909,7 @@ _THEME_STYLE_BUILDERS = {
     "LIST_HEADING_STYLE": _build_list_heading_style,
     "ADV_HELPER_LABEL_STYLE": _build_adv_helper_label_style,
     "INFO_LABEL_STYLE_DISABLED": _build_info_label_style_disabled,
-    "WIDGET_NAV_PILL_STYLE": _build_widget_nav_pill_style,
-    "TRANSITION_NAV_PILL_STYLE": _build_transition_nav_pill_style,
-    "TRANSITION_SETUP_ACTION_STYLE": _build_transition_setup_action_style,
+    "NAV_PILL_STYLE": _build_nav_pill_style,
     "WIDGET_SETUP_ACTION_STYLE": _build_widget_setup_action_style,
     "SOURCE_ACTION_BUTTON_STYLE": _build_source_action_button_style,
     "COMPACT_ACTION_BUTTON_STYLE": _build_compact_action_button_style,
@@ -1982,7 +1917,6 @@ _THEME_STYLE_BUILDERS = {
     "SOURCE_RATIO_DISABLED_STYLE": _build_source_ratio_disabled_style,
     "RSS_INPUT_STYLE": _build_rss_input_style,
     "SHADOW_DIRECTION_CELL_STYLE": _build_shadow_direction_cell_style,
-    "MODE_TOGGLE_BUTTON_STYLE": _build_mode_toggle_button_style,
     "THEME_TWO_LINE_BUTTON_STYLE": _build_theme_two_line_button_style,
     "THEME_FILTER_INPUT_STYLE": _build_theme_filter_input_style,
     "SETTINGS_LIST_STYLE": _build_settings_list_style,
@@ -1994,8 +1928,6 @@ _THEME_STYLE_BUILDERS = {
     "STATUS_PENDING_LABEL_STYLE": _build_status_pending_label_style,
     "SLIDER_STYLE": _build_slider_style,
     "CIRCLE_CHECKBOX_STYLE": _build_circle_checkbox_style,
-    "ACCESSIBILITY_TITLE_STYLE": _build_accessibility_title_style,
-    "ACCESSIBILITY_DESC_STYLE": _build_accessibility_desc_style,
     "ACCESSIBILITY_SECTION_DESC_STYLE": _build_accessibility_section_desc_style,
 }
 
@@ -2224,8 +2156,11 @@ def build_bucket_toggle(
     accordion_owner: QWidget | None = None,
     accordion_scope: object | Callable[[], object] | None = None,
     large: bool = False,
+    words: str = "",
 ) -> tuple[QToolButton, QWidget, QVBoxLayout]:
     """Create one shared collapsible Settings bucket.
+
+    ``words`` stand beside its heading while it is closed and say what is in it.
 
     ``large`` is the 25%-larger feature bucket used by Guided Setup pages; the
     theme QSS keys its geometry on the ``bucketSize`` property.
@@ -2248,9 +2183,17 @@ def build_bucket_toggle(
         toggle.setIconSize(QSize(11, 11))
 
     toggle_row = QHBoxLayout()
+    toggle_row.setSpacing(16)
     toggle_row.addWidget(toggle)
-    toggle_row.addStretch()
     host_layout.addLayout(toggle_row)
+    if words:
+        said = QLabel(words)
+        said.setWordWrap(True)
+        apply_shared_label_style(said, "ADV_HELPER_LABEL_STYLE")
+        toggle_row.addWidget(said, 1)
+        toggle.set_words(said)
+        toggle.setAccessibleDescription(words)
+    toggle_row.addStretch(0)                    # what holds an open heading, whose words are gone, at its row's start
 
     from ui.widgets.bucket_tree import BUCKET_CHILD_INDENT, BucketTreeBody
     # Never make an unparented QWidget visible. On Windows that can create a
