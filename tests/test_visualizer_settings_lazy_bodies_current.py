@@ -43,7 +43,6 @@ def _install_counters(monkeypatch) -> dict[str, int]:
 def _vis_settings(mode: str = "bubble", *, enabled_modes=_MODES) -> dict:
     section = {
         "enabled": True,
-        "visualizers_enabled": True,
         "mode": mode,
         "bubble_big_bass_pulse": 0.50,
         "spectrum_drop_speed": 1.85,
@@ -512,7 +511,6 @@ def test_bubble_stream_reactivity_load_clamps_to_slider_maximum(qt_app, settings
         {
             "spotify_visualizer": {
                 "enabled": True,
-                "visualizers_enabled": True,
                 "mode": "bubble",
                 "mode_activation": build_visualizer_mode_activation(_MODES),
                 "preset_bubble": get_custom_preset_index("bubble"),

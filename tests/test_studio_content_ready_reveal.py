@@ -167,7 +167,7 @@ def settings_side(qt_app, tmp_path, monkeypatch):
     manager = SettingsManager(organization="SRPSSFocusedTests", application="StudioContentReadyReveal",
                               storage_base_dir=tmp_path / "profile")
     manager.set("widgets", {"spotify_visualizer": {
-        "enabled": True, "visualizers_enabled": True, "mode": FIRST,
+        "enabled": True, "mode": FIRST,
         "mode_activation": build_visualizer_mode_activation([FIRST, SECOND])}})
     dialog = QDialog()
     QVBoxLayout(dialog).addWidget(tab := VisualizersTab(manager))

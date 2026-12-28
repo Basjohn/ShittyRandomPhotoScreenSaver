@@ -3070,13 +3070,12 @@ class DisplayManager(QObject):
         selected = chosen if chosen is not None else self._quick_visualizer_unit
         logger.info(
             "[VIS_ROUTING] runtime_generation=%s spotify_enabled=%r "
-            "spotify_visualizers_enabled=%r spotify_position=%r spotify_monitor=%r "
+            "spotify_position=%r spotify_monitor=%r "
             "media_enabled=%r media_position=%r media_monitor=%r custom=%s "
             "effective_monitor=%r requested_screen=%s participants=%s "
             "chosen_screen=%s construct_result=%s reject_reason=%s",
             self._runtime_generation,
             section.get("enabled"),
-            section.get("visualizers_enabled"),
             section.get("position"),
             section.get("monitor"),
             media.get("enabled"),

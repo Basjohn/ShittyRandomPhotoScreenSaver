@@ -38,7 +38,7 @@ def manager(tmp_path, monkeypatch):
     manager = SettingsManager(application="visualizers_backend_modes", storage_base_dir=tmp_path)
     widgets = thaw(manager.get("widgets", {}))
     section = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
-    section.update({"enabled": True, "visualizers_enabled": True,
+    section.update({"enabled": True,
                     "mode_activation": modes.build_visualizer_mode_activation(_active_modes())})
     widgets["spotify_visualizer"] = section
     for family in ("media", "visualizers"):

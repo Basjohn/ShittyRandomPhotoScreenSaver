@@ -143,7 +143,6 @@ def test_widget_stack_predictor_reserves_spotify_visualizer_footprint_with_media
             },
             "spotify_visualizer": {
                 "enabled": True,
-                "visualizers_enabled": True,
                 "mode": "devcurve",
                 "base_height": 80,
             },
@@ -189,7 +188,6 @@ def test_widget_stack_predictor_treats_media_visualizer_as_fixed_block_for_right
         },
         "spotify_visualizer": {
             "enabled": True,
-            "visualizers_enabled": True,
             "mode": "devcurve",
             "base_height": 80,
         },

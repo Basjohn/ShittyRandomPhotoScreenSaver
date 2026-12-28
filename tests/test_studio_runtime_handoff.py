@@ -114,7 +114,7 @@ def test_runtime_studio_launch_builds_the_lazy_mode_body_before_save_camera(qt_a
                               storage_base_dir=tmp_path / "profile")
     widgets = deepcopy(manager.get("widgets", {}))
     visual = dict(widgets.get("spotify_visualizer", {}))
-    visual.update({"enabled": True, "visualizers_enabled": True, "mode": mode,
+    visual.update({"enabled": True, "mode": mode,
                    "mode_activation": build_visualizer_mode_activation([mode]),
                    f"preset_{mode}": get_custom_preset_index(mode)})
     widgets["spotify_visualizer"] = visual

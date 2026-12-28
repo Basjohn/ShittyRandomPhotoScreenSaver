@@ -119,7 +119,7 @@ def studio(qt_app, tmp_path):
     manager = SettingsManager(organization="SRPSSFocusedTests", application="WaveformStudioEditors",
                               storage_base_dir=tmp_path / "profile")
     manager.set("widgets", {"spotify_visualizer": {
-        "enabled": True, "visualizers_enabled": True, "mode": MODE,
+        "enabled": True, "mode": MODE,
         "mode_activation": build_visualizer_mode_activation([MODE]),
         f"preset_{MODE}": get_custom_preset_index(MODE)}})
     dialog = QDialog()

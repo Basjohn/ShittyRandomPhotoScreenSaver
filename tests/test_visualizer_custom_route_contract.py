@@ -105,7 +105,6 @@ def _manager(position: str) -> DisplayManager:
         },
         "spotify_visualizer": {
             "enabled": True,
-            "visualizers_enabled": True,
             "position": position,
             "monitor": "2",
         },
