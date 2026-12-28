@@ -418,6 +418,9 @@ def test_panels_say_that_they_are_panels_and_wear_the_material(qt_app, in_theme,
         monkeypatch.setattr(module, "lay_panel_relief", lambda *_a, _on=module.__name__, **_k: laid.append(_on))
     holder = QWidget()
     card, box, button = settings_about_tab._ContentCard(holder), QGroupBox("Its Title", holder), QPushButton(holder)
+    veiled = QWidget(holder)                                            # Guided Setup's whole page
+    veiled.setGeometry(230, 20, 60, 60)
+    veiled.paintEvent = lambda _event: continuous_border.paint_content_frame(veiled, veil=True)
     for panel in (card, box, button):
         panel.setGeometry(20, 20, 200, 120)
         assert not control_shadow._stands_on_glass(QLabel("A small line", panel)), type(panel)
@@ -427,7 +430,7 @@ def test_panels_say_that_they_are_panels_and_wear_the_material(qt_app, in_theme,
     control_shadow.apply_shadows_to_existing(holder)
     qt_app.processEvents()
     holder.grab()
-    assert {settings_about_tab.__name__, control_shadow.__name__} <= set(laid)
+    assert set(laid) == {settings_about_tab.__name__, control_shadow.__name__, continuous_border.__name__}
     holder.close()
     holder.deleteLater()
 
