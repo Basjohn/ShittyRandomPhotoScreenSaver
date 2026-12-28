@@ -407,10 +407,7 @@ def project_settings_composition(theme, adjustment, *, borderless=False):
         for role, color in list(colors.items()):
             if is_decorative_border_role(role):
                 colors[role] = Rgba(color.r, color.g, color.b, 0)
-    # With or without edges, the resting dots and combo knob stay visible on the resting field fill (the hover and
-    # pressed colours are the theme's own unless Borderless moved a fill).
-    _readable_steppers(colors, native, [role for role in STEPPER_FIELD_ROLES if colors.get(role) is not None],
-                       roles=RESTING_STEPPER_ROLES)
+    _readable_steppers(colors, native)
     _titlebar_buttons(colors, native)
     _words_on_glass(colors, native, theme.values["text.ring"])
     _ratio_frame(theme.colors, colors, native)
@@ -433,7 +430,6 @@ def _readable_fields(raw, colors, native):
     ink_is_light = _is_light_ink(ink)
     opposite = Rgba(0, 0, 0) if ink_is_light else Rgba(255, 255, 255)   # away from the ink: always legible
     text_roles = ("control.input.surface", "control.input.hover_surface", "control.input.focus_surface")
-    before = {role: colors.get(role) for role in BORDERLESS_FIELD_ROLES}
 
     def legibility(trial, role):
         if role not in text_roles:
@@ -475,43 +471,46 @@ def _readable_fields(raw, colors, native):
             if chosen is not None:
                 break
         colors[role] = chosen or Rgba(opposite.r, opposite.g, opposite.b, 255)
-    moved = [role for role in BORDERLESS_FIELD_ROLES if role in colors and colors[role] != before[role]]
-    if moved:
-        _readable_steppers(colors, native, moved)
 
 
-# The spin-box dots and the combo knob (one owner: the control.stepper roles) sit on the field fill; where the
-# borderless projection moved a fill they keep this least contrast (WCAG non-text) against every moved fill.
-BORDERLESS_STEPPER_ROLES = ("control.stepper.surface", "control.stepper.hover_surface",
-                            "control.stepper.pressed_surface")
-BORDERLESS_STEPPER_CONTRAST = 3.0
-STEPPER_FIELD_ROLES = ("control.input.surface",)
-RESTING_STEPPER_ROLES = ("control.stepper.surface",)
+# The spin-box dots and the combo knob, each on the fills it is drawn on: the resting one on a resting field, the one
+# pointed at and the pressed one on a field that may be pointed at or have the focus. Each keeps this contrast (WCAG's
+# for what is no text) in every theme, also a user's own; one that has it keeps the theme's colour. Where a window made very clear leaves it out of reach, the
+# resting dot goes as far as it can and the other two keep the theme's colour, which says more there than a third white.
+STEPPER_CONTRAST = 3.0
+STEPPER_FIELDS = {
+    "control.stepper.surface": ("control.input.surface",),
+    **{f"control.stepper.{state}": ("control.input.surface", "control.input.hover_surface", "control.input.focus_surface")
+       for state in ("hover_surface", "pressed_surface")}}
 
 
-def _readable_steppers(colors, native, moved, roles=None):
-    def worst(candidate, trial):
-        return min(contrast_ratio(composite_over(candidate, surface), surface)
-                   for role in moved for pole in (0, 255)
-                   for surface in (_surface(native, trial, (*_SUBSECTION, role), pole),))
-
-    for role in roles or BORDERLESS_STEPPER_ROLES:
+def _readable_steppers(colors, native):
+    for role, fields in STEPPER_FIELDS.items():
         stepper = colors.get(role)
-        if stepper is None or worst(stepper, colors) >= BORDERLESS_STEPPER_CONTRAST:
+        if stepper is None:
             continue
-        best = (worst(stepper, colors), stepper)
+        surfaces = [_surface(native, colors, (*_SUBSECTION, field), pole)
+                    for field in fields if colors.get(field) is not None for pole in (0, 255)]
+
+        def worst(candidate):
+            return min((contrast_ratio(composite_over(candidate, surface), surface) for surface in surfaces), default=99.0)
+
+        if worst(stepper) >= STEPPER_CONTRAST:
+            continue
+        best = (worst(stepper), stepper)
         for pole in (0, 255):
             for step in range(1, 101):
                 candidate = Rgba(*(round(c + (pole - c) * step / 100.0) for c in (stepper.r, stepper.g, stepper.b)),
                                  stepper.a)
-                ratio = worst(candidate, colors)
+                ratio = worst(candidate)
                 if ratio > best[0]:
                     best = (ratio, candidate)
-                if ratio >= BORDERLESS_STEPPER_CONTRAST:
+                if ratio >= STEPPER_CONTRAST:
                     break
-            if best[0] >= BORDERLESS_STEPPER_CONTRAST:
+            if best[0] >= STEPPER_CONTRAST:
                 break
-        colors[role] = best[1]
+        if best[0] >= STEPPER_CONTRAST or role == "control.stepper.surface":
+            colors[role] = best[1]
 
 
 def _semantic_inks(raw, colors, native):

@@ -125,15 +125,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       keeps its text size; the places kept for Show On Hover, the glide and Edit's offsets follow. Two overlays never
       reach it below 72. The measuring test lies in `.artifacts/handover/large_overlay_text/`. Owner: the next UX
       builder.
-- [ ] <a id="chosen-over-grey"></a>**On clear glass there is one grey desktop over which the chosen page melts into the
-      others.** Their fill lets the desktop through, so somewhere between white and black it has the chosen one's own
-      lightness: in Ghost 0.01 apart in Oklab over a middle grey, where white, black and blue give 0.1. The bolder
-      name is all that is left there, and no value of one colour mends it. Cure: a mark that is not a fill, such as
-      the dot the segmented choices have after their name. Owner: the lead decides whether the sidebar gets one.
-- [ ] **A user's own theme can still hide its dots under the pointer and with the focus.** The shipped ones are held at
-      3:1 by `choice_faults`; the projection does it for the resting dot alone (`RESTING_STEPPER_ROLES`,
-      `ui/settings_surface_composition.py`). Cure: let `_readable_steppers` hold the other two as well, on the fields'
-      three fills. Owner: the next theme round.
 - [ ] **The Media bar's surface choice has no default of its own.**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older

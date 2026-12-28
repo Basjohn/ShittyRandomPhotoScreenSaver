@@ -139,9 +139,6 @@ def _light_on_clear_glass(shipped):
     (_chosen_like_the_rest("navigation.tab.selected_surface", "navigation.tab.surface"), "navigation.tab.selected_surface is"),
     (_chosen_like_the_rest("navigation.subtab.selected_surface", "navigation.subtab.surface"),
      "navigation.subtab.selected_surface is"),
-    (_chosen_like_the_rest("control.stepper.hover_surface", "control.input.surface"), "control.stepper.hover_surface is"),
-    (_chosen_like_the_rest("control.stepper.pressed_surface", "control.input.focus_surface"),
-     "control.stepper.pressed_surface is"),
     (_two_materials, "one material"), (_light_on_clear_glass, "tinted material"),
 ])
 def test_a_theme_that_is_not_fit_is_refused_and_nothing_is_written(shipped, tmp_path, capsys, damage, says):

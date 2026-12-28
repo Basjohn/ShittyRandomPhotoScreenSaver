@@ -30,10 +30,9 @@ from tools.theme_legibility import settings_material_base, theme_legibility  # n
 from ui.appearance_catalog import SHIPPED_ID_PREFIX, appearance_filename, plain_name, shipped_appearance_id  # noqa: E402
 from ui.appearance_projection import project_appearance  # noqa: E402
 from ui.appearance_theme import AppearanceTheme, ThemeFileError, load_appearance_file, save_appearance_file  # noqa: E402
-from ui.settings_surface_composition import FIELD_STACKS, SETTINGS_SHADOW_STACKS  # noqa: E402
+from ui.settings_surface_composition import SETTINGS_SHADOW_STACKS  # noqa: E402
 from ui.settings_theme_spec import Rgba, SettingsThemeSpec, material_tag, strip_material_tag  # noqa: E402
-from ui.theme_semantics import (  # noqa: E402
-    composite_over, contrast_ratio, relative_luminance, settings_theme_is_light)
+from ui.theme_semantics import composite_over, relative_luminance, settings_theme_is_light  # noqa: E402
 
 STYLE_TAG = re.compile(r"\S \[(Single|Two-Tone|Three-Tone|Complex)\]$")
 #: Windows whose material decides what their text is read against, whatever the desktop shows.
@@ -65,10 +64,6 @@ _CHOICES = (("navigation.tab.selected_surface", "navigation.tab.surface", ("wind
 #: chosen page must also carry its words at 4.5:1 over all three, which leaves the hardest themes a little over this.
 CHOICE_STEP = 0.08
 _CHOICE_DESKTOPS = {"white": Rgba(255, 255, 255, 255), "black": Rgba(0, 0, 0, 255), "blue": Rgba(40, 110, 200, 255)}
-#: The dots of a field that is pointed at, has the focus or is pressed, on every fill it has then: WCAG's least for things
-#: that are not text, which the resting dot has by ``_readable_steppers``.
-DOT_CONTRAST = 3.0
-_FIELD_FILLS = ("control.input.surface", "control.input.hover_surface", "control.input.focus_surface")
 
 
 class ShipRefusal(ValueError):
@@ -152,20 +147,13 @@ def choice_step(window: SettingsThemeSpec, chosen: str, other: str, stack: tuple
 
 
 def choice_faults(window: SettingsThemeSpec) -> list[str]:
-    """What is chosen, pointed at or has the focus, and can hardly be told from what is not."""
+    """What is chosen and can hardly be told from what is not."""
     faults = []
     for chosen, other, stack in _CHOICES:
         for name, desktop in _CHOICE_DESKTOPS.items():
             step = choice_step(window, chosen, other, stack, desktop)
             if step < CHOICE_STEP:
                 faults.append(f"{chosen} is {step:.3f} from {other} over a {name} desktop, and {CHOICE_STEP} is the least")
-    for state in ("hover_surface", "pressed_surface"):
-        dot = window.color(f"control.stepper.{state}")
-        fields = [_surface(window, (*stack[:-1], fill), desktop) for stack in FIELD_STACKS for fill in _FIELD_FILLS
-                  for desktop in _CHOICE_DESKTOPS.values()]
-        seen = min(contrast_ratio(composite_over(dot, field), field) for field in fields)
-        if seen < DOT_CONTRAST:
-            faults.append(f"control.stepper.{state} is {seen:.2f}:1 on its field, and {DOT_CONTRAST:.0f}:1 is the least")
     return faults
 
 

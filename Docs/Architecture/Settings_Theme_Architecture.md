@@ -95,10 +95,11 @@ the change accepted. Preserve the existing capture/display holds.
 by about 0.1 (light themes) to 0.14 and more in Oklab, in the theme's own hue, and the chosen row of an open list is the
 row its menus use; text on them keeps 4.5:1. Clear glass takes much of that away again, so the shipped themes are judged
 over a white, a black and a coloured desktop, where 0.08 is the least (`choice_faults` in `tools/ship_theme.py`; a
-user's own theme is not checked). The tabs of the window that picks the wallpaper pools are the same pills
-(`navigation.subtab.*`): no control may show what is chosen in the colour of what is pointed at. The dots of spin boxes
-and drop-downs hold 3:1 pointed at, focused and pressed, on every fill their field has then; at rest the projection
-holds it (`_readable_steppers`).
+user's own theme is not checked). Somewhere between white and black lies a grey over which a clear fill has its
+neighbours' lightness; there the bolder name says it, and the sidebar gets no mark for that (lead, 28 Dec). The tabs of
+the window that picks the wallpaper pools are the same pills (`navigation.subtab.*`): no control may show what is chosen
+in the colour of what is pointed at. The dots of spin boxes and drop-downs hold 3:1 at rest, pointed at and pressed, on
+every fill their field has then, in a user's own theme too: the projection sees to it (`_readable_steppers`).
 
 **Where the keyboard stands** (`ui/widgets/keyboard_focus.py`). The push buttons of a page, of the sidebar and of a
 popup get the edge the window's buttons have, inside their own border, as one overlay for each window that goes with the
