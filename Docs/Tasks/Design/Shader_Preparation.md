@@ -3,7 +3,7 @@
 ## Summary
 
 Built and in main: how it works and what holds is [the contract](../../Architecture/Shader_Preparation.md). Open are the
-app's own list, which the lead makes before the next public release, four proofs and the look. The operator's wish it
+app's own list, which the lead makes before the next public release, three proofs and the look. The operator's wish it
 answers is in [QoL](../QoL.md).
 
 ## Index
