@@ -275,6 +275,30 @@ inline uint32_t checksum(const std::vector<uint8_t> &bytes, uint64_t from, uint6
     return sum;
 }
 
+// Which of the file's bands lie in band k of the filterbank, by the standard's tables for 20 and 34 of them.
+inline std::vector<int> placesIn(int k, int bands)
+{
+    if (bands == 10) {
+        std::vector<int> halves;
+        for (const int b : placesIn(k, 20))
+            halves.push_back(b / 2);
+        return halves;
+    }
+    static const std::vector<std::vector<int>> kLow20 { { 0, 1, 2, 3 }, { 4, 5 }, { 6, 7 } },
+        kLow34 { { 0, 1, 2, 3, 4, 5 }, { 6, 7, 8, 9 }, { 10, 11 }, { 12, 13 }, { 14, 15 } };
+    static const std::vector<int> kWide20 { 1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 12, 29 }, kWide34 { 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 23 };
+    const auto &low = bands == 34 ? kLow34 : kLow20;
+    if (size_t(k) < low.size())
+        return low[size_t(k)];
+    int b = low.back().back() + 1, end = int(low.size());
+    for (const int wide : bands == 34 ? kWide34 : kWide20) {
+        if (k < (end += wide))
+            break;
+        ++b;
+    }
+    return { b };
+}
+
 struct UpperTools {
     bool changing = false; // another header now and then
     int smoothingMode = -1, interpolFreq = -1, coupling = -1; // -1: as it is drawn
@@ -287,7 +311,10 @@ struct UpperTools {
     bool usual = false;
     bool rare = false;    // the header comes with the first packet and never again
     int second = INT_MAX; // from this packet on each one can make two channels of one: HE-AAC v2
-    bool alike = false;   // its two sides differ in nothing but how loud they are
+    // Two sides as every decoder must play them, or -1: they differ in nothing but how loud they are, a level that changes does so from
+    // one slot to the next, and the file's bands inside one of the filterbank have one level; if there are 34, all inside its lowest six,
+    // because the format cuts the lowest five into pieces that reach over into the next one. The number is that of the bands' division.
+    int sudden = -1;
 };
 
 class UpperDrawer {
@@ -396,12 +423,12 @@ private:
         const bool told = !placesTold_ || (!tools_.rare && below(5) == 0);
         out.put(told, 1);
         if (told) {
-            const int iid = below(8) ? below(6) : -1, icc = below(4) ? below(6) : -1;
+            const int iid = tools_.sudden >= 0 ? tools_.sudden : below(8) ? below(6) : -1, icc = tools_.sudden >= 0 ? iid : below(4) ? below(6) : -1;
             if (iid != iidMode_)
                 iidBefore_.clear();
             if (icc != iccMode_)
                 iccBefore_.clear();
-            iidMode_ = iid, iccMode_ = icc, placesMore_ = !tools_.alike && below(3) == 0, placesTold_ = true;
+            iidMode_ = iid, iccMode_ = icc, placesMore_ = tools_.sudden < 0 && below(3) == 0, placesTold_ = true;
             for (const int mode : { iid, icc }) {
                 out.put(mode >= 0, 1);
                 if (mode >= 0)
@@ -409,8 +436,35 @@ private:
             }
             out.put(placesMore_, 1);
         }
-        const bool free = below(2) != 0;
-        const int code = below(4), envelopes = free ? code + 1 : (1 << code) / 2;
+        bool free = below(2) != 0;
+        int code = below(4);
+        std::vector<std::vector<int>> wanted; // the levels, where they are not drawn one by one
+        if (tools_.sudden >= 0) {
+            const auto drawn = [&] {
+                const int bands = kBands[iidMode_ % 3], most = kPlaceMost[iidMode_ >= 3];
+                std::vector<int> levels;
+                levels.resize(size_t(bands));
+                for (int k = 0; k < 64; ++k) {
+                    const int level = below(2 * most + 1) - most;
+                    for (const int b : placesIn(k, bands))
+                        levels[size_t(b)] = bands == 34 && k > 0 && k < 6 ? levels[0] : level;
+                }
+                return levels;
+            };
+            if (iidBefore_.empty()) {
+                free = true, code = 0, now.borders = { 1 }, wanted = { drawn() };
+            } else if (free) {
+                code = code < 2 ? 1 : 3;
+                const int first = 1 + below(28), second = first + 2 + below(30 - first);
+                const std::vector<int> levels = drawn();
+                now.borders = { first, first + 1 }, wanted = { iidBefore_, levels };
+                if (code == 3)
+                    now.borders.insert(now.borders.end(), { second, second + 1 }), wanted.insert(wanted.end(), { levels, drawn() });
+            } else {
+                wanted.assign(4, iidBefore_);
+            }
+        }
+        const int envelopes = free ? code + 1 : (1 << code) / 2;
         out.put(free, 1), out.put(uint64_t(code), 2);
         while (int(now.borders.size()) < envelopes) {
             const int border = free ? 1 + below(32) : 32 * (int(now.borders.size()) + 1) / envelopes;
@@ -420,13 +474,13 @@ private:
         std::sort(now.borders.begin(), now.borders.end());
         for (size_t e = 0; free && e < now.borders.size(); ++e)
             out.put(uint64_t(now.borders[e] - 1), 5);
-        const auto put = [&](std::vector<int> &before, int bands, int least, int most, bool same, const SbrFork *const (&books)[2]) {
+        const auto put = [&](std::vector<int> &before, int bands, int least, int most, const std::vector<int> &is, const SbrFork *const (&books)[2]) {
             const bool inTime = !before.empty() && below(2);
             out.put(inTime, 1);
             std::vector<int> values;
             for (int b = 0; b < bands; ++b) {
                 const int beside = b ? values.back() : 0;
-                values.push_back(same ? 0 : below(3) ? std::clamp(beside + below(5) - 2, least, most) : least + below(most - least + 1));
+                values.push_back(!is.empty() ? is[size_t(b)] : below(3) ? std::clamp(beside + below(5) - 2, least, most) : least + below(most - least + 1));
                 std::string way;
                 find(books[inTime], 0, values.back() - (inTime ? before[size_t(b)] : beside) + (least ? 2 * most : most), way);
                 for (const char bit : way)
@@ -437,10 +491,11 @@ private:
         if (iidMode_ >= 0) {
             now.bands = kBands[iidMode_ % 3], now.most = kPlaceMost[iidMode_ >= 3];
             for (int e = 0; e < envelopes; ++e)
-                put(iidBefore_, now.bands, -now.most, now.most, false, kPlaceBooks[iidMode_ >= 3]), now.iid.push_back(iidBefore_);
+                put(iidBefore_, now.bands, -now.most, now.most, wanted.empty() ? std::vector<int>() : wanted[size_t(e)], kPlaceBooks[iidMode_ >= 3]),
+                    now.iid.push_back(iidBefore_);
         }
         for (int e = 0; iccMode_ >= 0 && e < envelopes; ++e)
-            put(iccBefore_, kBands[iccMode_ % 3], 0, 7, tools_.alike, kLikenessBooks);
+            put(iccBefore_, kBands[iccMode_ % 3], 0, 7, std::vector<int>(tools_.sudden < 0 ? 0 : 34), kLikenessBooks);
         if (placesMore_) {
             const int bytes = below(24);
             out.put(uint64_t(std::min(bytes, 15)), 4);
@@ -948,30 +1003,6 @@ inline std::vector<double> raised(const std::vector<double> &core, const std::ve
 }
 
 // ---- Two sides ----
-
-// Which of the file's bands lie in band k of the filterbank, by the standard's tables for 20 and 34 of them.
-inline std::vector<int> placesIn(int k, int bands)
-{
-    if (bands == 10) {
-        std::vector<int> halves;
-        for (const int b : placesIn(k, 20))
-            halves.push_back(b / 2);
-        return halves;
-    }
-    static const std::vector<std::vector<int>> kLow20 { { 0, 1, 2, 3 }, { 4, 5 }, { 6, 7 } },
-        kLow34 { { 0, 1, 2, 3, 4, 5 }, { 6, 7, 8, 9 }, { 10, 11 }, { 12, 13 }, { 14, 15 } };
-    static const std::vector<int> kWide20 { 1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 12, 29 }, kWide34 { 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 23 };
-    const auto &low = bands == 34 ? kLow34 : kLow20;
-    if (size_t(k) < low.size())
-        return low[size_t(k)];
-    int b = low.back().back() + 1, end = int(low.size());
-    for (const int wide : bands == 34 ? kWide34 : kWide20) {
-        if (k < (end += wide))
-            break;
-        ++b;
-    }
-    return { b };
-}
 
 // What a judge must notice: the sides changed for each other, every band's place in the next one, the levels a step further to the left,
 // and those of the packet before.

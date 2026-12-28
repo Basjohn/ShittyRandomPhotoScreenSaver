@@ -1084,8 +1084,9 @@ TEST(he_aac_a_rounding_is_felt_where_it_arises)
 }
 
 // Songs for FFmpeg to judge (judge_drawn.py), each packed as a file, and beside it, eight times over, how far the formulas are from
-// themselves when they are rounded as FFmpeg rounds. Every fifth one says that its upper half does not double the rate. Beside the
-// first one lie two sounds that the judge must refuse.
+// themselves when they are rounded as FFmpeg rounds. Every fifth one says that its upper half does not double the rate. Behind them come
+// 18 of HE-AAC v2, in which nothing is told that we would play in another way than the format has it. Beside the first song of each kind
+// lie sounds that the judge must refuse.
 int test::draw(const std::string &folder, int count)
 {
     const auto write = [&](const std::string &name, const void *data, size_t bytes) {
@@ -1099,17 +1100,21 @@ int test::draw(const std::string &folder, int count)
         write(name + ".raw", raw.data(), raw.size() * sizeof(float));
     };
     std::string all;
-    for (int number = 0; number < count; ++number) {
+    for (int number = 0; number < count + 18; ++number) {
         const std::string name = "drawn_" + std::to_string(number);
+        const int sudden = number < count ? -1 : (number - count) % 6;
         const auto rate = uint32_t(kRates[number % 9]);
         const bool halved = number % 5 == 4;
-        WholeSong song(rate, kArrangements[size_t(number % 2)], 40, uint64_t(1000 + number), { .changing = number % 3 == 2, .usual = true });
+        WholeSong song(rate, kArrangements[sudden < 0 ? size_t(number % 2) : 0], 40, uint64_t(1000 + number),
+                       { .changing = number % 3 == 2, .usual = true, .second = sudden < 0 ? INT_MAX : 0, .sudden = sudden });
         if (halved)
             described(song, Tells::InFront, true);
         const Bytes file = halved ? song.lower.mp4() : adts(song.lower);
         write(name + (halved ? ".m4a" : ".aac"), file.data(), file.size());
 
         const auto formulas = [&](const std::vector<std::vector<double>> &cores, Random *rounding) {
+            if (sudden >= 0)
+                return placed(raisedBands(cores[0], song.uppers[0], 0, 0, rounding), song.uppers[0], halved);
             std::vector<std::vector<double>> sound(cores.size());
             for (size_t part = 0; part < song.uppers.size(); ++part)
                 for (size_t c = 0; c < song.arrangement.parts[part].channels.size(); ++c) {
@@ -1134,9 +1139,17 @@ int test::draw(const std::string &folder, int count)
                 one.sides[0].EOrig[0][0] *= one.sides[0].ampRes ? 2 : std::sqrt(2.0);
             writeSound("level_one_higher", { raised(song.cores[0], song.uppers[0], 0, false) });
         }
+        std::string spoiled = number == 0 ? "\"noise_one_later\", \"level_one_higher\"" : "";
+        for (const auto &[fault, what] : { std::pair { Misplaced::Swapped, "sides_swapped" }, { Misplaced::Band, "places_one_band_later" },
+                                           { Misplaced::Step, "places_one_step_to_the_left" }, { Misplaced::Late, "places_of_the_packet_before" } })
+            if (number == count) {
+                writeSound(what, placed(raisedBands(song.cores[0], song.uppers[0], 0), song.uppers[0], halved, fault));
+                spoiled += (spoiled.empty() ? "\"" : ", \"") + std::string(what) + "\"";
+            }
         all += (all.empty() ? "" : ", ") + ("\"" + name) + (halved ? ".m4a" : ".aac") + "\": {\"rate\": " + std::to_string(halved ? rate / 2 : rate)
-            + ", \"channels\": " + std::to_string(song.cores.size()) + ", \"packet\": " + (halved ? "1024" : "2048")
-            + (number == 0 ? ", \"spoiled\": [\"noise_one_later\", \"level_one_higher\"]}" : "}");
+            + ", \"channels\": " + std::to_string(exact.size()) + ", \"packet\": " + (halved ? "1024" : "2048")
+            + (sudden < 0 ? "" : ", \"not_played\": \"width\"")
+            + (spoiled.empty() ? "}" : ", \"spoiled\": [" + spoiled + "]}");
     }
     std::printf("{%s}\n", all.c_str());
     return 0;

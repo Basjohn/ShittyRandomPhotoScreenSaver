@@ -203,7 +203,7 @@ def odd(program: Path, file: judge_files.File, scratch: Path, spoiled: dict[str,
 
 def drawn(program: Path, file: judge_files.File, scratch: Path, spoiled: dict[str, list[str]]) -> dict:
     """A song that the core's test program has drawn: its sound must be FFmpeg's."""
-    unpacked = ours(program, file.path, scratch, 0, False)
+    unpacked = ours(program, file.path, scratch, 0, False, not_played=file.not_played)
     mine, channels = unpacked.data.astype(np.float64), unpacked.data.shape[1]
     other = theirs(file.path)
     rounded, *bad = (np.fromfile(path, "<f4").astype(np.float64).reshape(-1, channels) for path in file.references)
@@ -218,7 +218,7 @@ def drawn(program: Path, file: judge_files.File, scratch: Path, spoiled: dict[st
         return {"encoder": file.encoder, "wrong": [*wrong, f"{mine.shape} frames and channels, FFmpeg {data.shape}"]}
     figures = judge_drawn.judged(mine, data, rounded, file.packet, {**dict(zip(names, bad)), **no_numbers(mine)} if bad else {})
     if bad:
-        spoiled["drawn"] = [name for name, one in figures["refused"].items() if not one["missed"]]
+        spoiled.setdefault("drawn", []).extend(name for name, one in figures["refused"].items() if not one["missed"])
     for path in file.references:
         path.unlink()
     return {"encoder": file.encoder, "rate": file.rate, "channels": channels, "frames": len(mine),
