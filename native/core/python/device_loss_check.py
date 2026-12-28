@@ -331,7 +331,7 @@ def round_losses(core, engine, app, api: str, folder: Path, photo_paths, *, swap
     scene = None
     try:
         scene = fsc.Scene(core, engine, host, 1.0)
-        values = fsc._values("crossfade", {}, images, fsc.CARD, {}, "crossfade")
+        values = fsc._values("crossfade", {}, images, fsc.CARD, "crossfade")
         _core, settings, record = fsc.split_values("crossfade", values[PROGRESS])
         # The program first: a frame of the item with pictures and no program records the driver's error "the mode has
         # no program", which would then stand for every later reading of the driver's error.
