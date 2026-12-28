@@ -3,21 +3,21 @@ the pointer.
 
 The strokes are drawn, not written: a font sets "−", "□" and "×" each at its own height, so none stood in the middle.
 The box is drawn too, on whole device pixels: a style sheet's began on half a pixel at 150 % and bled past its corners.
-It is filled with the theme's own title bar colours and wears the relief of the theme's material (``RELIEF``), over the
+It is filled with the theme's own title bar colours and wears the relief of the theme's material (``material_relief``), over the
 window's blurred glass. Where the glass is too clear for the strokes a tight shadow lies around them
 (``titlebar.button.halo``)."""
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
 from functools import lru_cache
 
 from PySide6.QtCore import QPoint, QRectF, Qt
-from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QTransform
+from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QTransform
 from PySide6.QtWidgets import QPushButton, QWidget
 
 from core.settings.surface_borders import settings_corner_radius
 from ui.settings_theme_runtime import get_active_settings_theme
+from ui.widgets.material_relief import BUTTON_RELIEF, lay_relief
 
 _NAMES = {"minimize": "Minimise", "maximize": "Maximise", "close": "Close"}
 _GLYPH = 10.0                   # its side, and the strokes' width, in logical pixels
@@ -27,76 +27,21 @@ _FOCUS, _FOCUS_INSET = 2.0, 3.0      # the edge of keyboard focus: far enough in
 HALO_RINGS = ((3.4, .07), (2.6, .10), (1.8, .14), (1.1, .18), (.5, .20))
 
 
-@dataclass(frozen=True, slots=True)
-class Relief:
-    """What a material lays over a small box's fill: the parts of the cards' own recipe (``MaterialSurface.qml``), as
-    strong as 40 by 30 pixels need to show them."""
-    edge: float                 # light along the edge that faces up, shade along the one that faces down
-    sheen: float = 0.0          # light falling across from the upper left
-    haze: float = 0.0           # toward white
-    smoke: float = 0.0          # toward black
-    grain: float = 0.0
-
-
-RELIEF = {
-    "glass": Relief(edge=.46, sheen=.24),
-    "acrylic": Relief(edge=.24, sheen=.08, grain=.075),
-    "frosted": Relief(edge=.30, haze=.12, grain=.065),
-    "mica": Relief(edge=.18, sheen=.04),
-    "smoked": Relief(edge=.22, sheen=.07, smoke=.16, grain=.035),
-    "off": Relief(edge=.12),
-}
-
-
-@lru_cache(maxsize=1)
-def _grain() -> QImage:
-    """One still tile of light and dark specks, a device pixel each."""
-    side, tile = 64, QImage(64, 64, QImage.Format.Format_ARGB32)
-    for y in range(side):
-        for x in range(side):
-            speck = (x * 0x9E3779B9 ^ (y * 0x85EBCA6B + 0x27D4EB2F)) & 0xFFFFFFFF
-            speck = ((speck ^ speck >> 16) * 0x7FEB352D) & 0xFFFFFFFF
-            speck = (((speck ^ speck >> 15) * 0x846CA68B) & 0xFFFFFFFF) >> 24
-            tile.setPixelColor(x, y, QColor(255, 255, 255, 2 * speck - 255) if speck > 127
-                               else QColor(0, 0, 0, 255 - 2 * speck))
-    return tile
-
-
 @lru_cache(maxsize=48)
 def material_box(width: int, height: int, radius: float, fill: tuple[int, int, int, int], mode: str,
                  pressed: bool) -> QImage:
-    """The box in device pixels. Pressed, its light comes from below, as from a surface pushed in."""
-    relief = RELIEF.get(mode, RELIEF["off"])
+    """The box in device pixels."""
     image = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
     image.fill(0)
-    body = QPainterPath()
-    body.addRoundedRect(QRectF(0, 0, width, height), radius, radius)
+    whole, body = QRectF(image.rect()), QPainterPath()
+    body.addRoundedRect(whole, radius, radius)
     painter = QPainter(image)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.fillPath(body, QColor(*fill))
-    # Everything after lies on the box only, as strong as the box itself covers.
+    # The relief lies on the box only, as strong as the box itself covers.
     painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceAtop)
-    whole = QRectF(image.rect())
-    painter.fillRect(whole, QColor(0, 0, 0, round(255 * relief.smoke)))
-    painter.fillRect(whole, QColor(255, 255, 255, round(255 * relief.haze)))
-    if relief.sheen:
-        light = QLinearGradient(0, height if pressed else 0, width * .7, 0 if pressed else height)
-        light.setColorAt(0, QColor(255, 255, 255, round(255 * relief.sheen)))
-        light.setColorAt(.75, QColor(255, 255, 255, 0))
-        painter.fillRect(whole, light)
-    if relief.grain:
-        painter.setOpacity(relief.grain)
-        painter.fillRect(whole, QBrush(_grain()))
-        painter.setOpacity(1.0)
-    lit = QLinearGradient(0, height if pressed else 0, 0, 0 if pressed else height)
-    lit.setColorAt(0, QColor(255, 255, 255, round(255 * relief.edge)))
-    lit.setColorAt(.65, QColor(255, 255, 255, 0))
-    lit.setColorAt(.6501, QColor(0, 0, 0, 0))
-    lit.setColorAt(1, QColor(0, 0, 0, round(255 * relief.edge * .55)))
-    rim, line = QPainterPath(body), max(1.0, round(height / 30))
-    inner = QPainterPath()
-    inner.addRoundedRect(whole.adjusted(line, line, -line, -line), max(0.0, radius - line), max(0.0, radius - line))
-    painter.fillPath(rim.subtracted(inner), lit)
+    lay_relief(painter, whole, radius, BUTTON_RELIEF.get(mode, BUTTON_RELIEF["off"]), line=max(1.0, round(height / 30)),
+               pressed=pressed)
     painter.end()
     return image
 
@@ -206,4 +151,4 @@ class WindowButton(QPushButton):
         painter.end()
 
 
-__all__ = ["RELIEF", "Relief", "WindowButton", "fill_role", "material_box", "paint_window_button"]
+__all__ = ["WindowButton", "fill_role", "material_box", "paint_window_button"]

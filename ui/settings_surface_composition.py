@@ -455,6 +455,77 @@ def _readable_steppers(colors, native, moved, roles=None):
         colors[role] = best[1]
 
 
+def _semantic_inks(raw, colors, native):
+    locations = defaultdict(list)
+    for role, stack, large in SETTINGS_TEXT_STACKS:
+        if role not in raw or any(layer not in raw for layer in stack):
+            continue
+        # These actual shared styles render faint 10–11px runs; reserve only
+        # the ink headroom needed by native core-glyph antialiasing evidence.
+        minimum = 4.8 if role in ("text.tertiary", "text.helper") else 3.0 if large else 4.5
+        for pole in (0, 255):
+            locations[role].append((_surface(native, colors, stack, pole), minimum))
+    for role, surfaces in locations.items():
+        colors[role] = _correct_ink(raw[role], surfaces)
+
+
+# The small, quiet words of Settings stand on its panels (group boxes, the pages' sections). Clear glass lets a bright
+# desktop through them until the words are gone. There the panels cover more, by the least that keeps the words at this
+# contrast (WCAG's for large text and shapes) over any desktop, and the page around them stays clear (operator, 28 Dec).
+# A panel stays see-through: past this density of everything under the words it gets darker instead of denser.
+PANEL_WORDS_FLOOR = 3.0
+PANEL_MOST_DENSITY = .70
+PANEL_ROLES = (("panel.group.surface", _GROUP), ("panel.subsection.surface", _SUBSECTION))
+#: How much of the material's relief a panel wears (alpha), and what Guided Setup lays under the words on its page.
+PANEL_RELIEF_ROLE, CONTENT_VEIL_ROLE = "@panel.relief", "@content.veil"
+
+
+def _least_cover(native, colors, stack, fill, ink):
+    """``fill`` as the top of ``stack``, with the least alpha at which ``ink`` holds the floor over any desktop."""
+    trial = dict(colors)
+
+    def held(candidate):
+        trial[stack[-1]] = candidate
+        return min(contrast_ratio(composite_over(ink, surface), surface)
+                   for surface in (_surface(native, trial, stack, desktop) for desktop in (0, 255))) >= PANEL_WORDS_FLOOR
+
+    under = _density(native, colors, stack[:-1])
+    most = max(fill.a, round(255 * (1 - (1 - PANEL_MOST_DENSITY) / (1 - under)))) if under < PANEL_MOST_DENSITY else fill.a
+    away = 0 if _is_light_ink(ink) else 255
+    for step in range(0, 101, 4):
+        tone = [round(channel + (away - channel) * step / 100) for channel in fill.as_tuple()[:3]]
+        if held(Rgba(*tone, most)):
+            break
+    low, high = fill.a, most
+    while low < high:
+        middle = (low + high) // 2
+        low, high = (low, middle) if held(Rgba(*tone, middle)) else (middle + 1, high)
+    return Rgba(*tone, low)
+
+
+def _cover_panels(raw, colors, native, adjustment) -> bool:
+    ink = colors["text.secondary"]
+    pole = 0 if _is_light_ink(colors["panel.group.text"]) else 255
+    colors[PANEL_RELIEF_ROLE], colors[CONTENT_VEIL_ROLE] = Rgba(255, 255, 255, 0), Rgba(pole, pole, pole, 51)
+    # Somebody who asks for clearer glass (Opacity below zero) gets it: the cover gives way in step.
+    share, covered = min(1.0, 1.0 + adjustment), False
+    for role, stack in PANEL_ROLES:
+        if role not in raw or colors[role].a == 0:
+            continue
+        before = colors[role]
+        after = _least_cover(native, colors, stack, before, ink)
+        if after != before:
+            covered = True
+            colors[role] = Rgba(*(round(b + (a - b) * share) for a, b in zip(after.as_tuple(), before.as_tuple())))
+    if covered:
+        colors[PANEL_RELIEF_ROLE] = Rgba(255, 255, 255, 255)
+        panel = colors["panel.group.surface"]
+        page = {**colors, CONTENT_VEIL_ROLE: panel}
+        veil = _least_cover(native, page, (*_CONTENT, CONTENT_VEIL_ROLE), Rgba(panel.r, panel.g, panel.b, 51), ink)
+        colors[CONTENT_VEIL_ROLE] = Rgba(veil.r, veil.g, veil.b, round(51 + (veil.a - 51) * share))
+    return covered
+
+
 def _project_composition(theme, adjustment):
     raw = theme.colors
     native_raw = theme.backdrop.native_tint()
@@ -494,17 +565,9 @@ def _project_composition(theme, adjustment):
         parent_density = _density(native, colors, parents)
         alpha = 0.0 if parent_density >= 1.0 else (target - parent_density) / (1.0 - parent_density)
         colors[role] = Rgba(color.r, color.g, color.b, round(255 * max(0.0, min(1.0, alpha))))
-    locations = defaultdict(list)
-    for role, stack, large in SETTINGS_TEXT_STACKS:
-        if role not in raw or any(layer not in raw for layer in stack):
-            continue
-        # These actual shared styles render faint 10–11px runs; reserve only
-        # the ink headroom needed by native core-glyph antialiasing evidence.
-        minimum = 4.8 if role in ("text.tertiary", "text.helper") else 3.0 if large else 4.5
-        for pole in (0, 255):
-            locations[role].append((_surface(native, colors, stack, pole), minimum))
-    for role, surfaces in locations.items():
-        colors[role] = _correct_ink(raw[role], surfaces)
+    _semantic_inks(raw, colors, native)
+    if _cover_panels(raw, colors, native, adjustment):
+        _semantic_inks(raw, colors, native)
     if DISABLED_ACTION_TEXT_ROLE in raw and all(layer in raw for stack in DISABLED_ACTION_TEXT_STACKS
                                                  for layer in stack):
         colors[DISABLED_ACTION_TEXT_ROLE] = _correct_ink(
