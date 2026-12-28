@@ -20,6 +20,7 @@ from core.ribbon_geometry import BOW_STATIONS, CLOTH_STATIONS, MAX_PATH_SAMPLES
 from core.waveform_ribbon_dynamics import PULSE_GRID
 from rendering.gl_programs.conventions import SRPSS_TARGET_CLIP_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_VERTEX_GLSL
 from rendering.gl_programs.mist import MIST_GLSL
+from rendering.gl_programs.portable import AsWritten, portable_program
 from rendering.gl_programs.scene3d import SCENE_EMISSION_OUTPUT_GLSL, SCENE_OIT_GLSL
 from rendering.gl_programs.light_view_glsl import LIGHT_THROUGH_GLSL, LIGHT_VIEW_GLSL
 from core.waveform_ribbon_view import AXIAL_ACROSS, AXIAL_RATIO, AXIAL_REST, AXIAL_REST_PACKET
@@ -577,7 +578,9 @@ for _old, _new, _count in ((_CAMERA_POSITION, _SHADOW_POSITION, 2),
 # and leaves the surface along a smooth curve (offset zero and flat at the attachment, growing with distance along
 # it and with the knot's age), wobbles gently, tapers to a free tip and carries droplet beads. Every term is a smooth
 # function of (stray coordinate, knot age), so no setting can kink one. The knot's sparkle gates how many live.
-RIBBON_STRAY_VERTEX = ("#version 460 core\n" + SRPSS_TARGET_CLIP_VERTEX_GLSL + _RIBBON_SURFACE_GLSL + """
+# One strand as it is written; the product draws them in cohorts, whose text is made from this one.
+FREE_STRAND = AsWritten()
+FREE_STRAND["vertex"] = ("#version 460 core\n" + SRPSS_TARGET_CLIP_VERTEX_GLSL + _RIBBON_SURFACE_GLSL + """
 uniform int uVertexBase;  // the draw's first vertex (N5.4)
 struct Ribbon { vec4 meta; vec4 extra; vec4 colourA; vec4 colourB; Knot knots[MAX_KNOTS]; };
 layout(std430, binding=0) readonly buffer Paths { Ribbon paths[]; };
@@ -705,7 +708,7 @@ float strandLifeCoverage(float remaining,float along) {
     return pow(clamp(remaining,0.0,1.0),1.0+2.0*clamp(along,0.0,1.0));
 }
 """
-RIBBON_COHORT_STRAY_VERTEX = RIBBON_STRAY_VERTEX.replace(
+RIBBON_COHORT_STRAY_VERTEX = FREE_STRAND["vertex"].replace(
     'uniform float uStrayAdmission;',
     'uniform float uStrayAdmission;\nuniform float uStrayBirthNow;\nuniform vec2 uStrayPulse;\n'
     'struct StrandBirth { vec4 timing; vec4 shape; vec4 finish; vec4 life; };\n'
@@ -738,7 +741,7 @@ RIBBON_COHORT_STRAY_VERTEX = RIBBON_STRAY_VERTEX.replace(
 ).replace('uStrayLook.x','cohortLook.x'
 ).replace('uStrayLook.y*k.side.w','cohortLook.y*(0.8+0.4*max(k.side.w,0.0)/(1.0+max(k.side.w,0.0)))')
 
-RIBBON_STRAY_FRAGMENT = ("#version 460 core\n" + SRPSS_TARGET_CLIP_FRAGMENT_GLSL +
+FREE_STRAND["fragment"] = ("#version 460 core\n" + SRPSS_TARGET_CLIP_FRAGMENT_GLSL +
                          "layout(location=0) out vec4 FragColor;\n" + SCENE_EMISSION_OUTPUT_GLSL +
                          "in vec3 vWorld;\nin float vAlong;\nin float vAcross;\nin float vBright;\nin float vSeed;\n"
                          "flat in vec3 vColour;\nuniform vec3 uMistOrigin;\nuniform vec4 uStrayLook;\n"
@@ -768,7 +771,7 @@ void main() {
 """)
 
 
-RIBBON_COHORT_STRAY_FRAGMENT = RIBBON_STRAY_FRAGMENT.replace(
+RIBBON_COHORT_STRAY_FRAGMENT = FREE_STRAND["fragment"].replace(
     'uniform vec4 uStrayLook;', 'flat in vec4 vCohortLook;\nflat in float vCohortRemaining;\n'+STRAND_LIFE_GLSL
 ).replace('uniform vec2 uStrayGlow;', 'flat in vec2 vCohortGlow;'
 ).replace('uStrayLook','vCohortLook').replace('uStrayGlow','vCohortGlow'
@@ -1425,7 +1428,6 @@ void main() {
 # the owner uses (the yielding floor 13, the Pulse Rim field 7, the mist volume 8), varyings located. Binding plan per
 # program: the packet's storage 0, the strand cohorts' storage 1, the samplers above, the pass block 18.
 from rendering.gl_programs.mist import FOG_TEXTURE_UNIT as _FOG_UNIT  # noqa: E402
-from rendering.gl_programs.portable import portable_program  # noqa: E402
 
 RIBBON_FLOOR_GIVE_UNIT = 13
 _SAMPLERS = {"uFloorGiveField": RIBBON_FLOOR_GIVE_UNIT, "uFogVolume": _FOG_UNIT, "uClothFront": 12}
