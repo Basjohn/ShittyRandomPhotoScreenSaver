@@ -506,7 +506,7 @@ void main() {
 #ifdef AIR_OWN
     c += share * airs;
 #endif
-    gThrown = throws_; if (WINDOW_MOVED) c = sung(c, own_glass_, wall_) + u_windows.x * (1.0 + u_windows.z) * windowGlow(u_street_eye.xyz, viewRay(px), skin.w, 0.70); c = behindGlass(c, u_street_eye.xyz, viewRay(px), skin.w);
+    gThrown = throws_; if (WINDOW_MOVED) c = sung(c, own_glass_, wall_) + u_windows.x * (1.0 + u_windows.z) * windowGlow(u_street_eye.xyz, viewRay(px), skin.w, 0.70); float who_ = figureThere(u_street_eye.xyz, viewRay(px), skin.w); c = behindGlass(c, who_); whole_own *= 1.0 - who_;      // it hides the pane's finer drawing too, or that shows through it in stripes
     if (street.a > 0.0 && skin.w < 119.0) {
         vec4 ra = reachA, rb = reachB; float t = skin.w;
         vec3 v = viewRay(px), eye = u_street_eye.xyz, p = eye + v * t;

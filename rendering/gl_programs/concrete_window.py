@@ -104,12 +104,15 @@ vec3 windowGlow(vec3 eye, vec3 v, float t, float near_) {
     const float ROUND = 0.9 * min(WINDOW_HALF.x, WINDOW_HALF.y); vec2 out_ = abs(pane.xy) - WINDOW_HALF; float off = max(length(max(out_ + ROUND, 0.0)) - ROUND, 0.0), far_ = t / pane.z;
     return (STANDING > 0.0 ? vec3(0.019, 0.0135, 0.0076) : vec3(0.027, 0.0112, 0.0026)) * (0.60 * exp(-4.0 * off) + 0.40 * exp(-1.2 * off)) * smoothstep(near_, 1.0, far_) * mix(1.0, 0.25, smoothstep(0.02, -0.06, max(out_.x, out_.y)) * smoothstep(0.93, 0.97, far_)) * recess(eye, v, t, pane.z, out_);
 }
-// Light through the pane, less what stands before the lamp in the room; glints on bars and drops are lit from outside and stay.
-vec3 behindGlass(vec3 c, vec3 eye, vec3 v, float t) {
-    if (u_leaves.z < 0.5 || !throughWindow(eye, v, t)) return c;
+// How much of the look through the pane is taken by what stands before the lamp in the room.
+float figureThere(vec3 eye, vec3 v, float t) {
+    if (u_leaves.z < 0.5 || !throughWindow(eye, v, t)) return 0.0;
     vec2 inside = WINDOW_HALF - max(abs(atWindow(eye, v, 0.0).xy), abs(atWindow(eye, v, -REVEAL).xy)); bool who = u_leaves.z < 1.5; vec4 f = FIGURE[who ? 0 : 1]; vec2 p = (atWindow(eye, v, 0.20).xy - f.xy) / f.z;
-    float d = who ? person(p, u_leaves.w * ROCKS) : boxOnRope(p, u_leaves.w * ROCKS), hid = smoothstep(f.w, -f.w, d * f.z) * smoothstep(0.0, f.w, min(inside.x, inside.y)) * smoothstep(1.10, 1.70, c.r / max(c.b, 1e-5));
-    return mix(c, min(c * vec3(0.060, 0.070, 0.085), vec3(0.016, 0.0085, 0.0050)), hid);
+    float d = who ? person(p, u_leaves.w * ROCKS) : boxOnRope(p, u_leaves.w * ROCKS); return smoothstep(f.w, -f.w, d * f.z) * smoothstep(0.0, f.w, min(inside.x, inside.y));
+}
+// Light through the pane, less that; glints on bars and drops are lit from outside and stay.
+vec3 behindGlass(vec3 c, float figure) {
+    return mix(c, min(c * vec3(0.060, 0.070, 0.085), vec3(0.016, 0.0085, 0.0050)), figure * smoothstep(1.10, 1.70, c.r / max(c.b, 1e-5)));
 }
 """
 
