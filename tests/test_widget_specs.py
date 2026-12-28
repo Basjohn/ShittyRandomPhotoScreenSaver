@@ -691,3 +691,10 @@ def test_a_further_clock_is_counted_where_it_stands_and_as_large_as_it_is(tab, s
     tab.clock_page.field("position").show(CUSTOM_POSITION_OPTION_LABEL)             # Edit lays them out together
     estimates = build_widget_estimates(build_widget_stack_preview_config(tab), defaults=tab._widget_defaults)
     assert not {"clock", "clock2"} & {card.widget_type.value for card in estimates}
+
+
+def test_the_words_over_the_further_clocks_are_no_row_of_the_fold(tab):
+    from PySide6.QtWidgets import QLabel
+
+    words = [label for label in tab.clock_page.widget.findChildren(QLabel) if label.text().startswith("Additional Clocks (")]
+    assert [label.property("settingsAnnotation") for label in words] == [True]

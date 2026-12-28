@@ -25,7 +25,7 @@ from core.settings.widget_settings import (
 from rendering.widget_descriptors import get_widget_position_option_labels
 from ui.tabs.shared_styles import (
     STATUS_LABEL_STYLE, NoWheelSlider, add_aligned_row, add_check_columns, add_colour_strength_row, add_font_row, add_pair_row, add_row_note, apply_shared_label_style,
-    bind_shared_styles, build_bucket_toggle, create_inline_label, finalize_bucket_body, fit_group_layout, fit_nested_rows, style_group_box,
+    bind_shared_styles, build_bucket_toggle, create_inline_label, finalize_bucket_body, fit_group_layout, fit_nested_rows, mark_label_annotation, style_group_box,
 )
 from ui.styled_popup import ColorSwatchButton
 from ui.tabs.widget_card_rows import page_around
@@ -247,6 +247,7 @@ class SpecPage:
         elif isinstance(row, Note):
             words = QLabel(row.words)
             bind_shared_styles(words, row.style, base_style="")
+            mark_label_annotation(words, row.style == "INFO_LABEL_STYLE")       # it hangs on no branch of the fold
             rows.addWidget(words)
         elif isinstance(row, Own):
             module, _, name = row.built_by.partition(":")
