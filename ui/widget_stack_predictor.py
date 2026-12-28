@@ -9,9 +9,10 @@ This module is ONLY used by the settings dialog and does not affect runtime.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Dict, List, Mapping, Tuple
+from typing import Any, List, Tuple
 
 from core.logging.logger import get_logger
 from core.settings.capability_activation import is_widget_family_effective, is_widget_switched_on
@@ -851,6 +852,7 @@ def get_position_status_for_widget(
     monitor: str,
     *,
     defaults: Mapping[str, Any],
+    estimates: List[WidgetEstimate] | None = None,
 ) -> Tuple[bool, str]:
     """Get stacking status for a specific widget configuration.
     
@@ -862,6 +864,7 @@ def get_position_status_for_widget(
         widget_type: Widget being configured
         position: Position being set
         monitor: Monitor selection ("ALL", "1", "2", "3")
+        estimates: ``build_widget_estimates`` of the same settings, from who asks for several widgets
         
     Returns:
         Tuple of (can_stack: bool, status_message: str)
@@ -872,7 +875,8 @@ def get_position_status_for_widget(
     if not bool(global_cfg["stacking_enabled"]):
         return (True, "")
 
-    estimates = build_widget_estimates(settings, defaults=defaults)
+    if estimates is None:
+        estimates = build_widget_estimates(settings, defaults=defaults)
     
     # Determine the effective screen height for prediction
     # If this widget or any conflicting widget is on "ALL", use minimum height

@@ -19,7 +19,7 @@ from typing import Any, Union
 
 from core.gpu_load import GPU_LOAD_EXPLAINED
 from core.settings.controls import Choice, Colour, EnabledWhen, FontFamily, Range, Slider, Toggle, When
-from core.settings.default_contract import require_canonical_default
+from core.settings.default_contract import frozen_canonical_default
 from core.settings.surface_materials import INHERIT, SURFACE_MATERIALS, SURFACE_MATERIAL_LABELS
 
 @dataclass(frozen=True)
@@ -199,7 +199,7 @@ class WidgetSettings:
     def _admitted(self, widgets: Mapping[str, Any], controls: tuple[Control, ...]) -> dict[str, Any]:
         stored = widgets.get(self.widget_id)
         stored = stored if isinstance(stored, Mapping) else {}
-        defaults = require_canonical_default(f"widgets.{self.widget_id}")
+        defaults = frozen_canonical_default(f"widgets.{self.widget_id}")
         return {control.key: control.admit(stored.get(control.key, defaults[control.key]), defaults[control.key])
                 for control in controls}
 

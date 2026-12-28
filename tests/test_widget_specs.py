@@ -301,6 +301,27 @@ def test_the_line_under_the_place_follows_the_page(tab, store):
         assert said, control.key
 
 
+def test_a_change_estimates_the_cards_once_however_many_lines_there_are(tab, monkeypatch):
+    """Each line estimated every card anew: a tick on Media's page took 30 ms on the GUI thread, on its old page 3."""
+    import ui.tabs.widgets_tab as widgets_tab
+    import ui.widget_stack_predictor as predictor
+    from rendering.widget_descriptors import collect_widget_stack_status_targets
+
+    assert len(collect_widget_stack_status_targets(tab)) > 1
+    real, asked = predictor.build_widget_estimates, []
+
+    def counted(*args, **kwargs):
+        asked.append(True)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(predictor, "build_widget_estimates", counted)
+    monkeypatch.setattr(widgets_tab, "build_widget_estimates", counted)
+    for page in (tab.media_page, tab.system_stats_page):
+        asked.clear()
+        page._fields["show_background" if page is tab.media_page else "show_cpu"].widget.click()
+        assert len(asked) == 1
+
+
 def test_the_line_under_the_place_counts_what_the_page_says_before_it_is_stored(tab, store, monkeypatch):
     """System Stats' card is higher with all five rows than with four, where the GPU can be read."""
     from rendering.quick.widgets.system_stats import AUTHORED_HEIGHT, EXTRA_ROW_HEIGHT
