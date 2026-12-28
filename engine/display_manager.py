@@ -14,6 +14,7 @@ from core.logging.logger import (
     is_perf_metrics_enabled,
 )
 from core.settings.default_contract import require_canonical_default
+from core.threading.manager import ThreadManager
 from engine.context_menus import ContextMenus
 from engine.display_connections import connect_display
 from engine.displays_look import DisplaysLook
@@ -59,6 +60,8 @@ from rendering.quick.state import (
 from rendering.quick.transitions.request_resolution import RandomTransitionSelection
 
 logger = get_logger(__name__)
+
+STAGGER_MS = 100                 # between the first shows of two displays
 
 
 class DisplayManager(QObject):
@@ -251,8 +254,6 @@ class DisplayManager(QObject):
         if self.settings_manager is not None:
             always_on_top = self.settings_manager.get_bool("dashboard.always_on_top")
         else:
-            from core.settings.default_contract import require_canonical_default
-
             always_on_top = bool(require_canonical_default("dashboard.always_on_top", product.name))
         return QuickWindowPolicy(
             role=(
@@ -326,7 +327,6 @@ class DisplayManager(QObject):
         self._retiring_quick_units.pop(int(screen_index), None)
         if self._retiring_quick_units:
             return
-        self._quick_ctrl_coordinator.reset()
         if self._retire_manager_when_quick_complete:
             self.deleteLater()
 
@@ -410,7 +410,6 @@ class DisplayManager(QObject):
             return 0
 
         self._quick_scene_factory = QuickSceneFactory(parent=self)
-        self._quick_ctrl_coordinator.reset()
         self._quick_readiness_by_screen.clear()
         if self.settings_manager is not None:
             bind_routes = getattr(self.settings_manager, "ensure_widget_monitor_bindings", None)
@@ -445,65 +444,33 @@ class DisplayManager(QObject):
         self._display_startup_ready_seen = set()
         self._display_startup_ready_emitted_generation = -1
 
-        self.visualizer_admission.admit(pending_displays)
+        try:
+            self.visualizer_admission.admit(pending_displays)
+        except Exception:
+            logger.exception("[SPOTIFY_VIS] The Visualizer's start failed; the displays start all the same")
         if self._desktop_startup_crossfade_enabled:     # a run's first generation; a replacement's displays show at once
             self.startup_reveal.seed_from_desktop(pending_displays)
         self.startup_reveal.prime()
 
-        # Preserve staggered show behavior without processEvents() re-entry.
-        # Display registration happens before this loop, so visualizer owner
-        # selection sees the full active set while the expensive show/GL startup
-        # work is still spread across UI turns. The generation guard prevents a
-        # delayed show from firing after settings/edit cleanup has replaced the
-        # display set.
-        stagger_ms = 100
-        for idx, display in enumerate(pending_displays):
-            delay_ms = idx * stagger_ms
-            if delay_ms <= 0:
+        # One after another, each in its own turn of the event loop: a first show is expensive. All of them are registered
+        # by now, so the Visualizer was given its display from the full set.
+        scheduler = self._thread_manager or ThreadManager
+        for place, display in enumerate(pending_displays):
+            if place == 0:
                 self._show_display_widget(display, startup_generation=startup_generation)
-                continue
-
-            manager_ref = weakref.ref(self)
-            display_ref = weakref.ref(display)
-
-            def _show_if_current(
-                generation: int = startup_generation,
-            ) -> None:
-                manager = manager_ref()
-                disp = display_ref()
-                if manager is None or disp is None or manager._retired:
-                    return
-                if generation != manager._display_startup_generation:
-                    logger.debug(
-                        "[DISPLAY] Suppressed stale staggered show for screen %s",
-                        getattr(disp, "screen_index", "?"),
-                    )
-                    return
-                if disp not in manager.displays:
-                    logger.debug(
-                        "[DISPLAY] Suppressed staggered show for removed screen %s",
-                        getattr(disp, "screen_index", "?"),
-                    )
-                    return
-                manager._show_display_widget(disp, startup_generation=generation)
-
-            _show_if_current._srpss_runtime_generation = self._runtime_generation
-
-            try:
-                from core.threading.manager import ThreadManager
-
-                scheduler = self._thread_manager or ThreadManager
-                scheduler.single_shot(delay_ms, _show_if_current)
-            except Exception:
-                logger.warning(
-                    "[DISPLAY][FALLBACK] Stagger scheduler unavailable; showing screen %s immediately",
-                    getattr(display, "screen_index", "?"),
-                    exc_info=True,
-                )
-                self._show_display_widget(display, startup_generation=startup_generation)
+            else:
+                scheduler.single_shot(place * STAGGER_MS, self._show_in_its_turn, weakref.ref(display), startup_generation)
 
         logger.info("Created %d Quick display units" % len(self.displays))
         return len(self.displays)
+
+    def _show_in_its_turn(self, display_ref: weakref.ref[QuickDisplayUnit], startup_generation: int) -> None:
+        """Unless it is gone by now, or Settings or a change of the monitors has replaced the displays of its start."""
+        display = display_ref()
+        if display is None or startup_generation != self._display_startup_generation or display not in self.displays:
+            logger.debug("[DISPLAY] A display of startup generation %s is not shown any more", startup_generation)
+            return
+        self._show_display_widget(display, startup_generation=startup_generation)
 
     def _visualizer_setting(self, key: str, default: Any = None) -> Any:
         """One key of the Visualizer section: the stored, read-only value itself (proposal 3).
@@ -525,6 +492,7 @@ class DisplayManager(QObject):
 
     def _create_display_for_screen(self, screen_index: int) -> QuickDisplayUnit | None:
         """Its display, whole and still hidden; None, and a line in the log, when it cannot be made."""
+        display = None
         try:
             screens = QGuiApplication.screens()
             if not 0 <= int(screen_index) < len(screens):
@@ -591,11 +559,15 @@ class DisplayManager(QObject):
             if self.pause.state.paused:
                 display.runtime.scene_controller.set_paused_shield(True)
             self.displays.append(display)
-            self.hover_edit_glyphs.refresh_arrows()
             logger.info("Quick display unit created for screen %d" % screen_index)
             return display
         except Exception as e:
             logger.error("Failed to create display for screen %d: %s" % (screen_index, e), exc_info=True)
+            if display is not None:             # its window and scene end here, never in Python's collector (R-318)
+                try:
+                    self._begin_quick_unit_retirement(display)
+                except Exception:
+                    logger.exception("[DISPLAY_MANAGER] Failed to retire the unfinished display of screen %d", screen_index)
             return None
 
     def _show_display_widget(self, display: QuickDisplayUnit, *, startup_generation: int | None = None) -> bool:
@@ -782,25 +754,23 @@ class DisplayManager(QObject):
             raise IndexError(f"no selected display for screen index {screen_index}")
         return self.image_batch.present(display, presentation_image, image_path)
 
-    def clear_all(self) -> None:
-        """Clear all displays (removes image but keeps windows visible)."""
-        self.transition_warmup.cancel()
-        for display in self.displays:
-            display.clear()
-        self.current_images.clear()
-        self.startup_reveal.desktop_screens.clear()
-        self.image_batch.end()
-        logger.info("All displays cleared")
-
     def quiesce_all(self) -> None:
-        """Suppress late display/widget work before clear/hide/cleanup proceeds."""
+        """Suppress late display/widget work before hide/cleanup proceeds."""
         for display in self.displays:
-            display.quiesce()
+            self._quiesce(display)
         logger.info("All displays quiesced")
         from rendering.quick import shader_notes
         from rendering.quick.bootstrap import report_upscalers
         report_upscalers(frames=True)
         shader_notes.quiet_moment()
+
+    @staticmethod
+    def _quiesce(display: QuickDisplayUnit) -> None:
+        """One that refuses is retired all the same, and keeps no other from it."""
+        try:
+            display.quiesce()
+        except Exception:
+            logger.exception("[DISPLAY_MANAGER] Display did not quiesce screen=%s", display.screen_index)
 
     def hide_all(self) -> None:
         """Minimize's: to the tray (parked, ``Docs/Future_Work/Minimize_Options.md``)."""
@@ -994,7 +964,7 @@ class DisplayManager(QObject):
     def cleanup(self) -> None:
         """Retire every display generation through its authoritative owner."""
         self.transition_warmup.cancel()
-        self.startup_reveal.cancel()
+        self.startup_reveal.end()
         # What PAUSED has running (a session's fade and its input hold too), the exit's fade-out and its reveal end with
         # the generation they belong to.
         self.paused_overlay.end()
@@ -1003,7 +973,6 @@ class DisplayManager(QObject):
         self._display_startup_ready_expected = set()
         self._display_startup_ready_seen = set()
         self._display_startup_ready_emitted_generation = -1
-        self.startup_reveal.end()
         count = len(self.displays)
         logger.info("Cleaning up %d display runtimes", count)
 
@@ -1025,12 +994,9 @@ class DisplayManager(QObject):
                         screen_index,
                         unit.runtime.describe_runtime_state(),
                     )
-                unit.quiesce()
-                # Do not call the live ``clear`` contract during runtime
-                # destruction. If a transition is active, ``clear`` cancels to
-                # destination and dispatches finalization callbacks into the
-                # generation we are tearing down. ``close_runtime`` owns silent
-                # transition terminalization and scene retirement.
+                self._quiesce(unit)
+                # A running transition is ended silently by the runtime's own close. Cancelled to its destination
+                # instead, it would tell the generation that is being torn down.
                 self._begin_quick_unit_retirement(unit)
                 self.visualizer_admission.binding.release_routes(unit)
             except Exception as exc:
@@ -1060,30 +1026,16 @@ class DisplayManager(QObject):
         )
 
     def retire_runtime(self) -> None:
-        """Detach process-level routes and queue this retired manager for deletion.
-
-        This terminal method is called only when the engine is replacing or
-        shutting down the entire runtime generation. A Quick manager and its
-        scene factory remain alive until every top-level window/runtime reports
-        retirement; replacement is admitted only by the destruction barrier.
-        """
-
+        """After ``cleanup``, which ended what runs: let go of what lives longer than this generation, and go once every
+        window and scene of it has told its end. A replacement waits for that (the destruction barrier)."""
         if self._retired:
             return
-        self.transition_warmup.cancel()
         coordinator = takeover_coordinator(self)
         if coordinator is not None:
             coordinator.retire()
         self._retired = True
-        self.startup_reveal.end()
         self.disconnect_monitor_detection()
         self.disconnect_runtime_signal_connections()
-        self._display_startup_generation += 1
-        self._display_startup_ready_expected.clear()
-        self._display_startup_ready_seen.clear()
-        self.image_batch.end()
-
-        self._quick_custom_layout_owner.retire()
         self.layout_slots.previews.retire()
         self.settings_manager = None
         self._thread_manager = None

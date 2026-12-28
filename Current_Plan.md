@@ -154,12 +154,14 @@ The steps keep their numbers, because other pages name them.
     runs on a real device](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#owed-on-a-real-device), the
     lead's, softly and shared; the speakers, right by measure and heard by nobody; one level of every song for the
     Visualizers, whatever the ear is given.
-  - [ ] **The core is examined properly** (operator, 28 Dec), as soon as the four open branches are merged: every part
-    read, built and run, and what it does held against what [chapter
-    03](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) and the design promise:
-    the formats, joins, equalizer, limiter, loudness, speakers and upmixing, Night Mode, devices, ring. A page is no
-    evidence, a run is. Done when page 06 has for each part what was seen to work, what is missing or wrong, and one
-    figure for the whole that is counted from that list.
+  - [x] **The core is examined properly** (operator, 28 Dec): run part by part, in memory and on the operator's device,
+    and held against what chapter 03 and the design promise. [23 of its 30 parts are
+    built](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-count); what is missing is named there. The
+    readers of the files' formats were run and not read again.
+  - [ ] What is missing of the core, one at a time: the stereo of HE-AAC v2 ([step
+    8](Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md#the-order-of-commits)); the limiter between two samples, with the
+    [four small things](Docs/Tasks/SideDefects.md#aac-small-things); a file's title, artist and picture, before the
+    library. Vocal Boost waits for the operator's ear, the beat map for the player, the network for radio.
   - [ ] The player starts at -10 dB the first time, later where it was left (lead, 27 Dec, from the operator's own run).
   - [ ] Steps 5 to 11.
 

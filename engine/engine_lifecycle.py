@@ -210,11 +210,8 @@ def teardown_display_runtime(
     quiesce = getattr(manager, "quiesce_all", None)
     if callable(quiesce):
         quiesce()
-    # Full runtime teardown must never route through ``clear_all``. Clearing is
-    # a live-runtime operation: an active transition is cancelled to its
-    # destination and completion callbacks are dispatched. During replacement
-    # or terminal destruction the retiring generation must instead be fenced,
-    # then let each Quick runtime silently terminalize its retained transition.
+    # The retiring generation is fenced, then each Quick runtime silently ends the transition it holds. Cancelled to its
+    # destination, as a live runtime does it, one would send its completion into what is being torn down.
 
     thread_manager = getattr(engine, "thread_manager", None)
     cancel_generation_callbacks = getattr(
