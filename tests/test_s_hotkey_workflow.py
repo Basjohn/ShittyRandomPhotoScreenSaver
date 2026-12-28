@@ -465,14 +465,7 @@ def test_engine_start_schedules_bounded_first_image_retry(monkeypatch, qt_app):
     assert scheduled == [180]
 
 
-def test_engine_stop_quiesces_and_fully_cleans_displays_without_clear_all():
-    """Teardown fences then retires; it never routes through live ``clear_all``.
-
-    ``clear_all`` cancels active transitions to their destination and dispatches
-    completion callbacks, which is a live-runtime operation. A retiring
-    generation must be quiesced and let each Quick runtime terminalize silently
-    (engine_lifecycle.teardown_display_runtime).
-    """
+def test_engine_stop_quiesces_its_displays_and_then_retires_them():
     order: list[str] = []
 
     class _Lock:
@@ -490,9 +483,6 @@ def test_engine_stop_quiesces_and_fully_cleans_displays_without_clear_all():
 
         def quiesce_all(self):
             order.append("quiesce")
-
-        def clear_all(self):
-            order.append("clear")
 
         def cleanup(self):
             order.append("cleanup")

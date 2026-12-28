@@ -21,8 +21,8 @@ class DisplaysLook:
         self._manager_ref = weakref.ref(manager)
 
     def take_snapshots(self) -> None:
-        """The stored widgets and shadows as the cards read them, always whole and new: what is held is never written
-        into, and whoever reads it asks the manager each time."""
+        """The stored widgets and shadows as the cards read them, whole and new. Whoever reads them asks the manager each
+        time: a change of the Visualizer or its view replaces its section in what is held, beside the store."""
         from core.settings.models import ShadowSettings
 
         manager = self._manager_ref()

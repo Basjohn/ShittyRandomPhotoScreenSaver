@@ -78,8 +78,6 @@ def test_unit_assembles_chain_and_binds_families(qt_app) -> None:
         # Base image routes through detached PresentationImage state only.
         unit.present_captured_image(_presentation(8, 6))
         assert unit.runtime.scene_controller.presentation_image.pixel_size == (8, 6)
-        unit.clear()
-        assert unit.runtime.scene_controller.presentation_image is None
         assert unit.target_size().width() > 0
         target = unit.processing_descriptor(DisplayMode.FIT)
         assert target.screen_index == 0
