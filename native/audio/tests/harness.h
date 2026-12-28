@@ -66,7 +66,7 @@ int unpack(const std::string &from, const std::string &to, const std::string &ag
 int draw(const std::string &folder, int count);
 int rounded(const std::string &from, const std::string &to);
 int placedFiles(const std::string &from, const std::string &folder);
-int crossOut(const std::string &from, const std::string &one, const std::string &alike, const std::string &later);
+int crossOut(const std::string &from, const std::string &one, const std::string &alike, const std::string &even, const std::string &later);
 
 // What 32 bit roundings make of an HE-AAC file, by the format's plain formulas (rounded.cpp).
 struct Rounding {
@@ -78,9 +78,8 @@ Rounding rounding(const std::vector<uint8_t> &file, int rounds);
 // The two sides of a file of HE-AAC v2 by the formulas, all of its coded sound (rounded.cpp).
 struct Placed {
     Rounding ours; // how far the core's are from them
-    int finer; // so many of the lowest bands the format cuts into pieces
     // What has to be added to them, both sides of each frame: for the format's way between two steps, or to misplace them as a judge must
-    // notice. "pieces" bounds what the format's finer lowest bands can change.
+    // notice.
     std::map<std::string, std::vector<float>> sounds;
 };
 Placed placedSides(const std::vector<uint8_t> &file);

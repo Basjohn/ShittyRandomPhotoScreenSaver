@@ -1167,6 +1167,25 @@ TEST(he_aac_the_mark_of_two_sides_can_be_crossed_out)
         proveFile(file, song, song.sides(false), 44100);
         proveFile(other.one, song, song.unpacked(false), 44100);
         proveFile(other.alike, song, song.sides(false), 44100);
+        // Of EVEN the one channel is the same, and of the words about its two sides only the levels in the lowest bands are others. There each band
+        // of the filterbank has one, and the core plays them.
+        const Crossed again = crossedOut(other.even);
+        CHECK(other.even != other.alike && again.alike == other.even && again.even == other.even);
+        proveFile(again.one, song, song.unpacked(false), 44100);
+        for (size_t p = 0; p < again.places.size(); ++p) {
+            const DrawnPlaces &was = *other.places[p], &now = *again.places[p];
+            CHECK(!isCut(now) && was.bands == now.bands && was.most == now.most && was.borders == now.borders && was.iid.size() == now.iid.size());
+            for (size_t e = 0; e < was.iid.size(); ++e)
+                CHECK(std::equal(was.iid[e].begin() + groupEnds(was.bands).back(), was.iid[e].end(), now.iid[e].begin() + groupEnds(was.bands).back()));
+        }
+        const Placed is = placedSides(other.even);
+        CHECK(is.ours.channels == 2 && is.ours.apart <= is.ours.loudest * 0x1p-24);
+    }
+    // Where the format cuts nothing, nothing is made even.
+    for (const int sudden : { 1, 5 }) {
+        WholeSong whole(44100, kArrangements[0], 24, 35, { .usual = true, .second = 0, .sudden = sudden });
+        const Crossed other = crossedOut(described(whole, Tells::Behind).lower.mp4());
+        CHECK(other.marks == 24 && other.even == other.alike);
     }
     // Some packets have room behind the part, which no encoder leaves: either it was not read as it was meant, or it is told.
     const WholeSong loose(44100, kArrangements[0], 30, 34, { .second = 0 });
@@ -1191,9 +1210,24 @@ TEST(he_aac_where_the_two_sides_of_a_file_lie_can_be_judged)
         for (const char *misplaced : { "places_one_band_later", "places_one_step_to_the_left", "places_of_the_packet_before", "one_level_of_one_packet_a_step_off" })
             if (!(most(misplaced) > (std::string(misplaced).starts_with("one_level") ? 1e-4 : 1e-3))) // one step of one band may be small
                 fail("placed", 0, std::string(misplaced) + " is only " + std::to_string(most(misplaced) * 1e6) + "e-6 of the loudest away");
-        // Where a level is reached within a slot there is no way to it, and where the pieces of a band have one level they are no pieces.
-        CHECK(sudden < 0 ? most("straight") > 1e-3 && most("pieces") > 1e-2 : most("straight") < 1e-9 && most("pieces") < 1e-9);
-        CHECK(sudden < 0 || is.finer == (sudden == 1 ? 3 : 5));
+        CHECK(sudden < 0 ? most("straight") > 1e-3 : most("straight") < 1e-9); // where a level is reached within a slot there is no way to it
+    }
+    // The format's way is known in the lowest band, too, unless that is cut into pieces.
+    for (const bool cut : { false, true }) {
+        Slots X(64, std::vector<Number>(64));
+        for (size_t n = 0; n < X.size(); ++n)
+            X[n][0] = std::polar(1.0, test::kPi / 2 * double(n)); // a tone in the middle of it
+        std::vector<DrawnUpper> packets(2);
+        for (const int level : { 0, 7 }) {
+            DrawnUpper &packet = packets[size_t(level) / 7];
+            packet.there = true, packet.places = DrawnPlaces { 20, 7, { 32 }, { std::vector<int>(20, level) }, {}, 0 };
+            packet.places->iid[0][0] -= cut && level > 0;
+        }
+        const auto ours = placed(X, packets, false), its = placed(X, packets, false, Misplaced::No, true);
+        double apart = 0, loudest = 0;
+        for (size_t i = 0; i < ours[0].size(); ++i)
+            apart = larger(apart, std::abs(ours[1][i] - its[1][i])), loudest = larger(loudest, std::abs(ours[1][i]));
+        CHECK(cut ? apart == 0 : apart > 1e-2 * loudest);
     }
 }
 

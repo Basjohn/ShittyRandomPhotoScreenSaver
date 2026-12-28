@@ -917,10 +917,24 @@
     "test": "he_aac_the_mark_of_two_sides_can_be_crossed_out"
   },
   {
-    "name": "he-aac, two sides: only 34 bands reach over into the next one",
+    "name": "he-aac, two sides: in the judge's copy each lowest band has one level",
+    "file": "tests/crossed.cpp",
+    "code": "std::fill(levels.begin() + first, levels.begin() + end,",
+    "without": "std::fill(levels.begin() + first, levels.begin() + end - 1,",
+    "test": "he_aac_the_mark_of_two_sides_can_be_crossed_out"
+  },
+  {
+    "name": "he-aac, two sides: where no band is cut the judge's copy says what the file says",
+    "file": "tests/crossed.cpp",
+    "code": "        all.even = all.alike;\n",
+    "without": "        all.even = all.even;\n",
+    "test": "he_aac_the_mark_of_two_sides_can_be_crossed_out"
+  },
+  {
+    "name": "he-aac, two sides: the format's way is straight in the lowest bands, too, where they are not cut",
     "file": "tests/sbr_song.h",
-    "code": "if (places.bands == 34 && beside >= 0)",
-    "without": "if (beside >= 0)",
+    "code": "straight && (whole || k >= cut)",
+    "without": "straight && k >= cut",
     "test": "he_aac_where_the_two_sides_of_a_file_lie_can_be_judged"
   },
   {

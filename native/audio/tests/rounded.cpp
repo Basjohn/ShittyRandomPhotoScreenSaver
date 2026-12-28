@@ -307,21 +307,18 @@ Placed placedSides(const Bytes &file)
     const auto sides = [&](Misplaced fault, bool straight = false) { return placed(X, all.uppers[0], packed.halved, fault, straight); };
     const std::vector<std::vector<double>> exact = sides(Misplaced::No);
     size_t count = 0;
-    Placed now { besideOurs(file, packed, exact, count), 3, {} };
-    for (const auto &one : crossed.places)
-        now.finer = one && one->bands == 34 ? 5 : now.finer;
-    const auto add = [&](const std::string &name, std::vector<std::vector<double>> sound, bool isDifference) {
+    Placed now { besideOurs(file, packed, exact, count), {} };
+    const auto add = [&](const std::string &name, const std::vector<std::vector<double>> &sound) {
         std::vector<float> &to = now.sounds[name];
         for (size_t i = 0; i < sound[0].size(); ++i)
             for (const size_t side : { 0, 1 })
-                to.push_back(float(sound[side][i] - (isDifference ? 0 : exact[side][i])));
+                to.push_back(float(sound[side][i] - exact[side][i]));
     };
-    add("straight", sides(Misplaced::No, true), false);
-    add("pieces", inPieces(X, all.uppers[0], packed.halved), true);
-    add("places_one_band_later", sides(Misplaced::Band), false);
-    add("places_one_step_to_the_left", sides(Misplaced::Step), false);
-    add("places_of_the_packet_before", sides(Misplaced::Late), false);
-    add("one_level_of_one_packet_a_step_off", sides(Misplaced::One), false);
+    add("straight", sides(Misplaced::No, true));
+    add("places_one_band_later", sides(Misplaced::Band));
+    add("places_one_step_to_the_left", sides(Misplaced::Step));
+    add("places_of_the_packet_before", sides(Misplaced::Late));
+    add("one_level_of_one_packet_a_step_off", sides(Misplaced::One));
     return now;
 }
 
@@ -334,7 +331,7 @@ int placedFiles(const std::string &from, const std::string &folder)
         std::ofstream(folder + "/" + name + ".raw", std::ios::binary).write(reinterpret_cast<const char *>(sound.data()), std::streamsize(sound.size() * sizeof(float)));
         names += (names.empty() ? "\"" : ", \"") + name + "\"";
     }
-    std::printf("{\"from the formulas\": %.9g, \"loudest\": %.9g, \"finer\": %d, \"sounds\": [%s]}\n", all.ours.apart, all.ours.loudest, all.finer, names.c_str());
+    std::printf("{\"from the formulas\": %.9g, \"loudest\": %.9g, \"sounds\": [%s]}\n", all.ours.apart, all.ours.loudest, names.c_str());
     return 0;
 }
 

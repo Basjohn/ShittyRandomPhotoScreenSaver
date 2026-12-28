@@ -299,8 +299,8 @@ def test_the_judge_of_two_sides_lets_a_rest_pass_and_no_hole(judges, length):
 def _by_levels(judges, packets=24):
     """Two sides of one sound that differ in their loudness only: FFmpeg's, and what the format's way between two levels adds to the core's."""
     song = np.random.default_rng(6).normal(0, 0.05, packets * 2048)
-    alike = np.stack([1.2 * song, 0.75 * song], 1)
-    return song, alike, alike * np.linspace(-0.02, 0.02, len(song))[:, None], judges.judge_drawn
+    even = np.stack([1.2 * song, 0.75 * song], 1)
+    return song, even, even * np.linspace(-0.02, 0.02, len(song))[:, None], judges.judge_drawn
 
 
 def _only_band(data, band):
@@ -312,24 +312,22 @@ def _only_band(data, band):
 
 
 def test_the_judge_of_two_sides_by_their_levels_lets_pass_what_is_known_and_nothing_else(judges):
-    _song, alike, straight, drawn = _by_levels(judges)
-    nothing = np.zeros_like(alike)
-
-    def judged(mine, straight=straight, pieces=nothing):
-        return drawn.by_levels(mine, alike, straight, pieces, 3, 2048)
-
-    mine = alike - straight
-    assert judged(mine)["wrong"] == [] and judged(mine)["places"] and not judged(mine)["blind above"]
-    assert judged(mine, straight=nothing)["wrong"], "the way between two levels is no rounding"
-    for band in (2, 30):                                                              # the smallest step of a level, in one band
-        step = _only_band(alike, band) * (10 ** (0.885 / 20) - 1)
-        assert judged(mine + step)["wrong"]
-        # In the lowest bands the format cuts finer. That excuses a difference there, and not one of the same size far above.
-        assert bool(judged(mine + step, pieces=_only_band(step, 2))["wrong"]) == (band == 30)
-    assert judged(mine, pieces=_only_band(alike, 2) * 1e4)["wrong"], "with so much allowed the bands above would prove nothing"
+    _song, even, straight, drawn = _by_levels(judges)
+    mine = even - straight
+    right = drawn.by_levels(mine, even, straight, 2048)
+    assert right["wrong"] == [] and right["places"] and not right["unjudged"]
+    assert drawn.by_levels(mine, even, straight * 0, 2048)["wrong"], "the way between two levels is no rounding"
+    for band in (0, 2, 13, 50):                                                       # the smallest step of a level, in one band of one packet
+        step = _only_band(even, band) * (10 ** (0.885 / 20) - 1)
+        step[:9 * 2048] = step[10 * 2048:] = 0
+        assert drawn.by_levels(mine + step, even, straight, 2048)["wrong"]
+    # A level that is wrong in the lowest band only is no excuse for what is heard of it above, however suddenly it begins.
+    begins = _only_band(even, 1)
+    begins[:9 * 2048] = 0
+    assert drawn.by_levels(mine + begins, even, straight, 2048)["missed"] > 15 * 2 * 3
     last = mine[:-100].copy()                                                         # behind the last whole packet nothing is compared
     last[-1, 1] = np.nan
-    assert drawn.by_levels(last, alike[:-100], straight[:-100], nothing[:-100], 3, 2048)["wrong"]
+    assert drawn.by_levels(last, even[:-100], straight[:-100], 2048)["wrong"]
 
 
 def test_how_far_two_sides_are_apart_is_told_in_decibels_of_their_loudness(judges):
@@ -361,7 +359,7 @@ def test_a_file_of_two_sides_is_read_as_it_was_meant_or_not_judged(judges, monke
         return judges.crossed(Path("program"), Path(name), tmp_path / "unpacked.raw")
 
     copies = crossed()
-    assert copies.first == 3 and len({copies.one, copies.alike, copies.later, Path("song.m4a")}) == 4
+    assert copies.first == 3 and len({copies.one, copies.alike, copies.even, copies.later, Path("song.m4a")}) == 5
     with pytest.raises(ValueError, match="1 of 57 packets"):
         crossed(ends=56)
     with pytest.raises(ValueError, match="nothing is crossed out"):
@@ -369,37 +367,47 @@ def test_a_file_of_two_sides_is_read_as_it_was_meant_or_not_judged(judges, monke
 
 
 def test_the_judge_in_two_channels_takes_the_cores_sides_and_owns_up_to_what_it_would_not_notice(judges, monkeypatch, tmp_path):
-    """The core's sides are FFmpeg's but for the way between two levels, and FFmpeg's of the file itself have the late copy in them, too."""
-    song, alike, straight, drawn = _by_levels(judges)
+    """The core's sides are FFmpeg's but for the way between two levels. In the file itself its lowest bands are others, too, and FFmpeg's sides
+    have the late copy in them."""
+    song, even, straight, drawn = _by_levels(judges)
     copy = np.concatenate([np.zeros(900), song[:-900]])
-    whole = np.stack([1.2 * (0.9 * song + 0.436 * copy), 0.75 * (0.9 * song - 0.436 * copy)], 1)
-    off, apart = {"a_band_later": np.roll(alike, 40, axis=0) - alike}, 0.0
+    pieces = _only_band(even, 1) * [0.1, -0.1]
+    alike, whole = even + pieces, np.stack([1.2 * (0.9 * song + 0.436 * copy), 0.75 * (0.9 * song - 0.436 * copy)], 1)
+    off, apart = {"a_band_later": np.roll(even, 40, axis=0) - even}, {"song": 0.0, "even": 0.0}
 
     def program(command, **_more):
-        for name, sound in {"straight": straight, "pieces": alike * 0, **off}.items():
+        for name, sound in {"straight": straight, **off}.items():
             sound.astype("<f4").tofile(Path(command[3]) / f"{name}.raw")
-        said = {"from the formulas": apart, "loudest": 0.5, "sounds": ["straight", "pieces", *off], "finer": 3}
+        said = {"from the formulas": apart[command[2]], "loudest": 0.5, "sounds": ["straight", *off]}
         return types.SimpleNamespace(returncode=0, stdout=json.dumps(said), stderr="")
 
+    sounds = {"song": whole, "alike": alike, "even": even}
     monkeypatch.setattr(judges.subprocess, "run", program)
-    monkeypatch.setattr(judges, "theirs", lambda path, **_more: judges.Unpacked(48000, 3, {"song": whole, "alike": alike}[path.name]))
+    monkeypatch.setattr(judges, "theirs", lambda path, **_more: judges.Unpacked(48000, 3, sounds[path.name]))
     first = 700                                                                       # an MP4 file's sound begins inside of a packet
+    copies = judges.Copies(Path("one"), Path("alike"), Path("even"), Path("later"), 0)
 
     def judged(mine):
         noticed: dict[str, bool] = {}
-        found = judges.in_two(Path("program"), Path("song"), tmp_path / "unpacked.raw", mine[first:].astype("<f4"), Path("alike"), first, noticed)
+        monkeypatch.setattr(judges, "ours", lambda *_a, **_more: judges.Unpacked(48000, 3, mine[first:].astype("<f4")))
+        found = judges.in_two(Path("program"), Path("song"), tmp_path / "unpacked.raw", (even - straight)[first:].astype("<f4"), copies, first, noticed)
         return found, noticed
 
-    figures, noticed = judged(alike - straight)
+    figures, noticed = judged(even - straight)
     assert figures["wrong"] == [] and all(noticed.values()) and "a band later" in noticed and len(noticed) > 5
-    assert figures["apart"]["by the lowest bands"]["moment"] < 1e-3 < figures["apart"]["by the way between two levels"]["mean"]
+    assert figures["apart"]["by the lowest bands"]["moment"] > 0.5 and figures["apart"]["by the way between two levels"]["mean"] > 1e-3
     assert figures["apart"]["by the width"]["mean"] > 0.3 and figures["louder than FFmpeg"] <= drawn.MOMENT
-    assert judged(alike)[0]["wrong"], "FFmpeg's own sides are not what the core has to play"
+    assert judged(even)[0]["wrong"], "FFmpeg's own sides are not what the core has to play"
+    assert judged(even - straight + pieces)[0]["wrong"], "in the copy no band is cut, and nothing excuses a lowest one"
     off = {"a_click_at_the_edge": np.where(np.arange(len(song)) == drawn.SETTLED * 2048, 0.01, 0)[:, None] * [1, 1]}
-    assert any("a click at the edge" in one for one in judged(alike - straight)[0]["wrong"])  # no window sees it there
-    for apart in (1e-6, float("nan")):
-        with pytest.raises(ValueError, match="from the formulas"):
-            judged(alike - straight)
+    assert any("a click at the edge" in one for one in judged(even - straight)[0]["wrong"])  # no window sees it there
+    with pytest.raises(ValueError, match="of the copy"):
+        judged((even - straight)[:-1])
+    for which in apart:                                                               # of the file itself, and of the copy
+        for apart[which] in (1e-6, float("nan")):
+            with pytest.raises(ValueError, match="from the formulas"):
+                judged(even - straight)
+        apart[which] = 0.0
 
 
 def test_the_judge_keeps_what_it_refuses_but_nothing_of_others(judges, tmp_path):

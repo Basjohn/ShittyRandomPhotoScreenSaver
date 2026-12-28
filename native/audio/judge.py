@@ -25,10 +25,11 @@ sample by sample and band by band. ``judge_drawn.py`` does the same with songs t
 published files bring the sound of the format's own decoder.
 
 HE-AAC v2 has two sides. The core places its sounds between them and leaves out how wide they are, which it must say. So FFmpeg's sides are no
-measure for ours as they stand, and the core's test program writes two copies of each file. In one it crosses out what makes two sides of it:
-that channel is judged sample by sample. In the other it leaves out how alike the sides are: then FFmpeg's, too, differ in nothing but their
-loudness, and what is left between them and ours is known (``in_two``). The file itself, as FFmpeg plays it, has to have in each band the mean
-power that the core's sound has, and on neither side more than a late copy of the sound can add.
+measure for ours as they stand, and the core's test program writes three copies of each file. In one it crosses out what makes two sides of it:
+that channel is judged sample by sample. In the second it leaves out how alike the sides are: then FFmpeg's, too, differ in nothing but their
+loudness. The format cuts the lowest bands finer than ours all the same, so in the third they have one level each, and there both sides are
+judged to rounding, in every band (``in_two``). The file itself, as FFmpeg plays it, has to have in each band the mean power that the core's
+sound has, and on neither side more than a late copy of the sound can add.
 
     python native/audio/judge.py --program FILE --opus-compare FILE --work DIR --json FILE [--only WORD]
 """
@@ -281,28 +282,27 @@ class Copies:
     """An HE-AAC v2 file as the core's test program writes it anew (tests/crossed.cpp)."""
     one: Path    # nothing in it says that there are two sides
     alike: Path  # nor in this one how alike they are: only how loud each is
+    even: Path   # and in this one each band of the filterbank has one level, so that the format cuts none into pieces
     later: Path  # a file of the packets from the first one on that says something of two sides, unless it is one of frames already
     first: int   # the number of that one
 
 
 def crossed(program: Path, file: Path, scratch: Path) -> Copies:
     """In every packet what is said of the two sides must end to the bit where the packet says that it does: so it was read as it was meant."""
-    one, alike, later = (scratch.with_name(f"{name}_{file.name}").with_suffix(suffix)
-                         for name, suffix in (("one", file.suffix), ("alike", file.suffix), ("later", ".aac")))
-    copies = (file, one, alike, *([] if file.suffix == ".aac" else [later]))
+    one, alike, even, later = (scratch.with_name(f"{name}_{file.name}").with_suffix(suffix)
+                               for name, suffix in (("one", file.suffix), ("alike", file.suffix), ("even", file.suffix), ("later", ".aac")))
+    copies = (file, one, alike, even, *([] if file.suffix == ".aac" else [later]))
     done = subprocess.run([str(program), "--cross-out", *map(str, copies)], capture_output=True, text=True, errors="replace")
     if done.returncode or not (told := json.loads(done.stdout))["marks"]:
         raise ValueError(f"nothing is crossed out in it: {(done.stdout + done.stderr).strip()[:500]}")
     if told["ends"] != told["marks"]:
         raise ValueError(f"in {told['marks'] - told['ends']} of {told['marks']} packets what is said of the two sides ends elsewhere than it says")
-    return Copies(one, alike, later, told["first"])
+    return Copies(one, alike, even, later, told["first"])
 
 
-def in_two(program: Path, file: Path, scratch: Path, mine: np.ndarray, alike: Path, first: int, noticed: dict[str, bool],
-           reference: np.ndarray | None = None) -> dict:
-    """HE-AAC v2: the core's two sides, which begin at the frame ``first`` of the coded sound, beside FFmpeg's. ``reference``: the sides as the
-    format's own decoder makes them, of all the coded sound. ``noticed`` learns which misplaced sounds were refused."""
-    folder, packet = scratch.with_name("placed"), 2048
+def placed(program: Path, file: Path, folder: Path) -> dict[str, np.ndarray]:
+    """What the core's test program computes of an HE-AAC v2 file's two sides by the formulas (tests/rounded.cpp): that the core's are the same, and
+    sounds that turn them into others."""
     folder.mkdir(exist_ok=True)
     done = subprocess.run([str(program), "--placed", str(file), str(folder)], capture_output=True, text=True, errors="replace")
     if done.returncode:
@@ -310,34 +310,45 @@ def in_two(program: Path, file: Path, scratch: Path, mine: np.ndarray, alike: Pa
     told = json.loads(done.stdout)
     if not told["from the formulas"] <= 2 ** -24 * max(told["loudest"], 1):
         raise ValueError(f"its sides are {told['from the formulas']:.2e} from the formulas")
-    others = {"song": theirs(file, is_all=True).data, "alike": theirs(alike, is_all=True).data,
-              **{name: np.fromfile(folder / f"{name}.raw", "<f4").reshape(-1, 2) for name in told["sounds"]}}
-    begin, end = max(-(-first // packet), judge_drawn.SETTLED) * packet, first + len(mine)
-    if min(map(len, others.values())) < end or end - begin < 4 * packet:
-        raise ValueError(f"{len(mine)} frames in two channels, FFmpeg {len(others['song'])}")
-    mine, others = mine[begin - first:].astype(np.float64), {name: sound[begin:end].astype(np.float64) for name, sound in others.items()}
-    song, alike_, straight, pieces = (others.pop(name) for name in ("song", "alike", "straight", "pieces"))
+    return {name: np.fromfile(folder / f"{name}.raw", "<f4").reshape(-1, 2) for name in told["sounds"]}
+
+
+def in_two(program: Path, file: Path, scratch: Path, mine: np.ndarray, copies: Copies, first: int, noticed: dict[str, bool],
+           reference: np.ndarray | None = None) -> dict:
+    """HE-AAC v2: the core's two sides, which begin at the frame ``first`` of the coded sound. Those of the copy EVEN are FFmpeg's to rounding. Of the
+    file itself they are the formulas' only, for FFmpeg cuts its lowest bands finer; how far the two are apart is told. ``reference``: the
+    sides as the format's own decoder makes them, of all the coded sound. ``noticed`` learns which misplaced sounds were refused."""
+    folder, packet, end = scratch.with_name("placed"), 2048, first + len(mine)
+    begin = max(-(-first // packet), judge_drawn.SETTLED) * packet
+    sounds = {"song": theirs(file, is_all=True).data, "alike": theirs(copies.alike, is_all=True).data, "way": placed(program, file, folder)["straight"],
+              "even": theirs(copies.even, is_all=True).data, **placed(program, copies.even, folder)}
+    ours_even = ours(program, copies.even, scratch, 0, False, not_played="width").data
+    if len(ours_even) != len(mine) or min(map(len, sounds.values())) < end or end - begin < 4 * packet:
+        raise ValueError(f"{len(mine)} frames in two channels, {len(ours_even)} of the copy, FFmpeg {len(sounds['song'])}")
+    mine, mine_even = (sound[begin - first:].astype(np.float64) for sound in (mine, ours_even))
+    sounds = {name: sound[begin:end].astype(np.float64) for name, sound in sounds.items()}
+    song, alike, way, even, straight = (sounds.pop(name) for name in ("song", "alike", "way", "even", "straight"))
 
     def verdict(sound: np.ndarray) -> dict:
-        return judge_drawn.by_levels(sound, alike_, straight, pieces, told["finer"], packet)
-    figures = verdict(mine)
-    figures["apart"] = {"by the width": judge_drawn.side_by_side(alike_, song, packet),
-                        "by the way between two levels": judge_drawn.side_by_side(mine, mine + straight, packet),
-                        "by the lowest bands": judge_drawn.side_by_side(mine + straight, alike_, packet),
+        return judge_drawn.by_levels(sound, even, straight, packet)
+    figures = verdict(mine_even)
+    figures["apart"] = {"by the width": judge_drawn.side_by_side(alike, song, packet),
+                        "by the way between two levels": judge_drawn.side_by_side(mine, mine + way, packet),
+                        "by the lowest bands": judge_drawn.side_by_side(mine + way, alike, packet),
                         "all together": judge_drawn.side_by_side(mine, song, packet)}
     for name, sides in {"FFmpeg": song, **({} if reference is None else {"the format's own decoder": reference[begin:end]})}.items():
-        figures[f"louder than {name}"] = louder = judge_drawn.louder_sides(sides, alike_, packet)
+        figures[f"louder than {name}"] = louder = judge_drawn.louder_sides(sides, alike, packet)
         if not louder <= judge_drawn.MOMENT:
             figures["wrong"].append(f"a side of {name}'s is {louder:.1f} dB louder than its level and a late copy make it")
         name = f"the other side's levels, beside {name}"
-        noticed[name] = noticed.get(name, False) or not judge_drawn.louder_sides(sides[:, ::-1], alike_, packet) <= judge_drawn.MOMENT
-    late = np.concatenate([mine[:1], mine[:-1]])
-    bad = {"the sides swapped": mine[:, ::-1], "two sides a frame late": late, "two sides one percent quieter": mine * 0.99, **no_numbers(mine),
-           **{name.replace("_", " "): mine + off for name, off in others.items()}}
+        noticed[name] = noticed.get(name, False) or not judge_drawn.louder_sides(sides[:, ::-1], alike, packet) <= judge_drawn.MOMENT
+    late = np.concatenate([mine_even[:1], mine_even[:-1]])
+    bad = {"the sides swapped": mine_even[:, ::-1], "two sides a frame late": late, "two sides one percent quieter": mine_even * 0.99,
+           **no_numbers(mine_even), **{name.replace("_", " "): mine_even + off for name, off in sounds.items()}}
     for name, sound in bad.items():
         refused = bool(verdict(sound)["wrong"])
         noticed[name] = noticed.get(name, False) or refused
-        if not refused and np.abs(sound - mine).max() > 1e-3:  # where nothing moves the packet before is as good
+        if not refused and np.abs(sound - mine_even).max() > 1e-3:  # where nothing moves the packet before is as good
             figures["wrong"].append(f"the judge would not notice: {name}")
     return figures
 
@@ -423,8 +434,9 @@ def referenced_as_one(program: Path, file: judge_files.File, scratch: Path, noti
     for name, sides in (("the reference", reference), ("FFmpeg", two)):
         figures[f"beside {name}"] = found = two_sides(data, sides, file.packet, noticed)
         figures["wrong"] += [f"{name}: {one}" for one in found.pop("wrong")]
-    both, alike = ours(program, copies.later, scratch, 0, False, not_played="width"), crossed(program, copies.later, scratch).alike
-    figures["in two"] = found = in_two(program, copies.later, scratch, both.data, alike, 0, noticed, reference[copies.first * file.packet:])
+    both, first = ours(program, copies.later, scratch, 0, False, not_played="width"), copies.first
+    figures["in two"] = found = in_two(program, copies.later, scratch, both.data, crossed(program, copies.later, scratch), 0, noticed,
+                                       reference[first * file.packet:])
     figures["wrong"] += [f"in two channels: {one}" for one in found.pop("wrong")]
     return figures
 
@@ -626,8 +638,7 @@ def beside_two(figures: dict) -> str:
     text = "".join(f"  {name} at most {one['moment']:.2f} dB at a moment, {one['song']:.2f} dB in a band of the song"
                    for name, one in figures.items() if name.startswith("beside "))
     if two := figures.get("in two"):
-        text += (f"\n        in two channels: {two['over']:+.1f} dB of what may differ, {two['places']} places, of them blind {two['blind in the lowest']} in the "
-                 f"lowest bands and {two['blind above']} above")
+        text += f"\n        in two channels: {two['over']:+.1f} dB of what may differ, {two['places']} places"
         text += "".join(f"\n        apart {name}: {one['mean']:.2f} dB in the mean, {one['moment']:.2f} at a moment, {one['song']:.2f} in a band of the song"
                         for name, one in two["apart"].items() if one)
         text += "".join(f"\n        a side {name}: {one:+.2f} dB" for name, one in two.items() if name.startswith("louder than"))
@@ -776,7 +787,7 @@ def main() -> int:
                 figures["beside FFmpeg"] = found = two_sides(mine.data[:len(two)].astype(np.float64), two[:len(mine.data)], 2048, noticed)
                 figures["wrong"] += found.pop("wrong")
                 sound = ours(program, whole.path, scratch, 0, False, not_played="width")
-                figures["in two"] = found = in_two(program, whole.path, scratch, sound.data, copies.alike, first, noticed)
+                figures["in two"] = found = in_two(program, whole.path, scratch, sound.data, copies, first, noticed)
                 figures["wrong"] += [f"in two channels: {one}" for one in found.pop("wrong")]
             if opus and not other.speech and (verdict := opus_quality(compare, mine.data, theirs(file.path).data, scratch)):
                 figures["wrong"].append(verdict)

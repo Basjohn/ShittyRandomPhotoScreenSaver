@@ -25,12 +25,6 @@ RINGING, HEARD, SOFT = 1e-2, 1e-6, 1e2 * 2.0 ** -30 / 12 * 768 * LINES
 #: Frames: a piece in which a stop is looked at, and how late the copy may be in full. In what FFmpeg and the format's own decoder play it
 #: comes 250 to 1500 frames late. Behind that it may fall by RINGING a packet. And the part of a place that may be neither sound nor copy.
 PIECE, LATE, UNEXPLAINED = 256, 1024, 0.1
-#: HE-AAC v2 by its levels alone, powers. A band of the filterbank is heard in the two beside it, and so much softer in the others, by how many
-#: bands lie between: 80 dB in the next, 104 in the last. No band of its window lets more through. Two pieces of a band that meet at a sound
-#: have the root of two of it together. And the least that a level's step changes a side by: 2 dB between two equal sides are 0.885 dB for
-#: the louder one.
-BEYOND = np.concatenate([[1.0, 1.0], 10 ** -7.5 * np.arange(2.0, 64) ** -1.6])
-MEETING, STEP = 2.0, (10 ** (0.885 / 20) - 1) ** 2
 SETTLED = 2             # packets: FFmpeg's sides rise from silence to the first level they are told, ours have it from the beginning
 UNJUDGED = 0.05         # the largest part of all places with sound in them that may prove nothing
 
@@ -146,29 +140,14 @@ def as_two(mine: np.ndarray, two: np.ndarray, packet: int) -> dict:
             "loudest": int(np.where(live, its_whole, 0).argmax()), "wrong": wrong}
 
 
-def by_levels(mine: np.ndarray, alike: np.ndarray, straight: np.ndarray, pieces: np.ndarray, finer: int, packet: int) -> dict:
-    """HE-AAC v2: whether the core's two sides are those of another decoder that is told how loud each side is and nothing else. Two things are
-    left in which they may differ. ``straight``: what the format's way between two levels adds to ours, exactly. ``pieces``: how far the lowest
-    ``finer`` bands can be apart at most, because the format cuts them into pieces. All else is rounding."""
+def by_levels(mine: np.ndarray, even: np.ndarray, straight: np.ndarray, packet: int) -> dict:
+    """HE-AAC v2: whether the core's two sides are those of another decoder, of a copy in which each band of the filterbank has one level and
+    nothing else is said of the sides. ``straight``: what the format's way between two levels adds to ours, exactly. All else is rounding."""
     with np.errstate(invalid="ignore"):  # a sound that is none
-        apart, held = (energies(one, packet) for one in (alike - mine - straight, pieces))
-    bands, room, _ = allowed(alike, None, packet)
-    # The bound changes slowly. A level that does so at once is heard beside its band, too.
-    heard = np.max([held, *(held[:, [k]] * BEYOND[np.abs(np.arange(held.shape[1]) - k)][:, None] for k in range(finer + 1))], axis=0)
-    room = (np.sqrt(room) + np.sqrt(MEETING * heard)) ** 2
-    over = np.nan_to_num(10 * np.log10(np.maximum(apart, 1e-300) / np.maximum(room, 1e-300)), nan=NO_NUMBER, posinf=NO_NUMBER)
-    sounding = bands > bands.max(axis=(1, 2), keepdims=True) * HEARD  # the softer ones are held to their room as well
-    blind = sounding & (room > bands * STEP)
-    lowest, above = (slice(0, finer + 1), slice(finer + 1, None))
-    figures = {"places": int(sounding.sum()), "over": float(over.max()), "missed": int((over > 0).sum()), "wrong": [],
-               "at": [int(one) for one in np.unravel_index(int(over.argmax()), over.shape)],
-               "blind in the lowest": int(blind[:, lowest].sum()), "blind above": int(blind[:, above].sum())}
-    if not np.isfinite(mine).all():  # it may lie behind the last whole packet
-        figures["wrong"].append("some of it is no number")
+        figures = agrees(mine + straight, even, None, packet)
+    figures["wrong"] = [] if np.isfinite(mine).all() else ["some of it is no number"]  # it may lie behind the last whole packet
     if figures["missed"]:
         figures["wrong"].append(missed(figures))
-    if figures["blind above"] > UNJUDGED * max(int(sounding[:, above].sum()), 1):
-        figures["wrong"].append(f"{figures['blind above']} places above the lowest bands prove nothing about a level")
     return figures
 
 
