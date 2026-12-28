@@ -83,7 +83,8 @@ class FlowLayout(QLayout):
 
     ``columns``: a row of tabs. On one row they are as wide as the widest, or, where that is too much, end at the row's
     end; on more than one they stand in columns that fill the width, each under one of the row above, and one with a
-    long name takes two. The fewest rows win, then the fewest that take two, then the fullest last row.
+    long name takes two, as does the last one before it where no room for both is left. The fewest rows win, then the
+    fewest wide ones, then the fullest last row.
     """
 
     def __init__(
@@ -170,6 +171,8 @@ class FlowLayout(QLayout):
             for want in wants:
                 span = min(count, max(1, -int(-(want + gap) // (cell + gap))))
                 if at + span > count:
+                    if at < count:                                  # the row still ends at the edge: its last one is wider
+                        placed[-1], wide = (row, placed[-1][1], count), wide + 1
                     row, at = row + 1, 0
                 placed.append((row, at, at + span))
                 wide, at = wide + (span > 1), at + span

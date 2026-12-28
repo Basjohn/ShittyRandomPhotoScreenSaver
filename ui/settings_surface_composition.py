@@ -397,13 +397,14 @@ def _switched_off_on_a_panel(raw, colors, native):
 
 # A slider's filled part and the edge of its handle, on the panel they lie on: many themes drew them in a colour close to
 # their panels', fainter than a slider that is switched off. They are moved toward the panels' own edge, and past it toward
-# the panel's words, by the least that brings them this far from the panel over any desktop.
+# the panel's words, by the least that brings them this far from the panel over any desktop. Where controls have no edge
+# (Borderless Settings) the handle's own fill is moved in the edge's place.
 SLIDER_FILL_FLOOR, SLIDER_HANDLE_FLOOR = 2.4, 3.0
 SLIDER_HANDLE_EDGES = ("slider.handle.border", "slider.handle.hover_border", "slider.handle.pressed_border",
                        "slider.handle.active_border")
 
 
-def _sliders_in_sight(theme, colors, native):
+def _sliders_in_sight(theme, colors, native, borderless):
     surfaces = [_surface(native, colors, _SUBSECTION, desktop) for desktop in (0, 255)]
 
     def stands(color):
@@ -420,11 +421,18 @@ def _sliders_in_sight(theme, colors, native):
         return color
 
     steps = range(0, 200, 5)
-    stops = theme.gradients["slider.fill.surface"].stops
-    step = next((n for n in steps if max(stands(moved(stop.color, n)) for stop in stops) >= SLIDER_FILL_FLOOR), 200)
-    if step:
-        colors["@slider.fill.surface"] = tuple(moved(stop.color, step) for stop in stops)
+
+    def fill_in_sight(name, floor):
+        stops = theme.gradients[name].stops
+        step = next((n for n in steps if max(stands(moved(stop.color, n)) for stop in stops) >= floor), 200)
+        if step:
+            colors[f"@{name}"] = tuple(moved(stop.color, step) for stop in stops)
+
+    fill_in_sight("slider.fill.surface", SLIDER_FILL_FLOOR)
     for role in SLIDER_HANDLE_EDGES:
+        if borderless:
+            fill_in_sight(role.replace("border", "surface"), SLIDER_HANDLE_FLOOR)
+            continue
         edges = (moved(theme.colors[role], n) for n in steps)
         colors[role] = next((edge for edge in edges if stands(edge) >= SLIDER_HANDLE_FLOOR), moved(theme.colors[role], 200))
 
@@ -449,7 +457,7 @@ def project_settings_composition(theme, adjustment, *, borderless=False):
     _titlebar_buttons(colors, native)
     _words_on_glass(colors, native, theme.values["text.ring"])
     _switched_off_on_a_panel(theme.colors, colors, native)
-    _sliders_in_sight(theme, colors, native)
+    _sliders_in_sight(theme, colors, native, borderless)
     return colors, native
 
 

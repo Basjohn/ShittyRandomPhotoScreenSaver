@@ -59,12 +59,6 @@ def test_system_stats_uses_shared_content_extent_reflow_contract() -> None:
     assert "border.color: systemStatsModel.headerBorderColor" in row
 
 
-def test_widgets_nav_pills_reserve_full_label_width() -> None:
-    widgets_tab = _text("ui/tabs/widgets_tab.py")
-    assert "horizontalAdvance(descriptor.button_label)" in widgets_tab
-    assert "button.setMinimumWidth(max(70, label_width + 40))" in widgets_tab
-
-
 @pytest.mark.parametrize("metric", ("cpu", "memory", "uptime", "network", "gpu"))
 def test_a_metric_that_is_off_is_not_read(metric) -> None:
     """Each switch steers its own reading: with one on, that one is read and no other."""

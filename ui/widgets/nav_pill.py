@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRectF, QSize, Qt
-from PySide6.QtGui import QFontMetrics, QPainter
+from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import QPushButton, QWidget
 
+from core.settings.surface_borders import settings_corner_radius
 from ui.theme_typography import selected_tab_font
 from ui.widgets.continuous_border import theme_color
+from ui.widgets.material_relief import raised_button
 from ui.widgets.segmented_choice import paint_marker_dot
 
 
@@ -46,12 +48,13 @@ class NavPill(QPushButton):
             self.update()
 
     def paintEvent(self, event) -> None:  # noqa: N802
-        super().paintEvent(event)
+        del event
+        state = "selected_surface" if self.isChecked() else "hover_surface" if self.underMouse() else "surface"
+        painter = raised_button(self, f"navigation.subtab.{state}", settings_corner_radius(8.0, 15.0), 1.0)
         if not self._marked:
+            painter.end()
             return
         ink = theme_color("navigation.subtab.text" if self.isEnabled() else "control.mode.disabled_text")
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         middle = QRectF(self.rect()).center()
         paint_marker_dot(painter, middle.x() + self.fontMetrics().horizontalAdvance(self.text()) / 2.0, middle.y(), ink)
         painter.end()

@@ -91,14 +91,16 @@ composition still requires its own evidence; QWidget captures cannot certify Stu
 named-area crops at 3× or greater in both bordered/borderless modes over both dark and bright wallpapers before claiming
 the change accepted. Preserve the existing capture/display holds.
 
-**A raised control carries the material in its own fill:** buttons, tabs, folding headings and the chosen segment grow
-deeper toward their foot, in their own tone and by the theme's material (`raised_stops`, `ui/settings_theme_qss.py`).
-Nothing more is drawn, so it costs nothing. **No light lies on them:** a highlight on something this small reads as
-gloss (operator, 28 Dec: "makes them look cheap").
+**Raised controls are cut from one sheet of the material that lies across their page:** each button, tab, folding
+heading and segment shows the part it stands on, between its fill and its words (`RAISED`, `lay_raised`, `RaisedButton`,
+`ui/widgets/material_relief.py`). So no two are alike, and none has a light of its own, which is gloss and looks cheap
+(operator, 28 Dec). The sheet scrolls with its page. Each control's cut is kept, a paint only copies it. A thin fill
+gets less light and a pale one hardly any depth: the words lose at most 3 %. A new button of an ordinary style sheet is
+a `RaisedButton`; the test of every page's buttons finds one that is not.
 
-**A slider can be seen in every theme:** its fill and its handle's edge are moved toward the panel's edge colour by the
-least that brings them to 2.4 and 3 to 1 (`_sliders_in_sight`, `ui/settings_surface_composition.py`); a slider that is
-off stands at 1.8. Bar: `tests/test_raised_controls_material.py`.
+**Sliders can be seen in every theme:** the filled part stands at 2.4 from its panel, the handle's edge at 3.0, and in
+Borderless Settings, where nothing has an edge, the handle's own fill; one that is switched off stands at 1.8.
+Bar: `tests/test_raised_controls_material.py`.
 
 **What is chosen stands out by its fill.** The sidebar's page and the pill of the open page differ from their neighbours
 by about 0.1 (light themes) to 0.14 and more in Oklab, in the theme's own hue, and the chosen row of an open list is the

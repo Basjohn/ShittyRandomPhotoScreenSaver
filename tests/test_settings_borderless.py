@@ -15,14 +15,15 @@ from core.settings.surface_borders import (
     settings_border_choice, settings_borderless,
 )
 from ui.settings_surface_composition import (
-    BORDERLESS_FIELD_CONTRAST, BORDERLESS_FIELD_ROLES, BUCKET_RAIL_ROLE, STEPPER_FIELDS, SWITCHED_OFF_FRAMES,
-    SWITCHED_OFF_TEXT_ROLE, project_settings_composition,
+    BORDERLESS_FIELD_CONTRAST, BORDERLESS_FIELD_ROLES, BUCKET_RAIL_ROLE, SLIDER_HANDLE_EDGES, STEPPER_FIELDS,
+    SWITCHED_OFF_FRAMES, SWITCHED_OFF_TEXT_ROLE, project_settings_composition,
 )
 from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, Rgba
 from ui.widgets.bucket_tree import RAIL_AT
 
 #: Derived from the field they lie on, in every mode (tests/test_switched_off_and_status_colours.py).
-SWITCHED_OFF = {SWITCHED_OFF_TEXT_ROLE, *(role for role, _most in SWITCHED_OFF_FRAMES)}
+#: Held to a distance from what they lie on: a switched-off field's frame and dots, a slider's handle.
+HELD = {SWITCHED_OFF_TEXT_ROLE, *(role for role, _most in SWITCHED_OFF_FRAMES), *SLIDER_HANDLE_EDGES}
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -61,7 +62,7 @@ def test_off_projects_every_colour_exactly_as_before():
         off, _ = project_settings_composition(theme, 0.0, borderless=False)
         assert off == base
         for role, colour in theme.colors.items():
-            if is_decorative_border_role(role) and role not in SWITCHED_OFF:
+            if is_decorative_border_role(role) and role not in HELD:
                 assert base[role] == colour, role          # a border role is never touched while off
 
 
@@ -73,10 +74,10 @@ def test_on_removes_every_decorative_border_and_keeps_the_rest():
         assert borders
         for role in borders:
             assert on[role].a == 0, role
-            assert role in SWITCHED_OFF or on[role].as_tuple()[:3] == off[role].as_tuple()[:3], role
+            assert role in HELD or on[role].as_tuple()[:3] == off[role].as_tuple()[:3], role
         for role in theme.colors:
             if not is_decorative_border_role(role) and role not in BORDERLESS_FIELD_ROLES \
-                    and role not in STEPPER_FIELDS and role != "control.input.text" and role not in SWITCHED_OFF:
+                    and role not in STEPPER_FIELDS and role != "control.input.text" and role not in HELD:
                 assert on[role] == off[role], role
         # Focus feedback and the colour-swatch frame are not decoration.
         assert not is_decorative_border_role("swatch.border")

@@ -83,6 +83,7 @@ from ui.tabs.widget_surface_material_row import drop_surface_material_rows
 _WIDGET_MODULE_ROW_MIN_WIDTH = 220
 from ui.styled_popup import StyledPopup
 from ui.widget_stack_predictor import WidgetType, build_widget_estimates, get_position_status_for_widget
+from ui.widgets.material_relief import RaisedButton
 from ui.widgets.nav_pill import NavPill
 
 logger = get_logger(__name__)
@@ -873,8 +874,8 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
 
         # Enable/Disable All in a wrapping flow so they stay reachable (§6E).
         action_host = FlowContainer(h_spacing=10, v_spacing=8)
-        enable_all = QPushButton("Enable All")
-        disable_all = QPushButton("Disable All")
+        enable_all = RaisedButton("Enable All", "control.setup_action", (8.0, 15.0))
+        disable_all = RaisedButton("Disable All", "control.setup_action", (8.0, 15.0))
         shared_styles.bind_shared_styles(
             enable_all, "WIDGET_SETUP_ACTION_STYLE", base_style=""
         )

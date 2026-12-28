@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from core.settings.surface_borders import settings_corner_radius
 from ui.settings_theme import BUCKET_LARGE_PADDING, BUCKET_PADDING
 from ui.settings_theme_runtime import get_active_settings_theme
-from ui.widgets.material_relief import lay_panel_relief
+from ui.widgets.material_relief import lay_panel_relief, lay_raised
 
 
 def theme_color(token: str) -> QColor:
@@ -136,6 +136,9 @@ class BucketToggle(QToolButton):
         option.icon = QIcon()
         painter = QStylePainter(self)
         painter.drawComplexControl(QStyle.ComplexControl.CC_ToolButton, option)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        lay_raised(painter, self, QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0), self._radius() - 1.0,
+                   theme_color("bucket.open.surface" if self.isChecked() else "bucket.closed.surface"))
 
         # The stylesheet's content rect: integer border (Qt rounds 1.5 to 2) and padding.
         vertical, horizontal = BUCKET_LARGE_PADDING if self._large() else BUCKET_PADDING

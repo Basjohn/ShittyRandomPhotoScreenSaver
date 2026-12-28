@@ -73,7 +73,8 @@ or not yet built has loaded nothing.
   it comes after the box was laid out). The scroll bar's room is always kept, so nothing moves sideways and nothing is
   laid out twice when a heading opens. A page's pills are `NavPill` (`ui/widgets/nav_pill.py`): it brings its own style,
   is measured in the selected, bolder font, and carries the house's marker dot. Bar:
-  `tests/test_settings_page_frame.py`.
+  `tests/test_settings_page_frame.py`. Pills stand in columns between the boxes' edges (`pill_row`,
+  `FlowLayout(columns=True)`): on one row as wide as the widest, on more each under one of the row above.
 - **A closed heading says what is in it:** `build_bucket_toggle(words=...)`. A described page takes the names of the
   heading's own controls (`words_of`, `core/settings/widget_settings.py`), so they never go stale.
 - **Lazy bodies:** only the initial tab builds synchronously; `warm_in_background` tabs build after first paint,

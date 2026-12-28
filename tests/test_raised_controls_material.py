@@ -1,20 +1,34 @@
-"""Buttons, tabs, folding heads and a chosen segment carry the theme's material in their own fill (operator, 28 Dec: "a
-dense readable one"), and no gloss ("makes them look cheap"). Their words lose nothing by it, in any shipped theme."""
+"""Every button, tab, folding heading and segment of Settings shows its part of one sheet of the theme's material that
+lies across its page (operator, 28 Dec: "a dense readable one"; a light of its own on each: "makes them look cheap";
+the plain fill: "lacking material entirely"). Their words lose nothing by it, in any shipped theme."""
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QImage
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QColor, QImage
+from PySide6.QtWidgets import QAbstractButton, QCheckBox, QRadioButton, QWidget
 
-from ui.settings_theme_qss import RAISED, raised_stops, render_qss_raised, render_qss_rgba255
-from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, Rgba
-from ui.theme_semantics import relative_luminance
+from ui.settings_surface_composition import _CONTENT, _SIDEBAR, _SUBSECTION, _surface
+from ui.settings_theme_spec import Rgba
+from ui.theme_semantics import composite_over, contrast_ratio
+from ui.widgets import material_relief
+from ui.widgets.material_relief import RAISED, RaisedButton, sheet_shares
 
 ROOT = Path(__file__).resolve().parents[1]
-FILLS = tuple(role for role in DEFAULT_DARK_SETTINGS_THEME.colors if role.endswith("surface") and role.startswith((
-    "control.button.", "control.mode.", "control.setup_action.", "navigation.tab.", "navigation.subtab.", "bucket.")))
+#: (fill, words, what lies under it)
+WORDS = (("control.button.surface", "control.button.text", _SUBSECTION),
+         ("control.setup_action.surface", "control.setup_action.text", _SUBSECTION),
+         ("control.mode.surface", "control.mode.text", _SUBSECTION),
+         ("control.mode.checked_surface", "", _SUBSECTION),
+         ("about.link.surface", "about.link.text", _SUBSECTION),
+         ("navigation.tab.surface", "navigation.tab.text", _SIDEBAR),
+         ("navigation.tab.selected_surface", "navigation.tab.selected_text", _SIDEBAR),
+         ("navigation.subtab.surface", "navigation.subtab.text", _CONTENT),
+         ("navigation.subtab.selected_surface", "navigation.subtab.text", _CONTENT),
+         ("bucket.closed.surface", "bucket.closed.text", _SUBSECTION),
+         ("bucket.open.surface", "bucket.open.text", _SUBSECTION))
 
 
 def _themes():
@@ -22,64 +36,118 @@ def _themes():
     return [entry.theme for entry in shipped_themes(ROOT / "themes")]
 
 
-def _at(stops, place):
-    for (a, first), (b, second) in zip(stops, stops[1:]):
-        if a <= place <= b:
-            share = (place - a) / (b - a)
-            return Rgba(*(round(x + (y - x) * share) for x, y in zip(first.as_tuple(), second.as_tuple())))
-    return stops[0][1]
-
-
 @pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)
-def test_it_has_no_light_and_costs_the_words_nothing(theme):
-    for role in FILLS:
-        fill = theme.color(role)
-        stops = raised_stops(theme.backdrop.mode, fill)
-        if theme.backdrop.mode == "off":
-            assert stops == ((0.0, fill),)
-            continue
-        assert stops[0][1] == fill and relative_luminance(_solid(stops[-1][1])) <= relative_luminance(_solid(fill)), role
-        if .2126 * fill.r + .7152 * fill.g + .0722 * fill.b > 128:              # dark words: nothing deeper behind them
-            assert all(_at(stops, place) == fill for place in (.3, .5, .7)), role
+def test_the_words_lose_nothing_by_it(theme):
+    raised = RAISED.get(theme.backdrop.mode)
+    if raised is None:
+        return                                              # a flat theme has none
+    colors = {role: theme.color(role) for stack in (_SUBSECTION, _SIDEBAR, _CONTENT) for role in stack}
+
+    def reads(fill, ink, stack, lay):
+        worst = 99.0
+        for desktop in (0, 255):
+            ground = composite_over(fill, _surface(theme.material_tint(), colors, stack, desktop))
+            ground = composite_over(lay, ground)
+            worst = min(worst, contrast_ratio(composite_over(ink, ground), ground))
+        return worst
+
+    for role, words, stack in WORDS:
+        fill, ink = theme.color(role), theme.color(words) if words else theme.mode_state_ink("checked")
+        light, deep = sheet_shares(raised, QColor(*fill.as_tuple()))
+        plain = reads(fill, ink, stack, Rgba(0, 0, 0, 0))
+        for lay in (Rgba(255, 255, 255, round(255 * light)), Rgba(0, 0, 0, round(255 * deep))):
+            assert reads(fill, ink, stack, lay) >= min(.97 * plain, 4.4), role
 
 
-def _solid(color):
-    return Rgba(*color.as_tuple()[:3])
+@pytest.fixture
+def glass(monkeypatch):
+    """The active theme with a material, whatever the machine's is."""
+    from dataclasses import replace
 
-
-def test_it_grows_deeper_toward_the_foot_and_a_flat_theme_stays_flat():
-    grey = Rgba(90, 90, 90, 200)
-    for mode, depth in RAISED.items():
-        text, stops = render_qss_raised(mode, grey), raised_stops(mode, grey)
-        if not depth:
-            assert text == render_qss_rgba255(grey)
-            continue
-        assert text.startswith("qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 ")
-        assert stops[-1][1].r < grey.r and stops[-1][1].a >= grey.a
-
-
-def test_a_chosen_segment_is_drawn_with_it(qt_app):
     from ui.settings_theme_runtime import get_active_settings_theme
-    from ui.widgets.segmented_choice import SegmentedChoice
+    theme = get_active_settings_theme()
+    theme = replace(theme, backdrop=replace(theme.backdrop, mode="glass"))
+    monkeypatch.setattr(material_relief, "get_active_settings_theme", lambda: theme)
 
-    if not RAISED[get_active_settings_theme().backdrop.mode]:
-        pytest.skip("the active theme has no material")
-    choice = SegmentedChoice([("One", "one"), ("Two", "two")])
+
+def _laid(owner: QWidget) -> QImage:
+    from PySide6.QtCore import QRectF
+    from PySide6.QtGui import QPainter
+    image = QImage(owner.size(), QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(image)
+    material_relief.lay_raised(painter, owner, QRectF(owner.rect()), 6.0, QColor(40, 40, 40))
+    painter.end()
+    return image
+
+
+def test_two_buttons_show_two_parts_of_one_sheet_which_scrolls_with_them(qt_app, glass):
+    from PySide6.QtWidgets import QScrollArea
+
+    scroll, page = QScrollArea(), QWidget()
+    first, second = QWidget(page), QWidget(page)
+    page.resize(900, 2000), first.setGeometry(20, 20, 200, 32), second.setGeometry(228, 20, 200, 32)
+    scroll.setWidget(page)
+    scroll.resize(920, 300)
     try:
-        choice.resize(400, 34)
-        image = QImage(choice.size(), QImage.Format.Format_ARGB32_Premultiplied)
-        image.fill(Qt.GlobalColor.transparent)
-        choice.render(image)
-        light = [image.pixelColor(x, y).lightness() for x, y in ((40, 6), (40, 30))]
-        assert light[0] > light[1]
+        before = _laid(first)
+        assert before != _laid(second)
+        scroll.verticalScrollBar().setValue(120)
+        assert material_relief._page_place(first) == QPointF(20, 20) and _laid(first) == before
+        # Where the second begins, the first one's sheet goes on: a wider first button shows it.
+        first.resize(408, 32)
+        row, wide = _laid(second), _laid(first)
+        assert all(abs(row.pixelColor(x, 16).alpha() - wide.pixelColor(208 + x, 16).alpha()) <= 1 for x in range(20, 180))
     finally:
-        choice.deleteLater()
+        scroll.deleteLater()
+
+
+def test_every_button_of_every_page_has_it(qt_app, tmp_path, glass, monkeypatch):
+    from core.settings.settings_manager import SettingsManager
+    from ui import settings_dialog as module
+    from ui.widgets import continuous_border, segmented_choice, shader_strip, two_line_button
+    from ui.widgets.window_button import WindowButton
+
+    laid, real = set(), material_relief.lay_raised
+
+    def spy(painter, owner, *rest):
+        laid.add(owner)
+        real(painter, owner, *rest)
+
+    for holder in (material_relief, module, continuous_border, segmented_choice, shader_strip, two_line_button):
+        monkeypatch.setattr(holder, "lay_raised", spy)
+    dialog = module.SettingsDialog(SettingsManager(application="raised", storage_base_dir=tmp_path))
+    dialog.resize(1300, 780)
+    try:
+        for key in ("sources", "display", "widgets", "visualizers", "scene3d", "themes", "about"):
+            dialog._switch_tab(dialog._tab_index_for_key(key))
+            dialog.grab(), dialog.grab()
+            plain = [(type(button).__name__, button.text()) for button in dialog.findChildren(QAbstractButton)
+                     if button.isVisibleTo(dialog) and button.isEnabled() and button.width() > 6 and button not in laid
+                     and not isinstance(button, (QCheckBox, QRadioButton, WindowButton))]
+            assert not plain, (key, plain)
+    finally:
+        dialog.deleteLater()
+
+
+def test_a_switched_off_button_is_plain(qt_app, glass, monkeypatch):
+    calls = []
+    monkeypatch.setattr(material_relief, "lay_raised", lambda *a: calls.append(a))
+    button = RaisedButton("Enable All", "control.setup_action", (8.0, 15.0))
+    button.grab()
+    assert calls
+    calls.clear()
+    button.setEnabled(False)
+    button.grab()
+    assert not calls
+    button.deleteLater()
 
 
 @pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)
 def test_a_slider_stands_out_from_its_panel_and_more_than_one_that_is_off(theme):
     from ui.settings_surface_composition import (
-        _SUBSECTION, SLIDER_FILL_FLOOR, SLIDER_HANDLE_EDGES, SLIDER_HANDLE_FLOOR, SWITCHED_OFF_FRAMES, _surface)
+        _SUBSECTION, SLIDER_FILL_FLOOR, SLIDER_HANDLE_EDGES, SLIDER_HANDLE_FLOOR, SWITCHED_OFF_FRAMES, _surface,
+        project_settings_composition)
     from ui.theme_semantics import composite_over, contrast_ratio
 
     surfaces = [_surface(theme.material_tint(), {role: theme.color(role) for role in _SUBSECTION}, _SUBSECTION, desktop)
@@ -91,3 +159,9 @@ def test_a_slider_stands_out_from_its_panel_and_more_than_one_that_is_off(theme)
     assert SLIDER_FILL_FLOOR > SWITCHED_OFF_FRAMES[0][1]
     assert max(stands(stop.color) for stop in theme.gradient("slider.fill.surface").stops) >= SLIDER_FILL_FLOOR - .02
     assert all(stands(theme.color(role)) >= SLIDER_HANDLE_FLOOR - .02 for role in SLIDER_HANDLE_EDGES)
+    # Without edges the handle's own fill is what is seen.
+    colors, _native = project_settings_composition(theme, 0.0, borderless=True)
+    for role in SLIDER_HANDLE_EDGES:
+        fill = role.replace("border", "surface")
+        drawn = colors.get(f"@{fill}") or [stop.color for stop in theme.gradients[fill].stops]
+        assert colors[role].a == 0 and max(map(stands, drawn)) >= SLIDER_HANDLE_FLOOR - .02, role

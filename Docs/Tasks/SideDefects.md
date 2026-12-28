@@ -115,15 +115,18 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       Visual Auditor looked at 35 pages in four themes, each for itself
       (`.artifacts/handover/audits_20261228/settings_pages/`). An accepted look: the operator sees before and after,
       then it is merged.
-  - [~] Built, waiting for the operator's eye (`lead-pages`, before and after in
-    `.artifacts/evidence/settings/20261228_material_audit/`): material on buttons, tabs, folding headings and the chosen
-    segment; one frame, one pill and one pair of edges on every page; headings of the pills' height that say beside them
-    what is in them; 3D Quality's cards as ordinary boxes; nothing cut at the right; sliders that can be seen in all
-    themes. OPEN STUDIO keeps its capitals (operator, 6 Nov).
+  - [x] Built and seen by the operator (before and after in `.artifacts/evidence/settings/20261228_material_audit/`):
+    material on every button, tab, folding heading and segment, cut from one sheet across the page (their word, 28 Dec:
+    "Much better, solid improvement all around if it lands with those fixes"); pills in columns; one frame, one pill and
+    one pair of edges on every page; headings of the pills' height that say beside them what is in them; 3D Quality's
+    cards as ordinary boxes; nothing cut at the right; sliders that can be seen in all themes. OPEN STUDIO keeps its
+    capitals (operator, 6 Nov).
   - [ ] **What is off, and what is chosen:** a switched-off row is hardly dimmer in two themes and nearly gone in
     Default Dark; a popup's main button has the other's fill and only a paler edge. About's banner casts on the first
     line under it, and its three dots look switched off. One switch for on and off (a circle here, a slide in 3D
     Quality).
+  - [ ] About's button with the three dots is hardly seen beside its neighbours: it has colours of its own
+    (`about.more.*`). It becomes one of them, and its roles leave with the others below.
   - [ ] A faint relief for popups, value fields, slider handles. None for lists, text fields, menus and tooltips.
 - [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in `ui/studio/appearance/parts.py`. In
       Settings: the size grip, disabled helper text, group title text, the slider's recommended mark, the ghost action's
