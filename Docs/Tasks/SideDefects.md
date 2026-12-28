@@ -101,29 +101,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 <a id="stats-hover"></a>
 - [~] **System Stats over the fullscreen Visualizer comes back on hover,** as Now Playing does (operator, 27 Dec).
       Built, waiting for the operator's eye: [System Stats](../Reference/System_Stats_Widget.md) 9.1, "When it shows".
-<<<<<<< HEAD
-- [ ] **Porcelain Cobalt shows two chosen things too faintly.** The dot of
-      a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
-      Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
-      in all light themes and give them the contrast the other themes have. Owner: the next theme round.
-- [ ] <a id="blind-look"></a>**Small flaws two blind looks at Settings found (28 Dec).** Mended: cut shadows (two
-      buttons at the right end of a row, one stretched over its page, the last heading of Layout), the label "Show
-      Screensaver On:", two headings in capitals. Left: over a white desktop Ghost's chosen page in the sidebar is
-      hardly darker than the others. Owner: the lead, with the focus edge of the push buttons.
-- [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in
-      `ui/studio/appearance/parts.py`. In Settings: the size grip, disabled helper text, group title text, the slider's
-      recommended mark, the ghost action's own colours, the check box's four edge colours twice, the popup's own
-      container, button and input colours, two popup icons, the context submenu and the colour dialog's own palette. In
-      the widgets: `gmail.action.hover`, `media.mute.border`, `media.mute.inner_border`, `media.transport.separator`,
-=======
-- [ ] <a id="large-overlays"></a>**Three overlays in one corner of the fullscreen Visualizer lie over each other when
-      the text is very large.** Measured 28 Dec, all three with their panels: at 1707 x 960 from a text size of about 60
-      (the largest is 72; the preset's name lies 67 to 156 px over Now Playing), at 1280 x 720 from 48. Each is stacked
-      beyond the one before (`stackPlace` in `ExpandedVisualizerOverlays.qml`) and then clamped to the screen, back onto
-      its neighbour. Decided (lead): what no longer fits in the column stands beside it, a gap from the widest, and
-      keeps its text size; the places kept for Show On Hover, the glide and Edit's offsets follow. Two overlays never
-      reach it below 72. The measuring test lies in `.artifacts/handover/large_overlay_text/`. Owner: the next UX
-      builder.
 - [ ] <a id="overlay-glides"></a>**Three small flaws of the fullscreen overlays, seen by the audit of 28 Dec** (none at
       rest; the scripts: `.artifacts/handover/audits_20261228/overlays/scripts/`). *A long preset name's room stays
       after it:* with text of 60 to 72 at 1280x720 the next short name stands mid-screen until it fades and comes again;
@@ -154,7 +131,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       own colours, the check box's four edge colours twice, the popup's own container, button and input colours, two
       popup icons, the context submenu, the colour dialog's own palette and Usage Ratio's four colours. In the widgets:
       `gmail.action.hover`, `media.mute.border`, `media.mute.inner_border`, `media.transport.separator`,
->>>>>>> main
       `steam.panel.alt_surface`, `steam.artwork.surface`, `steam.artwork.stripe`, `system_audio_osd.icon`,
       `context.menu.disabled_text`, `context.submenu.checked_surface` (since 23 Dec the lit bar is the pointer's alone,
       and a ring marks the chosen row). Each control takes another role today (the mute button the transport bar's
