@@ -40,6 +40,18 @@ def mode_header() -> str:
     return _joined(".h", [(name, rf"^(?:struct|class) {name}\b[^;]*$") for name in MODE_CLASSES])
 
 
+def core_source(name: str) -> str:
+    """The source ``name`` with what was cut from it for the checks and tools: its ``_harness`` files, the switches they
+    set (``harness_switches``), and what both halves share (``module_shared``, ``upscaler_libraries``)."""
+    stem, suffix = name.rsplit(".", 1)
+    beside = {"module": ("module_shared",), "upscalers": ("upscaler_libraries",), "vulkan_context": ("vulkan_harness",),
+              "gpu_timer": ("simulations_harness",), "stream_source": ("simulations_harness",)}.get(stem, ())
+    texts = _texts("." + suffix)
+    more = [held for held in texts if held.startswith(stem + "_harness")
+            or held in (f"{part}.{suffix}" for part in (*beside, "harness_switches"))]
+    return "\n".join([texts[name], *(texts[held] for held in more if held != name)])
+
+
 def body(signature: str, text: str | None = None) -> str:
     """The definition that begins with ``signature`` at the start of a line, to the brace that closes it there, in the one
     source that holds it (or in ``text``, a copy a test broke on purpose)."""

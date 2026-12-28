@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.native_core_sources import mode_source
+from tests.native_core_sources import core_source, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core" / "src"
@@ -231,11 +231,11 @@ def test_the_python_core_members_hold_the_per_batch_member():
     source = mode_source()
     rows = dict(re.findall(r'\{ "(\w+)", (\d+), (?:true|false), \w+ \},', source))
     assert "u_srpss_batch" in rows and MODE_CORE_MEMBERS["u_srpss_batch"][0] == int(rows["u_srpss_batch"])
-    assert (CORE / "mesh_buffers.cpp").read_text(encoding="utf-8").count('kBatchMember[] = "u_srpss_batch"') == 1
+    assert core_source("mesh_buffers.cpp").count('kBatchMember[] = "u_srpss_batch"') == 1
 
 
 def test_the_module_declares_n3_2_s_entries_at_abi_18():
-    module = (CORE / "module.cpp").read_text(encoding="utf-8")
+    module = core_source("module.cpp")
     for entry in ("composite_mode_mesh", "composite_mode_mesh_remove", "mesh_buffer_control",
                   "mesh_buffer_arena_layout", "vulkan_device_facts"):
         assert f'{{ "{entry}", {entry}, METH_VARARGS,' in module, entry

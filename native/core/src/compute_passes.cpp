@@ -2,6 +2,7 @@
 #include "compute_passes.h"
 #include "frame_work.h"
 #include "gl_sampler_state.h"
+#include "harness_switches.h"
 #include "rhi_owned.h"
 
 #include "core_shader_files.h" // shaders/storage_clear.comp and storage_copy.comp
@@ -37,11 +38,6 @@ QAtomicInteger<qint64> g_imageZeroUploads { 0 };
 QAtomicInteger<qint64> g_objectsCreated { 0 };
 QAtomicInteger<int> g_readbacksPending { 0 };
 QAtomicInteger<qint64> g_statesLost { 0 };
-QAtomicInteger<int> g_writeAsRead { 0 };
-QAtomicInteger<int> g_singlePass { 0 };
-QAtomicInteger<int> g_triggerEveryRecord { 0 };
-QAtomicInteger<int> g_skipStorageRelease { 0 };
-QAtomicInteger<int> g_noFloat32Linear { 0 };   // ABI 33: the faked device's control
 
 const char *const kAccessNames[] = { "read", "write", "read_write" };
 const char *const kResourceNames[] = { "buffer", "image", "stream", "mesh" };
@@ -440,18 +436,6 @@ void countCheckReadback(quint32 bytes)
     g_checkReadbackBytes.fetchAndAddRelaxed(bytes);
 }
 void countCheckReport() { g_checkReports.fetchAndAddRelaxed(1); }
-
-void setComputeWriteAsRead(bool on) { g_writeAsRead.storeRelaxed(on ? 1 : 0); }
-bool computeWriteAsRead() { return g_writeAsRead.loadRelaxed() != 0; }
-void setComputeSinglePass(bool on) { g_singlePass.storeRelaxed(on ? 1 : 0); }
-bool computeSinglePass() { return g_singlePass.loadRelaxed() != 0; }
-void setComputeTriggerEveryRecord(bool on) { g_triggerEveryRecord.storeRelaxed(on ? 1 : 0); }
-bool computeTriggerEveryRecord() { return g_triggerEveryRecord.loadRelaxed() != 0; }
-void setSkipStorageRelease(bool on) { g_skipStorageRelease.storeRelaxed(on ? 1 : 0); }
-bool skipStorageRelease() { return g_skipStorageRelease.loadRelaxed() != 0; }
-
-void setComputeNoFloat32Linear(bool on) { g_noFloat32Linear.storeRelaxed(on ? 1 : 0); }
-bool computeNoFloat32Linear() { return g_noFloat32Linear.loadRelaxed() != 0; }
 
 bool depthLinearFilter(QRhi *rhi, QString *why)
 {

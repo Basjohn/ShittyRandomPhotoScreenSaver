@@ -52,9 +52,9 @@ namespace srpss_core {
 // What a figure times. The numbers are the frame trace's (rendering/native/gpu_timing.py GPU_PASS_KINDS).
 enum class GpuPassKind : int {
     Frame = 0,   // QRhi's whole frame (lastCompletedGpuTime)
-    Probe = 1,   // the probe pass (probe_pass.h)
+    Probe = 1,   // the probe pass (probe_pass_harness.h)
     Surface = 2, // a composited surface's content pass (surfaces.h)
-    Load = 3,    // the harness's known-cost pass (load_pass.h)
+    Load = 3,    // the harness's known-cost pass (load_pass_harness.h)
     Backdrop = 4, // a backdrop pyramid's build, every level (backdrop.h, N5.7b)
     ScenePass = 5, // N5.2h: one unit of a mode's record (GpuUnitPart), only under the harness's time_scene_passes
 };
@@ -88,28 +88,8 @@ constexpr bool insideRun(GpuUnitPart part)
     return part == GpuUnitPart::RunDraw || part == GpuUnitPart::RunResolve || part == GpuUnitPart::RunDepth;
 }
 
-// N5.2h: the harness control time_scene_passes (stage_control). While it is on and a host's timer runs, the frame driver
-// does not bracket a surface's record whole (OpenGL's GL_TIME_ELAPSED queries cannot nest) but hands the record its unit
-// brackets (below), so each unit is a ScenePass figure. Off (the default) nothing changes: the brackets stay null.
-void setTimeScenePasses(bool on);
-bool timeScenePasses();
-// N5.2h: the harness control time_scene_run_parts: under time_scene_passes, a scene target's run is timed as RunOpen, a
-// RunDepth and a RunDraw per pass and RunResolve in place of its Unit. Off (the default) nothing changes.
-void setTimeSceneRunParts(bool on);
-bool timeSceneRunParts();
-
-// Harness control count_scene_passes (the 21 Dec 2026 waste audit): under time_scene_passes on Vulkan each ScenePass scope
-// also holds a pipeline-statistics query and a precise occlusion query, so a unit says how many fragments it shaded and
-// how many samples it left standing, beside its time. Both are begun and ended outside the unit's render passes, so a
-// run's parts are never counted (a query begun in one secondary command buffer cannot end in another): split_scene_runs
-// gives a pass's counts. Off (the default) there is no such pool and no command. Never with an upscale step in the
-// program: its commands are the SDK's.
-// ABI 98: a run that draws a mesh form is recorded into command buffers of its own, over which no query may stay open.
-// Its mesh draws hold a pair each in their own commands (beginDraw), and the unit has their sum: the fragments and the
-// samples that passed, without vertices and primitives, which no query may count round a mesh draw, and without the
-// target's clearing draw. A run that draws both kinds has no counts: split_scene_runs tells its passes apart.
-void setCountScenePasses(bool on);
-bool countScenePasses();
+// What a unit's scope counts under count_scene_passes (harness_switches.h): the whole unit, the sum of its mesh draws,
+// or nothing.
 enum class GpuUnitCounts : int { Whole = 0, MeshDraws = 1, None = 2 };
 
 // N5.2h: the render thread's unit brackets for the record in progress (null: no unit is timed, one pointer read per unit).
@@ -125,17 +105,6 @@ struct GpuUnitBrackets
 };
 const GpuUnitBrackets *gpuUnitBrackets();
 void setGpuUnitBrackets(const GpuUnitBrackets *brackets);
-
-// Harness control split_scene_runs: every pass is a run of its own (its target's load, store and resolves with it), so a
-// unit's counts are one pass's. The picture is the merged run's; its times are not. A persistent target's run and a cube
-// face's stay whole.
-void setSplitSceneRuns(bool on);
-bool splitSceneRuns();
-// Harness control skip_scene_passes: the named passes draw nothing (a drawing pass or a defocus step), so what a pass adds
-// to the picture is what changes without it. The generation moves with the list (0: never set).
-void setSkippedScenePasses(const QList<QByteArray> &names);
-QList<QByteArray> skippedScenePasses(quint64 *generation);
-quint64 skippedScenePassesGeneration();
 
 // N5.2h: a unit's bracket for its scope (render thread; outside any pass at construction and destruction, except the
 // run's parts, insideRun). `brackets` is the record's gpuUnitBrackets(), read once per
@@ -166,20 +135,6 @@ GpuSlotUse gpuSlotUse(bool pending, qint64 slotEdge, qint64 edge, int ringFrames
 // (OpenGL): the next edge.
 int gpuReadEdges(int framesInFlight);
 bool gpuSlotReadable(qint64 slotEdge, qint64 edge, int readEdges);
-// GPU-free: the ring over `frames` edges whose results become available `lag` edges after their frame (lag < 0: never),
-// abandoning or not (the safety net's negative control). `framesInFlight` > 0 is Vulkan's: no frame is later than its
-// fence. Slots are read from `readEdges` edges on (0: gpuReadEdges' own; 1 beside Vulkan's fence is the control). The
-// counts the tests read.
-struct GpuRingSimulation
-{
-    int timed = 0;      // frames whose pass was bracketed
-    int results = 0;    // results read
-    int stale = 0;      // of them, the slot's round before taken for its frame
-    int busy = 0;       // frames left untimed, their slot unread
-    int abandoned = 0;  // slots given up on
-};
-GpuRingSimulation simulateGpuRing(int ringFrames, int frames, int lag, bool abandon, int framesInFlight = 0,
-                                  int readEdges = 0);
 
 struct GpuTimerConfig
 {

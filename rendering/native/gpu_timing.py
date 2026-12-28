@@ -34,7 +34,7 @@ GPU_UNIT_PARTS = {0: "unit", 1: "nearest", 2: "self_mips", 3: "chains", 4: "last
 GPU_RUN_PARTS = (5, 6, 7, 8)
 #: The timer's options (``GpuTimerConfig``): ``keep_when_off`` and ``wait_for_results`` are negative controls.
 TIMER_OPTIONS = ("enabled", "keep_when_off", "wait_for_results")
-#: The known-cost pass's options (``LoadConfig`` in ``load_pass.h``); ``timing="before"`` is a negative control.
+#: The known-cost pass's options (``LoadConfig`` in ``load_pass_harness.h``); ``timing="before"`` is a negative control.
 LOAD_OPTIONS = ("width", "height", "draws", "iterations", "timing")
 LOAD_TIMINGS = ("pass", "before")
 

@@ -1,4 +1,4 @@
-"""N2.2's host interface and frame driver (native/core: host_adapter, frame_driver, probe_pass, conventions,
+"""N2.2's host interface and frame driver (native/core: host_adapter, frame_driver, probe_pass_harness, conventions,
 vulkan_context; rendering/native/hosts.py; native/core/python/host_check.py), the parts that need no built module:
 
 - the core's shaders bake for every shipped target with the production conventions include spliced in, and the copy
@@ -28,6 +28,8 @@ sys.path.insert(0, str(CORE / "python"))
 
 import probe_analysis as pa  # noqa: E402
 import host_check  # noqa: E402
+
+from tests.native_core_sources import core_source
 
 CORE_TARGETS = ("--glsl", "430", "--hlsl", "50", "--msl", "12")   # CMakeLists.txt's bake
 
@@ -108,7 +110,7 @@ def test_the_build_compiles_every_cpp_source():
     on_disk = {f"src/{p.name}" for p in (CORE / "src").glob("*.cpp")}
     assert listed_sources(cmake) == on_disk
     # Negative control: the same reading with one source left out of the list.
-    dropped = cmake.replace("    src/probe_pass.cpp\n", "", 1)
+    dropped = cmake.replace("    src/probe_pass_harness.cpp\n", "", 1)
     assert dropped != cmake and listed_sources(dropped) != on_disk
 
 
@@ -215,7 +217,7 @@ def quick_target_prime_problems(host: str, targets: str) -> list[str]:
 
 
 def test_the_hidden_hosts_quick_pass_is_primed_against_defect_b():
-    host = (CORE / "src" / "host_adapter.cpp").read_text(encoding="utf-8")
+    host = core_source("host_adapter.cpp")
     targets = (CORE / "src" / "targets.cpp").read_text(encoding="utf-8")
     assert quick_target_prime_problems(host, targets) == []
     # Controls: the barrier only when the layout differs (rule C's), its second scope the colour output alone, another

@@ -93,8 +93,6 @@ set(_sources
     src/frame_driver.cpp
     src/frame_work.cpp
     src/phase_stamps.cpp
-    src/probe_pass.cpp
-    src/load_pass.cpp
     src/gpu_timer.cpp
     src/surfaces.cpp
     src/composite.cpp
@@ -132,6 +130,22 @@ set(_sources
     src/scene_upscale.cpp
     src/thread_probe.cpp
     src/process_counters.cpp
+    src/module_shared.cpp
+    src/upscaler_libraries.cpp
+    # What only checks, tools and tests ask for.
+    src/module_harness.cpp
+    src/module_harness_reader.cpp
+    src/module_harness_switches.cpp
+    src/harness_switches.cpp
+    src/frame_driver_harness.cpp
+    src/probe_pass_harness.cpp
+    src/load_pass_harness.cpp
+    src/simulations_harness.cpp
+    src/job_service_harness.cpp
+    src/pipeline_cache_harness.cpp
+    src/pipeline_door_harness.cpp
+    src/upscalers_harness.cpp
+    src/vulkan_harness.cpp
     ${_shader_headers})
 
 # Stable ABI (abi3) like PySide6 itself: one .pyd for every CPython >= 3.10.

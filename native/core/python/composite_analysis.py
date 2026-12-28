@@ -6,7 +6,7 @@ holds each texel's own index (``pattern.frag``: r and g the low bytes of x and y
 which texel reached which window pixel:
 
 * one to one: every pixel the composite covers shows exactly the texel the decided geometry maps there (the item's
-  device pixel, turned by the quarter turn as ``presentation_orientation.logical_uv_from_physical_uv`` does), so no
+  device pixel, turned by the quarter turn), so no
   texel is skipped, repeated or blended;
 * the coverage: a pixel inside the item is covered when the card's rounded rectangle's signed distance at its centre
   is <= 0 (``clip_host.py``'s rule); every other pixel is unchanged against the frame with the composite hidden.

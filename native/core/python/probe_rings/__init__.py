@@ -185,7 +185,7 @@ def harness_card(size: tuple[float, float], dpr: float, *, fade: float = 1.0) ->
     harness's shaders read only the fade and the target's pixels; the maps are the identity rows)."""
     width, height = (float(v) for v in size)
     return {"quarters": 0, "item_size": [width, height], "oriented_size": [width, height], "dpr": float(dpr),
-            "content_fade": float(fade), "border_width": 0.0,
+            "content_fade": float(fade),
             "window_from_target": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
             "item_from_window": [1.0 / float(dpr), 0.0, 0.0, 0.0, 1.0 / float(dpr), 0.0]}
 

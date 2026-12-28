@@ -1,5 +1,5 @@
 #version 440
-// The known-cost pass (Current_Plan.md item 8b, N2.6; native/core/src/load_pass.h): one triangle over the whole target in
+// The known-cost pass (Current_Plan.md item 8b, N2.6; native/core/src/load_pass_harness.h): one triangle over the whole target in
 // clip space, its position handed on as the fragment loop's seed.
 
 layout(location = 0) in vec2 position;

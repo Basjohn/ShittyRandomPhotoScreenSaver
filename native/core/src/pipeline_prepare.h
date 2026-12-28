@@ -1,4 +1,4 @@
-// Recipes compiled in a process that has nothing but a device (ABI 92; Docs/Tasks/Design/Shader_Preparation.md): no
+// Recipes compiled in a process that has nothing but a device (ABI 92; Docs/Architecture/Shader_Preparation.md): no
 // window, no Qt Quick, no content. What it compiles lies in the driver's own store, for the next process of the same
 // file name; it reads and writes no file of ours, and loses the compile in flight when it is killed.
 //

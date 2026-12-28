@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.native_core_sources import core_source
+
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core"
 
@@ -30,7 +32,7 @@ def test_every_core_shader_has_its_pack_staged_by_the_glob() -> None:
 
 
 def test_the_frame_driver_records_the_pyramid_after_the_background_layer_and_nothing_at_rest() -> None:
-    driver = (CORE / "src" / "frame_driver.cpp").read_text(encoding="utf-8")
+    driver = core_source("frame_driver.cpp")
     edge = driver[driver.index("void FrameDriver::onBeforeRendering()"):driver.index("bool FrameDriver::recordBackdrop")]
     # At rest: the early return also needs the backdrop's one atomic to be clear.
     assert "if (!pass && !load && surfaces.isEmpty() && !backdropWanted)" in edge

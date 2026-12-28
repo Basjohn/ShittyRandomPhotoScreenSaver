@@ -221,7 +221,7 @@ def test_each_core_member_reads_its_own_values_and_moves_only_with_the_card_or_t
     from rendering.native.mode import MODE_CARD_KEYS, MODE_CORE_MEMBERS
 
     card = {"quarters": 1, "item_size": [300.0, 160.0], "oriented_size": [160.0, 300.0], "dpr": 1.5,
-            "content_fade": 0.5, "border_width": 2.0, "window_from_target": [0.0, 1.0, 10.0, -1.0, 0.0, 470.0],
+            "content_fade": 0.5, "window_from_target": [0.0, 1.0, 10.0, -1.0, 0.0, 470.0],
             "item_from_window": [0.0, 0.5, -3.0, -0.5, 0.0, 260.0], "scene_item": [3.0, 4.0, 200.0, 100.0]}
     assert set(card) == set(MODE_CARD_KEYS)
     target = (451, 243)
@@ -244,7 +244,7 @@ def test_each_core_member_reads_its_own_values_and_moves_only_with_the_card_or_t
 def _placed_card(scene_item: list[float] | None) -> dict:
     """An unturned card 420 x 280 logical at dpr 1.5 on a surface from window pixel (44, 44), with ``scene_item``."""
     card = {"quarters": 0, "item_size": [420.0, 280.0], "oriented_size": [420.0, 280.0], "dpr": 1.5,
-            "content_fade": 1.0, "border_width": 0.0, "window_from_target": [1.0, 0.0, 44.0, 0.0, -1.0, 1576.0],
+            "content_fade": 1.0, "window_from_target": [1.0, 0.0, 44.0, 0.0, -1.0, 1576.0],
             "item_from_window": [1.0 / 1.5, 0.0, -45.0 / 1.5, 0.0, -1.0 / 1.5, 1575.0 / 1.5]}
     if scene_item is not None:
         card["scene_item"] = scene_item
@@ -289,10 +289,8 @@ def test_the_product_2d_packs_are_admitted_and_bubble_with_its_samplers_bound(co
     from rendering.native.program_values import mode_fragment_pack
     from tools import regen_qrc
 
-    for mode_id in ("oscilloscope", "devcurve"):
-        layout = core.mode_program_layout([ModePass(mode_id, mode_fragment_pack(mode_id))])
-        (program_pass,) = layout["passes"]
-        assert program_pass["uv"] == "v_uv" and program_pass["block"]["binding"] != 17
+    (program_pass,) = core.mode_program_layout([ModePass("devcurve", mode_fragment_pack("devcurve"))])["passes"]
+    assert program_pass["uv"] == "v_uv" and program_pass["block"]["binding"] != 17
     with pytest.raises(ValueError, match="unbound"):
         core.mode_program_layout([ModePass("bubble", mode_fragment_pack("bubble"))])
     declared = check.bubble_samplers()                      # Bubble's own names and bindings (round 2, L7)

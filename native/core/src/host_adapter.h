@@ -49,12 +49,12 @@ public:
     virtual bool detach(QString *error) = 0;
     bool attached() const { return m_driver != nullptr; }
 
-    // The probe pass (probe_pass.h) on the attached driver: from the next frame; null config removes it.
+    // The probe pass (probe_pass_harness.h) on the attached driver: from the next frame; null config removes it.
     bool setProbe(const ProbeConfig *config, QString *error);
     bool requestReadback(QString *error);
     bool takeProbeResult(QJsonObject *facts, QByteArray *rgba, int *width, int *height, qint64 *frame);
 
-    // The known-cost pass (load_pass.h) on the attached driver: from the next frame; null config removes it.
+    // The known-cost pass (load_pass_harness.h) on the attached driver: from the next frame; null config removes it.
     bool setLoad(const LoadConfig *config, QString *error);
     // The GPU timer (gpu_timer.h) on the attached driver, switched on or off from the next frame; its results read since
     // the last call (the attached driver's, else the one detached last).

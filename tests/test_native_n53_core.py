@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from rendering.native import loader
-from tests.native_core_sources import mode_header, mode_source
+from tests.native_core_sources import core_source, mode_header, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
@@ -27,10 +27,6 @@ SHADERS = ROOT / "native" / "core" / "shaders"
 HARNESS = ROOT / "native" / "core" / "python"
 if str(HARNESS) not in sys.path:
     sys.path.insert(0, str(HARNESS))
-
-
-def _source(name: str) -> str:
-    return (SRC / name).read_text(encoding="utf-8")
 
 
 def _n53():
@@ -110,7 +106,7 @@ def _abi_49_entry(header: str) -> str:
 
 
 def test_the_abi_49_entry_is_in_the_header_and_the_loader_speaks_it():
-    header = _source("abi.h")
+    header = core_source("abi.h")
     defined = int(re.search(r"^#define SRPSS_NATIVE_CORE_ABI (\d+)$", header, re.M).group(1))
     assert defined >= 49 and defined == loader.EXPECTED_ABI
     entry = _abi_49_entry(header)
@@ -272,7 +268,7 @@ def _clear_problems(cpp: str, header: str, targets: str) -> list[str]:
 
 
 def test_the_core_parses_records_and_describes_the_depth_clear():
-    cpp, header, targets = mode_source(), mode_header(), _source("scene_targets.cpp")
+    cpp, header, targets = mode_source(), mode_header(), core_source("scene_targets.cpp")
     assert _clear_problems(cpp, header, targets) == []
     # Controls: the clear admitted on a transparency target, its pending mark dropped, its run begun on the plain render
     # target, the clearing target made with the depth preserved (no clear), the step joining a run.
@@ -289,7 +285,7 @@ def test_the_core_parses_records_and_describes_the_depth_clear():
 def test_the_audits_four_mutations_are_caught():
     """The N5.3 audit's mutations (each in memory, on the source text): the record's two ``cleared`` guards inverted,
     the return after the undrawn-target refusal dropped, the cube refusal inverted."""
-    cpp, header, targets = mode_source(), mode_header(), _source("scene_targets.cpp")
+    cpp, header, targets = mode_source(), mode_header(), core_source("scene_targets.cpp")
     mutations = {
         "the entry's guard": ("&& cleared[pass.target])", "&& !cleared[pass.target])"),
         "the begin's guard": ("&& cleared[runTarget] && depthClearPending", "&& !cleared[runTarget] && depthClearPending"),
@@ -472,7 +468,7 @@ def _clear_prime_problems(cpp: str, targets: str) -> list[str]:
 
 
 def test_the_depth_clearing_run_is_primed_against_defect_b():
-    cpp, targets = mode_source(), _source("targets.cpp")
+    cpp, targets = mode_source(), core_source("targets.cpp")
     assert _clear_prime_problems(cpp, targets) == []
     # Controls: the barrier only when the layout differs (the old primeDepthForLoad's rule), into the fragment tests
     # alone, the call dropped, the call moved after the begin.
@@ -505,7 +501,7 @@ def test_the_round_lists_every_failure_its_verdict_counts():
 
 
 def test_the_abi_49_entry_names_the_depth_clear():
-    entry = _abi_49_entry(_source("abi.h"))
+    entry = _abi_49_entry(core_source("abi.h"))
     for phrase in ('"clear_depth"', "PreserveColorContents", "never a cube or transparency target", "never \"when\""):
         assert phrase in entry
     assert "depth_clear" in entry and "Backward compatible: a program without one" in entry

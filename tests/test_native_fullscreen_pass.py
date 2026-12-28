@@ -87,8 +87,8 @@ def test_the_cores_triangle_gives_each_fragment_its_uv_by_the_fragments_names():
         (name,) = re.findall(r"layout\s*\(\s*location\s*=\s*0\s*\)\s*in\s+vec2\s+(\w+)\s*;", source)
         return name
 
-    # The y-down uv is the one the 2D mode fragments read; the y-up uv is the item quad's (the transitions').
-    down = {in_name(flat_shader(mode)) for mode in ("spectrum", "bubble", "devcurve", "oscilloscope")}
+    # The y-down uv is the one Bubble's and Spline Curve's fragments read; the y-up uv is the item quad's (the transitions').
+    down = {in_name(flat_shader(mode)) for mode in ("bubble", "devcurve")}
     assert len(down) == 1
     (visualizer,), item = tuple(down), out_name(item_quad_vertex_source(""))
     cpp = mode_source()

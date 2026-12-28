@@ -9,15 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from tests.native_core_sources import mode_source
+from tests.native_core_sources import core_source, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
 SHADERS = ROOT / "native" / "core" / "shaders"
-
-
-def _source(name: str) -> str:
-    return (SRC / name).read_text(encoding="utf-8")
 
 
 def _body(text: str, start: str) -> str:
@@ -71,7 +67,7 @@ def test_a_captures_depth_is_made_for_the_pass_that_reads_it():
     cpp = mode_source()
     sampler = _body(cpp, "bool checkTargetSampler(")
     assert 't.captureDepthRead = t.captureDepthRead || attachment == "capture_depth";' in sampler
-    targets = _source("scene_targets.cpp")
+    targets = core_source("scene_targets.cpp")
     assert "(!t.decl.captureDepthRead" in targets and "captureDepthRead != o.captureDepthRead" in targets
     assert "withDepth ? capture : captureColour" in cpp
     colour = (SHADERS / "scene_capture_colour.frag").read_text(encoding="utf-8")
@@ -86,7 +82,7 @@ def _constant(text: str, name: str) -> int:
 
 
 def test_the_gathers_tiles_are_one_size_everywhere_and_reach_past_every_tap():
-    stages = _source("post_stages.cpp")
+    stages = core_source("post_stages.cpp")
     listed = (SHADERS / "defocus_tiles.comp").read_text(encoding="utf-8")
     drawn = (SHADERS / "defocus_tiles.vert").read_text(encoding="utf-8")
     tile = _constant(stages, "kGatherTile")

@@ -25,7 +25,7 @@ from pathlib import Path
 import pytest
 
 from rendering.native import loader
-from tests.native_core_sources import mode_source
+from tests.native_core_sources import core_source, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
@@ -33,10 +33,6 @@ HARNESS = ROOT / "native" / "core" / "python"
 if str(HARNESS) not in sys.path:
     sys.path.insert(0, str(HARNESS))
 from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR, NOT_BUILT  # noqa: E402
-
-
-def _source(name: str) -> str:
-    return (SRC / name).read_text(encoding="utf-8")
 
 
 def _function(text: str, start: str, end: str) -> str:
@@ -137,11 +133,11 @@ def exact_allocation_is_wired(targets_cpp: str) -> bool:
 
 
 def test_an_exact_target_is_allocated_at_its_content_and_is_a_layout():
-    assert exact_allocation_is_wired(_source("scene_targets.cpp"))
-    exact = _function(_source("scene_targets.cpp"), "QSize exactAllocation(", "QRect contentViewport(")
+    assert exact_allocation_is_wired(core_source("scene_targets.cpp"))
+    exact = _function(core_source("scene_targets.cpp"), "QSize exactAllocation(", "QRect contentViewport(")
     assert "return exact;" in exact and "bucketPixels" not in exact
     # Negative control: the bucket rule in its place is caught.
-    assert not exact_allocation_is_wired(_source("scene_targets.cpp").replace("d.exact ? exactAllocation(", "("))
+    assert not exact_allocation_is_wired(core_source("scene_targets.cpp").replace("d.exact ? exactAllocation(", "("))
 
 
 def self_mips_are_wired(mode_cpp: str) -> bool:
@@ -173,7 +169,7 @@ def box_chain_is_wired(targets_cpp: str, mode_cpp: str, kernel: str, chain_cpp: 
     orientation nor the driver moves a level. ABI 35: through the core's one kernel owner (``mip_chain.cpp``)."""
     from rendering.gl_programs.mip_chain import MIP_BOX_COMP
 
-    chain_cpp = chain_cpp or _source("mip_chain.cpp")
+    chain_cpp = chain_cpp or core_source("mip_chain.cpp")
     if "int SceneTargets::Target::chainBindings(" not in targets_cpp:
         return False                          # no kernel owner of the core's own (before ABI 35)
     chain = _function(targets_cpp, "int SceneTargets::generateSelfMips(", "int SceneTargets::Target::chainBindings(")
@@ -187,14 +183,14 @@ def box_chain_is_wired(targets_cpp: str, mode_cpp: str, kernel: str, chain_cpp: 
 
 def test_a_self_mipped_targets_chain_is_the_shared_box_kernel():
     kernel = (ROOT / "native" / "core" / "shaders" / "mip_box.comp").read_text(encoding="utf-8")
-    assert box_chain_is_wired(_source("scene_targets.cpp"), mode_source(), kernel)
+    assert box_chain_is_wired(core_source("scene_targets.cpp"), mode_source(), kernel)
     # The odd-size weights: three taps (d - i, d, i + 1) / (2d + 1), symmetric under a flip of the source.
     assert "vec3(float(d - i), float(d), float(i + 1)) / float(s)" in kernel
     # Negative controls: the kernel's text drifting from the reference's, and QRhi's chain in its place, are caught.
-    assert not box_chain_is_wired(_source("scene_targets.cpp"), mode_source(),
+    assert not box_chain_is_wired(core_source("scene_targets.cpp"), mode_source(),
                                   kernel.replace("precise vec4 sum", "vec4 sum"))
-    assert not box_chain_is_wired(_source("scene_targets.cpp"), mode_source(), kernel,
-                                  _source("mip_chain.cpp").replace(
+    assert not box_chain_is_wired(core_source("scene_targets.cpp"), mode_source(), kernel,
+                                  core_source("mip_chain.cpp").replace(
                                       "        beginComputePassCounted(cb);\n",
                                       "        resourceUpdateCounted(cb, nullptr); // generateMipsCounted(\n"
                                       "        beginComputePassCounted(cb);\n"))
@@ -209,11 +205,11 @@ def half_float_is_wired(mode_cpp: str, jobs_cpp: str) -> bool:
 
 
 def test_a_half_float_texture_takes_its_format_on_both_upload_routes():
-    assert half_float_is_wired(mode_source(), _source("job_service.cpp"))
+    assert half_float_is_wired(mode_source(), core_source("job_service.cpp"))
     setter = _function(mode_source(), "bool ModeSource::setTexture(", "bool ModeSource::removeTexture(")
     assert "modeTextureTexelBytes(format)" in setter               # 8 bytes a texel for RGBA16F, refused otherwise
     # Negative control: the job route left at RGBA8 is caught.
-    assert not half_float_is_wired(mode_source(), _source("job_service.cpp").replace(
+    assert not half_float_is_wired(mode_source(), core_source("job_service.cpp").replace(
         "modeTextureRhiFormat(job.format)", "QRhiTexture::RGBA8"))
 
 
@@ -225,14 +221,15 @@ def linear_filter_is_checked(mode_cpp: str, vulkan_cpp: str) -> bool:
 
 
 def test_a_linear_sampler_over_a_storage_image_is_checked_against_the_device():
-    assert linear_filter_is_checked(mode_source(), _source("vulkan_context.cpp"))
-    compute = _source("compute_passes.cpp")
+    assert linear_filter_is_checked(mode_source(), core_source("vulkan_context.cpp"))
+    compute = core_source("compute_passes.cpp")
     check = _function(compute, "bool storageImageLinearFilter(", "QJsonObject computeDeviceFacts(")
     assert "computeNoFloat32Linear()" in check and "QRhiTexture::RGBA32F" in check and "QRhiTexture::R32F" in check
-    assert '"no_float32_linear"' in _source("module.cpp")
+    assert "{ return g_computeNoFloat32Linear.get(); }" in core_source("compute_passes.cpp")
+    assert '"no_float32_linear"' in core_source("module.cpp")
     # Negative control: the build without its check is caught.
     assert not linear_filter_is_checked(mode_source().replace(
-        "storageImageLinearFilter(rhi, image->format, &why)", "true"), _source("vulkan_context.cpp"))
+        "storageImageLinearFilter(rhi, image->format, &why)", "true"), core_source("vulkan_context.cpp"))
 
 
 def test_the_abi_is_35_or_later_on_both_sides():
@@ -240,7 +237,7 @@ def test_the_abi_is_35_or_later_on_both_sides():
     # by a later ABI (36: N5.2c).
     import re
 
-    defined = int(re.search(r"#define SRPSS_NATIVE_CORE_ABI (\d+)", _source("abi.h")).group(1))
+    defined = int(re.search(r"#define SRPSS_NATIVE_CORE_ABI (\d+)", core_source("abi.h")).group(1))
     assert defined >= 35 and loader.EXPECTED_ABI == defined
 
 

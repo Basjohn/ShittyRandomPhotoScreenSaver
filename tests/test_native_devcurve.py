@@ -4,8 +4,7 @@
   DevCurveDraw's per-frame members (``DEVCURVE_FRAME_MEMBERS``) by their names; it fits the route's slot.
 - Every DevCurveDraw member has exactly one source: the core's conventions, ``devcurve_settings_values`` or the record.
 - The Python renderer's block and the module's (``mode_blocks``, GPU-free) are equal member by member for the same frame
-  and card (uMatrix aside: the Python quad's matrix against the core's zeros, unread by the fragment stage); controls:
-  a curve sample and the card's fade each change the module's block.
+  and card; controls: a curve sample and the card's fade each change the module's block.
 - The route draws Spline Curve on the generic item: its program with the first settings, then the stream with the
   schema; the card in the core's keys; settings sent only when they change; a second activation keeps the program.
 """
@@ -169,7 +168,7 @@ def test_every_member_has_exactly_one_source():
     assert not (set(settings) & record) and not (set(settings) & core) and not (record & core)
     assert set(settings) | record | core == members
     # Control: a member left out of the settings is caught.
-    assert (set(settings) - {"u_ghost_alpha"}) | record | core != members
+    assert (set(settings) - {"u_devcurve_order0"}) | record | core != members
 
 
 def test_the_settings_follow_settings_and_the_card_only():
@@ -241,12 +240,7 @@ def _python_block(logical, presentation, card) -> dict:
     )
 
     layout = devcurve_presentation_layout(presentation, card["content_rect"])
-    values = {"uMatrix": (0.0,) * 16, "uItemSize": tuple(card["item_size"]),
-              "uContentRotationQuarters": int(card["quarters"]), "u_resolution": tuple(card["oriented_size"]),
-              "u_dpr": presentation.dpr, "u_viewport_origin_px": (0.0, 0.0), "u_quick_item_coords": 1,
-              "u_border_width": presentation.border_width, "u_fade": presentation.content_fade,
-              # fragPixel's target: the render target's pixels (the core's own target; the window's in Python).
-              "u_target_px": tuple(float(v) for v in card["target_size"])}
+    values = {"u_resolution": tuple(card["oriented_size"]), "u_fade": presentation.content_fade}
     values.update(devcurve_settings_values(logical, layout))
     values.update(devcurve_frame_values(logical))
     return values
@@ -286,8 +280,6 @@ def test_the_modules_block_is_the_python_renderers(dpr, qt_app):
         rows = {row[0]: row for row in facts["program"]["passes"][0]["block"]["members"]}
         for name, (offset, size) in members.items():
             assert rows[name][2] == offset, name           # the module's reflection is the Python packer's layout
-            if name == "uMatrix":
-                continue                       # the Python quad's matrix against the core's zeros: vertex stage only
             assert block[offset:offset + size] == expected[offset:offset + size], (step, name)
             compared += 1
         # Controls: a curve sample raised and the card's fade nudged each change the block.
@@ -297,7 +289,7 @@ def test_the_modules_block_is_the_python_renderers(dpr, qt_app):
         assert core.mode_blocks(schema_module.SCHEMA, passes, settings, bytes(mutated), shown, target)[0][0] != block
         faded = dict(shown, content_fade=float(shown["content_fade"]) * 0.5)
         assert core.mode_blocks(schema_module.SCHEMA, passes, settings, record, faded, target)[0][0] != block
-    assert compared == 3 * (len(DEVCURVE_BLOCK.fields) - 1)
+    assert compared == 3 * len(DEVCURVE_BLOCK.fields)
 
 
 def test_rule_a_is_the_composite_tolerance_for_every_composite_mode():

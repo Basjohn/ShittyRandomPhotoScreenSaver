@@ -50,7 +50,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 99  # a program's shaders are unpacked ahead, off the interface's thread (27 Dec).
+EXPECTED_ABI = 101  # what only checks and tests ask of the core stands in files of its own (28 Dec).
 HOST_KINDS = ("window", "hidden")
 
 
@@ -210,12 +210,13 @@ class NativeCore:
         declared, packs = program_json(passes, targets)
         return json.loads(self.module.mode_program_layout(declared, packs))
 
-    def scene_target_next_allocation(self, current: tuple[int, int], needed: tuple[int, int]) -> tuple[tuple[int, int],
-                                                                                                        str]:
+    def scene_target_next_allocation(self, current: tuple[int, int], needed: tuple[int, int],
+                                     anchored: bool = False) -> tuple[tuple[int, int], str]:
         """N3.1 (D14 point 2, GPU-free): a scene target's next allocation for ``needed`` pixels given ``current``
-        ((0, 0): none), and why it changed ("" when it did not)."""
+        ((0, 0): none), and why it changed ("" when it did not). ``anchored``: a surface-sized target of an anchored
+        scene, which takes the needed size's bucket and never keeps a larger one."""
         (width, height), reason = self.module.scene_target_next_allocation(
-            (int(current[0]), int(current[1])), (int(needed[0]), int(needed[1])))
+            (int(current[0]), int(current[1])), (int(needed[0]), int(needed[1])), bool(anchored))
         return (int(width), int(height)), str(reason)
 
     def scene_target_viewport(self, y_up_in_framebuffer: bool, allocation: tuple[int, int],

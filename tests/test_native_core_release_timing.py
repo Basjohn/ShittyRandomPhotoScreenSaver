@@ -21,6 +21,8 @@ sys.path.insert(0, str(CORE / "python"))
 
 import device_loss_check as dlc  # noqa: E402
 
+from tests.native_core_sources import core_source
+
 #: A QRhiResource held by a plain unique_ptr (deleted at once, inside a frame too): QRhi itself is no resource.
 _PLAIN_RESOURCE = re.compile(r"std::unique_ptr<(QRhi[A-Z]\w*)>")
 
@@ -94,7 +96,7 @@ def finish_problems(body: str) -> list[str]:
 
 
 def test_a_finish_only_where_no_frame_follows_and_never_inside_one():
-    source = (CORE / "src" / "frame_driver.cpp").read_text(encoding="utf-8")
+    source = core_source("frame_driver.cpp")
     body = _body(source, "void FrameDriver::onSceneGraphInvalidated()")
     assert finish_problems(body) == []
     unguarded = body.replace("!rhi->isRecordingFrame() && ", "", 1)
@@ -120,8 +122,8 @@ def timer_release_problems(timer: str, driver: str) -> list[str]:
 
 
 def test_the_timers_pool_goes_to_the_deferred_queue_inside_a_frame():
-    timer = (CORE / "src" / "gpu_timer.cpp").read_text(encoding="utf-8")
-    driver = (CORE / "src" / "frame_driver.cpp").read_text(encoding="utf-8")
+    timer = core_source("gpu_timer.cpp")
+    driver = core_source("frame_driver.cpp")
     assert timer_release_problems(timer, driver) == []
     # Negative controls: the ABI 29 wait, and a release call that drops the edge.
     waits = timer.replace("deferRawVulkanDestroy(object, windowEdge);", "m_vk->df->vkQueueWaitIdle(m_vk->queue);", 1)
@@ -131,7 +133,7 @@ def test_the_timers_pool_goes_to_the_deferred_queue_inside_a_frame():
 
 
 def test_a_device_destroys_its_deferred_objects_once_idle_and_before_it_goes():
-    source = (CORE / "src" / "vulkan_context.cpp").read_text(encoding="utf-8")
+    source = core_source("vulkan_context.cpp")
     body = _body(source, "QStringList VulkanDevice::destroy()")
     idle, release, gone = (body.find("waitIdle(device)"), body.find("releaseAllRawVulkan(m_device)"),
                            body.find("destroyDevice(device, nullptr)"))
@@ -198,5 +200,5 @@ def test_the_face_passes_the_in_frame_detach_and_the_raw_counts():
     host.detach(at_frame_edge=True)
     assert calls[-2:] == [("host_detach", (4,)), ("host_detach", (4, True))]
     assert core.raw_vulkan_counts() == {"raw_vulkan_pending": 0}
-    text = (CORE / "src" / "module.cpp").read_text(encoding="utf-8")
+    text = core_source("module.cpp")
     assert '{ "raw_vulkan_counts", raw_vulkan_counts, ' in text

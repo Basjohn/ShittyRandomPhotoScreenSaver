@@ -7,10 +7,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-#: The flat modes' own fragment shaders.
+#: The modes whose card is one fragment shader.
 _ALL_SHADER_FILES: dict[str, str] = {
     "spectrum": "spectrum.frag",
-    "oscilloscope": "oscilloscope.frag",
     "bubble": "bubble.frag",
     "devcurve": "devcurve.frag",
 }

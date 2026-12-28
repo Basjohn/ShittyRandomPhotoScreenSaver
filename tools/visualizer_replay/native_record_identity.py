@@ -313,15 +313,15 @@ def _neon_setting(kind: str, value):
 MODES: dict[str, LMode] = {
     "spectrum": LMode(
         "spectrum", _spectrum_layouts,
-        positional={"uMatrix": _WINDOW, "u_target_px": _WINDOW, "u_item_from_frag": _WINDOW,
+        positional={"u_target_px": _WINDOW,
                     "u_item_from_frag_x": _WINDOW, "u_item_from_frag_y": _WINDOW,
                     "u_window_from_target_x": _WINDOW, "u_window_from_target_y": _WINDOW},
         ulp_field="bars"),
     "devcurve": LMode(
-        "devcurve", _devcurve_layouts, positional={"uMatrix": _WINDOW, "u_target_px": _WINDOW},
+        "devcurve", _devcurve_layouts, positional={"u_target_px": _WINDOW},
         ulp_field="u_devcurve_curve_bass"),
     "bubble": LMode(
-        "bubble", _bubble_layouts, positional={"uMatrix": _WINDOW, "u_target_px": _WINDOW}, ulp_field="u_bubbles_pos"),
+        "bubble", _bubble_layouts, positional={"u_target_px": _WINDOW}, ulp_field="u_bubbles_pos"),
     # The graticule's pass draws only when it shows; the scene target, bloom and composite are the core's own steps
     # (the pixels).
     "oscilloscope": LMode(
@@ -717,7 +717,7 @@ class NativeBlocks:
             return {"spectrum": None if block is None else bytes(block)}, sources
         from rendering.native.mode import ModePass, _card, _settings, program_json, schema_table_entry
         from rendering.native.program_values import mode_fragment_pack
-        from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS, GENERIC_MODE_PROGRAMS
+        from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
 
         key = (tuple(sorted((k, tuple(v)) for k, v in sizes.items())), variant)
         cached = self._prepared_entry if key == self._prepared_key else None
@@ -727,13 +727,10 @@ class NativeBlocks:
                 raise RuntimeError("Layer L generic packing requires the prepared diagnostic native API (ABI 54). "
                                    "Build/deploy the matching native module before replay.")
             variants = GENERIC_MODE_PROGRAM_VARIANTS.get(mode)
-            build = GENERIC_MODE_PROGRAMS.get(mode)
             if variants is not None:
                 program = variants[1](variant)            # the route's own builder for the variant it built
-            elif build is None:
-                program = {"passes": [ModePass(mode, mode_fragment_pack(mode), "alpha")], "targets": [], "streams": []}
             else:
-                program = build(mode_fragment_pack(mode), dict(sizes))
+                program = {"passes": [ModePass(mode, mode_fragment_pack(mode), "alpha")], "targets": [], "streams": []}
             declared, packs = program_json(program["passes"], program["targets"], program["streams"],
                                            program.get("buffers", ()), images=program.get("images", ()),
                                            unread=program.get("unread", ()))

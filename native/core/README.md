@@ -31,7 +31,7 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
   - `conventions.*`: N0.3's decided conventions (F1 to F3): the upload correction of a core-owned target, the matrix
     corrected exactly once, the front-face rule on the corrected matrix, the target's conventions block.
   - `targets.*`: the core's render targets and Qt 6.12.0's rules for them (preserving, primed on Vulkan).
-  - `probe_pass.*`: the trivial core pass a harness switches on (the frame edge, the correction and the readback
+  - `probe_pass_harness.*`: the trivial core pass a harness switches on (the frame edge, the correction and the readback
     orientation end to end); nothing creates it otherwise.
   - `composite.*` (N2.4, D5.2): what the core draws reaches the window as a scene-graph texture node with a material of
     ours: texels one to one (texelFetch at the item's integer device pixel), the card's coverage (the clip path Python
@@ -50,7 +50,7 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     Vulkan. It reads their SPIR-V for what they use and hand over, makes the pipeline in the ordinary one's place, makes
     ready what they read before the run, and records the raw draw. Where the device has mesh shaders nothing of QRhi's
     is made beside it.
-  - `load_pass.*`: the timer's known-cost pass (N full-target draws of a fixed fragment loop), a harness's only.
+  - `load_pass_harness.*`: the timer's known-cost pass (N full-target draws of a fixed fragment loop), a harness's only.
   - `packet_reader.*` (N2.3, D1 and D2): the core's one consuming reader of a Visualizer frame stream, on its own view
     of the named mapping (retire never waits; the last pin unmaps), the accept-edge acknowledgement, the non-consuming
     head read, the drop edge's watermark, the transport rule's refusal at the slot head. `frame_abi_generated.h` is its
@@ -203,7 +203,7 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     `QByteArray` kept across records; indirect: `Dynamic` commands), the block arena (every block of the content in one
     `Dynamic` uniform buffer at `ubufAligned` offsets, written whole once a record by the fast path, bound with dynamic
     offsets), batched draws (one multi-draw with `gl_DrawID` where the device reports the features, else one draw a
-    batch at its dynamic offset) and the harness controls. Counted in `composite_live` (`mesh_buffers_*`, the record's
+    batch at its dynamic offset). Counted in `composite_live` (`mesh_buffers_*`, the record's
     render-thread time among them).
   - `compute_passes.*` (N3.3, decision D16): a program's compute entries and storage, owned by its content
     (`ModeStorage`): storage buffers (`Static`, usage storage plus vertex or indirect where a draw reads them so) and
@@ -214,7 +214,7 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     when its trigger has new work (`frame`, or a record `u32` field: its value changed, or an item texture one
     of the field's entries samples did, since an upload lands records after the one that named it), `u_srpss_compute`
     telling the shader (trigger, last trigger, fresh, dispatches); every barrier QRhi's, from each binding's declared
-    access, checked against the pack's qualifiers. The harness readback and controls (`compute_control`). Counted in
+    access, checked against the pack's qualifiers. The harness readback. Counted in
     `composite_live` (`compute_*`).
   - `post_stages.*` (N3.4, decision D17): transparency and post-processing as stages of a program, each absent unless
     declared: the device gate (`transparencyGate`, from the core's own device facts; N3.1's per-attachment check reads
@@ -222,7 +222,7 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     defocus steps (the read level's texture; the layer's mips by QRhi's `generateMips`, the read level capped by
     `defocusReadLevelCap`), the core's stage shaders (`scene_oit_resolve*`, `bloom_*`, `composite_*`, `defocus_*`, each
     held to its Python source by `tests/test_native_post_stages.py`), the counts (`composite_live`'s `stage_*`, the
-    record's render-thread time among them) and the harness controls (`stage_control`). `stage_pipelines` aggregates
+    record's render-thread time among them). `stage_pipelines` aggregates
     owned pipeline, sampler and binding wrappers, including failed partial builds until retirement; textures/storage
     have their separate counts. The transparency targets and
     the mipped layer live in `scene_targets.*`, the steps in `mode_content.*`'s record.
@@ -234,6 +234,14 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     a frame goes to its device's deferred queue (`vulkan_context.h`), destroyed at the window's edge `FramesInFlight`
     later or at the device's idle; never a wait inside a frame.
   - `thread_probe.*`, `process_counters.*`: the D5.4 probe and the lifecycle counters.
+  - **What no product path asks stands apart** (ABI 101), in files called `*_harness.*` beside the file it belongs to:
+    self-tests, benches, failures on purpose, the probe and the known-load pass, and the entries of the module that only
+    checks, tools and tests call (`module_harness*.cpp`, each with its own table, which `module.cpp` adds). Every switch
+    a check sets is in `harness_switches.*`, off until one does. What both halves use has one owner:
+    `module_shared.*`, `upscaler_libraries.*`. They are in the shipped module all the same, so that what ships is the
+    file the checks ran. Three stay with the product's code, since they need its private state: a host's forced loss
+    (`host_adapter.cpp`), the salt of a pipeline's code and the self test's way through the door (`throughTheDoor`, both
+    `pipeline_door.cpp`). The product's sources do without the checks' (`tests/test_native_harness_apart.py`).
   - No STL container, lock or function wrapper: their code is in `msvcp140.dll`, which the module never imports (the
     loader's runtime rule); Qt's types instead.
 - `shaders/`: GLSL 440 sources (`.vert`, `.frag`, `.comp`), each baked by PySide6's `qsb` for every shipped backend
@@ -271,7 +279,7 @@ worked example (harness-only); a product mode does the same in the product's pla
    and the pixel from `fragPixel`; `sampler2D`s bound by name to the item's textures, step 4b), each declaring one
    std140 block of its own (any name, any binding but 17). Its members are filled by name: the core's conventions
    (`MODE_CORE_MEMBERS`: `uMatrix`, `uItemSize`, `uContentRotationQuarters`, `u_resolution`, `u_dpr`,
-   `u_viewport_origin_px`, `u_quick_item_coords`, `u_fade`, `u_border_width`, `u_item_from_frag*`,
+   `u_fade`, `u_item_from_frag*`,
    `u_window_from_target*`, `u_target_px`, `u_scene_item`: the item's cover in the target, where the scene starts, read
    by the composite step, `u_scene_from_target*`: the target's pixel to the scene's texel, the window's frame under a
    turned card whose composite declares `"scene_frame": "window"`), every record field named exactly as the field (an
@@ -355,17 +363,16 @@ worked example (harness-only); a product mode does the same in the product's pla
 6. **Its route** (a product mode, N5.1): its settings function in `rendering/quick/visualizer/native_route.py`
    `GENERIC_MODE_SETTINGS` (`(snapshot, card) -> members`) and `"vulkan"` in its descriptor's `renderer_backends`; the
    route encodes its record by its runtime schema and admits its frames by the Python node's rule (`_admission_flags`).
-   A mode with more than its one fragment pass (targets, streams, its own vertex stages: Bubble) also names its program
-   in `GENERIC_MODE_PROGRAMS` (`(fragment pack, target sizes) -> {"passes", "targets", "streams"}`) and its
-   explicit-size targets in `GENERIC_MODE_TARGET_SIZES` (`(snapshot, settings) -> {target: size}`): the route sends the
-   program with the first settings, then each size through `NativeMode.target_size` only when it changes (never per
-   frame), and its stream slot is whole 4096-byte steps of its record (`_slot_bytes`). Its harness is
-   `native/core/python/devcurve_check.py`'s rounds with the mode's own pieces (`use_mode`; `bubble_check.py`).
-   A mode whose stages a Setting turns on or off (the Oscilloscope's Glow: D17 choice E) names its program variants in
+   A mode with more than its one fragment pass (targets, streams, its own vertex stages: Bubble) names its program in
    `GENERIC_MODE_PROGRAM_VARIANTS` (`(the variant of a snapshot, variant -> {"passes", "targets", "streams",
-   "unread"?})`): the route builds the variant's program at the bind and again only at the Settings edge that changes
-   it. One record serves every variant: a variant that leaves a stage out names the record fields only that stage reads
-   in `"unread"` (any other record field no pass reads is refused). Its harness is `oscilloscope_check.py`.
+   "unread"?})`) and its explicit-size targets in `GENERIC_MODE_TARGET_SIZES` (`(snapshot, settings) -> {target:
+   size}`): the route sends the program with the first settings, then each size through `NativeMode.target_size` only
+   when it changes (never per frame), and its stream slot is whole 4096-byte steps of its record (`_slot_bytes`). Its
+   harness is `native/core/python/devcurve_check.py`'s rounds with the mode's own pieces (`use_mode`;
+   `bubble_check.py`). What a Setting turns on or off (the Oscilloscope's Glow: D17 choice E) is the variant: the route
+   builds its program at the bind and again only at the Settings edge that changes it. One record serves every variant:
+   a variant that leaves a stage out names the record fields only that stage reads in `"unread"` (any other record field
+   no pass reads is refused). Its harness is `oscilloscope_check.py`.
 
 ### Samplers and textures (N4.a; decision D13 in `Native_Core_P3_Decisions.md`)
 

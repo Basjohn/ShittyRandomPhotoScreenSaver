@@ -92,51 +92,16 @@ int vulkanLiveDevices();
 QJsonObject vulkanDeviceFacts(quint64 device);
 // N3.4 (D17 point 3): the facts also hold independent_blend and sample_rate_shading (the features as enabled) and
 // color_attachment_blend (per target format: VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT, optimal tiling).
-// Harness only (D17's negative control): the next devices are created with independentBlend off and their fact false,
-// a device that lacks the feature; false restores it. Read at each device's creation.
 // ABI 33 (N5.4): the facts also hold linear_filter_formats (per storage-image format:
 // VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT, optimal tiling), read by compute_passes.h
 // storageImageLinearFilter. ABI 83: and d32f_linear_filter (a D32F attachment sampled with linear filtering), read by
 // compute_passes.h depthLinearFilter.
-void setDeviceWithoutIndependentBlend(bool without);
-bool deviceWithoutIndependentBlend();
 // D6 / N6.7 mesh-shader readiness (ABI 50; capability plumbing, no mesh-shader pipeline): every device probes
 // VK_EXT_mesh_shader, queries VkPhysicalDeviceMeshShaderFeaturesEXT and VkPhysicalDeviceMeshShaderPropertiesEXT, and is
 // created with the extension and its supported meshShader and taskShader bits when meshShader is supported (the other
 // mesh bits off); a device without it starts as before. The facts' "mesh_shader" object reports supported and enabled
 // apart (enabled: the device was created with it and vkCmdDrawMeshTasksEXT resolves on it), the output and workgroup
 // limits, and why_unavailable. A replacement device after a loss probes again (its own facts).
-// Harness only (the probe's negative control): the next devices are made as if the extension were not offered; false
-// restores it. Read at each device's creation.
-void setDeviceWithoutMeshShader(bool without);
-bool deviceWithoutMeshShader();
-// ABI 98, harness only: the next devices made as if the driver offered none of the extensions the upscalers ask for. DLSS
-// is refused there by its reason, never started on a device it could not run on. False restores it.
-void setDeviceWithoutUpscalerExtensions(bool without);
-// ABI 88, harness only: the next devices made as if the graphics family offered one queue, as AMD's and Intel's usually
-// does: no uploads off the frame, the prime threads on another family's queues. False restores it.
-void setDeviceWithOneGraphicsQueue(bool one);
-
-// N3.6, checkpoint audit 11 (harness only; no environment variable is read or set): the device-loss proofs on a real
-// loss Qt's own QRhi reports, with no TDR.
-// M1: Qt's queue of `device` (queue 0 of `family`) answers its next vkQueueSubmit with VK_ERROR_DEVICE_LOST (`sticky`:
-// every later one too, as a really lost device does, until the device is destroyed). It goes through the adopting
-// instance's device-function table, the one Qt's QRhi submits through (QVulkanDeviceFunctions, its private part from
-// Qt6::GuiPrivate), so QRhi itself sets deviceLost; the job queue (queue 1) is untouched. Any thread, between frames.
-// False with the reason when the table's vkQueueSubmit is not found exactly once, or another device is armed.
-bool injectSubmitLoss(quint64 device, quint32 family, bool sticky, QString *error);
-// The injection's counts: armed, sticky, injected (submits answered lost), forwarded (passed to the driver).
-QJsonObject submitLossJson();
-// M2: the next `count` VulkanDevice::create calls fail as a failed vkCreateDevice does (the reason says forced). 0 stops.
-void setDeviceCreateFailures(int count);
-// remaining (failures still to come) and forced (creations failed so far).
-QJsonObject deviceCreateFailuresJson();
-// ABI 90: the next `failures` lists of extensions (the instance's, the validation layer's, a device's) fail, and the next
-// `incomplete` answers of such a list say VK_INCOMPLETE, as one that grew between its two calls does. 0 stops, below 0
-// leaves as it is.
-void setExtensionListFailures(int failures, int incomplete);
-// "failures" and "incomplete", each with remaining and forced.
-QJsonObject extensionListFailuresJson();
 
 // N3.6, release timing (research N3 section 12): a raw Vulkan object the core made itself (never QRhi's, whose deferred
 // release QRhi runs), retired while a frame in flight may still use it. QRhi's own rule applied by the core: the object

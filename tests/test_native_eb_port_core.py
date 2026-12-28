@@ -15,15 +15,11 @@ import re
 import struct
 from pathlib import Path
 
-from tests.native_core_sources import mode_header, mode_source
+from tests.native_core_sources import core_source, mode_header, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
 SHADERS = ROOT / "native" / "core" / "shaders"
-
-
-def _source(name: str) -> str:
-    return (SRC / name).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
 def _function(text: str, start: str, end: str) -> str:
@@ -71,7 +67,7 @@ def faces_match_probe(cpp: str) -> bool:
 
 
 def test_the_faces_are_opengls_cube_map_order_and_probe_pys_rotations():
-    cpp = _source("cube_prefilter.cpp")
+    cpp = core_source("cube_prefilter.cpp")
     assert faces_match_probe(cpp)
     # The block holds GLSL's mat3 as the row-major rotation (probe.py's _FACE_COLUMNS).
     assert "rotations[f * 16 + column * 4 + row] = float(r[3 * row + column]);" in cpp
@@ -82,7 +78,7 @@ def test_the_faces_are_opengls_cube_map_order_and_probe_pys_rotations():
 
 
 def test_the_cone_and_the_level_read_are_probe_pys():
-    cpp = _source("cube_prefilter.cpp")
+    cpp = core_source("cube_prefilter.cpp")
     assert "return qMin(2.2 * (kPi / 2.0) / double(levelSide), kPi / 2.0);" in cpp
     assert "const float sourceLod = float(level - 1);" in cpp
 
@@ -112,7 +108,7 @@ def cube_target_is_wired(targets_h: str, targets_cpp: str, prefilter_cpp: str) -
 
 
 def test_a_cube_target_is_six_face_targets_and_a_prefiltered_chain():
-    h, cpp, pre = _source("scene_targets.h"), _source("scene_targets.cpp"), _source("cube_prefilter.cpp")
+    h, cpp, pre = core_source("scene_targets.h"), core_source("scene_targets.cpp"), core_source("cube_prefilter.cpp")
     assert cube_target_is_wired(h, cpp, pre)
     # Negative controls: QRhi's generateMips for the chain; the faces drawn into one layer.
     assert not cube_target_is_wired(h, cpp, pre.replace("resourceUpdateCounted(cb, copy);",
@@ -130,7 +126,7 @@ def cube_declaration_rules(targets_cpp: str) -> bool:
 
 
 def test_a_cube_is_square_rgba16f_single_sampled_and_exact():
-    cpp = _source("scene_targets.cpp")
+    cpp = core_source("scene_targets.cpp")
     assert cube_declaration_rules(cpp)
     assert not cube_declaration_rules(cpp.replace("d.size.width() != d.size.height() || ", ""))
 
@@ -179,8 +175,8 @@ def test_a_face_pass_and_the_prefilter_are_checked_at_the_parse():
 def test_the_abi_is_42_and_the_loader_speaks_it():
     # ABI 42's entry stands; a later ABI (43, N5.2g) keeps it, and the loader speaks the defined one.
     from rendering.native import loader
-    assert "// 42 (N5.6, Extruded Bubble's core boxes" in _source("abi.h")
-    assert f"#define SRPSS_NATIVE_CORE_ABI {loader.EXPECTED_ABI}" in _source("abi.h")
+    assert "// 42 (N5.6, Extruded Bubble's core boxes" in core_source("abi.h")
+    assert f"#define SRPSS_NATIVE_CORE_ABI {loader.EXPECTED_ABI}" in core_source("abi.h")
     assert loader.EXPECTED_ABI >= 42
     assert "src/cube_prefilter.cpp" in (ROOT / "native" / "core" / "CMakeLists.txt").read_text(encoding="utf-8")
 
@@ -238,8 +234,8 @@ def _core_read(cpp: str, data: bytes, key: tuple, c: dict):
 
 
 def test_the_arena_reader_takes_the_bank_the_writer_wrote_by_its_whole_key():
-    header = _source("geometry_arena.h")
-    cpp = _source("geometry_arena.cpp")
+    header = core_source("geometry_arena.h")
+    cpp = core_source("geometry_arena.cpp")
     c = _arena_constants(header)
     assert c["kGeometryBanks"] == 2 and '"SRGA"' in header
     offset = _function(cpp, "quint64 geometryBankOffset(", "quint64 geometryArenaBytes(")
@@ -264,9 +260,9 @@ def key_is_every_word(header: str) -> bool:
 
 
 def test_a_geometry_key_is_its_six_words_never_a_bare_revision():
-    header = _source("geometry_arena.h")
+    header = core_source("geometry_arena.h")
     assert key_is_every_word(header)
-    words = _function(_source("geometry_arena.cpp"), "GeometryKey GeometryKey::fromWords(", "quint64 geometryBankOffset(")
+    words = _function(core_source("geometry_arena.cpp"), "GeometryKey GeometryKey::fromWords(", "quint64 geometryBankOffset(")
     assert "k.ns = quint64(w[0]) | (quint64(w[1]) << 32);" in words
     assert "k.revision = quint64(w[5]) | (quint64(w[6]) << 32);" in words and "k.capacity = w[7];" in words
     # Negative control (D3's): the key on revision alone.
@@ -298,7 +294,7 @@ def residency_holds(cpp: str) -> bool:
 
 
 def test_a_key_uploads_once_a_failed_swap_keeps_the_old_and_nothing_goes_first():
-    cpp = _source("compute_passes.cpp")
+    cpp = core_source("compute_passes.cpp")
     assert residency_holds(cpp)
     # Negative controls: an upload every record (no held-key skip), a failed key retried every record, delete before
     # allocate (D3's), the old key dropped on a failure.
@@ -324,7 +320,7 @@ def retire_follows_a_recorded_frame(mode_cpp: str, storage_cpp: str) -> bool:
 
 def test_the_old_key_retires_only_after_a_frame_using_the_new_one_was_recorded():
     mode_cpp = mode_source()
-    storage_cpp = _source("compute_passes.cpp")
+    storage_cpp = core_source("compute_passes.cpp")
     assert retire_follows_a_recorded_frame(mode_cpp, storage_cpp)
     # Negative controls: retired at a record that drew nothing (waiting or kept), released in the same record.
     assert not retire_follows_a_recorded_frame(
@@ -355,7 +351,7 @@ def a_record_naming_no_key_draws(storage_cpp: str) -> bool:
 
 
 def test_a_record_naming_no_geometry_key_draws_and_its_entries_hold():
-    storage_cpp = _source("compute_passes.cpp")
+    storage_cpp = core_source("compute_passes.cpp")
     assert a_record_naming_no_key_draws(storage_cpp)
     # The zero buffer goes once a key is resident and with the slot (never counted as a residency).
     sync = _function(storage_cpp, "bool ModeStorage::syncGeometry(", "\nvoid ModeStorage::geometryRecorded()")
@@ -384,13 +380,13 @@ def teardown_releases_every_residency(storage_cpp: str, mode_cpp: str) -> bool:
 
 
 def test_teardown_a_mode_switch_and_a_new_activation_release_every_residency():
-    storage_cpp = _source("compute_passes.cpp").replace("\r\n", "\n")
+    storage_cpp = core_source("compute_passes.cpp").replace("\r\n", "\n")
     mode_cpp = mode_source().replace("\r\n", "\n")
     assert teardown_releases_every_residency(storage_cpp, mode_cpp)
     # A program no longer declaring the buffer drops its slot (the mode switch); a program without storage still syncs
     # while residencies remain; the content's live objects count them.
     assert "// Slots of geometry buffers no longer declared go with their residencies." in _sync_geometry(storage_cpp)
-    assert "&& m_geometry.isEmpty()\n            && m_geometryRetiring.isEmpty();" in _source("compute_passes.h")
+    assert "&& m_geometry.isEmpty()\n            && m_geometryRetiring.isEmpty();" in core_source("compute_passes.h")
     # Negative controls (D3's retire job skipped): the content's release without the geometry; a new arena keeping the
     # old activation's keys.
     assert not teardown_releases_every_residency(
@@ -400,7 +396,7 @@ def test_teardown_a_mode_switch_and_a_new_activation_release_every_residency():
 
 
 def test_a_geometry_buffer_is_read_only_its_key_a_record_array_and_previous_bindable():
-    storage_cpp = _source("compute_passes.cpp").replace("\r\n", "\n")
+    storage_cpp = core_source("compute_passes.cpp").replace("\r\n", "\n")
     mode_cpp = mode_source()
     parse = _function(storage_cpp, "bool parseStorageBuffer(", "const bool withUsage")
     assert "family >= double(kMaxGeometryFamilies)" in parse and "!identifier(b.geometryKey)" in parse
@@ -413,7 +409,7 @@ def test_a_geometry_buffer_is_read_only_its_key_a_record_array_and_previous_bind
     assert "if (key.family != decl.geometryFamily) {" in _sync_geometry(storage_cpp)
     # The plain buffers' sync never sees a geometry buffer (never zeroed or sized by bytes).
     assert "if (!decl.geometry)\n                m_plainBuffers.append(decl);" in storage_cpp
-    module = _source("module.cpp")
+    module = core_source("module.cpp")
     assert '"composite_mode_geometry_arena", composite_mode_geometry_arena' in module
     assert all(f'QStringLiteral("geometry_{n}")' in module
                for n in ("resident", "uploads", "failed", "released", "waits", "arenas", "reads_found", "reads_torn"))
@@ -485,9 +481,9 @@ def test_nothing_else_in_the_product_reads_storage_back():
 
 
 def test_a_check_entry_is_once_writes_its_readback_and_is_one_a_program():
-    storage_cpp = _source("compute_passes.cpp")
+    storage_cpp = core_source("compute_passes.cpp")
     mode_cpp = mode_source()
-    header = _source("compute_passes.h")
+    header = core_source("compute_passes.h")
     assert "enum class Kind { Frame = 0, Field = 1, Draw = 2, Once = 3 };" in header
     assert "constexpr quint32 kMaxCheckReadbackBytes = 4096;" in header
     trigger = _function(storage_cpp, "bool parseComputeTrigger(", "// ----")
@@ -497,7 +493,7 @@ def test_a_check_entry_is_once_writes_its_readback_and_is_one_a_program():
     assert "&& b.access != StorageAccess::Read);" in entry
     assert "if (++checks > 1 || !results || results->geometry) {" in mode_cpp
     assert "results->bytes <= kMaxCheckReadbackBytes" in _record_compute(mode_cpp)
-    module = _source("module.cpp")
+    module = core_source("module.cpp")
     assert all(f'QStringLiteral("check_{n}")' in module for n in ("readbacks", "readback_bytes", "reports"))
     assert 'o.insert(QStringLiteral("check"), m_checkState);' in mode_cpp
 
@@ -568,7 +564,7 @@ def test_a_record_with_no_work_skips_the_entries_that_say_so():
     assert not skip_is_wired(program_only)
     assert not skip_is_wired(mode_cpp.replace("        if (pass.stage == StageKind::Defocus && entrySkipped(i)) {",
                                               "        if (false) {"))
-    assert '"mode_entries_skipped"' in _source("module.cpp")
+    assert '"mode_entries_skipped"' in core_source("module.cpp")
 
 
 def persistent_is_wired(mode_cpp: str) -> bool:
@@ -607,10 +603,10 @@ def test_a_persistent_target_run_is_kept_by_its_key_or_drawn_whole():
     assert "if (t.persistentKey == schema->fields[i].name)" in check
     assert "if (t.persistent && t.persistentKey == field)" in _function(mode_cpp, "bool ModeProgram::coreReads(",
                                                                           "\n}\n")
-    targets_cpp = _source("scene_targets.cpp")
+    targets_cpp = core_source("scene_targets.cpp")
     assert "d.persistent && (d.samples != 1 || d.mips || d.previousFrame || d.cube)" in targets_cpp
     assert "d.persistent = !d.persistentKey.isEmpty();" in targets_cpp
-    module_cpp = _source("module.cpp")
+    module_cpp = core_source("module.cpp")
     assert '"mode_persistent_runs_kept"' in module_cpp and '"mode_persistent_runs_redrawn"' in module_cpp
 
 
@@ -651,7 +647,7 @@ def test_a_cube_is_sampled_with_mips_and_primed_on_every_layer():
     mode_cpp = mode_source()
     rule = "if (t >= 0 && !program.targets.at(t).selfMips && !program.targets.at(t).cube) {"
     assert rule in mode_cpp
-    targets = _source("targets.cpp")
+    targets = core_source("targets.cpp")
 
     def every_colour_prime_takes_every_layer(text: str) -> bool:
         # Three colour primes; the one layer left is the depth's (a cube's depth is one 2D texture shared by its faces).
@@ -689,9 +685,9 @@ def geometry_hold_is_wired(mode_cpp: str, storage_cpp: str) -> bool:
 
 
 def test_a_compute_entry_over_a_geometry_key_not_yet_resident_is_held_with_its_trigger_kept():
-    mode_cpp, storage_cpp = mode_source(), _source("compute_passes.cpp")
+    mode_cpp, storage_cpp = mode_source(), core_source("compute_passes.cpp")
     assert geometry_hold_is_wired(mode_cpp, storage_cpp)
-    assert "compute_geometry_holds" in _source("module.cpp")
+    assert "compute_geometry_holds" in core_source("module.cpp")
     # Negative controls: no hold (the ABI 45 core dispatched a new epoch's steps over the old key's geometry); a hold
     # after the track moved (the held record's steps counted as applied); a residency matching any resident key.
     hold = "        if (!geometryKeysResident(pass)) {"

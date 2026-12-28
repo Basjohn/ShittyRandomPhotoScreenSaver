@@ -298,6 +298,8 @@ def _mode_sources() -> list[tuple[str, str]]:
     folder = Path(shaders.__file__).resolve().parent
     sources = [(mode, shaders.compose_shader_source(folder / filename))
                for mode, filename in sorted(shaders._ALL_SHADER_FILES.items())]
+    # The Oscilloscope's traces and its graticule, each a pair of its own.
+    sources += [("oscilloscope", shaders.compose_shader_source(file)) for file in sorted(folder.glob("oscilloscope_*.frag"))]
     # Waveform Ribbon draws from its own pass files, not one file a mode (waveform_shader_files.PASS_FILES).
     sources += [("waveform_ribbon", shaders.compose_shader_source(folder / name))
                 for name, _body, _pass in PASS_FILES if name.endswith(".frag")]

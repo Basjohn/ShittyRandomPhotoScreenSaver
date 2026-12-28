@@ -17,7 +17,6 @@ layout(location = 0) out vec4 fragColor;
 // settings, the record), plus the card's surface maps (core members).
 layout(std140, binding = 18) uniform BubbleTiles {
     vec2 u_target_px;             // this target's pixels: (6 x the grid's width, the grid's height)
-    int u_quick_item_coords;
     vec4 u_content_rect;          // item-local x, y, width, height
     float u_visual_scale;
     float u_response_radius_scale;
@@ -53,12 +52,8 @@ void main() {
     ivec2 tile = ivec2(texel.x / BUBBLE_TILE_WORDS, texel.y);
     int count = min(u_bubble_count, 192);
     int first = word * 32;
-    if (u_quick_item_coords != 1 || first >= count) {
-        // Outside the card's pass's item coordinates nothing is culled (every bit of the live bubbles set); past the
-        // live bubbles no bit is.
-        uint all_bits = u_quick_item_coords != 1 && first < count
-            ? (count - first >= 32 ? 0xffffffffu : (1u << uint(count - first)) - 1u) : 0u;
-        fragColor = vec4(uvec4(all_bits, all_bits >> 8, all_bits >> 16, all_bits >> 24) & 255u) / 255.0;
+    if (first >= count) {
+        fragColor = vec4(0.0);          // past the live bubbles no bit is set
         return;
     }
     float inner_x = u_content_rect.x;

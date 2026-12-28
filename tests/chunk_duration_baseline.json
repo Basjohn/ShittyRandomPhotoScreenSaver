@@ -401,7 +401,6 @@
  "test_native_neon_lake_shaders.py": 42.16,
  "test_native_packet_reader_sources.py": 1.8,
  "test_native_post_stage_accounting.py": 1.61,
- "test_native_post_stage_diagnostic_harness.py": 1.66,
  "test_native_post_stage_float_parity.py": 1.55,
  "test_native_post_stages.py": 2.11,
  "test_native_prepared_blocks.py": 4.09,

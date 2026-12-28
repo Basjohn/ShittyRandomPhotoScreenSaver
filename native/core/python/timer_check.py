@@ -14,7 +14,7 @@ Rounds (each per API):
            per-pass form does not exist), the probe timed every frame and its image unchanged, no Python thread state on
            the edge. Switched off again: everything released without a wait, then the same counts as never-on.
            Negative control: the timer switched off with keep_when_off holds its objects and fails those counts.
-  scaling  correctness against a known-cost pass (load_pass.h): one pass of N full-target draws of a fixed fragment loop,
+  scaling  correctness against a known-cost pass (load_pass_harness.h): one pass of N full-target draws of a fixed fragment loop,
            N in DRAWS, on a hidden host whose QRhi has timestamps. The per-pass figure lies on a line in N (fit, a
            measurable per-draw cost, every N on the line); QRhi's frame figure, where it exists, agrees with the
            pass's at the largest N; results are read latched (at a later frame edge, never waited for). Negative control:

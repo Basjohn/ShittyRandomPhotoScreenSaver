@@ -26,7 +26,7 @@ from types import SimpleNamespace
 import pytest
 
 from rendering.quick.image_state import PresentationImage
-from tests.native_core_sources import mode_source
+from tests.native_core_sources import core_source, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS = ROOT / "native" / "core" / "python"
@@ -257,7 +257,7 @@ def test_every_on_demand_core_shader_is_a_warmer_built_in():
     assert "defocus_cull_comp" in vulkan_only and vulkan_only <= on_demand and not vulkan_only & warmed
     assert on_demand - warmed - vulkan_only == set()
     gate = re.search(r"static bool spriteCullAvailable\(QRhi \*rhi\)\n\{(.*?)\n\}",
-                     (_CORE_SRC / "post_stages.cpp").read_text(encoding="utf-8"), re.S)
+                     core_source("post_stages.cpp"), re.S)
     assert gate is not None and "rhi->backend() != QRhi::Vulkan" in gate.group(1)
 
 

@@ -1,4 +1,4 @@
-"""What the frame driver's probe pass must read back (native/core/src/probe_pass.h), and the checks (N2.2).
+"""What the frame driver's probe pass must read back (native/core/src/probe_pass_harness.h), and the checks (N2.2).
 
 The pass draws, through an OpenGL-form item matrix (item pixels, y down) that the core corrected once at upload, a
 background quad coloured with what the conventions include says about each fragment (fragUv in r and g, ndcToUv of the

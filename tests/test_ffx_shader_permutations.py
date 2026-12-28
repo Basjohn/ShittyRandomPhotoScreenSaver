@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.native_core_sources import core_source
 from tools import ffx_shader_permutations as gen
 from tools import native_sdk_fetch as sdk
 
@@ -19,8 +20,12 @@ ROOT = Path(__file__).resolve().parents[1]
 TINY = ROOT / "tests" / "fixtures" / "ffx_tiny"
 CORE_CMAKE = ROOT / "native" / "core" / "CMakeLists.txt"
 LOADER_CMAKE = ROOT / "native" / "core" / "ffx_loader" / "CMakeLists.txt"
-UPSCALERS_CPP = ROOT / "native" / "core" / "src" / "upscalers.cpp"
 LINUX_LIBRARY = "libamd_fidelityfx_loader_vk.so"
+
+
+def _loading() -> str:
+    """What names the libraries and opens them."""
+    return core_source("upscalers.h") + core_source("upscalers.cpp")
 
 
 def _tiny(option: int) -> bytes:
@@ -182,7 +187,7 @@ def test_cmake_on_linux_names_the_library_the_core_loads(tmp_path):
     core, loader = CORE_CMAKE.read_text(encoding="utf-8"), LOADER_CMAKE.read_text(encoding="utf-8")
     assert linux_builds_the_loader(core, loader)
     # The CMake prefix and OUTPUT_NAME make lib<name>.so: the name the core dlopens.
-    assert core_loads_the_linux_library(UPSCALERS_CPP.read_text(encoding="utf-8"))
+    assert core_loads_the_linux_library(_loading())
     # Negative controls, on copies set aside: each broken contract fails its check.
     aside = tmp_path / "CMakeLists.txt"
     aside.write_text(loader.replace("OUTPUT_NAME amd_fidelityfx_loader_vk", "OUTPUT_NAME ffx_loader"), encoding="utf-8")
@@ -190,7 +195,7 @@ def test_cmake_on_linux_names_the_library_the_core_loads(tmp_path):
     aside.write_text(core.replace("    add_subdirectory(ffx_loader)\n", ""), encoding="utf-8")
     assert aside.read_text(encoding="utf-8") != core
     assert not linux_builds_the_loader(aside.read_text(encoding="utf-8"), loader)
-    source = UPSCALERS_CPP.read_text(encoding="utf-8")
+    source = _loading()
     assert not core_loads_the_linux_library(source.replace(f'"{LINUX_LIBRARY}"', '"libffx.so"'))
 
 
@@ -199,5 +204,4 @@ def test_the_windows_build_keeps_amds_signed_dlls():
     windows = re.search(r'if\(WIN32 AND CORE_UPSCALERS AND EXISTS "\$\{_fsr\}/api/include/vk/ffx_api_vk.h"(.*?)elseif',
                         core, re.S).group(1)
     assert "signedbin/amd_fidelityfx_loader_vk.dll" in windows and "add_subdirectory" not in windows
-    assert 'constexpr const char kFfxLoaderName[] = "amd_fidelityfx_loader_vk.dll";' in \
-        UPSCALERS_CPP.read_text(encoding="utf-8")
+    assert 'constexpr const char kFfxLoaderName[] = "amd_fidelityfx_loader_vk.dll";' in _loading()

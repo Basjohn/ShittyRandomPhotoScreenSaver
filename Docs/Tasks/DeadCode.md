@@ -104,9 +104,6 @@ whole repository (27 Dec) and its eight cuts are done; what is left stands below
      the three `getattr` guards are gone, and so is the coordinator's own end (`owner_retired` says it).
   4. [x] 171 near files, 30 breaks, two hidden runs. The manager has 999 lines.
 - [ ] <a id="only-tests"></a>**What only tests ask for, left after the cut of 28 Dec:**
-  - `anchored_allocation` (`rendering/native/scene_targets.py`): R-271's test holds this copy to itself, so it would
-    miss the bug's return. The core offers its rule beside `scene_target_next_allocation`, the test asks that, and the
-    copy moves into the test. With a build that is due anyway.
   - The numbers in `RibbonSparks` (`core/ribbon_style.py`): made every frame and carried to the drawing, which only asks
     whether they are there. A yes or no does it; with the frame codec's next new schema, whose list of types is never
     renumbered.
@@ -204,20 +201,17 @@ whole repository (27 Dec) and its eight cuts are done; what is left stands below
   places](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates):
   the spec and the Media page before its step 5, the table for the player's own settings before step 6, every page
   before step 7.
-- [ ] **6. With the next build of the drawing core, not alone.** `u_ghost_alpha` in Spline Curve's shader
-  (`devcurve.frag`, `DEVCURVE_UNWRITTEN_MEMBERS` in `rendering/quick/visualizer/implementations/devcurve.py`): nobody
-  writes it; the mode's pixel keys are taken anew with it. And eight comments that name pages which have moved.
-  `native/core/src/abi.h`, notes 82 (`Vulkan_Waste_Audit.md`) and 89 to 93 (`NativeCoreOneBuild.md`): both lie in
-  `Docs/Historical_Work/` now. `scene_upscale.h` ("Steps 3," is "What the core's step does") and `upscalers.h` ("stage
-  2" is gone from that page). Line 1 of `pipeline_door.h`, `pipeline_prepare.h` and `pipeline_recipe.h` names the task
-  sheet, and means `Docs/Architecture/Shader_Preparation.md`. And two Python copies of the core's maths that only their
-  own tests ask, with the comments that name them: `resample_levels` (`spectrum.cpp`) and `logical_uv_from_physical_uv`
-  (`composite.h`, `composite.frag`, `composite_analysis.py`). A comment there changes the module's identity, so it waits
-  for a build that is due anyway.
-- [ ] **7. Harness code in the drawing core's product module,** about 2,700 lines and 40 entries that no product path
-  reaches ([finding 13](../Audits/Code_Audit_Native_Core_2026-12-24.md)). First step, with a build that is due anyway:
-  they move into files of their own. Whether the frozen build leaves them out is weighed then, for what ships would no
-  longer be the very file the checks ran.
+- [x] **6. What the drawing core kept of the deleted compositor and of dead values** (28 Dec, ABI 100): the old
+  compositor's branch in four shaders, Oscilloscope's unused shader, the members and values nobody wrote or read, the
+  Python copies of its maths and the comments that named moved pages. 52 files, 1,316 lines less; every mode's pictures
+  are the same.
+- [~] **7. Harness code out of the drawing core's product files** (28 Dec, ABI 101;
+  [finding 13](../Audits/Code_Audit_Native_Core_2026-12-24.md)): `module.cpp` has 2,355 lines in place of 4,843,
+  `upscalers.cpp` 927 of 1,915, and thirteen others are smaller ([where it stands now](../../native/core/README.md)).
+  It stays in the shipped module, so that what ships is the file the checks ran.
+  - [ ] `post_stage_check.py` still runs on OpenGL as well, with a round of its own for OpenGL's error log
+    (`gl_errors`, asked by `test_native_core_module.py`). OpenGL is the fallback of a
+    start without Vulkan: how much proof it still needs is to be weighed first.
 
 ## When a part is done
 

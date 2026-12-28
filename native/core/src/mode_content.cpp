@@ -6,6 +6,7 @@
 #include "frame_work.h"
 #include "gl_sampler_state.h" // N5.2h: Qt 6.12.0 sets no sampler state on a multisampled texture
 #include "gpu_timer.h"    // N5.2h: a record's unit brackets (GpuUnitScope; null unless time_scene_passes)
+#include "harness_switches.h"
 #include "item_notifier.h"
 #include "pipeline_prime.h" // ABI 59
 #include "job_service.h"
@@ -2908,7 +2909,7 @@ bool ModeContent::geometryLayoutsHold() const
     return true;
 }
 
-// ABI 66 (Small_Changes box 2.2): whether a pass's coarse shading rate is admitted on this QRhi at the pass's sample
+// ABI 66: whether a pass's coarse shading rate is admitted on this QRhi at the pass's sample
 // count (Vulkan's per-draw VRS; OpenGL reports no VariableRateShading and the pass draws at 1x1). Logged once per build
 // for a pass that asks, with the device's rates at that count (the VRS proof packet's facts).
 static bool shadingRateAdmitted(QRhi *rhi, const ModePass &pass, int samples)
@@ -4725,8 +4726,7 @@ void ModeContent::recordDefocus(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
     if (!skipResolvePrime())
         countResolvePrimes(primeResolvesForPass(rhi, cb, textures,
                                                 m_targets.averageResolves(pass.target, textures, resolved)));
-    beginPassCounted(cb, m_targets.targetResolving(rhi, pass.target, resolved), QColor(0, 0, 0, 0), { 1.0f, 0 },
-                     nullptr, m_post.defocusPassFlags());
+    beginPassCounted(cb, m_targets.targetResolving(rhi, pass.target, resolved), QColor(0, 0, 0, 0), { 1.0f, 0 });
     if (!cleared[pass.target]) {
         drawTargetClear(cb, pass.target);
         cleared[pass.target] = true;

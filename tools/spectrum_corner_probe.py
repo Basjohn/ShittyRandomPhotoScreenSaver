@@ -26,7 +26,7 @@ def read_uniform_block(block, members):
     formats = {name: 'f' for name in ('u_bars', 'u_bars_left', 'u_bar_width_px', 'u_bar_height_scale',
                                      'u_visual_scale', 'u_border_radius', 'u_fade')}
     formats.update({name: '4f' for name in ('u_content_rect', 'u_fill_color', 'u_border_color')})
-    formats.update({name: 'i' for name in ('u_segments', 'u_single_piece', 'u_quick_item_coords')})
+    formats.update({name: 'i' for name in ('u_segments', 'u_single_piece')})
     offsets = {row[0]: row[2] for row in members}
     values = {}
     for name, fmt in formats.items():
@@ -133,8 +133,8 @@ def _run(argv=None):
                 return record, read_uniform_block(block, members), facts
             _record, first, _facts = packed(.1)
             scale = first['u_visual_scale']
-            if first['u_quick_item_coords'] != 1 or scale != 1.:
-                raise RuntimeError(f'{name}: fixture needs item coordinates at unit scale: {first}')
+            if scale != 1.:
+                raise RuntimeError(f'{name}: fixture needs unit scale: {first}')
             inner_height = first['u_content_rect'][3] - 12. * scale
             height_scale = min(max(first['u_bar_height_scale'], 1.), 1.85)
             desired_bar = (19.6 / inner_height / height_scale) ** (1 / 1.15)

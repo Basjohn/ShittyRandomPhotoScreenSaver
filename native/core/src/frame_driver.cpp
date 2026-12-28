@@ -1,6 +1,7 @@
 #include "frame_driver.h"
 
 #include "backdrop.h"
+#include "harness_switches.h"
 #include "surfaces.h"
 #include "vulkan_context.h" // N3.6: the device's deferred raw Vulkan objects
 
@@ -62,33 +63,6 @@ void FrameDriver::connectTo(QQuickWindow *window)
 void FrameDriver::requestDetach()
 {
     m_detach.storeRelease(1);
-}
-
-void FrameDriver::setProbe(const ProbeConfig *config)
-{
-    {
-        QMutexLocker lock(&m_mutex);
-        m_wantProbe = config != nullptr;
-        if (config)
-            m_probeConfig = *config;
-    }
-    m_probeGeneration.fetchAndAddOrdered(1);
-}
-
-void FrameDriver::requestReadback()
-{
-    m_readbackRequested.storeRelease(1);
-}
-
-void FrameDriver::setLoad(const LoadConfig *config)
-{
-    {
-        QMutexLocker lock(&m_mutex);
-        m_wantLoad = config != nullptr;
-        if (config)
-            m_loadConfig = *config;
-    }
-    m_passGeneration.fetchAndAddOrdered(1);
 }
 
 void FrameDriver::setGpuTimer(const GpuTimerConfig &config)
@@ -206,26 +180,6 @@ void FrameDriver::timerEnd(QRhi *rhi, QRhiCommandBuffer *cb, int scope)
         return;
     QMutexLocker lock(&m_timerMutex);
     m_timer->end(rhi, cb, scope);
-}
-
-bool FrameDriver::takeProbeResult(QJsonObject *facts, QByteArray *rgba, int *width, int *height, qint64 *frame)
-{
-    std::shared_ptr<ProbePass> pass;
-    {
-        QMutexLocker lock(&m_mutex);
-        pass = m_pass;
-    }
-    return pass && pass->takeResult(facts, rgba, width, height, frame);
-}
-
-bool FrameDriver::readbackPending() const
-{
-    std::shared_ptr<ProbePass> pass;
-    {
-        QMutexLocker lock(&m_mutex);
-        pass = m_pass;
-    }
-    return pass && pass->readbackPending();
 }
 
 void FrameDriver::setError(const QString &error)
@@ -360,28 +314,6 @@ void FrameDriver::releaseOutsideFrame(QRhi *rhi, const QString &reason)
         m_released.storeRelease(1);
         disconnectEdges();
     }
-}
-
-void FrameDriver::applyProbeChange(QRhi *rhi, bool outsideFrame)
-{
-    const int generation = m_probeGeneration.loadAcquire();
-    std::shared_ptr<ProbePass> old;
-    bool want = false;
-    ProbeConfig config;
-    {
-        QMutexLocker lock(&m_mutex);
-        old = m_pass;
-        want = m_wantProbe;
-        config = m_probeConfig;
-    }
-    if (old && !old->release(rhi, outsideFrame))
-        return; // its readback is in flight: the change is applied at a later edge
-    std::shared_ptr<ProbePass> next = want ? std::make_shared<ProbePass>(config) : nullptr;
-    {
-        QMutexLocker lock(&m_mutex);
-        m_pass = next; // its resources are created by its first recording, on this thread
-    }
-    m_appliedGeneration = generation;
 }
 
 void FrameDriver::onBeforeRendering()

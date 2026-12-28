@@ -154,11 +154,9 @@ def _default_passes(mode: str) -> tuple:
     from ui.studio.registry import create_adapter
     from widgets.spotify_visualizer.presentation_geometry import CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
 
-    variants, build = route.GENERIC_MODE_PROGRAM_VARIANTS.get(mode), route.GENERIC_MODE_PROGRAMS.get(mode)
-    if variants is None and build is None:
-        return (ModePass(mode, mode_fragment_pack(mode)),)
+    variants = route.GENERIC_MODE_PROGRAM_VARIANTS.get(mode)
     if variants is None:
-        raise AssertionError(f"{mode}: a program without variants takes its drawn sizes: give this check a snapshot of it")
+        return (ModePass(mode, mode_fragment_pack(mode)),)
     config = resolve_visualizer_activation_payload({"mode": mode, get_preset_key(mode): get_custom_preset_index(mode)},
                                                    mode=mode).resolved_config
     evaluator = create_adapter(mode).create_evaluator()

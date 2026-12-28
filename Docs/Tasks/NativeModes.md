@@ -35,13 +35,6 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
 - [ ] N5.1 Oscilloscope (registered on the route and offered on Vulkan). Values:
   `rendering/quick/visualizer/implementations/oscilloscope.py`; harness `native/core/python/oscilloscope_check.py`; D12
   "Rules the first product modes set", "The pixel tolerance"; evidence `n5_1_oscilloscope/`.
-  - [ ] Side defect: the legacy `widgets/spotify_visualizer/shaders/oscilloscope.frag` (and
-    its `.qsb`) is drawn by no renderer (its own header says so; the beam files are the mode's shaders now), yet it is
-    still the mode's registered fragment (`shaders._ALL_SHADER_FILES["oscilloscope"]`): the
-    route's `_ModeContent.load` reads its pack at every Oscilloscope bind (the program
-    ignores it), and `generic_mode_check.py`'s product-pack round admits it as "the Oscilloscope's" pack. Retire it with
-    its registry entry once the route no longer reads a mode's pack for a mode with its own program, and move the
-    harness's admission check to the beam's packs.
   - [ ] Side defect: Python's `item_pixel_rect` (`rendering/quick/scene3d/
     frame.py`) gives the item one device pixel more than its size at some whole-pixel origins: a card 641 x 361 at (803,
     517) in a 1920 x 1080 window at dpr 1 gets a SceneTarget rect 642 wide (at (801, 515) it is 641; at (800, 512) 641 x

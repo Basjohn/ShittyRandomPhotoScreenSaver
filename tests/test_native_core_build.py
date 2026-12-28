@@ -12,6 +12,8 @@ from pathlib import Path
 from rendering.native import loader
 from tools import native_sdk_fetch as sdk
 
+from tests.native_core_sources import core_source
+
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core"
 
@@ -82,7 +84,7 @@ def pyinit_guard_problems(text: str) -> list[str]:
 
 
 def test_the_module_refuses_to_import_under_any_qt_but_its_own():
-    text = (CORE / "src" / "module.cpp").read_text(encoding="utf-8")
+    text = (CORE / "src" / "module.cpp").read_text(encoding="utf-8")       # the entry is the last thing in that file
     assert pyinit_guard_problems(text) == []
     unguarded = text.replace("std::strcmp(qVersion(), QT_VERSION_STR) != 0", "false")
     assert unguarded != text and pyinit_guard_problems(unguarded)
@@ -92,13 +94,13 @@ def test_the_module_and_its_importer_speak_one_abi():
     header = (CORE / "src" / "abi.h").read_text(encoding="utf-8")
     defined = re.findall(r"^#define SRPSS_NATIVE_CORE_ABI (\d+)$", header, re.M)
     assert defined == [str(loader.EXPECTED_ABI)]
-    module = (CORE / "src" / "module.cpp").read_text(encoding="utf-8")
+    module = core_source("module.cpp")
     assert '"abi", PyLong_FromLong(SRPSS_NATIVE_CORE_ABI)' in module
     assert 'PyModule_AddIntConstant(module, "ABI", SRPSS_NATIVE_CORE_ABI)' in module
 
 
 def test_the_module_reports_what_its_importer_checks():
-    module = (CORE / "src" / "module.cpp").read_text(encoding="utf-8")
+    module = core_source("module.cpp")
     for key in ("version", "abi", "qt_compiled", "qt_runtime", "msc_full_ver", "py_limited_api", "module_path",
                 "loaded_modules"):
         assert f'put(d, "{key}",' in module, key

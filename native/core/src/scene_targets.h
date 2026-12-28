@@ -243,39 +243,15 @@ QSize anchoredAllocation(const QSize &current, const QSize &needed, QString *rea
 // rows [H-h, H) and columns [0, w) of an allocation of `allocation` pixels. On a Y-up framebuffer (OpenGL, whose core
 // targets are flipped by F1 so memory row 0 is the image's top) QRhi's y = H - h; elsewhere y = 0.
 QRect contentViewport(bool yUpInFramebuffer, const QSize &allocation, const QSize &content);
-// Harness only; defaults preserve the product path. A nonzero allocation limit bounds one record's warm-up steps.
-bool setSceneTargetControl(const QByteArray &name, int value);
-int sceneAllocationStepLimit();
-bool sceneScissorEnabled();
-bool sceneOversizeViewport();
 // D14 point 7: the largest count in `supported` not above `requested`, 1 when there is none.
 int clampSamples(const QList<int> &supported, int requested);
-// The harness's control of the clamp (its negative control): counts taken out of every device's supported set.
-void setRemovedSampleCounts(const QList<int> &removed);
-QList<int> removedSampleCounts();
-// A new number at every setRemovedSampleCounts (a target set reads QRhi's counts again only then: audit 2, M5).
-quint64 removedSampleCountsGeneration();
-// QRhi's supported sample counts less the control's.
+// QRhi's supported sample counts, less those a check takes out (harness_switches.h).
 QList<int> supportedSampleCounts(QRhi *rhi);
-// The harness's control of the depth's rule C (its negative control: a run with synchronisation validation shows what the
-// prime prevents), and the count of depth primes recorded (process-wide).
-void setSkipDepthPrime(bool skip);
-bool skipDepthPrime();
+// Counted, process-wide: depth primes recorded (rule C), resolve barriers (audit 2, H1: targets.h
+// primeResolvesForPass) and nearest resolves.
 void countDepthPrime();
-// The same for the resolves' prime (audit 2, H1: targets.h primeResolvesForPass; its negative control under
-// synchronisation validation), and the count of resolve barriers recorded (process-wide).
-void setSkipResolvePrime(bool skip);
-bool skipResolvePrime();
 void countResolvePrimes(int primed);
-// The harness's control of the nearest resolve (its negative control: sample 0 instead of the minimum), read when a
-// content builds its resolve passes; and the count of nearest resolves recorded (process-wide).
-void setNearestFirstSample(bool firstOnly);
-bool nearestFirstSample();
 void countNearestResolve();
-// ABI 82: harness, every run resolves every read attachment, as before (read per record; the A/B), and the count of
-// resolves left out because nothing read them before the target's next run (process-wide).
-void setResolveEveryRun(bool every);
-bool resolveEveryRun();
 
 // The process's scene targets (lifecycle proofs, composite_live, the destruction barrier's reading).
 struct SceneTargetCounts

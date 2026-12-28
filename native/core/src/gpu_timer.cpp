@@ -1,5 +1,6 @@
 #include "gpu_timer.h"
 
+#include "harness_switches.h"
 #include "vulkan_context.h" // N3.6: the raw pool's deferred destruction
 
 #include <rhi/qrhi.h>
@@ -85,82 +86,8 @@ QString gpuPassKindName(GpuPassKind kind)
 // ---------------------------------------------------------------------------------- N5.2h: a scene's unit brackets
 
 namespace {
-QAtomicInteger<int> g_timeScenePasses { 0 };
 thread_local const GpuUnitBrackets *t_unitBrackets = nullptr; // the render thread's record in progress
 } // namespace
-
-void setTimeScenePasses(bool on)
-{
-    g_timeScenePasses.storeRelaxed(on ? 1 : 0);
-}
-
-bool timeScenePasses()
-{
-    return g_timeScenePasses.loadRelaxed() != 0;
-}
-
-namespace {
-QAtomicInteger<int> g_timeSceneRunParts { 0 };
-} // namespace
-
-void setTimeSceneRunParts(bool on)
-{
-    g_timeSceneRunParts.storeRelaxed(on ? 1 : 0);
-}
-
-bool timeSceneRunParts()
-{
-    return g_timeSceneRunParts.loadRelaxed() != 0;
-}
-
-namespace {
-QAtomicInteger<int> g_countScenePasses { 0 };
-QAtomicInteger<int> g_splitSceneRuns { 0 };
-QMutex &g_skippedMutex = *new QMutex;
-QList<QByteArray> &g_skippedPasses = *new QList<QByteArray>;
-QAtomicInteger<quint64> g_skippedGeneration { 0 };
-} // namespace
-
-void setCountScenePasses(bool on)
-{
-    g_countScenePasses.storeRelaxed(on ? 1 : 0);
-}
-
-bool countScenePasses()
-{
-    return g_countScenePasses.loadRelaxed() != 0;
-}
-
-void setSplitSceneRuns(bool on)
-{
-    g_splitSceneRuns.storeRelaxed(on ? 1 : 0);
-}
-
-bool splitSceneRuns()
-{
-    return g_splitSceneRuns.loadRelaxed() != 0;
-}
-
-void setSkippedScenePasses(const QList<QByteArray> &names)
-{
-    QMutexLocker lock(&g_skippedMutex);
-    if (names == g_skippedPasses)
-        return;
-    g_skippedPasses = names;
-    g_skippedGeneration.fetchAndAddRelease(1);
-}
-
-QList<QByteArray> skippedScenePasses(quint64 *generation)
-{
-    QMutexLocker lock(&g_skippedMutex);
-    *generation = g_skippedGeneration.loadRelaxed();
-    return g_skippedPasses;
-}
-
-quint64 skippedScenePassesGeneration()
-{
-    return g_skippedGeneration.loadAcquire();
-}
 
 const GpuUnitBrackets *gpuUnitBrackets()
 {
@@ -203,47 +130,6 @@ int gpuReadEdges(int framesInFlight)
 bool gpuSlotReadable(qint64 slotEdge, qint64 edge, int readEdges)
 {
     return edge - slotEdge >= qint64(readEdges);
-}
-
-GpuRingSimulation simulateGpuRing(int ringFrames, int frames, int lag, bool abandon, int framesInFlight, int readEdges)
-{
-    GpuRingSimulation out;
-    const int ring = qBound(1, ringFrames, 64);
-    const bool fenced = framesInFlight > 0;
-    const int from = readEdges > 0 ? readEdges : gpuReadEdges(framesInFlight);
-    const int late = fenced && (lag < 0 || lag > framesInFlight) ? framesInFlight : lag;
-    qint64 slotEdge[64] = {};
-    bool pending[64] = {};
-    int rounds[64] = {};
-    for (qint64 edge = 0; edge < frames; ++edge) {
-        // beginFrame's read: every pending slot that may be read. Until the GPU has reached a frame, a fenced query
-        // answers with its round before, if it had one.
-        for (int i = 0; i < ring; ++i) {
-            if (!pending[i] || !gpuSlotReadable(slotEdge[i], edge, from))
-                continue;
-            const bool arrived = late >= 0 && edge >= slotEdge[i] + late;
-            if (!arrived && !(fenced && rounds[i] > 1))
-                continue;                     // not ready: read again at a later edge
-            pending[i] = false;
-            ++out.results;
-            out.stale += arrived ? 0 : 1;
-        }
-        const int index = int(edge % ring);
-        GpuSlotUse use = gpuSlotUse(pending[index], pending[index] ? slotEdge[index] : -1, edge, ring);
-        if (use == GpuSlotUse::Abandon && !abandon)
-            use = GpuSlotUse::Busy;           // the negative control: the rule before R-223
-        if (use == GpuSlotUse::Busy) {
-            ++out.busy;
-            continue;
-        }
-        if (use == GpuSlotUse::Abandon)
-            ++out.abandoned;
-        slotEdge[index] = edge;
-        pending[index] = true;
-        ++rounds[index];
-        ++out.timed;
-    }
-    return out;
 }
 
 // ------------------------------------------------------------------------------------------------- the configuration

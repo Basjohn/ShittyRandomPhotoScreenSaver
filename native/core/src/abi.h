@@ -406,7 +406,7 @@
 // buffers (16), 12 scene targets (6) and 16 storage images (9), sized for the planned primitives on top of Extruded
 // Bubble's program; the missing-mesh mask is a bit set of the pass limit. The face's MAX_PASSES, MAX_STORAGE_BUFFERS,
 // MAX_TARGETS and MAX_STORAGE_IMAGES follow. Backward compatible: every program the older limits admitted is admitted.
-// 66 (Docs/Tasks/Small_Changes.md box 2.2, the floor VRS A/B): a pass may declare "shading_rate" ("2x1", "2x2", one
+// 66 (the floor's shading rate, A against B): a pass may declare "shading_rate" ("2x1", "2x2", one
 // of QRhi's coarse rates), a per-draw fragment shading rate. A build admits it where QRhi reports VariableRateShading and the rate at the pass's
 // sample count (logged once per build); its pipelines declare UsesShadingRate and its draws set the rate, then 1x1.
 // Backward compatible: a program without the key draws exactly as before.
@@ -461,9 +461,9 @@
 // 80 (SideDefects, the frames(n) deadline): host_frames and host_read take deadline_s (default 60 s a frame); a frame
 //    past it wedges the hidden host (RuntimeError naming the frame and its render-thread step; later calls refuse but
 //    close and host_state, whose "wedged" names it; close leaks the render thread, window, render control and device).
-// 81 (Small_Changes 2.2): host_phase_stamps, host_take_phase_stamps and monotonic_ns: the window's frame phases stamped
+// 81: host_phase_stamps, host_take_phase_stamps and monotonic_ns: the window's frame phases stamped
 //    in C++ on the render thread (phase_stamps.h), on the clock time.perf_counter_ns reads.
-// 82 (Docs/Tasks/Vulkan_Waste_Audit.md, 21 Dec): a prefilter step may name the "deepest" level its cube is read at (the
+// 82 (Docs/Historical_Work/Vulkan_Waste_Audit.md, 21 Dec): a prefilter step may name the "deepest" level its cube is read at (the
 //    levels past it are made once an allocation, not every record); a mesh may be declared "weld": true (its different
 //    vertices once, drawn by their places in the order sent: a corner several triangles share is worked on once or
 //    twice, not once each; the passes count its vertices as sent). Without a key: a run whose passes all draw nothing
@@ -495,31 +495,31 @@
 //    each with a queue on which nothing is submitted: the graphics family's, or another family's where that one has none
 //    to spare (AMD's and Intel's usually has one in all; their uploads stay in the frame). "prime_queues" and
 //    "prime_queue_family" in a device's facts; stage_control's device_with_one_graphics_queue (harness only).
-// 89 (Docs/Tasks/NativeCoreOneBuild.md step 1, 24 Dec): an upscaler's feature (FSR's context) is made once the card's
+// 89 (Docs/Historical_Work/NativeCoreOneBuild.md step 1, 24 Dec): an upscaler's feature (FSR's context) is made once the card's
 //    size has held for 250 ms, not at every step of a resize; until then the scene is lifted, and the method takes over
 //    in a fade of 12 records (shaders/upscale_fade.comp, Vulkan only). One that was refused is not asked for again at
 //    that size. A card that rests records again until its upscaled picture is whole. upscale_state()'s "made",
 //    "refusals" and "refused"; upscale_steps() and stage_control's upscale_refuse_feature (harness only). Backward
 //    compatible: a program without an upscale step draws exactly as before.
-// 90 (Docs/Tasks/NativeCoreOneBuild.md step 3, 26 Dec): a list of extensions that fails refuses the instance or the
+// 90 (Docs/Historical_Work/NativeCoreOneBuild.md step 3, 26 Dec): a list of extensions that fails refuses the instance or the
 //    device with its reason, on Windows as on Linux, and one that grew between its two calls is asked again;
 //    vulkan_extension_list_failures(failures, incomplete) (harness only). Backward compatible: a list that answers makes
 //    the same instance and the same device.
-// 91 (Docs/Tasks/NativeCoreOneBuild.md steps 4 to 6, 26 Dec): runtime_info()'s "limits", every limit both sides name
+// 91 (Docs/Historical_Work/NativeCoreOneBuild.md steps 4 to 6, 26 Dec): runtime_info()'s "limits", every limit both sides name
 //    under Python's name. upscale_availability(physical_device), the upscalers' probe asked alone; a host's device state
 //    carries physical_device instead of the answer (dlss, fsr). A Vulkan timer's slot is read once its frame's fence
 //    was waited for (its state's read_edges; gpu_timer_ring_simulation(..., frames_in_flight, read_edges) and stale).
 //    A storage that could not be made is latched as every other failure, and what lasts is tried once a minute after
 //    the first retries (content_latch_simulation). upscale_state()'s "view_generations" and "view_same_image".
 //    Backward compatible for a program.
-// 92 (Docs/Tasks/NativeCoreOneBuild.md step 7, 26 Dec): every pipeline goes through one door and is noted as a recipe:
+// 92 (Docs/Historical_Work/NativeCoreOneBuild.md step 7, 26 Dec): every pipeline goes through one door and is noted as a recipe:
 //    take_pipeline_notes, pipelines_in_flight, pipelines_state, pipeline_recipe_facts, shader_code_name,
 //    core_shader_names, pipeline_head; composite_label names what an item draws. A list of recipes is compiled in a
 //    process with only a device (prepare_open, prepare_recipe, prepare_close) or by a running window's compile threads
 //    (recipe_list_submit, recipe_list_state, recipe_list_drop; a job service's state has "lists"). A mesh pass's
 //    pipeline is made ahead as every other's. pipeline_salt and pipeline_door_self_test (harness) take
 //    pipeline_prime_probe's place. A device's facts have spirv_capabilities. Backward compatible for a program.
-// 93 (Docs/Tasks/NativeCoreOneBuild.md step 7's audit, 26 Dec): an entry of a list of recipes is (key, recipe, packs) in
+// 93 (Docs/Historical_Work/NativeCoreOneBuild.md step 7's audit, 26 Dec): an entry of a list of recipes is (key, recipe, packs) in
 //    recipe_list_submit and prepare_recipe, refused when its bytes are not its key's; a recipe that is not made like a
 //    pipeline, or says of its shaders what their code does not, is skipped. A list compiles on a QRhi that keeps no
 //    file. A field's pipelines are told under a later label too. prepare_open(null_backend) (harness only). Backward
@@ -565,4 +565,12 @@
 // 99 (Docs/Tasks/Performance.md, section 8.W, 27 Dec): mode_shaders_ahead(packs) unpacks a program's shaders on the
 //    caller's thread, without the interpreter's lock, before the program is given; composite_mode_program takes them from
 //    there (mode_program.h ShadersAhead). Backward compatible for a program.
-#define SRPSS_NATIVE_CORE_ABI 99
+// 100 (Docs/Tasks/DeadCode.md box 6, 28 Dec): what only the deleted compositor needed is gone. The core fills no
+//    u_viewport_origin_px, u_quick_item_coords, u_border_width or u_item_from_frag any more, a mode's card has no
+//    "border_width", and Spectrum's block no u_playing: a pack baked before this one is refused by the member's name.
+// 101 (Docs/Tasks/DeadCode.md box 7, 28 Dec): what only checks, tools and tests ask for stands in sources of its own
+//    (*_harness.cpp, harness_switches.h); every entry keeps its name. stage_control loses defocus_sprites_no_fill, which
+//    nobody set, and the OpenGL diagnosis of the defocus draws (time_defocus_draws, flush_defocus_*,
+//    declare_defocus_external, disable_defocus_compute_tracking) with composite_live's seven counts of it.
+//    scene_target_next_allocation takes a third argument, anchored. Backward compatible for a program.
+#define SRPSS_NATIVE_CORE_ABI 101

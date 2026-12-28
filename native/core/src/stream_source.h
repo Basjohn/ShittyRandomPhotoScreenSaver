@@ -313,9 +313,4 @@ private:
     qint64 m_failures = 0;
 };
 
-// GPU-free: the latch over `seconds` of `recordsPerSecond` records with the same inputs, every try failing until
-// `failsFor` seconds have gone (< 0: for good). When it tried and when the content stood (-1: never), in seconds, beside
-// the rule's own numbers.
-QJsonObject latchSimulationJson(int recordsPerSecond, int seconds, double failsFor);
-
 } // namespace srpss_core

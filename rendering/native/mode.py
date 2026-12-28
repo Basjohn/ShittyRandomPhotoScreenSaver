@@ -102,11 +102,7 @@ MODE_CORE_MEMBERS = {
     "uContentRotationQuarters": (1, True),
     "u_resolution": (2, True),
     "u_dpr": (1, True),
-    "u_viewport_origin_px": (2, False),
-    "u_quick_item_coords": (1, False),
     "u_fade": (1, True),
-    "u_border_width": (1, True),
-    "u_item_from_frag": (1, False),
     "u_item_from_frag_x": (3, True),
     "u_item_from_frag_y": (3, True),
     "u_window_from_target_x": (3, True),
@@ -122,7 +118,7 @@ MODE_CORE_MEMBERS = {
     "u_upscale_jitter": (2, False),  # ABI 70/73: the frame's NDC jitter on every pass of a program with an upscale step
 }
 #: The card's keys (``ModeCard::fromJson``).
-MODE_CARD_KEYS = ("quarters", "item_size", "oriented_size", "dpr", "content_fade", "border_width", "window_from_target",
+MODE_CARD_KEYS = ("quarters", "item_size", "oriented_size", "dpr", "content_fade", "window_from_target",
                   "item_from_window", "scene_item")
 #: The card's optional keys (ABI 28: ``scene_item``, Python's SceneTarget rect; without it the item covers its target).
 MODE_CARD_OPTIONAL_KEYS = ("scene_item",)
@@ -160,9 +156,7 @@ def mode_card(presentation: Any, geometry: Any, *, window_size: tuple[float, flo
 
     card = spectrum_presentation(presentation, geometry, window_size=window_size, window_pixels=window_pixels,
                                  scene_item=True)
-    values = {key: card[key] for key in MODE_CARD_KEYS + MODE_CARD_ORIENTED_KEYS if key in card}
-    values["border_width"] = float(getattr(presentation, "border_width", 0.0) or 0.0)
-    return values
+    return {key: card[key] for key in MODE_CARD_KEYS + MODE_CARD_ORIENTED_KEYS if key in card}
 
 
 #: A sampler's state (``PassSampler`` in ``mode_program.h``): its filter, its wrap and its mip filter.

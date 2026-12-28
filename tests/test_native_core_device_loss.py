@@ -21,6 +21,8 @@ sys.path.insert(0, str(CORE / "python"))
 
 import device_loss_check as dlc  # noqa: E402
 
+from tests.native_core_sources import core_source
+
 OLD, NEW = "1111", "2222"
 
 
@@ -314,7 +316,7 @@ def recover_order_problems(body: str) -> list[str]:
 
 
 def test_the_hidden_hosts_lost_path_destroys_the_device_only_after_qts_qrhi_on_it():
-    source = (CORE / "src" / "host_adapter.cpp").read_text(encoding="utf-8")
+    source = core_source("host_adapter.cpp")
     body = _body(source, "bool recover(const QString &reason, QString *error)")
     assert recover_order_problems(body) == []
     # Negative control: the lost device destroyed while Qt's QRhi still runs on it.
@@ -346,7 +348,7 @@ def window_slot_problems(source: str) -> list[str]:
 
 
 def test_the_window_record_replaces_only_a_lost_device_and_destroys_it_after_qts_rebuild():
-    source = (CORE / "src" / "host_adapter.cpp").read_text(encoding="utf-8")
+    source = core_source("host_adapter.cpp")
     assert window_slot_problems(source) == []
     unguarded = source.replace("if (!r || !rhi || !rhi->isDeviceLost())", "if (!r || !rhi)", 1)
     assert unguarded != source and window_slot_problems(unguarded)
@@ -370,7 +372,7 @@ def pending_problems(body: str) -> list[str]:
 
 
 def test_a_failed_replacement_is_retried_and_the_lost_device_never_handed_to_qt_again():
-    source = (CORE / "src" / "host_adapter.cpp").read_text(encoding="utf-8")
+    source = core_source("host_adapter.cpp")
     body = _body(source, "bool recover(const QString &reason, QString *error)")
     assert pending_problems(body) == []
     frames = _body(source, "bool HiddenHost::renderFrames(")
@@ -401,8 +403,8 @@ def lost_mark_problems(vulkan: str, host: str) -> list[str]:
 
 
 def test_a_lost_device_tells_its_job_service_and_reports_its_fault_once():
-    vulkan = (CORE / "src" / "vulkan_context.cpp").read_text(encoding="utf-8")
-    host = (CORE / "src" / "host_adapter.cpp").read_text(encoding="utf-8")
+    vulkan = core_source("vulkan_context.cpp")
+    host = core_source("host_adapter.cpp")
     assert lost_mark_problems(vulkan, host) == []
     late = vulkan.replace("            m_jobs->deviceWasLost();\n", "", 1).replace(
         "        const QJsonObject stopped = m_jobs->stop();",
@@ -431,7 +433,7 @@ def test_the_face_sends_the_forced_loss_to_the_module():
                             {"abi": loader.EXPECTED_ABI}).hidden_host(16, 16)
     with pytest.raises(AttributeError):
         old.force_device_loss()
-    text = (CORE / "src" / "module.cpp").read_text(encoding="utf-8")
+    text = core_source("module.cpp")
     assert '{ "host_force_device_lost", host_force_device_lost, ' in text
 
 
@@ -464,7 +466,7 @@ def test_the_face_sends_the_injected_loss_the_create_failures_and_the_wrapper_co
         old.hidden_host(16, 16).inject_device_loss()
     with pytest.raises(AttributeError):
         old.device_create_failures(1)
-    text = (CORE / "src" / "module.cpp").read_text(encoding="utf-8")
+    text = core_source("module.cpp")
     for name in ("host_inject_device_lost", "vulkan_device_create_failures", "vulkan_extension_list_failures",
                  "rhi_owned_counts"):
         assert f'{{ "{name}", {name}, ' in text, name
@@ -506,8 +508,8 @@ def window_injection_problems(module_cpp: str, host_cpp: str) -> list[str]:
 
 
 def test_a_window_host_takes_the_injected_loss_on_its_own_device():
-    module_cpp = (CORE / "src" / "module.cpp").read_text(encoding="utf-8")
-    host_cpp = (CORE / "src" / "host_adapter.cpp").read_text(encoding="utf-8")
+    module_cpp = core_source("module.cpp")
+    host_cpp = core_source("host_adapter.cpp")
     assert window_injection_problems(module_cpp, host_cpp) == []
     hidden_only = re.sub(r"dynamic_cast<(srpss_core::)?WindowHost \*>", "dynamic_cast<HiddenOnly *>", module_cpp)
     assert hidden_only != module_cpp and window_injection_problems(hidden_only, host_cpp)
@@ -703,13 +705,16 @@ def mesh_probe_problems(source: str) -> list[str]:
         problems.append("enablement is inferred, not read from the created device")
     if 'facts.insert(QStringLiteral("mesh_shader"), meshFacts);' not in create:
         problems.append("the device facts carry no mesh_shader")
-    if "g_withoutMeshShader.loadAcquire()" not in create:
+    if not all(line in source for line in ("{ g_deviceWithoutMeshShader.set(without); }",
+                                           "{ return g_deviceWithoutMeshShader.get(); }")):
+        problems.append("the negative control's switch does not hold what it is told")
+    if "meshAbsentForced = deviceWithoutMeshShader();" not in create:
         problems.append("the negative control is not read at creation")
     return problems
 
 
 def test_the_device_probes_and_enables_the_mesh_shader_extension_only_where_supported():
-    source = (CORE / "src" / "vulkan_context.cpp").read_text(encoding="utf-8")
+    source = core_source("vulkan_context.cpp")
     assert mesh_probe_problems(source) == []
     # Negative controls: enabled whenever offered, left chained when not enabled, the facts inferred, a bit left on.
     always = source.replace("const bool meshEnable = meshProbed && meshQueried.meshShader == VK_TRUE;",
@@ -717,11 +722,12 @@ def test_the_device_probes_and_enables_the_mesh_shader_extension_only_where_supp
     chained = source.replace("        *meshLink = mesh.pNext; //", "        (void)mesh.pNext; //", 1)
     inferred = source.replace('getDeviceProcAddr(device, "vkCmdDrawMeshTasksEXT") != nullptr', "meshEnable", 1)
     queries = source.replace("        mesh.meshShaderQueries = VK_FALSE;\n", "", 1)
-    for changed in (always, chained, inferred, queries):
+    deaf = source.replace("{ return g_deviceWithoutMeshShader.get(); }", "{ return false; }", 1)
+    for changed in (always, chained, inferred, queries, deaf):
         assert changed != source and mesh_probe_problems(changed)
-    facts = (CORE / "src" / "host_adapter.cpp").read_text(encoding="utf-8")
+    facts = core_source("host_adapter.cpp")
     assert 'facts.insert(QStringLiteral("mesh_shader"), vulkanDeviceFacts(device.device()).value(' in facts
-    module = (CORE / "src" / "module.cpp").read_text(encoding="utf-8")
+    module = core_source("module.cpp")
     assert 'control == "device_without_mesh_shader"' in module
 
 

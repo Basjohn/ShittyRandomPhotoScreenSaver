@@ -6,14 +6,13 @@ draws. While the Visualizer is expanded (its display-wide record, ``ResolvedVisu
 and its content is horizontal (not turned a quarter), Spectrum draws 20% more bars, rounded half up and capped at the
 shader's 64. A quarter-turned card, the ordinary card and every other mode draw the authored count.
 
-The extra bars are a presentation of the same logical frame: ``resample_levels`` spreads the authored bars and their
-peaks over the drawn count (linear between neighbours, both ends kept), so the engine, the logical frames and their
-digests are identical ordinary and expanded. The count changes only with the record the card is drawn from: the
-expand/collapse fade-through swaps records at its midpoint, where the card is invisible, so it never pops.
+The extra bars are a presentation of the same logical frame: the drawing core (``spectrum.cpp`` ``resampleLevels``)
+spreads the authored bars and their peaks over the drawn count (linear between neighbours, both ends kept), so the
+engine, the logical frames and their digests are identical ordinary and expanded. The count changes only with the
+record the card is drawn from: the expand/collapse fade-through swaps records at its midpoint, where the card is
+invisible, so it never pops.
 """
 from __future__ import annotations
-
-from typing import Sequence
 
 from rendering.gl_programs.spectrum_options import SPECTRUM_MAX_BARS
 
@@ -33,24 +32,4 @@ def resolve_display_bar_count(
                              int(authored * SPECTRUM_EXPANDED_HORIZONTAL_BAR_GAIN + 0.5)))
 
 
-def resample_levels(values: Sequence[float], count: int) -> list[float]:
-    """``values`` spread over ``count`` bars: linear between neighbours, first and last kept exactly."""
-
-    source = [float(value) for value in values]
-    count = max(0, int(count))
-    if count == len(source) or not source:
-        return source[:count] + [0.0] * max(0, count - len(source))
-    if count == 1 or len(source) == 1:
-        return [source[0]] * count
-    step = (len(source) - 1) / (count - 1)
-    out = []
-    for index in range(count):
-        position = index * step
-        low = min(int(position), len(source) - 2)
-        t = position - low
-        out.append(source[low] + (source[low + 1] - source[low]) * t)
-    return out
-
-
-__all__ = ["SPECTRUM_EXPANDED_HORIZONTAL_BAR_GAIN", "SPECTRUM_MAX_DISPLAY_BARS", "resample_levels",
-           "resolve_display_bar_count"]
+__all__ = ["SPECTRUM_EXPANDED_HORIZONTAL_BAR_GAIN", "SPECTRUM_MAX_DISPLAY_BARS", "resolve_display_bar_count"]

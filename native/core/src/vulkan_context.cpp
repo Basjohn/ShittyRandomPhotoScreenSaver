@@ -1,8 +1,10 @@
 #include "vulkan_context.h"
 #include "upscalers.h"
 
+#include "harness_switches.h"
 #include "job_service.h"
 #include "pipeline_cache.h"
+#include "vulkan_harness.h" // failures forced, a loss armed
 
 #include <rhi/qrhi.h>
 #include <rhi/qrhi_platform.h>
@@ -20,9 +22,6 @@
 #include <QtCore/QVersionNumber>
 #include <QtGui/QVulkanFunctions>
 #include <QtGui/QVulkanInstance>
-// N3.6, checkpoint audit 11 M1 (harness only): the device-function table Qt's QRhi submits through
-// (QVulkanDeviceFunctionsPrivate::m_funcs), Qt6::GuiPrivate, pinned to PySide6's exact Qt like every QRhi use.
-#include <QtGui/private/qvulkanfunctions_p.h>
 #include <QtQuick/QQuickGraphicsConfiguration>
 #include <QtQuick/QQuickGraphicsDevice>
 #include <QtQuick/QQuickWindow>
@@ -53,11 +52,6 @@
 #include <execinfo.h>
 #include <sys/syscall.h>
 #include <unistd.h>
-#if (!defined(__GNUC__) && !defined(__clang__)) || !defined(__x86_64__)
-#error "Linux Vulkan table exchange requires GCC/Clang amd64"
-#endif
-static_assert(sizeof(void *) == 8 && __atomic_always_lock_free(sizeof(PFN_vkVoidFunction), nullptr),
-              "Linux Vulkan function-pointer exchange must be lock-free");
 #endif
 
 namespace srpss_core {
@@ -429,46 +423,6 @@ void logChosenDevice(const Instance &inst, VkPhysicalDevice physical, const VkPh
 // N3.2: each created device's facts (vulkanDeviceFacts), written on the GUI thread, read by any.
 QMutex &g_factsMutex = *new QMutex;
 QHash<quint64, QJsonObject> &g_deviceFacts = *new QHash<quint64, QJsonObject>;
-// N3.4, harness only: the next devices made without independentBlend (setDeviceWithoutIndependentBlend).
-QAtomicInt g_withoutIndependentBlend { 0 };
-// D6 / N6.7 readiness (ABI 50), harness only: the next devices made as if the device offered no VK_EXT_mesh_shader
-// (setDeviceWithoutMeshShader, the probe's negative control).
-QAtomicInt g_withoutMeshShader { 0 };
-// ABI 98, harness only: the same for what the upscalers ask for (setDeviceWithoutUpscalerExtensions).
-QAtomicInt g_withoutUpscalerExtensions { 0 };
-// ABI 88, harness only: the next devices made as if the graphics family had one queue (setDeviceWithOneGraphicsQueue).
-QAtomicInt g_oneGraphicsQueue { 0 };
-
-// Harness only: the next `left` calls of one kind fail, and how many have so far. Any thread.
-struct ForcedFailures
-{
-    QAtomicInt left { 0 };
-    QAtomicInteger<qint64> forced { 0 };
-
-    void set(int count) { left.storeRelease(count > 0 ? count : 0); }
-    bool take()
-    {
-        int now = left.loadAcquire();
-        while (now > 0 && !left.testAndSetOrdered(now, now - 1))
-            now = left.loadAcquire();
-        if (now <= 0)
-            return false;
-        forced.fetchAndAddRelaxed(1);
-        return true;
-    }
-    QJsonObject toJson() const
-    {
-        QJsonObject o;
-        o.insert(QStringLiteral("remaining"), left.loadAcquire());
-        o.insert(QStringLiteral("forced"), double(forced.loadRelaxed()));
-        return o;
-    }
-};
-// N3.6, checkpoint audit 11 M2: creations that fail as vkCreateDevice failing (setDeviceCreateFailures).
-ForcedFailures g_createFailures;
-// ABI 90: lists of extensions that fail, and answers of one that say it grew (setExtensionListFailures).
-ForcedFailures g_listFailures;
-ForcedFailures g_listsIncomplete;
 
 // A list of the loader's or a driver's, asked in two calls: how many, then the entries. VK_INCOMPLETE says it grew between
 // them (an overlay's layer may add an extension), so it is asked again, three times in all; after that what was given is
@@ -498,13 +452,13 @@ template <typename Enumerate>
 VkResult extensionNames(Enumerate enumerate, QByteArrayList *names)
 {
     names->clear();
-    if (g_listFailures.take())
+    if (takeExtensionListFailure())
         return VK_ERROR_OUT_OF_HOST_MEMORY;
     QList<VkExtensionProperties> properties;
     const VkResult result = enumerated(
         [&enumerate](uint32_t *n, VkExtensionProperties *out) {
             const VkResult given = enumerate(n, out);
-            return out && given == VK_SUCCESS && g_listsIncomplete.take() ? VK_INCOMPLETE : given;
+            return out && given == VK_SUCCESS && takeExtensionListIncomplete() ? VK_INCOMPLETE : given;
         },
         &properties);
     for (const VkExtensionProperties &p : properties)
@@ -1186,7 +1140,7 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admiss
     QByteArrayList upscalersLack;
     for (const QByteArray &w : upscalerDeviceExtensions(quint64(reinterpret_cast<quintptr>(vk)),
                                                         quint64(reinterpret_cast<quintptr>(physDev)), props.vendorID)) {
-        if (!available.contains(w) || g_withoutUpscalerExtensions.loadAcquire() != 0)
+        if (!available.contains(w) || deviceWithoutUpscalerExtensions())
             upscalersLack.append(w);
         else if (!extensions.contains(w))
             extensions.append(w);
@@ -1198,7 +1152,7 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admiss
     // device is not asked for). A device without it starts exactly as before. Its dependency VK_KHR_spirv_1_4 is core
     // from Vulkan 1.2, so a device below 1.2 is reported unavailable rather than given a second extension.
     const QByteArray meshName = QByteArrayLiteral("VK_EXT_mesh_shader");
-    const bool meshAbsentForced = g_withoutMeshShader.loadAcquire() != 0;
+    const bool meshAbsentForced = deviceWithoutMeshShader();
     const bool meshAdvertised = available.contains(meshName);
     const bool meshOffered = meshAdvertised && !meshAbsentForced;
     const bool deviceApi12 = VK_API_VERSION_MAJOR(props.apiVersion) > 1
@@ -1268,7 +1222,7 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admiss
     }
     getFeatures2(physDev, &f2);
     f2.features.robustBufferAccess = VK_FALSE;
-    if (g_withoutIndependentBlend.loadAcquire() != 0)
+    if (deviceWithoutIndependentBlend())
         f2.features.independentBlend = VK_FALSE; // N3.4, harness only: a device that lacks the feature (D17's control)
     // The mesh bits as queried (the facts report them), then the create's input: meshShader and taskShader as supported,
     // the rest off; the extension enabled only with meshShader (taskShader alone draws nothing).
@@ -1294,7 +1248,7 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admiss
     const float priorities[8] = { 1.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
     const float noPriority[8] = {};
     const uint32_t wantedPrimes = uint32_t(qBound(0, primeThreadsWanted(), 6));
-    const uint32_t offered = g_oneGraphicsQueue.loadAcquire() ? 1u : families[family].queueCount;
+    const uint32_t offered = deviceWithOneGraphicsQueue() ? 1u : families[family].queueCount;
     const uint32_t queueCount = qMin(offered, 2u + wantedPrimes);
     uint32_t primeFamily = family, firstPrimeQueue = 2, primeQueues = queueCount > 2 ? queueCount - 2 : 0;
     for (const VkQueueFlags kind : { VkQueueFlags(VK_QUEUE_COMPUTE_BIT), VkQueueFlags(VK_QUEUE_TRANSFER_BIT) }) {
@@ -1324,7 +1278,7 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admiss
     dci.enabledExtensionCount = uint32_t(extensionPtrs.size());
     dci.ppEnabledExtensionNames = extensionPtrs.isEmpty() ? nullptr : extensionPtrs.constData();
     VkDevice device = VK_NULL_HANDLE;
-    if (g_createFailures.take()) {
+    if (takeDeviceCreateFailure()) {
         // N3.6, audit 11 M2 (harness only): vkCreateDevice failing, as it may while the driver still resets after a TDR.
         *error = QStringLiteral("vkCreateDevice: ") + vkResultName(VK_ERROR_INITIALIZATION_FAILED)
             + QStringLiteral(" (forced by the harness)");
@@ -1683,222 +1637,6 @@ QJsonObject vulkanDeviceFacts(quint64 device)
 {
     QMutexLocker lock(&g_factsMutex);
     return g_deviceFacts.value(device);
-}
-
-void setDeviceWithoutIndependentBlend(bool without)
-{
-    g_withoutIndependentBlend.storeRelease(without ? 1 : 0);
-}
-
-bool deviceWithoutIndependentBlend()
-{
-    return g_withoutIndependentBlend.loadAcquire() != 0;
-}
-
-void setDeviceWithoutUpscalerExtensions(bool without)
-{
-    g_withoutUpscalerExtensions.storeRelease(without ? 1 : 0);
-}
-
-void setDeviceWithoutMeshShader(bool without)
-{
-    g_withoutMeshShader.storeRelease(without ? 1 : 0);
-}
-
-bool deviceWithoutMeshShader()
-{
-    return g_withoutMeshShader.loadAcquire() != 0;
-}
-
-void setDeviceWithOneGraphicsQueue(bool one)
-{
-    g_oneGraphicsQueue.storeRelease(one ? 1 : 0);
-}
-
-namespace {
-
-// ------------------------------------------------------------------ N3.6, checkpoint audit 11 (harness only)
-
-// QVulkanDeviceFunctions keeps its table in its one private member (d_ptr). An explicit instantiation may name a
-// private member ([temp.spec.general]/6): the standard's way to reach it, with no guess at the class's layout.
-struct DeviceFunctionsTable
-{
-    using type = QScopedPointer<QVulkanDeviceFunctionsPrivate> QVulkanDeviceFunctions::*;
-    friend type deviceFunctionsTable(DeviceFunctionsTable);
-};
-template <typename Tag, typename Tag::type Member>
-struct PrivateMember
-{
-    friend typename Tag::type deviceFunctionsTable(Tag) { return Member; }
-};
-template struct PrivateMember<DeviceFunctionsTable, &QVulkanDeviceFunctions::d_ptr>;
-
-// M1: the armed loss. Written under g_lossMutex before the table's entry is exchanged (a full barrier), read by the
-// replacement entry on any thread that submits through the device's table (Qt's render thread, the job thread).
-QMutex &g_lossMutex = *new QMutex;
-quint64 g_lossDevice = 0;                    // under g_lossMutex
-PFN_vkVoidFunction *g_lossSlot = nullptr;    // the table's vkQueueSubmit entry (under g_lossMutex)
-PFN_vkQueueSubmit g_lossOriginal = nullptr;  // the driver's (the entry's value before it was exchanged)
-PFN_vkQueueWaitIdle g_lossWaitIdle = nullptr; // the driver's, for the queue the loss answers
-QAtomicInteger<quintptr> g_lossQueue { 0 };   // Qt's queue (VkQueue)
-QAtomicInt g_lossArmed { 0 };                // 0 off, 1 the next submit, 2 every submit (sticky)
-QAtomicInt g_lossSticky { 0 };
-QAtomicInteger<qint64> g_lossInjected { 0 };
-QAtomicInteger<qint64> g_lossForwarded { 0 };
-
-VKAPI_ATTR VkResult VKAPI_CALL lossQueueSubmit(VkQueue queue, uint32_t submitCount, const VkSubmitInfo *submits,
-                                               VkFence fence)
-{
-    if (reinterpret_cast<quintptr>(queue) == g_lossQueue.loadAcquire()) {
-        const int armed = g_lossArmed.loadAcquire();
-        if (armed == 2 || (armed == 1 && g_lossArmed.testAndSetOrdered(1, 0))) {
-            g_lossInjected.fetchAndAddRelaxed(1);
-            // A lost device has no work left; this one is alive, and QRhi skips its waits after a loss, so the queue's
-            // earlier frames are let finish here (the submitting thread holds the queue) before Qt tears them down.
-            if (g_lossWaitIdle)
-                g_lossWaitIdle(queue);
-            return VK_ERROR_DEVICE_LOST; // nothing submitted, as the driver does for a lost device
-        }
-    }
-    g_lossForwarded.fetchAndAddRelaxed(1);
-    return g_lossOriginal(queue, submitCount, submits, fence);
-}
-
-// Under g_lossMutex: the table's entry back to the driver's (the device is going, or another is armed).
-void restoreLossSlotLocked()
-{
-    if (g_lossSlot && g_lossOriginal) {
-#ifdef Q_OS_LINUX
-        __atomic_exchange_n(g_lossSlot, reinterpret_cast<PFN_vkVoidFunction>(g_lossOriginal), __ATOMIC_SEQ_CST);
-#else
-        InterlockedExchangePointer(reinterpret_cast<PVOID volatile *>(g_lossSlot),
-                                   reinterpret_cast<PVOID>(g_lossOriginal));
-#endif
-    }
-    g_lossArmed.storeRelease(0);
-    g_lossQueue.storeRelease(0);
-    g_lossSlot = nullptr;
-    g_lossDevice = 0;
-}
-
-// Under g_lossMutex, from the device's destruction (before resetDeviceFunctions frees the table).
-void disarmSubmitLoss(quint64 device)
-{
-    QMutexLocker lock(&g_lossMutex);
-    if (g_lossDevice == device)
-        restoreLossSlotLocked();
-}
-
-} // namespace
-
-bool injectSubmitLoss(quint64 device, quint32 family, bool sticky, QString *error)
-{
-    if (!g_instance || !g_instance->adopted || !device) {
-        *error = QStringLiteral("no Vulkan device of the module's");
-        return false;
-    }
-    QMutexLocker lock(&g_lossMutex);
-    if (g_lossDevice && g_lossDevice != device) {
-        *error = QStringLiteral("another device's loss is armed");
-        return false;
-    }
-    const VkDevice dev = reinterpret_cast<VkDevice>(quintptr(device));
-    QVulkanDeviceFunctions *df = g_instance->adopted->deviceFunctions(dev); // the one Qt's QRhi holds (cached per device)
-    QVulkanFunctions *f = g_instance->adopted->functions();
-    if (!df || !f) {
-        *error = QStringLiteral("the instance has no function table for the device");
-        return false;
-    }
-    if (!g_lossSlot) {
-        // The entry QVulkanDeviceFunctionsPrivate resolved for vkQueueSubmit (it resolves every entry through the
-        // instance's vkGetDeviceProcAddr), found by value: exactly one entry must hold it.
-        const PFN_vkVoidFunction real = f->vkGetDeviceProcAddr(dev, "vkQueueSubmit");
-        QVulkanDeviceFunctionsPrivate *table = (df->*deviceFunctionsTable(DeviceFunctionsTable())).data();
-        if (!real || !table) {
-            *error = QStringLiteral("vkQueueSubmit did not resolve");
-            return false;
-        }
-        const int entries = int(sizeof(table->m_funcs) / sizeof(table->m_funcs[0]));
-        PFN_vkVoidFunction *slot = nullptr;
-        int matches = 0;
-        for (int i = 0; i < entries; ++i) {
-            if (table->m_funcs[i] == real) {
-                slot = &table->m_funcs[i];
-                ++matches;
-            }
-        }
-        if (matches != 1) {
-            *error = QStringLiteral("vkQueueSubmit is %1 of the table's %2 entries, not one").arg(matches).arg(entries);
-            return false;
-        }
-        VkQueue queue = VK_NULL_HANDLE;
-        df->vkGetDeviceQueue(dev, family, 0, &queue);
-#ifdef Q_OS_LINUX
-        auto waitIdle = reinterpret_cast<PFN_vkQueueWaitIdle>(f->vkGetDeviceProcAddr(dev, "vkQueueWaitIdle"));
-        if (reinterpret_cast<quintptr>(slot) % alignof(PFN_vkVoidFunction) || !queue || !waitIdle) {
-            *error = QStringLiteral("Linux loss injection needs an aligned table slot, actual queue and vkQueueWaitIdle");
-            return false;
-        }
-#endif
-        g_lossOriginal = reinterpret_cast<PFN_vkQueueSubmit>(real);
-#ifdef Q_OS_LINUX
-        g_lossWaitIdle = waitIdle;
-#else
-        g_lossWaitIdle = reinterpret_cast<PFN_vkQueueWaitIdle>(f->vkGetDeviceProcAddr(dev, "vkQueueWaitIdle"));
-#endif
-        g_lossQueue.storeRelease(reinterpret_cast<quintptr>(queue));
-        g_lossSlot = slot;
-        g_lossDevice = device;
-#ifdef Q_OS_LINUX
-        __atomic_exchange_n(slot, reinterpret_cast<PFN_vkVoidFunction>(&lossQueueSubmit), __ATOMIC_SEQ_CST);
-#else
-        InterlockedExchangePointer(reinterpret_cast<PVOID volatile *>(slot), reinterpret_cast<PVOID>(&lossQueueSubmit));
-#endif
-    }
-    g_lossSticky.storeRelease(sticky ? 1 : 0);
-    g_lossArmed.storeRelease(sticky ? 2 : 1);
-    return true;
-}
-
-QJsonObject submitLossJson()
-{
-    QJsonObject o;
-    {
-        QMutexLocker lock(&g_lossMutex);
-        o.insert(QStringLiteral("device"), QString::number(g_lossDevice));
-        o.insert(QStringLiteral("table_entry_replaced"), g_lossSlot != nullptr);
-    }
-    o.insert(QStringLiteral("armed"), g_lossArmed.loadAcquire() != 0);
-    o.insert(QStringLiteral("sticky"), g_lossSticky.loadAcquire() != 0);
-    o.insert(QStringLiteral("injected"), double(g_lossInjected.loadRelaxed()));
-    o.insert(QStringLiteral("forwarded"), double(g_lossForwarded.loadRelaxed()));
-    return o;
-}
-
-void setDeviceCreateFailures(int count)
-{
-    g_createFailures.set(count);
-}
-
-QJsonObject deviceCreateFailuresJson()
-{
-    return g_createFailures.toJson();
-}
-
-void setExtensionListFailures(int failures, int incomplete)
-{
-    if (failures >= 0)
-        g_listFailures.set(failures);
-    if (incomplete >= 0)
-        g_listsIncomplete.set(incomplete);
-}
-
-QJsonObject extensionListFailuresJson()
-{
-    QJsonObject o;
-    o.insert(QStringLiteral("failures"), g_listFailures.toJson());
-    o.insert(QStringLiteral("incomplete"), g_listsIncomplete.toJson());
-    return o;
 }
 
 bool VulkanDevice::markLost()

@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.native_core_sources import mode_source
+from tests.native_core_sources import core_source, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core"
@@ -65,12 +65,11 @@ def test_the_transparent_pass_blends_store_coverage_inverted_and_equal_the_textb
     # Negative control: the textbook form read as coverage without the inversion is wrong.
     assert abs(revealage - coverage) > 0.1
     # Both of the transparency target's own attachments keep the default clear, 0 (scene_targets.cpp's declaration).
-    targets = (CORE / "src" / "scene_targets.cpp").read_text(encoding="utf-8")
+    targets = core_source("scene_targets.cpp")
     declaration = targets[targets.index("static bool parseTransparencyDeclaration"):targets.index(
         "bool deriveTransparencyTargets")]
     assert ".clear[" not in declaration
-    assert "float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };" in (CORE / "src" / "scene_targets.h").read_text(
-        encoding="utf-8")
+    assert "float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };" in core_source("scene_targets.h")
 
 
 # --------------------------------------------------------------------------- bloom (D17 point 4)
@@ -98,7 +97,7 @@ def _loose_samplers(source: str) -> list[str]:
 def test_every_stage_samples_linear_and_clamped() -> None:
     """R-224: a bloom source read NEAREST and REPEAT let light wrap in from the opposite edge of the card. Each of the
     old faults, put back into the text, is told."""
-    source = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
+    source = core_source("post_stages.cpp")
     assert _loose_samplers(source) == []
     assert _loose_samplers(source.replace("QRhiSampler::ClampToEdge", "QRhiSampler::Repeat", 1))
     assert _loose_samplers(source.replace("newSampler(QRhiSampler::Linear, QRhiSampler::Linear",
@@ -106,8 +105,8 @@ def test_every_stage_samples_linear_and_clamped() -> None:
 
 
 def test_the_bloom_chain_is_one_texture_a_level_and_never_generate_mips() -> None:
-    stages = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
-    header = (CORE / "src" / "post_stages.h").read_text(encoding="utf-8")
+    stages = core_source("post_stages.cpp")
+    header = core_source("post_stages.h")
     sync = stages[stages.index("bool PostStages::sync("):stages.index("bool PostStages::bloomBindings(")]
     assert "size = QSize(qMax(1, size.width() / 2), qMax(1, size.height() / 2));" in sync
     assert "RhiOwned<QRhiTexture> levels[kBloomLevels];" in header
@@ -141,12 +140,12 @@ def test_the_defocus_layer_alone_takes_generate_mips() -> None:
     assert record.count("generateMipsCounted(") == 2
     # ABI 35: no other generateMips: an item texture's chain (in the frame, or after a job's import) is the kernel's.
     assert content.count("generateMipsCounted(") == 2
-    assert "generateMipsCounted(" not in (CORE / "src" / "job_service.cpp").read_text(encoding="utf-8")
-    assert "generateMipsCounted(" not in (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
+    assert "generateMipsCounted(" not in core_source("job_service.cpp")
+    assert "generateMipsCounted(" not in core_source("post_stages.cpp")
     # ABI 33: the scene targets' one chain is generateSelfMips, gated on a self-mipped single-sampled target and an
     # attachment read at its levels, through the core's one kernel owner (mip_chain.h, ABI 35), called once, after a
     # run of passes on a target; the kernel dispatches once a level, each level its own compute pass.
-    targets = (CORE / "src" / "scene_targets.cpp").read_text(encoding="utf-8")
+    targets = core_source("scene_targets.cpp")
     own = targets[targets.index("int SceneTargets::generateSelfMips("):
                   targets.index("int SceneTargets::Target::chainBindings(")]
     assert "generateMipsCounted(" not in targets
@@ -161,7 +160,7 @@ def test_the_defocus_layer_alone_takes_generate_mips() -> None:
     assert content.count("generateSelfMips(") == passes.count("generateSelfMips(") == 1
     # ABI 36 (N5.2c): the photo environment's copy gets its levels from the same kernel, after its copy pass, its
     # bindings made with its texture (MipMapped | UsedWithLoadStore).
-    stages = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
+    stages = core_source("post_stages.cpp")
     environment = stages[stages.index("bool PostStages::recordEnvironment("):]
     environment = environment[:environment.index("\n}\n")]
     assert environment.index("endPassCounted(cb);") < environment.index("m_environmentChains.record(cb, e->chain);")
@@ -247,7 +246,7 @@ def test_the_defocus_run_chains_its_two_stage_reads() -> None:
     assert "VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT" in chain
     assert "VK_PIPELINE_STAGE_ALL_COMMANDS_BIT" in chain[:chain.index("cb->endExternal();")]
     # Negative control: the gather and the sprites do read the layer in those two stages (else no chain is needed).
-    stages = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
+    stages = core_source("post_stages.cpp")
     assert "sampledTexture(1, fragment, d.colour, d.mipSampler.get())" in stages
     assert "sampledTexture(1, vertex, d.colour, d.mipSampler.get())" in stages
 
@@ -301,7 +300,7 @@ def test_the_defocus_read_level_cap_is_the_layers_chain_and_admits_every_level_p
     refused = past(_even_built_cap)
     assert any(w == 3840 and h == 2112 and aperture == 0.5 for _, w, h, aperture, _, _ in refused)
 
-    stages = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
+    stages = core_source("post_stages.cpp")
     cap = stages[stages.index("int defocusReadLevelCap("):stages.index("void countTransparencyResolve()")]
     assert "for (int m = qMax(layer.width(), layer.height()); m > 1; m >>= 1)" in cap
     assert "return qMax(0, last - 2);" in cap
@@ -310,35 +309,8 @@ def test_the_defocus_read_level_cap_is_the_layers_chain_and_admits_every_level_p
     assert "const int maxLevel = defocusReadLevelCap(layer);" in sync
 
 
-def test_the_defocus_draw_timer_is_opengl_only_and_off_by_default() -> None:
-    """The defocus cost's diagnosis (time_defocus_draws): marks around the gather and the sprites, OpenGL only, nothing
-    at all while the control is off (no query object, no external block), results latched (never waited for)."""
-    stages = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
-    mark = stages[stages.index("void PostStages::markDefocus("):stages.index("void PostStages::releaseDrawTimer(")]
-    assert "if (!m_rhi || m_rhi->backend() != QRhi::OpenGLES2)\n        return;" in mark
-    assert "const int control = m_defocusDrawControl;" in mark and "loadAcquire" not in mark
-    sync = stages[stages.index("bool PostStages::sync("):stages.index("bool PostStages::build(")]
-    assert sync.index("m_defocusDrawControl = g_timeDefocusDraws.loadAcquire();") < sync.index("m_defocusPassFlags =")
-    assert "if (rhi->backend() == QRhi::OpenGLES2)" in sync
-    assert "if (m_defocusDrawControl & 31)" in sync
-    assert "m_defocusPassFlags |= QRhiCommandBuffer::ExternalContent;" in sync
-    assert "if (m_defocusDrawControl & 32)" in sync
-    assert "m_defocusPassFlags |= QRhiCommandBuffer::DoNotTrackResourcesForCompute;" in sync
-    assert mark.index("if (!control)") < mark.index("g_defocusExternalPasses.fetchAndAddRelaxed(1)")
-    assert mark.index("if (!control)") < mark.index("g_defocusUntrackedPasses.fetchAndAddRelaxed(1)")
-    assert mark.index("if (!control)") < mark.index("if (!(control & 1))") < mark.index("std::make_unique<DrawTimer>()")
-    boundary = mark[mark.index("if (!(control & 1))"):mark.index("if (!m_drawTimer)")]
-    assert boundary.index("cb->beginExternal();") < boundary.index("cb->endExternal();") < boundary.index("return;")
-    assert "kGlQueryResultAvailable" in mark and "GL_QUERY_RESULT_NO_WAIT" not in mark
-    onto = stages[stages.index("void PostStages::recordDefocusOnto("):]
-    assert onto.index("markDefocus(cb, 0);") < onto.index("drawCounted(cb, 3);") < onto.index("markDefocus(cb, 1);") \
-        < onto.index("drawCounted(cb, 4, sprites);") < onto.index("markDefocus(cb, 2);")
-    assert "QAtomicInteger<int> g_timeDefocusDraws { 0 };" in stages
-    assert "if (control & (2 << mark))" in boundary
-
-
 def test_the_core_reads_every_stage_shader_it_bakes() -> None:
-    stages = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
+    stages = core_source("post_stages.cpp")
     for name in ("scene_oit_resolve.frag", "scene_oit_resolve_samples.frag", "scene_oit_resolve_sample0.frag",
                  "bloom_down_first.frag", "bloom_down.frag", "bloom_up.frag", "composite_overlay.frag",
                  "composite_overlay_glow.frag", "composite_opaque_glow.frag", "defocus_clip.frag", "defocus_gather.frag",
@@ -363,14 +335,27 @@ def test_n31_per_attachment_check_reads_the_core_device_facts() -> None:
     assert "perTargetBlendReal(rhi, &why)" in check
     # Negative control: the check as it stood (QRhi's flag, which Vulkan reports true whatever the device) is gone.
     assert "isFeatureSupported(QRhi::PerRenderTargetBlending)" not in check
-    stages = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
+    stages = core_source("post_stages.cpp")
     real = stages[stages.index("bool perTargetBlendReal("):stages.index("// ----", stages.index("bool perTargetBlendReal("))]
     vulkan = real[real.index("if (rhi->backend() == QRhi::Vulkan)"):real.index("if (rhi->isFeatureSupported")]
     assert 'device.value(QStringLiteral("independent_blend")).toBool(false)' in vulkan
     assert "PerRenderTargetBlending" not in vulkan
-    facts = (CORE / "src" / "vulkan_context.cpp").read_text(encoding="utf-8")
+    facts = core_source("vulkan_context.cpp")
     assert 'facts.insert(QStringLiteral("independent_blend"), f2.features.independentBlend == VK_TRUE);' in facts
     assert "f2.features.independentBlend = VK_FALSE; // N3.4, harness only" in facts
+
+
+def test_the_gate_rounds_evidence_is_the_samples_allocated_never_those_asked_for() -> None:
+    """R-231: a request the device clamped is told as what its target holds."""
+    import sys
+
+    sys.path.insert(0, str(CORE / "python"))
+    import post_stage_check as psc
+
+    state = {"scene_targets": {"targets": [{"name": "owner", "samples": 4, "effective_samples": 1}]}}
+    assert psc._effective_sample_counts(state) == {"owner": 1}
+    assert psc._effective_sample_counts({"scene_targets": {}}) == {}
+    assert psc._effective_sample_counts({}) == {}
 
 
 def test_the_gl_errors_round_is_a_proof_only_on_a_debug_context_with_an_empty_log() -> None:

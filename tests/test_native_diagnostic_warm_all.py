@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from rendering.native.mode import NativeMode
-from tests.native_core_sources import mode_header, mode_source
+from tests.native_core_sources import core_source, mode_header, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
@@ -52,7 +52,7 @@ def _no_frame_or_readback_requests(body):
 
 def test_policy_api_is_source_owned_default_off_and_never_requests_a_frame_or_readback():
     header = mode_header()
-    module = (SRC / "module.cpp").read_text(encoding="utf-8")
+    module = core_source("module.cpp")
     setter = re.search(r"void setDiagnosticWarmAll\(bool enabled\) \{([^}]+)\}", header).group(1)
     api = _body(module, "PyObject *composite_mode_diagnostic_warm_all(")
     assert "QAtomicInteger<int> m_diagnosticWarmAll { 0 }" in header

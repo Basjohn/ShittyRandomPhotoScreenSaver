@@ -171,9 +171,8 @@ def core_values(card: dict, target: tuple[int, int]) -> dict:
     never read from the core."""
     window_from_target, item_from_window = card["window_from_target"], card["item_from_window"]
     return {"uMatrix": [0.0] * 16, "uItemSize": card["item_size"], "uContentRotationQuarters": card["quarters"],
-            "u_resolution": card["oriented_size"], "u_dpr": card["dpr"], "u_viewport_origin_px": [0.0, 0.0],
-            "u_quick_item_coords": 1, "u_fade": card["content_fade"], "u_border_width": card["border_width"],
-            "u_item_from_frag": 1, "u_item_from_frag_x": item_from_window[:3], "u_item_from_frag_y": item_from_window[3:],
+            "u_resolution": card["oriented_size"], "u_dpr": card["dpr"], "u_fade": card["content_fade"],
+            "u_item_from_frag_x": item_from_window[:3], "u_item_from_frag_y": item_from_window[3:],
             "u_window_from_target_x": window_from_target[:3], "u_window_from_target_y": window_from_target[3:],
             "u_target_px": [float(target[0]), float(target[1])]}
 
@@ -290,10 +289,9 @@ def round_blocks(core, folder: Path) -> dict:
     from rendering.native.program_values import mode_fragment_pack
 
     product = {}
-    for mode_id in ("oscilloscope", "devcurve", "bubble"):
+    for mode_id in ("devcurve", "bubble"):
         product[mode_id] = _refused(lambda m=mode_id: core.mode_program_layout([ModePass(m, mode_fragment_pack(m))]))
     product["bubble_without_samplers"] = _refused(lambda: core.mode_program_layout(_bubble_without_samplers(folder)))
-    checks["product_oscilloscope_admitted"] = product["oscilloscope"] == ""
     checks["product_devcurve_admitted"] = product["devcurve"] == ""
     checks["product_bubble_refused_for_its_samplers"] = "sampler" in product["bubble"]
     checks["control_bubble_without_samplers_admitted"] = product["bubble_without_samplers"] == ""
@@ -1237,7 +1235,7 @@ def round_attached(core, engine, app) -> dict:
 
 # --------------------------------------------------------------------------------------------------- the item's v_uv
 
-#: Audit N29 round 2, M6: the product 2D shaders (devcurve.frag, bubble.frag, oscilloscope.frag) take the item's
+#: Audit N29 round 2, M6: the product 2D shaders (devcurve.frag, bubble.frag) take the item's
 #: oriented logical coordinate as ``v_uv * u_resolution`` (the Python Visualizer quad's v_uv). The probe pass draws that
 #: coordinate as an asymmetric pattern: R and G its position inside a 16-logical-pixel cell (a device pixel is about 11
 #: levels at dpr 1.5), B the cell's index, so an offset, a scale or a flip shows.

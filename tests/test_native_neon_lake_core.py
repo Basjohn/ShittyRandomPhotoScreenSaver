@@ -22,17 +22,13 @@ from types import SimpleNamespace
 import pytest
 
 from rendering.native import loader
-from tests.native_core_sources import mode_header, mode_source
+from tests.native_core_sources import core_source, mode_header, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
 HARNESS = ROOT / "native" / "core" / "python"
 if str(HARNESS) not in sys.path:
     sys.path.insert(0, str(HARNESS))
-
-
-def _source(name: str) -> str:
-    return (SRC / name).read_text(encoding="utf-8")
 
 
 def _ft():
@@ -73,8 +69,8 @@ def test_an_r32f_item_texture_is_four_bytes_a_texel_sent_with_red_float():
 
 
 def test_the_core_maps_red_float_to_r32f_and_refuses_two_flags():
-    module = _source("module.cpp")
-    composite = _source("composite.cpp")
+    module = core_source("module.cpp")
+    composite = core_source("composite.cpp")
     assert '"Ls(ii)O|ppppp"' in module and "redFloat != 0" in module
     # textureMode refuses more than one of the half, full and red flags, and maps red to R32F.
     assert "if (int(halfFloat) + int(fullFloat) + int(redFloat) > 1) {" in composite
@@ -101,7 +97,7 @@ def test_the_linear_gate_covers_float32_item_textures_and_builds_are_counted():
 
 
 def test_the_abi_48_entry_is_in_the_header_and_the_loader_speaks_its_successors():
-    header = _source("abi.h")
+    header = core_source("abi.h")
     defined = int(re.search(r"^#define SRPSS_NATIVE_CORE_ABI (\d+)$", header, re.M).group(1))
     assert defined >= 48 and defined == loader.EXPECTED_ABI
     entry = header[header.index("// 48 (N5.5"):]
@@ -351,14 +347,14 @@ def test_the_core_parses_shafts_on_overlay_glow_alone_with_or_without_a_glow():
     cpp = mode_source()
     assert _parse_problems(cpp) == []
     assert 'p.insert(QStringLiteral("shafts"), pass.compositeGlow ? QStringLiteral("with_glow")' in cpp
-    stages_h, stages_cpp, warm = _source("post_stages.h"), _source("post_stages.cpp"), _source("gl_warm.cpp")
+    stages_h, stages_cpp, warm = core_source("post_stages.h"), core_source("post_stages.cpp"), core_source("gl_warm.cpp")
     assert "QShader compositeShaftsShader(bool withGlow);" in stages_h
     assert 'constexpr char kShaftsSampler[] = "uShafts";' in stages_h
     assert "return withGlow ? shaderFrom(composite_overlay_shafts_frag_qsb" in stages_cpp
     assert ": shaderFrom(composite_overlay_shafts_alone_frag_qsb" in stages_cpp
     for name in ("composite_overlay_shafts_frag", "composite_overlay_shafts_alone_frag"):
         assert f"SRPSS_WARM_ON(mode_up_vert, {name})" in warm, name
-    abi = _source("abi.h")
+    abi = core_source("abi.h")
     assert 'an overlay_glow composite step takes an optional "shafts"' in abi
     # Controls: the glow still required beside the shafts; the shafts admitted on another form; the sampler nearest.
     assert _parse_problems(cpp.replace("const bool glowNeeded = glowForm && !withShafts;",

@@ -238,29 +238,6 @@ void countBatched(bool indirect);
 void countRecordTime(qint64 recordNs, qint64 streamWriteNs);
 void countPackTime(qint64 packNs, qint64 valuesNs);
 
-// Harness controls (each the negative control of one proof; process-wide, the harness's only).
-// - hide the draw-parameters features: a batched pass is recorded one draw a batch on every device;
-// - a direct draw's firstInstance (0 by the rule; 3 shows QRhi's OpenGL backend ignores it);
-// - every stream recreated at each record (the no-allocation proof's control);
-// - the content's release skips its meshes (the retirement proof's control: counts left above zero);
-// - an instance stream drawn its pass's count up to its capacity, past its used records (the used round's control,
-//   audit 4 H2: the bytes past the used length alternate between frame slots on Vulkan).
-void setHideDrawParameters(bool hide);
-bool hideDrawParameters();
-void setDirectFirstInstance(quint32 first);
-quint32 directFirstInstance();
-void setRecreateStreams(bool recreate);
-bool recreateStreams();
-void setSkipMeshRelease(bool skip);
-bool skipMeshRelease();
-void setInstancesPastUsed(bool past);
-bool instancesPastUsed();
-// - ABI 41 (N5.2f, N4.c): hide QRhi::DrawIndirect (and with it DrawIndirectMulti and the draw-parameters forms): an
-//   indirect pass is refused with its reason and computeDeviceFacts reports both false, so a population's cull path
-//   (drawn where the device reports no DrawIndirect) is proved on a device that has it.
-void setHideDrawIndirect(bool hide);
-bool hideDrawIndirect();
-
 // ABI 41: what this device reports for QRhi::DrawIndirect and DrawIndirectMulti, less the harness control (the one
 // answer the core's admission, its device facts and the draw-parameters forms all read).
 bool drawIndirectAvailable(QRhi *rhi);

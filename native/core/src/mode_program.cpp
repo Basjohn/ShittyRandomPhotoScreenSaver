@@ -3,6 +3,7 @@
 
 #include "conventions.h"
 #include "core_shader_files.h" // scene_capture.frag, whose conventions block is the canonical one
+#include "harness_switches.h"
 
 #include <rhi/qshaderdescription.h>
 
@@ -28,8 +29,7 @@ namespace fa = frame_abi;
 namespace {
 
 // Each core member's values (L6): one function per row of the table below.
-void valueZeros(const ModeCard &, const QSize &, double *) {}  // its numbers are zeros by definition (uMatrix, the origin)
-void valueOne(const ModeCard &, const QSize &, double *out) { out[0] = 1.0; }
+void valueZeros(const ModeCard &, const QSize &, double *) {}  // its numbers are zeros by definition (uMatrix)
 void valueItemSize(const ModeCard &card, const QSize &, double *out)
 {
     out[0] = card.itemSize[0];
@@ -43,7 +43,6 @@ void valueOrientedSize(const ModeCard &card, const QSize &, double *out)
 }
 void valueDpr(const ModeCard &card, const QSize &, double *out) { out[0] = card.dpr; }
 void valueContentFade(const ModeCard &card, const QSize &, double *out) { out[0] = card.contentFade; }
-void valueBorderWidth(const ModeCard &card, const QSize &, double *out) { out[0] = card.borderWidth; }
 void valueItemFromFragX(const ModeCard &card, const QSize &, double *out)
 {
     for (int i = 0; i < 3; ++i)
@@ -303,11 +302,7 @@ const ModeCoreMember kModeCoreMembers[] = {
     { "uContentRotationQuarters", 1, true, valueQuarters },
     { "u_resolution", 2, true, valueOrientedSize },           // the item's logical size in the content's orientation
     { "u_dpr", 1, true, valueDpr },
-    { "u_viewport_origin_px", 2, false, valueZeros },         // (0, 0): the target is the card's own
-    { "u_quick_item_coords", 1, false, valueOne },            // 1: item-local coordinates
     { "u_fade", 1, true, valueContentFade },                  // the content fade
-    { "u_border_width", 1, true, valueBorderWidth },
-    { "u_item_from_frag", 1, false, valueOne },               // 1: the item coordinate from fragPixel through the rows below
     { "u_item_from_frag_x", 3, true, valueItemFromFragX },    // the window's pixel -> the oriented item coordinate (rows x, y)
     { "u_item_from_frag_y", 3, true, valueItemFromFragY },
     { "u_window_from_target_x", 3, true, valueWindowFromTargetX }, // the target's pixel -> the window's (whole-pixel, exact)
@@ -2602,7 +2597,7 @@ bool ModeCard::fromJson(const QByteArray &json, ModeCard *out, QString *error)
     }
     const QJsonObject o = document.object();
     const QStringList keys = { QStringLiteral("quarters"), QStringLiteral("item_size"), QStringLiteral("oriented_size"),
-                               QStringLiteral("dpr"), QStringLiteral("content_fade"), QStringLiteral("border_width"),
+                               QStringLiteral("dpr"), QStringLiteral("content_fade"),
                                QStringLiteral("window_from_target"), QStringLiteral("item_from_window"),
                                QStringLiteral("scene_item"), QStringLiteral("scene_oriented"),
                                QStringLiteral("scene_from_window") };
@@ -2621,7 +2616,6 @@ bool ModeCard::fromJson(const QByteArray &json, ModeCard *out, QString *error)
     c.quarters = quarters;
     if (!readNumbers(o, "item_size", c.itemSize, 2, error) || !readNumbers(o, "oriented_size", c.orientedSize, 2, error)
         || !readNumbers(o, "dpr", &c.dpr, 1, error) || !readNumbers(o, "content_fade", &c.contentFade, 1, error)
-        || !readNumbers(o, "border_width", &c.borderWidth, 1, error)
         || !readNumbers(o, "window_from_target", c.windowFromTarget, 6, error)
         || !readNumbers(o, "item_from_window", c.itemFromWindow, 6, error))
         return false;
@@ -2684,7 +2678,6 @@ QJsonObject ModeCard::toJson() const
     o.insert(QStringLiteral("oriented_size"), numbersJson(orientedSize, 2));
     o.insert(QStringLiteral("dpr"), dpr);
     o.insert(QStringLiteral("content_fade"), contentFade);
-    o.insert(QStringLiteral("border_width"), borderWidth);
     o.insert(QStringLiteral("window_from_target"), numbersJson(windowFromTarget, 6));
     o.insert(QStringLiteral("item_from_window"), numbersJson(itemFromWindow, 6));
     if (hasSceneItem)
@@ -2699,7 +2692,7 @@ QJsonObject ModeCard::toJson() const
 bool ModeCard::operator==(const ModeCard &o) const
 {
     return valid == o.valid && quarters == o.quarters && dpr == o.dpr && contentFade == o.contentFade
-        && borderWidth == o.borderWidth && std::memcmp(itemSize, o.itemSize, sizeof itemSize) == 0
+        && std::memcmp(itemSize, o.itemSize, sizeof itemSize) == 0
         && std::memcmp(orientedSize, o.orientedSize, sizeof orientedSize) == 0
         && std::memcmp(windowFromTarget, o.windowFromTarget, sizeof windowFromTarget) == 0
         && std::memcmp(itemFromWindow, o.itemFromWindow, sizeof itemFromWindow) == 0
@@ -3401,7 +3394,7 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                 pass.allocationViewport = allocation;
             }
             if (o.contains(QStringLiteral("shading_rate"))) {
-                // ABI 66 (Small_Changes box 2.2): a coarse per-draw shading rate, "<width>x<height>" in pixels per
+                // ABI 66: a coarse per-draw shading rate, "<width>x<height>" in pixels per
                 // fragment invocation, one of QRhi's coarse rates; the build admits it only where the device supports
                 // it at the pass's sample count.
                 static const QStringList rates = { QStringLiteral("1x2"), QStringLiteral("2x1"), QStringLiteral("2x2"),

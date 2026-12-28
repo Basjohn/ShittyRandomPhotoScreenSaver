@@ -7,39 +7,17 @@
 layout(location = 0) in vec2 v_uv;
 layout(location = 0) out vec4 fragColor;
 
-// Bubble's pass block (N1.6): every value the renderer sets, one std140 block at the pass-block binding
-// (SCENE3D_PASS_BLOCK_BINDING). The quad's vertex stage declares the same block, taken from this file
-// (rendering.quick.visualizer.implementations.bubble), and the renderer packs it from this declaration
-// (rendering.gl_programs.portable.block_layout_from_glsl), so the stages and the packing never disagree.
+// Bubble's pass block (N1.6): every value the core fills, by name, one std140 block at the pass-block binding.
+// rendering.quick.visualizer.implementations.bubble reads its members from here.
 layout(std140, binding = 18) uniform BubbleDraw {
-    mat4 uMatrix;                 // the quad: Qt's item matrix
-    vec2 uItemSize;
-    int uContentRotationQuarters;
 
     // --- Card / overlay ---
     vec2 u_resolution;
-    float u_dpr;
-    // Framebuffer-pixel origin of this visualizer's viewport. The fragment's pixel is WINDOW space, so when the
-    // compositor draws the visualizer into the whole-display framebuffer at a non-zero viewport origin the raw value is
-    // not card-local. Subtracting this origin restores card-local pixels. A card-sized, origin-zero target passes (0, 0).
-    vec2 u_viewport_origin_px;
-    // Qt Quick uses interpolated item-local coordinates. The old compositor keeps the framebuffer-coordinate/card-clip
-    // branch until Phase-I deletion.
-    int u_quick_item_coords;
     vec2 u_target_px;             // the render target's size in pixels (fragPixel's row convention)
     vec4 u_content_rect;          // item-local x, y, width, height
     float u_visual_scale;
     float u_response_radius_scale; // canonical-card radius unit (x world scale) / content height
-    float u_border_width;
     float u_fade;
-    float u_time;
-    float u_playing;
-
-    // --- Energy bands ---
-    float u_overall_energy;
-    float u_bass_energy;
-    float u_mid_energy;
-    float u_high_energy;
 
     // --- Bubble data (max 192 bubbles: bubble_viewport_profile.BUBBLE_RENDER_CAPACITY) ---
     // xy = normalised position (0..1), z = radius (normalised), w = alpha
@@ -145,31 +123,14 @@ vec3 linear_to_srgb(vec3 c) {
 // =====================================================================
 
 void main() {
-    float width = u_resolution.x;
-    float height = u_resolution.y;
-    if (width <= 0.0 || height <= 0.0) discard;
+    if (u_resolution.x <= 0.0 || u_resolution.y <= 0.0) discard;
 
-    vec2 fc;
-    if (u_quick_item_coords == 1) {
-        fc = v_uv * u_resolution;
-    } else {
-        float dpr = max(u_dpr, 1.0);
-        float fb_h = height * dpr;
-        vec2 localFrag = fragPixel(u_target_px) - u_viewport_origin_px;
-        fc = vec2(localFrag.x / dpr, (fb_h - localFrag.y) / dpr);
-    }
-
-    float authored_scale = (u_quick_item_coords == 1)
-        ? max(u_visual_scale, 0.01) : 1.0;
-    float border_w = max(1.0, u_border_width);
-    float inner_x = (u_quick_item_coords == 1) ? u_content_rect.x : border_w;
-    float inner_y = (u_quick_item_coords == 1) ? u_content_rect.y : border_w;
-    float inner_w = (u_quick_item_coords == 1)
-        ? u_content_rect.z : width - border_w * 2.0;
-    float inner_h = (u_quick_item_coords == 1)
-        ? u_content_rect.w : height - border_w * 2.0;
-    float inner_radius = (u_quick_item_coords == 1)
-        ? 0.0 : max(0.0, 8.0 - border_w);
+    vec2 fc = v_uv * u_resolution;
+    float authored_scale = max(u_visual_scale, 0.01);
+    float inner_x = u_content_rect.x;
+    float inner_y = u_content_rect.y;
+    float inner_w = u_content_rect.z;
+    float inner_h = u_content_rect.w;
     if (inner_w <= 0.0 || inner_h <= 0.0) discard;
 
     // Every derivative is taken here, before the first discard a pixel can take alone: a derivative after one is
@@ -211,32 +172,11 @@ void main() {
         discard;
     }
 
-    // Rounded-rect SDF discard: discard pixels in the corner radius zone
-    // that fall outside the rounded inner rect
-    if (inner_radius > 0.5) {
-        // Position relative to inner rect origin
-        float ix = fc.x - inner_x;
-        float iy = fc.y - inner_y;
-        // Check each corner
-        float r = inner_radius;
-        vec2 d = vec2(0.0);
-        bool in_corner = false;
-        if (ix < r && iy < r) { d = vec2(r - ix, r - iy); in_corner = true; }
-        else if (ix > inner_w - r && iy < r) { d = vec2(ix - (inner_w - r), r - iy); in_corner = true; }
-        else if (ix < r && iy > inner_h - r) { d = vec2(r - ix, iy - (inner_h - r)); in_corner = true; }
-        else if (ix > inner_w - r && iy > inner_h - r) { d = vec2(ix - (inner_w - r), iy - (inner_h - r)); in_corner = true; }
-        if (in_corner && (d.x * d.x + d.y * d.y) > r * r) discard;
-    }
-
     float aspect = inner_w / max(inner_h, 1.0);
-    float specular_aspect = (u_quick_item_coords == 1)
-        ? u_specular_reference_aspect : aspect;
-
-    float px = (u_quick_item_coords == 1)
-        ? uv_pixel
-        : 1.0 / (max(inner_h, 1.0) * max(u_dpr, 1.0));
+    float specular_aspect = u_specular_reference_aspect;
+    float px = uv_pixel;
     float style_px = authored_scale / max(inner_h, 1.0);
-    float response_scale = (u_quick_item_coords == 1) ? u_response_radius_scale : 1.0;
+    float response_scale = u_response_radius_scale;
     
     // --- Background gradient ---
     // Gradient direction now follows "brightest point location" semantics.
@@ -344,9 +284,7 @@ void main() {
             }
         }
     }
-    float viewport_stroke_extra_half_px = (u_quick_item_coords == 1)
-        ? clamp(u_viewport_stroke_extra_half_px, 0.0, 1.25)
-        : 0.0;
+    float viewport_stroke_extra_half_px = clamp(u_viewport_stroke_extra_half_px, 0.0, 1.25);
     // --- Water ripple wake trail behind each moving bubble ---
     // Each bubble's 3 trail samples become ripple source points at
     // different ages. At each source we draw concentric expanding rings
@@ -357,13 +295,9 @@ void main() {
         float trail_strength = clamp(u_trail_strength, 0.0, 1.5);
         float opacity_cap = clamp(u_tail_opacity, 0.0, 0.85);
         vec2 uv_aspect = vec2(uv.x * aspect, uv.y);
-        // The old compositor never uploads the Quick-only uniform; it draws the
-        // canonical card. Bubble history is already in this card's coordinates
-        // at the canonical card's scale (the simulation moves in canonical-card
-        // units on every shape), so only the ring constants need projecting.
-        float trail_radial_scale = (u_quick_item_coords == 1)
-            ? clamp(u_trail_radial_scale, 0.01, 100.0)
-            : 1.0;
+        // Bubble history is already in this card's coordinates at the canonical card's scale (the simulation moves in
+        // canonical-card units on every shape), so only the ring constants need projecting.
+        float trail_radial_scale = clamp(u_trail_radial_scale, 0.01, 100.0);
 
         // Ripple ring parameters are authored in canonical content heights;
         // distance here is in current content heights.
