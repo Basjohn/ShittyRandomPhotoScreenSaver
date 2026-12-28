@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
+from functools import partial
 from typing import Any, List, Tuple
 
 from core.logging.logger import get_logger
@@ -492,58 +493,29 @@ def build_widget_estimates(
 ) -> List[WidgetEstimate]:
     """Build enabled-widget estimates from current state over canonical defaults."""
     estimates: List[WidgetEstimate] = []
+    on = partial(is_widget_switched_on, settings)
 
+    # Clocks 2 and 3 look like the first one and are laid out by Edit together with it; where they stand is their own.
     clock = _resolved_widget_section(settings, defaults, "clock")
-    if bool(clock["enabled"]) and str(clock["position"]).strip().lower() != "custom":
+    if str(clock["position"]).strip().lower() != "custom":
         w, h = estimate_clock_size(
-            int(clock["font_size"]),
-            bool(clock["show_seconds"]),
-            bool(clock["show_timezone"]),
-            str(clock["display_mode"]),
-            bool(clock["show_day_of_week"]),
-            bool(clock["show_date"]),
-            str(clock["calendar_layout"]),
-            int(clock["calendar_font_size"]),
+            clock["font_size"], clock["show_seconds"], clock["show_timezone"], clock["display_mode"],
+            clock["show_day_of_week"], clock["show_date"], clock["calendar_layout"], clock["calendar_font_size"],
         )
-        estimates.append(WidgetEstimate(
-            widget_type=WidgetType.CLOCK,
-            position=str(clock["position"]),
-            monitor=str(clock["monitor"]),
-            enabled=True,
-            estimated_width=w,
-            estimated_height=h,
-        ))
-
-    # Clock 2/3 have their own persisted appearance/position state. They do not
-    # expose Clock 1's calendar extensions, so those capability-only arguments
-    # remain disabled rather than borrowing another widget's product defaults.
-    for section, widget_type in (("clock2", WidgetType.CLOCK2), ("clock3", WidgetType.CLOCK3)):
-        extra_clock = _resolved_widget_section(settings, defaults, section)
-        if not bool(extra_clock["enabled"]):
-            continue
-        if str(extra_clock["position"]).strip().lower() == "custom":
-            continue
-        w, h = estimate_clock_size(
-            int(extra_clock["font_size"]),
-            bool(extra_clock["show_seconds"]),
-            bool(extra_clock["show_timezone"]),
-            str(extra_clock["display_mode"]),
-            False,
-            False,
-            "shared_line",
-            0,
-        )
-        estimates.append(WidgetEstimate(
-            widget_type=widget_type,
-            position=str(extra_clock["position"]),
-            monitor=str(extra_clock["monitor"]),
-            enabled=True,
-            estimated_width=w,
-            estimated_height=h,
-        ))
+        for section, widget_type in (("clock", WidgetType.CLOCK), ("clock2", WidgetType.CLOCK2), ("clock3", WidgetType.CLOCK3)):
+            card = _resolved_widget_section(settings, defaults, section)
+            if on(section):
+                estimates.append(WidgetEstimate(
+                    widget_type=widget_type,
+                    position=str(card["position"]),
+                    monitor=str(card["monitor"]),
+                    enabled=True,
+                    estimated_width=w,
+                    estimated_height=h,
+                ))
 
     weather = _resolved_widget_section(settings, defaults, "weather")
-    if bool(weather["enabled"]) and str(weather["position"]).strip().lower() != "custom":
+    if on("weather") and str(weather["position"]).strip().lower() != "custom":
         w, h = estimate_weather_size(int(weather["font_size"]), bool(weather["show_forecast"]))
         estimates.append(WidgetEstimate(
             widget_type=WidgetType.WEATHER,
@@ -555,7 +527,7 @@ def build_widget_estimates(
         ))
 
     media = _resolved_widget_section(settings, defaults, "media")
-    if bool(media["enabled"]) and str(media["position"]).strip().lower() != "custom":
+    if on("media") and str(media["position"]).strip().lower() != "custom":
         w, h = estimate_media_size(int(media["font_size"]), int(media["artwork_size"]))
         estimates.append(WidgetEstimate(
             widget_type=WidgetType.MEDIA,
@@ -567,7 +539,7 @@ def build_widget_estimates(
         ))
 
     reddit = _resolved_widget_section(settings, defaults, "reddit")
-    if bool(reddit["enabled"]) and str(reddit["position"]).strip().lower() != "custom":
+    if on("reddit") and str(reddit["position"]).strip().lower() != "custom":
         w, h = estimate_reddit_size(int(reddit["font_size"]), int(reddit["limit"]))
         estimates.append(WidgetEstimate(
             widget_type=WidgetType.REDDIT,
@@ -579,7 +551,7 @@ def build_widget_estimates(
         ))
 
     reddit2 = _resolved_widget_section(settings, defaults, "reddit2")
-    if bool(reddit2["enabled"]) and str(reddit2["position"]).strip().lower() != "custom":
+    if on("reddit2") and str(reddit2["position"]).strip().lower() != "custom":
         item_count = clamp_list_capacity(
             reddit2["limit"], default=int(defaults["reddit2"]["limit"])
         )
@@ -594,7 +566,7 @@ def build_widget_estimates(
         ))
 
     gmail = _resolved_widget_section(settings, defaults, "gmail")
-    if bool(gmail["enabled"]) and str(gmail["position"]).strip().lower() != "custom":
+    if on("gmail") and str(gmail["position"]).strip().lower() != "custom":
         item_count = clamp_list_capacity(
             gmail["limit"], default=int(defaults["gmail"]["limit"])
         )
@@ -617,7 +589,7 @@ def build_widget_estimates(
     }
     for section, widget_type in steam_type_map.items():
         steam_card = _resolved_widget_section(settings, defaults, section)
-        if not is_widget_switched_on(settings, section):
+        if not on(section):
             continue
         if str(steam_card["position"]).strip().lower() == "custom":
             continue
@@ -643,7 +615,7 @@ def build_widget_estimates(
 
     system_stats = _resolved_widget_section(settings, defaults, "system_stats")
     if (
-        bool(system_stats["enabled"])
+        on("system_stats")
         and str(system_stats["position"]).strip().lower() != "custom"
     ):
         w, h = estimate_steam_card_size(
@@ -689,9 +661,9 @@ def build_widget_estimates(
 
     spotify_vis = _resolved_widget_section(settings, defaults, "spotify_visualizer")
     if (
-        bool(media["enabled"])
+        on("media")
         and str(media["position"]).strip().lower() != "custom"
-        and bool(spotify_vis["enabled"])
+        and on("spotify_visualizer")
         and str(spotify_vis["position"]).strip().lower() != "custom"
     ):
         media_width, _media_height = estimate_media_size(

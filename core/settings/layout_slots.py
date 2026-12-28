@@ -9,6 +9,7 @@ import json
 from typing import Any, Mapping
 
 from core.settings.capability_activation import is_widget_family_effective, is_widget_switched_on
+from core.settings.widget_settings import CLOCK
 from core.settings.widget_family_catalog import (
     get_family_id_for_widget,
     get_widget_family_catalog,
@@ -22,8 +23,7 @@ LAYOUT_SLOTS_SETTINGS_KEY = "layout_slots"
 VALID_LAYOUT_SLOT_IDS = tuple(str(value) for value in range(1, 10)) + ("0",)
 
 _ROOT_LAYOUT_KEYS = ("custom_layout", "custom_layout_restore", "monitor_bindings")
-_CLOCK_WIDGET_IDS = ("clock", "clock2", "clock3")
-_CLOCK_DISPLAY_MODES = frozenset({"analog", "digital"})
+_CLOCK_WIDGET_IDS = tuple(section.widget_id for section in CLOCK.sections)
 
 _LAYOUT_SECTION_KEYS = frozenset(
     {
@@ -70,7 +70,6 @@ _LAYOUT_SECTION_KEYS = frozenset(
         "preferred_height",
         "artwork_size",
         "icon_size",
-        "detail_icon_size",
         "header_font_size",
         "grid_rows",
         "grid_columns",
@@ -232,9 +231,7 @@ def capture_layout_slot(widgets_config: Mapping[str, Any] | None) -> dict[str, A
         if "display_mode" not in section and "display_mode_overrides" not in section:
             continue
         captured = sections.setdefault(clock_id, {})
-        captured["display_mode_overrides"] = _normalize_clock_mode_overrides(
-            section.get("display_mode_overrides", {})
-        )
+        captured["display_mode_overrides"] = _clock_faces(section)
 
     payload["widgets"] = sections
     return payload
@@ -302,10 +299,10 @@ def _with_layout(widgets_config: Mapping[str, Any], payload: Mapping[str, Any],
         saved_clock = payload_sections.get(clock_id)
         if not isinstance(saved_clock, Mapping):
             continue
-        # A real captured Clock section always contains display_mode.  Preserve
-        # compatibility with deliberately partial/imported slot payloads by not
-        # touching Clock state that the payload does not represent at all.
-        if "display_mode" not in saved_clock and "display_mode_overrides" not in saved_clock:
+        # A captured Clock section of v2 always says its faces. A partial or imported
+        # one that says nothing of them leaves them alone.
+        if (payload_version >= LAYOUT_SLOT_PAYLOAD_VERSION
+                and "display_mode" not in saved_clock and "display_mode_overrides" not in saved_clock):
             continue
         current_clock = widgets_config.get(clock_id, {})
         current_clock = dict(current_clock) if isinstance(current_clock, Mapping) else {}
@@ -313,9 +310,7 @@ def _with_layout(widgets_config: Mapping[str, Any], payload: Mapping[str, Any],
         if payload_version < LAYOUT_SLOT_PAYLOAD_VERSION:
             current_clock.pop("display_mode_overrides", None)
             continue
-        current_clock["display_mode_overrides"] = _normalize_clock_mode_overrides(
-            saved_clock.get("display_mode_overrides", {})
-        )
+        current_clock["display_mode_overrides"] = _clock_faces(saved_clock)
 
     for section_id, section_payload in payload_sections.items():
         if not isinstance(section_payload, Mapping):
@@ -477,18 +472,9 @@ def describe_layout_slots(stored_slots: Any, names: Mapping[str, str] | None = N
     return tuple(described)
 
 
-def _normalize_clock_mode_overrides(value: object) -> dict[str, str]:
-    """Return only stable screen-signature -> Clock face state entries."""
-
-    if not isinstance(value, Mapping):
-        return {}
-    normalized: dict[str, str] = {}
-    for raw_identity, raw_mode in value.items():
-        identity = str(raw_identity or "").strip()
-        mode = str(raw_mode or "").strip().lower()
-        if identity and mode in _CLOCK_DISPLAY_MODES:
-            normalized[identity] = mode
-    return normalized
+def _clock_faces(section: Mapping[str, Any]) -> dict[str, str]:
+    """A clock's stored faces by display, as its card reads them."""
+    return CLOCK.value({"clock": section}, "display_mode_overrides")
 
 
 def _is_layout_field(section_id: str, key: str) -> bool:

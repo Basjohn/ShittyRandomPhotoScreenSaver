@@ -26,6 +26,7 @@ from PySide6.QtGui import QColor
 
 from core.reddit_preparation import RedditPost, candidate_identity, subreddit_slug
 from core.settings.default_contract import require_canonical_default
+from core.settings.widget_settings import REDDIT, reddit_card
 from core.settings.shadow_direction import (
     resolve_directional_extensions,
     resolve_signed_offset,
@@ -34,7 +35,7 @@ from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 from rendering.quick.column_rails import normalize_column_rails
 
 from .card_scaffold import CustomChildren, InteractiveCard, custom_child_geometry
-from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
+from .card_values import with_alpha
 from .logos import REDDIT_LOGO
 from .theme_projection import (
     ReadsThemeColours,
@@ -53,25 +54,6 @@ from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
     OverlayWidgetGeometry,
-)
-
-
-_STYLE_KEYS = frozenset(
-    {
-        "font_family",
-        "font_size",
-        "color",
-        "show_background",
-        "show_separators",
-        "show_refresh_spiral",
-        "margin",
-        "bg_color",
-        "background_color",
-        "bg_opacity",
-        "background_opacity",
-        "border_color",
-        "border_opacity",
-    }
 )
 
 
@@ -142,37 +124,28 @@ class RedditPresentationConfig:
         *,
         widget_id: str = "reddit",
     ) -> "RedditPresentationConfig":
-        """Normalize Reddit-family state using canonical repair values only."""
+        """The card that one section with all its values gives."""
+        return cls._from_read(REDDIT.read({"reddit": values}), widget_id)
 
-        normalized_id = str(widget_id or "reddit")
-        if normalized_id not in {"reddit", "reddit2"}:
-            raise ValueError(f"unsupported Reddit widget id: {normalized_id}")
-        canonical = require_canonical_default(f"widgets.{normalized_id}")
-        base = require_canonical_default("widgets.reddit")
-        if not isinstance(canonical, Mapping) or not isinstance(base, Mapping):
-            raise TypeError("Canonical Reddit defaults must be mappings")
-        merged = dict(base)
-        merged.update(canonical)
-        if isinstance(values, Mapping):
-            merged.update(values)
-
+    @classmethod
+    def _from_read(cls, values: Mapping[str, Any], widget_id: str) -> "RedditPresentationConfig":
         return cls(
-            widget_id=normalized_id,
-            subreddit=subreddit_slug(merged["subreddit"] or canonical["subreddit"]),
-            limit=bounded_int(merged["limit"], int(canonical["limit"]), 1, 25),
-            font_family=str(merged["font_family"] or base["font_family"]),
-            font_size=bounded_int(merged["font_size"], int(base["font_size"]), 8, 96),
-            text_color=rgba(merged["color"], tuple(base["color"])),
-            show_background=as_bool(merged["show_background"], bool(base["show_background"])),
-            background_color=rgba(merged["bg_color"], tuple(base["bg_color"])),
-            background_opacity=bounded_float(merged["bg_opacity"], float(base["bg_opacity"]), 0.0, 1.0),
-            border_color=rgba(merged["border_color"], tuple(base["border_color"])),
-            border_opacity=bounded_float(merged["border_opacity"], float(base["border_opacity"]), 0.0, 1.0),
-            header_fill_color=rgba(merged["header_fill_color"], tuple(base["header_fill_color"])),
-            header_border_color=rgba(merged["header_border_color"], tuple(base["header_border_color"])),
-            header_text_color=rgba(merged["header_text_color"], tuple(base["header_text_color"])),
-            show_separators=as_bool(merged["show_separators"], bool(base["show_separators"])),
-            show_refresh_spiral=as_bool(merged["show_refresh_spiral"], bool(base["show_refresh_spiral"])),
+            widget_id=widget_id,
+            subreddit=subreddit_slug(values["subreddit"]),
+            limit=values["limit"],
+            font_family=values["font_family"],
+            font_size=values["font_size"],
+            text_color=tuple(values["color"]),
+            show_background=values["show_background"],
+            background_color=tuple(values["bg_color"]),
+            background_opacity=values["bg_opacity"],
+            border_color=tuple(values["border_color"]),
+            border_opacity=values["border_opacity"],
+            header_fill_color=tuple(values["header_fill_color"]),
+            header_border_color=tuple(values["header_border_color"]),
+            header_text_color=tuple(values["header_text_color"]),
+            show_separators=values["show_separators"],
+            show_refresh_spiral=values["show_refresh_spiral"],
         )
 
     @classmethod
@@ -182,51 +155,29 @@ class RedditPresentationConfig:
         *,
         widget_id: str = "reddit",
     ) -> "RedditPresentationConfig":
-        """Project canonical member settings with Reddit2 style inheritance."""
-
-        normalized_id = str(widget_id or "reddit")
-        if normalized_id not in {"reddit", "reddit2"}:
-            raise ValueError(f"unsupported Reddit widget id: {normalized_id}")
-        default_member = require_canonical_default(f"widgets.{normalized_id}")
-        base_default = require_canonical_default("widgets.reddit")
-        if not isinstance(default_member, Mapping) or not isinstance(base_default, Mapping):
-            raise TypeError("Canonical Reddit defaults must be mappings")
-        member = widgets.get(normalized_id, {}) if isinstance(widgets, Mapping) else {}
-        if not isinstance(member, Mapping):
-            member = {}
-        merged = dict(default_member)
-        merged.update(member)
-        effective_defaults = dict(default_member)
-        if normalized_id == "reddit2":
-            base_member = widgets.get("reddit", {}) if isinstance(widgets, Mapping) else {}
-            base = dict(base_default)
-            if isinstance(base_member, Mapping):
-                base.update(base_member)
-            for key in _STYLE_KEYS:
-                if key not in effective_defaults and key in base_default:
-                    effective_defaults[key] = base_default[key]
-                if key not in member and key in base:
-                    merged[key] = base[key]
-        config = cls.from_mapping(merged, widget_id=normalized_id)
+        """What the card draws: its settings, and the theme where the user chose nothing."""
+        values = reddit_card(widgets, widget_id)
+        defaults = {**require_canonical_default("widgets.reddit"), **require_canonical_default(f"widgets.{widget_id}")}
+        config = cls._from_read(values, widget_id)
         header_fill, header_border, header_text = resolve_header_colors(
-            normalized_id,
-            values=merged,
-            defaults=effective_defaults,
+            widget_id,
+            values=values,
+            defaults=defaults,
             fill=config.header_fill_color,
             border=config.header_border_color,
             text=config.header_text_color,
         )
         card_background, card_border = resolve_card_surface_colors(
-            values=merged,
-            defaults=effective_defaults,
+            values=values,
+            defaults=defaults,
             background_color=config.background_color,
             background_opacity=config.background_opacity,
             border_color=config.border_color,
             border_opacity=config.border_opacity,
         )
         text_color = resolve_primary_text_color(
-            values=merged,
-            defaults=effective_defaults,
+            values=values,
+            defaults=defaults,
             text_color=config.text_color,
         )
         return replace(

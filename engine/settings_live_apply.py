@@ -457,9 +457,10 @@ del _instance
 #: Typography (``font_size``, ``font_family``) of every instance with its own: read by the family's config at admission
 #: (``*Config.from_widgets_mapping``) and by the CUSTOM size payload's hydration in the same admission
 #: (``custom_layout_hydration``; a committed Clock payload owns its font size there, as at a fresh start); the card's
-#: preferred size and its layout follow from that config. ``reddit2`` draws Reddit's section (no typography of its own).
+#: preferred size and its layout follow from that config. Clocks 2 and 3 and ``reddit2`` have the first card's.
 TYPOGRAPHY_LEAVES = frozenset({"font_size", "font_family"})
-TYPOGRAPHY_INSTANCE_IDS = tuple(instance for instance in PRESENCE_INSTANCE_IDS if instance != "reddit2")
+TYPOGRAPHY_INSTANCE_IDS = tuple(instance for instance in PRESENCE_INSTANCE_IDS
+                                if instance not in WIDGET_SETTINGS or TYPOGRAPHY_LEAVES <= set(WIDGET_SETTINGS[instance].keys))
 RENEWED_FAMILY_LEAVES: dict[str, frozenset[str]] = {instance: TYPOGRAPHY_LEAVES for instance in TYPOGRAPHY_INSTANCE_IDS}
 #: What a running card takes as it is changed (``FAMILY``) keeps its group: the close has nothing left to renew there.
 RENEWED_FAMILY_LEAVES.update({
@@ -474,17 +475,9 @@ RENEWED_FAMILY_LEAVES.update({
 _CARD_SURFACE_LEAVES = frozenset({"bg_color", "bg_opacity", "border_color", "border_opacity", "color", "show_background",
                                   "surface_material"})
 _HEADER_LEAVES = frozenset({"header_border_color", "header_fill_color", "header_text_color"})
-_CLOCK_INSTANCE_LEAVES = frozenset({"display_mode", "display_mode_overrides", "format", "show_numerals", "show_seconds",
-                                    "show_timezone", "timezone"})
 _FEED_CARD_LEAVES = _CARD_SURFACE_LEAVES | {"item_limit", "preferred_height", "preferred_width", "show_images",
                                             "show_subtitle", "view_mode"}
 _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
-    "clock": _CLOCK_INSTANCE_LEAVES | {"analog_face_shadow", "calendar_font_size", "calendar_layout",
-                                       "separator_thickness", "show_date", "show_day_of_week", "show_separator"},
-    "clock2": _CLOCK_INSTANCE_LEAVES,
-    "clock3": _CLOCK_INSTANCE_LEAVES,
-    "reddit": frozenset({"exit_on_click", "limit", "provider", "show_refresh_spiral", "show_separators", "subreddit"}),
-    "reddit2": frozenset({"limit", "subreddit"}),
     "gmail": frozenset({
         "account_slot", "auto_title_case", "boundary_separator_color", "boundary_separator_thickness", "clean_sender_names",
         "date_display_mode", "desaturate_when_no_unread", "filter_label", "group_threads", "limit", "max_sender_words",
