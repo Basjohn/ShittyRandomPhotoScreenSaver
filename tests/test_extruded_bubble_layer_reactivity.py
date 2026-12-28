@@ -162,7 +162,7 @@ def test_drift_steps_carry_each_layer_transport():
 
 
 def test_uniforms_read_each_layer_travel():
-    from rendering.gl_programs.steady_clock import steady
+    from core.steady_clock import steady
     from rendering.native.extruded_bubble_values import state_values
     from rendering.native.scene_targets import bucket_pixels
     from rendering.quick.visualizer.implementations import extruded_bubble as eb

@@ -227,6 +227,28 @@ Each is a proposal for the operator to accept or strike; none changes plan 02's 
     tree](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal)). It is
     not the wide dock model with floating panels, which stays out.
 
+- <a id="a12"></a>[~] A12. **The parts inside a section can be sized as well as moved** (operator, 28 December, "not
+  final, you may have better methods": the full view should have rearrangeable children "like our widgets do", with live
+  swaps and sizes, and a child edit mode for "the size, placement and proportions of each element"). A10 shows, hides
+  and moves them. The lead's proposal for the rest:
+  - *Two levels, as in the widgets.* SMP Edit first moves, swaps and sizes whole sections. The lock glyph on a section
+    opens its children, and only then do its parts take the pointer, so arranging the player never nudges a button.
+  - *One child editor, not a second.* A part is declared as a widget's child is ([Custom Child
+    Geometry](../../Guides/Custom_Child_Geometry.md)): the axes it may be sized on, its smallest and largest size,
+    whether it keeps its shape, what it may not cover. Handles, snapping, alignment lines, undo and text fit are the
+    ones that exist. What the player adds is where the result is kept.
+  - *Kept as shares of the section, never as pixels.* A widget's card has one size; a section has a new one with every
+    drag of a window's edge. A part's place and size are shares of its section, held between its own smallest and
+    largest size, so a small window never squeezes a button below what a finger or the eye needs.
+  - *One arrangement for each form of a section.* A Transport laid out as a bar says nothing about the same Transport as
+    a rail. Each content keeps one arrangement for each of its forms (8.4), and it travels with the content: swapped to
+    the other side and back, it is as it was left. A form nobody has touched uses the built-in one.
+  - *Two parts swap live* when one is dragged onto another that may stand there, with the same preview as two sections.
+  - *What the user has not touched stays laid out by rule.* Only a part that was moved or sized has a record; the others
+    close up round it. That keeps new parts of later releases from landing on top of an old arrangement.
+  - *Resets for a part, a section and the whole layout.* A slot holds the sections and their children together.
+  - *Free placement is not offered in lists.* In the Library and the queue the columns are the parts: order and width.
+
 ## 5. Material direction (against the example image)
 
 What the example does: translucent panes over a blurred, softly coloured backdrop, a brighter rim on each pane, a
@@ -370,7 +392,8 @@ P5 true.
   where the compositor's sections have nothing to show, the SMP section is Arrange's main section.
 - *Inside a section, the section's own rules.* The Visualizer section keeps its glyph row and its own view gestures;
   Track Information keeps its alignment swap. SMP Edit moves and sizes sections; of what is inside them it shows, hides
-  and moves the parts a section has named (A10), and nothing else.
+  and moves the parts a section has named (A10), and nothing else. Proposed since: it sizes them too, behind the
+  section's lock ([A12](#a12)).
 - *Proof owed when built:* the existing Edit suites (ordinary Edit, Arrange parity, Fullscreen Edit) run unchanged
   and green with SMP present and with SMP Edit entered; the widget layout record is byte-identical before and
   after any SMP Edit or SMP Arrange session, the section tree is byte-identical after any ordinary Edit or

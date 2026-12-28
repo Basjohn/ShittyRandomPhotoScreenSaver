@@ -278,7 +278,7 @@ def test_the_record_holds_whole_rows_of_every_program_with_the_ice_and_without()
 
 
 def test_a_part_at_nothing_is_not_in_the_program():
-    from rendering.native.extruded_bubble_values import ice_parts
+    from core.extruded_ice import ice_parts
 
     assert ice_parts(_parameters(ice=False, frost=[0.2, 0.9])) == ()
     assert ice_parts(_parameters(ice=True, frost=[0.0, 0.0])) == ()

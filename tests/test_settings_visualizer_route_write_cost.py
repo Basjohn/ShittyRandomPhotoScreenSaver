@@ -816,7 +816,7 @@ def visualizers_tab(qt_app, tmp_path):
         """The tab on ``mode``'s page, with ``chosen`` (``mode`` when not given) the Visualizer the saver shows."""
         manager = _manager(tmp_path)
         manager.set("widgets", {"spotify_visualizer": {
-            "enabled": True, "visualizers_enabled": True, "mode": chosen or mode,
+            "enabled": True, "mode": chosen or mode,
             "mode_activation": build_visualizer_mode_activation([mode, *([chosen] if chosen else ())]),
             f"preset_{mode}": get_custom_preset_index(mode)}})
         dialog = QDialog()

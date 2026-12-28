@@ -9,6 +9,7 @@ import pytest
 
 from core.settings.default_contract import require_canonical_default
 from rendering.native import extruded_bubble_program as program
+from core.extruded_shelf import SHELF_HEIGHT, WIDEST_SEEN
 from rendering.native import extruded_bubble_shelf as shelf
 from rendering.native import extruded_bubble_values as values
 
@@ -102,7 +103,7 @@ def _bubble(away: float, radius: float, steady: float) -> np.ndarray:
 def test_a_bubble_near_the_eye_never_fills_the_picture_and_still_breathes(away):
     tangent = 0.5
     calm, loud = (shelf.held_small(_bubble(away, radius, 1.0), (0.0, 0.0, 0.0), tangent) for radius in (1.0, 1.3))
-    assert calm[0, 3] / (away * tangent) <= shelf.WIDEST_SEEN * 1.001
+    assert calm[0, 3] / (away * tangent) <= WIDEST_SEEN * 1.001
     assert loud[0, 3] / calm[0, 3] == pytest.approx(1.3)            # the music's own share of it is kept
     assert calm[0, 3] <= 1.0
 
@@ -163,7 +164,7 @@ def test_every_blade_that_can_shadow_the_ledge_lies_in_the_map(around, height, w
     """What the map does not cover is lit: a blade left out of it would lose its shadow at the map's border. A blade is
     tried at every slope, down the current and to both sides, and turned as far round its foot as its shadow is."""
     from rendering.gl_programs.extruded_bubble_shelf import (
-        BLADE_LONGEST, SHADOW_FAN, SHELF_HEIGHT, SHELF_HIGH, SHELF_LOW, STALK_TALLEST, STAND_PLACE)
+        BLADE_LONGEST, SHADOW_FAN, SHELF_HIGH, SHELF_LOW, STALK_TALLEST, STAND_PLACE)
 
     sun = shelf._toward(np.radians(around), np.radians(height))
     place = np.asarray(shelf.shelf_fit(sun, 1.0, 1.0).place, float).reshape(4, 4, order="F")

@@ -40,12 +40,11 @@ SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 def _capacities() -> dict[str, int]:
     from core.ribbon_bursts import CAPACITY, STRIDE
     from core.ribbon_frames import MAX_SUBDIVISIONS
-    from core.ribbon_geometry import MAX_PATH_SAMPLES
+    from core.ribbon_geometry import BOW_STATIONS, BOW_STRIPS, CLOTH_STATIONS, CLOTH_STRIPS, MAX_PATH_SAMPLES
     from core.ribbon_packet import MAX_PACKET_BYTES, MAX_RIBBONS
     from core.ribbon_strand_cohorts import COHORT_BYTES
     from core.waveform_ribbon_beads import CAPACITY as BEADS, STRIDE as BEAD_STRIDE
     from core.waveform_ribbon_dynamics import PULSE_GRID
-    from rendering.gl_programs.ribbon import BOW_STATIONS, BOW_STRIPS, CLOTH_STATIONS, CLOTH_STRIPS
 
     return {
         "knot_floats": MAX_PACKET_BYTES // 4,

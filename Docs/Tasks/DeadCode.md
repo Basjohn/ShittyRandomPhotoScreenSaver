@@ -66,6 +66,10 @@ below.
 - [ ] **The bridge for old Media Center Feeds snapshots** (`core/feeds/mc_snapshot_bridge.py`, 111 lines and its tests):
   [its page](../Architecture/Persisted_Input_Compatibility.md) gave it until one release after 5.0.8, and 5.2.1 is out.
   Only the operator closes such a horizon, so it goes on their word.
+- [ ] <a id="manager-audit"></a>**After box 5, once:** the auditor of complex work reads `engine/display_manager.py`
+  whole, on extra effort (operator, 28 Dec: "ONLY Once completely done with display manager's dead code"). That is when
+  every part with an owner of its own is out of it and merged, and nothing in it is without a caller. Then its findings,
+  and the search for dead code goes on elsewhere.
 - [ ] <a id="widget-specs"></a>**5b. The ordinary widgets get a settings spec, and a tick writes one value.** The chain,
   the frozen values and the one writer serve every setting; the one declaration (rule 6 of the [Settings
   architecture](../Architecture/Settings_Architecture.md)) covers only the Visualizer (996 of 2,030 defaults) and 3D
@@ -87,11 +91,14 @@ below.
   2. [ ] One spec for a widget: the control kinds of `visualizer_mode_settings.py` (`Toggle`, `Slider`, `Choice`,
      `Colour`, `Range`), not a second set. From it come the page's row, its load and its write, the model's fields, the
      reader's defaults and the exit's entries. First System Audio OSD (17 keys).
-  3. [ ] The other pages, one at a time, the largest last (Media, Gmail, Steam). Each widens
+  3. [ ] The other pages, one at a time, Media first, then the small ones, Gmail and Steam last. Each widens
      `test_settings_one_declaration.py` by its section and deletes its hand-written half.
 
   Stored names never change, nothing migrates, no page looks different, and the card's running look follows an edit as
-  before. After the display manager, before the player's first window, so that the player's page starts from a spec.
+  before. After the display manager. The player [waits for it in three
+  places](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates):
+  the spec and the Media page before its step 5, the table for the player's own settings before step 6, every page
+  before step 7.
 - [ ] **6. With the next build of the drawing core, not alone.** `u_ghost_alpha` in Spline Curve's shader
   (`devcurve.frag`, `DEVCURVE_UNWRITTEN_MEMBERS` in `rendering/quick/visualizer/implementations/devcurve.py`): nobody
   writes it; the mode's pixel keys are taken anew with it. And eight comments that name pages which have moved.

@@ -30,8 +30,11 @@ from collections.abc import Mapping
 
 import numpy as np
 
-from rendering.gl_programs.scene3d_water import water_sun_below
+from core.extruded_ice import ice_ordered, ice_parts
+from core.extruded_shelf import WIDEST_SEEN, on_shelf
+from core.water_sun import water_sun_below
 from widgets.spotify_visualizer.extruded_bubble_geometry import WATER_SURFACE_Y, WORLD_UNIT
+from widgets.spotify_visualizer.extruded_bubble_lens import Eye
 from core.settings.extruded_bubble_camera import camera_axes, resolve_camera_position, ORBIT_DISTANCE, ORBIT_PIVOT
 
 FOV_Y_DEGREES = 45.0  # narrower photographic comparison; operator visual acceptance still open
@@ -287,6 +290,34 @@ def parameter_camera(parameters: Mapping[str, object], aspect: float, aperture_s
         surface_bound=_LIGHT_TYPES[str(_p(parameters, "light_type"))] == "surface", aperture_scale=aperture_scale)
 
 
+#: How much of the picture's height a bubble of the ice scene covers at most: its largest are far larger than the rest.
+ICE_WIDEST = 0.36
+
+
+def _hold(parameters) -> tuple[float, float]:
+    """How much of the picture's height a bubble of this scene covers at most near the eye, and the steady radius that may be seen
+    that wide (``extruded_bubble_lens.held_share``); (0, 0) where none is held."""
+    if on_shelf(parameters):
+        return WIDEST_SEEN, 0.0
+    if not {"sheet", "lumps"} & {*ice_parts(parameters)}:
+        return 0.0, 0.0
+    if not ice_ordered(parameters):          # led or not: the switch moves no bubble that is there
+        return ICE_WIDEST, 0.0
+    from widgets.spotify_visualizer.extruded_bubble_simulation import LEADS
+
+    return ICE_WIDEST, LEADS * max(0.5, min(2.0, float(_p(parameters, "large_size"))))
+
+
+def eye_at(parameters, at, turned, tan) -> Eye:
+    """``eye_of`` a camera that is worked out already: where it stands, its axes and its lens's tangents."""
+    return Eye(tuple(at), tuple(turned[0:3]), tuple(turned[3:6]), tuple(turned[6:9]), float(tan[0]), float(tan[1]), *lens_of(parameters), *_hold(parameters))
+
+
+def eye_of(parameters, aspect: float, aperture: float) -> Eye:
+    """The camera a card of pixel ``aspect`` and ``aperture`` is drawn with, for the simulation (``extruded_bubble_lens.Eye``)."""
+    turned, _view, at, tan, _projection = parameter_camera(parameters, aspect, aperture)
+    return eye_at(parameters, at, turned, tan)
+
 
 def bubble_instances(records, beside=None) -> np.ndarray:
     """Pack physical xyz/radius, stable seed, kind, material opacity and the steady lens radius.
@@ -382,5 +413,5 @@ def light_on_screen(sun_below, world_to_view, projection, size) -> tuple[float, 
 
 __all__ = ["CLUSTER_FLOATS", "CLUSTER_ICE", "ENGINE", "FAR", "FOV_Y_DEGREES", "MODES", "NEAR",
            "ORBIT_DISTANCE", "ORBIT_PIVOT", "PROXY_FLOATS", "SHELL_FLOATS", "SHELL_ICE", "SURFACE_Y", "bubble_instances", "camera", "physical_camera",
-           "cluster_instances", "direction_vector", "glint_proxies", "light_on_screen", "ray_strength",
+           "cluster_instances", "direction_vector", "eye_at", "eye_of", "glint_proxies", "light_on_screen", "ray_strength",
            "ray_motion", "scene_knobs", "screen_streak", "speck_amount", "SPECKS_FULL"]

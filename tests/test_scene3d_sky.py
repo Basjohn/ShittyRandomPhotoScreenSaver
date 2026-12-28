@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 
 from rendering.gl_programs import scene3d_sky as sky
-from rendering.gl_programs.steady_clock import steady
+from core.sky_lattice import sky_lattice2
+from core.steady_clock import steady
 from tests.test_scene3d_glsl_mirrors import _check, probe  # noqa: F401  (module-scoped GL probe)
 
 pytestmark = pytest.mark.qt
@@ -38,7 +39,7 @@ def test_noise_and_octave_sums_equal_their_mirrors_including_negative_cells(prob
 def test_the_lattice_of_many_cells_is_the_one_of_each():
     cells = np.random.default_rng(3).integers(-2000, 2000, (200, 2))
     for seed in (0, 821, 4095):
-        assert sky.sky_lattice2(cells[:, 0], cells[:, 1], seed).tolist() == [sky._lattice2(int(x), int(y), seed) for x, y in cells]
+        assert sky_lattice2(cells[:, 0], cells[:, 1], seed).tolist() == [sky._lattice2(int(x), int(y), seed) for x, y in cells]
 
 
 def test_a_drifted_mirror_is_caught(probe):

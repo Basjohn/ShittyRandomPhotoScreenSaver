@@ -24,7 +24,7 @@ from rendering.gl_programs.shockwave_grid_program import (
     shockwave_amplitude, shockwave_grid_cells, shockwave_idle, shockwave_wave_speed,
 )
 from rendering.gl_programs.scene3d_shafts import ShaftLight
-from rendering.gl_programs.steady_clock import steady
+from core.steady_clock import steady
 from ..implementation_values import parameter, rgba
 
 

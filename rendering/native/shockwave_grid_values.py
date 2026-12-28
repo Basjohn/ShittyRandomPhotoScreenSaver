@@ -29,7 +29,7 @@ from typing import Any
 
 import numpy as np
 
-from rendering.gl_programs.steady_clock import steady
+from core.steady_clock import steady
 
 #: The programs, in the order of a frame.
 PROGRAMS = ("sky", "basin", "skyline")

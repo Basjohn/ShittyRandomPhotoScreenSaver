@@ -244,7 +244,7 @@ def test_settings_and_studio_open_on_the_followed_preset_with_no_error(qt_app, t
     manager = _manager(tmp_path, case)
     widgets = thaw(manager.get("widgets", {}))
     section = dict(widgets["spotify_visualizer"])
-    section.update({"enabled": True, "visualizers_enabled": True, "mode": mode,
+    section.update({"enabled": True, "mode": mode,
                     "mode_activation": build_visualizer_mode_activation([mode])})
     widgets["spotify_visualizer"] = section
     for family in ("media", "visualizers"):

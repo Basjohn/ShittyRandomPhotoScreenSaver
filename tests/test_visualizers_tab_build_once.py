@@ -33,7 +33,7 @@ def manager(tmp_path, monkeypatch):
     manager = SettingsManager(application="visualizers_build_once", storage_base_dir=tmp_path)
     modes = [d.mode_id for d in iter_visualizer_mode_descriptors()]
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
-    config.update({"enabled": True, "visualizers_enabled": True, "mode": modes[0],
+    config.update({"enabled": True, "mode": modes[0],
                    "mode_activation": build_visualizer_mode_activation(modes)})
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
@@ -135,7 +135,8 @@ def test_a_page_that_fits_has_no_scroll_bar(manager):
     """The stack took the height of its tallest page (Setup), so a mode's one preset row scrolled into nothing."""
     dialog = _dialog(manager)
     tab = _visit(dialog)
-    dialog.resize(1180, 700)                          # shorter than Setup, far taller than a mode's page
+    dialog.resize(dialog.minimumSize())
+    tab._setup_page.setMinimumHeight(dialog.height())        # taller than the window shows, whatever Setup holds
     dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)        # visible to Qt, never on a display
     dialog.show()
     bar = tab._scroll_area.verticalScrollBar()

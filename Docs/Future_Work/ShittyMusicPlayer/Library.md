@@ -117,9 +117,9 @@ TagLib is the writer, linked into the same core.
       similar names; background hashes/fingerprints bounded, no automatic delete, never conflate live/remaster versions.
       User can retain, ignore or explicitly remove after confirmation.
 - [ ] Optional local embedded unsynchronised lyrics and `.lrc` sidecars can be added after core library acceptance.
-      Online lyrics require legal/provider validation, and remain non-blocking. Podcasts and radio come second last,
+      Online lyrics require legal/provider validation, and remain non-blocking. Podcasts and radio come last,
       below.
-- [ ] **Radio and podcasts, second last in the plan, before skins only** (operator, 23 Dec: "no podcasts is mostly
+- [ ] **Radio and podcasts, last in the plan** (operator, 23 Dec: "no podcasts is mostly
   because of maintanence burden but I would like to eventually support radio/podcasts ... If musicbee can do it, we want
   to be able to do it better"). Upkeep is therefore the first design question: no station list and no podcast list of
   our own to keep right, only open directories and feeds that others maintain, and a stream that fails says why.

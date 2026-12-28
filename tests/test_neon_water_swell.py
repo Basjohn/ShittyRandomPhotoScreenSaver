@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from rendering.gl_programs.neon_swell import SWELL_GLSL, SWELL_RING_APART, SWELL_RING_LIFE, SWELL_RINGS
-from rendering.gl_programs.steady_clock import steady
+from core.steady_clock import steady
 from tests.test_scene3d_glsl_mirrors import probe  # noqa: F401  (module-scoped GL probe)
 from widgets.spotify_visualizer.neon_swell_runtime import LONGEST_STEP, WaterSwellState, ring_place, sea_level
 from widgets.spotify_visualizer.transient_bus import MusicalOnset

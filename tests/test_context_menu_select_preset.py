@@ -82,7 +82,7 @@ def _store(tmp_path, mode: str, preset_index: int, edit: tuple[str, float] | Non
     manager = SettingsManager(organization="SRPSSFocusedTests", application=f"SelectPreset_{tmp_path.name}",
                               storage_base_dir=tmp_path)
     section = deepcopy(require_canonical_default(_SECTION))
-    section.update({"enabled": True, "visualizers_enabled": True, "mode": mode,
+    section.update({"enabled": True, "mode": mode,
                     "mode_activation": build_visualizer_mode_activation([mode]),
                     get_preset_key(mode): preset_index})
     if edit is not None:

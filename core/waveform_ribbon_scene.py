@@ -5,7 +5,6 @@ import math
 from core.ribbon_style import RibbonMaterial, RibbonSparks, RibbonStrays
 from core.settings import framed_camera as fc
 from core.settings.waveform_ribbon_camera import GROUNDED_ORBIT, YAW_SPAN, FOV_RANGE
-from rendering.gl_programs.mist import mist_uniforms
 
 SPEC = fc.FramedCameraSpec(
     prefix='waveform_ribbon_', pivot=(0., 2., 0.), orbit_distance=80., pitch_base_degrees=-15.,
@@ -17,6 +16,17 @@ SPEC = fc.FramedCameraSpec(
 PALETTE = (((0., .52, 1.), (0., .22, 1.)),    # cyan -> electric blue
            ((.03, .08, 1.), (.24, .025, 1.)),  # blue -> violet
            ((.38, .006, 1.), (1., .012, .62))) # violet -> magenta
+
+
+def mist_uniforms(centre_xz=(0., 0.), radii_xz=(30., 3.), falloff=.6, floor_thickening=1.5, thickening_height=1.5,
+                  low_glow=0.):
+    """Uniform values for the mist (``rendering.gl_programs.mist.MIST_GLSL``); falloff 0 turns the mist off."""
+    values = (*centre_xz, *radii_xz, falloff, floor_thickening, thickening_height)
+    if (any(v != v for v in values) or min(radii_xz) <= 0 or falloff < 0 or floor_thickening < 0 or thickening_height < 0
+            or not low_glow >= 0):
+        raise ValueError('Mist needs finite positive radii and non-negative shape values')
+    return dict(uMist=(*centre_xz, *radii_xz), uMistShape=(falloff, floor_thickening, thickening_height, float(low_glow)))
+
 
 @dataclass(frozen=True)
 class Environment:

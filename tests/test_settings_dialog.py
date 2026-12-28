@@ -679,7 +679,7 @@ def test_settings_dialog_restores_media_on_widgets_and_visualizer_on_visualizers
     the canonical top-level VisualizersTab owner (V7 rehost)."""
     settings_manager.set("widgets", {
         "media": {"enabled": True, "position": "Bottom Right", "monitor": "ALL"},
-        "spotify_visualizer": {"enabled": False, "visualizers_enabled": True, "mode": "bubble"},
+        "spotify_visualizer": {"enabled": False, "mode": "bubble"},
         "shadows": {"enabled": True, "text_enabled": True, "header_enabled": True},
         "global": {"card_border_width_px": 3},
     })

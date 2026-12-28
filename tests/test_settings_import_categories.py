@@ -199,3 +199,29 @@ def test_import_flow_uses_the_chosen_categories_and_applies_an_imported_theme(qa
     monkeypatch.setattr(StyledPopup, "exec", lambda popup: setattr(popup, "_result_value", "cancel"))
     assert not importing.run_settings_import(None, settings_manager, str(path))
     assert calls == []
+
+
+@pytest.mark.parametrize("merge", (True, False))
+def test_every_card_comes_back_on_the_displays_it_was_on(tmp_path, settings_manager, merge):
+    """Six cards came back from ALL to display 1: their default is the number itself, and "ALL" is none (28 Dec)."""
+    cards = sorted(name for name, section in settings_manager.get("widgets").items()
+                   if hasattr(section, "get") and "monitor" in section)
+    assert "media" in cards and "weather" in cards
+
+    def on(cards_on):
+        return {card: str(settings_manager.get(f"widgets.{card}.monitor")) for card in cards_on}
+
+    path = tmp_path / "other_pc.sst"
+    for route in ("ALL", "2"):
+        for card in cards:
+            settings_manager.set(f"widgets.{card}.monitor", route)
+        assert settings_manager.export_to_sst(str(path))
+        for card in cards:
+            settings_manager.set(f"widgets.{card}.monitor", "1")
+        assert settings_manager.import_from_sst(str(path), merge=merge)
+        assert on(cards) == dict.fromkeys(cards, route)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["snapshot"]["widgets"]["media"]["monitor"] = "the one on the left"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    assert settings_manager.import_from_sst(str(path), merge=merge)
+    assert settings_manager.get("widgets.media.monitor") not in (None, "the one on the left")      # nonsense: the default

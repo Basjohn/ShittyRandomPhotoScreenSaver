@@ -106,7 +106,7 @@ def bubble_tab(qt_app, tmp_path, preset_root):
     manager = SettingsManager(organization="SRPSSFocusedTests", application="PresetCrossMode",
                               storage_base_dir=tmp_path / "profile")
     manager.set("widgets", {"spotify_visualizer": {
-        "enabled": True, "visualizers_enabled": True, "mode": SOURCE,
+        "enabled": True, "mode": SOURCE,
         "mode_activation": build_visualizer_mode_activation([SOURCE, VICTIM]),
         f"preset_{SOURCE}": get_custom_preset_index(SOURCE)}})
     dialog = QDialog()                                               # never shown

@@ -53,7 +53,7 @@ def mode_dialog(qt_app, settings_manager):
         if slot == "curated" and custom < 1:
             pytest.skip(f"{mode} has no curated preset")
         settings_manager.set("widgets", {"spotify_visualizer": {
-            "enabled": True, "visualizers_enabled": True, "mode": mode,
+            "enabled": True, "mode": mode,
             "mode_activation": build_visualizer_mode_activation([mode]),
             f"preset_{mode}": 0 if slot == "curated" else custom}})
         dialog = QDialog()
