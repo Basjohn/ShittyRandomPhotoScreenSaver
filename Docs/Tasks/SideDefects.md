@@ -120,10 +120,13 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 <a id="stats-hover"></a>
 - [~] **System Stats over the fullscreen Visualizer comes back on hover,** as Now Playing does (operator, 27 Dec).
       Built, waiting for the operator's eye: [System Stats](../Reference/System_Stats_Widget.md) 9.1, "When it shows".
-- [ ] **Three overlays in one corner of the fullscreen Visualizer may lie over each other when the text is very large.**
-      Each is stacked beyond the one before (`takePlace` in `ExpandedVisualizerOverlays.qml`) and then clamped to the
-      screen, so one that no longer fits is pushed back onto its neighbour (read in the code by the auditor, 27 Dec, not
-      seen). Cure: what does not fit goes to the free side of the corner, or the rows get smaller. Owner: the next free
+- [ ] <a id="large-overlays"></a>**Three overlays in one corner of the fullscreen Visualizer lie over each other when
+      the text is very large.** Measured 28 Dec, all three with their panels: at 1707 x 960 from a text size of about 60
+      (the largest is 72; the preset's name lies 67 to 156 px over Now Playing), at 1280 x 720 from 48. Each is stacked
+      beyond the one before (`stackPlace` in `ExpandedVisualizerOverlays.qml`) and then clamped to the screen, back onto
+      its neighbour. Decided (lead): what no longer fits in the column stands beside it, a gap from the widest, and
+      keeps its text size; the places kept for Show On Hover, the glide and Edit's offsets follow. Two overlays never
+      reach it below 72. The measuring test lies in `.artifacts/handover/large_overlay_text/`. Owner: the next UX
       builder.
 - [ ] **Porcelain Cobalt shows two chosen things too faintly.** The dot of
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.

@@ -11,9 +11,10 @@ samples, midpoint colours) is gone with it; the transitions' pixels are judged o
 Screens: not the primary display (Display 0, the operator's). The windows go on ``--screens`` (Qt screen indices,
 the primary refused), by default every non-primary screen in Qt's order; each window is invisible and click-through
 (``keep_off_screen``). With ``--primary-if-needed`` the primary fills in, last, where there are fewer others than
-``--windows`` (the operator, 28 Dec: invisible windows may use it whenever Display 1 is not there). With fewer such screens than ``--windows`` the smoke runs the ones there are (reported as
-``concurrent_windows``) and none at all is an error; ``--topology-recreate`` needs two of them (its plan, the first
-and second selected screens: both, the second alone, both again)."""
+``--windows`` (the operator, 28 Dec: invisible windows may use it whenever Display 1 is not there). With fewer such
+screens than ``--windows`` the smoke runs the ones there are (reported as ``concurrent_windows``) and none at all is
+an error; ``--topology-recreate`` needs two of them (its plan, the first and second selected screens: both, the second
+alone, both again)."""
 
 from __future__ import annotations
 
