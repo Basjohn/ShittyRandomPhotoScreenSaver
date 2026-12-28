@@ -243,7 +243,7 @@ Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only 
   ([guide](Docs/Guides/Upscalers_DLSS_FSR.md)).
 - Studio shape instrument extras (operator's call): a pop-out larger canvas; Spline Curve's layer nodes and Voxel
   Sphere's zone boundaries on the same instrument; Shift axis lock, snapping and double-click reset.
-- Dead evidence references (`tools/artifact_migration.py refs` lists them): `logs/evidence_chest/08_*` in
+- Dead evidence references: `logs/evidence_chest/08_*` in
   Historical_Bugs R-53 to R-62 and several `.artifacts/evidence` folders cited by the Ribbon docs. Prune or mark
   historical.
 - Extruded Bubble drift family revisions are process-global (`extruded_bubble_drift_log._REVISIONS`), so two identical

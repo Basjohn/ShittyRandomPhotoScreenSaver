@@ -15,7 +15,6 @@
  "test_application_services.py": 4.64,
  "test_arrange_saver_geometry_parity.py": 7.92,
  "test_arrange_unsaved_prompt.py": 1.52,
- "test_artifact_migration.py": 1.62,
  "test_artifact_paths_contract.py": 6.91,
  "test_async_image_processor_current.py": 4.36,
  "test_audio_analysis_controls.py": 154.52,
