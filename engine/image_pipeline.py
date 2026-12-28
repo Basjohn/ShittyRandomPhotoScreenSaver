@@ -11,7 +11,7 @@ import logging
 import math
 from dataclasses import dataclass
 from functools import partial
-from typing import Any, Callable, Dict, Iterable, List, Optional, TYPE_CHECKING
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, TYPE_CHECKING
 import time
 
 from PySide6.QtGui import QImage
@@ -1894,7 +1894,7 @@ def load_and_display_image_async(
                     logger.info(f"[ASYNC] Different images displayed on {len(displayed_paths)} displays")
 
             # Record per-display history for previous-image support
-            _record_display_history(engine, image_metas)
+            _record_display_history(engine, processing_targets, image_metas)
 
             schedule_prefetch(engine)
             engine._loading_in_progress = False
@@ -1940,21 +1940,12 @@ def load_and_display_image_async(
 # Per-display history recording
 # ------------------------------------------------------------------
 
-def _record_display_history(engine: "ScreensaverEngine", image_metas: list) -> None:
-    """Push a per-display snapshot onto the engine's display history stack.
-
-    Args:
-        engine: ScreensaverEngine instance
-        image_metas: List of ImageMetadata, one per display
-    """
-    try:
-        history = engine._display_image_history
-        history.append(list(image_metas))
-        # Cap at 50 entries to bound memory
-        while len(history) > 50:
-            history.pop(0)
-    except Exception as e:
-        logger.debug("[HISTORY] Failed to record display history: %s", e)
+def _record_display_history(engine: "ScreensaverEngine", targets: Sequence[Any], image_metas: Sequence[Any]) -> None:
+    """What each display shows from now on, by its screen's number: Previous, Save Image and Ban ask by that. Displays that
+    are not selected have no entry, so a place in a list would be another display's."""
+    history = engine._display_image_history
+    history.append({int(target.screen_index): meta for target, meta in zip(targets, image_metas)})
+    del history[:-50]
 
 
 # ------------------------------------------------------------------
@@ -1963,13 +1954,12 @@ def _record_display_history(engine: "ScreensaverEngine", image_metas: list) -> N
 
 def load_and_display_image_async_with_metas(
     engine: "ScreensaverEngine",
-    image_metas: list,
+    shown: Mapping[int, Any],
 ) -> bool:
     """Load and display specific images on each display without advancing the queue.
 
-    This is used by the previous-image feature to show pre-resolved
-    ImageMetadata on each display.  The logic mirrors
-    load_and_display_image_async but skips queue advancement.
+    ``shown`` is one entry of the display history. A display that had none then (its monitor came later) gets the first
+    one's. The logic mirrors load_and_display_image_async but skips queue advancement.
     """
     if not engine.thread_manager or not engine.display_manager:
         logger.error(
@@ -1986,9 +1976,8 @@ def load_and_display_image_async_with_metas(
             "[ASYNC-PREV] Foreground ImageWorker unavailable; preserving previous-image history"
         )
         return False
-    # Pad metas to match display count
-    while len(image_metas) < len(processing_targets):
-        image_metas.append(image_metas[-1] if image_metas else None)
+    first = next(iter(shown.values()), None)
+    image_metas = [shown.get(int(target.screen_index), first) for target in processing_targets]
 
     def _do_load() -> Optional[Dict]:
         try:

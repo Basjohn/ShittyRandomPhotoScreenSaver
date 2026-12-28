@@ -91,7 +91,13 @@ class StartupReveal:
                 logger.error("[STARTUP_DESKTOP] No picture of the desktop screen=%s qscreen=%s; the first image comes "
                              "without a fade", display.screen_index, screen is not None)
                 continue
-            display.present_captured_image(capture_startup_desktop_pixmap(desktop, screen_index=int(display.screen_index)))
+            try:
+                display.present_captured_image(
+                    capture_startup_desktop_pixmap(desktop, screen_index=int(display.screen_index)))
+            except Exception:
+                logger.exception("[STARTUP_DESKTOP] The desktop's picture was refused screen=%s; the first image comes "
+                                 "without a fade", display.screen_index)
+                continue
             self.desktop_screens.add(int(display.screen_index))
             logger.info("[STARTUP_DESKTOP] Seeded hidden Quick scene screen=%s pixels=%sx%s dpr=%.3f",
                         display.screen_index, desktop.width(), desktop.height(), float(desktop.devicePixelRatio()))

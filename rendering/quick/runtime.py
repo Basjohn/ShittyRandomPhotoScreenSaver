@@ -456,9 +456,8 @@ class QuickDisplayRuntime(QObject):
     def set_display_power(self, on: bool) -> bool:
         """Console displays off/on (``core.display_power``): stop or allow transition frames.
 
-        Off snaps an in-flight transition to its authored destination once (the
-        same live cancellation as ``clear_all``), so nothing is left mid-run to
-        jump on resume, then suspends native frame demand. PAUSED Float's tick
+        Off snaps an in-flight transition to its authored destination once, so
+        nothing is left mid-run to jump on resume, then suspends native frame demand. PAUSED Float's tick
         pauses with it. The window stays visible and bound: wake input must
         still reach it, and visibility and topology keep their own pause
         owners. Returns whether demand changed.
@@ -672,19 +671,6 @@ class QuickDisplayRuntime(QObject):
         if self.transition_controller.is_active:
             raise RuntimeError("cannot replace the base image during a transition run")
         self.scene_controller.set_presentation_image(image)
-
-    def clear(self) -> None:
-        """Clear the base image while keeping the window/scene generation live.
-
-        A running transition is cancelled first so the cleared state is coherent.
-        A retiring/retired generation ignores the request.
-        """
-
-        if self._phase in (QuickRuntimePhase.RETIRING, QuickRuntimePhase.RETIRED):
-            return
-        if self.transition_controller.is_active:
-            self.transition_controller.cancel_current(reason="clear")
-        self.scene_controller.set_presentation_image(None)
 
     def start_transition(
         self,

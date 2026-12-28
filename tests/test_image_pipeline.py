@@ -619,8 +619,33 @@ def test_previous_async_reports_rejection_when_submit_and_fallback_fail(
     )
     assert load_and_display_image_async_with_metas(
         engine,
-        [SimpleNamespace(local_path=r"C:\wall\previous.jpg", url=None)],
+        {0: SimpleNamespace(local_path=r"C:\wall\previous.jpg", url=None)},
     ) is False
+
+
+def test_what_a_display_showed_is_kept_by_its_screen_and_shown_there_again(monkeypatch):
+    """The first of three monitors is not selected: what is left is display 1 and 2, first and second in every list."""
+    from engine import image_pipeline as pipeline
+    from engine.screensaver_engine import ScreensaverEngine
+
+    left, right = (SimpleNamespace(local_path=rf"C:\\wall\\{name}.jpg", url=None) for name in ("left", "right"))
+    engine = SimpleNamespace(_display_image_history=[], _current_image=None)
+    pipeline._record_display_history(engine, [SimpleNamespace(screen_index=1), SimpleNamespace(screen_index=2)], [left, right])
+    assert [ScreensaverEngine._image_on_display(engine, screen) for screen in (0, 1, 2)] == [None, left, right]
+
+    asked, tasks = [], []
+    manager = SimpleNamespace(snapshot_processing_descriptors=lambda: tuple(
+        SimpleNamespace(screen_index=screen) for screen in (0, 2, 1)))              # a monitor came, and the order changed
+    monkeypatch.setattr(pipeline, "_snapshot_display_processing_targets", lambda _manager: _manager.snapshot_processing_descriptors())
+    monkeypatch.setattr(pipeline, "image_processing_authority_available", lambda _engine: True)
+    monkeypatch.setattr(pipeline, "_get_display_quality_settings", lambda _engine: ("lanczos", False))
+    monkeypatch.setattr(pipeline, "_process_previous_images_with_exact_reuse",
+                        lambda _engine, _targets, metas, *_how: asked.append(list(metas)))
+    engine.display_manager, engine._runtime_generation, engine._shutting_down = manager, 1, False
+    engine.thread_manager = SimpleNamespace(submit_compute_task=lambda task, **_how: tasks.append(task))
+    assert load_and_display_image_async_with_metas(engine, engine._display_image_history[-1])
+    tasks[0]()
+    assert asked == [[left, right, left]] and list(engine._display_image_history[-1]) == [1, 2]
 
 
 def test_normal_async_worker_authority_failure_does_not_advance_retry_queue(monkeypatch):
@@ -776,7 +801,7 @@ def test_foreground_image_batch_cannot_publish_from_a_replaced_source_queue(monk
                         lambda *args, **kwargs: published.append(kwargs["display_index"]))
     monkeypatch.setattr(pipeline, "schedule_prefetch", lambda _: None)
     if previous:
-        assert pipeline.load_and_display_image_async_with_metas(engine, [meta, meta])
+        assert pipeline.load_and_display_image_async_with_metas(engine, {0: meta, 1: meta})
     else:
         assert pipeline.load_and_display_image_async(engine, meta)
     task, complete = tasks[0]

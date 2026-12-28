@@ -372,7 +372,7 @@ def test_manual_previous_claims_work_before_queue_or_async_submission() -> None:
 
     engine = SimpleNamespace(
         image_queue=_Queue(),
-        _display_image_history=[[object()]],
+        _display_image_history=[{0: object()}],
         _current_image=None,
         _try_begin_image_change_work=lambda **_kwargs: events.append("claim") or True,
         _show_images_for_displays=lambda _metas: events.append("submit") or True,
@@ -400,7 +400,7 @@ def test_manual_previous_releases_owner_and_does_not_rebase_rejected_submission(
 
     engine = SimpleNamespace(
         image_queue=_Queue(),
-        _display_image_history=[[object()]],
+        _display_image_history=[{0: object()}],
         _current_image=None,
         _try_begin_image_change_work=lambda **_kwargs: True,
         _show_images_for_displays=lambda _metas: False,
@@ -433,7 +433,7 @@ def test_show_images_for_displays_propagates_async_submission_rejection(
 
     assert ScreensaverEngine._show_images_for_displays(
         engine,
-        [object()],
+        {0: object()},
     ) is False
 
 

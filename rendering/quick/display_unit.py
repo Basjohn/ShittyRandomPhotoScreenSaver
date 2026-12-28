@@ -213,9 +213,6 @@ class QuickDisplayUnit:
 
         return self._runtime.cancel_transition(reason=reason)
 
-    def clear(self) -> None:
-        self._runtime.clear()
-
     def target_size(self) -> QSize:
         return self._runtime.get_target_size()
 

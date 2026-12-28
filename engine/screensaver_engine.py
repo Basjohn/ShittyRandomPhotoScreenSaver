@@ -331,7 +331,7 @@ class ScreensaverEngine(QObject):
         # Per-display image history for multi-monitor "previous" support.
         # Each entry is a list of ImageMetadata, one per display, representing
         # what was shown during that rotation.  Newest entry is at the end.
-        self._display_image_history: List[List[ImageMetadata]] = []
+        self._display_image_history: List[Dict[int, ImageMetadata]] = []     # by screen
         self._image_ban_store = None  # lazy persistent owner, not a Settings list
         self._ban_advance_pending = False  # consumed by an existing completion edge
         # Canonical list of transition types used for C-key cycling. Legacy
@@ -2125,18 +2125,18 @@ class ScreensaverEngine(QObject):
                 self._display_image_history.pop()  # discard current
                 prev_entry = self._display_image_history[-1]  # peek at previous
                 while (self._image_ban_store is not None
-                       and any(self._image_ban_store.is_banned(meta) for meta in prev_entry if meta is not None)
+                       and any(self._image_ban_store.is_banned(meta) for meta in prev_entry.values() if meta is not None)
                        and len(self._display_image_history) > 1):
                     self._display_image_history.pop()
                     prev_entry = self._display_image_history[-1]
                 # Also step the queue history back so single-display code stays in sync
                 self.image_queue.previous()
-                self._current_image = prev_entry[0] if prev_entry else self.image_queue.current()
+                self._current_image = next(iter(prev_entry.values()), None) or self.image_queue.current()
                 accepted = self._show_images_for_displays(prev_entry)
             elif len(self._display_image_history) == 1:
                 # Only one entry — just redisplay it
                 self.image_queue.previous()
-                self._current_image = self._display_image_history[0][0] if self._display_image_history[0] else self.image_queue.current()
+                self._current_image = next(iter(self._display_image_history[0].values()), None) or self.image_queue.current()
                 accepted = self._show_images_for_displays(self._display_image_history[0])
             else:
                 # No per-display history yet — fall back to queue-based previous
@@ -2158,9 +2158,7 @@ class ScreensaverEngine(QObject):
     def _image_on_display(self, screen_index: int) -> Optional[ImageMetadata]:
         """The image currently shown on one display (per-display history first)."""
         history = self._display_image_history
-        if history and 0 <= int(screen_index) < len(history[-1]) and history[-1][int(screen_index)] is not None:
-            return history[-1][int(screen_index)]
-        return self._current_image
+        return (history[-1].get(int(screen_index)) if history else None) or self._current_image
 
     def _on_ban_image_requested(self, screen_index: int) -> None:
         """Persistent context action. Advance through the existing image transaction."""
@@ -2337,7 +2335,7 @@ class ScreensaverEngine(QObject):
             return False
         return bool(self._load_and_display_image_async(current))
 
-    def _show_images_for_displays(self, image_metas: "List[ImageMetadata]") -> bool:
+    def _show_images_for_displays(self, image_metas: "Dict[int, ImageMetadata]") -> bool:
         """Display specific images on each display (used by previous-image).
 
         Delegates to the async pipeline with pre-resolved metas so no
@@ -2348,7 +2346,7 @@ class ScreensaverEngine(QObject):
         if not image_metas:
             return self._show_current_image()
         if self._image_ban_store is not None and self._image_ban_store.has_banned_images:
-            if any(self._image_ban_store.is_banned(meta) for meta in image_metas if meta is not None):
+            if any(self._image_ban_store.is_banned(meta) for meta in image_metas.values() if meta is not None):
                 return False
 
         if not self.thread_manager:

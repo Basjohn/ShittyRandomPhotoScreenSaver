@@ -109,9 +109,6 @@ def test_detached_image_publishes_into_runtime_without_qpixmap() -> None:
         runtime.set_presentation_image(detached)
         assert runtime.scene_controller.presentation_image == detached
         assert runtime.scene_controller.presentation_image.pixel_size == (8, 5)
-
-        runtime.clear()
-        assert runtime.scene_controller.presentation_image is None
     finally:
         runtime.close_runtime()
         factory.deleteLater()
