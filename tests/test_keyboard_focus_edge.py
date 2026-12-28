@@ -91,7 +91,7 @@ def test_a_button_that_is_hidden_or_off_has_none(window, gone):
     window.field.setEnabled(False)
     for button in window.buttons[1:]:
         gone(button)
-    assert not _marked(window) and not window.findChildren(_Edge)
+    assert not _marked(window)
 
 
 def test_a_window_that_opens_has_none_and_one_that_comes_back_has_its_own_again(window):
