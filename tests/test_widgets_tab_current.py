@@ -18,12 +18,13 @@ except ModuleNotFoundError:  # pragma: no cover
 import uuid
 
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QLabel, QPushButton, QToolButton
+from PySide6.QtWidgets import QLabel, QPushButton, QSpinBox, QToolButton
 
 from core.settings.capability_activation import is_widget_switched_on
 from core.settings.widget_family_catalog import get_widget_family_descriptors
 from ui.tabs.widgets_tab import WidgetsTab
 from ui.tabs import shared_styles
+from ui.tabs.page_frame import PAGE_STYLES
 from core.settings import SettingsManager
 from core.settings.defaults import get_default_settings
 from core.settings.default_contract import require_canonical_default
@@ -1389,18 +1390,21 @@ def test_build_visualizer_preset_payload_uses_shared_missing_preset_fallback(qt_
 
 
 
-def test_spinbox_stylesheet_attached(qt_app, settings_manager):
-    """WidgetsTab stylesheet must keep the shared QSpinBox skin."""
+def _wears_the_pages_styles(widget) -> bool:
+    """A page's controls get their skin from the one sheet its scroll area carries (``page_frame.PAGE_STYLES``)."""
+    skins = [getattr(shared_styles, name).strip() for name in PAGE_STYLES]     # as the last theme installed made them
+    while widget is not None:
+        if all(skin in widget.styleSheet() for skin in skins):
+            return True
+        widget = widget.parentWidget()
+    return False
 
+
+def test_every_number_field_wears_the_pages_styles(qt_app, settings_manager):
     tab = WidgetsTab(settings_manager)
     try:
-        css = tab.styleSheet()
-        assert css, "WidgetsTab stylesheet should not be empty"
-        # The shared skin itself, derived from its one source (never a selector's wording, which 1D.10 changed). Read
-        # from the module now, not bound at import: a theme install (any earlier SettingsDialog in this process)
-        # rebuilds it, and the import-time value then failed whenever such a test ran first.
-        assert shared_styles.SPINBOX_STYLE.strip() in css
-        assert "QSpinBox::up-button" in css
+        fields = tab.findChildren(QSpinBox)
+        assert fields and all(map(_wears_the_pages_styles, fields)) and not _wears_the_pages_styles(tab)
     finally:
         tab.deleteLater()
 
@@ -1504,7 +1508,7 @@ def test_a_section_is_built_into_a_page_that_already_has_its_styles(qt_app, sett
 
     def spy(self, descriptor, host_layout, subtab_id):
         host = host_layout.parentWidget()
-        seen.append((bool(self.styleSheet()), self.isAncestorOf(host)))
+        seen.append((_wears_the_pages_styles(host), self.isAncestorOf(host)))
         return build(self, descriptor, host_layout, subtab_id)
 
     monkeypatch.setattr(WidgetsTab, "_build_section_descriptor_content", spy)
