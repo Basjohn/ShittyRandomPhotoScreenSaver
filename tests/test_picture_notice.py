@@ -9,7 +9,7 @@ from PySide6.QtCore import QElapsedTimer
 from PySide6.QtQuick import QQuickItem
 
 from engine import engine_rss
-from engine.picture_notice import NONE_FETCHED, NONE_LEFT, WAITING, PictureNotice
+from engine.picture_notice import NONE_FETCHED, NONE_LEFT, NONE_READ, WAITING, PictureNotice
 from sources.rss.coordinator import RSSState
 
 WIDTH, HEIGHT = 960, 540
@@ -48,6 +48,14 @@ def test_every_display_says_what_is_the_case(state, pictures, words):
     assert manager.said == {0: words, 1: words}
     manager.picture_notice.say("")
     assert manager.said == {0: "", 1: ""}
+
+
+def test_with_folders_alone_the_line_does_not_speak_of_online_sources():
+    manager = _Manager()
+    engine = _engine(manager)
+    engine.rss_coordinator, engine._rss_startup_image_pending = None, lambda: False
+    manager.picture_notice.say_why(engine)
+    assert manager.said == {0: NONE_READ, 1: NONE_READ}
 
 
 def test_a_run_that_has_shown_a_picture_says_nothing_later():

@@ -13,6 +13,7 @@ logger = get_logger(__name__)
 
 WAITING = "Waiting for the first picture"
 NONE_FETCHED = "No pictures from your online sources yet. Trying again by itself."
+NONE_READ = "None of the pictures in your folders could be read"
 NONE_LEFT = "There is no picture left to show"
 
 
@@ -24,7 +25,8 @@ class PictureNotice:
     def say_why(self, engine: Any) -> None:
         """``engine`` asked for a picture and has none to show."""
         self.say(WAITING if engine._rss_startup_image_pending()
-                 else NONE_LEFT if engine.image_queue.total_images() else NONE_FETCHED)
+                 else NONE_LEFT if engine.image_queue.total_images()
+                 else NONE_READ if engine.rss_coordinator is None else NONE_FETCHED)
 
     def nothing_came(self, engine: Any) -> None:
         """The start's tries are over, or a load ended without a picture: the widgets come without one. A load that still
@@ -54,4 +56,4 @@ class PictureNotice:
             logger.debug("[IMAGE] The picture notice failed screen=%s", unit.screen_index, exc_info=True)
 
 
-__all__ = ["NONE_FETCHED", "NONE_LEFT", "PictureNotice", "WAITING"]
+__all__ = ["NONE_FETCHED", "NONE_LEFT", "NONE_READ", "PictureNotice", "WAITING"]
