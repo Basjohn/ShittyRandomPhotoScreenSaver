@@ -10,6 +10,11 @@
 
 namespace srpss_audio {
 
+// The way in which songs are measured. It rises with every change of what a decoder makes of a file, or of what is
+// measured in it: numbers that were kept with an older one are no longer true, and their song is measured again.
+// 1: HE-AAC v2 played as one channel. 2: it has two sides.
+constexpr int kMeasuredBy = 2;
+
 // What one pass over a song has found out about its sound: all that the library and the player want to know of it, so that
 // no file is unpacked twice.
 struct Measurement {
