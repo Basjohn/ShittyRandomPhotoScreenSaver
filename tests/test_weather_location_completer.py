@@ -104,3 +104,14 @@ def test_the_service_note_follows_the_themes_success_role(weather):
             break
     assert len(seen) == 2, "needs two themes with different success roles to show the note follows the theme"
     assert get_active_settings_theme() is not None
+
+
+def test_a_blank_after_the_word_asks_for_the_same_place_only_once(weather, monkeypatch):
+    from core.threading.manager import ThreadManager
+
+    asked, line = [], weather.weather_location
+    monkeypatch.setattr(ThreadManager, "single_shot", staticmethod(lambda _delay, _call, *args: asked.extend(args)))
+    for text in ("Cape", "Cape ", "Cape  ", "Cape T", "", "Cape T"):
+        line.setText(text)
+        line.textEdited.emit(text)
+    assert asked == ["Cape", "Cape T", "Cape T"]                # after an empty line it is a new question
