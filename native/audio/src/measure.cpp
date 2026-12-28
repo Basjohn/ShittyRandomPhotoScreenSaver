@@ -175,7 +175,7 @@ std::optional<Measurement> measure(Reader &reader, size_t places, const std::ato
     meter.finish();
     const int64_t frames = std::max<int64_t>(song.frames(), 0);
     return Measurement { meter.loudness(), meter.counts(), meter.peak(), meter.mixture(), waveform.finish(frames, meter.peak()), meter.line(),
-                         packets.finish(), frames, song.codec(), song.format(), song.gaps(), song.trouble() };
+                         packets.finish(), frames, song.codec(), song.asOne(), song.format(), song.gaps(), song.trouble() };
 }
 
 } // namespace srpss_audio

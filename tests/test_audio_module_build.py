@@ -259,6 +259,44 @@ def test_no_judge_lets_a_sound_pass_that_is_no_number(judges, kind):
     assert judges.no_numbers(np.zeros((9, 2), np.int16)) == {}                       # there everything is a number
 
 
+def test_the_judge_of_two_sides_knows_one_channel_with_their_power_from_every_other(judges):
+    """HE-AAC v2: sides made as the format makes them, of a sound and a late copy of it, one side louder than the other."""
+    random = np.random.default_rng(3)
+    song = random.normal(0, 0.05, 24 * 2048 + 700)
+    song[9 * 2048:12 * 2048] = 0                                                     # longer than the copy rings on
+    copy = np.concatenate([np.zeros(900), song[:-900]])
+    side = 10 ** (6 / 20)
+    left, right = np.sqrt(2 / (1 + side ** 2)) * side, np.sqrt(2 / (1 + side ** 2))
+    two = np.stack([left * (0.9 * song + 0.436 * copy), right * (0.9 * song - 0.436 * copy)], 1)
+    noticed: dict[str, bool] = {}
+    assert judges.two_sides(song[:, None], two, 2048, noticed)["wrong"] == []
+    assert noticed and all(noticed.values()), noticed
+    late = np.roll(song, 3 * 2048)[:, None]
+    assert judges.judge_drawn.as_two(late, two, 2048)["wrong"]
+    # Where both sides are the same, neither of them alone is wrong: that has to be seen in another song.
+    noticed = {}
+    assert judges.two_sides(song[:, None], np.stack([song, song], 1), 2048, noticed)["wrong"] == []
+    assert not noticed["the left side alone"] and noticed["silence"]
+
+
+def test_the_judge_asks_that_a_file_says_what_of_it_is_not_played(judges, monkeypatch, tmp_path):
+    told = {"rate": 48000, "channels": 1, "layout": 4, "type": "f32", "bits": 32, "told": 9, "gaps": [], "next": 0, "fault": "", "reason": "", "needs": -1}
+
+    def unpack(said, measured, **more):
+        np.zeros(9, "<f4").tofile(tmp_path / "raw")
+        monkeypatch.setattr(judges, "asked", lambda *_a: {**told, "not_played": said, "measured": {"frames": 9, "not_played": measured}, **more})
+        return lambda **wanted: judges.ours(Path("program"), Path("song"), tmp_path / "raw", 0, False, **wanted)
+
+    assert unpack("stereo", "stereo")(not_played="stereo").told == 9
+    for said, measured, wanted in (("", "", "stereo"), ("stereo", "", "stereo"), ("stereo", "stereo", "")):
+        with pytest.raises(ValueError, match="not played"):
+            unpack(said, measured)(not_played=wanted)
+    assert unpack("", "", fault="unsupported", reason="so")(says="so")
+    for reason, wanted in (("so", ""), ("other", "so")):
+        with pytest.raises(ValueError, match="something wrong"):
+            unpack("", "", fault="unsupported", reason=reason)(says=wanted)
+
+
 def test_the_judge_lets_an_encoders_file_differ_by_its_own_rounding_and_by_nothing_else(judges, monkeypatch):
     """Loud music stops, and the packet behind it holds what is left of FFmpeg's rounding of the loud one."""
     random = np.random.default_rng(8)

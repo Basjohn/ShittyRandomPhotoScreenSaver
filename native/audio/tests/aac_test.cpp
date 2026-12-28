@@ -141,7 +141,7 @@ TEST(aac_a_jump_gives_what_a_straight_reading_gives_noise_included)
 
 // A list may call its first packets as large as the whole file. They are looked at to find out what the file is, and none of them is
 // loaded for that which is larger than a packet of AAC can be.
-TEST(aac_no_more_is_loaded_for_a_look_than_a_packet_can_have)
+TEST(aac_no_more_is_loaded_than_a_packet_can_have)
 {
     for (const size_t size : { size_t(6144), size_t(6145), size_t(1) << 20 }) {
         const Case what(std::to_string(size) + " bytes");
@@ -155,6 +155,41 @@ TEST(aac_no_more_is_loaded_for_a_look_than_a_packet_can_have)
         CHECK_SAME(contents.setup.size() > 5 * 6144, size == 6144);
         CHECK(contents.setup.size() < 6 * 6144);
     }
+    // While it plays: such a packet is what a damaged one is. The most that is asked of the file at once tells what was loaded.
+    struct Asked final : MemoryReader {
+        explicit Asked(const Bytes &file, size_t &highest) : MemoryReader(file), most(highest) { }
+        size_t read(uint64_t at, void *to, size_t n) override
+        {
+            most = std::max(most, n);
+            return MemoryReader::read(at, to, n);
+        }
+        size_t &most;
+    };
+    const auto heard = [](const Bytes &file, size_t &most) {
+        Reason reason;
+        const auto track = Track::open(std::make_unique<Asked>(file, most), reason);
+        CHECK(track != nullptr);
+        const Bytes got = readOn(*track);
+        return std::tuple { got, track->gaps(), track->ending().text };
+    };
+    for (const size_t one : { size_t(0), size_t(20), size_t(39) }) { // behind the last one the song is over, and that is told
+        const Case what("packet " + std::to_string(one));
+        Song song = makeSong(44100, kArrangements[1], 40, 12, { .level = 5e3 });
+        size_t most = 0, no = 0;
+        song.packets[one].resize(size_t(1) << 20);
+        const auto large = heard(song.mp4(), most);
+        std::fill(song.packets[one].begin(), song.packets[one].end(), uint8_t(0xFF));
+        song.packets[one].resize(100);
+        const auto damaged = heard(song.mp4(), no);
+        CHECK_SAME(std::get<1>(large).size(), size_t(one < 39));
+        CHECK_SAME(std::get<2>(large).empty(), one < 39);
+        CHECK(large == damaged);
+        CHECK(most < size_t(1) << 17);
+    }
+    Song song = makeSong(44100, kArrangements[1], 40, 12, { .level = 5e3 });
+    const Bytes as = whole(song.mp4(), song);
+    song.packets[20].resize(6144); // behind its sound there is nothing but zeros
+    CHECK(whole(song.mp4(), song) == as);
 }
 
 TEST(aac_in_a_file_of_its_own)

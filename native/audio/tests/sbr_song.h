@@ -255,6 +255,17 @@ struct DrawnUpper { // of one element in one packet
     std::vector<DrawnSide> sides;
 };
 
+// Of an upper half, by its bits [from, to): the remainder of a division by x^10 + x^9 + x^5 + x^4 + x + 1.
+inline uint32_t checksum(const std::vector<uint8_t> &bytes, uint64_t from, uint64_t to)
+{
+    uint32_t sum = 0;
+    for (uint64_t i = from; i < to; ++i) {
+        const uint32_t out = ((sum >> 9) ^ (bytes[size_t(i / 8)] >> (7 - i % 8))) & 1;
+        sum = ((sum << 1) & 0x3FF) ^ (out ? 0x233 : 0);
+    }
+    return sum;
+}
+
 struct UpperTools {
     bool changing = false; // another header now and then
     int smoothingMode = -1, interpolFreq = -1, coupling = -1; // -1: as it is drawn
@@ -333,14 +344,8 @@ private:
             out.put(bytes - 14, 8);
         out.put(checked ? 14 : 13, 4);
         const auto bitOf = [&](size_t i) { return (inside.bytes[i / 8] >> (7 - i % 8)) & 1u; };
-        if (checked) {
-            uint32_t sum = 0;
-            for (size_t i = 0; i < inside.count(); ++i) { // the remainder of a division by x^10 + x^9 + x^5 + x^4 + x + 1
-                const uint32_t out10 = ((sum >> 9) & 1) ^ bitOf(i);
-                sum = ((sum << 1) & 0x3FF) ^ (out10 ? 0x233 : 0);
-            }
-            out.put(sum, 10);
-        }
+        if (checked)
+            out.put(checksum(inside.bytes, 0, inside.count()), 10);
         for (size_t i = 0; i < inside.count(); ++i)
             out.put(bitOf(i), 1);
         return now;

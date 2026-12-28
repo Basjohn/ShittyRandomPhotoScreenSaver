@@ -38,6 +38,9 @@ inline const char *codecName(CodecId codec)
     return kCodecs[size_t(codec)];
 }
 
+// What of a song's sound is there and is not played.
+inline const char *notPlayed(bool asOne) { return asOne ? "stereo" : ""; }
+
 // A list of what `each` makes of every item.
 template <typename Items, typename Each>
 PyObject *listOf(const Items &items, Each each)
