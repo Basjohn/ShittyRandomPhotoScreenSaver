@@ -38,9 +38,10 @@ namespace {
 
 constexpr size_t kMostGaps = 1000; // that are told: a file with more of them needs no longer list
 
-// How many times full scale a packet of a lossy format may reach. Loud music that was packed small comes to 2. Far beyond
-// it one wrong bit has made a packet thousands of times louder, and nobody shall hear that: it is damaged.
-constexpr double kLoudest = 16;
+// How many times full scale a packet of a lossy format may reach. Loud music that was packed small comes to 2, and twice that is
+// where a highest value counts as none, too (kHighest). Beyond it wrong bits have made a packet louder than it was, up to
+// thousands of times, and nobody shall hear that: it is damaged.
+constexpr double kLoudest = Loudness::kHighest;
 // So many frames of a packet of stored floats may be no sound before the rest of it is not believed either. A wrong bit
 // makes one of them, a lost sector of a disk some dozens.
 constexpr size_t kMostWrong = 8;

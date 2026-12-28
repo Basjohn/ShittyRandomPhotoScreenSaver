@@ -19,7 +19,7 @@ Finish::Finish(const Format &stream, int64_t ahead)
       limiter_(stream.rate, stream.channels),
       kept_(size_t(room_) * stream.channels), seen_(kept_.size()), shares_(size_t(room_), 1.0), depths_(size_t(room_)),
       own_(size_t(room_)), levels_(size_t(room_)), work_(size_t(kStep) * stream.channels),
-      shown_(work_.size()), changed_(size_t(kStep))
+      shown_(work_.size()), changed_(size_t(kStep)), exact_(size_t(kStep))
 {
 }
 
@@ -64,7 +64,7 @@ bool Finish::change(std::vector<Cue> row, Treatment treatment)
     isNight_ = isNight;
     turns_ = turns_ || isSwitched;
     night_.change(isSwitched);
-    cold_ = cold_ || treatment.equalizer != treatment_.equalizer || treatment.staging != treatment_.staging;
+    cold_ = cold_ || treatment != treatment_;
     treatment_ = std::move(treatment);
     anew_ = reel_->change(std::move(row)) || anew_;
     return anew_ || cold_ || turns_;
@@ -75,7 +75,7 @@ void Finish::warm(int64_t place)
     if (!cold_)
         return;
     const int64_t until = std::min(place, held_);
-    const int64_t needed = std::max(warmth() + limiter_.ahead() + 1, leastWarmth(stream_.rate));
+    const int64_t needed = std::max(warmth() + limiter_.remembers(), leastWarmth(stream_.rate));
     start(std::max<int64_t>(until - needed, 0) / kNoted * kNoted);
     while (fed_ < until)
         feed(until - fed_, true);
@@ -94,7 +94,7 @@ void Finish::back(int64_t place)
     place_ = place;
     // What lies behind the limiter is known up to `from`, less what the stage before it looks ahead.
     const int64_t from = std::min({ place + staged(), held_, fed_ });
-    fed_ = std::max<int64_t>(from - limiter_.ahead() - 1, 0);
+    fed_ = std::max<int64_t>(from - limiter_.remembers(), 0);
     if (treatment_.staging) {
         fed_ = std::max<int64_t>(fed_ - treatment_.staging->memory(), 0);
         stage_ = std::make_unique<Stage>(treatment_.staging);
@@ -181,6 +181,7 @@ int64_t Finish::feed(int64_t most, bool first)
         count = std::min(count, held_ - fed_);
     } else {
         std::fill_n(own_.data() + at, count, uint8_t(0));
+        std::fill_n(depths_.data() + at, count, kSilence);
         std::fill_n(shares_.data() + at, count, fed_ > 0 ? shares_[size_t((fed_ - 1) % room_)] : 1.0);
     }
     if (!memory_.empty())
@@ -196,7 +197,9 @@ int64_t Finish::feed(int64_t most, bool first)
         std::copy(memory_.begin(), memory_.end(), noted(fed_ + count));
     night_.pass(work_.data(), stream_.channels, count, fed_ - staged(),
                 [this](int64_t place) { return place < held_ ? reel_->night(place) : NightAim { .isHeard = false }; });
-    limiter_.pass(work_.data(), count, changed_.data(), first ? levels_.data() + at : nullptr);
+    for (int64_t i = 0; i < count; ++i) // behind the stage for the speakers they lie so much further back
+        exact_[size_t(i)] = treatment_.exact && fed_ + i >= staged() && !altered(fed_ + i - staged());
+    limiter_.pass(work_.data(), count, exact_.data(), changed_.data(), first ? levels_.data() + at : nullptr);
     fed_ += count;
     return count;
 }
@@ -214,7 +217,7 @@ Finish::Piece Finish::mix(double *to, uint8_t *depths, float *seen, int64_t want
     piece.name = reel_->nameOf(place_);
     piece.frames = std::min(there, piece.name.until - place_);
     piece.quieter = treatment_.staging ? treatment_.staging->quieter() : 1.0;
-    const bool rings = treatment_.equalizer || (treatment_.staging && !treatment_.staging->copies()), ends = rings && reel_->over();
+    const bool ends = rings() && reel_->over();
     for (const int64_t until = place_ + piece.frames + under; fed_ < until;) {
         const int64_t count = feed(until - fed_, true);
         const int64_t early = std::clamp<int64_t>(place_ - (fed_ - count - under), 0, count); // not wanted any more
@@ -222,7 +225,7 @@ Finish::Piece Finish::mix(double *to, uint8_t *depths, float *seen, int64_t want
         for (int64_t i = early; i < count; ++i, ++place_) {
             const bool changed = changed_[size_t(i)] != 0;
             const size_t at = size_t(place_ % room_);
-            *depths++ = changed || rings || night_.changes(place_) ? kAltered : depths_[at];
+            *depths++ = changed || altered(place_) ? kAltered : depths_[at];
             piece.limited += changed ? 1 : 0;
             // What rings on behind the last track of all would break off. In the frames before that it fades.
             const double level = ends ? std::min(double(held_ - place_) / double(edge), 1.0) : 1.0;

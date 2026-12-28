@@ -473,7 +473,7 @@ TEST(playing_takes_a_small_part_of_one_core)
             for (int64_t done = 0; done < int64_t(10 * seconds * kSecond); done += kPiece) {
                 for (size_t i = 0; i < made.size(); ++i)
                     made[i] = sound[i] * level;
-                limiter.pass(made.data(), kPiece, changed.data(), nullptr);
+                limiter.pass(made.data(), kPiece, nullptr, changed.data(), nullptr);
                 kept += made[0];
             }
         });

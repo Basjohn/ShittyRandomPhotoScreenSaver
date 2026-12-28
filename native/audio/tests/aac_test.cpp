@@ -450,7 +450,7 @@ TEST(aac_what_would_be_far_too_loud_is_damaged)
             lost += gap.frames;
         CHECK(level > 1e6 ? lost > 6 * 1024 : lost == 0); // some packets have next to nothing in them
         for (size_t i = 0; i < got.size() / 4; ++i)
-            CHECK(std::abs(valueAt(got, SampleType::F32, i)) <= 16);
+            CHECK(std::abs(valueAt(got, SampleType::F32, i)) <= 4);
     }
 }
 
